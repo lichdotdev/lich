@@ -9,11 +9,11 @@
     <a href="https://github.com/sponsors/omartelo"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/omartelo?color=ea4aaa&logo=githubsponsors&label=sponsors" /></a>
   </p>
   <p>
-    <strong>멀티 에이전트 ADE: 모든 에이전트를 동시에, 각자 자기 브랜치에서.</strong><br/>
-    Claude Code, Codex, opencode 등 이미 쓰고 있는 에이전트를 각자 자기 worktree에서, 모두 한 창에서 실행하세요.
+    <strong>에이전틱 개발 환경.</strong><br/>
+    Claude Code, Codex, opencode 외 다섯 가지 코딩 에이전트를 동시에, 세션마다 git worktree 하나씩, 채팅이나 터미널로 실행하고, 에디터와 diff, 풀 리퀘스트까지 한 창에서.
   </p>
   <h3><a href="#설치">lich 다운로드</a> · <a href="https://lichdotdev.github.io/lich/index.ko.html">lichdotdev.github.io/lich</a></h3>
-  <img src="docs/media/session.png" alt="레이아웃 하나에 나란히 띄운 Claude Code 세션 4개와 각 세션의 git worktree. 사이드바에는 worktree가 브랜치 이름으로 나열되고 그 아래에 세션이 있으며, 하단 바에는 브랜치와 모델, 컨텍스트 사용량, 플랜 사용량이 보입니다" width="1000" />
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/chat-light.gif" /><img src="docs/media/window/chat-dark.gif" alt="작업 중인 채팅 세션: 새 채팅에 작업을 입력하고, 에이전트의 도구 호출이 한 줄로 접히고, 수정한 파일이 줄 수와 함께 나열되며, 리뷰 도크가 diff로 채워집니다" width="1000" /></picture>
   <!-- sponsor-logos: company logos go here, between the screenshot and Features -->
 </div>
 
@@ -23,74 +23,57 @@
 <tr>
 <td width="50%" valign="middle">
 
-### 에이전트를 나란히
+### 에이전트와 채팅
 
-세션을 분할 화면에 올려 두면 lich가 패널을 알아서 배치합니다. 어느 세션이 작업 중인지, 어느 세션이 내 응답을 기다리는지, 컨텍스트가 얼마나 남았는지 한눈에 보입니다.
+세션은 모두 채팅입니다. 도구 호출은 한 줄로 접히고, 수정 하나하나가 열면 diff가 나오는 줄이 되며, 권한 요청이나 질문은 클릭이나 키 한 번으로 답합니다. `/`를 입력하면 에이전트의 명령이, `@`는 파일이, `!`는 셸 명령 줄이 됩니다. CLI의 TUI가 더 편하다면 **GUI | TUI** 스위치로 같은 대화를 터미널로 옮겼다가 다시 돌아올 수 있습니다.
 
 </td>
-<td width="50%"><img src="docs/media/wall-mixed.png" alt="분할 화면 하나에 각자 자기 브랜치에서 실행 중인 Claude Code와 Codex 세션" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/waiting-light.webp" /><img src="docs/media/window/waiting-dark.webp" alt="허용과 거부 버튼과 함께 명령 실행 권한을 기다리는 채팅, 그리고 방금 쓴 파일이 열린 리뷰 도크" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### 설정 없이 작업마다 worktree
+### 코드를 이해하는 에디터
 
-원하는 베이스에서 세션을 분기하면 lich가 `.env` 파일을 복사하고 비어 있는 개발 서버 포트를 배정합니다. 커밋하지 않은 작업도 함께 가져갈 수 있습니다.
+어떤 파일이든 화면 전체에 엽니다. 오류, 자동 완성, 문서, 정의로 이동은 `PATH`에 있는 언어 서버가 제공하고, 커서가 있는 줄에는 마지막으로 바꾼 사람이 표시되며, Vim 모드는 내 설정을 불러온 Neovim으로 실행됩니다.
 
 </td>
-<td width="50%"><img src="docs/media/worktrees.png" alt="사이드바의 세션들, 각각 자기 브랜치와 diff 배지가 붙어 있습니다" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/editor-light.gif" /><img src="docs/media/window/editor-dark.gif" alt="gopls가 오타에 밑줄을 긋고 툴팁에 진단 내용을 보여 주는 에디터" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### diff를 읽고, 줄마다 코멘트
+### 작업마다 worktree, 그 옆에 diff
 
-에이전트가 바꾼 내용을 세션 옆에서 읽고, 손볼 줄에 코멘트를 달고, 모아 둔 코멘트를 프롬프트 하나로 세션에 돌려보냅니다.
+원하는 베이스에서 세션을 분기하면 lich가 `.env` 파일을 복사하고 비어 있는 개발 서버 포트를 배정합니다. 에이전트가 바꾼 내용을 채팅 옆에서 읽고, 손볼 줄에 코멘트를 달고, 모아 둔 코멘트를 프롬프트 하나로 돌려보냅니다.
 
 </td>
-<td width="50%"><img src="docs/media/review-comments.png" alt="세션으로 보내려고 줄 코멘트 2개를 모아 둔 diff" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/review-light.webp" /><img src="docs/media/window/review-dark.webp" alt="수정한 파일과 인라인 diff가 있는 채팅, 그리고 worktree의 모든 변경을 보여 주는 리뷰 도크" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### 페이지를 가리키고, 에이전트에게 말하기
+### 시작하기 화면에서 설치와 로그인
 
-에이전트는 세션 옆에서 브라우저를 조작하고, 당신도 같은 페이지를 씁니다. 잘못된 곳을 가리켜 메모를 남기고, 모든 메모를 하나의 프롬프트로 돌려보내세요.
-
-</td>
-<td width="50%"><img src="docs/media/page-notes.png" alt="세션 터미널 옆의 브라우저, 페이지 요소에 번호 붙은 메모 2개가 고정되어 있음" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### 브라우저 없이 풀 리퀘스트
-
-풀 리퀘스트를 열고, 그 브랜치의 에이전트에게 작성을 맡기고, 인라인으로 리뷰하고, 병합까지 한 창에서 끝냅니다.
+처음 실행하면 고른 에이전트를 각 제조사의 설치 프로그램으로 설치하고 에이전트마다 로그인합니다. lich에는 계정도 API 키도 없습니다.
 
 </td>
-<td width="50%"><img src="docs/media/pull-request-review.png" alt="lich에서 열린 풀 리퀘스트. 파일 트리와 diff, 보류 중인 리뷰 코멘트가 보입니다" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### 내 취향대로
-
-JSON으로 테마를 가져오거나 git 저장소에서 설치합니다.
-
-[문서 →](docs/themes.md)
-
-</td>
-<td width="50%"><img src="docs/media/themes.png" alt="테마 선택기와 글꼴, 하단 바 구성이 있는 모양 설정" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/welcome-light.webp" /><img src="docs/media/window/welcome-dark.webp" alt="시작하기 화면: 설치 또는 로그인 버튼이 달린 책으로 표시된 에이전트들" width="100%" /></picture></td>
 </tr>
 </table>
 
 그 밖에도:
 
-- **일을 넘기는 세션.** 한 에이전트가 다른 세션에 작업을 넘기고 답을 돌려받습니다. 셸에서도 `lich` 명령으로 똑같이 쓸 수 있습니다([문서](docs/cli.md)).
-- **샌드박스 에이전트.** 키, 자격 증명, 다른 저장소가 보이지 않는 샌드박스 안에서 에이전트가 권한 확인을 건너뛰도록 허용할 수 있습니다([한계](docs/ceilings.md)).
+- **브라우저 없이 풀 리퀘스트.** GitHub 풀 리퀘스트와 GitLab 머지 리퀘스트를 풀 리퀘스트 화면에서 확인하고, 인라인으로 리뷰하고, 병합하며, 그 브랜치의 에이전트에게 작성을 맡길 수도 있습니다.
+- **에이전트가 조작하는 브라우저.** 세션 옆에 페이지가 열리고, 잘못된 곳을 가리키고 그 위에 그림을 그리고 메모를 남기면 에이전트가 프롬프트 하나로 읽어 갑니다.
+- **일을 넘기는 세션.** 한 에이전트가 다른 세션에 작업을 넘기고 답을 돌려받으며, 서브에이전트는 사이드바에 카드가 생깁니다. 셸에서도 `lich` 명령으로 똑같이 쓸 수 있습니다([문서](docs/cli.md)).
+- **내가 필요할 때 알림.** 에이전트가 내 응답을 기다리는 순간 세션 카드가 주황색으로 바뀌고, 어느 세션인지 알려 주는 데스크톱 알림이 뜹니다.
+- **레이아웃.** 여러 세션을 한 화면에 놓으면 lich가 세션 수와 창의 공간에 맞춰 그리드를 고릅니다.
 - **개발 서버를 사이드바에.** 프로젝트에서 계속 띄워 두는 것을 저장해 두면 클릭 한 번으로 시작하고 멈출 수 있습니다.
-- **뭐든 바로 찾기.** `Ctrl`/`Cmd`+`K`로 세션 이름이나 세션에서 오간 내용으로 바로 이동합니다.
-- **내가 필요할 때 알림.** 세션이 내 응답을 기다리면 데스크톱 알림이 뜹니다.
+- **한눈에 보는 플랜.** 컨텍스트, 프롬프트 캐시, 비용, 플랜의 남은 사용량을 보여 주고, 로그인하는 계정마다 프로필을 둘 수 있습니다.
+- **뭐든 바로 찾기.** `Ctrl`/`Cmd`+`P`로 세션 이름이나 세션에서 오간 내용으로 바로 이동하고, lich 밖에서 시작한 대화도 이어서 할 수 있습니다.
+- **샌드박스 에이전트.** 키, 자격 증명, 다른 저장소가 보이지 않는 샌드박스 안에서 에이전트가 권한 확인을 건너뛰도록 허용할 수 있습니다([한계](docs/ceilings.md)).
+- **내 취향대로.** 카탈로그의 테마를 창 전체에 미리 적용해 보고 고르거나 JSON으로 만들고([문서](docs/themes.md)), lich에 없는 화면은 [확장 프로그램](docs/extensions.md)으로 추가하세요.
 
 ## 설치
 
@@ -117,15 +100,16 @@ SmartScreen이 경고를 띄웁니다. Homebrew로 설치하면 Gatekeeper 경�
    열립니다. 여기서 git 저장소를 고르세요.
 2. **에이전트를 고릅니다.** 처음 실행하면 머신에서 찾은 에이전트 목록이 나옵니다.
    설정 › 프로바이더에서 기본값과 바이너리 경로를 지정할 수 있습니다.
-3. **세션을 시작합니다.** *새 세션*을 누르면 프로젝트에서 에이전트가 열립니다. 체크아웃
-   헤더의 `+`로는 원하는 에이전트나 일반 터미널을 바로 그 체크아웃에서 열 수 있습니다.
+3. **세션을 시작합니다.** *새 세션*을 누르면 프로젝트에서 에이전트가 채팅으로 열리고, 설정 ›
+   프로바이더에서 터미널을 골랐다면 터미널로 열립니다. 체크아웃 헤더의 `+`로는 원하는
+   에이전트나 일반 터미널을 바로 그 체크아웃에서 열 수 있습니다.
 4. **worktree를 만듭니다** *(선택)*. 원하는 베이스 브랜치에서 하나 만들면 lich가 그 안에
    새 세션을 열어 줍니다.
 
 ## 프로바이더 지원
 
-모든 에이전트는 실제 터미널에서 실행되고, 대화를 재개할 수 있으며, 샌드박스 안에서 동작하고,
-다른 세션에 접근할 수 있습니다. 에이전트마다 다른 것은 lich가 세션에서 *읽어 올* 수 있는
+모든 에이전트는 터미널에서 실행되고, Crush를 뺀 모든 에이전트는 채팅으로도 실행됩니다. 어느
+에이전트든 대화를 재개할 수 있으며, 샌드박스 안에서 동작하고, 다른 세션에 접근할 수 있습니다. 에이전트마다 다른 것은 lich가 세션에서 *읽어 올* 수 있는
 정보입니다. CLI마다 기록하는 내용이 다르기 때문입니다.
 
 <details>
@@ -237,15 +221,19 @@ SmartScreen이 경고를 띄웁니다. Homebrew로 설치하면 Gatekeeper 경�
 ## 설정
 
 - **프로바이더.** 설정 › 프로바이더에서 에이전트별 바이너리 경로와 모든 프로젝트에 적용할
-  기본값을 지정하며, 프로젝트마다 따로 고를 수도 있습니다. 경로를 지정하지 않으면 lich는
+  기본값을 지정하며, 프로젝트에서 이를 덮어쓸 수 있습니다. 경로를 지정하지 않으면 lich는
   로그인 셸의 `PATH`에서 가장 먼저 찾은 바이너리를 실행하고, 버전이 둘 이상이면
   `lich doctor`가 경고합니다.
+- **채팅.** 설정 › 채팅에서 채팅이 얼마나 넓어질지와 에이전트가 작업하는 동안 보여 줄 문구를
+  정합니다.
+- **에디터.** 언어 서버가 `PATH`에 있는 파일은 따로 설정하지 않아도 그 언어 서버를 씁니다.
+  설정 › 에디터에서 Vim 모드(Neovim 0.10 이상)와 상대 줄 번호를 켭니다.
 - **하단 바.** 설정 › 모양에서 항목을 끌어다 놓아 무엇을 표시할지 정합니다. 비용은 토큰당
   과금될 때만 의미가 있으므로 처음에는 숨겨져 있습니다.
 - **worktree.** 프로젝트의 `.worktreeinclude` 파일로 gitignore된 파일 중 어느 것을 새
   worktree에 복사할지 정합니다.
 - **세션 훅.** 설정에서 [lich 플러그인](https://github.com/lichdotdev/lich-plugin)을
-  설치하면 세션이 자기 카드의 제목을 직접 정하고, 파일을 쓰는 즉시 git 상태를 새로 고칩니다.
+  설치하면 세션이 카드 제목을 정하고, 파일을 쓰는 즉시 git 상태를 새로 고칩니다.
 - **스크립팅.** lich에서 스크립트로 안심하고 다뤄도 되는 부분은
   [docs/stability.md](docs/stability.md)에 정리되어 있습니다.
 
@@ -257,7 +245,7 @@ SmartScreen이 경고를 띄웁니다. Homebrew로 설치하면 Gatekeeper 경�
 - **업데이트**: 시작할 때와 매시간 GitHub Releases에서 새 버전을 확인하고, 시작할 때 lich
   플러그인의 릴리스 목록을 확인합니다.
 - **플랜 사용량**: 각 프로바이더의 사용량 엔드포인트(Anthropic, OpenAI, Cursor, OpenCode Go)에
-  에이전트가 이미 쓰고 있는 로그인 정보로 접속하며, 최대 5분에 한 번입니다. Antigravity의
+  에이전트의 로그인 정보로 접속하며, 최대 5분에 한 번입니다. Antigravity의
   플랜은 `agy`에서 직접 읽습니다.
 - **가격**: 번들된 가격표에 없는 모델이 있을 때 한 번, GitHub에 공개된 LiteLLM 가격표를
   받아 옵니다.
