@@ -904,6 +904,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   writes them: it does not refresh a token, so an expired one reads as signed out until the provider's own CLI
   rotates it. A reading is cached for five minutes because the endpoints rate-limit hard; the number on screen is
   up to that old, and nothing on it says so.
+- **The usage limit notice is a chat's alone, follows only a plan lich reads, and forgets a dismissal on restart**
+  (`native/cmd/lich-native/chat_limit.go`): the balloon in the composer's head reads the session's own plan quota,
+  so it shows on the providers the plan gauge reads (above) and in no terminal, where the agent's own TUI holds the
+  prompt. It shows at 80%, comes back at 95% and at the limit, and reads the window that binds (a locked one, else
+  the provider's active verdict, else the fullest), so a weekly cap past 80% shows over a session window that is not.
+  A dismissal lives in the window's memory, per pane, until the step rises or the window starts over; a restart
+  shows it again. The reading is up to five minutes old (the cache above), so the notice can arrive after the
+  limit did. At the limit, Continue in offers the first other login with quota, on the providers whose
+  conversations change profile (Claude Code and Codex), and Use reset only opens the account's usage, where the
+  reset is spent, on Claude Code alone. "Plan usage" opens the sidebar's account panel in a dialog: the account
+  new sessions of the focused provider start in, which is not the session's own when it runs in another profile.
 - **A turn a usage limit stopped is picked back up on two providers only** (`internal/terminal/limit.go`,
   `internal/relay/resume.go`): Claude Code and Codex are the two that write the limit down with its reset. On
   Antigravity, Crush, Cursor CLI and Kiro CLI nothing marks a limit at all, so the card keeps spinning until the

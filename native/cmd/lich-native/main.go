@@ -222,6 +222,7 @@ type window struct {
 	notifier    *notifier
 	optIn       notifyOptIn
 	gitMissing  gitMissing
+	usage       usageDialog
 	welcome     welcome
 	tour        windowTour
 	appUpdate   appUpdateGate
@@ -722,7 +723,7 @@ func (u *window) layout(gtx C) error {
 	u.readDragPointer(gtx)
 	pointerArea := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &u.layoutStage.pointer.tag)
-	var act, peekAct sidebarAction
+	var act, peekAct, usageAct sidebarAction
 	var top topbarAction
 	var contentErr error
 	if u.model.takeOpened() {
@@ -772,6 +773,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutGitMissing(gtx, u.theme)
 		u.layoutMoveConfirm(gtx, u.theme)
 		u.layoutAttachPreview(gtx, u.theme)
+		usageAct = u.layoutUsageDialog(gtx, u.theme)
 		var edge int
 		edge, act, contentErr = u.body(gtx, v)
 		peekAct = u.sidebar.peekLayout(gtx, u.theme, u.model, sidebarActive(v), image.Pt(gtx.Dp(gutter), gtx.Dp(topbarHeight)))
@@ -789,6 +791,8 @@ func (u *window) layout(gtx C) error {
 	u.endStrandedDrag(gtx)
 	u.apply(act)
 	u.apply(peekAct)
+	u.apply(usageAct)
+	u.chats.settleQuota()
 	u.applyTopbar(top)
 	u.applyLayoutStage()
 	u.settleBrowserPanes()

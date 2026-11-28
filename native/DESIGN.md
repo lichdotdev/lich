@@ -1306,6 +1306,12 @@ space, never a rule.
 A thread, a pending comment or a composer is a box on `Sidebar` with `RadiusMD` and `Space(3)` padding. Its
 children draw on `th.On(th.Sidebar)`.
 
+A notice about the box's own session (the usage limit's) is a balloon in the composer's head, over the text:
+`Space(2)` from the box's edge, `RadiusMD` inside the box's `RadiusLG`, filled with the box's own fill mixed toward
+its semantic tone at `tintRest`, one line of `TextSM` with no icon. Its link is foreground text over an underline
+at half alpha, solid under the pointer: the one underlined link in the window, for an action that is part of the
+sentence.
+
 Code quoted inside such a box (a diff hunk) never shares the box's fill: it sits in its own block on
 `Background`, `RadiusSM`, `Space(2)` padding, so code and prose read as two things.
 

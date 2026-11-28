@@ -614,5 +614,21 @@
     "title": "Codex está ignorando el hook de lich, así que sus subagentes se ejecutan de forma nativa",
     "steps": "Codex se salta un hook cuyo contenido cambió hasta que vuelvas a confiar en él. Confía en el hook PreToolUse de lich-plugin en el /hooks de esta sesión.",
     "review": "Abrir /hooks"
+  },
+  "limit": {
+    "usedHours": "Has usado el {percent} de tu límite de {hours} horas.",
+    "usedWeekly": "Has usado el {percent} de tu límite semanal.",
+    "usedMonthly": "Has usado el {percent} de tu límite mensual.",
+    "usedNamed": "Has usado el {percent} de tu límite de {name}.",
+    "usedPlan": "Has usado el {percent} del límite de tu plan.",
+    "reachedHours": "Alcanzaste tu límite de {hours} horas.",
+    "reachedWeekly": "Alcanzaste tu límite semanal.",
+    "reachedMonthly": "Alcanzaste tu límite mensual.",
+    "reachedNamed": "Alcanzaste tu límite de {name}.",
+    "reachedPlan": "Alcanzaste el límite de tu plan.",
+    "resetsAt": "Se restablece a las {time}.",
+    "resetsIn": "Se restablece en {time}.",
+    "useReset": "Usar restablecimiento",
+    "dismiss": "Descartar"
   }
 }

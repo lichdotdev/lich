@@ -696,5 +696,21 @@
     "title": "Codex игнорирует хук lich, поэтому его субагенты работают нативно",
     "steps": "Codex пропускает хук с изменённым содержимым, пока вы снова ему не доверитесь. Доверьтесь хуку PreToolUse из lich-plugin в /hooks этой сессии.",
     "review": "Открыть /hooks"
+  },
+  "limit": {
+    "usedHours": "Вы израсходовали {percent} лимита на {hours} ч.",
+    "usedWeekly": "Вы израсходовали {percent} недельного лимита.",
+    "usedMonthly": "Вы израсходовали {percent} месячного лимита.",
+    "usedNamed": "Вы израсходовали {percent} лимита {name}.",
+    "usedPlan": "Вы израсходовали {percent} лимита тарифа.",
+    "reachedHours": "Вы достигли лимита на {hours} ч.",
+    "reachedWeekly": "Вы достигли недельного лимита.",
+    "reachedMonthly": "Вы достигли месячного лимита.",
+    "reachedNamed": "Вы достигли лимита {name}.",
+    "reachedPlan": "Вы достигли лимита тарифа.",
+    "resetsAt": "Он сбросится в {time}.",
+    "resetsIn": "Он сбросится через {time}.",
+    "useReset": "Использовать сброс",
+    "dismiss": "Скрыть"
   }
 }

@@ -146,6 +146,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Custo no rodapé | sim | sim | não | sim | sim | sim | não | créditos |
 | Uma conversa com fork feito dentro do próprio terminal do agente cobra uma vez só o histórico que copia | sim, a não ser quando o custo é o que o próprio Claude Code mediu | não | sem leitura de custo | sim | sim, menos um turno gravado sem id de resposta | não faz fork | sem leitura de custo | sem leitura de custo |
 | Quanto ainda resta do seu plano | sim | sim | sim | só OpenCode Go | não | não | sim | não |
+| Num chat, um aviso na caixa de mensagem diz quanto do limite do seu plano já foi usado quando passa de 80%, com um link para o uso do plano | sim | sim | sim | só OpenCode Go | não | não | não verificado | não |
 | O que você gastou além do plano e o teto disso, no tooltip de uso | sim | não | não | não | não | não | não | não |
 | Usar um reset de limite que o seu plano dá, pelo painel do perfil na barra lateral | sim | não | não | não | não | não | não | não |
 | Os resets sob demanda que a sua conta tem, no tooltip de uso | não | sim | não | não | não | não | não | não |

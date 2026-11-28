@@ -573,5 +573,21 @@
     "title": "Codex が lich のフックを無視しているため、サブエージェントはネイティブで動いています",
     "steps": "内容が変わったフックは、再び信頼するまで Codex に飛ばされます。このセッションの /hooks で lich-plugin の PreToolUse フックを信頼してください。",
     "review": "/hooks を開く"
+  },
+  "limit": {
+    "usedHours": "{hours} 時間の上限の {percent} を使用しました。",
+    "usedWeekly": "週間の上限の {percent} を使用しました。",
+    "usedMonthly": "月間の上限の {percent} を使用しました。",
+    "usedNamed": "{name} の上限の {percent} を使用しました。",
+    "usedPlan": "プランの上限の {percent} を使用しました。",
+    "reachedHours": "{hours} 時間の上限に達しました。",
+    "reachedWeekly": "週間の上限に達しました。",
+    "reachedMonthly": "月間の上限に達しました。",
+    "reachedNamed": "{name} の上限に達しました。",
+    "reachedPlan": "プランの上限に達しました。",
+    "resetsAt": "{time} にリセットされます。",
+    "resetsIn": "{time} 後にリセットされます。",
+    "useReset": "リセットを使う",
+    "dismiss": "閉じる"
   }
 }
