@@ -9,8 +9,8 @@
     <a href="https://github.com/sponsors/omartelo"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/omartelo?color=ea4aaa&logo=githubsponsors&label=sponsors" /></a>
   </p>
   <p>
-    <strong>The agentic development environment: all your agents working at once, each on its own branch.</strong><br/>
-    Claude Code, Codex, opencode or the agent you already use, in a chat or its own terminal, with an editor, the diff and the pull request in the same window.
+    <strong>The agentic development environment.</strong><br/>
+    Claude Code, Codex, opencode and five more coding agents in parallel, one git worktree per session, in a chat or a terminal, with an editor, the diff and the pull request in one window.
   </p>
   <h3><a href="#install">Download lich</a> · <a href="https://lichdotdev.github.io/lich/">lichdotdev.github.io/lich</a></h3>
   <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/chat-light.gif" /><img src="docs/media/window/chat-dark.gif" alt="A chat session at work: the task typed into a new chat, the agent's tool calls folding into one line, its edits listed with their line counts and the Review dock filling with the diff" width="1000" /></picture>
@@ -23,9 +23,9 @@
 <tr>
 <td width="50%" valign="middle">
 
-### Talk to your agents in a chat
+### Chat with the agent
 
-Each session is a chat: tool calls fold into one line, every edit is a line you open into its diff, and a permission or a question waits for one click or key. Type `/` for the agent's commands, `@` for a file, `!` for a shell line. Prefer the agent's own TUI? The **GUI | TUI** switch moves the same conversation into its terminal and back.
+Each session is a chat: tool calls fold into one line, every edit is a line you open into its diff, and a permission or a question waits for one click or key. Type `/` for the agent's commands, `@` for a file, `!` for a shell line. Prefer the CLI's TUI? The **GUI | TUI** switch moves the same conversation into the terminal and back.
 
 </td>
 <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/waiting-light.webp" /><img src="docs/media/window/waiting-dark.webp" alt="A chat whose agent waits for permission to run a command, with Allow and Deny, and the file it just wrote open in the Review dock" width="100%" /></picture></td>
@@ -35,7 +35,7 @@ Each session is a chat: tool calls fold into one line, every edit is a line you 
 
 ### An editor that knows your code
 
-Open any file on the whole stage. Errors, completions, docs and go to definition come from the language server on your `PATH`, the line under the cursor names who last changed it, and Vim mode runs your own Neovim and its config.
+Open any file on the whole stage. Errors, completions, docs and go to definition come from the language server on your `PATH`, the line under the cursor names who last changed it, and Vim mode runs Neovim with your config.
 
 </td>
 <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/editor-light.gif" /><img src="docs/media/window/editor-dark.gif" alt="The editor with gopls underlining a typo and its diagnostic in a tooltip" width="100%" /></picture></td>
@@ -53,9 +53,9 @@ Branch a session off any base and lich copies your `.env` files and gives it a f
 <tr>
 <td width="50%" valign="middle">
 
-### Your agents, installed for you
+### Install and sign in from the Welcome
 
-The first launch installs the agents you pick with their vendors' own installers and signs you in with their own logins. lich has no account and no API key of its own.
+The first launch installs the agents you pick with each vendor's installer and signs in to each one. lich has no account and no API key.
 
 </td>
 <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/welcome-light.webp" /><img src="docs/media/window/welcome-dark.webp" alt="The Welcome: each agent as a book with Install or Sign in" width="100%" /></picture></td>
@@ -66,14 +66,14 @@ And also:
 
 - **Pull requests without the browser.** Check, review inline and merge GitHub pull requests and GitLab merge requests in Pulls, and ask the branch's agent to write one.
 - **A browser the agent drives.** It opens a page beside the session, and you point at what's wrong, draw on it and leave notes it reads back as one prompt.
-- **Sessions that delegate.** One agent hands a task to another session and gets the answer back; a subagent runs as a card of its own. The same works from your shell with the `lich` command ([docs](docs/cli.md)).
+- **Sessions that delegate.** One agent hands a task to another session and gets the answer back; a subagent gets a card in the sidebar. The same works from your shell with the `lich` command ([docs](docs/cli.md)).
 - **Know when you're needed.** A session's card turns amber the moment its agent waits on you, with a desktop notification naming it.
-- **Layouts.** Put sessions side by side and lich picks the grid from how many there are and the room the window has.
+- **Layouts.** Put several sessions in one view and lich picks the grid from how many there are and the room the window has.
 - **Your dev servers in the sidebar.** Save what a project keeps running and start or stop it with one click.
 - **Your plan in sight.** Context, prompt cache, cost and what is left of your plan, with a profile for each account you sign in with.
 - **Find anything.** `Ctrl`/`Cmd`+`P` jumps to a session by name or by something said in it, and resumes conversations you started outside lich.
 - **Sandboxed agents.** Let an agent skip permission prompts inside a sandbox that can't see your keys, your credentials or your other repositories ([limits](docs/ceilings.md)).
-- **Make it yours.** Try a theme from the catalog on the whole window before you keep it, or write your own ([docs](docs/themes.md)); add the screen lich is missing with an [extension](docs/extensions.md).
+- **Make it yours.** Try a theme from the catalog on the whole window before you keep it, or write one in JSON ([docs](docs/themes.md)); add the screen lich is missing with an [extension](docs/extensions.md).
 
 ## Install
 
@@ -108,7 +108,7 @@ upgrading from the old Homebrew formula are in [INSTALL.md](INSTALL.md).
 
 ## Provider support
 
-Every agent runs in its own terminal, and all but Crush also as a chat; each
+Every agent runs in a terminal, and all but Crush also as a chat; each
 resumes its conversation, works in the sandbox and reaches your other sessions. What changes from one to another is
 what lich can read back out of it, since each CLI records different things.
 
@@ -221,7 +221,7 @@ measured behind each one.
 ## Configuration
 
 - **Providers.** Settings › Providers sets each agent's binary and the default
-  for every project; a project can choose its own. With no path set, lich runs
+  for every project; a project can override it. With no path set, lich runs
   the first binary on your login shell's `PATH` and `lich doctor` warns when
   there is more than one version.
 - **Chat.** Settings › Chat sets how wide a chat grows and the words it shows
@@ -234,7 +234,7 @@ measured behind each one.
 - **Worktrees.** A `.worktreeinclude` file in the project picks which gitignored
   files a new worktree gets.
 - **Session hooks.** Install the [lich plugin](https://github.com/lichdotdev/lich-plugin)
-  from Settings and a session names its own card and refreshes git the moment
+  from Settings and a session names its card and refreshes git the moment
   it writes a file.
 - **Scripting.** [docs/stability.md](docs/stability.md) says which parts of lich
   are safe to script against.
@@ -246,7 +246,7 @@ only goes to the network for:
 
 - **Updates**: a version check against GitHub Releases at startup and hourly,
   and the lich plugin's release list at startup.
-- **Plan usage**: each provider's own usage endpoint (Anthropic, OpenAI, Cursor,
+- **Plan usage**: each provider's usage endpoint (Anthropic, OpenAI, Cursor,
   OpenCode Go), with the login the agent already uses, at most every five
   minutes. Antigravity's plan is read from `agy` itself.
 - **Prices**: LiteLLM's public price table on GitHub, once, for a model the
