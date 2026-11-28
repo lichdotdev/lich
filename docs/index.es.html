@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>lich, el entorno de desarrollo agéntico</title>
-<meta name="description" content="Una ventana de escritorio para los agentes de código que ya usas: Claude Code, Codex, opencode y cinco más, en paralelo, cada uno en su propia rama de git, en un chat o en su propia terminal, con un editor, el diff y el pull request al lado." />
+<meta name="description" content="Una ventana de escritorio para Claude Code, Codex, opencode y cinco agentes de código más: un git worktree por sesión, un chat o una terminal, un editor, el diff y el pull request en un mismo lugar." />
 <link rel="icon" href="media/appicon.svg" />
 <meta property="og:title" content="lich" />
-<meta property="og:description" content="El entorno de desarrollo agéntico: tus agentes de código lado a lado, cada uno en su propia rama." />
+<meta property="og:description" content="El entorno de desarrollo agéntico: agentes de código en paralelo, un git worktree por sesión." />
 <meta property="og:image" content="https://lichdotdev.github.io/lich/media/og.png" />
 <meta property="og:url" content="https://lichdotdev.github.io/lich/index.es.html" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -61,7 +61,7 @@
 <main>
   <section class="hero wrap">
     <h1>Entorno de desarrollo agéntico</h1>
-    <p class="lede">lich es una ventana de escritorio para los agentes de código que ya usas. Ejecuta <b>Claude Code</b>, <b>Codex</b>, <b>opencode</b> y cinco más lado a lado, cada uno en su propia rama de git. Háblales en un chat o en su propia terminal, corrige lo que escribieron en un editor que entiende tu lenguaje, y revisa y fusiona el pull request sin salir de la ventana.</p>
+    <p class="lede">lich es una ventana de escritorio para agentes de código. Ejecuta <b>Claude Code</b>, <b>Codex</b>, <b>opencode</b> y cinco más en paralelo, un git worktree por sesión. Háblales en un chat o en la terminal, corrige lo que escribieron en un editor con tu servidor de lenguaje, y revisa y fusiona el pull request en la misma ventana.</p>
     <div class="cta">
       <a class="btn primary" id="download" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Descargar</span></a>
       <a class="btn ghost" href="https://github.com/lichdotdev/lich"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span>Código en GitHub</span></a>
@@ -91,12 +91,12 @@
         <p class="cap">Un agente que pide permiso espera en su chat, y su tarjeta en la barra lateral lo indica. Una tecla permite o deniega.</p>
       </div>
       <div class="shot" role="tabpanel" id="shot-empty-chat" aria-labelledby="tab-empty-chat" hidden>
-        <img class="sl" src="media/window/empty-chat-light.webp" width="2880" height="1800" alt="Un chat nuevo empieza en su propia rama, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje." loading="lazy" /><img class="sd" src="media/window/empty-chat-dark.webp" width="2880" height="1800" alt="Un chat nuevo empieza en su propia rama, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje." loading="lazy" />
-        <p class="cap">Un chat nuevo empieza en su propia rama, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje.</p>
+        <img class="sl" src="media/window/empty-chat-light.webp" width="2880" height="1800" alt="Un chat nuevo empieza en una rama nueva, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje." loading="lazy" /><img class="sd" src="media/window/empty-chat-dark.webp" width="2880" height="1800" alt="Un chat nuevo empieza en una rama nueva, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje." loading="lazy" />
+        <p class="cap">Un chat nuevo empieza en una rama nueva, con el modelo, el esfuerzo y el modo bajo el cuadro de mensaje.</p>
       </div>
       <div class="shot" role="tabpanel" id="shot-welcome" aria-labelledby="tab-welcome" hidden>
-        <img class="sl" src="media/window/welcome-light.webp" width="2880" height="1800" alt="La primera vez, lich instala los agentes que elijas e inicia sesión con la cuenta de cada uno." loading="lazy" /><img class="sd" src="media/window/welcome-dark.webp" width="2880" height="1800" alt="La primera vez, lich instala los agentes que elijas e inicia sesión con la cuenta de cada uno." loading="lazy" />
-        <p class="cap">La primera vez, lich instala los agentes que elijas e inicia sesión con la cuenta de cada uno.</p>
+        <img class="sl" src="media/window/welcome-light.webp" width="2880" height="1800" alt="La primera vez, lich instala los agentes que elijas e inicia sesión en cada uno." loading="lazy" /><img class="sd" src="media/window/welcome-dark.webp" width="2880" height="1800" alt="La primera vez, lich instala los agentes que elijas e inicia sesión en cada uno." loading="lazy" />
+        <p class="cap">La primera vez, lich instala los agentes que elijas e inicia sesión en cada uno.</p>
       </div>
     </div>
     <figcaption>Capturas de la ventana real, en el tema de la página.</figcaption>
@@ -105,20 +105,20 @@
   <section class="wrap" id="features">
     <h2>Funciones</h2>
     <ul class="grid">
-      <li><h3>Chat o terminal</h3><p>Habla con un agente en un chat, con sus llamadas a herramientas plegadas y sus ediciones como líneas que abres, o pasa la misma sesión a la terminal propia del agente.</p></li>
-      <li><h3>Una rama por tarea</h3><p>Cada sesión trabaja en su propio git worktree, así que los agentes corren en paralelo sin tocar los archivos de los demás.</p></li>
-      <li><h3>Un editor que conoce tu código</h3><p>Errores, autocompletado, documentación e ir a la definición desde el servidor de lenguaje de tu <code>PATH</code>, y atajos de Vim que ejecuta tu propio Neovim.</p></li>
+      <li><h3>Chat o terminal</h3><p>Habla con un agente en un chat, con sus llamadas a herramientas plegadas y sus ediciones como líneas que abres, o pasa la misma sesión a la terminal.</p></li>
+      <li><h3>Una rama por tarea</h3><p>Cada sesión trabaja en un git worktree aparte, así que los agentes en paralelo nunca tocan los archivos de los demás.</p></li>
+      <li><h3>Un editor que conoce tu código</h3><p>Errores, autocompletado, documentación e ir a la definición desde el servidor de lenguaje de tu <code>PATH</code>, y atajos de Vim que ejecuta Neovim con tu configuración.</p></li>
       <li><h3>Revisión en el sitio</h3><p>Lee el diff, comenta sus líneas y devuelve los comentarios al agente como un solo prompt.</p></li>
       <li><h3>Pull requests</h3><p>Consulta, revisa y fusiona los pull requests de GitHub y los merge requests de GitLab en Pulls.</p></li>
       <li><h3>Un navegador para el agente</h3><p>Una página junto a la sesión que maneja el agente, y sobre la que tú dibujas y dejas notas para que las lea.</p></li>
-      <li><h3>Sesiones que trabajan juntas</h3><p>Los agentes se pasan tareas, se bifurcan y responden con las herramientas de lich. Cada subagente tiene su propia tarjeta.</p></li>
+      <li><h3>Sesiones que trabajan juntas</h3><p>Los agentes se pasan tareas, se bifurcan y responden con las herramientas de lich. Cada subagente tiene una tarjeta en la barra lateral.</p></li>
       <li><h3>Sabe cuál te necesita</h3><p>El anillo de una sesión se pone ámbar cuando su agente te espera, y una notificación de escritorio te dice cuál es.</p></li>
-      <li><h3>Distribuciones</h3><p>Pon sesiones lado a lado; la cuadrícula se ajusta a cuántas haya y al espacio que tenga la ventana.</p></li>
+      <li><h3>Distribuciones</h3><p>Pon varias sesiones en una misma vista; la cuadrícula se ajusta a cuántas haya y al espacio que tenga la ventana.</p></li>
       <li><h3>Servicios</h3><p>Guarda una vez un servidor de desarrollo, un contenedor o un túnel; lich lo inicia con el proyecto y lo mantiene en marcha.</p></li>
       <li><h3>Tu plan a la vista</h3><p>Contexto, caché del prompt, coste y lo que te queda del plan, con un perfil para cada cuenta con la que inicias sesión.</p></li>
       <li><h3>Encuentra cualquier sesión</h3><p><kbd>Ctrl</kbd>+<kbd>P</kbd> encuentra una sesión por su nombre o por algo que se dijo en ella, y retoma conversaciones que empezaste fuera de lich.</p></li>
       <li><h3>Un sandbox por sesión</h3><p>Opcional: un home nuevo, el resto de la máquina en solo lectura y solo su checkout con escritura.</p></li>
-      <li><h3>Temas</h3><p>Prueba un tema del catálogo en toda la ventana antes de quedártelo, o <a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">escribe el tuyo</a>.</p></li>
+      <li><h3>Temas</h3><p>Prueba un tema del catálogo en toda la ventana antes de quedártelo, o <a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">escribe uno en JSON</a>.</p></li>
       <li><h3>Extensiones</h3><p>Añade la pantalla que le falta a lich, desde el <a href="extensions.es.html">catálogo</a> o con el <a href="https://github.com/lichdotdev/lich/blob/main/docs/extensions.md">SDK de Go</a>.</p></li>
       <li><h3>…y más</h3><p>Todas las versiones están en el <a href="changelog.es.html">changelog</a>.</p></li>
     </ul>
@@ -126,7 +126,7 @@
 
   <section class="wrap" id="agents">
     <h2>Agentes</h2>
-    <p>lich ejecuta las CLI de los agentes tal como vienen. Las encuentra en tu <code>PATH</code> o las instala desde su pantalla de bienvenida, y el login, el plan y la configuración siguen siendo los de cada agente: lich no tiene cuenta ni clave de API propia.</p>
+    <p>lich ejecuta las CLI de los agentes tal como vienen. Las encuentra en tu <code>PATH</code> o las instala desde su pantalla de bienvenida, y los logins, los planes y la configuración se quedan en cada CLI: lich no tiene cuenta ni clave de API.</p>
     <ul class="agents">
       <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><b>Claude Code</b><code>claude</code></li>
       <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"/></svg><b>Codex</b><code>codex</code></li>
