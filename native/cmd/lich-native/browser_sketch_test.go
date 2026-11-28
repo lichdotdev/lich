@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/key"
 )
 
 func TestStrokeSegmentsFollowTheDragBounds(t *testing.T) {
@@ -221,5 +222,28 @@ func TestASketchSentBeforeThePageDrewSaysSoInsteadOfCrashing(t *testing.T) {
 	_, err := u.uploadSketch("s", sentSketch{strokes: []sketchStroke{{points: []f32.Point{{X: 1, Y: 1}, {X: 9, Y: 9}}}}, frame: none.src, viewW: 100})
 	if err == nil {
 		t.Fatal("a sketch with no frame under it was uploaded")
+	}
+}
+
+func TestTheToolChordsTurnTheirToolOnAndOff(t *testing.T) {
+	p := &browserPaneUI{notes: newBrowserNotes()}
+	u := &window{}
+	chord := func(name key.Name) {
+		if !u.notesKey(p, "s", key.Event{Name: name, Modifiers: key.ModShortcut | key.ModShift, State: key.Press}) {
+			t.Fatalf("the pane left %s to the page", name)
+		}
+	}
+	chord("D")
+	if !p.notes.drawing || p.notes.picking {
+		t.Fatalf("after Draw's chord: drawing %v, picking %v", p.notes.drawing, p.notes.picking)
+	}
+	chord("X")
+	if p.notes.drawing || !p.notes.picking {
+		t.Fatalf("after Select's chord: drawing %v, picking %v", p.notes.drawing, p.notes.picking)
+	}
+	chord("D")
+	chord("D")
+	if p.notes.drawing || p.notes.picking {
+		t.Fatalf("Draw's chord twice left drawing %v, picking %v", p.notes.drawing, p.notes.picking)
 	}
 }
