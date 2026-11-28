@@ -9,11 +9,11 @@
     <a href="https://github.com/sponsors/omartelo"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/omartelo?color=ea4aaa&logo=githubsponsors&label=sponsors" /></a>
   </p>
   <p>
-    <strong>多智能体 ADE：让所有编程智能体同时开工，各自在自己的分支上。</strong><br/>
-    Claude Code、Codex、opencode，或者你已经在用的智能体，各自在独立的 worktree 里，全都在同一个窗口中。
+    <strong>智能体开发环境。</strong><br/>
+    Claude Code、Codex、opencode 等八款编程智能体并行运行，每个会话一个 git worktree，可以用聊天或终端，编辑器、diff 和 Pull Request 都在同一个窗口里。
   </p>
   <h3><a href="#安装">下载 lich</a> · <a href="https://lichdotdev.github.io/lich/index.zh-CN.html">lichdotdev.github.io/lich</a></h3>
-  <img src="docs/media/session.png" alt="同一布局里并排的四个 Claude Code 会话，各自在独立的 git worktree 里；侧栏按分支列出每个 worktree，会话排在其下；底栏显示分支、模型、已用上下文和套餐用量" width="1000" />
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/chat-light.gif" /><img src="docs/media/window/chat-dark.gif" alt="一个正在工作的聊天会话：在新聊天里输入任务，智能体的工具调用折叠成一行，它的改动连同行数一起列出，“审查”面板里逐渐填满 diff" width="1000" /></picture>
   <!-- sponsor-logos: company logos go here, between the screenshot and Features -->
 </div>
 
@@ -23,74 +23,57 @@
 <tr>
 <td width="50%" valign="middle">
 
-### 智能体并排运行
+### 和智能体聊天
 
-把会话放到同一个分屏里，lich 替你排好各个面板。哪个在忙、哪个在等你、还剩多少上下文，一眼就能看出来。
+每个会话都是一个聊天：工具调用折叠成一行，每处改动都是一行，点开就是它的 diff；权限请求或提问只需点一下或按一个键。输入 `/` 调用智能体的命令，`@` 引用文件，`!` 运行一行 shell 命令。更喜欢 CLI 的 TUI？**GUI | TUI** 开关会把同一段对话移到终端里，也能再切回来。
 
 </td>
-<td width="50%"><img src="docs/media/wall-mixed.png" alt="同一分屏里的 Claude Code 和 Codex 会话，各自在自己的分支上" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/waiting-light.webp" /><img src="docs/media/window/waiting-dark.webp" alt="一个聊天里，智能体在等待运行命令的权限，带有“允许”和“拒绝”，它刚写好的文件在“审查”面板里打开" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### 每个任务一个 worktree，无需准备
+### 懂你代码的编辑器
 
-从任意基础分支开出一个会话，lich 会复制你的 `.env` 文件，并分配一个空闲的开发服务器端口。尚未提交的改动也可以一起带过去。
+在整个工作区打开任意文件。报错、补全、文档和跳转到定义都来自你 `PATH` 里的语言服务器，光标所在行会显示最后修改它的人，Vim 模式用你的配置运行 Neovim。
 
 </td>
-<td width="50%"><img src="docs/media/worktrees.png" alt="侧栏里的会话，每个都有自己的分支和 diff 标记" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/editor-light.gif" /><img src="docs/media/window/editor-dark.gif" alt="编辑器里，gopls 给一处拼写错误加了下划线，诊断信息显示在提示框中" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### 审查 diff，逐行评论
+### 每个任务一个 worktree，diff 就在旁边
 
-在会话旁边看智能体改了什么，给需要返工的行写评论，再把所有评论合成一条 prompt 发回去。
+从任意基础分支开出一个会话，lich 会复制你的 `.env` 文件，并分配一个空闲的开发服务器端口。在聊天旁边看智能体改了什么，给需要返工的行写评论，再把所有评论合成一条 prompt 发回去。
 
 </td>
-<td width="50%"><img src="docs/media/review-comments.png" alt="一份 diff，其中两条行评论排队等待发送到会话" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/review-light.webp" /><img src="docs/media/window/review-dark.webp" alt="一个聊天，带有它改过的文件和内联 diff；“审查”面板显示该 worktree 的全部改动" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### 指着页面，告诉代理
+### 在欢迎页安装并登录
 
-代理在会话旁边操作浏览器，你也在用同一个页面。指出哪里不对，在上面留下备注，再把所有备注作为一条提示发回去。
-
-</td>
-<td width="50%"><img src="docs/media/page-notes.png" alt="会话终端旁的浏览器，页面元素上钉着两条带编号的备注" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### 不开浏览器也能处理 Pull Request
-
-创建 Pull Request，请该分支的智能体来写，直接在 diff 里审查，再合并，全程不离开这个窗口。
+首次启动时，lich 用各厂商的安装程序安装你选的智能体，并逐个登录。lich 没有账号，也没有 API 密钥。
 
 </td>
-<td width="50%"><img src="docs/media/pull-request-review.png" alt="在 lich 里打开的 Pull Request，带有文件树、diff 和一条待提交的审查评论" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### 做成你喜欢的样子
-
-可以导入 JSON 主题，也可以从 git 仓库安装。
-
-[文档 →](docs/themes.md)
-
-</td>
-<td width="50%"><img src="docs/media/themes.png" alt="外观设置，里面有主题选择、字体和底栏布局" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/welcome-light.webp" /><img src="docs/media/window/welcome-dark.webp" alt="欢迎页：每个智能体是一本书，带有“安装”或“登录”" width="100%" /></picture></td>
 </tr>
 </table>
 
 此外还有：
 
-- **会话之间互派任务。** 一个智能体把任务交给另一个会话，再拿回答案。在 shell 里用 `lich` 命令也能做到同样的事（[文档](docs/cli.md)）。
-- **沙箱里的智能体。** 让智能体在沙箱里跳过权限确认，沙箱看不到你的密钥、凭据和其他仓库（[限制](docs/ceilings.md)）。
+- **不开浏览器也能处理 Pull Request。** 在“拉取请求”里查看检查结果、直接在 diff 里审查并合并 GitHub 的 Pull Request 和 GitLab 的 Merge Request，也可以请该分支的智能体来写一个。
+- **由智能体操作的浏览器。** 它在会话旁边打开一个页面，你指出哪里不对、在上面画标记、留下备注，它会把这些作为一条 prompt 读回去。
+- **会话之间互派任务。** 一个智能体把任务交给另一个会话，再拿回答案；子智能体在侧栏里有一张卡片。在 shell 里用 `lich` 命令也能做到同样的事（[文档](docs/cli.md)）。
+- **需要你时会知会你。** 智能体一开始等你，会话卡片就会变成琥珀色，并弹出注明是哪个会话的桌面通知。
+- **布局。** 把多个会话放进同一个视图，lich 会根据会话数量和窗口空间选择网格。
 - **开发服务器就在侧栏。** 保存项目需要一直开着的东西，一键启动或停止。
-- **什么都找得到。** `Ctrl`/`Cmd`+`K` 可以按名称或聊过的内容跳到会话。
-- **需要你时会知会你。** 会话在等你回复时，弹出桌面通知。
+- **套餐用量一目了然。** 上下文、提示缓存、费用和套餐剩余额度都看得到，你登录的每个账号对应一个配置档案。
+- **什么都找得到。** `Ctrl`/`Cmd`+`P` 可以按名称或聊过的内容跳到会话，也能恢复你在 lich 之外开始的对话。
+- **沙箱里的智能体。** 让智能体在沙箱里跳过权限确认，沙箱看不到你的密钥、凭据和其他仓库（[限制](docs/ceilings.md)）。
+- **做成你喜欢的样子。** 从主题目录里挑一个主题，先在整个窗口上试用再决定保留，或者用 JSON 编写（[文档](docs/themes.md)）；lich 缺哪个界面，就用[扩展](docs/extensions.md)补上。
 
 ## 安装
 
@@ -116,14 +99,14 @@ tarball、清除隔离标记，以及从旧的 Homebrew formula 升级，见 [IN
    仓库即可。
 2. **选择智能体。** 首次启动会列出在你机器上找到的智能体。设置 › 提供商里可以设置默认智能体，
    以及每个可执行文件的路径。
-3. **开启会话。** *新建会话*会在项目里打开你的智能体。每个检出目录标题栏上的 `+`，
-   可以在该检出目录里打开任意智能体或普通终端。
+3. **开启会话。** *新建会话*会在项目里以聊天打开你的智能体；如果设置 › 提供商里选了终端，
+   则在终端里打开。每个检出目录标题栏上的 `+`，可以在该检出目录里打开任意智能体或普通终端。
 4. **给它一个 worktree** *（可选）*。从任意基础分支创建，lich 会在其中打开一个新会话。
 
 ## 各智能体支持情况
 
-每个智能体都在真实终端里运行，都能恢复对话，都能在沙箱里工作，也都能访问你的其他会话。
-区别在于 lich 能从会话里*读出*什么，因为每个 CLI 记录的内容都不一样。
+每个智能体都能在终端里运行，除 Crush 外也都能以聊天运行；每个都能恢复对话，都能在沙箱里工作，
+也都能访问你的其他会话。区别在于 lich 能从会话里*读出*什么，因为每个 CLI 记录的内容都不一样。
 
 <details>
 <summary>查看各智能体支持什么</summary>
@@ -233,14 +216,17 @@ tarball、清除隔离标记，以及从旧的 Homebrew formula 升级，见 [IN
 ## 配置
 
 - **智能体。** 在设置 › 提供商里设置每个智能体的可执行文件路径，以及所有项目的默认智能体；
-  项目也可以选自己的。没有设置路径时，lich 会运行登录 shell 的 `PATH` 里找到的第一个可执行文件，
+  项目可以覆盖这个设置。没有设置路径时，lich 会运行登录 shell 的 `PATH` 里找到的第一个可执行文件，
   `PATH` 里有多个版本时 `lich doctor` 会发出警告。
+- **聊天。** 设置 › 聊天里可以设置聊天最多能有多宽，以及智能体工作时显示的文字。
+- **编辑器。** 文件对应语言的语言服务器在你的 `PATH` 里时就会自动启用，无需配置。设置 › 编辑器里
+  可以开启 Vim 模式（需要 Neovim 0.10 或更高版本）和相对行号。
 - **底栏。** 在设置 › 外观里拖动各项，选择底栏显示什么。花费默认隐藏，因为只有按 token 计费时
   这个数字才有意义。
 - **Worktree。** 项目里的 `.worktreeinclude` 文件决定哪些被 gitignore 忽略的文件会被复制到新
   worktree。
 - **会话钩子。** 在设置里安装 [lich 插件](https://github.com/lichdotdev/lich-plugin)后，
-  会话会自动给自己的卡片起标题，并在写入文件时立即刷新 git 状态。
+  会话会自动给它的卡片起标题，并在写入文件时立即刷新 git 状态。
 - **脚本调用。** [docs/stability.md](docs/stability.md) 说明了 lich 的哪些部分可以放心用脚本调用。
 
 ## 隐私与更新
@@ -248,7 +234,7 @@ tarball、清除隔离标记，以及从旧的 Homebrew formula 升级，见 [IN
 一切都在你的机器上运行：不需要账号，不需要登录，没有遥测。lich 只会为下面这几件事联网：
 
 - **更新**：启动时和之后每小时向 GitHub Releases 检查一次新版本，启动时还会读取 lich 插件的发布列表。
-- **套餐用量**：使用智能体已有的登录，查询各提供商自己的用量接口（Anthropic、OpenAI、Cursor、
+- **套餐用量**：使用智能体已有的登录，查询各提供商的用量接口（Anthropic、OpenAI、Cursor、
   OpenCode Go），最多每五分钟一次。Antigravity 的套餐信息直接从 `agy` 读取。
 - **价格**：GitHub 上 LiteLLM 的公开价格表，只在内置价格表里没有某个模型时下载一次。
 
