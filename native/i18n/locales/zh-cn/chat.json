@@ -573,5 +573,21 @@
     "title": "Codex 正在忽略 lich 的钩子，所以它的子代理以原生方式运行",
     "steps": "内容变化过的钩子，在你重新信任之前 Codex 会跳过它。请在本会话的 /hooks 中信任 lich-plugin 的 PreToolUse 钩子。",
     "review": "打开 /hooks"
+  },
+  "limit": {
+    "usedHours": "你已用掉 {hours} 小时限额的 {percent}。",
+    "usedWeekly": "你已用掉每周限额的 {percent}。",
+    "usedMonthly": "你已用掉每月限额的 {percent}。",
+    "usedNamed": "你已用掉 {name} 限额的 {percent}。",
+    "usedPlan": "你已用掉套餐限额的 {percent}。",
+    "reachedHours": "你已达到 {hours} 小时限额。",
+    "reachedWeekly": "你已达到每周限额。",
+    "reachedMonthly": "你已达到每月限额。",
+    "reachedNamed": "你已达到 {name} 限额。",
+    "reachedPlan": "你已达到套餐限额。",
+    "resetsAt": "将于 {time} 重置。",
+    "resetsIn": "将在 {time} 后重置。",
+    "useReset": "使用重置",
+    "dismiss": "关闭"
   }
 }

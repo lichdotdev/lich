@@ -9,11 +9,11 @@
     <a href="https://github.com/sponsors/omartelo"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/omartelo?color=ea4aaa&logo=githubsponsors&label=sponsors" /></a>
   </p>
   <p>
-    <strong>O ADE multiagente: todos os seus agentes trabalhando ao mesmo tempo, cada um na própria branch.</strong><br/>
-    Claude Code, Codex, opencode ou o agente que você já usa, cada um na própria worktree, todos na mesma janela.
+    <strong>O ambiente de desenvolvimento agêntico.</strong><br/>
+    Claude Code, Codex, opencode e mais cinco agentes de código em paralelo, uma git worktree por sessão, num chat ou num terminal, com um editor, o diff e o pull request numa única janela.
   </p>
   <h3><a href="#instalação">Baixar o lich</a> · <a href="https://lichdotdev.github.io/lich/index.pt-BR.html">lichdotdev.github.io/lich</a></h3>
-  <img src="docs/media/session.png" alt="Quatro sessões do Claude Code lado a lado num layout, cada uma na sua git worktree. A barra lateral lista cada worktree pela branch, com a sessão logo abaixo; o rodapé mostra a branch, o modelo, o contexto usado e o uso do plano" width="1000" />
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/chat-light.gif" /><img src="docs/media/window/chat-dark.gif" alt="Uma sessão de chat trabalhando: a tarefa digitada num chat novo, as chamadas de ferramenta do agente recolhidas numa linha, as edições listadas com a contagem de linhas e o painel Revisão se enchendo com o diff" width="1000" /></picture>
   <!-- sponsor-logos: company logos go here, between the screenshot and Features -->
 </div>
 
@@ -23,74 +23,57 @@
 <tr>
 <td width="50%" valign="middle">
 
-### Agentes lado a lado
+### Converse com o agente
 
-Coloque as sessões num split e o lich arruma os painéis sozinho. Veja de relance quem está trabalhando, quem está esperando por você e quanto contexto ainda resta.
+Cada sessão é um chat: as chamadas de ferramenta se recolhem numa linha, cada edição é uma linha que você abre no diff, e uma permissão ou uma pergunta espera um clique ou uma tecla. Digite `/` para os comandos do agente, `@` para um arquivo, `!` para uma linha de shell. Prefere a TUI da CLI? A chave **GUI | TUI** leva a mesma conversa para o terminal e de volta.
 
 </td>
-<td width="50%"><img src="docs/media/wall-mixed.png" alt="Sessões do Claude Code e do Codex no mesmo split, cada uma na sua branch" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/waiting-light.webp" /><img src="docs/media/window/waiting-dark.webp" alt="Um chat cujo agente espera permissão para rodar um comando, com Permitir e Negar, e o arquivo que ele acabou de gravar aberto no painel Revisão" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Uma worktree por tarefa, sem configurar nada
+### Um editor que conhece o seu código
 
-Crie uma sessão a partir de qualquer branch e o lich copia seus arquivos `.env` e reserva uma porta livre para o servidor de desenvolvimento. O que você ainda não commitou pode ir junto.
+Abra qualquer arquivo no palco inteiro. Erros, autocompletar, documentação e ir para a definição vêm do language server no seu `PATH`, a linha sob o cursor diz quem a mudou por último, e o modo Vim roda o Neovim com a sua config.
 
 </td>
-<td width="50%"><img src="docs/media/worktrees.png" alt="Sessões na barra lateral, cada uma com a sua branch e o selo de diff" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/editor-light.gif" /><img src="docs/media/window/editor-dark.gif" alt="O editor com o gopls sublinhando um erro de digitação e o diagnóstico num tooltip" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Revise o diff e comente as linhas
+### Uma worktree por tarefa, com o diff ao lado
 
-Leia o que o agente mudou ao lado da sessão dele, comente as linhas que precisam de ajuste e mande todas as notas de volta num único prompt.
+Crie uma sessão a partir de qualquer branch e o lich copia seus arquivos `.env` e reserva uma porta livre para o servidor de desenvolvimento. Leia o que o agente mudou ao lado do chat, comente as linhas que precisam de ajuste e mande todas as notas de volta num único prompt.
 
 </td>
-<td width="50%"><img src="docs/media/review-comments.png" alt="Um diff com dois comentários de linha esperando para ir para a sessão" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/review-light.webp" /><img src="docs/media/window/review-dark.webp" alt="Um chat com os arquivos editados e um diff na linha, e o painel Revisão mostrando todas as mudanças da worktree" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Aponte na página, fale com o agente
+### Instale e entre pela tela de boas-vindas
 
-O agente pilota um navegador ao lado da sessão, e você usa a mesma página. Aponte o que está errado, deixe uma nota em cima e mande todas as notas de volta num prompt só.
-
-</td>
-<td width="50%"><img src="docs/media/page-notes.png" alt="O navegador da sessão ao lado do terminal, com duas notas numeradas presas a elementos da página" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Pull requests sem abrir o navegador
-
-Peça ao agente da branch para abrir o pull request, revise linha a linha e faça o merge, tudo na mesma janela.
+Na primeira execução, o lich instala os agentes que você escolher com o instalador de cada fornecedor e faz login em cada um. O lich não tem conta nem chave de API.
 
 </td>
-<td width="50%"><img src="docs/media/pull-request-review.png" alt="Um pull request aberto no lich com a árvore de arquivos, o diff e um comentário de review pendente" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Do seu jeito
-
-Importe um tema em JSON ou instale um direto de um repositório git.
-
-[Docs →](docs/themes.md)
-
-</td>
-<td width="50%"><img src="docs/media/themes.png" alt="As configurações de Aparência com o seletor de tema, as fontes e o layout do rodapé" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/welcome-light.webp" /><img src="docs/media/window/welcome-dark.webp" alt="A tela de boas-vindas: cada agente como um livro, com Instalar ou Entrar" width="100%" /></picture></td>
 </tr>
 </table>
 
 E mais:
 
-- **Sessões que delegam.** Um agente passa uma tarefa para outra sessão e recebe a resposta de volta. O mesmo funciona do seu shell com o comando `lich` ([docs](docs/cli.md)).
-- **Agentes em sandbox.** Deixe um agente pular os pedidos de permissão dentro de uma sandbox que não enxerga suas chaves, suas credenciais nem seus outros repositórios ([limites](docs/ceilings.md)).
+- **Pull requests sem abrir o navegador.** Acompanhe, revise linha a linha e faça o merge de pull requests do GitHub e merge requests do GitLab em Pulls, e peça ao agente da branch para escrever um.
+- **Um navegador que o agente pilota.** Ele abre uma página ao lado da sessão, e você aponta o que está errado, desenha em cima e deixa notas que ele lê de volta num prompt só.
+- **Sessões que delegam.** Um agente passa uma tarefa para outra sessão e recebe a resposta de volta; um subagente ganha um card na barra lateral. O mesmo funciona do seu shell com o comando `lich` ([docs](docs/cli.md)).
+- **Saiba quando precisam de você.** O card da sessão fica âmbar no momento em que o agente passa a esperar por você, com uma notificação no desktop dizendo qual é.
+- **Layouts.** Coloque várias sessões numa só visão e o lich escolhe a grade pelo número delas e pelo espaço que a janela tem.
 - **Seus servidores de desenvolvimento na barra lateral.** Salve o que o projeto mantém rodando e ligue ou desligue com um clique.
-- **Ache qualquer coisa.** `Ctrl`/`Cmd`+`K` pula para uma sessão pelo nome ou por algo que foi dito nela.
-- **Saiba quando precisam de você.** Notificação no desktop quando uma sessão está esperando por você.
+- **Seu plano à vista.** Contexto, cache de prompt, custo e quanto resta do seu plano, com um perfil para cada conta em que você entra.
+- **Ache qualquer coisa.** `Ctrl`/`Cmd`+`P` pula para uma sessão pelo nome ou por algo que foi dito nela, e retoma conversas que você começou fora do lich.
+- **Agentes em sandbox.** Deixe um agente pular os pedidos de permissão dentro de uma sandbox que não enxerga suas chaves, suas credenciais nem seus outros repositórios ([limites](docs/ceilings.md)).
+- **Do seu jeito.** Experimente um tema do catálogo na janela inteira antes de ficar com ele, ou escreva um em JSON ([docs](docs/themes.md)); adicione a tela que falta no lich com uma [extensão](docs/extensions.md).
 
 ## Instalação
 
@@ -119,16 +102,16 @@ estão no [INSTALL.md](INSTALL.md).
 2. **Escolha o seu agente.** Na primeira execução, o lich lista os agentes que
    encontrou na máquina. Em Configurações › Provedores você define o padrão e o
    caminho de cada binário.
-3. **Inicie uma sessão.** *Nova sessão* abre o seu agente no projeto. O `+` no
-   cabeçalho de um checkout abre qualquer agente, ou um terminal comum,
-   naquele checkout.
+3. **Inicie uma sessão.** *Nova sessão* abre o seu agente no projeto como chat,
+   ou no terminal se Configurações › Provedores pedir. O `+` no cabeçalho de um
+   checkout abre qualquer agente, ou um terminal comum, naquele checkout.
 4. **Dê uma worktree para ela** *(opcional)*. Crie uma a partir de qualquer
    branch base e o lich abre uma sessão nova nela.
 
 ## Suporte por provedor
 
-Todo agente roda num terminal de verdade, retoma a conversa, funciona na
-sandbox e fala com as suas outras sessões. O que muda de um para outro é o que
+Todo agente roda num terminal, e todos menos o Crush também como chat; cada um
+retoma a conversa, funciona na sandbox e fala com as suas outras sessões. O que muda de um para outro é o que
 o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 
 <details>
@@ -146,6 +129,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Custo no rodapé | sim | sim | não | sim | sim | sim | não | créditos |
 | Uma conversa com fork feito dentro do próprio terminal do agente cobra uma vez só o histórico que copia | sim, a não ser quando o custo é o que o próprio Claude Code mediu | não | sem leitura de custo | sim | sim, menos um turno gravado sem id de resposta | não faz fork | sem leitura de custo | sem leitura de custo |
 | Quanto ainda resta do seu plano | sim | sim | sim | só OpenCode Go | não | não | sim | não |
+| Num chat, um aviso na caixa de mensagem diz quanto do limite do seu plano já foi usado quando passa de 80%, com um link para o uso do plano | sim | sim | sim | só OpenCode Go | não | não | não verificado | não |
 | O que você gastou além do plano e o teto disso, no tooltip de uso | sim | não | não | não | não | não | não | não |
 | Usar um reset de limite que o seu plano dá, pelo painel do perfil na barra lateral | sim | não | não | não | não | não | não | não |
 | Os resets sob demanda que a sua conta tem, no tooltip de uso | não | sim | não | não | não | não | não | não |
@@ -239,16 +223,21 @@ foi medido em cada uma.
 ## Configuração
 
 - **Provedores.** Em Configurações › Provedores você define o binário de cada
-  agente e o padrão de todos os projetos; um projeto pode escolher o dele. Sem
+  agente e o padrão de todos os projetos; um projeto pode sobrescrevê-lo. Sem
   caminho definido, o lich roda o primeiro binário do `PATH` do seu shell de
   login, e o `lich doctor` avisa quando há mais de uma versão.
+- **Chat.** Em Configurações › Chat você define até que largura um chat cresce e
+  as palavras que ele mostra enquanto o agente trabalha.
+- **Editor.** Um arquivo cujo language server está no seu `PATH` já o usa, sem
+  nada para configurar. Configurações › Editor liga o modo Vim (Neovim 0.10 ou
+  mais novo) e os números de linha relativos.
 - **Rodapé.** Em Configurações › Aparência, arraste os itens para escolher o que
   ele mostra. O custo começa oculto, porque só faz sentido se você paga por
   token.
 - **Worktrees.** Um arquivo `.worktreeinclude` no projeto escolhe quais arquivos
   ignorados pelo git vão para cada worktree nova.
 - **Hooks de sessão.** Instale o [plugin do lich](https://github.com/lichdotdev/lich-plugin)
-  pelas Configurações e a sessão dá nome ao próprio card e atualiza o git assim
+  pelas Configurações e a sessão dá nome ao card e atualiza o git assim
   que grava um arquivo.
 - **Scripts.** O [docs/stability.md](docs/stability.md) diz quais partes do lich
   são seguras para usar em scripts.

@@ -69,6 +69,10 @@ type inputPaint struct{ fill, border, ring color.NRGBA }
 // the border (background-clip is border-box), so the border lands on it.
 func inputFill(th *Theme) color.NRGBA { return th.Over(Alpha(th.Palette.Input, inputFillAlpha)) }
 
+// InputFill is the opaque fill an input or a textarea paints on th's surface,
+// for what is drawn inside one and tints its own ground from it.
+func (th *Theme) InputFill() color.NRGBA { return inputFill(th) }
+
 // inputPaintFor resolves the box colors of a state. An invalid field keeps its
 // destructive border while focused: aria-invalid sits after focus-visible in
 // the class list, which is how shadcn means it to win. The ring is a

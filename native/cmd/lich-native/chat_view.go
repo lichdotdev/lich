@@ -75,7 +75,9 @@ type chatView struct {
 	editor           widget.Editor
 	send, stop       ui.Clickable
 	sendTip, stopTip ui.Tooltip
-	picker           modelPicker
+	// limit is the usage limit notice in the composer's head.
+	limit  chatLimit
+	picker modelPicker
 	// rows brings the conversation's rows in, and seen is the row each key
 	// last was, for one that is playing its exit.
 	rows ui.Presence
@@ -731,6 +733,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, tinted.InputFill()) }),
 				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)

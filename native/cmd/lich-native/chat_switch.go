@@ -130,6 +130,10 @@ func (u *window) enterChat(id string) {
 // session close if windows with thousands of sessions show up.
 type chatScreens struct {
 	panes map[string]*chatPane
+	// quotaWatch holds the plan quota of each session whose composer is
+	// drawn watched, and quotaDrawn the ones drawn this frame (followQuota).
+	quotaWatch map[string]func()
+	quotaDrawn map[string]bool
 	// views is the view each session was last drawn in.
 	views map[string]chatShown
 	// typed is what a reference injected from the Code tab, the editor or a
