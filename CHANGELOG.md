@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.94.0] - 2026-11-28
+## [0.94.0] - 2026-11-29
 
 > [!NOTE]
 > **If your agents open subagent cards, a card now starts without your MCP servers, plugins and memory.** Turn back on what a card needs in Settings › Subagents.

@@ -1,4 +1,4 @@
-## [0.94.0] - 2026-11-28
+## [0.94.0] - 2026-11-29
 
 > [!NOTE]
 > **Se os seus agentes abrem cards de subagente, um card agora começa sem os seus servidores MCP, plugins e memória.** Religue o que um card precisa em Configurações › Subagentes.
