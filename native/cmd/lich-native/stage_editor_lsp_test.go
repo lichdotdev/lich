@@ -120,6 +120,11 @@ func TestASaveTellsTheLanguageServer(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "gopls"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// Windows runs no #! script; its LookPath finds gopls.bat by PATHEXT.
+	bat := "@\"" + python + "\" \"" + filepath.Join(bin, "server.py") + "\" \"" + logPath + "\"\r\n"
+	if err := os.WriteFile(filepath.Join(bin, "gopls.bat"), []byte(bat), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	srv, d := diskBackend(t)
 	f := loadedEditor(t, srv, d, "package main\n")
