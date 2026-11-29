@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>lich, o ambiente de desenvolvimento agêntico</title>
+<title>lich: o ADE multiagente</title>
 <meta name="description" content="Uma janela de desktop para Claude Code, Codex, opencode e mais cinco agentes de código: uma git worktree por sessão, um chat ou um terminal, um editor, o diff e o pull request num só lugar." />
 <link rel="icon" href="media/appicon.svg" />
 <meta property="og:title" content="lich" />
@@ -19,25 +19,16 @@
 <link rel="alternate" hreflang="ko" href="https://lichdotdev.github.io/lich/index.ko.html" />
 <link rel="alternate" hreflang="ru" href="https://lichdotdev.github.io/lich/index.ru.html" />
 <link rel="alternate" hreflang="x-default" href="https://lichdotdev.github.io/lich/" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
 <link rel="stylesheet" href="style.css" />
 <script src="theme.js"></script>
 </head>
 <body>
 
 <header class="top">
-  <div class="wrap">
-    <a class="brand" href="#"><svg fill="currentColor" viewBox="0 0 1024 1024" aria-hidden="true"> <path fill-rule="evenodd" d="M681.0,315.8L680.5,316.5L689.0,332.8L701.8,361.5L713.8,394.2L722.0,426.2L726.5,453.8L729.0,484.2L729.0,502.2L728.0,518.5L725.8,538.2L723.0,554.2L715.5,584.2L708.0,605.2L696.0,631.5L680.0,658.2L664.2,679.0L655.2,689.2L641.8,702.8L620.2,721.2L600.0,736.0L561.0,761.0L542.2,776.0L534.0,784.5L524.2,797.5L516.0,813.2L512.0,825.8L511.0,825.2L509.5,818.8L505.8,809.5L499.5,798.0L491.8,787.5L483.0,778.0L463.8,762.0L422.5,735.5L399.8,718.8L381.5,702.8L368.5,689.8L357.2,677.0L341.8,656.2L326.8,630.8L317.8,611.5L310.0,591.0L304.8,573.8L300.0,553.5L295.8,522.8L294.5,489.0L297.0,453.5L300.0,433.8L303.8,416.2L312.8,385.0L326.8,349.5L343.5,316.2L322.8,333.5L305.0,351.0L289.0,369.8L276.2,387.0L261.2,411.8L252.2,429.5L242.2,453.8L235.0,476.5L229.2,502.8L225.2,537.2L225.0,568.0L226.2,586.2L228.2,601.5L234.8,632.2L244.0,660.2L255.2,685.2L268.2,708.0L283.2,729.0L296.2,744.0L311.8,759.0L328.8,772.8L357.8,791.8L415.2,823.0L437.2,835.8L454.8,847.8L468.0,858.5L483.0,873.2L494.8,888.2L504.0,903.2L511.5,919.8L520.8,900.8L528.8,887.8L535.0,879.5L549.5,863.8L563.2,851.8L578.8,840.5L594.0,831.0L650.2,800.8L670.0,789.5L685.2,779.8L704.2,765.8L724.0,747.8L734.5,736.2L745.8,722.2L760.2,700.5L768.5,685.5L776.0,669.2L781.5,655.2L789.0,631.5L793.8,610.2L797.2,587.5L798.8,565.2L798.5,541.5L796.5,517.5L792.8,494.5L788.0,474.2L780.8,451.0L771.8,428.8L759.5,404.5L749.8,388.5L738.5,372.5L724.5,355.5L708.8,339.2L695.2,327.0ZM518.5,102.8L496.8,117.0L479.8,131.0L470.0,140.8L459.0,153.8L447.2,171.8L441.0,183.5L434.0,199.8L426.8,223.8L423.0,247.0L423.0,269.8L425.8,288.2L431.2,307.8L437.0,322.0L446.2,339.2L454.5,352.0L469.8,372.0L532.0,444.0L546.0,463.8L556.0,481.5L560.2,491.2L564.0,502.5L566.8,515.0L567.8,524.8L567.0,545.0L564.0,558.8L560.2,569.5L550.2,588.0L543.0,597.5L535.0,605.8L529.0,611.0L518.0,618.5L502.8,625.0L489.8,626.8L466.5,611.8L452.5,600.2L444.8,592.5L437.2,583.2L433.0,575.5L429.2,563.2L428.5,552.5L430.0,542.5L433.0,533.8L438.0,525.8L446.2,517.8L454.5,513.0L462.8,510.5L475.0,510.0L484.5,512.0L493.2,516.0L502.0,522.5L510.5,532.5L511.2,532.5L507.8,515.8L501.2,499.5L494.8,487.5L483.5,472.5L472.8,462.2L459.0,453.0L448.2,448.0L434.0,444.0L418.8,442.8L408.2,443.5L399.5,445.2L383.5,451.8L369.0,462.0L357.2,475.2L349.0,489.8L342.0,510.8L339.5,530.0L340.0,548.2L341.8,560.8L344.2,572.0L350.0,590.5L358.0,609.0L365.2,622.2L372.8,634.0L384.0,649.0L393.8,660.2L403.2,669.8L427.8,690.8L439.8,699.5L460.5,712.8L511.5,742.0L559.2,716.5L588.2,698.5L612.0,679.8L622.2,670.0L634.8,656.2L642.8,646.0L651.5,632.8L659.8,617.2L666.5,602.0L672.8,583.2L676.5,567.2L679.2,550.0L680.2,534.5L679.2,506.8L676.5,487.8L672.8,469.8L665.5,445.2L660.0,430.8L653.5,415.8L643.8,396.5L623.5,363.8L603.2,336.5L582.8,312.5L545.8,273.2L525.8,249.5L511.5,228.0L504.0,212.0L500.2,200.0L497.8,187.8L496.8,176.0L497.8,160.0L499.5,150.2L504.0,134.2L510.5,118.5L518.8,103.8Z"/> </svg>lich</a>
-    <span class="nav-sp"></span>
-    <nav aria-label="Seções">
-      <a href="#features">Recursos</a>
-      <a href="#agents">Agentes</a>
-      <a href="#install">Baixar</a>
-      <a href="extensions.pt-BR.html">Extensões</a>
-      <a href="changelog.pt-BR.html">Changelog</a>
-    </nav>
+<nav aria-label="Seções"><div class="wrap">
+  <a class="logo" href="#"><svg class="px"><use href="media/px/flame.svg#s"/></svg>lich</a>
+  <div class="r">
+    <a href="#window">janela</a><a href="#agents">agentes</a><a class="wide" href="#features">recursos</a><a class="wide" href="#extensions">extensões</a><a class="wide" href="#compare">comparar</a><a href="#install">baixar</a><a class="wide" href="changelog.pt-BR.html">changelog</a>
     <details class="lang theme">
       <summary aria-label="Tema" title="Tema"><svg class="t-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg><svg class="t-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="t-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></summary>
       <div><button type="button" value="system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Sistema</button><button type="button" value="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>Claro</button><button type="button" value="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Escuro</button></div>
@@ -54,144 +45,142 @@
         <a href="index.ru.html" lang="ru">Русский</a>
       </div>
     </details>
-    <a class="nav-gh" href="https://github.com/lichdotdev/lich" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span id="nav-stars" hidden></span></a>
+    <a class="star" href="https://github.com/lichdotdev/lich" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span id="nav-stars" hidden></span></a>
   </div>
+</div></nav>
 </header>
 
-<main>
-  <section class="hero wrap">
-    <h1>Ambiente de Desenvolvimento Agêntico</h1>
-    <p class="lede">O lich é uma janela de desktop para agentes de código. Rode <b>Claude Code</b>, <b>Codex</b>, <b>opencode</b> e mais cinco em paralelo, uma git worktree por sessão. Converse com eles num chat ou no terminal, corrija o que escreveram num editor com o seu language server e revise e faça o merge do pull request na mesma janela.</p>
-    <div class="cta">
-      <a class="btn primary" id="download" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Baixar</span></a>
-      <a class="btn ghost" href="https://github.com/lichdotdev/lich"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span>Código no GitHub</span></a>
+<main class="wrap">
+  <div class="hero" id="hero">
+    <div>
+      <p class="ver"><b>●</b> <span id="version" hidden></span>gratuito e open source · AGPL-3.0</p>
+      <h1>O ADE multiagente: seus agentes todos de <em>uma vez</em>, cada um na própria branch.</h1>
+      <p>Um Ambiente de Desenvolvimento Agêntico: rode <b>Claude Code, Codex, opencode</b> ou o agente que você já usa em paralelo, cada um na própria git worktree. Converse com ele num chat ou no terminal dele, corrija o código num editor com o seu language server e revise e faça o merge do pull request na mesma janela.</p>
+      <div class="cta"><a class="b dark" id="download" href="#install">baixar</a><a class="b" href="https://github.com/lichdotdev/lich">github.com/lichdotdev/lich</a></div>
+      <ul class="facts"><li>sem conta, sem chave de API, sem telemetria</li><li>seus agentes mantêm o próprio login e plano</li><li>linux, macOS e windows</li></ul>
     </div>
-    <p class="also"><a id="version" href="changelog.pt-BR.html" hidden></a>Grátis e open source · Linux, macOS e Windows · <span id="also"><a href="#install">todas as formas de instalar</a></span></p>
+    <canvas class="flame" id="flame" role="img" aria-label="a chama do lich, em pixel art"></canvas>
+  </div>
+
+  <div class="fig" id="window">
+    <div class="fig-head"><span class="label">a janela <i>·</i> <span class="ok">gravada</span></span></div>
+    <div class="seg" role="tablist" id="seg">
+      <button role="tab" aria-selected="true" data-shot="chat" data-cap="Uma tarefa digitada num chat novo: o agente lê, edita e testa, cada edição se abre no diff dela, e a doca revisa a mudança inteira.">Chat</button>
+      <button role="tab" aria-selected="false" data-shot="editor" data-cap="Um erro de digitação no editor: o language server o sublinha, o cabeçalho conta e o ponteiro mostra o motivo.">Editor</button>
+      <button role="tab" aria-selected="false" data-shot="waiting" data-ms="6000" data-cap="Um agente que pede permissão espera no chat, o card dele avisa, e uma tecla permite ou nega.">Precisa de você</button>
+      <button role="tab" aria-selected="false" data-shot="newsession" data-cap="Um chat novo começa na própria branch, com o modelo, o esforço e o modo embaixo da caixa de mensagem.">Nova sessão</button>
+      <button role="tab" aria-selected="false" data-shot="welcome" data-cap="Na primeira vez, o lich instala os agentes que você escolher e faz login com a conta de cada um.">Boas-vindas</button>
+    </div>
+    <div class="stage" id="stage"></div>
+    <p class="cap" id="cap"></p>
+  </div>
+
+  <section id="agents">
+    <p class="label">agentes <i>·</i> <span class="ok">8 com suporte</span></p>
+    <h2>Traga os agentes que você já paga.</h2>
+    <p class="lede">O lich os encontra no seu <code>PATH</code>, ou instala pela tela de Boas-vindas, e abre cada um num chat ou no próprio terminal. Seu login, seu plano e sua configuração continuam com eles; o lich não tem conta nem chave de API próprias.</p>
+    <div class="shelf lamp" id="shelf"></div>
+    <p class="label" style="margin-top:28px">o que o lich lê <i>·</i> 6 sinais</p>
+    <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <div class="note"><span><i class="gem y"></i>funciona</span><span><i class="gem p"></i>em alguns sistemas ou planos</span><span><i class="gem n"></i>ainda não</span><span>qualquer outra CLI roda numa sessão de terminal</span><a href="https://github.com/lichdotdev/lich/blob/main/README.pt-BR.md#suporte-por-provedor">todos os detalhes na tabela de provedores →</a></div>
   </section>
 
-  <figure class="demo" aria-label="Telas da janela do lich">
-    <div class="gtabs" role="tablist">
-      <button type="button" role="tab" id="tab-chat-review" aria-controls="shot-chat-review" aria-selected="true">Chat</button>
-      <button type="button" role="tab" id="tab-editor-lsp" aria-controls="shot-editor-lsp" aria-selected="false">Editor</button>
-      <button type="button" role="tab" id="tab-waiting" aria-controls="shot-waiting" aria-selected="false">Precisa de você</button>
-      <button type="button" role="tab" id="tab-empty-chat" aria-controls="shot-empty-chat" aria-selected="false">Nova sessão</button>
-      <button type="button" role="tab" id="tab-welcome" aria-controls="shot-welcome" aria-selected="false">Agentes</button>
+  <section id="features">
+    <p class="label">em volta do agente <i>·</i> 15 <i>·</i> <span class="ok">2 novos</span></p>
+    <h2>A janela acompanha tudo para você não precisar.</h2>
+    <p class="lede">O que cada sessão está fazendo, qual precisa de você, quanto custa e o que mudou.</p>
+    <div class="grid lamp">
+      <article><h3><svg class="px"><use href="media/px/icon-send.svg#s"/></svg>Chat ou terminal<span class="new">novo</span></h3><p>O chat recolhe as chamadas de ferramentas, abre cada edição no diff dela e aceita comandos com <code>/</code>, arquivos com <code>@</code> e linhas de shell com <code>!</code>. GUI | TUI leva a mesma conversa para o terminal do próprio agente.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-code.svg#s"/></svg>Um editor com o seu language server<span class="new">novo</span></h3><p>Erros, autocompletar, documentação e ir para a definição vindos do servidor no seu <code>PATH</code>, blame na linha do cursor e teclas do Vim rodadas pelo seu próprio Neovim.</p></article>
+      <article><h3><span class="sq"></span>Uma worktree por tarefa</h3><p>Cada sessão ganha branch e checkout próprios, então os agentes rodam em paralelo sem mexer nos arquivos uns dos outros. Digite <code>#123</code> e a branch leva o nome da issue.</p></article>
+      <article><h3><span class="sq"></span>Revisão no lugar</h3><p>Leia o diff, comente as linhas e devolva os comentários à sessão num prompt só. Reverta uma linha pela margem.</p></article>
+      <article><h3><span class="sq"></span>Pull requests</h3><p>Acompanhe, revise e faça o merge de pull requests do GitHub e merge requests do GitLab em Pulls, com os checks, as threads e os arquivos que você marcou como vistos.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-browser.svg#s"/></svg>Um navegador que o agente pilota</h3><p>Uma página junto da sessão que o agente abre e percorre clicando. Desenhe nela e deixe notas para o agente ler.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-wait.svg#s"/></svg>Saiba qual precisa de você</h3><p>O card da sessão fica âmbar assim que o agente passa a esperar você, e uma notificação no desktop diz qual é.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-session.svg#s"/></svg>Sessões que trabalham juntas</h3><p>Os agentes passam tarefas uns aos outros, fazem fork de si mesmos e reportam de volta pelas ferramentas do lich. Um subagente ganha um card próprio e se fecha quando termina.</p></article>
+      <article><h3><span class="sq"></span>Layouts que se organizam sozinhos</h3><p>Coloque sessões num layout e o lich escolhe a grade pela quantidade delas e pelo espaço da janela. Dê um nome e guarde quantos quiser.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-service.svg#s"/></svg>Serviços que continuam rodando</h3><p>Salve uma vez por projeto um servidor de dev, um container ou um túnel. O lich o inicia junto com o projeto, mantém rodando e mostra o console.</p></article>
+      <article><h3><span class="sq"></span>Seu plano à vista</h3><p>A janela de contexto, o cache de prompt, quanto a sessão gastou e quanto resta da janela do seu plano, lidos do que cada agente registra.</p></article>
+      <article><h3><span class="sq"></span>Várias contas, um card</h3><p>Guarde o login pessoal e o do trabalho como perfis. Uma sessão movida para outra conta continua no mesmo card.</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-open.svg#s"/></svg>Fork de uma conversa</h3><p>Leve a conversa de uma sessão para uma worktree nova e teste a outra ideia sem perder a primeira.</p></article>
+      <article><h3><span class="sq"></span>Vá para qualquer sessão</h3><p><kbd>Ctrl</kbd>+<kbd>P</kbd> encontra uma sessão pelo nome ou por algo dito nela, e retoma conversas que você começou fora do lich.</p></article>
+      <article><h3><span class="sq"></span>Rode uma sessão confinada</h3><p>Uma sandbox do sistema operacional com uma home nova, o resto da máquina só para leitura e escrita apenas no checkout dela: bubblewrap no Linux, <code>sandbox-exec</code> no macOS. Não é uma barreira contra código hostil.</p></article>
     </div>
-    <div class="frame">
-      <div class="shot" role="tabpanel" id="shot-chat-review" aria-labelledby="tab-chat-review">
-        <img class="sl" src="media/window/chat-light.gif" width="2880" height="1800" alt="Uma sessão em chat: as chamadas de ferramentas se dobram numa linha, uma edição se abre no diff dela, e a doca ao lado revisa a mudança inteira." /><img class="sd" src="media/window/chat-dark.gif" width="2880" height="1800" alt="Uma sessão em chat: as chamadas de ferramentas se dobram numa linha, uma edição se abre no diff dela, e a doca ao lado revisa a mudança inteira." />
-        <p class="cap">Uma sessão em chat: as chamadas de ferramentas se dobram numa linha, uma edição se abre no diff dela, e a doca ao lado revisa a mudança inteira.</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-editor-lsp" aria-labelledby="tab-editor-lsp" hidden>
-        <img class="sl" src="media/window/editor-light.gif" width="2880" height="1800" alt="Qualquer arquivo abre no palco, com erros, autocompletar e documentação do language server no seu PATH, aqui o gopls." loading="lazy" /><img class="sd" src="media/window/editor-dark.gif" width="2880" height="1800" alt="Qualquer arquivo abre no palco, com erros, autocompletar e documentação do language server no seu PATH, aqui o gopls." loading="lazy" />
-        <p class="cap">Qualquer arquivo abre no palco, com erros, autocompletar e documentação do language server no seu PATH, aqui o gopls.</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-waiting" aria-labelledby="tab-waiting" hidden>
-        <img class="sl" src="media/window/waiting-light.webp" width="2880" height="1800" alt="Um agente que pede permissão espera no chat, e o card dele na barra lateral avisa. Uma tecla permite ou nega." loading="lazy" /><img class="sd" src="media/window/waiting-dark.webp" width="2880" height="1800" alt="Um agente que pede permissão espera no chat, e o card dele na barra lateral avisa. Uma tecla permite ou nega." loading="lazy" />
-        <p class="cap">Um agente que pede permissão espera no chat, e o card dele na barra lateral avisa. Uma tecla permite ou nega.</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-empty-chat" aria-labelledby="tab-empty-chat" hidden>
-        <img class="sl" src="media/window/empty-chat-light.webp" width="2880" height="1800" alt="Um chat novo começa numa branch nova, com o modelo, o esforço e o modo embaixo da caixa de mensagem." loading="lazy" /><img class="sd" src="media/window/empty-chat-dark.webp" width="2880" height="1800" alt="Um chat novo começa numa branch nova, com o modelo, o esforço e o modo embaixo da caixa de mensagem." loading="lazy" />
-        <p class="cap">Um chat novo começa numa branch nova, com o modelo, o esforço e o modo embaixo da caixa de mensagem.</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-welcome" aria-labelledby="tab-welcome" hidden>
-        <img class="sl" src="media/window/welcome-light.webp" width="2880" height="1800" alt="Na primeira vez, o lich instala os agentes que você escolher e faz login em cada um." loading="lazy" /><img class="sd" src="media/window/welcome-dark.webp" width="2880" height="1800" alt="Na primeira vez, o lich instala os agentes que você escolher e faz login em cada um." loading="lazy" />
-        <p class="cap">Na primeira vez, o lich instala os agentes que você escolher e faz login em cada um.</p>
-      </div>
-    </div>
-    <figcaption>Capturas da janela de verdade, no tema em que a página está.</figcaption>
-  </figure>
-
-  <section class="wrap" id="features">
-    <h2>Recursos</h2>
-    <ul class="grid">
-      <li><h3>Chat ou terminal</h3><p>Converse com um agente num chat, com as chamadas de ferramenta recolhidas e as edições em linhas que você abre, ou troque a mesma sessão para o terminal.</p></li>
-      <li><h3>Uma branch por tarefa</h3><p>Cada sessão trabalha numa worktree do git separada, então agentes em paralelo nunca mexem nos arquivos uns dos outros.</p></li>
-      <li><h3>Um editor que conhece o seu código</h3><p>Erros, autocompletar, documentação e ir para a definição vindos do language server no seu <code>PATH</code>, e teclas do Vim rodadas pelo Neovim com a sua config.</p></li>
-      <li><h3>Revisão no lugar</h3><p>Leia o diff, comente as linhas e mande os comentários de volta ao agente num prompt só.</p></li>
-      <li><h3>Pull requests</h3><p>Acompanhe, revise e faça o merge de pull requests do GitHub e merge requests do GitLab em Pulls.</p></li>
-      <li><h3>Um navegador para o agente</h3><p>Uma página ao lado da sessão que o agente pilota e onde você desenha e deixa notas para ele ler.</p></li>
-      <li><h3>Sessões que trabalham juntas</h3><p>Os agentes passam tarefas uns para os outros, fazem fork de si mesmos e reportam de volta pelas ferramentas do lich. Um subagente ganha um card na barra lateral.</p></li>
-      <li><h3>Saiba qual precisa de você</h3><p>O anel da sessão fica âmbar quando o agente está esperando você, e uma notificação no desktop diz qual é.</p></li>
-      <li><h3>Layouts</h3><p>Coloque várias sessões numa só visão; a grade acompanha quantas são e o espaço que a janela tem.</p></li>
-      <li><h3>Serviços</h3><p>Salve uma vez um servidor de dev, um container ou um túnel; o lich sobe junto com o projeto e mantém rodando.</p></li>
-      <li><h3>Seu plano à vista</h3><p>Contexto, cache de prompt, custo e quanto resta do seu plano, com perfis para cada conta em que você entra.</p></li>
-      <li><h3>Ache qualquer sessão</h3><p><kbd>Ctrl</kbd>+<kbd>P</kbd> encontra uma sessão pelo nome ou por algo que foi dito nela, e retoma conversas que você começou fora do lich.</p></li>
-      <li><h3>Uma sandbox por sessão</h3><p>Opcional: uma home nova, o resto da máquina só para leitura e escrita só no checkout dela.</p></li>
-      <li><h3>Temas</h3><p>Experimente um tema do catálogo na janela inteira antes de ficar com ele, ou <a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">escreva um em JSON</a>.</p></li>
-      <li><h3>Extensões</h3><p>Adicione a tela que falta no lich, pelo <a href="extensions.pt-BR.html">catálogo</a> ou com o <a href="https://github.com/lichdotdev/lich/blob/main/docs/extensions.md">SDK em Go</a>.</p></li>
-      <li><h3>…e mais</h3><p>Todas as versões estão no <a href="changelog.pt-BR.html">changelog</a>.</p></li>
-    </ul>
   </section>
 
-  <section class="wrap" id="agents">
-    <h2>Agentes</h2>
-    <p>O lich roda as CLIs dos agentes do jeito que elas são distribuídas. Ele as acha no seu <code>PATH</code> ou instala pela tela de boas-vindas, e logins, planos e configuração ficam com cada CLI: o lich não tem conta nem chave de API.</p>
-    <ul class="agents">
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><b>Claude Code</b><code>claude</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"/></svg><b>Codex</b><code>codex</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"/></svg><b>Antigravity</b><code>agy</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"/></svg><b>opencode</b><code>opencode</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h16.5v11H12v5.5H6.5V23H1V1zm5.5 5.5V12H12V6.5H6.5zM17.5 12H23v11h-5.5V12z"/></svg><b>oh-my-pi</b><code>omp</code></li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg><b>Crush</b><code>crush</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"/></svg><b>Cursor CLI</b><code>cursor-agent</code></li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg><b>Kiro CLI</b><code>kiro-cli</code></li>
-    </ul>
-    <p>Qualquer outra CLI roda numa sessão de terminal, com as mesmas worktrees, a mesma revisão e os mesmos pull requests. O que cada agente suporta está na <a href="https://github.com/lichdotdev/lich/blob/main/README.pt-BR.md#suporte-por-provedor">tabela de provedores</a>.</p>
+  <section>
+    <p class="label">contado no repositório</p>
+    <div class="spec">
+      <div><b>8</b><span>agentes, cada um num chat ou no terminal dele</span></div>
+      <div><b>7</b><span>idiomas de interface</span></div>
+      <div><b>3</b><span>sistemas: Linux, macOS, Windows</span></div>
+      <div><b>0</b><span>contas, chaves de API ou telemetria</span></div>
+    </div>
   </section>
 
-  <section class="wrap" id="install">
-    <h2>Baixar</h2>
-    <p>Instale, abra um projeto e escolha um agente. O lich precisa do <code>git</code> no seu <code>PATH</code>, e do <code>gh</code> ou do <code>glab</code> para pull requests.</p>
-    <div class="inst">
-      <input type="radio" name="os" id="os-linux" checked aria-label="Linux" />
-      <input type="radio" name="os" id="os-macos" aria-label="macOS" />
-      <input type="radio" name="os" id="os-windows" aria-label="Windows" />
-      <div class="tabs" role="presentation"><label for="os-linux">Linux</label><label for="os-macos">macOS</label><label for="os-windows">Windows</label></div>
-      <div class="osp" id="install-linux">
-        <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><button class="copy" type="button" aria-label="Copiar"></button></div>
-        <p>Baixa o <code>.deb</code>, o <code>.rpm</code> ou o <code>.pkg.tar.zst</code> certo para a sua distro e confere com o <code>checksums.txt</code>. No Arch: <code>yay -S lich-bin</code>. Requer x86_64, glibc 2.34+ e <code>zenity</code>.</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="amd64\.deb$">Debian, Ubuntu<small>.deb</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.rpm$">Fedora, openSUSE<small>.rpm</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.pkg\.tar\.zst$">Arch<small>.pkg.tar.zst</small></a></div>
-      </div>
-      <div class="osp" id="install-macos">
-        <div class="cmd"><pre>brew install --cask lichdotdev/tap/lich</pre><button class="copy" type="button" aria-label="Copiar"></button></div>
-        <p>Via Homebrew; o <code>brew upgrade</code> traz as próximas versões.</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-arm64\.zip$">Apple Silicon<small>.zip</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-amd64\.zip$">Intel<small>.zip</small></a></div>
-      </div>
-      <div class="osp" id="install-windows">
-        <div class="cmd"><pre>scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><button class="copy" type="button" aria-label="Copiar"></button></div>
-        <p>Via Scoop, ou pelo instalador, que se atualiza sozinho.</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64-setup\.exe$">Instalador<small>.exe</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64\.zip$">Portátil<small>.zip</small></a></div>
+  <section id="extensions">
+    <p class="label">extensões <i>·</i> <span class="ok">go sdk</span></p>
+    <h2>Crie o que falta no lich para você.</h2>
+    <p class="lede">Uma extensão é a sua própria ferramenta dentro da janela do lich. Ela desenha com os mesmos componentes de que o lich é feito e controla o lich pelas ferramentas que os seus agentes usam.</p>
+    <div class="two">
+      <ul>
+        <li><b>Comande suas sessões.</b> Abra uma numa worktree, entregue uma tarefa e colete a resposta.</li>
+        <li><b>Acompanhe.</b> Saiba na hora quando uma sessão começa a trabalhar, termina ou espera você.</li>
+        <li><b>Opere seus serviços.</b> Inicie, pare e reinicie, e leia o que eles imprimem.</li>
+        <li><b>Leia o checkout.</b> A branch, as mudanças e o pull request dele.</li>
+        <li><b>Chegue até você.</b> Uma notificação no desktop, um arquivo na doca ou uma página no navegador de uma sessão.</li>
+        <li><b>Tenha telas próprias.</b> Um botão na barra superior, atalhos próprios e dados que sobrevivem a uma atualização.</li>
+      </ul>
+      <div>
+        <p style="margin:0;color:var(--muted)"><a href="https://github.com/lichdotdev/lich-notes">LichNotes</a> é o exemplo publicado: as notas em Markdown de uma pasta, filtradas enquanto você digita e editadas junto de uma prévia ao vivo. O <a href="extensions.pt-BR.html">catálogo</a> lista as demais; <a href="https://github.com/lichdotdev/lich/blob/main/docs/extensions.md">escreva a sua</a> com o Go SDK.</p>
+        <div class="dlg"><h4>Instalar LichNotes 0.1.1?</h4><span class="m">De github.com/lichdotdev/lich-notes</span><p>Ela vai rodar no seu computador como você, com acesso aos seus arquivos e contas. Instale só se você confia em quem a fez.</p><div class="act"><span>Cancelar</span><span class="p">Instalar</span></div></div>
       </div>
     </div>
-    <p>Os passos para conferir o checksum e todas as outras formas de instalar estão no <a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">INSTALL.md</a>.</p>
   </section>
 
-  <section class="wrap about" id="about">
-    <h2>Sobre</h2>
-    <p>O lich é software livre sob a <a href="https://github.com/lichdotdev/lich/blob/main/LICENSE">AGPL-3.0</a>. Não envia telemetria e não tem conta para criar. É feito primeiro no Linux e roda também no macOS e no Windows.</p>
-    <p>Se o lich economiza o seu tempo, considere <a href="https://github.com/sponsors/omartelo">patrocinar o desenvolvimento</a>.</p>
-    <ul>
-      <li>Reporte um bug ou peça um recurso no <a href="https://github.com/lichdotdev/lich/issues">issue tracker</a>.</li>
-      <li>O que o lich deixa de fora de propósito, e por quê, está em <a href="https://github.com/lichdotdev/lich/blob/main/docs/ceilings.md">Limites conhecidos</a>.</li>
-      <li>Controle o lich por scripts com a <a href="https://github.com/lichdotdev/lich/blob/main/docs/cli.md">linha de comando</a>.</li>
-      <li>Achou uma falha de segurança? Leia antes a <a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">política de segurança</a>.</li>
-    </ul>
+  <section id="compare">
+    <p class="label">como o lich se compara <i>·</i> ides e wrappers</p>
+    <h2>Feito em torno dos agentes que você já usa.</h2>
+    <p class="lede">Editores foram feitos para uma pessoa digitando, e wrappers de agentes param num terminal. O lich é a janela em volta dos agentes: worktrees, revisão, pull requests e sessões que trabalham juntas.</p>
+    <div class="scroll"><table>
+      <tr><th>capacidade</th><th>lich</th><th>IDEs e wrappers</th></tr>
+      <tr><td>As CLIs dos agentes como são distribuídas, num chat ou num terminal de verdade</td><td class="us">sim</td><td class="them">muitas vezes um agente próprio</td></tr>
+      <tr><td>Agentes em paralelo, cada um na própria git worktree</td><td class="us">sim</td><td class="them">às vezes</td></tr>
+      <tr><td>Linux, Windows e macOS</td><td class="us">sim</td><td class="them">muitas vezes macOS primeiro</td></tr>
+      <tr><td>Gratuito e open source, AGPL-3.0</td><td class="us">sim</td><td class="them">raramente</td></tr>
+      <tr><td>Seu login e seu plano: sem conta, sem chave de API, sem telemetria</td><td class="us">sim</td><td class="them">a conta deles</td></tr>
+      <tr><td>Janela nativa desenhada na GPU, terminal incluso</td><td class="us">sim</td><td class="them">quase sempre Electron</td></tr>
+      <tr><td>Um editor com o seu language server</td><td class="us">sim</td><td class="them">nas IDEs</td></tr>
+      <tr><td>Comentários no diff devolvidos à sessão num prompt só</td><td class="us">sim</td><td class="them">limitado</td></tr>
+      <tr><td>Um navegador junto da sessão, pilotado pelo agente</td><td class="us">sim</td><td class="them">limitado</td></tr>
+      <tr><td>Pull requests revisados e com merge feito no app</td><td class="us">sim</td><td class="them">no navegador</td></tr>
+      <tr><td>Sessões passam trabalho umas às outras via MCP</td><td class="us">sim</td><td class="them">—</td></tr>
+      <tr><td>Uma sandbox do sistema operacional por sessão</td><td class="us">sim</td><td class="them">raramente</td></tr>
+    </table></div>
+  </section>
+
+  <section id="install">
+    <p class="label">instalação <i>·</i> linux <i>·</i> macos <i>·</i> windows</p>
+    <h2>Instale com uma linha.</h2>
+    <p class="lede">Depois abra um projeto e escolha um agente. É preciso ter o <code>git</code> no seu <code>PATH</code>; <code>gh</code> ou <code>glab</code>, só para pull requests.</p>
+    <div class="tabs" role="tablist"><button aria-selected="true" data-os="linux">linux</button><button aria-selected="false" data-os="macos">macOS</button><button aria-selected="false" data-os="windows">windows</button></div>
+    <div class="os" data-os="linux"><div class="cmd"><pre><span class="c">$</span> curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><button class="copy" type="button" aria-label="Copiar"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Escolhe o <code>.deb</code>, o <code>.rpm</code> ou o <code>.pkg.tar.zst</code> da sua distro e confere com o <code>checksums.txt</code>. No Arch: <code>yay -S lich-bin</code>. Requer x86_64, glibc 2.34+ e <code>zenity</code>.</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="amd64\.deb$">debian, ubuntu · .deb</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.rpm$">fedora, opensuse · .rpm</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.pkg\.tar\.zst$">arch · .pkg.tar.zst</a></div></div>
+    <div class="os" data-os="macos" hidden><div class="cmd"><pre><span class="c">$</span> brew install --cask lichdotdev/tap/lich</pre><button class="copy" type="button" aria-label="Copiar"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Via Homebrew; o <code>brew upgrade</code> traz as próximas versões.</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-arm64\.zip$">apple silicon · .zip</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-amd64\.zip$">intel · .zip</a></div></div>
+    <div class="os" data-os="windows" hidden><div class="cmd"><pre><span class="c">$</span> scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><button class="copy" type="button" aria-label="Copiar"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Via Scoop, ou pelo instalador, que se atualiza sozinho.</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64-setup\.exe$">instalador · .exe</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64\.zip$">portátil · .zip</a></div></div>
   </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <div class="ft-row">
-      <nav aria-label="Projeto"><a href="changelog.pt-BR.html">Changelog</a><a href="extensions.pt-BR.html">Extensões</a><a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">Guia de instalação</a><a href="https://github.com/lichdotdev/lich-plugin">Plugin</a><a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">Segurança</a></nav>
-      <nav aria-label="Em outros lugares"><a href="https://github.com/lichdotdev/lich">GitHub</a><a href="https://github.com/lichdotdev/lich/issues">Reportar um problema</a><a href="https://github.com/sponsors/omartelo">Patrocinar</a></nav>
-    </div>
-    <nav class="ft-langs" aria-label="Idiomas"><a href="index.html" lang="en">English</a> <a href="index.pt-BR.html" lang="pt-BR" aria-current="page">Português (Brasil)</a> <a href="index.es.html" lang="es">Español</a> <a href="index.zh-CN.html" lang="zh-CN">简体中文</a> <a href="index.ja.html" lang="ja">日本語</a> <a href="index.ko.html" lang="ko">한국어</a> <a href="index.ru.html" lang="ru">Русский</a></nav>
-    <p class="ft-legal">AGPL-3.0-only · feito por <a href="https://github.com/lichdotdev">lichdotdev</a></p>
+<footer><div class="wrap">
+  <div class="cols">
+    <div><a class="brand" href="#"><svg class="px"><use href="media/px/flame.svg#s"/></svg>lich</a><p>Rode seus agentes de código ao mesmo tempo, cada um na própria branch. Gratuito e open source para Linux, Windows e macOS.</p></div>
+    <div><h4>produto</h4><a href="#install">baixar</a><a href="changelog.pt-BR.html">changelog</a><a href="extensions.pt-BR.html">extensões</a><a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">guia de instalação</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/ceilings.md">limites conhecidos</a></div>
+    <div><h4>docs</h4><a href="https://github.com/lichdotdev/lich/blob/main/README.pt-BR.md#suporte-por-provedor">suporte por provedor</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/cli.md">cli</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">temas</a><a href="https://github.com/lichdotdev/lich-plugin">plugin</a></div>
+    <div><h4>projeto</h4><a href="https://github.com/lichdotdev/lich">github</a><a href="https://github.com/lichdotdev/lich/issues">issues</a><a href="https://github.com/sponsors/omartelo">patrocinar</a><a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">segurança</a></div>
   </div>
-</footer>
+  <div class="bottom"><span>AGPL-3.0-only · feito por <a href="https://github.com/lichdotdev">lichdotdev</a></span><span class="sp"></span><nav class="ft-langs" aria-label="Idiomas"><a href="index.html" lang="en">English</a> <a href="index.pt-BR.html" lang="pt-BR" aria-current="page">Português (Brasil)</a> <a href="index.es.html" lang="es">Español</a> <a href="index.zh-CN.html" lang="zh-CN">简体中文</a> <a href="index.ja.html" lang="ja">日本語</a> <a href="index.ko.html" lang="ko">한국어</a> <a href="index.ru.html" lang="ru">Русский</a></nav></div>
+</div></footer>
 
-<script id="strings" type="application/json">{"downloadFor": "Baixar para {os}", "alsoFor": "Também para", "otherWays": "outras formas de instalar"}</script>
+<script id="strings" type="application/json">{"downloadFor": "baixar para {os}", "caps": [["contexto", "quão cheia está a janela de contexto"], ["custo", "quanto a sessão gastou"], ["plano", "quanto resta da janela do seu plano"], ["fork", "uma conversa levada por fork a uma worktree nova"], ["perfis", "várias contas, um card para cada"], ["aviso", "uma notificação quando ele espera você"]], "states": {"y": "funciona", "p": "em alguns sistemas ou planos", "n": "ainda não"}, "of": "de {n}"}</script>
 <script src="landing.js"></script>
 <script src="site.js"></script>
 </body>

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>lich｜エージェント型開発環境（ADE）</title>
-<meta name="description" content="Claude Code、Codex、opencode ほか5種類のコーディングエージェントのためのデスクトップウィンドウ。セッションごとに git ワークツリーを 1 つ、チャットかターミナル、エディタ、差分、プルリクエストがひとつの場所にあります。" />
+<title>lich｜マルチエージェント ADE</title>
+<meta name="description" content="Claude Code、Codex、opencode ほか5種類のコーディングエージェントのためのデスクトップウィンドウ。セッションごとに git ワークツリーが1つ。チャットかターミナル、エディター、差分、プルリクエストがひとつの場所に揃います。" />
 <link rel="icon" href="media/appicon.svg" />
 <meta property="og:title" content="lich" />
-<meta property="og:description" content="エージェント型開発環境：コーディングエージェントを並行して、セッションごとに git ワークツリーを 1 つ。" />
+<meta property="og:description" content="エージェント型開発環境：コーディングエージェントを並行して、セッションごとに git ワークツリーを1つ。" />
 <meta property="og:image" content="https://lichdotdev.github.io/lich/media/og.png" />
 <meta property="og:url" content="https://lichdotdev.github.io/lich/index.ja.html" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -19,25 +19,16 @@
 <link rel="alternate" hreflang="ko" href="https://lichdotdev.github.io/lich/index.ko.html" />
 <link rel="alternate" hreflang="ru" href="https://lichdotdev.github.io/lich/index.ru.html" />
 <link rel="alternate" hreflang="x-default" href="https://lichdotdev.github.io/lich/" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
 <link rel="stylesheet" href="style.css" />
 <script src="theme.js"></script>
 </head>
 <body>
 
 <header class="top">
-  <div class="wrap">
-    <a class="brand" href="#"><svg fill="currentColor" viewBox="0 0 1024 1024" aria-hidden="true"> <path fill-rule="evenodd" d="M681.0,315.8L680.5,316.5L689.0,332.8L701.8,361.5L713.8,394.2L722.0,426.2L726.5,453.8L729.0,484.2L729.0,502.2L728.0,518.5L725.8,538.2L723.0,554.2L715.5,584.2L708.0,605.2L696.0,631.5L680.0,658.2L664.2,679.0L655.2,689.2L641.8,702.8L620.2,721.2L600.0,736.0L561.0,761.0L542.2,776.0L534.0,784.5L524.2,797.5L516.0,813.2L512.0,825.8L511.0,825.2L509.5,818.8L505.8,809.5L499.5,798.0L491.8,787.5L483.0,778.0L463.8,762.0L422.5,735.5L399.8,718.8L381.5,702.8L368.5,689.8L357.2,677.0L341.8,656.2L326.8,630.8L317.8,611.5L310.0,591.0L304.8,573.8L300.0,553.5L295.8,522.8L294.5,489.0L297.0,453.5L300.0,433.8L303.8,416.2L312.8,385.0L326.8,349.5L343.5,316.2L322.8,333.5L305.0,351.0L289.0,369.8L276.2,387.0L261.2,411.8L252.2,429.5L242.2,453.8L235.0,476.5L229.2,502.8L225.2,537.2L225.0,568.0L226.2,586.2L228.2,601.5L234.8,632.2L244.0,660.2L255.2,685.2L268.2,708.0L283.2,729.0L296.2,744.0L311.8,759.0L328.8,772.8L357.8,791.8L415.2,823.0L437.2,835.8L454.8,847.8L468.0,858.5L483.0,873.2L494.8,888.2L504.0,903.2L511.5,919.8L520.8,900.8L528.8,887.8L535.0,879.5L549.5,863.8L563.2,851.8L578.8,840.5L594.0,831.0L650.2,800.8L670.0,789.5L685.2,779.8L704.2,765.8L724.0,747.8L734.5,736.2L745.8,722.2L760.2,700.5L768.5,685.5L776.0,669.2L781.5,655.2L789.0,631.5L793.8,610.2L797.2,587.5L798.8,565.2L798.5,541.5L796.5,517.5L792.8,494.5L788.0,474.2L780.8,451.0L771.8,428.8L759.5,404.5L749.8,388.5L738.5,372.5L724.5,355.5L708.8,339.2L695.2,327.0ZM518.5,102.8L496.8,117.0L479.8,131.0L470.0,140.8L459.0,153.8L447.2,171.8L441.0,183.5L434.0,199.8L426.8,223.8L423.0,247.0L423.0,269.8L425.8,288.2L431.2,307.8L437.0,322.0L446.2,339.2L454.5,352.0L469.8,372.0L532.0,444.0L546.0,463.8L556.0,481.5L560.2,491.2L564.0,502.5L566.8,515.0L567.8,524.8L567.0,545.0L564.0,558.8L560.2,569.5L550.2,588.0L543.0,597.5L535.0,605.8L529.0,611.0L518.0,618.5L502.8,625.0L489.8,626.8L466.5,611.8L452.5,600.2L444.8,592.5L437.2,583.2L433.0,575.5L429.2,563.2L428.5,552.5L430.0,542.5L433.0,533.8L438.0,525.8L446.2,517.8L454.5,513.0L462.8,510.5L475.0,510.0L484.5,512.0L493.2,516.0L502.0,522.5L510.5,532.5L511.2,532.5L507.8,515.8L501.2,499.5L494.8,487.5L483.5,472.5L472.8,462.2L459.0,453.0L448.2,448.0L434.0,444.0L418.8,442.8L408.2,443.5L399.5,445.2L383.5,451.8L369.0,462.0L357.2,475.2L349.0,489.8L342.0,510.8L339.5,530.0L340.0,548.2L341.8,560.8L344.2,572.0L350.0,590.5L358.0,609.0L365.2,622.2L372.8,634.0L384.0,649.0L393.8,660.2L403.2,669.8L427.8,690.8L439.8,699.5L460.5,712.8L511.5,742.0L559.2,716.5L588.2,698.5L612.0,679.8L622.2,670.0L634.8,656.2L642.8,646.0L651.5,632.8L659.8,617.2L666.5,602.0L672.8,583.2L676.5,567.2L679.2,550.0L680.2,534.5L679.2,506.8L676.5,487.8L672.8,469.8L665.5,445.2L660.0,430.8L653.5,415.8L643.8,396.5L623.5,363.8L603.2,336.5L582.8,312.5L545.8,273.2L525.8,249.5L511.5,228.0L504.0,212.0L500.2,200.0L497.8,187.8L496.8,176.0L497.8,160.0L499.5,150.2L504.0,134.2L510.5,118.5L518.8,103.8Z"/> </svg>lich</a>
-    <span class="nav-sp"></span>
-    <nav aria-label="ページのセクション">
-      <a href="#features">機能</a>
-      <a href="#agents">エージェント</a>
-      <a href="#install">ダウンロード</a>
-      <a href="extensions.ja.html">拡張機能</a>
-      <a href="changelog.ja.html">変更履歴</a>
-    </nav>
+<nav aria-label="ページのセクション"><div class="wrap">
+  <a class="logo" href="#"><svg class="px"><use href="media/px/flame.svg#s"/></svg>lich</a>
+  <div class="r">
+    <a href="#window">ウィンドウ</a><a href="#agents">エージェント</a><a class="wide" href="#features">機能</a><a class="wide" href="#extensions">拡張機能</a><a class="wide" href="#compare">比較</a><a href="#install">ダウンロード</a><a class="wide" href="changelog.ja.html">変更履歴</a>
     <details class="lang theme">
       <summary aria-label="テーマ" title="テーマ"><svg class="t-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg><svg class="t-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="t-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></summary>
       <div><button type="button" value="system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>システム</button><button type="button" value="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>ライト</button><button type="button" value="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>ダーク</button></div>
@@ -54,144 +45,142 @@
         <a href="index.ru.html" lang="ru">Русский</a>
       </div>
     </details>
-    <a class="nav-gh" href="https://github.com/lichdotdev/lich" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span id="nav-stars" hidden></span></a>
+    <a class="star" href="https://github.com/lichdotdev/lich" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span id="nav-stars" hidden></span></a>
   </div>
+</div></nav>
 </header>
 
-<main>
-  <section class="hero wrap">
-    <h1>エージェント型開発環境</h1>
-    <p class="lede">lich は、コーディングエージェントのためのデスクトップウィンドウです。<b>Claude Code</b>、<b>Codex</b>、<b>opencode</b> ほか5種類を並行して、セッションごとに git ワークツリーを 1 つ使って動かせます。チャットでもターミナルでも対話でき、書かれたコードは言語サーバーの効いたエディタで直せます。プルリクエストのレビューとマージも、同じウィンドウで行えます。</p>
-    <div class="cta">
-      <a class="btn primary" id="download" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>ダウンロード</span></a>
-      <a class="btn ghost" href="https://github.com/lichdotdev/lich"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg><span>GitHub でソースを見る</span></a>
+<main class="wrap">
+  <div class="hero" id="hero">
+    <div>
+      <p class="ver"><b>●</b> <span id="version" hidden></span>無料・オープンソース · AGPL-3.0</p>
+      <h1>マルチエージェント ADE：すべてのエージェントを<em>同時に</em>、それぞれ専用のブランチで。</h1>
+      <p>エージェント型開発環境（Agentic Development Environment）です。<b>Claude Code、Codex、opencode</b> など、使い慣れたエージェントを、それぞれ専用の git ワークツリーで並行して動かせます。チャットでもエージェント自身のターミナルでも対話でき、書かれたコードは言語サーバーの効いたエディターで直し、プルリクエストのレビューとマージまで同じウィンドウで完結します。</p>
+      <div class="cta"><a class="b dark" id="download" href="#install">ダウンロード</a><a class="b" href="https://github.com/lichdotdev/lich">github.com/lichdotdev/lich</a></div>
+      <ul class="facts"><li>アカウント不要、API キー不要、テレメトリなし</li><li>ログインとプランは各エージェントのまま</li><li>Linux、macOS、Windows 対応</li></ul>
     </div>
-    <p class="also"><a id="version" href="changelog.ja.html" hidden></a>無料・オープンソース · Linux、macOS、Windows 対応 · <span id="also"><a href="#install">すべてのインストール方法</a></span></p>
+    <canvas class="flame" id="flame" role="img" aria-label="ピクセルアートで描かれた lich の炎"></canvas>
+  </div>
+
+  <div class="fig" id="window">
+    <div class="fig-head"><span class="label">ウィンドウ <i>·</i> <span class="ok">実機の録画</span></span></div>
+    <div class="seg" role="tablist" id="seg">
+      <button role="tab" aria-selected="true" data-shot="chat" data-cap="新しいチャットにタスクを入力すると、エージェントが読み、編集し、テストします。各編集は差分として開き、ドックで変更全体をレビューできます。">チャット</button>
+      <button role="tab" aria-selected="false" data-shot="editor" data-cap="エディターで打ち間違えると、言語サーバーが下線を引き、ヘッダーに件数が出て、ポインターを重ねると理由がわかります。">エディター</button>
+      <button role="tab" aria-selected="false" data-shot="waiting" data-ms="6000" data-cap="許可を求めるエージェントはチャットで待ち、カードにもそう表示されます。キー1つで許可か拒否ができます。">あなたの番</button>
+      <button role="tab" aria-selected="false" data-shot="newsession" data-cap="新しいチャットは専用のブランチで始まります。モデル、エフォート、モードはメッセージ欄の下にあります。">新しいセッション</button>
+      <button role="tab" aria-selected="false" data-shot="welcome" data-cap="初回起動時、lich は選んだエージェントをインストールし、各エージェント自身のログインでサインインさせます。">ようこそ</button>
+    </div>
+    <div class="stage" id="stage"></div>
+    <p class="cap" id="cap"></p>
+  </div>
+
+  <section id="agents">
+    <p class="label">エージェント <i>·</i> <span class="ok">8種類に対応</span></p>
+    <h2>契約中のエージェントを、そのまま。</h2>
+    <p class="lede">lich はエージェントを <code>PATH</code> から見つけるか、ようこそ画面からインストールし、チャットかエージェント自身のターミナルで開きます。ログイン、プラン、設定は各エージェント側に残ります。lich には独自のアカウントも API キーもありません。</p>
+    <div class="shelf lamp" id="shelf"></div>
+    <p class="label" style="margin-top:28px">lich が読み取る情報 <i>·</i> 6項目</p>
+    <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <div class="note"><span><i class="gem y"></i>対応</span><span><i class="gem p"></i>一部の OS やプランのみ</span><span><i class="gem n"></i>未対応</span><span>その他の CLI はターミナルセッションで動作</span><a href="https://github.com/lichdotdev/lich/blob/main/README.ja.md#プロバイダー対応状況">詳しくはプロバイダー対応状況の表へ →</a></div>
   </section>
 
-  <figure class="demo" aria-label="lich のウィンドウ">
-    <div class="gtabs" role="tablist">
-      <button type="button" role="tab" id="tab-chat-review" aria-controls="shot-chat-review" aria-selected="true">チャット</button>
-      <button type="button" role="tab" id="tab-editor-lsp" aria-controls="shot-editor-lsp" aria-selected="false">エディター</button>
-      <button type="button" role="tab" id="tab-waiting" aria-controls="shot-waiting" aria-selected="false">あなたの番</button>
-      <button type="button" role="tab" id="tab-empty-chat" aria-controls="shot-empty-chat" aria-selected="false">新しいセッション</button>
-      <button type="button" role="tab" id="tab-welcome" aria-controls="shot-welcome" aria-selected="false">エージェント</button>
+  <section id="features">
+    <p class="label">エージェントの周辺 <i>·</i> 15 <i>·</i> <span class="ok">新機能2件</span></p>
+    <h2>状況の把握は、ウィンドウに任せる。</h2>
+    <p class="lede">各セッションが何をしているか、どれがあなたを待っているか、いくらかかったか、何を変えたか。</p>
+    <div class="grid lamp">
+      <article><h3><svg class="px"><use href="media/px/icon-send.svg#s"/></svg>チャットでもターミナルでも<span class="new">新機能</span></h3><p>チャットではツール呼び出しが折りたたまれ、各編集は差分として開きます。<code>/</code> コマンド、<code>@</code> ファイル、<code>!</code> シェル行も使えます。GUI | TUI で、同じ会話をエージェント自身のターミナルに移せます。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-code.svg#s"/></svg>言語サーバーが効くエディター<span class="new">新機能</span></h3><p><code>PATH</code> 上の言語サーバーによるエラー、補完、ドキュメント、定義へのジャンプに加え、カーソル行の blame も表示します。Vim キーはあなたの Neovim が処理します。</p></article>
+      <article><h3><span class="sq"></span>タスクごとにワークツリー</h3><p>セッションごとに専用のブランチとチェックアウトがあるので、エージェントは互いのファイルに触れずに並行して動けます。<code>#123</code> と入力すると、その Issue にちなんだブランチ名が付きます。</p></article>
+      <article><h3><span class="sq"></span>その場でレビュー</h3><p>差分を読んで行にコメントし、まとめて1つのプロンプトとしてセッションに送り返せます。ガターから行単位で元に戻すこともできます。</p></article>
+      <article><h3><span class="sq"></span>プルリクエスト</h3><p>GitHub のプルリクエストと GitLab のマージリクエストを Pulls で確認、レビュー、マージできます。チェック、スレッド、閲覧済みにしたファイルもここで扱えます。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-browser.svg#s"/></svg>エージェントが操作するブラウザー</h3><p>エージェントがセッションの隣にページを開き、クリックして操作します。ページに描き込んだりメモを残したりすると、エージェントが読み取ります。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-wait.svg#s"/></svg>入力待ちがすぐわかる</h3><p>エージェントがあなたを待ち始めると、そのセッションのカードがアンバーに変わり、デスクトップ通知がどのセッションかを知らせます。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-session.svg#s"/></svg>連携するセッション</h3><p>エージェントは lich のツールを通じて互いにタスクを渡し、自分自身をフォークし、結果を報告します。サブエージェントには専用のカードが付き、作業が終わると閉じます。</p></article>
+      <article><h3><span class="sq"></span>自動で整うレイアウト</h3><p>セッションをレイアウトに入れると、その数とウィンドウの広さに合わせて lich がグリッドを決めます。名前を付けて、いくつでも保存できます。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-service.svg#s"/></svg>動き続けるサービス</h3><p>開発サーバー、コンテナ、トンネルをプロジェクトごとに一度保存すれば、lich がプロジェクトと一緒に起動して動かし続け、コンソールを表示します。</p></article>
+      <article><h3><span class="sq"></span>プランの残りが見える</h3><p>コンテキストウィンドウ、プロンプトキャッシュ、セッションの費用、プランの利用枠の残りを、各エージェントの記録から読み取って表示します。</p></article>
+      <article><h3><span class="sq"></span>複数アカウントを1枚のカードで</h3><p>個人用と仕事用のログインをプロファイルとして保持できます。セッションを別のアカウントに移しても、同じカードで続きます。</p></article>
+      <article><h3><svg class="px"><use href="media/px/icon-open.svg#s"/></svg>会話をフォーク</h3><p>セッションの会話を新しいワークツリーに分岐させ、元の案を残したまま別の案を試せます。</p></article>
+      <article><h3><span class="sq"></span>どのセッションにもすぐ移動</h3><p><kbd>Ctrl</kbd>+<kbd>P</kbd> で、名前や会話の内容からセッションを探せます。lich の外で始めた会話も再開できます。</p></article>
+      <article><h3><span class="sq"></span>セッションを隔離して実行</h3><p>OS のサンドボックスです。ホームディレクトリは新規に用意され、マシンのほかの部分は読み取り専用、書き込めるのはチェックアウトだけです。Linux では bubblewrap、macOS では <code>sandbox-exec</code> を使います。悪意のあるコードを防ぐ境界ではありません。</p></article>
     </div>
-    <div class="frame">
-      <div class="shot" role="tabpanel" id="shot-chat-review" aria-labelledby="tab-chat-review">
-        <img class="sl" src="media/window/chat-light.gif" width="2880" height="1800" alt="チャットのセッション。ツール呼び出しは 1 行に折りたたまれ、編集は差分として開き、隣のドックで変更全体をレビューできます。" /><img class="sd" src="media/window/chat-dark.gif" width="2880" height="1800" alt="チャットのセッション。ツール呼び出しは 1 行に折りたたまれ、編集は差分として開き、隣のドックで変更全体をレビューできます。" />
-        <p class="cap">チャットのセッション。ツール呼び出しは 1 行に折りたたまれ、編集は差分として開き、隣のドックで変更全体をレビューできます。</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-editor-lsp" aria-labelledby="tab-editor-lsp" hidden>
-        <img class="sl" src="media/window/editor-light.gif" width="2880" height="1800" alt="どのファイルもステージで開き、PATH 上の言語サーバー（ここでは gopls）からエラー、補完、ドキュメントが届きます。" loading="lazy" /><img class="sd" src="media/window/editor-dark.gif" width="2880" height="1800" alt="どのファイルもステージで開き、PATH 上の言語サーバー（ここでは gopls）からエラー、補完、ドキュメントが届きます。" loading="lazy" />
-        <p class="cap">どのファイルもステージで開き、PATH 上の言語サーバー（ここでは gopls）からエラー、補完、ドキュメントが届きます。</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-waiting" aria-labelledby="tab-waiting" hidden>
-        <img class="sl" src="media/window/waiting-light.webp" width="2880" height="1800" alt="許可を求めるエージェントはチャットで待ち、サイドバーのカードにも表示されます。キー 1 つで許可か拒否。" loading="lazy" /><img class="sd" src="media/window/waiting-dark.webp" width="2880" height="1800" alt="許可を求めるエージェントはチャットで待ち、サイドバーのカードにも表示されます。キー 1 つで許可か拒否。" loading="lazy" />
-        <p class="cap">許可を求めるエージェントはチャットで待ち、サイドバーのカードにも表示されます。キー 1 つで許可か拒否。</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-empty-chat" aria-labelledby="tab-empty-chat" hidden>
-        <img class="sl" src="media/window/empty-chat-light.webp" width="2880" height="1800" alt="新しいチャットは新しいブランチで始まり、モデル・思考レベル・モードはメッセージ欄の下にあります。" loading="lazy" /><img class="sd" src="media/window/empty-chat-dark.webp" width="2880" height="1800" alt="新しいチャットは新しいブランチで始まり、モデル・思考レベル・モードはメッセージ欄の下にあります。" loading="lazy" />
-        <p class="cap">新しいチャットは新しいブランチで始まり、モデル・思考レベル・モードはメッセージ欄の下にあります。</p>
-      </div>
-      <div class="shot" role="tabpanel" id="shot-welcome" aria-labelledby="tab-welcome" hidden>
-        <img class="sl" src="media/window/welcome-light.webp" width="2880" height="1800" alt="初回起動時に、選んだエージェントをインストールし、それぞれにサインインします。" loading="lazy" /><img class="sd" src="media/window/welcome-dark.webp" width="2880" height="1800" alt="初回起動時に、選んだエージェントをインストールし、それぞれにサインインします。" loading="lazy" />
-        <p class="cap">初回起動時に、選んだエージェントをインストールし、それぞれにサインインします。</p>
-      </div>
-    </div>
-    <figcaption>実際のウィンドウのスクリーンショット。ページのテーマに合わせて切り替わります。</figcaption>
-  </figure>
-
-  <section class="wrap" id="features">
-    <h2>機能</h2>
-    <ul class="grid">
-      <li><h3>チャットでもターミナルでも</h3><p>エージェントとチャットで対話できます。ツール呼び出しは折りたたまれ、編集は開いて見られる行として並びます。同じセッションをターミナルに切り替えることもできます。</p></li>
-      <li><h3>タスクごとにブランチ</h3><p>各セッションは別々の git ワークツリーで作業するので、並行して動くエージェントが互いのファイルに触れることはありません。</p></li>
-      <li><h3>コードを理解するエディタ</h3><p><code>PATH</code> 上の言語サーバーから、エラー、補完、ドキュメント、定義へのジャンプを提供します。Vim キーは、あなたの設定を読み込んだ Neovim が処理します。</p></li>
-      <li><h3>その場でレビュー</h3><p>差分を読み、行にコメントを付けて、そのコメントを1つのプロンプトとしてエージェントに返せます。</p></li>
-      <li><h3>プルリクエスト</h3><p>GitHub のプルリクエストと GitLab のマージリクエストを、Pulls で確認、レビュー、マージできます。</p></li>
-      <li><h3>エージェント用のブラウザ</h3><p>セッションの隣に、エージェントが操作するページを開きます。あなたはそこに描き込んだりメモを残したりでき、エージェントがそれを読みます。</p></li>
-      <li><h3>連携するセッション</h3><p>エージェントは lich のツールを通じて互いにタスクを渡し、自分自身をフォークし、結果を報告します。サブエージェントにはサイドバーのカードが付きます。</p></li>
-      <li><h3>入力待ちがすぐわかる</h3><p>エージェントがあなたを待つとセッションのリングがアンバーに変わり、どのセッションかをデスクトップ通知が知らせます。</p></li>
-      <li><h3>レイアウト</h3><p>複数のセッションを 1 つのビューに置くと、その数とウィンドウの広さに合わせてグリッドが決まります。</p></li>
-      <li><h3>サービス</h3><p>開発サーバー、コンテナ、トンネルを一度保存すれば、lich がプロジェクトと一緒に起動し、動かし続けます。</p></li>
-      <li><h3>プランの残りが見える</h3><p>コンテキスト、プロンプトキャッシュ、費用、プランの残りを表示します。サインインするアカウントごとにプロファイルを使い分けられます。</p></li>
-      <li><h3>どのセッションもすぐ見つかる</h3><p><kbd>Ctrl</kbd>+<kbd>P</kbd> で、名前や会話の内容からセッションを探せます。lich の外で始めた会話も再開できます。</p></li>
-      <li><h3>セッションごとのサンドボックス</h3><p>オプションです。新しいホームディレクトリを用意し、マシンのほかの部分は読み取り専用、書き込めるのはそのチェックアウトだけになります。</p></li>
-      <li><h3>テーマ</h3><p>カタログのテーマをウィンドウ全体で試してから決められます。<a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">JSON で書く</a>こともできます。</p></li>
-      <li><h3>拡張機能</h3><p>lich に足りない画面を、<a href="extensions.ja.html">カタログ</a>から、または <a href="https://github.com/lichdotdev/lich/blob/main/docs/extensions.md">Go SDK</a> で追加できます。</p></li>
-      <li><h3>ほかにも</h3><p>すべてのリリースは<a href="changelog.ja.html">変更履歴</a>にあります。</p></li>
-    </ul>
   </section>
 
-  <section class="wrap" id="agents">
-    <h2>エージェント</h2>
-    <p>lich はエージェントの CLI を配布されたままの形で動かします。<code>PATH</code> から見つけるか、ようこそ画面からインストールします。ログイン、プラン、設定はそれぞれの CLI に残ります。lich にはアカウントも API キーもありません。</p>
-    <ul class="agents">
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/></svg><b>Claude Code</b><code>claude</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"/></svg><b>Codex</b><code>codex</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"/></svg><b>Antigravity</b><code>agy</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"/></svg><b>opencode</b><code>opencode</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h16.5v11H12v5.5H6.5V23H1V1zm5.5 5.5V12H12V6.5H6.5zM17.5 12H23v11h-5.5V12z"/></svg><b>oh-my-pi</b><code>omp</code></li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg><b>Crush</b><code>crush</code></li>
-      <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"/></svg><b>Cursor CLI</b><code>cursor-agent</code></li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg><b>Kiro CLI</b><code>kiro-cli</code></li>
-    </ul>
-    <p>その他の CLI はターミナルセッションで動き、同じワークツリー、レビュー、プルリクエストをそのまま使えます。各エージェントの対応範囲は<a href="https://github.com/lichdotdev/lich/blob/main/README.ja.md#プロバイダー対応状況">プロバイダー対応状況の表</a>にあります。</p>
+  <section>
+    <p class="label">リポジトリから数えた数字</p>
+    <div class="spec">
+      <div><b>8</b><span>エージェント。どれもチャットかターミナルで</span></div>
+      <div><b>7</b><span>表示言語</span></div>
+      <div><b>3</b><span>OS：Linux、macOS、Windows</span></div>
+      <div><b>0</b><span>アカウント、API キー、テレメトリ</span></div>
+    </div>
   </section>
 
-  <section class="wrap" id="install">
-    <h2>ダウンロード</h2>
-    <p>インストールしたら、プロジェクトを開いてエージェントを選ぶだけです。<code>PATH</code> に <code>git</code> が必要です。プルリクエストを使うには <code>gh</code> か <code>glab</code> も必要です。</p>
-    <div class="inst">
-      <input type="radio" name="os" id="os-linux" checked aria-label="Linux" />
-      <input type="radio" name="os" id="os-macos" aria-label="macOS" />
-      <input type="radio" name="os" id="os-windows" aria-label="Windows" />
-      <div class="tabs" role="presentation"><label for="os-linux">Linux</label><label for="os-macos">macOS</label><label for="os-windows">Windows</label></div>
-      <div class="osp" id="install-linux">
-        <div class="cmd"><pre>curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><button class="copy" type="button" aria-label="コピー"></button></div>
-        <p>ディストリビューションに合った <code>.deb</code>、<code>.rpm</code>、<code>.pkg.tar.zst</code> を選び、<code>checksums.txt</code> で検証します。Arch なら <code>yay -S lich-bin</code> でも入ります。x86_64、glibc 2.34 以上と <code>zenity</code> が必要です。</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="amd64\.deb$">Debian、Ubuntu<small>.deb</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.rpm$">Fedora、openSUSE<small>.rpm</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.pkg\.tar\.zst$">Arch<small>.pkg.tar.zst</small></a></div>
-      </div>
-      <div class="osp" id="install-macos">
-        <div class="cmd"><pre>brew install --cask lichdotdev/tap/lich</pre><button class="copy" type="button" aria-label="コピー"></button></div>
-        <p>Homebrew でインストールします。新しいリリースは <code>brew upgrade</code> で更新できます。</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-arm64\.zip$">Apple Silicon<small>.zip</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-amd64\.zip$">Intel<small>.zip</small></a></div>
-      </div>
-      <div class="osp" id="install-windows">
-        <div class="cmd"><pre>scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><button class="copy" type="button" aria-label="コピー"></button></div>
-        <p>Scoop でインストールします。インストーラーも使え、こちらはその場で自動更新されます。</p>
-        <div class="dls"><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64-setup\.exe$">インストーラー<small>.exe</small></a><a href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64\.zip$">ポータブル版<small>.zip</small></a></div>
+  <section id="extensions">
+    <p class="label">拡張機能 <i>·</i> <span class="ok">go sdk</span></p>
+    <h2>lich に足りないものは、自分で作る。</h2>
+    <p class="lede">拡張機能は、lich のウィンドウ内で動くあなた専用のツールです。lich 本体と同じコンポーネントで画面を描き、エージェントが使うのと同じツールで lich を操作します。</p>
+    <div class="two">
+      <ul>
+        <li><b>セッションを動かす。</b>ワークツリーでセッションを開き、タスクを渡して回答を受け取ります。</li>
+        <li><b>状況を追う。</b>セッションが作業を始めた、終えた、あなたを待っている、その瞬間がわかります。</li>
+        <li><b>サービスを動かす。</b>起動、停止、再起動ができ、出力も読めます。</li>
+        <li><b>チェックアウトを読む。</b>ブランチ、変更内容、プルリクエストを取得します。</li>
+        <li><b>あなたに知らせる。</b>デスクトップ通知、ドックのファイル、セッションのブラウザーのページで届けます。</li>
+        <li><b>独自の画面を持つ。</b>トップバーのボタン、独自のショートカット、更新後も残るデータを持てます。</li>
+      </ul>
+      <div>
+        <p style="margin:0;color:var(--muted)"><a href="https://github.com/lichdotdev/lich-notes">LichNotes</a> は公開されているサンプルです。フォルダー内の Markdown ノートを入力しながら絞り込み、ライブプレビューを見ながら編集できます。ほかの拡張機能は<a href="extensions.ja.html">カタログ</a>にあります。Go SDK で<a href="https://github.com/lichdotdev/lich/blob/main/docs/extensions.md">自分の拡張機能を作る</a>こともできます。</p>
+        <div class="dlg"><h4>LichNotes 0.1.1 をインストールしますか？</h4><span class="m">提供元：github.com/lichdotdev/lich-notes</span><p>このコンピューター上でユーザーの権限で動作し、ファイルやアカウントにアクセスできます。作成者を信頼できる場合にのみインストールしてください。</p><div class="act"><span>キャンセル</span><span class="p">インストール</span></div></div>
       </div>
     </div>
-    <p>チェックサムの検証手順と、ほかのインストール方法はすべて <a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">INSTALL.md</a> にあります。</p>
   </section>
 
-  <section class="wrap about" id="about">
-    <h2>lich について</h2>
-    <p>lich は <a href="https://github.com/lichdotdev/lich/blob/main/LICENSE">AGPL-3.0</a> で公開されている自由ソフトウェアです。テレメトリは送信せず、登録するアカウントもありません。Linux を第一に開発しており、macOS と Windows でも動きます。</p>
-    <p>lich で時間を節約できたなら、<a href="https://github.com/sponsors/omartelo">開発のスポンサー</a>をご検討ください。</p>
-    <ul>
-      <li>バグの報告や機能のリクエストは <a href="https://github.com/lichdotdev/lich/issues">Issue トラッカー</a>へ。</li>
-      <li>lich があえて省いていることとその理由は、<a href="https://github.com/lichdotdev/lich/blob/main/docs/ceilings.md">既知の制限</a>にあります。</li>
-      <li><a href="https://github.com/lichdotdev/lich/blob/main/docs/cli.md">コマンドライン</a>を使えば、スクリプトから操作できます。</li>
-      <li>セキュリティの問題を見つけたら、まず<a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">セキュリティポリシー</a>をお読みください。</li>
-    </ul>
+  <section id="compare">
+    <p class="label">lich の比較 <i>·</i> IDE とラッパー</p>
+    <h2>使っているエージェントを中心に設計。</h2>
+    <p class="lede">エディターは一人が入力するために作られ、エージェントのラッパーはターミナル1つで止まります。lich はエージェントを包むウィンドウです。ワークツリー、レビュー、プルリクエスト、連携するセッションが揃っています。</p>
+    <div class="scroll"><table>
+      <tr><th>項目</th><th>lich</th><th>IDE・ラッパー</th></tr>
+      <tr><td>配布されたままのエージェント CLI を、チャットか本物のターミナルで</td><td class="us">はい</td><td class="them">独自エージェントが多い</td></tr>
+      <tr><td>専用の git ワークツリーで動く並行エージェント</td><td class="us">はい</td><td class="them">一部</td></tr>
+      <tr><td>Linux、Windows、macOS 対応</td><td class="us">はい</td><td class="them">macOS 優先が多い</td></tr>
+      <tr><td>無料・オープンソース（AGPL-3.0）</td><td class="us">はい</td><td class="them">まれ</td></tr>
+      <tr><td>自分のログインとプラン：アカウント、API キー、テレメトリなし</td><td class="us">はい</td><td class="them">提供元のアカウント</td></tr>
+      <tr><td>ターミナルも含め GPU 描画のネイティブウィンドウ</td><td class="us">はい</td><td class="them">多くは Electron</td></tr>
+      <tr><td>言語サーバーが効くエディター</td><td class="us">はい</td><td class="them">IDE のみ</td></tr>
+      <tr><td>差分コメントを1つのプロンプトとしてセッションに返送</td><td class="us">はい</td><td class="them">限定的</td></tr>
+      <tr><td>セッションの隣でエージェントが操作するブラウザー</td><td class="us">はい</td><td class="them">限定的</td></tr>
+      <tr><td>アプリ内でプルリクエストをレビューしてマージ</td><td class="us">はい</td><td class="them">ブラウザーで</td></tr>
+      <tr><td>MCP でセッション同士が作業を受け渡し</td><td class="us">はい</td><td class="them">—</td></tr>
+      <tr><td>セッションごとの OS サンドボックス</td><td class="us">はい</td><td class="them">まれ</td></tr>
+    </table></div>
+  </section>
+
+  <section id="install">
+    <p class="label">インストール <i>·</i> linux <i>·</i> macos <i>·</i> windows</p>
+    <h2>1行でインストール。</h2>
+    <p class="lede">あとはプロジェクトを開いてエージェントを選ぶだけです。<code>PATH</code> に <code>git</code> が必要です。<code>gh</code> か <code>glab</code> はプルリクエストを使う場合のみ必要です。</p>
+    <div class="tabs" role="tablist"><button aria-selected="true" data-os="linux">linux</button><button aria-selected="false" data-os="macos">macOS</button><button aria-selected="false" data-os="windows">windows</button></div>
+    <div class="os" data-os="linux"><div class="cmd"><pre><span class="c">$</span> curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><button class="copy" type="button" aria-label="コピー"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>ディストリビューションに合った <code>.deb</code>、<code>.rpm</code>、<code>.pkg.tar.zst</code> を選び、<code>checksums.txt</code> で検証します。Arch では <code>yay -S lich-bin</code>。x86_64、glibc 2.34 以上、<code>zenity</code> が必要です。</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="amd64\.deb$">debian、ubuntu · .deb</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.rpm$">fedora、opensuse · .rpm</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="x86_64\.pkg\.tar\.zst$">arch · .pkg.tar.zst</a></div></div>
+    <div class="os" data-os="macos" hidden><div class="cmd"><pre><span class="c">$</span> brew install --cask lichdotdev/tap/lich</pre><button class="copy" type="button" aria-label="コピー"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Homebrew でインストールします。次のリリースは <code>brew upgrade</code> で取得できます。</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-arm64\.zip$">apple silicon · .zip</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="darwin-amd64\.zip$">intel · .zip</a></div></div>
+    <div class="os" data-os="windows" hidden><div class="cmd"><pre><span class="c">$</span> scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><button class="copy" type="button" aria-label="コピー"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Scoop か、その場で自動更新されるインストーラーを使います。</p><div class="dls"><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64-setup\.exe$">インストーラー · .exe</a><a class="b" href="https://github.com/lichdotdev/lich/releases/latest" data-asset="windows-amd64\.zip$">ポータブル版 · .zip</a></div></div>
   </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <div class="ft-row">
-      <nav aria-label="プロジェクト"><a href="changelog.ja.html">変更履歴</a><a href="extensions.ja.html">拡張機能</a><a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">インストールガイド</a><a href="https://github.com/lichdotdev/lich-plugin">プラグイン</a><a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">セキュリティ</a></nav>
-      <nav aria-label="外部リンク"><a href="https://github.com/lichdotdev/lich">GitHub</a><a href="https://github.com/lichdotdev/lich/issues">問題を報告</a><a href="https://github.com/sponsors/omartelo">スポンサー</a></nav>
-    </div>
-    <nav class="ft-langs" aria-label="言語"><a href="index.html" lang="en">English</a> <a href="index.pt-BR.html" lang="pt-BR">Português (Brasil)</a> <a href="index.es.html" lang="es">Español</a> <a href="index.zh-CN.html" lang="zh-CN">简体中文</a> <a href="index.ja.html" lang="ja" aria-current="page">日本語</a> <a href="index.ko.html" lang="ko">한국어</a> <a href="index.ru.html" lang="ru">Русский</a></nav>
-    <p class="ft-legal">AGPL-3.0-only · 開発：<a href="https://github.com/lichdotdev">lichdotdev</a></p>
+<footer><div class="wrap">
+  <div class="cols">
+    <div><a class="brand" href="#"><svg class="px"><use href="media/px/flame.svg#s"/></svg>lich</a><p>コーディングエージェントを同時に、それぞれ専用のブランチで。Linux、Windows、macOS 向けの無料・オープンソースソフトウェア。</p></div>
+    <div><h4>製品</h4><a href="#install">ダウンロード</a><a href="changelog.ja.html">変更履歴</a><a href="extensions.ja.html">拡張機能</a><a href="https://github.com/lichdotdev/lich/blob/main/INSTALL.md">インストールガイド</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/ceilings.md">既知の制限</a></div>
+    <div><h4>ドキュメント</h4><a href="https://github.com/lichdotdev/lich/blob/main/README.ja.md#プロバイダー対応状況">プロバイダー対応状況</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/cli.md">cli</a><a href="https://github.com/lichdotdev/lich/blob/main/docs/themes.md">テーマ</a><a href="https://github.com/lichdotdev/lich-plugin">プラグイン</a></div>
+    <div><h4>プロジェクト</h4><a href="https://github.com/lichdotdev/lich">github</a><a href="https://github.com/lichdotdev/lich/issues">issues</a><a href="https://github.com/sponsors/omartelo">スポンサー</a><a href="https://github.com/lichdotdev/lich/blob/main/SECURITY.md">セキュリティ</a></div>
   </div>
-</footer>
+  <div class="bottom"><span>AGPL-3.0-only · 開発：<a href="https://github.com/lichdotdev">lichdotdev</a></span><span class="sp"></span><nav class="ft-langs" aria-label="言語"><a href="index.html" lang="en">English</a> <a href="index.pt-BR.html" lang="pt-BR">Português (Brasil)</a> <a href="index.es.html" lang="es">Español</a> <a href="index.zh-CN.html" lang="zh-CN">简体中文</a> <a href="index.ja.html" lang="ja" aria-current="page">日本語</a> <a href="index.ko.html" lang="ko">한국어</a> <a href="index.ru.html" lang="ru">Русский</a></nav></div>
+</div></footer>
 
-<script id="strings" type="application/json">{"downloadFor": "{os} 版をダウンロード", "alsoFor": "ほかの版：", "otherWays": "ほかのインストール方法"}</script>
+<script id="strings" type="application/json">{"downloadFor": "{os} 版をダウンロード", "caps": [["コンテキスト", "コンテキストウィンドウの使用量"], ["費用", "セッションで使った金額"], ["プラン", "プランの利用枠の残り"], ["フォーク", "会話を新しいワークツリーにフォーク"], ["プロファイル", "複数アカウント、カードは1枚ずつ"], ["通知", "入力待ちになると知らせる"]], "states": {"y": "対応", "p": "一部の OS やプランのみ", "n": "未対応"}, "of": "{n} 項目中"}</script>
 <script src="landing.js"></script>
 <script src="site.js"></script>
 </body>

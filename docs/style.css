@@ -215,6 +215,10 @@ footer .cols p { margin: 8px 0 0; }
   nav .wrap { gap: 12px; }
   nav .r { gap: 14px; }
   nav .r > a:not(.star):not([href$="#install"]) { display: none; }
+  /* The language menu names the page's language by its code, since a name like Português (Brasil) fills the bar. */
+  .lang:not(.theme) summary { font-size: 0; }
+  .lang:not(.theme) summary::before { content: attr(lang); font-size: 13px; }
+  .lang:not(.theme) summary::after { font-size: 13px; }
 }
 
 /* The changelog and extension pages: the landing's page, with its section heads and rows. */
