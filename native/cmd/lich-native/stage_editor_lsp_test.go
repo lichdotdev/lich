@@ -82,7 +82,12 @@ func TestTheEditorShowsItsLanguageServersDiagnostics(t *testing.T) {
 }
 
 func TestASaveTellsTheLanguageServer(t *testing.T) {
-	bin, dir := t.TempDir(), t.TempDir()
+	bin, err := os.MkdirTemp("", "fakelsp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { removeBuiltExe(t, bin) })
+	dir := t.TempDir()
 	logPath := filepath.Join(bin, "methods")
 	gopls := filepath.Join(bin, "gopls")
 	if runtime.GOOS == "windows" {
@@ -123,5 +128,20 @@ func closeServers(t *testing.T, h *lspHost) {
 				t.Error(err)
 			}
 		}
+	}
+}
+
+// exeReleaseWait bounds how long Windows may keep denying the removal of an
+// executable that just exited, which it does for a moment on windows-latest
+// (CI, 2026-11-29).
+const exeReleaseWait = 10 * time.Second
+
+func removeBuiltExe(t *testing.T, dir string) {
+	err := os.RemoveAll(dir)
+	for deadline := time.Now().Add(exeReleaseWait); err != nil && time.Now().Before(deadline); err = os.RemoveAll(dir) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		t.Error(err)
 	}
 }
