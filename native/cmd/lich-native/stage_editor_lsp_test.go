@@ -122,11 +122,14 @@ func TestASaveTellsTheLanguageServer(t *testing.T) {
 func closeServers(t *testing.T, h *lspHost) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, srv := range h.running {
-		if c, _, _ := srv.state(); c != nil {
-			if err := c.Close(); err != nil {
-				t.Error(err)
-			}
+	for key, srv := range h.running {
+		c, err, reason := srv.state()
+		if c == nil {
+			t.Logf("server %v not running at cleanup: %v %q", key, err, reason)
+			continue
+		}
+		if err := c.Close(); err != nil {
+			t.Error(err)
 		}
 	}
 }
