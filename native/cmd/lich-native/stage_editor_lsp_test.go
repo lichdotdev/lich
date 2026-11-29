@@ -65,6 +65,8 @@ func TestTheEditorShowsItsLanguageServersDiagnostics(t *testing.T) {
 	f := loadedEditor(t, srv, d, text)
 	f.checkout, f.rel = dir, "main.go"
 	f.env.lsp = newLspHost(func() {})
+	// Windows cannot remove the checkout while the server runs in it.
+	t.Cleanup(func() { closeServers(t, f.env.lsp) })
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		f.syncLSP()
 		layOut(t, f)
@@ -78,8 +80,8 @@ func TestTheEditorShowsItsLanguageServersDiagnostics(t *testing.T) {
 	t.Fatalf("gopls never reported the undefined call; header says %q", func() string { s, _, _ := f.lspText(); return s }())
 }
 
-// fakeServerPy answers initialize and shutdown and writes every method it
-// is sent, a line each, to the file named by its first argument.
+// fakeServerPy answers initialize and shutdown, exits on exit and writes every
+// method it is sent, a line each, to the file named by its first argument.
 const fakeServerPy = `import json, sys
 log = open(sys.argv[1], "a", buffering=1)
 inp, out = sys.stdin.buffer, sys.stdout.buffer
@@ -95,6 +97,8 @@ while True:
             n = int(line.split(b":")[1])
     msg = json.loads(inp.read(n))
     log.write(msg.get("method", "") + "\n")
+    if msg.get("method") == "exit":
+        sys.exit(0)
     if "id" in msg and "method" in msg:
         result = {"capabilities": {"textDocumentSync": {"openClose": True, "change": 1, "save": True}}} if msg["method"] == "initialize" else None
         body = json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}).encode()
@@ -137,4 +141,16 @@ func TestASaveTellsTheLanguageServer(t *testing.T) {
 	}
 	b, _ := os.ReadFile(logPath)
 	t.Fatalf("the server never heard of the save; it was sent:\n%s", b)
+}
+
+func closeServers(t *testing.T, h *lspHost) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, srv := range h.running {
+		if c, _, _ := srv.state(); c != nil {
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	}
 }
