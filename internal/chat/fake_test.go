@@ -374,6 +374,7 @@ func (f *fake) acp(args []string) {
 		params, _ := m["params"].(map[string]any)
 		switch method {
 		case "initialize":
+			holdOpen()
 			f.result(id, map[string]any{"agentCapabilities": map[string]any{"loadSession": os.Getenv("LICH_CHAT_FAKE_NOLOAD") == ""}})
 		case "session/new":
 			f.result(id, opts.session(map[string]any{"sessionId": "ses-new"}))

@@ -107,6 +107,12 @@ type chatSession struct {
 	// opened is set once the conversation is open, before which a message
 	// would land mid-handshake.
 	opened bool
+	// ready closes once the handshake ended, openErr saying how (waitOpen).
+	ready   chan struct{}
+	openErr error
+	// transcript is set when lich read the conversation from Claude Code's
+	// transcript, which History shows before the handshake ends.
+	transcript bool
 	// turns counts the turns begun, offer is the one whose end is open to a
 	// suggestion (0 for none), and noOffer is set when the turn in flight
 	// gets none (unsuggested).

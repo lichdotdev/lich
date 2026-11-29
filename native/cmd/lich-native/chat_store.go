@@ -395,6 +395,9 @@ func (m *model) loadChat(ctx context.Context, id string) {
 		return
 	}
 	m.chat.history(id, items)
+	m.invalidate()
+	// Each RPC from here waits out the agent's handshake, which the history
+	// of a Claude Code transcript did not.
 	options, err := m.client.ChatOptions(ctx, id)
 	if err != nil {
 		log.Printf("chat options of %s: %v", id, err)

@@ -281,13 +281,18 @@ func (c *conversation) snapshot() []api.ChatItem {
 }
 
 // renameModels rewrites the model of every item that has one through name,
-// without telling the window: it is for a history the window has not read.
+// and tells the window each one it renamed: History hands out a transcript
+// before the handshake that names its models.
 func (c *conversation) renameModels(name func(string) string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for i := range c.items {
-		if c.items[i].Model != "" {
-			c.items[i].Model = name(c.items[i].Model)
+	for i, it := range c.items {
+		if it.Model == "" {
+			continue
+		}
+		if renamed := name(it.Model); renamed != it.Model {
+			c.items[i].Model = renamed
+			c.sendLocked(it.ID)
 		}
 	}
 }

@@ -128,6 +128,7 @@ what lich can read back out of it, since each CLI records different things.
 | A conversation branched inside the agent's own terminal is billed once for the history it copies | yes, unless the cost is the one Claude Code measured itself | no | no cost readout | yes | yes, except a turn saved without a response id | cannot branch | no cost readout | no cost readout |
 | How much of your plan is left | yes | yes | yes | OpenCode Go only | no | no | yes | no |
 | In a chat, a notice in the message box says how much of your plan's limit is spent once it passes 80%, with a link to your plan usage | yes | yes | yes | OpenCode Go only | no | no | not verified | no |
+| A chat you open after starting lich shows its conversation before its agent is up | yes | once the agent is up | once the agent is up | once the agent is up | once the agent is up | no | once the agent is up | once the agent is up |
 | What you have spent past your plan, and its cap, in the usage tooltip | yes | no | no | no | no | no | no | no |
 | Use a limit reset your plan grants, from the profile panel in the sidebar | yes | no | no | no | no | no | no | no |
 | The on-demand resets your account holds, in the usage tooltip | no | yes | no | no | no | no | no | no |

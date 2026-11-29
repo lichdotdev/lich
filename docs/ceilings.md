@@ -181,7 +181,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   at a prompt a chat does not have. A chat's process starts when the window shows it, at
   its birth, or on the first message the relay holds for it (`ChatOpened` starts it, and the next poll delivers):
   a chat nobody opened since launch is in the roster, and the message waits the few seconds its agent takes to
-  resume. An ACP
+  resume. Shown, only a Claude Code chat draws its conversation before its agent is up: `History` answers with
+  the transcript lich reads itself and the handshake ends behind it (`begin`), while Codex and every ACP provider
+  replay the conversation in the handshake, so theirs appears once the agent is up. An ACP
   chat opens its conversation with no MCP servers of its own (`mcpServers: []`), so whether its agent answers a
   task with lich's tools rests on the provider loading lich's registration in its ACP mode, which was not
   measured for any ACP provider in `chat.Kinds`; Claude Code's chat is given `--mcp-config` like its terminal.

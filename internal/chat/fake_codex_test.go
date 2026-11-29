@@ -94,6 +94,7 @@ func (c *fakeCodex) serve(m map[string]any) {
 	params, _ := m["params"].(map[string]any)
 	switch str(m, "method") {
 	case "initialize":
+		holdOpen()
 		c.reply(id, map[string]any{"userAgent": "fake", "codexHome": "/x", "platformFamily": "unix", "platformOs": "linux"})
 	case "model/list":
 		c.reply(id, map[string]any{"data": fakeCodexModels, "nextCursor": nil})

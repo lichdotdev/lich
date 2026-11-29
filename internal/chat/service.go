@@ -179,22 +179,37 @@ func (s *Service) forget(c *chatSession) {
 // start spawns session id's chat on its conversation and opens it on the
 // settings carry names.
 func (s *Service) start(ctx context.Context, id, projectID, kind, cwd string, carry map[string]string) (*chatSession, error) {
-	resume, err := s.store.ProviderSession(id)
+	c, resume, err := s.launch(id, projectID, kind, cwd, carry)
 	if err != nil {
 		return nil, err
+	}
+	if err := c.openOn(ctx, resume, carry); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// launch spawns session id's chat on its conversation, reads the transcript
+// lich keeps for it, and records it as running, its conversation not open yet
+// (openOn). It returns the conversation the process resumes.
+func (s *Service) launch(id, projectID, kind, cwd string, carry map[string]string) (*chatSession, string, error) {
+	resume, err := s.store.ProviderSession(id)
+	if err != nil {
+		return nil, "", err
 	}
 	lost := resume != "" && !s.term.Resumable(kind, resume, cwd)
 	if lost {
 		resume = ""
 	}
 	launch := launchFor(kind, carry)
-	proc, err := s.term.StartChat(ctx, api.StartOptions{ID: id, ProjectID: projectID, Cwd: cwd, Kind: kind, Resume: resume}, launch)
+	proc, err := s.term.StartChat(context.Background(), api.StartOptions{ID: id, ProjectID: projectID, Cwd: cwd, Kind: kind, Resume: resume}, launch)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	c := &chatSession{
 		svc: s, id: id, kind: kind, projectID: projectID, cwd: cwd, proc: proc,
 		out: &wire{w: proc.Stdin}, perms: map[string]permission{}, questions: map[string]question{}, exited: make(chan struct{}),
+		ready: make(chan struct{}),
 	}
 	c.conv = newConversation(func(it api.ChatItem) {
 		events.Send(s.hub.Emit, api.ChatItemEvent, api.ChatItemUpdate{SessionID: id, Item: it})
@@ -214,30 +229,63 @@ func (s *Service) start(ctx context.Context, id, projectID, kind, cwd string, ca
 	}
 	if kind == providers.Claude && resume != "" {
 		readClaudeHistory(c, resume)
+		c.transcript = true
 	}
 	s.mu.Lock()
 	s.sessions[id] = c
 	s.mu.Unlock()
 	go c.read()
+	return c, resume, nil
+}
+
+// openOn runs c's handshake on conversation resume and the settings carry
+// names, and stops c when it fails. Whoever waits on c (waitOpen) hears how
+// it went.
+func (c *chatSession) openOn(ctx context.Context, resume string, carry map[string]string) (err error) {
+	defer func() {
+		c.openErr = err
+		close(c.ready)
+	}()
 	openCtx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
 	opened, err := c.drv.open(openCtx, resume)
 	if err != nil {
 		c.stop()
-		return nil, err
+		return err
 	}
 	c.bind(opened, "")
 	c.applyCarry(openCtx, carry)
 	c.mu.Lock()
 	c.opened = true
 	c.mu.Unlock()
-	return c, nil
+	return nil
 }
 
-// ensure is session id's running chat, started on its conversation when the
-// session is drawn as a chat and its process is not running: after a restart of
-// lich, or a process that exited.
+// waitOpen waits for c's handshake, and is how it went.
+func (c *chatSession) waitOpen(ctx context.Context) error {
+	select {
+	case <-c.ready:
+		return c.openErr
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// ensure is session id's running chat with its conversation open, started on
+// it when the session is drawn as a chat and its process is not running: after
+// a restart of lich, or a process that exited.
 func (s *Service) ensure(ctx context.Context, id string) (*chatSession, error) {
+	c, err := s.begin(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return c, c.waitOpen(ctx)
+}
+
+// begin is session id's running chat, launched when it does not run and
+// opening in the background, ensure's first half: History shows a transcript
+// lich read itself without waiting out the agent's handshake.
+func (s *Service) begin(ctx context.Context, id string) (*chatSession, error) {
 	if c := s.running(id); c != nil {
 		return c, nil
 	}
@@ -248,25 +296,51 @@ func (s *Service) ensure(ctx context.Context, id string) (*chatSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer release()
 	if c := s.running(id); c != nil {
+		release()
 		return c, nil
 	}
 	if s.store.SessionView(id) != api.ViewChat {
+		release()
 		return nil, errors.New("this session is drawn as its terminal, not as a chat")
 	}
 	projectID, kind, cwd, err := s.store.SessionSpawn(id)
 	if err != nil {
+		release()
 		return nil, err
 	}
-	return s.start(ctx, id, projectID, kind, cwd, s.storedCarry(id))
+	carry := s.storedCarry(id)
+	c, resume, err := s.launch(id, projectID, kind, cwd, carry)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	opening := func(ctx context.Context) {
+		defer release()
+		if err := c.openOn(ctx, resume, carry); err != nil {
+			c.conv.notice(err.Error())
+		}
+	}
+	// Refused once Shutdown began: quit is done, so the handshake fails at once
+	// and stops the process launch spawned.
+	if !s.background(opening) {
+		opening(s.quit)
+	}
+	return c, nil
 }
 
 // History answers api.ChatHistory.
 func (s *Service) History(ctx context.Context, opts api.SessionIDOptions) ([]api.ChatItem, error) {
-	c, err := s.ensure(ctx, opts.ID)
+	c, err := s.begin(ctx, opts.ID)
 	if err != nil {
 		return nil, err
+	}
+	// A transcript lich read itself is the conversation already; a provider
+	// that replays its own does so in the handshake.
+	if !c.transcript {
+		if err := c.waitOpen(ctx); err != nil {
+			return nil, err
+		}
 	}
 	return c.conv.snapshot(), nil
 }
@@ -356,16 +430,17 @@ func (s *Service) End(id string) {
 }
 
 // background runs fn off the caller on a context Shutdown cancels before it
-// waits fn out, and not at all once Shutdown began: a CLI lich runs beside a
-// chat outlived its own teardown and wrote to the store and the profile after
-// both were gone.
-func (s *Service) background(fn func(ctx context.Context)) {
+// waits fn out, and not at all once Shutdown began, false then: a CLI lich
+// runs beside a chat outlived its own teardown and wrote to the store and the
+// profile after both were gone.
+func (s *Service) background(fn func(ctx context.Context)) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.quit.Err() != nil {
-		return
+		return false
 	}
 	s.calls.Go(func() { fn(s.quit) })
+	return true
 }
 
 // Shutdown stops every chat and what runs beside them, on the way out of lich.
