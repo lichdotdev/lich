@@ -1,4 +1,4 @@
-## [0.94.0] - 2026-11-28
+## [0.94.0] - 2026-11-29
 
 > [!NOTE]
 > **Si tus agentes abren tarjetas de subagente, ahora una tarjeta arranca sin tus servidores MCP, plugins ni memoria.** Vuelve a activar lo que necesite una tarjeta en Ajustes › Subagentes.
