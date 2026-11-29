@@ -9,11 +9,11 @@
     <a href="https://github.com/sponsors/omartelo"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/omartelo?color=ea4aaa&logo=githubsponsors&label=sponsors" /></a>
   </p>
   <p>
-    <strong>El ADE multiagente: todos tus agentes trabajando a la vez, cada uno en su propia rama.</strong><br/>
-    Claude Code, Codex, opencode o el agente que ya usas, cada uno en su propio worktree, todos en una sola ventana.
+    <strong>El entorno de desarrollo agéntico.</strong><br/>
+    Claude Code, Codex, opencode y cinco agentes de código más en paralelo, un git worktree por sesión, en un chat o en una terminal, con un editor, el diff y el pull request en una sola ventana.
   </p>
   <h3><a href="#instalación">Descargar lich</a> · <a href="https://lichdotdev.github.io/lich/index.es.html">lichdotdev.github.io/lich</a></h3>
-  <img src="docs/media/session.png" alt="Cuatro sesiones de Claude Code una al lado de la otra en un mismo diseño, cada una en su propio git worktree. La barra lateral lista cada worktree por su rama, con su sesión debajo, y el pie de ventana muestra la rama, el modelo, el contexto usado y el uso del plan" width="1000" />
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/chat-light.gif" /><img src="docs/media/window/chat-dark.gif" alt="Una sesión de chat en marcha: la tarea escrita en un chat nuevo, las llamadas a herramientas del agente plegándose en una línea, sus ediciones listadas con su número de líneas y el panel Revisión llenándose con el diff" width="1000" /></picture>
   <!-- sponsor-logos: company logos go here, between the screenshot and Features -->
 </div>
 
@@ -23,74 +23,57 @@
 <tr>
 <td width="50%" valign="middle">
 
-### Agentes lado a lado
+### Chatea con el agente
 
-Pon las sesiones en un grupo y lich acomoda los paneles por ti. Mira de un vistazo cuál está ocupada, cuál te está esperando y cuánto contexto le queda.
+Cada sesión es un chat: las llamadas a herramientas se pliegan en una línea, cada edición es una línea que abres en su diff, y un permiso o una pregunta espera un clic o una tecla. Escribe `/` para los comandos del agente, `@` para un archivo, `!` para una línea de shell. ¿Prefieres la TUI de la CLI? El interruptor **GUI | TUI** lleva la misma conversación a la terminal y de vuelta.
 
 </td>
-<td width="50%"><img src="docs/media/wall-mixed.png" alt="Sesiones de Claude Code y Codex en un mismo grupo, cada una en su propia rama" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/waiting-light.webp" /><img src="docs/media/window/waiting-dark.webp" alt="Un chat cuyo agente espera permiso para ejecutar un comando, con Permitir y Denegar, y el archivo que acaba de escribir abierto en el panel Revisión" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Un worktree por tarea, sin preparar nada
+### Un editor que conoce tu código
 
-Crea una sesión a partir de cualquier rama base y lich le copia tus archivos `.env` y le asigna un puerto libre para el servidor de desarrollo. Tus cambios sin commitear pueden venir con ella.
+Abre cualquier archivo en todo el escenario. Los errores, el autocompletado, la documentación e ir a la definición vienen del servidor de lenguaje de tu `PATH`, la línea bajo el cursor dice quién la cambió por última vez, y el modo Vim ejecuta Neovim con tu configuración.
 
 </td>
-<td width="50%"><img src="docs/media/worktrees.png" alt="Sesiones en la barra lateral, cada una con su propia rama y su indicador de diff" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/editor-light.gif" /><img src="docs/media/window/editor-dark.gif" alt="El editor con gopls subrayando una errata y su diagnóstico en un tooltip" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Revisa el diff, comenta las líneas
+### Un worktree por tarea, con el diff al lado
 
-Lee lo que cambió el agente junto a su sesión, comenta las líneas que necesitan retoque y devuelve todas las notas como un solo prompt.
+Crea una sesión a partir de cualquier rama base y lich le copia tus archivos `.env` y le asigna un puerto libre para el servidor de desarrollo. Lee lo que cambió el agente junto a su chat, comenta las líneas que necesitan retoque y devuelve todas las notas como un solo prompt.
 
 </td>
-<td width="50%"><img src="docs/media/review-comments.png" alt="Un diff con dos comentarios de línea en cola para enviar a la sesión" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/review-light.webp" /><img src="docs/media/window/review-dark.webp" alt="Un chat con sus archivos editados y un diff en línea, y el panel Revisión con todos los cambios del worktree" width="100%" /></picture></td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Señala la página, díselo al agente
+### Instala e inicia sesión desde la Bienvenida
 
-El agente maneja un navegador junto a su sesión, y tú usas la misma página. Señala lo que está mal, deja una nota encima y envía todas las notas de vuelta en un solo prompt.
-
-</td>
-<td width="50%"><img src="docs/media/page-notes.png" alt="El navegador de la sesión junto a su terminal, con dos notas numeradas fijadas a elementos de la página" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Pull requests sin el navegador
-
-Abre un pull request, pídele al agente de la rama que lo escriba, revísalo inline y fusiónalo, todo desde la misma ventana.
+La primera vez que lo abres, lich instala los agentes que elijas con el instalador de cada fabricante e inicia sesión en cada uno. lich no tiene cuenta ni clave de API.
 
 </td>
-<td width="50%"><img src="docs/media/pull-request-review.png" alt="Un pull request abierto en lich con su árbol de archivos, el diff y un comentario de revisión pendiente" width="100%" /></td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Hazlo tuyo
-
-Importa un tema como JSON o instala uno desde un repositorio git.
-
-[Docs →](docs/themes.md)
-
-</td>
-<td width="50%"><img src="docs/media/themes.png" alt="Los ajustes de Apariencia con el selector de tema, las fuentes y la disposición del pie de ventana" width="100%" /></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/window/welcome-light.webp" /><img src="docs/media/window/welcome-dark.webp" alt="La Bienvenida: cada agente como un libro con Instalar o Iniciar sesión" width="100%" /></picture></td>
 </tr>
 </table>
 
 Y además:
 
-- **Sesiones que delegan.** Un agente le pasa una tarea a otra sesión y recibe la respuesta. Lo mismo funciona desde tu shell con el comando `lich` ([docs](docs/cli.md)).
-- **Agentes en sandbox.** Deja que un agente se salte las confirmaciones de permisos dentro de un sandbox que no ve tus claves, tus credenciales ni tus otros repositorios ([límites](docs/ceilings.md)).
+- **Pull requests sin el navegador.** Consulta, revisa inline y fusiona los pull requests de GitHub y los merge requests de GitLab en Pulls, y pídele al agente de la rama que escriba uno.
+- **Un navegador que maneja el agente.** Abre una página junto a la sesión, y tú señalas lo que está mal, dibujas encima y dejas notas que lee de vuelta como un solo prompt.
+- **Sesiones que delegan.** Un agente le pasa una tarea a otra sesión y recibe la respuesta; un subagente tiene una tarjeta en la barra lateral. Lo mismo funciona desde tu shell con el comando `lich` ([docs](docs/cli.md)).
+- **Entérate cuando te necesitan.** La tarjeta de una sesión se pone ámbar en cuanto su agente te espera, con una notificación de escritorio que la nombra.
+- **Distribuciones.** Pon varias sesiones en una misma vista y lich elige la cuadrícula según cuántas haya y el espacio que tenga la ventana.
 - **Tus servidores de desarrollo en la barra lateral.** Guarda lo que un proyecto mantiene en marcha y arráncalo o detenlo con un clic.
-- **Encuentra lo que sea.** `Ctrl`/`Cmd`+`K` te lleva a una sesión por su nombre o por algo que se dijo en ella.
-- **Entérate cuando te necesitan.** Una notificación de escritorio cuando una sesión te está esperando.
+- **Tu plan a la vista.** Contexto, caché del prompt, costo y lo que te queda del plan, con un perfil para cada cuenta con la que inicias sesión.
+- **Encuentra lo que sea.** `Ctrl`/`Cmd`+`P` te lleva a una sesión por su nombre o por algo que se dijo en ella, y retoma conversaciones que empezaste fuera de lich.
+- **Agentes en sandbox.** Deja que un agente se salte las confirmaciones de permisos dentro de un sandbox que no ve tus claves, tus credenciales ni tus otros repositorios ([límites](docs/ceilings.md)).
+- **Hazlo tuyo.** Prueba un tema del catálogo en toda la ventana antes de quedártelo, o escribe uno en JSON ([docs](docs/themes.md)); añade la pantalla que le falta a lich con una [extensión](docs/extensions.md).
 
 ## Instalación
 
@@ -119,16 +102,17 @@ en [INSTALL.md](INSTALL.md).
 2. **Elige tu agente.** La primera vez que lo abres, lista los agentes que
    encontró en tu máquina. En Ajustes › Proveedores defines el predeterminado y
    la ruta de cada binario.
-3. **Inicia una sesión.** *Nueva sesión* abre tu agente en el proyecto. El `+` del
-   encabezado de un checkout abre cualquier agente, o una terminal sin agente,
-   en ese checkout.
+3. **Inicia una sesión.** *Nueva sesión* abre tu agente en el proyecto como chat,
+   o en su terminal si Ajustes › Proveedores lo indica. El `+` del encabezado de
+   un checkout abre cualquier agente, o una terminal sin agente, en ese checkout.
 4. **Dale un worktree** *(opcional)*. Créalo a partir de cualquier rama base y
    lich abre una sesión nueva en él.
 
 ## Compatibilidad por proveedor
 
-Todos los agentes corren en una terminal de verdad, reanudan su conversación,
-funcionan en el sandbox y llegan a tus otras sesiones. Lo que cambia de uno a
+Todos los agentes corren en una terminal, y todos salvo Crush también como chat;
+cada uno reanuda su conversación, funciona en el sandbox y llega a tus otras
+sesiones. Lo que cambia de uno a
 otro es lo que lich puede *leer* de él, porque cada CLI deja escrito algo
 distinto.
 
@@ -137,50 +121,61 @@ distinto.
 
 | Lo que obtienes | Claude Code | Codex | Antigravity | opencode | oh-my-pi | Crush | Cursor CLI | Kiro CLI |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Instalarlo desde la bienvenida | sí | sí | sí | sí; no en Windows | sí | con npm, o Homebrew en macOS | sí | Linux y macOS |
+| Iniciar sesión desde la bienvenida | sí | sí | no, en su primera ejecución | en una terminal, con un proyecto abierto | en una terminal, con un proyecto abierto | no, en su primera ejecución | en una terminal, con un proyecto abierto; no en macOS | en una terminal, con un proyecto abierto; solo Linux |
 | Ventana de contexto en el pie de ventana | sí | sí | no | no | no | no | no | sí |
+| Un agente que pasa una tarea a una sesión con más de 200k tokens de contexto se entera de que una sesión nueva costaría menos | sí | sí | no | no | no | no | no | sí |
 | Cuánto del último turno salió de la caché de prompts, en el pie de ventana | sí | sí | no | en el tooltip del costo | en el tooltip del costo | no | no | no |
+| Cuántos tokens ha releído la sesión de la caché de prompts en todas sus llamadas, en el tooltip de contexto | sí | no | no | no | no | no | no | no |
 | El tooltip de la tarjeta nombra el modelo en uso, y con cuál se abrió si cambió | sí | sí | no | no | no | no | no | sí |
 | Costo en el pie de ventana | sí | sí | no | sí | sí | sí | no | créditos |
 | Una conversación bifurcada dentro de la propia terminal del agente cobra una sola vez el historial que copia | sí, salvo cuando el costo es el que midió el propio Claude Code | no | sin lectura de costo | sí | sí, salvo un turno guardado sin id de respuesta | no se puede bifurcar | sin lectura de costo | sin lectura de costo |
 | Cuánto queda de tu plan | sí | sí | sí | solo OpenCode Go | no | no | sí | no |
+| En un chat, un aviso en el cuadro de mensaje dice cuánto llevas del límite de tu plan cuando pasa del 80%, con un enlace al uso del plan | sí | sí | sí | solo OpenCode Go | no | no | sin verificar | no |
+| Un chat que abres después de iniciar lich muestra su conversación antes de que arranque su agente | sí | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | no | cuando arranca el agente | cuando arranca el agente |
+| Lo que has gastado más allá de tu plan y su tope, en el tooltip de uso | sí | no | no | no | no | no | no | no |
+| Usar un restablecimiento de límite que da tu plan, desde el panel del perfil en la barra lateral | sí | no | no | no | no | no | no | no |
+| Los restablecimientos a demanda que tiene tu cuenta, en el tooltip de uso | no | sí | no | no | no | no | no | no |
 | Un turno que el límite de uso de tu plan detuvo se reanuda cuando el límite se restablece | sí | sí | no | sus propios reintentos | sus propios reintentos | no | no | no |
 | Si otro de tus perfiles aún tiene cuota, un aviso ofrece continuar allí al momento | sí | sí | no | no | no | no | no | no |
 | Al traspasar su trabajo, un agente puede sugerir uno de tus perfiles para su sucesora, y un aviso te deja decidir si moverla | sí | sí | no | no | sí | no | Linux y Windows | solo Linux |
-| Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | no | sí | sí |
-| La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | no | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
-| Un pull request que abre el agente aparece en su tarjeta al terminar el turno | sí | sí | sí | sí | sí | no, cuando la ventana recupera el foco | sí | sí |
+| Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
+| La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | cuando termina el primer turno, desde Crush 0.99.0 | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
+| Un pull request que abre el agente aparece en su tarjeta al terminar el turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, cuando la ventana recupera el foco | sí | sí |
+| Una tarea que le das a un agente vuelve sola cuando termina su turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, responde con reply_to_session | en el chat; en una terminal responde con reply_to_session | sí |
+| Una tarea espera a los comandos y subagentes que el agente dejó corriendo en segundo plano, en lugar de volver con una respuesta a medias | en el chat; en una terminal desde la próxima versión de lich-plugin | no | no | no | en una terminal | no | comandos en segundo plano, en el chat | no |
 | Se repinta con el aspecto nuevo al cambiar lich entre un tema claro y uno oscuro | sí | no | no | sí | sí | no | sí | no |
-| Campana cuando el agente está bloqueado esperándote | sí | sí | no | sí | no | no | no | no |
-| Ctrl+Shift+Y salta a la siguiente sesión que te espera | sí | sí | no | sí | no | no | no | no |
-| Un programa en la terminal del agente puede fijar la tarjeta (OSC 7501) mientras el agente corre | no | no | no | no | no | sí | no | no |
+| Campana cuando el agente está bloqueado esperándote | sí | sí | no | sí | no | desde Crush 0.99.0 | no | no |
+| Ctrl+Shift+I salta a la siguiente sesión que te espera | sí | sí | no | sí | no | desde Crush 0.99.0 | no | no |
+| Un programa en la terminal del agente puede fijar la tarjeta (OSC 7501) mientras el agente corre | no | no | no | no | no | antes de Crush 0.99.0 | no | no |
 | De vuelta en un shell sin marcas de prompt tras salir del agente, un programa puede volver a fijar la tarjeta | sí | no | no | no | no | sí | sí | no |
-| La bandeja lista las sesiones que te esperan y las que trabajan, y su icono lleva un punto | sí | sí | solo las que trabajan | sí | solo las que trabajan | no | solo las que trabajan | solo las que trabajan |
-| La tarjeta avisa cuando la conversación se está compactando | sí | no | no | no | no | no | no | no |
-| Tras una compactación, al agente se le recuerdan las tareas que otras sesiones le enviaron y que siguen esperando su respuesta | sí | no | no | no | no | no | no | no |
-| Filtro de la barra lateral por estado: En espera, En ejecución, Sin leer | sí | sí | no En espera | sí | no En espera | no, siempre Inactiva | no En espera | no En espera |
+| La bandeja lista las sesiones que te esperan y las que trabajan, y su icono lleva un punto | sí | sí | solo las que trabajan | sí | solo las que trabajan | desde Crush 0.99.0 | solo las que trabajan | solo las que trabajan |
+| La tarjeta avisa cuando la conversación se está compactando | en el chat | en el chat | en el chat: solo un /compact que escribes | en el chat: solo un /compact o /summarize que escribes | en el chat: solo un /compact que escribes | no | sin verificar | en el chat |
+| En un chat, una llamada a una herramienta de lich dice lo que hizo con su propio icono, y la sesión a la que llegó queda a un clic | sí | sí | no | no | no | no | no | no |
+| Filtro de la barra lateral por estado: En espera, En ejecución, Sin leer | sí | sí | no En espera | sí | no En espera | desde Crush 0.99.0; en versiones anteriores, siempre Inactiva | no En espera | no En espera |
 | Si tu agente lo ejecuta dentro de otra sesión (`claude -p`, `cursor-agent -p`), no aparece en la tarjeta de esa sesión | sí | sí | sí | sí | sí | sí | sí | no |
 | Además de las herramientas para llegar a tus otras sesiones, al agente se le indica cuándo usarlas (pasar trabajo a una sesión en su propio worktree) | sí | sí, salvo que tu `config.toml` defina `developer_instructions` | sí | sí | sí | sí | no medido | sí |
-| La máquina no entra en reposo mientras corre un turno | sí | sí | sí | sí | sí | no | sí | sí |
-| Las sesiones que se pasan mensajes sin trabajar entre ellos, dos o en un ciclo de varias, se detienen | sí | sí | sí | sí | sí | no | sí | sí |
+| La máquina no entra en reposo mientras corre un turno | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
+| Las sesiones que se pasan mensajes sin trabajar entre ellos, dos o en un ciclo de varias, se detienen | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | **Último turno** de la pestaña Revisión, con el resumen del agente | sí | sí | sí | sí | sí | no | sí | sí |
 | Buscar en la conversación desde la paleta | sí | sí | sí | sí | sí | sí | no | sí |
 | Reanudar una conversación iniciada fuera de lich, desde la pestaña Historial de la paleta | sí | sí | sí | sí | sí | Linux; macOS y Windows sin probar | sí | sí |
 | Un pegado largo puede llegar como texto editable en vez de un marcador plegado (Ajustes › Proveedores, desactivado por defecto) | sí | no | no | sí | no medido | no, se convierte en un adjunto `paste_N.txt` | no | sí |
 | Bifurcar una conversación en un nuevo worktree, o en su propio checkout | sí | sí | no | sí | no | no | no | no |
+| Un agente bifurca su propia conversación (`lich open --fork`); en un worktree nuevo empieza en el último commit, sin los cambios sin commitear | sí | sí | no | sí | no | no | no | no |
 | Una bifurcación cuelga de su sesión de origen en el árbol de la barra lateral | sí | sí | no | sí | no | no | no | no |
-| Aviso cuando retomas, desde la propia app del agente, una conversación que otra tarjeta tiene abierta | sí | en tu próximo prompt | en tu próximo prompt, sin probar | no | sí | en su próxima llamada a una herramienta | no | sí |
+| Aviso cuando retomas, desde la propia app del agente, una conversación que otra tarjeta tiene abierta | sí | en tu próximo prompt | en tu próximo prompt, sin probar | no | sí | en tu próximo prompt desde Crush 0.99.0; en versiones anteriores, en su próxima llamada a una herramienta | no | sí |
+| Avisado cuando edita un archivo que otra sesión editó minutos antes, y qué sesión fue | sí | sí | sí | sí | sí | desde Crush 0.99 | sí | con tu siguiente mensaje |
 | Abrir una sesión con un esfuerzo de razonamiento elegido | sí | sí | sí | no | sí | no | en el nombre del modelo | sí |
 | Abrir una sesión con ultracode activado | sí | no | no | no | no | no | no | no |
 | Varias cuentas lado a lado como perfiles, cada una con su propio inicio de sesión completo, y una sesión movida a otra cuenta que sigue en la misma tarjeta (Ajustes › Proveedores) | sí, con sus propios plugins, modelo y esfuerzo por defecto en cada perfil y el resto de los ajustes de Personal compartidos por todos | sí, con sus propios plugins, modelo y esfuerzo por defecto en cada perfil y el resto de los ajustes de Personal compartidos por todos | no | sí, con sesión iniciada desde una tarjeta de terminal; una sesión no puede pasar a otro perfil, porque sus conversaciones están en la base de datos que guarda el inicio de sesión; el último modelo elegido es el predeterminado de todos los perfiles | sí, con sesión iniciada desde una tarjeta de terminal, con sus propios modelos por defecto en cada perfil y el resto de sus ajustes compartidos por todos los perfiles | no medido | Linux y Windows (en macOS su inicio de sesión está en el Llavero), con sesión iniciada desde una tarjeta de terminal, con `mcp.json`, hooks y skills compartidos por todos los perfiles | solo Linux (macOS guarda su inicio de sesión en el Llavero y en Windows nada lo mueve), con sesión iniciada desde una tarjeta de terminal, con sus conversaciones y su modelo por defecto compartidos por todos los perfiles |
 | Una carpeta en la que confiaste en tu cuenta principal se abre sin la pregunta "trust this folder?" en todos los demás perfiles | sí | sí | sin perfiles | no pregunta nada | no pregunta nada | no medido | sí | no pregunta nada |
 | Una sesión en sandbox se abre sin la pregunta "trust this folder?" | sí | sí | sí | no pregunta nada | no pregunta nada | sí, y ya no pregunta si inicializar el proyecto | sí | no pregunta nada |
 | Un worktree de una carpeta en la que confiaste se abre sin la pregunta "trust this folder?" | sí | sí | sí | no pregunta nada | no pregunta nada | sí, y ya no pregunta si inicializar el proyecto | sí | no pregunta nada |
-| Dirigir una sesión en ejecución desde `lich control` o un agente: prompt, detener, modelo, esfuerzo, slash command | sí | no | no | no | no | no | no | no |
-| Un mensaje de otra sesión llega sin escribirse en la terminal | sí | no | no | no | no | no | no | no |
-| Un subagente que inicia el agente se ejecuta como una sesión de lich con su propia tarjeta, en el checkout de la sesión que lo pidió, entrega su informe completo y se cierra al terminar; sus propios subagentes también reciben tarjeta, un nivel más abajo | sí | no | no | no | no | no | no | no |
-| Hacer una pregunta lateral a una sesión en ejecución sin detenerla (`lich ask`) | sí | no | no | no | no | no | no | no |
-| Contexto, costo y uso del plan tal como los midió el propio CLI | sí | no | no | no | no | no | no | no |
-| La línea de estado de la terminal muestra a quién le debe una respuesta la sesión, de quién espera una y qué respuestas están listas para recoger | sí | no | no | no | no | no | no | no |
+| Dirigir una sesión mostrada como chat desde `lich control` o un agente: prompt, detener, modelo, esfuerzo, compactar, conversación nueva, slash command; una sesión en su terminal se rechaza | sí | sí; el modelo o el esfuerzo vale desde tu próximo mensaje | sí | sí | sí | sin chat | sin verificar | sí, sin esfuerzo, y el modelo solo entre turnos |
+| Un subagente que inicia el agente se ejecuta como una sesión de lich con su propia tarjeta, en el checkout de la sesión que lo pidió, entrega su informe completo y se cierra al terminar; sus propios subagentes también reciben tarjeta, un nivel más abajo | sí | sí | sí | sí | sí | sí | en una terminal; su chat no ejecuta hooks | sí |
+| Una tarjeta de subagente arranca con lich y las instrucciones del proyecto, y solo con lo que elijas en Settings › Subagents | servidores MCP, plugins y memoria; tus hooks siempre vienen | no, la tarjeta lo trae todo | no, la tarjeta lo trae todo | servidores MCP y la configuración de Claude Code; los plugins siempre vienen | extensiones, skills y reglas; los servidores MCP siempre vienen | no, la tarjeta lo trae todo | no, la tarjeta lo trae todo | no, la tarjeta lo trae todo |
+| Contexto, costo y uso del plan tal como los midió el propio CLI | en un chat | no | no | no | no | no | no | no |
 | Delegar en privado desde un subagente o un paso de workflow | sí | sí | sí | sí | sí | sí | sí | sí |
 | Una sesión reanudada conserva el modelo y el esfuerzo que tenía | solo el modelo | sí | no | modelo | sí | no | modelo | modelo; esfuerzo sin probar |
 | Un resultado te sigue esperando después de interrumpir la espera | sí | sí | sí | sí | no | sí | sí | sí |
@@ -190,6 +185,38 @@ distinto.
 | La tarjeta de la sesión abre un navegador que el agente conduce, junto al terminal de la sesión | sí | sí | sí | sí | sí | sí | sí | sí |
 | Una página que el agente hace para mostrarte (un informe, un diagrama, un mockup) se abre en ese navegador desde una carpeta propia de la sesión, fuera del checkout, que dura lo que dure la sesión | sí, aunque Claude Code puede seguir publicándola en claude.ai con su propia herramienta Artifact | sí | sí | sí | sí | sí | sí | sí |
 | Una skill para escribir una extensión de lich, que solo corre cuando la llamas (`/lich:extension`) | sí | sí, como `$lich:extension` | sí, pero el agente la ve en cada turno: Antigravity no puede reservar una skill para uso manual | sí, como `/lich-extension` (opencode 1) o desde `/skills` (opencode 2) | sí, como `/skill:lich-extension` | sí, desde la paleta de comandos | sí, pero el agente la ve en cada turno: Cursor le muestra al agente toda skill de un plugin | no: Kiro no puede sacar una skill del contexto del agente |
+| La sesión puede mostrarse como chat en lugar de su terminal, alternando entre ambos en la misma conversación | sí | sí | sí | sí | sí | no | sin verificar | sí |
+| Una sesión nueva se abre como chat, o en su terminal cuando Ajustes › Proveedores lo indica | sí | sí | sí | sí | sí | no, siempre en su terminal | sin verificar | sí |
+| Una sesión mostrada como chat recibe las tareas y los avisos que le envían otras sesiones | sí | sí; responder con las herramientas de lich desde el chat sin verificar | sí; responder con las herramientas de lich desde el chat sin verificar | sí; responder con las herramientas de lich desde el chat sin verificar | sí; responder con las herramientas de lich desde el chat sin verificar | sin chat | sin verificar | sí; responder con las herramientas de lich desde el chat sin verificar |
+| En el chat, elegir el modelo, el esfuerzo y el modo que ofrece el agente | sí, incluido un modo que ejecuta todas las herramientas sin preguntar | sí, incluido un modo que ejecuta todas las herramientas sin preguntar; el cambio vale desde tu próximo mensaje | sí | sí | sí | no | sin verificar | modelo y modo, sin esfuerzo |
+| Settings › Providers fija el modelo y el esfuerzo con que empieza un chat nuevo, para cada perfil y cada proyecto, entre lo que ofreció el último chat del agente; una terminal mantiene la configuración del propio agente | sí | sí | sí, por proyecto: no tiene perfiles | sí | sí | sin chat | sin verificar | solo el modelo |
+| En el chat, un permiso que el agente marca para que ninguna tecla suelta lo apruebe sugiere Denegar y no acepta teclas numéricas | sí | no: nunca lo marca | no: nunca lo marca | no: nunca lo marca | no: nunca lo marca | sin chat | no: nunca lo marca | no: nunca lo marca |
+| En el chat, las preguntas del agente llegan en una tarjeta que respondes con un clic o una tecla | sí | sin verificar | sí | sí en opencode 1; opencode 2 sin verificar | sí | no | sin verificar | no: Kiro pregunta en texto |
+| En el chat, un plan que el agente pide empezar llega en una tarjeta con el plan, para empezar aceptando todas las ediciones o aprobando cada una, o seguir planificando diciendo qué cambiar | sí; las opciones de su terminal de limpiar el contexto, omitir permisos, modo auto y Ultraplan no aparecen | no: el chat no tiene modo plan | sin verificar | sin verificar; opencode pregunta con su propia pregunta, que llega como tarjeta de pregunta | sin verificar | sin chat | sin verificar | sin verificar |
+| En el chat, escribir / al inicio de una línea lista los comandos y las skills del agente para completarlos | sí, con las skills marcadas | solo skills, escritas como `$nombre` | sí | sí | sí | no | sin verificar | sí |
+| En el chat, escribir @ al inicio de una palabra lista los archivos y carpetas del proyecto, para poner una ruta en el mensaje | sí; Claude Code lee el archivo por su cuenta | sí; la ruta va como texto y el agente la abre con sus propias herramientas | sí; la ruta va como texto, lo que el agente hace con ella sin verificar | sí; la ruta va como texto, lo que el agente hace con ella sin verificar | sí; la ruta va como texto, lo que el agente hace con ella sin verificar | no | sin verificar | sí; la ruta va como texto, lo que el agente hace con ella sin verificar |
+| En el chat, una línea que empieza con ! corre como comando de shell en el proyecto, sin el agente y sin pedir permiso | sí; el agente recibe la salida y responde, como con el ! del propio Claude Code | sí; el agente lo ve con tu siguiente mensaje, y el chat no lo muestra tras reiniciarse | no: la línea va al agente tal cual | sí en opencode 1, y el agente lo ve; opencode 2 envía la línea tal cual | no: la línea va al agente tal cual | no | no: la línea va al agente tal cual | no: la línea va al agente tal cual |
+| En el chat, una compactación se ve mientras corre y deja una línea con los tokens de antes y de después | sí | sí | solo un /compact que escribes | solo un /compact o /summarize que escribes | solo un /compact que escribes | no | sin verificar | sí, sin el recuento de tokens |
+| En el chat, Shift+Tab pasa al siguiente modo que ofrece el agente, nunca a uno que ejecuta todas las herramientas sin preguntar | sí, en el orden del propio Claude Code | sí | sí | sí | sí | no | sin verificar | sí |
+| En el chat, /mcp lista los servidores MCP del agente con sus herramientas, para apagar o encender uno, reconectarlo o iniciar sesión, y /skills lista sus skills para apagarlas o encenderlas | sí; una skill que apagas se guarda en `.claude/settings.local.json` del checkout | sí; en un perfil que no es el de tu cuenta principal, el cambio se deshace la próxima vez que una sesión arranca en él | no | no | no | no | no | no |
+| En el chat, /plugin lista los plugins del agente para instalar, actualizar, desactivar o desinstalar, y sus marketplaces para añadir, actualizar o quitar | sí; una actualización se aplica cuando el chat se reinicia | sí; instala solo para ti, desde los marketplaces de tu máquina, y no actualiza plugins | no | no | no | no | no | no |
+| El plugin de lich funciona en cada sesión que abre lich, aunque se haya desactivado o quitado en la configuración del propio agente | sí | se vuelve a activar al abrir cada sesión; una sesión ya abierta lo recibe en su siguiente conversación | se vuelve a activar al abrir cada sesión | sí | sí | no se puede desactivar; si se quitan sus líneas del crushrc, lich las vuelve a escribir | sí | no se puede desactivar; si se borra el agente de lich, lich lo vuelve a escribir |
+| Skills y servidores MCP de la biblioteca de lich (Ajustes › Skills, Servidores MCP), activados o desactivados por proveedor y por perfil | sí, por sesión | skills escritas en su carpeta de skills, un interruptor para todos los perfiles; servidores MCP por sesión | skills escritas en su carpeta de skills; servidores MCP todavía no | sí, por sesión | skills por sesión; servidores MCP escritos en su mcp.json, un interruptor para todos los perfiles | skills por sesión, salvo en Windows; servidores MCP todavía no | skills por sesión; servidores MCP escritos en ~/.cursor/mcp.json, un interruptor para todos los perfiles | skills escritas en su carpeta de skills, un interruptor para todos los perfiles; servidores MCP todavía no |
+| Una skill o un servidor MCP instalado en el proveedor aparece en Ajustes para moverlo a la biblioteca de lich, desactivado donde estaba, nunca borrado | sí; los servidores MCP mediante su propia CLI, salvo uno que envía cabeceras propias | sí; los servidores MCP mediante su propia CLI, salvo uno que envía cabeceras propias | sí | sí | sí | sí | sí | sí |
+| Los servidores MCP propios de un proyecto aparecen en Ajustes › Servidores MCP de ese proyecto, nunca se mueven | sí, .mcp.json y su ámbito local | sí, .codex/config.toml | no | sí, opencode.json | no, aún no se leen | sí, crush.json | sí, .cursor/mcp.json | sí, .kiro/settings/mcp.json |
+| Ajustes › Plugins lista los plugins que carga el proveedor y activa o desactiva cada uno | sí, por perfil; en un proyecto, escrito en .claude/settings.local.json | sí, por perfil | sí | listados, sin interruptor: opencode solo desactiva uno quitándolo | sí, un interruptor para todos los perfiles | no: no admite plugins | carga los de Claude Code, que aparecen allí | no: no admite plugins |
+| En el chat, /permissions lista las reglas de permitir, preguntar y denegar del agente y las carpetas donde puede trabajar, para añadir una regla a un archivo de configuración o quitarla | sí; las carpetas se listan, pero no se añaden ni se quitan | lista los modos para elegir uno, porque Codex no tiene reglas | no | no | no | no | no | no |
+| En el chat, /hooks lista los hooks del agente por evento | sí; solo para leer, como en su propio /hooks | sí; para confiar en un hook, o apagarlo y encenderlo | no | no | no | no | no | no |
+| En el chat, /memory lista los archivos de instrucciones que carga el agente y las memorias que guardó, para abrirlos y editarlos, y activa o desactiva la memoria automática; /agents lista sus subagentes, para abrir el archivo de uno o añadir otro | sí | sí; /memory lista los AGENTS.md que cargó la conversación y /agents los roles que declara tu `config.toml`, sin los integrados y sin forma de añadir uno | no | no | no | no | no | no |
+| En el chat, una llamada a una herramienta aparece en cuanto empieza, con su tiempo corriendo, y guarda cuánto duró | sí | sí; una conversación releída no muestra tiempos | sin verificar | sin verificar | sin verificar | no | sin verificar | sin verificar |
+| En el chat, un mensaje escrito mientras el agente trabaja espera en una cola que entra en el turno cuando el agente empieza su siguiente herramienta, o al terminar el turno, o se fuerza dentro del turno en curso | sí | sí | en cola; forzarlo detiene el turno y lo envía después | en cola; forzarlo detiene el turno y lo envía después | en cola; forzarlo detiene el turno y lo envía después | no | sin verificar | en cola; forzarlo detiene el turno y lo envía después |
+| En el chat, la lista de tareas del agente queda sobre la caja de mensaje mientras le quedan tareas | sí; un `CLAUDE_CODE_ENABLE_TODO_TOOLS` que exportes tú se respeta, y en 0 oculta la lista en los modelos Claude 5 | sí; una conversación retomada la muestra cuando el agente la actualiza | sin verificar | sin verificar | sí | sin chat | sin verificar | sin verificar |
+| En el chat, un chip en la caja de mensaje cuenta los comandos que el agente dejó corriendo en segundo plano, y los abre para leer su salida y detener uno | sí; se detienen con el proceso del chat, al pasar a TUI, con /new o al pasar al modo YOLO | no | no | no | no | sin chat | no | no |
+| En el chat, Ctrl+B pasa a segundo plano un comando que el agente está esperando, que sigue ejecutándose mientras el agente continúa | sí; la línea que muestra al agente trabajando avisa cuándo se puede | no | no | no | no | sin chat | no | no |
+| En el chat, un workflow que el agente dejó en marcha aparece sobre el cuadro de mensaje, con cuántos de sus agentes terminaron y cuáles siguen, y se abre para mostrar cada agente | sí; solo para seguirlo, y termina con el proceso del chat | no | no | no | no | sin chat | no | no |
+| En el chat, una imagen que adjuntas llega al agente como imagen, y cualquier otro archivo como su ruta en tu mensaje | sí | enviada como imagen; sin verificar que el agente la vea | enviada como imagen; sin verificar que el agente la vea | enviada como imagen; sin verificar que el agente la vea | enviada como imagen; sin verificar que el agente la vea | no | sin verificar | enviada como imagen; sin verificar que el agente la vea |
+| En el chat, cuando termina un turno que empezaste, la caja de mensaje vacía sugiere lo que escribirías a continuación, y Tab la pone en la caja | sí | sí; lich se lo pide al mismo modelo con esfuerzo bajo, lo que gasta un poco de tu plan | no | no | no | sin chat | no | no |
+| En el chat, cuando se responde tu primer mensaje, la sesión toma nombre de él, con una llamada al mismo agente con esfuerzo bajo, lo que gasta un poco de tu plan | sí | sí; sin verificar en una cuenta real | no: dejaría una conversación en su historial | sí; solo opencode 1, y su sesión desechable se borra | sí; sin verificar en una cuenta real | sin chat | no: dejaría un chat en su historial y cambiaría tu modelo por defecto | no: dejaría una conversación en su historial |
 
 </details>
 
@@ -199,10 +226,15 @@ cuenta qué se midió detrás de cada una.
 ## Configuración
 
 - **Proveedores.** En Ajustes › Proveedores defines la ruta del binario de cada
-  agente y el predeterminado para todos los proyectos; un proyecto puede elegir
-  el suyo. Si no defines ninguna ruta, lich ejecuta el primer binario que
+  agente y el predeterminado para todos los proyectos; un proyecto puede
+  cambiarlo. Si no defines ninguna ruta, lich ejecuta el primer binario que
   encuentre en el `PATH` de tu login shell, y `lich doctor` avisa cuando hay más
   de una versión.
+- **Chat.** En Ajustes › Chat defines hasta qué ancho crece un chat y las
+  palabras que muestra mientras el agente trabaja.
+- **Editor.** Un archivo cuyo servidor de lenguaje está en tu `PATH` lo usa, sin
+  nada que configurar. En Ajustes › Editor activas el modo Vim (Neovim 0.10 o
+  posterior) y los números de línea relativos.
 - **Pie de ventana.** En Ajustes › Apariencia, arrastra sus elementos para elegir
   qué muestra. El costo arranca oculto, porque esa cifra solo tiene sentido si
   pagas por token.
@@ -210,7 +242,7 @@ cuenta qué se midió detrás de cada una.
   archivos ignorados por git se copian a cada worktree nuevo.
 - **Hooks de sesión.** Instala el
   [plugin de lich](https://github.com/lichdotdev/lich-plugin) desde Ajustes y
-  cada sesión le pone título a su propia tarjeta y refresca el estado de git en
+  cada sesión le pone título a su tarjeta y refresca el estado de git en
   cuanto escribe un archivo.
 - **Scripts.** En [docs/stability.md](docs/stability.md) está escrito en qué
   partes de lich puedes apoyarte desde un script.
@@ -224,7 +256,7 @@ conecta a la red para esto:
   y cada hora, y la lista de versiones del plugin de lich al arrancar.
 - **Uso del plan**: el endpoint de uso de cada proveedor (Anthropic, OpenAI,
   Cursor, OpenCode Go), con el mismo login que ya usa el agente, como mucho cada
-  cinco minutos. El plan de Antigravity se lee del propio `agy`.
+  cinco minutos. El plan de Antigravity se lee de `agy`.
 - **Precios**: la tabla pública de precios de LiteLLM en GitHub, una sola vez por
   cada modelo que no esté en la tabla que trae lich.
 

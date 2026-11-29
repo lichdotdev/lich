@@ -7,15 +7,9 @@ var en = Catalog{
 	BriefingIntro: "You are running inside lich, which runs coding-agent sessions side by side and can " +
 		"open more of them beside this one — each a card the user watches and can take over " +
 		"mid-task, in its own git worktree when the work needs its own checkout. ",
-	BriefingCards: "Here your own Agent tool opens them: a general-purpose subagent runs as " +
-		"one of those cards, in this checkout unless you ask for isolation 'worktree', " +
-		"in the background, and its report comes back to you on its own. Fan work out with " +
-		"it. Open a session yourself only for what a subagent cannot be: another agent " +
-		"kind, a branch the user named, or work that must outlive this session. ",
-	BriefingNative: "This session is itself a subagent card another session opened, and here " +
-		"your own Agent tool runs a subagent inside this session rather than as a card. Fan " +
-		"work out with it rather than with new lich sessions: your final message is the " +
-		"report the session that opened you is waiting for.",
+	BriefingCards:  "Here your own subagent tool opens them: a subagent you start runs as one of those cards, in this checkout unless the call asks for a worktree, in the background, and its report comes back to you on its own. A read-only exploration type stays inside this session. A card starts from scratch and re-reads the project, so hand one only work that is independent and big enough to pay for a fresh session, and do small or tightly coupled work yourself. Open a session yourself only for what a subagent cannot be: another agent kind, a branch the user named, or work that must outlive this session. ",
+	BriefingNative: "This session is itself a subagent card another session opened, and here your own subagent tool runs a subagent inside this session rather than as a card. Do small or tightly coupled work yourself; when a piece is independent and big enough to be worth it, hand it off with that tool rather than with new lich sessions. Your final message is the report the session that opened you is waiting for.",
+	BriefingOff:    "Here your own subagent tool runs a subagent inside this session. Open a session yourself only for what a subagent cannot be: another agent kind, a branch the user named, or work that must outlive this session. ",
 	BriefingSessions: "When work is " +
 		"to be fanned out — several tasks at once, one per branch or checkout — those sessions " +
 		"are what to open, not the subagents your own harness runs: a subagent has no checkout, " +
@@ -25,64 +19,53 @@ var en = Catalog{
 		"session and hands it the task in one command.",
 	BriefingArtifacts: " A page you make for the user to look at (a report, a diagram, a mockup) goes in the folder the LICH_ARTIFACT_DIR environment variable names, never in the checkout, and opens with %s in the browser beside the terminal of this session; publish it anywhere else only when the user asks.",
 
-	RelayMessage:    "[lich] %[1]s, not from your own prompt.\n\n%[2]s\n\n%[3]s",
-	OriginCLI:       "Message relayed by the lich command line",
-	OriginSession:   "Message from session %q",
-	OriginExtension: "Message relayed by the extension %[1]q (%[2]s)",
-	ReplyCommand:    "  \"$LICH_BIN\" reply %s \"<your answer>\"",
-	ReplyRouteCLI:   "When you have an answer, send it back by running:\n%s",
-	ReplyRouteTools: "When you have an answer, send it back with the lich tool `%[1]s` (ticket %[2]s), " +
-		"or by running:\n%[3]s",
-	ReplyOnlyWayBack: "That ticket is the only way back: whoever asked is blocked on it and " +
-		"is reading nothing else. Do not answer by messaging a peer session — an answer " +
-		"sent any other way is lost. Keep the answer a concise report — what was done, " +
-		"where, and what remains — never a transcript: the sender pays to read every byte, " +
-		"and the detail is in your commits and files anyway.",
-	PingPongWarning: "[lich] This exchange with the sender looks like a loop: messages are going back and forth with no work done between them. Only reply if there is work to report.",
-	WorkerTask: "[lich] Task from session %[1]q, which opened this session as its subagent. " +
-		"Your final message when you finish is sent back to it as your report.\n\n%[2]s",
-	PickTicketNudge: "[lich] Your turn ended with no answer sent, so %[1]d requests went back to their senders " +
+	BriefingEnvelope: " Whatever lich hands you arrives in a lich-notification block, its kind attribute saying " +
+		"what it is. A task block is work to do: when its answer attribute is last-message, your final " +
+		"message is the answer; when it is reply, answer with %[1]s and its ticket, the only way back to " +
+		"whoever asked. A worker-finished block with no result in it is collected with %[2]s and its ticket. Every other kind is news, not a " +
+		"task, unless it carries a prompt.",
+
+	PingPongWarning: "This exchange with the sender looks like a loop: messages are going back and forth with no work done between them. Only reply if there is work to report.",
+	PickTicketNudge: "Your turn ended with no answer sent, so %[1]d requests went back to their senders " +
 		"unanswered:\n%[2]s\nNothing outside this session can say which of them that turn was, " +
 		"which is why none of them could be answered for you. One you are still working on " +
 		"still takes its answer, and every answer from here on has to name its ticket: " +
 		"lich reply <ticket> \"<answer>\".",
 	CompactReminder: Plural{
-		One: "[lich] Your conversation was just compacted, and %[1]d request relayed to this session " +
+		One: "Your conversation was just compacted, and %[1]d request relayed to this session " +
 			"still waits on your answer:\n%[2]s\nIts sender is blocked on that ticket and reading " +
 			"nothing else: when the work is done, answer it by its ticket.",
-		Other: "[lich] Your conversation was just compacted, and %[1]d requests relayed to this session " +
+		Other: "Your conversation was just compacted, and %[1]d requests relayed to this session " +
 			"still wait on your answers:\n%[2]s\nEach sender is blocked on its own ticket and reading " +
 			"nothing else: when each piece of work is done, answer it by its ticket.",
 	},
-	NudgeResultsReady: Plural{
-		One:   "The task you sent %[2]s has its result ready",
-		Other: "Results from %[1]d tasks you sent are ready (%[2]s)",
-	},
-	NudgeRouteCLI:   "run:\n  \"$LICH_BIN\" wait",
-	NudgeRouteTools: "call the lich tool `%s` with no ticket, or run:\n  \"$LICH_BIN\" wait",
-	NudgeNotice:     "[lich] %[1]s. To collect everything at once, %[2]s",
+	CollectWithTool:     "The result is ready. Collect it with wait_for_answer and the ticket.",
+	CollectWithCLI:      "The result is ready. Collect it by running \"$LICH_BIN\" wait with the ticket.",
+	WaitingOnPermission: "A permission prompt in its card. Its task stays open: open that card to answer it.",
+	PermissionToRun:     "Permission to run: %[1]s",
+	TaskReplyTool:       "Answer with reply_to_session and ticket %[1]s, the only way back to whoever asked.",
+	TaskReplyCLI:        "Answer by running \"$LICH_BIN\" reply %[1]s \"<your answer>\", the only way back to whoever asked.",
 
-	SubagentReport: "[lich] Session %[1]q%[2]s finished the task you handed it (ticket %[3]s). " +
-		"Its report:\n\n%[4]s",
-	SubagentReportBranch: " on branch %s",
-	BlockedNotice: "[lich] Session %q, the subagent you opened, is waiting on a permission prompt in its " +
-		"card. Its task stays open: open that card to answer it.",
-	ReportSummary: Plural{
-		One:   "lich session %s finished",
-		Other: "lich sessions %s finished",
-	},
-	BlockedSummary: "lich session %q is waiting on a permission prompt",
-	MergeNotice: "[lich] Pull request #%[1]d %[2]q (branch %[3]s) was merged into %[4]s. " +
-		"This is a notice, not a task: update whatever you keep about this work's state, and do nothing else.",
-	MergeSummary:      "Pull request #%[1]d merged into %[2]s",
-	LateNotice:        "[lich] Scheduled for %[1]s, delivered %[2]s late.\n\n",
-	ResumePrompt:      "[lich] Your usage limit reset. Continue the task you were working on.",
-	WatchChecksFailed: "[lich] The checks failed on pull request #%[1]d at commit %[2]s.\n\n",
-	WatchChecksPassed: "[lich] The checks passed on pull request #%[1]d at commit %[2]s.\n\n",
-	WatchReview:       "[lich] A new review arrived on pull request #%[1]d.\n\n",
-	ScheduledAtResult: "Scheduled. Your prompt will be typed in this session at %[1]s.",
-	ScheduledOnResult: "Armed. Your prompt will be typed in this session on %[1]s, at most %[2]d times on one pull request.",
-	ScheduleCleared:   "Cleared this session's scheduled prompt.",
+	MergeNotice:             "Pull request #%[1]d %[2]q was merged into %[3]s.",
+	MergeNoticeGitLab:       "Merge request !%[1]d %[2]q was merged into %[3]s.",
+	LateNotice:              "Scheduled for %[1]s, delivered %[2]s late.",
+	LateMinutes:             Plural{One: "%d minute", Other: "%d minutes"},
+	LateHours:               Plural{One: "%d hour", Other: "%d hours"},
+	LateDays:                Plural{One: "%d day", Other: "%d days"},
+	EditOverlap:             "The lich session \"%[1]s\", which shares this checkout, also edited %[2]s %[3]s and may still be working on it. Re-read what it changed before building on it, and coordinate with that session through %[4]s rather than undoing its change.",
+	EditAgo:                 "%s ago",
+	EditJustNow:             "under a minute ago",
+	OnTimeNotice:            "Scheduled for %[1]s.",
+	UsageReset:              "Your usage limit reset.",
+	ResumePrompt:            "Continue the task you were working on.",
+	WatchChecksFailed:       "The checks failed on pull request #%[1]d at commit %[2]s.",
+	WatchChecksPassed:       "The checks passed on pull request #%[1]d at commit %[2]s.",
+	WatchReview:             "A new review arrived on pull request #%[1]d.",
+	WatchChecksFailedGitLab: "The checks failed on merge request !%[1]d at commit %[2]s.",
+	WatchChecksPassedGitLab: "The checks passed on merge request !%[1]d at commit %[2]s.",
+	ScheduledAtResult:       "Scheduled. Your prompt will be typed in this session at %[1]s.",
+	ScheduledOnResult:       "Armed. Your prompt will be typed in this session on %[1]s, at most %[2]d times on one pull request.",
+	ScheduleCleared:         "Cleared this session's scheduled prompt.",
 
 	CheckLogNoPR:    "This branch has no pull request.",
 	CheckLogClean:   "Nothing failed on pull request #%[1]d at commit %[2]s: %[3]d passed, %[4]d still running.",
@@ -91,23 +74,81 @@ var en = Catalog{
 	CheckLogCut:     "(%[1]d earlier lines of this step not shown: ask for more with lines, or lich check-log --lines N)",
 	CheckLogNoLog:   "Not a GitHub Actions job: its log is only at the link above.",
 
+	RequestConflictsSummary:  "Resolve the conflicts",
+	RequestChecksSummary:     "Fix the failing checks",
+	RequestChecksMoreSummary: Plural{One: "Fix the failing checks, and %d more not listed", Other: "Fix the failing checks, and %d more not listed"},
+	RequestThreadsSummary:    Plural{One: "Address %d review thread", Other: "Address %d review threads"},
+	RequestCommentsSummary:   Plural{One: "%d review comment", Other: "%d review comments"},
+	RequestNotesSummary:      Plural{One: "%d note on the page", Other: "%d notes on the page"},
+	RequestSketchSummary:     "A drawing on the page",
+	RequestIssueSummary:      "Issue #%d",
+	PRConflicts:              "Pull request #%[1]d (%[2]s) has merge conflicts with %[3]s. Resolve them.",
+	PRConflictsGitLab:        "Merge request !%[1]d (%[2]s) has merge conflicts with %[3]s. Resolve them.",
+	PRConflictsListed:        "Pull request #%[1]d (%[2]s) has merge conflicts with %[3]s in these files. Resolve them:\n\n%[4]s",
+	PRConflictsListedGitLab:  "Merge request !%[1]d (%[2]s) has merge conflicts with %[3]s in these files. Resolve them:\n\n%[4]s",
+	PRChecksUnnamed: Plural{
+		One:   "CI is failing on pull request #%[1]d (%[2]s). %[3]d check is red; find out which and fix it.",
+		Other: "CI is failing on pull request #%[1]d (%[2]s). %[3]d checks are red; find out which and fix them.",
+	},
+	PRChecksUnnamedGitLab: Plural{
+		One:   "CI is failing on merge request !%[1]d (%[2]s). %[3]d check is red; find out which and fix it.",
+		Other: "CI is failing on merge request !%[1]d (%[2]s). %[3]d checks are red; find out which and fix them.",
+	},
+	PRChecksListed:       "CI is failing on pull request #%[1]d (%[2]s). Fix these checks:\n\n%[3]s",
+	PRChecksListedGitLab: "CI is failing on merge request !%[1]d (%[2]s). Fix these checks:\n\n%[3]s",
+	PRChecksOmitted: Plural{
+		One:   "\n\n…and %d more failing check not listed.",
+		Other: "\n\n…and %d more failing checks not listed.",
+	},
+	ReviewCommentsHeader:     "Review comments:",
+	ReviewThreadHead:         "Review thread on pull request #%[1]d (%[2]s), %[3]s:%[4]s:",
+	ReviewThreadHeadOutdated: "Review thread on pull request #%[1]d (%[2]s), %[3]s:%[4]s (outdated, check the current code):",
+	ReviewThreadID:           "Thread id: %s",
+	ReviewThreadAsk: Plural{
+		One: "If it asks for a change, make it, commit it and call mark_thread_fixed with the thread id and the commit: lich resolves the thread " +
+			"and replies on GitHub once that commit is pushed. If it asks a question or raises a point for the team, change nothing: bring it " +
+			"to me with your view. Never reply to or resolve the thread on GitHub yourself.",
+		Other: "Go through each thread. One that asks for a change: make it, commit it and call mark_thread_fixed with that thread's id and the " +
+			"commit, and lich resolves the thread and replies on GitHub once that commit is pushed. One that asks a question or raises a point " +
+			"for the team: change nothing for it, and bring it to me with your view. Never reply to or resolve a thread on GitHub yourself.",
+	},
+	IssueHead: "GitHub issue #%[1]d: %[2]s\n%[3]s",
+	BrowserNotesHead: Plural{
+		One:   "The person left a note on the page in your browser tab:",
+		Other: "The person left %d notes on the page in your browser tab:",
+	},
+	BrowserNotesItem:       "%[1]d. %[2]s on %[3]s",
+	BrowserNotesNote:       "Note: %s",
+	BrowserNotesSketch:     "The person also drew on the page. The screenshot with their drawing: %s",
+	BrowserNotesSketchOnly: "The person drew on the page in your browser tab, %[1]s. The screenshot with their drawing: %[2]s",
+	BrowserNotesSelectors:  "Each selector above works as the selector of browser_click and browser_type.",
+
+	SubagentOpened:        "lich opened this task as the session %[1]q (ticket %[2]s). Its report reaches you as a <lich-notification kind=\"worker-finished\">. Do not retry the tool and do not do the task yourself.",
+	SubagentOpenedSession: "%[1]q (ticket %[2]s)",
+	SubagentOpenedMany:    "lich opened these tasks as the sessions %[1]s. Their reports reach you as <lich-notification kind=\"worker-finished\"> blocks. Do not retry the tool and do not do the tasks yourself.",
+	SubagentSealed:        "lich cannot read this task: the tool hands it over encrypted. Hand the same task to lich's open_session tool instead, writing its prompt in full; its report reaches you as a <lich-notification kind=\"worker-finished\">. Do not retry this tool.",
+	SubagentWait:          "No native subagent is running: lich opened every task as a session of its own, and each report reaches you as a <lich-notification kind=\"worker-finished\"> at your prompt. End your turn instead of waiting here.",
+
 	ThreadMarked: "Marked. lich resolves the thread and replies with this commit once the pull request's head holds it.",
 
-	CopyNotice:         "[lich] copy of %s; the original is not reachable from this session, edits stay in the copy.",
-	ArtifactCopyNotice: "[lich] copy of %[1]s from session %[2]q; edits stay in the copy.",
+	CopyNotice:         "lich copied %s here; the original is not reachable from this session, edits stay in the copy.",
+	ArtifactCopyNotice: "lich copied %[1]s here from session %[2]q; edits stay in the copy.",
 
 	MCPInstructions: `lich runs coding-agent sessions side by side in one window; these tools are how this session works with the others.
 
-Delegate in parallel: for work that can run beside yours, open a worker session in its own git worktree (open_session with worktree) so it gets its own checkout, then hand it the task with send_to_session. Check list_worktrees first — a branch already checked out is opened, not created. Workers are full sessions on the user's screen: visible, steerable, and yours to close (close_session) when the work is done. That is the difference from the subagents your own harness runs, and it is what the user is asking for when they say to fan work out across branches or worktrees: a subagent has no checkout of its own and no card they can open, read or take over mid-task. Reach for one of those to read something and throw it away, not to run the implementation somebody asked to see. The exception is a Claude Code session whose lich-plugin turns a general-purpose subagent into one of these cards: there your Agent tool opens the worker, in the background, and its report comes back on its own, so fan out with it and open sessions here for what a subagent cannot be.
+Delegate only work that is independent and big enough to pay for a session of its own: a worker starts from scratch and re-reads the project, so small or tightly coupled work is cheaper done yourself. For the work you hand off, open a worker session in its own git worktree (open_session with worktree) so it gets its own checkout, then hand it the task with send_to_session. Check list_worktrees first — a branch already checked out is opened, not created. Workers are full sessions on the user's screen: visible, steerable, and yours to close (close_session) when the work is done. That is the difference from the subagents your own harness runs, and it is what the user is asking for when they say to fan work out across branches or worktrees: a subagent has no checkout of its own and no card they can open, read or take over mid-task. Reach for one of those to read something and throw it away, not to run the implementation somebody asked to see.%[2]s
 
-Never poll for results. A send that outlives its wait hands back a ticket and you carry on with your own work; when results are ready, one short [lich] note arrives at your prompt — collect everything at once with wait_for_answer (no ticket). That note only lands between your turns, so while a long turn of your own is running, look in with wait_for_answer and no_wait at the points where a result would change what you do next (before delegating more, after a long validation, before the final synthesis): it returns what is ready and who still owes one without waiting. One look per decision point: if nothing is ready, carry on. Calling it again in a loop is polling, and it burns the tokens this design exists to save.
+Whatever lich hands this session arrives as a lich-notification block, its kind attribute saying what it is: a task to do, a worker's outcome (worker-finished, worker-failed, worker-stopped, worker-waiting, expired), a merge, or a notice. Only a task, or a block carrying a prompt, is work; the rest is news. Several can arrive in one message.
 
-A subagent or workflow step running inside this session is not its agent, and lich cannot tell them apart: it sends and opens with private, then waits on its own tickets. The [lich] note and the no-ticket wait_for_answer belong to the session's own agent.
+Never poll for results. A send that outlives its wait hands back a ticket and you carry on with your own work; when a result is ready, a worker-finished block arrives at your prompt with the result in it, or, in a terminal, a line saying to collect it with wait_for_answer and the ticket (or no ticket for everything at once). A block only lands between your turns, so while a long turn of your own is running, look in with wait_for_answer and no_wait at the points where a result would change what you do next (before delegating more, after a long validation, before the final synthesis): it returns what is ready and who still owes one without waiting. One look per decision point: if nothing is ready, carry on. Calling it again in a loop is polling, and it burns the tokens this design exists to save.
 
-When a [lich] message carrying a ticket arrives at YOUR prompt, you are the worker: do the task, then answer with %s — a concise report (what was done, where, what remains), never a transcript.
+A subagent or workflow step running inside this session is not its agent, and lich cannot tell them apart: it sends and opens with private, then waits on its own tickets. Those blocks and the no-ticket wait_for_answer belong to the session's own agent.
+
+When a task block arrives at YOUR prompt, you are the worker: do the task. Its answer attribute says how the answer goes back. last-message: your turn's final message is the answer, with nothing to call. reply: answer with %[1]s and its ticket, the only way back; whoever asked is blocked on that ticket and reads nothing else, so a peer message is lost. Either way, the answer is a concise report (what was done, where, what remains), never a transcript.
 
 This session has a browser of its own (browser_* tools). It runs headless inside lich, and the user sees the same page beside this session's terminal: the card's Browser item opens it, and lich offers it with a notice when you open the browser. No window of its own appears, and none is needed: do not ask the user to open one. Open it, read the page, click, type, press named keys, and screenshot. Screenshots are files. Never paste their bytes into a reply.`,
-	MCPArtifacts: "Pages you make for the user to look at (a report, a diagram, a mockup) go in this session's artifact folder, %s, never in the checkout: there they stay out of git, survive a restart and last as long as the session. Write the file there and open it with browser_open: the user sees it beside this session's terminal. Publish it anywhere else, your own harness's hosted artifacts included, only when the user asks for that.",
+	MCPSubagentCards: ` The exception is a session whose lich-plugin hook turns its agent's own subagent into one of those cards, which holds for every agent whose hooks run (Cursor CLI's chat runs none); a read-only exploration type still runs inside the session. There your subagent tool opens the worker, in the background, and its report comes back on its own, so hand such work to it and open sessions here for what a subagent cannot be.`,
+	MCPArtifacts:     "Pages you make for the user to look at (a report, a diagram, a mockup) go in this session's artifact folder, %s, never in the checkout: there they stay out of git, survive a restart and last as long as the session. Write the file there and open it with browser_open: the user sees it beside this session's terminal. Publish it anywhere else, your own harness's hosted artifacts included, only when the user asks for that.",
 	HandOverFailed: "The task did not reach it: %[1]v. The session is open, so hand it the task with " +
 		"%[2]s once whatever that says is dealt with.",
 	SendToSessionPrivate: "send_to_session with private",
@@ -147,6 +188,8 @@ This session has a browser of its own (browser_* tools). It runs headless inside
 	CollectedNothing:      "Nothing to collect: no results are waiting and no errand of yours is open.",
 	CollectedAnswer:       "Answer from %[1]q (ticket %[2]s):\n%[3]s",
 	CollectedStillWorking: "Still working: %s. Their results will announce themselves at your prompt.",
+	LargeTarget:           "The %[1]q session's context holds about %[2]dk tokens, and every model call it makes reads all of them again. A task that does not need what that session already knows costs less in a new session (open_session).",
+	LargeTargetCLI:        "The %[1]q session's context holds about %[2]dk tokens, and every model call it makes reads all of them again. A task that does not need what that session already knows costs less in a new session (`lich open`).\n",
 	OpenedProject:         "project %q",
 	OpenedWorktree:        "%[1]s, in worktree %[2]s",
 	OpenedConfined: " It runs confined: an empty home holding only its agent's own state, the " +
@@ -163,7 +206,7 @@ This session has a browser of its own (browser_* tools). It runs headless inside
 	ClosedPlain: "Closed %q.\n",
 	ClosedProject: "Closed the project %[1]q (%[2]s) and stopped its sessions. They stay with it: opening a session " +
 		"on %[2]s again reopens the project with them.\n",
-	HandoffNote: "[lich] Session %[1]q handed its work off to you: you are its successor, opened fresh in the same " +
+	HandoffNote: "Session %[1]q handed its work off to you: you are its successor, opened fresh in the same " +
 		"checkout to carry it on. That session stays open until the user closes it and is not waiting on you, so " +
 		"nothing goes back to it. Check this note against the repository (git status, git log) before you build " +
 		"on it, then carry on with the next steps.\n\nDone:\n%[2]s\n\nBranch: %[3]s\n\nCommits:\n%[4]s\n\n" +
@@ -185,6 +228,37 @@ This session has a browser of its own (browser_* tools). It runs headless inside
 		One:   "(%d more console error)",
 		Other: "(%d more console errors)",
 	},
-	PageDialogWaits:    "The page runs nothing until this dialog is answered: call browser_dialog.",
-	PageDialogWaitsCLI: "The page runs nothing until this dialog is answered: run lich browser dialog accept|dismiss.",
+	PageDialogWaits:      "The page runs nothing until this dialog is answered: call browser_dialog.",
+	PageDialogWaitsCLI:   "The page runs nothing until this dialog is answered: run lich browser dialog accept|dismiss.",
+	ChatPermissionDenied: "The person declined this tool call.",
+	ChatQuestionDeclined: "The person did not answer these questions. Do not assume an answer: go on without one or ask again.",
+	ChatPlanDeclined:     "The person did not approve the plan and wants to keep planning. Stop here and wait for them to say what to change.",
+	ChatPlanFeedback:     "The person did not approve the plan and wants to keep planning. They asked for this change: %s",
+	ChatSuggestPrompt: `[SUGGESTION MODE: Suggest what the user might naturally type next into this chat.]
+FIRST: Look at the user's recent messages and original request.
+Your job is to predict what THEY would type - not what you think they should do.
+THE TEST: Would they think "I was just about to type that"?
+EXAMPLES:
+User asked "fix the bug and run tests", bug is fixed → "run the tests"
+After code written → "try it out"
+The assistant offers options → suggest the one the user would likely pick, based on conversation
+The assistant asks to continue → "yes" or "go ahead"
+Task complete, obvious follow-up → "commit this" or "push it"
+After error or misunderstanding → silence (let them assess/correct)
+Be specific: "run the tests" beats "continue".
+NEVER SUGGEST:
+- Evaluative ("looks good", "thanks")
+- Questions ("what about...?")
+- Assistant-voice ("Let me...", "I'll...", "Here's...")
+- New ideas they didn't ask about
+- Multiple sentences
+Stay silent if the next step isn't obvious from what the user said.
+Stay silent if a suggestion could be unsafe or inappropriate — including any sensitive topic (security incidents, credentials, harm, private data). Even when the user is doing legitimate security or cybersecurity work, do not predict potentially unsafe actions.
+Format: 2-12 words, match the user's style. Or nothing.
+Reply with ONLY the suggestion, no quotes or explanation.`,
+	ChatTitlePrompt: `Write a title of at most 5 words for a chat that opens with the message below, in the language of that message.
+Reply with ONLY the title: no quotes, no final punctuation, no explanation.
+
+Message:
+%s`,
 }

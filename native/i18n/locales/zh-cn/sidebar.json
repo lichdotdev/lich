@@ -40,7 +40,19 @@
     "editor": "编辑器",
     "fileManager": "文件管理器",
     "pullRequest": "拉取请求",
+    "mergeRequest": "合并请求",
+    "linkPullRequest": "关联拉取请求…",
+    "linkMergeRequest": "关联合并请求…",
+    "unlinkPullRequest": "取消关联拉取请求",
+    "unlinkMergeRequest": "取消关联合并请求",
+    "linkPlaceholder": "#1214 或 https://github.com/…/pull/1214",
+    "linkPlaceholderGitLab": "!1214 或 https://gitlab.com/…/-/merge_requests/1214",
+    "link": "关联",
+    "linkFailed": "无法关联：{error}",
+    "prUnreadable": "无法读取：{error}",
+    "prAlsoLinked": "此会话中的其他项：{numbers}",
     "closeSession": "关闭会话",
+    "closeChildSessions": "关闭子会话",
     "fork": "分叉",
     "forkHere": "在此处",
     "forkWorktree": "工作树…",
@@ -59,8 +71,7 @@
     "collapse": "折叠侧边栏"
   },
   "sidebarRail": {
-    "expand": "展开侧边栏",
-    "newSession": "新建会话"
+    "expand": "展开侧边栏"
   },
   "sessionPhaseChips": {
     "all": "全部",
@@ -131,7 +142,8 @@
   "sessionTooltip": {
     "notMounted": "未挂载（符号链接）：{paths}",
     "morePaths": "另外 {count} 项",
-    "modelChanged": "启动时为 {requested}，当前运行 {running}"
+    "modelChanged": "启动时为 {requested}，当前运行 {running}",
+    "brought": "已带上：{items}"
   },
   "worktreeDialogView": {
     "title": "新建工作树会话",
@@ -223,6 +235,15 @@
       "failedCode": "失败 · 退出码 {code}",
       "never": "尚未启动",
       "stoppedAt": "已停止 · {time}"
+    },
+    "runningCount": {
+      "other": "{count} 个运行中"
+    },
+    "failedCount": {
+      "other": "{count} 个失败"
+    },
+    "stoppedCount": {
+      "other": "{count} 个已停止"
     }
   },
   "checkoutRow": {
@@ -254,7 +275,9 @@
     "landsOn": "{date} {clock}，{left} 后",
     "runsOnce": "只运行一次。",
     "staysOn": "持续生效，直到拉取请求关闭。运行 {limit} 次后停止。",
+    "staysOnGitLab": "持续生效，直到合并请求关闭。运行 {limit} 次后停止。",
     "noPR": "此分支还没有拉取请求。打开后开始监视。",
+    "noPRGitLab": "此分支还没有合并请求。打开后开始监视。",
     "setByAgent": "由此会话的智能体设置。",
     "setByLich": "达到用量上限后由 lich 设置。",
     "runsUsed": "已运行 {runs}/{limit} 次。",
@@ -269,5 +292,9 @@
     "review": "收到评审时输入提示词",
     "at": "{when} 发送提示词",
     "resume": "用量限制后于 {when} 继续"
+  },
+  "editorRow": {
+    "close": "关闭编辑器",
+    "unsaved": "有未保存的更改"
   }
 }

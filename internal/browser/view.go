@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,9 +25,20 @@ const inputWait = 2 * time.Second
 var errInWindow = errors.New("this browser is open in its own window")
 
 // Attach shows this session's browser in a pane sized v, starting a headless
-// one at about:blank when there is none. The page the agent left stays as it
+// one on the new-tab page when there is none. The page the agent left stays as it
 // is: the pane only starts watching it.
 func (s *Service) Attach(owner string, v Viewport) (Handle, error) {
+	return s.attach(owner, v, false)
+}
+
+// AttachDrawn shows this session's browser in a pane that draws the page in a
+// web view of its own: the page is laid out at v for the agent, and no frames
+// are sent.
+func (s *Service) AttachDrawn(owner string, v Viewport) (Handle, error) {
+	return s.attach(owner, v, true)
+}
+
+func (s *Service) attach(owner string, v Viewport, windowDraws bool) (Handle, error) {
 	if owner == "" {
 		return Handle{}, errNoOwner
 	}
@@ -39,7 +51,7 @@ func (s *Service) Attach(owner string, v Viewport) (Handle, error) {
 	lock.Lock()
 	defer lock.Unlock()
 	if s.current(owner) == nil {
-		if _, err := s.launchFresh(owner, "about:blank", false, false); err != nil {
+		if _, err := s.launchFresh(owner, s.blankURL(owner), false, false); err != nil {
 			return Handle{}, err
 		}
 	}
@@ -53,11 +65,16 @@ func (s *Service) Attach(owner string, v Viewport) (Handle, error) {
 	s.mu.Lock()
 	sess.attaches++
 	s.mu.Unlock()
-	if err := runPage(func(ctx context.Context) error { return sess.page.Screencast(ctx, v) }); err != nil {
+	if err := runPage(func(ctx context.Context) error {
+		if windowDraws {
+			return sess.page.Resize(ctx, v)
+		}
+		return sess.page.Screencast(ctx, v)
+	}); err != nil {
 		return Handle{}, s.failed(sess, err)
 	}
 	s.mu.Lock()
-	sess.watching, sess.view = true, v
+	sess.watching, sess.view, sess.windowDraws = true, v, windowDraws
 	s.mu.Unlock()
 	return s.handleOf(sess), nil
 }
@@ -81,7 +98,7 @@ func (s *Service) Detach(owner string) error {
 		return err
 	}
 	s.mu.Lock()
-	sess.watching = false
+	sess.watching, sess.windowDraws = false, false
 	s.mu.Unlock()
 	return nil
 }
@@ -96,12 +113,13 @@ func (s *Service) Resize(owner string, v Viewport) error {
 	}
 	s.mu.Lock()
 	watching, headed := sess.watching, sess.headed
+	cast := watching && !sess.windowDraws
 	s.mu.Unlock()
 	if headed {
 		return nil
 	}
 	_, err = s.steer(owner, inputWait, func(p Page, ctx context.Context) error {
-		if watching {
+		if cast {
 			return p.Screencast(ctx, v)
 		}
 		return p.Resize(ctx, v)
@@ -396,6 +414,9 @@ func (s *Service) infoSink(sess *session) func(url, title string) {
 		if registered {
 			s.emitState(sess, true)
 		}
+		if s.newTab.Visit != nil && url != "" {
+			s.newTab.Visit(sess.owner, url, title)
+		}
 	}
 }
 
@@ -404,6 +425,20 @@ func (s *Service) emitState(sess *session, open bool) {
 	state := sess.stateLocked(open)
 	s.mu.Unlock()
 	events.Send(s.emit, api.BrowserStateEvent, state)
+}
+
+// reloadShown has the window load its own page again: owner's page loaded the
+// URL it was already at.
+func (s *Service) reloadShown(owner string) error {
+	sess, err := s.live(owner)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	sess.reloadsAsked++
+	s.mu.Unlock()
+	s.emitState(sess, true)
+	return nil
 }
 
 // agentActed tells the window the agent acted on sess's page, and keeps the
@@ -432,8 +467,16 @@ func (s *Service) agentPoint(owner string) *point {
 }
 
 func (s *session) stateLocked(open bool) api.BrowserState {
-	return api.BrowserState{
+	state := api.BrowserState{
 		Owner: s.owner, Open: open, Headed: s.headed, ByAgent: s.byAgent, URL: s.url, Title: s.title,
-		Dialog: s.dialog, Tabs: s.paneTabs, Idle: s.asked,
+		Dialog: s.dialog, Tabs: slices.Clone(s.paneTabs), Idle: s.asked, Reloads: s.reloadsAsked,
 	}
+	if s.isNewTab == nil {
+		return state
+	}
+	state.NewTab = s.isNewTab(s.url)
+	for i := range state.Tabs {
+		state.Tabs[i].NewTab = s.isNewTab(state.Tabs[i].URL)
+	}
+	return state
 }

@@ -14,6 +14,12 @@ func TestEverySettingsKeyBuiltAtRuntimeIsInEveryLocale(t *testing.T) {
 	add := func(k ...string) { keys = append(keys, k...) }
 	for _, s := range settingsSections {
 		add(s.labelKey)
+		if s.navGroupKey != "" {
+			add(s.navGroupKey)
+		}
+		for _, p := range s.pages {
+			add(p.groupKey)
+		}
 		for _, e := range s.entries() {
 			for _, k := range []string{e.titleKey, e.alsoKey, e.groupKey} {
 				if k != "" {
@@ -28,10 +34,7 @@ func TestEverySettingsKeyBuiltAtRuntimeIsInEveryLocale(t *testing.T) {
 	for _, r := range append(append([]ladderRung{}, skipRungs...), restoreRungs...) {
 		add(r.labelKey, r.consequenceKey)
 	}
-	add(vcsGit.without, vcsGh.without)
-	for _, k := range pluginHints {
-		add(k)
-	}
+	add(vcsGit.without, vcsGh.without, vcsGlab.without)
 	for _, rung := range sandboxRungs {
 		add("settings.sandboxSettings.rung." + rung)
 		if rung != rungEverywhere {

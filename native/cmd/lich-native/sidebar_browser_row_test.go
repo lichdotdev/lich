@@ -17,9 +17,9 @@ func TestABrowserHangsFirstUnderItsSession(t *testing.T) {
 	sessions := []sessionView{
 		browsing(treeSession("mother", "", "/repo")),
 		treeSession("child", "mother", "/repo"),
-		browsing(treeSession("solo", "", "/repo")),
+		browsing(treeSession("solo", "", "/repo/wt/solo")),
 	}
-	rows := sessionRows(sessions, "", func(string) bool { return false })
+	rows := sessionRows(sessions, func(string) bool { return false }, nil)
 	want := []string{"0:mother", "1:__browser__:mother", "1:child.", "0:solo.", "1:__browser__:solo."}
 	if got := rowShape(rows); !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
@@ -36,9 +36,9 @@ func TestAFoldedMotherHidesHerBrowserAndAStaleFoldDoesNot(t *testing.T) {
 	sessions := []sessionView{
 		browsing(treeSession("mother", "", "/repo")),
 		treeSession("child", "mother", "/repo"),
-		browsing(treeSession("solo", "", "/repo")),
+		browsing(treeSession("solo", "", "/repo/wt/solo")),
 	}
-	rows := sessionRows(sessions, "", func(string) bool { return true })
+	rows := sessionRows(sessions, func(string) bool { return true }, nil)
 	want := []string{"0:mother", "0:solo.", "1:__browser__:solo."}
 	if got := rowShape(rows); !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v: a fold with nothing under it hides no browser", got, want)
@@ -46,7 +46,7 @@ func TestAFoldedMotherHidesHerBrowserAndAStaleFoldDoesNot(t *testing.T) {
 }
 
 func TestACarriedCardLeavesItsBrowserOutOfTheList(t *testing.T) {
-	b := blockView{sessions: []sessionView{browsing(treeSession("a", "", "/repo")), browsing(treeSession("b", "", "/repo"))}}
+	b := blockView{sessions: []sessionView{browsing(treeSession("a", "", "/repo")), browsing(treeSession("b", "", "/repo/wt/b"))}}
 	rows := blockRows(carriedFold(b, "a"), b.sessions)
 	want := []string{"0:a", "0:b.", "1:__browser__:b."}
 	if got := rowShape(rows); !slices.Equal(got, want) {
@@ -69,6 +69,7 @@ func TestBrowserRowNamesThePageAndWhereItIs(t *testing.T) {
 		web          webView
 		label, state string
 	}{
+		{webView{url: "http://localhost:5173/login", title: "Sign in · Pulls", shown: true}, "Sign in · Pulls", ""},
 		{webView{url: "http://localhost:5173/login", shown: true}, "localhost:5173", ""},
 		{webView{url: "about:blank"}, "Browser", "Minimized"},
 		{webView{url: "https://example.com/", headed: true}, "example.com", "In its own window"},
@@ -115,7 +116,7 @@ func TestBrowserMenuOffersWhatTheBrowsersPlaceAllows(t *testing.T) {
 func TestASessionsViewSaysWhereItsBrowserIs(t *testing.T) {
 	m, _ := newLayoutsModel(t)
 	send(m, api.BrowserStateEvent.Name, api.BrowserState{Owner: "orch", Open: true, URL: "http://localhost:3000/", Title: "App"})
-	m.showPage(t.Context(), "orch")
+	m.showPage(t.Context(), "orch", splitRow)
 	m.mu.Lock()
 	sv := m.viewOf(m.projects[0], m.projects[0].Sessions[0], time.Now())
 	m.mu.Unlock()

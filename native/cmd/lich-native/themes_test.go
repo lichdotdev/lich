@@ -13,7 +13,9 @@ import (
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/godemirror/tags"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // bundledTheme reads themes/<id>.json, the file the backend serves the
@@ -54,6 +56,18 @@ func TestBundledThemesReadIntoTheIndexCSSPalettes(t *testing.T) {
 		if got != want {
 			t.Errorf("%s:\n got %+v\nwant %+v", id, got, want)
 		}
+	}
+}
+
+func TestALightCustomThemeTakesMaterialsLightFileIcons(t *testing.T) {
+	th := customTheme("day", "Day")
+	th.Scheme = themeSchemeLight
+	p, err := paletteOf(th)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.FileIcons != icons.LightFileIcons {
+		t.Errorf("FileIcons = %v, want the light ones", p.FileIcons)
 	}
 }
 
@@ -119,9 +133,6 @@ func TestReadThemesSortsAndSetsAsideWhatItCannotDraw(t *testing.T) {
 	}
 	if len(broken) != 2 || broken[1].ID != "labbed" || !strings.Contains(broken[1].Reason, "app.background") {
 		t.Errorf("broken %+v, want the backend's and labbed's with its token", broken)
-	}
-	if got := themeCount(len(themes)); got != "5 themes" {
-		t.Errorf("count %q, want System counted too", got)
 	}
 }
 
@@ -242,16 +253,18 @@ func TestRemovingTheThemeInUseFallsBackToSystem(t *testing.T) {
 	}
 }
 
+// The themes live on Appearance › Themes, the catalog first.
 func TestThemeIsFoundBySearch(t *testing.T) {
+	catalog := i18n.T("settings.themesPage.catalogRow")
 	for _, q := range []string{"theme", "DARK"} {
-		if got := searchSettings(q); len(got) == 0 || got[0].title != "Theme" || got[0].section != sectionAppearance {
+		if got := searchSettings(q); len(got) == 0 || got[0].title != catalog || got[0].section != sectionAppearance {
 			t.Errorf("%q: %+v", q, got)
 		}
 	}
 	// "palette" is also the title of a Hotkeys row, a prefix match that
-	// outranks the theme's also words, so the theme is found but not first.
+	// outranks the catalog's also words, so the catalog is found but not first.
 	if got := searchSettings("palette"); !slices.ContainsFunc(got, func(h settingHit) bool {
-		return h.title == "Theme" && h.section == sectionAppearance
+		return h.title == catalog && h.section == sectionAppearance
 	}) {
 		t.Errorf("palette: %+v", got)
 	}

@@ -46,13 +46,21 @@ var (
 	// BrowserDefaultView is the window's size, which a page no pane shows
 	// lays out at.
 	BrowserDefaultView = define[BrowserDefaultViewOptions, None]("browser.DefaultView")
-	BrowserMouse       = define[BrowserMouseOptions, None]("browser.Mouse")
-	BrowserKey         = define[BrowserKeyOptions, None]("browser.Key")
-	BrowserText        = define[BrowserTextOptions, None]("browser.Text")
-	BrowserNav         = define[BrowserNavOptions, None]("browser.Nav")
+	// BrowserNewTabPage is the window handing over what the new-tab page is
+	// drawn with: its theme and its words, the only ones that know them.
+	BrowserNewTabPage = define[BrowserNewTabPageOptions, None]("browser.NewTabPage")
+	BrowserMouse      = define[BrowserMouseOptions, None]("browser.Mouse")
+	BrowserKey        = define[BrowserKeyOptions, None]("browser.Key")
+	BrowserText       = define[BrowserTextOptions, None]("browser.Text")
+	BrowserNav        = define[BrowserNavOptions, None]("browser.Nav")
 	// BrowserTabNav is the person opening, selecting or closing a tab in the
 	// pane, the window's side of BrowserTabAction.
 	BrowserTabNav = define[BrowserTabOptions, None]("browser.TabNav")
+	// BrowserWindow is the window's X window, which lich-browser's pages sit
+	// in, and zero before the window closes it.
+	BrowserWindow = define[BrowserWindowOptions, None]("browser.Window")
+	// BrowserIcon is the PNG a BrowserTab's Icon names.
+	BrowserIcon = define[BrowserIconOptions, []byte]("browser.Icon")
 	// BrowserDevTools is the person opening Chrome's DevTools for the front
 	// tab in the pane, as a tab of its own, or selecting it when it is open.
 	// The agent never sees that tab.
@@ -69,6 +77,15 @@ var (
 	// now, after the page scrolled or changed.
 	BrowserElementAt = define[BrowserPointOptions, BrowserElement]("browser.ElementAt")
 	BrowserLocate    = define[BrowserLocateOptions, []BrowserRect]("browser.Locate")
+	// BrowserDraw is the window drawing its layer over a page lich-browser
+	// shows in it: the notes, the sketch and the agent's cursor, which the
+	// window cannot draw over another process's window. A newer drawing
+	// takes the place of one the page has not run yet. It is never the
+	// agent's: no turn, no act.
+	BrowserDraw = define[BrowserDrawOptions, None]("browser.Draw")
+	// BrowserSnapshot is the PNG of what such a page shows, the window's
+	// layer left out, for the sketch's picture.
+	BrowserSnapshot = define[SessionIDOptions, []byte]("browser.Snapshot")
 )
 
 var (
@@ -119,6 +136,9 @@ type BrowserState struct {
 	ByAgent bool   `json:"byAgent"`
 	URL     string `json:"url"`
 	Title   string `json:"title"`
+	// NewTab says URL is lich's own new-tab page, which the window shows as an
+	// empty address under the title it names.
+	NewTab bool `json:"newTab,omitempty"`
 	// Dialog is the JavaScript dialog the page holds open until the person
 	// or the agent answers it; nil when none is.
 	Dialog *BrowserDialog `json:"dialog,omitempty"`
@@ -128,6 +148,11 @@ type BrowserState struct {
 	// it, and nobody used it for the idle window. It stays until browser.Close,
 	// browser.Keep or a use answers it; the browser stays open meanwhile.
 	Idle bool `json:"idle,omitempty"`
+	// Reloads counts the loads of the page at the URL it was already at: a
+	// reload, the agent's, the toolbar's or the page's own, or the agent
+	// opening that URL again. The window's own page follows only a URL that
+	// changed, so it loads again when this rises.
+	Reloads int `json:"reloads,omitempty"`
 }
 
 // BrowserFrame is one screencast frame: Data is the base64 JPEG, Tab the
@@ -144,12 +169,38 @@ type BrowserFrame struct {
 // place of that page, which the agent still drives; Paused says that page is
 // stopped in the debugger. The agent's list never holds a DevTools tab.
 type BrowserTab struct {
-	ID       string `json:"id"`
-	URL      string `json:"url"`
-	Title    string `json:"title"`
-	Front    bool   `json:"front,omitempty"`
-	DevTools bool   `json:"devtools,omitempty"`
-	Paused   bool   `json:"paused,omitempty"`
+	ID    string `json:"id"`
+	URL   string `json:"url"`
+	Title string `json:"title"`
+	// NewTab is BrowserState.NewTab for this tab.
+	NewTab   bool `json:"newTab,omitempty"`
+	Front    bool `json:"front,omitempty"`
+	DevTools bool `json:"devtools,omitempty"`
+	Paused   bool `json:"paused,omitempty"`
+	// Loading is the tab's page loading, from its navigation's start until the
+	// page and its resources finished or failed: whatever engine draws the
+	// page sets it from its own main-frame load events.
+	Loading bool `json:"loading,omitempty"`
+	// Icon names the page's icon, a small PNG BrowserIcon returns, and
+	// changes when the icon does; "" for a page whose icon is unknown or
+	// does not load. browser-state carries the name, never the image.
+	Icon string `json:"icon,omitempty"`
+	// XID is the tab's native surface in lich-browser, which the window shows
+	// over the pane (docs/lich-browser.md): an X window on Linux, an HWND on
+	// Windows, a CAContext id on macOS; zero for a page the window shows by
+	// screencast.
+	XID uint64 `json:"xid,omitempty"`
+}
+
+// BrowserWindowOptions is the window's native window (an X window, an
+// HWND or an NSWindow number), zero for none.
+type BrowserWindowOptions struct {
+	XID uint64 `json:"xid"`
+}
+
+// BrowserIconOptions names an icon by a BrowserTab's Icon.
+type BrowserIconOptions struct {
+	Key string `json:"key"`
 }
 
 // Tab actions: open a blank tab in front, bring Tab to the front, close Tab.
@@ -222,6 +273,9 @@ type BrowserViewOptions struct {
 	W     int     `json:"w"`
 	H     int     `json:"h"`
 	Scale float64 `json:"scale"`
+	// Drawn is the window drawing the page itself, in a web view of its own:
+	// the backend lays its page out at W x H for the agent and sends no frames.
+	Drawn bool `json:"drawn,omitempty"`
 }
 
 // BrowserDefaultViewOptions is the window's size: W and H in CSS pixels, Scale
@@ -288,6 +342,13 @@ type BrowserHandle struct {
 	Owner     string            `json:"owner"`
 	Headed    bool              `json:"headed"`
 	Downloads []BrowserDownload `json:"downloads,omitempty"`
+}
+
+// BrowserDrawOptions is a script that draws the window's layer over session
+// ID's page (browserwire.LayerID).
+type BrowserDrawOptions struct {
+	ID     string `json:"id"`
+	Script string `json:"script"`
 }
 
 // BrowserOpenOptions loads a URL in the session's browser, creating a headless
@@ -446,4 +507,36 @@ type BrowserLocateOptions struct {
 	ID        string   `json:"id"`
 	Selectors []string `json:"selectors"`
 	Reveal    string   `json:"reveal,omitempty"`
+}
+
+// BrowserNewTabPageOptions is what the new-tab page is drawn with. Lang is the
+// interface language's tag, which the page formats times in.
+type BrowserNewTabPageOptions struct {
+	Lang   string              `json:"lang"`
+	Colors BrowserNewTabColors `json:"colors"`
+	Text   BrowserNewTabText   `json:"text"`
+}
+
+// BrowserNewTabColors are the window's theme tokens as CSS hex colors, with
+// an alpha pair when the token is translucent.
+type BrowserNewTabColors struct {
+	Background string `json:"background"`
+	Card       string `json:"card"`
+	Foreground string `json:"foreground"`
+	Muted      string `json:"muted"`
+	Border     string `json:"border"`
+	Accent     string `json:"accent"`
+	Pass       string `json:"pass"`
+}
+
+// BrowserNewTabText is every sentence of the new-tab page, in the interface
+// language.
+type BrowserNewTabText struct {
+	Title        string `json:"title"`
+	Address      string `json:"address"`
+	AddressError string `json:"addressError"`
+	Running      string `json:"running"`
+	Worktree     string `json:"worktree"`
+	Artifacts    string `json:"artifacts"`
+	Recent       string `json:"recent"`
 }

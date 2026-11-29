@@ -1,20 +1,8 @@
 {
-  "agentPluginGate": {
-    "updateAvailable": "lich プラグイン {version} が利用可能です",
-    "update": "更新",
-    "later": "後で",
-    "installVersion": "v{version} をインストール",
-    "updated": "プラグインを更新しました。反映するにはセッションを再起動してください。",
-    "installed": "プラグインをインストールしました。反映するにはセッションを再起動してください。",
-    "codexTrust": "Codex: Codex のセッションで /hooks を実行し、プラグインのフックを信頼してください。",
-    "installFailed": "インストールに失敗しました: {error}",
-    "title": "エージェント連携を有効にする",
-    "description": "lich プラグインはセッションの状態とタイトルをアプリに伝え、git の状態を更新し、復元したセッションが会話を再開できるようにします。使っている CLI にインストールしてください。",
-    "needsHooks": "信頼するには /hooks が必要です",
-    "dontAskAgain": "今後表示しない",
-    "notNow": "今はしない",
-    "installing": "インストール中…",
-    "install": "インストール"
+  "pluginProblem": {
+    "release": "lich がプラグインをダウンロードできなかったため、新しいセッションはフックなしで起動します。",
+    "providers": "lich が {names} のプラグインを用意できなかったため、それらのセッションはフックなしで起動します。",
+    "retry": "再試行"
   },
   "appUpdateGate": {
     "available": "lich {version} が利用可能です",
@@ -49,22 +37,22 @@
   },
   "footerBar": {
     "attachFile": "ファイルを添付",
-    "browseCode": "コードを閲覧",
-    "reviewChanges": "変更をレビュー",
-    "viewPullRequest": "プルリクエストを見る",
-    "pullRequest": "PR #{number}",
-    "showArtifacts": "アーティファクトを表示"
+    "reviewChanges": "変更をレビュー"
   },
   "footerSession": {
-    "contextWindow": "コンテキストウィンドウ",
-    "contextTokens": "{tokens} / {window} トークン",
     "cacheHit": "キャッシュ: ヒット率 {percent}%",
     "costUnavailable": "コストは取得できません",
     "sessionCost": "セッションのコスト",
     "costOfBudget": "予算 {budget} のうち {cost}",
     "costNote": "このセッションの会話全体の API コストです。サブスクリプションの料金とは異なる場合があります。",
     "handsOnTime": "作業時間",
-    "handsOnFailed": "作業時間を取得できませんでした。"
+    "handsOnFailed": "作業時間を取得できませんでした。",
+    "context": "コンテキスト",
+    "tokens": "トークン",
+    "modelWindow": "モデルのウィンドウ",
+    "cache": "キャッシュ",
+    "cacheHitShort": "ヒット率 {percent}%",
+    "cacheReads": "キャッシュ読み取り"
   },
   "gitMissingGate": {
     "title": "git がインストールされていません",
@@ -97,16 +85,39 @@
   },
   "planQuota": {
     "planUsage": "プランの使用量",
-    "locked": "ロック中"
-  },
-  "providerSetupDialog": {
-    "chooseTitle": "エージェントを選択",
-    "noneTitle": "コーディングエージェントが見つかりません",
-    "chooseDescription": "lich がこのマシンで見つけたエージェントです。使うものを有効にしてください。それ以外は「新規セッション」メニューに表示されません。",
-    "noneDescription": "lich はこのマシンにインストール済みのエージェントを実行しますが、見つかりませんでした。いずれかをインストールしてから、もう一度確認してください。",
-    "changeLater": "設定 › プロバイダーでいつでも変更できます。",
-    "pointToBinary": "すでにインストール済みですか？設定 › プロバイダーでバイナリの場所を指定してください。",
-    "continue": "続行"
+    "locked": "ロック中",
+    "runsOut": "あと {time} で上限に達します",
+    "resetsIn": "{time} 後にリセット",
+    "extraUsage": "追加使用量",
+    "extraOf": "{used} / {limit}",
+    "extraNoLimit": "{used} · 上限なし",
+    "resets": "リセット",
+    "resetsLeft": {
+      "one": "残り {count} 回",
+      "other": "残り {count} 回"
+    },
+    "resetFull": "フル",
+    "resetUntil": "{month}{day}日まで",
+    "shortMonths": "1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月",
+    "resetUse": "使う",
+    "resetConfirm": "{name} のリセットを 1 回使いますか？",
+    "resetClearsFull": "セッションと週の上限をリセットします。",
+    "resetClearsModel": "セッションの上限と {model} の週の上限をリセットします。",
+    "resetClearsSession": "セッションの上限をリセットします。",
+    "resetDone": "上限をリセットしました",
+    "resetNothing": "リセットするものがありません",
+    "resetNothingDetail": "上限に達していません。",
+    "resetIneligible": "Claude は今このリセットを提供していません",
+    "resetCooldownAt": "リセットはクールダウン中です。{time} 後にもう一度お試しください。",
+    "resetCooldownLater": "リセットはクールダウン中です。しばらくしてからもう一度お試しください。",
+    "resetFailed": "リセットを使えませんでした: {error}",
+    "resetCredits": "リセットクレジット",
+    "resetCreditsAvailable": {
+      "one": "{count} 件利用可能",
+      "other": "{count} 件利用可能"
+    },
+    "noUsage": "{provider} ではプロファイルごとの使用量は計測していません。",
+    "unreadable": "プランの使用量を読み取れませんでした。"
   },
   "resumeSessionDialog": {
     "title": "前回のセッションを再開しますか？",
@@ -119,8 +130,7 @@
   },
   "shortcutsOverlay": {
     "title": "キーボードショートカット",
-    "rebind": "設定 › ショートカットで変更",
-    "close": "閉じる"
+    "rebind": "設定 › ショートカットで変更"
   },
   "tray": {
     "show": "lich を表示",
@@ -181,6 +191,7 @@
     "needsInput": "{label} が入力を待っています",
     "finished": "{label} の作業が完了しました",
     "watchStopped": "プルリクエスト #{number} の監視を停止しました",
+    "watchStoppedGitLab": "マージリクエスト !{number} の監視を停止しました",
     "watchStoppedDetail": "{label} はこのプルリクエストでプロンプトを {runs} 回実行しました。",
     "scheduleLost": "予約したプロンプトが失われました",
     "scheduleLostDetail": "{label} を削除したため、{when} に予約したプロンプトも削除されました。"
@@ -215,5 +226,22 @@
     "available": "{name} {version} が利用可能です",
     "availableMany": "拡張機能のアップデート: {n} 件",
     "review": "確認する"
+  },
+  "welcome": {
+    "title": "{name}\nへようこそ",
+    "tagline": "エージェントをインストールして、新しいセッションで使うものを選びましょう。",
+    "continue": "続行",
+    "notInstalled": "未インストール",
+    "installing": "インストール中…",
+    "signedOut": "未ログイン",
+    "signingIn": "ログイン中…",
+    "ready": "準備完了",
+    "install": "インストール",
+    "installPage": "インストール手順",
+    "retry": "再試行",
+    "signIn": "ログイン",
+    "signInNeedsProject": "先にプロジェクトを開いてください。ログインはそのターミナルで行います。",
+    "default": "デフォルト",
+    "chooseHint": "準備完了のエージェントをクリックすると、新しいセッションのデフォルトになります。"
   }
 }

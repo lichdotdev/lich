@@ -9,7 +9,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/text"
 	"gioui.org/unit"
-	"gioui.org/widget"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -20,7 +19,7 @@ func cardBodyHeight(sv sessionView, hovered bool) int {
 	var ops op.Ops
 	gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(300, 4000)}}
 	more := func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: image.Pt(16, 16)} }
-	return s.cardBody(gtx, th, &sv, new(widget.Clickable), more, hovered).Size.Y
+	return s.cardBody(gtx, th, &sv, more, hovered).Size.Y
 }
 
 func TestCardIsOneLineInEveryState(t *testing.T) {
@@ -45,5 +44,20 @@ func TestCardIsOneLineInEveryState(t *testing.T) {
 		if got := cardBodyHeight(c.sv, c.hovered); got != rest {
 			t.Errorf("%s card is %dpx tall, at rest %dpx", name, got, rest)
 		}
+	}
+}
+
+func TestNewSessionHereOpensInTheCardsCheckoutAndFolder(t *testing.T) {
+	s := &sidebar{launchProviders: []launchProvider{{id: "claude", name: "Claude Code"}}}
+	sv := treeSession("a", "", "/wt/a")
+	sv.Folder = "Apps"
+	var act sidebarAction
+	e := s.newSessionHere(&sv, &act)
+	if len(e.Sub) == 0 {
+		t.Fatal("the entry offers no provider")
+	}
+	e.Sub[0].OnClick()
+	if want := (launchRequest{kind: "claude", dir: "/wt/a", folder: "Apps"}); act.launch != want {
+		t.Fatalf("launch %+v, want %+v", act.launch, want)
 	}
 }

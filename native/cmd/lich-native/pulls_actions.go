@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"gioui.org/layout"
-	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -84,8 +84,8 @@ func prTarget(pr *backend.PullRequest, shown, checkout string) (number int, url 
 // own checkout's without a session.
 func (u *window) checkoutPR(p backend.Project) (string, int) {
 	if sv, ok := u.model.activeSession(); ok {
-		if sv.pr != nil {
-			return sv.git.Branch, sv.pr.Number
+		if isOpenPR(sv.branchPR) {
+			return sv.git.Branch, sv.branchPR.Number
 		}
 		return sv.git.Branch, 0
 	}
@@ -106,6 +106,9 @@ func (u *window) togglePulls() {
 func (u *window) applyPulls(act pullsAction) {
 	p := u.pulls
 	path := p.project.Path
+	if p.forge() == api.ForgeGitLab {
+		act = mergeRequestAction(act)
+	}
 	if act.refresh {
 		u.prChanged()
 	}
@@ -116,13 +119,14 @@ func (u *window) applyPulls(act pullsAction) {
 	if act.create {
 		go func() {
 			if err := u.client.CreatePullRequest(u.ctx, u.checkoutPath(path)); err != nil {
-				u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pullsEmptyState.openFailed", i18n.Args{"error": backend.ErrorText(err)})})
+				key := forgeKey(p.forge(), "pulls.pullsEmptyState.openFailed", "pulls.pullsEmptyState.openFailedGitLab")
+				u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T(key, i18n.Args{"error": backend.ErrorText(err)})})
 			}
 		}()
 	}
 	if act.session != nil {
-		d, prompt := *act.session, act.handoff
-		go u.openPRSession(p.project, d, prompt)
+		d, req := *act.session, act.handoff
+		go u.openPRSession(p.project, d, req)
 	}
 	if p.selected != 0 {
 		u.applyTalk(path, p.selected, act)
@@ -141,6 +145,13 @@ func (u *window) applyPulls(act pullsAction) {
 			go u.mergePR(p.project, *d, act.merge, act.admin, "", "")
 		}
 	}
+}
+
+// mergeRequestAction is what of act a GitLab merge request takes: lich does
+// not review, comment on, edit or merge past the rules of one yet.
+func mergeRequestAction(act pullsAction) pullsAction {
+	return pullsAction{session: act.session, handoff: act.handoff, merge: act.merge, refresh: act.refresh,
+		external: act.external, create: act.create}
 }
 
 // checkoutPath is the active session's checkout, the project's own without
@@ -175,10 +186,10 @@ func (u *window) approvePR(path string, number int) {
 // openPRSession opens the PR in a session: a checkout already holding the
 // branch is reused, its live session or a new one; else the PR is checked out
 // into a new worktree. The checkouts are read fresh, never from what drew the
-// button. A handoff (prompt not "") leaves the Pulls screen up, the session
-// spawned off screen and an Open on the toast that says the prompt landed;
+// button. A handoff (req not nil) leaves the Pulls screen up, the session
+// spawned off screen and an Open on the toast that says the request landed;
 // only a spawn waiting on the user brings the session up.
-func (u *window) openPRSession(project backend.Project, d backend.PRDetail, prompt string) {
+func (u *window) openPRSession(project backend.Project, d backend.PRDetail, req *api.RequestOptions) {
 	u.pulls.view.setBusy("session")
 	id, err := u.prSession(project, d)
 	u.pulls.view.setBusy("")
@@ -187,12 +198,13 @@ func (u *window) openPRSession(project backend.Project, d backend.PRDetail, prom
 		return
 	}
 	u.model.invalidate()
-	if prompt == "" {
+	if req == nil {
 		u.showPRSession(project.ID, id)
 		return
 	}
-	if u.handOffPR(project.ID, id, prompt) {
-		u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pulls.handedOff", i18n.Args{"number": d.Number, "session": u.model.sessionLabel(id)}),
+	if u.handOffPR(project.ID, id, *req) {
+		key := forgeKey(u.model.forgeOf(project.Path), "pulls.pulls.handedOff", "pulls.pulls.handedOffGitLab")
+		u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T(key, i18n.Args{"number": d.Number, "session": u.model.sessionLabel(id)}),
 			Action: u.openPRButton(project.ID, id)})
 	}
 }
@@ -210,11 +222,11 @@ func (u *window) openPRButton(projectID, id string) *ui.ToastButton {
 // handOffPR sends prompt to session id, spawned off screen unless its spawn
 // needs the user, and reports whether it landed; a toast with Open says why
 // not.
-func (u *window) handOffPR(projectID, id, prompt string) bool {
+func (u *window) handOffPR(projectID, id string, req api.RequestOptions) bool {
 	if !u.startUnseen(id) {
 		u.showPRSession(projectID, id)
 	}
-	if err := u.handOff(id, prompt); err != nil {
+	if err := u.handOff(id, req); err != nil {
 		t := handoffLostToast(err)
 		t.Action = u.openPRButton(projectID, id)
 		u.toaster.Show(t)
@@ -260,7 +272,7 @@ func (u *window) prSession(project backend.Project, d backend.PRDetail) (string,
 	if err != nil {
 		return "", err
 	}
-	return id, u.loadSessions()
+	return id, u.loadSessions(id)
 }
 
 // recordPRSession records a session for the PR at existing, a checkout with
@@ -311,7 +323,8 @@ func (u *window) mergePR(project backend.Project, d backend.PRDetail, method str
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pullRequestView.mergeFailed", i18n.Args{"error": text})})
 		return false
 	}
-	merged := ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pulls.merged", i18n.Args{"number": d.Number, "base": d.BaseRefName})}
+	key := forgeKey(u.model.forgeOf(project.Path), "pulls.pulls.merged", "pulls.pulls.mergedGitLab")
+	merged := ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T(key, i18n.Args{"number": d.Number, "base": d.BaseRefName})}
 	checkouts, err := u.pulls.store.freshCheckouts(project.Path)
 	u.logErr("list checkouts", err)
 	i := slices.IndexFunc(checkouts, func(c backend.Worktree) bool { return c.Name == d.HeadRefName })
@@ -320,7 +333,7 @@ func (u *window) mergePR(project backend.Project, d backend.PRDetail, method str
 		return true
 	}
 	wt := checkouts[i]
-	if err := u.client.AnnounceMerge(u.ctx, wt.Path, d.Number, d.Title, d.HeadRefName, d.BaseRefName); err != nil {
+	if err := u.client.AnnounceMerge(u.ctx, wt.Path, d.Number, d.Title, d.HeadRefName, d.BaseRefName, u.model.forgeOf(project.Path)); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.announceFailed", i18n.Args{"name": filepath.Base(wt.Path), "error": backend.ErrorText(err)})})
 	}
 	if wt.Path != project.Path {
@@ -431,8 +444,8 @@ type removeConfirm struct {
 	project backend.Project
 	path    string
 	running int
-	cancel  widget.Clickable
-	confirm widget.Clickable
+	cancel  ui.Clickable
+	confirm ui.Clickable
 }
 
 func (c *removeConfirm) ask(project backend.Project, path string, running int) {

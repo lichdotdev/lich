@@ -22,6 +22,7 @@ var (
 	ProjectSearch                   = define[SearchOptions, SearchResult]("project.Search")
 	ProjectReadFile                 = define[CheckoutFileOptions, string]("project.ReadFile")
 	ProjectReadFileAt               = define[ReadFileAtOptions, string]("project.ReadFileAt")
+	ProjectWriteFile                = define[WriteFileOptions, None]("project.WriteFile")
 	ProjectFileLines                = define[FileLinesOptions, []string]("project.FileLines")
 	ProjectDiscardFile              = define[CheckoutFileOptions, None]("project.DiscardFile")
 	ProjectRevertLines              = define[RevertLinesOptions, RevertResult]("project.RevertLines")
@@ -35,7 +36,11 @@ var (
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
 	ProjectGitHubAccounts           = define[None, []string]("project.GitHubAccounts")
+	ProjectGitLabAccounts           = define[None, []string]("project.GitLabAccounts")
+	ProjectGlobalCommitIdentity     = define[None, CommitIdentity]("project.GlobalCommitIdentity")
+	ProjectSetGlobalCommitIdentity  = define[CommitIdentityOptions, None]("project.SetGlobalCommitIdentity")
 	ProjectGitHubAccountOf          = define[PathOptions, GitHubAccountState]("project.GitHubAccountOf")
+	ProjectForge                    = define[PathOptions, string]("project.Forge")
 	ProjectIssue                    = define[NumberOptions, Issue]("project.Issue")
 	ProjectRecheckPullRequest       = define[PathOptions, None]("project.RecheckPullRequest")
 	ProjectListPullRequests         = define[ListPullRequestsOptions, []PRSummary]("project.ListPullRequests")
@@ -44,6 +49,7 @@ var (
 	ProjectPullRequestAvatar        = define[AvatarOptions, []byte]("project.PullRequestAvatar")
 	ProjectPullRequestDiff          = define[NumberOptions, string]("project.PullRequestDiff")
 	ProjectPullRequestMergeBase     = define[NumberOptions, string]("project.PullRequestMergeBase")
+	ProjectCommitRangeDiff          = define[CommitRangeOptions, CommitRangeDiff]("project.CommitRangeDiff")
 	ProjectPullRequestConflicts     = define[PRConflictsOptions, []string]("project.PullRequestConflicts")
 	ProjectCreatePullRequest        = define[PathOptions, None]("project.CreatePullRequest")
 	ProjectMergePullRequest         = define[MergePullRequestOptions, None]("project.MergePullRequest")
@@ -59,6 +65,20 @@ var (
 	ProjectReplyToReviewThread      = define[PRCommentBodyOptions, None]("project.ReplyToReviewThread")
 	ProjectResolveReviewThread      = define[ResolveThreadOptions, None]("project.ResolveReviewThread")
 )
+
+// The forge a checkout's remote points at, as ProjectForge answers it. Every
+// pull request RPC keeps GitHub's names and vocabulary on both; a GitLab
+// merge request arrives mapped onto them.
+const (
+	ForgeGitHub = "github"
+	ForgeGitLab = "gitlab"
+)
+
+// ForgeChange is the forge the checkout at Path now answers with.
+type ForgeChange struct {
+	Path  string `json:"path"`
+	Forge string `json:"forge"`
+}
 
 // PathOptions names a checkout, or a directory, by its path.
 type PathOptions struct {
@@ -97,6 +117,13 @@ type SearchOptions struct {
 type CheckoutFileOptions struct {
 	Path string `json:"path"`
 	Rel  string `json:"rel"`
+}
+
+// WriteFileOptions writes Content over file Rel of the checkout at Path.
+type WriteFileOptions struct {
+	Path    string `json:"path"`
+	Rel     string `json:"rel"`
+	Content string `json:"content"`
 }
 
 // ReadFileAtOptions names file Rel of the checkout at Path as it was at Ref.
@@ -172,6 +199,20 @@ type RemoveWorktreeOptions struct {
 type NumberOptions struct {
 	Path   string `json:"path"`
 	Number int    `json:"number"`
+}
+
+// CommitRangeOptions names the commits First to Last of a pull request of
+// the checkout at Path's repository, First no newer than Last.
+type CommitRangeOptions struct {
+	Path  string `json:"path"`
+	First string `json:"first"`
+	Last  string `json:"last"`
+}
+
+// CommitRangeDiff is the unified diff from Base, First's parent, to Last.
+type CommitRangeDiff struct {
+	Base string `json:"base"`
+	Diff string `json:"diff"`
 }
 
 // ListPullRequestsOptions lists the pull requests in State ("open", "closed",
@@ -366,13 +407,14 @@ type OpenedProject struct {
 	Path string `json:"path"`
 }
 
-// PullRequest is the GitHub pull request of a work tree's current branch, as
-// reported by the gh CLI, whatever its state: one of gh's OPEN, CLOSED, MERGED.
+// PullRequest is the pull request of a work tree's current branch, whatever its
+// state: one of gh's OPEN, CLOSED, MERGED.
 type PullRequest struct {
 	Number      int    `json:"number"`
 	URL         string `json:"url"`
 	Title       string `json:"title"`
 	State       string `json:"state"`
+	IsDraft     bool   `json:"isDraft"`
 	HeadRefName string `json:"headRefName"`
 	BaseRefName string `json:"baseRefName"`
 }
@@ -400,7 +442,20 @@ type DiffStats struct {
 	// a rebase or a cherry-pick alike.
 	Merging    string   `json:"merging,omitempty"`
 	Conflicted []string `json:"conflicted,omitempty"`
+	// Changes is each dirty file still on disk by its state, keyed by its path
+	// relative to the path read, as the Files tree lists it.
+	// The values are the File* constants.
+	Changes map[string]string `json:"changes,omitempty"`
 }
+
+// A dirty file's state in DiffStats.Changes.
+const (
+	FileModified  = "modified"
+	FileAdded     = "added"
+	FileUntracked = "untracked"
+	FileRenamed   = "renamed"
+	FileConflict  = "conflict"
+)
 
 // PRDetail is the full view of a branch's open pull request — richer than the
 // footer badge's PullRequest — driving the dock's Pulls panel: the title, body,
@@ -508,6 +563,12 @@ type CommitIdentity struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Local bool   `json:"local"`
+}
+
+// CommitIdentityOptions is the name and email to author commits with.
+type CommitIdentityOptions struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
 }
 
 // GitHubAccountState is how the checkout's project answers to gh: Account is

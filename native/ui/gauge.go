@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/layout"
@@ -116,4 +117,82 @@ func (r GaugeRowStyle) Layout(gtx C) D {
 		Gap(3),
 		FixedColumn(r.LeftW, AlignEnd(r.Left)),
 	)
+}
+
+// segmentedGap is the room between a SegmentedBar's segments.
+var segmentedGap = Space(0.5)
+
+// SegmentsLit is how many of count segments a percent fills: rounded to the
+// nearest, and at least one for any share at all.
+func SegmentsLit(percent, count int) int {
+	percent = min(max(percent, 0), 100)
+	lit := (percent*count + 50) / 100
+	if percent > 0 && lit == 0 {
+		return 1
+	}
+	return lit
+}
+
+// SegmentedBar is a gauge of count rounded segments across the width, the
+// first SegmentsLit of them in tone and the others on the track color.
+func (th *Theme) SegmentedBar(gtx C, percent, count int, tone color.NRGBA) D {
+	h := gtx.Dp(Space(1.5))
+	gap := gtx.Dp(segmentedGap)
+	width := gtx.Constraints.Max.X
+	seg := max((width-gap*(count-1))/count, 1)
+	lit := SegmentsLit(percent, count)
+	track := th.Over(th.Border)
+	for i := range count {
+		c := track
+		if i < lit {
+			c = tone
+		}
+		x := i * (seg + gap)
+		paint.FillShape(gtx.Ops, c, clip.UniformRRect(image.Rectangle{Min: image.Pt(x, 0), Max: image.Pt(x+seg, h)}, h/2).Op(gtx.Ops))
+	}
+	return D{Size: image.Pt(count*seg+(count-1)*gap, h)}
+}
+
+// A WaveBar's wave, the mockup's: each segment lights 80ms after the one
+// before, rising over 12% of a 1.6s lap and fading by 30% of it, so the lit
+// head sweeps across, rests, and starts over.
+const (
+	waveLap  = 1600 * time.Millisecond
+	waveStep = 80 * time.Millisecond
+	waveRise = 0.12
+	waveFall = 0.30
+)
+
+// WaveLevel is how lit segment i of a WaveBar is at now, 0 on the track and 1
+// in full tone.
+func WaveLevel(now time.Time, i int) float64 {
+	at := (time.Duration(now.UnixNano()) - time.Duration(i)*waveStep) % waveLap
+	if at < 0 {
+		at += waveLap
+	}
+	phase := float64(at) / float64(waveLap)
+	switch {
+	case phase < waveRise:
+		return phase / waveRise
+	case phase < waveFall:
+		return 1 - (phase-waveRise)/(waveFall-waveRise)
+	}
+	return 0
+}
+
+// WaveBar is a SegmentedBar for work with no share to tell: never filling,
+// a lit wave sweeps its segments toward tone. It asks for the next frame while
+// it is drawn.
+func (th *Theme) WaveBar(gtx C, count int, tone color.NRGBA) D {
+	h := gtx.Dp(Space(1.5))
+	gap := gtx.Dp(segmentedGap)
+	seg := max((gtx.Constraints.Max.X-gap*(count-1))/count, 1)
+	track := th.Over(th.Border)
+	for i := range count {
+		c := MixOKLab(track, tone, WaveLevel(gtx.Now, i))
+		x := i * (seg + gap)
+		paint.FillShape(gtx.Ops, c, clip.UniformRRect(image.Rectangle{Min: image.Pt(x, 0), Max: image.Pt(x+seg, h)}, h/2).Op(gtx.Ops))
+	}
+	th.Loop(gtx)
+	return D{Size: image.Pt(count*seg+(count-1)*gap, h)}
 }

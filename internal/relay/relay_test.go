@@ -33,6 +33,9 @@ func (f fakeSessions) LoadState(_ context.Context, _ api.None) ([]store.Project,
 
 func (f fakeSessions) SessionBranch(sessionID string) string { return f.branches[sessionID] }
 
+// Nobody here was opened as a subagent.
+func (fakeSessions) SessionSubagentDepth(string) int { return 0 }
+
 func (f fakeSessions) SetLichSchedule(sessionID string, at int64, prompt string) error {
 	return f.SetSessionSchedule(sessionID, at, prompt)
 }
@@ -52,6 +55,8 @@ type fakeTerminal struct {
 	// take it over.
 	live     map[string]bool
 	starting map[string]bool
+	// chats are the sessions drawn as a chat: reachable, with no PTY.
+	chats map[string]bool
 	// typing is whether the person at that session has a half-written line at its
 	// prompt, which the terminal service reports through the same Ready.
 	typing map[string]bool
@@ -77,16 +82,22 @@ type fakeTerminal struct {
 	// whether the whole paste-to-Enter window was covered.
 	holding map[string]bool
 	inHold  map[string][]string
-	// mods is the Claude Code mod polling from each session, if any (see
-	// viamod_test.go). A session with none is typed at, as every test outside
+	// takes is the chat taking each session's prompts, if any (see
+	// viachat_test.go). A session with none is typed at, as every test outside
 	// that file expects.
-	mods map[string]*fakeMod
-	// answering is whether that session's mod answers its subagent errands
-	// itself (see workeranswer_test.go).
-	answering map[string]bool
-	// attaching is whether that session's mod may still make its first poll
-	// (see viamod_test.go).
-	attaching map[string]bool
+	takes map[string]*fakeChat
+	// opening is whether that session's chat has yet to open its
+	// conversation (see viachat_test.go).
+	opening map[string]bool
+	// finals is the final message of each session's last turn, standing in for
+	// a chat driver or a transcript (see turnanswer_test.go).
+	finals map[string]string
+	// background is whether each session's agent has work running in the
+	// background, standing in for its chat or its turn-end hook.
+	background map[string]bool
+	// contexts is each session's context in tokens, standing in for the
+	// footer's context readout (see largecontext_test.go).
+	contexts map[string]int
 }
 
 func newFakeTerminal(live ...string) *fakeTerminal {
@@ -96,7 +107,7 @@ func newFakeTerminal(live ...string) *fakeTerminal {
 		noisy: map[string]int{}, drained: map[string]int{},
 		names: map[string]string{}, statuses: map[string]api.SessionStatus{},
 		holding: map[string]bool{}, inHold: map[string][]string{},
-		mods: map[string]*fakeMod{}, answering: map[string]bool{}, attaching: map[string]bool{},
+		takes: map[string]*fakeChat{}, opening: map[string]bool{},
 	}
 	for _, id := range live {
 		t.live[id] = true
@@ -137,6 +148,14 @@ func (f *fakeTerminal) Live(_ context.Context, opts api.SessionIDOptions) (bool,
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.live[opts.ID], nil
+}
+
+// Reachable is Live: every fake session runs a terminal.
+func (f *fakeTerminal) Reachable(ctx context.Context, opts api.SessionIDOptions) (bool, error) {
+	live, err := f.Live(ctx, opts)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return live || f.chats[opts.ID], err
 }
 
 // Ready defaults to "as ready as it is live": most tests are about delivery and
@@ -739,7 +758,7 @@ func TestSendDeliversAndReplyAnswers(t *testing.T) {
 		t.Errorf("second write = %q, want the submit alone", writes[1])
 	}
 	typed := term.written("s2")
-	for _, want := range []string{`"sender"`, "run the tests", `"$LICH_BIN" reply ` + ticketID} {
+	for _, want := range []string{`kind="task" from="sender" session="s1" ticket="` + ticketID + `" answer="reply"`, "<prompt>run the tests</prompt>"} {
 		if !strings.Contains(typed, want) {
 			t.Errorf("typed message is missing %q:\n%s", want, typed)
 		}
@@ -759,8 +778,10 @@ func TestAMessageFromOutsideLichIsAttributedToTheCommandLine(t *testing.T) {
 		t.Fatalf("Send: %v", err)
 	}
 
+	// No session sent it, so the task names none: the command line has no
+	// label to give and no id to answer to but the ticket.
 	typed := term.written("s2")
-	if !strings.Contains(typed, "Message relayed by the lich command line") {
+	if !strings.Contains(typed, `kind="task" ticket="`) || strings.Contains(typed, "from=") || strings.Contains(typed, "session=") {
 		t.Errorf("a caller with no session was announced as one:\n%s", typed)
 	}
 	if strings.Contains(typed, "unknown") {
@@ -768,43 +789,25 @@ func TestAMessageFromOutsideLichIsAttributedToTheCommandLine(t *testing.T) {
 	}
 }
 
-// TestReplyInstructionOffersTheToolOnlyWhereItExists proves the message names
-// the tool only for a session that has it, and always names the command — an
-// agent whose shell is locked down could otherwise have no way to answer at
-// all, and one pointed at a tool it does not have loses the turn to an error.
-func TestReplyInstructionOffersTheToolOnlyWhereItExists(t *testing.T) {
+// TestTheBriefingOffersTheReplyToolOnlyWhereItExists proves the envelope's
+// explanation names the tool only for a session that has it, and always names
+// the command: an agent whose shell is locked down could otherwise have no way
+// to answer at all, and one pointed at a tool it does not have loses the turn
+// to an error. The task envelope carries no reply instruction of its own
+// (docs/hooks/notification.md), so the briefing is where it is pinned.
+func TestTheBriefingOffersTheReplyToolOnlyWhereItExists(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name string
-		tool bool
-	}{
-		{"a session with lich's tools", true},
-		{"a session with none", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := replyInstruction(prompt.English, tt.tool, "a1b2c3d4")
-			if !strings.Contains(got, `"$LICH_BIN" reply a1b2c3d4`) {
-				t.Errorf("the command is missing:\n%s", got)
-			}
-			if named := strings.Contains(got, ToolReply); named != tt.tool {
-				t.Errorf("names the %s tool = %v, want %v:\n%s", ToolReply, named, tt.tool, got)
-			}
-			// The first real run lost an answer to a target that replied over
-			// its provider's own peer channel. Saying the ticket is the only
-			// route is the whole fix, so it is pinned rather than left to taste.
-			if !strings.Contains(got, "only way back") {
-				t.Errorf("the instruction does not say the ticket is exclusive:\n%s", got)
-			}
-			if !strings.Contains(got, "Do not answer by messaging a peer session") {
-				t.Errorf("the instruction does not rule out the peer channel:\n%s", got)
-			}
-			// The sender pays to read the answer, so the instruction pins the
-			// shape: a report, not a transcript.
-			if !strings.Contains(got, "concise report") {
-				t.Errorf("the instruction does not ask for a concise report:\n%s", got)
-			}
-		})
+	for _, tools := range []bool{true, false} {
+		got := SpawnBriefing(prompt.English, tools, RouteSessions)
+		if named := strings.Contains(got, ToolReply); named != tools {
+			t.Errorf("tools %v: names the %s tool = %v:\n%s", tools, ToolReply, named, got)
+		}
+		// The first real run lost an answer to a target that replied over its
+		// provider's own peer channel. Saying the ticket is the only route is
+		// the whole fix, so it is pinned rather than left to taste.
+		if !strings.Contains(got, "only way back") {
+			t.Errorf("tools %v: the briefing does not say the ticket is exclusive:\n%s", tools, got)
+		}
 	}
 }
 
@@ -1129,7 +1132,7 @@ func TestTheSenderIsToldAtItsPromptWhenTheTargetStallsUnattended(t *testing.T) {
 	svc.Observe("s2", "busy")
 	svc.Observe("s2", "done")
 
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the sender was never nudged: %q", term.written("s1"))
 	}
 	if typed := term.written("s1"); !strings.Contains(typed, `"docs"`) {
@@ -1306,7 +1309,7 @@ func TestADoneWithTwoErrandsOpenStallsBothAndAsksForTheTicket(t *testing.T) {
 	}
 	notice := strings.Join(term.writesTo("s2")[delivery:], "")
 	for _, want := range []string{
-		"[lich]", "run the tests and report the failures", "build the docs",
+		"<lich-notification", "run the tests and report the failures", "build the docs",
 		"went back to their senders unanswered", "every answer from here on has to name its ticket",
 	} {
 		if !strings.Contains(notice, want) {
@@ -1593,7 +1596,7 @@ func TestAnAnswerNobodyWaitedForIsStashedAndNudged(t *testing.T) {
 		t.Fatalf("Reply: %v", err)
 	}
 
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the sender was never nudged: %q", term.written("s1"))
 	}
 	writes := term.writesTo("s1")
@@ -1951,7 +1954,7 @@ func TestErrandOrderSurvivesAClockThatCannotTellThemApart(t *testing.T) {
 			"second": {fromID: "s3", targetID: "s2", delivered: tick, deliverySeq: 2, sawBusy: true},
 			"first":  {fromID: "s1", targetID: "s2", delivered: tick, deliverySeq: 1, sawBusy: true},
 		}
-		got := svc.turnCandidates("s2")
+		got := svc.turnCandidates("s2", false)
 		if len(got) != 2 || got[0] != "first" {
 			t.Fatalf("candidates = %v, want the first delivered at the front", got)
 		}
@@ -2335,7 +2338,7 @@ func TestQueuedTaskReportsTheTargetDyingToTheInbox(t *testing.T) {
 	term.live["s2"] = false
 	term.mu.Unlock()
 
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatal("the sender was never told its queued task died with the target")
 	}
 	collected, err := svc.Collect(context.Background(), CollectOptions{From: "s1", WaitSeconds: 1})
@@ -2580,7 +2583,7 @@ func TestTheSenderIsToldAtItsPromptWhenNobodyWasWaiting(t *testing.T) {
 	if result.Status != StatusPending {
 		t.Fatalf("status = %q, want the sender to have given up first", result.Status)
 	}
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the sender was never nudged: %v", term.writesTo("s1"))
 	}
 	collected, err := svc.Collect(context.Background(), CollectOptions{From: "s1", WaitSeconds: 1})
@@ -2650,58 +2653,35 @@ func TestAnAnswerLandingAsItsLastWaiterGivesUpIsStashed(t *testing.T) {
 // told about the server at spawn, opencode and Crush get it with the plugin, and
 // only if the installed one is new enough. The relay asks rather than assumes.
 
-func TestTheMessageNamesTheToolWhenTheTargetHasIt(t *testing.T) {
+// A task answered by its ticket says how in its summary: the tool where the
+// target holds it, the command where it does not or nothing asked, since a
+// session pointed at a tool it does not have loses the turn to an error and
+// the command works everywhere.
+func TestTheTaskNamesTheToolOnlyWhereItExists(t *testing.T) {
 	t.Parallel()
-	term := newFakeTerminal("s1", "s2")
-	svc := newRelay(workspace(), term, nil)
-	svc.SetPlugins(fakePlugins{installed: true, tools: true})
-
-	if _, err := svc.Send(context.Background(), SendOptions{
-		From: "s1", Target: "docs", Prompt: "run the tests", WaitSeconds: 1,
-	}); err != nil {
-		t.Fatalf("Send = %v", err)
-	}
-	typed := strings.Join(term.writesTo("s2"), "")
-	if !strings.Contains(typed, ToolReply) {
-		t.Errorf("a target holding the tool was told to shell out:\n%s", typed)
-	}
-}
-
-func TestTheMessageNamesOnlyTheCommandWithoutTheTool(t *testing.T) {
-	t.Parallel()
-	term := newFakeTerminal("s1", "s2")
-	svc := newRelay(workspace(), term, nil)
-	svc.SetPlugins(fakePlugins{installed: true, tools: false})
-
-	if _, err := svc.Send(context.Background(), SendOptions{
-		From: "s1", Target: "docs", Prompt: "run the tests", WaitSeconds: 1,
-	}); err != nil {
-		t.Fatalf("Send = %v", err)
-	}
-	typed := strings.Join(term.writesTo("s2"), "")
-	if strings.Contains(typed, ToolReply) {
-		t.Errorf("named a tool the target does not have:\n%s", typed)
-	}
-	// The command is the route that needs nothing registered anywhere.
-	if !strings.Contains(typed, `"$LICH_BIN" reply`) {
-		t.Errorf("left the target with no way to answer:\n%s", typed)
-	}
-}
-
-// Nothing wired is the state a test — and a lich whose plugin check never ran —
-// is in. It has to read as "no tools", never as "assume they are there".
-func TestWithoutAPluginCheckTheMessageNamesTheCommand(t *testing.T) {
-	t.Parallel()
-	term := newFakeTerminal("s1", "s2")
-	svc := newRelay(workspace(), term, nil)
-
-	if _, err := svc.Send(context.Background(), SendOptions{
-		From: "s1", Target: "docs", Prompt: "run the tests", WaitSeconds: 1,
-	}); err != nil {
-		t.Fatalf("Send = %v", err)
-	}
-	if typed := strings.Join(term.writesTo("s2"), ""); strings.Contains(typed, ToolReply) {
-		t.Errorf("assumed a tool with nothing to ask:\n%s", typed)
+	for name, plugins := range map[string]*fakePlugins{
+		"with the tool": {installed: true, tools: true}, "without it": {installed: true}, "unasked": nil,
+	} {
+		term := newFakeTerminal("s1", "s2")
+		svc := newRelay(workspace(), term, nil)
+		tools := plugins != nil && plugins.tools
+		if plugins != nil {
+			svc.SetPlugins(*plugins)
+		}
+		result, err := svc.Send(context.Background(), SendOptions{From: "s1", Target: "docs", Prompt: "run the tests", WaitSeconds: 1})
+		if err != nil {
+			t.Fatalf("%s: Send = %v", name, err)
+		}
+		typed := strings.Join(term.writesTo("s2"), "")
+		if named := strings.Contains(typed, ToolReply); named != tools {
+			t.Errorf("%s: names %s = %v, want %v:\n%s", name, ToolReply, named, tools, typed)
+		}
+		if command := strings.Contains(typed, `"$LICH_BIN" reply `+result.Ticket); command == tools {
+			t.Errorf("%s: names the command = %v, want %v:\n%s", name, command, !tools, typed)
+		}
+		if !strings.Contains(typed, `ticket="`+result.Ticket+`" answer="reply">`+"\n<summary>") {
+			t.Errorf("%s: the task does not say how to answer:\n%s", name, typed)
+		}
 	}
 }
 
@@ -2742,7 +2722,7 @@ func TestABurstOfAnswersCoalescesIntoOneNudge(t *testing.T) {
 		t.Fatalf("Reply t2: %v", err)
 	}
 
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("no nudge arrived: %q", term.writesTo("s1"))
 	}
 	// Long enough for a second nudge to have fired if one were coming.
@@ -2752,7 +2732,7 @@ func TestABurstOfAnswersCoalescesIntoOneNudge(t *testing.T) {
 		t.Fatalf("got %d writes, want one nudge (paste and submit): %q", len(writes), writes)
 	}
 	typed := term.written("s1")
-	for _, want := range []string{"2 tasks", `"docs"`, `"api"`} {
+	for _, want := range []string{`from="docs"`, `from="api"`, "</lich-notification>\n\n<lich-notification"} {
 		if !strings.Contains(typed, want) {
 			t.Errorf("the nudge is missing %q:\n%s", want, typed)
 		}
@@ -2777,7 +2757,7 @@ func TestABusySenderIsNudgedOnlyWhenItsTurnEnds(t *testing.T) {
 	}
 
 	svc.Observe("s1", stateDone)
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the turn ended and no nudge came: %q", term.writesTo("s1"))
 	}
 }
@@ -2793,7 +2773,7 @@ func TestANudgeIsNotRepeatedOnLaterTurnEnds(t *testing.T) {
 	if _, err := svc.Reply(t.Context(), ReplyOptions{Ticket: "t1", Answer: "all green"}); err != nil {
 		t.Fatalf("Reply: %v", err)
 	}
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("no nudge arrived: %q", term.writesTo("s1"))
 	}
 
@@ -2829,7 +2809,7 @@ func TestANudgeThatNeverLandedIsSentAgain(t *testing.T) {
 
 	term.failWrites(nil)
 	svc.Observe("s1", stateDone)
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("a nudge that failed to land was never sent again: %q", term.writesTo("s1"))
 	}
 }
@@ -2856,7 +2836,7 @@ func TestNothingIsTypedIntoAPromptItsUserIsHolding(t *testing.T) {
 	}
 
 	term.typeAt("s1", false)
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the prompt came free and nothing was delivered: %q", term.writesTo("s1"))
 	}
 }
@@ -3061,15 +3041,17 @@ func TestTheNudgeNamesTheToolOnlyWhereItExists(t *testing.T) {
 				t.Fatalf("Reply: %v", err)
 			}
 
-			if !awaitWritten(term, "s1", "[lich]") {
+			if !awaitWritten(term, "s1", "<lich-notification") {
 				t.Fatalf("no nudge arrived: %q", term.writesTo("s1"))
 			}
 			typed := term.written("s1")
 			if named := strings.Contains(typed, ToolCollect); named != tt.tools {
 				t.Errorf("names %s = %v, want %v:\n%s", ToolCollect, named, tt.tools, typed)
 			}
-			if !strings.Contains(typed, `"$LICH_BIN" wait`) {
-				t.Errorf("the command route is missing:\n%s", typed)
+			// The fixture's summary names the tool alone where the sender has it
+			// (docs/hooks/fixtures/notification.json).
+			if named := strings.Contains(typed, `"$LICH_BIN" wait`); named == tt.tools {
+				t.Errorf("names the command = %v, want %v:\n%s", named, !tt.tools, typed)
 			}
 		})
 	}
@@ -3107,15 +3089,15 @@ func TestSpawnBriefingNamesTheRouteThisSpawnGave(t *testing.T) {
 	}
 }
 
-// TestSpawnBriefingSendsCardsToTheAgentTool pins the Claude Code case where the
-// lich-plugin mod turns a general-purpose subagent into a lich card: there the
-// agent's own Agent tool is the better way to fan out (in the background, its
+// TestSpawnBriefingSendsCardsToTheAgentTool pins the case where a provider's
+// lich-plugin hook turns its own subagent into a lich card: there the agent's
+// own subagent tool is the better way to fan out (in the background, its
 // report back on its own), so the briefing points at it instead of drawing a
 // line against it, and keeps open_session for what a subagent cannot be.
 func TestSpawnBriefingSendsCardsToTheAgentTool(t *testing.T) {
 	t.Parallel()
 	cards := SpawnBriefing(prompt.English, true, RouteCards)
-	for _, want := range []string{"Agent tool", "card", "isolation", "tools in your list"} {
+	for _, want := range []string{"subagent tool", "card", "worktree", "exploration", "tools in your list"} {
 		if !strings.Contains(cards, want) {
 			t.Errorf("the card briefing is missing %q:\n%s", want, cards)
 		}
@@ -3130,13 +3112,13 @@ func TestSpawnBriefingSendsCardsToTheAgentTool(t *testing.T) {
 	}
 }
 
-// A card as deep as lich nests them is told its Agent tool stays inside it, and
+// A card as deep as lich nests them is told its subagent tool stays inside it, and
 // is not sent to open sessions instead, which would nest cards by another door.
 func TestSpawnBriefingKeepsANativeCardsFanOutUnderIt(t *testing.T) {
 	t.Parallel()
 	for _, hasTools := range []bool{true, false} {
 		native := SpawnBriefing(prompt.English, hasTools, RouteNative)
-		for _, want := range []string{"Agent tool", "inside this session", "rather than with new lich sessions"} {
+		for _, want := range []string{"subagent tool", "inside this session", "rather than with new lich sessions"} {
 			if !strings.Contains(native, want) {
 				t.Errorf("the native briefing is missing %q:\n%s", want, native)
 			}
@@ -3170,14 +3152,14 @@ func TestAnInterruptedTurnDoesNotEndTheErrand(t *testing.T) {
 	svc.Observe("s2", "busy")
 	svc.Observe("s2", "interrupted")
 
-	if awaitWritten(term, "s1", "[lich]") {
+	if awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the sender was told its errand was over by an interrupt: %q", term.written("s1"))
 	}
 
 	// The turn that does end it is the target's next one.
 	svc.Observe("s2", "busy")
 	svc.Observe("s2", "done")
-	if !awaitWritten(term, "s1", "[lich]") {
+	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the errand outlived the turn that ended it: %q", term.written("s1"))
 	}
 }

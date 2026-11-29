@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"slices"
@@ -22,35 +23,35 @@ type coverageState struct {
 	inline      ui.InlineEdit
 	inlineName  string
 	inlineLast  string
-	inlineStart widget.Clickable
+	inlineStart ui.Clickable
 
 	fields   [6]widget.Editor
-	clear    widget.Clickable
+	clear    ui.Clickable
 	areas    [4]widget.Editor
 	groups   [5]widget.Editor
-	groupBtn widget.Clickable
+	groupBtn ui.Clickable
 
 	tips        [2]ui.Tooltip
-	tipTriggers [2]widget.Clickable
-	panels      [2]ui.DropdownPanelState
-	panelTrig   [2]widget.Clickable
+	tipTriggers [2]ui.Clickable
+	panels      [3]ui.DropdownPanelState
+	panelTrig   [3]ui.Clickable
 	menu        ui.MenuState
 	radio       string
 	menuLast    string
 
-	toastButtons [3]widget.Clickable
+	toastButtons [3]ui.Clickable
 
 	dialogs      [4]ui.DialogState
 	dialogOpen   int // 1-based index into dialogs; 0 is none
-	dialogOpener [4]widget.Clickable
-	dialogClose  widget.Clickable
+	dialogOpener [4]ui.Clickable
+	dialogClose  ui.Clickable
 	dialogField  widget.Editor
 	dialogPick   widget.Editor
 
 	resize      ui.ResizeHandle
 	resizeWidth unit.Dp
-	toggles     [2]widget.Bool
-	groupSmall  widget.Enum
+	toggles     [2]ui.Bool
+	groupSmall  ui.Enum
 	tabs        ui.TabsState
 
 	sortV, sortH, sortS ui.Sortable
@@ -289,6 +290,18 @@ func (g *gallery) popupVariantsSection(gtx C, th *ui.Theme) D {
 		p.AlignEnd = align
 		return func(gtx C) D { return p.Layout(gtx, trigger.Layout) }
 	}
+	tall := func(gtx C) D {
+		trigger := th.Button(&c.panelTrig[2], "Fifty rows")
+		trigger.Variant, trigger.Icon = ui.VariantOutline, g.icon("chevron-down")
+		p := th.DropdownPanel(&g.root, &c.panels[2], ui.Space(60), func(gtx C, th *ui.Theme) D {
+			rows := make([]layout.Widget, 50)
+			for i := range rows {
+				rows[i] = th.Text(ui.TextSM, fmt.Sprintf("Row %d", i+1)).Layout
+			}
+			return ui.Stack(2, rows...)(gtx)
+		})
+		return p.Layout(gtx, trigger.Layout)
+	}
 	spread := func(left, right layout.Widget) layout.Widget {
 		return func(gtx C) D {
 			return layout.Flex{}.Layout(gtx,
@@ -306,6 +319,8 @@ func (g *gallery) popupVariantsSection(gtx C, th *ui.Theme) D {
 		},
 		caption(th, "DropdownPanel: left edge aligned, then AlignEnd"),
 		spread(panel(0, false, "Align start"), panel(1, true, "Align end")),
+		caption(th, "DropdownPanel taller than the room: cut to it, scrolling, never over its trigger"),
+		tall,
 	)(gtx)
 }
 
@@ -615,8 +630,8 @@ func (g *gallery) iconVariantsSection(gtx C, th *ui.Theme) D {
 	for _, name := range []string{"success", "info", "warning", "error"} {
 		sonner = append(sonner, labeled(th, name, glyph(icons.Sonner(name), ui.Space(5), tones[name], false)))
 	}
-	for _, name := range []string{"main.go", "package.json", "Dockerfile", "index.html", "style.css", "README.md", ".gitignore", "notes.zzz"} {
-		files = append(files, g.deviconFile(th, name))
+	for _, name := range []string{"go", "typescript", "python", "rust", "markdown", "docker", "database", "nope"} {
+		files = append(files, deviconNamed(th, name))
 	}
 	mark := icons.LichMark()
 	return ui.Stack(4,
@@ -627,7 +642,7 @@ func (g *gallery) iconVariantsSection(gtx C, th *ui.Theme) D {
 		ui.Row(4, sonner...),
 		caption(th, "icons.LichMark at 4, 6 and 10"),
 		ui.Row(4, glyph(mark, ui.Space(4), th.Foreground, false), glyph(mark, ui.Space(6), th.Foreground, false), glyph(mark, ui.Space(10), th.Foreground, false)),
-		caption(th, "icons.DeviconFor, by file name; nil when it has none"),
+		caption(th, "icons.LookupDevicon, the devicon:name an extension gives; none for a name the set lacks"),
 		func(gtx C) D {
 			return ui.Wrap{GapX: ui.Space(4), GapY: ui.Space(3)}.Layout(gtx, wrapItems(files)...)
 		},
@@ -642,11 +657,11 @@ func wrapItems(ws []layout.Widget) []ui.WrapChild {
 	return kids
 }
 
-func (g *gallery) deviconFile(th *ui.Theme, name string) layout.Widget {
+func deviconNamed(th *ui.Theme, name string) layout.Widget {
 	mark := func(gtx C) D {
-		b := icons.DeviconFor(name)
-		if b == nil {
-			return th.Text(ui.TextXS, "nil").Muted().Mono().Layout(gtx)
+		b, ok := icons.LookupDevicon(name)
+		if !ok {
+			return th.Text(ui.TextXS, "none").Muted().Mono().Layout(gtx)
 		}
 		return b.Layout(gtx, ui.Space(5), th.Foreground)
 	}

@@ -7,9 +7,9 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
-	"gioui.org/widget"
 	"gioui.org/widget/material"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -26,7 +26,7 @@ func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDeta
 	busy := v.busyNow()
 	blocked := ""
 	if d.IsCrossRepository && !d.MaintainerCanModify {
-		blocked = i18n.T("pulls.pulls.forkBlocked")
+		blocked = i18n.T(forgeKey(p.forge(), "pulls.pulls.forkBlocked", "pulls.pulls.forkBlockedGitLab"))
 	}
 	if v.session.Clicked(gtx) && blocked == "" {
 		act.session = &d
@@ -44,17 +44,18 @@ func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDeta
 		items = append(items, ui.WrapItem(func(gtx C) D { return v.reviewButton(gtx, th, p, d, reviewBlocked) }))
 	}
 	items = append(items,
-		ui.WrapItem(func(gtx C) D { return v.mergeButton(gtx, th, p, d, busy, act) }),
 		ui.WrapItem(func(gtx C) D { return v.moreButton(gtx, th, p, d, busy, reviewBlocked, act) }),
+		ui.WrapItem(func(gtx C) D { return v.mergeButton(gtx, th, p, d, busy, act) }),
 	)
 	return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx, items...)
 }
 
 // moreButton is ⋯: Approve while no review is being written on somebody
-// else's pull request, Refresh and Open on GitHub.
+// else's pull request (never on a GitLab merge request), Refresh and Open on
+// GitHub.
 func (v *pullView) moreButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, busy, reviewBlocked string, act *pullsAction) D {
 	var entries []ui.MenuEntry
-	if len(v.pendingOf(d.URL).snapshot()) == 0 && !v.ownPR(p, d) {
+	if len(v.pendingOf(d.URL).snapshot()) == 0 && !v.ownPR(p, d) && v.forge != api.ForgeGitLab {
 		label := i18n.T("pulls.pullRequestView.approve")
 		switch {
 		case busy == "approve":
@@ -70,7 +71,7 @@ func (v *pullView) moreButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRD
 	entries = append(entries,
 		ui.MenuEntry{Kind: ui.MenuSeparator},
 		ui.MenuEntry{Label: i18n.T("pulls.pullRequestView.refresh"), Icon: icPullRefresh, OnClick: func() { act.refresh = true }},
-		ui.MenuEntry{Label: i18n.T("pulls.pullsEmptyState.openOnGitHub"), Icon: icPullOut, OnClick: func() { act.external = url }},
+		ui.MenuEntry{Label: i18n.T(forgeKey(v.forge, "pulls.pullsEmptyState.openOnGitHub", "pulls.pullsEmptyState.openOnGitLab")), Icon: icPullOut, OnClick: func() { act.external = url }},
 	)
 	b := th.Button(&v.moreClick, "")
 	b.Icon, b.Variant, b.Size = icPullMore, ui.VariantGhost, ui.SizeIconSM
@@ -86,13 +87,13 @@ func (v *pullView) handoffButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 	if conflictsWithBase(d) {
 		conflicts = p.store.conflictFiles(p.project.Path, &d).val
 	}
-	label, prompt, ok := pullHandoff(d, conflicts)
+	label, req, ok := pullHandoff(d, conflicts, v.forge)
 	if !ok {
 		return nil
 	}
 	disabled := blocked != "" || busy != ""
 	if v.handoff.Clicked(gtx) && !disabled {
-		act.session, act.handoff = &d, prompt
+		act.session, act.handoff = &d, &req
 	}
 	return func(gtx C) D {
 		b := th.Button(&v.handoff, label)
@@ -141,7 +142,7 @@ func (v *pullView) withTip(gtx C, th *ui.Theme, p *pullsScreen, key, text string
 func (v *pullView) mergeButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, busy string, act *pullsAction) D {
 	rules := p.store.branchRules(p.project.Path, d.BaseRefName)
 	bypass := canAdminOverride(d, rules)
-	blocked := mergeBlockedReason(d) != "" && !bypass
+	blocked := mergeBlockedReason(d, v.forge) != "" && !bypass
 	var entries []ui.MenuEntry
 	for _, m := range allowedMergeMethods(rules) {
 		label := mergeMethodLabel(m)
@@ -161,10 +162,10 @@ func (v *pullView) mergeButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 	b := th.Button(&v.mergeClick, label)
 	b.Icon, b.Size, b.Disabled = icPullMerged, ui.SizeSM, blocked || busy != ""
 	if b.Disabled {
-		return v.withTip(gtx, th, p, "merge", mergeHint(d, rules), b.Layout)
+		return v.withTip(gtx, th, p, "merge", mergeHint(d, rules, v.forge), b.Layout)
 	}
 	menu := th.DropdownMenu(p.root, &v.mergeMenu, entries)
-	return v.withTip(gtx, th, p, "merge", mergeHint(d, rules), func(gtx C) D { return menu.Layout(gtx, b.Layout) })
+	return v.withTip(gtx, th, p, "merge", mergeHint(d, rules, v.forge), func(gtx C) D { return menu.Layout(gtx, b.Layout) })
 }
 
 // conflictsPanelWidth and conflictsPanelHeight bound the conflicting files'
@@ -311,7 +312,6 @@ func (v *pullView) overview(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 			layout.Rigid(func(gtx C) D {
 				return layout.Inset{Top: ui.Space(1), Bottom: overviewHeadingBottom}.Layout(gtx, heading)
 			}),
-			layout.Rigid(th.Separator),
 			layout.Flexed(1, func(gtx C) D {
 				if v.edit.editing(d) && !v.edit.previewing {
 					return layout.Inset{Top: ui.Space(1), Bottom: pullsPadX}.Layout(gtx, func(gtx C) D {
@@ -454,7 +454,8 @@ func reviewerChips(gtx C, th *ui.Theme, reviewers []backend.PRReviewer) D {
 	return ui.Wrap{GapX: ui.Space(4), GapY: ui.Space(1.5)}.Layout(gtx, items...)
 }
 
-// commitRows is PullsCommits: each commit, its body behind a click.
+// commitRows is PullsCommits: each commit, its body behind a click, and on
+// hover View changes.
 func (v *pullView) commitRows(gtx C, th *ui.Theme, d backend.PRDetail) []layout.Widget {
 	if len(d.Commits) == 0 {
 		return []layout.Widget{func(gtx C) D { return th.PanelNotice(i18n.T("pulls.pullsCommits.none"), pullsPadX).Layout(gtx) }}
@@ -470,7 +471,10 @@ func (v *pullView) commitRows(gtx C, th *ui.Theme, d backend.PRDetail) []layout.
 				open.Value = !open.Value
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return commitRow(gtx, th, c, click, body != "", open.Value, now) }),
+				layout.Rigid(func(gtx C) D {
+					view := func(gtx C) D { return v.viewChanges(gtx, th, d, i) }
+					return commitRow(gtx, th, c, click, body != "", open.Value, now, view)
+				}),
 				layout.Rigid(func(gtx C) D {
 					if !open.Value {
 						return D{}
@@ -485,9 +489,9 @@ func (v *pullView) commitRows(gtx C, th *ui.Theme, d backend.PRDetail) []layout.
 	return rows
 }
 
-// commitRow is a commit's headline, who and when, the chevron when it has a
-// body to open, and its short oid.
-func commitRow(gtx C, th *ui.Theme, c backend.PRCommit, click *widget.Clickable, hasBody, open bool, now time.Time) D {
+// commitRow is a commit's headline, who and when, view while the row is
+// hovered, the chevron when it has a body to open, and its short oid.
+func commitRow(gtx C, th *ui.Theme, c backend.PRCommit, click *ui.Clickable, hasBody, open bool, now time.Time, view layout.Widget) D {
 	return th.PanelRow(gtx, click, hasBody, pullsRowEdge, pullsRowPadX, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
@@ -495,6 +499,12 @@ func commitRow(gtx C, th *ui.Theme, c backend.PRCommit, click *widget.Clickable,
 					layout.Rigid(th.Text(ui.TextSM, c.Headline).Weight(font.Medium).Layout),
 					layout.Rigid(th.Text(ui.TextXS, commitMeta(c, now)).Muted().Layout),
 				)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if !click.Hovered() {
+					return D{}
+				}
+				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, view)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if !hasBody {
@@ -506,7 +516,7 @@ func commitRow(gtx C, th *ui.Theme, c backend.PRCommit, click *widget.Clickable,
 				}
 				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), th.MutedForeground) })
 			}),
-			layout.Rigid(th.Text(ui.TextXS, c.OID[:min(len(c.OID), 7)]).Mono().Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, shortOID(c.OID)).Mono().Muted().Layout),
 		)
 	})
 }
@@ -560,10 +570,10 @@ func (v *pullView) checkRows(gtx C, th *ui.Theme, d backend.PRDetail, act *pulls
 	return rows
 }
 
-func boolOf(m map[string]*widget.Bool, id string) *widget.Bool {
+func boolOf(m map[string]*ui.Bool, id string) *ui.Bool {
 	b, ok := m[id]
 	if !ok {
-		b = new(widget.Bool)
+		b = new(ui.Bool)
 		m[id] = b
 	}
 	return b

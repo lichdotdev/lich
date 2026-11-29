@@ -3,9 +3,6 @@ package relay
 import (
 	"fmt"
 	"strings"
-
-	"github.com/lichdotdev/lich/internal/prompt"
-	"github.com/lichdotdev/lich/internal/providers"
 )
 
 // Thresholds of the ping-pong breaker, taken from clowder-ai's F167: a pair of
@@ -25,7 +22,7 @@ var relayTools = []string{ToolSend, ToolReply, ToolCollect, ToolList}
 // turnTools is what one session's open turn has reported running.
 type turnTools struct {
 	// any is whether a tool was reported at all. A provider that reports none
-	// (Crush) gives no evidence of an idle turn, so its hops never count.
+	// gives no evidence of an idle turn, so its hops never count.
 	any bool
 	// work is whether one of them was something other than a relay tool.
 	work bool
@@ -107,11 +104,10 @@ func (s *Service) noteHop(fromID, toID string) int {
 	return streak
 }
 
-// reportsTools is whether a session of that kind tells lich what it runs. Crush
-// has the plugin and still reports no state (docs/hooks/session-state.md). A
-// nil s.plugins is a test that does not care, so only an answer of no counts.
+// reportsTools is whether a session of that kind tells lich what it runs. A nil
+// s.plugins is a test that does not care, so only an answer of no counts.
 func (s *Service) reportsTools(kind string) bool {
-	return kind != providers.Crush && (s.plugins == nil || s.plugins.Installed(kind))
+	return s.plugins == nil || s.plugins.Installed(kind)
 }
 
 // dropHopStreaks ends every streak either session of a hop is part of.
@@ -122,26 +118,24 @@ func (s *Service) dropHopStreaks(fromID, toID string) {
 	s.dropStreaksLocked(toID, sessionPair{})
 }
 
-// checkPingPong is the breaker in front of a send: the warning to append to a
-// message that continues a streak, or the error refusing one that ends it. A
+// checkPingPong is the breaker in front of a send: whether the task continues
+// a streak and gets the loop notice behind it, or the error refusing one that
+// ends it. A
 // target that cannot report tools may be working unseen, so a hop to it is no
 // evidence of an idle exchange and never counts.
-func (s *Service) checkPingPong(fromID, toID, target, kind string) (string, error) {
+func (s *Service) checkPingPong(fromID, toID, target, kind string) (bool, error) {
 	if fromID == "" || fromID == toID {
-		return "", nil
+		return false, nil
 	}
 	if !s.reportsTools(kind) {
 		s.dropHopStreaks(fromID, toID)
-		return "", nil
+		return false, nil
 	}
 	streak := s.noteHop(fromID, toID)
 	if streak >= pingPongBreakAt {
-		return "", fmt.Errorf("not delivered: this is message %d in a row between this session and %q "+
+		return false, fmt.Errorf("not delivered: this is message %d in a row between this session and %q "+
 			"with no work done between them, which looks like a loop. Do the work, or end your turn "+
 			"and leave the exchange to the user", streak, target)
 	}
-	if streak >= pingPongWarnAt {
-		return "\n\n" + prompt.For(s.lang()).PingPongWarning, nil
-	}
-	return "", nil
+	return streak >= pingPongWarnAt, nil
 }

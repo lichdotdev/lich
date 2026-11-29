@@ -27,6 +27,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/lichdotdev/lich/api"
 	"image"
 	"path"
 	"slices"
@@ -137,25 +138,15 @@ func (s *commentStore) edited() (reviewComment, bool) {
 // store's: read it, don't keep it across a change.
 func (s *commentStore) list(target string) []reviewComment { return s.byTarget[target] }
 
-// composeReviewComments is the batch as one prompt: a markdown list, each item
-// anchored the way an inject writes a line reference.
-func composeReviewComments(list []reviewComment, note string) string {
-	items := make([]string, 0, len(list)+1)
+// reviewCommentsRequest is the batch as one request, each comment where it
+// was written, note the person's closing word.
+func reviewCommentsRequest(list []reviewComment, note string) api.RequestOptions {
+	req := api.RequestOptions{Topic: api.RequestReviewComments, Note: note}
 	for _, c := range list {
-		if c.path == "" {
-			items = append(items, "- "+continuation(c.txt))
-			continue
-		}
-		items = append(items, fmt.Sprintf("- %s:%s — %s", c.path, c.lines, continuation(c.txt)))
+		req.Items = append(req.Items, api.RequestItem{Path: c.path, Lines: c.lines, Text: c.txt})
 	}
-	if note = strings.TrimSpace(note); note != "" {
-		items = append(items, "- "+continuation(note))
-	}
-	return i18n.Prompt("prompts.reviewComments.header") + "\n\n" + strings.Join(items, "\n")
+	return req
 }
-
-// continuation keeps a multi-line comment one list item.
-func continuation(text string) string { return strings.ReplaceAll(text, "\n", "\n  ") }
 
 // commentComposer is the box a "Comment for the session" opens under the
 // selection: Enter adds it to the batch, Shift+Enter is a new line, Escape
@@ -167,7 +158,7 @@ type commentComposer struct {
 	path, lines string
 	editor      widget.Editor
 	resize      ui.TextareaResize
-	add, cancel widget.Clickable
+	add, cancel ui.Clickable
 	focus       bool
 	// toReview files the comment into a pull request's pending review; nil
 	// outside the Pulls screen.
@@ -294,10 +285,13 @@ func (c *commentComposer) box(th *ui.Theme) layout.Widget {
 			label, prompt = i18n.T("diff.reviewSlots.addToReview"), i18n.T("diff.reviewSlots.reviewPlaceholder")
 		}
 		add := th.Button(&c.add, label)
-		add.Size, add.Disabled = ui.SizeSM, strings.TrimSpace(c.editor.Text()) == ""
+		add.Size, add.Disabled, add.Keys = ui.SizeSM, strings.TrimSpace(c.editor.Text()) == "", "↵"
+		if c.review {
+			add.Keys = ctrlEnterCap()
+		}
 		cancel := th.Button(&c.cancel, i18n.T("common.action.cancel"))
 		cancel.Size, cancel.Variant = ui.SizeSM, ui.VariantGhost
-		buttons := []layout.FlexChild{layout.Rigid(add.Layout), ui.Gap(2), layout.Rigid(cancel.Layout)}
+		buttons := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(add.Layout)}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(ui.Space(64)))
@@ -317,10 +311,10 @@ func (c *commentComposer) box(th *ui.Theme) layout.Widget {
 // commentEditDialog on it.
 type commentBatch struct {
 	list        widget.List
-	removes     map[int]*widget.Clickable
-	edits       map[int]*widget.Clickable
+	removes     map[int]*ui.Clickable
+	edits       map[int]*ui.Clickable
 	note        widget.Editor
-	clear, send widget.Clickable
+	clear, send ui.Clickable
 	// sending is the batch on its way to the session, still in the store:
 	// the session can refuse it after the send left.
 	sending *batchSend
@@ -344,7 +338,7 @@ const batchNoteMax = unit.Dp(128)
 // submit sends the batch as the session's prompt and reports whether one took
 // it; the comments are the one thing here the user typed, so they stay until
 // the session has taken them.
-func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target string, submit func(string, func(error)) bool, notify func(ui.Toast)) D {
+func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) D {
 	b.update(gtx, store, target, submit, notify)
 	comments := store.list(target)
 	if len(comments) == 0 {
@@ -352,7 +346,6 @@ func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target s
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(th.Separator),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Max.Y = gtx.Dp(batchListMax)
 			return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D { return b.rows(gtx, th, comments) })
@@ -367,10 +360,10 @@ func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target s
 }
 
 // update runs the strip's clicks against the store before it is drawn.
-func (b *commentBatch) update(gtx C, store *commentStore, target string, submit func(string, func(error)) bool, notify func(ui.Toast)) {
+func (b *commentBatch) update(gtx C, store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) {
 	b.note.Submit = true
 	if b.removes == nil {
-		b.removes, b.edits = map[int]*widget.Clickable{}, map[int]*widget.Clickable{}
+		b.removes, b.edits = map[int]*ui.Clickable{}, map[int]*ui.Clickable{}
 	}
 	for {
 		ev, ok := b.note.Update(gtx)
@@ -405,13 +398,13 @@ func (b *commentBatch) update(gtx C, store *commentStore, target string, submit 
 
 // sendBatch hands target's batch to submit and keeps it in the store until
 // settle learns the session took it.
-func (b *commentBatch) sendBatch(store *commentStore, target string, submit func(string, func(error)) bool, notify func(ui.Toast)) {
+func (b *commentBatch) sendBatch(store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) {
 	comments := store.list(target)
 	send := &batchSend{target: target, note: b.note.Text(), result: make(chan error, 1)}
 	for _, c := range comments {
 		send.ids = append(send.ids, c.id)
 	}
-	if !submit(composeReviewComments(comments, send.note), func(err error) { send.result <- err }) {
+	if !submit(reviewCommentsRequest(comments, send.note), func(err error) { send.result <- err }) {
 		notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.openSession")})
 		return
 	}
@@ -525,10 +518,10 @@ func (b *commentBatch) sendButton(gtx C, th *ui.Theme) D {
 	)
 }
 
-func clickableAt(m map[int]*widget.Clickable, key int) *widget.Clickable {
+func clickableAt(m map[int]*ui.Clickable, key int) *ui.Clickable {
 	c, ok := m[key]
 	if !ok {
-		c = new(widget.Clickable)
+		c = new(ui.Clickable)
 		m[key] = c
 	}
 	return c

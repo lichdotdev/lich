@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"flag"
+	"github.com/lichdotdev/lich/api"
 	"log"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ const (
 // Fields under mu are written by the reads it starts.
 type worktreeDialog struct {
 	client     *backend.Client
+	forges     *forgeStore
 	root       *ui.Root
 	invalidate func()
 
@@ -46,11 +48,11 @@ type worktreeDialog struct {
 	picker      ui.DropdownPanelState
 	pickerOpen  bool
 	list        widget.List
-	rows        map[string]*widget.Clickable
-	carry       widget.Bool
-	confined    widget.Bool
-	cancel      widget.Clickable
-	create      widget.Clickable
+	rows        map[string]*ui.Clickable
+	carry       ui.Bool
+	confined    ui.Bool
+	cancel      ui.Clickable
+	create      ui.Clickable
 
 	project  backend.Project
 	kind     string
@@ -77,8 +79,8 @@ type worktreeDialog struct {
 	done                   bool
 }
 
-func newWorktreeDialog(c *backend.Client, root *ui.Root, invalidate func()) *worktreeDialog {
-	return &worktreeDialog{client: c, root: root, invalidate: invalidate}
+func newWorktreeDialog(c *backend.Client, forges *forgeStore, root *ui.Root, invalidate func()) *worktreeDialog {
+	return &worktreeDialog{client: c, forges: forges, root: root, invalidate: invalidate}
 }
 
 // show opens the dialog for a session of kind, based on source (a checkout
@@ -203,9 +205,13 @@ func (d *worktreeDialog) pick(ctx context.Context, value string) {
 
 // lookUpIssue follows the reference the name holds: a new one is looked up
 // once the name has settled, and one that changed under the lookup is
-// dropped.
+// dropped. A GitLab project's #N is a plain name: its issues are not looked
+// up yet.
 func (d *worktreeDialog) lookUpIssue(ctx context.Context, typed string) {
 	ref := parseIssueRef(typed)
+	if d.forges.gitLab(d.project.Path) {
+		ref = 0
+	}
 	d.mu.Lock()
 	if ref == d.issueRef {
 		d.mu.Unlock()
@@ -303,7 +309,7 @@ type worktreeRequest struct {
 	carry   bool
 	source  string
 	sandbox string
-	brief   string
+	brief   *api.RequestOptions
 	fork    *forkSource
 }
 
@@ -317,7 +323,8 @@ func (d *worktreeDialog) request(v worktreeView) worktreeRequest {
 		r.sandbox = map[bool]string{true: "on", false: "off"}[d.confined.Value]
 	}
 	if v.issue != nil {
-		r.brief = issueBrief(*v.issue)
+		brief := issueRequest(*v.issue)
+		r.brief = &brief
 	}
 	return r
 }
@@ -370,8 +377,8 @@ func (u *window) openWorktree(r worktreeRequest) {
 		d.setSubmitting(backend.ErrorText(err))
 		return
 	}
-	if r.brief != "" {
-		go u.submitAtPrompt(id, r.brief)
+	if r.brief != nil {
+		go u.submitAtPrompt(id, *r.brief)
 	}
 	d.closeAfter()
 }
@@ -449,7 +456,7 @@ func (u *window) reopenWorktree(r worktreeRequest, path string) {
 
 // showNewSession reloads the project and puts session id on screen.
 func (u *window) showNewSession(projectID, id string) error {
-	if err := u.loadSessions(); err != nil {
+	if err := u.loadSessions(id); err != nil {
 		return err
 	}
 	u.model.setActive(u.ctx, id)
@@ -458,18 +465,23 @@ func (u *window) showNewSession(projectID, id string) error {
 	return nil
 }
 
-// loadSessions reloads the projects, so a session just recorded has its card.
-func (u *window) loadSessions() error {
+// loadSessions reloads the projects, so session id, just recorded, has its
+// card, and reads its chat when it is born as one: its process starts now, and
+// its options reach the composer before anyone writes to it. The backend's
+// SessionOpenedEvent does this for a spawn, but a session the window records
+// itself sends none.
+func (u *window) loadSessions(id string) error {
 	if err := u.model.reload(u.ctx); err != nil {
 		return err
 	}
 	u.logErr("load folds", u.model.loadFolds(u.ctx))
+	u.model.readChat(u.ctx, id)
 	return nil
 }
 
-// submitAtPrompt sends message as the session's prompt once it sits at one.
-func (u *window) submitAtPrompt(id, message string) {
-	if err := u.handOff(id, message); err != nil {
+// submitAtPrompt hands the session req once it sits at a prompt.
+func (u *window) submitAtPrompt(id string, req api.RequestOptions) {
+	if err := u.handOff(id, req); err != nil {
 		u.toaster.Show(handoffLostToast(err))
 	}
 }
@@ -478,13 +490,14 @@ func handoffLostToast(err error) ui.Toast {
 	return ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.worktreeDialog.handoffLost", i18n.Args{"error": backend.ErrorText(err)})}
 }
 
-// handOff is submitAtPrompt without the toast: why message never landed, nil
+// handOff is submitAtPrompt without the toast: why req never landed, nil
 // once it did.
-func (u *window) handOff(id, message string) error {
+func (u *window) handOff(id string, req api.RequestOptions) error {
 	if !u.awaitPrompt(id) {
 		return errors.New(i18n.T("sidebar.worktreeDialog.neverPrompted"))
 	}
-	return u.client.Submit(u.ctx, id, message)
+	req.SessionID = id
+	return u.client.Request(u.ctx, req)
 }
 
 // awaitPrompt waits for the session to sit at a prompt, false when it never

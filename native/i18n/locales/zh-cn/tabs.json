@@ -1,7 +1,13 @@
 {
   "notificationsButton": {
     "title": "通知",
-    "caughtUp": "没有新通知"
+    "caughtUp": "没有新通知",
+    "waiting": {
+      "other": "{count} 个等待中"
+    },
+    "done": {
+      "other": "{count} 个已完成"
+    }
   },
   "openProjectMenu": {
     "open": "打开项目",
@@ -11,6 +17,7 @@
   },
   "projectTabs": {
     "pullRequests": "拉取请求",
+    "mergeRequests": "合并请求",
     "settings": "设置",
     "closeTitle": "会话仍在运行",
     "closeBody": {
@@ -33,6 +40,7 @@
   "mainMenu": {
     "open": "菜单",
     "guides": "指南",
-    "basics": "基础入门"
+    "basics": "基础入门",
+    "welcome": "欢迎"
   }
 }

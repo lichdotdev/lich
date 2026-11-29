@@ -105,7 +105,7 @@ func TestBranchPullRequestKeepsAMergedOne(t *testing.T) {
 	if pr == nil || *pr != want {
 		t.Fatalf("BranchPullRequest = %+v, want %+v", pr, want)
 	}
-	if want := []string{"pr", "view", "--json", "number,url,title,state,headRefName,baseRefName"}; !slices.Equal(gh.args, want) {
+	if want := []string{"pr", "view", "--json", "number,url,title,state,isDraft,headRefName,baseRefName"}; !slices.Equal(gh.args, want) {
 		t.Errorf("args = %v, want %v", gh.args, want)
 	}
 	if gh.dir != "/repo" || gh.timeout != prLookupTimeout {
@@ -122,6 +122,15 @@ func TestBranchPullRequestKeepsAMergedOne(t *testing.T) {
 	}
 	if _, err := withGH(&fakeGH{out: []byte(`not json`)}).BranchPullRequest("/repo"); err == nil {
 		t.Error("malformed answer: want a decode error")
+	}
+}
+
+func TestBranchPullRequestReadsADraft(t *testing.T) {
+	t.Parallel()
+	gh := &fakeGH{out: []byte(`{"number":7,"state":"OPEN","isDraft":true}`)}
+	pr, err := withGH(gh).BranchPullRequest("/repo")
+	if err != nil || pr == nil || !pr.IsDraft {
+		t.Fatalf("BranchPullRequest = %+v, %v, want a draft", pr, err)
 	}
 }
 
@@ -166,7 +175,7 @@ func TestAMergeAfterAnOpenReadIsAnnounced(t *testing.T) {
 	w.readBranchPR("/wt/feat")
 	w.readBranchPR("/wt/feat")
 
-	want := []api.AnnounceMergeOptions{{Checkout: "/wt/feat", Number: 42, Title: "Add merge notice", Branch: "feat/merge", Base: "main"}}
+	want := []api.AnnounceMergeOptions{{Checkout: "/wt/feat", Number: 42, Title: "Add merge notice", Branch: "feat/merge", Base: "main", Forge: api.ForgeGitHub}}
 	if got := w.merged(); !slices.Equal(got, want) {
 		t.Fatalf("merges = %+v, want %+v", got, want)
 	}

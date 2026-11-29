@@ -88,7 +88,7 @@ func TestContextReadout(t *testing.T) {
 		t.Error("a cost-only report drew a context ring")
 	}
 	r, ok := contextReadout(sessionUsage{Percent: 96, Tokens: 192000, Window: 200000})
-	if !ok || r.Text != "96%" || r.Tone != toneDestructive || r.Detail[0] != "192,000 / 200,000 tokens" {
+	if !ok || r.Text != "96%" || r.Tone != toneDestructive || r.Label != "Context" {
 		t.Errorf("got %+v, %v", r, ok)
 	}
 }
@@ -144,29 +144,17 @@ func TestHandsOnReadoutFigure(t *testing.T) {
 		14*3600 + 5*60: "14h05m", 100 * 3600: "100h00m",
 	}
 	for seconds, want := range cases {
-		r, ok := handsOnReadout(seconds, nil, "claude")
+		r, ok := handsOnReadout(seconds, nil)
 		if ok != (want != "") || r.Text != want {
 			t.Errorf("handsOnReadout(%d) = %q, %v; want %q", seconds, r.Text, ok, want)
 		}
 	}
-	r, _ := handsOnReadout(3600+12*60, nil, "crush")
-	if r.Detail[0] != "1h 12m" || r.Detail[1] != handsOnDetail("crush") {
+	r, _ := handsOnReadout(3600+12*60, nil)
+	if r.Detail[0] != "1h 12m" || r.Detail[1] != handsOnDetail() {
 		t.Errorf("tooltip: %q", r.Detail)
 	}
-	if r, ok := handsOnReadout(0, errors.New("down"), ""); !ok || r.Text != "—" {
+	if r, ok := handsOnReadout(0, errors.New("down")); !ok || r.Text != "—" {
 		t.Errorf("a failed read: %+v, %v", r, ok)
-	}
-}
-
-func TestHandsOnDetailByRung(t *testing.T) {
-	turn := handsOnDetail("claude")
-	for _, kind := range []string{"", "shell", "codex", "kiro"} {
-		if handsOnDetail(kind) != turn {
-			t.Errorf("%q does not use the turn wording", kind)
-		}
-	}
-	if handsOnDetail("crush") == turn {
-		t.Error("crush, a tool-rung provider, uses the turn wording")
 	}
 }
 
@@ -245,12 +233,12 @@ func TestQuotaGauges(t *testing.T) {
 	now := time.Date(2026, 8, 17, 12, 0, 0, 0, time.UTC)
 	plan := quotaPlan(
 		backend.QuotaWindow{Kind: api.QuotaWindowSession, Seconds: 18000, Percent: 42, ResetsAt: "2026-08-17T16:12:00Z"},
-		backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 604800, Percent: 85, Ahead: true, LockedReason: "x"},
+		backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 604800, Percent: 85, RunsOutAt: "2026-08-19T12:00:00Z", LockedReason: "x"},
 		backend.QuotaWindow{Label: "Fable", Seconds: 604800, Percent: 10},
 	)
 	want := []quotaGauge{
 		{Label: "Session · 5h", Reading: "42%", Left: "4h 12m", Percent: 42},
-		{Label: "Weekly · 7d", Reading: "Locked", Percent: 85, Locked: "x", Ahead: true, Tone: toneWait},
+		{Label: "Weekly · 7d", Reading: "Locked", Percent: 85, Locked: "x", RunsOut: "2d 0h", Tone: toneWait},
 		{Label: "Fable · 7d", Reading: "10%", Percent: 10},
 	}
 	if got := quotaGauges(plan, now); !reflect.DeepEqual(got, want) {
@@ -321,8 +309,8 @@ func TestComposeDroppedPaths(t *testing.T) {
 		{"an empty drop writes nothing", nil, false, nil, ""},
 		{"one path, room for what is typed next", []string{"/home/u/a.ts"}, false, nil, start + "/home/u/a.ts " + end},
 		{"a batch", []string{"/home/u/a.ts", "/home/u/b.ts"}, false, nil, start + "/home/u/a.ts /home/u/b.ts " + end},
-		{"a notice goes under the path", []string{"/cfg/dropped/b.png"}, false, []string{"[lich] copy of b.png; …"},
-			start + "/cfg/dropped/b.png\n[lich] copy of b.png; …\n" + end},
+		{"a notice goes under the path", []string{"/cfg/dropped/b.png"}, false, []string{"lich copied b.png here; …"},
+			start + "/cfg/dropped/b.png\nlich copied b.png here; …\n" + end},
 		{"an empty notice adds no line", []string{"/home/u/a.ts"}, false, []string{""}, start + "/home/u/a.ts " + end},
 		{"a space is quoted", []string{"/home/u/my notes.md"}, false, nil, start + "'/home/u/my notes.md' " + end},
 		{"POSIX escapes a quote", []string{"/u/it's"}, false, nil, start + `'/u/it'\''s' ` + end},
@@ -366,22 +354,31 @@ func attachBackend(t *testing.T, picked backend.Attachment, writes *[][]string) 
 	return backend.New(backend.Runtime{Port: port, Token: "tok"})
 }
 
-func TestAttachFilePastesThePickedPathUnsent(t *testing.T) {
+func TestAttachFileHandsOnThePickedFile(t *testing.T) {
 	var writes [][]string
-	c := attachBackend(t, backend.Attachment{Path: "/cfg/dropped/b.png", Notice: "copy of b"}, &writes)
-	if err := attachFile(context.Background(), c, c.Write, "s1", "/repo", true, false); err != nil {
+	picked := backend.Attachment{Path: "/cfg/dropped/b.png", Notice: "copy of b"}
+	c := attachBackend(t, picked, &writes)
+	var got []backend.Attachment
+	put := func(_ context.Context, id string, a backend.Attachment) error {
+		if id == "s1" {
+			got = append(got, a)
+		}
+		return nil
+	}
+	if err := attachFile(context.Background(), c, put, "s1", "/repo", true); err != nil {
 		t.Fatal(err)
 	}
-	want := [][]string{{"s1", "\x1b[200~/cfg/dropped/b.png\ncopy of b\n\x1b[201~"}}
-	if !reflect.DeepEqual(writes, want) {
-		t.Errorf("wrote %q, want %q", writes, want)
+	if !reflect.DeepEqual(got, []backend.Attachment{picked}) {
+		t.Errorf("handed on %v, want %v", got, picked)
 	}
 }
 
-func TestAttachFileCancelledWritesNothing(t *testing.T) {
+func TestAttachFileCancelledHandsOnNothing(t *testing.T) {
 	var writes [][]string
 	c := attachBackend(t, backend.Attachment{}, &writes)
-	if err := attachFile(context.Background(), c, c.Write, "s1", "/repo", true, false); err != nil || len(writes) != 0 {
-		t.Errorf("cancelled dialog: err %v, writes %q", err, writes)
+	called := false
+	put := func(context.Context, string, backend.Attachment) error { called = true; return nil }
+	if err := attachFile(context.Background(), c, put, "s1", "/repo", true); err != nil || called {
+		t.Errorf("cancelled dialog: err %v, handed on %v", err, called)
 	}
 }

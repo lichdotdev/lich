@@ -19,7 +19,8 @@ Content-Type: application/json
 {"session_id": "<LICH_SESSION_ID>", "state": "<busy|done|waiting|idle|compacting>",
  "tool": "<tool name>", "detail": "<what it acts on>",
  "reason": "<what the agent is blocked on>",
- "provider_session_id": "<the conversation that reported>"}
+ "provider_session_id": "<the conversation that reported>",
+ "background": true}
 ```
 
 States: `busy`, `done`, `waiting`, `idle`, `compacting`. lich rejects anything else — the
@@ -36,6 +37,19 @@ trimmed, capped at 120, and belonging to the `waiting` report alone — it says
 what the agent is blocked on, and no other state is a question. A `reason` on
 any other state is dropped, and one that is absent, empty or over-long is never
 a reason to refuse the report: the bell has to land either way.
+
+`background` is optional and belongs to the `done` report alone: `true` says the
+turn ended with work the agent started still running in the background, a
+command or a subagent, which starts a turn of its own when it ends. lich then
+answers no errand by that turn's end; the next `done` without it does
+([notification.md](notification.md), Which errands use it). Claude Code's `Stop`
+payload lists that work in `background_tasks` (measured on 2.1.330: entries of
+`type` `shell` or `subagent` with `status` `running`, `[]` on the turn that
+leaves none), so its hook sends `background: true` when the list is not empty.
+Antigravity's `Stop` says the same as `fullyIdle` false (read in its embedded Stop
+contract, not forwarded yet); oh-my-pi needs no field, holding its `session_stop`
+until its async work is done; the rest name none (docs/ceilings.md). On any other
+state it is dropped, and an absent one is `false`.
 
 `provider_session_id` is optional: the provider's own id for the conversation
 that fired the hook, the same id `/session-start` reports (the stdin payload's
@@ -81,13 +95,12 @@ inside a turn, the card's tool line keeps naming the call that started it.
 
 | Claude Code hook   | Codex hook          | Antigravity hook | opencode event           | oh-my-pi event | Crush hook | Cursor CLI hook    | Kiro CLI hook      | state     |
 |--------------------|---------------------|------------------|--------------------------|----------------|------------|--------------------|--------------------|-----------|
-| `UserPromptSubmit` | `UserPromptSubmit`  | `PreInvocation`  | `session.status` (`busy`) | `input`        | —          | `UserPromptSubmit` | `userPromptSubmit` | `busy`    |
-| `PreToolUse`       | `PreToolUse`        | `PreToolUse`     | `tool.execute.before`    | `tool_call`    | —          | `PreToolUse`       | `preToolUse`       | `busy` + `tool` |
-| `PostToolUse`      | `PostToolUse`       | —                | `tool.execute.after`     | `turn_start`   | —          | `PostToolUse`      | `postToolUse`      | `busy`    |
-| `Notification`     | `PermissionRequest` | —                | any `*.asked`            | —              | —          | —                  | —                  | `waiting` + `reason` |
-| `Stop`, `StopFailure` | `Stop`              | `Stop`           | `session.status` (`idle`) | `session_stop` | —          | `Stop`             | `stop`             | `done`    |
-| `SessionEnd`       | —                   | —                | —                        | —              | —          | `SessionEnd`       | —                  | `idle`    |
-| mod `session.compact` | —                | —                | —                        | —              | —          | —                  | —                  | `compacting` |
+| `UserPromptSubmit` | `UserPromptSubmit`  | `PreInvocation`  | `session.status` (`busy`) | `input`        | `TurnStart` | `UserPromptSubmit` | `userPromptSubmit` | `busy`    |
+| `PreToolUse`       | `PreToolUse`        | `PreToolUse`     | `tool.execute.before`    | `tool_call`    | `PreToolUse` | `PreToolUse`       | `preToolUse`       | `busy` + `tool` |
+| `PostToolUse`      | `PostToolUse`       | —                | `tool.execute.after`     | `turn_start`   | `PostToolUse`, `PostToolUseFailure` | `PostToolUse`      | `postToolUse`      | `busy`    |
+| `Notification`     | `PermissionRequest` | —                | any `*.asked`            | —              | `PermissionRequest` | —                  | —                  | `waiting` + `reason` |
+| `Stop`, `StopFailure` | `Stop`              | `Stop`           | `session.status` (`idle`) | `session_stop` | `TurnEnd`, `StopFailure` | `Stop`             | `stop`             | `done`    |
+| `SessionEnd`       | —                   | —                | —                        | —              | `SessionEnd` | `SessionEnd`       | —                  | `idle`    |
 
 **Kiro closes four of the six rows and neither of the other two.** It has no
 permission event, so a Kiro session waiting on a confirmation reads as `busy`
@@ -155,7 +168,7 @@ report that starts printing JSON without a verdict stops that session from using
 tools, and nothing says why.
 
 **Cursor CLI's column is Claude Code's registration, fired by Cursor.** lich
-installs nothing there: the CLI runs the plugin installed in Claude Code and maps
+installs nothing there: the CLI runs the Claude Code plugin lich hands it with `--plugin-dir` and maps
 its `UserPromptSubmit` and `Stop` onto its own `beforeSubmitPrompt` and `stop`
 (measured on the interactive TUI, 2026.08.11 through 2026.10.01; `cursor-agent -p`
 fires neither). It has no `Notification`, so a Cursor session never reports
@@ -164,12 +177,43 @@ generation, `aborted` then `error`, about 60ms apart. lich drops a Cursor `done`
 that finds no turn open (`terminal.repeatedEnding`), because the second one would
 ring the card again and close an errand the relay delivered in between.
 
-**Crush reports no state at all.** Its only hook event is `PreToolUse`, and a
-`busy` with nothing that can end it would leave a spinner on the card until the
-next turn — a state that is wrong for longer than it is right. So the plugin
-registers this contract on the harnesses that can close it, and a Crush
-card carries no indicator. The day Crush ships `Stop` (its `docs/hooks/FUTURE.md`
-tracks the request, not the event), the column fills in from the existing script.
+**Crush reports state from 0.99.0, the release that added its lifecycle
+events.** Below it `PreToolUse` is the only event, a `busy` with nothing that can
+end it would leave a spinner on the card until the next turn, and lich registers
+none of this contract: the card carries no indicator. From 0.99.0 the install
+writes the column above into lich's block in crushrc, and only from it, since the
+block lich wrote for an older Crush stays as it was until the next install
+(`internal/agentplugin/crush.go`). Measured on 0.100.0 in the TUI, the mode lich
+spawns, against a probe on all 13 events:
+
+- `TurnStart` fires once per prompt, before any tool, and carries the
+  conversation id, so the session-start report rides it as well as
+  `SessionStart`. A session resumed with `--session` or picked in Crush's own
+  session list fires no `SessionStart`, only `TurnStart`. Crush runs one
+  event's hooks in parallel, so the start and the `busy` on it reach lich in
+  either order. A new conversation (first prompt, Ctrl+N) is bound by
+  `SessionStart` before `TurnStart` runs. A conversation picked in Crush's list
+  is not: when its `busy` lands first it is dropped as another conversation's
+  (`internal/terminal/nested.go`), the start then rebinds, since no turn is
+  open, and the card spins only from the turn's first tool report. A turn
+  there that calls no tool shows no spinner at all, only its end.
+- `PermissionRequest` carries `tool_name` and `tool_input`, so the reason is the
+  tool and its detail, as on Codex.
+- **`PermissionResult` is not registered.** Crush fires the two permission
+  events on a goroutine of their own, beside the tool's flow: after a denial its
+  `PermissionResult` started 35 ms before `TurnEnd`, so a `busy` there can reach
+  lich after the turn's `done` and leave the card spinning. The tool events
+  re-arm the card instead: `PostToolUse` after a grant, `PostToolUseFailure`
+  (`User denied permission`) after a denial, and both fire before `TurnEnd`.
+- **`Interrupt` is not registered.** It replaces `TurnEnd` when the user stops a
+  turn, and the only word the contract has for it is `done`, which would draw a
+  finished turn; lich reads the keystroke itself (below).
+- `StopFailure` replaces `TurnEnd` on a provider error, reported `done` like
+  Claude Code's.
+- Subagents fire no tool or turn event at all, so no report needs the
+  `agent_id` filter.
+
+Compaction is the one pair left out; see "A conversation being compacted".
 
 `Notification` fires when Claude needs a permission decision **or** when the
 session has simply been sitting at its prompt with nothing to do. Only the first
@@ -203,34 +247,36 @@ is: the client reports it when the compaction starts, and when it settles
 (finished or failed) reports the state the session is back in. That closing
 report is what clears it, like any later state would.
 
-Only Claude Code sends it, from the plugin's mod, on `session.compact`. The
-closing report is the turn's state, not the trigger's: `busy` while a turn is
-open, `done` when none is. The first two rows were measured on Claude Code
-2.1.295 at a real PTY against a stub listener; the third was seen on 2.1.300:
+No provider hook sends it. lich reports it itself for a session drawn as a
+chat, where the provider's protocol says a compaction started, once per
+compaction however often the provider repeats it, and never for one read back
+from the conversation's history:
 
-| `e.trigger` | When it runs                                   | Took | Report that closes it |
-|-------------|------------------------------------------------|------|-----------------------|
-| `manual`    | `/compact`, at an idle prompt                  | ~6s  | `done`                |
-| `auto`      | mid-turn, after `UserPromptSubmit`, before the model call | ~14s | `busy`       |
-| `auto`      | at an idle prompt, before the prompt cache expires ("Compacted while idle") | — | `done` |
+| Chat         | What starts it                                          |
+|--------------|---------------------------------------------------------|
+| Claude Code  | `system/status` with `status: "compacting"`             |
+| Codex        | a `contextCompaction` item started                      |
+| Kiro CLI     | `_kiro.dev/compaction/status` with type `started`       |
+| any chat     | the person's `/compact` or `/summarize`, where the provider lists it |
 
-The idle compaction is why the trigger cannot decide the closing report: its
-summary is prepared under a `precompute` trigger and applied through the same
-path as a mid-turn one, so it reaches the mod as `auto` with no turn open and no
-`Stop` to follow. Closing it with `busy` left the card on the spinner until the
-next prompt.
+opencode, oh-my-pi, Antigravity and Cursor CLI report only the typed one: none
+sends ACP's `compaction_update` yet. The report that closes it is `busy` when
+the compaction ends inside a running turn, and the turn's own `done` otherwise.
+A session in its terminal reports no compaction on any provider.
 
-Without it the card says the wrong thing in both cases: a `/compact` raises no
-prompt event, so the card sits on the finished turn's check the whole time, and
-an auto-compaction is a bare spinner with no tool line for as long as it takes.
-The mod's handler awaits `next(e)`, which resolves only once the compaction is
-done (PreCompact, the summary, `SessionStart` with `source: compact`,
-PostCompact all run inside it), so the start and the end are the two edges of
-one call.
+lich still accepts `compacting` on `/hook`: a lich-plugin older than its mod's
+removal sends it from that mod's `session.compact`, closed by the turn's state
+(`busy` while a turn is open, `done` when none is).
 
-No other harness has a start-of-compaction event wired, so the column for each
-of them is empty in the table above, and their cards show what they did before: whatever state
-the compaction began in.
+Crush has the events, `PreCompact` and `PostCompact`, and lich still registers
+neither. A Crush hook outside the tool events takes no matcher, so one script
+with one fixed state would have to close all three shapes measured on 0.100.0:
+a `/compact` at the prompt (`trigger: manual`), which nothing follows and which
+closes as `done`; an auto-compaction cut into a turn with tool calls pending
+(`trigger: auto`), which Crush continues as a new `TurnStart` with no `TurnEnd`
+between; and one at the turn's last step, followed by `TurnEnd`. A `done` on
+`PostCompact` would end the second kind mid-task, the end of turn a relayed task
+is answered at; a `busy` would leave the first spinning.
 
 lich reads `compacting` as a bracket everywhere it keeps turn accounting: it
 neither opens nor closes a turn. Three consequences a client can rely on:
@@ -299,8 +345,9 @@ which is the list of servers that session's own spawn found registered with its
 provider — read from the harness's own config documents and the session's
 directory, recorded on its row (`store.Session`'s `mcpServers`) and announced as
 `session-mcp`. The card takes the longest server name the tool name spells, and
-leaves a name no server claims whole. Crush is absent because it reports no tool
-(see above).
+leaves a name no server claims whole. Crush is not in the table: the name its
+MCP tools reach `PreToolUse` with was not measured (its own docs match them with
+`^mcp_`), and the card shows whatever arrives.
 
 `detail` is whatever identifies the call at a glance — the command line, the
 file path, the pattern, and on Antigravity the MCP tool its step name does not
@@ -341,7 +388,7 @@ was written to be read this way:
 | opencode    | `permission.v2.asked`  | `action`, `resources`                              | `action`                  |
 | opencode    | `question(.v2).asked`  | `questions[]` of `question` / `header` / `options` | `questions[0].header` — the ≤30-char label the question already carries for narrow surfaces |
 | oh-my-pi    | —                      | —                                                  | — (reports no `waiting` at all) |
-| Crush       | —                      | —                                                  | — (reports no state at all) |
+| Crush       | `PermissionRequest`    | `tool_name`, `tool_input`                          | `tool_name`, qualified from `tool_input` the way `detail` already is |
 
 Read off what each harness ships rather than off its documentation: Claude Code
 2.1.240's own hook-input builder, the `permission-request.command.input` schema
@@ -441,8 +488,10 @@ it. The limits and the record lifetime are in `docs/ceilings.md`.
   compaction types the errands the session still owes back at its prompt, each
   ticket with what it asked and its `lich reply` line, because a relayed task is
   a turn of the conversation and the summary may have folded its ticket away.
-  Once per compaction, nothing when none is owed, and never an errand its mod
-  answers.
+  Once per compaction, nothing when none is owed, and never an errand the
+  session answers by finishing its turn. That is every errand at a chat, and on
+  purpose: an answer that is the turn's final message needs no ticket
+  remembered, so a chat is never reminded.
 - **Store** — `statusStore` (`native/cmd/lich-native/status.go`): fed by the
   window's one `/events` subscription, it keeps the last state of every session,
   keyed by id. The card cannot hold it: the sidebar only draws cards for the
@@ -570,9 +619,10 @@ it. The limits and the record lifetime are in `docs/ceilings.md`.
 - **Only Claude Code says what it is waiting for in words.** Codex's
   `PermissionRequest` and opencode's `.asked` events carry the thing being asked
   about (`tool_name`, `permission`, `action`) and no sentence, so those cards read
-  a bare `Bash` or `edit` where a Claude card reads why. oh-my-pi and Crush send
-  no `reason` at all, because neither reports `waiting` in the first place (see
-  the two bullets above), so their cards keep today's "Waiting on you".
+  a bare `Bash` or `edit` where a Claude card reads why; Crush's
+  `PermissionRequest` is the same shape. oh-my-pi sends no `reason` at all,
+  because it reports no `waiting` in the first place (see the two bullets above),
+  so its card keeps today's "Waiting on you".
 - **A reason is only as fresh as the report that carried it.** It lives beside the
   state in the window's status store, so it clears when the state leaves `waiting`.
   A window that attaches to a session already blocked takes the reason from the
@@ -585,13 +635,15 @@ it. The limits and the record lifetime are in `docs/ceilings.md`.
   and a 30ms read look identical. Nothing reports a tool finishing on its own:
   `PostToolUse` says `busy` with no tool, which by the rule above changes
   nothing.
-- **Only Claude Code says it is compacting.** It is the one harness whose
-  start-of-compaction event is wired (the mod's `session.compact`); on the other
-  seven, and on a Claude Code session without the mod, a compaction looks like
-  whatever state it started in: a finished turn's check for a `/compact`, a bare
-  spinner for one mid-turn.
-- **A compaction the mod never closes holds the card on "Compacting…"** until the
-  next report. The mod closes it when `next(e)` settles either way, so the window
-  is a mod killed mid-compaction, and the session's next turn clears it.
+- **Only a chat says it is compacting.** A session in its terminal, on every
+  provider, looks like whatever state the compaction started in: a finished
+  turn's check for a `/compact`, a bare spinner for one mid-turn. Of the chats,
+  opencode, oh-my-pi, Antigravity and Cursor CLI say so only for a compaction the
+  person typed.
+- **A compaction typed in an ACP chat holds the card on "Compacting…"** until the
+  turn ends: nothing the agent sends says the compaction itself is over. One
+  that starts and ends with no turn running gets no closing report at all and
+  holds it until the next turn; whether Claude Code compacts while idle over
+  stream-json, as its TUI does, was not measured.
 - Adding another state beyond `busy`/`done`/`waiting`/`idle`/`compacting` is a contract
   change — see the versioning note in the README.

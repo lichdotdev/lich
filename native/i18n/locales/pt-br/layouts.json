@@ -10,9 +10,9 @@
       "one": "mais {count}",
       "other": "mais {count}"
     },
-    "hiddenWaiting": {
-      "one": "mais {count} · {waiting} esperando",
-      "other": "mais {count} · {waiting} esperando"
+    "waiting": {
+      "one": "{count} esperando",
+      "other": "{count} esperando"
     }
   },
   "browser": {
@@ -22,7 +22,13 @@
     "newTab": "Nova aba",
     "closeTab": "Fechar aba",
     "blankTab": "Nova aba",
-    "address": "Digite uma URL",
+    "address": "Pesquise ou digite um endereço",
+    "newTabAddress": "Digite um endereço ou escolha abaixo",
+    "newTabAddressError": "Não é possível abrir esse endereço.",
+    "newTabRunning": "Em execução neste projeto",
+    "newTabWorktree": "Porta da worktree",
+    "newTabArtifacts": "Artifacts desta sessão",
+    "newTabRecent": "Recentes",
     "back": "Voltar",
     "forward": "Avançar",
     "reload": "Recarregar",
@@ -51,6 +57,8 @@
     "zoom": "Zoom da página",
     "zoomReset": "Voltar a 100%",
     "notePlaceholder": "O que deve mudar aqui?",
+    "noteTitle": "Nota",
+    "noteTitleNumbered": "Nota {number}",
     "closingPlaceholder": "Uma nota sobre todas…",
     "addNote": "Adicionar nota",
     "saveNote": "Salvar",

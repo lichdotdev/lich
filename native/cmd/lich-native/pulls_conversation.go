@@ -18,32 +18,32 @@ import (
 // talkState is the Conversation tab's widgets, by thread id where a thread
 // owns one.
 type talkState struct {
-	folds        map[string]*widget.Bool
-	foldClicks   map[string]*widget.Clickable
+	folds        map[string]*ui.Bool
+	foldClicks   map[string]*ui.Clickable
 	replying     map[string]bool
 	replyFields  map[string]*replyField
-	replyClicks  map[string]*widget.Clickable
-	sendClicks   map[string]*widget.Clickable
-	cancelClicks map[string]*widget.Clickable
-	resolveClick map[string]*widget.Clickable
-	toSession    map[string]*widget.Clickable
-	allToSession widget.Clickable
+	replyClicks  map[string]*ui.Clickable
+	sendClicks   map[string]*ui.Clickable
+	cancelClicks map[string]*ui.Clickable
+	resolveClick map[string]*ui.Clickable
+	toSession    map[string]*ui.Clickable
+	allToSession ui.Clickable
 	editing      map[string]bool
 	focusEdit    string
 	menus        map[string]*ui.MenuState
-	moreClicks   map[string]*widget.Clickable
+	moreClicks   map[string]*ui.Clickable
 	deleting     *commentTarget
 	deleteShown  commentTarget
 	deleteDialog ui.DialogState
-	deleteYes    widget.Clickable
-	deleteNo     widget.Clickable
-	showResolved widget.Bool
-	resolvedTap  widget.Clickable
+	deleteYes    ui.Clickable
+	deleteNo     ui.Clickable
+	showResolved ui.Bool
+	resolvedTap  ui.Clickable
 	comment      widget.Editor
 	commentSize  ui.TextareaResize
-	commentSend  widget.Clickable
-	discards     map[int]*widget.Clickable
-	edits        map[int]*widget.Clickable
+	commentSend  ui.Clickable
+	discards     map[int]*ui.Clickable
+	edits        map[int]*ui.Clickable
 	pendingEdit  pendingEdit
 }
 
@@ -54,17 +54,17 @@ type pendingEdit struct {
 	index        int
 	editor       widget.Editor
 	resize       ui.TextareaResize
-	save, cancel widget.Clickable
+	save, cancel ui.Clickable
 }
 
 func (s *talkState) init() {
-	s.folds, s.foldClicks = map[string]*widget.Bool{}, map[string]*widget.Clickable{}
+	s.folds, s.foldClicks = map[string]*ui.Bool{}, map[string]*ui.Clickable{}
 	s.replying, s.replyFields = map[string]bool{}, map[string]*replyField{}
-	s.replyClicks, s.sendClicks = map[string]*widget.Clickable{}, map[string]*widget.Clickable{}
-	s.cancelClicks, s.resolveClick = map[string]*widget.Clickable{}, map[string]*widget.Clickable{}
-	s.toSession = map[string]*widget.Clickable{}
-	s.editing, s.menus, s.moreClicks = map[string]bool{}, map[string]*ui.MenuState{}, map[string]*widget.Clickable{}
-	s.discards, s.edits = map[int]*widget.Clickable{}, map[int]*widget.Clickable{}
+	s.replyClicks, s.sendClicks = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
+	s.cancelClicks, s.resolveClick = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
+	s.toSession = map[string]*ui.Clickable{}
+	s.editing, s.menus, s.moreClicks = map[string]bool{}, map[string]*ui.MenuState{}, map[string]*ui.Clickable{}
+	s.discards, s.edits = map[int]*ui.Clickable{}, map[int]*ui.Clickable{}
 }
 
 // replyField is one thread's reply box: its text and the height it was
@@ -284,7 +284,7 @@ func threadHeader(gtx C, th *ui.Theme, t backend.PRReviewThread, open bool, sent
 	}
 	if t.IsResolved {
 		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-			return th.MetaGlyph(icPullCheck, i18n.T("pulls.reviewThread.resolved"), th.TonePass).Layout(gtx)
+			return pullState(gtx, th, icPullCheck, i18n.T("pulls.reviewThread.resolved"), th.TonePass)
 		}))
 	}
 	children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, fmt.Sprint(len(t.Comments))).Muted().Layout))
@@ -304,7 +304,7 @@ func (v *pullView) threadBody(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRD
 		editing = v.talk.isEditing(gtx, target) || editing
 		if i > 0 {
 			rows = append(rows, layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: ui.Space(2.5)}.Layout(gtx, th.Separator)
+				return layout.Spacer{Height: ui.Space(2.5)}.Layout(gtx)
 			}))
 		}
 		rows = append(rows, layout.Rigid(func(gtx C) D {
@@ -399,11 +399,16 @@ func (v *pullView) threadActions(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 	replyB := th.Button(reply, i18n.T("pulls.reviewThread.reply"))
 	replyB.Variant, replyB.Size = ui.VariantOutline, ui.SizeSM
 	resolveB := th.Button(resolve, label)
-	resolveB.Variant, resolveB.Size, resolveB.Disabled = ui.VariantGhost, ui.SizeSM, busy == "resolve:"+t.ID
+	resolveB.Size, resolveB.Disabled = ui.SizeSM, busy == "resolve:"+t.ID
+	if t.IsResolved {
+		resolveB.Variant = ui.VariantOutline
+	}
+	// Resolve settles the thread: filled, at the line's end
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(replyB.Layout), ui.Gap(2), layout.Rigid(resolveB.Layout),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-		layout.Rigid(func(gtx C) D { return v.toSessionButton(gtx, th, p, d, t, act) }))
+		layout.Rigid(replyB.Layout), ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return v.toSessionButton(gtx, th, p, d, t, act) }), ui.Gap(2),
+		layout.Rigid(resolveB.Layout))
 }
 
 // toSessionButton is Send to session, Open in session while the branch's
@@ -458,9 +463,9 @@ func (v *pullView) replyBox(gtx C, th *ui.Theme, d backend.PRDetail, t backend.P
 		label = i18n.T("pulls.commentBox.sending")
 	}
 	sendB := th.Button(send, label)
-	sendB.Size, sendB.Disabled = ui.SizeXS, body == "" || busy
+	sendB.Size, sendB.Disabled, sendB.Keys = ui.SizeSM, body == "" || busy, ctrlEnterCap()
 	cancelB := th.Button(cancel, i18n.T("common.action.cancel"))
-	cancelB.Size, cancelB.Variant = ui.SizeXS, ui.VariantGhost
+	cancelB.Size, cancelB.Variant = ui.SizeSM, ui.VariantGhost
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			ta := th.Textarea(ed, i18n.T("pulls.reviewThread.replyPlaceholder"))
@@ -469,7 +474,7 @@ func (v *pullView) replyBox(gtx C, th *ui.Theme, d backend.PRDetail, t backend.P
 		}),
 		ui.VGap(2),
 		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(sendB.Layout), ui.Gap(2), layout.Rigid(cancelB.Layout))
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(cancelB.Layout), ui.Gap(2), layout.Rigid(sendB.Layout))
 		}),
 	)
 }
@@ -505,7 +510,7 @@ func (v *pullView) commentBox(gtx C, th *ui.Theme, act *pullsAction) D {
 		label = i18n.T("pulls.commentBox.sending")
 	}
 	send := th.Button(&s.commentSend, label)
-	send.Size, send.Disabled = ui.SizeSM, body == "" || busy
+	send.Size, send.Disabled, send.Keys = ui.SizeSM, body == "" || busy, ctrlEnterCap()
 	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(5), Bottom: ui.Space(5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(th.SectionHeading(i18n.T("pulls.pullsConversation.commentOn")).Layout),
@@ -516,7 +521,10 @@ func (v *pullView) commentBox(gtx C, th *ui.Theme, act *pullsAction) D {
 				return ta.Layout(gtx)
 			}),
 			ui.VGap(2),
-			layout.Rigid(send.Layout),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.Flex{}.Layout(gtx, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(send.Layout))
+			}),
 		)
 	})
 }
@@ -554,9 +562,9 @@ func (v *pullView) pendingRow(gtx C, th *ui.Theme, i int, c backend.ReviewCommen
 		body = func(gtx C) D { return v.pendingEditBox(gtx, th) }
 	}
 	editB := th.Button(edit, i18n.T("pulls.pullsConversation.edit"))
-	editB.Size, editB.Variant = ui.SizeXS, ui.VariantGhost
+	editB.Size, editB.Variant = ui.SizeSM, ui.VariantGhost
 	discardB := th.Button(discard, i18n.T("pulls.pullsConversation.discard"))
-	discardB.Size, discardB.Variant = ui.SizeXS, ui.VariantGhost
+	discardB.Size, discardB.Variant = ui.SizeSM, ui.VariantDestructive
 	anchor := lineAnchor(c.StartLine, c.Line)
 	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
@@ -581,9 +589,9 @@ func (v *pullView) pendingRow(gtx C, th *ui.Theme, i int, c backend.ReviewCommen
 func (v *pullView) pendingEditBox(gtx C, th *ui.Theme) D {
 	e := &v.talk.pendingEdit
 	saveB := th.Button(&e.save, i18n.T("pulls.pullsConversation.save"))
-	saveB.Size, saveB.Disabled = ui.SizeXS, strings.TrimSpace(e.editor.Text()) == ""
+	saveB.Size, saveB.Disabled = ui.SizeSM, strings.TrimSpace(e.editor.Text()) == ""
 	cancelB := th.Button(&e.cancel, i18n.T("common.action.cancel"))
-	cancelB.Size, cancelB.Variant = ui.SizeXS, ui.VariantGhost
+	cancelB.Size, cancelB.Variant = ui.SizeSM, ui.VariantGhost
 	return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {

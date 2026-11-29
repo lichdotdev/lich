@@ -67,8 +67,7 @@
     "revertFailed": "Не удалось откатить строки в {name}",
     "notRepository": "Не репозиторий git",
     "loading": "Загрузка…",
-    "noChanges": "Нет незакоммиченных изменений",
-    "squeezed": "Для режима «рядом» нужна более широкая панель"
+    "noChanges": "Нет незакоммиченных изменений"
   },
   "reviewSlots": {
     "forSession": "для сессии · {lines}",
@@ -79,7 +78,7 @@
     "reviewPlaceholder": "Оставьте комментарий. Он будет отправлен вместе с ревью."
   },
   "dockReviewBody": {
-    "split": "Рядом",
+    "split": "Раздельный",
     "unified": "Единый"
   },
   "binaryState": {
@@ -91,7 +90,8 @@
     "revealFailed": "Не удалось показать {name} в папке"
   },
   "dockReviewBinary": {
-    "viewOnGitHub": "Открыть на GitHub"
+    "viewOnGitHub": "Открыть на GitHub",
+    "viewOnGitLab": "Открыть на GitLab"
   },
   "blobPreview": {
     "tooManyPixels": "{width} × {height} превышает лимит предпросмотра в {megapixels} МП",

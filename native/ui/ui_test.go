@@ -58,11 +58,14 @@ func layoutAt(w layout.Widget, minX, maxX int) layout.Dimensions {
 }
 
 func TestButtonSizes(t *testing.T) {
-	th, click, ic := testTheme(), new(widget.Clickable), icons.Lucide("plus")
+	th, click, ic := testTheme(), new(Clickable), icons.Lucide("plus")
 	cases := []struct {
 		size Size
 		h    int
-	}{{SizeDefault, 36}, {SizeXS, 24}, {SizeSM, 32}, {SizeLG, 40}}
+	}{{SizeMD, 36}, {SizeXS, 24}, {SizeSM, 32}, {SizeLG, 40}}
+	if d := layoutAt(th.Button(click, "Shell").Layout, 0, 500); d.Size.Y != 32 {
+		t.Errorf("a button with no size set: height %d, want SizeSM's 32", d.Size.Y)
+	}
 	for _, tc := range cases {
 		b := th.Button(click, "Shell")
 		b.Size = tc.size
@@ -78,7 +81,7 @@ func TestButtonSizes(t *testing.T) {
 }
 
 func TestButtonFillsMinimumWidth(t *testing.T) {
-	b := testTheme().Button(new(widget.Clickable), "Shell")
+	b := testTheme().Button(new(Clickable), "Shell")
 	if d := layoutAt(b.Layout, 200, 200); d.Size.X != 200 {
 		t.Errorf("w-full: got width %d, want 200", d.Size.X)
 	}
@@ -87,7 +90,7 @@ func TestButtonFillsMinimumWidth(t *testing.T) {
 // w-full inside a flex gives a minimum below the maximum: the padding is part
 // of that width, not on top of it.
 func TestButtonMinimumWidthBelowMaximumIsTheWidth(t *testing.T) {
-	b := testTheme().Button(new(widget.Clickable), "Shell")
+	b := testTheme().Button(new(Clickable), "Shell")
 	if d := layoutAt(b.Layout, 200, 500); d.Size.X != 200 {
 		t.Errorf("got width %d under a 200 minimum, want 200", d.Size.X)
 	}
@@ -112,7 +115,7 @@ func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 		{"default disabled:opacity-50", VariantDefault, false, true, color.NRGBA{R: 122, G: 122, B: 124, A: 255}},
 	}
 	for _, tc := range cases {
-		b := th.Button(new(widget.Clickable), "Shell")
+		b := th.Button(new(Clickable), "Shell")
 		b.Variant, b.Disabled = tc.variant, tc.disabled
 		img := toggleRender(t, image.Pt(80, 36), time.Time{}, func(gtx C) D { return b.draw(gtx, tc.hovered) })
 		if !toggleIs(img, image.Pt(4, 18), tc.want) {
@@ -124,8 +127,8 @@ func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 // border-input is on the page, not on the fill: bg-clip-padding stops the fill
 // short of it. A whole pixel row, not half of two.
 func TestButtonOutlineBorderIsInputOverThePage(t *testing.T) {
-	b := testTheme().Button(new(widget.Clickable), "Shell")
-	b.Variant = VariantOutline
+	b := testTheme().Button(new(Clickable), "Shell")
+	b.Variant, b.Size = VariantOutline, SizeMD
 	img := toggleRender(t, image.Pt(80, 36), time.Time{}, func(gtx C) D { return b.draw(gtx, false) })
 	want := color.NRGBA{R: 52, G: 52, B: 53, A: 255}
 	if !toggleIs(img, image.Pt(20, 0), want) {
@@ -281,5 +284,37 @@ func TestGapDoesNotMoveTheBaseline(t *testing.T) {
 	}
 	if got := layoutAt(tall(row), 0, 600); got.Baseline != want || got.Size.Y != 16 {
 		t.Errorf("got %v, want a 16px row with the text's own baseline %d", got, want)
+	}
+}
+
+// A busy button takes the icon's room for its spinner and no click: the
+// action it started is still running.
+func TestBusyButtonSpinsInTheIconsPlaceAndTakesNoClick(t *testing.T) {
+	th := testTheme()
+	icon := th.Button(new(Clickable), "Update")
+	icon.Icon, icon.Size = icons.Lucide("plus"), SizeSM
+	busy := th.Button(new(Clickable), "Update")
+	busy.Busy, busy.Size = true, SizeSM
+	if got, want := layoutAt(busy.Layout, 0, 500).Size, layoutAt(icon.Layout, 0, 500).Size; got != want {
+		t.Errorf("busy is %v, want the icon button's %v", got, want)
+	}
+	clicked := 0
+	rig := newToggleRig(image.Pt(10, 10), func(gtx C) D {
+		if busy.Click.Clicked(gtx) {
+			clicked++
+		}
+		return busy.Layout(gtx)
+	})
+	rig.click(image.Pt(20, 10))
+	rig.frame()
+	if clicked != 0 {
+		t.Errorf("a busy button took %d clicks", clicked)
+	}
+	busy.Busy = false
+	rig.frame()
+	rig.click(image.Pt(20, 10))
+	rig.frame()
+	if clicked != 1 {
+		t.Errorf("the button, no longer busy, took %d clicks, want 1", clicked)
 	}
 }

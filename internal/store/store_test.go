@@ -330,6 +330,79 @@ func TestSessionModelRoundTrips(t *testing.T) {
 	}
 }
 
+// TestChatSessionBornOnProviderPreference pins what a new session is born on:
+// the model and effort Settings › Providers names for its provider when it is
+// drawn as a chat, and nothing when it is a terminal, which runs on the
+// provider's own configuration. A pick in a chat stays that session's.
+func TestChatSessionBornOnProviderPreference(t *testing.T) {
+	svc := newTestStore(t)
+	svc.SetChatKinds(func(kind string) bool { return kind != providers.Crush })
+	_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: "p1", Name: "alpha", Path: "/tmp/alpha"})
+	seq := 1
+	add := func(id, kind string) {
+		t.Helper()
+		seq++
+		if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: kind, NextSeq: seq}); err != nil {
+			t.Fatalf("AddSession(%s): %v", id, err)
+		}
+	}
+	set := func(key, value string) {
+		t.Helper()
+		if _, err := svc.SetSetting(t.Context(), api.SetSettingOptions{Key: key, Value: value}); err != nil {
+			t.Fatalf("SetSetting(%s): %v", key, err)
+		}
+	}
+	born := func(id, wantModel, wantEffort string) {
+		t.Helper()
+		if got := svc.SessionModel(id); got != wantModel {
+			t.Errorf("%s model = %q, want %q", id, got, wantModel)
+		}
+		if got := svc.SessionEffort(id); got != wantEffort {
+			t.Errorf("%s effort = %q, want %q", id, got, wantEffort)
+		}
+	}
+
+	add("oc1", providers.OpenCode)
+	born("oc1", "", "")
+	if err := svc.SetSessionModel("oc1", "anthropic/claude-sonnet"); err != nil {
+		t.Fatalf("SetSessionModel: %v", err)
+	}
+	add("oc2", providers.OpenCode)
+	born("oc2", "", "")
+
+	set("provider.opencode.model", "anthropic/claude-opus")
+	set("provider.opencode.effort", "high")
+	add("oc3", providers.OpenCode)
+	born("oc3", "anthropic/claude-opus", "high")
+	add("cc1", providers.Claude)
+	born("cc1", "", "")
+	add("cr1", providers.Crush)
+	set("provider.crush.model", "gpt")
+	add("cr2", providers.Crush)
+	born("cr2", "", "")
+
+	set(SessionViewKey, api.ViewTerminal)
+	add("oc4", providers.OpenCode)
+	born("oc4", "", "")
+}
+
+// TestProviderChoicesReadAsJSON pins the shape Settings › Providers reads the
+// last chat's choices in: a JSON list under provider.<id>.<category>.choices.
+func TestProviderChoicesReadAsJSON(t *testing.T) {
+	svc := newTestStore(t)
+	choices := []api.ChatChoice{{ID: "opus", Label: "Opus"}, {ID: "sonnet", Label: "Sonnet"}}
+	if err := svc.SetProviderChoices(providers.Claude, api.OptionModel, choices); err != nil {
+		t.Fatalf("SetProviderChoices: %v", err)
+	}
+	got, err := svc.GetSetting(t.Context(), api.GetSettingOptions{Key: "provider.claude.model.choices"})
+	if err != nil {
+		t.Fatalf("GetSetting: %v", err)
+	}
+	if want := `[{"id":"opus","label":"Opus"},{"id":"sonnet","label":"Sonnet"}]`; got != want {
+		t.Errorf("choices = %s, want %s", got, want)
+	}
+}
+
 // TestSessionEffortRoundTrips pins the effort the same way: what was written is
 // what a spawn reads back, and no effort or no row reads "".
 func TestSessionEffortRoundTrips(t *testing.T) {
@@ -1053,7 +1126,7 @@ func TestOpenDropsTheTerminalThemeSetting(t *testing.T) {
 	_, _ = before.SetSetting(t.Context(), api.SetSettingOptions{Key: "appearance.terminalTheme", ProjectID: "p1", Value: "emerald"})
 	_, _ = before.SetSetting(t.Context(), api.SetSettingOptions{Key: "appearance.theme", Value: "rose-pine"})
 	_ = before.Close()
-	seedDB(t, path, `ALTER TABLE sessions DROP COLUMN files_id; ALTER TABLE sessions DROP COLUMN scheduled_by; ALTER TABLE sessions DROP COLUMN watch_on; ALTER TABLE sessions DROP COLUMN watch_prompt; ALTER TABLE sessions DROP COLUMN watch_by; ALTER TABLE sessions DROP COLUMN watch_runs; ALTER TABLE sessions DROP COLUMN watch_pr; ALTER TABLE sessions DROP COLUMN watch_seen; ALTER TABLE sessions DROP COLUMN effort; ALTER TABLE sessions DROP COLUMN ultracode; ALTER TABLE sessions DROP COLUMN subagent; ALTER TABLE session_costs DROP COLUMN reported; ALTER TABLE sessions DROP COLUMN color; ALTER TABLE sessions DROP COLUMN profile; ALTER TABLE sessions DROP COLUMN forked; DROP TABLE provider_session_tombstones; DROP TRIGGER sessions_tombstone_ad; DROP TRIGGER sessions_tombstone_ai; DROP TRIGGER sessions_tombstone_au; DROP TABLE project_services; DROP TABLE thread_fixes; DROP TABLE session_cost_responses; PRAGMA user_version = 0`)
+	seedDB(t, path, `ALTER TABLE sessions DROP COLUMN chat_mode; ALTER TABLE sessions DROP COLUMN view; ALTER TABLE sessions DROP COLUMN files_id; ALTER TABLE sessions DROP COLUMN scheduled_by; ALTER TABLE sessions DROP COLUMN watch_on; ALTER TABLE sessions DROP COLUMN watch_prompt; ALTER TABLE sessions DROP COLUMN watch_by; ALTER TABLE sessions DROP COLUMN watch_runs; ALTER TABLE sessions DROP COLUMN watch_pr; ALTER TABLE sessions DROP COLUMN watch_seen; ALTER TABLE sessions DROP COLUMN effort; ALTER TABLE sessions DROP COLUMN ultracode; ALTER TABLE sessions DROP COLUMN subagent; ALTER TABLE session_costs DROP COLUMN reported; ALTER TABLE sessions DROP COLUMN color; ALTER TABLE sessions DROP COLUMN profile; ALTER TABLE sessions DROP COLUMN forked; DROP TABLE provider_session_tombstones; DROP TRIGGER sessions_tombstone_ad; DROP TRIGGER sessions_tombstone_ai; DROP TRIGGER sessions_tombstone_au; DROP TABLE project_services; DROP TABLE thread_fixes; DROP TABLE session_cost_responses; DROP TABLE viewed_files; DROP TABLE session_pull_requests; ALTER TABLE sessions DROP COLUMN brought; PRAGMA user_version = 0`)
 
 	after, err := open(path)
 	if err != nil {
@@ -1682,5 +1755,67 @@ func TestUnreadSessionsListsOnlyTheMarked(t *testing.T) {
 	}
 	if len(unread) != 1 || !unread["s2"] {
 		t.Errorf("UnreadSessions = %v, want only s2", unread)
+	}
+}
+
+// TestChatPreferenceByProfileThenProject pins the order a new chat's model and
+// effort resolve in: the project's own value, then the value of the profile
+// the session is born in, and never another profile's. A provider with no
+// profiles reads the project's value, then the global one.
+func TestChatPreferenceByProfileThenProject(t *testing.T) {
+	for _, tc := range []struct{ kind, profileKey string }{
+		{providers.Claude, claudeProfileKey},
+		{providers.Codex, codexProfileKey},
+		{providers.OMP, ompProfileKey},
+		{providers.OpenCode, xdgProfileKeys[providers.OpenCode]},
+		{providers.Antigravity, ""},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			svc := newTestStore(t)
+			svc.SetChatKinds(func(string) bool { return true })
+			for _, p := range []string{"p1", "p2"} {
+				_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: p, Name: p, Path: "/tmp/" + p})
+			}
+			set := func(key, project, value string) {
+				t.Helper()
+				if _, err := svc.SetSetting(t.Context(), api.SetSettingOptions{Key: key, ProjectID: project, Value: value}); err != nil {
+					t.Fatalf("SetSetting(%s): %v", key, err)
+				}
+			}
+			seq := 1
+			born := func(project, wantModel, wantEffort string) {
+				t.Helper()
+				seq++
+				id := "s" + strconv.Itoa(seq)
+				if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: project, SessionID: id, Label: id, Kind: tc.kind, NextSeq: seq}); err != nil {
+					t.Fatalf("AddSession: %v", err)
+				}
+				if got := svc.SessionModel(id); got != wantModel {
+					t.Errorf("%s model = %q, want %q", project, got, wantModel)
+				}
+				if got := svc.SessionEffort(id); got != wantEffort {
+					t.Errorf("%s effort = %q, want %q", project, got, wantEffort)
+				}
+			}
+			model, effort := "provider."+tc.kind+".model", "provider."+tc.kind+".effort"
+			set(model, "", "opus")
+			set(effort, "", "high")
+			born("p1", "opus", "high")
+
+			set(model, "p1", "haiku")
+			born("p1", "haiku", "high")
+			born("p2", "opus", "high")
+			if tc.profileKey == "" {
+				return
+			}
+
+			set(tc.profileKey, "p2", "small")
+			born("p2", "", "")
+			set(model+"@small", "", "sonnet")
+			set(effort+"@small", "", "medium")
+			born("p2", "sonnet", "medium")
+			set(tc.profileKey, "p1", "small")
+			born("p1", "haiku", "medium")
+		})
 	}
 }

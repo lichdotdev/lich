@@ -221,3 +221,20 @@ func TestLookupLobeReportsAMissingName(t *testing.T) {
 		t.Error("LookupLobe(no-such-mark) found a mark")
 	}
 }
+
+func TestBrandMarksParse(t *testing.T) {
+	for name := range brandPaths {
+		if Brand(name) == nil {
+			t.Errorf("brand %q did not parse", name)
+		}
+	}
+}
+
+// GitLab's path draws with relative moves and arcs: the body fills and the
+// notch between its ears stays open.
+func TestGitLabFillsItsBody(t *testing.T) {
+	inked := render(t, Brand("gitlab"))
+	if !inked(12, 14) || !inked(4, 4) || inked(12, 3) {
+		t.Errorf("gitlab: body %v, ear %v, notch %v; want body and ear inked, notch open", inked(12, 14), inked(4, 4), inked(12, 3))
+	}
+}

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 
 	"gioui.org/layout"
@@ -78,7 +79,7 @@ func (c *fileCard) markdownBody(gtx C, p *reviewPanel) D {
 	inset := layout.Inset{Left: ui.Space(9), Right: ui.Space(9), Top: ui.Space(3), Bottom: ui.Space(4)}
 	window := markdown.ViewportWindow(-(p.itemTop(p.laying) + c.headerHeight + gtx.Dp(inset.Top)), p.viewport)
 	return inset.Layout(gtx, func(gtx C) D {
-		return c.md.rendered.LayoutWindow(gtx, p.th, c.git.path, src, func(url string) { openLink(p.client, p.notify, url) }, window)
+		return c.md.rendered.LayoutDocumentWindow(gtx, p.th, c.git.path, src, func(url string) { openLink(p.client, p.notify, url) }, window)
 	})
 }
 
@@ -108,7 +109,38 @@ func (c *fileCard) markdownSource(p *reviewPanel) (src string, loading bool, err
 func openLink(client *backend.Client, notify func(ui.Toast), url string) {
 	go func() {
 		if err := client.OpenExternal(context.Background(), url); err != nil {
-			notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.binaryState.openFailed", i18n.Args{"name": url}), Description: backend.ErrorText(err)})
+			notify(openLinkFailure(url, err))
 		}
 	}()
+}
+
+func openLinkFailure(url string, err error) ui.Toast {
+	return ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.binaryState.openFailed", i18n.Args{"name": url}), Description: backend.ErrorText(err)}
+}
+
+func routeChatLink(session, url string, openBrowser func(session, url string), openExternal func(url string)) {
+	if filepath.IsAbs(url) {
+		openBrowser(session, url)
+		return
+	}
+	openExternal(url)
+}
+
+func openChatBrowserURL(ctx context.Context, session, url string, open func(context.Context, string, string) error, notify func(ui.Toast)) error {
+	err := open(ctx, session, url)
+	if err != nil {
+		notify(openLinkFailure(url, err))
+	}
+	return err
+}
+
+// openChatLink sends an absolute local link through the session's preview
+// browser, which serves checkout files and artifacts over HTTP.
+func (u *window) openChatLink(session string, notify func(ui.Toast), url string) {
+	routeChatLink(session, url, func(session, url string) {
+		u.sendBrowser(session, "open link", func(ctx context.Context) error {
+			return openChatBrowserURL(ctx, session, url, u.client.OpenBrowserURL, notify)
+		})
+		u.openBrowser(session)
+	}, func(url string) { openLink(u.client, notify, url) })
 }

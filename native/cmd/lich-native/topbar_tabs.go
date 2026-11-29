@@ -3,41 +3,49 @@ package main
 import (
 	"image"
 	"image/color"
-	"math"
+	"sort"
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/widget"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The project tab, from the approved mockup: browser-style tabs of a fixed
-// width that shrinks evenly to a floor before the strip scrolls.
+// The project tab, from the approved mockup: a pill as wide as its name, up
+// to a ceiling; when they do not all fit the widest give way evenly to a floor
+// before the strip scrolls.
 var (
-	tabWidthMax    = ui.Space(49)   // 196px
-	tabWidthMin    = ui.Space(29.5) // 118px
-	tabHeight      = ui.Space(9.5)  // 38px, from 6px under the band's top
-	tabTop         = ui.Space(1.5)
-	tabRadius      = ui.RadiusLG // its top corners, and the fillets into the island
-	tabPadLeft     = ui.Space(3.5)
-	tabPadRight    = ui.Space(2.5)
-	tabGlyph       = ui.Space(3.5)
-	tabSeparatorIn = ui.Space(2.75) // the hairline between tabs stops 11px short of each edge
+	tabWidthMax = ui.Space(41)   // 164px
+	tabWidthMin = ui.Space(29.5) // 118px
+	tabHeight   = ui.Space(8)    // 32px, the pill, from 6px under the band's top
+	tabTop      = ui.Space(1.5)
+	tabRadius   = ui.RadiusLG
+	tabPadLeft  = ui.Space(3.5)
+	tabPadRight = ui.Space(2.5)
+	tabGlyph    = ui.Space(3.5)
+	// tabSlot is the box at a tab's end that holds the × or the status badge.
+	tabSlot           = unit.Dp(16)
+	tabSeparatorWidth = unit.Dp(1)
+	tabGap            = unit.Dp(5)
+	tabGroupMargin    = unit.Dp(5)
 )
 
 const (
+	// tabNameGap, in Space steps, keeps the name off the slot at its end.
+	tabNameGap     = 3
 	tabTextSize    = 13
 	tabTextLeading = 20
 	// tabHoverFill is the mockup's --hover-faint, the foreground at 4%.
 	tabHoverFill = 0.04
-	// tabDetachedFill is the active tab that sits over the gap between two
-	// islands and so grows out of neither: a raised fill instead of a merge.
-	tabDetachedFill = 0.08
+	// tabRestMix lifts a resting tab's name from MutedForeground toward
+	// Foreground, which alone read too faint on the canvas.
+	tabRestMix = 0.4
 )
 
 var (
@@ -49,12 +57,14 @@ var (
 )
 
 type tabState struct {
-	click widget.Clickable
-	close widget.Clickable
+	click ui.Clickable
+	close ui.Clickable
 	tip   ui.Tooltip
 	menu  ui.MenuState
 	// rename is a layout tab's name as a field, while it is renamed.
 	rename ui.InlineEdit
+	// dots is the tab's status while it has one.
+	dots *tabDots
 }
 
 // holdsKeys reports whether a tab's name is being edited, which keeps the
@@ -77,18 +87,60 @@ func (t *topbar) tabState(id string) *tabState {
 	return st
 }
 
-// tabWidth is each tab's width: the widest while count of them fit in
-// room, else room shared evenly, never under the narrowest, past which the
-// strip scrolls.
-func tabWidth(room, count, widest, narrowest int) int {
-	if count == 0 {
-		return widest
+// tabWidths is each tab's width: its natural one, except that when they
+// together overflow room the widest are cut to a shared cap, never under
+// floor, past which the strip scrolls.
+func tabWidths(room int, natural []int, floor int) []int {
+	order := make([]int, len(natural))
+	for i := range order {
+		order[i] = i
 	}
-	return min(widest, max(narrowest, room/count))
+	sort.Slice(order, func(a, b int) bool { return natural[order[a]] < natural[order[b]] })
+	out := make([]int, len(natural))
+	left := room
+	for k, i := range order {
+		share := max(floor, left/(len(order)-k))
+		out[i] = min(natural[i], share)
+		left -= out[i]
+	}
+	return out
+}
+
+func tabMargins(tabs []projectTab, i int) (left, right unit.Dp) {
+	if i > 0 && tabs[i-1].pinned != tabs[i].pinned {
+		left = tabGroupMargin + tabSeparatorWidth
+	}
+	if i+1 < len(tabs) {
+		right = tabGap
+	}
+	return left, right
+}
+
+func tabMarginPixels(gtx C, tabs []projectTab, i int) (left, right int) {
+	l, r := tabMargins(tabs, i)
+	return gtx.Dp(l), gtx.Dp(r)
+}
+
+// tabNatural is the width a tab wants: its padding, glyphs, name and the slot
+// at its end, capped at tabWidthMax. The name is measured in the active
+// weight so a tab does not grow when it is picked.
+func (t *topbar) tabNatural(gtx C, th *ui.Theme, tab projectTab) int {
+	m := op.Record(gtx.Ops)
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<24, gtx.Constraints.Max.Y)}
+	name := th.Text(tabTextSize, tab.Name).Leading(tabTextLeading).Weight(font.Medium).Layout(gtx).Size.X
+	m.Stop()
+	w := gtx.Dp(tabPadLeft) + name + gtx.Dp(ui.Space(tabNameGap)) + gtx.Dp(tabSlot) + gtx.Dp(tabPadRight)
+	if tab.layout {
+		w += gtx.Dp(tabGlyph) + gtx.Dp(ui.Space(2))
+	}
+	if tab.pinned {
+		w += gtx.Dp(tabGlyph) + gtx.Dp(ui.Space(2))
+	}
+	return min(w, gtx.Dp(tabWidthMax))
 }
 
 // strip is the scrolling row of tabs with the open-project button right after
-// the last one, and the fillets that merge the active tab into the island.
+// the last one.
 func (t *topbar) strip(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) D {
 	// A tab being renamed takes presses for its field, not for a drag.
 	t.sort.Disabled = t.holdsKeys()
@@ -98,21 +150,21 @@ func (t *topbar) strip(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) D 
 	}
 	dragEnded := before != "" && t.sort.Dragging() == ""
 	plus := gtx.Dp(ui.BarButtonSize) + gtx.Dp(barGap)
-	w := tabWidth(gtx.Constraints.Max.X-plus, len(f.tabs), gtx.Dp(tabWidthMax), gtx.Dp(tabWidthMin))
-	t.tabW = w
+	totalMargins := 0
+	natural := make([]int, len(f.tabs))
+	for i, tab := range f.tabs {
+		natural[i] = t.tabNatural(gtx, th, tab)
+		left, right := tabMarginPixels(gtx, f.tabs, i)
+		totalMargins += left + right
+	}
+	w := tabWidths(gtx.Constraints.Max.X-plus-totalMargins, natural, gtx.Dp(tabWidthMin))
 	t.lay(gtx, f, w)
 	ids := make([]string, len(f.tabs))
 	for i, tab := range f.tabs {
 		ids[i] = tab.ID
 	}
 	size := gtx.Constraints.Max
-	// A strip pushed past the island's edge reaches left over the room
-	// stripStart left, where the active first tab's left fillet draws.
-	var filletRoom int
-	if t.shift > 0 {
-		filletRoom = gtx.Dp(tabRadius)
-	}
-	clipped := clip.Rect{Min: image.Pt(-filletRoom, 0), Max: size}.Push(gtx.Ops)
+	clipped := clip.Rect{Max: size}.Push(gtx.Ops)
 	// Sized to its tabs, the list leaves the strip's empty run to the band
 	// under it, which drags the window.
 	content := gtx
@@ -120,20 +172,20 @@ func (t *topbar) strip(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) D 
 	t.list.Layout(content, 1, func(gtx C, _ int) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: tabTop}.Layout(gtx, func(gtx C) D {
+				// The pills stand a gutter clear of the islands under them;
+				// tabs have a 5px gap and the group break has its own margins.
+				d := layout.Inset{Top: tabTop, Bottom: gutter}.Layout(gtx, func(gtx C) D {
 					return t.sort.List(gtx, ui.SortList{Horizontal: true, Within: true}, ids, func(gtx C, i int) D {
 						return t.tab(gtx, th, f, i, w, dragEnded, act)
 					})
 				})
+				return d
 			}),
 			ui.Gap(1),
-			// Centred on the band, which puts the "+" on the tabs' label line:
-			// it sits a gutter above the middle of a tab, as the tab sits
-			// tabTop below the band's top.
+			// Centred on the band, which puts the "+" on the tabs' label line.
 			layout.Rigid(func(gtx C) D { return t.openButton(gtx, th, act) }),
 		)
 	})
-	t.fillets(gtx, f, w)
 	clipped.Pop()
 	return D{Size: size}
 }
@@ -144,16 +196,19 @@ type laidTab struct {
 	rect image.Rectangle
 }
 
-// lay records where each tab of the strip, w wide and scrolled as the list
-// is, sits in the window, cut to the strip's own width.
-func (t *topbar) lay(gtx C, f topbarFrame, w int) {
+// lay records where each tab of the strip, widths[i] wide and scrolled as the
+// list is, sits in the window, cut to the strip's own width.
+func (t *topbar) lay(gtx C, f topbarFrame, widths []int) {
 	t.laid = t.laid[:0]
 	top := gtx.Dp(tabTop)
 	strip := image.Rect(f.stripX, 0, f.stripX+gtx.Constraints.Max.X, gtx.Constraints.Max.Y)
+	x := f.stripX - t.list.Position.Offset
 	for i, tab := range f.tabs {
-		x := f.stripX + i*w - t.list.Position.Offset
-		r := image.Rect(x, top, x+w, top+gtx.Dp(tabHeight)).Intersect(strip)
+		left, right := tabMarginPixels(gtx, f.tabs, i)
+		x += left
+		r := image.Rect(x, top, x+widths[i], top+gtx.Dp(tabHeight)).Intersect(strip)
 		t.laid = append(t.laid, laidTab{id: tab.ID, rect: r})
+		x += widths[i] + right
 	}
 }
 
@@ -167,7 +222,7 @@ func (t *topbar) tabAt(p image.Point) string {
 	return ""
 }
 
-func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i, w int, dragEnded bool, act *topbarAction) D {
+func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i int, widths []int, dragEnded bool, act *topbarAction) D {
 	tab := f.tabs[i]
 	st := t.tabState(tab.ID)
 	closed, clicked := st.close.Clicked(gtx), false
@@ -187,7 +242,10 @@ func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i, w int, dragEnded boo
 	case clicked && !dragEnded && tab.ID != f.active:
 		act.show = tab.ID
 	}
-	gtx.Constraints = layout.Exact(image.Pt(w, gtx.Dp(tabHeight)))
+	left, right := tabMargins(f.tabs, i)
+	leftPx, rightPx := tabMarginPixels(gtx, f.tabs, i)
+	size := image.Pt(widths[i], gtx.Dp(tabHeight))
+	gtx.Constraints = layout.Exact(image.Pt(size.X+leftPx+rightPx, size.Y))
 	entries := []ui.MenuEntry{
 		{Label: i18n.T("tabs.topbarTabs.pinProject"), Icon: icTabPin, OnClick: func() { act.pinProject, act.pin = tab.ID, !tab.pinned }},
 		{Kind: ui.MenuSeparator},
@@ -205,75 +263,61 @@ func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i, w int, dragEnded boo
 			{Label: i18n.T("layouts.tab.close"), Icon: icMenuClose, OnClick: func() { act.ask = tab.ID }},
 		}
 	}
-	return t.sort.Item(gtx, tab.ID, func(gtx C) D {
-		return th.ContextMenu(t.root, &st.menu, entries).Layout(gtx, func(gtx C) D {
-			tip := th.TooltipCard(t.root, &st.tip, tabTooltip(th.On(th.Popover), tab))
-			tip.Side = ui.SideBottom
-			return tip.Layout(gtx, func(gtx C) D {
-				return st.click.Layout(gtx, func(gtx C) D { return t.tabFace(gtx, th, f, i, st, act) })
+	return layout.Inset{Left: left, Right: right}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints = layout.Exact(size)
+		return t.sort.Item(gtx, tab.ID, func(gtx C) D {
+			return th.ContextMenu(t.root, &st.menu, entries).Layout(gtx, func(gtx C) D {
+				tip := th.TooltipCard(t.root, &st.tip, tabTooltip(th.On(th.Popover), tab))
+				tip.Side = ui.SideBottom
+				return tip.Layout(gtx, func(gtx C) D {
+					return st.click.Layout(gtx, func(gtx C) D { return t.tabFace(gtx, th, f, i, st, act) })
+				})
 			})
-		})
-	}, nil)
+		}, nil)
+	})
 }
 
-// tabFace draws a tab: the island's color when active, a faint fill when
-// hovered, the hairline before an inactive tab that follows another, then
-// the badge, the name and the ×, shown on hover and on the active tab.
+// tabFace draws a tab: the Sidebar surface and a Border hairline when active,
+// Accent on a carried tab, a faint fill when hovered and, on a carried tab, the
+// low elevation.
 func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState, act *topbarAction) D {
 	tab := f.tabs[i]
 	active := tab.ID == f.active
+	dragging := t.sort.Dragging() == tab.ID
 	hovered := st.click.Hovered() || st.close.Hovered()
+	pill := gtx.Constraints.Min
 	bg := th.Surface
-	size := gtx.Constraints.Min
-	r := gtx.Dp(tabRadius)
-	shape := clip.RRect{Rect: image.Rectangle{Max: size}, NW: r, NE: r}
 	switch {
-	case t.sort.Dragging() == tab.ID:
-		// In the air it grows out of no island.
-		bg, shape = th.Accent, detachedTab(gtx, size, r)
+	case dragging:
+		bg = th.Accent
 	case active:
-		s, k := t.mergeShare(gtx, f)
-		bg, shape = ui.Over(th.Over(ui.Alpha(th.Foreground, tabDetachedFill)), ui.Alpha(s.color, k)), mergingTab(gtx, size, r, k)
+		bg = th.Sidebar
 	case hovered:
 		bg = th.Over(ui.Alpha(th.Foreground, tabHoverFill))
 	}
-	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
-	groupBoundary := i > 0 && f.tabs[i-1].pinned != tab.pinned
-	if i > 0 && (groupBoundary || !active && f.tabs[i-1].ID != f.active) {
-		inset := gtx.Dp(tabSeparatorIn)
-		paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect{Min: image.Pt(0, inset), Max: image.Pt(gtx.Dp(1), size.Y-inset)}.Op())
+	if dragging {
+		ui.ElevationLow.Paint(gtx, th, pill, gtx.Dp(tabRadius))
+	}
+	if bg != th.Surface {
+		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: pill}, gtx.Dp(tabRadius)).Op(gtx.Ops))
 	}
 	on := th.On(bg)
-	fg, weight := on.MutedForeground, font.Normal
+	if active || hovered || dragging {
+		ui.InsetBorder(gtx, pill, gtx.Dp(tabRadius), on.Over(on.Border))
+	}
+	fg, weight := ui.MixOKLab(on.MutedForeground, on.Foreground, tabRestMix), font.Normal
 	if active {
 		fg, weight = on.Foreground, font.Medium
 	}
-	// Every label sits on the line a detached tab centres it on, so changing
-	// tabs never moves one.
-	gtx.Constraints = layout.Exact(image.Pt(size.X, size.Y-gtx.Dp(gutter)))
+	showClose := t.sort.Dragging() == "" && (active || hovered)
+	gtx.Constraints = layout.Exact(pill)
 	layout.Inset{Left: tabPadLeft, Right: tabPadRight}.Layout(gtx, func(gtx C) D {
-		return layout.W.Layout(gtx, func(gtx C) D { return t.tabContent(gtx, on, tab, st, fg, weight, active || hovered, act) })
+		return layout.W.Layout(gtx, func(gtx C) D { return t.tabContent(gtx, on, tab, st, fg, weight, showClose, act) })
 	})
-	return D{Size: size}
+	return D{Size: pill}
 }
 
-// mergingTab is a tab k of the way from detached (0) to grown into its
-// island (1): its foot comes down the gutter and its bottom corners square.
-func mergingTab(gtx C, size image.Point, r int, k float32) clip.RRect {
-	shape := detachedTab(gtx, size, r)
-	shape.Rect.Max.Y += int(k * float32(gtx.Dp(gutter)))
-	shape.SW = int((1 - k) * float32(r))
-	shape.SE = shape.SW
-	return shape
-}
-
-// detachedTab is a tab that grows out of no island: rounded all round, a
-// gutter clear of the islands as they are of each other.
-func detachedTab(gtx C, size image.Point, r int) clip.RRect {
-	return clip.RRect{Rect: image.Rectangle{Max: image.Pt(size.X, size.Y-gtx.Dp(gutter))}, NW: r, NE: r, SE: r, SW: r}
-}
-
-// tabContent is the badge, the name and the × in a row.
+// tabContent is the name and, in the slot at its end, the × or the badge.
 func (t *topbar) tabContent(gtx C, on *ui.Theme, tab projectTab, st *tabState, fg color.NRGBA, weight font.Weight, showClose bool, act *topbarAction) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -288,7 +332,6 @@ func (t *topbar) tabContent(gtx C, on *ui.Theme, tab projectTab, st *tabState, f
 			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(func(gtx C) D { return icTabPin.Layout(gtx, tabGlyph, fg) }), ui.Gap(2))
 		}),
-		layout.Rigid(func(gtx C) D { return t.tabBadge(gtx, on, tab.status) }),
 		layout.Flexed(1, func(gtx C) D {
 			if !st.rename.Active() {
 				return on.Text(tabTextSize, tab.Name).Leading(tabTextLeading).In(fg).Weight(weight).Layout(gtx)
@@ -299,31 +342,16 @@ func (t *topbar) tabContent(gtx C, on *ui.Theme, tab projectTab, st *tabState, f
 			}
 			return d
 		}),
-		ui.Gap(2),
+		ui.Gap(tabNameGap),
 		layout.Rigid(func(gtx C) D {
 			if !showClose || tab.pinned {
-				return D{Size: image.Pt(gtx.Dp(16), gtx.Dp(16))}
+				slot := image.Pt(gtx.Dp(tabSlot), gtx.Dp(tabSlot))
+				gtx.Constraints = layout.Exact(slot)
+				return layout.Center.Layout(gtx, func(gtx C) D { return t.tabBadge(gtx, on, st, tab.status) })
 			}
 			return on.CornerButton(&st.close, icTabClose, false).Layout(gtx)
 		}),
 	)
-}
-
-// tabBadge is ProjectTab's status glyph and the gap after it, nothing for a
-// tab with nothing to say.
-func (t *topbar) tabBadge(gtx C, th *ui.Theme, status string) D {
-	var draw func(gtx C) D
-	switch status {
-	case statusBusy, statusCompacting:
-		draw = func(gtx C) D { return th.Spinner(gtx, tabGlyph, th.MutedForeground) }
-	case statusWaiting:
-		draw = func(gtx C) D { return icTabWaiting.Layout(gtx, tabGlyph, th.ToneWait) }
-	case statusDone:
-		draw = func(gtx C) D { return icTabDone.Layout(gtx, tabGlyph, th.TonePass) }
-	default:
-		return D{}
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(draw), ui.Gap(2))
 }
 
 // tabTooltip is ProjectTab's card tooltip: the name, and the path in mono.
@@ -337,130 +365,4 @@ func tabTooltip(th *ui.Theme, tab projectTab) layout.Widget {
 			layout.Rigid(path.Layout),
 		)
 	}
-}
-
-// fillets draw the concave curves that turn the active tab's bottom corners
-// into the island's top edge (the mockup's radial-gradient corners). A tab
-// flush with the island's left edge has no left fillet: the island's corner
-// is square there instead (islandSquare). None is drawn while a tab is in
-// the air (mergeSpan).
-func (t *topbar) fillets(gtx C, f topbarFrame, w int) {
-	s, k := t.mergeShare(gtx, f)
-	r := int(k * float32(gtx.Dp(tabRadius)))
-	if r == 0 {
-		return
-	}
-	left := t.activeIndex(f)*w - t.list.Position.Offset
-	bottom := gtx.Constraints.Max.Y
-	if left != s.x0 {
-		ui.Fillet(gtx, image.Pt(left-r, bottom-r), r, false, s.color)
-	}
-	ui.Fillet(gtx, image.Pt(left+w, bottom-r), r, true, s.color)
-}
-
-// mergeShare is how far the active tab has grown into the island it merges
-// with, 0 detached to 1 merged, easing between the two on the sidebar's
-// curve, and that island (the last one it merged with while it leaves).
-// Another tab becoming active snaps rather than animates: only a tab leaving
-// or landing in its island eases.
-func (t *topbar) mergeShare(gtx C, f topbarFrame) (islandSpan, float32) {
-	s, ok := t.mergeSpan(gtx, f)
-	if ok {
-		t.merged = s
-	}
-	if f.active != t.mergedFor {
-		t.mergedFor = f.active
-		t.merge.snap(ok)
-	}
-	return t.merged, t.merge.at(gtx, ok)
-}
-
-// mergeSpan is the island the active tab grows out of: the one its whole
-// width and both fillets sit over. A tab over the gap between two islands
-// grows out of neither. With a single island the tab always merges.
-func (t *topbar) mergeSpan(gtx C, f topbarFrame) (islandSpan, bool) {
-	at := t.activeIndex(f)
-	// While a tab is in the air the others slide out of its way, so none
-	// grows out of an island: the fillets and square corner would stay
-	// behind at the active tab's slot.
-	if at < 0 || t.sort.Dragging() != "" {
-		return islandSpan{}, false
-	}
-	if len(f.islands) == 0 {
-		return islandSpan{x0: -t.shift, x1: math.MaxInt, color: f.island}, true
-	}
-	r := gtx.Dp(tabRadius)
-	left := at*t.tabW - t.list.Position.Offset
-	right := left + t.tabW
-	if f.islandsSliding {
-		return mostOverlapped(f.islands, left, right), true
-	}
-	for _, s := range f.islands {
-		from := left - r
-		if left == s.x0 {
-			from = left
-		}
-		if from >= s.x0 && right+r <= s.x1 {
-			return s, true
-		}
-	}
-	return islandSpan{}, false
-}
-
-// mostOverlapped is the island covering most of left..right.
-func mostOverlapped(islands []islandSpan, left, right int) islandSpan {
-	best, most := islands[0], -1
-	for _, s := range islands {
-		if o := min(right, s.x1) - max(left, s.x0); o > most {
-			best, most = s, o
-		}
-	}
-	return best
-}
-
-func (t *topbar) activeIndex(f topbarFrame) int {
-	for i, tab := range f.tabs {
-		if tab.ID == f.active {
-			return i
-		}
-	}
-	return -1
-}
-
-// islandSquare reports the left edge of the island whose top-left corner the
-// active tab sits on, which then drops its rounding for the tab to grow out
-// of.
-func (t *topbar) islandSquare(gtx C, f topbarFrame) (x0 int, ok bool) {
-	if x0, ok := t.hoverSquare(gtx, f); ok {
-		return x0, true
-	}
-	s, merged := t.mergeSpan(gtx, f)
-	// Square only once the tab has fully grown in: the island's corner
-	// rounds again as soon as the tab starts to leave. A tab not eased yet
-	// is merged outright, as mergeShare snaps it.
-	growing := t.mergedFor == f.active && t.merge.shown < 1
-	if !merged || growing || t.activeIndex(f)*t.tabW-t.list.Position.Offset != s.x0 {
-		return 0, false
-	}
-	return s.x0, true
-}
-
-// hoverSquare is the first island's left edge while the first tab, flush
-// with it and not active, is hovered: the hover reaches down to the island,
-// and the island's rounded corner under its square foot showed as a curve.
-func (t *topbar) hoverSquare(gtx C, f topbarFrame) (x0 int, ok bool) {
-	if len(f.tabs) == 0 || f.tabs[0].ID == f.active || t.sort.Dragging() != "" {
-		return 0, false
-	}
-	st := t.tabs[f.tabs[0].ID]
-	if st == nil || !(st.click.Hovered() || st.close.Hovered()) {
-		return 0, false
-	}
-	x0 = -t.shift
-	x1 := math.MaxInt
-	if len(f.islands) > 0 {
-		x0, x1 = f.islands[0].x0, f.islands[0].x1
-	}
-	left := -t.list.Position.Offset
-	return x0, left == x0 && left+t.tabW+gtx.Dp(tabRadius) <= x1
 }

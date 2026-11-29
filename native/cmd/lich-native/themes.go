@@ -184,6 +184,9 @@ func paletteOf(def backend.Theme) (ui.Palette, error) {
 	}
 	p.Canvas = ui.MixOKLab(p.Background, color.NRGBA{A: 255}, darken)
 	p.GraphLanes = ui.GraphLanesFor(def.Scheme == themeSchemeLight)
+	p.ToneMerged = ui.ToneMergedFor(def.Scheme == themeSchemeLight)
+	p.ToneNote, p.ToneImportant = ui.AlertTonesFor(def.Scheme == themeSchemeLight)
+	p.FileIcons = ui.FileIconsFor(def.Scheme == themeSchemeLight)
 	return p, nil
 }
 
@@ -283,7 +286,7 @@ func themeAfterRemoval(removedID, selected string) string {
 	return selected
 }
 
-// themeCaption is the line beside a card's name: "in use" on the selected
+// themeCaption is the line under a theme's name: "in use" on the selected
 // one, else where it came from.
 func themeCaption(def backend.Theme, selected string) string {
 	switch {
@@ -310,9 +313,4 @@ func repoLabel(url string) string {
 		return trimmed
 	}
 	return strings.Join(segments[max(0, len(segments)-2):], "/")
-}
-
-// themeCount is the strip's count line, System included.
-func themeCount(themes int) string {
-	return i18n.T("settings.themePicker.count", i18n.Args{"count": themes + 1})
 }

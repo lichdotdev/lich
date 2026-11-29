@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -58,6 +59,85 @@ func (s *Service) SetSetting(_ context.Context, opts api.SetSettingOptions) (api
 		return api.None{}, fmt.Errorf("set setting %q: %w", opts.Key, err)
 	}
 	return api.None{}, nil
+}
+
+// DeleteGlobalSetting removes a global setting, which reads as unset after.
+func (s *Service) DeleteGlobalSetting(key string) error {
+	if _, err := s.db.Exec(`DELETE FROM settings WHERE key = ? AND project_id = ?`, key, globalScope); err != nil {
+		return fmt.Errorf("delete setting %q: %w", key, err)
+	}
+	return nil
+}
+
+// modelKey and effortKey are the settings keys holding the model and effort a
+// new chat of this provider starts on, as Settings › Providers names them.
+// Their global value is Personal's; a named profile's lives under
+// profilePrefKey, since an account on a smaller plan cannot run what a larger
+// one does. A project's value of the bare key wins over both. Picking another
+// one in a chat moves only that session.
+func modelKey(providerID string) string {
+	return "provider." + providerID + ".model"
+}
+
+func effortKey(providerID string) string {
+	return "provider." + providerID + ".effort"
+}
+
+// profilePrefKey is key for the profile slug, "" for Personal. The "@" keeps
+// a slug off the ".choices" keys that share key's prefix.
+func profilePrefKey(key, profile string) string {
+	if profile == "" {
+		return key
+	}
+	return key + "@" + profile
+}
+
+// ProviderModel is the model a new chat of providerID in projectID, born in
+// profile, starts on: the project's value, then the profile's, never another
+// profile's. "" for none or on a read failure leaves the provider on its own
+// default, as SessionModel's does.
+func (s *Service) ProviderModel(providerID, projectID, profile string) string {
+	return s.chatPref(modelKey(providerID), projectID, profile)
+}
+
+// ProviderEffort is ProviderModel for the reasoning effort.
+func (s *Service) ProviderEffort(providerID, projectID, profile string) string {
+	return s.chatPref(effortKey(providerID), projectID, profile)
+}
+
+func (s *Service) chatPref(key, projectID, profile string) string {
+	if projectID != globalScope {
+		if value, err := s.GetSetting(context.Background(), api.GetSettingOptions{Key: key, ProjectID: projectID}); err == nil && value != "" {
+			return value
+		}
+	}
+	return s.globalSetting(profilePrefKey(key, profile))
+}
+
+func (s *Service) globalSetting(key string) string {
+	value, err := s.GetSetting(context.Background(), api.GetSettingOptions{Key: key})
+	if err != nil {
+		return ""
+	}
+	return value
+}
+
+// choicesKey is the settings key holding what the last chat of a provider
+// offered for one option category, which Settings › Providers lists as the
+// preferences to pick from: no chat open, no other place names them.
+func choicesKey(providerID, category string) string {
+	return "provider." + providerID + "." + category + ".choices"
+}
+
+// SetProviderChoices records the choices a chat of providerID offers for
+// category, replacing what an earlier chat offered.
+func (s *Service) SetProviderChoices(providerID, category string, choices []api.ChatChoice) error {
+	data, err := json.Marshal(choices)
+	if err != nil {
+		return fmt.Errorf("encode the %s choices of %q: %w", category, providerID, err)
+	}
+	_, err = s.SetSetting(context.Background(), api.SetSettingOptions{Key: choicesKey(providerID, category), Value: string(data)})
+	return err
 }
 
 // ProviderEnabled reports whether the user turned providerID on, read the way
@@ -167,20 +247,6 @@ func ultracodeKey(providerID string) string {
 func (s *Service) Ultracode(providerID string) bool {
 	value, err := s.GetSetting(context.Background(), api.GetSettingOptions{Key: ultracodeKey(providerID), ProjectID: globalScope})
 	return err == nil && value == "true"
-}
-
-// subagentCardsKey is the settings key that runs a provider's general-purpose
-// subagents as lich sessions. Global only, and off only for the literal
-// "false": the cards are on until the user turns them off.
-func subagentCardsKey(providerID string) string {
-	return "provider." + providerID + ".subagentCards"
-}
-
-// SubagentCards reports whether this provider's general-purpose subagents run
-// as lich sessions.
-func (s *Service) SubagentCards(providerID string) bool {
-	value, err := s.GetSetting(context.Background(), api.GetSettingOptions{Key: subagentCardsKey(providerID), ProjectID: globalScope})
-	return err != nil || value != "false"
 }
 
 // pasteUnfoldKey is the settings key that makes a long paste land as the full

@@ -257,12 +257,11 @@ func TestEachPermissionHasLichsOwnLine(t *testing.T) {
 		extension.PermissionSessionsRead:  "See your sessions and what each one is doing",
 		extension.PermissionSessionsWrite: "Open sessions and type prompts into them",
 		extension.PermissionSessionEvents: "Follow each session's status as it changes",
-		extension.PermissionSessionsAsk:   "Ask your Claude Code sessions side questions and read their answers",
 		extension.PermissionServicesRead:  "See your projects' services and what they print",
 		extension.PermissionServicesWrite: "Start, stop and restart your projects' services",
 		extension.PermissionGitRead:       "See each checkout's branch, changes and pull request",
 		extension.PermissionNotify:        "Show desktop notifications",
-		extension.PermissionWindow:        "Show files in the dock and open pages in a session's browser",
+		extension.PermissionWindow:        "Show files in the editor and open pages in a session's browser",
 	}
 	for _, p := range extension.Permissions {
 		if got := permissionText(string(p)); got != want[p] {
@@ -277,7 +276,7 @@ func TestEachPermissionHasLichsOwnLine(t *testing.T) {
 func TestOnlyThePermissionsThatActAreInTheWaitTone(t *testing.T) {
 	th := testTheme()
 	acting := []extension.Permission{
-		extension.PermissionSessionsWrite, extension.PermissionSessionsAsk, extension.PermissionServicesWrite, extension.PermissionWindow,
+		extension.PermissionSessionsWrite, extension.PermissionServicesWrite, extension.PermissionWindow,
 	}
 	for _, p := range extension.Permissions {
 		want := th.Foreground
@@ -462,20 +461,20 @@ func TestARowActionsErrorLandsUnderThatRow(t *testing.T) {
 }
 
 // The contract changed: the pane opens on the catalog and the installed
-// extensions are a tab of their own; the install rows left the pane for the
-// Install from… panel.
-func TestTheInstalledViewIsARowEachOrOneLineSayingThereIsNone(t *testing.T) {
+// extensions are a tab of their own, one grid of cards; the install rows left
+// the pane for the Install from… panel.
+func TestTheInstalledViewIsAGridOfCardsOrOneLineSayingThereIsNone(t *testing.T) {
 	s := extensionsScreen(t, &extensionBackend{})
 	th := testTheme()
-	const head = 2 // the description and the tabs
+	const head = 1 // the tabs
 	s.extensions.store.setStatus(backend.Extension{ID: "a"})
 	s.extensions.store.setStatus(backend.Extension{ID: "b"})
 	if got := len(s.extensionsPaneRows(th)); got != head {
 		t.Errorf("rows = %d on the catalog with no catalog store, want %d: the installed stay on their tab", got, head)
 	}
 	s.extensions.view.Selected = extensionsViewInstalled
-	if got := len(s.extensionsPaneRows(th)); got != head+2 {
-		t.Errorf("rows = %d with two extensions, want %d: a row each", got, head+2)
+	if got := len(s.extensionsPaneRows(th)); got != head+1 {
+		t.Errorf("rows = %d with two extensions, want %d: the grid", got, head+1)
 	}
 	s.extensions.store = new(extensionStore)
 	if got := len(s.extensionsPaneRows(th)); got != head+1 {

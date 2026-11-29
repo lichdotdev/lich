@@ -36,6 +36,8 @@ var (
 	inputClearInset    = inputGroupAddonPad - inputGroupButtonPull
 	inputClearPadRight = inputClearInset + buttonSizes[SizeIconXS].height + inputGroupControlNear
 	inputClearIcon     = icons.Lucide("x")
+	// inputTrailingInset is the Trailing widget's room from the right edge.
+	inputTrailingInset = Space(2)
 )
 
 // The dark-mode alphas of shadcn's input: dark:bg-input/30, focus-visible:ring-ring/50,
@@ -50,7 +52,14 @@ const (
 )
 
 // inputState is what the aria and :focus-visible classes of an input select on.
-type inputState struct{ focused, invalid, disabled, bare bool }
+type inputState struct {
+	focused, invalid, disabled, bare bool
+	// steady keeps the frame as it is unfocused: the caret says where the
+	// keyboard is.
+	steady bool
+	// radius is the frame's corner, RadiusMD when 0.
+	radius unit.Dp
+}
 
 // inputPaint is the box's three layers, opaque, or transparent where a layer
 // is not drawn.
@@ -59,6 +68,10 @@ type inputPaint struct{ fill, border, ring color.NRGBA }
 // inputFill is dark:bg-input/30 composited onto the surface. The fill runs under
 // the border (background-clip is border-box), so the border lands on it.
 func inputFill(th *Theme) color.NRGBA { return th.Over(Alpha(th.Palette.Input, inputFillAlpha)) }
+
+// InputFill is the opaque fill an input or a textarea paints on th's surface,
+// for what is drawn inside one and tints its own ground from it.
+func (th *Theme) InputFill() color.NRGBA { return inputFill(th) }
 
 // inputPaintFor resolves the box colors of a state. An invalid field keeps its
 // destructive border while focused: aria-invalid sits after focus-visible in
@@ -75,7 +88,7 @@ func inputPaintFor(th *Theme, st inputState, borderless bool) inputPaint {
 	switch {
 	case st.invalid:
 		c.border, c.ring = box.Over(Alpha(p.Destructive, inputInvalidBorderAlpha)), th.Over(Alpha(p.Destructive, inputInvalidRingAlpha))
-	case st.focused:
+	case st.focused && !st.steady:
 		c.border, c.ring = p.Ring, th.Over(Alpha(p.Ring, inputFocusRingAlpha))
 	}
 	if borderless {
@@ -113,7 +126,12 @@ type InputStyle struct {
 	// Clear, when set, is a ghost X at the right edge while the field has
 	// text: pressing it empties the field, as an undo step, and leaves the
 	// focus in it.
-	Clear    *widget.Clickable
+	Clear *Clickable
+	// Trailing, when set, is drawn at the right edge while the field is
+	// empty, the placeholder kept clear of it: the key cap of a field a
+	// shortcut focuses. It yields to the placeholder, drawing nothing where
+	// both do not fit whole.
+	Trailing layout.Widget
 	Disabled bool
 	Invalid  bool
 	theme    *Theme
@@ -148,6 +166,10 @@ func (s InputStyle) Layout(gtx C) D {
 	if showClear {
 		field.padRight = inputClearPadRight
 	}
+	trailing, tsize := s.trailing(gtx, field)
+	if trailing != nil {
+		field.padRight = gtx.Metric.PxToDp(tsize.X) + inputTrailingInset + inputGroupControlNear
+	}
 	st := inputState{invalid: s.Invalid, disabled: s.Disabled, bare: s.Bare}
 	return inputFrame(gtx, s.theme, s.Editor, st, s.Borderless, func(gtx C) D {
 		d := field.layout(gtx, h)
@@ -155,8 +177,31 @@ func (s InputStyle) Layout(gtx C) D {
 		if showClear {
 			s.layoutClear(gtx, h)
 		}
+		if trailing != nil {
+			off := op.Offset(image.Pt(gtx.Constraints.Max.X-gtx.Dp(inputTrailingInset)-tsize.X, (h-tsize.Y)/2)).Push(gtx.Ops)
+			trailing.Add(gtx.Ops)
+			off.Pop()
+		}
 		return d
 	})
+}
+
+// trailing is the Trailing widget recorded and its size, nil while the field
+// has text or where the placeholder and it do not fit whole.
+func (s InputStyle) trailing(gtx C, field inputText) (*op.CallOp, image.Point) {
+	if s.Trailing == nil || s.Editor.Len() > 0 {
+		return nil, image.Point{}
+	}
+	tg := gtx
+	tg.Constraints.Min = image.Point{}
+	macro := op.Record(gtx.Ops)
+	d := s.Trailing(tg)
+	call := macro.Stop()
+	room := gtx.Constraints.Max.X - gtx.Dp(field.padLeft) - d.Size.X - gtx.Dp(inputTrailingInset+inputGroupControlNear)
+	if field.hintWidth(gtx) > room {
+		return nil, image.Point{}
+	}
+	return &call, d.Size
 }
 
 // clearEditor empties editor the way select-all and Backspace would. The
@@ -229,6 +274,17 @@ type inputText struct {
 	single                  bool
 	// minHeight is the frame's floor (min-h-16) for a field that grows.
 	minHeight unit.Dp
+	// leading is the line height, the Tailwind one for size when 0.
+	leading unit.Sp
+}
+
+// lineHeight is the line height of the text, and whether it has one.
+func (f inputText) lineHeight() (unit.Sp, bool) {
+	if f.leading > 0 {
+		return f.leading, true
+	}
+	leading, ok := tailwindLeading[f.size]
+	return leading, ok
 }
 
 // layout draws the text and returns the frame's size. A single-line field is
@@ -273,7 +329,7 @@ func (f inputText) layout(gtx C, height int) D {
 // lines together: it spaces lines at the line height but sizes a line alone
 // to its glyphs. 0 for a size the leading table does not hold.
 func (f inputText) missingLeading(gtx C) int {
-	leading, ok := tailwindLeading[f.size]
+	leading, ok := f.lineHeight()
 	if !ok {
 		return 0
 	}
@@ -282,6 +338,15 @@ func (f inputText) missingLeading(gtx C) int {
 	line := widget.Label{MaxLines: 1, LineHeight: leading, LineHeightScale: 1}.Layout(gtx, f.theme.Shaper, f.font, f.size, "Mg", op.CallOp{})
 	macro.Stop()
 	return max(gtx.Sp(leading)-line.Size.Y, 0)
+}
+
+// hintWidth is the placeholder's width on one line, untruncated.
+func (f inputText) hintWidth(gtx C) int {
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<20, 1<<20)}
+	macro := op.Record(gtx.Ops)
+	d := widget.Label{MaxLines: 1}.Layout(gtx, f.theme.Shaper, f.font, f.size, f.placeholder, op.CallOp{})
+	macro.Stop()
+	return d.Size.X
 }
 
 // layoutEditor is material.EditorStyle's recipe: the placeholder is measured
@@ -301,7 +366,7 @@ func (f inputText) layoutEditor(gtx C) D {
 		maxLines = 1
 	}
 	hintLabel := widget.Label{MaxLines: maxLines, Truncator: "…"}
-	if leading, ok := tailwindLeading[f.size]; ok {
+	if leading, ok := f.lineHeight(); ok {
 		// Gio scales an explicit LineHeight by 1.2 unless told otherwise.
 		hintLabel.LineHeight, hintLabel.LineHeightScale = leading, 1
 		f.editor.LineHeight, f.editor.LineHeightScale = leading, 1
@@ -335,6 +400,9 @@ func inputFrame(gtx C, th *Theme, editor *widget.Editor, st inputState, borderle
 	st.focused = gtx.Focused(editor)
 	col := inputPaintFor(th, st, borderless)
 	radius := gtx.Dp(RadiusMD)
+	if st.radius > 0 {
+		radius = gtx.Dp(st.radius)
+	}
 	if col.ring.A != 0 {
 		inputStroke(gtx, d.Size, radius, float32(gtx.Dp(inputRingWidth)), true, col.ring)
 	}

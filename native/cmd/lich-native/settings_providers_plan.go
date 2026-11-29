@@ -1,22 +1,17 @@
 package main
 
 import (
-	"image"
+	"fmt"
 	"strings"
+	"time"
 
+	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-)
-
-// The gauge grid's columns (gaugeGrid): every one fixed but the bar's, so
-// gauges of the same thing end in the same place.
-var (
-	planLabelW   = ui.Space(28)
-	planReadingW = ui.Space(10)
-	planLeftW    = ui.Space(16)
 )
 
 // planBlock is PlanUsageSetting: what is left of the provider's subscription,
@@ -26,7 +21,6 @@ var (
 func (s *settingsScreen) planBlock(gtx C, th *ui.Theme, values scopedValues, plan backend.QuotaPlan, first bool, heading string) D {
 	r := s.providerRow(gtx, settingEntry{titleKey: "settings.planUsageSetting.title"}, values)
 	r.kind, r.overriddenIn = rowPlain, nil
-	r.description = i18n.T("settings.planUsageSetting.description")
 	if heading != "" {
 		r.title = heading
 	}
@@ -40,15 +34,87 @@ func planBody(gtx C, th *ui.Theme, plan backend.QuotaPlan) D {
 	case "error":
 		return th.Text(ui.TextXS, i18n.T("settings.planUsageSetting.readFailed")).Muted().Wrapped().Layout(gtx)
 	}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Sp(ui.TextXS)*proseCh*6/10)
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return planHead(gtx, th, plan.Plan) })}
-	for _, g := range quotaGauges(plan, gtx.Now) {
-		children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return planGauge(gtx, th, g) }))
+	lines := []layout.Widget{th.Text(ui.TextXS, plan.Plan).Muted().Layout}
+	for _, g := range quotaGauges(rankedWindows(plan), gtx.Now) {
+		lines = append(lines, planLine(th, g))
 	}
-	if account := accountLine(plan); account != "" {
-		children = append(children, ui.VGap(2), layout.Rigid(th.Text(accountSize, account).Leading(accountLeading).Muted().Mono().Layout))
+	if plan.Extra != nil {
+		lines = append(lines, extraBlock(th, *plan.Extra, i18n.Current()))
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	if resets := liveResets(plan.Resets, gtx.Now); len(resets) > 0 {
+		lines = append(lines, resetsLine(th, resets))
+	}
+	if plan.ResetCredits > 0 {
+		lines = append(lines, tipRow(th, contextRow{
+			label: i18n.T("shell.planQuota.resetCredits"),
+			value: i18n.T("shell.planQuota.resetCreditsAvailable", i18n.Args{"count": plan.ResetCredits}),
+		}))
+	}
+	return ui.Stack(planLineGap, lines...)(gtx)
+}
+
+// A plan window's line: its name, the bar, the share and when it resets, each
+// in a column of its own so the windows' bars start and end together.
+var (
+	planLabelW   = ui.Space(28)
+	planReadingW = ui.Space(12)
+	planWhenW    = ui.Space(36)
+)
+
+// planLineGap is the Space step between a plan's lines.
+const planLineGap = 2
+
+// planLine is one window on a line. A lock or a pace that empties the window
+// first takes the reset's place, in their tones.
+func planLine(th *ui.Theme, g quotaGauge) layout.Widget {
+	bar := contextBarColor(th, g.Percent)
+	when, tone := "", th.MutedForeground
+	switch {
+	case g.Locked != "":
+		bar, when, tone = th.Destructive, g.Locked, th.Destructive
+	case g.RunsOut != "":
+		when, tone = i18n.T("shell.planQuota.runsOut", i18n.Args{"time": g.RunsOut}), toneColor(th, toneWait)
+	case g.Left != "":
+		when = i18n.T("shell.planQuota.resetsIn", i18n.Args{"time": g.Left})
+	}
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(planColumn(planLabelW, layout.W, th.Text(ui.TextXS, g.Label).Weight(font.Medium).Layout)),
+			layout.Flexed(1, func(gtx C) D { return th.SegmentedBar(gtx, g.Percent, contextSegments, bar) }),
+			layout.Rigid(planColumn(planReadingW, layout.E, th.Text(ui.TextXS, g.Reading).Mono().Layout)),
+			ui.Gap(3),
+			layout.Rigid(planColumn(planWhenW, layout.W, th.Text(ui.TextXS, when).In(tone).Layout)),
+		)
+	}
+}
+
+func planColumn(w unit.Dp, side layout.Direction, content layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(w), gtx.Dp(w)
+		return side.Layout(gtx, content)
+	}
+}
+
+// resetsLine is the grants on one line: how many are left, then each with
+// its count and when it ends.
+func resetsLine(th *ui.Theme, resets []backend.QuotaReset) layout.Widget {
+	total := 0
+	parts := make([]string, 0, len(resets)+1)
+	for _, r := range resets {
+		total += r.Left
+	}
+	parts = append(parts, i18n.T("shell.planQuota.resetsLeft", i18n.Args{"count": total}))
+	for _, r := range resets {
+		until, _ := time.Parse(time.RFC3339, r.EndsAt)
+		parts = append(parts, fmt.Sprintf("%s ×%d %s", resetName(r), r.Left, shortUntil(until)))
+	}
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+			layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.planQuota.resets")).Weight(font.Medium).Layout),
+			ui.Gap(2),
+			layout.Flexed(1, th.Text(ui.TextXS, strings.Join(parts, profileAccountSplit)).Muted().Wrapped().Layout),
+		)
+	}
 }
 
 // commandSlot stands in for the command while the sentence is split around
@@ -67,48 +133,4 @@ func planSignedOutLine(gtx C, th *ui.Theme, command string) D {
 		layout.Rigid(th.Text(ui.TextXS, command).Mono().Layout),
 		layout.Rigid(th.Text(ui.TextXS, tail).Muted().Layout),
 	)
-}
-
-// planHead is the grid's header row: the plan doubles as the left header,
-// which keeps it from floating above the rows as a line of its own.
-func planHead(gtx C, th *ui.Theme, plan string) D {
-	muted := func(text string) layout.Widget {
-		return th.Text(ui.Text2XS, strings.ToUpper(text)).Muted().Layout
-	}
-	return planRow(
-		th.Text(ui.TextXS, plan).Muted().Layout,
-		func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} },
-		muted(i18n.T("settings.planUsageSetting.used")), muted(i18n.T("settings.planUsageSetting.resets"))).Layout(gtx)
-}
-
-// planGauge is QuotaGauge on one line: the label (and the pace mark), the
-// bar, the reading and the time left, the row in the window's tone.
-func planGauge(gtx C, th *ui.Theme, g quotaGauge) D {
-	tone := toneColor(th, g.Tone)
-	label := func(gtx C) D {
-		children := []layout.FlexChild{layout.Flexed(1, th.Text(ui.TextXS, g.Label).Muted().Layout)}
-		if g.Ahead {
-			children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D { return icAhead.Layout(gtx, ui.Space(3), tone) }))
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
-	row := func(gtx C) D {
-		return planRow(label,
-			func(gtx C) D { return th.GaugeBar(gtx, g.Percent, tone) },
-			th.Text(ui.TextXS, g.Reading).In(tone).Layout,
-			th.Text(ui.TextXS, g.Left).Muted().Layout).Layout(gtx)
-	}
-	if g.Locked == "" {
-		return row(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(row),
-		ui.VGap(1),
-		layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, g.Locked).In(th.Destructive).Wrapped().Layout(gtx) }),
-	)
-}
-
-// planRow is the grid's four columns at the page's widths.
-func planRow(label, bar, reading, left layout.Widget) ui.GaugeRowStyle {
-	return ui.GaugeRowStyle{LabelW: planLabelW, ReadingW: planReadingW, LeftW: planLeftW, Label: label, Bar: bar, Reading: reading, Left: left}
 }

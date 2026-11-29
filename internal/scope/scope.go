@@ -69,7 +69,6 @@ var allowed = map[string]string{
 	"spawn.Close":        "from",
 	"spawn.CloseProject": "from",
 	"spawn.Control":      "from",
-	"spawn.Ask":          "from",
 	"spawn.Worktrees":    "from",
 	"spawn.Folders":      "from",
 	"spawn.File":         "from",
@@ -117,6 +116,9 @@ var allowed = map[string]string{
 	"themes.List":        "",
 	"themes.Selection":   "",
 	"themes.Select":      "",
+	// Whether the session's own provider opens cards, for its MCP
+	// instructions.
+	"subagent.CardsOn": "id",
 }
 
 // Allows reports whether a scoped token may call method at all.

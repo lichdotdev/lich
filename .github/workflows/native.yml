@@ -7,6 +7,7 @@ name: native
 # native/'s: the smoke runs the window on the backend the change built.
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -28,14 +29,14 @@ jobs:
           go-version-file: native/go.mod
           cache-dependency-path: native/go.sum
 
-      # Gio's Linux headers (gioui.org/doc/install), fontconfig for the glyph
-      # rasterizer, and Mesa's llvmpipe under Xvfb so the headless render tests
-      # draw on the CPU instead of skipping for want of a GPU.
+      # Gio and WebKitGTK headers, fontconfig for the glyph rasterizer, and
+      # Mesa's llvmpipe under Xvfb so the headless render tests draw on the CPU.
       - name: System packages
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            gcc pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxext-dev \
+            libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev \
             libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev \
             libgl1-mesa-dri libegl-mesa0 xvfb fontconfig fonts-dejavu-core fonts-noto-color-emoji \
             cmake nasm
@@ -144,7 +145,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake nasm
 
-      - name: Build lich-native.exe
+      # lich-browser.exe and its WebView2Loader.dll land beside it.
+      - name: Build lich-native.exe and lich-browser.exe
         run: |
           LIBGHOSTTY_VT_WINDOWS="$HOME/libghostty-vt-windows" LIBJPEG_TURBO_WINDOWS="$HOME/libjpeg-turbo-windows" \
             ./build-windows.sh "$RUNNER_TEMP/out/lich-native.exe"
@@ -194,11 +196,14 @@ jobs:
           path: ${{ runner.temp }}/out
 
       # Like the Linux job, a render test that skips for want of a GPU fails
-      # the job: Windows always has one, WARP's software one at least.
+      # the job: Windows always has one, WARP's software one at least. The
+      # lich-browser wire tests drive the lich-browser.exe windows-build made,
+      # on the runner's own WebView2.
       - name: go test
         working-directory: native
         run: |
           out="$(cygpath -u "$RUNNER_TEMP")/out"
+          export LICH_BROWSER_TEST_BIN="$(cygpath -w "$out/lich-browser.exe")"
           status=0
           for exe in $(cd "$out/tests" && find . -name pkg.test.exe); do
             rel="$(dirname "$exe")"
@@ -302,8 +307,13 @@ jobs:
       - name: Build lich-native
         run: go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/lich-native" ./cmd/lich-native
 
-      - name: Check what lich-native asks of a machine
-        run: bash ../.github/scripts/mac-native-floor.sh "$RUNNER_TEMP/lich-native"
+      - name: Build lich-browser
+        run: go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/lich-browser" ./cmd/lich-browser
+
+      - name: Check what lich-native and lich-browser ask of a machine
+        run: |
+          bash ../.github/scripts/mac-native-floor.sh "$RUNNER_TEMP/lich-native"
+          bash ../.github/scripts/mac-native-floor.sh "$RUNNER_TEMP/lich-browser"
 
       - name: Build the backend
         working-directory: .

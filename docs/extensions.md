@@ -59,7 +59,7 @@ release tag, or the folder, it came from. Do not ship a file by that name.
   using it. lich runs an extension without one; the [catalog](#listing-in-the-catalog) does not list it.
 - Surface ids are non-empty and unique. A surface's `place` says where it lives: none for a full screen opened
   from the window's top bar, `dock` for a tab of the dock beside the terminal, `panel` for a panel rising from the
-  footer in the Git panel's place (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
+  stage's foot in the Git panel's place (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
   `place` shows every surface as a full screen.
 - A surface's `icon` names a glyph from the sets the window draws: a Lucide name, `lobe:name` or `devicon:name`.
   `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the top bar and in Settings ›
@@ -68,7 +68,8 @@ release tag, or the folder, it came from. Do not ship a file by that name.
   theme's colors as `icon` is, so export a black one to have it follow the theme. Keep `icon` set beside it: a
   lich older than `iconFile` draws that one.
 - `permissions` lists what the extension's [calls](#calling-lich) use, each one of `extension.Permissions`. A name
-  this lich does not know makes the manifest invalid.
+  this lich does not know makes the manifest invalid, except `sessions:ask`: a manifest built against an SDK before
+  v0.4.0 that still lists it loads, and that permission grants nothing.
 
 An extension that fails these checks is listed with its error and never started.
 
@@ -153,11 +154,13 @@ board := extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow,
 
 ### Dock and panel surfaces
 
-A `dock` or `panel` surface opens from an item of the window's footer, the way Code and Review open the dock and
-the branch opens the Git panel. lich puts each new item at the end of the footer's left side; the person can move
+A `dock` or `panel` surface opens from an item of the window's footer, the balloons at the foot of the stage, the
+way Review opens the dock and the branch opens the Git panel. lich puts each new item at the end of the footer's
+left side; the person can move
 it or hide it in Settings › Appearance › Footer, and a hidden one stays hidden across updates. A dock surface is a
-tab after lich's own, with its icon and title, and the dock is never narrower than its tabs. A panel surface takes
-the Git panel's place over the footer, one panel at a time, each with the height the person dragged it to.
+tab after lich's own, an icon button in the row at the dock's foot with the title in its tooltip, and the dock is
+never narrower than that row. A panel surface takes the Git panel's place at the stage's foot, one panel at a time,
+each with the height the person dragged it to.
 
 Both follow the session the window has active. lich sends `context` to an extension with such a surface when the
 active session changes, when the extension starts and when a window attaches, whether the surface is open or not:
@@ -209,7 +212,6 @@ own" project or provider.
 | `sessions.open` | `sessions:write` | `open_session` | `{project, worktree, provider, prompt}`, project required | `{id, projectId, project, label, name, kind, path, confined, task, taskError}` |
 | `sessions.send` | `sessions:write` | `send_to_session` | `{session, project, prompt, waitSeconds}` | `{ticket, target, status, answer}` |
 | `sessions.answer` | `sessions:write` | `wait_for_answer` with a ticket | `{ticket, waitSeconds}` | `{ticket, target, status, answer}` |
-| `sessions.ask` | `sessions:ask` | `ask_session` | `{session, project, question}` | `{id, project, label, answer}` |
 | `services.list` | `services:read` | `list_services` | `{project}`, required | `[{id, name, command, startWithLich, state, exitCode, startedAt, stoppedAt}]` |
 | `services.start` | `services:write` | `start_service` | `{project, service}` | the service, as listed |
 | `services.stop` | `services:write` | `stop_service` | `{project, service}` | the service, as listed |
@@ -229,11 +231,6 @@ either way. `sessions.answer` waits on such a ticket the same way, up to 90 seco
 while the session still works. It takes only a ticket this extension's own `sessions.send` or `sessions.open`
 returned `pending`; any other ticket is refused, and one is spent once its outcome is anything but `pending`.
 
-`sessions.ask` puts a side question to a running Claude Code session, which answers from its own conversation
-without stopping its turn, as `ask_session` does: other providers are refused, and so is a session without the
-lich-plugin mod. It waits up to 90 seconds and has no ticket: a session that has not answered by then is an error,
-and its later answer is dropped. Ask for a brief answer.
-
 A service is named by its project and its name, matched ignoring case; an action answers with the service as it
 is right after, so `services.stop` may still read `stopping`. `services.output` is one read of the console, terminal
 escapes included: what a running service has printed so far, or what a stopped one printed in its last run.
@@ -245,7 +242,7 @@ comes from lich's own watch when it has read that checkout, and from one `gh` re
 
 `notify` raises a desktop notification the way lich raises its own, title over body, each cut at 120 characters,
 at most 3 a minute per extension; one past that is refused. `window.showCode` opens a file of a session's checkout
-in the window's dock, at a line or a range, as `show_code` does. `window.openURL` loads an http or https page in a
+in its stage editor, at a line or a range, as `show_code` does. `window.openURL` loads an http or https page in a
 session's browser, the page beside that session's terminal, as `browser_open` does. Both name the session by its id, and both
 are refused when no lich window is open.
 
@@ -259,7 +256,6 @@ restarted extension starts with no subscriptions.
 | `projects:read` | `projects.list`, `worktrees.list` |
 | `sessions:read` | `sessions.list` |
 | `sessions:write` | `sessions.open`, `sessions.send`, `sessions.answer` |
-| `sessions:ask` | `sessions.ask` |
 | `events:session` | subscribing to `session.status` |
 | `services:read` | `services.list`, `services.output`, subscribing to `service.status` |
 | `services:write` | `services.start`, `services.stop`, `services.restart` |
@@ -310,16 +306,7 @@ for msg := range conn.Messages() {
 }
 ```
 
-The manifest of this one lists `sessions:read`, `sessions:write` and `events:session`. Asking a session and printing its
-answer needs only `sessions:ask`:
-
-```go
-answer, err := conn.Ask(ctx, extension.AskParams{Session: "api-3", Question: "Are the tests green? One line."})
-if err != nil {
-	log.Fatal(err)
-}
-fmt.Println(answer.Label, "says:", answer.Answer)
-```
+The manifest of this one lists `sessions:read`, `sessions:write` and `events:session`.
 
 `extension.Call(ctx, conn, method, params)` calls any declared method; the helpers on `Conn` are that call for each one.
 

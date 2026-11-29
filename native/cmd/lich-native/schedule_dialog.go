@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,23 +41,34 @@ var (
 
 var scheduleKinds = []string{scheduleAtTime, api.WatchChecksFailed, api.WatchChecksPassed, api.WatchReview}
 
+// kinds is what the dialog offers. A GitLab watch never meets a review (no id
+// tells a new one), so a GitLab checkout is not offered one, unless it is the
+// one already armed.
+func (d *scheduleDialog) kinds() []string {
+	if d.forge != api.ForgeGitLab || d.kind == api.WatchReview {
+		return scheduleKinds
+	}
+	return slices.DeleteFunc(slices.Clone(scheduleKinds), func(k string) bool { return k == api.WatchReview })
+}
+
 // scheduleDialog is the card's Schedule prompt…: one session, one trigger.
 type scheduleDialog struct {
 	id, label, branch, kind, by string
+	forge                       string
 	number, runs                int
 	open, focus, armed          bool
 	dialog                      ui.DialogState
 	when, prompt                widget.Editor
-	options                     [4]widget.Clickable
-	cancel, save, remove        widget.Clickable
+	options                     [4]ui.Clickable
+	cancel, save, remove        ui.Clickable
 }
 
 // show opens the dialog on what sv holds: its watch when it has one, as the
 // tooltip's first line says, else its parked prompt.
 func (d *scheduleDialog) show(sv sessionView) {
-	d.id, d.label, d.branch, d.number = sv.ID, sv.Label, sv.git.Branch, 0
-	if sv.pr != nil {
-		d.number = sv.pr.Number
+	d.id, d.label, d.branch, d.forge, d.number = sv.ID, sv.Label, sv.git.Branch, sv.forge, 0
+	if isOpenPR(sv.branchPR) {
+		d.number = sv.branchPR.Number
 	}
 	d.kind, d.by, d.runs, d.armed = scheduleAtTime, "", 0, true
 	d.when.SetText("")
@@ -78,20 +90,20 @@ func (d *scheduleDialog) show(sv sessionView) {
 // pick moves to kind, swapping the prompt for kind's own unless the person has
 // written something else.
 func (d *scheduleDialog) pick(kind string) {
-	if strings.TrimSpace(d.prompt.Text()) == schedulePromptFor(d.kind) {
-		d.prompt.SetText(schedulePromptFor(kind))
+	if strings.TrimSpace(d.prompt.Text()) == schedulePromptFor(d.kind, d.forge) {
+		d.prompt.SetText(schedulePromptFor(kind, d.forge))
 	}
 	d.kind, d.focus = kind, true
 }
 
 // schedulePromptFor is the prompt a condition starts with, "" for one where
 // only the person knows what comes next.
-func schedulePromptFor(kind string) string {
+func schedulePromptFor(kind, forge string) string {
 	switch kind {
 	case api.WatchChecksFailed:
-		return i18n.Prompt("prompts.schedule.checksFailed")
+		return i18n.Prompt(forgeKey(forge, "prompts.schedule.checksFailed", "prompts.schedule.checksFailedGitLab"))
 	case api.WatchReview:
-		return i18n.Prompt("prompts.schedule.review")
+		return i18n.Prompt(forgeKey(forge, "prompts.schedule.review", "prompts.schedule.reviewGitLab"))
 	}
 	return ""
 }
@@ -120,9 +132,9 @@ func scheduleKindIcon(kind string) *icons.Icon {
 	return icSchedule
 }
 
-func scheduleKindNote(kind string) string {
+func scheduleKindNote(kind, forge string) string {
 	if kind == api.WatchChecksFailed {
-		return i18n.T("sidebar.scheduleDialog.staysOn", i18n.Args{"limit": api.WatchRunLimit})
+		return i18n.T(forgeKey(forge, "sidebar.scheduleDialog.staysOn", "sidebar.scheduleDialog.staysOnGitLab"), i18n.Args{"limit": api.WatchRunLimit})
 	}
 	return i18n.T("sidebar.scheduleDialog.runsOnce")
 }
@@ -163,7 +175,7 @@ func (d *scheduleDialog) layout(ctx context.Context, gtx C, th *ui.Theme, client
 	if d.cancel.Clicked(gtx) {
 		d.open = false
 	}
-	for i, kind := range scheduleKinds {
+	for i, kind := range d.kinds() {
 		if d.options[i].Clicked(gtx) {
 			d.pick(kind)
 		}
@@ -227,8 +239,9 @@ func (d *scheduleDialog) body(gtx C, th *ui.Theme) D {
 }
 
 func (d *scheduleDialog) kindList(gtx C, th *ui.Theme) D {
-	rows := make([]layout.FlexChild, 0, 2*len(scheduleKinds))
-	for i, kind := range scheduleKinds {
+	kinds := d.kinds()
+	rows := make([]layout.FlexChild, 0, 2*len(kinds))
+	for i, kind := range kinds {
 		if i > 0 {
 			rows = append(rows, ui.VGap(0.5))
 		}
@@ -316,12 +329,12 @@ func scheduleLeft(d time.Duration) string {
 
 func (d *scheduleDialog) pullRequestLine(gtx C, th *ui.Theme) D {
 	if d.number == 0 {
-		return para(th.Text(ui.TextXS, i18n.T("sidebar.scheduleDialog.noPR")).Muted()).Layout(gtx)
+		return para(th.Text(ui.TextXS, i18n.T(forgeKey(d.forge, "sidebar.scheduleDialog.noPR", "sidebar.scheduleDialog.noPRGitLab"))).Muted()).Layout(gtx)
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return icMenuPR.Layout(gtx, ui.Space(3), th.MutedForeground) }),
 		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, fmt.Sprintf("#%d", d.number)).Muted().Mono().Layout),
+		layout.Rigid(th.Text(ui.TextXS, changeRef(d.forge, d.number)).Muted().Mono().Layout),
 		ui.Gap(1.5),
 		layout.Flexed(1, th.Text(ui.TextXS, d.branch).Muted().Layout),
 	)
@@ -335,7 +348,7 @@ func (d *scheduleDialog) promptField(gtx C, th *ui.Theme) D {
 		ui.VGap(1.5),
 		layout.Rigid(area.Layout),
 		ui.VGap(1.5),
-		layout.Rigid(para(th.Text(ui.TextXS, scheduleKindNote(d.kind)).Muted()).Layout),
+		layout.Rigid(para(th.Text(ui.TextXS, scheduleKindNote(d.kind, d.forge)).Muted()).Layout),
 	)
 }
 

@@ -7,8 +7,7 @@ import (
 	"testing"
 
 	"gioui.org/f32"
-
-	"github.com/lichdotdev/lich/api"
+	"gioui.org/io/key"
 )
 
 func TestStrokeSegmentsFollowTheDragBounds(t *testing.T) {
@@ -86,31 +85,6 @@ func TestASketchPictureKeepsAFrameAlreadySmall(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 800, 600))
 	if size := sketchPicture(frame, nil, 800).Bounds().Size(); size != image.Pt(800, 600) {
 		t.Fatalf("picture is %v, want the frame's 800x600", size)
-	}
-}
-
-func TestTheSketchFollowsTheNotesInTheMessage(t *testing.T) {
-	notes := []*browserNote{{el: api.BrowserElement{Label: "nav", Selector: "nav", HTML: "<nav></nav>", URL: "http://localhost:5173/"}, text: "taller"}}
-	got := sketchedMessage(notes, "/drops/s1/sketch.png", "http://localhost:5173/", "before the demo")
-	want := `[lich] The person left a note on the page in your browser tab:
-1. nav on http://localhost:5173/
-   nav
-   <nav></nav>
-   Note: taller
-The person also drew on the page. The screenshot with their drawing: /drops/s1/sketch.png
-Each selector above works as the selector of browser_click and browser_type.
-
-before the demo`
-	if got != want {
-		t.Fatalf("message:\n%s\nwant:\n%s", got, want)
-	}
-}
-
-func TestASketchAloneNamesItsPage(t *testing.T) {
-	got := sketchedMessage(nil, "/drops/s1/sketch.png", "http://localhost:5173/pricing", "")
-	want := "[lich] The person drew on the page in your browser tab, http://localhost:5173/pricing. The screenshot with their drawing: /drops/s1/sketch.png"
-	if got != want {
-		t.Fatalf("message:\n%s\nwant:\n%s", got, want)
 	}
 }
 
@@ -239,5 +213,37 @@ func TestTheEraserTrailIsARibbonAsWideAsEachPointAsks(t *testing.T) {
 	}
 	if left[3] != f32.Pt(16, 20) || right[3] != f32.Pt(24, 20) {
 		t.Errorf("last point's sides: %v and %v, want 4 left and right of it", left[3], right[3])
+	}
+}
+
+func TestASketchSentBeforeThePageDrewSaysSoInsteadOfCrashing(t *testing.T) {
+	u := &window{}
+	var none browserFrame
+	_, err := u.uploadSketch("s", sentSketch{strokes: []sketchStroke{{points: []f32.Point{{X: 1, Y: 1}, {X: 9, Y: 9}}}}, frame: none.src, viewW: 100})
+	if err == nil {
+		t.Fatal("a sketch with no frame under it was uploaded")
+	}
+}
+
+func TestTheToolChordsTurnTheirToolOnAndOff(t *testing.T) {
+	p := &browserPaneUI{notes: newBrowserNotes()}
+	u := &window{}
+	chord := func(name key.Name) {
+		if !u.notesKey(p, "s", key.Event{Name: name, Modifiers: key.ModShortcut | key.ModShift, State: key.Press}) {
+			t.Fatalf("the pane left %s to the page", name)
+		}
+	}
+	chord("D")
+	if !p.notes.drawing || p.notes.picking {
+		t.Fatalf("after Draw's chord: drawing %v, picking %v", p.notes.drawing, p.notes.picking)
+	}
+	chord("X")
+	if p.notes.drawing || !p.notes.picking {
+		t.Fatalf("after Select's chord: drawing %v, picking %v", p.notes.drawing, p.notes.picking)
+	}
+	chord("D")
+	chord("D")
+	if p.notes.drawing || p.notes.picking {
+		t.Fatalf("Draw's chord twice left drawing %v, picking %v", p.notes.drawing, p.notes.picking)
 	}
 }

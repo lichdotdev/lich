@@ -1,6 +1,6 @@
-agentplugin.Install(PluginProviderOptions) None
+agentplugin.Problem(None) PluginProblem
+agentplugin.Retry(None) None
 agentplugin.Status(None) []PluginStatus
-agentplugin.Update(PluginProviderOptions) None
 appupdate.Apply(None) None
 appupdate.Status(None) AppUpdateStatus
 artifact.Attach(AttachArtifactOptions) DropAttachment
@@ -15,9 +15,11 @@ browser.Close(SessionIDOptions) None
 browser.DefaultView(BrowserDefaultViewOptions) None
 browser.Detach(SessionIDOptions) None
 browser.DevTools(SessionIDOptions) None
+browser.Draw(BrowserDrawOptions) None
 browser.ElementAt(BrowserPointOptions) BrowserElement
 browser.Eval(BrowserEvalOptions) string
 browser.Forward(SessionIDOptions) None
+browser.Icon(BrowserIconOptions) base64
 browser.Info(BrowserInfoOptions) BrowserPageInfo
 browser.Keep(SessionIDOptions) None
 browser.Key(BrowserKeyOptions) None
@@ -26,6 +28,7 @@ browser.Locate(BrowserLocateOptions) []BrowserRect
 browser.Mouse(BrowserMouseOptions) None
 browser.Nav(BrowserNavOptions) None
 browser.Navigate(BrowserOpenOptions) BrowserHandle
+browser.NewTabPage(BrowserNewTabPageOptions) None
 browser.Open(BrowserOpenOptions) BrowserHandle
 browser.Press(BrowserPressOptions) BrowserPageInfo
 browser.Reload(SessionIDOptions) None
@@ -35,11 +38,46 @@ browser.Screenshot(BrowserScreenshotOptions) string
 browser.Scroll(BrowserScrollOptions) None
 browser.Selection(SessionIDOptions) string
 browser.Show(SessionIDOptions) BrowserHandle
+browser.Snapshot(SessionIDOptions) base64
 browser.TabAction(BrowserTabOptions) BrowserPageInfo
 browser.TabNav(BrowserTabOptions) None
 browser.Tabs(SessionIDOptions) []BrowserTab
 browser.Text(BrowserTextOptions) None
 browser.Type(BrowserTypeOptions) None
+browser.Window(BrowserWindowOptions) None
+chat.Agents(SessionIDOptions) ChatAgentList
+chat.Answer(ChatAnswerOptions) None
+chat.Background(SessionIDOptions) None
+chat.Cancel(SessionIDOptions) None
+chat.Commands(SessionIDOptions) []ChatCommand
+chat.CreateMemory(ChatPathOptions) None
+chat.History(SessionIDOptions) []ChatItem
+chat.HookAct(ChatHookActOptions) None
+chat.Hooks(SessionIDOptions) ChatHookList
+chat.Kinds(None) []string
+chat.MCP(SessionIDOptions) ChatMCPList
+chat.MCPAct(ChatMCPActOptions) ChatMCPActResult
+chat.Memory(SessionIDOptions) ChatMemoryList
+chat.New(SessionIDOptions) None
+chat.NewAgent(ChatNewAgentOptions) ChatNewAgentResult
+chat.Options(SessionIDOptions) []ChatOption
+chat.PermissionAct(ChatPermissionActOptions) ChatPermissionActResult
+chat.Permissions(SessionIDOptions) ChatPermissionList
+chat.PluginAct(ChatPluginActOptions) ChatPluginActResult
+chat.Plugins(SessionIDOptions) ChatPluginList
+chat.Prompt(ChatPromptOptions) None
+chat.Reply(ChatReplyOptions) None
+chat.RunShell(ChatRunShellOptions) None
+chat.SetMemory(ChatSetMemoryOptions) None
+chat.SetOption(ChatSetOptionOptions) None
+chat.SetSkill(ChatSetSkillOptions) None
+chat.SetView(ChatViewOptions) None
+chat.ShellOutput(ChatShellOptions) string
+chat.Shells(SessionIDOptions) []ChatShell
+chat.Skills(SessionIDOptions) ChatSkillList
+chat.Steer(ChatPromptOptions) None
+chat.StopShell(ChatShellOptions) None
+chat.Workflows(SessionIDOptions) []ChatWorkflow
 claudeprofile.CancelLogin(ProfileSlugOptions) None
 claudeprofile.CreateProfile(CreateProfileOptions) Profile
 claudeprofile.DeleteProfile(ProfileSlugOptions) None
@@ -84,6 +122,10 @@ kiroprofile.DeleteProfile(ProfileSlugOptions) None
 kiroprofile.LoginCommand(ProfileSlugOptions) string
 kiroprofile.Profiles(None) []ProfileInfo
 kiroprofile.UpdateProfile(UpdateProfileOptions) Profile
+library.List(LibraryListOptions) Library
+library.MoveIn(LibraryItemOptions) None
+library.Seen(LibrarySeenOptions) None
+library.Set(LibrarySwitchOptions) None
 ompprofile.CreateProfile(CreateProfileOptions) Profile
 ompprofile.DeleteProfile(ProfileSlugOptions) None
 ompprofile.LoginCommand(ProfileSlugOptions) string
@@ -104,6 +146,7 @@ project.CarryUncommitted(CarryUncommittedOptions) None
 project.CheckLog(CheckLogOptions) CheckLog
 project.CommentOnPullRequest(PRBodyOptions) None
 project.CommitIdentity(PathOptions) CommitIdentity
+project.CommitRangeDiff(CommitRangeOptions) CommitRangeDiff
 project.CreatePullRequest(PathOptions) None
 project.CreateWorktree(CreateWorktreeOptions) *Worktree
 project.CreateWorktreeFromPR(CreateWorktreeFromPROptions) *Worktree
@@ -119,7 +162,9 @@ project.EditReviewBody(PRReviewBodyOptions) None
 project.EditReviewComment(PRCommentBodyOptions) None
 project.Exists(PathOptions) bool
 project.FileLines(FileLinesOptions) []string
+project.Forge(PathOptions) string
 project.GitAuthors(GitAuthorsOptions) []string
+project.GitBlame(CheckoutFileOptions) GitBlame
 project.GitBranchOnly(GitBranchOptions) int
 project.GitCheckout(GitCheckoutOptions) None
 project.GitCommit(GitCommitOptions) GitCommitDetail
@@ -129,6 +174,7 @@ project.GitCreateBranch(GitCreateBranchOptions) None
 project.GitDeleteBranch(GitBranchOptions) GitDeletedBranch
 project.GitHubAccountOf(PathOptions) GitHubAccountState
 project.GitHubAccounts(None) []string
+project.GitLabAccounts(None) []string
 project.GitLog(GitLogOptions) GitLogPage
 project.GitMarkResolved(CheckoutFileOptions) None
 project.GitMerge(GitMergeOptions) GitMergeResult
@@ -139,8 +185,10 @@ project.GitMergeUndo(GitMergeUndoOptions) None
 project.GitRefs(PathOptions) GitRefs
 project.GitRenameBranch(GitRenameBranchOptions) None
 project.GitResolveFile(GitResolveFileOptions) None
+project.GlobalCommitIdentity(None) CommitIdentity
 project.Home(None) *OpenedProject
 project.Issue(NumberOptions) Issue
+project.LinkPullRequest(LinkPullRequestOptions) None
 project.ListBranches(PathOptions) Branches
 project.ListCheckouts(PathOptions) []Worktree
 project.ListPullRequests(ListPullRequestsOptions) []PRSummary
@@ -167,20 +215,27 @@ project.ResolveReviewThread(ResolveThreadOptions) None
 project.RestoreLines(RestoreLinesOptions) None
 project.RevertLines(RevertLinesOptions) RevertResult
 project.Search(SearchOptions) SearchResult
+project.SessionPullRequests(None) []SessionPullRequest
+project.SetGlobalCommitIdentity(CommitIdentityOptions) None
 project.ShowCode(ShowCodeOptions) ShowCode
 project.SubmitReview(SubmitReviewOptions) None
 project.ThreadFixes(None) []ThreadFix
 project.Tree(PathOptions) FileListing
+project.UnlinkPullRequest(UnlinkPullRequestOptions) None
 project.WorktreeAdopted(PathOptions) bool
 project.WorktreeDirty(PathOptions) bool
+project.WriteFile(WriteFileOptions) None
 providers.Detect(None) []DetectedProvider
+providers.Install(ProviderIDOptions) None
 providers.OnPath(ProviderIDOptions) []ProviderBinary
 providers.RefreshPath(None) None
+providers.ToolInstall(BinaryOptions) string
 providers.Verify(BinaryOptions) BinaryCheck
 providers.Version(BinaryOptions) string
 quota.CodexProfilePlan(ProfilePlanOptions) QuotaPlan
 quota.Plans(QuotaPlansOptions) []QuotaPlan
 quota.ProfilePlan(ProfilePlanOptions) QuotaPlan
+quota.UseReset(UseResetOptions) UseResetResult
 relay.AnnounceMerge(AnnounceMergeOptions) None
 relay.Collect(CollectOptions) CollectedResults
 relay.CollectNow(CollectNowOptions) CollectedResults
@@ -189,6 +244,7 @@ relay.Focused(None) FocusedSession
 relay.Insert(InsertTextOptions) InsertedText
 relay.Peers(PeersOptions) []Peer
 relay.Reply(ReplyOptions) None
+relay.Request(RequestOptions) None
 relay.ScheduleSelf(ScheduleSelfOptions) None
 relay.Self(SelfOptions) Peer
 relay.Send(SendOptions) SendResult
@@ -209,7 +265,6 @@ services.Start(ServiceIDOptions) None
 services.StartAll(ProjectIDOptions) None
 services.Stop(ServiceIDOptions) None
 services.StopAll(ProjectIDOptions) None
-spawn.Ask(AskSessionOptions) SessionAnswer
 spawn.Close(CloseSessionOptions) ClosedSession
 spawn.CloseProject(CloseProjectOptions) ClosedProject
 spawn.ColorFolder(ColorFolderOptions) ColoredFolder
@@ -231,13 +286,14 @@ store.AdoptExternalSession(AdoptExternalSessionOptions) None
 store.CloseProject(ProjectIDOptions) None
 store.CloseSession(ParkSessionOptions) None
 store.ClosedProjectCount(SearchTermOptions) int
-store.ClosedSessions(SearchTermOptions) ClosedHistory
+store.ClosedSessions(ClosedSessionsOptions) ClosedHistory
 store.CostTotals(CostTotalsOptions) CostReport
 store.ExternalSessions(None) []ExternalSession
 store.ForgetSession(SessionIDOptions) None
 store.GetSetting(GetSettingOptions) string
 store.LoadState(None) []Project
 store.MarkForked(SessionIDOptions) None
+store.MarkViewed(MarkViewedOptions) None
 store.PurgeWorktreeSessions(WorktreeSessionsOptions) None
 store.RecentProjects(SearchTermOptions) []RecentProject
 store.RenameFolder(RenameProjectFolderOptions) []string
@@ -252,6 +308,13 @@ store.SetSessionFolder(SessionFolderOptions) None
 store.SetSessionPinned(SessionPinnedOptions) None
 store.SetSessionUnread(SessionUnreadOptions) None
 store.SetSetting(SetSettingOptions) None
+store.UnmarkViewed(UnmarkViewedOptions) None
+store.ViewedFiles(ViewedFilesOptions) []ViewedFile
+subagent.Cards(None) []SubagentCardProvider
+subagent.CardsOn(SessionIDOptions) SubagentCardsState
+subagent.SetBring(SubagentSetBringOptions) None
+subagent.SetCards(SubagentSetCardsOptions) None
+subagent.Vetoed(None) []SubagentVeto
 system.AttachNative(AttachNativeOptions) None
 system.Diagnostics(None) Diagnostics
 system.Notify(NotifyOptions) None
@@ -282,8 +345,10 @@ terminal.TakeProfileOffer(ContinueInOptions) None
 terminal.TurnStates(None) []TurnState
 terminal.WorkdirMissing(WorkdirOptions) bool
 terminal.Write(WriteOptions) None
+themes.Catalog(None) ThemeCatalog
 themes.CheckUpdates(None) None
 themes.Import(ImportThemeOptions) ThemeImportResult
+themes.InstallFromCatalog(ThemeCatalogInstallOptions) ThemeGitResult
 themes.InstallFromGit(InstallThemesOptions) ThemeGitResult
 themes.List(None) []Theme
 themes.ListBroken(None) []BrokenTheme
@@ -302,24 +367,35 @@ event browser-agent BrowserAgentAct
 event browser-download BrowserDownload
 event browser-state BrowserState
 event browser:frame:<id> BrowserFrame
+event chat-commands ChatCommandsUpdate
+event chat-item ChatItemUpdate
+event chat-options ChatOptionsUpdate
+event chat-shells ChatShellsUpdate
+event chat-suggestion ChatSuggestion
+event chat-turn ChatTurn
+event chat-workflows ChatWorkflowsUpdate
 event claude-profile-login ProfileLogin
+event codex-hook-untrusted CodexHookUntrusted
 event codex-profile-login ProfileLogin
 event extension-catalog ExtensionCatalog
 event extension-message ExtensionMessage
 event extension-removed ExtensionIDOptions
 event extension-status Extension
 event extension-update ExtensionUpdate
-event lich-plugin-profiles PluginProfiles
-event plugin-incompatible PluginIncompatible
+event forge ForgeChange
+event library.changed None
+event lich-plugin-problem PluginProblem
 event profile-changed ProfileChanged
 event project-added ProjectAdded
 event project-closed ProjectClosed
 event project-opened Project
 event projects-reordered ProjectsReordered
+event provider-install ProviderInstall
 event pull-request-changed PRChanged
 event service-reveal ServiceIDOptions
 event services []Service
 event session-agent SessionAgent
+event session-brought SessionBrought
 event session-closed SessionClosed
 event session-conversation SessionConversation
 event session-cwd SessionCwd
@@ -331,6 +407,7 @@ event session-mcp SessionMCP
 event session-opened OpenedSession
 event session-profile SessionProfile
 event session-profile-offer SessionProfileOffer
+event session-pull-requests []SessionPullRequest
 event session-relay SessionRelay
 event session-relay-stalled RelayStalled
 event session-sandbox SessionSandbox
@@ -342,24 +419,30 @@ event session-title SessionTitle
 event session-todo SessionTodo
 event session-touched SessionTouched
 event session-usage SessionUsage
+event session-view SessionView
 event session-watch SessionWatchChange
 event session-watch-stopped SessionWatchStopped
 event sessions-colored SessionsColored
 event sessions-filed SessionsFiled
 event show-code ShowCode
+event subagent-cards.changed None
+event subagent-veto SubagentVeto
 event terminal:data:<id> string
 event terminal:exit:<id> SessionExit
+event theme-catalog ThemeCatalog
 event theme-selection ThemeSelection
 event theme-updates None
 event thread-fixes []ThreadFix
 event window-close None
 event window-raise None
 
-PluginProviderOptions {
-	provider string
+None {
 }
 
-None {
+PluginProblem {
+	bundle bool
+	providers []string
+	error string
 }
 
 PluginStatus {
@@ -371,6 +454,7 @@ PluginStatus {
 	latestVersion string
 	updateAvailable bool
 	compatible bool
+	reregister bool
 }
 
 AppUpdateStatus {
@@ -425,6 +509,7 @@ BrowserViewOptions {
 	w int
 	h int
 	scale float64
+	drawn,omitempty bool
 }
 
 BrowserHandle {
@@ -452,6 +537,11 @@ BrowserDefaultViewOptions {
 	window float64
 }
 
+BrowserDrawOptions {
+	id string
+	script string
+}
+
 BrowserPointOptions {
 	id string
 	x float64
@@ -471,6 +561,10 @@ BrowserElement {
 BrowserEvalOptions {
 	id string
 	script string
+}
+
+BrowserIconOptions {
+	key string
 }
 
 BrowserInfoOptions {
@@ -525,6 +619,12 @@ BrowserOpenOptions {
 	url string
 }
 
+BrowserNewTabPageOptions {
+	lang string
+	colors BrowserNewTabColors
+	text BrowserNewTabText
+}
+
 BrowserPressOptions {
 	id string
 	key string
@@ -538,9 +638,11 @@ BrowserState {
 	byAgent bool
 	url string
 	title string
+	newTab,omitempty bool
 	dialog,omitempty *BrowserDialog
 	tabs,omitempty []BrowserTab
 	idle,omitempty bool
+	reloads,omitempty int
 }
 
 BrowserScreenshotOptions {
@@ -565,9 +667,13 @@ BrowserTab {
 	id string
 	url string
 	title string
+	newTab,omitempty bool
 	front,omitempty bool
 	devtools,omitempty bool
 	paused,omitempty bool
+	loading,omitempty bool
+	icon,omitempty string
+	xid,omitempty uint64
 }
 
 BrowserTextOptions {
@@ -580,6 +686,220 @@ BrowserTypeOptions {
 	text string
 	clear bool
 	...BrowserTarget
+}
+
+BrowserWindowOptions {
+	xid uint64
+}
+
+ChatAgentList {
+	reported bool
+	agents,omitempty []ChatAgent
+	create,omitempty []string
+}
+
+ChatAnswerOptions {
+	id string
+	itemId string
+	optionId string
+}
+
+ChatCommand {
+	text string
+	description,omitempty string
+	hint,omitempty string
+	skill,omitempty bool
+}
+
+ChatPathOptions {
+	id string
+	path string
+}
+
+ChatItem {
+	id string
+	kind string
+	turn int
+	text,omitempty string
+	files,omitempty []string
+	tool,omitempty *ChatToolCall
+	permission,omitempty *ChatPermission
+	question,omitempty *ChatQuestion
+	plan,omitempty *ChatPlan
+	compaction,omitempty *ChatCompaction
+	at int64
+	model,omitempty string
+	effort,omitempty string
+}
+
+ChatHookActOptions {
+	id string
+	key string
+	action string
+	hash,omitempty string
+}
+
+ChatHookList {
+	reported bool
+	hooks,omitempty []ChatHook
+	actions,omitempty []string
+	blocked,omitempty string
+	errors,omitempty []string
+}
+
+ChatMCPList {
+	reported bool
+	servers,omitempty []ChatMCPServer
+	actions,omitempty []string
+}
+
+ChatMCPActOptions {
+	id string
+	server string
+	action string
+}
+
+ChatMCPActResult {
+	authUrl,omitempty string
+}
+
+ChatMemoryList {
+	reported bool
+	files,omitempty []ChatMemoryFile
+	memories,omitempty []ChatMemoryNote
+	autoMemory,omitempty *ChatMemoryToggle
+	autoDream,omitempty *ChatMemoryToggle
+}
+
+ChatNewAgentOptions {
+	id string
+	scope string
+	name string
+	description string
+}
+
+ChatNewAgentResult {
+	path string
+}
+
+ChatOption {
+	id string
+	category string
+	label string
+	current string
+	choices []ChatChoice
+}
+
+ChatPermissionActOptions {
+	id string
+	action string
+	behavior string
+	rule string
+	source string
+}
+
+ChatPermissionActResult {
+	warnings,omitempty []string
+}
+
+ChatPermissionList {
+	reported bool
+	rules,omitempty []ChatPermissionRule
+	folders,omitempty []ChatFolder
+	cwd,omitempty string
+	destinations,omitempty []string
+	locked,omitempty bool
+	errors,omitempty []string
+}
+
+ChatPluginActOptions {
+	id string
+	action string
+	target string
+	scope,omitempty string
+}
+
+ChatPluginActResult {
+	restart,omitempty bool
+	current,omitempty bool
+}
+
+ChatPluginList {
+	reported bool
+	plugins,omitempty []ChatPlugin
+	marketplaces,omitempty []ChatMarketplace
+	actions,omitempty []string
+	scopes,omitempty []string
+}
+
+ChatPromptOptions {
+	id string
+	text string
+	attachments,omitempty []DropAttachment
+}
+
+ChatReplyOptions {
+	id string
+	itemId string
+	reply ChatQReplied
+}
+
+ChatRunShellOptions {
+	id string
+	command string
+}
+
+ChatSetMemoryOptions {
+	id string
+	setting string
+	enabled bool
+}
+
+ChatSetOptionOptions {
+	id string
+	optionId string
+	value string
+}
+
+ChatSetSkillOptions {
+	id string
+	name string
+	enabled bool
+}
+
+ChatViewOptions {
+	id string
+	view string
+}
+
+ChatShellOptions {
+	id string
+	shell string
+}
+
+ChatShell {
+	id string
+	command string
+	description,omitempty string
+	monitor,omitempty bool
+	state string
+	started int64
+	ended,omitempty int64
+	exitCode,omitempty *int
+}
+
+ChatSkillList {
+	reported bool
+	skills,omitempty []ChatSkill
+}
+
+ChatWorkflow {
+	id string
+	name string
+	state string
+	started int64
+	ended,omitempty int64
+	agents []ChatWorkflowAgent
 }
 
 ProfileSlugOptions {
@@ -706,6 +1026,38 @@ ExtensionSendOptions {
 	message json
 }
 
+LibraryListOptions {
+	project,omitempty string
+}
+
+Library {
+	skills []LibraryItem
+	mcp []LibraryItem
+	found []LibraryFound
+	project []LibraryFound
+	plugins []LibraryItem
+	plugin LibraryPlugin
+	providers []LibraryProvider
+}
+
+LibraryItemOptions {
+	kind string
+	name string
+}
+
+LibrarySeenOptions {
+	kind string
+}
+
+LibrarySwitchOptions {
+	kind string
+	name string
+	provider string
+	profile string
+	on bool
+	project,omitempty string
+}
+
 PatchNotesOptions {
 	locale string
 }
@@ -785,6 +1137,17 @@ CommitIdentity {
 	local bool
 }
 
+CommitRangeOptions {
+	path string
+	first string
+	last string
+}
+
+CommitRangeDiff {
+	base string
+	diff string
+}
+
 CreateWorktreeOptions {
 	projectPath string
 	projectId string
@@ -820,6 +1183,7 @@ DiffStats {
 	branch string
 	merging,omitempty string
 	conflicted,omitempty []string
+	changes,omitempty map[string]string
 }
 
 CheckoutFileOptions {
@@ -858,6 +1222,11 @@ FileLinesOptions {
 GitAuthorsOptions {
 	path string
 	ref,omitempty string
+}
+
+GitBlame {
+	lines []string
+	commits map[string]GitBlameCommit
 }
 
 GitBranchOptions {
@@ -990,6 +1359,12 @@ Issue {
 	title string
 	body string
 	url string
+}
+
+LinkPullRequestOptions {
+	session string
+	path string
+	ref string
 }
 
 Branches {
@@ -1136,6 +1511,22 @@ SearchResult {
 	tooLarge int
 }
 
+SessionPullRequest {
+	session string
+	url string
+	linked bool
+	at int64
+	forge string
+	here bool
+	pr *PullRequest
+	error,omitempty string
+}
+
+CommitIdentityOptions {
+	name string
+	email string
+}
+
 ShowCodeOptions {
 	id string
 	path string
@@ -1175,6 +1566,17 @@ FileListing {
 	hidden []string
 }
 
+UnlinkPullRequestOptions {
+	session string
+	url string
+}
+
+WriteFileOptions {
+	path string
+	rel string
+	content string
+}
+
 DetectedProvider {
 	id string
 	name string
@@ -1183,6 +1585,7 @@ DetectedProvider {
 	path string
 	source string
 	docs string
+	installable,omitempty bool
 }
 
 ProviderIDOptions {
@@ -1214,11 +1617,24 @@ QuotaPlan {
 	account,omitempty string
 	noAccount,omitempty string
 	windows,omitempty []QuotaWindow
+	extra,omitempty *QuotaExtra
+	resetCredits,omitempty int
+	resets,omitempty []QuotaReset
 	status string
 }
 
 QuotaPlansOptions {
 	sessionId string
+}
+
+UseResetOptions {
+	profile string
+	grantId string
+}
+
+UseResetResult {
+	status string
+	cooldownUntil,omitempty string
 }
 
 AnnounceMergeOptions {
@@ -1227,6 +1643,7 @@ AnnounceMergeOptions {
 	title string
 	branch string
 	base string
+	forge,omitempty string
 }
 
 CollectOptions {
@@ -1288,12 +1705,30 @@ Peer {
 	detail,omitempty string
 	reason,omitempty string
 	focused,omitempty bool
+	subagent,omitempty int
 }
 
 ReplyOptions {
 	from string
 	ticket string
 	answer string
+}
+
+RequestOptions {
+	sessionId string
+	topic string
+	forge,omitempty string
+	pr,omitempty int
+	branch,omitempty string
+	base,omitempty string
+	url,omitempty string
+	image,omitempty string
+	issue,omitempty int
+	title,omitempty string
+	body,omitempty string
+	failed,omitempty int
+	items,omitempty []RequestItem
+	note,omitempty string
 }
 
 ScheduleSelfOptions {
@@ -1323,6 +1758,7 @@ SendResult {
 	status string
 	answer string
 	private,omitempty bool
+	targetContext,omitempty int
 }
 
 SetScheduleOptions {
@@ -1366,20 +1802,6 @@ SaveServiceOptions {
 	name string
 	command string
 	startWithLich bool
-}
-
-AskSessionOptions {
-	from string
-	target string
-	project string
-	question string
-}
-
-SessionAnswer {
-	id string
-	project string
-	label string
-	answer string
 }
 
 CloseSessionOptions {
@@ -1442,7 +1864,6 @@ ControlledSession {
 	label string
 	action string
 	value,omitempty string
-	command_id string
 	state string
 }
 
@@ -1505,6 +1926,7 @@ OpenSessionOptions {
 	effort string
 	folder string
 	ultracode bool
+	fork bool
 }
 
 OpenSubagentOptions {
@@ -1620,6 +2042,11 @@ SearchTermOptions {
 	term string
 }
 
+ClosedSessionsOptions {
+	term string
+	projectId,omitempty string
+}
+
 ClosedHistory {
 	sessions []ParkedSession
 	total int
@@ -1668,6 +2095,12 @@ Project {
 	activeSessionId string
 	defaultProvider string
 	sessions []Session
+}
+
+MarkViewedOptions {
+	pr string
+	path string
+	hash string
 }
 
 WorktreeSessionsOptions {
@@ -1719,6 +2152,8 @@ Session {
 	unread bool
 	mcpServers []string
 	sandboxSkippedLinks []string
+	brought,omitempty []string
+	view,omitempty string
 }
 
 ReopenWorktreeSessionOptions {
@@ -1765,6 +2200,49 @@ SetSettingOptions {
 	key string
 	projectId string
 	value string
+}
+
+UnmarkViewedOptions {
+	pr string
+	path string
+}
+
+ViewedFilesOptions {
+	pr string
+}
+
+ViewedFile {
+	path string
+	hash string
+	viewedAt int64
+}
+
+SubagentCardProvider {
+	provider string
+	cards bool
+	lean bool
+	items []SubagentCardItem
+}
+
+SubagentCardsState {
+	cards bool
+}
+
+SubagentSetBringOptions {
+	provider string
+	item string
+	on bool
+}
+
+SubagentSetCardsOptions {
+	provider string
+	on bool
+}
+
+SubagentVeto {
+	sessionId string
+	toolUseId string
+	sessions []SubagentOpened
 }
 
 AttachNativeOptions {
@@ -1870,6 +2348,13 @@ WriteOptions {
 	data string
 }
 
+ThemeCatalog {
+	formatVersion int
+	generated string
+	packs []ThemeCatalogPack
+	revoked,omitempty []ThemeRevocation
+}
+
 ImportThemeOptions {
 	path string
 	overwrite bool
@@ -1880,8 +2365,8 @@ ThemeImportResult {
 	needsOverwrite bool
 }
 
-InstallThemesOptions {
-	url string
+ThemeCatalogInstallOptions {
+	id string
 	overwrite bool
 }
 
@@ -1891,6 +2376,11 @@ ThemeGitResult {
 	themes []Theme
 	conflicts []string
 	upToDate bool
+}
+
+InstallThemesOptions {
+	url string
+	overwrite bool
 }
 
 Theme {
@@ -1987,6 +2477,44 @@ BrowserFrame {
 	data string
 }
 
+ChatCommandsUpdate {
+	sessionId string
+	commands []ChatCommand
+}
+
+ChatItemUpdate {
+	sessionId string
+	item ChatItem
+}
+
+ChatOptionsUpdate {
+	sessionId string
+	options []ChatOption
+}
+
+ChatShellsUpdate {
+	sessionId string
+	shells []ChatShell
+}
+
+ChatSuggestion {
+	sessionId string
+	text string
+}
+
+ChatTurn {
+	sessionId string
+	running bool
+	stopReason,omitempty string
+	durationMs,omitempty int64
+	changes,omitempty *ChatTurnChanges
+}
+
+ChatWorkflowsUpdate {
+	sessionId string
+	workflows []ChatWorkflow
+}
+
 ProfileLogin {
 	profile string
 	output,omitempty string
@@ -1999,6 +2527,11 @@ ProfileLogin {
 	pluginError,omitempty string
 }
 
+CodexHookUntrusted {
+	sessionId string
+	trust string
+}
+
 ExtensionMessage {
 	extensionId string
 	message json
@@ -2009,16 +2542,9 @@ ExtensionUpdate {
 	latest string
 }
 
-PluginProfiles {
-	provider string
-	name string
-	version string
-	failures []PluginProfileFailure
-}
-
-PluginIncompatible {
-	id string
-	version string
+ForgeChange {
+	path string
+	forge string
 }
 
 ProfileChanged {
@@ -2040,6 +2566,13 @@ ProjectsReordered {
 	ids []string
 }
 
+ProviderInstall {
+	id string
+	progress float64
+	done,omitempty bool
+	error,omitempty string
+}
+
 PRChanged {
 	path string
 	number int
@@ -2048,6 +2581,11 @@ PRChanged {
 SessionAgent {
 	id string
 	agent string
+}
+
+SessionBrought {
+	id string
+	brought []string
 }
 
 SessionClosed {
@@ -2173,6 +2711,12 @@ SessionUsage {
 	costUsd,omitempty *float64
 	costMiss,omitempty string
 	cache,omitempty *SessionCache
+	cacheReadTotal,omitempty int
+}
+
+SessionView {
+	id string
+	view string
 }
 
 SessionWatchChange {
@@ -2236,6 +2780,200 @@ BrowserTarget {
 	y,omitempty *float64
 }
 
+BrowserNewTabColors {
+	background string
+	card string
+	foreground string
+	muted string
+	border string
+	accent string
+	pass string
+}
+
+BrowserNewTabText {
+	title string
+	address string
+	addressError string
+	running string
+	worktree string
+	artifacts string
+	recent string
+}
+
+ChatAgent {
+	name string
+	description,omitempty string
+	model,omitempty string
+	source string
+	path,omitempty string
+	tools,omitempty []string
+	readOnly,omitempty bool
+}
+
+ChatToolCall {
+	name string
+	title,omitempty string
+	state string
+	output,omitempty string
+	diff,omitempty string
+	ended,omitempty int64
+	movable,omitempty bool
+	files,omitempty []ChatFileChange
+}
+
+ChatPermission {
+	tool ChatToolCall
+	options []ChatPermitOption
+	chosen,omitempty string
+	defaultNo,omitempty bool
+}
+
+ChatQuestion {
+	questions []ChatAsk
+	reply,omitempty *ChatQReplied
+	proposal,omitempty *ChatProposal
+}
+
+ChatPlan {
+	entries []ChatPlanEntry
+}
+
+ChatCompaction {
+	state string
+	auto,omitempty bool
+	before,omitempty int
+	after,omitempty int
+	error,omitempty string
+	summary,omitempty string
+	hooks,omitempty string
+}
+
+ChatHook {
+	event string
+	summary,omitempty string
+	matcher,omitempty string
+	source string
+	plugin,omitempty string
+	type string
+	command string
+	label,omitempty string
+	condition,omitempty string
+	timeout,omitempty int
+	off,omitempty bool
+	key,omitempty string
+	hash,omitempty string
+	trust,omitempty string
+	managed,omitempty bool
+}
+
+ChatMCPServer {
+	name string
+	status string
+	scope,omitempty string
+	config,omitempty string
+	transport,omitempty string
+	target,omitempty string
+	version,omitempty string
+	error,omitempty string
+	auth,omitempty string
+	fixed,omitempty bool
+	tools,omitempty []ChatMCPTool
+}
+
+ChatMemoryFile {
+	kind string
+	path string
+	imported,omitempty bool
+	exists bool
+}
+
+ChatMemoryNote {
+	name string
+	path string
+	description,omitempty string
+	type,omitempty string
+}
+
+ChatMemoryToggle {
+	enabled bool
+	locked,omitempty bool
+	detail,omitempty string
+}
+
+ChatChoice {
+	id string
+	label string
+	description,omitempty string
+	danger,omitempty bool
+}
+
+ChatPermissionRule {
+	behavior string
+	rule string
+	source string
+	description,omitempty string
+	removable,omitempty bool
+	ignored,omitempty bool
+}
+
+ChatFolder {
+	path string
+	source string
+}
+
+ChatPlugin {
+	id string
+	name string
+	marketplace string
+	description,omitempty string
+	version,omitempty string
+	latest,omitempty string
+	installed,omitempty bool
+	enabled,omitempty bool
+	scope,omitempty string
+	installs,omitempty int
+	parts,omitempty *ChatPluginParts
+	fixed,omitempty bool
+}
+
+ChatMarketplace {
+	name string
+	source,omitempty string
+	plugins int
+	fixed,omitempty bool
+}
+
+ChatQReplied {
+	answers,omitempty []ChatAskAnswer
+	declined,omitempty bool
+}
+
+ChatSkill {
+	name string
+	description,omitempty string
+	source,omitempty string
+	tokens,omitempty int
+	state string
+	locked,omitempty string
+}
+
+ChatWorkflowAgent {
+	index int
+	label string
+	phase,omitempty string
+	model,omitempty string
+	state string
+	started,omitempty int64
+	ended,omitempty int64
+	tokens,omitempty int
+	toolCalls,omitempty int
+	tool,omitempty string
+	toolInput,omitempty string
+	prompt,omitempty string
+	result,omitempty string
+	error,omitempty string
+}
+
 ProfileUpdate {
 	name,omitempty string
 	color,omitempty *string
@@ -2253,6 +2991,43 @@ ExtensionText {
 	name,omitempty string
 	description,omitempty string
 	surfaces,omitempty map[string]string
+}
+
+LibraryItem {
+	kind string
+	name string
+	description string
+	origin string
+	command string
+	transport string
+	switches []LibrarySwitch
+}
+
+LibraryFound {
+	kind string
+	name string
+	description string
+	transport string
+	providers []string
+	paths []string
+	new bool
+}
+
+LibraryPlugin {
+	version string
+	hooks int
+	skills int
+	mcp int
+}
+
+LibraryProvider {
+	id string
+	name string
+	profiles []Profile
+	noSkills string
+	noMCP string
+	oneSkills string
+	oneMCP string
 }
 
 PatchNotesHighlight {
@@ -2276,6 +3051,13 @@ FailedCheck {
 	name string
 	url,omitempty string
 	steps,omitempty []StepLog
+}
+
+GitBlameCommit {
+	author string
+	time int64
+	summary string
+	message string
 }
 
 GitRef {
@@ -2398,6 +3180,16 @@ SearchMatch {
 	text string
 }
 
+PullRequest {
+	number int
+	url string
+	title string
+	state string
+	isDraft bool
+	headRefName string
+	baseRefName string
+}
+
 ReviewComment {
 	path string
 	line int
@@ -2414,7 +3206,40 @@ QuotaWindow {
 	resetsAt,omitempty string
 	active,omitempty bool
 	lockedReason,omitempty string
-	ahead,omitempty bool
+	runsOutAt,omitempty string
+}
+
+QuotaExtra {
+	used int64
+	limit,omitempty *int64
+	currency,omitempty string
+	decimals int
+}
+
+QuotaReset {
+	id string
+	clears,omitempty []string
+	kind,omitempty string
+	label,omitempty string
+	left int
+	endsAt string
+	held,omitempty bool
+}
+
+RequestItem {
+	path,omitempty string
+	lines,omitempty string
+	id,omitempty string
+	outdated,omitempty bool
+	check,omitempty string
+	label,omitempty string
+	url,omitempty string
+	selector,omitempty string
+	component,omitempty string
+	source,omitempty string
+	html,omitempty string
+	text,omitempty string
+	comments,omitempty []RequestComment
 }
 
 ServiceConfig {
@@ -2457,6 +3282,44 @@ SessionWatch {
 	seen string
 }
 
+SubagentCardItem {
+	id string
+	kind string
+	name string
+	origin,omitempty string
+	on bool
+}
+
+SubagentOpened {
+	id string
+	label string
+	ticket string
+}
+
+ThemeCatalogPack {
+	id string
+	name string
+	description,omitempty string
+	publisher string
+	official,omitempty bool
+	stars int
+	repo string
+	repoId int64
+	license,omitempty string
+	version string
+	commit string
+	minLichVersion,omitempty string
+	updated string
+	held,omitempty string
+	themes []Theme
+}
+
+ThemeRevocation {
+	repo string
+	repoId,omitempty int64
+	reason string
+}
+
 ThemeSource {
 	url string
 	version string
@@ -2469,25 +3332,69 @@ ThemeLatest {
 	version string
 }
 
-PullRequest {
-	number int
-	url string
-	title string
-	state string
-	headRefName string
-	baseRefName string
-}
-
-PluginProfileFailure {
-	profile string
-	name string
-	error string
+ChatTurnChanges {
+	files int
+	added int
+	removed int
 }
 
 SessionCache {
 	read int
 	write int
 	uncached int
+}
+
+ChatFileChange {
+	path string
+	diff string
+}
+
+ChatPermitOption {
+	id string
+	label string
+	kind string
+}
+
+ChatAsk {
+	header,omitempty string
+	text string
+	options,omitempty []ChatOffer
+	multi,omitempty bool
+}
+
+ChatProposal {
+	plan string
+}
+
+ChatPlanEntry {
+	content string
+	activeForm,omitempty string
+	status string
+}
+
+ChatMCPTool {
+	name string
+	description,omitempty string
+}
+
+ChatPluginParts {
+	skills int
+	agents int
+	hooks int
+	mcp int
+	tokens,omitempty int
+}
+
+ChatAskAnswer {
+	picked,omitempty []string
+	other,omitempty string
+}
+
+LibrarySwitch {
+	provider string
+	profile string
+	on bool
+	reason,omitempty string
 }
 
 StepLog {
@@ -2512,10 +3419,21 @@ PRThreadComment {
 	canDelete bool
 }
 
+RequestComment {
+	author string
+	body string
+}
+
 SyntaxStyle {
 	color,omitempty string
 	bold,omitempty bool
 	italic,omitempty bool
 	underline,omitempty bool
 	strikethrough,omitempty bool
+}
+
+ChatOffer {
+	label string
+	description,omitempty string
+	preview,omitempty string
 }

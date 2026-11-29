@@ -32,6 +32,9 @@ func (s *Service) Observe(sessionID, state string) {
 		s.mu.Unlock()
 		return
 	}
+	// Asked outside the lock: the terminal reads it off the chat or the hook
+	// report, and either may be the one reporting this state.
+	background := state == stateDone && s.term.BackgroundWork(sessionID)
 	s.mu.Lock()
 	blocked := s.noteBlockLocked(sessionID, state)
 	finished := s.finishedWorkerLocked(sessionID, state)
@@ -40,7 +43,7 @@ func (s *Service) Observe(sessionID, state string) {
 	if state == stateBusy {
 		s.seeNewsLocked(sessionID)
 	}
-	ended, notice := s.endedErrands(sessionID, state)
+	ended, notice, byTurn := s.endedErrands(sessionID, state, background)
 	reminder := s.compactReminderLocked(sessionID)
 	// A waiter still holding the line carries the news out through its own
 	// select; an errand nobody is attending is stashed for the sender instead,
@@ -66,17 +69,22 @@ func (s *Service) Observe(sessionID, state string) {
 	for _, e := range quiet {
 		s.announceInbox(e.t.fromID)
 	}
-	// Both deliveries run off the reporter's goroutine: a mod's ack for them can
-	// wait on that report's own response (the mod applies an aborted turn's ack
-	// first), and the reporter may be the keyboard of every card.
+	// Both deliveries run off the reporter's goroutine: a chat's delivery waits
+	// on its turn starting, and the reporter may be the keyboard of every card.
 	if notice != "" {
-		go s.deliverNotice(sessionID, notice, nil)
+		go s.deliverNotice(sessionID, notice)
 	}
 	if reminder != "" {
-		go s.deliverNotice(sessionID, reminder, nil)
+		go s.deliverNotice(sessionID, reminder)
 	}
-	for _, t := range blocked {
-		go s.deliverNotice(t.fromID, blockedNotice(s.lang(), t.target), blockedNotification(s.lang(), t.target))
+	for _, e := range blocked {
+		go func() {
+			request := waitingRequest(s.lang(), s.term.Status(e.t.targetID))
+			s.deliverNotice(e.t.fromID, waitingEnvelope(e.t, e.id, request).String())
+		}()
+	}
+	if byTurn != nil {
+		go s.answerByTurn(sessionID, *byTurn)
 	}
 	if finished {
 		go s.finishWorker(sessionID)
@@ -99,7 +107,7 @@ func (s *Service) Observe(sessionID, state string) {
 // noteBlockLocked reads one report for what it says about subagent errands
 // worked at sessionID: a waiting mid-turn is a block their senders hear about
 // once, and a busy or done ends it. Called under s.mu, before recordState.
-func (s *Service) noteBlockLocked(sessionID, state string) []*ticket {
+func (s *Service) noteBlockLocked(sessionID, state string) []endedErrand {
 	switch state {
 	case stateWaiting:
 		return s.blockedSendersLocked(sessionID)
@@ -109,8 +117,8 @@ func (s *Service) noteBlockLocked(sessionID, state string) []*ticket {
 	return nil
 }
 
-func (s *Service) deliverNotice(sessionID, notice string, note *Notification) {
-	if err := s.deliver(sessionID, notice, note); err != nil {
+func (s *Service) deliverNotice(sessionID, notice string) {
+	if err := s.deliver(sessionID, notice); err != nil {
 		slog.Warn("relay: ticket request not delivered", "session", sessionID, "err", err)
 	}
 }
@@ -191,8 +199,9 @@ func (s *Service) forgetStateLocked(sessionID string) {
 // there was no compaction or nothing is owed. Called under s.mu, after
 // endedErrands, so an errand that report ended is not listed.
 //
-// An errand the worker's mod answers is left out: it is answered by the
-// worker's last message, never by a ticket.
+// An errand its worker answers by finishing its turn is left out: it is
+// answered by the worker's last message, never by a ticket. That is every
+// errand at a chat, whose driver always reads the last message.
 func (s *Service) compactReminderLocked(sessionID string) string {
 	if !s.compacted[sessionID] {
 		return ""
@@ -200,7 +209,7 @@ func (s *Service) compactReminderLocked(sessionID string) string {
 	delete(s.compacted, sessionID)
 	var owed []string
 	for id, t := range s.tickets {
-		if t.targetID == sessionID && t.submitted && !t.modAnswers {
+		if t.targetID == sessionID && t.submitted && !t.turnAnswers {
 			owed = append(owed, id)
 		}
 	}
@@ -217,11 +226,15 @@ func (s *Service) compactReminderLocked(sessionID string) string {
 // stall channel, for Observe to announce outside the lock. Called with s.mu
 // held.
 //
-// It returns one more thing for a turn that could have been either of two
-// errands: the notice asking the worker to name the ticket next time, for
-// Observe to type outside the lock.
-func (s *Service) endedErrands(sessionID, state string) ([]endedErrand, string) {
+// It returns two more things: for a turn that could have been either of two
+// errands, the notice asking the worker to name the ticket next time, for
+// Observe to type outside the lock; and for a turn that was the one errand its
+// worker answers by finishing its turn, that errand, left open for
+// answerByTurn to read the answer of. background is whether the turn ended
+// with work of its own still running in the background (turnCandidates).
+func (s *Service) endedErrands(sessionID, state string, background bool) ([]endedErrand, string, *endedErrand) {
 	var ended []endedErrand
+	var byTurn *endedErrand
 	notice := ""
 	switch state {
 	case stateBusy:
@@ -245,12 +258,16 @@ func (s *Service) endedErrands(sessionID, state string) ([]endedErrand, string) 
 			}
 		}
 	case stateDone:
-		candidates := s.turnCandidates(sessionID)
+		candidates := s.turnCandidates(sessionID, background)
 		// Worded before the tickets go, because it is read off them — and only
 		// where the turn could have been either: with one candidate there is
 		// nothing to pick between.
 		if len(candidates) > 1 {
 			notice = pickTicketNudge(s.lang(), len(candidates), namedErrands(s.tickets, candidates))
+		}
+		if len(candidates) == 1 && s.tickets[candidates[0]].turnAnswers {
+			byTurn = &endedErrand{candidates[0], s.tickets[candidates[0]]}
+			candidates = nil
 		}
 		// What the ending says is the same thing about every errand it could
 		// have been — the target finished a turn and did not answer this one —
@@ -267,7 +284,7 @@ func (s *Service) endedErrands(sessionID, state string) ([]endedErrand, string) 
 			ended = append(ended, endedErrand{id, t})
 		}
 	}
-	return ended, notice
+	return ended, notice, byTurn
 }
 
 // turnCandidates is every errand of a target's the turn that just ended could
@@ -289,11 +306,14 @@ func (s *Service) endedErrands(sessionID, state string) ([]endedErrand, string) 
 // arrives inside the first's turn is attributable rather than ambiguous.
 //
 // A turn the target ended awaiting an outcome of its own (awaitsOutcomeLocked)
-// has no candidate either.
+// has no candidate either, nor one it ended with background work still running:
+// a command or a subagent of the provider's own. Its words are the interim
+// ones ("the gate is running"), and the turn its work's end starts is the one
+// that answers (docs/hooks/notification.md, Which errands use it).
 //
 // Called under s.mu. It consumes the skip counts and clears the busy marks, so
 // one turn ending is read exactly once and the next starts clean.
-func (s *Service) turnCandidates(sessionID string) []string {
+func (s *Service) turnCandidates(sessionID string, background bool) []string {
 	var candidates []string
 	for id, t := range s.tickets {
 		if t.targetID != sessionID || t.delivered.IsZero() {
@@ -306,11 +326,7 @@ func (s *Service) turnCandidates(sessionID string) []string {
 			t.sawBusy = false
 			continue
 		}
-		// Queued for a mod that has not collected it: the turn was somebody
-		// else's, and the message may still be withdrawn and typed. An errand
-		// the worker's mod answers is not ended by a turn without that answer:
-		// the turn handed work to the background and resumes later.
-		if !t.sawBusy || (t.collected != nil && !t.collected()) || t.modAnswers {
+		if !t.sawBusy {
 			continue
 		}
 		candidates = append(candidates, id)
@@ -323,7 +339,7 @@ func (s *Service) turnCandidates(sessionID string) []string {
 	// A target awaiting an outcome of its own ended this turn to wait for it, a
 	// subagent of its own in the background: the outcome reaching its prompt
 	// resumes it, and that turn is the one that answers.
-	if s.awaitsOutcomeLocked(sessionID) {
+	if background || s.awaitsOutcomeLocked(sessionID) {
 		return nil
 	}
 	sort.Slice(candidates, func(i, j int) bool {

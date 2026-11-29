@@ -57,6 +57,19 @@ func (s *Service) sessionUsage(id string) (usageEvent, bool) {
 	return s.usageFrom(id, src)
 }
 
+// ContextTokens is how many tokens the conversation running in session id
+// holds in its context, read the way the footer's context readout is. ok is
+// false for every miss sessionUsage has and for a provider that records no
+// window (contextUsageFor).
+func (s *Service) ContextTokens(id string) (int, bool) {
+	src, ok := s.transcriptSource(id)
+	if !ok {
+		return 0, false
+	}
+	u, ok, _ := contextUsageFor(src)
+	return u.tokens, ok
+}
+
 // transcriptSource resolves the conversation a session is running: its recorded
 // provider session, then the file that provider files it in. false for a
 // session with no provider id yet and for a provider lich cannot read.
@@ -79,7 +92,7 @@ func (s *Service) transcriptSource(id string) (usageSource, bool) {
 func (s *Service) usageFrom(id string, src usageSource) (usageEvent, bool) {
 	u, ok, supported := contextUsageFor(src)
 	if report, reported := s.usageReports.of(id, src.id); ok && reported {
-		u = reportedContextUsage(u, report.Context)
+		u = reportedContextUsage(u, report.Window)
 	}
 	// A provider whose window lich can read but has not read yet — a transcript
 	// still being written, a conversation before its first assistant line — keeps
@@ -99,6 +112,10 @@ func (s *Service) usageFrom(id string, src usageSource) (usageEvent, bool) {
 	}
 	if !supported {
 		event.Cache = lastTurnCache(src)
+	}
+	if src.kind == providers.Claude {
+		paths := append([]string{src.path}, claudeSubagentPaths(src.id)...)
+		event.CacheReadTotal = s.reread.total(id, paths)
 	}
 	cost, miss, priced := s.sessionCost(id, src)
 	switch {

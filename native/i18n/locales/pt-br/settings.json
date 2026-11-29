@@ -15,7 +15,7 @@
     "hanFontFailed": "Não foi possível baixar a fonte {font}: {error}"
   },
   "settings": {
-    "search": "Buscar configurações",
+    "search": "Buscar",
     "resultCount": {
       "one": "{count} configuração",
       "other": "{count} configurações"
@@ -31,10 +31,14 @@
       "updates": "Atualizações",
       "help": "Ajuda",
       "services": "Serviços",
-      "extensions": "Extensões"
+      "extensions": "Extensões",
+      "chat": "Chat",
+      "skills": "Skills",
+      "mcp": "Servidores MCP",
+      "plugins": "Plugins",
+      "subagents": "Subagentes"
     },
-    "notYet": "Ainda não está aqui",
-    "projectDesc": "O que este projeto muda em relação ao Global. Uma linha sem mudança segue o Global."
+    "notYet": "Ainda não está aqui"
   },
   "appearanceSettings": {
     "importPickTitle": "Importar tema",
@@ -75,23 +79,14 @@
     "replaceTheme": "Substituir tema"
   },
   "themePicker": {
-    "title": "Tema",
-    "searchWords": "cores escuro claro terminal paleta",
-    "description": "Dá cor à interface e ao terminal.",
     "system": "Sistema",
     "followsOs": "segue o SO",
     "inUse": "em uso",
     "bundled": "incluído",
-    "count": {
-      "one": "{count} tema",
-      "other": "{count} temas"
-    },
-    "updateTo": "Atualizar para a v{version}",
     "updateAvailable": "v{version} disponível",
     "checkUpdates": "Buscar atualizações",
     "checkFailed": "Não foi possível buscar atualizações de temas: {error}",
-    "allUpToDate": "Seus temas estão atualizados",
-    "removeNamed": "Remover {name}"
+    "allUpToDate": "Seus temas estão atualizados"
   },
   "brokenThemeList": {
     "heading": {
@@ -130,7 +125,11 @@
     "ceilingTitle": "Teto de gasto",
     "ceilingSearchWords": "custo orçamento limite usd dólar",
     "ceilingDescription": "Avisa quando o custo de API da sessão se aproxima desse valor: âmbar em 80%, vermelho em 95%. Deixe vazio para não ter teto.",
-    "ceilingPlaceholder": "Sem teto"
+    "ceilingPlaceholder": "Sem teto",
+    "shownCount": {
+      "one": "{count} visível",
+      "other": "{count} visíveis"
+    }
   },
   "footerLayoutEditor": {
     "zone": {
@@ -145,24 +144,27 @@
   "diffLayoutSetting": {
     "title": "Layout do diff",
     "searchWords": "lado a lado dividido unificado revisão",
-    "description": "Como as mudanças são desenhadas na aba Revisão e nos pull requests. No modo lado a lado, o diff aparece unificado enquanto o painel for estreito demais para duas colunas.",
+    "description": "Como as mudanças são desenhadas na aba Revisão e nos pull requests. O modo dividido vira unificado quando o painel fica estreito demais.",
     "layout": {
       "unified": "Unificado",
-      "split": "Lado a lado"
+      "split": "Dividido"
     }
   },
   "notificationsSettings": {
     "needsInputTitle": "Me notificar quando uma sessão precisar de resposta",
-    "needsInputDescription": "Mostra uma notificação do sistema quando uma sessão está parada esperando você (um pedido de permissão, uma pergunta) e a janela do lich não é aquela em que você está. Com você no lich, nada muda: quem avisa são o sino do card e o toast.",
+    "needsInputDescription": "Mostra uma notificação do sistema quando uma sessão está parada esperando você (um pedido de permissão, uma pergunta) e a janela do lich não é aquela em que você está.",
     "finishedTitle": "Me notificar quando uma sessão terminar o trabalho",
-    "finishedDescription": "Mostra uma notificação do sistema quando uma sessão termina o turno sem nada mais a perguntar, e a janela do lich não é aquela em que você está. Funciona independente da configuração acima, então você pode ser avisado de uma execução longa da qual se afastou sem ser avisado a cada pedido de resposta. Não vem com toast, porque dentro do lich o card e a aba do projeto já mostram isso."
+    "finishedDescription": "Mostra uma notificação do sistema quando uma sessão termina o turno sem nada mais a perguntar, e a janela do lich não é aquela em que você está.",
+    "onCount": "{on} de {count} ativadas"
   },
   "hotkeysSettings": {
     "alsoBound": "Também atribuído a {actions}",
     "pressKeys": "Pressione as teclas…",
-    "unassignHint": "Deixar esta ação sem atalho",
     "resetHint": "Restaurar o atalho padrão",
-    "passthroughNote": "O lich reescreve estes no caminho até o terminal do agente, então não podem ser reatribuídos."
+    "passthroughNote": "O lich reescreve estes no caminho até o terminal do agente, então não podem ser reatribuídos.",
+    "record": "Gravar um novo atalho",
+    "unassign": "Remover o atalho",
+    "options": "Opções de {action}"
   },
   "providersPane": {
     "detecting": "Detectando provedores…",
@@ -170,7 +172,7 @@
     "moreDetected": "mais {count} detectados",
     "defaultTitle": "Provedor padrão",
     "defaultSearchWords": "agente nova sessão",
-    "defaultDescription": "Qual provedor as ações implícitas de sessão iniciam: o atalho de nova sessão, o botão Nova sessão de um projeto vazio e as worktrees recém-criadas.",
+    "defaultDescription": "Usado pelo atalho de nova sessão, pelo botão Nova sessão de um projeto vazio e pelas worktrees novas.",
     "defaultHere": "padrão aqui",
     "skipEverywhere": "sem prompts"
   },
@@ -222,12 +224,9 @@
   "planUsageSetting": {
     "title": "Uso do plano",
     "searchWords": "cota assinatura limite",
-    "description": "Quanto de cada janela a sua assinatura já gastou, lido da sua conta e atualizado a cada 5 minutos enquanto o lich está aberto.",
     "signedOut": "Sem login.",
     "signedOutRun": "Sem login. Execute {command} para ler o uso do plano.",
-    "readFailed": "Não foi possível ler o uso do plano. O endpoint de uso do provedor não é documentado e pode ter mudado.",
-    "used": "usado",
-    "resets": "renova"
+    "readFailed": "Não foi possível ler o uso do plano. O endpoint de uso do provedor não é documentado e pode ter mudado."
   },
   "closeSetting": {
     "title": "Ao fechar a janela",
@@ -247,6 +246,26 @@
         "consequence": "Fechar a janela encerra o lich e todas as sessões nele."
       }
     }
+  },
+  "chatWidthSetting": {
+    "title": "Largura do chat",
+    "searchWords": "chat largura largo estreito total coluna mensagens caixa de texto leitura",
+    "description": "Até onde as mensagens e a caixa de texto do chat se esticam numa janela larga.",
+    "comfortable": "Confortável",
+    "wide": "Larga",
+    "full": "Total"
+  },
+  "backdropSetting": {
+    "title": "Fundo",
+    "searchWords": "fundo plano de fundo campo pontos grão granulado textura nenhum painel",
+    "none": "Nenhum",
+    "grain": "Granulado"
+  },
+  "chatVerbsSetting": {
+    "title": "Palavras do turno",
+    "searchWords": "palavras verbos pensando trabalhando turno spinner",
+    "description": "Uma por linha. Enquanto o agente trabalha, cada turno mostra uma delas.",
+    "reset": "Voltar ao padrão"
   },
   "windowButtonsSetting": {
     "title": "Botões",
@@ -295,15 +314,23 @@
     "descriptionNextPaste": "Uma colagem que o {provider} dobraria num placeholder entra como o texto inteiro, para você editar antes de enviar. Vale a partir da próxima colagem, em todas as sessões do {provider}.",
     "descriptionNextSession": "Uma colagem que o {provider} dobraria num placeholder entra como o texto inteiro, para você editar antes de enviar. Vale para as sessões abertas depois da mudança."
   },
-  "subagentCardsSetting": {
-    "title": "Subagentes como sessões do lich",
-    "searchWords": "agente subagente card worktree delegar segundo plano",
-    "description": "Um subagente de uso geral abre o próprio card e a própria worktree em vez de rodar escondido dentro de {provider}. Vale para as sessões abertas depois da mudança."
-  },
   "ultracodeSetting": {
     "title": "Ultracode",
     "searchWords": "fluxo de trabalho orquestração multiagente esforço",
     "description": "Toda sessão de {provider} começa com o ultracode ligado, orquestrando fluxos multiagente no esforço em que rodar. Ele continua ligado quando a sessão reinicia ou é retomada."
+  },
+  "chatPrefSetting": {
+    "modelTitle": "Modelo",
+    "modelSearchWords": "modelo chat preferido padrão",
+    "modelDescription": "Chats novos do {provider} começam neste modelo. Sessões de terminal seguem o modelo configurado no próprio {provider}.",
+    "effortTitle": "Esforço",
+    "effortSearchWords": "esforço effort raciocínio thinking chat preferido padrão",
+    "effortDescription": "Chats novos do {provider} começam neste esforço. Sessões de terminal seguem o esforço configurado no próprio {provider}.",
+    "default": "Padrão do {provider}",
+    "noChoices": "Abra um chat do {provider} uma vez e as opções dele aparecem aqui.",
+    "search": "Buscar",
+    "follow": "Seguir {name}",
+    "profilesDetail": "Um chat novo começa no modelo e no esforço do seu perfil. Sessões de terminal mantêm o que está configurado no próprio {provider}."
   },
   "sandboxSettings": {
     "rung": {
@@ -320,7 +347,7 @@
     "summary": "Um home vazio, a máquina somente leitura, escrita só no checkout. A rede continua ligada.",
     "confinedTitle": "Quais sessões rodam confinadas",
     "confinedSearchWords": "isolar isolamento bwrap seatbelt",
-    "confinedHint": "Perguntar coloca a pergunta no menu Nova sessão e no diálogo Nova sessão em worktree. Uma sessão aberta onde ninguém pode responder (por outra sessão, ou pela ferramenta MCP) é confinada. Terminais nunca são confinados, porque o sandbox é para agentes trabalhando sem supervisão.",
+    "confinedHint": "Perguntar faz a pergunta em Nova sessão e em Nova sessão em worktree; uma sessão que ninguém pode responder roda confinada. Terminais nunca são confinados.",
     "carryTitle": "O que uma sessão confinada pode levar para dentro",
     "sshTitle": "Agente SSH",
     "sshSearchWords": "push chaves",
@@ -336,29 +363,43 @@
     "confirmDescription": "{rung}: {exposes}",
     "confirm": "Deixar sem confinamento",
     "canConfine": "Esta máquina pode confinar sessões",
-    "cannotConfine": "Esta máquina não pode confinar sessões",
-    "statusDetail": "{detail}"
+    "cannotConfine": "Esta máquina não pode confinar sessões"
   },
   "vcsToolsSetting": {
     "title": "Ferramentas de linha de comando",
-    "searchWords": "git gh instalar",
-    "description": "O lich usa o git e a CLI do GitHub. Tudo nesta tela passa por elas.",
-    "notOnPath": "Fora do $PATH",
-    "install": "Instalar"
+    "searchWords": "git gh glab instalar",
+    "description": "O lich usa o git e as CLIs do GitHub e do GitLab. Tudo nesta tela passa por elas.",
+    "install": "Instalar",
+    "website": "Site",
+    "runsInTerminal": "Abre um terminal rodando {command}.",
+    "noAccount": "Nenhuma conta",
+    "signIn": "Entrar",
+    "noIdentity": "Sem nome e e-mail para os commits",
+    "name": "Nome",
+    "email": "E-mail",
+    "save": "Salvar",
+    "savedGlobally": "Fica salvo com git config --global.",
+    "notInstalled": "Não instalado",
+    "commitsAs": "Commits como {name} · {email}",
+    "signedInAs": "Conectado como {login} · {host}",
+    "editIdentity": "Editar identidade",
+    "otherAccount": "Entrar com outra conta",
+    "openSite": "Abrir site"
   },
   "versionControlSettings": {
     "account": "Conta do GitHub",
     "accountFor": "Conta do GitHub para {name}",
     "accountSearchWords": "login gh trocar",
     "accountDescription": "Qual conta o lich usa para rodar o gh neste projeto: pull requests, checks, checkouts de PR e o gh que as sessões rodam, a partir do próximo início delas. O gh mantém uma conta ativa por host, então um repositório que só outra conta enxerga aparece como não encontrado. Contas de um host enterprise aparecem listadas com ele.",
+    "gitLabAccountFor": "Conta do GitLab para {name}",
+    "gitLabAccountDescription": "Neste projeto, o lich roda o glab com a conta ativa dele. Para usar outra, entre com `glab auth login` num terminal.",
     "activeAccount": "conta ativa do gh",
     "listFailed": "Não foi possível listar as contas do GitHub: {error}",
     "noAccounts": "O gh não está logado em nenhuma conta. Execute `gh auth login` em um terminal."
   },
   "updatesSettings": {
     "applicationTitle": "Aplicativo",
-    "applicationSearchWords": "versão atualizar upgrade",
-    "applicationDescription": "lich {version}. Procura atualizações ao iniciar e a cada hora.",
+    "applicationSearchWords": "versão atualizar upgrade changelog notas de versão novidades",
     "channelTitle": "Canal",
     "channelSearchWords": "beta estável release candidate pré-lançamento",
     "channelDescription": "No Beta, cada release candidate chega assim que sai, antes da versão estável.",
@@ -368,28 +409,12 @@
     "available": "O lich {version} está disponível. Siga o aviso.",
     "upToDate": "Você está na versão mais recente.",
     "checkFailed": "A verificação falhou. Você está online?",
-    "whatsNewTitle": "Novidades",
-    "whatsNewSearchWords": "changelog notas de versão novidades",
-    "patchNotesFor": "Notas da v{version}.",
-    "noPatchNotes": "Sem notas de versão para esta build.",
-    "viewPatchNotes": "Ver notas da versão"
+    "whatsNewTitle": "Novidades"
   },
   "pluginSetting": {
     "title": "Plugin do lich",
     "searchWords": "hooks instalar",
-    "description": "Status da sessão, títulos, atualização do git e retomada, dentro das CLIs de provedor que conseguem rodá-lo.",
-    "installed": "Plugin instalado. Reinicie suas sessões para aplicar.",
-    "updated": "Plugin atualizado. Reinicie suas sessões para aplicar.",
-    "checked": "Verificado.",
-    "checkFailed": "A verificação falhou. Você está online?",
-    "cliMissing": "CLI não instalada",
-    "notInstalled": "Plugin não instalado",
-    "unsupported": "v{version}, não suportada por este lich",
-    "install": "Instalar",
-    "updateTo": "Atualizar para v{version}",
-    "updateAll": "Atualizar todos",
-    "installVersion": "Instalar v{version}",
-    "checkForUpdates": "Buscar atualizações"
+    "notInstalled": "Plugin não instalado"
   },
   "helpSettings": {
     "bugTitle": "Relatar um bug",
@@ -409,32 +434,40 @@
     "sectionGeneral": "Geral",
     "sectionEditor": "Editor",
     "hideWhitespaceTitle": "Ocultar espaços em branco nos diffs",
-    "hideWhitespaceSearchWords": "espaço indentação revisão ignorar"
+    "hideWhitespaceSearchWords": "espaço indentação revisão ignorar",
+    "interfaceGroup": "Interface",
+    "vimTitle": "Modo Vim",
+    "vimSearchWords": "vim neovim nvim modal teclas atalhos",
+    "relativeNumbersTitle": "Números de linha relativos",
+    "relativeNumbersSearchWords": "relativo número relativenumber vim margem linhas"
   },
   "settingsNav": {
     "scopeLabel": "Escopo",
     "scopeGlobal": "Global",
-    "openProjects": "Projetos abertos",
-    "changes": {
-      "one": "{count} mudança",
-      "other": "{count} mudanças"
-    },
-    "scopeNote": "Só as configurações que um projeto pode mudar ficam ativas. As demais são iguais em todo lugar."
+    "everyProject": "Todos os projetos",
+    "scopeNote": "Só as configurações que um projeto pode mudar ficam ativas. As demais são iguais em todo lugar.",
+    "groupAgents": "Agentes",
+    "groupWorkspace": "Espaço de trabalho"
   },
   "settingsRow": {
     "overriddenIn": "Substituído em",
     "followsGlobal": "Segue o Global",
     "globalValue": "Global: {value}",
     "useGlobal": "Usar o Global",
-    "globalOnly": "Só global",
-    "projectOnly": "Só do projeto"
+    "projectOnly": "Só do projeto",
+    "followsFrom": "Segue {name}: {value}",
+    "fromValue": "{name}: {value}",
+    "useFrom": "Usar o de {name}",
+    "restGlobal": "Os outros ajustes desta página valem para todos os projetos.",
+    "allGlobal": "Os ajustes desta página valem para todos os projetos.",
+    "openGlobal": "Abrir o Global"
   },
   "settingsGeneral": {
     "notifySearchWords": "notificação desktop alerta sino",
     "terminalGroup": "Terminal"
   },
   "settingsHelp": {
-    "bugDescription": "Abre o formulário de bug no navegador com a versão e a plataforma preenchidas. Você mesmo escreve e envia o issue. Rode `lich rage` num terminal para juntar os logs, as versões e o que o lich encontrou nesta máquina num único arquivo para anexar.",
+    "bugDescription": "Abre o formulário de bug no navegador com a versão e a plataforma preenchidas. Rode `lich rage` num terminal para juntar os logs, as versões e o que o lich encontrou nesta máquina num único arquivo para anexar.",
     "logSearchWords": "depuração logs janela nativa",
     "logDescription": "A pasta guarda o log do lich e, ao lado, o da janela nativa (lich-native.log). Eles contêm caminhos absolutos, nomes de projetos e branches e o seu login do gh, mas nunca um token de sessão. Leia-os antes de anexá-los a qualquer coisa.",
     "logFailed": "Não foi possível abrir a pasta de logs: {error}"
@@ -461,12 +494,14 @@
     "editorSizeReset": "Redefinir o tamanho do texto do editor"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "Na aba Revisão, omite as mudanças que só mexem no espaçamento."
+    "hideWhitespaceDescription": "Na aba Revisão, omite as mudanças que só mexem no espaçamento.",
+    "vimDescription": "Edite arquivos com as teclas do próprio Vim, rodadas pelo seu Neovim e pela sua config.",
+    "vimMissing": "Precisa do Neovim 0.10 ou mais novo no PATH.",
+    "vimEditConfig": "Editar config",
+    "relativeNumbersDescription": "Numera cada linha pela distância até a do cursor; a do cursor mostra o próprio número."
   },
   "settingsTheme": {
-    "autoLightDark": "Claro/escuro automático",
-    "pairLight": "par claro",
-    "pairDark": "par escuro"
+    "autoLightDark": "Claro/escuro automático"
   },
   "settingsThemeActions": {
     "reloadFailed": "Não foi possível reler os temas: {error}"
@@ -487,18 +522,6 @@
   "settingsVcs": {
     "pathReread": "Não foi possível reler o PATH. Reabra o lich."
   },
-  "settingsUpdatesPlugin": {
-    "hint": {
-      "codex": "Rode /hooks em uma sessão do Codex para confiar nos hooks do plugin.",
-      "crush": "Informa o id da sessão e atualiza o status do git. Não tem evento de fim de turno, então seus cards não mostram status e mantêm o próprio nome.",
-      "omp": "Informa o status, o nome e as mudanças do git. Não tem evento de aprovação observado, então uma sessão esperando sua permissão mostra um spinner em vez de um sino.",
-      "antigravity": "Informa o status, o nome e as mudanças do git. Não tem evento de aprovação observado, então uma sessão esperando sua permissão mostra um spinner em vez de um sino.",
-      "cursor": "Roda o plugin instalado no Claude Code, então informa o que aquela versão informa e atualiza junto com ela. O lich só acrescenta aqui as próprias ferramentas. Também não gera evento de aprovação, então uma sessão esperando sua permissão mostra um spinner em vez de um sino."
-    },
-    "installFailed": "Falha na instalação: {error}",
-    "updateFailed": "Falha na atualização: {error}",
-    "profileFailed": "O plugin do lich não foi atualizado no perfil {profile} de {pass}: {error}"
-  },
   "settingsProfiles": {
     "title": "Perfil",
     "profilesTitle": "Perfis",
@@ -513,6 +536,7 @@
   "settingsProfilesView": {
     "defaultTag": "· padrão",
     "logIn": "Entrar",
+    "prefs": "Modelo e esforço…",
     "logInAgain": "Entrar novamente",
     "copyFrom": "Copiar plugins de…",
     "rename": "Renomear",
@@ -525,7 +549,6 @@
     "delete": "Excluir",
     "newProfile": "Novo perfil",
     "options": "Opções de {name}",
-    "advancedBinary": "Avançado · Binário",
     "binaryOverrides": "As sessões daqui iniciam por {path}. Um script que define o próprio login ou diretório de configuração passa por cima de {profile}, e o Continuar em pode perder a conversa.",
     "showBinary": "Mostrar binário",
     "useDefaultBinary": "Usar o binário padrão",
@@ -560,7 +583,9 @@
     "copiedTitle": "Plugins de {name}",
     "loggedInAs": "Logado como {email}",
     "lichPluginNote": "Não foi possível instalar o plugin do lich: {error}",
-    "done": "Concluir"
+    "done": "Concluir",
+    "prefsTitle": "Modelo e esforço de {name}",
+    "save": "Salvar"
   },
   "profiles": {
     "usageLimit": "limite",
@@ -631,20 +656,20 @@
   "servicesSettings": {
     "title": "Serviços",
     "searchWords": "serviços comandos docker container túnel servidor de desenvolvimento iniciar com o lich services",
-    "description": "Comandos que o lich mantém rodando para este projeto, cada um no seu próprio console: um container, um túnel, um servidor de desenvolvimento. Quando o comando termina, o serviço para.",
-    "globalDescription": "Serviços que rodam na sua pasta home, listados na tela inicial do lich. Os serviços de um projeto ficam no escopo dele.",
     "add": "Adicionar serviço",
+    "editTitle": "Editar {name}",
     "startsWithLich": "Inicia com o lich",
     "name": "Nome",
     "namePlaceholder": "tailscale",
     "command": "Comando",
     "commandPlaceholder": "docker compose up",
+    "example": "ex.: {value}",
     "commandHint": "Roda na pasta do projeto, sem os arquivos rc do seu shell. Mantenha o comando em primeiro plano. Um comando que se desanexa (-d, &) termina na hora e aparece como parado.",
+    "commandHintShort": "Roda na pasta do projeto e precisa ficar em primeiro plano.",
     "startWithLich": "Iniciar com o lich",
     "save": "Salvar"
   },
   "extensionsSettings": {
-    "description": "Cada extensão roda no seu computador como você, com acesso aos seus arquivos e contas.",
     "openFolder": "Abrir pasta",
     "fromGit": "Do GitHub",
     "fromDir": "De uma pasta",
@@ -666,12 +691,11 @@
       "sessionsRead": "Ver suas sessões e o que cada uma está fazendo",
       "sessionsWrite": "Abrir sessões e digitar prompts nelas",
       "sessionEvents": "Acompanhar o status de cada sessão quando ele muda",
-      "sessionsAsk": "Fazer perguntas à parte às suas sessões do Claude Code e ler as respostas",
       "servicesRead": "Ver os serviços dos seus projetos e o que eles imprimem",
       "servicesWrite": "Iniciar, parar e reiniciar os serviços dos seus projetos",
       "gitRead": "Ver a branch, as mudanças e o pull request de cada checkout",
       "notify": "Mostrar notificações na área de trabalho",
-      "window": "Mostrar arquivos no dock e abrir páginas no navegador de uma sessão"
+      "window": "Mostrar arquivos no editor e abrir páginas no navegador de uma sessão"
     },
     "removeTitle": "Remover {name}?",
     "removeDescription": "O lich para a extensão e apaga o programa. O que ela salvou fica, então ao instalar de novo ela continua de onde parou.",
@@ -716,7 +740,7 @@
       "official": "Oficial",
       "notFor": "Indisponível no {os}",
       "installed": "Instalada",
-      "installedVersion": "Instalada · {version}",
+      "installedVersion": "{version}",
       "version": "Versão",
       "released": "Lançamento",
       "license": "Licença",
@@ -728,5 +752,123 @@
       "readFailed": "Não foi possível ler o catálogo do lich. Instalar por uma URL do GitHub continua funcionando.",
       "noMatch": "Nenhuma extensão encontrada."
     }
+  },
+  "sessionViewSetting": {
+    "title": "Novas sessões abrem como",
+    "description": "Uma sessão nova começa como chat ou no terminal do agente.",
+    "chat": "Chat",
+    "terminal": "Terminal",
+    "searchWords": "gui tui vista chat terminal padrão nova sessão abrir"
+  },
+  "themesPage": {
+    "title": "Temas",
+    "installFrom": "Instalar de…",
+    "catalogTab": "Catálogo",
+    "installedTab": "Instalados",
+    "catalogRow": "Catálogo de temas",
+    "catalogSearchWords": "explorar instalar cores paleta escuro claro",
+    "installedRow": "Temas instalados",
+    "installedSearchWords": "remover atualizar incluídos próprios",
+    "all": "Todos",
+    "dark": "Escuros",
+    "light": "Claros",
+    "search": "Buscar temas",
+    "inUse": "Em uso",
+    "installed": "Instalado",
+    "variantsDark": {
+      "one": "{count} variante · escura",
+      "other": "{count} variantes · escuras"
+    },
+    "variantsLight": {
+      "one": "{count} variante · clara",
+      "other": "{count} variantes · claras"
+    },
+    "variantsBoth": {
+      "one": "{count} variante · escura e clara",
+      "other": "{count} variantes · escuras e claras"
+    },
+    "readFailed": "Não foi possível ler o catálogo de temas. Instalar pela URL de um repositório continua funcionando.",
+    "noMatch": "Nenhum tema encontrado.",
+    "use": "Usar",
+    "version": "Versão",
+    "pairs": "Pares",
+    "license": "Licença",
+    "updated": "Atualizado",
+    "repository": "Repositório",
+    "needsLich": "Precisa do lich {version} ou mais novo",
+    "trying": "Experimentando {name}",
+    "revert": "Desfazer",
+    "keep": "Manter",
+    "update": "Atualizar",
+    "rowOptions": "Opções de {name}",
+    "preview": {
+      "ask": "Tente de novo quando o fetch falhar",
+      "askShort": "Tentar de novo",
+      "reply": "Pus a chamada num laço que espera mais a cada falha:",
+      "sessionRefactor": "Refatorar auth",
+      "sessionFlaky": "Corrigir teste instável",
+      "sessionReview": "Revisar PR #42"
+    },
+    "try": "Experimentar",
+    "inUseGroup": "Em uso",
+    "otherGroup": "Outros temas",
+    "imported": "importado de um arquivo",
+    "pairsWith": "Faz par com {name}"
+  },
+  "providerGroups": {
+    "accounts": "Contas",
+    "newChats": "Novos chats",
+    "sessions": "Sessões",
+    "advanced": "Avançado"
+  },
+  "librarySettings": {
+    "skillsSearchWords": "skill biblioteca mover",
+    "mcpSearchWords": "mcp servidor biblioteca mover",
+    "pluginsSearchWords": "plugin hooks lich",
+    "found": "Encontrados nos seus provedores",
+    "library": "Na biblioteca do lich",
+    "moveIn": "Mover para o lich",
+    "moveInAll": "Mover todos",
+    "noSkills": "Ainda não há skills na biblioteca do lich.",
+    "noMCP": "Ainda não há servidores MCP na biblioteca do lich.",
+    "project": "Neste projeto",
+    "reason": {
+      "notWritten": "O lich ainda não grava servidores MCP no {provider}",
+      "sharedFile": "Todos os perfis do {provider} leem o mesmo arquivo, então uma chave vale para todos",
+      "committed": "Este repositório versiona o arquivo em que o {provider} guarda esta chave",
+      "noSwitch": "O {provider} só desliga um plugin removendo-o"
+    },
+    "pluginBrings": "Hooks: {hooks} · skills: {skills} · servidores MCP: {mcp}",
+    "pluginLocked": "Toda sessão que o lich abre usa este plugin. Ele não pode ser desligado.",
+    "moveFailed": "Não foi possível mover {name}: {error}",
+    "setFailed": "Não foi possível mudar: {error}"
+  },
+  "subagentsSettings": {
+    "cardsSwitch": "Abrir subagentes como cards",
+    "searchWords": "subagente card worker token tokens mcp plugin memória levar enxuto",
+    "subtitle": "Quando um agente inicia um subagente, o lich o abre como um card que você acompanha e pode assumir. Desligue os cards de um provider para manter os subagentes dele dentro da sessão.",
+    "detailOff": "Desligado: os subagentes rodam dentro da sessão",
+    "detailEverything": "Leva tudo: o {provider} não consegue começar com menos",
+    "detailNothing": "Não leva nada a mais",
+    "detailBrings": "Leva {items}",
+    "subtitleLean": "Um card começa com o lich e as instruções do próprio projeto. Ligue o que ele deve levar também.",
+    "subtitleEverything": "Um card leva tudo o que você configurou no {provider}: ele não tem como começar uma sessão com menos.",
+    "subtitleOff": "Os subagentes rodam dentro da sessão, do jeito que o {provider} os roda. Ligue os cards para acompanhar e assumir cada um.",
+    "also": "Também",
+    "onOf": "· {on} de {count}",
+    "memory": "Memória",
+    "memoryDetail": "O que o Claude Code lembra sobre você entre projetos.",
+    "claudeSetup": "Configuração do Claude Code",
+    "claudeSetupDetail": "O CLAUDE.md e as skills do seu ~/.claude, que o opencode também lê.",
+    "extensions": "Extensões",
+    "extensionsDetail": "As extensões que o oh-my-pi encontra sozinho. A do lich sempre carrega.",
+    "skills": "Skills",
+    "skillsDetail": "As suas skills, incluindo as da biblioteca do lich.",
+    "rules": "Regras",
+    "rulesDetail": "Os arquivos de regras que o oh-my-pi encontra sozinho.",
+    "opencodePlugins": "Os plugins sempre vão junto: o opencode não consegue começar sem eles.",
+    "originLibrary": "biblioteca",
+    "mcpCost": "Todo card lê as ferramentas e as instruções deste servidor a cada chamada. Ligue só se a tarefa de um card precisar dele.",
+    "saveFailed": "Não foi possível salvar a configuração de subagentes: {error}"
   }
 }

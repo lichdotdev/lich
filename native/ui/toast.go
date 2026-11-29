@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -236,6 +237,16 @@ type Toaster struct {
 	hidden  bool
 	hovered bool
 	pressed bool
+	// covers are where the last frame drew each toast, in the pixels of the
+	// context Layout ran in; none with no toast up.
+	covers []Cover
+}
+
+// Covers are where the last frame drew each toast, none with no toast up.
+func (t *Toaster) Covers() []Cover {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Clone(t.covers)
 }
 
 // Show raises t, or replaces the toast with its ID, and returns that ID.

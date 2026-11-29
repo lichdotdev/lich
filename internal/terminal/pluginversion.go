@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/agentplugin"
 )
 
@@ -12,18 +11,14 @@ import (
 // (docs/hooks/README.md, Shared transport).
 const pluginVersionHeader = "X-Lich-Plugin"
 
-type pluginEvent = api.PluginIncompatible
-
 // hookBody is what every hook request carries: the session it reports on.
 type hookBody interface {
 	session() string
 }
 
-func (r hookRequest) session() string    { return r.SessionID }
-func (r startRequest) session() string   { return r.SessionID }
-func (r titleRequest) session() string   { return r.SessionID }
-func (r touchedRequest) session() string { return r.SessionID }
-func (r modAckRequest) session() string  { return r.SessionID }
+func (r hookRequest) session() string  { return r.SessionID }
+func (r startRequest) session() string { return r.SessionID }
+func (r titleRequest) session() string { return r.SessionID }
 
 // pluginVersions remembers the plugin release each session's hooks last named,
 // so a mismatch is warned about once per session and release rather than once

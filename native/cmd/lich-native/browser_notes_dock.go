@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -16,7 +17,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -145,13 +145,27 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 	inner.Constraints.Min = image.Point{}
 	d := body(inner)
 	call := macro.Stop()
-	defer op.Offset(image.Pt((page.X-d.Size.X)/2, page.Y-d.Size.Y-lift)).Push(gtx.Ops).Pop()
+	at := image.Pt((page.X-d.Size.X)/2, page.Y-d.Size.Y-lift)
 	r := gtx.Dp(radius)
+	if lift == 0 {
+		n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, r, 0)
+	} else {
+		n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, r, r)
+	}
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	// the bar and the folded tab grow in when one takes the other's place
+	if key := strconv.Itoa(lift); key != n.chipKey {
+		n.chipKey = key
+		n.chipMotion.track(gtx.Now, false, "")
+	}
+	n.chipMotion.track(gtx.Now, true, "")
+	defer n.chipMotion.push(gtx, d.Size, d.Size.X/2)()
 	shape := clip.RRect{Rect: image.Rectangle{Max: d.Size}, NW: r, NE: r, SE: r, SW: r}
 	if lift == 0 {
 		shape.SE, shape.SW = 0, 0
 	}
-	paint.FillShape(gtx.Ops, th.Background, shape.Op(gtx.Ops))
+	ui.ElevationLow.Paint(gtx, th, d.Size, r)
+	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
 	event.Op(gtx.Ops, &n.dock)
 	for {
@@ -161,23 +175,17 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 	return d.Size.Y + lift
 }
 
-// notesPill is the bar with nothing waiting: the tools, what the one that is
-// on asks for, and the arrow that folds it.
+// notesPill is the bar with nothing waiting: the tools and the arrow that
+// folds it.
 func (u *window) notesPill(gtx C, n *browserNotes) D {
 	th := u.theme
 	return layout.UniformInset(notesPillPad).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return u.noteTools(gtx, n) }),
-			layout.Rigid(func(gtx C) D {
-				if !n.picking {
-					return D{}
-				}
-				return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("layouts.browser.pickHint")).In(notePick).Layout)
-			}),
 			ui.Gap(1),
 			layout.Rigid(th.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout),
 		)
@@ -187,9 +195,10 @@ func (u *window) notesPill(gtx C, n *browserNotes) D {
 // noteTools is Select and Draw, the one that is on filled, and the pencil's
 // colors beside them while it draws.
 func (u *window) noteTools(gtx C, n *browserNotes) D {
-	tool := func(click *widget.Clickable, ic *icons.Icon, label string, on bool) layout.Widget {
+	tool := func(click *ui.Clickable, ic *icons.Icon, label, chord string, on bool) layout.Widget {
 		b := u.theme.Button(click, label)
 		b.Icon, b.Size, b.Variant = ic, ui.SizeSM, ui.VariantGhost
+		b.Keys = formatCombo(combo{Mod: true, Shift: true, Key: chord}, runtime.GOOS == "darwin")
 		if on {
 			b.Variant = ui.VariantSecondary
 		}
@@ -197,10 +206,13 @@ func (u *window) noteTools(gtx C, n *browserNotes) D {
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return u.spot(gtx, tourBrowserPick, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
+			hint := u.theme.Tooltip(&u.root, &n.selectHint, i18n.T("layouts.browser.pickHint"))
+			return u.spot(gtx, tourBrowserPick, func(gtx C) D {
+				return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), "X", n.picking))
+			})
 		}),
 		ui.Gap(0.5),
-		layout.Rigid(tool(&n.drawTool, icBrowserDraw, i18n.T("layouts.browser.toolDraw"), n.drawing)),
+		layout.Rigid(tool(&n.drawTool, icBrowserDraw, i18n.T("layouts.browser.toolDraw"), "D", n.drawing)),
 		layout.Rigid(func(gtx C) D {
 			if !n.drawing {
 				return D{}

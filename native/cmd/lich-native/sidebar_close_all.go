@@ -4,13 +4,12 @@ import (
 	"slices"
 
 	"gioui.org/layout"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// closeAll is a checkout menu's Close all sessions: it asks first when any of
+// closeAll is a block's or a selection's Close all sessions: it asks first when any of
 // ids is mid-turn, and closes them all otherwise.
 func (u *window) closeAll(ids []string) {
 	if running := u.model.runningOf(ids); running > 0 {
@@ -39,8 +38,8 @@ type closeAllConfirm struct {
 	open    bool
 	ids     []string
 	running int
-	cancel  widget.Clickable
-	confirm widget.Clickable
+	cancel  ui.Clickable
+	confirm ui.Clickable
 }
 
 func (c *closeAllConfirm) ask(ids []string, running int) {

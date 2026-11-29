@@ -17,8 +17,7 @@
     "unpricedModel": "No price for this model yet. lich needs the network to fetch one."
   },
   "handsOn": {
-    "detailTurn": "How long this session has been worked on: typed at, reporting, or running a turn. A gap longer than 15 minutes counts as time away.",
-    "detailTool": "How long this session has been worked on: typed at, or reporting a tool call. A gap longer than 15 minutes counts as time away."
+    "detailTurn": "How long this session has been worked on: typed at, reporting, or running a turn. A gap longer than 15 minutes counts as time away."
   },
   "spawnGate": {
     "checkoutGone": "This session's worktree is gone, so the session was closed. Re-create the worktree to pick it up again.",
@@ -40,13 +39,22 @@
   },
   "age": {
     "second": "{count}s",
+    "millisecond": "{count}ms",
     "minute": "{count}m",
     "hour": "{count}h",
     "ago": {
       "minute": "{count}m ago",
       "hour": "{count}h ago",
       "day": "{count}d ago",
-      "week": "{count}w ago"
+      "week": "{count}w ago",
+      "month": {
+        "one": "{count}mo ago",
+        "other": "{count}mo ago"
+      },
+      "year": {
+        "one": "{count}y ago",
+        "other": "{count}y ago"
+      }
     }
   }
 }

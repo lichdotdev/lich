@@ -1,0 +1,596 @@
+{
+  "switch": {
+    "gui": "GUI",
+    "tui": "TUI",
+    "working": "エージェントのターンが終わってから切り替えられます",
+    "pending": "切り替え中…",
+    "failed": "表示を切り替えられませんでした"
+  },
+  "children": {
+    "title": "ここから開いたセッション",
+    "count": {
+      "other": "{count} セッション"
+    },
+    "waiting": {
+      "other": "{count} 件待機中"
+    },
+    "ended": "{time}前"
+  },
+  "view": {
+    "failed": "チャットへのリクエストに失敗しました",
+    "thought": "思考",
+    "toolFailed": "失敗",
+    "shellMore": {
+      "other": "残り{count}行を表示"
+    },
+    "earlierCalls": {
+      "other": "前の呼び出し {count} 件を表示"
+    },
+    "moreLines": {
+      "other": "さらに {count} 行を表示"
+    },
+    "shellLess": "折りたたむ",
+    "answered": "{tool} · {choice}",
+    "verbs": "詠唱中|召喚中|魔力を注ぎ中|調合中|占い中|刻印中|紡ぎ中|蘇らせ中",
+    "thinking": "思考中",
+    "toolCalls": {
+      "other": "ツール呼び出し{count}件"
+    },
+    "call": {
+      "ran": "実行",
+      "read": "読込",
+      "edited": "編集",
+      "searched": "検索",
+      "fetched": "取得",
+      "running": "実行中",
+      "reading": "読込中",
+      "editing": "編集中",
+      "searching": "検索中",
+      "fetching": "取得中"
+    },
+    "calls": {
+      "sep": "、",
+      "edited": {
+        "other": "ファイル {count} 件を編集"
+      },
+      "ran": {
+        "other": "コマンド {count} 件を実行"
+      },
+      "read": {
+        "other": "ファイル {count} 件を読込"
+      },
+      "searched": {
+        "other": "検索 {count} 回"
+      },
+      "fetched": {
+        "other": "ページ {count} 件を取得"
+      },
+      "lich": {
+        "other": "lich を {count} 回呼び出し"
+      },
+      "others": {
+        "other": "ほかのツール {count} 件を使用"
+      },
+      "failed": {
+        "other": "{count} 件失敗"
+      }
+    },
+    "latest": "最新へ",
+    "newActivity": "新しい動き",
+    "edited": "編集",
+    "lich": {
+      "openedSession": "セッション作成",
+      "openingSession": "セッション作成中",
+      "sentTo": "送信",
+      "sendingTo": "送信中",
+      "replied": "返信",
+      "replying": "返信中",
+      "waited": "待機",
+      "waiting": "待機中",
+      "closed": "終了",
+      "closing": "終了中",
+      "renamed": "名前変更",
+      "renaming": "名前変更中",
+      "adjusted": "調整",
+      "adjusting": "調整中",
+      "filed": "フォルダへ移動",
+      "filing": "フォルダへ移動中",
+      "started": "起動",
+      "starting": "起動中",
+      "stopped": "停止",
+      "stopping": "停止中",
+      "restarted": "再起動",
+      "restarting": "再起動中",
+      "openedPage": "ページ表示",
+      "openingPage": "ページ表示中",
+      "wentTo": "移動",
+      "goingTo": "移動中",
+      "showed": "コード表示",
+      "showing": "コード表示中"
+    }
+  },
+  "done": {
+    "done": "完了",
+    "stopped": "停止",
+    "failed": "失敗",
+    "noChanges": "変更なし"
+  },
+  "composer": {
+    "placeholder": "このプロジェクトについて{provider}に質問",
+    "send": "送信",
+    "stop": "停止",
+    "shell": "シェルモード"
+  },
+  "option": {
+    "model": "モデル",
+    "effort": "エフォート",
+    "mode": "モード",
+    "busy": "変更するにはターンの終了を待ってください。",
+    "modelEffort": "モデルとエフォート"
+  },
+  "permit": {
+    "allowOnce": "許可",
+    "allowAlways": "常に許可",
+    "rejectOnce": "拒否"
+  },
+  "choice": {
+    "manual": "手動",
+    "plan": "プラン",
+    "auto": "自動",
+    "yolo": "YOLO",
+    "readOnly": "読み取り専用",
+    "workspace": "ワークスペース",
+    "acceptEdits": "編集を承認",
+    "preApproved": "事前承認のみ",
+    "default": "デフォルト",
+    "agent": "エージェント",
+    "ask": "質問",
+    "build": "Build",
+    "planner": "プランナー",
+    "guide": "ガイド"
+  },
+  "day": {
+    "today": "今日",
+    "yesterday": "昨日"
+  },
+  "model": {
+    "search": "{provider}のモデルを検索…",
+    "showMore": "さらに表示",
+    "default": "デフォルト"
+  },
+  "question": {
+    "marked": {
+      "other": "{count} 件選択"
+    },
+    "write": "その他…",
+    "declined": "未回答",
+    "label": "{header}:",
+    "own": "「{text}」",
+    "recommended": "おすすめ",
+    "continue": "次へ",
+    "asks": "{provider} からの質問",
+    "more": "すべて表示",
+    "less": "折りたたむ"
+  },
+  "proposal": {
+    "header": "プラン",
+    "ask": "このまま進めますか？",
+    "acceptEdits": "はい、編集を自動で承認",
+    "manual": "はい、編集を手動で承認",
+    "keep": "いいえ、計画を続ける",
+    "change": "いいえ、計画を続ける: 変えたい点を書く",
+    "approved": "承認済み"
+  },
+  "slash": {
+    "new": "このセッションで新しい会話を始める",
+    "resume": "このプロジェクトの会話を再開する",
+    "mcp": "MCP サーバーを管理する",
+    "skills": "スキルをオンまたはオフにする",
+    "plugin": "プラグインをインストールして管理する",
+    "permissions": "権限ルールを確認・変更する",
+    "hooks": "実行されるフックを見る",
+    "memory": "指示ファイルとメモリ設定を編集",
+    "agents": "サブエージェントを表示・追加"
+  },
+  "start": {
+    "lines": "{project}で何を錬成しましょうか？|{project}に何を召喚しましょうか？|{project}に何を注ぎ込みましょうか？|{project}の大鍋で何を煮込みましょうか？|{project}の何を占いましょうか？|今日は{project}に何を刻みましょうか？|{project}に何を織り込みましょうか？|{project}で何を蘇らせましょうか？"
+  },
+  "queue": {
+    "sendNow": "今すぐ送信",
+    "count": {"other": "{count}件待機中"},
+    "drop": "キューから外す",
+    "edit": "編集"
+  },
+  "search": {
+    "label": "送ったメッセージを検索",
+    "failed": "一致するメッセージはありません"
+  },
+  "plan": {
+    "count": "{done}/{total}",
+    "title": "タスク",
+    "done": "{done}/{total} 完了"
+  },
+  "tools": {
+    "loading": "読み込み中…",
+    "keys": {
+      "close": "閉じる",
+      "back": "戻る"
+    },
+    "mcpTitle": "MCP サーバー",
+    "toolCount": {
+      "other": "ツール {count} 個"
+    },
+    "group": {
+      "user": "ユーザー",
+      "project": "プロジェクト",
+      "local": "ローカル",
+      "claudeai": "claude.ai",
+      "misc": "その他",
+      "running": "実行中",
+      "ended": "終了"
+    },
+    "status": {
+      "connected": "接続済み",
+      "pending": "接続中",
+      "failed": "失敗",
+      "needsAuth": "サインインが必要",
+      "disabled": "このプロジェクトではオフ"
+    },
+    "mcpNone": "{provider} は MCP サーバーを lich に伝えません。TUI に切り替えて、{provider} 自身の /mcp を使ってください。",
+    "skillsNone": "{provider} はスキルをほかのコマンドと区別しません。/ のリストにあります。",
+    "back": "サーバー",
+    "act": {
+      "signIn": "サインイン",
+      "reconnect": "再接続",
+      "enable": "このプロジェクトでオンにする",
+      "disable": "このプロジェクトでオフにする",
+      "viewTools": "ツールを表示",
+      "hideTools": "ツールを隠す"
+    },
+    "fact": {
+      "status": "状態",
+      "auth": "サインイン",
+      "version": "バージョン",
+      "target": "URL またはコマンド",
+      "config": "設定ファイル",
+      "tools": "ツール"
+    },
+    "auth": {
+      "signedIn": "サインイン済み",
+      "notSignedIn": "未サインイン"
+    },
+    "skillsTitle": "スキル",
+    "skillCount": {
+      "other": "{count} 個のスキル"
+    },
+    "search": "スキルを検索",
+    "sortName": "並び替え: 名前",
+    "sortTokens": "並び替え: トークン",
+    "skill": {
+      "nameOnly": "名前のみ",
+      "userOnly": "自分のみ",
+      "tokens": {
+        "other": "約 {count} トークン"
+      }
+    },
+    "lock": {
+      "author": "作成者がロック",
+      "plugin": "プラグインがロック",
+      "policy": "ポリシーでロック",
+      "any": "ロック中"
+    },
+    "pluginSkills": "プラグインのスキルは /plugin で管理します。",
+    "running": {
+      "other": "{count} 件実行中"
+    },
+    "skillsOn": "{on} 件オン · 全 {count} 件",
+    "statusCount": {
+      "connected": {
+        "other": "{count} 件接続済み"
+      },
+      "pending": {
+        "other": "{count} 件接続中"
+      },
+      "failed": {
+        "other": "{count} 件失敗"
+      },
+      "needsAuth": {
+        "other": "{count} 件サインインが必要"
+      },
+      "disabled": {
+        "other": "{count} 件オフ"
+      }
+    }
+  },
+  "shells": {
+    "move": "バックグラウンドへ",
+    "count": {
+      "other": "シェル {count} 件"
+    },
+    "monitors": {
+      "other": "モニター {count} 件"
+    },
+    "monitor": "モニター",
+    "title": "バックグラウンドのシェル",
+    "back": "シェル",
+    "none": "バックグラウンドで動いているシェルはありません",
+    "noOutput": "まだ出力はありません",
+    "stop": "停止",
+    "state": {
+      "failed": "失敗",
+      "stopped": "停止済み"
+    },
+    "exit": "終了コード {code}"
+  },
+  "workflow": {
+    "count": "{name} {done}/{total}",
+    "progress": "{done}/{total}",
+    "agents": {
+      "other": "エージェント {count} 件"
+    },
+    "started": "{time} に開始",
+    "back": "エージェント",
+    "calls": {
+      "other": "ツール呼び出し {count} 回"
+    },
+    "tokens": "{n} トークン",
+    "fact": {
+      "phase": "フェーズ",
+      "model": "モデル",
+      "time": "時間",
+      "now": "実行中",
+      "last": "最後の呼び出し",
+      "task": "タスク",
+      "result": "結果"
+    }
+  },
+  "attach": {
+    "remove": "外す",
+    "pasteNeedsTool": "画像を貼り付けるには wl-paste (wl-clipboard) か xclip が必要です",
+    "add": "ファイルを添付",
+    "drop": "ドロップして添付"
+  },
+  "quote": {
+    "add": "引用",
+    "remove": "外す"
+  },
+  "copy": {
+    "menu": {
+      "copy": "コピー",
+      "upToHere": "ここまでの会話をコピー"
+    },
+    "you": "あなた",
+    "edited": "{path} を編集 (+{added} −{deleted})",
+    "attachments": {
+      "other": "添付ファイルの中身はコピーされず、名前だけが入っています。"
+    },
+    "incomplete": "(未完了)"
+  },
+  "plugins": {
+    "title": "プラグイン",
+    "installedCount": {
+      "other": "{count} 個インストール済み"
+    },
+    "tab": {
+      "discover": "探す",
+      "installed": "インストール済み",
+      "markets": "マーケットプレイス"
+    },
+    "search": "プラグインを検索",
+    "none": "{provider} はプラグインを lich に伝えません。TUI に切り替えて、{provider} 自身の /plugin を使ってください。",
+    "noneFound": "一致するプラグインはありません。",
+    "noneInstalled": "ここにはプラグインがインストールされていません。",
+    "scope": {
+      "user": "ユーザー",
+      "project": "プロジェクト",
+      "local": "ローカル"
+    },
+    "installs": {
+      "other": "{n} 件のインストール"
+    },
+    "pluginCount": {
+      "other": "{count} 個のプラグイン"
+    },
+    "back": "プラグイン",
+    "backMarkets": "マーケットプレイス",
+    "fact": {
+      "version": "バージョン",
+      "state": "状態",
+      "scope": "インストール先",
+      "brings": "含むもの",
+      "cost": "コスト",
+      "installs": "インストール数",
+      "source": "ソース",
+      "plugins": "プラグイン"
+    },
+    "versionNewer": "{version}（{latest} が公開済み）",
+    "state": {
+      "on": "オン",
+      "off": "オフ"
+    },
+    "part": {
+      "agents": {
+        "other": "エージェント {count} 個"
+      },
+      "hooks": {
+        "other": "フック {count} 個"
+      },
+      "mcp": {
+        "other": "MCP サーバー {count} 個"
+      }
+    },
+    "act": {
+      "update": "更新",
+      "enable": "オンにする",
+      "disable": "オフにする",
+      "uninstall": "アンインストール",
+      "installUser": "自分用にインストール",
+      "installProject": "プロジェクトにインストール",
+      "installLocal": "ここだけにインストール",
+      "marketUpdate": "更新",
+      "marketRemove": "削除",
+      "marketAdd": "マーケットプレイスを追加"
+    },
+    "sourceHint": "owner/repo、URL またはパス",
+    "restart": "更新しました。チャットを再起動すると新しいバージョンで動きます。",
+    "current": "すでに最新のバージョンです。",
+    "fixed": "このプラグインは lich が自分でインストールして更新します。",
+    "updateCount": {
+      "other": "更新 {count} 件"
+    },
+    "versionTo": "{version} → {latest}"
+  },
+  "permissions": {
+    "title": "権限",
+    "ruleCount": {
+      "other": "{count} 件のルール"
+    },
+    "tab": {
+      "allow": "許可",
+      "ask": "確認",
+      "deny": "拒否",
+      "folders": "フォルダー"
+    },
+    "add": "ルールを追加…",
+    "addTitle": {
+      "allow": "新しい許可ルール",
+      "ask": "新しい確認ルール",
+      "deny": "新しい拒否ルール"
+    },
+    "ruleHint": "ツール名。必要ならパターンも: Bash(npm run *)",
+    "saveIn": "保存先",
+    "dest": {
+      "local": "このチェックアウトだけ、共有しない",
+      "project": "プロジェクトの全員、リポジトリに入る",
+      "user": "自分、すべてのプロジェクト"
+    },
+    "source": {
+      "user": "ユーザー",
+      "project": "プロジェクト",
+      "local": "ローカル",
+      "managed": "組織の管理",
+      "flag": "起動フラグ",
+      "session": "このセッション",
+      "plugin": "プラグイン",
+      "misc": "その他"
+    },
+    "back": "権限",
+    "noRules": "このタブにルールはありません。",
+    "startedIn": "開始フォルダー",
+    "fact": {
+      "means": "意味",
+      "source": "設定元"
+    },
+    "remove": "削除",
+    "ignored": "組織が自分のルールしか認めていないため、このルールは効きません。",
+    "readOnly": "このルールは lich が変更できる設定ファイルから来ていません。",
+    "locked": "組織が自分のルールしか認めていません。",
+    "skipped": "エラーで読み飛ばしたファイル: {files}",
+    "none": "{provider} は権限を lich に伝えません。TUI に切り替えて、そちらの /permissions を使ってください。"
+  },
+  "hooks": {
+    "title": "フック",
+    "noHooks": "フックは設定されていません。",
+    "none": "{provider} はフックを lich に伝えません。TUI に切り替えて、そちらの /hooks を使ってください。",
+    "back": "フック",
+    "act": {
+      "trust": "信頼する"
+    },
+    "state": {
+      "on": "実行される",
+      "off": "オフ",
+      "untrusted": "信頼が必要",
+      "modified": "信頼したあとに変更された"
+    },
+    "fact": {
+      "event": "イベント",
+      "matcher": "対象ツール",
+      "condition": "条件",
+      "type": "種類",
+      "runs": "実行内容",
+      "timeout": "タイムアウト"
+    },
+    "seconds": {
+      "other": "{count} 秒"
+    },
+    "readOnly": "フックは設定ファイルで変えるか、エージェントに頼んで変えます。",
+    "managed": "組織が設定したフックで、常に実行されます。",
+    "blocked": {
+      "policy": "組織がすべてのフックをオフにしています。",
+      "managedOnly": "組織は自分のフックだけを実行します。それはここに出ません。",
+      "off": "フックがオフ (disableAllHooks) のため、どれも実行されません。",
+      "safeMode": "セーフモードのため、これらのフックは実行されません。",
+      "bareMode": "ベアモードのため、これらのフックは実行されません。"
+    },
+    "needTrust": {
+      "other": "{count} 件が信頼待ち"
+    }
+  },
+  "memory": {
+    "title": "メモリ",
+    "fileCount": {
+      "other": "{count} 件のファイル"
+    },
+    "none": "{provider} は読み込む指示ファイルを lich に伝えません。",
+    "user": "ユーザーの指示",
+    "project": "プロジェクトの指示",
+    "missing": "未作成",
+    "saved": "保存されたメモリ",
+    "auto": "自動メモリ",
+    "dream": "Auto-dream"
+  },
+  "agents": {
+    "title": "サブエージェント",
+    "count": {
+      "other": "{count} 件のサブエージェント"
+    },
+    "none": "{provider} はサブエージェントを lich に伝えません。",
+    "group": {
+      "plugin": "プラグイン",
+      "managed": "管理対象",
+      "builtIn": "組み込み"
+    },
+    "name": "名前",
+    "description": "使う場面",
+    "addProject": "このプロジェクトに追加",
+    "addUser": "すべてのプロジェクトに追加"
+  },
+  "notification": {
+    "from": "{label} から",
+    "finished": "{label} が完了しました",
+    "failed": "{label} が失敗しました",
+    "stopped": "{label} は閉じられました",
+    "stoppedBy": "{label} が閉じました",
+    "stoppedByYou": "あなたが閉じました",
+    "waiting": "{label} が待っています",
+    "expired": "{label} は時間内に回答しませんでした"
+  },
+  "compaction": {
+    "running": "会話を圧縮しています",
+    "done": "会話を圧縮しました",
+    "auto": "会話を自動で圧縮しました",
+    "failed": "圧縮できませんでした",
+    "tokens": "{before} → {after} トークン"
+  },
+  "codexHook": {
+    "title": "Codex が lich のフックを無視しているため、サブエージェントはネイティブで動いています",
+    "steps": "内容が変わったフックは、再び信頼するまで Codex に飛ばされます。このセッションの /hooks で lich-plugin の PreToolUse フックを信頼してください。",
+    "review": "/hooks を開く"
+  },
+  "limit": {
+    "usedHours": "{hours} 時間の上限の {percent} を使用しました。",
+    "usedWeekly": "週間の上限の {percent} を使用しました。",
+    "usedMonthly": "月間の上限の {percent} を使用しました。",
+    "usedNamed": "{name} の上限の {percent} を使用しました。",
+    "usedPlan": "プランの上限の {percent} を使用しました。",
+    "reachedHours": "{hours} 時間の上限に達しました。",
+    "reachedWeekly": "週間の上限に達しました。",
+    "reachedMonthly": "月間の上限に達しました。",
+    "reachedNamed": "{name} の上限に達しました。",
+    "reachedPlan": "プランの上限に達しました。",
+    "resetsAt": "{time} にリセットされます。",
+    "resetsIn": "{time} 後にリセットされます。",
+    "useReset": "リセットを使う",
+    "dismiss": "閉じる"
+  }
+}

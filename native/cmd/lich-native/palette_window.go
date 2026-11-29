@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"gioui.org/io/key"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -90,7 +89,7 @@ func (u *window) layoutPalette(gtx C, th *ui.Theme) {
 	}
 	v := p.last
 	dlg := th.Dialog(&p.dialog, p.open, "", "")
-	dlg.MaxWidth, dlg.Top, dlg.Scrim = paletteWidth, paletteTop, paletteScrim
+	dlg.MaxWidth, dlg.Top, dlg.Scrim, dlg.Radius = paletteWidth, paletteTop, paletteScrim, ui.RadiusLG
 	dlg.Raw = func(gtx C) D {
 		if p.focus || !gtx.Focused(&p.query) {
 			gtx.Execute(key.FocusCmd{Tag: &p.query})
@@ -112,6 +111,9 @@ func (u *window) paletteFrame(gtx C, p *commandPalette) paletteView {
 			p.tab = tab
 		}
 	}
+	if p.scopeClear.Clicked(gtx) {
+		p.scope = paletteProject{}
+	}
 	enter := p.keys(gtx)
 	w := u.model.paletteWorld()
 	query := p.query.Text()
@@ -124,7 +126,7 @@ func (u *window) paletteFrame(gtx C, p *commandPalette) paletteView {
 		p.typed, p.typedTab, p.cursor, p.reveal = query, p.tab, 0, true
 	}
 	if len(p.rows) < len(v.rows) {
-		p.rows = make([]widget.Clickable, len(v.rows))
+		p.rows = make([]ui.Clickable, len(v.rows))
 	}
 	for i := range v.rows {
 		click := &p.rows[i]
@@ -231,6 +233,7 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 	if _, ok := u.model.restoreSession(c.ProjectID, *restored, math.MaxInt); !ok {
 		return
 	}
+	u.model.readChat(u.ctx, restored.ID)
 	u.openSession(c.ProjectID, restored.ID)
 }
 

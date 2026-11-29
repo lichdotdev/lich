@@ -1,20 +1,8 @@
 {
-  "agentPluginGate": {
-    "updateAvailable": "lich 플러그인 {version} 버전을 사용할 수 있습니다",
-    "update": "업데이트",
-    "later": "나중에",
-    "installVersion": "v{version} 설치",
-    "updated": "플러그인을 업데이트했습니다. 적용하려면 세션을 다시 시작하세요.",
-    "installed": "플러그인을 설치했습니다. 적용하려면 세션을 다시 시작하세요.",
-    "codexTrust": "Codex: 플러그인의 hook을 신뢰하려면 Codex 세션에서 /hooks를 실행하세요.",
-    "installFailed": "설치 실패: {error}",
-    "title": "에이전트 연동 켜기",
-    "description": "lich 플러그인은 세션의 상태와 제목을 앱에 알리고, git 상태를 새로 고치며, 복원된 세션이 대화를 이어 갈 수 있게 합니다. 사용하는 CLI에 설치하세요.",
-    "needsHooks": "신뢰하려면 /hooks 필요",
-    "dontAskAgain": "다시 묻지 않기",
-    "notNow": "나중에",
-    "installing": "설치 중…",
-    "install": "설치"
+  "pluginProblem": {
+    "release": "lich가 플러그인을 내려받지 못해 새 세션이 훅 없이 시작됩니다.",
+    "providers": "lich가 {names}에 플러그인을 준비하지 못해 해당 세션이 훅 없이 시작됩니다.",
+    "retry": "다시 시도"
   },
   "appUpdateGate": {
     "available": "lich {version} 버전을 사용할 수 있습니다",
@@ -49,22 +37,22 @@
   },
   "footerBar": {
     "attachFile": "파일 첨부",
-    "browseCode": "코드 둘러보기",
-    "reviewChanges": "변경 사항 리뷰",
-    "viewPullRequest": "풀 리퀘스트 보기",
-    "pullRequest": "PR #{number}",
-    "showArtifacts": "아티팩트 보기"
+    "reviewChanges": "변경 사항 리뷰"
   },
   "footerSession": {
-    "contextWindow": "컨텍스트 창",
-    "contextTokens": "{tokens} / {window} 토큰",
     "cacheHit": "캐시: 적중률 {percent}%",
     "costUnavailable": "비용 정보 없음",
     "sessionCost": "세션 비용",
     "costOfBudget": "예산 {budget} 중 {cost}",
     "costNote": "이 세션의 대화 전체에 대한 API 비용입니다. 구독 요금과는 다를 수 있습니다.",
     "handsOnTime": "직접 작업 시간",
-    "handsOnFailed": "직접 작업 시간을 읽을 수 없습니다."
+    "handsOnFailed": "직접 작업 시간을 읽을 수 없습니다.",
+    "context": "컨텍스트",
+    "tokens": "토큰",
+    "modelWindow": "모델 윈도우",
+    "cache": "캐시",
+    "cacheHitShort": "적중 {percent}%",
+    "cacheReads": "캐시 읽기"
   },
   "gitMissingGate": {
     "title": "git이 설치되어 있지 않습니다",
@@ -97,16 +85,39 @@
   },
   "planQuota": {
     "planUsage": "플랜 사용량",
-    "locked": "잠김"
-  },
-  "providerSetupDialog": {
-    "chooseTitle": "에이전트 선택",
-    "noneTitle": "코딩 에이전트를 찾지 못했습니다",
-    "chooseDescription": "lich가 이 머신에서 다음 에이전트를 찾았습니다. 사용하는 것을 켜세요. 나머지는 새 세션 메뉴에 나타나지 않습니다.",
-    "noneDescription": "lich는 이 머신에 설치된 에이전트를 실행하는데, 찾은 에이전트가 없습니다. 에이전트를 설치한 뒤 다시 확인하세요.",
-    "changeLater": "설정 › 프로바이더에서 언제든 바꿀 수 있습니다.",
-    "pointToBinary": "이미 설치되어 있나요? 설정 › 프로바이더에서 lich에 바이너리 위치를 알려 주세요.",
-    "continue": "계속"
+    "locked": "잠김",
+    "runsOut": "{time} 후 소진",
+    "resetsIn": "{time} 후 초기화",
+    "extraUsage": "추가 사용량",
+    "extraOf": "{used} / {limit}",
+    "extraNoLimit": "{used} · 한도 없음",
+    "resets": "초기화",
+    "resetsLeft": {
+      "one": "{count}회 남음",
+      "other": "{count}회 남음"
+    },
+    "resetFull": "전체",
+    "resetUntil": "{month} {day}일까지",
+    "shortMonths": "1월,2월,3월,4월,5월,6월,7월,8월,9월,10월,11월,12월",
+    "resetUse": "사용",
+    "resetConfirm": "{name} 초기화를 1회 사용할까요?",
+    "resetClearsFull": "세션과 주간 한도를 초기화합니다.",
+    "resetClearsModel": "세션 한도와 {model}의 주간 한도를 초기화합니다.",
+    "resetClearsSession": "세션 한도를 초기화합니다.",
+    "resetDone": "한도를 초기화했습니다",
+    "resetNothing": "초기화할 것이 없습니다",
+    "resetNothingDetail": "한도에 도달하지 않았습니다.",
+    "resetIneligible": "Claude가 지금은 이 초기화를 제공하지 않습니다",
+    "resetCooldownAt": "초기화가 대기 중입니다. {time} 후에 다시 시도하세요.",
+    "resetCooldownLater": "초기화가 대기 중입니다. 잠시 후에 다시 시도하세요.",
+    "resetFailed": "초기화를 사용하지 못했습니다: {error}",
+    "resetCredits": "초기화 크레딧",
+    "resetCreditsAvailable": {
+      "one": "{count}개 사용 가능",
+      "other": "{count}개 사용 가능"
+    },
+    "noUsage": "{provider}에서는 프로필별 사용량을 측정하지 않습니다.",
+    "unreadable": "플랜 사용량을 읽을 수 없습니다."
   },
   "resumeSessionDialog": {
     "title": "이전 세션을 재개할까요?",
@@ -119,8 +130,7 @@
   },
   "shortcutsOverlay": {
     "title": "키보드 단축키",
-    "rebind": "설정 › 단축키에서 다시 지정",
-    "close": "닫기"
+    "rebind": "설정 › 단축키에서 다시 지정"
   },
   "tray": {
     "show": "lich 보기",
@@ -178,6 +188,7 @@
     "needsInput": "{label}에서 입력을 기다립니다",
     "finished": "{label}에서 작업을 마쳤습니다",
     "watchStopped": "풀 리퀘스트 #{number} 감시를 중단했습니다",
+    "watchStoppedGitLab": "병합 요청 !{number} 감시를 중단했습니다",
     "watchStoppedDetail": "{label}에서 이 풀 리퀘스트에 프롬프트를 {runs}회 실행했습니다.",
     "scheduleLost": "예약된 프롬프트가 사라졌습니다",
     "scheduleLostDetail": "{label} 세션을 삭제하면서 {when}에 예약된 프롬프트도 삭제되었습니다."
@@ -212,5 +223,22 @@
     "available": "{name} {version} 버전을 사용할 수 있습니다",
     "availableMany": "확장 프로그램 업데이트 {n}개",
     "review": "살펴보기"
+  },
+  "welcome": {
+    "title": "{name}에 오신 것을\n환영합니다",
+    "tagline": "에이전트를 설치하고 새 세션이 시작할 에이전트를 고르세요.",
+    "continue": "계속",
+    "notInstalled": "설치 안 됨",
+    "installing": "설치 중…",
+    "signedOut": "로그인 안 됨",
+    "signingIn": "로그인 중…",
+    "ready": "준비됨",
+    "install": "설치",
+    "installPage": "설치 안내",
+    "retry": "다시 시도",
+    "signIn": "로그인",
+    "signInNeedsProject": "먼저 프로젝트를 여세요. 로그인은 그 터미널에서 진행됩니다.",
+    "default": "기본값",
+    "chooseHint": "준비된 에이전트를 클릭하면 새 세션의 기본값이 됩니다."
   }
 }

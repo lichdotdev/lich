@@ -40,7 +40,19 @@
     "editor": "Editor",
     "fileManager": "Administrador de archivos",
     "pullRequest": "Pull request",
+    "mergeRequest": "Merge request",
+    "linkPullRequest": "Vincular pull request…",
+    "linkMergeRequest": "Vincular merge request…",
+    "unlinkPullRequest": "Desvincular pull request",
+    "unlinkMergeRequest": "Desvincular merge request",
+    "linkPlaceholder": "#1214 o https://github.com/…/pull/1214",
+    "linkPlaceholderGitLab": "!1214 o https://gitlab.com/…/-/merge_requests/1214",
+    "link": "Vincular",
+    "linkFailed": "No se pudo vincular: {error}",
+    "prUnreadable": "No se pudo leer: {error}",
+    "prAlsoLinked": "También en esta sesión: {numbers}",
     "closeSession": "Cerrar sesión",
+    "closeChildSessions": "Cerrar las sesiones hijas",
     "fork": "Bifurcar",
     "forkHere": "Aquí",
     "forkWorktree": "Worktree…",
@@ -59,8 +71,7 @@
     "collapse": "Contraer la barra lateral"
   },
   "sidebarRail": {
-    "expand": "Expandir la barra lateral",
-    "newSession": "Nueva sesión"
+    "expand": "Expandir la barra lateral"
   },
   "sessionPhaseChips": {
     "all": "Todas",
@@ -131,7 +142,8 @@
   "sessionTooltip": {
     "notMounted": "No montado (enlaces simbólicos): {paths}",
     "morePaths": "+{count} más",
-    "modelChanged": "Abierta con {requested}, se ejecuta con {running}"
+    "modelChanged": "Abierta con {requested}, se ejecuta con {running}",
+    "brought": "Llevó: {items}"
   },
   "worktreeDialogView": {
     "title": "Nueva sesión en worktree",
@@ -223,6 +235,18 @@
       "failedCode": "Falló · salida {code}",
       "never": "Aún sin iniciar",
       "stoppedAt": "Detenido · {time}"
+    },
+    "runningCount": {
+      "one": "{count} en marcha",
+      "other": "{count} en marcha"
+    },
+    "failedCount": {
+      "one": "{count} falló",
+      "other": "{count} fallaron"
+    },
+    "stoppedCount": {
+      "one": "{count} detenido",
+      "other": "{count} detenidos"
     }
   },
   "checkoutRow": {
@@ -254,7 +278,9 @@
     "landsOn": "{date} a las {clock}, en {left}",
     "runsOnce": "Se ejecuta una vez.",
     "staysOn": "Sigue activo hasta que se cierre el pull request. Se detiene tras {limit} ejecuciones.",
+    "staysOnGitLab": "Sigue activo hasta que se cierre el merge request. Se detiene tras {limit} ejecuciones.",
     "noPR": "Esta rama aún no tiene pull request. La vigilancia empieza cuando se abra uno.",
+    "noPRGitLab": "Esta rama aún no tiene merge request. La vigilancia empieza cuando se abra uno.",
     "setByAgent": "Configurado por el agente de esta sesión.",
     "setByLich": "Configurado por lich tras el límite de uso.",
     "runsUsed": "{runs} de {limit} ejecuciones usadas.",
@@ -269,5 +295,9 @@
     "review": "Escribe su prompt cuando llega una revisión",
     "at": "Prompt a las {when}",
     "resume": "Continúa tras el límite de uso a las {when}"
+  },
+  "editorRow": {
+    "close": "Cerrar el editor",
+    "unsaved": "Cambios sin guardar"
   }
 }

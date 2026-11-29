@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"math"
@@ -31,6 +32,21 @@ var windowButtonsChoices = []struct{ value, labelKey, consequenceKey string }{
 	{windowButtonsHide, "settings.windowButtonsSetting.choice.hide.label", "settings.windowButtonsSetting.choice.hide.consequence"},
 }
 
+// chatWidthChoices are the chat width setting's three answers with the keys
+// of their labels.
+var chatWidthChoices = []struct{ value, labelKey string }{
+	{chatWidthComfortable, "settings.chatWidthSetting.comfortable"},
+	{chatWidthWide, "settings.chatWidthSetting.wide"},
+	{chatWidthFull, "settings.chatWidthSetting.full"},
+}
+
+// backdropChoices are the backdrop setting's answers with the keys of their
+// labels.
+var backdropChoices = []struct{ value, labelKey string }{
+	{backdropNone, "settings.backdropSetting.none"},
+	{backdropGrain, "settings.backdropSetting.grain"},
+}
+
 var (
 	icZoomOut = icons.Lucide("zoom-out")
 	icZoomIn  = icons.Lucide("zoom-in")
@@ -53,9 +69,14 @@ type appearanceControls struct {
 	replicate  fontReplication
 	budget     widget.Editor
 	typed      bool // the ceiling field holds the user's text, not the stored value
-	closeTo    widget.Enum
+	closeTo    ui.Enum
 	copy       ui.SwitchState
-	buttons    widget.Enum
+	buttons    ui.Enum
+	chatWidth  ui.Enum
+	backdrop   ui.Enum
+	verbs      widget.Editor
+	verbsTyped bool // the working words field holds the user's text
+	verbsReset ui.Clickable
 }
 
 // commit applies p at once and stores the setting that changed.
@@ -113,6 +134,14 @@ func (s *settingsScreen) appearanceRow(gtx C, th *ui.Theme, e settingEntry, r se
 	case costBudgetKey:
 		r.description = i18n.T("settings.footerSettings.ceilingDescription")
 		control = s.ceilingControl
+	case chatWidthKey:
+		r.description = i18n.T("settings.chatWidthSetting.description")
+		control = s.chatWidthControl
+	case backdropKey:
+		control = s.backdropControl
+	case chatVerbsKey:
+		r.description = i18n.T("settings.chatVerbsSetting.description")
+		return r.layoutBlock(gtx, th, first, s.chatVerbsControl), true
 	case copyOnSelectKey:
 		r.description = i18n.T("settings.appearanceSettings.copyOnSelectDescription")
 		control = s.copyOnSelectControl
@@ -210,13 +239,10 @@ func budgetText(budget float64) string {
 	return strconv.FormatFloat(budget, 'f', -1, 64)
 }
 
-// closeBlock is CloseSetting, a SettingBlock: the title and description,
-// the three answers under them, and what the chosen one does.
+// closeBlock is CloseSetting: the title and description, what the chosen
+// answer does under them, and the three answers at the row's right.
 func (s *settingsScreen) closeBlock(gtx C, th *ui.Theme, r settingRow, first bool) D {
 	r.description = i18n.T("settings.closeSetting.description")
-	if r.kind == rowGlobalOnly {
-		return r.layout(gtx, th, first, nil)
-	}
 	g := &s.look.closeTo
 	if g.Update(gtx) {
 		p := s.look.prefs
@@ -232,24 +258,15 @@ func (s *settingsScreen) closeBlock(gtx C, th *ui.Theme, r settingRow, first boo
 			consequence = i18n.T(c.consequenceKey)
 		}
 	}
-	under := func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(th.ToggleGroup(g, items...).Layout),
-			ui.VGap(2),
-			layout.Rigid(th.Text(ui.TextXS, consequence).Muted().Layout),
-		)
-	}
-	return r.layoutBlock(gtx, th, first, under)
+	r.detail = consequence
+	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D { return th.ToggleGroup(g, items...).Layout(gtx) })
 }
 
-// windowButtonsBlock is the window buttons setting, a SettingBlock: the title
-// and description, the three answers under them, and what the chosen one
-// does.
+// windowButtonsBlock is the window buttons setting: the title and
+// description, what the chosen answer does under them, and the three answers
+// at the row's right.
 func (s *settingsScreen) windowButtonsBlock(gtx C, th *ui.Theme, r settingRow, first bool) D {
 	r.description = i18n.T("settings.windowButtonsSetting.description")
-	if r.kind == rowGlobalOnly {
-		return r.layout(gtx, th, first, nil)
-	}
 	g := &s.look.buttons
 	if g.Update(gtx) {
 		p := s.look.prefs
@@ -265,14 +282,23 @@ func (s *settingsScreen) windowButtonsBlock(gtx C, th *ui.Theme, r settingRow, f
 			consequence = i18n.T(c.consequenceKey)
 		}
 	}
-	under := func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(th.ToggleGroup(g, items...).Layout),
-			ui.VGap(2),
-			layout.Rigid(th.Text(ui.TextXS, consequence).Muted().Layout),
-		)
+	r.detail = consequence
+	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D { return th.ToggleGroup(g, items...).Layout(gtx) })
+}
+
+func (s *settingsScreen) chatWidthControl(gtx C, th *ui.Theme) D {
+	g := &s.look.chatWidth
+	if g.Update(gtx) {
+		p := s.look.prefs
+		p.chatWidth = chatWidthOf(g.Value)
+		s.commitAppearance(p, chatWidthKey, p.chatWidth)
 	}
-	return r.layoutBlock(gtx, th, first, under)
+	g.Value = s.look.prefs.chatWidth
+	items := make([]ui.ToggleItem, len(chatWidthChoices))
+	for i, c := range chatWidthChoices {
+		items[i] = ui.ToggleItem{Value: c.value, Text: i18n.T(c.labelKey)}
+	}
+	return th.ToggleGroup(g, items...).Layout(gtx)
 }
 
 // rowApplies drops a row that has nothing to set: the spend ceiling while
@@ -287,4 +313,68 @@ func (s *settingsScreen) rowApplies(e settingEntry) bool {
 		return s.sandbox.canConfine()
 	}
 	return true
+}
+
+// chatVerbsControl is the working words field, one per line, filled with the
+// language's own until the user writes theirs. A list equal to the language's
+// is stored as none, so it keeps following the interface language.
+func (s *settingsScreen) chatVerbsControl(gtx C, th *ui.Theme) D {
+	ed := &s.look.verbs
+	defaults := strings.Join(chatDefaultVerbs(), "\n")
+	if s.look.verbsReset.Clicked(gtx) {
+		s.commitChatVerbs("")
+		s.look.verbsTyped = false
+	}
+	if !s.look.verbsTyped {
+		ed.SetText(cmp.Or(s.look.prefs.chatVerbs, defaults))
+		s.look.verbsTyped = true
+	}
+	for {
+		ev, ok := ed.Update(gtx)
+		if !ok {
+			break
+		}
+		if _, changed := ev.(widget.ChangeEvent); changed {
+			verbs := strings.Join(chatVerbsOf(ed.Text()), "\n")
+			if verbs == defaults {
+				verbs = ""
+			}
+			s.commitChatVerbs(verbs)
+		}
+	}
+	field := func(gtx C) D { return th.InputGroupTextarea(ed, "").Layout(gtx) }
+	if s.look.prefs.chatVerbs == "" {
+		return field(gtx)
+	}
+	reset := th.Button(&s.look.verbsReset, i18n.T("settings.chatVerbsSetting.reset"))
+	reset.Variant, reset.Size = ui.VariantOutline, ui.SizeSM
+	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Start}.Layout(gtx,
+		layout.Rigid(field),
+		ui.VGap(2),
+		layout.Rigid(reset.Layout),
+	)
+}
+
+func (s *settingsScreen) commitChatVerbs(verbs string) {
+	if verbs == s.look.prefs.chatVerbs {
+		return
+	}
+	p := s.look.prefs
+	p.chatVerbs = verbs
+	s.commitAppearance(p, chatVerbsKey, verbs)
+}
+
+func (s *settingsScreen) backdropControl(gtx C, th *ui.Theme) D {
+	g := &s.look.backdrop
+	if g.Update(gtx) {
+		p := s.look.prefs
+		p.backdrop = backdropOf(g.Value)
+		s.commitAppearance(p, backdropKey, p.backdrop)
+	}
+	g.Value = s.look.prefs.backdrop
+	items := make([]ui.ToggleItem, len(backdropChoices))
+	for i, c := range backdropChoices {
+		items[i] = ui.ToggleItem{Value: c.value, Text: i18n.T(c.labelKey)}
+	}
+	return th.ToggleGroup(g, items...).Layout(gtx)
 }

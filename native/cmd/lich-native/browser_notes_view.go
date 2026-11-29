@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"gioui.org/f32"
@@ -43,9 +44,11 @@ var (
 
 var (
 	notePopoverWidth = unit.Dp(280)
-	noteRowHeight    = ui.Space(6.5)
-	noteTrayHead     = ui.Space(9)
-	noteTrayPad      = ui.Space(2)
+	// noteFieldMin is the mockup's min-height: 80px, so the field reads as one.
+	noteFieldMin  = ui.Space(20)
+	noteRowHeight = ui.Space(6.5)
+	noteTrayHead  = ui.Space(9)
+	noteTrayPad   = ui.Space(2)
 	// noteRowsShown is how many notes the tray shows before it scrolls.
 	noteRowsShown = 3
 	// noteClosingMax is the closing note's ceiling; a longer one scrolls.
@@ -83,7 +86,10 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 	n := &p.notes
 	u.takeFound(gtx, p, session)
 	n.keepSketchOn(pageURLOf(pageURL))
-	if !n.picking && !n.pending() {
+	// The eraser's trail fades out after it took the last stroke: a page the
+	// window draws itself shows it until paintEraser empties it.
+	if !n.picking && !n.pending() && len(n.rubTrail) == 0 {
+		n.trailOnPage = n.trailOnPage[:0]
 		return
 	}
 	defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
@@ -102,6 +108,11 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 		}
 		ring := noteRing(gtx, cssRect(note.box, scale))
 		if i == lit {
+			n.ringOnPage(gtx, ring, scale, 0x1a, !n.open)
+		} else {
+			n.ringOnPage(gtx, ring, scale, 0x0d, false)
+		}
+		if i == lit {
 			ui.FillRRect(gtx, ring, noteRingRadius, withAlpha(notePick, 0x1a))
 			if n.open {
 				ui.DashedRing(gtx, ring, noteRingRadius, noteRingWidth, notePick, noteHalo)
@@ -115,6 +126,7 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 	}
 	if n.open && n.editing < 0 {
 		ring := noteRing(gtx, cssRect(n.draftBox(), scale))
+		n.ringOnPage(gtx, ring, scale, 0x1a, false)
 		ui.FillRRect(gtx, ring, noteRingRadius, withAlpha(notePick, 0x1a))
 		// Still while the note is written: the pick is made, and redrawing the
 		// window each frame for it cost a third of a core (measured 2026-10-27).
@@ -122,6 +134,7 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 	}
 	if n.picking && !n.open && n.hover.Label != "" {
 		ring := noteRing(gtx, cssRect(n.hoverBox(gtx.Now), scale))
+		n.ringOnPage(gtx, ring, scale, 0x1a, true)
 		if n.gliding(gtx.Now) {
 			// Every frame for the glide's moment: the march's 20 a second
 			// would step it.
@@ -129,7 +142,7 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 		}
 		ui.FillRRect(gtx, ring, noteRingRadius, withAlpha(notePick, 0x1a))
 		ui.MarchingRing(gtx, ring, noteRingRadius, noteRingWidth, notePick, noteHalo)
-		u.hoverTag(gtx, ring, n.hover)
+		u.hoverTag(gtx, n, ring, n.hover)
 	}
 	for i, note := range n.list {
 		if r := cssRect(note.box, scale); noteVisible(note, pageURL) && r.Overlaps(image.Rectangle{Max: gtx.Constraints.Max}) {
@@ -144,7 +157,7 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 // hoverTag names the element under the pointer above it, or below when it
 // sits at the page's top: its label, component and size, in the inverted
 // colors of a tooltip.
-func (u *window) hoverTag(gtx C, r image.Rectangle, el api.BrowserElement) {
+func (u *window) hoverTag(gtx C, n *browserNotes, r image.Rectangle, el api.BrowserElement) {
 	th := u.theme
 	macro := op.Record(gtx.Ops)
 	tag := gtx
@@ -166,6 +179,7 @@ func (u *window) hoverTag(gtx C, r image.Rectangle, el api.BrowserElement) {
 	}
 	at.X = min(max(at.X, 0), gtx.Constraints.Max.X-d.Size.X)
 	at.Y = min(max(at.Y, 0), gtx.Constraints.Max.Y-d.Size.Y)
+	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.RadiusMD), gtx.Dp(ui.RadiusMD))
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	paint.FillShape(gtx.Ops, noteTagBg, clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusMD)).Op(gtx.Ops))
 	call.Add(gtx.Ops)
@@ -189,6 +203,7 @@ func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle, lit b
 	at := image.Pt(r.Min.X+gtx.Dp(noteRingRadius), r.Min.Y-d.Size.Y)
 	at.X = min(max(at.X, 0), page.X-d.Size.X)
 	at.Y = min(max(at.Y, 0), page.Y-d.Size.Y)
+	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.Space(1)), 0)
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 }
@@ -242,7 +257,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	if n.add.Clicked(gtx) {
 		n.commit()
 	}
-	if n.cancel.Clicked(gtx) {
+	if n.cancel.Clicked(gtx) || n.dismiss.Clicked(gtx) {
 		n.open = false
 	}
 	if n.del.Clicked(gtx) && n.editing >= 0 {
@@ -266,10 +281,13 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	room.Y -= n.docked
 	el := cssRect(n.draftBox(), scale)
 	at := notePopoverAt(el, d.Size, room, gtx.Dp(ui.Space(3)))
+	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.RadiusMD), gtx.Dp(ui.RadiusMD))
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	defer noteEnter(gtx, n.openedAt, el.Sub(at), d.Size)()
-	shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusMD))
-	paint.FillShape(gtx.Ops, th.Sidebar, shape.Op(gtx.Ops))
+	radius := gtx.Dp(ui.RadiusLG)
+	ui.ElevationMid.Paint(gtx, th, d.Size, radius)
+	shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, radius)
+	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
 	// The popover takes the pointer from the page under it.
 	event.Op(gtx.Ops, &n.draft)
@@ -280,17 +298,17 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
 // noteEnterDuration and noteZoomFrom are a lich menu's animate-in, slowed a
 // little: the popover appears away from the pointer, beside the element.
 const (
 	noteEnterDuration = 160 * time.Millisecond
-	noteZoomFrom      = 0.95
+	noteZoomFrom      = panelZoomFrom
 )
 
-var noteEase = ui.CubicBezier(0.25, 0.1, 0.25, 1)
+var noteEase = panelEaseOut
 
 // noteEnter fades and zooms a popover or the tray in from its edge nearest
 // el (local to it), sliding from that side, for noteEnterDuration after
@@ -334,55 +352,74 @@ func notePopoverAt(r image.Rectangle, size, page image.Point, gap int) image.Poi
 }
 
 // notePopoverBody is the review's comment box (commentComposer) for a note:
-// a muted line naming the element, the field, then Add and Cancel; a note
-// being edited adds Delete.
+// its number, a title over a muted line naming the element and a ×, the
+// field, then Cancel and Add; a note being edited adds Delete at the left.
 func (u *window) notePopoverBody(gtx C, n *browserNotes) D {
-	on := u.theme.On(u.theme.Sidebar)
-	num := len(n.list) + 1
-	if n.editing >= 0 {
-		num = n.editing + 1
-	}
-	heading := n.draft.Label
-	if n.draft.Component != "" {
-		heading += " · " + n.draft.Component
-	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+	on := u.theme.On(u.theme.Popover)
+	return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return u.noteTab(gtx, num, false, false) }),
-					ui.Gap(2),
-					layout.Flexed(1, on.Text(ui.TextXS, heading).Mono().Muted().Layout),
-				)
-			}),
-			ui.VGap(3),
+			layout.Rigid(func(gtx C) D { return u.notePopoverHead(gtx, on, n) }),
+			ui.VGap(2.5),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(ui.Space(64)))
-				return on.Textarea(&n.editor, i18n.T("layouts.browser.notePlaceholder")).Layout(gtx)
+				ta := on.Textarea(&n.editor, i18n.T("layouts.browser.notePlaceholder"))
+				ta.MinHeight = noteFieldMin
+				return ta.Layout(gtx)
 			}),
-			ui.VGap(2),
+			ui.VGap(2.5),
 			layout.Rigid(func(gtx C) D { return u.notePopoverButtons(gtx, on, n) }),
 		)
 	})
 }
 
-func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
-	label := i18n.T("layouts.browser.addNote")
+func (u *window) notePopoverHead(gtx C, th *ui.Theme, n *browserNotes) D {
+	num := len(n.list) + 1
+	title := i18n.T("layouts.browser.noteTitle")
 	if n.editing >= 0 {
-		label = i18n.T("layouts.browser.saveNote")
+		num = n.editing + 1
+		title = i18n.T("layouts.browser.noteTitleNumbered", i18n.Args{"number": num})
 	}
-	add := th.Button(&n.add, label)
-	add.Size = ui.SizeSM
+	element := n.draft.Label
+	if n.draft.Component != "" {
+		element += " · " + n.draft.Component
+	}
+	dismiss := th.Button(&n.dismiss, "")
+	dismiss.Icon, dismiss.Variant, dismiss.Size = icNoteRemove, ui.VariantGhost, ui.SizeIconXS
+	return layout.Flex{}.Layout(gtx,
+		// Centered on the title's line: TextSM's 20 over the tab's 16.
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return u.noteTab(gtx, num, false, false) })
+		}),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextSM, title).Weight(font.SemiBold).Layout),
+				layout.Rigid(th.Text(ui.TextXS, element).Mono().Muted().Layout),
+			)
+		}),
+		ui.Gap(2),
+		layout.Rigid(dismiss.Layout),
+	)
+}
+
+func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
+	add := th.Button(&n.add, i18n.T("layouts.browser.addNote"))
+	add.Icon = icPlus
+	if n.editing >= 0 {
+		add = th.Button(&n.add, i18n.T("layouts.browser.saveNote"))
+	}
+	add.Size, add.Disabled, add.Keys = ui.SizeSM, !n.written(), "↵"
 	cancel := th.Button(&n.cancel, i18n.T("common.action.cancel"))
-	cancel.Size, cancel.Variant = ui.SizeSM, ui.VariantGhost
-	buttons := []layout.FlexChild{layout.Rigid(add.Layout), ui.Gap(2), layout.Rigid(cancel.Layout)}
+	cancel.Size, cancel.Variant, cancel.Keys = ui.SizeSM, ui.VariantGhost, "Esc"
+	var buttons []layout.FlexChild
 	if n.editing >= 0 {
 		del := th.Button(&n.del, i18n.T("layouts.browser.deleteNote"))
-		del.Size, del.Variant = ui.SizeSM, ui.VariantGhost
-		buttons = append(buttons,
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-			layout.Rigid(del.Layout))
+		del.Size, del.Variant = ui.SizeSM, ui.VariantDestructive
+		buttons = append(buttons, layout.Rigid(del.Layout))
 	}
+	buttons = append(buttons,
+		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+		layout.Rigid(cancel.Layout), ui.Gap(1.5), layout.Rigid(add.Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...)
 }
 
@@ -438,12 +475,15 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	n.docked = height + edge
 	page := gtx.Constraints.Max
 	size := image.Pt(max(page.X-2*edge, 0), height)
-	defer op.Offset(image.Pt(edge, page.Y-height-edge)).Push(gtx.Ops).Pop()
+	at := image.Pt(edge, page.Y-height-edge)
+	n.cut(image.Rectangle{Min: at, Max: at.Add(size)}, gtx.Dp(paneRadius), gtx.Dp(paneRadius))
+	defer op.Offset(at).Push(gtx.Ops).Pop()
 	u.spot(gtx, tourBrowserNotes, func(C) D { return D{Size: size} })
 	defer noteEnter(gtx, n.trayShown, image.Rect(size.X/2, size.Y, size.X/2, size.Y+1), size)()
 	gtx.Constraints = layout.Exact(size)
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(paneRadius))
-	paint.FillShape(gtx.Ops, th.Background, shape.Op(gtx.Ops))
+	ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(paneRadius))
+	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
 	// The tray takes the pointer from the page under it.
 	event.Op(gtx.Ops, &n.rows)
@@ -478,17 +518,17 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 		)
 	})
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
 func (u *window) notesTrayHead(gtx C, n *browserNotes, session string) D {
-	th := u.theme
+	th := u.theme.On(u.theme.Popover)
 	gtx.Constraints.Min.Y = gtx.Dp(noteTrayHead)
 	gtx.Constraints.Max.Y = gtx.Constraints.Min.Y
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.noteTools(gtx, n) }),
 		ui.Gap(2.5),
-		layout.Rigid(th.Text(ui.TextXS, waitingLabel(n)).Weight(font.SemiBold).Layout),
+		layout.Rigid(th.Text(ui.TextXS, strings.ToUpper(waitingLabel(n))).Weight(font.SemiBold).Muted().Layout),
 		ui.Gap(1.5),
 		layout.Flexed(1, func(gtx C) D {
 			if n.failure != "" {
@@ -499,13 +539,13 @@ func (u *window) notesTrayHead(gtx C, n *browserNotes, session string) D {
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			clear := th.Button(&n.clear, i18n.T("layouts.browser.clearNotes"))
-			clear.Variant, clear.Size = ui.VariantGhost, ui.SizeSM
+			clear.Variant, clear.Size = ui.VariantDestructive, ui.SizeSM
 			return clear.Layout(gtx)
 		}),
 		ui.Gap(1.5),
 		layout.Rigid(func(gtx C) D {
 			send := th.Button(&n.send, i18n.T("layouts.browser.sendNotes"))
-			send.Icon, send.Size = icBatchSend, ui.SizeSM
+			send.Icon, send.Size, send.Keys = icBatchSend, ui.SizeSM, "↵"
 			return send.Layout(gtx)
 		}),
 	)

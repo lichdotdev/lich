@@ -1,7 +1,13 @@
 {
   "notificationsButton": {
     "title": "通知",
-    "caughtUp": "すべて確認済みです"
+    "caughtUp": "すべて確認済みです",
+    "waiting": {
+      "other": "{count} 件待ち"
+    },
+    "done": {
+      "other": "{count} 件完了"
+    }
   },
   "openProjectMenu": {
     "open": "プロジェクトを開く",
@@ -11,6 +17,7 @@
   },
   "projectTabs": {
     "pullRequests": "プルリクエスト",
+    "mergeRequests": "マージリクエスト",
     "settings": "設定",
     "closeTitle": "まだ実行中のセッションがあります",
     "closeBody": {
@@ -33,6 +40,7 @@
   "mainMenu": {
     "open": "メニュー",
     "guides": "ガイド",
-    "basics": "基本"
+    "basics": "基本",
+    "welcome": "ようこそ"
   }
 }

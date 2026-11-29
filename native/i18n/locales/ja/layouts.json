@@ -9,8 +9,8 @@
     "hidden": {
       "other": "ほか {count} 件"
     },
-    "hiddenWaiting": {
-      "other": "ほか {count} 件 · {waiting} 件待機中"
+    "waiting": {
+      "other": "{count} 件待ち"
     }
   },
   "browser": {
@@ -20,7 +20,13 @@
     "newTab": "新しいタブ",
     "closeTab": "タブを閉じる",
     "blankTab": "新しいタブ",
-    "address": "URL を入力",
+    "address": "検索またはアドレスを入力",
+    "newTabAddress": "アドレスを入力するか、下から選択",
+    "newTabAddressError": "このアドレスは開けません。",
+    "newTabRunning": "このプロジェクトで実行中",
+    "newTabWorktree": "ワークツリーのポート",
+    "newTabArtifacts": "このセッションのアーティファクト",
+    "newTabRecent": "最近",
     "back": "戻る",
     "forward": "進む",
     "reload": "再読み込み",
@@ -49,6 +55,8 @@
     "zoom": "ページのズーム",
     "zoomReset": "100% に戻す",
     "notePlaceholder": "ここをどう変えますか？",
+    "noteTitle": "メモ",
+    "noteTitleNumbered": "メモ {number}",
     "closingPlaceholder": "すべてについてのメモ…",
     "addNote": "メモを追加",
     "saveNote": "保存",

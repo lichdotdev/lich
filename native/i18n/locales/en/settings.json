@@ -31,10 +31,14 @@
       "updates": "Updates",
       "help": "Help",
       "services": "Services",
-      "extensions": "Extensions"
+      "extensions": "Extensions",
+      "chat": "Chat",
+      "skills": "Skills",
+      "mcp": "MCP servers",
+      "plugins": "Plugins",
+      "subagents": "Subagents"
     },
-    "notYet": "Not here yet",
-    "projectDesc": "What this project changes from Global. A row without a change follows Global."
+    "notYet": "Not here yet"
   },
   "appearanceSettings": {
     "importPickTitle": "Import Theme",
@@ -75,23 +79,14 @@
     "replaceTheme": "Replace theme"
   },
   "themePicker": {
-    "title": "Theme",
-    "searchWords": "colors dark light terminal palette",
-    "description": "Colors the interface and the terminal.",
     "system": "System",
     "followsOs": "follows the OS",
     "inUse": "in use",
     "bundled": "bundled",
-    "count": {
-      "one": "{count} theme",
-      "other": "{count} themes"
-    },
-    "updateTo": "Update to v{version}",
     "updateAvailable": "v{version} available",
     "checkUpdates": "Check for updates",
     "checkFailed": "Couldn't check for theme updates: {error}",
-    "allUpToDate": "Your themes are up to date",
-    "removeNamed": "Remove {name}"
+    "allUpToDate": "Your themes are up to date"
   },
   "brokenThemeList": {
     "heading": {
@@ -130,7 +125,11 @@
     "ceilingTitle": "Spend ceiling",
     "ceilingSearchWords": "cost budget usd",
     "ceilingDescription": "Warn as the session's API cost nears this amount: amber at 80%, red at 95%. Empty for none.",
-    "ceilingPlaceholder": "No ceiling"
+    "ceilingPlaceholder": "No ceiling",
+    "shownCount": {
+      "one": "{count} shown",
+      "other": "{count} shown"
+    }
   },
   "footerLayoutEditor": {
     "zone": {
@@ -145,24 +144,27 @@
   "diffLayoutSetting": {
     "title": "Diff layout",
     "searchWords": "side by side split unified review",
-    "description": "How changes are drawn in the Review tab and in pull requests. Side-by-side shows unified while the panel is too narrow for two columns.",
+    "description": "How changes are drawn in the Review tab and in pull requests. Split falls back to unified when the panel is too narrow.",
     "layout": {
       "unified": "Unified",
-      "split": "Side-by-side"
+      "split": "Split"
     }
   },
   "notificationsSettings": {
     "needsInputTitle": "Notify me when a session needs input",
-    "needsInputDescription": "Raise a desktop notification when a session is blocked on you (a permission prompt, a question) and the lich window is not the one you are in. While you are in lich nothing changes: the card's bell and the toast do the telling.",
+    "needsInputDescription": "Raise a desktop notification when a session is blocked on you (a permission prompt, a question) and the lich window is not the one you are in.",
     "finishedTitle": "Notify me when a session finishes working",
-    "finishedDescription": "Raise a desktop notification when a session ends its turn with nothing left to ask you, and the lich window is not the one you are in. It works independently of the setting above, so you can hear about a long run you walked away from without hearing about every prompt. No toast comes with it: inside lich, the card and its project tab already say so."
+    "finishedDescription": "Raise a desktop notification when a session ends its turn with nothing left to ask you, and the lich window is not the one you are in.",
+    "onCount": "{on} of {count} on"
   },
   "hotkeysSettings": {
     "alsoBound": "Also bound to {actions}",
     "pressKeys": "Press keys…",
-    "unassignHint": "Leave this action unbound",
     "resetHint": "Restore the default shortcut",
-    "passthroughNote": "lich rewrites these on their way to the agent's terminal, so they cannot be rebound."
+    "passthroughNote": "lich rewrites these on their way to the agent's terminal, so they cannot be rebound.",
+    "record": "Record a new shortcut",
+    "unassign": "Unassign",
+    "options": "Options for {action}"
   },
   "providersPane": {
     "detecting": "Detecting providers…",
@@ -170,7 +172,7 @@
     "moreDetected": "{count} more detected",
     "defaultTitle": "Default provider",
     "defaultSearchWords": "agent new session",
-    "defaultDescription": "Which provider implicit session actions spawn: the new-session shortcut, an empty project's New session button, and newly created worktrees.",
+    "defaultDescription": "Used by the New session shortcut, an empty project's New session button and new worktrees.",
     "defaultHere": "default here",
     "skipEverywhere": "no prompts"
   },
@@ -222,12 +224,9 @@
   "planUsageSetting": {
     "title": "Plan usage",
     "searchWords": "quota subscription limit",
-    "description": "How much of each window your subscription has spent, read from your account and refreshed every 5 minutes while lich is open.",
     "signedOut": "Signed out.",
     "signedOutRun": "Signed out. Run {command} to read plan usage.",
-    "readFailed": "Could not read plan usage. The provider's usage endpoint is undocumented and may have changed.",
-    "used": "used",
-    "resets": "resets"
+    "readFailed": "Could not read plan usage. The provider's usage endpoint is undocumented and may have changed."
   },
   "closeSetting": {
     "title": "When the window closes",
@@ -247,6 +246,26 @@
         "consequence": "Closing the window ends lich and every session in it."
       }
     }
+  },
+  "chatWidthSetting": {
+    "title": "Chat width",
+    "searchWords": "chat width wide narrow full column messages composer reading",
+    "description": "How wide a chat's messages and composer grow on a wide window.",
+    "comfortable": "Comfortable",
+    "wide": "Wide",
+    "full": "Full"
+  },
+  "backdropSetting": {
+    "title": "Backdrop",
+    "searchWords": "backdrop background field dots grain texture none pane",
+    "none": "None",
+    "grain": "Grain"
+  },
+  "chatVerbsSetting": {
+    "title": "Working words",
+    "searchWords": "working words verbs thinking spinner turn live",
+    "description": "One per line. While the agent works, each turn shows one of them.",
+    "reset": "Reset to defaults"
   },
   "windowButtonsSetting": {
     "title": "Buttons",
@@ -295,15 +314,23 @@
     "descriptionNextPaste": "A paste {provider} would fold into a placeholder lands as the full text, so you can edit it before sending. Applies to the next paste, in every {provider} session.",
     "descriptionNextSession": "A paste {provider} would fold into a placeholder lands as the full text, so you can edit it before sending. Applies to sessions opened after you change it."
   },
-  "subagentCardsSetting": {
-    "title": "Subagents as lich sessions",
-    "searchWords": "agent subagent card worktree delegate background",
-    "description": "A general-purpose subagent opens its own card and worktree instead of running hidden inside {provider}. Applies to sessions opened after you change it."
-  },
   "ultracodeSetting": {
     "title": "Ultracode",
     "searchWords": "workflow orchestration multi-agent effort",
     "description": "Every {provider} session starts with ultracode on, orchestrating multi-agent workflows at whatever effort it runs. It stays on when a session restarts or resumes."
+  },
+  "chatPrefSetting": {
+    "modelTitle": "Model",
+    "modelSearchWords": "model chat preferred default",
+    "modelDescription": "New {provider} chats start on this model. Terminal sessions keep the model set in {provider} itself.",
+    "effortTitle": "Effort",
+    "effortSearchWords": "effort reasoning thinking chat preferred default",
+    "effortDescription": "New {provider} chats start at this effort. Terminal sessions keep the effort set in {provider} itself.",
+    "default": "{provider}'s default",
+    "noChoices": "Open a {provider} chat once and its options show up here.",
+    "search": "Search",
+    "follow": "Follow {name}",
+    "profilesDetail": "New chats start on their profile's model and effort. Terminal sessions keep what {provider} itself is set to."
   },
   "sandboxSettings": {
     "rung": {
@@ -320,7 +347,7 @@
     "summary": "An empty home, the machine read-only, writes only in the checkout. The network stays on.",
     "confinedTitle": "Which sessions run confined",
     "confinedSearchWords": "isolate bwrap seatbelt",
-    "confinedHint": "Ask puts the question in the New session menu and the New worktree dialog. A session opened where nobody can answer (by another session, or through the MCP tool) is confined. Terminals are never confined; the sandbox is for agents working unattended.",
+    "confinedHint": "Ask puts the question in New session and New worktree; a session nobody can answer runs confined. Terminals are never confined.",
     "carryTitle": "What a confined session may carry in",
     "sshTitle": "SSH agent",
     "sshSearchWords": "push keys",
@@ -336,29 +363,43 @@
     "confirmDescription": "{rung}: {exposes}",
     "confirm": "Leave unconfined",
     "canConfine": "This machine can confine sessions",
-    "cannotConfine": "This machine cannot confine sessions",
-    "statusDetail": "· {detail}"
+    "cannotConfine": "This machine cannot confine sessions"
   },
   "vcsToolsSetting": {
     "title": "Command-line tools",
-    "searchWords": "git gh install",
-    "description": "lich drives git and the GitHub CLI. Everything on this screen runs through them.",
-    "notOnPath": "Not on $PATH",
-    "install": "Install"
+    "searchWords": "git gh glab install",
+    "description": "lich drives git, the GitHub CLI and the GitLab CLI. Everything on this screen runs through them.",
+    "install": "Install",
+    "website": "Website",
+    "runsInTerminal": "Opens a terminal running {command}.",
+    "noAccount": "No account",
+    "signIn": "Sign in",
+    "noIdentity": "No name or email for commits",
+    "name": "Name",
+    "email": "Email",
+    "save": "Save",
+    "savedGlobally": "Saved with git config --global.",
+    "notInstalled": "Not installed",
+    "commitsAs": "Commits as {name} · {email}",
+    "signedInAs": "Signed in as {login} · {host}",
+    "editIdentity": "Edit identity",
+    "otherAccount": "Sign in with another account",
+    "openSite": "Open website"
   },
   "versionControlSettings": {
     "account": "GitHub account",
     "accountFor": "GitHub account for {name}",
     "accountSearchWords": "login gh switch",
     "accountDescription": "Which account lich runs gh as for this project: pull requests, checks, PR checkouts and the gh its sessions run, from their next start. gh keeps one active account per host, so a repository only another account can see reads as not found. Accounts on an enterprise host are listed with it.",
+    "gitLabAccountFor": "GitLab account for {name}",
+    "gitLabAccountDescription": "lich runs glab as its active account for this project. To use another, sign in with `glab auth login` in a terminal.",
     "activeAccount": "gh's active account",
     "listFailed": "Could not list GitHub accounts: {error}",
     "noAccounts": "gh is signed in to no account. Run `gh auth login` in a terminal."
   },
   "updatesSettings": {
     "applicationTitle": "Application",
-    "applicationSearchWords": "version upgrade",
-    "applicationDescription": "lich {version}. Checks for updates on startup and hourly.",
+    "applicationSearchWords": "version upgrade changelog release notes",
     "channelTitle": "Channel",
     "channelSearchWords": "beta stable release candidate pre-release",
     "channelDescription": "Beta offers each release candidate as soon as it is out, before the stable release.",
@@ -368,28 +409,12 @@
     "available": "lich {version} is available. Follow the prompt.",
     "upToDate": "You're on the latest version.",
     "checkFailed": "Check failed. Are you online?",
-    "whatsNewTitle": "What's new",
-    "whatsNewSearchWords": "changelog release notes",
-    "patchNotesFor": "Patch notes for v{version}.",
-    "noPatchNotes": "No patch notes for this build.",
-    "viewPatchNotes": "View patch notes"
+    "whatsNewTitle": "What's new"
   },
   "pluginSetting": {
     "title": "lich plugin",
     "searchWords": "hooks install",
-    "description": "Session status, titles, git refresh and resume, inside the provider CLIs that can run it.",
-    "installed": "Plugin installed. Restart your sessions to apply.",
-    "updated": "Plugin updated. Restart your sessions to apply.",
-    "checked": "Checked.",
-    "checkFailed": "Check failed. Are you online?",
-    "cliMissing": "CLI not installed",
-    "notInstalled": "Plugin not installed",
-    "unsupported": "v{version}, not supported by this lich",
-    "install": "Install",
-    "updateTo": "Update to v{version}",
-    "updateAll": "Update all",
-    "installVersion": "Install v{version}",
-    "checkForUpdates": "Check for updates"
+    "notInstalled": "Plugin not installed"
   },
   "helpSettings": {
     "bugTitle": "Report a bug",
@@ -409,32 +434,40 @@
     "sectionGeneral": "General",
     "sectionEditor": "Editor",
     "hideWhitespaceTitle": "Hide whitespace in diffs",
-    "hideWhitespaceSearchWords": "space indentation review ignore"
+    "hideWhitespaceSearchWords": "space indentation review ignore",
+    "interfaceGroup": "Interface",
+    "vimTitle": "Vim mode",
+    "vimSearchWords": "vim neovim nvim modal keys keybindings",
+    "relativeNumbersTitle": "Relative line numbers",
+    "relativeNumbersSearchWords": "relative number relativenumber vim gutter lines"
   },
   "settingsNav": {
     "scopeLabel": "Scope",
     "scopeGlobal": "Global",
-    "openProjects": "Open projects",
-    "changes": {
-      "one": "{count} change",
-      "other": "{count} changes"
-    },
-    "scopeNote": "Only the settings a project can change are on. The rest are the same everywhere."
+    "everyProject": "Every project",
+    "scopeNote": "Only the settings a project can change are on. The rest are the same everywhere.",
+    "groupAgents": "Agents",
+    "groupWorkspace": "Workspace"
   },
   "settingsRow": {
     "overriddenIn": "Overridden in",
     "followsGlobal": "Follows Global",
     "globalValue": "Global: {value}",
     "useGlobal": "Use Global",
-    "globalOnly": "Global only",
-    "projectOnly": "Project only"
+    "projectOnly": "Project only",
+    "followsFrom": "Follows {name}: {value}",
+    "fromValue": "{name}: {value}",
+    "useFrom": "Use {name}'s",
+    "restGlobal": "The other settings on this page are the same in every project.",
+    "allGlobal": "The settings on this page are the same in every project.",
+    "openGlobal": "Open Global"
   },
   "settingsGeneral": {
     "notifySearchWords": "desktop notification alert bell",
     "terminalGroup": "Terminal"
   },
   "settingsHelp": {
-    "bugDescription": "Opens the bug form in your browser with the version and platform filled in. You write and submit the issue yourself. Run `lich rage` in a terminal to pack the logs, the versions and what lich found on this machine into one archive to attach.",
+    "bugDescription": "Opens the bug form in your browser with the version and platform filled in. Run `lich rage` in a terminal to pack the logs, the versions and what lich found on this machine into one archive to attach.",
     "logSearchWords": "debug logs native window",
     "logDescription": "The folder holds lich's log and, beside it, the native window's (lich-native.log). They hold absolute paths, project and branch names, and your gh login, but never a session token. Read them before you attach them to anything.",
     "logFailed": "Could not open the log folder: {error}"
@@ -461,12 +494,14 @@
     "editorSizeReset": "Reset the editor text size"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "Leave out changes that only touch spacing in the Review tab."
+    "hideWhitespaceDescription": "Leave out changes that only touch spacing in the Review tab.",
+    "vimDescription": "Edit files with Vim's own keys, run by your Neovim and its config.",
+    "vimMissing": "Needs Neovim 0.10 or newer on your PATH.",
+    "vimEditConfig": "Edit config",
+    "relativeNumbersDescription": "Number each line by its distance from the cursor's, the cursor's own line by its number."
   },
   "settingsTheme": {
-    "autoLightDark": "Auto light/dark",
-    "pairLight": "light pair",
-    "pairDark": "dark pair"
+    "autoLightDark": "Auto light/dark"
   },
   "settingsThemeActions": {
     "reloadFailed": "Couldn't reread the themes: {error}"
@@ -487,18 +522,6 @@
   "settingsVcs": {
     "pathReread": "PATH could not be re-read; relaunch lich."
   },
-  "settingsUpdatesPlugin": {
-    "hint": {
-      "codex": "Run /hooks in a Codex session to trust the plugin's hooks.",
-      "crush": "Reports its session id and refreshes git status. It has no end-of-turn event, so its cards show no status and keep their own name.",
-      "omp": "Reports its status, name and git changes. It has no observed approval event, so a session waiting on your permission shows a spinner rather than a bell.",
-      "antigravity": "Reports its status, name and git changes. It has no observed approval event, so a session waiting on your permission shows a spinner rather than a bell.",
-      "cursor": "Runs the plugin installed in Claude Code, so it reports what that version reports and updates with it. lich adds only its own tools here. It raises no approval event either, so a session waiting on your permission shows a spinner rather than a bell."
-    },
-    "installFailed": "Install failed: {error}",
-    "updateFailed": "Update failed: {error}",
-    "profileFailed": "The lich plugin is not updated in the {pass} profile {profile}: {error}"
-  },
   "settingsProfiles": {
     "title": "Profile",
     "profilesTitle": "Profiles",
@@ -513,6 +536,7 @@
   "settingsProfilesView": {
     "defaultTag": "· default",
     "logIn": "Log in",
+    "prefs": "Model and effort…",
     "logInAgain": "Log in again",
     "copyFrom": "Copy plugins from…",
     "rename": "Rename",
@@ -525,7 +549,6 @@
     "delete": "Delete",
     "newProfile": "New profile",
     "options": "Options for {name}",
-    "advancedBinary": "Advanced · Binary",
     "binaryOverrides": "Sessions here start through {path}. A script that sets its own login or config directory overrides {profile}, and Continue in can lose the conversation.",
     "showBinary": "Show binary",
     "useDefaultBinary": "Use the default binary",
@@ -560,7 +583,9 @@
     "copiedTitle": "Plugins for {name}",
     "loggedInAs": "Logged in as {email}",
     "lichPluginNote": "The lich plugin could not be installed: {error}",
-    "done": "Done"
+    "done": "Done",
+    "prefsTitle": "Model and effort of {name}",
+    "save": "Save"
   },
   "profiles": {
     "usageLimit": "limit",
@@ -631,20 +656,20 @@
   "servicesSettings": {
     "title": "Services",
     "searchWords": "services commands docker container tunnel dev server start with lich",
-    "description": "Commands lich keeps running for this project, each in a console of its own: a container, a tunnel, a dev server. When a command exits, its service has stopped.",
-    "globalDescription": "Services that run in your home directory, listed on lich's home screen. A project's own services are in its scope.",
     "add": "Add service",
+    "editTitle": "Edit {name}",
     "startsWithLich": "Starts with lich",
     "name": "Name",
     "namePlaceholder": "tailscale",
     "command": "Command",
     "commandPlaceholder": "docker compose up",
+    "example": "e.g. {value}",
     "commandHint": "Runs in the project's directory, without your shell's rc files. Keep it in the foreground: a command that detaches (-d, &) exits at once and shows as stopped.",
+    "commandHintShort": "Runs in the project folder and must stay in the foreground.",
     "startWithLich": "Start with lich",
     "save": "Save"
   },
   "extensionsSettings": {
-    "description": "Each extension runs on your computer as you, with access to your files and accounts.",
     "openFolder": "Open folder",
     "fromGit": "From GitHub",
     "fromDir": "From a folder",
@@ -666,12 +691,11 @@
       "sessionsRead": "See your sessions and what each one is doing",
       "sessionsWrite": "Open sessions and type prompts into them",
       "sessionEvents": "Follow each session's status as it changes",
-      "sessionsAsk": "Ask your Claude Code sessions side questions and read their answers",
       "servicesRead": "See your projects' services and what they print",
       "servicesWrite": "Start, stop and restart your projects' services",
       "gitRead": "See each checkout's branch, changes and pull request",
       "notify": "Show desktop notifications",
-      "window": "Show files in the dock and open pages in a session's browser"
+      "window": "Show files in the editor and open pages in a session's browser"
     },
     "removeTitle": "Remove {name}?",
     "removeDescription": "lich stops it and deletes the program. What it saved is kept, so installing it again picks up where it left off.",
@@ -716,7 +740,7 @@
       "official": "Official",
       "notFor": "Not for {os}",
       "installed": "Installed",
-      "installedVersion": "Installed · {version}",
+      "installedVersion": "{version}",
       "version": "Version",
       "released": "Released",
       "license": "License",
@@ -728,5 +752,123 @@
       "readFailed": "Couldn't read the lich catalog. Installing from a GitHub URL still works.",
       "noMatch": "No extension matches."
     }
+  },
+  "sessionViewSetting": {
+    "title": "New sessions open as",
+    "description": "A new session starts as a chat, or in its agent's terminal.",
+    "chat": "Chat",
+    "terminal": "Terminal",
+    "searchWords": "gui tui view chat terminal default new session open"
+  },
+  "themesPage": {
+    "title": "Themes",
+    "installFrom": "Install from…",
+    "catalogTab": "Catalog",
+    "installedTab": "Installed",
+    "catalogRow": "Theme catalog",
+    "catalogSearchWords": "browse install colors palette dark light",
+    "installedRow": "Installed themes",
+    "installedSearchWords": "remove update bundled custom",
+    "all": "All",
+    "dark": "Dark",
+    "light": "Light",
+    "search": "Search themes",
+    "inUse": "In use",
+    "installed": "Installed",
+    "variantsDark": {
+      "one": "{count} variant · dark",
+      "other": "{count} variants · dark"
+    },
+    "variantsLight": {
+      "one": "{count} variant · light",
+      "other": "{count} variants · light"
+    },
+    "variantsBoth": {
+      "one": "{count} variant · dark & light",
+      "other": "{count} variants · dark & light"
+    },
+    "readFailed": "Couldn't read the theme catalog. Installing from a repository URL still works.",
+    "noMatch": "No theme matches.",
+    "use": "Use",
+    "version": "Version",
+    "pairs": "Pairs",
+    "license": "License",
+    "updated": "Updated",
+    "repository": "Repository",
+    "needsLich": "Needs lich {version} or newer",
+    "trying": "Trying {name}",
+    "revert": "Revert",
+    "keep": "Keep",
+    "update": "Update",
+    "rowOptions": "Options for {name}",
+    "preview": {
+      "ask": "Add a retry to the fetch helper",
+      "askShort": "Add a retry",
+      "reply": "Wrapped the call in a loop that waits longer after each failure:",
+      "sessionRefactor": "Refactor auth",
+      "sessionFlaky": "Fix flaky test",
+      "sessionReview": "Review PR #42"
+    },
+    "try": "Try",
+    "inUseGroup": "In use",
+    "otherGroup": "Other themes",
+    "imported": "imported from a file",
+    "pairsWith": "Pairs with {name}"
+  },
+  "providerGroups": {
+    "accounts": "Accounts",
+    "newChats": "New chats",
+    "sessions": "Sessions",
+    "advanced": "Advanced"
+  },
+  "librarySettings": {
+    "skillsSearchWords": "skill library move in",
+    "mcpSearchWords": "mcp server library move in",
+    "pluginsSearchWords": "plugin hooks lich",
+    "found": "Found in your providers",
+    "library": "In lich's library",
+    "moveIn": "Move in",
+    "moveInAll": "Move in all",
+    "noSkills": "No skills in lich's library yet.",
+    "noMCP": "No MCP servers in lich's library yet.",
+    "project": "In this project",
+    "reason": {
+      "notWritten": "lich does not write MCP servers into {provider} yet",
+      "sharedFile": "Every {provider} profile reads the same file, so one switch serves them all",
+      "committed": "This repository commits the file {provider} keeps this switch in",
+      "noSwitch": "{provider} turns a plugin off only by removing it"
+    },
+    "pluginBrings": "Hooks: {hooks} · skills: {skills} · MCP servers: {mcp}",
+    "pluginLocked": "Every session lich starts runs it. It cannot be turned off.",
+    "moveFailed": "Could not move {name} in: {error}",
+    "setFailed": "Could not change it: {error}"
+  },
+  "subagentsSettings": {
+    "cardsSwitch": "Open subagents as cards",
+    "searchWords": "subagent card worker token tokens mcp plugin memory bring lean",
+    "subtitle": "When an agent starts a subagent, lich opens it as a card you can watch and take over. Turn cards off for a provider to keep its subagents inside the session.",
+    "detailOff": "Off: subagents run inside the session",
+    "detailEverything": "Brings everything: {provider} cannot start with less",
+    "detailNothing": "Brings nothing extra",
+    "detailBrings": "Brings {items}",
+    "subtitleLean": "A card starts with lich and the project's own instructions. Turn on what it should also bring.",
+    "subtitleEverything": "A card brings everything you set up for {provider}: it has no way to start a session with less.",
+    "subtitleOff": "Subagents run inside the session, the way {provider} runs them. Turn cards on to watch and take over each one.",
+    "also": "Also",
+    "onOf": "· {on} of {count}",
+    "memory": "Memory",
+    "memoryDetail": "What Claude Code remembers about you across projects.",
+    "claudeSetup": "Claude Code's setup",
+    "claudeSetupDetail": "Your ~/.claude CLAUDE.md and skills, which opencode also reads.",
+    "extensions": "Extensions",
+    "extensionsDetail": "The extensions oh-my-pi finds on its own. lich's own always loads.",
+    "skills": "Skills",
+    "skillsDetail": "Your skills, lich's library included.",
+    "rules": "Rules",
+    "rulesDetail": "The rules files oh-my-pi finds on its own.",
+    "opencodePlugins": "Plugins always come along: opencode cannot start without them.",
+    "originLibrary": "library",
+    "mcpCost": "Every card reads this server's tools and instructions on each call. Turn it on only if a card's task needs it.",
+    "saveFailed": "Could not save the subagent setting: {error}"
   }
 }

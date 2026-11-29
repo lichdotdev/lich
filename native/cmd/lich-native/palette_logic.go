@@ -163,6 +163,16 @@ func paletteSessionsOf(projects []backend.Project) []paletteSession {
 // historyRows joins the parked rows to what git says about their checkouts. A
 // path with no branch and a path in missing are different failures, not a
 // repository versus not there at all, but the row only acts on the second.
+// projectOfSession is the project session id is in, zero when none holds it.
+func projectOfSession(sessions []paletteSession, id string) paletteProject {
+	for _, s := range sessions {
+		if s.sessionID == id {
+			return paletteProject{ID: s.projectID, Name: s.projectName}
+		}
+	}
+	return paletteProject{}
+}
+
 func historyRows(closed []backend.ClosedSession, branches map[string]string, missing map[string]bool) []paletteHistory {
 	rows := make([]paletteHistory, len(closed))
 	for i, s := range closed {
@@ -423,7 +433,7 @@ func actionTerm(query string) (string, bool) {
 }
 
 // actionGroups lists the actions matching term, grouped as the shortcuts
-// overlay groups them, each with its chord as currently bound. The palette's
+// overlay groups them, each with the chord it answers to anywhere. The palette's
 // own action is left out: run from the palette it would only close the palette
 // it was run from. available is what this window can carry out.
 func actionGroups(term string, bound hotkeyBindings, isMac bool, available func(hotkeyID) bool) []paletteGroup {
@@ -434,7 +444,7 @@ func actionGroups(term string, bound hotkeyBindings, isMac bool, available func(
 			if a.group != g.id || a.id == hotkeyCommandPalette || !available(a.id) || !matchesQuery(a.label, term) {
 				continue
 			}
-			rows = append(rows, paletteRow{kind: rowAction, action: a.id, keys: formatCombo(bound[a.id], isMac)})
+			rows = append(rows, paletteRow{kind: rowAction, action: a.id, keys: formatCombo(shownCombo(bound[a.id], isMac), isMac)})
 		}
 		if len(rows) > 0 {
 			groups = append(groups, group(g.label, rows, 0, 0))

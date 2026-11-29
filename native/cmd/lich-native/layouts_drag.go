@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"strconv"
 	"strings"
@@ -102,6 +103,8 @@ type dragPointer struct {
 	// paneW, paneH and gap are the smallest pane and the gap between two, in
 	// window pixels.
 	paneW, paneH, gap int
+	// stage is the room the panes or the session alone were last drawn in.
+	stage image.Point
 	// hover is the drop zone under the pointer, "" for none.
 	hover string
 	// released is the pointer let go this frame.
@@ -236,6 +239,65 @@ func (d *dragPointer) fits(target string, edge paneEdge) bool {
 	return true
 }
 
+// roomFor reports whether t, once grow has changed a copy of it, still
+// gives every pane its smallest size on the stage as last drawn: its
+// dividers then give way to fit (ui.SplitPane.Rects). A grow that finds no
+// place for its panes is no room.
+func (d *dragPointer) roomFor(t layoutTab, grow func(*layoutTab) bool) bool {
+	c := t
+	c.Root = cloneNode(t.Root)
+	if !grow(&c) {
+		return false
+	}
+	w, h := minSize(c.Root, d.paneW, d.paneH, d.gap)
+	return w <= d.stage.X && h <= d.stage.Y
+}
+
+// besideEdge is the edge of target a new pane goes against: edge while
+// target's pane holds both as drawn, else across it, else either once the
+// layout's dividers give way. ok is false when not even that fits.
+func (d *dragPointer) besideEdge(t layoutTab, target string, edge paneEdge) (paneEdge, bool) {
+	tries := []paneEdge{edge, acrossOf(edge)}
+	for _, e := range tries {
+		if d.fits(target, e) {
+			return e, true
+		}
+	}
+	for _, e := range tries {
+		if d.roomFor(t, func(c *layoutTab) bool { return c.split(target, besideProbe, e) }) {
+			return e, true
+		}
+	}
+	return edge, false
+}
+
+// delegatesFitting is the most of ids that fit at target once the layout's
+// dividers give way, in a column at its right unless below, else stacked
+// under it, and whether they go under.
+func (d *dragPointer) delegatesFitting(t layoutTab, target string, below bool, ids []string) ([]string, bool) {
+	for n := len(ids); n > 0; n-- {
+		if !below && d.roomFor(t, func(c *layoutTab) bool { return c.columnBeside(target, ids[:n]) }) {
+			return ids[:n], false
+		}
+		if d.roomFor(t, func(c *layoutTab) bool { return c.stackUnder(target, ids[:n]) }) {
+			return ids[:n], true
+		}
+	}
+	return nil, below
+}
+
+// besideProbe stands for the pane besideEdge measures, a name no session has.
+const besideProbe = "\x00beside"
+
+// acrossOf is the edge a pane that does not fit against edge tries next:
+// under for one at the side, at the right for one above or under.
+func acrossOf(edge paneEdge) paneEdge {
+	if edge == edgeLeft || edge == edgeRight {
+		return edgeBottom
+	}
+	return edgeRight
+}
+
 // columnRoom is how many panes a column fits in target's pane as last
 // drawn: under target, below set, else in a column taking its right half.
 func (d *dragPointer) columnRoom(target string, below bool) int {
@@ -351,13 +413,23 @@ func (u *window) dropHighlight(gtx C, r image.Rectangle, text string) {
 	lgtx.Constraints = layout.Constraints{Max: r.Size()}
 	on := th.On(th.Popover)
 	d := layout.Background{}.Layout(lgtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Popover, ui.RadiusMD) },
+		func(gtx C) D {
+			ui.ElevationLow.Paint(gtx, th, gtx.Constraints.Min, gtx.Dp(ui.RadiusMD))
+			return ui.Fill(gtx, th.Popover, ui.RadiusMD)
+		},
 		func(gtx C) D {
 			return layout.UniformInset(dropLabel).Layout(gtx, on.Text(ui.TextXS, text).Weight(font.Medium).Layout)
 		},
 	)
 	call := m.Stop()
 	defer op.Offset(r.Min.Add(r.Size().Sub(d.Size).Div(2))).Push(gtx.Ops).Pop()
+	// a new zone's label grows in where it stands
+	if key := fmt.Sprint(r, text); key != u.dropKey {
+		u.dropKey = key
+		u.dropMotion.track(gtx.Now, false, "")
+	}
+	u.dropMotion.track(gtx.Now, true, "")
+	defer u.dropMotion.push(gtx, d.Size, d.Size.X/2)()
 	call.Add(gtx.Ops)
 }
 

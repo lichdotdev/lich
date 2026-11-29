@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"gioui.org/layout"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -23,7 +22,7 @@ import (
 const mergeStripTint = 0.12
 
 type mergeStrip struct {
-	commit, abort, keep, confirm widget.Clickable
+	commit, abort, keep, confirm ui.Clickable
 	commitTip                    ui.Tooltip
 	// asking is Abort pressed and waiting on its confirmation.
 	asking bool
@@ -132,8 +131,8 @@ func (p *reviewPanel) mergeRow(th *ui.Theme, tone color.NRGBA, left int) []layou
 	return []layout.FlexChild{
 		layout.Flexed(1, para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout),
 		ui.Gap(2),
+		layout.Rigid(abort.Layout), ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout) }),
-		ui.Gap(2), layout.Rigid(abort.Layout),
 	}
 }
 

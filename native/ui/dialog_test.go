@@ -14,7 +14,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget"
 )
 
 var dialogTestWindow = image.Pt(800, 600)
@@ -26,8 +25,8 @@ type dialogRig struct {
 	now     time.Time
 	th      *Theme
 	state   DialogState
-	under   widget.Clickable
-	confirm widget.Clickable
+	under   Clickable
+	confirm Clickable
 	open    bool
 }
 
@@ -59,7 +58,7 @@ func (r *dialogRig) frame() (dismissed, underClicked bool) {
 func (r *dialogRig) settle() {
 	r.open = true
 	r.frame()
-	r.now = r.now.Add(dialogTransition)
+	r.now = r.now.Add(surfaceEnter)
 	r.frame()
 }
 
@@ -136,7 +135,7 @@ func TestDialogTakesFocusAndCloseButtonDismisses(t *testing.T) {
 	// app.Window turns an unclaimed Tab into this call.
 	r.router.MoveFocus(key.FocusForward)
 	r.frame()
-	if !r.router.Source().Focused(&r.confirm) {
+	if !r.router.Source().Focused(&r.confirm.Clickable) {
 		t.Fatal("Tab after opening did not land on the footer action")
 	}
 	r.router.MoveFocus(key.FocusForward)
@@ -152,13 +151,13 @@ func TestDialogCloseRunsTheTransitionOut(t *testing.T) {
 	r.settle()
 	r.open = false
 	r.frame()
-	r.now = r.now.Add(dialogTransition / 2)
+	r.now = r.now.Add(dialogExit / 2)
 	r.frame()
 	r.click(image.Pt(10, 10))
 	if _, clicked := r.frame(); clicked {
 		t.Error("mid fade-out: the click reached the content, want the scrim still up")
 	}
-	r.now = r.now.Add(dialogTransition)
+	r.now = r.now.Add(dialogExit)
 	r.frame()
 	r.click(image.Pt(10, 10))
 	if _, clicked := r.frame(); !clicked {
@@ -236,7 +235,7 @@ func TestDialogRawPanelHangsFromTopOverItsOwnScrim(t *testing.T) {
 		r.router.Frame(&r.ops)
 	}
 	frame()
-	r.now = r.now.Add(dialogTransition)
+	r.now = r.now.Add(surfaceEnter)
 	frame()
 	if raw.Max.X != 400 || raw.Min.X != 400 {
 		t.Errorf("the widget is laid out at the panel's width, got %v", raw)
@@ -269,7 +268,7 @@ func TestDialogAnimatingCoversTheCloseTransition(t *testing.T) {
 	if !r.state.Animating(r.gtx()) {
 		t.Fatal("a dialog still fading out is not animating")
 	}
-	r.now = r.now.Add(dialogTransition)
+	r.now = r.now.Add(dialogExit)
 	if r.state.Animating(r.gtx()) {
 		t.Fatal("a dialog done fading out is animating")
 	}
@@ -298,9 +297,38 @@ func TestOverlayCountSeesADialogUntilItHasFaded(t *testing.T) {
 	if !frame() {
 		t.Fatal("a fading dialog stopped counting before it faded")
 	}
-	r.now = r.now.Add(dialogTransition)
+	r.now = r.now.Add(dialogExit)
 	frame()
 	if frame() {
 		t.Fatal("a faded dialog still counts")
+	}
+}
+
+// A native window over the content, a browser page, sees the dialog's panel
+// only where it leaves itself out of Boxes.
+func TestOverlayCountBoxesTheSettledPanel(t *testing.T) {
+	r := newDialogRig()
+	r.th.Overlays = &OverlayCount{}
+	r.open = true
+	r.th.Overlays.Frame()
+	r.frame()
+	r.now = r.now.Add(surfaceEnter)
+	r.th.Overlays.Frame()
+	r.frame()
+	boxes := r.th.Overlays.Boxes()
+	if len(boxes) != 1 {
+		t.Fatalf("boxes %v, want the one panel", boxes)
+	}
+	b := boxes[0].Box
+	if b.Dx() != int(DialogWidthMD) || b.Min.X+b.Max.X != dialogTestWindow.X || b.Min.Y+b.Max.Y != dialogTestWindow.Y {
+		t.Errorf("box %v, want %v wide and centered in %v", b, DialogWidthMD, dialogTestWindow)
+	}
+	r.open = false
+	r.frame()
+	r.now = r.now.Add(dialogExit)
+	r.th.Overlays.Frame()
+	r.frame()
+	if boxes := r.th.Overlays.Boxes(); len(boxes) != 0 {
+		t.Errorf("a faded dialog still boxes %v", boxes)
 	}
 }

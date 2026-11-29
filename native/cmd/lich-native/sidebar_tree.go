@@ -58,19 +58,23 @@ type sessionRowKind int
 
 const (
 	rowCard sessionRowKind = iota
-	// rowNestedCheckout is a checkout inside a mother's group: a child running in
-	// another checkout than its mother's hangs from it.
-	rowNestedCheckout
 	// rowBrowser is a session's running browser, the first row under it.
 	rowBrowser
+	// rowEditor is a checkout's file in the stage editor, the last row under
+	// the checkout.
+	rowEditor
+	// rowCheckout is the label over the roots of a block that share a
+	// checkout, when there are two or more of them.
+	rowCheckout
 )
 
 // sessionRow is one line of a block's tree.
 type sessionRow struct {
-	kind sessionRowKind
-	key  string
-	sv   sessionView // rowCard, and rowBrowser's session
-	path string      // rowNestedCheckout: the checkout
+	kind   sessionRowKind
+	key    string
+	sv     sessionView // rowCard, and rowBrowser's session
+	path   string      // rowEditor: the checkout
+	editor editorNode  // rowEditor
 	// depth is the row's level; its elbow leaves the ring of level depth-1.
 	depth int
 	// lanes says, per level under depth-1, whether that level's line runs on
@@ -82,19 +86,18 @@ type sessionRow struct {
 	kids   int // sessions under a mother, drawn or folded
 	folded bool
 	mark   string // a folded mother's markWait / markDone
-	// hideGit is a session row under a checkout row, which already shows the
-	// pull request and the changes.
-	hideGit bool
+	// branchSaid is a card whose branch a row above already shows: its
+	// checkout's label, or its mother in the same checkout.
+	branchSaid bool
 	// motion is the row's share of a run opening or closing it, nil at rest.
 	motion *rowMotion
 }
 
 // sessionRows lays a block's sessions out as trees: every session whose origin
 // is in the block hangs from it, a level deeper each generation, in stored
-// order, and a child in a checkout other than its mother's hangs from a
-// checkout row of its own inside her group. under is the checkout a row above
-// the block draws, "" for none; folded reports a mother's stored fold.
-func sessionRows(sessions []sessionView, under string, folded func(id string) bool) []sessionRow {
+// order, with its browser and the editor it holds under it. folded reports a
+// mother's stored fold.
+func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string]editorNode) []sessionRow {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
 		in[sv.ID] = true
@@ -108,56 +111,53 @@ func sessionRows(sessions []sessionView, under string, folded func(id string) bo
 		}
 		roots = append(roots, sv)
 	}
-	t := tree{children: children, folded: folded}
-	base := 0
-	if under != "" {
-		base = 1
+	t := tree{children: children, folded: folded, editors: editors}
+	roots = byCheckout(roots)
+	shared := map[string]int{}
+	for _, root := range roots {
+		shared[root.path]++
 	}
 	for i, root := range roots {
-		t.walk(root, base, nil, i == len(roots)-1, under != "", map[string]bool{})
+		grouped := shared[root.path] > 1
+		if grouped && (i == 0 || roots[i-1].path != root.path) {
+			t.rows = append(t.rows, sessionRow{kind: rowCheckout, key: checkoutRowPrefix + root.path, sv: root, path: root.path})
+		}
+		t.walk(root, 0, nil, i == len(roots)-1, grouped, map[string]bool{})
 	}
 	return t.rows
 }
 
-// blockRows is a block's rows. A folder or the pinned block only gathers
-// sessions, so while the project draws checkout rows it draws them too: each
-// checkout its trees' roots run in, as a row they hang from, in the order its
-// first root sits.
+const checkoutRowPrefix = "__checkout__:"
+
+// byCheckout is roots with each checkout's sessions brought together where
+// the first of them stands, in stored order otherwise.
+func byCheckout(roots []sessionView) []sessionView {
+	at := map[string]int{}
+	var groups [][]sessionView
+	for _, sv := range roots {
+		i, ok := at[sv.path]
+		if !ok {
+			i = len(groups)
+			at[sv.path] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], sv)
+	}
+	return slices.Concat(groups...)
+}
+
+const editorRowPrefix = "__editor__:"
+
+// editorRow is checkout's editor node, the last row under it.
+func editorRow(key, checkout string, n editorNode, depth int, lanes []bool) sessionRow {
+	return sessionRow{kind: rowEditor, key: key, path: checkout, editor: n, depth: depth, lanes: lanes, tail: true}
+}
+
+// blockRows is a block's rows: its sessions, each with its browser and its
+// editor under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
-	if !b.byCheckout {
-		return withoutCarriedBrowser(sessionRows(sessions, b.under, folded), b.carried)
-	}
-	in := make(map[string]sessionView, len(sessions))
-	for _, sv := range sessions {
-		in[sv.ID] = sv
-	}
-	rootPath := func(sv sessionView) string {
-		seen := map[string]bool{}
-		for {
-			up, ok := in[sv.OriginSessionID]
-			if !ok || seen[up.ID] {
-				return sv.path
-			}
-			seen[up.ID] = true
-			sv = up
-		}
-	}
-	var paths []string
-	groups := map[string][]sessionView{}
-	for _, sv := range sessions {
-		path := rootPath(sv)
-		if _, ok := groups[path]; !ok {
-			paths = append(paths, path)
-		}
-		groups[path] = append(groups[path], sv)
-	}
-	var rows []sessionRow
-	for _, path := range paths {
-		rows = append(rows, sessionRow{kind: rowNestedCheckout, key: "__checkout__:" + b.key + ":" + path, path: path, stub: true})
-		rows = append(rows, sessionRows(groups[path], path, folded)...)
-	}
-	return withoutCarriedBrowser(rows, b.carried)
+	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 }
 
 // withoutCarriedBrowser is rows without the browser of the session in the
@@ -178,6 +178,7 @@ func withoutCarriedBrowser(rows []sessionRow, carried string) []sessionRow {
 type tree struct {
 	children map[string][]sessionView
 	folded   func(id string) bool
+	editors  map[string]editorNode
 	rows     []sessionRow
 }
 
@@ -195,24 +196,30 @@ func (t *tree) descendants(id string, seen map[string]bool) []sessionView {
 }
 
 // walk adds sv at depth and, unless it is folded, its browser and its group
-// under it. seen guards against an origin cycle.
-func (t *tree) walk(sv sessionView, depth int, lanes []bool, tail, hideGit bool, seen map[string]bool) {
+// under it. branchSaid is a row above showing sv's branch already. seen
+// guards against an origin cycle.
+func (t *tree) walk(sv sessionView, depth int, lanes []bool, tail, branchSaid bool, seen map[string]bool) {
 	if seen[sv.ID] {
 		return
 	}
 	seen[sv.ID] = true
 	all := t.descendants(sv.ID, maps.Clone(seen))
-	row := sessionRow{kind: rowCard, key: sv.ID, sv: sv, depth: depth, lanes: lanes, tail: tail, kids: len(all), hideGit: hideGit,
-		folded: len(all) > 0 && t.folded(sv.ID)}
+	row := sessionRow{kind: rowCard, key: sv.ID, sv: sv, depth: depth, lanes: lanes, tail: tail, kids: len(all),
+		folded: len(all) > 0 && t.folded(sv.ID), branchSaid: branchSaid}
 	if row.folded {
 		row.mark = treeMark(all)
 	}
 	open := len(all) > 0 && !row.folded
 	browser := sv.browser && !row.folded
-	row.stub = open || browser
+	editor, hasEditor := t.editors[sv.ID]
+	hasEditor = hasEditor && !row.folded
+	row.stub = open || browser || hasEditor
 	t.rows = append(t.rows, row)
 	if browser {
-		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: sv, depth: depth + 1, lanes: childLanes(row), tail: !open})
+		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: sv, depth: depth + 1, lanes: childLanes(row), tail: !open && !hasEditor})
+	}
+	if hasEditor {
+		t.rows = append(t.rows, editorRow(editorRowPrefix+sv.ID, sv.path, editor, depth+1, childLanes(row)))
 	}
 	if open {
 		t.group(sv, depth+1, childLanes(row), seen)
@@ -228,37 +235,11 @@ func childLanes(r sessionRow) []bool {
 	return append(slices.Clone(r.lanes), !r.tail)
 }
 
-// group lays a mother's children out at depth: the ones in her checkout
-// first-come, and each other checkout as a row its children hang from, at the
-// slot its first child takes.
+// group lays a mother's children out at depth, in stored order.
 func (t *tree) group(mother sessionView, depth int, lanes []bool, seen map[string]bool) {
-	type item struct {
-		path     string
-		sessions []sessionView
-	}
-	var items []item
-	for _, sv := range t.children[mother.ID] {
-		if sv.path == mother.path {
-			items = append(items, item{sessions: []sessionView{sv}})
-			continue
-		}
-		if i := slices.IndexFunc(items, func(it item) bool { return it.path == sv.path }); i >= 0 {
-			items[i].sessions = append(items[i].sessions, sv)
-			continue
-		}
-		items = append(items, item{path: sv.path, sessions: []sessionView{sv}})
-	}
-	for i, it := range items {
-		tail := i == len(items)-1
-		if it.path == "" {
-			t.walk(it.sessions[0], depth, lanes, tail, true, seen)
-			continue
-		}
-		row := sessionRow{kind: rowNestedCheckout, key: "__checkout__:" + mother.ID + ":" + it.path, path: it.path, depth: depth, lanes: lanes, tail: tail, stub: true}
-		t.rows = append(t.rows, row)
-		for j, sv := range it.sessions {
-			t.walk(sv, depth+1, childLanes(row), j == len(it.sessions)-1, true, seen)
-		}
+	kids := t.children[mother.ID]
+	for i, sv := range kids {
+		t.walk(sv, depth, lanes, i == len(kids)-1, sv.path == mother.path, seen)
 	}
 }
 

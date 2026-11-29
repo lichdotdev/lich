@@ -40,7 +40,19 @@
     "editor": "Editor",
     "fileManager": "File manager",
     "pullRequest": "Pull request",
+    "mergeRequest": "Merge request",
+    "linkPullRequest": "Link pull request…",
+    "linkMergeRequest": "Link merge request…",
+    "unlinkPullRequest": "Unlink pull request",
+    "unlinkMergeRequest": "Unlink merge request",
+    "linkPlaceholder": "#1214 or https://github.com/…/pull/1214",
+    "linkPlaceholderGitLab": "!1214 or https://gitlab.com/…/-/merge_requests/1214",
+    "link": "Link",
+    "linkFailed": "Could not link it: {error}",
+    "prUnreadable": "Could not read it: {error}",
+    "prAlsoLinked": "Also on this session: {numbers}",
     "closeSession": "Close session",
+    "closeChildSessions": "Close child sessions",
     "fork": "Fork",
     "forkHere": "Here",
     "forkWorktree": "Worktree…",
@@ -59,8 +71,7 @@
     "collapse": "Collapse sidebar"
   },
   "sidebarRail": {
-    "expand": "Expand sidebar",
-    "newSession": "New session"
+    "expand": "Expand sidebar"
   },
   "sessionPhaseChips": {
     "all": "All",
@@ -131,7 +142,8 @@
   "sessionTooltip": {
     "notMounted": "Not mounted (symlinks): {paths}",
     "morePaths": "+{count} more",
-    "modelChanged": "Opened on {requested}, running {running}"
+    "modelChanged": "Opened on {requested}, running {running}",
+    "brought": "Brought: {items}"
   },
   "worktreeDialogView": {
     "title": "New worktree session",
@@ -223,6 +235,18 @@
       "failedCode": "Failed · exit {code}",
       "never": "Not started yet",
       "stoppedAt": "Stopped · {time}"
+    },
+    "runningCount": {
+      "one": "{count} running",
+      "other": "{count} running"
+    },
+    "failedCount": {
+      "one": "{count} failed",
+      "other": "{count} failed"
+    },
+    "stoppedCount": {
+      "one": "{count} stopped",
+      "other": "{count} stopped"
     }
   },
   "checkoutRow": {
@@ -254,7 +278,9 @@
     "landsOn": "{date} at {clock}, in {left}",
     "runsOnce": "Runs once.",
     "staysOn": "Stays on until the pull request closes. Stops after {limit} runs.",
+    "staysOnGitLab": "Stays on until the merge request closes. Stops after {limit} runs.",
     "noPR": "This branch has no pull request yet. The watch starts when one opens.",
+    "noPRGitLab": "This branch has no merge request yet. The watch starts when one opens.",
     "setByAgent": "Set by this session's agent.",
     "setByLich": "Set by lich after the usage limit.",
     "runsUsed": "{runs} of {limit} runs used.",
@@ -269,5 +295,9 @@
     "review": "Types its prompt when a review arrives",
     "at": "Prompt at {when}",
     "resume": "Continues after the usage limit at {when}"
+  },
+  "editorRow": {
+    "close": "Close the editor",
+    "unsaved": "Unsaved changes"
   }
 }

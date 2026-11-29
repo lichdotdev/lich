@@ -35,12 +35,18 @@ import (
 type termView struct {
 	id   string
 	kind string
-	vt   *gioterm.Terminal
-	r    gioterm.Renderer
-	tag  *int
+	// typed counts the keys typed into it, read on the frame goroutine: the
+	// backdrop moves while someone types (backdropStir).
+	typed int
+	vt    *gioterm.Terminal
+	r     gioterm.Renderer
+	tag   *int
 	// seeded is set once vt holds the session's replayed tail: the stream
 	// writes output into it from then on, and its replies reach the session.
 	seeded atomic.Bool
+	// keyboard is the last focus the terminal was told of: its tag took the
+	// keyboard and the window has it. The cursor is an outline without it.
+	keyboard bool
 	// composition holds what an input method has not committed yet.
 	composition gioterm.Composition
 	// The area size waiting to be fitted, and since when it has held.
@@ -334,6 +340,18 @@ func (ts *terminals) has(id string) bool {
 	return ts.byID[id] != nil
 }
 
+// focused reports whether a terminal holds the keyboard.
+func (ts *terminals) focused(gtx C) bool {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+	for _, t := range ts.byID {
+		if gtx.Focused(t.tag) {
+			return true
+		}
+	}
+	return false
+}
+
 // show returns s's terminal, attaching it on first use: the replayed tail
 // first, then Start (a no-op for a running session) resuming the conversation
 // resume names, "" for none, then the size.
@@ -528,7 +546,9 @@ func (ts *terminals) backgroundOf(id string) color.NRGBA {
 // layout draws t into the whole of gtx.Constraints.Max, following the area's
 // size with the grid and the backend PTY, and routes keys typed into it.
 // focus says nothing else in the window wants the keyboard (a rename, an open
-// menu), so the terminal takes it.
+// menu), so the terminal takes it. The terminal paints no ground of its own:
+// every island it sits on is filled with its background (backgroundOf), and
+// the backdrop over that shows between the cells.
 func (ts *terminals) layout(gtx layout.Context, t *termView, focus bool) error {
 	gtx.Metric = ts.unzoomed
 	defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Max}).Push(gtx.Ops).Pop()
@@ -565,7 +585,7 @@ func (ts *terminals) layout(gtx layout.Context, t *termView, focus bool) error {
 	ts.mu.Lock()
 	t.background = snap.Background()
 	ts.mu.Unlock()
-	if _, err := t.r.Draw(gtx, snap); err != nil {
+	if _, err := t.r.Draw(gtx, snap.Focus(t.keyboard && gtx.Focused(t.tag)).Bare()); err != nil {
 		return err
 	}
 	if l, ok := ts.underlinedLink(t); ok {
@@ -622,7 +642,11 @@ func (ts *terminals) input(gtx layout.Context, t *termView, focus bool) {
 		}
 		switch e := ev.(type) {
 		case key.EditEvent, key.CompositionEvent, key.SelectionEvent, key.FocusEvent:
+			if f, ok := e.(key.FocusEvent); ok {
+				t.keyboard = f.Focus
+			}
 			ts.sendTyped(t, []byte(t.composition.Update(e, t.tag, gtx.Execute)))
+			t.typed++
 		case key.Event:
 			if e.State != key.Press {
 				break
@@ -638,6 +662,7 @@ func (ts *terminals) input(gtx layout.Context, t *termView, focus bool) {
 				break
 			}
 			ts.sendTyped(t, terminalKeyBytes(t.vt, e, runtime.GOOS))
+			t.typed++
 		case transfer.DataEvent:
 			text, err := readTransfer(e)
 			if err != nil {

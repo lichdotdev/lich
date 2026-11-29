@@ -6,6 +6,10 @@ import (
 	"gioui.org/font"
 	"gioui.org/text"
 	"gioui.org/unit"
+
+	"github.com/lichdotdev/godemirror"
+
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // Palette is the color tokens of an app theme.
@@ -24,9 +28,14 @@ type Palette struct {
 	Sidebar, SidebarForeground             color.NRGBA
 	SidebarAccent, SidebarAccentForeground color.NRGBA
 	SidebarBorder                          color.NRGBA
-	// GraphLanes are the history graph's branch colors. A theme file does not
-	// set them: a new required token would refuse every theme already published.
+	// GraphLanes, the tones below and FileIcons follow the scheme, not a theme
+	// file: a new required token would refuse every theme already published.
 	GraphLanes [6]color.NRGBA
+	ToneMerged color.NRGBA
+	// ToneNote and ToneImportant are the bars of a Markdown note and important
+	// alert, the two GitHub alerts no state tone stands for.
+	ToneNote, ToneImportant color.NRGBA
+	FileIcons               icons.FileIcons
 }
 
 var graphLanesDark = [6]color.NRGBA{
@@ -39,12 +48,52 @@ var graphLanesLight = [6]color.NRGBA{
 	OKLCH(0.55, 0.17, 320, 1), OKLCH(0.55, 0.11, 200, 1), OKLCH(0.55, 0.19, 25, 1),
 }
 
+// toneMergedDark and toneMergedLight are Tailwind's purple-400 and purple-600,
+// the light one picked for the contrast the other light tones have.
+var (
+	toneMergedDark  = OKLCH(0.714, 0.203, 305.504, 1)
+	toneMergedLight = OKLCH(0.558, 0.288, 302.321, 1)
+)
+
+// ToneMergedFor is the merged tone of a theme's scheme.
+func ToneMergedFor(light bool) color.NRGBA {
+	if light {
+		return toneMergedLight
+	}
+	return toneMergedDark
+}
+
+// toneNote* and toneImportant* are Tailwind's blue and violet at the steps
+// the merged tone takes, violet so an important alert does not read as a merge.
+var (
+	toneNoteDark       = OKLCH(0.707, 0.165, 254.624, 1)
+	toneNoteLight      = OKLCH(0.546, 0.245, 262.881, 1)
+	toneImportantDark  = OKLCH(0.702, 0.183, 293.541, 1)
+	toneImportantLight = OKLCH(0.541, 0.281, 293.009, 1)
+)
+
+// AlertTonesFor is the note and important tones of a theme's scheme.
+func AlertTonesFor(light bool) (note, important color.NRGBA) {
+	if light {
+		return toneNoteLight, toneImportantLight
+	}
+	return toneNoteDark, toneImportantDark
+}
+
 // GraphLanesFor is the graph colors of a theme's scheme.
 func GraphLanesFor(light bool) [6]color.NRGBA {
 	if light {
 		return graphLanesLight
 	}
 	return graphLanesDark
+}
+
+// FileIconsFor is the file icons of a theme's scheme.
+func FileIconsFor(light bool) icons.FileIcons {
+	if light {
+		return icons.LightFileIcons
+	}
+	return icons.DarkFileIcons
 }
 
 // Dark is the dark theme (themes/dark.json).
@@ -77,6 +126,9 @@ var Dark = Palette{
 	SidebarAccentForeground: OKLCH(0.985, 0, 0, 1),
 	SidebarBorder:           OKLCH(1, 0, 0, 0.10),
 	GraphLanes:              graphLanesDark,
+	ToneMerged:              toneMergedDark,
+	ToneNote:                toneNoteDark,
+	ToneImportant:           toneImportantDark,
 }
 
 // Light is the light theme (themes/light.json).
@@ -109,6 +161,10 @@ var Light = Palette{
 	SidebarAccentForeground: OKLCH(0.21, 0.006, 285.885, 1),
 	SidebarBorder:           OKLCH(0.888, 0.004, 286.32, 1),
 	GraphLanes:              graphLanesLight,
+	ToneMerged:              toneMergedLight,
+	ToneNote:                toneNoteLight,
+	ToneImportant:           toneImportantLight,
+	FileIcons:               icons.LightFileIcons,
 }
 
 // Theme is what every primitive draws with: the palette, the shaper, the
@@ -131,6 +187,9 @@ type Theme struct {
 	// Overlays is the window's, kept across On: how many dialogs and menus
 	// are on screen.
 	Overlays *OverlayCount
+	// Code is the code views' palette, which a Markdown code block is
+	// highlighted with so it matches them; with no Highlight, blocks stay plain.
+	Code godemirror.Theme
 }
 
 // On returns a copy of th drawing on surface, for the children of a widget
@@ -169,4 +228,5 @@ const (
 	RadiusSM unit.Dp = 4
 	RadiusMD unit.Dp = 6
 	RadiusLG unit.Dp = 8
+	RadiusXL unit.Dp = 12
 )

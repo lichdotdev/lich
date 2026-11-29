@@ -1,6 +1,10 @@
 package main
 
 import (
+	"runtime"
+	"strconv"
+	"strings"
+
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 
@@ -21,8 +25,7 @@ type hotkeyHandler struct {
 	run   func(u *window, gtx C)
 }
 
-// hotkeyHandlers are the actions with a native screen or command. Absent,
-// and so inert: delegate (no delegate flow).
+// hotkeyHandlers are the actions with a native screen or command.
 var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeySplitBeside:        {(*window).hasActiveSession, func(u *window, _ C) { u.pickBeside(edgeRight) }},
 	hotkeySplitBelow:         {(*window).hasActiveSession, func(u *window, _ C) { u.pickBeside(edgeBottom) }},
@@ -53,36 +56,87 @@ var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeyShortcuts:          {nil, (*window).hotkeyShortcuts},
 	hotkeyTour:               {nil, func(u *window, _ C) { u.startGuide(basicsID) }},
 	hotkeyCommandPalette:     {nil, (*window).hotkeyPalette},
+	hotkeyRestartNeovim:      {(*window).vimRunning, func(u *window, _ C) { u.vim.restart() }},
 	hotkeyQuit:               {nil, func(u *window, _ C) { go u.askOrQuit(closeAsk) }},
+	hotkeyTextLarger:         {nil, func(u *window, gtx C) { u.stepTextSize(gtx, 1) }},
+	hotkeyTextSmaller:        {nil, func(u *window, gtx C) { u.stepTextSize(gtx, -1) }},
+	hotkeyTextReset:          {nil, func(u *window, gtx C) { u.stepTextSize(gtx, 0) }},
+	hotkeyLastTab:            tabHandler(0),
+}
+
+func init() {
+	for n := 1; n <= stripTabKeys; n++ {
+		hotkeyHandlers[hotkeyTab(n)] = tabHandler(n)
+	}
 }
 
 // pollHotkeys is pollChords over the actions this window can carry out now,
 // then the ones the command palette picked.
 func (u *window) pollHotkeys(gtx C) []hotkeyID {
-	fired := pollChords(gtx, &u.settings.hotkeys, func(id hotkeyID) bool {
+	inTerminal, picking := u.terms.focused(gtx), u.chats.pickerHasKeys(gtx)
+	// Vim spends Ctrl+letter as a terminal program does.
+	controlCodes := inTerminal || u.editors.vimHasKeys(gtx)
+	chatKeeps := u.chatKeeps(gtx, runtime.GOOS, controlCodes)
+	fired := pollChords(gtx, &u.settings.hotkeys, runtime.GOOS, controlCodes, func(id hotkeyID) bool {
 		handler, ok := hotkeyHandlers[id]
-		return ok && (handler.ready == nil || handler.ready(u))
+		return ok && (handler.ready == nil || handler.ready(u)) && !leftToFocus(id, inTerminal, picking) && !chatKeeps(id)
 	})
 	return append(fired, u.pickedHotkeys()...)
+}
+
+// chatKeeps is whether a chat keeps the chord of hotkey id this frame: its
+// Ctrl+B while a composer holds it for a command to move.
+func (u *window) chatKeeps(gtx C, goos string, inTerminal bool) func(hotkeyID) bool {
+	if !u.chats.backgroundHasKeys(gtx, u.model) {
+		return func(hotkeyID) bool { return false }
+	}
+	bound := u.settings.hotkeys.current()
+	return func(id hotkeyID) bool { return takesBackgroundKey(bound[id], goos, inTerminal) }
+}
+
+// takesBackgroundKey is whether hotkey chord c answers to the chat's Ctrl+B,
+// which moves the command a turn waits on to the background as in Claude
+// Code; while a composer holds it, the chord is the chat's (New worktree's
+// default, Ctrl+B, outside macOS).
+func takesBackgroundKey(c combo, goos string, inTerminal bool) bool {
+	return filtersTake(hotkeyFilters(c, goos, inTerminal), key.Event{Name: "B", Modifiers: key.ModCtrl})
+}
+
+// leftToFocus is a chord the focused widget keeps: F6 in a terminal, which
+// is already there, and the digits while a model picker takes Ctrl+1..4.
+func leftToFocus(id hotkeyID, inTerminal, picking bool) bool {
+	switch {
+	case id == hotkeyFocusTerminal:
+		return inTerminal
+	case id == hotkeyLastTab || strings.HasPrefix(string(id), "tab"):
+		return picking
+	}
+	return false
 }
 
 // pollChords answers the actions whose bound chord was pressed this frame, in
 // the order they were. It reads nothing while a capture button records, so
 // the chord being recorded is not also run, and it takes only the chords of
 // the actions that are available: the rest are left for whoever asks next.
-func pollChords(gtx C, h *hotkeyEditor, available func(hotkeyID) bool) []hotkeyID {
+// inTerminal is a terminal holding the keyboard (hotkeyFilters).
+func pollChords(gtx C, h *hotkeyEditor, goos string, inTerminal bool, available func(hotkeyID) bool) []hotkeyID {
 	if h.recording != "" {
 		return nil
 	}
 	bound := h.current()
-	var live []hotkeyID
+	type live struct {
+		id      hotkeyID
+		filters []key.Filter
+	}
+	var lives []live
 	var filters []event.Filter
 	for _, a := range hotkeyActions {
 		if bound[a.id].Key == "" || !available(a.id) {
 			continue
 		}
-		live = append(live, a.id)
-		for _, f := range comboFilters(bound[a.id]) {
+		fs := hotkeyFilters(bound[a.id], goos, inTerminal)
+		lives = append(lives, live{a.id, fs})
+		for _, f := range fs {
 			filters = append(filters, f)
 		}
 	}
@@ -96,10 +150,9 @@ func pollChords(gtx C, h *hotkeyEditor, available func(hotkeyID) bool) []hotkeyI
 		if !isKey || e.State != key.Press {
 			continue
 		}
-		state := keyStateOf(e)
-		for _, id := range live {
-			if matchesCombo(state, bound[id]) {
-				fired = append(fired, id)
+		for _, l := range lives {
+			if filtersTake(l.filters, e) {
+				fired = append(fired, l.id)
 				break
 			}
 		}
@@ -289,25 +342,17 @@ func (u *window) hotkeySidebar(gtx C) {
 	}
 }
 
-// hotkeyDock toggles the dock as a whole, reopening on the tab it last
-// showed.
+// hotkeyDock collapses the dock off the stage, or puts it back beside the
+// terminal: it never closes.
 func (u *window) hotkeyDock(C) {
-	d := u.dock
-	switch {
-	case d.tab != dockClosed:
-		d.tab = dockClosed
-	case d.shown != dockClosed:
-		d.tab = d.shown
-	default:
-		d.tab = dockCode
-	}
+	u.dock.setCollapsed(!u.dock.collapsed)
 }
 
-// hotkeySearch opens the Code tab on its text search with the field focused.
+// hotkeySearch opens the Code tab with its search bar open and the field focused.
 func (u *window) hotkeySearch(C) {
 	u.settings.hide()
-	u.dock.tab = dockCode
-	u.dock.code.requestSearch()
+	u.dock.show(dockCode)
+	u.dock.code.openSearch()
 }
 
 func (u *window) hotkeyOpenSettings(C) {
@@ -323,4 +368,69 @@ func (u *window) hotkeyStartServices(C) {
 	if p, ok := u.model.project(); ok {
 		u.applyService(serviceRequest{op: serviceStartAll, project: p.ID})
 	}
+}
+
+// tabHandler shows the strip's n-th tab, from 1, or its last for 0. A tab
+// the strip does not have still takes the chord: let through, Ctrl+digit
+// types the digit into a terminal without the kitty protocol.
+func tabHandler(n int) hotkeyHandler {
+	return hotkeyHandler{
+		run: func(u *window, _ C) {
+			if id, ok := u.stripTab(n); ok {
+				u.settings.hide()
+				u.showStripTab(id)
+			}
+		},
+	}
+}
+
+func (u *window) stripTab(n int) (string, bool) {
+	tabs, _ := u.model.stripTabs()
+	return stripTabAt(tabs, n)
+}
+
+func stripTabAt(tabs []projectTab, n int) (string, bool) {
+	switch {
+	case len(tabs) == 0 || n > len(tabs):
+		return "", false
+	case n == 0:
+		return tabs[len(tabs)-1].ID, true
+	}
+	return tabs[n-1].ID, true
+}
+
+// stepTextSize steps the page's zoom while a page holds the keys, and the
+// terminals' text size anywhere else; 0 is back to the default.
+func (u *window) stepTextSize(gtx C, step int) {
+	if u.pageHasKeys(gtx) {
+		zoom := clampZoom(u.browserZoom + float64(step)*zoomStep)
+		if step == 0 {
+			zoom = defaultZoom
+		}
+		u.setBrowserZoom(zoom)
+		return
+	}
+	p := u.settings.look.prefs
+	size := steppedTextSize(p.fontSize, step)
+	if size == p.fontSize {
+		return
+	}
+	p.fontSize = size
+	u.settings.commitAppearance(p, terminalFontSizeKey, strconv.Itoa(size))
+}
+
+func steppedTextSize(size, step int) int {
+	if step == 0 {
+		return defaultTerminalSize
+	}
+	return clampTerminalFontSize(size + step*terminalFontStep)
+}
+
+func (u *window) pageHasKeys(gtx C) bool {
+	for _, p := range u.browserPanes {
+		if gtx.Focused(&p.tag) {
+			return true
+		}
+	}
+	return false
 }

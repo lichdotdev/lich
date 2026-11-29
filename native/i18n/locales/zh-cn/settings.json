@@ -31,10 +31,14 @@
       "updates": "更新",
       "help": "帮助",
       "services": "服务",
-      "extensions": "扩展"
+      "extensions": "扩展",
+      "chat": "聊天",
+      "skills": "技能",
+      "mcp": "MCP 服务器",
+      "plugins": "插件",
+      "subagents": "子代理"
     },
-    "notYet": "这里还没有",
-    "projectDesc": "此项目与全局设置不同的地方。未更改的项沿用全局设置。"
+    "notYet": "这里还没有"
   },
   "appearanceSettings": {
     "importPickTitle": "导入主题",
@@ -75,23 +79,14 @@
     "replaceTheme": "替换主题"
   },
   "themePicker": {
-    "title": "主题",
-    "searchWords": "颜色 深色 浅色 终端 调色板",
-    "description": "为界面和终端着色。",
     "system": "系统",
     "followsOs": "跟随操作系统",
     "inUse": "使用中",
     "bundled": "内置",
-    "count": {
-      "one": "{count} 个主题",
-      "other": "{count} 个主题"
-    },
-    "updateTo": "更新到 v{version}",
     "updateAvailable": "v{version} 可用",
     "checkUpdates": "检查更新",
     "checkFailed": "无法检查主题更新：{error}",
-    "allUpToDate": "主题均为最新版本",
-    "removeNamed": "移除 {name}"
+    "allUpToDate": "主题均为最新版本"
   },
   "brokenThemeList": {
     "heading": {
@@ -130,7 +125,11 @@
     "ceilingTitle": "花费上限",
     "ceilingSearchWords": "费用 预算 美元 usd",
     "ceilingDescription": "会话的 API 费用接近此金额时发出警告：80% 为琥珀色，95% 为红色。留空表示不设上限。",
-    "ceilingPlaceholder": "无上限"
+    "ceilingPlaceholder": "无上限",
+    "shownCount": {
+      "one": "显示 {count} 项",
+      "other": "显示 {count} 项"
+    }
   },
   "footerLayoutEditor": {
     "zone": {
@@ -145,24 +144,27 @@
   "diffLayoutSetting": {
     "title": "差异布局",
     "searchWords": "并排 拆分 统一 评审",
-    "description": "更改在“审查”标签页和拉取请求中的显示方式。面板太窄放不下两列时，并排视图会改用统一视图显示。",
+    "description": "更改在“审查”标签页和拉取请求中的显示方式。面板太窄时，分栏视图会改用统一视图显示。",
     "layout": {
       "unified": "统一",
-      "split": "并排"
+      "split": "分栏"
     }
   },
   "notificationsSettings": {
     "needsInputTitle": "会话需要输入时通知我",
-    "needsInputDescription": "会话在等你处理（权限确认、提问），而你当前不在 lich 窗口时，弹出桌面通知。在 lich 窗口内一切照旧：由卡片上的铃铛和提示消息提醒你。",
+    "needsInputDescription": "会话在等你处理（权限确认、提问），而你当前不在 lich 窗口时，弹出桌面通知。",
     "finishedTitle": "会话完成工作时通知我",
-    "finishedDescription": "会话结束一轮且没有要问你的事，而你当前不在 lich 窗口时，弹出桌面通知。它与上一项设置互不影响，因此你可以只在离开期间的长任务结束时收到通知，而不必每次提示都被打扰。不会附带提示消息：在 lich 内，卡片和项目标签页已经会显示。"
+    "finishedDescription": "会话结束一轮且没有要问你的事，而你当前不在 lich 窗口时，弹出桌面通知。",
+    "onCount": "已开启 {on}/{count}"
   },
   "hotkeysSettings": {
     "alsoBound": "同时绑定到 {actions}",
     "pressKeys": "请按下按键…",
-    "unassignHint": "不为此操作绑定快捷键",
     "resetHint": "恢复默认快捷键",
-    "passthroughNote": "lich 会在这些按键送往智能体终端时改写它们，因此无法重新绑定。"
+    "passthroughNote": "lich 会在这些按键送往智能体终端时改写它们，因此无法重新绑定。",
+    "record": "录制新快捷键",
+    "unassign": "取消分配",
+    "options": "{action} 的选项"
   },
   "providersPane": {
     "detecting": "正在检测提供商…",
@@ -170,7 +172,7 @@
     "moreDetected": "另检测到 {count} 个",
     "defaultTitle": "默认提供商",
     "defaultSearchWords": "智能体 新建会话",
-    "defaultDescription": "不指定提供商的会话操作所启动的提供商：新建会话快捷键、空项目中的“新建会话”按钮，以及新建的工作树。",
+    "defaultDescription": "用于新建会话快捷键、空项目中的“新建会话”按钮，以及新建的工作树。",
     "defaultHere": "此处默认",
     "skipEverywhere": "无提示"
   },
@@ -222,12 +224,9 @@
   "planUsageSetting": {
     "title": "套餐用量",
     "searchWords": "配额 订阅 上限 用量",
-    "description": "订阅在每个时间窗口内的已用额度，从你的账户读取；lich 运行期间每 5 分钟刷新一次。",
     "signedOut": "已登出。",
     "signedOutRun": "已登出。运行 {command} 以读取套餐用量。",
-    "readFailed": "无法读取套餐用量。提供商的用量接口没有公开文档，可能已经变了。",
-    "used": "已用",
-    "resets": "重置于"
+    "readFailed": "无法读取套餐用量。提供商的用量接口没有公开文档，可能已经变了。"
   },
   "closeSetting": {
     "title": "关闭窗口时",
@@ -247,6 +246,26 @@
         "consequence": "关闭窗口即退出 lich 并结束其中所有会话。"
       }
     }
+  },
+  "chatWidthSetting": {
+    "title": "聊天宽度",
+    "searchWords": "聊天 宽度 宽 窄 全宽 栏 消息 输入框",
+    "description": "窗口较宽时，聊天消息和输入框最多展开到多宽。",
+    "comfortable": "舒适",
+    "wide": "宽",
+    "full": "全宽"
+  },
+  "backdropSetting": {
+    "title": "背景",
+    "searchWords": "背景 底纹 点阵 颗粒 纹理 无",
+    "none": "无",
+    "grain": "颗粒"
+  },
+  "chatVerbsSetting": {
+    "title": "工作中提示词",
+    "searchWords": "工作中 提示词 动词 思考 轮次 转圈",
+    "description": "每行一个。代理工作时，每一轮显示其中一个。",
+    "reset": "恢复默认"
   },
   "windowButtonsSetting": {
     "title": "按钮",
@@ -295,15 +314,23 @@
     "descriptionNextPaste": "原本会被 {provider} 折叠成占位符的粘贴内容，将以完整文本贴入，方便你在发送前编辑。从下一次粘贴起，对所有 {provider} 会话生效。",
     "descriptionNextSession": "原本会被 {provider} 折叠成占位符的粘贴内容，将以完整文本贴入，方便你在发送前编辑。对更改后打开的会话生效。"
   },
-  "subagentCardsSetting": {
-    "title": "子智能体作为 lich 会话",
-    "searchWords": "智能体 子智能体 卡片 工作树 委派 后台",
-    "description": "通用子智能体会打开自己的卡片和工作树，不再隐藏在 {provider} 内部运行。对更改后打开的会话生效。"
-  },
   "ultracodeSetting": {
     "title": "Ultracode",
     "searchWords": "工作流 编排 多智能体 强度",
     "description": "每个 {provider} 会话启动时都开启 ultracode，无论以哪种强度运行，都会编排多智能体工作流。会话重启或恢复后仍保持开启。"
+  },
+  "chatPrefSetting": {
+    "modelTitle": "模型",
+    "modelSearchWords": "模型 model 聊天 默认",
+    "modelDescription": "新的 {provider} 聊天使用此模型启动。终端会话沿用 {provider} 自身设置的模型。",
+    "effortTitle": "思考强度",
+    "effortSearchWords": "思考 推理 effort thinking 聊天 默认",
+    "effortDescription": "新的 {provider} 聊天以此思考强度启动。终端会话沿用 {provider} 自身设置的思考强度。",
+    "default": "{provider} 默认",
+    "noChoices": "打开一次 {provider} 聊天，它的选项就会显示在这里。",
+    "search": "搜索",
+    "follow": "沿用 {name}",
+    "profilesDetail": "新聊天使用其配置文件的模型和思考强度。终端会话保留 {provider} 自身的设置。"
   },
   "sandboxSettings": {
     "rung": {
@@ -320,7 +347,7 @@
     "summary": "主目录为空，本机只读，只有检出目录可写。网络保持开启。",
     "confinedTitle": "哪些会话在受限环境中运行",
     "confinedSearchWords": "隔离 bwrap seatbelt",
-    "confinedHint": "选择“询问”时，“新建会话”菜单和“新建工作树”对话框会询问这一项。无人能作答时打开的会话（由其他会话或通过 MCP 工具打开）会受限运行。终端从不受限；沙箱是给无人值守的智能体用的。",
+    "confinedHint": "选择“询问”时，“新建会话”和“新建工作树”会询问这一项；无人能作答的会话会受限运行。终端从不受限。",
     "carryTitle": "受限会话可以带入什么",
     "sshTitle": "SSH 代理",
     "sshSearchWords": "推送 密钥",
@@ -336,29 +363,43 @@
     "confirmDescription": "{rung}：{exposes}",
     "confirm": "不再限制",
     "canConfine": "本机可以让会话受限运行",
-    "cannotConfine": "本机无法让会话受限运行",
-    "statusDetail": "：{detail}"
+    "cannotConfine": "本机无法让会话受限运行"
   },
   "vcsToolsSetting": {
     "title": "命令行工具",
-    "searchWords": "git gh 安装",
-    "description": "lich 依靠 git 和 GitHub CLI 运作，此页面上的所有功能都通过它们完成。",
-    "notOnPath": "不在 $PATH 中",
-    "install": "安装"
+    "searchWords": "git gh glab 安装",
+    "description": "lich 依靠 git、GitHub CLI 和 GitLab CLI 运作，此页面上的所有功能都通过它们完成。",
+    "install": "安装",
+    "website": "官网",
+    "runsInTerminal": "打开终端运行 {command}。",
+    "noAccount": "未登录账号",
+    "signIn": "登录",
+    "noIdentity": "没有用于提交的姓名和邮箱",
+    "name": "姓名",
+    "email": "邮箱",
+    "save": "保存",
+    "savedGlobally": "通过 git config --global 保存。",
+    "notInstalled": "未安装",
+    "commitsAs": "以 {name} · {email} 提交",
+    "signedInAs": "已登录为 {login} · {host}",
+    "editIdentity": "编辑身份",
+    "otherAccount": "用其他账号登录",
+    "openSite": "打开官网"
   },
   "versionControlSettings": {
     "account": "GitHub 账户",
     "accountFor": "{name} 的 GitHub 账户",
     "accountSearchWords": "登录 gh 切换",
     "accountDescription": "lich 在此项目中以哪个账户运行 gh：拉取请求、检查、PR 检出，以及会话中运行的 gh 都使用它（会话下次启动时生效）。gh 每个主机只有一个活动账户，因此只有其他账户能看到的仓库会显示为未找到。企业主机上的账户会和主机一起列出。",
+    "gitLabAccountFor": "{name} 的 GitLab 账户",
+    "gitLabAccountDescription": "在此项目中，lich 以 glab 的活动账户运行它。要换用其他账户，请在终端中运行 `glab auth login` 登录。",
     "activeAccount": "gh 的活动账户",
     "listFailed": "无法列出 GitHub 账户：{error}",
     "noAccounts": "gh 尚未登录任何账户。请在终端中运行 `gh auth login`。"
   },
   "updatesSettings": {
     "applicationTitle": "应用程序",
-    "applicationSearchWords": "版本 升级",
-    "applicationDescription": "lich {version}，启动时以及每小时检查一次更新。",
+    "applicationSearchWords": "版本 升级 更新日志 发行说明",
     "channelTitle": "渠道",
     "channelSearchWords": "测试版 稳定版 候选版本 预发布 beta stable",
     "channelDescription": "测试版会在每个候选版本发布后立即提供，早于稳定版。",
@@ -368,28 +409,12 @@
     "available": "lich {version} 可用，请按提示操作。",
     "upToDate": "你使用的已是最新版本。",
     "checkFailed": "检查失败，是否已联网？",
-    "whatsNewTitle": "新功能",
-    "whatsNewSearchWords": "更新日志 发行说明",
-    "patchNotesFor": "v{version} 的更新说明。",
-    "noPatchNotes": "此构建没有更新说明。",
-    "viewPatchNotes": "查看更新说明"
+    "whatsNewTitle": "新功能"
   },
   "pluginSetting": {
     "title": "lich 插件",
     "searchWords": "钩子 安装",
-    "description": "在支持运行它的提供商 CLI 中提供会话状态、标题、git 刷新和恢复。",
-    "installed": "插件已安装，重启会话后生效。",
-    "updated": "插件已更新，重启会话后生效。",
-    "checked": "已检查。",
-    "checkFailed": "检查失败，是否已联网？",
-    "cliMissing": "未安装 CLI",
-    "notInstalled": "未安装插件",
-    "unsupported": "v{version}，此 lich 不支持",
-    "install": "安装",
-    "updateTo": "更新到 v{version}",
-    "updateAll": "全部更新",
-    "installVersion": "安装 v{version}",
-    "checkForUpdates": "检查更新"
+    "notInstalled": "未安装插件"
   },
   "helpSettings": {
     "bugTitle": "报告问题",
@@ -409,32 +434,40 @@
     "sectionGeneral": "常规",
     "sectionEditor": "编辑器",
     "hideWhitespaceTitle": "在差异中隐藏空白",
-    "hideWhitespaceSearchWords": "空格 缩进 审查 忽略"
+    "hideWhitespaceSearchWords": "空格 缩进 审查 忽略",
+    "interfaceGroup": "界面",
+    "vimTitle": "Vim 模式",
+    "vimSearchWords": "vim neovim nvim 模态 按键 快捷键",
+    "relativeNumbersTitle": "相对行号",
+    "relativeNumbersSearchWords": "相对 行号 relativenumber vim 行 边栏"
   },
   "settingsNav": {
     "scopeLabel": "范围",
     "scopeGlobal": "全局",
-    "openProjects": "已打开的项目",
-    "changes": {
-      "one": "{count} 项更改",
-      "other": "{count} 项更改"
-    },
-    "scopeNote": "只有项目可以单独更改的设置可用，其余设置全局统一。"
+    "everyProject": "所有项目",
+    "scopeNote": "只有项目可以单独更改的设置可用，其余设置全局统一。",
+    "groupAgents": "智能体",
+    "groupWorkspace": "工作区"
   },
   "settingsRow": {
     "overriddenIn": "已在以下项目覆盖",
     "followsGlobal": "沿用全局",
     "globalValue": "全局：{value}",
     "useGlobal": "使用全局",
-    "globalOnly": "仅全局",
-    "projectOnly": "仅项目"
+    "projectOnly": "仅项目",
+    "followsFrom": "沿用 {name}：{value}",
+    "fromValue": "{name}：{value}",
+    "useFrom": "使用 {name} 的值",
+    "restGlobal": "本页其余设置在所有项目中相同。",
+    "allGlobal": "本页设置在所有项目中相同。",
+    "openGlobal": "打开全局"
   },
   "settingsGeneral": {
     "notifySearchWords": "桌面 通知 提醒 铃",
     "terminalGroup": "终端"
   },
   "settingsHelp": {
-    "bugDescription": "在浏览器中打开问题报告表单，版本和平台已自动填好。issue 需要你自己填写并提交。在终端运行 `lich rage`，可将日志、版本以及 lich 在本机检测到的信息打包成一个压缩文件，方便附上。",
+    "bugDescription": "在浏览器中打开问题报告表单，版本和平台已自动填好。在终端运行 `lich rage`，可将日志、版本以及 lich 在本机检测到的信息打包成一个压缩文件，方便附上。",
     "logSearchWords": "调试 日志 原生窗口",
     "logDescription": "该文件夹包含 lich 的日志，旁边是原生窗口的日志（lich-native.log）。其中有绝对路径、项目和分支名称以及你的 gh 登录名，但绝不含会话令牌。附到任何地方之前，请先检查一遍内容。",
     "logFailed": "无法打开日志文件夹：{error}"
@@ -461,12 +494,14 @@
     "editorSizeReset": "重置编辑器文字大小"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "在审查标签页中忽略仅改动空白的变更。"
+    "hideWhitespaceDescription": "在审查标签页中忽略仅改动空白的变更。",
+    "vimDescription": "用 Vim 原生的按键编辑文件，由你的 Neovim 及其配置运行。",
+    "vimMissing": "需要 PATH 中有 Neovim 0.10 或更高版本。",
+    "vimEditConfig": "编辑配置",
+    "relativeNumbersDescription": "按与光标所在行的距离为每行编号，光标所在行显示自身行号。"
   },
   "settingsTheme": {
-    "autoLightDark": "自动浅色/深色",
-    "pairLight": "浅色配对",
-    "pairDark": "深色配对"
+    "autoLightDark": "自动浅色/深色"
   },
   "settingsThemeActions": {
     "reloadFailed": "无法重新读取主题：{error}"
@@ -487,18 +522,6 @@
   "settingsVcs": {
     "pathReread": "无法重新读取 PATH；请重新启动 lich。"
   },
-  "settingsUpdatesPlugin": {
-    "hint": {
-      "codex": "在 Codex 会话中运行 /hooks，以信任插件的钩子。",
-      "crush": "上报会话 ID 并刷新 git 状态。它没有“一轮结束”事件，所以卡片不显示状态，并保留自己的名称。",
-      "omp": "上报状态、名称和 git 变更。目前没有观察到它的审批事件，因此等待你授权的会话会显示加载动画，而不是铃铛。",
-      "antigravity": "上报状态、名称和 git 变更。目前没有观察到它的审批事件，因此等待你授权的会话会显示加载动画，而不是铃铛。",
-      "cursor": "使用 Claude Code 中安装的插件，因此上报的内容与该版本一致，并随它一起更新。lich 在这里只添加自己的工具。它也不会触发审批事件，因此等待你授权的会话会显示加载动画，而不是铃铛。"
-    },
-    "installFailed": "安装失败：{error}",
-    "updateFailed": "更新失败：{error}",
-    "profileFailed": "lich 插件未在 {pass} 的配置文件 {profile} 中更新：{error}"
-  },
   "settingsProfiles": {
     "title": "配置文件",
     "profilesTitle": "配置文件列表",
@@ -513,6 +536,7 @@
   "settingsProfilesView": {
     "defaultTag": "· 默认",
     "logIn": "登录",
+    "prefs": "模型和思考强度…",
     "logInAgain": "重新登录",
     "copyFrom": "从…复制插件",
     "rename": "重命名",
@@ -525,7 +549,6 @@
     "delete": "删除",
     "newProfile": "新建配置文件",
     "options": "{name} 的选项",
-    "advancedBinary": "高级 · 可执行文件",
     "binaryOverrides": "这里的会话通过 {path} 启动。自行设置登录或配置目录的脚本会覆盖 {profile}，“转到”可能找不到对话。",
     "showBinary": "显示可执行文件",
     "useDefaultBinary": "使用默认可执行文件",
@@ -560,7 +583,9 @@
     "copiedTitle": "{name} 的插件",
     "loggedInAs": "已登录为 {email}",
     "lichPluginNote": "无法安装 lich 插件：{error}",
-    "done": "完成"
+    "done": "完成",
+    "prefsTitle": "{name} 的模型和思考强度",
+    "save": "保存"
   },
   "profiles": {
     "usageLimit": "已达上限",
@@ -630,20 +655,20 @@
   "servicesSettings": {
     "title": "服务",
     "searchWords": "服务 命令 docker 容器 隧道 开发服务器 随 lich 启动 services",
-    "description": "lich 为此项目保持运行的命令，每条命令都有自己的控制台，例如容器、隧道、开发服务器。命令退出即表示服务已停止。",
-    "globalDescription": "在主目录中运行的服务，显示在 lich 首页。项目自己的服务在该项目的范围中设置。",
     "add": "添加服务",
+    "editTitle": "编辑 {name}",
     "startsWithLich": "随 lich 启动",
     "name": "名称",
     "namePlaceholder": "tailscale",
     "command": "命令",
     "commandPlaceholder": "docker compose up",
+    "example": "例如：{value}",
     "commandHint": "在项目目录中运行，不加载 shell 的 rc 文件。请保持在前台运行：会脱离的命令（-d、&）会立即退出并显示为已停止。",
+    "commandHintShort": "在项目文件夹中运行，并且需要保持在前台。",
     "startWithLich": "随 lich 启动",
     "save": "保存"
   },
   "extensionsSettings": {
-    "description": "每个扩展都以你的身份在你的电脑上运行，可以访问你的文件和账户。",
     "openFolder": "打开文件夹",
     "fromGit": "从 GitHub",
     "fromDir": "从文件夹",
@@ -665,12 +690,11 @@
       "sessionsRead": "查看你的会话以及每个会话在做什么",
       "sessionsWrite": "打开会话并向其中输入提示词",
       "sessionEvents": "跟踪每个会话的状态变化",
-      "sessionsAsk": "向你的 Claude Code 会话额外提问并读取回答",
       "servicesRead": "查看你项目的服务及其输出",
       "servicesWrite": "启动、停止和重启你项目的服务",
       "gitRead": "查看每个检出的分支、更改和拉取请求",
       "notify": "显示桌面通知",
-      "window": "在停靠栏中显示文件，并在会话的浏览器中打开页面"
+      "window": "在编辑器中显示文件，并在会话的浏览器中打开页面"
     },
     "removeTitle": "移除 {name}？",
     "removeDescription": "lich 会停止它并删除程序。它保存的内容会保留，重新安装后可以接着使用。",
@@ -715,7 +739,7 @@
       "official": "官方",
       "notFor": "不支持 {os}",
       "installed": "已安装",
-      "installedVersion": "已安装 · {version}",
+      "installedVersion": "{version}",
       "version": "版本",
       "released": "发布日期",
       "license": "许可证",
@@ -727,5 +751,123 @@
       "readFailed": "无法读取 lich 目录。仍可通过 GitHub URL 安装。",
       "noMatch": "没有匹配的扩展。"
     }
+  },
+  "sessionViewSetting": {
+    "title": "新会话打开方式",
+    "description": "新会话以聊天开始，或在智能体的终端中开始。",
+    "chat": "聊天",
+    "terminal": "终端",
+    "searchWords": "gui tui 视图 聊天 终端 默认 新会话 打开"
+  },
+  "themesPage": {
+    "title": "主题",
+    "installFrom": "从其他来源安装…",
+    "catalogTab": "目录",
+    "installedTab": "已安装",
+    "catalogRow": "主题目录",
+    "catalogSearchWords": "浏览 安装 颜色 调色板 深色 浅色",
+    "installedRow": "已安装的主题",
+    "installedSearchWords": "移除 更新 内置 自定义",
+    "all": "全部",
+    "dark": "深色",
+    "light": "浅色",
+    "search": "搜索主题",
+    "inUse": "使用中",
+    "installed": "已安装",
+    "variantsDark": {
+      "one": "{count} 个变体 · 深色",
+      "other": "{count} 个变体 · 深色"
+    },
+    "variantsLight": {
+      "one": "{count} 个变体 · 浅色",
+      "other": "{count} 个变体 · 浅色"
+    },
+    "variantsBoth": {
+      "one": "{count} 个变体 · 深色和浅色",
+      "other": "{count} 个变体 · 深色和浅色"
+    },
+    "readFailed": "无法读取主题目录。仍可通过仓库 URL 安装。",
+    "noMatch": "没有匹配的主题。",
+    "use": "使用",
+    "version": "版本",
+    "pairs": "配对",
+    "license": "许可证",
+    "updated": "更新于",
+    "repository": "仓库",
+    "needsLich": "需要 lich {version} 或更高版本",
+    "trying": "正在试用 {name}",
+    "revert": "还原",
+    "keep": "保留",
+    "update": "更新",
+    "rowOptions": "{name} 的选项",
+    "preview": {
+      "ask": "给 fetch 辅助函数加上重试",
+      "askShort": "加上重试",
+      "reply": "我把调用包进了一个循环，每次失败后都多等一会儿：",
+      "sessionRefactor": "重构认证",
+      "sessionFlaky": "修复不稳定的测试",
+      "sessionReview": "审查 PR #42"
+    },
+    "try": "试用",
+    "inUseGroup": "使用中",
+    "otherGroup": "其他主题",
+    "imported": "从文件导入",
+    "pairsWith": "与 {name} 配对"
+  },
+  "providerGroups": {
+    "accounts": "账号",
+    "newChats": "新聊天",
+    "sessions": "会话",
+    "advanced": "高级"
+  },
+  "librarySettings": {
+    "skillsSearchWords": "技能 库 移入",
+    "mcpSearchWords": "mcp 服务器 库 移入",
+    "pluginsSearchWords": "插件 钩子 lich",
+    "found": "在你的提供方中找到",
+    "library": "在 lich 的库中",
+    "moveIn": "移入 lich",
+    "moveInAll": "全部移入",
+    "noSkills": "lich 的库里还没有技能。",
+    "noMCP": "lich 的库里还没有 MCP 服务器。",
+    "project": "在此项目中",
+    "reason": {
+      "notWritten": "lich 还不会把 MCP 服务器写入 {provider}",
+      "sharedFile": "{provider} 的所有配置文件读取同一个文件，因此一个开关对全部生效",
+      "committed": "{provider} 保存此开关的文件已提交到此仓库",
+      "noSwitch": "{provider} 只能通过移除来停用插件"
+    },
+    "pluginBrings": "钩子：{hooks} · 技能：{skills} · MCP 服务器：{mcp}",
+    "pluginLocked": "lich 打开的每个会话都会运行它，无法关闭。",
+    "moveFailed": "无法移入 {name}：{error}",
+    "setFailed": "无法更改：{error}"
+  },
+  "subagentsSettings": {
+    "cardsSwitch": "以卡片打开子代理",
+    "searchWords": "子代理 卡片 worker 令牌 token mcp 插件 记忆 带上 subagent card",
+    "subtitle": "智能体启动子代理时，lich 会把它作为一张卡片打开，你可以查看并接手。关闭某个提供方的卡片后，它的子代理会留在会话内运行。",
+    "detailOff": "已关闭：子代理在会话内运行",
+    "detailEverything": "全部带上：{provider} 无法以更少的内容启动",
+    "detailNothing": "不额外带上任何内容",
+    "detailBrings": "带上 {items}",
+    "subtitleLean": "卡片从 lich 和项目自身的指令开始。打开它还应带上的内容。",
+    "subtitleEverything": "卡片会带上你为 {provider} 设置的全部内容：它无法以更少的内容启动会话。",
+    "subtitleOff": "子代理在会话内运行，与 {provider} 自身的方式相同。打开卡片即可查看并接手每一个。",
+    "also": "其他",
+    "onOf": "· {count} 项中的 {on} 项",
+    "memory": "记忆",
+    "memoryDetail": "Claude Code 跨项目记住的关于你的内容。",
+    "claudeSetup": "Claude Code 的设置",
+    "claudeSetupDetail": "你的 ~/.claude 中的 CLAUDE.md 和技能，opencode 也会读取。",
+    "extensions": "扩展",
+    "extensionsDetail": "oh-my-pi 自行找到的扩展。lich 自己的扩展始终加载。",
+    "skills": "技能",
+    "skillsDetail": "你的技能，包括 lich 库中的技能。",
+    "rules": "规则",
+    "rulesDetail": "oh-my-pi 自行找到的规则文件。",
+    "opencodePlugins": "插件始终随附：opencode 没有插件就无法启动。",
+    "originLibrary": "库",
+    "mcpCost": "每张卡片在每次调用时都会读取此服务器的工具和指令。只在卡片的任务需要时才打开。",
+    "saveFailed": "无法保存子代理设置：{error}"
   }
 }

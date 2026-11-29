@@ -1,0 +1,637 @@
+{
+  "switch": {
+    "gui": "GUI",
+    "tui": "TUI",
+    "working": "Switch once the agent finishes its turn",
+    "pending": "Switching…",
+    "failed": "Could not switch the view"
+  },
+  "children": {
+    "title": "Sessions opened here",
+    "count": {
+      "one": "{count} session",
+      "other": "{count} sessions"
+    },
+    "waiting": {
+      "one": "{count} waiting",
+      "other": "{count} waiting"
+    },
+    "ended": "{time} ago"
+  },
+  "view": {
+    "failed": "The chat request failed",
+    "thought": "Thought",
+    "toolFailed": "failed",
+    "shellMore": {
+      "one": "Show {count} more line",
+      "other": "Show {count} more lines"
+    },
+    "earlierCalls": {
+      "one": "Show {count} earlier call",
+      "other": "Show {count} earlier calls"
+    },
+    "moreLines": {
+      "one": "Show {count} more line",
+      "other": "Show {count} more lines"
+    },
+    "shellLess": "Show less",
+    "answered": "{tool} · {choice}",
+    "verbs": "Conjuring|Summoning|Channeling|Brewing|Scrying|Inscribing|Weaving|Raising",
+    "thinking": "Thinking",
+    "toolCalls": {
+      "one": "{count} tool call",
+      "other": "{count} tool calls"
+    },
+    "call": {
+      "ran": "Ran",
+      "read": "Read",
+      "edited": "Edited",
+      "searched": "Searched",
+      "fetched": "Fetched",
+      "running": "Running",
+      "reading": "Reading",
+      "editing": "Editing",
+      "searching": "Searching",
+      "fetching": "Fetching"
+    },
+    "calls": {
+      "sep": ", ",
+      "edited": {
+        "one": "edited {count} file",
+        "other": "edited {count} files"
+      },
+      "ran": {
+        "one": "ran {count} command",
+        "other": "ran {count} commands"
+      },
+      "read": {
+        "one": "read {count} file",
+        "other": "read {count} files"
+      },
+      "searched": {
+        "one": "searched {count} time",
+        "other": "searched {count} times"
+      },
+      "fetched": {
+        "one": "fetched {count} page",
+        "other": "fetched {count} pages"
+      },
+      "lich": {
+        "one": "made {count} lich call",
+        "other": "made {count} lich calls"
+      },
+      "others": {
+        "one": "used {count} other tool",
+        "other": "used {count} other tools"
+      },
+      "failed": {
+        "one": "{count} failed",
+        "other": "{count} failed"
+      }
+    },
+    "latest": "Latest",
+    "newActivity": "New activity",
+    "edited": "Edited",
+    "lich": {
+      "openedSession": "Opened session",
+      "openingSession": "Opening session",
+      "sentTo": "Sent to",
+      "sendingTo": "Sending to",
+      "replied": "Replied",
+      "replying": "Replying",
+      "waited": "Waited",
+      "waiting": "Waiting",
+      "closed": "Closed",
+      "closing": "Closing",
+      "renamed": "Renamed",
+      "renaming": "Renaming",
+      "adjusted": "Adjusted",
+      "adjusting": "Adjusting",
+      "filed": "Filed",
+      "filing": "Filing",
+      "started": "Started",
+      "starting": "Starting",
+      "stopped": "Stopped",
+      "stopping": "Stopping",
+      "restarted": "Restarted",
+      "restarting": "Restarting",
+      "openedPage": "Opened page",
+      "openingPage": "Opening page",
+      "wentTo": "Went to",
+      "goingTo": "Going to",
+      "showed": "Showed",
+      "showing": "Showing"
+    }
+  },
+  "done": {
+    "done": "Done",
+    "stopped": "Stopped",
+    "failed": "Failed",
+    "noChanges": "no changes"
+  },
+  "composer": {
+    "placeholder": "Ask {provider} about this project",
+    "send": "Send",
+    "stop": "Stop",
+    "shell": "Shell mode"
+  },
+  "option": {
+    "model": "Model",
+    "effort": "Effort",
+    "mode": "Mode",
+    "busy": "Wait for the turn to end to change this.",
+    "modelEffort": "Model and effort"
+  },
+  "permit": {
+    "allowOnce": "Allow",
+    "allowAlways": "Always allow",
+    "rejectOnce": "Deny"
+  },
+  "choice": {
+    "manual": "Manual",
+    "plan": "Plan",
+    "auto": "Auto",
+    "yolo": "YOLO",
+    "readOnly": "Read only",
+    "workspace": "Workspace",
+    "acceptEdits": "Accept edits",
+    "preApproved": "Pre-approved only",
+    "default": "Default",
+    "agent": "Agent",
+    "ask": "Ask",
+    "build": "Build",
+    "planner": "Planner",
+    "guide": "Guide"
+  },
+  "day": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "model": {
+    "search": "Search {provider}'s models…",
+    "showMore": "Show more",
+    "default": "Default"
+  },
+  "question": {
+    "marked": {
+      "one": "{count} marked",
+      "other": "{count} marked"
+    },
+    "write": "Other…",
+    "declined": "Not answered",
+    "label": "{header}:",
+    "own": "“{text}”",
+    "recommended": "Recommended",
+    "continue": "Continue",
+    "asks": "{provider} asks",
+    "more": "Show all",
+    "less": "Show less"
+  },
+  "proposal": {
+    "header": "Plan",
+    "ask": "Would you like to proceed?",
+    "acceptEdits": "Yes, auto-accept edits",
+    "manual": "Yes, manually approve edits",
+    "keep": "No, keep planning",
+    "change": "No, keep planning: say what to change",
+    "approved": "Approved"
+  },
+  "slash": {
+    "new": "Start a new conversation in this session",
+    "resume": "Resume a conversation of this project",
+    "mcp": "Manage the MCP servers",
+    "skills": "Turn skills on or off",
+    "plugin": "Install and manage plugins",
+    "permissions": "Review and change the permission rules",
+    "hooks": "See the hooks that run",
+    "memory": "Edit instruction files and memory settings",
+    "agents": "See and add subagents"
+  },
+  "start": {
+    "lines": "What shall we conjure in {project}?|What should we summon for {project}?|What are we channeling into {project}?|What's brewing in {project}?|What do you want to scry in {project}?|What are we inscribing in {project} today?|What shall we weave into {project}?|What are we raising in {project}?"
+  },
+  "queue": {
+    "sendNow": "Send now",
+    "count": {"one": "{count} queued", "other": "{count} queued"},
+    "drop": "Remove from the queue",
+    "edit": "edit"
+  },
+  "search": {
+    "label": "Search your messages",
+    "failed": "No message matches"
+  },
+  "plan": {
+    "count": "{done}/{total}",
+    "title": "Tasks",
+    "done": "{done} of {total} done"
+  },
+  "tools": {
+    "loading": "Loading…",
+    "keys": {
+      "close": "close",
+      "back": "back"
+    },
+    "mcpTitle": "MCP servers",
+    "toolCount": {
+      "one": "{count} tool",
+      "other": "{count} tools"
+    },
+    "group": {
+      "user": "User",
+      "project": "Project",
+      "local": "Local",
+      "claudeai": "claude.ai",
+      "misc": "Other",
+      "running": "Running",
+      "ended": "Ended"
+    },
+    "status": {
+      "connected": "connected",
+      "pending": "connecting",
+      "failed": "failed",
+      "needsAuth": "needs sign-in",
+      "disabled": "off in this project"
+    },
+    "mcpNone": "{provider} does not tell lich its MCP servers. Switch to TUI and use its own /mcp.",
+    "skillsNone": "{provider} does not tell lich its skills apart from its commands. They are in the / list.",
+    "back": "Servers",
+    "act": {
+      "signIn": "Sign in",
+      "reconnect": "Reconnect",
+      "enable": "Turn on in this project",
+      "disable": "Turn off in this project",
+      "viewTools": "View tools",
+      "hideTools": "Hide tools"
+    },
+    "fact": {
+      "status": "Status",
+      "auth": "Sign-in",
+      "version": "Version",
+      "target": "URL or command",
+      "config": "Configured in",
+      "tools": "Tools"
+    },
+    "auth": {
+      "signedIn": "signed in",
+      "notSignedIn": "not signed in"
+    },
+    "skillsTitle": "Skills",
+    "skillCount": {
+      "one": "{count} skill",
+      "other": "{count} skills"
+    },
+    "search": "Search skills",
+    "sortName": "Sort: name",
+    "sortTokens": "Sort: tokens",
+    "skill": {
+      "nameOnly": "name only",
+      "userOnly": "you only",
+      "tokens": {
+        "one": "~{count} token",
+        "other": "~{count} tokens"
+      }
+    },
+    "lock": {
+      "author": "locked by its author",
+      "plugin": "locked by its plugin",
+      "policy": "locked by policy",
+      "any": "locked"
+    },
+    "pluginSkills": "Plugin skills are managed with /plugin.",
+    "running": {
+      "one": "{count} running",
+      "other": "{count} running"
+    },
+    "skillsOn": "{on} on · {count}",
+    "statusCount": {
+      "connected": {
+        "one": "{count} connected",
+        "other": "{count} connected"
+      },
+      "pending": {
+        "one": "{count} connecting",
+        "other": "{count} connecting"
+      },
+      "failed": {
+        "one": "{count} failed",
+        "other": "{count} failed"
+      },
+      "needsAuth": {
+        "one": "{count} needs sign-in",
+        "other": "{count} need sign-in"
+      },
+      "disabled": {
+        "one": "{count} off",
+        "other": "{count} off"
+      }
+    }
+  },
+  "shells": {
+    "move": "to the background",
+    "count": {
+      "one": "{count} shell",
+      "other": "{count} shells"
+    },
+    "monitors": {
+      "one": "{count} monitor",
+      "other": "{count} monitors"
+    },
+    "monitor": "monitor",
+    "title": "Background shells",
+    "back": "Shells",
+    "none": "No shell runs in the background",
+    "noOutput": "No output yet",
+    "stop": "Stop",
+    "state": {
+      "failed": "failed",
+      "stopped": "stopped"
+    },
+    "exit": "exit {code}"
+  },
+  "workflow": {
+    "count": "{name} {done}/{total}",
+    "progress": "{done}/{total}",
+    "agents": {
+      "one": "{count} agent",
+      "other": "{count} agents"
+    },
+    "started": "started {time}",
+    "back": "Agents",
+    "calls": {
+      "one": "{count} tool call",
+      "other": "{count} tool calls"
+    },
+    "tokens": "{n} tokens",
+    "fact": {
+      "phase": "Phase",
+      "model": "Model",
+      "time": "Time",
+      "now": "Now",
+      "last": "Last call",
+      "task": "Task",
+      "result": "Result"
+    }
+  },
+  "attach": {
+    "remove": "Remove",
+    "pasteNeedsTool": "Pasting an image needs wl-paste (wl-clipboard) or xclip",
+    "add": "Attach files",
+    "drop": "Drop to attach"
+  },
+  "quote": {
+    "add": "Quote",
+    "remove": "Remove"
+  },
+  "copy": {
+    "menu": {
+      "copy": "Copy",
+      "upToHere": "Copy conversation up to here"
+    },
+    "you": "You",
+    "edited": "Edited {path} (+{added} −{deleted})",
+    "attachments": {
+      "one": "The attached file was not copied, only its name.",
+      "other": "The attached files were not copied, only their names."
+    },
+    "incomplete": "(incomplete)"
+  },
+  "plugins": {
+    "title": "Plugins",
+    "installedCount": {
+      "one": "{count} installed",
+      "other": "{count} installed"
+    },
+    "tab": {
+      "discover": "Discover",
+      "installed": "Installed",
+      "markets": "Marketplaces"
+    },
+    "search": "Search plugins",
+    "none": "{provider} does not tell lich its plugins. Switch to TUI and use its own /plugin.",
+    "noneFound": "No plugin matches.",
+    "noneInstalled": "No plugin is installed here.",
+    "scope": {
+      "user": "user",
+      "project": "project",
+      "local": "local"
+    },
+    "installs": {
+      "one": "{n} install",
+      "other": "{n} installs"
+    },
+    "pluginCount": {
+      "one": "{count} plugin",
+      "other": "{count} plugins"
+    },
+    "back": "Plugins",
+    "backMarkets": "Marketplaces",
+    "fact": {
+      "version": "Version",
+      "state": "State",
+      "scope": "Installed in",
+      "brings": "Brings",
+      "cost": "Cost",
+      "installs": "Installs",
+      "source": "Source",
+      "plugins": "Plugins"
+    },
+    "versionNewer": "{version}, {latest} is out",
+    "state": {
+      "on": "on",
+      "off": "off"
+    },
+    "part": {
+      "agents": {
+        "one": "{count} agent",
+        "other": "{count} agents"
+      },
+      "hooks": {
+        "one": "{count} hook",
+        "other": "{count} hooks"
+      },
+      "mcp": {
+        "one": "{count} MCP server",
+        "other": "{count} MCP servers"
+      }
+    },
+    "act": {
+      "update": "Update",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "uninstall": "Uninstall",
+      "installUser": "Install for you",
+      "installProject": "Install in the project",
+      "installLocal": "Install here only",
+      "marketUpdate": "Update",
+      "marketRemove": "Remove",
+      "marketAdd": "Add marketplace"
+    },
+    "sourceHint": "owner/repo, URL or path",
+    "restart": "Updated. The chat runs the new version once restarted.",
+    "current": "This is already the latest version.",
+    "fixed": "lich installs and updates this plugin itself.",
+    "updateCount": {
+      "one": "{count} update",
+      "other": "{count} updates"
+    },
+    "versionTo": "{version} → {latest}"
+  },
+  "permissions": {
+    "title": "Permissions",
+    "ruleCount": {
+      "one": "{count} rule",
+      "other": "{count} rules"
+    },
+    "tab": {
+      "allow": "Allow",
+      "ask": "Ask",
+      "deny": "Deny",
+      "folders": "Folders"
+    },
+    "add": "Add a rule…",
+    "addTitle": {
+      "allow": "New allow rule",
+      "ask": "New ask rule",
+      "deny": "New deny rule"
+    },
+    "ruleHint": "Tool name, with a pattern if you want one: Bash(npm run *)",
+    "saveIn": "Save in",
+    "dest": {
+      "local": "This checkout only, not shared",
+      "project": "Everyone in the project, checked in",
+      "user": "You, in every project"
+    },
+    "source": {
+      "user": "User",
+      "project": "Project",
+      "local": "Local",
+      "managed": "Managed",
+      "flag": "Launch flag",
+      "session": "This session",
+      "plugin": "Plugin",
+      "misc": "Other"
+    },
+    "back": "Permissions",
+    "noRules": "No rule in this tab.",
+    "startedIn": "Started in",
+    "fact": {
+      "means": "Means",
+      "source": "From"
+    },
+    "remove": "Remove",
+    "ignored": "Your organization allows only its own rules, so this one does not apply.",
+    "readOnly": "This rule does not come from a settings file lich can change.",
+    "locked": "Your organization allows only its own rules.",
+    "skipped": "Skipped for errors: {files}",
+    "none": "{provider} does not tell lich its permissions. Switch to TUI and use its own /permissions."
+  },
+  "hooks": {
+    "title": "Hooks",
+    "noHooks": "No hook is set up.",
+    "none": "{provider} does not tell lich its hooks. Switch to TUI and use its own /hooks.",
+    "back": "Hooks",
+    "act": {
+      "trust": "Trust"
+    },
+    "state": {
+      "on": "runs",
+      "off": "off",
+      "untrusted": "needs your trust",
+      "modified": "changed since you trusted it"
+    },
+    "fact": {
+      "event": "Event",
+      "matcher": "For tools",
+      "condition": "If",
+      "type": "Type",
+      "runs": "Runs",
+      "timeout": "Timeout"
+    },
+    "seconds": {
+      "one": "{count} second",
+      "other": "{count} seconds"
+    },
+    "readOnly": "Hooks are changed in the settings files, or by asking the agent.",
+    "managed": "Your organization set this hook, and it always runs.",
+    "blocked": {
+      "policy": "Your organization turned every hook off.",
+      "managedOnly": "Your organization runs only its own hooks, which are not listed.",
+      "off": "Hooks are turned off (disableAllHooks), so none of these run.",
+      "safeMode": "Safe mode is on, so these hooks do not run.",
+      "bareMode": "Bare mode is on, so these hooks do not run."
+    },
+    "needTrust": {
+      "one": "{count} needs trust",
+      "other": "{count} need trust"
+    }
+  },
+  "memory": {
+    "title": "Memory",
+    "fileCount": {
+      "one": "{count} file",
+      "other": "{count} files"
+    },
+    "none": "{provider} does not tell lich which instruction files it loads.",
+    "user": "User instructions",
+    "project": "Project instructions",
+    "missing": "not created yet",
+    "saved": "Saved memories",
+    "auto": "Auto-memory",
+    "dream": "Auto-dream"
+  },
+  "agents": {
+    "title": "Subagents",
+    "count": {
+      "one": "{count} subagent",
+      "other": "{count} subagents"
+    },
+    "none": "{provider} does not tell lich its subagents.",
+    "group": {
+      "plugin": "Plugin",
+      "managed": "Managed",
+      "builtIn": "Built-in"
+    },
+    "name": "Name",
+    "description": "When to use it",
+    "addProject": "Add to this project",
+    "addUser": "Add to all projects"
+  },
+  "notification": {
+    "from": "From {label}",
+    "finished": "{label} finished",
+    "failed": "{label} failed",
+    "stopped": "{label} was stopped",
+    "stoppedBy": "by {label}",
+    "stoppedByYou": "by you",
+    "waiting": "{label} is waiting",
+    "expired": "{label} did not answer in time"
+  },
+  "compaction": {
+    "running": "Compacting the conversation",
+    "done": "Conversation compacted",
+    "auto": "Conversation compacted automatically",
+    "failed": "Couldn't compact",
+    "tokens": "{before} → {after} tokens"
+  },
+  "codexHook": {
+    "title": "Codex is ignoring lich's hook, so its subagents run natively",
+    "steps": "Codex skips a hook whose content changed until you trust it again. Trust lich-plugin's PreToolUse hook in this session's /hooks.",
+    "review": "Open /hooks"
+  },
+  "limit": {
+    "usedHours": "You've used {percent} of your {hours}-hour limit.",
+    "usedWeekly": "You've used {percent} of your weekly limit.",
+    "usedMonthly": "You've used {percent} of your monthly limit.",
+    "usedNamed": "You've used {percent} of your {name} limit.",
+    "usedPlan": "You've used {percent} of your plan's limit.",
+    "reachedHours": "You've hit your {hours}-hour limit.",
+    "reachedWeekly": "You've hit your weekly limit.",
+    "reachedMonthly": "You've hit your monthly limit.",
+    "reachedNamed": "You've hit your {name} limit.",
+    "reachedPlan": "You've hit your plan's limit.",
+    "resetsAt": "It resets at {time}.",
+    "resetsIn": "It resets in {time}.",
+    "useReset": "Use reset",
+    "dismiss": "Dismiss"
+  }
+}

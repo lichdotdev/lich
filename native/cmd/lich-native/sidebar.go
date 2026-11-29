@@ -30,19 +30,20 @@ type sidebar struct {
 	renames    map[string]*ui.InlineEdit
 	// renamed is the label a rename committed during this frame's layout.
 	renamed sessionRename
-	cards   map[string]*widget.Clickable
+	cards   map[string]*ui.Clickable
+	// selection is the cards picked with the shortcut modifier, which their
+	// menu acts on together.
+	selection cardSelection
 	// moreClicks and moreMenus are the … of each card's corner and its menu.
-	moreClicks map[string]*widget.Clickable
+	moreClicks map[string]*ui.Clickable
 	moreMenus  map[string]*ui.MenuState
-	// checkoutRows are the checkout rows a mother's group or a folder draws,
-	// lit under the pointer.
-	checkoutRows map[string]*widget.Clickable
+	// checkoutRows are the browser and editor rows under a session, lit under
+	// the pointer.
+	checkoutRows map[string]*ui.Clickable
 	// mothers are the chevrons that fold a mother's children.
-	mothers  map[string]*widget.Clickable
-	prChips  map[string]*widget.Clickable
+	mothers  map[string]*ui.Clickable
 	icPin    *icons.Icon
 	icShield *icons.Icon
-	icPR     *icons.Icon
 	started  time.Time
 
 	// The panel: its persisted layout and the resize strip on its edge.
@@ -55,11 +56,14 @@ type sidebar struct {
 	sort     ui.Sortable // the blocks, by their headers
 	carry    ui.SortCarry
 	blocks   map[string]*blockState
+	corners  map[string]*corner
 	motion   blockPresence
 	naming   folderNaming
 	schedule scheduleDialog
+	linkPR   linkPRPanel
 	rail     sidebarRail
 	morph    sidebarMorph
+	peek     sidebarPeek
 	profile  profileFooter
 	services servicesFooter
 	// launchProviders is this frame's m.launchProviders(), what every launch
@@ -71,24 +75,22 @@ func newSidebar(root *ui.Root) *sidebar {
 	s := &sidebar{
 		root:         root,
 		tour:         new(driver.Tour),
-		cards:        map[string]*widget.Clickable{},
-		moreClicks:   map[string]*widget.Clickable{},
+		cards:        map[string]*ui.Clickable{},
+		moreClicks:   map[string]*ui.Clickable{},
 		moreMenus:    map[string]*ui.MenuState{},
-		checkoutRows: map[string]*widget.Clickable{},
-		mothers:      map[string]*widget.Clickable{},
+		checkoutRows: map[string]*ui.Clickable{},
+		mothers:      map[string]*ui.Clickable{},
 		tips:         map[string]*ui.Tooltip{},
 		menus:        map[string]*ui.MenuState{},
 		renames:      map[string]*ui.InlineEdit{},
-		prChips:      map[string]*widget.Clickable{},
 		icPin:        icons.Lucide("pin"),
 		icShield:     icons.Lucide("shield"),
-		icPR:         icons.Lucide("git-pull-request-arrow"),
 		started:      time.Now(),
 		widthRem:     sidebarDefaultRem,
 		open:         true,
 		hints:        map[string]*ui.Tooltip{},
 		blocks:       map[string]*blockState{},
-		rail:         sidebarRail{cards: map[string]*widget.Clickable{}, tips: map[string]*ui.Tooltip{}, menus: map[string]*ui.MenuState{}},
+		corners:      map[string]*corner{},
 		services:     newServicesFooter(),
 	}
 	s.header.phases = map[sessionPhase]bool{}
@@ -101,7 +103,7 @@ func newSidebar(root *ui.Root) *sidebar {
 // otherwise takes: the filter field holds focus, a card or a folder is being
 // renamed, a menu is open, or the new folder dialog is up.
 func (s *sidebar) holdsKeys() bool {
-	if s.header.searchFocused || s.naming.open || s.schedule.open {
+	if s.header.searchFocused || s.naming.open || s.schedule.open || s.linkPR.panel.Opened() {
 		return true
 	}
 	for _, r := range s.renames {
@@ -114,7 +116,7 @@ func (s *sidebar) holdsKeys() bool {
 			return true
 		}
 	}
-	if s.header.newMenu.Opened() || s.profile.menu.Opened() || s.services.holdsKeys() || s.rail.holdsKeys() {
+	if s.header.newMenu.Opened() || s.profile.panel.Opened() || s.services.holdsKeys() || s.rail.holdsKeys() {
 		return true
 	}
 	for _, b := range s.blocks {
@@ -129,7 +131,7 @@ func (s *sidebar) holdsKeys() bool {
 type sidebarAction struct {
 	activate string   // session id
 	close    string   // session id
-	closeAll []string // every session of a checkout's block
+	closeAll []string // every session of a block, or the cards selected
 	pin      string   // session id
 	pinTo    bool     // the pin the click asked for
 	openPR   int      // a pull request to show on the Pulls screen
@@ -141,15 +143,20 @@ type sidebarAction struct {
 	terminalAt, editorAt, folderAt, browser string
 	// From a browser row's menu, each the session whose browser it is.
 	browserMinimize, browserWindow, browserClose string
-	unsplit                                      string // the session to take out of its split
-	rename                                       sessionRename
-	color, colorTo                               string // session id, and its new tint ("" for the theme)
-	continueIn                                   continueRequest
-	profilePick                                  profilePick
-	worktree                                     bool // the + menu asked for a worktree session
+	// From an editor node, the checkout whose editor to show or to close.
+	editor, editorClose string
+	unsplit             string // the session to take out of its split
+	rename              sessionRename
+	color, colorTo      string // session id, and its new tint ("" for the theme)
+	continueIn          continueRequest
+	profilePick         profilePick
+	useReset            resetRequest
+	worktree            bool // the + menu asked for a worktree session
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
 	schedule               string // the session whose Schedule prompt… was picked
+	linkPR                 string // the session whose Link pull request… was picked
+	unlinkPR               prUnlink
 	service                serviceRequest
 	copyText               string // text the card menu asked to put on the clipboard
 	sidebarWrites
@@ -194,6 +201,9 @@ type blockReorder struct {
 	ids []string
 }
 
+// prUnlink hides the pull request at url from session id; id "" for none.
+type prUnlink struct{ id, url string }
+
 // sessionRename is a label typed into a card.
 type sessionRename struct{ id, label string }
 
@@ -204,6 +214,9 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 		if src != "" {
 			*dst = src
 		}
+	}
+	if c.launch.kind != "" {
+		a.launch = c.launch
 	}
 	pick(&a.activate, c.activate)
 	pick(&a.close, c.close)
@@ -219,6 +232,10 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 	pick(&a.forkHere, c.forkHere)
 	pick(&a.forkWorktree, c.forkWorktree)
 	pick(&a.schedule, c.schedule)
+	pick(&a.linkPR, c.linkPR)
+	if c.unlinkPR.id != "" {
+		a.unlinkPR = c.unlinkPR
+	}
 	pick(&a.fold, c.fold)
 	pick(&a.copyText, c.copyText)
 	if c.pin != "" {
@@ -233,17 +250,32 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 	if c.file.ids != nil {
 		a.file = c.file
 	}
+	if c.closeAll != nil {
+		a.closeAll = c.closeAll
+	}
 	if c.continueIn.id != "" {
 		a.continueIn = c.continueIn
 	}
 }
 
-// layout draws the open sidebar, or its rail, or the morph between them.
+// layout draws the open sidebar, or its rail, or the morph between them, in
+// the sidebar's column. Floating over the stage, it is drawn later
+// (peekLayout), and the column keeps the rail's room and its hover area.
 func (s *sidebar) layout(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
+	s.peekDecide(gtx)
+	if s.floats() {
+		size := image.Pt(s.boxWidth(gtx, false), gtx.Constraints.Max.Y)
+		s.watchRail(gtx, size)
+		return D{Size: size}, sidebarAction{}
+	}
+	return s.draw(gtx, th, m, active)
+}
+
+func (s *sidebar) draw(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
 	if s.morph.active() {
 		return s.morphing(gtx, th, m, active)
 	}
-	return s.shape(gtx, th, m, active, s.open)
+	return s.shape(gtx, th, m, active, s.wide())
 }
 
 func (s *sidebar) shape(gtx C, th *ui.Theme, m *model, active string, open bool) (D, sidebarAction) {
@@ -254,9 +286,14 @@ func (s *sidebar) shape(gtx C, th *ui.Theme, m *model, active string, open bool)
 	return s.panel(gtx, th, m, active)
 }
 
-// setOpen switches the sidebar, stores the choice and morphs to it.
+// setOpen switches the sidebar, stores the choice and morphs to it. Out
+// from the rail, it is already where it opens, and stays there.
 func (s *sidebar) setOpen(gtx C, open bool, act *sidebarAction) {
-	s.open, act.saveOpen = open, true
+	if open && s.peek.out {
+		s.pinPeek(gtx, act)
+		return
+	}
+	s.open, act.saveOpen, s.peek.morph = open, true, false
 	s.morph.begin(gtx)
 }
 
@@ -270,9 +307,12 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	gtx.Constraints = layout.Exact(size)
 	ui.Fill(gtx, th.Sidebar, ui.RadiusLG)
 	on := th.On(th.Sidebar)
+	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
 	view := m.sidebarBlocks(s.header.filter())
+	live, _ := m.storedSessions()
+	s.selection.keep(live)
 	s.launchProviders = m.launchProviders()
 	splitID, splitName, groups, split := m.splitSidebar(gtx.Now)
 	if !split {
@@ -307,20 +347,21 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 				return s.services.layout(gtx, on, s.root, p.ID, list, console, &act)
 			}))
 		}
-		if f, ok := m.focusedProfile(); ok {
-			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.profile.layout(gtx, on, s.root, m, f, &act) }))
+		if a, ok := s.profile.account(m); ok {
+			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.profile.layout(gtx, on, s.root, m, a, &act) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
-	s.resizeHandle(gtx, on, size)
+	s.resizeHandle(gtx, size)
 	watchPresses(gtx, &s.header.panelPress, size)
 	return D{Size: size}, act
 }
 
-// resizeHandle lays the resize strip out on the panel's own right edge.
-func (s *sidebar) resizeHandle(gtx C, th *ui.Theme, panel image.Point) {
+// resizeHandle lays the resize strip out in the gap between the panel and
+// the stage.
+func (s *sidebar) resizeHandle(gtx C, panel image.Point) {
 	gtx.Constraints = layout.Exact(panel)
-	s.resize.Layout(gtx, th)
+	s.resize.LayoutGap(gtx, gtx.Dp(gutter))
 }
 
 // hint is the Tooltip state of one Hint, keyed by what it labels.

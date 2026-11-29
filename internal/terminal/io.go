@@ -2,6 +2,8 @@ package terminal
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -35,6 +37,9 @@ func (s *Service) stream(id string, sess *session) {
 		}
 	}
 	code, _ := p.Wait()
+	if sess.reaped != nil {
+		close(sess.reaped)
+	}
 	// Release the PTY handle: on a natural child exit nobody else closes it
 	// (Close only reaps sessions still in the map), and after a user-driven
 	// Close this is the second one — a no-op each seam has to make safe, since
@@ -70,11 +75,6 @@ func (s *Service) stream(id string, sess *session) {
 		// The awake release this may run waits milliseconds for a child to
 		// exit, well under what the spawn itself holds mu for.
 		s.forgetTurn(id)
-		// The mod died with the process: refuse commands now rather than
-		// after the attach window runs out, and release its parked poll.
-		if s.ws != nil {
-			s.ws.mods.forget(id)
-		}
 	}
 	s.mu.Unlock()
 
@@ -107,9 +107,14 @@ func (s *Service) Write(_ context.Context, opts api.WriteOptions) (api.None, err
 	return api.None{}, s.writeBytes(opts.ID, []byte(opts.Data))
 }
 
-// writeBytes delivers input bytes to a session's PTY; unknown sessions are a
-// no-op. It is the shared sink for the RPC Write and the WebSocket
-// transport's input frames.
+// errNoTerminal is a write to a session with no PTY: one never started, one
+// whose process ended, or one drawn as a chat. What it carried has nowhere to
+// go, and the writer is told so rather than left to think it was typed.
+var errNoTerminal = errors.New("the session has no terminal to write to")
+
+// writeBytes delivers input bytes to a session's PTY, errNoTerminal for a
+// session that has none. It is the shared sink for the RPC Write and the
+// WebSocket transport's input frames.
 //
 // It loops until every byte is written. A single call is not enough:
 // ConPTY's input pipe (pty_windows.go) is a plain Windows anonymous pipe, and
@@ -122,7 +127,7 @@ func (s *Service) Write(_ context.Context, opts api.WriteOptions) (api.None, err
 func (s *Service) writeBytes(id string, data []byte) error {
 	p := s.ptyOf(id)
 	if p == nil {
-		return nil
+		return fmt.Errorf("%w: %s", errNoTerminal, id)
 	}
 	for len(data) > 0 {
 		n, err := p.Write(data)
@@ -215,8 +220,12 @@ func (s *Service) noteOutput(id string, sess *session, chunk []byte) {
 	}
 }
 
-// Ready answers ready over RPC.
+// Ready answers ready over RPC, and for a chat whether it has opened its
+// conversation: a chat takes a message during a turn too, queued behind it.
 func (s *Service) Ready(_ context.Context, opts api.SessionIDOptions) (bool, error) {
+	if sink := s.chatSink(opts.ID); sink != nil {
+		return sink.Opened(opts.ID), nil
+	}
 	return s.ready(opts.ID), nil
 }
 

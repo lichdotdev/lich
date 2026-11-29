@@ -42,7 +42,19 @@
     "editor": "Редактор",
     "fileManager": "Файловый менеджер",
     "pullRequest": "Pull request",
+    "mergeRequest": "Merge request",
+    "linkPullRequest": "Привязать pull request…",
+    "linkMergeRequest": "Привязать merge request…",
+    "unlinkPullRequest": "Отвязать pull request",
+    "unlinkMergeRequest": "Отвязать merge request",
+    "linkPlaceholder": "#1214 или https://github.com/…/pull/1214",
+    "linkPlaceholderGitLab": "!1214 или https://gitlab.com/…/-/merge_requests/1214",
+    "link": "Привязать",
+    "linkFailed": "Не удалось привязать: {error}",
+    "prUnreadable": "Не удалось прочитать: {error}",
+    "prAlsoLinked": "Ещё в этой сессии: {numbers}",
     "closeSession": "Закрыть сессию",
+    "closeChildSessions": "Закрыть дочерние сессии",
     "fork": "Форк",
     "forkHere": "Здесь",
     "forkWorktree": "Worktree…",
@@ -61,8 +73,7 @@
     "collapse": "Свернуть боковую панель"
   },
   "sidebarRail": {
-    "expand": "Развернуть боковую панель",
-    "newSession": "Новая сессия"
+    "expand": "Развернуть боковую панель"
   },
   "sessionPhaseChips": {
     "all": "Все",
@@ -135,7 +146,8 @@
   "sessionTooltip": {
     "notMounted": "Не смонтировано (симлинки): {paths}",
     "morePaths": "+ещё {count}",
-    "modelChanged": "Открыта на {requested}, работает на {running}"
+    "modelChanged": "Открыта на {requested}, работает на {running}",
+    "brought": "Взяла: {items}"
   },
   "worktreeDialogView": {
     "title": "Новая сессия в worktree",
@@ -231,6 +243,24 @@
       "failedCode": "Сбой · код {code}",
       "never": "Ещё не запускался",
       "stoppedAt": "Остановлен · {time}"
+    },
+    "runningCount": {
+      "one": "{count} работает",
+      "few": "{count} работают",
+      "many": "{count} работают",
+      "other": "{count} работают"
+    },
+    "failedCount": {
+      "one": "{count} с ошибкой",
+      "few": "{count} с ошибкой",
+      "many": "{count} с ошибкой",
+      "other": "{count} с ошибкой"
+    },
+    "stoppedCount": {
+      "one": "{count} остановлен",
+      "few": "{count} остановлены",
+      "many": "{count} остановлено",
+      "other": "{count} остановлено"
     }
   },
   "checkoutRow": {
@@ -262,7 +292,9 @@
     "landsOn": "{date} в {clock}, через {left}",
     "runsOnce": "Сработает один раз.",
     "staysOn": "Работает, пока pull request не закроют. Останавливается после {limit} запусков.",
+    "staysOnGitLab": "Работает, пока merge request не закроют. Останавливается после {limit} запусков.",
     "noPR": "У этой ветки пока нет pull request. Наблюдение начнётся, когда его откроют.",
+    "noPRGitLab": "У этой ветки пока нет merge request. Наблюдение начнётся, когда его откроют.",
     "setByAgent": "Задано агентом этой сессии.",
     "setByLich": "Задано lich после того, как исчерпан лимит использования.",
     "runsUsed": "Использовано запусков: {runs} из {limit}.",
@@ -277,5 +309,9 @@
     "review": "Вводит промпт, когда приходит ревью",
     "at": "Промпт в {when}",
     "resume": "Продолжит после лимита использования в {when}"
+  },
+  "editorRow": {
+    "close": "Закрыть редактор",
+    "unsaved": "Есть несохранённые изменения"
   }
 }

@@ -63,8 +63,7 @@
     "revertFailed": "{name} の行を元に戻せませんでした",
     "notRepository": "git リポジトリではありません",
     "loading": "読み込み中…",
-    "noChanges": "コミットされていない変更はありません",
-    "squeezed": "左右に並べて表示するにはパネルの幅が足りません"
+    "noChanges": "コミットされていない変更はありません"
   },
   "reviewSlots": {
     "forSession": "セッションへ · {lines}",
@@ -75,7 +74,7 @@
     "reviewPlaceholder": "コメントを入力してください。レビューを送信すると一緒に投稿されます。"
   },
   "dockReviewBody": {
-    "split": "左右に並べる",
+    "split": "分割",
     "unified": "統合"
   },
   "binaryState": {
@@ -87,7 +86,8 @@
     "revealFailed": "{name} をフォルダーに表示できませんでした"
   },
   "dockReviewBinary": {
-    "viewOnGitHub": "GitHub で表示"
+    "viewOnGitHub": "GitHub で表示",
+    "viewOnGitLab": "GitLab で表示"
   },
   "blobPreview": {
     "tooManyPixels": "{width} × {height} はプレビュー上限の {megapixels} MP を超えています",

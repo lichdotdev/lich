@@ -66,6 +66,8 @@ type MenuEntry struct {
 	// OnCheckedChange runs with the new state when a checkbox item is
 	// chosen; the menu stays open.
 	OnCheckedChange func(checked bool)
+	// Rainbow draws the label in the rainbow.
+	Rainbow bool
 	// Spot, when set, is handed a widget of the row's size laid at the row,
 	// for a guided tour to point at it.
 	Spot func(gtx C, row layout.Widget) D
@@ -76,7 +78,7 @@ func (e MenuEntry) actionable() bool {
 }
 
 // MenuState is a menu's open state, owned by the caller like a
-// widget.Clickable.
+// Clickable.
 type MenuState struct {
 	open     bool
 	focus    bool
@@ -96,6 +98,9 @@ type menuLevel struct {
 	hints []Tooltip
 	// shown is when the panel first drew, the start of its animate-in.
 	shown time.Time
+	// scroll is how far a panel taller than the room it has is scrolled, and
+	// revealed the row last brought into view by the keyboard.
+	scroll, revealed int
 }
 
 // Opened reports whether the menu is showing.
@@ -119,6 +124,14 @@ func (s *MenuState) OpenAt(origin image.Point, path ...int) {
 func (s *MenuState) OpenAtPointer(root *Root) {
 	at := root.pointer.Round()
 	s.menuOpen(image.Rectangle{Min: at, Max: at}, image.Point{})
+}
+
+// OpenFrom opens a ContextMenu as a right press at local, in the coordinates
+// its Layout sits at, does: for a menu whose trigger cannot hold the presses
+// of what it covers, as content drawn past the trigger's bounds.
+func (s *MenuState) OpenFrom(root *Root, local f32.Point) {
+	at := root.pointer.Round()
+	s.menuOpen(image.Rectangle{Min: at, Max: at}, root.origin(local))
 }
 
 func (s *MenuState) menuOpen(anchor image.Rectangle, origin image.Point) {
@@ -268,7 +281,8 @@ func (m menuCore) levelEntries(k int) []MenuEntry {
 func (m menuCore) panelEvents(gtx C, k int) {
 	lv := m.s.levels[k]
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: lv, Kinds: pointer.Move | pointer.Enter | pointer.Leave | pointer.Press | pointer.Release})
+		ev, ok := gtx.Event(pointer.Filter{Target: lv, Kinds: pointer.Move | pointer.Enter | pointer.Leave | pointer.Press | pointer.Release | pointer.Scroll,
+			ScrollY: pointer.ScrollRange{Min: -menuScrollRange, Max: menuScrollRange}})
 		if !ok {
 			return
 		}
@@ -280,6 +294,10 @@ func (m menuCore) panelEvents(gtx C, k int) {
 			m.root.pointer = pe.Position
 		}
 		live := m.s.open && k < len(m.s.levels) && m.s.levels[k] == lv
+		if ok && live && pe.Kind == pointer.Scroll {
+			lv.scroll += int(pe.Scroll.Y)
+			continue
+		}
 		if ok && live {
 			m.panelPointer(gtx, k, pe)
 		}
@@ -457,11 +475,11 @@ func (m menuCore) drawOverlay(gtx C) {
 	}
 	anchor, place, minWidth, entries, cols := m.s.anchor, m.geo.root, m.geo.minWidth, m.entries, 0
 	for _, lv := range m.s.levels {
-		box := m.drawPanel(gtx, lv, anchor, place, func(gtx C) image.Point {
+		box := m.drawPanel(gtx, lv, anchor, place, func(gtx C, maxH int) image.Point {
 			if cols > 0 {
 				return m.layoutGrid(gtx, lv, entries, cols)
 			}
-			return m.layoutPanel(gtx, lv, entries, minWidth)
+			return m.layoutPanel(gtx, lv, entries, minWidth, maxH)
 		})
 		if lv.highlight < 0 || lv.highlight >= len(entries) {
 			return
@@ -476,11 +494,19 @@ func (m menuCore) drawOverlay(gtx C) {
 
 // drawPanel places what layout draws at its origin beside anchor, and returns
 // where it landed.
-func (m menuCore) drawPanel(gtx C, lv *menuLevel, anchor image.Rectangle, place popupPlace, layout func(C) image.Point) image.Rectangle {
+func (m menuCore) drawPanel(gtx C, lv *menuLevel, anchor image.Rectangle, place popupPlace, layout func(C, int) image.Point) image.Rectangle {
+	window := image.Rectangle{Max: m.root.window}
 	macro := op.Record(gtx.Ops)
-	size := layout(gtx)
+	size := layout(gtx, 0)
 	call := macro.Stop()
-	box, side := place.box(gtx, anchor, size, image.Rectangle{Max: m.root.window})
+	// A panel taller than the room on its side is laid out again in what the
+	// room is, scrolling inside it, and never moved over its anchor.
+	if lim := place.limit(gtx, anchor, size, window); size.Y > lim.Y {
+		macro = op.Record(gtx.Ops)
+		size = layout(gtx, lim.Y)
+		call = macro.Stop()
+	}
+	box, side := place.box(gtx, anchor, size, window)
 	pos := box.Min
 	for i := range lv.rows {
 		lv.rows[i] = lv.rows[i].Add(pos)
@@ -489,40 +515,48 @@ func (m menuCore) drawPanel(gtx C, lv *menuLevel, anchor image.Rectangle, place 
 	event.Op(gtx.Ops, lv)
 	area.Pop()
 	defer op.Offset(pos).Push(gtx.Ops).Pop()
-	defer menuEnter(gtx, lv, side, anchor.Min.Sub(pos), size)()
+	enter, motion := menuEnter(gtx, lv, side, anchor.Min.Sub(pos), size)
+	defer enter()
+	m.root.popups = append(m.root.popups, menuCover(gtx, motion, pos, size))
 	call.Add(gtx.Ops)
 	return box
 }
 
-// menuDuration is the content's duration-100.
-const menuDuration = 100 * time.Millisecond
-
-// menuEnter starts a panel's animate-in: fade-in-0, zoom-in-95 from the
+// menuEnter starts a panel's animate-in: fade-in-0, a zoom from
+// surfaceZoomFrom from the
 // anchor (origin-(--transform-origin)) and slide-in-2 from the anchor's
-// side, over menuDuration from its first frame. Hit testing stays on the
-// final box. The returned func pops what it pushed.
+// side, over surfaceEnter from its first frame. Hit testing stays on the
+// final box. The returned func pops what it pushed, and the transform is
+// where the panel stands this frame.
 //
 // ponytail: no animate-out; a closed menu is gone at once. Adding it means
-// drawing the last entries for menuDuration after close.
-func menuEnter(gtx C, lv *menuLevel, side Side, anchor, size image.Point) func() {
+// drawing the last entries for surfaceEnter after close.
+func menuEnter(gtx C, lv *menuLevel, side Side, anchor, size image.Point) (func(), f32.Affine2D) {
 	if lv.shown.IsZero() {
 		lv.shown = gtx.Now
 	}
 	elapsed := gtx.Now.Sub(lv.shown)
-	if elapsed >= menuDuration {
-		return func() {}
+	if elapsed >= surfaceEnter {
+		return func() {}, f32.Affine2D{}
 	}
 	gtx.Execute(op.InvalidateCmd{})
-	p := ease(float32(elapsed) / float32(menuDuration))
+	p := easeOut(float32(elapsed) / float32(surfaceEnter))
 	origin, toward := menuOrigin(side, anchor, size)
 	slide := toward.Mul(float32(gtx.Dp(Space(2))) * (1 - p))
-	scale := zoomFrom + (1-zoomFrom)*p
-	transform := op.Affine(f32.Affine2D{}.Scale(origin, f32.Pt(scale, scale)).Offset(slide)).Push(gtx.Ops)
+	scale := surfaceZoomFrom + (1-surfaceZoomFrom)*p
+	motion := f32.Affine2D{}.Scale(origin, f32.Pt(scale, scale)).Offset(slide)
+	transform := op.Affine(motion).Push(gtx.Ops)
 	opacity := paint.PushOpacity(gtx.Ops, p)
 	return func() {
 		opacity.Pop()
 		transform.Pop()
-	}
+	}, motion
+}
+
+// menuCover is a panel's cover (drawSurface) at at, where its entrance has
+// it this frame.
+func menuCover(gtx C, motion f32.Affine2D, at, size image.Point) Cover {
+	return coverOf(motion, at, size, gtx.Dp(RadiusMD), gtx.Dp(1))
 }
 
 // menuOrigin is base-ui's transform origin for a panel placed on side of an
@@ -545,7 +579,7 @@ func menuOrigin(side Side, anchor, size image.Point) (origin, toward f32.Point) 
 // layoutPanel draws the popup at its origin and records each row's rectangle
 // in lv.rows. The panel is as wide as its widest row (w-auto), never
 // narrower than minWidth.
-func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidth unit.Dp) image.Point {
+func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidth unit.Dp, maxH int) image.Point {
 	pad := gtx.Dp(menuPanelPad)
 	width, height := gtx.Dp(minWidth)-2*pad, 2*pad
 	rows := make([]menuRow, len(entries))
@@ -553,14 +587,38 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 		rows[i] = m.measureRow(gtx, e, i == lv.highlight)
 		width, height = max(width, rows[i].natural), height+rows[i].height
 	}
-	size := image.Pt(width+2*pad, height)
+	view := height
+	if maxH > 0 && height > maxH {
+		view = maxH
+	}
+	// The first sight of a panel (maxH 0) only measures it: what it scrolled to
+	// is for the pass that lays it out in the room it has.
+	if maxH > 0 {
+		lv.scroll = m.scrolled(lv, rows, pad, view, height)
+	}
+	scroll := lv.scroll
+	if view >= height {
+		scroll = 0
+	}
+	size := image.Pt(width+2*pad, view)
 	m.drawSurface(gtx, size)
+	inner := image.Rect(0, pad, size.X, view-pad)
+	if view == height {
+		inner = image.Rectangle{Max: size}
+	}
+	defer clip.Rect(inner).Push(gtx.Ops).Pop()
 	lv.rows = lv.rows[:0]
-	y := pad
+	y := pad - scroll
 	for i, r := range rows {
 		rect := image.Rect(pad, y, pad+width, y+r.height)
-		lv.rows = append(lv.rows, rect)
+		// A row scrolled out of view cannot be pointed at.
+		if seen := rect.Intersect(inner); seen.Empty() {
+			lv.rows = append(lv.rows, image.Rectangle{})
+		} else {
+			lv.rows = append(lv.rows, seen)
+		}
 		r.draw(gtx, rect)
+		menuHand(gtx, entries[i], rect)
 		if spot := entries[i].Spot; spot != nil {
 			at := op.Offset(rect.Min).Push(gtx.Ops)
 			spot(gtx, func(C) D { return D{Size: rect.Size()} })
@@ -571,11 +629,49 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 	return size
 }
 
-// drawSurface is rounded-md bg-popover ring-1 ring-foreground/10. The ring
-// is a 2px stroke on the edge whose inner half the fill covers, leaving 1px
-// outside the box as a box-shadow ring does, over the surface under the menu.
-// ponytail: no shadow-md; a 10% black shadow barely reads on the dark theme.
+// menuHand puts the hand over an entry a click can choose.
+func menuHand(gtx C, e MenuEntry, rect image.Rectangle) {
+	if !e.actionable() {
+		return
+	}
+	defer clip.Rect(rect).Push(gtx.Ops).Pop()
+	HandCursor(gtx)
+}
+
+// menuScrollRange is how far one wheel event may move a panel.
+const menuScrollRange = 1 << 20
+
+// scrolled is the scroll of a panel showing view of height, within its
+// bounds, moved to show the highlighted row when the keyboard just put the
+// highlight on it.
+func (m menuCore) scrolled(lv *menuLevel, rows []menuRow, pad, view, height int) int {
+	if view >= height {
+		return 0
+	}
+	scroll := lv.scroll
+	if h := lv.highlight; h >= 0 && h < len(rows) && h != lv.revealed {
+		top := pad
+		for _, r := range rows[:h] {
+			top += r.height
+		}
+		bottom := top + rows[h].height
+		switch {
+		case top-scroll < pad:
+			scroll = top - pad
+		case bottom-scroll > view-pad:
+			scroll = bottom - (view - pad)
+		}
+	}
+	lv.revealed = lv.highlight
+	return min(max(scroll, 0), height-view)
+}
+
+// drawSurface is rounded-md bg-popover ring-1 ring-foreground/10 over the
+// middle elevation. The ring is a 2px stroke on the edge whose inner half the
+// fill covers, leaving 1px outside the box as a box-shadow ring does, over the
+// surface under the menu.
 func (m menuCore) drawSurface(gtx C, size image.Point) {
+	ElevationMid.Paint(gtx, m.th, size, gtx.Dp(RadiusMD))
 	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusMD))
 	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
 	paint.FillShape(gtx.Ops, m.th.Over(Alpha(m.th.Foreground, menuRingOpacity)), ring)
@@ -625,8 +721,8 @@ func (m menuCore) rowColors(e MenuEntry, highlighted bool) menuColors {
 
 func (m menuCore) measureRow(gtx C, e MenuEntry, highlighted bool) menuRow {
 	if e.Kind == MenuSeparator {
-		inset := gtx.Dp(Space(1)) // mx-1 my-1
-		return menuRow{bg: m.panel.Over(m.panel.Border), padL: inset, padY: inset, height: gtx.Dp(1) + 2*inset, separator: true}
+		// groups are set apart by space, not a rule
+		return menuRow{height: gtx.Dp(menuGap), separator: true}
 	}
 	padL, padR, padY := m.geo.box(e)
 	col := m.rowColors(e, highlighted)
@@ -685,7 +781,11 @@ func (m menuCore) leading(gtx C, e MenuEntry, col menuColors) D {
 			layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, menuIconSize, col.icon) }),
 			layout.Rigid(layout.Spacer{Width: menuGap}.Layout))
 	}
-	children = append(children, layout.Rigid(m.panel.Text(TextSM, e.Label).In(col.fg).Layout))
+	label := m.panel.Text(TextSM, e.Label).In(col.fg)
+	if e.Rainbow {
+		label = label.Rainbow()
+	}
+	children = append(children, layout.Rigid(label.Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
@@ -712,8 +812,6 @@ func (r menuRow) draw(gtx C, rect image.Rectangle) {
 	defer op.Offset(rect.Min).Push(gtx.Ops).Pop()
 	size := rect.Size()
 	if r.separator {
-		line := image.Rect(r.padL, r.padY, size.X-r.padL, r.padY+gtx.Dp(1))
-		paint.FillShape(gtx.Ops, r.bg, clip.Rect(line).Op())
 		return
 	}
 	if r.bg.A > 0 {

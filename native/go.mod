@@ -10,9 +10,10 @@ require (
 	github.com/go-text/typesetting v0.3.5
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/lichdotdev/gio-driver v0.0.0-20261111143827-fb7064d51698
-	github.com/lichdotdev/godemirror v0.9.0
+	github.com/lichdotdev/godemirror v0.13.0
 	github.com/lichdotdev/lich v0.0.0
-	github.com/lichdotdev/lich/extension v0.0.0
+	github.com/lichdotdev/lich/extension v0.4.0
+	github.com/neovim/go-client v1.2.1
 	github.com/yuin/goldmark v1.4.13
 	golang.org/x/exp/shiny v0.0.0-20261009195045-ca0d7ba23607
 	golang.org/x/image v0.47.0
@@ -30,7 +31,10 @@ require (
 
 // lichdotdev/gio, branch lich, carries what gioui.org lacks: app.DropEvent
 // (external file drop), Window.Activate (raising the window on Wayland), word
-// deletion with Ctrl off macOS, Wayland fixes for EGL vsync, clipboard reads,
+// deletion with Ctrl off macOS, Wayland fixes for EGL vsync, clipboard reads (a
+// read the clipboard refuses answered empty on X11 too), a high-resolution
+// wheel's fractions of a notch scaled like whole notches and a notch on X11
+// scrolling as far as on Wayland,
 // pointer.Leave and the cursor (cursor-shape-v1), an undecorated window that
 // moves, resizes and maximizes on Wayland and X11, app.TrafficLights (macOS's
 // buttons on an undecorated window), the Editor's scroll offset (the
@@ -40,9 +44,22 @@ require (
 // opted into with GIO_DAMAGE=on, which is also the only time a frame's
 // operations are diffed), pointer.Event.WindowPosition (a widget's place in the
 // window without watching motion), input.Source.Origin (where a widget sat in
-// the last frame), a double click window of 400 ms, and the
-// flip model on Windows. Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261113004735-692889d18625
+// the last frame), a double click window of 400 ms, the flip model on
+// Windows, app.PreferX11 with focus kept while a child X11 window holds the
+// keyboard (the web view's page), and Vulkan before EGL on X11 (NVIDIA's EGL
+// hangs under XWayland) with a present on a stale surface or a lost device
+// dropping the frame rather than the window, Vulkan reusing released buffers
+// and textures (NVIDIA makes every allocation a kernel call), a suboptimal
+// swapchain's acquired image kept, with a bounded acquire (a resize under
+// XWayland leaked one per resize until the window froze), paths cached by
+// their content rather than their place in the frame's ops (a border drawn
+// again unchanged was stroked and uploaded again every frame), and no Vulkan
+// barrier between reads of a texture (one a draw, a tenth of the CPU in
+// NVIDIA's driver), and input.KeepOp with Source.Queued (input and frame
+// requests still reaching the widgets of a subtree a frame replays from a
+// cache), and a surface refresh the window system is not ready for retried
+// (the window stayed black after a resize under XWayland). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261127143756-265ddb097d37
 
 replace github.com/lichdotdev/lich => ../
 

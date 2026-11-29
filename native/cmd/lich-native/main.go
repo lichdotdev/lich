@@ -28,18 +28,17 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
-	"gioui.org/widget"
 	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/internal/framelog"
 	"github.com/lichdotdev/lich/native/internal/shot"
+	"github.com/lichdotdev/lich/native/internal/webview"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -51,9 +50,9 @@ var (
 	flagSize     = flag.Float64("size", 13, "terminal font size in sp")
 	flagShot     = flag.String("shot", "", "write a PNG of the frame drawn -shot-after into the run")
 	flagAfter    = flag.Duration("shot-after", 3*time.Second, "when to take -shot")
-	flagTab      = flag.String("tab", "terminal", "what opens at start beside the terminal: terminal (nothing), the dock on code, review or artifacts, git for the Git panel, or ext:<extension>/<surface> for an extension's dock or panel surface")
+	flagTab      = flag.String("tab", "terminal", "what opens at start beside the terminal: terminal (the dock on its stored tab), the dock on code, review or artifacts, git for the Git panel, or ext:<extension>/<surface> for an extension's dock or panel surface")
 	flagWindow   = flag.String("window", "1400x900", "the window's size in dp, WxH, for -shot")
-	flagDropHint = flag.Bool("drop-hint", false, "draw the file-drop hint over the terminal as if a drag were over it, for -shot")
+	flagDropHint = flag.Bool("drop-hint", false, "draw the file-drop hint over the terminal, or a chat's drag preview, as if a drag were over it, for -shot")
 )
 
 func main() {
@@ -74,6 +73,7 @@ func main() {
 		}
 		go servePprof(ln)
 	}
+	webview.PrepareWindow()
 	go func() {
 		width, height := windowSize(*flagWindow)
 		w := new(app.Window)
@@ -101,15 +101,34 @@ func windowClass(getenv func(string) string) string {
 }
 
 type window struct {
-	ctx    context.Context
-	client *backend.Client
+	// dropMotion grows in the label of the zone a carried pane would land
+	// in; dropKey is the zone it shows.
+	dropMotion panelMotion
+	dropKey    string
+	// hooksOnChat is the session whose /hooks panel opens once its chat is
+	// drawn (reviewHooks).
+	hooksOnChat string
+	ctx         context.Context
+	client      *backend.Client
+	backdrops   backdrops
+	// covers are where the window's floating layers draw over everything in
+	// the frame being laid out, in the window's pixels (coverPages).
+	covers []image.Rectangle
+	// browserWindow is the X window the backend was last told of.
+	browserWindow uint64
 	// uiFonts is what the interface's shaper was last built from.
 	uiFonts *interfaceFonts
 	model   *model
 	terms   *terminals
 	review  *reviewPanel
 	// comments is the review batch every surface shares.
-	comments    commentStore
+	comments commentStore
+	// vim is the Neovim the editors run in while Settings › Editor › Vim
+	// is on, started at the first key.
+	vim *vimHost
+	// lsp runs the editors' language servers while Vim is off.
+	lsp         *lspHost
+	editors     stageEditors
 	commentEdit commentEditDialog
 	dock        *dock
 	git         *gitPanel
@@ -122,13 +141,18 @@ type window struct {
 	settings *settingsScreen
 	gate     *spawnGate
 	resume   resumeDialog
-	th       *material.Theme
-	theme    *ui.Theme
-	root     ui.Root
-	toaster  ui.Toaster
-	// footerHeight is the footer bar's height this frame, which the toasts
-	// stand over.
-	footerHeight int
+	chats    chatScreens
+	// attachPreview is the dialog a chat's file card opens.
+	attachPreview attachPreview
+	th            *material.Theme
+	theme         *ui.Theme
+	root          ui.Root
+	toaster       ui.Toaster
+	// toastFloor is how high off the window's bottom the toasts stand a
+	// gutter over this frame: the stage's foot, or the balloons' top;
+	// toastRight is the right balloon's right edge they end at, 0 for the
+	// window's.
+	toastFloor, toastRight int
 	// caption is where the topbar draws the window's buttons, swapped whole
 	// when the desktop's layout changes; chrome what the window manager last
 	// said about the window.
@@ -147,7 +171,7 @@ type window struct {
 	// extension is an extension's surface, drawn over the stage while open,
 	// and extOutbox what the window sends extensions, in order.
 	extension *extensionScreen
-	// extPanel is an extension's panel surface over the footer, in the Git
+	// extPanel is an extension's panel surface at the stage's foot, in the Git
 	// panel's place; gitWasOpen is the Git panel's open on the frame before,
 	// which onePanel reads to tell which of the two a click just opened.
 	extPanel   *extensionPanel
@@ -162,7 +186,7 @@ type window struct {
 	// closeAllConfirm is Close all sessions' question when a turn is in flight.
 	closeAllConfirm closeAllConfirm
 	// homeOpen is Home's Open project button.
-	homeOpen widget.Clickable
+	homeOpen ui.Clickable
 	// hideSettings is a request, from another goroutine, to take Settings down
 	// at the next frame.
 	hideSettings atomic.Bool
@@ -171,7 +195,7 @@ type window struct {
 	codeAsk  atomic.Pointer[func()]
 	codeMenu codeMenu
 	// emptyNew is the empty stage's New session button.
-	emptyNew widget.Clickable
+	emptyNew ui.Clickable
 	// exitFocus is the card that had focus last frame, and exitRaised the
 	// cards whose exit toast is up, under exitMu: syncExitToasts reads both.
 	exitFocus  string
@@ -186,20 +210,29 @@ type window struct {
 	// browserZoom scales the pages of the page panes on top of zoom: a small
 	// screen fits more of a page without shrinking the rest of the window.
 	browserZoom float64
-	win         *app.Window
-	closer      closePrompt
+	// chatWidth is the chat width setting, "" before it is read.
+	chatWidth string
+	// chatVerbs is the working words setting, "" for the language's own.
+	chatVerbs string
+	// backdropStyle is the backdrop setting, "" before it is read.
+	backdropStyle string
+	win           *app.Window
+	closer        closePrompt
 	// notifier is the desktop channel; optIn its one-time question.
 	notifier    *notifier
 	optIn       notifyOptIn
 	gitMissing  gitMissing
-	setup       providerSetup
+	usage       usageDialog
+	welcome     welcome
 	tour        windowTour
-	plugin      pluginGate
 	appUpdate   appUpdateGate
 	themeUpdate themeUpdateGate
 	drop        terminalDrop
 	// islandAt is the island's top-left in window pixels, where body put it.
 	islandAt image.Point
+	// termWidth is the width the session's terminal was last laid out at
+	// while no slide moved the stage's edge.
+	termWidth int
 	// layoutStage is the panes' state while a layout is on screen.
 	layoutStage layoutStage
 	// notesBar is the notes bar's state every page pane shares
@@ -209,7 +242,9 @@ type window struct {
 	browserPanes map[string]*browserPaneUI
 	// browserView is the window's size as the backend last heard it, the size
 	// a page no pane shows lays out at, sent in order through browserViews.
-	browserView  api.BrowserDefaultViewOptions
+	browserView api.BrowserDefaultViewOptions
+	// newTabLook is what syncNewTabPage last sent.
+	newTabLook   api.BrowserNewTabPageOptions
 	browserViews *browserQueue
 	// hotkeyLanguage is the language the hotkeys' labels were last put in.
 	hotkeyLanguage i18n.Locale
@@ -271,13 +306,14 @@ func run(w *app.Window, rt backend.Runtime) error {
 	})
 	u.toaster.Invalidate = invalidate
 	u.terms.toaster = &u.toaster
+	u.chats.readImage = clipboardImage
 	u.terms.profileGone = u.profileGone
 	u.sidebar = newSidebar(&u.root)
 	u.sidebar.tour = &u.tour.Tour
 	u.console = newServiceConsole()
 	u.palette = newCommandPalette(invalidate)
-	u.worktree = newWorktreeDialog(client, &u.root, invalidate)
-	u.pulls = newPullsScreen(newPullsStore(ctx, client, invalidate), &u.root)
+	u.worktree = newWorktreeDialog(client, u.model.forges, &u.root, invalidate)
+	u.pulls = newPullsScreen(newPullsStore(ctx, client, u.model.forges, invalidate), &u.root)
 	u.pulls.sessionsIn = func(projectID, path string) []string {
 		ids, _, _ := u.model.sessionsAt(projectID, path)
 		return ids
@@ -300,6 +336,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.themeSelection = u.appearance.applySelection
 	u.model.themeUpdates = u.themeUpdatesChanged
 	u.model.exited = u.sessionExited
+	u.model.toTerminal, u.model.toChat = u.leaveChat, u.enterChat
 	u.model.serviceReveal = u.revealService
 	u.model.duplicate = u.warnDuplicate
 	u.model.profileOffer = u.offerProfile
@@ -308,7 +345,8 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.browserDownloaded = u.tellDownload
 	u.model.showCode = u.tellShowCode
 	u.terms.followCode = u.followCodeRef
-	u.model.pluginIncompatible = func() { go u.checkPlugin() }
+	u.model.pluginProblem = u.showPluginProblem
+	go u.checkPluginProblem()
 	u.model.appUpdateProgress = u.updateProgressed
 	u.palette.closed = u.model.closed
 	u.topbar = newTopbar(&u.root)
@@ -333,6 +371,8 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings = newSettingsScreen(ctx, client, &u.root, invalidate)
 	u.settings.notify = u.notifier
 	u.settings.services.store = &u.model.services
+	u.settings.library.store = &u.model.library
+	u.settings.subagents.store = &u.model.subagentCards
 	u.settings.services.home = u.model.homeProject
 	u.settings.extensions.store = &u.model.extensions
 	u.settings.extensions.catalog = u.model.catalog
@@ -348,43 +388,50 @@ func run(w *app.Window, rt backend.Runtime) error {
 	if u.pulls.view.files, err = newReviewPanel(client, &u.root, comments, *flagFont, unit.Sp(*flagSize), invalidate, notify); err != nil {
 		return err
 	}
-	u.pulls.view.files.pr = &prFiles{ticks: map[string]*widget.Bool{}}
-	code, err := newCodeTab(client, invalidate, *flagFont, unit.Sp(*flagSize), comments, notify)
-	if err != nil {
-		return err
-	}
+	u.pulls.view.files.pr = &prFiles{ticks: map[string]*ui.Bool{}}
+	u.editors = stageEditors{client: client, invalidate: invalidate, family: *flagFont, size: unit.Sp(*flagSize),
+		dirty: func(checkout string, dirty bool) { u.model.markEditorDirty(checkout, dirty); u.model.invalidate() },
+		saved: func(checkout string) { go u.model.checkoutWritten(u.ctx, checkout) },
+		quit:  u.closeEditor}
+	code := newCodeTab(client, invalidate, comments, notify, func(checkout, rel string, line int) {
+		u.openInEditor(checkout, rel, line, 0, agentNote{})
+	})
 	u.dock = newDock(code, u.review, u.newArtifactsTab(), u.extension)
 	u.dock.tour = &u.tour.Tour
 	u.review.tour = &u.tour.Tour
 	u.model.diffTouched = u.review.feed.touched
+	u.model.editorTouched = u.editors.touched
 	u.model.focusSession = u.focusSession
+	u.model.reviewHooks = u.reviewHooks
 	u.model.showToast = u.showToast
 	u.model.raise = func() { w.Activate("") }
 	u.model.leave = u.leave
 	u.review.wrote = func(checkout string) { u.model.checkoutWritten(u.ctx, checkout) }
 	u.settings.applyEditor = u.takeEditorPref
+	u.settings.editVimConfig = u.editVimConfig
 	u.settings.vcs.pathOf, u.settings.vcs.onAccount = u.model.projectPath, u.model.accountChanged
+	u.settings.vcs.gitLab = u.model.forges.gitLab
 	u.settings.providers.claude.bind(u.model.profiles, u.openLoginTerminal)
 	u.settings.providers.codex.bind(u.model.codexProfiles, u.openLoginTerminal)
 	u.settings.providers.omp.bind(u.model.ompProfiles, u.openLoginTerminal)
 	u.settings.providers.bindXDG(u.model.xdgProfiles, u.openLoginTerminal)
+	u.settings.vcs.setup.openTerminal = u.openLoginTerminal
 	u.model.loginProgress = u.settings.loginProgress
+	u.bindWelcome()
 	u.settings.providers.book = u.model.providers
 	u.model.projectClosed = u.projectClosed
-	u.model.pluginProfiles = u.pluginProfilesFailed
 	u.settings.theme = newThemePicker(ctx, client, u.appearance, &u.toaster, &u.root)
-	u.dock.tab = map[string]dockTab{"code": dockCode, "review": dockReview, "artifacts": dockArtifacts}[*flagTab]
+	u.settings.theme.catalog = u.model.themeCatalog
 	u.footer.dock = u.dock
 	u.git = newGitPanel(u.ctx, client, &u.root, invalidate, notify, *flagFont, unit.Sp(*flagSize))
 	u.git.openSession = u.focusSession
 	u.git.wrote = u.review.wrote
-	u.git.showReview = func() { u.dock.tab = dockReview }
+	u.git.showReview = func() { u.dock.show(dockReview) }
 	u.footer.git = u.git
 	u.footer.panel = u.extPanel
 	u.footer.extensions = &u.model.extensions
 	u.git.open = *flagTab == "git"
-	u.footer.openPullRequest = u.openPR
-	u.footer.writePaste = u.terms.writePaste
+	u.footer.attachAt = u.attachAtPrompt
 	u.footer.showDelegates = func(id string) { u.layoutStage.delegates = id }
 	u.settings.footer = u.footer
 	u.footer.customize = u.customizeFooter
@@ -410,6 +457,12 @@ func run(w *app.Window, rt backend.Runtime) error {
 		case app.ConfigEvent:
 			frameLog.Note(framelog.CauseConfig)
 			u.chrome = chromeOf(e.Config)
+			switch was := u.model.isFocused(); {
+			case e.Config.Focused && !was:
+				u.editors.recheckAll()
+			case !e.Config.Focused && was:
+				u.editors.flushAll()
+			}
 			u.model.setFocused(u.ctx, e.Config.Focused)
 			u.pulls.setFocused(e.Config.Focused)
 			u.toaster.SetHidden(!e.Config.Focused)
@@ -417,6 +470,8 @@ func run(w *app.Window, rt backend.Runtime) error {
 				u.theme.Still = still
 				invalidate()
 			}
+		case app.ViewEvent:
+			u.setBrowserWindow(webview.SetParent(e))
 		case *app.ClosingEvent:
 			u.onClosing(e)
 		case app.DropEvent:
@@ -425,13 +480,16 @@ func run(w *app.Window, rt backend.Runtime) error {
 		case app.FrameEvent:
 			frame := frameLog.Begin(e.Size)
 			gtx := app.NewContext(&ops, e)
+			u.covers = u.covers[:0]
 			u.terms.unzoomed = gtx.Metric
 			gtx.Metric.PxPerDp *= float32(u.zoom)
 			gtx.Metric.PxPerSp *= float32(u.zoom)
 			u.syncBrowserView(gtx)
+			u.syncNewTabPage()
 			if err := u.layout(gtx); err != nil {
 				return err
 			}
+			keyboardFromPages(gtx)
 			u.reportShown()
 			u.sidebar.morph.capture(gtx.Ops)
 			if *flagShot != "" {
@@ -444,7 +502,9 @@ func run(w *app.Window, rt backend.Runtime) error {
 				}
 			}
 			frame.HandOff()
+			u.cutNativePages()
 			e.Frame(gtx.Ops)
+			u.placeNativePages(e.Source)
 			frame.End()
 			frames.Add(1)
 		}
@@ -474,11 +534,26 @@ func (u *window) connect() error {
 	if err := u.model.services.load(u.ctx, u.client); err != nil {
 		return err
 	}
+	if err := u.model.library.load(u.ctx, u.client); err != nil {
+		log.Printf("load the library: %v", err)
+	}
+	if err := u.model.vetoes.load(u.ctx, u.client); err != nil {
+		log.Printf("load subagent vetoes: %v", err)
+	}
+	if err := u.model.subagentCards.load(u.ctx, u.client); err != nil {
+		log.Printf("load subagent cards: %v", err)
+	}
 	if err := u.model.threadFixes.load(u.ctx, u.client); err != nil {
 		return err
 	}
+	if err := u.model.loadSessionPRs(u.ctx, u.client); err != nil {
+		u.logErr("read the linked pull requests", err)
+	}
 	if err := u.model.artifacts.load(u.ctx, u.client); err != nil {
 		u.logErr("read the session artifacts", err)
+	}
+	if err := u.model.chat.loadKinds(u.ctx, u.client); err != nil {
+		u.logErr("read the chat providers", err)
 	}
 	if err := u.model.extensions.load(u.ctx, u.client); err != nil {
 		u.logErr("read the extensions", err)
@@ -531,6 +606,17 @@ func (u *window) connect() error {
 	if u.dock.widthRem, err = loadDockWidth(u.ctx, u.client); err != nil {
 		return err
 	}
+	if u.dock.collapsed, err = loadDockCollapsed(u.ctx, u.client); err != nil {
+		return err
+	}
+	tab, err := loadDockTab(u.ctx, u.client)
+	if err != nil {
+		return err
+	}
+	if t, ok := map[string]dockTab{"code": dockCode, "review": dockReview, "artifacts": dockArtifacts}[*flagTab]; ok {
+		tab = t
+	}
+	u.dock.restore(tab)
 	if u.pulls.view.tree.widthRem, err = loadTreeWidth(u.ctx, u.client); err != nil {
 		return err
 	}
@@ -551,12 +637,14 @@ func (u *window) connect() error {
 	}
 	u.notifier.asking = *flagNotifyOptIn
 	if *flagSettings != "" {
-		u.settings.openSection(parseSettingsSection(*flagSettings))
+		u.settings.openPage(parseSettingsSection(*flagSettings), settingsPageOf(*flagSettings))
 		tabs, _ := u.model.projectTabs()
 		u.settings.show(*flagSettingsScope, settingsProjectsOf(tabs))
 		u.settings.providers.open = *flagSettingsProvider
 		u.settings.providers.adding, u.settings.providers.addingSet = *flagSettingsAdd, *flagSettingsAdd
-		u.settings.theme.open = *flagSettingsThemes
+		if *flagSettingsThemes {
+			u.settings.section, u.settings.page = sectionAppearance, themesPage
+		}
 		u.settings.updates.patch.open = *flagPatchNotes
 		u.settings.nav.query.SetText(*flagSettingsQuery)
 		u.catalogShot()
@@ -573,6 +661,10 @@ func (u *window) connect() error {
 	}
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
+	u.linkPRShot()
+	if err := u.welcomeShot(*flagWelcomeShot); err != nil {
+		return err
+	}
 	u.paletteShot()
 	u.worktreeShot()
 	u.pullsShot()
@@ -584,6 +676,9 @@ func (u *window) connect() error {
 		if err := u.showThemePicker(*flagThemePicker); err != nil {
 			return err
 		}
+	}
+	if err := u.themesShot(); err != nil {
+		return err
 	}
 	if err := u.footer.start(); err != nil {
 		return err
@@ -615,6 +710,7 @@ func (u *window) layout(gtx C) error {
 	u.takeCodeAsk()
 	u.extension.writeClipboard(gtx)
 	paint.Fill(gtx.Ops, u.theme.Canvas)
+	u.backdrops.sweep(gtx.Now)
 	if u.model.connectionLost() {
 		u.lostNotice(gtx)
 		return nil
@@ -627,15 +723,19 @@ func (u *window) layout(gtx C) error {
 	u.readDragPointer(gtx)
 	pointerArea := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &u.layoutStage.pointer.tag)
-	var act sidebarAction
+	var act, peekAct, usageAct sidebarAction
 	var top topbarAction
 	var contentErr error
+	if u.model.takeOpened() {
+		u.uncoverStage()
+	}
 	v := u.stageView(gtx.Now)
 	u.extension.follow(activeContext(v))
 	u.frameTour(gtx)
 	content := func(gtx C) D {
 		u.layoutCodeMenu(gtx)
 		filed := u.sidebar.layoutFolderDialog(gtx, u.theme, u.model.projectFolders())
+		u.settings.layoutServiceDialog(gtx, u.theme)
 		defer func() {
 			if filed.ids != nil {
 				act.file = filed
@@ -647,20 +747,22 @@ func (u *window) layout(gtx C) error {
 		u.layoutPalette(gtx, u.theme)
 		u.layoutWorktreeDialog(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
+		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
 		u.layoutCloseAllConfirm(gtx, u.theme)
 		u.layoutSubmitDialog(gtx, u.theme)
 		u.layoutMergeDialog(gtx, u.theme)
 		u.layoutDeleteCommentDialog(gtx, u.theme)
+		u.editors.follow(u.model.editorShown())
+		u.editors.layoutAsk(gtx, u.theme, &u.root)
 		u.review.layoutDialogs(gtx, u.theme)
 		u.git.layoutDialogs(gtx, u.theme)
 		u.commentEdit.layout(gtx, u.theme, &u.comments)
-		u.settings.theme.layoutDialogs(gtx, u.theme)
+		u.settings.layoutThemesDialogs(gtx, u.theme)
 		u.settings.layoutExtensionDialogs(gtx, u.theme)
 		u.settings.layoutFontReplication(gtx, u.theme)
-		u.layoutProviderSetup(gtx, u.theme)
-		u.layoutPluginGate(gtx, u.theme)
+		u.layoutWelcome(gtx, u.theme)
 		u.settings.layoutSandboxDialog(gtx, u.theme)
 		u.settings.layoutProviderDialog(gtx, u.theme)
 		u.settings.layoutProfileDialogs(gtx, u.theme)
@@ -670,12 +772,16 @@ func (u *window) layout(gtx C) error {
 		u.layoutNotifyOptIn(gtx, u.theme)
 		u.layoutGitMissing(gtx, u.theme)
 		u.layoutMoveConfirm(gtx, u.theme)
+		u.layoutAttachPreview(gtx, u.theme)
+		usageAct = u.layoutUsageDialog(gtx, u.theme)
 		var edge int
 		edge, act, contentErr = u.body(gtx, v)
+		peekAct = u.sidebar.peekLayout(gtx, u.theme, u.model, sidebarActive(v), image.Pt(gtx.Dp(gutter), gtx.Dp(topbarHeight)))
 		u.sidebar.flight(gtx, u.theme, u.model)
 		top = u.topbar.layout(gtx, u.theme, u.topbarFrame(gtx, v, edge))
 		u.drawCarried(gtx)
 		top.close = closed
+		u.settings.layoutThemeTrial(gtx, u.theme)
 		u.layoutToasts(gtx)
 		return D{Size: gtx.Constraints.Max}
 	}
@@ -684,6 +790,9 @@ func (u *window) layout(gtx C) error {
 	pointerArea.Pop()
 	u.endStrandedDrag(gtx)
 	u.apply(act)
+	u.apply(peekAct)
+	u.apply(usageAct)
+	u.chats.settleQuota()
 	u.applyTopbar(top)
 	u.applyLayoutStage()
 	u.settleBrowserPanes()
@@ -706,18 +815,21 @@ type stageView struct {
 	strip       []projectTab
 	stripActive string
 	// layout is the layout on screen when hasLayout, with each pane's
-	// session; mixed is its panes coming from more than one project, whose
-	// names and paths the headers read.
+	// session.
 	layout    layoutTab
 	hasLayout bool
 	// console is the service whose console is on screen in place of the
 	// active session, when hasConsole.
-	console      backend.Service
-	hasConsole   bool
-	panes        map[string]sessionView
-	mixed        bool
+	console    backend.Service
+	hasConsole bool
+	// editor is the checkout whose stage editor is on screen in place of the
+	// active session, when hasEditor.
+	editor    string
+	hasEditor bool
+	panes     map[string]sessionView
+	// projectNames are the projects' names by id, set only when the layout's
+	// panes come from more than one: their headers then name the project.
 	projectNames map[string]string
-	projectPaths map[string]string
 }
 
 func (u *window) stageView(now time.Time) stageView {
@@ -731,14 +843,15 @@ func (u *window) stageView(now time.Time) stageView {
 		v.console, v.hasConsole = u.model.services.byID(id)
 		v.hasLayout = v.hasLayout && !v.hasConsole
 	}
+	if c := u.model.editorShown(); c != "" && shown && !v.hasConsole {
+		v.editor, v.hasEditor = c, true
+		v.hasLayout = false
+	}
 	if v.hasLayout {
 		v.panes = u.model.viewsOf(v.layout.sessions(), now)
-		v.projectNames, v.projectPaths = u.model.projectNamesAndPaths()
-		seen := map[string]bool{}
-		for _, sv := range v.panes {
-			seen[sv.projectID] = true
+		if mixedProjects(v.panes) {
+			v.projectNames, _ = u.model.projectNamesAndPaths()
 		}
-		v.mixed = len(seen) > 1
 	}
 	return v
 }
@@ -753,21 +866,19 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	column := gtx
 	column.Constraints.Min = image.Point{}
 	edge := layout.Inset{Left: gutter, Right: gutter, Bottom: gutter}.Layout(column, func(gtx C) D {
-		active := v.active.ID
-		if v.hasConsole {
-			active = ""
-		}
-		d, a := u.sidebar.layout(gtx, u.theme, u.model, active)
+		d, a := u.sidebar.layout(gtx, u.theme, u.model, sidebarActive(v))
 		act = a
 		return d
 	}).Size.X
 	var err error
+	u.toastFloor, u.toastRight = gtx.Dp(gutter), 0
+	u.footer.frame(gtx, v.in)
 	u.actGit(gtx)
 	onePanel(u.git, u.extPanel, u.gitWasOpen)
 	u.gitWasOpen = u.git.open
 	u.islandAt = image.Pt(edge, bar)
 	u.stage(gtx, edge, func(gtx C) D {
-		return layout.Inset{Right: gutter}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Right: gutter, Bottom: gutter}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
 					if u.settings.open {
@@ -777,12 +888,10 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.git.covers {
-						u.dock.islands = []islandSpan{{x1: gtx.Constraints.Max.X, color: u.theme.Sidebar}}
 						u.layoutGit(gtx, v)
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.extPanel != nil && u.extPanel.covers {
-						u.dock.islands = []islandSpan{{x1: gtx.Constraints.Max.X, color: u.theme.Sidebar}}
 						u.layoutExtPanelCovering(gtx, v)
 						u.applyExtension(u.extPanel.takeAction())
 						return D{Size: gtx.Constraints.Max}
@@ -792,11 +901,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.pulls.open && !v.home {
-						u.pulls.files = filesInput{activeID: v.in.sessionID, injector: u.terms.injector, submitter: u.terms.submitter, light: u.light, code: u.code}
-						u.pulls.squareX = -1
-						if x, ok := u.topbar.islandSquare(gtx, topbarFrame{tabs: v.strip, active: v.stripActive, islands: u.pulls.spans}); ok {
-							u.pulls.squareX = x
-						}
+						u.pulls.files = filesInput{activeID: v.in.sessionID, injector: u.injector, submitter: u.terms.submitter, light: u.light, code: u.code}
 						u.applyPulls(u.pulls.layout(gtx, u.theme))
 						return D{Size: gtx.Constraints.Max}
 					}
@@ -809,81 +914,134 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 					u.applyExtension(u.extPanel.takeAction())
 					return d
 				}),
-				layout.Rigid(func(gtx C) D {
-					d := u.footer.layoutBar(gtx, u.theme, v.in)
-					u.footerHeight = d.Size.Y
-					return d
-				}),
 			)
 		})
 	})
 	return edge, act, err
 }
 
+// mixedProjects reports whether panes come from more than one project.
+func mixedProjects(panes map[string]sessionView) bool {
+	first := ""
+	for _, sv := range panes {
+		if first == "" {
+			first = sv.projectID
+		} else if sv.projectID != first {
+			return true
+		}
+	}
+	return false
+}
+
+// sidebarActive is the session the sidebar lights: none while a service's
+// console or the stage editor is on screen.
+func sidebarActive(v stageView) string {
+	if v.hasConsole || v.hasEditor {
+		return ""
+	}
+	return v.active.ID
+}
+
+// editorBackdropID names the stage editor's backdrop: one field, whatever
+// file it shows.
+const editorBackdropID = "editor"
+
+// stageBackdropID names the stage island's backdrop: the session alone on
+// it, or the stage itself while it holds none.
+func stageBackdropID(v stageView) string {
+	if v.home || !v.hasActive {
+		return "stage"
+	}
+	return v.active.ID
+}
+
 // island is the stage's rounded box: Home, the empty notice, the diff or
-// the terminal, in the color the active tab merges with. Its top-left corner
-// is square while that tab sits on it. A lone session's terminal is laid out
-// termWidth wide, which a dock slide or a sidebar morph sets to where the box
-// is going: wider, the box clips it; narrower, its fill shows past it. The Git
-// panel's slide sets termHeight the same way.
+// the terminal, under the footer's balloons. A layout has no box: its panes
+// are islands of their own on the canvas (layoutPanes).
 func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	size := gtx.Constraints.Max
 	gtx.Constraints.Min = size
-	r := gtx.Dp(ui.RadiusLG)
-	nw := r
-	if x, ok := u.topbar.islandSquare(gtx, topbarFrame{tabs: v.strip, active: v.stripActive, islands: u.dock.islands}); ok && x == 0 {
-		nw = 0
-	}
-	defer clip.RRect{Rect: image.Rectangle{Max: size}, NW: nw, NE: r, SE: r, SW: r}.Push(gtx.Ops).Pop()
 	u.drop.reset()
+	u.syncExitToasts(focusedCard(v))
+	if v.hasLayout && !v.home && !v.hasConsole && !v.hasEditor {
+		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+		defer u.drawBalloons(gtx, v, 0)
+		return u.layoutPanes(gtx, v)
+	}
+	r := gtx.Dp(ui.RadiusLG)
+	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
+	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
 	fill := u.islandColor(v)
 	paint.Fill(gtx.Ops, fill)
+	on := u.theme.On(fill)
+	defer ui.IslandBorder(gtx, size, r, on.Over(on.Border))
+	switch {
+	case u.backdropStyle == backdropNone:
+	case v.hasEditor:
+		// the editor's backdrop holds still and stays faint: code is read,
+		// not watched
+		faint := paint.PushOpacity(gtx.Ops, backdropOpacity)
+		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, fill, 1, backdropMark{}, false)
+		faint.Pop()
+	case !v.hasConsole:
+		u.backdrop(gtx, stageBackdropID(v), size, fill, u.sessionBand(gtx, v))
+	}
 	if u.homeOpen.Clicked(gtx) {
 		go u.pickProject()
 	}
 	if u.emptyNew.Clicked(gtx) {
 		go u.newSession(launchRequest{kind: u.model.newSessionKind()}, "")
 	}
-	u.syncExitToasts(focusedCard(v))
 	switch {
 	case v.home:
-		homeView(gtx, u.theme.On(fill), &u.homeOpen)
+		homeView(gtx, on, &u.homeOpen)
 		return nil
 	case v.hasConsole:
 		return u.consoleIsland(gtx, v.console, termWidth)
-	case v.hasLayout:
-		return u.layoutIsland(gtx, v)
+	case v.hasEditor:
+		return u.editorIsland(gtx, v)
 	case !v.hasActive && u.model.everySessionInALayout():
-		allInLayoutView(gtx, u.theme.On(fill), &u.emptyNew, u.spot)
+		allInLayoutView(gtx, on, &u.emptyNew, u.spot)
 		return nil
 	case !v.hasActive:
-		emptySessionsView(gtx, u.theme.On(fill), &u.emptyNew, u.model.newSessionKind() == "shell", u.spot)
+		emptySessionsView(gtx, on, &u.emptyNew, u.model.newSessionKind() == "shell", u.spot)
 		return nil
 	}
+	return u.loneSession(gtx, v, fill, termWidth, termHeight)
+}
+
+// loneSession is the active session alone on the island, laid out termWidth
+// wide, which a sidebar morph sets to where the box is going and the dock's
+// slide, for a terminal, to where the box came from: wider, the box clips it;
+// narrower, its fill shows past it. The Git panel's slide sets termHeight the
+// same way.
+func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, termHeight int) error {
+	size := gtx.Constraints.Max
 	u.spot(gtx, tourStage, func(C) D { return D{Size: size} })
 	u.layoutStage.metric = gtx.Metric
 	u.terms.onScreen(v.active.ID)
-	term := gtx
-	term.Constraints = layout.Exact(image.Pt(termWidth, termHeight))
+	term, band := gtx, u.sessionBand(gtx, v)
+	term.Constraints = layout.Exact(image.Pt(termWidth, termHeight+band))
 	// A session alone has no pane, but the panes it came from or goes to
 	// move against its place, so it stands in the run as one (paneMotion).
-	motion, alone := &u.layoutStage.motion, image.Rectangle{Max: size}.Inset(gtx.Dp(gutter))
+	motion, alone := &u.layoutStage.motion, image.Rectangle{Max: size}
 	motion.begin(gtx.Now, false, []string{v.active.ID})
 	reveal := clip.Rect{Max: size}
 	if frame := motion.frame(v.active.ID, alone); frame != alone {
 		reveal = clip.Rect(frame)
 	}
 	area := reveal.Push(gtx.Ops)
-	err := u.content(term, v.active, u.terminalTakesKeys(gtx))
+	err := u.bandedSession(term, v.active, band, fill, u.terminalTakesKeys(gtx))
 	area.Pop()
 	u.endPaneMotion(gtx)
 	if err != nil {
 		return err
 	}
+	u.layoutStage.pointer.stage = size
 	u.paneDropZones(gtx, v.active.ID, image.Rectangle{Max: size}, image.Rectangle{Max: size}.Add(u.islandAt), true)
-	if u.terms.has(v.active.ID) {
+	if u.terms.has(v.active.ID) || v.active.View == api.ViewChat {
 		u.drop.add(v.active.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(size)})
-		if u.drop.hinting(v.active.ID) || *flagDropHint {
+		if v.active.View != api.ViewChat && (u.drop.hinting(v.active.ID) || *flagDropHint) {
 			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined).Layout(gtx)
 		}
 	}
@@ -893,7 +1051,7 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 // focusedCard is the session whose terminal takes the keys, "" for none.
 func focusedCard(v stageView) string {
 	switch {
-	case v.home, v.hasConsole:
+	case v.home, v.hasConsole, v.hasEditor:
 		return ""
 	case v.hasLayout:
 		return v.layout.Focus
@@ -924,73 +1082,88 @@ func (u *window) islandColor(v stageView) color.NRGBA {
 func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	width, name := u.sidebar.column(gtx)
 	f := topbarFrame{
-		brandWidth: width, brandName: name, stripX: edge, island: u.islandColor(v),
+		brandWidth: width, brandName: name, stripX: edge,
 		tabs: v.strip, active: v.stripActive, pending: u.model.notifications(),
 		caption: u.caption.Load().under(u.settings.look.prefs.windowButtons), chrome: u.chrome,
 		windowButtons: u.settings.look.prefs.windowButtons, guides: u.guideItems(),
+		pulls: u.pulls.open && !v.home,
 	}
-	// Settings is no project's screen, so no tab merges into it.
-	if u.settings.open {
-		f.active, f.settings = "", true
+	if path := u.model.projectPath(v.stripActive); path != "" {
+		f.forge = u.model.forgeOf(path)
 	}
-	f.pulls = u.pulls.open && !v.home
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
+	// Settings and an extension's screen are no project's, so no tab is lit
+	// over them.
 	switch {
-	case f.settings:
+	case u.settings.open:
+		f.active, f.settings = "", true
 	case u.extension.open:
-		// The extension draws its own islands, which the strip cannot know,
-		// so no tab merges into them.
 		f.active, f.extension = "", u.extension.shown
-	case f.pulls:
-		f.islands = u.pulls.spans
-	default:
-		f.islands = u.dock.islands
 	}
 	return f
 }
 
-// stageRow is the row above the footer: the island and, to its right, the dock,
-// which covers the whole row in full screen. Home has no dock: a project-less
-// screen has no checkout to show.
+// stageRow is the island and, to its right, the dock, which covers the whole
+// row in full screen. Home has no dock: a project-less screen has no checkout
+// to show.
 func (u *window) stageRow(gtx C, v stageView) error {
 	d := u.dock
 	d.act(gtx)
-	open := d.tab != dockClosed && !v.home
-	if open {
+	if d.saveCollapsed {
+		d.saveCollapsed = false
+		collapsed := d.collapsed
+		go func() { u.logErr("dock collapsed", saveDockCollapsed(u.ctx, u.client, collapsed)) }()
+	}
+	if t, ok := d.tabToSave(); ok {
+		go func() { u.logErr("dock tab", saveDockTab(u.ctx, u.client, t)) }()
+	}
+	if d.tab != dockClosed && !v.home {
 		d.shown = d.tab
 	}
+	open := d.docked(v.home)
 	if d.fullscreen {
 		d.slide.snap(open)
 	}
 	share := d.slide.at(gtx, open)
-	u.terms.refitNow = d.slide.began || d.slide.landed || u.sidebar.morph.holdsStage() || u.git.moved() || u.extPanel.moved()
+	u.terms.refitNow = d.slide.landed || u.sidebar.morph.holdsStage() || u.git.moved() || u.extPanel.moved()
 	defer func() { u.terms.refitNow = false }()
 	size := gtx.Constraints.Max
-	// The session's terminal takes the width the dock's slide and the
-	// sidebar's morph end at from their first frame, so the agent redraws for
-	// it while they are still moving.
+	slot := 0
+	if !d.fullscreen {
+		slot = int(share * float32(d.width(gtx)+gtx.Dp(gutter)))
+	}
+	// The session takes the width the sidebar's morph ends at from its
+	// first frame. While the dock's slide moves the stage's edge, the chat
+	// follows the island on every frame, and a terminal keeps its grid,
+	// clipped by the island or short of its edge, until the slide lands: a
+	// resize reaches the agent, which redraws everything it printed, too slow
+	// for the slide's frames.
 	termWidth := size.X - u.sidebar.stageOverhang(gtx)
 	if open && !d.fullscreen {
 		termWidth -= d.width(gtx) + gtx.Dp(gutter)
 	}
 	termWidth = max(termWidth, 0)
-	termHeight := max(size.Y-u.git.pending()-u.extPanel.pending(), 0)
-	if share == 0 {
-		d.islands = nil
-		return u.island(gtx, v, termWidth, termHeight)
+	switch {
+	case !d.slide.moving():
+		u.termWidth = termWidth
+	case v.active.View == api.ViewChat || u.termWidth == 0:
+		termWidth = max(size.X-slot, 0)
+	default:
+		termWidth = u.termWidth
 	}
-	at, w, slot := 0, size.X, 0
-	if !d.fullscreen {
-		w = d.width(gtx)
-		slot = int(share * float32(w+gtx.Dp(gutter)))
-		at = size.X - slot + gtx.Dp(gutter)
-		mainEnd := max(size.X-slot, 0)
-		d.islands = []islandSpan{
-			{x0: 0, x1: mainEnd, color: u.islandColor(v)},
-			{x0: max(at, 0), x1: min(at+w, size.X), color: u.theme.Sidebar},
+	termHeight := max(size.Y-u.git.pending()-u.extPanel.pending()-u.ptyBand(gtx, v)-u.sessionBand(gtx, v), 0)
+	if share == 0 {
+		if err := u.island(gtx, v, termWidth, termHeight); err != nil {
+			return err
 		}
+		return u.dockPeek(gtx, v)
+	}
+	at, w := 0, size.X
+	if d.fullscreen {
+		u.coverPages(image.Rectangle{Max: size}.Add(u.islandAt))
 	} else {
-		d.islands = []islandSpan{{x0: 0, x1: size.X, color: u.theme.Sidebar}}
+		w = d.width(gtx)
+		at = size.X - slot + gtx.Dp(gutter)
 	}
 	island := gtx
 	island.Constraints = layout.Exact(image.Pt(max(size.X-slot, 0), size.Y))
@@ -1005,20 +1178,14 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	}
 	defer op.Offset(image.Pt(at, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(w, size.Y))
-	in := dockInput{sessionID: v.in.sessionID, inject: u.terms.injector(v.in.sessionID), submit: u.terms.submitter(v.in.sessionID), checkout: v.in.path, git: v.in.git, isGit: v.in.isGit, light: u.light, code: u.code, placed: placedIn(v.in.placed, extension.PlaceDock)}
-	save, err := d.layout(gtx, u.theme, &u.root, in)
-	u.applyExtension(d.takeExtensionAction())
-	if save {
-		rem := u.dock.widthRem
-		go func() { u.logErr("dock width", saveDockWidth(u.ctx, u.client, rem)) }()
-	}
-	return err
+	return u.layoutDock(gtx, v)
 }
 
-// gitPanelRow is the Git panel between the stage and the footer, when it is
-// open and there is a repository for it to read.
+// gitPanelRow is the Git panel at the stage's foot, when it is open and there
+// is a repository for it to read.
 //
-// It slides up from the footer as the dock slides in from the side, and grows
+// It slides up from the foot over the balloons' band, as the dock slides in
+// from the side, and grows
 // over the stage to expand. pendingPx is what the stage still has to give up
 // once the slide lands: the terminal is laid out at that size from the first
 // frame, so the agent redraws once rather than on every frame of the slide.
@@ -1042,7 +1209,7 @@ func (u *window) gitPanelRow(gtx C, v stageView) D {
 		g.covers = true
 		return D{}
 	}
-	full := max(maxY-gtx.Dp(gitFooterHeight)-gtx.Dp(gutter), h)
+	full := max(maxY-gtx.Dp(gutter), h)
 	slot := int(open * float32(h+gtx.Dp(gutter)+int(grow*float32(full-h))))
 	if shown {
 		g.pendingPx = h + gtx.Dp(gutter) - slot
@@ -1050,7 +1217,7 @@ func (u *window) gitPanelRow(gtx C, v stageView) D {
 		g.pendingPx = -slot
 	}
 	// Laid out at the height it is heading for and slid up from under the
-	// footer, so its rows move rather than squeeze.
+	// stage's foot, so its rows move rather than squeeze.
 	size := image.Pt(gtx.Constraints.Max.X, h+int(grow*float32(full-h)))
 	defer clip.Rect{Max: image.Pt(size.X, slot)}.Push(gtx.Ops).Pop()
 	defer op.Offset(image.Pt(0, slot-size.Y)).Push(gtx.Ops).Pop()
@@ -1067,10 +1234,6 @@ func (u *window) actGit(gtx C) {
 	u.git.act(gtx)
 	u.extPanel.actHeader(gtx)
 }
-
-// gitFooterHeight is the footer strip's one-line height, what an expanding
-// panel stops short of.
-const gitFooterHeight = unit.Dp(44)
 
 // gitShown is whether the Git panel has a repository to read and room to draw.
 func (u *window) gitShown(v stageView) bool {
@@ -1132,15 +1295,21 @@ func (u *window) lostNotice(gtx C) D {
 // this frame: not while a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
-	return !typing && !u.palette.open && !u.worktree.open && !u.comments.isEditing()
+	return !typing && !u.palette.open && !u.worktree.open && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing()
+}
+
+// uncoverStage takes away the screens that cover the stage, Settings, Pulls
+// and an extension's, so the session put on it shows.
+func (u *window) uncoverStage() {
+	u.settings.hide()
+	u.pulls.hide()
+	u.extension.hide()
 }
 
 func (u *window) apply(act sidebarAction) {
 	u.applyService(act.service)
 	if act.activate != "" {
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
+		u.uncoverStage()
 		u.model.setActive(u.ctx, act.activate)
 		if p, ok := u.model.project(); ok {
 			id := act.activate
@@ -1162,6 +1331,14 @@ func (u *window) apply(act sidebarAction) {
 			u.sidebar.schedule.show(sv)
 		}
 	}
+	if act.linkPR != "" {
+		if sv, ok := u.model.sessionViewOf(act.linkPR); ok {
+			u.sidebar.linkPR.show(sv, &u.root)
+		}
+	}
+	if l := act.unlinkPR; l.id != "" {
+		go func() { u.logErr("unlink a pull request", u.client.UnlinkPullRequest(u.ctx, l.id, l.url)) }()
+	}
 	if act.forkWorktree != "" {
 		u.showForkDialog(act.forkWorktree)
 	}
@@ -1179,6 +1356,7 @@ func (u *window) apply(act sidebarAction) {
 	}
 	u.applyOpenIn(act)
 	u.applyBrowser(act)
+	u.applyEditor(act)
 	if act.unsplit != "" {
 		u.model.unsplit(u.ctx, act.unsplit)
 		u.model.invalidate()
@@ -1187,6 +1365,7 @@ func (u *window) apply(act sidebarAction) {
 	if pick := act.profilePick; pick.key != "" {
 		u.settings.writeProviderKey(pick.key, pick.projectID, pick.value, nil)
 	}
+	u.applyUseReset(act.useReset)
 	u.applySidebarWrites(act.sidebarWrites)
 	if act.color != "" && u.model.setColor(act.color, act.colorTo) {
 		u.model.invalidate()
@@ -1308,17 +1487,16 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		return false
 	}
-	if err := u.model.reload(u.ctx); err != nil {
+	if err := u.loadSessions(id); err != nil {
 		u.logErr("reload", err)
 		return true
 	}
-	u.logErr("load folds", u.model.loadFolds(u.ctx))
 	if typeahead != "" {
 		u.terms.queue(id, typeahead)
 	}
 	u.model.setActive(u.ctx, id)
+	u.model.sessionOpened()
 	u.logErr("set active session", u.client.SetActiveSession(u.ctx, p.ID, id))
-	u.model.invalidate()
 	return true
 }
 

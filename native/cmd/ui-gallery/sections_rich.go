@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"image"
+	"math"
+	"strings"
 
 	"gioui.org/layout"
 
@@ -15,8 +17,14 @@ import (
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
-const richMarkdown = "## Markdown\n\nA paragraph with **bold**, *italics*, `inline code` and a [link](https://example.com).\n\n" +
-	"- [x] a task done\n- [ ] a task to do\n  - and a nested item\n\n| Viewer | Input |\n|---|---|\n| Markdown | text |\n| Code | source and filename |\n"
+var richMarkdown = "## Markdown\n\nA paragraph with **bold**, *italics*, `inline code` and a [link](https://example.com).\n\n" +
+	"Paths in code wear their icon: `app.go`, `main.ts`, `README.md`, `config.json`, `notes.zzz` and `docs/`.\n\n" +
+	"- [x] a task done\n- [ ] a task to do\n  - and a nested item\n\n| Viewer | Input |\n|---|---|\n| Markdown | text |\n| Code | source and filename |\n\n" +
+	"```go\n" + richSource + "```\n\n" +
+	"> [!NOTE]\n> Sessions inherit the login shell's `PATH`.\n\n> [!TIP]\n> `task --list` shows every task.\n\n" +
+	"> [!IMPORTANT]\n> The hook runs before the spawn.\n\n> [!WARNING]\n> The migration drops `legacy_id`.\n\n> [!CAUTION]\n> `git reset --hard` discards the other sessions' changes.\n\n" +
+	"```diff\n--- a/internal/relay/wait.go\n+++ b/internal/relay/wait.go\n@@ -41,4 +41,4 @@\n \tr.mu.Lock()\n-\tdeadline := time.Now().Add(30 * time.Second)\n+\tdeadline, _ := ctx.Deadline()\n \tfor !r.done(t) {\n```\n\n" +
+	"```\n" + strings.Repeat("a line of a long log\n", 30) + "```\n"
 
 // richState holds what the rich content viewers keep between frames.
 type richState struct {
@@ -39,6 +47,17 @@ func (g *gallery) markdownSection(gtx C, th *ui.Theme) D {
 		g.rich.md = markdown.Cache{}
 	}
 	return g.rich.md.Layout(gtx, th, "gallery", richMarkdown, nil)
+}
+
+const richDocument = "---\nname: lich-ux-declutter\ndescription: Cut a native window screen down to what a visit needs, from a screenshot of it. Use before calling any UI change done in `native/`, after adding or moving a control, a label, a row or a dialog, and whenever you look at a shot of your own UI.\n---\n\n" +
+	"# Declutter a screen\n\n`native/DESIGN.md` says how to draw. This skill says what to cut.\n\n## 1. Shoot it\n\nTake a `-shot` of the screen in its common state.\n\n---\n\n" +
+	"## 2. Inventory\n\nPut each one through four questions:\n\n1. **Remove?** Does it earn its place?\n2. **Merge?** Is the same fact shown twice?\n3. **Shrink?** Can a value sit at the end of its row?\n"
+
+func (g *gallery) markdownDocumentSection(gtx C, th *ui.Theme) D {
+	if g.rich.md == nil {
+		g.rich.md = markdown.Cache{}
+	}
+	return g.rich.md.LayoutDocumentWindow(gtx, th, "gallery-document", richDocument, nil, markdown.Window{Top: math.MinInt, Bottom: math.MaxInt})
 }
 
 const richSource = `// Package demo is what the code view draws in the gallery.
@@ -87,6 +106,15 @@ const richPatch = `diff --git a/demo.go b/demo.go
  }
 `
 
+func init() {
+	alerts := map[markdown.Alert]string{markdown.AlertNote: "Note", markdown.AlertTip: "Tip", markdown.AlertImportant: "Important", markdown.AlertWarning: "Warning", markdown.AlertCaution: "Caution"}
+	markdown.Words = markdown.Labels{
+		Alert: func(a markdown.Alert) string { return alerts[a] },
+		More:  func(count int) string { return fmt.Sprintf("Show %d more lines", count) },
+		Less:  func() string { return "Show less" },
+	}
+}
+
 var richDiffLabels = diffview.Labels{
 	Expand: func(count int) string { return fmt.Sprintf("Expand %d lines", count) },
 	Revert: func() string { return "Revert" },
@@ -118,14 +146,15 @@ func (r *richState) buildDiff() error {
 	return err
 }
 
-var richPaths = []string{"native/ui/markdown/markdown.go", "native/ui/codeview/view.go", "native/ui/tabs.go", "README.md"}
+var richPaths = []string{"native/ui/markdown/markdown.go", "native/ui/codeview/view.go", "native/ui/tabs.go", "native/ui/pill.go", "native/ui/merge.go", "README.md", "NOTES.md"}
 
 func (g *gallery) treeSection(gtx C, th *ui.Theme) D {
 	r := &g.rich
 	if r.tree.Tree == nil {
 		r.tree.List.Axis = layout.Vertical
 		r.tree.Tree = filetree.Build(richPaths)
-		r.tree.Stats = filetree.WithDirStats(r.tree.Tree, map[string]filetree.Delta{"native/ui/tabs.go": {Added: 12, Deleted: 3}})
+		r.tree.Stats = filetree.WithDirStats(r.tree.Tree, map[string]filetree.Delta{"native/ui/tabs.go": {Added: 12, Deleted: 3}, "native/ui/pill.go": {Added: 40}, "native/ui/merge.go": {Added: 9, Deleted: 2}, "NOTES.md": {Added: 1}})
+		r.tree.States = filetree.WithDirStates(r.tree.Tree, map[string]filetree.State{"native/ui/tabs.go": filetree.Modified, "native/ui/pill.go": filetree.Added, "native/ui/merge.go": filetree.Conflict, "NOTES.md": filetree.Untracked})
 		r.treeClosed = map[string]bool{}
 	}
 	for _, n := range r.tree.Clicked(gtx) {

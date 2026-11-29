@@ -5,42 +5,23 @@
     "exitFullScreen": "Salir de pantalla completa",
     "fullScreen": "Pantalla completa",
     "closePanel": "Cerrar panel",
+    "collapsePanel": "Contraer panel",
+    "expandPanel": "Expandir panel",
     "tabArtifacts": "Artefactos"
   },
   "searchResults": {
-    "prompt": "Busca texto en todos los archivos de este checkout",
+    "files": "Archivos",
+    "inContent": "En el contenido",
     "searching": "Buscando…",
     "noMatch": "Ningún archivo contiene “{query}”"
   },
   "filesPanel": {
-    "searchPlaceholder": "Buscar en archivos",
-    "filterPlaceholder": "Filtrar por nombre",
-    "byName": "Nombre",
-    "byText": "Texto",
+    "placeholder": "Buscar por nombre o contenido",
+    "search": "Buscar archivos",
     "readFailed": "No se pudo leer esta carpeta",
     "loading": "Cargando…",
-    "noMatch": "Ningún archivo coincide",
     "empty": "No hay archivos aquí",
-    "backToTree": "Volver al árbol de archivos",
-    "readOnly": "solo lectura",
     "showSource": "Mostrar código fuente"
-  },
-  "findBar": {
-    "placeholder": "Buscar",
-    "matchCase": "Coincidir mayúsculas y minúsculas",
-    "wholeWord": "Solo palabras completas",
-    "regexp": "Usar expresión regular",
-    "showAll": "Mostrar todas las coincidencias",
-    "previous": "Coincidencia anterior",
-    "next": "Coincidencia siguiente",
-    "close": "Cerrar",
-    "position": "{current} de {total}",
-    "matches": {
-      "one": "{count} coincidencia",
-      "other": "{count} coincidencias"
-    },
-    "noResults": "Sin resultados",
-    "invalidRegexp": "Expresión regular no válida"
   },
   "artifacts": {
     "empty": "Aquí aparecen las páginas y los archivos que el agente de esta sesión crea para mostrarte, junto con los de las otras sesiones abiertas del proyecto.",
@@ -50,8 +31,7 @@
     "openInBrowser": "Abrir en el navegador",
     "attachToPrompt": "Adjuntar al prompt",
     "copyPath": "Copiar ruta",
-    "showInFileManager": "Mostrar en el gestor de archivos",
-    "backToList": "Volver a los artefactos"
+    "showInFileManager": "Mostrar en el gestor de archivos"
   },
   "showCode": {
     "pointed": "{session} señaló {file}",
@@ -61,5 +41,27 @@
       "one": "{count} archivo coincide",
       "other": "{count} archivos coinciden"
     }
+  },
+  "editor": {
+    "save": "Guardar",
+    "discard": "Descartar",
+    "unsavedTitle": "¿Guardar los cambios en {name}?",
+    "unsavedDescription": "No se pudieron guardar, o el archivo cambió en el disco desde entonces. Si los descartas, se pierden.",
+    "changedOnDisk": "Este archivo cambió en el disco desde que empezaste a editarlo.",
+    "keepMine": "Conservar los míos",
+    "reload": "Recargar",
+    "saveFailed": "No se pudo guardar {name}",
+    "noteOn": "{author} sobre las líneas {lines}",
+    "blame": "{author}, {age} · {summary}",
+    "blameUncommitted": "Tú · Cambios sin confirmar",
+    "artifactReadOnly": "Del agente · solo lectura",
+    "readOnly": "Solo lectura",
+    "vimFailed": "Neovim no se inició, así que el editor usa sus propias teclas",
+    "lspMissing": "{name} no encontrado",
+    "vimConfigFailed": "No se pudo abrir la configuración de Neovim",
+    "lspFailed": "{name} no se inició",
+    "lspInstall": "Instalar",
+    "lspInstalling": "Instalando {name}…",
+    "lspInstallFailed": "Falló la instalación de {name}"
   }
 }

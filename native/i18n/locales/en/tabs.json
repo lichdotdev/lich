@@ -1,7 +1,15 @@
 {
   "notificationsButton": {
     "title": "Notifications",
-    "caughtUp": "You're all caught up"
+    "caughtUp": "You're all caught up",
+    "waiting": {
+      "one": "{count} waiting",
+      "other": "{count} waiting"
+    },
+    "done": {
+      "one": "{count} done",
+      "other": "{count} done"
+    }
   },
   "openProjectMenu": {
     "open": "Open project",
@@ -11,6 +19,7 @@
   },
   "projectTabs": {
     "pullRequests": "Pull requests",
+    "mergeRequests": "Merge requests",
     "settings": "Settings",
     "closeTitle": "Sessions are still running",
     "closeBody": {
@@ -33,6 +42,7 @@
   "mainMenu": {
     "open": "Menu",
     "guides": "Guides",
-    "basics": "The basics"
+    "basics": "The basics",
+    "welcome": "Welcome"
   }
 }

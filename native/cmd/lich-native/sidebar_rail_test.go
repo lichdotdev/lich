@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
@@ -8,25 +9,18 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
 func railShape(items []railItem) []string {
 	var out []string
 	for _, it := range items {
-		s := [...]string{railCard: "card", railCheckout: "checkout", railHead: "head", railGap: "gap"}[it.kind]
+		s := [...]string{railCard: "card", railHead: "head", railGap: "gap", railEditor: "editor"}[it.kind]
 		if it.sv != nil {
 			s += ":" + it.sv.ID
 		}
 		if it.small {
 			s += " small"
-		}
-		if it.up {
-			s += " ^"
-		}
-		if it.down {
-			s += " v"
 		}
 		if it.onTray {
 			s += " tray"
@@ -36,36 +30,33 @@ func railShape(items []railItem) []string {
 	return out
 }
 
-func TestRailDrawsTheTreeInOneColumn(t *testing.T) {
-	main := blockView{key: "/repo", kind: blockCheckout, under: "/repo", sessions: []sessionView{
+func TestRailDrawsTheListInOneColumn(t *testing.T) {
+	main := blockView{key: rootBlockKey, kind: blockLoose, sessions: []sessionView{
 		treeSession("mother", "", "/repo"), treeSession("child", "mother", "/repo"), treeSession("solo", "", "/repo"),
 	}}
-	folder := blockView{key: folderKey("Later"), kind: blockFolder, byCheckout: true, color: "pink", sessions: []sessionView{
+	folder := blockView{key: folderKey("Later"), kind: blockFolder, color: "pink", sessions: []sessionView{
 		treeSession("a", "", "/wt/a"), treeSession("b", "", "/wt/b"),
 	}}
 	got := railShape(railItems([]blockView{main, folder}))
-	want := []string{
-		"checkout v", "card:mother ^ v", "card:child small ^ v", "card:solo ^",
-		"gap", "head tray", "checkout v tray", "card:a ^ tray", "checkout v tray", "card:b ^ tray",
-	}
+	want := []string{"card:mother", "card:child small", "card:solo", "gap", "head tray", "card:a tray", "card:b tray"}
 	if !slices.Equal(got, want) {
 		t.Errorf("rail = %v\nwant   %v", got, want)
 	}
 }
 
 func TestRailLeavesAFoldedBlockItsHead(t *testing.T) {
-	b := blockView{key: "/repo", kind: blockCheckout, under: "/repo", collapsed: true, sessions: []sessionView{treeSession("s", "", "/repo")}}
-	if got := railShape(railItems([]blockView{b})); !slices.Equal(got, []string{"checkout"}) {
-		t.Errorf("rail = %v, want the checkout's node alone", got)
+	b := blockView{key: folderKey("Later"), kind: blockFolder, collapsed: true, sessions: []sessionView{treeSession("s", "", "/repo")}}
+	if got := railShape(railItems([]blockView{b})); !slices.Equal(got, []string{"head tray"}) {
+		t.Errorf("rail = %v, want the folder's head alone", got)
 	}
 }
 
 func TestMorphNamesEveryNodeBothShapesDraw(t *testing.T) {
-	main := blockView{key: "/repo", kind: blockCheckout, under: "/repo", sessions: []sessionView{treeSession("s", "", "/repo")}}
-	folder := blockView{key: folderKey("Later"), kind: blockFolder, byCheckout: true, sessions: []sessionView{treeSession("a", "", "/wt/a")}}
+	main := blockView{key: "/repo", kind: blockLoose, sessions: []sessionView{treeSession("s", "", "/repo")}}
+	folder := blockView{key: folderKey("Later"), kind: blockFolder, sessions: []sessionView{treeSession("a", "", "/wt/a")}}
 	nodes := nodeGlyphs(&ui.Theme{Palette: ui.Dark}, []blockView{main, folder})
 	for _, it := range railItems([]blockView{main, folder}) {
-		if it.kind == railCheckout || it.kind == railHead {
+		if it.kind == railHead {
 			if _, ok := nodes[glyphNode+it.key]; !ok {
 				t.Errorf("the rail's node %q has no flying glyph", it.key)
 			}
@@ -78,7 +69,7 @@ func railMotionBlocks(ids ...string) []blockView {
 	for _, id := range ids {
 		sessions = append(sessions, treeSession(id, "", "/repo"))
 	}
-	return []blockView{{key: "/repo", kind: blockCheckout, under: "/repo", sessions: sessions}}
+	return []blockView{{key: "/repo", kind: blockLoose, sessions: sessions}}
 }
 
 func railMoves(t *testing.T, r *sidebarRail, now time.Time, blocks []blockView) map[string]*rowMotion {
@@ -106,7 +97,7 @@ func TestRailOpensAndClosesRowsByTheLine(t *testing.T) {
 	if m, ok := closing["b"]; !ok || m == nil || !m.closing {
 		t.Fatalf("a closed session: rows %v, want b drawn while it closes", closing)
 	}
-	if gone := railMoves(t, &r, now.Add(10*time.Second), railMotionBlocks("a")); len(gone) != 2 {
+	if gone := railMoves(t, &r, now.Add(10*time.Second), railMotionBlocks("a")); len(gone) != 1 {
 		t.Errorf("after its close: rows %v, want b gone", gone)
 	}
 }
@@ -121,30 +112,48 @@ func TestRailForgetsWhatChangedWhileTheSidebarWasOpen(t *testing.T) {
 	}
 }
 
-func TestRailMenusMatchTheOpenSidebarsLessRename(t *testing.T) {
+func TestTheRailBadgeKeepsTheCardsCornerAndDropsItAtRest(t *testing.T) {
 	s := newSidebar(&ui.Root{})
-	blocks := []blockView{{key: folderKey("Later"), kind: blockFolder, folder: "Later", title: "Later", byCheckout: true, sessions: []sessionView{
-		treeSession("mother", "", "/wt/a"), treeSession("child", "mother", "/wt/a"),
-	}}}
-	s.rail.view = sidebarView{blocks: blocks, folders: []string{"Later"}}
-	var act sidebarAction
-	labels := func(id string) []string {
-		var out []string
-		for _, it := range railItems(blocks) {
-			if it.id == id {
-				for _, e := range s.rail.entries(&ui.Theme{Palette: ui.Dark}, s, it, &act) {
-					out = append(out, e.Label)
-				}
-			}
-		}
-		return out
+	sv := treeSession("a", "", "/repo")
+	sv.status = statusWaiting
+	draw := func() string {
+		r := newFrameRig(image.Pt(32, 32), func(gtx C, th *ui.Theme) { s.railBadge(gtx, th, &sv, th.Surface) })
+		drawn, _ := r.frame()
+		return drawn
 	}
-	mother := labels("mother")
-	if slices.Contains(mother, i18n.T("sidebar.sessionCard.rename")) || !slices.Contains(mother, i18n.T("sidebar.sessionGroupHeader.collapse", i18n.Args{"name": ""})) {
-		t.Errorf("mother's menu = %v, want no rename and her fold", mother)
+	waiting := draw()
+	if s.corners["a"] == nil {
+		t.Fatal("a waiting session's badge keeps no corner, want the one the card draws")
 	}
-	head := labels("head:" + folderKey("Later"))
-	if !slices.Contains(head, i18n.T("sidebar.checkoutRow.newSessionHere")) || slices.Contains(head, i18n.T("sidebar.sessionGroupHeader.renameFolder")) {
-		t.Errorf("folder's menu = %v, want a new session and no rename", head)
+	sv.status = statusDone
+	sv.unread = false
+	if draw() == waiting || s.corners["a"] != nil {
+		t.Errorf("a read session's badge still draws or keeps its corner, want none")
+	}
+}
+
+func TestTheRailServicesBadgeCountsOnlyAProjectWithServices(t *testing.T) {
+	draw := func(tally servicesTally) string {
+		r := newFrameRig(image.Pt(32, 32), func(gtx C, th *ui.Theme) {
+			var click ui.Clickable
+			click.Layout(gtx, func(gtx C) D {
+				return ui.SquareFace(gtx, th.Surface, func(gtx C) D {
+					return layout.Stack{}.Layout(gtx,
+						layout.Stacked(func(gtx C) D { return icServices.Layout(gtx, ui.Space(4), th.MutedForeground) }),
+						layout.Expanded(func(gtx C) D { return railServicesBadge(gtx, th, tally) }),
+					)
+				})
+			})
+		})
+		drawn, _ := r.frame()
+		return drawn
+	}
+	none, idle, up := draw(servicesTally{}), draw(servicesTally{total: 3}), draw(servicesTally{up: 2, total: 3})
+	empty := draw(servicesTally{})
+	if none != empty {
+		t.Fatal("drawing nothing differs frame to frame")
+	}
+	if idle == none || up == idle {
+		t.Errorf("badges for 0/3 and 2/3 look the same as no services or as each other, want a count each")
 	}
 }

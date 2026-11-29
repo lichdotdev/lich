@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"unicode/utf8"
 
 	"gioui.org/font"
 	"gioui.org/x/richtext"
@@ -21,6 +22,7 @@ import (
 	"github.com/yuin/goldmark/util"
 
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // markdownURL is the span metadata a link's destination is kept under.
@@ -28,16 +30,33 @@ const markdownURL = "url"
 
 var markdownParser = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
 
-// renderBlocks parses src once, so a reference link resolves wherever its
-// definition sits, and renders each top-level node as its own block.
+// renderBlocks is renderLook for Markdown inside a screen.
 func renderBlocks(th *ui.Theme, src string) []markdownBlock {
+	return renderLook(th, src, inlineLook)
+}
+
+// renderLook parses src once, so a reference link resolves wherever its
+// definition sits, and renders each top-level node as its own block, its
+// headings at lk's sizes.
+func renderLook(th *ui.Theme, src string, lk look) []markdownBlock {
+	var out []markdownBlock
+	if lk.frontmatter {
+		var props []property
+		if props, src = splitFrontmatter(src); props != nil {
+			out = append(out, markdownBlock{props: props})
+		}
+	}
 	source := []byte(src)
 	doc := markdownParser.Parse(text.NewReader(source))
-	var out []markdownBlock
 	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
-		if block, ok := renderBlock(th, source, n, markdownProseColor(th)); ok {
-			out = append(out, block)
+		block, ok := renderBlock(th, source, n, markdownProseColor(th))
+		if !ok {
+			continue
 		}
+		if h, isHeading := n.(*ast.Heading); isHeading {
+			block.prose.resize(lk.headingSize(h.Level))
+		}
+		out = append(out, block)
 	}
 	return out
 }
@@ -52,13 +71,21 @@ func renderBlock(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) (markd
 	case *ast.Heading:
 		cell := renderNode(th, source, n, fg)
 		cell.lineHeight = markdownHeadingLineHeightScale
-		return markdownBlock{prose: cell, rule: n.Level <= 2}, len(cell.spans) > 0
+		return markdownBlock{prose: cell, heading: true}, len(cell.spans) > 0
 	case *ast.Blockquote:
 		return renderQuote(th, source, n)
+	case *ast.ThematicBreak:
+		return markdownBlock{rule: true}, true
 	case *ast.FencedCodeBlock, *ast.CodeBlock:
-		cell := renderNode(th, source, n, fg)
+		tones := diffTones(source, n)
+		var cell *markdownCell
+		if tones != nil {
+			cell = diffCell(th, source, n, tones, fg)
+		} else if cell = highlightCode(th, source, n); cell == nil {
+			cell = renderNode(th, source, n, fg)
+		}
 		cell.lineHeight = markdownCodeLineHeightScale
-		return markdownBlock{prose: cell, panel: true}, len(cell.spans) > 0
+		return markdownBlock{prose: cell, panel: true, code: rawCode(source, n), copy: new(codePanel), diff: tones}, len(cell.spans) > 0
 	default:
 		cell := renderNode(th, source, n, fg)
 		return markdownBlock{prose: cell}, len(cell.spans) > 0
@@ -68,6 +95,9 @@ func renderBlock(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) (markd
 // renderQuote keeps a quote of paragraphs as one run of text, and gives one
 // holding anything else, a code block or a list, a block per child.
 func renderQuote(th *ui.Theme, source []byte, n *ast.Blockquote) (markdownBlock, bool) {
+	if alert := takeAlert(source, n); alert != noAlert {
+		return markdownBlock{blocks: renderChildren(th, source, n, markdownProseColor(th)), quote: true, alert: alert}, true
+	}
 	paragraphs := true
 	for child := n.FirstChild(); child != nil; child = child.NextSibling() {
 		_, isParagraph := child.(*ast.Paragraph)
@@ -77,23 +107,32 @@ func renderQuote(th *ui.Theme, source []byte, n *ast.Blockquote) (markdownBlock,
 		cell := renderNode(th, source, n, th.MutedForeground)
 		return markdownBlock{prose: cell, quote: true}, len(cell.spans) > 0
 	}
+	blocks := renderChildren(th, source, n, th.MutedForeground)
+	return markdownBlock{blocks: blocks, quote: true}, len(blocks) > 0
+}
+
+// renderChildren is a block per child of n, its text in fg.
+func renderChildren(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) []markdownBlock {
 	var blocks []markdownBlock
 	for child := n.FirstChild(); child != nil; child = child.NextSibling() {
-		if block, ok := renderBlock(th, source, child, th.MutedForeground); ok {
+		if block, ok := renderBlock(th, source, child, fg); ok {
 			blocks = append(blocks, block)
 		}
 	}
-	return markdownBlock{blocks: blocks, quote: true}, len(blocks) > 0
+	return blocks
 }
 
 // spanWriter walks a node into spans, preserving its inline formatting.
 type spanWriter struct {
-	th            *ui.Theme
-	source        []byte
-	fg            color.NRGBA
-	cur           richtext.SpanStyle
-	spans         []richtext.SpanStyle
-	code          []bool
+	th     *ui.Theme
+	source []byte
+	fg     color.NRGBA
+	cur    richtext.SpanStyle
+	spans  []richtext.SpanStyle
+	code   []bool
+	decor  []decoration
+	// linkIcon is the mark the next span, the first of a link, takes.
+	linkIcon      *icons.Icon
 	codeStart     int
 	inlineCode    bool
 	lists         []*ast.List
@@ -111,7 +150,7 @@ func renderNode(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) *markdo
 	if last := len(w.spans) - 1; last >= 0 {
 		w.spans[last].Content = strings.TrimRight(w.spans[last].Content, "\n")
 	}
-	return &markdownCell{spans: w.spans, code: w.code}
+	return &markdownCell{spans: w.spans, code: w.code, decor: w.decor}
 }
 
 func (w *spanWriter) emit(s string) {
@@ -119,6 +158,13 @@ func (w *spanWriter) emit(s string) {
 	span.Content = s
 	w.spans = append(w.spans, span)
 	w.code = append(w.code, w.inlineCode)
+	d := decoration{underline: w.cur.Interactive}
+	if w.linkIcon != nil {
+		// The mark stands in a room of its own before the link's first words.
+		w.spans[len(w.spans)-1].Content = linkIconRoom + w.spans[len(w.spans)-1].Content
+		d.icon, d.tone, d.lead, w.linkIcon = w.linkIcon, iconLink, utf8.RuneCountInString(linkIconRoom), nil
+	}
+	w.decor = append(w.decor, d)
 	w.itemStart = false
 }
 
@@ -161,7 +207,23 @@ func (w *spanWriter) visit(n ast.Node, entering bool) (ast.WalkStatus, error) {
 			w.codeBlock(n)
 		}
 		return ast.WalkSkipChildren, nil
-	case *ast.HTMLBlock, *ast.RawHTML:
+	case *ast.RawHTML:
+		// HTML is never rendered and is left out, as it always was; a tag
+		// that is no HTML is text an agent wrote (<lich-notification>), shown
+		// as written, as its own TUI does.
+		if entering {
+			for i := range n.Segments.Len() {
+				seg := n.Segments.At(i)
+				if raw := seg.Value(w.source); !isHTMLTag(raw) {
+					w.emit(string(raw))
+				}
+			}
+		}
+		return ast.WalkSkipChildren, nil
+	case *ast.HTMLBlock:
+		if entering {
+			w.htmlBlock(n)
+		}
 		return ast.WalkSkipChildren, nil
 	case *ast.CodeSpan:
 		w.codeSpan(entering)
@@ -197,9 +259,23 @@ func (w *spanWriter) codeSpan(entering bool) {
 		return
 	}
 	if w.codeStart < len(w.spans) {
-		w.spans[w.codeStart].Content = "\u00a0" + w.spans[w.codeStart].Content
+		prefix := "\u00a0"
+		var code strings.Builder
+		for _, s := range w.spans[w.codeStart:] {
+			code.WriteString(s.Content)
+		}
+		if icon := pathIcon(code.String()); icon != nil {
+			// A path wears the mark of a file or a folder in the room of two
+			// of the mono face's cells.
+			prefix = codeIconRoom
+			d := &w.decor[w.codeStart]
+			d.icon, d.tone, d.path = icon, iconMuted, code.String()
+		}
+		w.spans[w.codeStart].Content = prefix + w.spans[w.codeStart].Content
+		w.decor[w.codeStart].lead += utf8.RuneCountInString(prefix)
 		last := len(w.spans) - 1
 		w.spans[last].Content += "\u00a0"
+		w.decor[last].trail++
 	}
 	w.inlineCode = false
 }
@@ -216,14 +292,7 @@ func (w *spanWriter) heading(n *ast.Heading, entering bool) {
 	w.headingWeight = font.Bold
 	w.cur.Font.Weight = w.headingWeight
 	w.cur.Color = w.th.Foreground
-	switch n.Level {
-	case 1:
-		w.cur.Size = markdownH1
-	case 2:
-		w.cur.Size = markdownH2
-	default:
-		w.cur.Size = ui.TextBase
-	}
+	w.cur.Size = inlineLook.headingSize(n.Level)
 }
 
 func (w *spanWriter) list(n *ast.List, entering bool) {
@@ -287,8 +356,10 @@ func (w *spanWriter) link(url string, entering bool) {
 	if w.headingWeight == font.Bold {
 		w.cur.Color = w.th.Foreground
 	}
+	w.linkIcon = nil
 	if entering {
 		w.cur.Color = w.th.TonePass
+		w.linkIcon = linkMark(url)
 	}
 }
 
@@ -331,4 +402,25 @@ func expandTabs(line string) string {
 		column += pad
 	}
 	return out.String()
+}
+
+// htmlBlock leaves a block of HTML out, and draws one that opens on a tag
+// no HTML has as the text it is, its closing line included.
+func (w *spanWriter) htmlBlock(n *ast.HTMLBlock) {
+	lines := n.Lines()
+	if lines.Len() == 0 {
+		return
+	}
+	if first := lines.At(0); isHTMLTag(first.Value(w.source)) {
+		return
+	}
+	var b strings.Builder
+	for i := range lines.Len() {
+		seg := lines.At(i)
+		b.Write(seg.Value(w.source))
+	}
+	if n.HasClosure() {
+		b.Write(n.ClosureLine.Value(w.source))
+	}
+	w.emit(strings.TrimRight(b.String(), "\n"))
 }

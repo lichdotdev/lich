@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -34,7 +36,8 @@ func TestServicesStoreReadsWhatTheEventSent(t *testing.T) {
 
 func TestTallyCountsUpAndFailed(t *testing.T) {
 	got := tallyServices([]backend.Service{svc("a", "p", api.ServiceRunning), svc("b", "p", api.ServiceFailed), svc("c", "p", api.ServiceStopped)})
-	if got != (servicesTally{up: 1, total: 3, failed: true}) {
+	// failed counts them, the head saying "1 failed" (contract changed: a bool)
+	if got != (servicesTally{up: 1, total: 3, failed: 1}) {
 		t.Errorf("tally = %+v", got)
 	}
 	if op := allServicesOp(servicesTally{up: 3, total: 3}); op != serviceStopAll {
@@ -75,6 +78,20 @@ func TestServiceStateTextSaysHowItRunsOrEnded(t *testing.T) {
 	stopped.StoppedAt = now.UnixMilli()
 	if got := consoleStateText(stopped, now); got != "Stopped · 09:40" {
 		t.Errorf("stopped: %q", got)
+	}
+}
+
+func TestServiceGlyphWearsItsStateTone(t *testing.T) {
+	th := &ui.Theme{Palette: ui.Dark}
+	for state, want := range map[string]color.NRGBA{
+		api.ServiceRunning:  th.TonePass,
+		api.ServiceStopping: th.TonePass,
+		api.ServiceFailed:   th.Destructive,
+		api.ServiceStopped:  th.MutedForeground,
+	} {
+		if got := serviceGlyphInk(th, svc("a", "p", state)); got != want {
+			t.Errorf("%s: %v, want %v", state, got, want)
+		}
 	}
 }
 
@@ -147,5 +164,57 @@ func TestGlobalServicesAreHomes(t *testing.T) {
 	}
 	if got := (&servicesSettings{}).projectOf(""); got != "" {
 		t.Errorf("before Home is known Global edits %q", got)
+	}
+}
+
+func TestTheServicesHeaderOffersWhatTheTallyAllows(t *testing.T) {
+	labels := func(tally servicesTally) []string {
+		var out []string
+		for _, e := range servicesEntries(tally, "p", new(sidebarAction)) {
+			if e.Kind == ui.MenuSeparator {
+				out = append(out, "-")
+				continue
+			}
+			out = append(out, e.Label)
+		}
+		return out
+	}
+	start, stop, add := i18n.T("sidebar.services.startAll"), i18n.T("sidebar.services.stopAll"), i18n.T("sidebar.services.newService")
+	cases := []struct {
+		tally servicesTally
+		want  []string
+	}{
+		{servicesTally{}, []string{add}},
+		{servicesTally{up: 0, total: 2}, []string{start, "-", add}},
+		{servicesTally{up: 1, total: 2}, []string{start, stop, "-", add}},
+		{servicesTally{up: 2, total: 2}, []string{stop, "-", add}},
+	}
+	for _, c := range cases {
+		if got := labels(c.tally); !slices.Equal(got, c.want) {
+			t.Errorf("tally %+v: menu %v, want %v", c.tally, got, c.want)
+		}
+	}
+	var act sidebarAction
+	servicesEntries(servicesTally{total: 1}, "p", &act)[0].OnClick()
+	if act.service != (serviceRequest{op: serviceStartAll, project: "p"}) {
+		t.Errorf("Start all asked %+v", act.service)
+	}
+}
+
+func TestTheServiceDialogOpensOnTheSavedServiceOrANewOne(t *testing.T) {
+	var s servicesStore
+	saved := svc("a", "p1", api.ServiceStopped)
+	saved.Command, saved.StartWithLich = "pnpm dev", true
+	s.set([]backend.Service{saved})
+	if v := serviceDialogOf(&s, "p1", "a"); v.ID != "a" || v.Command != "pnpm dev" {
+		t.Fatalf("saved: %+v", v)
+	}
+	if v := serviceDialogOf(&s, "p2", ""); v.ID != "" || v.ProjectID != "p2" || v.Name != "" {
+		t.Fatalf("new: %+v, want an empty service of p2", v)
+	}
+	var p servicesSettings
+	p.begin(saved, "lichtrack")
+	if !p.open || p.projectName != "lichtrack" || p.name.Text() != "a" || p.command.Text() != "pnpm dev" || !p.withLich.Value {
+		t.Fatalf("dialog opened as open=%v project=%q name=%q command=%q withLich=%v", p.open, p.projectName, p.name.Text(), p.command.Text(), p.withLich.Value)
 	}
 }

@@ -5,8 +5,10 @@ import (
 	"strings"
 	"sync"
 
+	"gioui.org/gesture"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -21,6 +23,7 @@ const (
 	flowDelete
 	flowCopy
 	flowLogin
+	flowPrefs
 )
 
 // flowStep is how far along the dialog is: asking, waiting on the backend, or
@@ -60,10 +63,14 @@ type flowData struct {
 	pluginNote string
 	plugins    []backend.ProfilePlugin
 	source     string
+	// prefs are the model and effort the Model and effort dialog has picked,
+	// by category, stored only on Save.
+	prefs map[string]string
 }
 
 // profileFlow is the dialog every profile action runs in: New profile, Rename,
-// Delete, Copy plugins, and the login that follows a creation.
+// Delete, Copy plugins, Model and effort, and the login that follows a
+// creation.
 type profileFlow struct {
 	// ps is the provider's profiles the dialog belongs to.
 	ps   *profileSettings
@@ -73,14 +80,14 @@ type profileFlow struct {
 	dialog  ui.DialogState
 	name    widget.Editor
 	code    widget.Editor
-	checks  map[string]*widget.Bool
+	checks  map[string]*ui.Bool
 	focus   bool
 	source  ui.DropdownPanelState
-	options map[string]*widget.Clickable
+	options map[string]*ui.Clickable
 	list    widget.List
 
-	cancel, confirm, done              widget.Clickable
-	submitCode, openURL, copyURL, term widget.Clickable
+	cancel, confirm, done              ui.Clickable
+	submitCode, openURL, copyURL, term ui.Clickable
 }
 
 func (f *profileFlow) view() flowData {
@@ -116,22 +123,38 @@ type profileSettings struct {
 	// of the way; the window wires it.
 	openTerminal func(command string) bool
 	// asked is whether the book was read again on this visit.
-	asked    bool
-	advanced bool
-	fold     widget.Clickable
-	binary   profileBinaryLinks
-	picker   ui.DropdownPanelState
-	options  map[string]*widget.Clickable
-	rows     map[string]*profileRowState
-	add      widget.Clickable
-	flow     profileFlow
+	asked   bool
+	binary  profileBinaryLinks
+	picker  ui.DropdownPanelState
+	options map[string]*ui.Clickable
+	rows    map[string]*profileRowState
+	add     ui.Clickable
+	flow    profileFlow
+	// prefs are the chat model and effort of each named profile, by
+	// profilePrefKey; Personal's are the machine's global values.
+	prefsMu sync.Mutex
+	prefs   map[string]string
+	pickers map[string]*chatPrefPicker
 }
 
 type profileRowState struct {
+	hover gesture.Hover
 	tip   ui.Tooltip
-	login widget.Clickable
-	more  widget.Clickable
+	login ui.Clickable
+	more  ui.Clickable
 	menu  ui.MenuState
+}
+
+// prefPicker is the profile slug's picker for category.
+func (c *profileSettings) prefPicker(slug, category string) *chatPrefPicker {
+	if c.pickers == nil {
+		c.pickers = map[string]*chatPrefPicker{}
+	}
+	key := slug + "\x00" + category
+	if c.pickers[key] == nil {
+		c.pickers[key] = new(chatPrefPicker)
+	}
+	return c.pickers[key]
 }
 
 // bind connects the screen's profiles to the window's book of them.
@@ -165,7 +188,73 @@ func (s *settingsScreen) reloadProfiles(c *profileSettings) {
 	if err := c.book.reload(s.ctx); err != nil {
 		log.Printf("settings: %s profiles: %v", c.provider.kind, err)
 	}
+	if hasChatPrefs(c.provider.kind) {
+		s.readProfilePrefs(c)
+	}
 	s.invalidate()
+}
+
+// readProfilePrefs reads each named profile's chat model and effort.
+func (s *settingsScreen) readProfilePrefs(c *profileSettings) {
+	list, _ := c.book.snapshot()
+	prefs := map[string]string{}
+	for _, p := range list {
+		if p.Personal {
+			continue
+		}
+		for _, category := range []string{api.OptionModel, api.OptionEffort} {
+			key := profilePrefKey(providerPrefKey(c.provider.kind, category), p.Slug)
+			v, err := s.client.GetSetting(s.ctx, key, "")
+			if err != nil {
+				log.Printf("settings: read %s: %v", key, err)
+				continue
+			}
+			prefs[key] = v
+		}
+	}
+	c.prefsMu.Lock()
+	c.prefs = prefs
+	c.prefsMu.Unlock()
+}
+
+// profilePrefKey is store.profilePrefKey: key for a named profile, the bare
+// key for Personal.
+func profilePrefKey(key, slug string) string {
+	if slug == "" || slug == personalProfile {
+		return key
+	}
+	return key + "@" + slug
+}
+
+// pref is the value a new chat born in the profile slug starts on for key.
+func (c *profileSettings) pref(key, slug string, m providersMachine) string {
+	k := profilePrefKey(key, slug)
+	if k == key {
+		return m.globals[key]
+	}
+	c.prefsMu.Lock()
+	defer c.prefsMu.Unlock()
+	return c.prefs[k]
+}
+
+// setProfilePref stores a profile's chat model or effort for every project.
+func (s *settingsScreen) setProfilePref(c *profileSettings, key, slug, value string) {
+	k := profilePrefKey(key, slug)
+	if k == key {
+		s.writeProviderKey(key, "", value, nil)
+		return
+	}
+	c.prefsMu.Lock()
+	if c.prefs == nil {
+		c.prefs = map[string]string{}
+	}
+	c.prefs[k] = value
+	c.prefsMu.Unlock()
+	s.providers.enqueue(k+"\x00", func() {
+		if err := s.client.SetSetting(s.ctx, k, "", value); err != nil {
+			log.Printf("settings: save %s: %v", k, err)
+		}
+	})
 }
 
 // setProfile stores the profile the open scope's new sessions are born in.
@@ -209,6 +298,25 @@ func (s *settingsScreen) startCopy(c *profileSettings, p backend.Profile) {
 	f.set(func(d *flowData) { *d = flowData{kind: flowCopy, open: true, fresh: true, target: p, source: source} })
 	go s.loadPluginChoices(c, source)
 	s.invalidate()
+}
+
+// startPrefs opens Model and effort on p, on the values it has now.
+func (s *settingsScreen) startPrefs(c *profileSettings, p backend.Profile, m providersMachine) {
+	prefs := map[string]string{}
+	for _, category := range []string{api.OptionModel, api.OptionEffort} {
+		prefs[category] = c.pref(providerPrefKey(c.provider.kind, category), p.Slug, m)
+	}
+	c.flow.set(func(d *flowData) { *d = flowData{kind: flowPrefs, open: true, target: p, prefs: prefs} })
+	s.invalidate()
+}
+
+// saveProfilePrefs stores what Model and effort picked, for the columns the
+// provider shows.
+func (s *settingsScreen) saveProfilePrefs(c *profileSettings, d flowData) {
+	for _, col := range s.profilePrefColumns(c, s.providers.snapshot()) {
+		s.setProfilePref(c, col.key, d.target.Slug, d.prefs[col.category])
+	}
+	c.flow.set(func(d *flowData) { d.open = false })
 }
 
 // defaultCopySource is where a copy reads from unless asked otherwise:
@@ -259,6 +367,8 @@ func (s *settingsScreen) confirmFlow(c *profileSettings, d flowData) {
 		s.deleteProfile(c, d.target.Slug)
 	case flowCopy:
 		s.copyPlugins(c, d.target, f.checkedKeys(d.plugins))
+	case flowPrefs:
+		s.saveProfilePrefs(c, d)
 	}
 }
 

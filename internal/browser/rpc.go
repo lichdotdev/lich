@@ -249,7 +249,11 @@ func (s *Service) RunningStates(_ context.Context, _ api.None) ([]api.BrowserSta
 
 // AttachView shows this session's page in a pane.
 func (s *Service) AttachView(_ context.Context, opts api.BrowserViewOptions) (api.BrowserHandle, error) {
-	h, err := s.Attach(opts.ID, viewportOf(opts))
+	attach := s.Attach
+	if opts.Drawn {
+		attach = s.AttachDrawn
+	}
+	h, err := attach(opts.ID, viewportOf(opts))
 	return handleAPI(h), err
 }
 
@@ -315,4 +319,33 @@ func (s *Service) NavView(_ context.Context, opts api.BrowserNavOptions) (api.No
 
 func viewportOf(opts api.BrowserViewOptions) Viewport {
 	return Viewport{W: opts.W, H: opts.H, Scale: opts.Scale}
+}
+
+// NewTabPage takes the window's theme and words for the new-tab page, and
+// from its background the color scheme the pages' icons are drawn in.
+func (s *Service) NewTabPage(_ context.Context, opts api.BrowserNewTabPageOptions) (api.None, error) {
+	iconsDark.Store(darkColor(opts.Colors.Background))
+	if s.newTab.Look == nil {
+		return api.None{}, errors.New("no new-tab page is served")
+	}
+	return api.None{}, s.newTab.Look(opts)
+}
+
+// Window takes the window's X window, which lich-browser's pages sit in; with
+// Chrome's pages there is nothing to tell.
+func (s *Service) Window(ctx context.Context, opts api.BrowserWindowOptions) (api.None, error) {
+	if s.wk == nil {
+		return api.None{}, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, inputWait)
+	defer cancel()
+	return api.None{}, s.wk.setWindow(ctx, opts.XID)
+}
+
+// Icon is the PNG a tab's Icon names.
+func (s *Service) Icon(_ context.Context, opts api.BrowserIconOptions) ([]byte, error) {
+	if b, ok := icons.png(opts.Key); ok {
+		return b, nil
+	}
+	return nil, errNoIcon
 }

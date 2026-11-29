@@ -123,7 +123,7 @@
       '<h3 class="rel-group">' + escape(t.permissions) + '</h3><p class="xd-p">' + escape(t.runsAsYou) + "</p>" +
       (perms ? '<p class="xd-p">' + escape(t.canAlso) + '</p><ul class="xd-perms">' + perms + "</ul>" : "") +
       '<h3 class="rel-group">' + escape(t.platforms) + '</h3><div class="caps xd-plats">' + plats + "</div>" +
-      '<div class="xd-install"><button class="btn primary small" type="button" data-repo="' + escape(e.repo) + '">' + escape(t.copy) + "</button>" +
+      '<div class="xd-install"><button class="b dark" type="button" data-repo="' + escape(e.repo) + '">' + escape(t.copy) + "</button>" +
       "<span>" + escape(t.then) + "</span>" +
       '<a class="rel-more" href="' + escape(e.repo) + '#readme">' + escape(t.readme) + " →</a>" +
       '<a class="rel-more" href="' + REPORT + encodeURIComponent(e.repo.replace("https://github.com/", "")) + '">' + escape(t.report) + " →</a></div>";

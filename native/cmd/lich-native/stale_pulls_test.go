@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/lichdotdev/lich/api"
 	"image"
 	"net/http"
 	"strings"
@@ -9,7 +10,6 @@ import (
 	"testing"
 
 	"gioui.org/io/key"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -50,18 +50,20 @@ func pullsFramesHeld(t *testing.T, hold chan struct{}) (*window, *frameRig) {
 	}}
 	client := stub.client(t)
 	u := &window{ctx: t.Context(), client: client, model: newModel(client, r.invalidate)}
-	u.pulls = newPullsScreen(newPullsStore(t.Context(), client, r.invalidate), &u.root)
+	u.pulls = newPullsScreen(newPullsStore(t.Context(), client, newForgeStore(client, r.invalidate), r.invalidate), &u.root)
 	u.pulls.sessionsIn = func(string, string) []string { return nil }
 	u.pulls.files = filesInput{
-		injector:  func(string) func(string) bool { return func(string) bool { return false } },
-		submitter: func(string) func(string, func(error)) bool { return func(string, func(error)) bool { return false } },
+		injector: func(string) func(string) bool { return func(string) bool { return false } },
+		submitter: func(string) func(api.RequestOptions, func(error)) bool {
+			return func(api.RequestOptions, func(error)) bool { return false }
+		},
 	}
 	files, err := newReviewPanel(client, &u.root, new(commentStore), "monospace", 12, r.invalidate, func(ui.Toast) {})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u.pulls.view.files = files
-	u.pulls.view.files.pr = &prFiles{ticks: map[string]*widget.Bool{}}
+	u.pulls.view.files.pr = &prFiles{ticks: map[string]*ui.Bool{}}
 	u.pulls.show(backend.Project{ID: "p", Path: "/repo"}, "main", 0)
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th
@@ -315,7 +317,7 @@ func TestPullsViewedTickCountsInTheFrameThatTookTheClick(t *testing.T) {
 		}
 	}
 	r.click(t, r.smallestClickIn(t, image.Rect(label.X-40, label.Y-12, label.X+8, label.Y+30)))
-	if len(u.pulls.view.files.pr.viewed) != 1 {
+	if len(u.pulls.view.files.pr.viewed.files) != 1 {
 		t.Fatal("the click missed the tick")
 	}
 }

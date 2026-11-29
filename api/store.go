@@ -16,7 +16,7 @@ var (
 	StoreReopenSession         = define[ReopenSessionOptions, *Session]("store.ReopenSession")
 	StoreReopenWorktreeSession = define[ReopenWorktreeSessionOptions, *Session]("store.ReopenWorktreeSession")
 	StorePurgeWorktreeSessions = define[WorktreeSessionsOptions, None]("store.PurgeWorktreeSessions")
-	StoreClosedSessions        = define[SearchTermOptions, ClosedHistory]("store.ClosedSessions")
+	StoreClosedSessions        = define[ClosedSessionsOptions, ClosedHistory]("store.ClosedSessions")
 	StoreExternalSessions      = define[None, []ExternalSession]("store.ExternalSessions")
 	StoreAdoptExternalSession  = define[AdoptExternalSessionOptions, None]("store.AdoptExternalSession")
 	StoreForgetSession         = define[SessionIDOptions, None]("store.ForgetSession")
@@ -52,6 +52,13 @@ type ReorderProjectsOptions struct {
 // SearchTermOptions narrows a listing to what matches Term, "" for all of it.
 type SearchTermOptions struct {
 	Term string `json:"term"`
+}
+
+// ClosedSessionsOptions narrows the parked sessions to what matches Term and,
+// when ProjectID is set, to that project's.
+type ClosedSessionsOptions struct {
+	Term      string `json:"term"`
+	ProjectID string `json:"projectId,omitempty"`
 }
 
 // AddSessionOptions stores a new session of project ProjectID. NextSeq is the
@@ -340,6 +347,13 @@ type Session struct {
 	// window restart has to come back to the same answer. Nil for an unconfined
 	// session and for one whose sandbox skipped nothing.
 	SandboxSkippedLinks []string `json:"sandboxSkippedLinks"`
+	// Brought is what a subagent card brought of the user's setup at its
+	// spawn, by SubagentCardItem.ID, riding the row for MCPServers' reason.
+	// Nil for a session that is no card and a card that brought nothing.
+	Brought []string `json:"brought,omitempty"`
+	// View is how the session is drawn, ViewChat or ViewTerminal; "" reads
+	// as the terminal, what every session was before chats.
+	View string `json:"view,omitempty"`
 }
 
 // RecentProject is a closed project offered for reopening — identity only, since the

@@ -2,7 +2,6 @@ package browser
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,6 +21,7 @@ import (
 	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/chromedp"
 	"github.com/lichdotdev/lich/internal/chromium"
+	"github.com/lichdotdev/lich/pagescript"
 )
 
 // domSettle is how long a navigation waits for the document to become
@@ -155,9 +155,7 @@ type chromePage struct {
 	leaveMu sync.Mutex
 	held    *leave
 	leave   *leave
-	// idxMu guards idxNext, the index pageInfoScript hands out next.
-	idxMu   sync.Mutex
-	idxNext int
+	indexCounter
 }
 
 // downloadFolder is downloadDir, which the live tests point at a folder of
@@ -302,6 +300,10 @@ const abortedText = "net::ERR_ABORTED"
 
 var errNavAborted = errors.New("page load error " + abortedText)
 
+// errNavDownload is a navigation its engine says became a download, which
+// lich-browser's does: no wait for the download's own event to tell.
+var errNavDownload = errors.New("the navigation became a download")
+
 // navGrace is how long after an action a navigation it starts may take to
 // replace the document: until then the old one reads as complete.
 const navGrace = 150 * time.Millisecond
@@ -311,53 +313,20 @@ func (p *chromePage) Settle(ctx context.Context, since browserTime) error {
 	if err := p.run(ctx, settleAfter(func(ctx context.Context) error { return sleepCtx(ctx, navGrace) })); err != nil {
 		return err
 	}
-	return p.run(ctx, settleQuiet(p.tabs.frontTab(), since))
+	return p.run(ctx, chromeSettleQuiet(p.tabs.frontTab(), since))
 }
 
-func (p *chromePage) IndexNext() int {
-	p.idxMu.Lock()
-	defer p.idxMu.Unlock()
-	return p.idxNext
-}
-
-func (p *chromePage) SetIndexNext(n int) {
-	p.idxMu.Lock()
-	defer p.idxMu.Unlock()
-	p.idxNext = n
+// evaluate is the evalFunc of the page's own scripts, on the front tab.
+func (p *chromePage) evaluate(ctx context.Context, expr string, out any) error {
+	return p.run(ctx, chromedp.Evaluate(expr, out))
 }
 
 func (p *chromePage) Info(ctx context.Context, within string) (PageInfo, error) {
-	arg, err := json.Marshal(within)
-	if err != nil {
-		return PageInfo{}, err
-	}
-	p.idxMu.Lock()
-	base := p.idxNext
-	p.idxMu.Unlock()
-	var info struct {
-		PageInfo
-		Next int `json:"next"`
-	}
-	if err := p.run(ctx, chromedp.Evaluate(pageInfoScript+"("+strconv.Itoa(base)+", "+string(arg)+")", &info)); err != nil {
-		return PageInfo{}, err
-	}
-	if info.Error != "" {
-		return PageInfo{}, errors.New(info.Error)
-	}
-	p.idxMu.Lock()
-	p.idxNext = max(p.idxNext, info.Next)
-	p.idxMu.Unlock()
-	return info.PageInfo, nil
+	return readInfo(ctx, p.evaluate, &p.indexCounter, within)
 }
 
 func (p *chromePage) HasText(ctx context.Context, text string) (bool, error) {
-	literal, err := json.Marshal(text)
-	if err != nil {
-		return false, err
-	}
-	var has bool
-	script := fmt.Sprintf(hasTextScript, literal)
-	return has, p.run(ctx, chromedp.Evaluate(script, &has))
+	return hasText(ctx, p.evaluate, text)
 }
 
 func (p *chromePage) Click(ctx context.Context, t Target) (x, y float64, err error) {
@@ -375,16 +344,7 @@ func (p *chromePage) Type(ctx context.Context, text string, clear bool, t Target
 		}
 	}
 	if clear {
-		// Assigning el.value fires no input event, so a framework that owns the
-		// field keeps its old value; a delete through the editing commands does.
-		err := p.run(ctx, chromedp.Evaluate(`(() => {
-			const el = document.activeElement;
-			if (!el) return;
-			if (typeof el.select === 'function') el.select();
-			else document.execCommand('selectAll');
-			document.execCommand('delete');
-		})()`, nil))
-		if err != nil {
+		if err := p.evaluate(ctx, clearFieldJS, nil); err != nil {
 			return err
 		}
 	}
@@ -492,21 +452,13 @@ func settleAfter(goThere func(context.Context) error) chromedp.Action {
 		if err := goThere(ctx); err != nil {
 			return err
 		}
-		deadline := time.Now().Add(domSettle)
-		for {
-			var state string
-			if err := chromedp.Evaluate(`document.readyState`, &state).Do(ctx); err == nil &&
-				(state == "interactive" || state == "complete") {
-				return nil
-			}
-			if time.Now().After(deadline) {
-				return nil
-			}
-			if err := sleepCtx(ctx, settlePoll); err != nil {
-				return err
-			}
-		}
+		return awaitReady(ctx, evalHere)
 	})
+}
+
+// evalHere is the evalFunc of an action already running on its target.
+func evalHere(ctx context.Context, expr string, out any) error {
+	return chromedp.Evaluate(expr, out).Do(ctx)
 }
 
 // Scroll is a real wheel turn rather than window.scrollBy, so it scrolls what
@@ -514,7 +466,7 @@ func settleAfter(goThere func(context.Context) error) chromedp.Action {
 func (p *chromePage) Scroll(ctx context.Context, at *point, dy int) (x, y float64, err error) {
 	if at == nil {
 		at = new(point)
-		if err := p.run(ctx, chromedp.Evaluate(`({x: innerWidth / 2, y: innerHeight / 2})`, at)); err != nil {
+		if err := p.evaluate(ctx, viewMiddleJS, at); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -590,29 +542,37 @@ type point struct {
 // so is one read off a screenshot of another viewport size: the person resized
 // the pane, moved the window to another monitor or zoomed the page since, and
 // the page laid out again under it. x and y are the image's pixels, scale
-// per CSS pixel, and an outside point is reported in them.
+// per CSS pixel, and an outside point is reported in them. A selector or an
+// index reaches into same-origin frames, as pagescript.Frames does.
 const resolveJS = `(function(index, selector, x, y, shotW, shotH, scale) {
+  ` + pagescript.Frames + `
   var inView = function(px, py) { return px >= 0 && py >= 0 && px < innerWidth && py < innerHeight; };
   if (typeof x === 'number' && typeof y === 'number') {
     if (shotW > 0 && (shotW !== innerWidth || shotH !== innerHeight)) return {x: x, y: y, resized: true, w: innerWidth, h: innerHeight};
     if (!inView(x / scale, y / scale)) return {x: x, y: y, outside: true, w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale)};
     return {x: x / scale, y: y / scale};
   }
-  var el = null;
-  if (selector) el = document.querySelector(selector);
+  var found = null;
+  if (selector) found = find(selector);
   else if (typeof index === 'number') {
     var reg = window.__lichIdx;
-    el = Array.from(document.querySelectorAll('[data-lich-idx="' + index + '"]')).find(function(e) {
-      return reg && reg.of.get(e) === index && e.getClientRects().length > 0;
-    }) || null;
+    found = documents().map(function(d) {
+      var e = Array.from(d.doc.querySelectorAll('[data-lich-idx="' + index + '"]')).find(function(e) {
+        return reg && reg.of.get(e) === index && e.getClientRects().length > 0;
+      });
+      return e ? {e: e, frames: d.frames} : null;
+    }).find(Boolean) || null;
   }
-  if (!el) return null;
+  if (!found) return null;
+  var el = found.e;
   if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') return {disabled: true};
   // An inline element wrapped over lines has a bounding box whose center can be
   // on neither line, so it is clicked on its first non-empty line box instead.
   var box = function() {
     var rs = Array.from(el.getClientRects());
-    return rs.length > 1 && rs.find(function(b) { return b.width > 0 && b.height > 0; }) || el.getBoundingClientRect();
+    var b = rs.length > 1 && rs.find(function(b) { return b.width > 0 && b.height > 0; }) || el.getBoundingClientRect();
+    var o = offset(found.frames);
+    return {left: b.left + o.x, top: b.top + o.y, width: b.width, height: b.height};
   };
   var r = box();
   if (!inView(r.left + r.width / 2, r.top + r.height / 2)) {
@@ -620,7 +580,12 @@ const resolveJS = `(function(index, selector, x, y, shotW, shotH, scale) {
     r = box();
   }
   var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  var hit = document.elementFromPoint(cx, cy);
+  var hit = document.elementFromPoint(cx, cy), hx = cx, hy = cy;
+  while (hit && hit !== el && inside(hit)) {
+    var c = content(hit);
+    hx -= c.x; hy -= c.y;
+    hit = inside(hit).elementFromPoint(hx, hy);
+  }
   // A label's click reaches its control, which is how a custom checkbox hides
   // the real input under a styled sibling.
   var lbl = hit && hit.closest('label');
@@ -645,33 +610,7 @@ type resolved struct {
 }
 
 func (p *chromePage) resolve(ctx context.Context, t Target) (point, error) {
-	args, err := json.Marshal([]any{t.Index, t.Selector, t.X, t.Y, t.shotW, t.shotH, shotScale(t.shotW, t.shotH)})
-	if err != nil {
-		return point{}, err
-	}
-	expr := resolveJS + "(" + string(args[1:len(args)-1]) + ")"
-	var r *resolved
-	if err := p.run(ctx, chromedp.Evaluate(expr, &r)); err != nil {
-		return point{}, err
-	}
-	if r == nil {
-		return point{}, fmt.Errorf("no element matches that target: the page may have changed since it was read; read it again for fresh indexes")
-	}
-	if r.Disabled {
-		return point{}, fmt.Errorf("the element is disabled: a click on it does nothing; read the page again to see what enables it")
-	}
-	if r.Covered != "" {
-		return point{}, coveredError(r.Covered)
-	}
-	if r.Resized {
-		return point{}, fmt.Errorf("the viewport is %gx%g, and was %dx%d at your last screenshot: the page was resized since; take a new screenshot before clicking at x and y",
-			r.W, r.H, t.shotW, t.shotH)
-	}
-	if r.Outside {
-		return point{}, fmt.Errorf("%g,%g is outside the %gx%g viewport: scroll first, or click by index or selector, which scroll the element into view",
-			r.X, r.Y, r.W, r.H)
-	}
-	return r.point, nil
+	return resolveTarget(ctx, p.evaluate, t)
 }
 
 func coveredError(by string) error {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"runtime"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -15,7 +14,7 @@ func (u *window) newArtifactsTab() *artifactsTab {
 	t.open = u.openArtifact
 	t.attach = u.attachArtifact
 	t.reveal = u.revealFolder
-	t.reader = newArtifactReader(u.client, func(toast ui.Toast) { u.toaster.Show(toast) }, u.model.invalidate)
+	t.stage = u.openArtifactInEditor
 	return t
 }
 
@@ -26,13 +25,14 @@ func (u *window) openArtifact(session, from, name string) {
 	u.openBrowser(session)
 }
 
-// attachArtifact pastes, unsent, at target's prompt the path the backend
-// readies for artifact name of session from, as the footer's attach does.
+// attachArtifact puts at target's prompt, unsent, its terminal's or its
+// chat's composer, the file the backend readies for artifact name of session
+// from, as the footer's attach does.
 func (u *window) attachArtifact(target, from, name string) {
 	go func() {
 		a, err := u.client.AttachArtifact(u.ctx, target, from, name)
 		if err == nil && a.Path != "" {
-			err = u.terms.writePaste(u.ctx, target, composeDroppedPaths([]string{a.Path}, runtime.GOOS == "windows", []string{a.Notice}))
+			err = u.attachAtPrompt(u.ctx, target, a)
 		}
 		if err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})

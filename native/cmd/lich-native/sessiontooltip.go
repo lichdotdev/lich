@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -23,14 +24,12 @@ var (
 	icSandboxed = icons.Lucide("shield")
 	icConflict  = icons.Lucide("triangle-alert")
 	icBranch    = icons.Lucide("git-branch")
-	icPR        = icons.Lucide("git-pull-request-arrow")
-	icModel     = icons.Lucide("cpu")
 )
 
 // sessionTooltip is what the card's one line has no room for: the full label,
-// what the turn is doing, the full path, the shield's symlinks left out, the
-// branch and its standing against the base when no checkout row above says
-// them, and last the model the provider says it is running beside how long
+// what the turn is doing, the full path, the shield's symlinks left out, what
+// a subagent card brought, the branch and its standing against the base when
+// no checkout row above says them, and last the model the provider says it is running beside how long
 // the status has lasted.
 func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	th = th.On(th.Popover)
@@ -46,18 +45,39 @@ func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	if len(sv.sandbox.SkippedLinks) > 0 {
 		sections = append(sections, sandboxSection(th, sv.sandbox))
 	}
-	// Under a checkout row, the checkout's facts are that row's tooltip.
-	if sv.git.Branch != "" && !sv.place.hideGit {
+	if len(sv.Brought) > 0 {
+		sections = append(sections, para(th.Text(ui.TextXS, broughtLine(sv.Brought)).Muted()).Layout)
+	}
+	if sv.git.Branch != "" {
 		sections = append(sections, branchSection(th, sv))
+		if line, ok := prChangesSection(th, sv); ok {
+			sections = append(sections, line)
+		}
 	}
-	if !sv.place.hideGit {
-		sections = append(sections, baseSections(th, sv.base)...)
-	}
+	sections = append(sections, baseSections(th, sv.base)...)
 	sections = append(sections, scheduleTipSections(th, sv, time.Now())...)
 	if sv.running != "" || sv.aged {
 		sections = append(sections, footLine(th, sv))
 	}
 	return func(gtx C) D { return ui.Stack(1.5, sections...)(gtx) }
+}
+
+// broughtLine names what a subagent card brought of the user's setup, by
+// the names Settings › Subagents shows them under.
+func broughtLine(ids []string) string {
+	names := make([]string, len(ids))
+	for i, id := range ids {
+		kind, name, ok := strings.Cut(id, ":")
+		switch {
+		case !ok:
+			names[i] = subagentItemName(api.SubagentCardItem{ID: id, Kind: api.SubagentBringAlso})
+		case kind == api.SubagentBringPlugin:
+			names[i], _, _ = strings.Cut(name, "@")
+		default:
+			names[i] = name
+		}
+	}
+	return i18n.T("sidebar.sessionTooltip.brought", i18n.Args{"items": strings.Join(names, ", ")})
 }
 
 // para lets a label wrap instead of truncating.
@@ -91,23 +111,29 @@ func sandboxSection(th *ui.Theme, s sandboxEvent) layout.Widget {
 	return func(gtx C) D { return ui.IconLine(gtx, icSandboxed, line.Color, layout.Flexed(1, para(line).Layout)) }
 }
 
+// branchSection is the branch alone on its line, wrapped rather than cut.
 func branchSection(th *ui.Theme, sv *sessionView) layout.Widget {
-	return func(gtx C) D {
-		muted := th.Text(ui.TextXS, sv.git.Branch).Muted()
-		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return ui.IconLine(gtx, icBranch, muted.Color, layout.Rigid(muted.Layout)) }),
-		}
-		if sv.pr != nil {
-			number := th.Text(ui.TextXS, "#"+strconv.Itoa(sv.pr.Number)).Muted()
-			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-				return ui.IconLine(gtx, icPR, number.Color, layout.Rigid(number.Layout))
-			}))
-		}
-		if sv.git.Files > 0 {
-			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return th.DiffStat(sv.git.Added, sv.git.Deleted).Layout(gtx) }))
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	muted := para(th.Text(ui.TextXS, sv.git.Branch).Muted())
+	return func(gtx C) D { return ui.IconLine(gtx, icBranch, muted.Color, layout.Rigid(muted.Layout)) }
+}
+
+// prChangesSection is the line under the branch: its pull request, then the
+// checkout's changes. ok is false when there is neither.
+func prChangesSection(th *ui.Theme, sv *sessionView) (layout.Widget, bool) {
+	var children []layout.FlexChild
+	if sv.pr != nil && sv.prForge() != "" {
+		children = append(children, layout.Rigid(func(gtx C) D { return prBadge(gtx, th, sv, th.MutedForeground, ui.TextXS) }))
 	}
+	if sv.git.Files > 0 {
+		if len(children) > 0 {
+			children = append(children, ui.Gap(2))
+		}
+		children = append(children, layout.Rigid(func(gtx C) D { return th.DiffStat(sv.git.Added, sv.git.Deleted).Layout(gtx) }))
+	}
+	if len(children) == 0 {
+		return nil, false
+	}
+	return func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) }, true
 }
 
 // baseSections spell out the base readout: commits behind the
@@ -169,7 +195,7 @@ func modelSection(th *ui.Theme, requested, running string) layout.Widget {
 			}
 			children = append(children, layout.Rigid(l.Layout))
 		}
-		return ui.IconLine(gtx, icModel, th.MutedForeground, children...)
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	}
 }
 

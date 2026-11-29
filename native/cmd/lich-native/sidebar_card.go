@@ -4,27 +4,24 @@ import (
 	"image"
 	"image/color"
 	"io"
-	"math"
-	"strconv"
 	"strings"
-	"time"
 
-	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-func clickable(m map[string]*widget.Clickable, key string) *widget.Clickable {
+func clickable(m map[string]*ui.Clickable, key string) *ui.Clickable {
 	c, ok := m[key]
 	if !ok {
-		c = new(widget.Clickable)
+		c = new(ui.Clickable)
 		m[key] = c
 	}
 	return c
@@ -35,18 +32,25 @@ func clickable(m map[string]*widget.Clickable, key string) *widget.Clickable {
 func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folders []string) (D, sidebarAction) {
 	var act sidebarAction
 	click := clickable(s.cards, sv.ID)
-	if click.Clicked(gtx) {
+	for {
+		c, ok := click.Update(gtx)
+		if !ok {
+			break
+		}
+		// A pinned card keeps its close out of every menu, the selection's too.
+		if c.Modifiers.Contain(key.ModShortcut) {
+			if !sv.Pinned {
+				s.selection.toggle(sv.ID)
+			}
+			continue
+		}
+		s.selection.clear()
 		act.activate = sv.ID
 	}
 	if clickable(s.mothers, sv.ID).Clicked(gtx) {
 		act.fold = motherKey(sv.ID)
 	}
-	prChip := clickable(s.prChips, sv.ID)
-	if prChip.Clicked(gtx) && sv.pr != nil {
-		act.activate = sv.ID
-		act.openPR, act.openPRURL = prTarget(sv.pr, sv.shown, sv.path)
-	}
-	lit := click.Hovered()
+	lit := click.Hovered() || s.selection.has(sv.ID)
 	fill := cardFill(th, sv.Color, active, lit)
 	th = th.On(fill)
 	// A card at rest with no tint of its own, or on a tray of its color,
@@ -74,11 +78,17 @@ func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folder
 		s.renames[sv.ID] = rename
 	}
 	entries := func() []ui.MenuEntry {
+		if group := s.selection.menu(sv.ID, &act); group != nil {
+			return group
+		}
 		var extra []ui.MenuEntry
 		if len(sv.continueIn) > 0 {
 			extra = append(extra, continueInItem(th, sv, &act))
 		}
 		e := cardMenu(sv, folders, &act, func() { rename.Start(sv.Label) }, func() { s.askFolderName([]string{sv.ID}) }, extra...)
+		if !sv.guest {
+			e = append([]ui.MenuEntry{s.newSessionHere(sv, &act)}, e...)
+		}
 		if active {
 			tourBrowserSpot(e, s.tour)
 		}
@@ -96,7 +106,7 @@ func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folder
 		})
 	}
 	d := th.ContextMenuLazy(s.root, menu, entries).Layout(gtx, func(gtx C) D {
-		return tooltip.Layout(gtx, func(gtx C) D { return s.cardFace(gtx, th, sv, click, prChip, moreButton, more.Opened(), paint) })
+		return tooltip.Layout(gtx, func(gtx C) D { return s.cardFace(gtx, th, sv, click, moreButton, more.Opened(), paint) })
 	})
 	if s.renamed.id == sv.ID {
 		act.rename, s.renamed = s.renamed, sessionRename{}
@@ -107,15 +117,22 @@ func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folder
 	return d, act
 }
 
+// newSessionHere is a card's first menu entry: a session in the checkout the
+// card runs in, filed with it.
+func (s *sidebar) newSessionHere(sv *sessionView, act *sidebarAction) ui.MenuEntry {
+	launch := launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) {
+		act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder}
+	})
+	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch}
+}
+
 // cardFace is the card itself, under its tooltip.
-func (s *sidebar) cardFace(gtx C, th *ui.Theme, sv *sessionView, click, prChip *widget.Clickable, more layout.Widget, moreOpen bool, fill color.NRGBA) D {
+func (s *sidebar) cardFace(gtx C, th *ui.Theme, sv *sessionView, click *ui.Clickable, more layout.Widget, moreOpen bool, fill color.NRGBA) D {
 	return click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return treeRowFill(gtx, fill, sv.place) },
 			func(gtx C) D {
-				return withLinks(gtx, th, sv.place.sessionRowLinks, func(gtx C) D {
-					return s.cardBody(gtx, th, sv, prChip, more, click.Hovered() || moreOpen)
-				})
+				return s.cardBody(gtx, th, sv, more, click.Hovered() || moreOpen)
 			},
 		)
 	})
@@ -146,8 +163,9 @@ func (s *sidebar) inHand(gtx C, th *ui.Theme, sv *sessionView, p image.Point) {
 	at := image.Pt(x, p.Y-pill.Size.Y/2)
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	shape := clip.UniformRRect(image.Rectangle{Max: pill.Size}, pill.Size.Y/2)
+	ui.ElevationMid.Paint(gtx, th, pill.Size, pill.Size.Y/2)
 	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
-	paint.FillShape(gtx.Ops, th.Ring, clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 	body.Add(gtx.Ops)
 }
 
@@ -165,9 +183,9 @@ func (s *sidebar) renaming(id string) bool {
 }
 
 // cardBody is the card's one line: its place in the tree, the title row, a
-// folded mother's count, the open pull request and the checkout's changes
+// folded mother's count and the checkout's changes
 // unless a checkout row above shows them, then the corner slot.
-func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, prChip *widget.Clickable, more layout.Widget, hovered bool) D {
+func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
 	row := append(treeLead(sv.place), s.titleRow(th, sv)...)
@@ -175,14 +193,18 @@ func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, prChip *widget.
 		row = append(row, ui.Gap(1.5))
 		row = append(row, foldedCount(th, sv.place.kids, sv.place.mark)...)
 	}
-	if sv.place.hideGit {
-		return s.cardLine(gtx, th, sv, more, hovered, row)
+	if b := sv.git.Branch; b != "" && !sv.place.branchSaid {
+		most := gtx.Constraints.Max.X * branchShare / 100
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, most)
+			return th.Text(ui.TextXS, b).Muted().Mono().Layout(gtx)
+		}))
 	}
-	if sv.pr != nil {
-		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return s.prBadge(gtx, th, prChip, sv.pr.Number) }))
-	}
-	if sv.git.Files > 0 {
-		row = append(row, ui.Gap(1.5), layout.Rigid(changesBadge(th, sv.git)))
+	if sv.idled {
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(sv.idle))})
+			return th.Text(ui.TextXS, formatAge(sv.idle)).Muted().Mono().Layout(gtx)
+		}))
 	}
 	return s.cardLine(gtx, th, sv, more, hovered, row)
 }
@@ -243,37 +265,33 @@ func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineE
 
 // cardSlot is the corner every card keeps free, so nothing on its line moves
 // when it fills: under the pointer, or while its menu is open, the … that opens
-// the card's menu (more, nil for none); at rest, the pin of a pinned card.
+// the card's menu (more, nil for none); at rest, the session's status, else the
+// pin of a pinned card.
 func (s *sidebar) cardSlot(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	size := gtx.Dp(cardSlotSize)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
 	switch {
 	case hovered && more != nil && !s.renaming(sv.ID):
 		return layout.Center.Layout(gtx, more)
+	case !hovered:
+		if d, ok := s.statusCorner(gtx, th, sv); ok {
+			return d
+		}
+	}
+	switch {
 	case sv.Pinned:
 		return layout.Center.Layout(gtx, func(gtx C) D { return s.icPin.LayoutFilled(gtx, 12, th.MutedForeground) })
 	}
 	return D{Size: gtx.Constraints.Min}
 }
 
-// cardSlotSize is the corner slot's side.
-var cardSlotSize = unit.Dp(18)
+// cardSlotSize is the corner slot's side: the provider mark's box, so the
+// spinner it holds while the session works stays clear of the branch.
+var cardSlotSize = 2 * sessionTreeRingR
 
-// prBadge is the open pull request's number, a button that brightens on
-// hover.
-func (s *sidebar) prBadge(gtx C, th *ui.Theme, click *widget.Clickable, number int) D {
-	c := th.MutedForeground
-	if click.Hovered() {
-		c = th.Foreground
-	}
-	return click.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return s.icPR.Layout(gtx, 12, c) }),
-			ui.Gap(1),
-			layout.Rigid(th.Text(ui.TextXS, "#"+strconv.Itoa(number)).In(c).Layout),
-		)
-	})
-}
+// branchShare is the most of a row's width, in percent, its branch takes: the
+// label is what the row is scanned for.
+const branchShare = 35
 
 // statusRing is SessionStatusIcon: the provider mark (the agent live in the
 // PTY, else the session's kind) in a ring that spins while busy, is amber
@@ -284,56 +302,11 @@ func (s *sidebar) statusRing(gtx C, th *ui.Theme, sv *sessionView) D {
 	return s.morph.glyph(gtx, glyphSession+sv.ID, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
 }
 
-// neutralRingAlpha is how strongly a ring with no status draws in a tree.
-const neutralRingAlpha = 0.35
-
-// ring draws a session's ring for status in a box of size, as much of it as
-// entry has brought in.
-func (s *sidebar) ring(gtx C, th *ui.Theme, status string, unread, tree bool, size int, entry treeEntry) {
-	switch status {
-	case statusBusy, statusCompacting:
-		ringArc(gtx, size, entry, th.Over(ui.Alpha(th.MutedForeground, 0.25)))
-		if entry.ring == 0 {
-			stroke := float32(gtx.Dp(sessionTreeStroke))
-			center := f32.Pt(float32(size)/2, float32(size)/2)
-			turn := float32(time.Since(s.started).Seconds()) * 2 * math.Pi
-			ui.StrokeArc(gtx, center, float32(size)/2-stroke/2, stroke, turn, math.Pi/2, th.MutedForeground)
-		}
-		th.Loop(gtx)
-	case statusWaiting:
-		ringArc(gtx, size, entry, th.ToneWait)
-	case statusDone:
-		ring := th.TonePass
-		if !unread {
-			ring = th.Over(ui.Alpha(ring, 0.3))
-		}
-		ringArc(gtx, size, entry, ring)
-	default:
-		// In a tree every ring is where a link ends, so one with no status
-		// still draws, neutral.
-		if tree {
-			ringArc(gtx, size, entry, th.Over(ui.Alpha(th.MutedForeground, neutralRingAlpha)))
-		}
-	}
-}
-
+// statusGlyph is the session's provider: its book's mark in pixel art, or
+// the vector mark of a provider with no book. A mother shows her fold's
+// chevron in its place under the pointer.
 func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 	size := gtx.Dp(2 * sessionTreeRingR)
-	entry := sv.place.entry
-	// A ring mixes over its row's ground, not the card's fill, so hovering
-	// or lighting the card leaves it, and a tray tints it as it tints a
-	// checkout's.
-	th = onGround(th, sv.place.ground)
-	// A status change redraws the ring: the one it left fades while the new
-	// one draws from the left, as a ring coming into the tree does.
-	if p := sv.turn.progress(gtx.Now); p < 1 {
-		fade := paint.PushOpacity(gtx.Ops, 1-p)
-		s.ring(gtx, th, sv.turn.from, sv.turn.unread, sv.place.tree, size, treeEntry{})
-		fade.Pop()
-		entry.ring = max(entry.ring, 1-p)
-		gtx.Execute(op.InvalidateCmd{})
-	}
-	s.ring(gtx, th, sv.status, sv.unread, sv.place.tree, size, entry)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
 	kind := sv.Kind
 	if sv.agent != "" {
@@ -342,5 +315,13 @@ func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 	if sv.place.hot {
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}
-	return ui.CenteredIcon(gtx, providerIcon(kind), 13, ui.Alpha(th.MutedForeground, 1-entry.glyph))
+	fade := 1 - sv.place.entry.glyph
+	if mark := providerMark(kind); mark != nil {
+		ink, ok := markColors[kind]
+		if !ok {
+			ink = th.Foreground
+		}
+		return pixelGrid(gtx, mark, ui.Alpha(ink, fade), markPixel)
+	}
+	return ui.CenteredIcon(gtx, providerIcon(kind), 13, ui.Alpha(th.MutedForeground, fade))
 }

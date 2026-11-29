@@ -39,6 +39,10 @@ type projectTab struct {
 	status string
 	// layout marks a split layout's tab, whose Path lists its sessions.
 	layout bool
+	// agents are the providers the project's sessions run, each once, and
+	// working whether one of them is mid-turn: Settings' scope menu shows them.
+	agents  []string
+	working bool
 }
 
 // projectTabs is the strip: every open project in order with its badge, and
@@ -54,6 +58,7 @@ func (m *model) projectTabs() (tabs []projectTab, active string) {
 			continue
 		}
 		t := projectTab{ID: p.ID, Name: p.Name, Path: p.Path, pinned: m.pinnedProjects[p.ID]}
+		t.agents, t.working = m.projectAgents(p)
 		if p.ID != active {
 			t.status = m.status.projectStatus(sessionIDs(p))
 		}
@@ -101,6 +106,21 @@ func (m *model) persistPinnedProjects(ctx context.Context) error {
 	return m.client.SetSetting(ctx, pinnedProjectsKey, "", string(data))
 }
 
+// projectAgents is the providers p's sessions run, each once in the order its
+// sessions stand, and whether one of them is mid-turn.
+func (m *model) projectAgents(p backend.Project) (kinds []string, working bool) {
+	for _, s := range p.Sessions {
+		if s.Kind != "shell" && !slices.Contains(kinds, s.Kind) {
+			kinds = append(kinds, s.Kind)
+		}
+		switch m.status.status(s.ID) {
+		case statusBusy, statusCompacting:
+			working = true
+		}
+	}
+	return kinds, working
+}
+
 func sessionIDs(p backend.Project) []string {
 	ids := make([]string, len(p.Sessions))
 	for i, s := range p.Sessions {
@@ -114,7 +134,7 @@ func sessionIDs(p backend.Project) []string {
 func (m *model) showHome() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.home, m.shownLayout = true, ""
+	m.home, m.shownLayout, m.editorOn = true, "", ""
 	if p := m.projectByID(m.homeID); p != nil {
 		m.active = p.ActiveSessionID
 	}
@@ -134,6 +154,16 @@ func (m *model) projectByID(id string) *backend.Project {
 		return &m.projects[i]
 	}
 	return nil
+}
+
+// projectName is the name of the open project with id, "" when none is.
+func (m *model) projectName(id string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p := m.projectByID(id); p != nil {
+		return p.Name
+	}
+	return ""
 }
 
 // homeSessionLabel and homeNextSeq seed the home project's first shell the

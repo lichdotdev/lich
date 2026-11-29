@@ -11,6 +11,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -39,9 +40,9 @@ var pullsTitleMinWidth = unit.Dp(320)
 
 // pullsAction is what the screen asks of the window this frame.
 type pullsAction struct {
-	session  *backend.PRDetail // open (or go to) a session on its branch
-	handoff  string            // ... and write this at its prompt
-	merge    string            // a method to merge with
+	session  *backend.PRDetail   // open (or go to) a session on its branch
+	handoff  *api.RequestOptions // ... and hand it this request
+	merge    string              // a method to merge with
 	admin    bool
 	approve  bool
 	refresh  bool
@@ -68,27 +69,28 @@ type panelAt struct {
 // pullView is PullRequestView: the toolbar, the title, the status line, the
 // tabs and the open tab's panel.
 type pullView struct {
-	session, handoff, moreClick              widget.Clickable
+	session, handoff, moreClick              ui.Clickable
 	moreMenu                                 ui.MenuState
-	mergeClick                               widget.Clickable
+	mergeClick                               ui.Clickable
 	mergeMenu                                ui.MenuState
-	back, indexLink, prev, next, switchClick widget.Clickable
+	back, indexLink, prev, next, switchClick ui.Clickable
 	switchMenu                               ui.MenuState
 	tips                                     map[string]*ui.Tooltip
 	tabs                                     ui.TabsState
 	panel                                    widget.List
 	panelAt                                  panelAt
-	checksStat                               widget.Clickable
-	reviewStat                               widget.Clickable
-	commitOpen                               map[string]*widget.Bool
-	commitClicks                             map[string]*widget.Clickable
-	checkClicks                              map[string]*widget.Clickable
+	checksStat                               ui.Clickable
+	reviewStat                               ui.Clickable
+	commitOpen                               map[string]*ui.Bool
+	commitClicks                             map[string]*ui.Clickable
+	checkClicks                              map[string]*ui.Clickable
 	conflictsPanel                           ui.DropdownPanelState
 	conflictsRows                            widget.List
 	// files is the Files tab, the dock's Review cards in pull request mode;
-	// viewed is each PR's ticks, by URL, kept while the window lives.
+	// viewed is each PR's ticks, by URL, read from the store once a window.
 	files  *reviewPanel
-	viewed map[string]map[string]string
+	viewed map[string]*viewedTicks
+	pick   commitPick
 	// busy is the action in flight ("session", "approve", "merge"), which its
 	// button says it is doing; set off the frame.
 	busyMu sync.Mutex
@@ -108,6 +110,9 @@ type pullView struct {
 	shotMergeEdit string
 	// shotEdit is -pulls-edit, opened once the detail is read.
 	shotEdit string
+	// forge is the forge of the pull request in view, set as each frame
+	// starts.
+	forge string
 }
 
 // onFrame queues f to run at the start of the next frame: what a write off
@@ -144,10 +149,10 @@ func (v *pullView) init() {
 	v.panel.Axis = layout.Vertical
 	v.conflictsRows.Axis = layout.Vertical
 	v.tips = map[string]*ui.Tooltip{}
-	v.commitOpen = map[string]*widget.Bool{}
-	v.commitClicks = map[string]*widget.Clickable{}
-	v.checkClicks = map[string]*widget.Clickable{}
-	v.viewed = map[string]map[string]string{}
+	v.commitOpen = map[string]*ui.Bool{}
+	v.commitClicks = map[string]*ui.Clickable{}
+	v.checkClicks = map[string]*ui.Clickable{}
+	v.viewed = map[string]*viewedTicks{}
 	v.pending = map[string]*pendingReview{}
 	v.talk.init()
 	v.md = markdown.Cache{}
@@ -173,7 +178,9 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 	case read.val == nil && !read.loaded, read.val == nil && read.loading:
 		return v.withToolbar(gtx, th, p, func(gtx C) D { return skeletonHeading(gtx, th) }, v.detailSkeleton(th))
 	case read.val == nil:
-		return v.withToolbar(gtx, th, p, nil, func(gtx C) D { return th.Notice(i18n.T("pulls.pullsEmptyState.none")).Layout(gtx) })
+		return v.withToolbar(gtx, th, p, nil, func(gtx C) D {
+			return th.Notice(i18n.T(forgeKey(v.forge, "pulls.pullsEmptyState.none", "pulls.pullsEmptyState.noneGitLab"))).Layout(gtx)
+		})
 	}
 	d := v.edit.shown(*read.val, read, p.store.lastStale())
 	if stillSettling(d) && !read.loading {
@@ -260,10 +267,12 @@ func (v *pullView) crumb(gtx C, th *ui.Theme, p *pullsScreen) D {
 			layout.Rigid(func(gtx C) D {
 				b := th.Button(&v.back, "")
 				b.Icon, b.Variant, b.Size = icPullBack, ui.VariantGhost, ui.SizeIconSM
-				return v.withTip(gtx, th, p, "back", i18n.T("pulls.pullsNav.back"), b.Layout)
+				return v.withTip(gtx, th, p, "back", i18n.T(forgeKey(v.forge, "pulls.pullsNav.back", "pulls.pullsNav.backGitLab")), b.Layout)
 			}),
 			ui.Gap(2.5),
-			layout.Rigid(func(gtx C) D { return th.HoverLink(gtx, &v.indexLink, i18n.T("tabs.projectTabs.pullRequests")) }),
+			layout.Rigid(func(gtx C) D {
+				return th.HoverLink(gtx, &v.indexLink, i18n.T(forgeKey(v.forge, "tabs.projectTabs.pullRequests", "tabs.projectTabs.mergeRequests")))
+			}),
 			ui.Gap(1.5),
 			layout.Rigid(func(gtx C) D { return icPullRight.Layout(gtx, ui.Space(3), th.MutedForeground) }),
 			ui.Gap(1.5),
@@ -284,7 +293,7 @@ func (v *pullView) crumb(gtx C, th *ui.Theme, p *pullsScreen) D {
 func (v *pullView) switcher(gtx C, th *ui.Theme, p *pullsScreen, rows []backend.PRSummary) D {
 	entries := make([]ui.MenuEntry, len(rows))
 	for i, r := range rows {
-		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: fmt.Sprintf("#%d %s", r.Number, r.Title), Checked: r.Number == p.selected,
+		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: changeRef(v.forge, r.Number) + " " + r.Title, Checked: r.Number == p.selected,
 			OnClick: func() { p.openPR(r.Number) }}
 	}
 	face := func(gtx C) D {
@@ -299,7 +308,7 @@ func (v *pullView) switcher(gtx C, th *ui.Theme, p *pullsScreen, rows []backend.
 					on := th.On(bg)
 					return layout.Inset{Left: ui.Space(2), Right: ui.Space(1.5), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(on.Text(ui.TextXS, fmt.Sprintf("#%d", p.selected)).Mono().Layout),
+							layout.Rigid(on.Text(ui.TextXS, changeRef(v.forge, p.selected)).Mono().Layout),
 							ui.Gap(1),
 							layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, ui.Space(3), on.MutedForeground) }),
 						)
@@ -310,14 +319,14 @@ func (v *pullView) switcher(gtx C, th *ui.Theme, p *pullsScreen, rows []backend.
 	if len(entries) == 0 {
 		return face(gtx)
 	}
-	return v.withTip(gtx, th, p, "switch", i18n.T("pulls.pullsNav.switch"), func(gtx C) D {
+	return v.withTip(gtx, th, p, "switch", i18n.T(forgeKey(v.forge, "pulls.pullsNav.switch", "pulls.pullsNav.switchGitLab")), func(gtx C) D {
 		return th.DropdownMenu(p.root, &v.switchMenu, entries).Layout(gtx, face)
 	})
 }
 
 // stepper is "N of M" between previous and next, along the index's filter.
 func (v *pullView) stepper(gtx C, th *ui.Theme, p *pullsScreen, at, total int) D {
-	arrow := func(click *widget.Clickable, ic *icons.Icon, key, tip string, disabled bool) layout.Widget {
+	arrow := func(click *ui.Clickable, ic *icons.Icon, key, tip string, disabled bool) layout.Widget {
 		return func(gtx C) D {
 			b := th.Button(click, "")
 			b.Icon, b.Variant, b.Size, b.Disabled = ic, ui.VariantGhost, ui.SizeIconSM, disabled
@@ -325,11 +334,11 @@ func (v *pullView) stepper(gtx C, th *ui.Theme, p *pullsScreen, at, total int) D
 		}
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(arrow(&v.prev, icPullBack, "prev", i18n.T("pulls.pullsNav.previous"), at == 0)),
+		layout.Rigid(arrow(&v.prev, icPullBack, "prev", i18n.T(forgeKey(v.forge, "pulls.pullsNav.previous", "pulls.pullsNav.previousGitLab")), at == 0)),
 		ui.Gap(1),
 		layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsNav.position", i18n.Args{"index": at + 1, "total": total})).Mono().Muted().Layout),
 		ui.Gap(1),
-		layout.Rigid(arrow(&v.next, icPullRight, "next", i18n.T("pulls.pullsNav.next"), at == total-1)),
+		layout.Rigid(arrow(&v.next, icPullRight, "next", i18n.T(forgeKey(v.forge, "pulls.pullsNav.next", "pulls.pullsNav.nextGitLab")), at == total-1)),
 	)
 }
 
@@ -363,7 +372,6 @@ func (v *pullView) body(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail,
 				)
 			})
 		}),
-		layout.Rigid(th.Separator),
 		layout.Flexed(1, func(gtx C) D { return v.panelLayout(gtx, th, p, d, act) }),
 	)
 }
@@ -372,6 +380,12 @@ func (v *pullView) body(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail,
 func pullStat(gtx C, th *ui.Theme, ic *icons.Icon, text string, fg color.NRGBA) D {
 	glyph := func(gtx C) D { return pullGlyph(gtx, th, ic, ui.Space(3.5), fg) }
 	return th.Stat(gtx, glyph, text, fg)
+}
+
+// pullState is a state the glyph says alone: ic in fg, word its name for
+// screen readers.
+func pullState(gtx C, th *ui.Theme, ic *icons.Icon, word string, fg color.NRGBA) D {
+	return labeledGlyph(gtx, word, func(gtx C) D { return pullGlyph(gtx, th, ic, ui.Space(3.5), fg) })
 }
 
 // pullGlyph is ic at size, icPullRunning drawn as a BusyRing.
@@ -427,7 +441,7 @@ func (v *pullView) verdicts(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if ic, text, fg, ok := mergeableStat(th, d); ok {
 		out.merge = func(gtx C) D {
 			face := func(gtx C) D { return pullStat(gtx, th, ic, text, fg) }
-			if conflictsWithBase(d) {
+			if conflictsWithBase(d) && v.forge != api.ForgeGitLab {
 				return v.conflictsStat(gtx, th, p, d, face)
 			}
 			return face(gtx)
@@ -445,13 +459,14 @@ func (v *pullView) verdicts(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 func stateStat(gtx C, th *ui.Theme, d backend.PRDetail) D {
 	switch {
 	case d.State == "MERGED":
-		return pullStat(gtx, th, icPullMerged, i18n.T("pulls.pullsStats.merged"), th.MutedForeground)
+		return pullState(gtx, th, icPullMerged, i18n.T("pulls.pullsStats.merged"), th.MutedForeground)
 	case d.State == "CLOSED":
-		return pullStat(gtx, th, icPullX, i18n.T("pulls.pullsStats.closed"), th.MutedForeground)
+		return pullState(gtx, th, icPullX, i18n.T("pulls.pullsStats.closed"), th.MutedForeground)
 	case d.IsDraft:
-		return pullStat(gtx, th, icPullRequests, i18n.T("pulls.pullsStats.draft"), th.ToneWait)
+		// muted as in the list: amber is a verdict waiting on its reviewer
+		return pullState(gtx, th, icPullDashed, i18n.T("pulls.pullsStats.draft"), th.MutedForeground)
 	}
-	return pullStat(gtx, th, icPullRequests, i18n.T("pulls.pullsStats.open"), th.TonePass)
+	return pullState(gtx, th, icPullRequests, i18n.T("pulls.pullsStats.open"), th.TonePass)
 }
 
 func checksStat(th *ui.Theme, c backend.ChecksRollup) (*icons.Icon, string, color.NRGBA, bool) {
@@ -473,7 +488,8 @@ func mergeableStat(th *ui.Theme, d backend.PRDetail) (*icons.Icon, string, color
 	case conflictsWithBase(d):
 		return icPullX, i18n.T("pulls.pullsStats.conflictsWith", i18n.Args{"base": d.BaseRefName}), th.Destructive, true
 	case d.Mergeable == "MERGEABLE":
-		return icPullMerged, i18n.T("pulls.pullsStats.mergeable"), th.TonePass, true
+		// nothing stands in the way: the line says only what asks for work
+		return nil, "", color.NRGBA{}, false
 	}
 	return icPullDashed, i18n.T("pulls.pullsStats.checkingMergeability"), th.MutedForeground, true
 }
@@ -499,9 +515,14 @@ func reviewStat(th *ui.Theme, decision string, open, total int) (*icons.Icon, st
 }
 
 // tabsOf is the tabs a pull request shows, in order: Checks only when it has
-// any.
-func tabsOf(d backend.PRDetail) []pullsTab {
-	tabs := []pullsTab{tabOverview, tabConversation, tabCommits, tabFiles}
+// any, Conversation not on a GitLab merge request, whose threads lich does not
+// read yet.
+func tabsOf(d backend.PRDetail, forge string) []pullsTab {
+	tabs := []pullsTab{tabOverview}
+	if forge != api.ForgeGitLab {
+		tabs = append(tabs, tabConversation)
+	}
+	tabs = append(tabs, tabCommits, tabFiles)
 	if d.Checks.Total > 0 {
 		tabs = append(tabs, tabChecks)
 	}
@@ -511,7 +532,7 @@ func tabsOf(d backend.PRDetail) []pullsTab {
 // openTab is the tab on screen; one the PR does not show falls back to
 // Overview.
 func (v *pullView) openTab(d backend.PRDetail) pullsTab {
-	tabs := tabsOf(d)
+	tabs := tabsOf(d, v.forge)
 	if v.tabs.Selected < 0 || v.tabs.Selected >= len(tabs) {
 		return tabOverview
 	}
@@ -519,7 +540,7 @@ func (v *pullView) openTab(d backend.PRDetail) pullsTab {
 }
 
 func (v *pullView) showTab(d backend.PRDetail, tab pullsTab) {
-	for i, t := range tabsOf(d) {
+	for i, t := range tabsOf(d, v.forge) {
 		if t == tab {
 			v.tabs.Selected = i
 		}
@@ -542,9 +563,9 @@ func (t pullsTab) label() string {
 
 func (v *pullView) tabStrip(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	items, resolved := conversationTimeline(p.store.conversation(p.project.Path, d.Number).val)
-	counts := map[pullsTab]int{tabConversation: len(items) + len(resolved), tabCommits: len(d.Commits), tabFiles: d.ChangedFiles, tabChecks: d.Checks.Total}
+	counts := map[pullsTab]int{tabConversation: len(items) + len(resolved), tabCommits: len(d.Commits), tabFiles: v.filesCount(d), tabChecks: d.Checks.Total}
 	var triggers []ui.TabsTrigger
-	for _, t := range tabsOf(d) {
+	for _, t := range tabsOf(d, v.forge) {
 		trigger := ui.TabsTrigger{Text: t.label()}
 		if n := counts[t]; n > 0 {
 			trigger.Trailing = th.Text(ui.TextSM, fmt.Sprint(n)).Muted().Layout

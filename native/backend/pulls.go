@@ -26,6 +26,12 @@ type CommitPattern = api.CommitPattern
 
 type BranchRules = api.BranchRules
 
+// Forge names the forge path's remote points at, api.ForgeGitHub or
+// api.ForgeGitLab.
+func (c *Client) Forge(ctx context.Context, path string) (string, error) {
+	return callMethod(ctx, c, api.ProjectForge, api.PathOptions{Path: path})
+}
+
 // ListPullRequests reads the repository's pull requests in state
 // (open|closed|merged|all) through gh, at most the backend's page of them.
 func (c *Client) ListPullRequests(ctx context.Context, path, state string) ([]PRSummary, error) {
@@ -94,9 +100,9 @@ func (c *Client) PurgeWorktreeSessions(ctx context.Context, projectID, path stri
 }
 
 // AnnounceMerge tells the agents in checkout that its pull request merged.
-func (c *Client) AnnounceMerge(ctx context.Context, checkout string, number int, title, branch, base string) error {
+func (c *Client) AnnounceMerge(ctx context.Context, checkout string, number int, title, branch, base, forge string) error {
 	_, err := callMethod(ctx, c, api.RelayAnnounceMerge, api.AnnounceMergeOptions{
-		Checkout: checkout, Number: number, Title: title, Branch: branch, Base: base,
+		Checkout: checkout, Number: number, Title: title, Branch: branch, Base: base, Forge: forge,
 	})
 	return err
 }
@@ -105,6 +111,13 @@ func (c *Client) AnnounceMerge(ctx context.Context, checkout string, number int,
 // be a running agent.
 func (c *Client) Submit(ctx context.Context, id, message string) error {
 	_, err := callMethod(ctx, c, api.RelaySubmit, api.SubmitOptions{SessionID: id, Message: message})
+	return err
+}
+
+// Request hands session id what the person asked for in the window, which
+// the backend words as a request envelope and submits.
+func (c *Client) Request(ctx context.Context, opts api.RequestOptions) error {
+	_, err := callMethod(ctx, c, api.RelayRequest, opts)
 	return err
 }
 
@@ -122,6 +135,14 @@ func (c *Client) SubmitReview(ctx context.Context, path string, number int, even
 // GitHub computes it.
 func (c *Client) PullRequestDiff(ctx context.Context, path string, number int) (string, error) {
 	return callMethod(ctx, c, api.ProjectPullRequestDiff, api.NumberOptions{Path: path, Number: number})
+}
+
+type CommitRangeDiff = api.CommitRangeDiff
+
+// CommitRangeDiff is the diff of a pull request's commits first to last
+// alone, from first's parent.
+func (c *Client) CommitRangeDiff(ctx context.Context, path, first, last string) (CommitRangeDiff, error) {
+	return callMethod(ctx, c, api.ProjectCommitRangeDiff, api.CommitRangeOptions{Path: path, First: first, Last: last})
 }
 
 // PullRequestMergeBase is the commit pull request number's diff is taken

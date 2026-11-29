@@ -26,6 +26,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -87,6 +88,7 @@ type Sessions interface {
 	CloseSession(_ context.Context, opts api.ParkSessionOptions) (api.None, error)
 	CloseProject(_ context.Context, opts api.ProjectIDOptions) (api.None, error)
 	PurgeWorktreeSessions(_ context.Context, opts api.WorktreeSessionsOptions) (api.None, error)
+	MarkForked(_ context.Context, opts api.SessionIDOptions) (api.None, error)
 }
 
 // Worktrees is the git side. The project service implements it.
@@ -116,9 +118,9 @@ type Terminal interface {
 	// SuggestProfile offers the person a profile for a session, moving nothing,
 	// and answers why it cannot apply when it cannot.
 	SuggestProfile(id, slug string) error
-	// RunModCommand queues cmd for the session's Claude Code mod and waits,
-	// until ctx ends, for the mod to confirm it.
-	RunModCommand(ctx context.Context, id string, cmd terminal.ModCommand) (terminal.ModOutcome, error)
+	// Resumable reports whether the provider still has conversation
+	// providerSessionID, the one a fork branches.
+	Resumable(kind, providerSessionID, cwd string) bool
 }
 
 // Events is where an opened session is announced to the window. A nil one leaves
@@ -136,6 +138,8 @@ type Service struct {
 	worktrees Worktrees
 	term      Terminal
 	events    Events
+	// chat, when set, starts a session born drawn as a chat. See SetChat.
+	chat Chat
 	// open serializes Open. Every RPC call arrives on its own goroutine, and
 	// Open reads the project's label counter and writes it back — two of them at
 	// once read the same number and hand both sessions the same label, which is
@@ -147,22 +151,60 @@ func New(sessions Sessions, worktrees Worktrees, term Terminal, events Events) *
 	return &Service{sessions: sessions, worktrees: worktrees, term: term, events: events}
 }
 
+// Chat is the chat service (internal/chat) as a spawn needs it: a session the
+// store drew as a chat at its birth has no terminal to start.
+type Chat interface {
+	// Drawn is whether session id is drawn as a chat.
+	Drawn(id string) bool
+	// Open starts session id's chat and returns once its conversation is
+	// open, so a task sent right after is queued, not lost.
+	Open(ctx context.Context, id string) error
+	// Take sends text as session id's next message, after the turn running
+	// if one is, and waits on that turn's start.
+	Take(id, text string) (relay.HandedPrompt, error)
+	// Cancel stops the turn session id's chat is running.
+	Cancel(ctx context.Context, opts api.SessionIDOptions) (api.None, error)
+	// Options lists what session id's chat can be set to.
+	Options(ctx context.Context, opts api.SessionIDOptions) ([]api.ChatOption, error)
+	// SetOption sets one of them, the way the chat's picker does.
+	SetOption(ctx context.Context, opts api.ChatSetOptionOptions) (api.None, error)
+	// CompactCommand is the command session id's provider compacts its
+	// conversation on.
+	CompactCommand(ctx context.Context, opts api.SessionIDOptions) (string, error)
+	// New starts an empty conversation in session id's chat.
+	New(ctx context.Context, opts api.SessionIDOptions) (api.None, error)
+}
+
+// SetChat wires the chat service. Without it every session starts its
+// terminal, which is what every test that does not wire it gets.
+func (s *Service) SetChat(c Chat) {
+	s.chat = c
+}
+
 type OpenOptions = api.OpenSessionOptions
 
 // Open creates a session and starts its PTY.
 func (s *Service) Open(ctx context.Context, opts OpenOptions) (Session, error) {
-	return s.openSession(ctx, request{
+	req := request{
 		fromID: opts.From, projectName: opts.Project, kind: opts.Kind, worktree: opts.Worktree,
 		base: opts.Base, model: opts.Model, effort: opts.Effort, folder: opts.Folder,
 		ultracode: opts.Ultracode,
-	})
+	}
+	if opts.Fork {
+		conversation, err := s.forkedConversation(opts)
+		if err != nil {
+			return Session{}, err
+		}
+		req.fork = conversation
+	}
+	return s.openSession(ctx, req)
 }
 
 type OpenSubagentOptions = api.OpenSubagentOptions
 
 // OpenSubagent opens a session as the subagent of the session From runs in
-// (`lich open --subagent`), the way lich-plugin's mod turns Claude Code's own
-// subagent call into a card. It is Open with three differences, each of which
+// (`lich open --subagent`), the way lich-plugin's hook turns a provider's own
+// subagent call into a card (docs/hooks/subagent-cards.md). It is Open with three differences, each of which
 // makes the card behave like the subagent it replaces:
 //
 //   - without a worktree it opens in the caller's checkout — its worktree, or
@@ -185,12 +227,29 @@ func (s *Service) OpenSubagent(ctx context.Context, opts OpenSubagentOptions) (S
 	})
 }
 
+// OpenSubagentNow is OpenSubagent answering once the session exists, its row
+// and label, and starting its agent in the background: /subagent answers in
+// the time a hook waits, and a chat's handshake can outlast it. A start that
+// fails is logged and shows on the card; the task waiting for its prompt ends
+// undelivered, as any errand to a session that never comes up.
+func (s *Service) OpenSubagentNow(ctx context.Context, opts OpenSubagentOptions) (Session, error) {
+	return s.openSession(ctx, request{
+		fromID: opts.From, kind: opts.Kind, worktree: opts.Worktree, base: opts.Base,
+		model: opts.Model, effort: opts.Effort, ultracode: opts.Ultracode, subagent: true, detach: true,
+	})
+}
+
 // request is one Open, OpenSubagent or Handoff call. subagent selects
 // OpenSubagent's placement, folder and row depth; handoff selects Handoff's
 // placement, folder and the caller's settings (inheritCaller).
 type request struct {
 	fromID, projectName, kind, worktree, base, model, effort, folder, profile string
 	ultracode, subagent, handoff                                              bool
+	// detach starts the agent in the background (OpenSubagentNow).
+	detach bool
+	// fork is the caller's conversation the session branches, "" for an
+	// empty one (forkedConversation).
+	fork string
 }
 
 // ctx says who is asking (scope.Session): a session opened from inside the
@@ -256,6 +315,12 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	if req.handoff {
 		folder, at = callerFolder(target, req.fromID), besideCaller(target, req.fromID, at)
 	}
+	if req.fork != "" && req.worktree == "" {
+		at = besideCaller(target, req.fromID, at)
+	}
+	if req.fork != "" && folder == "" {
+		folder = callerFolder(target, req.fromID)
+	}
 	cwd, stored, label := at.cwd, at.stored, at.label
 
 	id, err := newSessionID()
@@ -300,6 +365,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	// A session born into a folder wears the color its sessions share, or it
 	// would take it off the folder; held like an override's failure.
 	colorErr := s.wearFolderColor(context.Background(), target, store.Session{ID: id}, folder)
+	forkErr := s.markFork(id, label, req.fork)
 	// Announced before the spawn, and regardless of how it goes: the row exists
 	// either way, so the card has to exist either way too — a session only the
 	// database knows about is one the user cannot reach to see what went wrong.
@@ -308,13 +374,35 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	}
 	callerErr := s.fileCaller(target, callerToFile, folder)
 	markErr := s.markSubagent(id, label, req)
-	if _, err := s.term.Start(context.Background(), api.StartOptions{ID: id, ProjectID: target.ID, Cwd: cwd, Kind: kind, Cols: startCols, Rows: startRows}); err != nil {
-		return Session{}, fmt.Errorf("session %q was created but its terminal did not start: %w", label, err)
+	start := func() error { return s.startAgent(id, label, target.ID, cwd, kind, req.fork) }
+	if req.detach {
+		go func() {
+			if err := start(); err != nil {
+				slog.Warn("spawn: start a subagent card", "session", label, "err", err)
+			}
+		}()
+	} else if err := start(); err != nil {
+		return Session{}, err
 	}
-	if err := errors.Join(callerErr, overrideErr, colorErr, markErr); err != nil {
+	if err := errors.Join(callerErr, overrideErr, colorErr, markErr, forkErr); err != nil {
 		return Session{}, err
 	}
 	return opened, nil
+}
+
+// startAgent starts session id's agent: its chat when it is drawn as one,
+// else its terminal, branching conversation fork when one is named.
+func (s *Service) startAgent(id, label, projectID, cwd, kind, fork string) error {
+	if s.chat != nil && s.chat.Drawn(id) {
+		if err := s.chat.Open(context.Background(), id); err != nil {
+			return fmt.Errorf("session %q was created but its chat did not start: %w", label, err)
+		}
+		return nil
+	}
+	if _, err := s.term.Start(context.Background(), api.StartOptions{ID: id, ProjectID: projectID, Cwd: cwd, Kind: kind, Resume: fork, Fork: fork != "", Cols: startCols, Rows: startRows}); err != nil {
+		return fmt.Errorf("session %q was created but its terminal did not start: %w", label, err)
+	}
+	return nil
 }
 
 // besideCaller is the caller's own checkout as a placement: where it runs,

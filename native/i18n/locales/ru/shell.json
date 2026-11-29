@@ -1,20 +1,8 @@
 {
-  "agentPluginGate": {
-    "updateAvailable": "Доступен плагин lich {version}",
-    "update": "Обновить",
-    "later": "Позже",
-    "installVersion": "Установить v{version}",
-    "updated": "Плагин обновлён. Чтобы изменения вступили в силу, перезапустите сессии.",
-    "installed": "Плагин установлен. Чтобы изменения вступили в силу, перезапустите сессии.",
-    "codexTrust": "Codex: выполните /hooks в сессии Codex, чтобы доверять хукам плагина.",
-    "installFailed": "Не удалось установить: {error}",
-    "title": "Включите интеграцию с агентами",
-    "description": "Плагин lich сообщает приложению о статусе и названиях ваших сессий, обновляет их статус git и позволяет восстановленной сессии продолжить разговор. Установите его в те CLI, которыми пользуетесь.",
-    "needsHooks": "нужно подтвердить доверие через /hooks",
-    "dontAskAgain": "Больше не спрашивать",
-    "notNow": "Не сейчас",
-    "installing": "Установка…",
-    "install": "Установить"
+  "pluginProblem": {
+    "release": "lich не смог скачать свой плагин, поэтому новые сессии запускаются без его хуков.",
+    "providers": "lich не смог подготовить плагин для {names}, поэтому их сессии запускаются без его хуков.",
+    "retry": "Повторить"
   },
   "appUpdateGate": {
     "available": "Доступен lich {version}",
@@ -51,22 +39,22 @@
   },
   "footerBar": {
     "attachFile": "Прикрепить файл",
-    "browseCode": "Обзор кода",
-    "reviewChanges": "Просмотр изменений",
-    "viewPullRequest": "Открыть pull request",
-    "pullRequest": "PR #{number}",
-    "showArtifacts": "Показать артефакты"
+    "reviewChanges": "Просмотр изменений"
   },
   "footerSession": {
-    "contextWindow": "Контекстное окно",
-    "contextTokens": "{tokens} / {window} токенов",
     "cacheHit": "Кэш: {percent}% попаданий",
     "costUnavailable": "Стоимость недоступна",
     "sessionCost": "Стоимость сессии",
     "costOfBudget": "{cost} из бюджета {budget}",
     "costNote": "Стоимость API по всем разговорам этой сессии. Списания по подписке могут отличаться.",
     "handsOnTime": "Время за работой",
-    "handsOnFailed": "Не удалось прочитать время за работой."
+    "handsOnFailed": "Не удалось прочитать время за работой.",
+    "context": "Контекст",
+    "tokens": "Токены",
+    "modelWindow": "Окно модели",
+    "cache": "Кэш",
+    "cacheHitShort": "{percent}% попаданий",
+    "cacheReads": "Чтений кэша"
   },
   "gitMissingGate": {
     "title": "git не установлен",
@@ -99,16 +87,43 @@
   },
   "planQuota": {
     "planUsage": "Использование тарифа",
-    "locked": "Заблокировано"
-  },
-  "providerSetupDialog": {
-    "chooseTitle": "Выберите агентов",
-    "noneTitle": "Агенты для кода не найдены",
-    "chooseDescription": "lich нашёл на вашем компьютере этих агентов. Включите те, которыми пользуетесь, а остальные не попадут в меню «Новая сессия».",
-    "noneDescription": "lich запускает агентов, уже установленных на вашем компьютере, и ни одного не нашёл. Установите агента и проверьте снова.",
-    "changeLater": "Это можно изменить в любой момент в разделе Настройки › Провайдеры.",
-    "pointToBinary": "Агент уже установлен? Укажите lich его исполняемый файл в разделе Настройки › Провайдеры.",
-    "continue": "Продолжить"
+    "locked": "Заблокировано",
+    "runsOut": "Закончится через {time}",
+    "resetsIn": "Сброс через {time}",
+    "extraUsage": "Дополнительное использование",
+    "extraOf": "{used} из {limit}",
+    "extraNoLimit": "{used} · без лимита",
+    "resets": "Сбросы",
+    "resetsLeft": {
+      "one": "Осталось {count}",
+      "few": "Осталось {count}",
+      "many": "Осталось {count}",
+      "other": "Осталось {count}"
+    },
+    "resetFull": "Полный",
+    "resetUntil": "до {day} {month}",
+    "shortMonths": "янв.,февр.,марта,апр.,мая,июня,июля,авг.,сент.,окт.,нояб.,дек.",
+    "resetUse": "Использовать",
+    "resetConfirm": "Использовать один сброс «{name}»?",
+    "resetClearsFull": "Сбросит лимиты сессии и недели.",
+    "resetClearsModel": "Сбросит лимит сессии и недельный лимит {model}.",
+    "resetClearsSession": "Сбросит лимит сессии.",
+    "resetDone": "Лимит сброшен",
+    "resetNothing": "Сбрасывать нечего",
+    "resetNothingDetail": "Вы не достигли лимита.",
+    "resetIneligible": "Claude сейчас не предлагает этот сброс",
+    "resetCooldownAt": "Сбросы на паузе. Повторите через {time}.",
+    "resetCooldownLater": "Сбросы на паузе. Повторите позже.",
+    "resetFailed": "Не удалось использовать сброс: {error}",
+    "resetCredits": "Кредиты сброса",
+    "resetCreditsAvailable": {
+      "one": "{count} доступен",
+      "few": "{count} доступно",
+      "many": "{count} доступно",
+      "other": "{count} доступно"
+    },
+    "noUsage": "Для {provider} использование по профилям не измеряется.",
+    "unreadable": "Не удалось прочитать использование тарифа."
   },
   "resumeSessionDialog": {
     "title": "Возобновить предыдущую сессию?",
@@ -121,8 +136,7 @@
   },
   "shortcutsOverlay": {
     "title": "Сочетания клавиш",
-    "rebind": "Изменить в разделе Настройки › Сочетания клавиш",
-    "close": "закрыть"
+    "rebind": "Изменить в разделе Настройки › Сочетания клавиш"
   },
   "tray": {
     "show": "Показать lich",
@@ -189,6 +203,7 @@
     "needsInput": "{label} ждёт вашего ответа",
     "finished": "{label}: работа завершена",
     "watchStopped": "Наблюдение за pull request #{number} остановлено",
+    "watchStoppedGitLab": "Наблюдение за merge request !{number} остановлено",
     "watchStoppedDetail": "Запусков промпта от {label}: {runs}.",
     "scheduleLost": "Запланированный промпт потерян",
     "scheduleLostDetail": "Вместе с {label} удалён и промпт, запланированный на {when}."
@@ -223,5 +238,22 @@
     "available": "Доступно обновление: {name} {version}",
     "availableMany": "Доступно обновлений расширений: {n}",
     "review": "Посмотреть"
+  },
+  "welcome": {
+    "title": "Добро пожаловать\nв {name}",
+    "tagline": "Установите агентов и выберите, с какого начинаются новые сессии.",
+    "continue": "Продолжить",
+    "notInstalled": "Не установлен",
+    "installing": "Установка…",
+    "signedOut": "Вход не выполнен",
+    "signingIn": "Выполняется вход…",
+    "ready": "Готов",
+    "install": "Установить",
+    "installPage": "Как установить",
+    "retry": "Повторить",
+    "signIn": "Войти",
+    "signInNeedsProject": "Сначала откройте проект: вход выполняется в его терминале.",
+    "default": "По умолчанию",
+    "chooseHint": "Нажмите на готового агента, чтобы новые сессии начинались с него."
   }
 }

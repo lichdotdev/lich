@@ -2,11 +2,14 @@ package main
 
 import (
 	"image"
+	"strings"
 
 	"gioui.org/font"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
-	"gioui.org/widget"
+	"gioui.org/op/clip"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -26,6 +29,7 @@ var (
 	icProfileNew     = icons.Lucide("plus")
 	icFoldOpen       = icons.Lucide("chevron-down")
 	icFoldShut       = icons.Lucide("chevron-right")
+	icProfilePrefs   = icons.Lucide("sliders-horizontal")
 )
 
 // effectiveScopeProfile is the profile the open scope's new sessions are born
@@ -101,7 +105,7 @@ func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, 
 // checked when chosen.
 func (s *settingsScreen) profileOption(gtx C, th *ui.Theme, c *profileSettings, p backend.Profile, chosen bool) D {
 	if c.options == nil {
-		c.options = map[string]*widget.Clickable{}
+		c.options = map[string]*ui.Clickable{}
 	}
 	click := clickableOf(c.options, p.Slug)
 	if click.Clicked(gtx) {
@@ -133,24 +137,55 @@ func (s *settingsScreen) profileOption(gtx C, th *ui.Theme, c *profileSettings, 
 }
 
 // profilesBlock is Profiles: the logins this machine keeps for the provider, a
-// row each, and the way to add one. It is global; from a project it is dimmed.
-func (s *settingsScreen) profilesBlock(gtx C, th *ui.Theme, c *profileSettings, values scopedValues, first bool) D {
+// row each naming the model and effort its new chats start on, and the way to
+// add one. It is global; a project's scope leaves it out.
+func (s *settingsScreen) profilesBlock(gtx C, th *ui.Theme, c *profileSettings, values scopedValues, m providersMachine, first bool) D {
 	r := s.providerRow(gtx, settingEntry{titleKey: "settings.settingsProfiles.profilesTitle"}, values)
 	r.description = profileSentence(c.provider, c.provider.words.profilesDescKey)
-	if r.kind == rowGlobalOnly {
-		return r.layout(gtx, th, first, nil)
+	cols := s.profilePrefColumns(c, m)
+	for _, col := range cols {
+		if names := overriders(settingEntry{key: col.key, scope: scopeOverridable}, s.projects, values); len(names) > 0 {
+			r.kind, r.overriddenIn = rowOverridden, names
+		}
 	}
-	return r.layoutBlock(gtx, th, first, func(gtx C, th *ui.Theme) D { return s.profileRows(gtx, th, c) })
+	return r.layoutBlock(gtx, th, first, func(gtx C, th *ui.Theme) D { return s.profileRows(gtx, th, c, m, cols) })
 }
 
-func (s *settingsScreen) profileRows(gtx C, th *ui.Theme, c *profileSettings) D {
+// profilePrefColumn is a chat preference a profile's Model and effort sets.
+type profilePrefColumn struct {
+	category, key, titleKey string
+	choices                 []api.ChatChoice
+}
+
+// profilePrefColumns are the model and, once a chat offered one, the effort,
+// for a provider whose chats have them.
+func (s *settingsScreen) profilePrefColumns(c *profileSettings, m providersMachine) []profilePrefColumn {
+	kind := c.provider.kind
+	if !hasChatPrefs(kind) {
+		return nil
+	}
+	var cols []profilePrefColumn
+	for _, col := range []profilePrefColumn{
+		{category: api.OptionModel, titleKey: "settings.chatPrefSetting.modelTitle"},
+		{category: api.OptionEffort, titleKey: "settings.chatPrefSetting.effortTitle"},
+	} {
+		col.key = providerPrefKey(kind, col.category)
+		col.choices = chatPrefChoices(m.globals[providerChoicesKey(kind, col.category)])
+		if chatPrefShown(col.category, col.choices, m.globals[col.key]) {
+			cols = append(cols, col)
+		}
+	}
+	return cols
+}
+
+func (s *settingsScreen) profileRows(gtx C, th *ui.Theme, c *profileSettings, m providersMachine, cols []profilePrefColumn) D {
 	list, loaded := c.book.snapshot()
 	if !loaded {
 		return th.Text(ui.TextXS, i18n.T("settings.settingsProfilesView.loading")).Muted().Layout(gtx)
 	}
 	var children []layout.FlexChild
 	for i, p := range list {
-		children = append(children, layout.Rigid(func(gtx C) D { return s.profileListRow(gtx, th, c, p, i == 0) }))
+		children = append(children, layout.Rigid(func(gtx C) D { return s.profileListRow(gtx, th, c, m, cols, p, i == 0) }))
 	}
 	if c.add.Clicked(gtx) {
 		s.startNewProfile(c)
@@ -162,44 +197,69 @@ func (s *settingsScreen) profileRows(gtx C, th *ui.Theme, c *profileSettings) D 
 }
 
 // profileListRow is one profile: its mark and name, the account it is logged
-// in to or the amber word that it is not, and its menu.
-func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings, p backend.Profile, first bool) D {
+// in to and the model and effort its chats start on, or the amber word that it
+// is not, and its menu's ⋯ under the pointer.
+func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings, m providersMachine, cols []profilePrefColumn, p backend.Profile, first bool) D {
 	st := c.row(p.Slug)
 	if st.login.Clicked(gtx) {
 		s.startLogin(c, p, nil)
 	}
+	hovered := st.hover.Update(gtx.Source)
 	row := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return profileAvatar(gtx, th, c.book.look(p.Slug), profileAvatarRow) }),
 			ui.Gap(3),
-			layout.Flexed(1, func(gtx C) D { return profileText(gtx, th, c.provider, p) }),
+			layout.Flexed(1, func(gtx C) D { return profileText(gtx, th, c.provider, p, profilePrefSummary(c, m, cols, p.Slug)) }),
 			ui.Gap(2),
 		}
 		if !p.LoggedIn {
 			in := th.Button(&st.login, i18n.T("settings.settingsProfilesView.logIn"))
 			in.Variant, in.Size = ui.VariantOutline, ui.SizeSM
-			children = append(children, layout.Rigid(in.Layout), ui.Gap(1))
+			children = append(children, layout.Rigid(in.Layout))
 		}
-		children = append(children, layout.Rigid(func(gtx C) D { return s.profileMenu(gtx, th, c, p, st) }))
-		return layout.Inset{Top: profileRowPadY, Bottom: profileRowPadY}.Layout(gtx,
+		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
+			if !hovered && !st.menu.Opened() {
+				side := gtx.Dp(ui.Space(8))
+				return D{Size: image.Pt(side, side)}
+			}
+			return s.profileMenu(gtx, th, c, m, len(cols) > 0, p, st)
+		}))
+		d := layout.Inset{Top: profileRowPadY, Bottom: profileRowPadY}.Layout(gtx,
 			func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) })
+		// Over the row, passing the pointer on: under it, the ⋯ would take the
+		// hover away from the row that draws it, every frame.
+		area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
+		pass := pointer.PassOp{}.Push(gtx.Ops)
+		st.hover.Add(gtx.Ops)
+		pass.Pop()
+		area.Pop()
+		return d
 	}
-	if first {
-		return row(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(th.Separator), layout.Rigid(row))
+	return row(gtx)
 }
 
-// profileText is a row's name and the line under it.
-func profileText(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile) D {
+// profilePrefSummary is the model and effort a profile's chats start on, as
+// its row names them; a value left to the provider is not named.
+func profilePrefSummary(c *profileSettings, m providersMachine, cols []profilePrefColumn, slug string) string {
+	var parts []string
+	for _, col := range cols {
+		if v := c.pref(col.key, slug, m); v != "" {
+			parts = append(parts, chatPrefLabel(col.choices, v, c.provider.label))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// profileText is a row's name and the line under it, prefs ending it.
+func profileText(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile, prefs string) D {
 	name := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, p.Name).Weight(font.Medium).Layout)}
 	if p.Personal {
 		name = append(name, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.settingsProfilesView.defaultTag")).Muted().Layout))
 	}
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, name...) }),
-		layout.Rigid(func(gtx C) D { return profileStatusLine(gtx, th, prov, p) }),
+		layout.Rigid(func(gtx C) D { return profileStatusLine(gtx, th, prov, p, prefs) }),
 	}
 	if len(p.Copied) > 0 {
 		children = append(children, ui.VGap(1), layout.Rigid(func(gtx C) D {
@@ -209,20 +269,29 @@ func profileText(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile) D
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func profileStatusLine(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile) D {
+func profileStatusLine(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile, prefs string) D {
 	switch {
 	case p.LoggedIn:
-		return th.Text(ui.TextXS, profileAccountLine(prov, p)).Muted().Layout(gtx)
+		line := profileAccountLine(prov, p)
+		if prefs != "" {
+			line += profileAccountSplit + prefs
+		}
+		return th.Text(ui.TextXS, line).Muted().Layout(gtx)
 	case p.StatusError != "":
 		return th.Text(ui.TextXS, p.StatusError).In(th.Destructive).Layout(gtx)
 	}
 	return th.Text(ui.TextXS, i18n.T("settings.profiles.notLoggedIn")).In(th.ToneWait).Layout(gtx)
 }
 
-// profileMenu is a row's ⋯: logging in again, bringing plugins over and
-// renaming for every profile, deleting for every one but Personal.
-func (s *settingsScreen) profileMenu(gtx C, th *ui.Theme, c *profileSettings, p backend.Profile, st *profileRowState) D {
-	entries := []ui.MenuEntry{{Label: i18n.T("settings.settingsProfilesView.logInAgain"), Icon: icProfileLogIn, OnClick: func() { s.startLogin(c, p, nil) }}}
+// profileMenu is a row's ⋯: the model and effort where chats have them,
+// logging in again, bringing plugins over and renaming for every profile,
+// deleting for every one but Personal.
+func (s *settingsScreen) profileMenu(gtx C, th *ui.Theme, c *profileSettings, m providersMachine, prefs bool, p backend.Profile, st *profileRowState) D {
+	var entries []ui.MenuEntry
+	if prefs {
+		entries = append(entries, ui.MenuEntry{Label: i18n.T("settings.settingsProfilesView.prefs"), Icon: icProfilePrefs, OnClick: func() { s.startPrefs(c, p, m) }})
+	}
+	entries = append(entries, ui.MenuEntry{Label: i18n.T("settings.settingsProfilesView.logInAgain"), Icon: icProfileLogIn, OnClick: func() { s.startLogin(c, p, nil) }})
 	if c.provider.plugins {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("settings.settingsProfilesView.copyFrom"), Icon: icProfileCopy, Disabled: !p.LoggedIn, OnClick: func() { s.startCopy(c, p) }})
 	}
@@ -255,42 +324,4 @@ func (s *settingsScreen) profilePlan(c *profileSettings, slug string) (backend.Q
 		return backend.QuotaPlan{}, false
 	}
 	return planFor(s.footer.quota.plans(profileQuotaKey(c.provider, slug)), c.provider.kind)
-}
-
-// advancedBinaryFold is the Binary block under a fold: a provider's binary is
-// rarely changed once the profiles are what the screen is about.
-func (s *settingsScreen) advancedBinaryFold(gtx C, th *ui.Theme, c *profileSettings, values scopedValues, m providersMachine, p providerInfo, first bool) D {
-	if c.fold.Clicked(gtx) {
-		c.advanced = !c.advanced
-	}
-	if s.lit == i18n.T("settings.providerBinary.title") && gtx.Now.Before(s.litUntil) {
-		c.advanced = true
-	}
-	lead := icFoldShut
-	if c.advanced {
-		lead = icFoldOpen
-	}
-	head := func(gtx C) D {
-		return c.fold.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			ink := th.MutedForeground
-			if c.fold.Hovered() {
-				ink = th.Foreground
-			}
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return lead.Layout(gtx, ui.Space(4), ink) }),
-					ui.Gap(2),
-					layout.Rigid(th.Text(ui.TextSM, i18n.T("settings.settingsProfilesView.advancedBinary")).In(ink).Layout),
-				)
-			})
-		})
-	}
-	if !c.advanced {
-		return head(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(head),
-		layout.Rigid(func(gtx C) D { return s.binBlock(gtx, th, values, m, p, false) }),
-	)
 }

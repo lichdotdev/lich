@@ -26,9 +26,34 @@ func (c *Client) KeepBrowser(ctx context.Context, id string) error {
 	return err
 }
 
+// SetBrowserWindow tells the backend the window's X window, which
+// lich-browser's pages sit in, zero once it is gone.
+func (c *Client) SetBrowserWindow(ctx context.Context, xid uint64) error {
+	_, err := callMethod(ctx, c, api.BrowserWindow, api.BrowserWindowOptions{XID: xid})
+	return err
+}
+
+// BrowserDraw hands session id's page the window's layer to draw over itself.
+func (c *Client) BrowserDraw(ctx context.Context, id, script string) error {
+	_, err := callMethod(ctx, c, api.BrowserDraw, api.BrowserDrawOptions{ID: id, Script: script})
+	return err
+}
+
+// BrowserSnapshot is the PNG of session id's page, the window's layer left
+// out.
+func (c *Client) BrowserSnapshot(ctx context.Context, id string) ([]byte, error) {
+	return callMethod(ctx, c, api.BrowserSnapshot, api.SessionIDOptions{ID: id})
+}
+
 // RunningBrowsers is every session browser the backend runs.
 func (c *Client) RunningBrowsers(ctx context.Context) ([]api.BrowserState, error) {
 	return callMethod(ctx, c, api.BrowserRunning, api.None{})
+}
+
+// OpenBrowserURL opens url in session id's browser, starting one when needed.
+func (c *Client) OpenBrowserURL(ctx context.Context, id, url string) error {
+	_, err := callMethod(ctx, c, api.BrowserOpen, api.BrowserOpenOptions{ID: id, URL: url})
+	return err
 }
 
 // AttachBrowser starts the frames of session id's page at the pane's size,
@@ -47,6 +72,13 @@ func (c *Client) DetachBrowser(ctx context.Context, id string) error {
 // ResizeBrowser lays session id's page out at the pane's new size.
 func (c *Client) SetBrowserDefaultView(ctx context.Context, v api.BrowserDefaultViewOptions) error {
 	_, err := callMethod(ctx, c, api.BrowserDefaultView, v)
+	return err
+}
+
+// SetBrowserNewTabPage hands the backend the theme and words its new-tab page
+// is drawn with.
+func (c *Client) SetBrowserNewTabPage(ctx context.Context, v api.BrowserNewTabPageOptions) error {
+	_, err := callMethod(ctx, c, api.BrowserNewTabPage, v)
 	return err
 }
 
@@ -113,4 +145,9 @@ func (c *Client) BrowserElementAt(ctx context.Context, id string, x, y float64) 
 // view when reveal is set.
 func (c *Client) BrowserLocate(ctx context.Context, id string, selectors []string, reveal string) ([]api.BrowserRect, error) {
 	return callMethod(ctx, c, api.BrowserLocate, api.BrowserLocateOptions{ID: id, Selectors: selectors, Reveal: reveal})
+}
+
+// BrowserIcon is the PNG a tab's Icon names.
+func (c *Client) BrowserIcon(ctx context.Context, key string) ([]byte, error) {
+	return callMethod(ctx, c, api.BrowserIcon, api.BrowserIconOptions{Key: key})
 }

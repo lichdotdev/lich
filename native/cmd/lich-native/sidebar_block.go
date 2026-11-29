@@ -8,14 +8,13 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
 // blockState is one block's widget state, kept per project and block.
 type blockState struct {
-	toggle   widget.Clickable
+	toggle   ui.Clickable
 	cards    ui.Sortable
 	presence ui.Presence
 	tree     treeMotion
@@ -23,7 +22,7 @@ type blockState struct {
 	closing  closingCards
 	options  ui.MenuState
 	context  ui.MenuState // the header's right click, the …'s entries
-	more     widget.Clickable
+	more     ui.Clickable
 	rename   ui.InlineEdit
 	drawn    bool // laid out this frame, else pruned
 }
@@ -175,6 +174,10 @@ func (s *sidebar) block(gtx C, th *ui.Theme, b blockView, f blockFrame) D {
 	body := func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
+				// The sessions filed nowhere are a list with no header.
+				if b.kind == blockLoose {
+					return D{}
+				}
 				// Every header is a row's height, spaced like a card.
 				header := func(gtx C) D {
 					return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.groupHeader(gtx, th, b, st, f) })
@@ -273,7 +276,7 @@ func (s *sidebar) blockCards(gtx C, th *ui.Theme, b blockView, st *blockState, f
 	}
 	rows := st.tree.place(gtx.Now, placed)
 	byKey := make(map[string]sessionRow, len(rows))
-	tree := b.under != "" || b.byCheckout
+	tree := false
 	for _, r := range rows {
 		byKey[r.key] = r
 		tree = tree || r.depth > 0 || r.kids > 0
@@ -315,24 +318,31 @@ func (s *sidebar) blockCards(gtx C, th *ui.Theme, b blockView, st *blockState, f
 	return d
 }
 
-// blockRow is one row in its motion: a checkout a mother's children run in,
-// a session's browser, or a card. Every card drags, but a reorder only moves it among the stored
+// blockRow is one row in its motion: the label of a checkout two roots
+// share, a session's browser, an editor, or a card. Every card drags, but a reorder only moves it among the stored
 // order: the tree is read off the origins, so a child stays under its mother.
 func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r sessionRow, tree bool, f blockFrame, dragEnded bool) D {
-	if r.kind == rowNestedCheckout {
+	if r.kind == rowBrowser {
 		row := func(gtx C) D {
-			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.nestedCheckout(gtx, th, r, b, f.act, tree) })
+			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D {
+				return s.browserRow(gtx, th, r, b, f.act, tree, r.sv.ID == f.active, dragEnded)
+			})
 		}
 		if r.motion != nil {
 			return moveRow(gtx, r, row)
 		}
 		return st.presence.Layout(gtx, r.key, row)
 	}
-	if r.kind == rowBrowser {
+	if r.kind == rowCheckout {
+		row := func(gtx C) D { return checkoutLabelRow(gtx, th, r) }
+		if r.motion != nil {
+			return moveRow(gtx, r, row)
+		}
+		return st.presence.Layout(gtx, r.key, row)
+	}
+	if r.kind == rowEditor {
 		row := func(gtx C) D {
-			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D {
-				return s.browserRow(gtx, th, r, b, f.act, tree, r.sv.ID == f.active, dragEnded)
-			})
+			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.editorRow(gtx, th, r, b, f.act, tree, dragEnded) })
 		}
 		if r.motion != nil {
 			return moveRow(gtx, r, row)
@@ -346,6 +356,8 @@ func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r s
 	sv.place.cut, sv.place.loose = st.drag.cut(sv.ID, gtx.Now), st.drag.loose(sv.ID, gtx.Now)
 	if b.ofLayout {
 		sv.place.kids = 0
+	} else {
+		sv.place.descendants = descendantsOf(b.sessions, sv.ID)
 	}
 	folders := slices.DeleteFunc(slices.Clone(f.view.folders), func(name string) bool { return name == sv.Folder })
 	face := func(gtx C) D {

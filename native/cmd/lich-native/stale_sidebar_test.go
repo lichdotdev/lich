@@ -12,13 +12,14 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// sidebarFrames is the open sidebar over three projects' sessions, a1
-// waiting and b1 busy.
+// sidebarFrames is the open sidebar over three projects' sessions, b1
+// waiting and c1 busy off the shown project: a waiting or busy row's corner
+// moves on every frame, and these screens are read once they are still.
 func sidebarFrames(t *testing.T) (*sidebar, *frameRig) {
 	t.Helper()
 	m := modelOn("a")
-	report(t, m, "a1", statusWaiting)
-	report(t, m, "b1", statusBusy)
+	report(t, m, "b1", statusWaiting)
+	report(t, m, "c1", statusBusy)
 	root := new(ui.Root)
 	s := newSidebar(root)
 	s.open = true
@@ -104,4 +105,24 @@ func TestSidebarPressOutsideTheFilterFieldLeavesIt(t *testing.T) {
 	if !r.router.Source().Focused(terminal) {
 		t.Error("the field kept the keyboard after a press on a phase chip")
 	}
+}
+
+// A finished turn nobody read rests on a still check: its row asks for no
+// frame, so a sidebar of finished sessions goes still.
+func TestAFinishedRowLetsTheSidebarGoStill(t *testing.T) {
+	m := modelOn("a")
+	report(t, m, "a1", statusDone)
+	if !m.status.unread("a1") {
+		t.Fatal("the finished turn is not unread")
+	}
+	root := new(ui.Root)
+	s := newSidebar(root)
+	s.open = true
+	r := newFrameRig(image.Pt(400, 700), func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, "a2")
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	r.settle(t)
 }

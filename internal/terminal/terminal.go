@@ -8,12 +8,14 @@ package terminal
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -22,6 +24,7 @@ import (
 	"github.com/lichdotdev/lich/internal/pricing"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/quota"
+	"github.com/lichdotdev/lich/internal/subagent"
 )
 
 type duplicateEvent = api.SessionDuplicate
@@ -68,9 +71,12 @@ type mcpEvent = api.SessionMCP
 // window attaching to the session can reseed its scrollback. outbox carries
 // the coalesced output to the window off the PTY read path.
 type session struct {
-	pty    ptyHandle
-	out    *coalescer
-	done   chan struct{}
+	pty  ptyHandle
+	out  *coalescer
+	done chan struct{}
+	// reaped closes once stream has waited the child out, which is what
+	// StopTerminal waits on; nil on a PTY nobody waits for (StartService).
+	reaped chan struct{}
 	replay *replayBuffer
 	outbox *outbox
 	// feed holds a PTY read between its append to replay and its write to
@@ -104,14 +110,15 @@ type session struct {
 	// call and reported in the same event.
 	confined     bool
 	sandboxLinks []string
+	// isCard and card are what spawnLaunch says of it, reported once the
+	// spawn is out of the lock as confined is.
+	isCard bool
+	card   subagent.Card
 	// awaitsStart is whether Ready holds this session until its provider
 	// reports session-start, and started whether it has. Both guarded by the
 	// service's mu. See startgate.go.
 	awaitsStart bool
 	started     bool
-	// modDue is when this session's mod should have polled, zero for a
-	// session that loads none. Guarded by the service's mu. See ModAttaching.
-	modDue time.Time
 	// service is set on a PTY StartService spawned, nil on a session's.
 	service *ServiceCommand
 	// progScan, prog and progReplies read and answer OSC 7501 off this PTY's
@@ -133,7 +140,6 @@ type Store interface {
 	ProviderBin(providerID, projectID string) string
 	SkipPermissions(providerID, projectID, cwd string) bool
 	Ultracode(providerID string) bool
-	SubagentCards(providerID string) bool
 	PasteUnfold(providerID string) bool
 	ProjectPath(projectID string) string
 	WorktreePorts() map[string]int
@@ -149,12 +155,15 @@ type Store interface {
 	SessionUltracode(sessionID string) bool
 	SessionSubagentDepth(sessionID string) int
 	SessionFilesKey(sessionID string) string
+	SessionView(sessionID string) string
 	InheritUltracode(sessionID, forkedFrom string) error
 	InheritSubagent(sessionID, forkedFrom string) error
 	SessionSandbox(sessionID string) string
 	SetSessionSandbox(sessionID, sandbox string) error
 	SetSessionMCPServers(sessionID string, servers []string) error
 	SetSessionSandboxLinks(sessionID string, links []string) error
+	SetSessionBrought(sessionID string, items []string) error
+	SubagentCards(providerID string) bool
 	SandboxDefault(providerID, projectID, cwd string) bool
 	SandboxSSHAgent(projectID string) bool
 	SandboxGHToken(projectID string) bool
@@ -175,9 +184,20 @@ type Store interface {
 
 // Service manages PTY-backed shell sessions keyed by session ID.
 type Service struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	store    Store
+	// library hands a spawn the items lich's library has on (SetLibrary); nil
+	// hands nothing.
+	library Librarian
+	// cards is what a card spawn brings (SetCards); nil brings everything.
+	cards func(provider string) subagent.Card
+	// ensurePlugin sets the plugin up when a spawn finds it missing
+	// (SetPluginEnsure); nil does nothing.
+	ensurePlugin func(kind string)
+	// codexHookChecked is whether a Codex session already read whether Codex
+	// runs lich-plugin's PreToolUse hook (codexhook.go): once per run.
+	codexHookChecked atomic.Bool
+	mu               sync.Mutex
+	sessions         map[string]*session
+	store            Store
 	// hub pushes app events to the window over /events; see internal/events.
 	hub *events.Hub
 	// env is the environment every spawned session inherits: the launch
@@ -227,6 +247,9 @@ type Service struct {
 	// quotaLeft, when set, answers whether a profile can take a turn now
 	// (limit_switch.go). Guarded by mu like onState.
 	quotaLeft func(kind, slug string) bool
+	// chat, when set, is the chat service the relay's prompts reach a session
+	// drawn as a chat through (chatprompt.go).
+	chat ChatSink
 	// resumeNow, when set, sends the continuation of a session the person moved
 	// off a limit (limit_switch.go). Guarded by mu like onState.
 	resumeNow func(id string)
@@ -261,6 +284,12 @@ type Service struct {
 	// under mu for the reason spawns is not: it is read on every hook report,
 	// which must never queue behind a PTY spawn.
 	unread sync.Map
+	// background is whether each terminal session's last `done` said its agent
+	// left work running in the background (BackgroundWork). Not under mu for
+	// the reason unread is not.
+	background sync.Map
+	// wakingChats holds each session whose chat ChatOpened is starting.
+	wakingChats sync.Map
 	// hands is how long each session has been worked on, measured off the same
 	// three signals the card is already drawing — a state report, a keystroke,
 	// output while the agent is busy (see handsOn). It carries its own lock for
@@ -277,6 +306,9 @@ type Service struct {
 	// leave the older count on the card (see emitTodo).
 	todos    todoCursors
 	todoEmit sync.Mutex
+	// names is the same reading for the name each session's agent answers to
+	// in the roster (agentname.go).
+	names nameCursors
 	// lastCols/lastRows is the last terminal size the window reported, and the
 	// size a session spawned with none of its own is started at. See
 	// sizeFor. Guarded by mu.
@@ -288,11 +320,12 @@ type Service struct {
 	// artifactDir holds every session's artifact directory (internal/artifact).
 	// Wired at startup; empty spawns sessions without one. See SetArtifactDir.
 	artifactDir string
-	// usageReports is the latest figures each Claude Code session measured
-	// about itself (docs/hooks/mod-usage.md), which the footer's readout
-	// prefers to what lich derives. rateLimitReports is where their rate
+	// usageReports is the latest figures each Claude Code chat read off its
+	// stream-json (ReportChatUsage), which the footer's readout prefers to
+	// what lich derives. rateLimitReports is where their rate
 	// limits go, wired by SetRateLimitReports and guarded by rateLimitsMu.
 	usageReports     usageReports
+	reread           rereadCounts
 	rateLimitsMu     sync.Mutex
 	rateLimitReports func(sessionID string, limits []quota.ReportedLimit)
 	// statuses is the last session-status payload of each live session, which
@@ -322,6 +355,16 @@ func (s *Service) SetDropDir(dir string) {
 // Startup wiring, called before anything spawns.
 func (s *Service) SetArtifactDir(dir string) {
 	s.artifactDir = dir
+}
+
+// SetPluginEnsure wires what a spawn, and a report from a plugin release this
+// lich does not speak, call to set the plugin up when it is missing
+// (agentplugin.Service.EnsureFor). Startup wiring, before any spawn.
+func (s *Service) SetPluginEnsure(fn func(kind string)) {
+	s.ensurePlugin = fn
+	if s.ws != nil {
+		s.ws.plugins.setOnIncompatible(func(string, string) { fn("") })
+	}
 }
 
 // readySettle is how long a session's PTY must stay quiet before lich hands it
@@ -394,11 +437,6 @@ func New(store Store, env []string, hub *events.Hub) *Service {
 		// The transport is built before the service that owns the bridge, so the
 		// path output takes when the socket cannot carry it is wired here.
 		ws.setFallback(s.emitData)
-		ws.plugins.setOnIncompatible(func(id, version string) {
-			events.Send(s.hub.Emit, api.PluginIncompatibleEvent, pluginEvent{ID: id, Version: version})
-		})
-		ws.setModAborted(s.noteInterrupt)
-		ws.setUsageReported(s.onUsageReport)
 		ws.setTyped(s.programTyped)
 	}
 	return s
@@ -422,7 +460,12 @@ func (s *Service) onInput(id string, data []byte) {
 	if s.noteInput(id, data) {
 		s.noteInterrupt(id)
 	}
-	if err := s.writeBytes(id, data); err != nil {
+	// Keys typed at a terminal whose process ended have no PTY to reach, and
+	// its pane already says it ended: one line per key is noise.
+	switch err := s.writeBytes(id, data); {
+	case errors.Is(err, errNoTerminal):
+		slog.Debug("terminal: input with no terminal", "session", id)
+	case err != nil:
 		slog.Warn("terminal: input write failed", "session", id, "err", err)
 	}
 }
@@ -430,6 +473,16 @@ func (s *Service) onInput(id string, data []byte) {
 // onHookState is the transport's state-report callback, one per hook a
 // session's provider fires.
 func (s *Service) onHookState(req hookRequest) {
+	if s.spawnOf(req.SessionID).chat {
+		s.beatHandsOn(req.SessionID, 0)
+		return
+	}
+	s.applyState(req)
+}
+
+// applyState is one state report of session req.SessionID, from its hooks or
+// from its chat (ReportChatState).
+func (s *Service) applyState(req hookRequest) {
 	// Ahead of every filter below, because a beat is not about what the
 	// card can draw: any hook naming a session is proof that session was
 	// being worked, whatever endpoint it arrived on and whether or not
@@ -472,6 +525,12 @@ func (s *Service) onHookState(req hookRequest) {
 			watch(req.SessionID, req.Tool, req.Detail)
 		}
 	}
+	switch req.State {
+	case statusDone:
+		s.background.Store(req.SessionID, req.Background)
+	case statusIdle:
+		s.background.Delete(req.SessionID)
+	}
 	// The relay reads the stream raw: it keeps its own turn accounting,
 	// and a report held back from the window still moves an errand.
 	if watch := s.stateWatcher(); watch != nil {
@@ -490,8 +549,8 @@ func (s *Service) onHookState(req hookRequest) {
 		// the read has to have happened before the turn ends.
 		go s.emitReadouts(req.SessionID)
 	}
-	// A Kiro or Cursor session's name is read here rather than reported,
-	// because neither hands its hooks a file the title is in while each files
+	// A Kiro, Cursor or Crush session's name is read here rather than reported,
+	// because none hands its hooks a file the title is in while each files
 	// one of its own (title_filed.go). `done` is the turn end they raise, and
 	// the read is off-thread for the same reason the usage one is.
 	if req.State == statusDone {
@@ -592,6 +651,10 @@ func (s *Service) onTitle(id, title string) error {
 	}
 	return nil
 }
+
+// SetTitle names session id after title the way a provider's reported one does:
+// only while the name is still automatic.
+func (s *Service) SetTitle(id, title string) error { return s.onTitle(id, title) }
 
 // onTouched is the transport's callback for a hook that names a session and
 // reports nothing else.
@@ -861,22 +924,21 @@ func (s *Service) endProcess(id, closerID string) error {
 
 	s.recap.cursors.forget(id)
 	s.todos.cursors.forget(id)
+	s.names.cursors.forget(id)
 	// Synchronously, and before the row that the window is about to delete goes:
 	// a write that loses that race is dropped silently (store.AddHandsOn), and
 	// this is the last chance a closed card gets to keep what it was worked.
 	s.FlushHandsOn()
 	s.hands.forget(id)
 	s.usageReports.forget(id)
+	s.reread.forget(id)
 	var err error
 	if ok {
 		err = sess.pty.Close()
 	}
-	// After the process is gone: until then its mod is alive, and the contract
-	// has it re-poll at once after the [] that forget releases it with, which
-	// would attach the closed session again.
+	// After the process is gone: until then its hooks may still report.
 	if s.ws != nil {
 		s.ws.plugins.forget(id)
-		s.ws.mods.forget(id)
 		s.ws.revokeScoped(id)
 	}
 	return err

@@ -63,8 +63,7 @@
     "revertFailed": "无法还原 {name} 中的行",
     "notRepository": "不是 git 仓库",
     "loading": "正在加载…",
-    "noChanges": "没有未提交的更改",
-    "squeezed": "并排视图需要更宽的面板"
+    "noChanges": "没有未提交的更改"
   },
   "reviewSlots": {
     "forSession": "发给会话 · {lines}",
@@ -75,7 +74,7 @@
     "reviewPlaceholder": "留下评论，提交评审时一并发送。"
   },
   "dockReviewBody": {
-    "split": "并排",
+    "split": "分栏",
     "unified": "统一"
   },
   "binaryState": {
@@ -87,7 +86,8 @@
     "revealFailed": "无法在文件夹中显示 {name}"
   },
   "dockReviewBinary": {
-    "viewOnGitHub": "在 GitHub 上查看"
+    "viewOnGitHub": "在 GitHub 上查看",
+    "viewOnGitLab": "在 GitLab 上查看"
   },
   "blobPreview": {
     "tooManyPixels": "{width} × {height} 超过了 {megapixels} MP 的预览上限",

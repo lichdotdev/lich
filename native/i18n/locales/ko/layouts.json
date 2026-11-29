@@ -9,8 +9,8 @@
     "hidden": {
       "other": "{count}개 더"
     },
-    "hiddenWaiting": {
-      "other": "{count}개 더 · {waiting}개 대기 중"
+    "waiting": {
+      "other": "{count}개 대기 중"
     }
   },
   "browser": {
@@ -20,7 +20,13 @@
     "newTab": "새 탭",
     "closeTab": "탭 닫기",
     "blankTab": "새 탭",
-    "address": "URL 입력",
+    "address": "검색하거나 주소 입력",
+    "newTabAddress": "주소를 입력하거나 아래에서 선택하세요",
+    "newTabAddressError": "이 주소를 열 수 없습니다.",
+    "newTabRunning": "이 프로젝트에서 실행 중",
+    "newTabWorktree": "worktree 포트",
+    "newTabArtifacts": "이 세션의 아티팩트",
+    "newTabRecent": "최근",
     "back": "뒤로",
     "forward": "앞으로",
     "reload": "새로 고침",
@@ -49,6 +55,8 @@
     "zoom": "페이지 확대/축소",
     "zoomReset": "100%로 재설정",
     "notePlaceholder": "여기서 무엇을 바꿔야 하나요?",
+    "noteTitle": "메모",
+    "noteTitleNumbered": "메모 {number}",
     "closingPlaceholder": "전체에 대한 메모…",
     "addNote": "메모 추가",
     "saveNote": "저장",

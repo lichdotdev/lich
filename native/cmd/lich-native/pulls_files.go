@@ -13,10 +13,10 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/godemirror"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -69,7 +69,7 @@ type filesTree struct {
 type filesInput struct {
 	activeID  string
 	injector  func(id string) func(string) bool
-	submitter func(id string) func(string, func(error)) bool
+	submitter func(id string) func(api.RequestOptions, func(error)) bool
 	light     bool
 	code      godemirror.Theme
 }
@@ -79,7 +79,7 @@ func (c *fileCard) viewedTick(gtx C, th *ui.Theme, p *reviewPanel) D {
 	f := p.pr
 	tick, ok := f.ticks[c.git.path]
 	if !ok {
-		tick = new(widget.Bool)
+		tick = new(ui.Bool)
 		f.ticks[c.git.path] = tick
 	}
 	tick.Value = f.isViewed(c)
@@ -105,8 +105,10 @@ func (p *reviewPanel) takeTicks(gtx C) {
 		}
 		if tick.Value {
 			p.markViewed(c)
+			p.saveViewed(c)
 		} else {
-			delete(f.viewed, c.git.path)
+			delete(f.viewed.files, c.git.path)
+			p.saveUnviewed(c)
 		}
 	}
 }
@@ -120,17 +122,25 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	}
 	viewed, ok := v.viewed[d.URL]
 	if !ok {
-		viewed = map[string]string{}
+		viewed = &viewedTicks{}
 		v.viewed[d.URL] = viewed
+		v.loadViewed(d.URL, viewed)
 	}
-	files.pr.viewed, files.pr.url, files.pr.number = viewed, d.URL, d.Number
+	files.pr.viewed, files.pr.url, files.pr.number, files.pr.forge = viewed, d.URL, d.Number, v.forge
 	review := v.pendingOf(d.URL)
 	files.pr.toReview, files.pr.own = review.add, v.ownPR(p, d)
+	if v.forge == api.ForgeGitLab {
+		files.pr.toReview = nil
+	}
 	v.talkClicks(gtx, review)
 	v.inline = inlineFrame{th: th, p: p, d: d, act: act, now: gtx.Now}
 	files.pr.blocks = v.diffBlocks
 	if len(d.Commits) > 0 {
 		files.pr.head = d.Commits[len(d.Commits)-1].OID
+	}
+	read, key := v.filesRead(p, d)
+	if files.pr.base != "" {
+		files.pr.toReview, files.pr.blocks = nil, nil
 	}
 	in := p.files
 	session, target := p.reviewSession(d)
@@ -139,21 +149,55 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	}
 	files.th, files.light, files.code, files.target, files.checkout = th, in.light, in.code, target, p.prCheckout(d)
 	files.inject, files.submit = in.injector(session), in.submitter(session)
-	read := p.store.diff(p.project.Path, d.Number)
 	switch {
-	case !read.loaded:
+	// The cards fold by their ticks when first read, so they wait for them.
+	case !read.loaded, !viewed.loaded:
 		return v.skeletonFiles(gtx, th)
 	case read.err != "":
-		return th.PanelNotice(i18n.T("pulls.pullsFiles.loadFailed", i18n.Args{"error": read.err}), pullsPadX).Layout(gtx)
+		notice := th.PanelNotice(i18n.T("pulls.pullsFiles.loadFailed", i18n.Args{"error": read.err}), pullsPadX).Layout
+		if key == d.URL {
+			return notice(gtx)
+		}
+		// The picker stays, to go back to every commit.
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return v.filesToolbar(gtx, th, p, d) }),
+			layout.Rigid(notice),
+		)
 	}
-	files.takeRead(d.URL, &diffRead{text: read.val})
+	files.takeRead(key, &diffRead{text: read.val})
 	files.takeAnswers()
 	files.takeTicks(gtx)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return v.filesToolbar(gtx, th) }),
-		layout.Rigid(th.Separator),
+		layout.Rigid(func(gtx C) D { return v.filesToolbar(gtx, th, p, d) }),
 		layout.Flexed(1, func(gtx C) D { return v.filesBody(gtx, th) }),
 	)
+}
+
+// filesRead is the diff the Files tab shows, the whole pull request's or the
+// picked commits', and the key its cards are kept under. It sets the cards'
+// head and base to the commits'.
+func (v *pullView) filesRead(p *pullsScreen, d backend.PRDetail) (pullsRead[string], string) {
+	v.files.pr.base = ""
+	from, to, ok := v.pick.span(d.URL, d.Commits)
+	if !ok {
+		return p.store.diff(p.project.Path, d.Number), d.URL
+	}
+	first, last := d.Commits[from].OID, d.Commits[to].OID
+	r := p.store.commitRange(p.project.Path, first, last)
+	v.files.pr.head, v.files.pr.base = last, r.val.Base
+	return pullsRead[string]{val: r.val.Diff, err: r.err, loaded: r.loaded}, d.URL + "\x00" + first + ".." + last
+}
+
+// filesCount is the Files tab's count: the pull request's, or the picked
+// commits' once their files are read.
+func (v *pullView) filesCount(d backend.PRDetail) int {
+	if _, _, ok := v.pick.span(d.URL, d.Commits); !ok {
+		return d.ChangedFiles
+	}
+	if v.files == nil || v.files.pr.base == "" {
+		return 0
+	}
+	return len(v.files.order)
 }
 
 // filesBody is the tree, when shown, beside the cards.
@@ -242,16 +286,12 @@ func (v *pullView) treeLayout(gtx C, th *ui.Theme) D {
 	return t.rows.Layout(gtx, th, rows, t.active)
 }
 
-// filesToolbar is the tree's toggle, "N of M viewed", and the dock's split
-// and collapse-all toggles; the diff's size sits on the tab strip.
-func (v *pullView) filesToolbar(gtx C, th *ui.Theme) D {
+// filesToolbar is the tree's toggle, the commit picker, the files changed
+// since the review and "N of M viewed" (or, for picked commits, which ones
+// and that they take no comment or tick), and the dock's split and
+// collapse-all toggles; the diff's size sits on the tab strip.
+func (v *pullView) filesToolbar(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	files := v.files
-	viewed := 0
-	for _, path := range files.order {
-		if files.pr.isViewed(files.cards[path]) {
-			viewed++
-		}
-	}
 	if v.tree.toggle.Click.Clicked(gtx) {
 		v.tree.hidden = !v.tree.hidden
 	}
@@ -263,11 +303,45 @@ func (v *pullView) filesToolbar(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return th.IconAction(v.root, &v.tree.toggle, treeIcon, treeLabel, false).Layout(gtx) }),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.viewed", i18n.Args{"viewed": viewed, "total": len(files.order)})).Muted().Layout),
+			layout.Rigid(func(gtx C) D { return v.commitPicker(gtx, th, p, d) }),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D { return v.filesProgress(gtx, th) }),
 			layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
 			layout.Rigid(func(gtx C) D { return files.layoutActions(gtx, th) }),
 		)
 	})
+}
+
+// filesProgress is the files changed since the review and "N of M viewed",
+// or for picked commits the run and that it takes no comment or tick.
+func (v *pullView) filesProgress(gtx C, th *ui.Theme) D {
+	files := v.files
+	if base := files.pr.base; base != "" {
+		run := shortOID(base) + ".." + shortOID(files.pr.head)
+		return th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.rangeNote", i18n.Args{"range": run})).Muted().Layout(gtx)
+	}
+	viewed := 0
+	for _, path := range files.order {
+		if files.pr.isViewed(files.cards[path]) {
+			viewed++
+		}
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return v.changedSinceReview(gtx, th) }),
+		layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.viewed", i18n.Args{"viewed": viewed, "total": len(files.order)})).Muted().Layout),
+	)
+}
+
+// changedSinceReview is how many files moved since they were ticked and the
+// day of the last tick, nothing while none did.
+func (v *pullView) changedSinceReview(gtx C, th *ui.Theme) D {
+	files := v.files
+	n, at := files.pr.viewed.changedSince(files.order, func(path string) string { return files.cards[path].gitHash })
+	if n == 0 {
+		return D{}
+	}
+	text := i18n.T("pulls.pullsFiles.filesChangedSinceReview", i18n.Args{"count": n, "date": reviewDay(at, gtx.Now)})
+	return layout.Inset{Right: ui.Space(3)}.Layout(gtx, th.Text(ui.TextXS, text).Muted().Layout)
 }
 
 // inlineFrame is what the threads hung in the diff are drawn with this
@@ -361,9 +435,9 @@ func (v *pullView) inlinePending(gtx C, i int, c backend.ReviewComment) D {
 										return D{}
 									}
 									editB := on.Button(clickableAt(s.edits, i), i18n.T("pulls.pullsConversation.edit"))
-									editB.Size, editB.Variant = ui.SizeXS, ui.VariantGhost
+									editB.Size, editB.Variant = ui.SizeSM, ui.VariantGhost
 									discardB := on.Button(clickableAt(s.discards, i), i18n.T("pulls.pullsConversation.discard"))
-									discardB.Size, discardB.Variant = ui.SizeXS, ui.VariantGhost
+									discardB.Size, discardB.Variant = ui.SizeSM, ui.VariantDestructive
 									return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(editB.Layout), ui.Gap(1), layout.Rigid(discardB.Layout))
 								}),
 							)

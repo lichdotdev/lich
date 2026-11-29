@@ -8,7 +8,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/widget"
 	"gioui.org/x/richtext"
 	"github.com/yuin/goldmark/ast"
 	extast "github.com/yuin/goldmark/extension/ast"
@@ -24,7 +23,7 @@ type markdownListItem struct {
 	marker markdownCell
 	// task is a task list item's box, drawn in the marker's place; nil
 	// for any other item.
-	task   *widget.Bool
+	task   *ui.Bool
 	blocks []markdownBlock
 }
 
@@ -38,10 +37,10 @@ func renderList(th *ui.Theme, source []byte, list *ast.List, fg color.NRGBA) *ma
 			index++
 		}
 		entry := markdownListItem{marker: markdownCell{spans: []richtext.SpanStyle{{
-			Font: font.Font{Typeface: th.Sans}, Size: BodySize, Color: fg, Content: marker,
+			Font: font.Font{Typeface: th.Sans}, Size: BodySize, Color: th.MutedForeground, Content: marker,
 		}}}}
 		if box := taskCheckBox(item); box != nil {
-			entry.task = &widget.Bool{Value: box.IsChecked}
+			entry.task = ui.BoolOf(box.IsChecked)
 		}
 		for child := item.FirstChild(); child != nil; child = child.NextSibling() {
 			if block, ok := renderBlock(th, source, child, fg); ok {
@@ -64,32 +63,35 @@ func taskCheckBox(item ast.Node) *extast.TaskCheckBox {
 	return box
 }
 
-func (l *markdownList) layout(gtx C, th *ui.Theme, open func(string)) D {
+func (l *markdownList) layout(gtx C, th *ui.Theme, links Links) D {
 	markerWidth := 0
 	for i := range l.items {
 		markerWidth = max(markerWidth, l.items[i].markerWidth(gtx, th))
 	}
-	children := make([]layout.FlexChild, 0, len(l.items))
+	children := make([]layout.FlexChild, 0, 2*len(l.items))
 	for i := range l.items {
 		item := &l.items[i]
+		if i > 0 {
+			children = append(children, ui.VGap(listItemGap))
+		}
 		children = append(children, layout.Rigid(func(gtx C) D {
-			return item.layout(gtx, th, open, markerWidth)
+			return item.layout(gtx, th, links, markerWidth)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (item *markdownListItem) layout(gtx C, th *ui.Theme, open func(string), markerWidth int) D {
+func (item *markdownListItem) layout(gtx C, th *ui.Theme, l Links, markerWidth int) D {
 	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X, gtx.Constraints.Max.X = markerWidth, markerWidth
 			if item.task != nil {
 				return item.layoutTask(gtx, th)
 			}
-			return layout.E.Layout(gtx, func(gtx C) D { return item.marker.layout(gtx, th, nil) })
+			return layout.E.Layout(gtx, func(gtx C) D { return item.marker.layout(gtx, th, Links{}) })
 		}),
 		layout.Rigid(layout.Spacer{Width: ui.Space(2)}.Layout),
-		layout.Flexed(1, func(gtx C) D { return item.layoutBody(gtx, th, open) }),
+		layout.Flexed(1, func(gtx C) D { return item.layoutBody(gtx, th, l) }),
 	)
 }
 
@@ -121,13 +123,13 @@ func (item *markdownListItem) layoutTask(gtx C, th *ui.Theme) D {
 	})
 }
 
-func (item *markdownListItem) layoutBody(gtx C, th *ui.Theme, open func(string)) D {
-	return layoutBlocks(gtx, th, open, item.blocks, 2)
+func (item *markdownListItem) layoutBody(gtx C, th *ui.Theme, l Links) D {
+	return layoutBlocks(gtx, th, l, item.blocks, 2)
 }
 
 // layoutBlocks stacks blocks, gap between them, as an item or a quote holds
 // them.
-func layoutBlocks(gtx C, th *ui.Theme, open func(string), blocks []markdownBlock, gap float32) D {
+func layoutBlocks(gtx C, th *ui.Theme, l Links, blocks []markdownBlock, gap float32) D {
 	children := make([]layout.FlexChild, 0, len(blocks)*2)
 	for i, block := range blocks {
 		if i > 0 {
@@ -135,7 +137,7 @@ func layoutBlocks(gtx C, th *ui.Theme, open func(string), blocks []markdownBlock
 		}
 		children = append(children, layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min = image.Point{}
-			return block.layout(gtx, th, open)
+			return block.layout(gtx, th, l)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

@@ -11,7 +11,6 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -134,7 +133,8 @@ func (u *window) layoutWorktreeDialog(gtx C, th *ui.Theme) {
 		label = i18n.T("sidebar.worktreeDialogView.open")
 	}
 	create := on.Button(&d.create, label)
-	create.Disabled = v.base == "" || v.submitting
+	create.Disabled = v.base == ""
+	create.Busy = v.submitting
 	dlg := th.Dialog(&d.dialog, d.open, title, description)
 	dlg.Root = d.root
 	dlg.Body = func(gtx C) D { return d.body(gtx, on, u.ctx, v, u.spot) }
@@ -333,7 +333,7 @@ func (d *worktreeDialog) branchRow(gtx C, th *ui.Theme, ctx context.Context, r w
 			th.Text(ui.TextXS, r.heading).Muted().Weight(font.SemiBold).Layout)
 	}
 	if d.rows == nil {
-		d.rows = map[string]*widget.Clickable{}
+		d.rows = map[string]*ui.Clickable{}
 	}
 	click := clickableOf(d.rows, r.value)
 	if click.Clicked(gtx) {

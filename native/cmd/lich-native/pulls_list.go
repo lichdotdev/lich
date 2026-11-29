@@ -11,8 +11,8 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -42,6 +42,19 @@ func (s pullsState) none() string {
 	return i18n.T("pulls.pullsList.none.open")
 }
 
+// noneMergeRequests is none for a GitLab project's merge requests.
+func (s pullsState) noneMergeRequests() string {
+	switch s {
+	case pullsApproved:
+		return i18n.T("pulls.pullsList.noneGitLab.approved")
+	case pullsClosed:
+		return i18n.T("pulls.pullsList.noneGitLab.closed")
+	case pullsMerged:
+		return i18n.T("pulls.pullsList.noneGitLab.merged")
+	}
+	return i18n.T("pulls.pullsList.noneGitLab.open")
+}
+
 // indexLayout is the index: one header line with the field (the state menu
 // inside it), the counted quick filters and New, then a row per pull request.
 func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.PRSummary], act *pullsAction) D {
@@ -51,7 +64,6 @@ func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.
 	counts := filterCounts(list.val, p.query.Text())
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.indexHeader(gtx, th, counts) }),
-		layout.Rigid(th.Separator),
 		layout.Flexed(1, func(gtx C) D {
 			// Read after the filter tabs took their click.
 			return p.tour.Anchor(gtx, tourPullsList, func(gtx C) D { return p.rowList(gtx, th, list, p.visible(list.val)) })
@@ -76,7 +88,7 @@ func (p *pullsScreen) indexHeader(gtx C, th *ui.Theme, counts [pullsFilterCount]
 			}),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
-				b := th.Button(&p.create, i18n.T("pulls.pullsNav.create"))
+				b := th.Button(&p.create, i18n.T(forgeKey(p.forge(), "pulls.pullsNav.create", "pulls.pullsNav.createGitLab")))
 				b.Icon, b.Variant, b.Size = icPullOut, ui.VariantOutline, ui.SizeSM
 				return b.Layout(gtx)
 			}),
@@ -146,6 +158,8 @@ func (p *pullsScreen) rowList(gtx C, th *ui.Theme, list pullsRead[[]backend.PRSu
 		return listSkeleton(gtx, th)
 	case list.err != "":
 		return th.Notice(list.err).Layout(gtx)
+	case len(list.val) == 0 && p.forge() == api.ForgeGitLab:
+		return th.Notice(p.state.noneMergeRequests()).Layout(gtx)
 	case len(list.val) == 0:
 		return th.Notice(p.state.none()).Layout(gtx)
 	case len(rows) == 0:
@@ -173,12 +187,11 @@ var (
 
 // row is one pull request across the index: "#N title" over who, when and
 // its branch, then its checks, verdict and checkout in columns. The cursor's
-// row is filled once the keyboard moved it, square and seam to seam like the
-// seams themselves: a rounded fill inset from them shows its corners.
+// row is filled once the keyboard moved it, rounded as the sidebar's rows.
 func (p *pullsScreen) row(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Time) D {
 	click := p.rowClicks[pr.Number]
 	if click == nil {
-		click = new(widget.Clickable)
+		click = new(ui.Clickable)
 		p.rowClicks[pr.Number] = click
 	}
 	checkout, _ := p.checkedOut(pr.HeadRefName)
@@ -194,24 +207,23 @@ func (p *pullsScreen) row(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Ti
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				return layout.Background{}.Layout(gtx,
-					func(gtx C) D { return ui.Fill(gtx, bg, 0) },
+					func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
 					func(gtx C) D {
 						return layout.Inset{Left: pullsRowEdge, Right: pullsRowEdge}.Layout(gtx, func(gtx C) D {
-							return rowContent(gtx, th.On(bg), pr, checkoutName(checkout), now)
+							return rowContent(gtx, th.On(bg), pr, checkoutName(checkout), p.forge(), now)
 						})
 					})
 			}),
-			layout.Rigid(th.Separator),
 		)
 	})
 }
 
-func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string, now time.Time) D {
+func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, checkout, forge string, now time.Time) D {
 	return layout.Inset{Left: pullsRowPadX, Right: pullsRowPadX, Top: pullsRowPadY, Bottom: pullsRowPadY}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return rowTitle(gtx, th, pr) }),
+					layout.Rigid(func(gtx C) D { return rowTitle(gtx, th, pr, forge) }),
 					ui.VGap(1),
 					layout.Rigid(func(gtx C) D { return rowMeta(gtx, th, pr, now) }),
 				)
@@ -222,9 +234,9 @@ func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string, now 
 	})
 }
 
-func rowTitle(gtx C, th *ui.Theme, pr backend.PRSummary) D {
+func rowTitle(gtx C, th *ui.Theme, pr backend.PRSummary, forge string) D {
 	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(th.Text(ui.TextSM, fmt.Sprintf("#%d", pr.Number)).Mono().Muted().Layout),
+		layout.Rigid(th.Text(ui.TextSM, changeRef(forge, pr.Number)).Mono().Muted().Layout),
 		ui.Gap(1.5),
 		layout.Flexed(1, func(gtx C) D {
 			l := th.Text(ui.TextSM, pr.Title).Weight(font.Medium)
@@ -259,11 +271,11 @@ func rowSide(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string) D {
 func rowVerdict(gtx C, th *ui.Theme, pr backend.PRSummary) D {
 	switch {
 	case pr.ReviewDecision == "APPROVED":
-		return th.Text(ui.TextXS, i18n.T("pulls.pullsStats.approved")).In(th.TonePass).Layout(gtx)
+		return pullState(gtx, th, icPullCheck, i18n.T("pulls.pullsStats.approved"), th.TonePass)
 	case waitsOnReviewer(pr):
-		return th.MetaGlyph(icPullCheck2, i18n.T("pulls.pullsStats.changesRequested"), th.ToneWait).Layout(gtx)
+		return pullState(gtx, th, icPullCheck2, i18n.T("pulls.pullsStats.changesRequested"), th.ToneWait)
 	case pr.ReviewDecision == "CHANGES_REQUESTED":
-		return th.Text(ui.TextXS, i18n.T("pulls.pullsStats.changesRequested")).In(th.Destructive).Layout(gtx)
+		return pullState(gtx, th, icPullX, i18n.T("pulls.pullsStats.changesRequested"), th.Destructive)
 	}
 	return D{}
 }
@@ -293,7 +305,10 @@ func rowMeta(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Time) D {
 		add(th.Text(ui.TextXS, pr.HeadRefName).Mono().Muted().Layout)
 	}
 	if pr.IsDraft {
-		add(th.OutlineBadge(i18n.T("pulls.pullsList.draft")).Layout)
+		// muted: amber on a row is the verdict waiting on its reviewer
+		add(func(gtx C) D {
+			return pullState(gtx, th, icPullDashed, i18n.T("pulls.pullsList.draft"), th.MutedForeground)
+		})
 	}
 	if pr.IsCrossRepository {
 		add(th.Text(ui.TextXS, i18n.T("pulls.pullsList.fork")).Muted().Layout)
@@ -352,7 +367,7 @@ func listSkeleton(gtx C, th *ui.Theme) D {
 	var rows []layout.FlexChild
 	for i := range count {
 		title := titles[i%len(titles)]
-		rows = append(rows, layout.Rigid(func(gtx C) D { return skeletonRow(gtx, th, title) }), layout.Rigid(th.Separator))
+		rows = append(rows, layout.Rigid(func(gtx C) D { return skeletonRow(gtx, th, title) }))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }

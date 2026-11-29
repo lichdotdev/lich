@@ -12,9 +12,9 @@ import (
 	"gioui.org/op/paint"
 )
 
-// collapseDuration is SessionGroup's `transition-[grid-template-rows,opacity]
+// CollapseDuration is SessionGroup's `transition-[grid-template-rows,opacity]
 // duration-200 ease-out`.
-const collapseDuration = 200 * time.Millisecond
+const CollapseDuration = 200 * time.Millisecond
 
 // Collapse is SessionGroup's fold: the `grid grid-rows-[0fr]↔[1fr]` box that
 // clips its child to a height animating between nothing and all of it,
@@ -29,7 +29,7 @@ func (c *Collapse) Layout(gtx C, open bool, w layout.Widget) D {
 	if open {
 		target = 1
 	}
-	p := c.fold.at(gtx, target, collapseDuration, easeOut)
+	p := c.fold.at(gtx, target, CollapseDuration, easeOut)
 	if !open {
 		gtx = gtx.Disabled()
 	}
@@ -70,7 +70,9 @@ func (p *Presence) Update(now time.Time, live []string) []string {
 	if p.items == nil {
 		p.items = map[string]*presenceItem{}
 	}
+	alive := make(map[string]bool, len(live))
 	for _, k := range live {
+		alive[k] = true
 		it, ok := p.items[k]
 		if !ok {
 			it = &presenceItem{}
@@ -82,13 +84,18 @@ func (p *Presence) Update(now time.Time, live []string) []string {
 		it.leaving = false
 	}
 	for i, k := range p.drawn {
-		if it := p.items[k]; !it.leaving && !slices.Contains(live, k) {
+		if it := p.items[k]; !it.leaving && !alive[k] {
 			it.leaving, it.leftAt, it.slot = true, now, i
 		}
 	}
 	for k, it := range p.items {
 		if it.leaving && now.Sub(it.leftAt) >= PresenceExit {
 			delete(p.items, k)
+		}
+	}
+	for _, it := range p.items {
+		if !it.leaving && !it.motion.start.IsZero() && now.Sub(it.motion.start) >= it.motion.duration {
+			it.motion.from = it.motion.to
 		}
 	}
 	p.settled = true
@@ -121,6 +128,17 @@ func (p *Presence) Leaving(key string) bool {
 	return ok && it.leaving
 }
 
+// Moving reports whether an item is still entering or leaving, so a list that
+// holds them can tell a row changing size from the person scrolling.
+func (p *Presence) Moving() bool {
+	for _, it := range p.items {
+		if it.leaving || it.motion.from != it.motion.to {
+			return true
+		}
+	}
+	return false
+}
+
 // Settle puts key's item at rest, its entry played: an item another motion
 // brings in, which Layout would otherwise grow in again once that motion
 // hands it back.
@@ -132,6 +150,17 @@ func (p *Presence) Settle(key string) {
 
 // Layout draws key's item w in its motion; a leaving item takes no input.
 func (p *Presence) Layout(gtx C, key string, w layout.Widget) D {
+	return p.layout(gtx, key, presenceScale, w)
+}
+
+// LayoutFlat is Layout with no scale, height and opacity alone: for a row
+// whose text or pixel art must never be drawn at a fractional size.
+func (p *Presence) LayoutFlat(gtx C, key string, w layout.Widget) D {
+	return p.layout(gtx, key, 1, w)
+}
+
+// layout draws key's item w in its motion, growing from a scale of pose.
+func (p *Presence) layout(gtx C, key string, pose float32, w layout.Widget) D {
 	it, ok := p.items[key]
 	if !ok {
 		return w(gtx)
@@ -144,7 +173,7 @@ func (p *Presence) Layout(gtx C, key string, w layout.Widget) D {
 	if it.leaving {
 		gtx = gtx.Disabled()
 	}
-	return reveal(gtx, v, presenceScale+(1-presenceScale)*v, v, w)
+	return reveal(gtx, v, pose+(1-pose)*v, v, w)
 }
 
 // Reveal draws w clipped to rows of its height, the share of it a motion

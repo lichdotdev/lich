@@ -31,10 +31,14 @@
       "updates": "アップデート",
       "help": "ヘルプ",
       "services": "サービス",
-      "extensions": "拡張機能"
+      "extensions": "拡張機能",
+      "chat": "チャット",
+      "skills": "スキル",
+      "mcp": "MCP サーバー",
+      "plugins": "プラグイン",
+      "subagents": "サブエージェント"
     },
-    "notYet": "まだありません",
-    "projectDesc": "このプロジェクトでグローバルから変更している項目です。変更のない行はグローバルに従います。"
+    "notYet": "まだありません"
   },
   "appearanceSettings": {
     "importPickTitle": "テーマをインポート",
@@ -75,23 +79,14 @@
     "replaceTheme": "テーマを置き換える"
   },
   "themePicker": {
-    "title": "テーマ",
-    "searchWords": "色 ダーク ライト ターミナル パレット",
-    "description": "インターフェースとターミナルの配色です。",
     "system": "システム",
     "followsOs": "OS に従う",
     "inUse": "使用中",
     "bundled": "同梱",
-    "count": {
-      "one": "{count} 個のテーマ",
-      "other": "{count} 個のテーマ"
-    },
-    "updateTo": "v{version} に更新",
     "updateAvailable": "v{version} が利用可能",
     "checkUpdates": "更新を確認",
     "checkFailed": "テーマの更新を確認できませんでした: {error}",
-    "allUpToDate": "テーマはすべて最新です",
-    "removeNamed": "{name} を削除"
+    "allUpToDate": "テーマはすべて最新です"
   },
   "brokenThemeList": {
     "heading": {
@@ -130,7 +125,11 @@
     "ceilingTitle": "支出の上限",
     "ceilingSearchWords": "コスト 予算 ドル usd",
     "ceilingDescription": "セッションの API コストがこの金額に近づくと警告します。80% で黄色、95% で赤になります。空欄なら上限なしです。",
-    "ceilingPlaceholder": "上限なし"
+    "ceilingPlaceholder": "上限なし",
+    "shownCount": {
+      "one": "{count} 件を表示",
+      "other": "{count} 件を表示"
+    }
   },
   "footerLayoutEditor": {
     "zone": {
@@ -145,24 +144,27 @@
   "diffLayoutSetting": {
     "title": "差分のレイアウト",
     "searchWords": "左右 分割 統合 レビュー 差分",
-    "description": "レビュータブとプルリクエストで変更を表示する方法です。パネルの幅が 2 列表示に足りないときは、左右分割でも統合表示になります。",
+    "description": "レビュータブとプルリクエストで変更を表示する方法です。パネルの幅が足りないときは、分割でも統合表示になります。",
     "layout": {
       "unified": "統合",
-      "split": "左右分割"
+      "split": "分割"
     }
   },
   "notificationsSettings": {
     "needsInputTitle": "セッションが入力待ちになったら通知する",
-    "needsInputDescription": "権限の確認や質問でセッションが止まり、lich 以外のウィンドウを使っているときに、デスクトップ通知を表示します。lich を使っている間は変わらず、カードのベルとトーストで知らせます。",
+    "needsInputDescription": "権限の確認や質問でセッションが止まり、lich 以外のウィンドウを使っているときに、デスクトップ通知を表示します。",
     "finishedTitle": "セッションの作業が終わったら通知する",
-    "finishedDescription": "セッションが確認事項を残さずにターンを終え、lich 以外のウィンドウを使っているときに、デスクトップ通知を表示します。上の設定とは別に動作するので、プロンプトごとの通知は受け取らずに、席を外していた長い実行の完了だけを知ることができます。トーストは表示されません。lich の中ではカードとプロジェクトタブで分かるためです。"
+    "finishedDescription": "セッションが確認事項を残さずにターンを終え、lich 以外のウィンドウを使っているときに、デスクトップ通知を表示します。",
+    "onCount": "{count} 件中 {on} 件がオン"
   },
   "hotkeysSettings": {
     "alsoBound": "{actions} にも割り当てられています",
     "pressKeys": "キーを押してください…",
-    "unassignHint": "このアクションを未割り当てにします",
     "resetHint": "デフォルトのショートカットに戻します",
-    "passthroughNote": "lich がエージェントのターミナルへ送る途中で書き換えるため、割り当てを変更できません。"
+    "passthroughNote": "lich がエージェントのターミナルへ送る途中で書き換えるため、割り当てを変更できません。",
+    "record": "新しいショートカットを記録",
+    "unassign": "割り当てを解除",
+    "options": "{action} のオプション"
   },
   "providersPane": {
     "detecting": "プロバイダーを検出中…",
@@ -170,7 +172,7 @@
     "moreDetected": "ほかに {count} 個を検出",
     "defaultTitle": "デフォルトのプロバイダー",
     "defaultSearchWords": "エージェント 新しいセッション",
-    "defaultDescription": "プロバイダーを指定せずにセッションを開くときに起動するプロバイダーです。対象は新しいセッションのショートカット、空のプロジェクトの「新しいセッション」ボタン、新しく作成したワークツリーです。",
+    "defaultDescription": "新しいセッションのショートカット、空のプロジェクトの「新しいセッション」ボタン、新しく作成したワークツリーで使われます。",
     "defaultHere": "ここでのデフォルト",
     "skipEverywhere": "確認なし"
   },
@@ -222,12 +224,9 @@
   "planUsageSetting": {
     "title": "プランの使用量",
     "searchWords": "クォータ サブスクリプション 上限 使用量",
-    "description": "サブスクリプションの各期間の使用量です。アカウントから取得し、lich を開いている間は 5 分ごとに更新します。",
     "signedOut": "サインアウトしています。",
     "signedOutRun": "サインアウトしています。プランの使用量を読み取るには {command} を実行してください。",
-    "readFailed": "プランの使用量を読み取れませんでした。プロバイダーの使用量エンドポイントはドキュメント化されていないため、仕様が変わった可能性があります。",
-    "used": "使用済み",
-    "resets": "リセット"
+    "readFailed": "プランの使用量を読み取れませんでした。プロバイダーの使用量エンドポイントはドキュメント化されていないため、仕様が変わった可能性があります。"
   },
   "closeSetting": {
     "title": "ウィンドウを閉じたとき",
@@ -247,6 +246,26 @@
         "consequence": "ウィンドウを閉じると、lich とその中のすべてのセッションが終了します。"
       }
     }
+  },
+  "chatWidthSetting": {
+    "title": "チャットの幅",
+    "searchWords": "チャット 幅 ワイド 狭い 全幅 カラム メッセージ 入力欄",
+    "description": "ウィンドウが広いとき、チャットのメッセージと入力欄をどこまで広げるか。",
+    "comfortable": "標準",
+    "wide": "ワイド",
+    "full": "全幅"
+  },
+  "backdropSetting": {
+    "title": "背景",
+    "searchWords": "背景 バックドロップ ドット 粒子 グレイン テクスチャ なし",
+    "none": "なし",
+    "grain": "粒子"
+  },
+  "chatVerbsSetting": {
+    "title": "作業中の言葉",
+    "searchWords": "作業中 言葉 動詞 考え中 ターン スピナー",
+    "description": "1行に1つ。エージェントの作業中、ターンごとにこの中から1つを表示します。",
+    "reset": "既定に戻す"
   },
   "windowButtonsSetting": {
     "title": "ボタン",
@@ -295,15 +314,23 @@
     "descriptionNextPaste": "{provider} がプレースホルダーに折りたたむような貼り付けを全文のまま入力するので、送信前に編集できます。次の貼り付けから、すべての {provider} セッションに適用されます。",
     "descriptionNextSession": "{provider} がプレースホルダーに折りたたむような貼り付けを全文のまま入力するので、送信前に編集できます。変更後に開いたセッションに適用されます。"
   },
-  "subagentCardsSetting": {
-    "title": "サブエージェントを lich セッションとして実行",
-    "searchWords": "エージェント サブエージェント カード ワークツリー 委任 バックグラウンド",
-    "description": "汎用サブエージェントを {provider} の内部で見えないまま動かさず、専用のカードとワークツリーで開きます。変更後に開いたセッションに適用されます。"
-  },
   "ultracodeSetting": {
     "title": "Ultracode",
     "searchWords": "ワークフロー オーケストレーション マルチエージェント エフォート",
     "description": "すべての {provider} セッションを ultracode オンで開始し、エフォートに関係なくマルチエージェントのワークフローを組み立てて実行します。再起動や再開をしてもオンのままです。"
+  },
+  "chatPrefSetting": {
+    "modelTitle": "モデル",
+    "modelSearchWords": "モデル model チャット 既定",
+    "modelDescription": "{provider} の新しいチャットはこのモデルで始まります。ターミナルのセッションは {provider} 自体で設定したモデルを使います。",
+    "effortTitle": "エフォート",
+    "effortSearchWords": "エフォート 推論 effort thinking チャット 既定",
+    "effortDescription": "{provider} の新しいチャットはこのエフォートで始まります。ターミナルのセッションは {provider} 自体で設定したエフォートを使います。",
+    "default": "{provider} の既定",
+    "noChoices": "{provider} のチャットを一度開くと、選択肢がここに表示されます。",
+    "search": "検索",
+    "follow": "{name} に従う",
+    "profilesDetail": "新しいチャットはプロファイルのモデルとエフォートで始まります。ターミナルセッションは {provider} 自体の設定のままです。"
   },
   "sandboxSettings": {
     "rung": {
@@ -320,7 +347,7 @@
     "summary": "ホームは空、マシンは読み取り専用、書き込めるのはチェックアウト内だけです。ネットワークは使えます。",
     "confinedTitle": "隔離して実行するセッション",
     "confinedSearchWords": "隔離 bwrap seatbelt",
-    "confinedHint": "「確認する」にすると、「新規セッション」メニューと「新しいワークツリーセッション」ダイアログで毎回確認します。誰も答えられない場所で開かれたセッション（別のセッションから、または MCP ツール経由）は隔離されます。ターミナルは隔離されません。サンドボックスは無人で作業するエージェントのためのものです。",
+    "confinedHint": "「確認する」にすると、「新規セッション」と「新しいワークツリーセッション」で確認します。誰も答えられないセッションは隔離されます。ターミナルは隔離されません。",
     "carryTitle": "隔離されたセッションに持ち込めるもの",
     "sshTitle": "SSH エージェント",
     "sshSearchWords": "push 鍵 キー",
@@ -336,29 +363,43 @@
     "confirmDescription": "{rung}: {exposes}",
     "confirm": "隔離しない",
     "canConfine": "このマシンはセッションを隔離できます",
-    "cannotConfine": "このマシンはセッションを隔離できません",
-    "statusDetail": "· {detail}"
+    "cannotConfine": "このマシンはセッションを隔離できません"
   },
   "vcsToolsSetting": {
     "title": "コマンドラインツール",
-    "searchWords": "git gh インストール",
-    "description": "lich は git と GitHub CLI を使って動作します。この画面の機能はすべてこの 2 つを通して動きます。",
-    "notOnPath": "$PATH にありません",
-    "install": "インストール"
+    "searchWords": "git gh glab インストール",
+    "description": "lich は git、GitHub CLI、GitLab CLI を使って動作します。この画面の機能はすべてこれらを通して動きます。",
+    "install": "インストール",
+    "website": "Webサイト",
+    "runsInTerminal": "{command} を実行するターミナルを開きます。",
+    "noAccount": "アカウントなし",
+    "signIn": "サインイン",
+    "noIdentity": "コミット用の名前とメールアドレスがありません",
+    "name": "名前",
+    "email": "メールアドレス",
+    "save": "保存",
+    "savedGlobally": "git config --global で保存されます。",
+    "notInstalled": "未インストール",
+    "commitsAs": "コミット作成者 {name} · {email}",
+    "signedInAs": "{login} としてサインイン中 · {host}",
+    "editIdentity": "ID を編集",
+    "otherAccount": "別のアカウントでサインイン",
+    "openSite": "Webサイトを開く"
   },
   "versionControlSettings": {
     "account": "GitHub アカウント",
     "accountFor": "GitHub アカウント（{name}）",
     "accountSearchWords": "ログイン gh 切り替え",
     "accountDescription": "このプロジェクトで lich が gh を実行するときのアカウントです。プルリクエスト、チェック、PR のチェックアウト、セッション内で実行される gh に使われ、セッションには次回の起動から反映されます。gh はホストごとにアクティブなアカウントを 1 つしか持たないため、別のアカウントでしか見えないリポジトリは「見つからない」と表示されます。エンタープライズホストのアカウントはホスト名と一緒に表示されます。",
+    "gitLabAccountFor": "GitLab アカウント（{name}）",
+    "gitLabAccountDescription": "このプロジェクトでは、lich は glab をそのアクティブなアカウントで実行します。別のアカウントを使うには、ターミナルで `glab auth login` を実行してサインインしてください。",
     "activeAccount": "gh のアクティブなアカウント",
     "listFailed": "GitHub アカウントを一覧表示できませんでした: {error}",
     "noAccounts": "gh はどのアカウントにもサインインしていません。ターミナルで `gh auth login` を実行してください。"
   },
   "updatesSettings": {
     "applicationTitle": "アプリケーション",
-    "applicationSearchWords": "バージョン アップグレード",
-    "applicationDescription": "lich {version}。起動時と 1 時間ごとにアップデートを確認します。",
+    "applicationSearchWords": "バージョン アップグレード 変更履歴 リリースノート",
     "channelTitle": "チャンネル",
     "channelSearchWords": "ベータ 安定版 リリース候補 プレリリース beta stable",
     "channelDescription": "ベータでは、安定版より先にリリース候補を公開と同時に受け取れます。",
@@ -368,28 +409,12 @@
     "available": "lich {version} を利用できます。表示される案内に従ってください。",
     "upToDate": "最新バージョンです。",
     "checkFailed": "確認に失敗しました。ネットワーク接続を確認してください。",
-    "whatsNewTitle": "新機能",
-    "whatsNewSearchWords": "変更履歴 リリースノート",
-    "patchNotesFor": "v{version} のパッチノートです。",
-    "noPatchNotes": "このビルドのパッチノートはありません。",
-    "viewPatchNotes": "パッチノートを表示"
+    "whatsNewTitle": "新機能"
   },
   "pluginSetting": {
     "title": "lich プラグイン",
     "searchWords": "フック インストール",
-    "description": "プラグインに対応したプロバイダー CLI の中で、セッションの状態とタイトル、git の更新、再開を提供します。",
-    "installed": "プラグインをインストールしました。適用するにはセッションを再起動してください。",
-    "updated": "プラグインを更新しました。適用するにはセッションを再起動してください。",
-    "checked": "確認しました。",
-    "checkFailed": "確認に失敗しました。ネットワーク接続を確認してください。",
-    "cliMissing": "CLI がインストールされていません",
-    "notInstalled": "プラグインがインストールされていません",
-    "unsupported": "v{version}、この lich ではサポートされていません",
-    "install": "インストール",
-    "updateTo": "v{version} に更新",
-    "updateAll": "すべて更新",
-    "installVersion": "v{version} をインストール",
-    "checkForUpdates": "アップデートを確認"
+    "notInstalled": "プラグインがインストールされていません"
   },
   "helpSettings": {
     "bugTitle": "バグを報告",
@@ -409,32 +434,40 @@
     "sectionGeneral": "一般",
     "sectionEditor": "エディター",
     "hideWhitespaceTitle": "差分で空白の変更を隠す",
-    "hideWhitespaceSearchWords": "空白 スペース インデント レビュー 無視"
+    "hideWhitespaceSearchWords": "空白 スペース インデント レビュー 無視",
+    "interfaceGroup": "インターフェース",
+    "vimTitle": "Vim モード",
+    "vimSearchWords": "vim neovim nvim モーダル キー キーバインド",
+    "relativeNumbersTitle": "相対行番号",
+    "relativeNumbersSearchWords": "相対 番号 relativenumber vim 行番号 ガター"
   },
   "settingsNav": {
     "scopeLabel": "スコープ",
     "scopeGlobal": "グローバル",
-    "openProjects": "開いているプロジェクト",
-    "changes": {
-      "one": "{count} 件の変更",
-      "other": "{count} 件の変更"
-    },
-    "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。"
+    "everyProject": "すべてのプロジェクト",
+    "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。",
+    "groupAgents": "エージェント",
+    "groupWorkspace": "ワークスペース"
   },
   "settingsRow": {
     "overriddenIn": "上書きしているプロジェクト",
     "followsGlobal": "グローバルに従う",
     "globalValue": "グローバル: {value}",
     "useGlobal": "グローバルを使う",
-    "globalOnly": "グローバルのみ",
-    "projectOnly": "プロジェクトのみ"
+    "projectOnly": "プロジェクトのみ",
+    "followsFrom": "{name} に従う: {value}",
+    "fromValue": "{name}: {value}",
+    "useFrom": "{name} の値を使う",
+    "restGlobal": "このページのほかの設定はすべてのプロジェクトで共通です。",
+    "allGlobal": "このページの設定はすべてのプロジェクトで共通です。",
+    "openGlobal": "グローバルを開く"
   },
   "settingsGeneral": {
     "notifySearchWords": "デスクトップ 通知 アラート ベル",
     "terminalGroup": "ターミナル"
   },
   "settingsHelp": {
-    "bugDescription": "バージョンとプラットフォームが入力された状態で、ブラウザーでバグ報告フォームを開きます。issue の本文は自分で書いて送信してください。ターミナルで `lich rage` を実行すると、ログ、バージョン、このマシンで lich が見つけた情報を 1 つのアーカイブにまとめて添付できます。",
+    "bugDescription": "バージョンとプラットフォームが入力された状態で、ブラウザーでバグ報告フォームを開きます。ターミナルで `lich rage` を実行すると、ログ、バージョン、このマシンで lich が見つけた情報を 1 つのアーカイブにまとめて添付できます。",
     "logSearchWords": "デバッグ ログ ネイティブ ウィンドウ",
     "logDescription": "このフォルダーには lich のログと、その隣にネイティブウィンドウのログ（lich-native.log）があります。ログには絶対パス、プロジェクト名とブランチ名、gh のログイン名が含まれます。セッショントークンは含まれません。何かに添付する前に内容を確認してください。",
     "logFailed": "ログフォルダーを開けませんでした: {error}"
@@ -461,12 +494,14 @@
     "editorSizeReset": "エディターの文字サイズをリセット"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "レビュータブで、空白だけに関わる変更を除外します。"
+    "hideWhitespaceDescription": "レビュータブで、空白だけに関わる変更を除外します。",
+    "vimDescription": "Vim 本来のキーでファイルを編集します。あなたの Neovim とその設定で動きます。",
+    "vimMissing": "PATH に Neovim 0.10 以降が必要です。",
+    "vimEditConfig": "設定を編集",
+    "relativeNumbersDescription": "各行をカーソル行からの距離で番号付けし、カーソル行には実際の行番号を表示します。"
   },
   "settingsTheme": {
-    "autoLightDark": "ライト/ダークを自動切り替え",
-    "pairLight": "ライト側",
-    "pairDark": "ダーク側"
+    "autoLightDark": "ライト/ダークを自動切り替え"
   },
   "settingsThemeActions": {
     "reloadFailed": "テーマを再読み込みできませんでした: {error}"
@@ -487,18 +522,6 @@
   "settingsVcs": {
     "pathReread": "PATH を再読み込みできませんでした。lich を再起動してください。"
   },
-  "settingsUpdatesPlugin": {
-    "hint": {
-      "codex": "プラグインのフックを信頼するには、Codex セッションで /hooks を実行してください。",
-      "crush": "セッション ID を報告し、git の状態を更新します。ターン終了イベントがないため、カードに状態は表示されず、名前も変わりません。",
-      "omp": "状態、名前、git の変更を報告します。承認イベントが確認されていないため、権限の確認を待っているセッションにはベルではなくスピナーが表示されます。",
-      "antigravity": "状態、名前、git の変更を報告します。承認イベントが確認されていないため、権限の確認を待っているセッションにはベルではなくスピナーが表示されます。",
-      "cursor": "Claude Code にインストールされたプラグインを実行するため、報告内容と更新はそのバージョンに従います。ここで lich が追加するのは独自のツールだけです。こちらも承認イベントを出さないため、権限の確認を待っているセッションにはベルではなくスピナーが表示されます。"
-    },
-    "installFailed": "インストールに失敗しました: {error}",
-    "updateFailed": "更新に失敗しました: {error}",
-    "profileFailed": "{pass} のプロファイル {profile} で lich プラグインが更新されていません: {error}"
-  },
   "settingsProfiles": {
     "title": "プロファイル",
     "profilesTitle": "プロファイル",
@@ -513,6 +536,7 @@
   "settingsProfilesView": {
     "defaultTag": "· デフォルト",
     "logIn": "ログイン",
+    "prefs": "モデルとエフォート…",
     "logInAgain": "再ログイン",
     "copyFrom": "ほかのプロファイルからプラグインをコピー…",
     "rename": "名前を変更",
@@ -525,7 +549,6 @@
     "delete": "削除",
     "newProfile": "新しいプロファイル",
     "options": "{name} のオプション",
-    "advancedBinary": "詳細 · バイナリ",
     "binaryOverrides": "ここのセッションは {path} から起動します。独自のログインや設定ディレクトリを指定するスクリプトは {profile} より優先され、「別のプロファイルで続ける」で会話が失われることがあります。",
     "showBinary": "バイナリを表示",
     "useDefaultBinary": "デフォルトのバイナリを使う",
@@ -560,7 +583,9 @@
     "copiedTitle": "{name} のプラグイン",
     "loggedInAs": "{email} としてログイン済み",
     "lichPluginNote": "lich プラグインをインストールできませんでした: {error}",
-    "done": "完了"
+    "done": "完了",
+    "prefsTitle": "{name} のモデルとエフォート",
+    "save": "保存"
   },
   "profiles": {
     "usageLimit": "上限",
@@ -631,20 +656,20 @@
   "servicesSettings": {
     "title": "サービス",
     "searchWords": "サービス コマンド docker コンテナ トンネル 開発サーバー lich と一緒に開始 services",
-    "description": "lich がこのプロジェクトのために動かし続けるコマンドです。コンテナ、トンネル、開発サーバーなどが、それぞれ専用のコンソールで動きます。コマンドが終了すると、そのサービスは停止します。",
-    "globalDescription": "ホームディレクトリで動き、lich のホーム画面に表示されるサービスです。プロジェクト固有のサービスはそのスコープにあります。",
     "add": "サービスを追加",
+    "editTitle": "{name} を編集",
     "startsWithLich": "lich と一緒に開始",
     "name": "名前",
     "namePlaceholder": "tailscale",
     "command": "コマンド",
     "commandPlaceholder": "docker compose up",
+    "example": "例: {value}",
     "commandHint": "プロジェクトのディレクトリで、シェルの rc ファイルを読まずに実行します。フォアグラウンドのままにしてください。切り離されるコマンド (-d、&) はすぐに終了し、停止として表示されます。",
+    "commandHintShort": "プロジェクトのフォルダーで実行され、フォアグラウンドのままにする必要があります。",
     "startWithLich": "lich と一緒に開始",
     "save": "保存"
   },
   "extensionsSettings": {
-    "description": "拡張機能はこのコンピューター上でユーザーの権限で動作し、ファイルやアカウントにアクセスできます。",
     "openFolder": "フォルダーを開く",
     "fromGit": "GitHub から",
     "fromDir": "フォルダーから",
@@ -666,12 +691,11 @@
       "sessionsRead": "セッションとそれぞれの作業内容を見る",
       "sessionsWrite": "セッションを開き、プロンプトを入力する",
       "sessionEvents": "各セッションの状態の変化を追う",
-      "sessionsAsk": "Claude Code セッションに横から質問し、その答えを読む",
       "servicesRead": "プロジェクトのサービスとその出力を見る",
       "servicesWrite": "プロジェクトのサービスを起動・停止・再起動する",
       "gitRead": "各チェックアウトのブランチ、変更、プルリクエストを見る",
       "notify": "デスクトップ通知を表示する",
-      "window": "ドックにファイルを表示し、セッションのブラウザーでページを開く"
+      "window": "エディターにファイルを表示し、セッションのブラウザーでページを開く"
     },
     "removeTitle": "{name} を削除しますか？",
     "removeDescription": "lich は拡張機能を停止してプログラムを削除します。保存されたデータは残るため、もう一度インストールすると続きから使えます。",
@@ -716,7 +740,7 @@
       "official": "公式",
       "notFor": "{os} 非対応",
       "installed": "インストール済み",
-      "installedVersion": "インストール済み · {version}",
+      "installedVersion": "{version}",
       "version": "バージョン",
       "released": "公開日",
       "license": "ライセンス",
@@ -728,5 +752,123 @@
       "readFailed": "lich カタログを読み込めませんでした。GitHub の URL からのインストールは引き続き使えます。",
       "noMatch": "一致する拡張機能はありません。"
     }
+  },
+  "sessionViewSetting": {
+    "title": "新しいセッションの表示",
+    "description": "新しいセッションはチャットか、エージェントのターミナルで始まります。",
+    "chat": "チャット",
+    "terminal": "ターミナル",
+    "searchWords": "gui tui 表示 チャット ターミナル 既定 新規 セッション"
+  },
+  "themesPage": {
+    "title": "テーマ",
+    "installFrom": "他の場所からインストール…",
+    "catalogTab": "カタログ",
+    "installedTab": "インストール済み",
+    "catalogRow": "テーマカタログ",
+    "catalogSearchWords": "探す インストール 色 パレット ダーク ライト",
+    "installedRow": "インストール済みのテーマ",
+    "installedSearchWords": "削除 更新 同梱 自作",
+    "all": "すべて",
+    "dark": "ダーク",
+    "light": "ライト",
+    "search": "テーマを検索",
+    "inUse": "使用中",
+    "installed": "インストール済み",
+    "variantsDark": {
+      "one": "{count} 種類 · ダーク",
+      "other": "{count} 種類 · ダーク"
+    },
+    "variantsLight": {
+      "one": "{count} 種類 · ライト",
+      "other": "{count} 種類 · ライト"
+    },
+    "variantsBoth": {
+      "one": "{count} 種類 · ダークとライト",
+      "other": "{count} 種類 · ダークとライト"
+    },
+    "readFailed": "テーマカタログを読み込めませんでした。リポジトリの URL からのインストールは引き続き使えます。",
+    "noMatch": "一致するテーマはありません。",
+    "use": "使う",
+    "version": "バージョン",
+    "pairs": "ペア",
+    "license": "ライセンス",
+    "updated": "更新日",
+    "repository": "リポジトリ",
+    "needsLich": "lich {version} 以降が必要です",
+    "trying": "{name} を試しています",
+    "revert": "元に戻す",
+    "keep": "このまま使う",
+    "update": "更新",
+    "rowOptions": "{name} のオプション",
+    "preview": {
+      "ask": "fetch ヘルパーにリトライを入れて",
+      "askShort": "リトライを入れて",
+      "reply": "失敗するたびに待ち時間を延ばすループで呼び出しを包みました:",
+      "sessionRefactor": "認証をリファクタリング",
+      "sessionFlaky": "不安定なテストを直す",
+      "sessionReview": "PR #42 をレビュー"
+    },
+    "try": "試す",
+    "inUseGroup": "使用中",
+    "otherGroup": "その他のテーマ",
+    "imported": "ファイルから読み込み",
+    "pairsWith": "{name} と対になるテーマ"
+  },
+  "providerGroups": {
+    "accounts": "アカウント",
+    "newChats": "新しいチャット",
+    "sessions": "セッション",
+    "advanced": "詳細"
+  },
+  "librarySettings": {
+    "skillsSearchWords": "スキル ライブラリ 移動",
+    "mcpSearchWords": "mcp サーバー ライブラリ 移動",
+    "pluginsSearchWords": "プラグイン フック lich",
+    "found": "プロバイダーで見つかったもの",
+    "library": "lich のライブラリ",
+    "moveIn": "lich に移す",
+    "moveInAll": "すべて移す",
+    "noSkills": "lich のライブラリにはまだスキルがありません。",
+    "noMCP": "lich のライブラリにはまだ MCP サーバーがありません。",
+    "project": "このプロジェクト内",
+    "reason": {
+      "notWritten": "lich はまだ {provider} に MCP サーバーを書き込みません",
+      "sharedFile": "{provider} のプロファイルはすべて同じファイルを読むため、スイッチは 1 つで全プロファイルに効きます",
+      "committed": "{provider} がこのスイッチを保存するファイルはこのリポジトリにコミットされています",
+      "noSwitch": "{provider} はプラグインを削除しないと無効にできません"
+    },
+    "pluginBrings": "フック: {hooks} · スキル: {skills} · MCP サーバー: {mcp}",
+    "pluginLocked": "lich が開くすべてのセッションで動きます。オフにはできません。",
+    "moveFailed": "{name} を移せませんでした: {error}",
+    "setFailed": "変更できませんでした: {error}"
+  },
+  "subagentsSettings": {
+    "cardsSwitch": "サブエージェントをカードで開く",
+    "searchWords": "サブエージェント カード ワーカー トークン mcp プラグイン メモリ 持ち込む subagent card",
+    "subtitle": "エージェントがサブエージェントを始めると、lich はそれを見守って引き継げるカードとして開きます。プロバイダーのカードをオフにすると、そのサブエージェントはセッションの中で動きます。",
+    "detailOff": "オフ: サブエージェントはセッションの中で動きます",
+    "detailEverything": "すべて持ち込みます: {provider} はこれ以上減らして始められません",
+    "detailNothing": "追加で持ち込むものはありません",
+    "detailBrings": "持ち込むもの: {items}",
+    "subtitleLean": "カードは lich とプロジェクト自身の指示から始まります。ほかに持ち込むものをオンにしてください。",
+    "subtitleEverything": "カードは {provider} に設定したものをすべて持ち込みます。これより少ない状態でセッションを始める方法がありません。",
+    "subtitleOff": "サブエージェントは {provider} と同じように、セッションの中で動きます。カードをオンにすると、一つずつ見守って引き継げます。",
+    "also": "そのほか",
+    "onOf": "· {count} 件中 {on} 件",
+    "memory": "メモリ",
+    "memoryDetail": "Claude Code がプロジェクトをまたいで覚えているあなたのこと。",
+    "claudeSetup": "Claude Code の設定",
+    "claudeSetupDetail": "~/.claude の CLAUDE.md とスキル。opencode もこれを読みます。",
+    "extensions": "拡張機能",
+    "extensionsDetail": "oh-my-pi が自分で見つける拡張機能。lich のものは常に読み込まれます。",
+    "skills": "スキル",
+    "skillsDetail": "あなたのスキル。lich のライブラリのものも含みます。",
+    "rules": "ルール",
+    "rulesDetail": "oh-my-pi が自分で見つけるルールファイル。",
+    "opencodePlugins": "プラグインは常に一緒に読み込まれます。opencode はプラグインなしでは始められません。",
+    "originLibrary": "ライブラリ",
+    "mcpCost": "カードは呼び出しのたびに、このサーバーのツールと指示を読みます。カードの作業に必要なときだけオンにしてください。",
+    "saveFailed": "サブエージェントの設定を保存できませんでした: {error}"
   }
 }

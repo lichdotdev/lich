@@ -21,9 +21,18 @@
   "stepper": {
     "default": "Predeterminado"
   },
-  "pickerDialog": {
-    "navigate": "navegar",
-    "filter": "filtrar",
-    "close": "cerrar"
+  "markdown": {
+    "alert": {
+      "note": "Nota",
+      "tip": "Consejo",
+      "important": "Importante",
+      "warning": "Advertencia",
+      "caution": "Precaución"
+    },
+    "moreLines": {
+      "one": "Mostrar {count} línea más",
+      "other": "Mostrar {count} líneas más"
+    },
+    "showLess": "Mostrar menos"
   }
 }

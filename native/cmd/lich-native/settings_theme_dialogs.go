@@ -33,10 +33,10 @@ var (
 type themeDialogs struct {
 	imp                              ui.DialogState
 	url                              widget.Editor
-	install, choose, template, close widget.Clickable
+	install, choose, template, close ui.Clickable
 
 	remove, overwrite, pack ui.DialogState
-	cancel, confirm         [3]widget.Clickable
+	cancel, confirm         [3]ui.Clickable
 }
 
 // layoutDialogs draws the picker's dialogs. The window lays it out with
@@ -66,7 +66,7 @@ func (p *themePicker) layoutDialogs(gtx C, th *ui.Theme) {
 		desc: i18n.T("settings.appearanceSettings.replaceThemesDescription", i18n.Args{"themes": joinConflicts(t.pack)}), action: i18n.T("settings.appearanceSettings.replaceThemes"),
 		closed: dismiss(func(t *themeTasks) { t.pack = nil })}
 	if p.confirmDialog(gtx, th, pack) {
-		p.installRepository(t.pack.url, true)
+		p.replacePack(*t.pack)
 	}
 }
 

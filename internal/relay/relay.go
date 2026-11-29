@@ -4,8 +4,8 @@
 // this works the same for all five.
 //
 // The delivery is deliberately dumb: lich hands the message to the target's
-// mod where one runs (Claude Code with lich-plugin), and otherwise types it at
-// the target's prompt and submits it, exactly as the user would. What it never
+// chat where it is drawn as one, and otherwise types it at the target's prompt
+// and submits it, exactly as the user would. What it never
 // does is read the answer off the terminal — a TUI's output is boxes, spinners
 // and ANSI, and parsing it would mean a parser per provider, each hostage to a
 // release. Instead the message it delivers asks the agent to report back by
@@ -179,6 +179,9 @@ type Sessions interface {
 	// SessionBranch is the branch of the checkout a session runs in, "" when
 	// git cannot name one. A subagent's report names it (subagentReport).
 	SessionBranch(sessionID string) string
+	// SessionSubagentDepth is how deep a session runs as a subagent card, 0
+	// for one nobody opened as a subagent (Peer.Subagent).
+	SessionSubagentDepth(sessionID string) int
 }
 
 // Events is where the relay announces a request in flight. The app's event hub
@@ -192,6 +195,10 @@ type Events interface {
 // whether its agent is at a prompt, and how to type at it. The terminal service implements it.
 type Terminal interface {
 	Live(_ context.Context, opts api.SessionIDOptions) (bool, error)
+	// Reachable is Live or a chat running: whether a message can reach the
+	// session at all. Live stays the question before a typed write, which a
+	// chat cannot take.
+	Reachable(_ context.Context, opts api.SessionIDOptions) (bool, error)
 	Ready(_ context.Context, opts api.SessionIDOptions) (bool, error)
 	// AtPrompt is Ready without minding what the person has typed there: the
 	// question for a write that does not send (Insert).
@@ -214,19 +221,27 @@ type Terminal interface {
 	// afterwards. The returned release is called once the Enter is through
 	// (see typeIn).
 	HoldInput(id string) func()
-	// SubmitPrompt hands text to the session's Claude Code mod as a prompt of
-	// its own, submitted as a notification when note is not nil; ErrNoMod when
-	// no mod polls from that session.
-	SubmitPrompt(id, text string, note *Notification) (HandedPrompt, error)
-	// ModAttached is whether a Claude Code mod polls from that session, which
-	// takes a prompt without touching the line its user is typing.
-	ModAttached(id string) bool
-	// ModAttaching is whether that session loads a mod whose first poll may
-	// still be coming.
-	ModAttaching(id string) bool
-	// ModAnswers is whether that session's mod answers a subagent errand with
-	// its turn's final message (docs/hooks/mod-answer.md).
-	ModAnswers(id string) bool
+	// ChatPrompt hands text to the session's chat as its next message;
+	// ErrNoChat when that session is not drawn as one.
+	ChatPrompt(id, text string) (HandedPrompt, error)
+	// ChatOpened is whether that session's chat has opened its conversation,
+	// which takes a prompt without touching anything its user is typing.
+	ChatOpened(id string) bool
+	// Chat is whether that session is drawn as a chat, which takes a message
+	// whole as its next user message (docs/hooks/notification.md, Delivery).
+	Chat(id string) bool
+	// FinalMessage is the final message of that session's last turn, whole,
+	// and whether lich can read one for it at all: its chat driver, or its
+	// provider's transcript in a terminal.
+	FinalMessage(id string) (string, bool)
+	// BackgroundWork is whether that session's agent ended its last turn with
+	// work of its own still running in the background, a command or a
+	// subagent, where its provider says so; false where it cannot tell
+	// (docs/ceilings.md).
+	BackgroundWork(id string) bool
+	// ContextTokens is how many tokens that session's conversation holds in its
+	// context, where its provider records it: the footer's context readout.
+	ContextTokens(id string) (int, bool)
 }
 
 type Peer = api.Peer
@@ -271,8 +286,8 @@ type ticket struct {
 	// it runs to PromptLimit, and what a reader needs is the line they recognise.
 	asked string
 	// prompt is the task itself, composed into the message when it is handed
-	// over (handOff): whether the target's mod answers for it is known only
-	// then.
+	// over (handOff): whether the target answers by its turn's final message
+	// is known only then.
 	prompt string
 	done   chan struct{}
 	answer string
@@ -290,10 +305,18 @@ type ticket struct {
 	// subagent is a ticket sent with SendSubagent: its worker is the sender's
 	// subagent, and its errand lives as long as the worker does.
 	subagent bool
-	// modAnswers is a subagent errand handed to a worker whose mod answers it
-	// (WorkerAnswered). A turn ending without that answer handed work to the
-	// background, so it does not end the errand (turnCandidates).
-	modAnswers bool
+	// turnAnswers is an errand its worker answers by finishing its turn: the
+	// turn's final message is the answer (answerByTurn). saidBefore is that
+	// session's final message when the task was handed over, which a turn that
+	// wrote nothing new still reads back.
+	turnAnswers bool
+	saidBefore  string
+	// stoppedBy is the label of the session that closed the worker, empty when
+	// the window did.
+	stoppedBy string
+	// loop is a task that continues a ping-pong streak: the loop notice rides
+	// behind it (checkPingPong).
+	loop bool
 	// blockNoted is whether the sender was already told its subagent waits on a
 	// permission in the block running now. A busy or done report ends the block.
 	blockNoted bool
@@ -332,9 +355,6 @@ type ticket struct {
 	lapsed time.Time
 	// lapsedAs is the status the errand ended with: unanswered or unread.
 	lapsedAs string
-	// why is what an errand that ended unanswered says about it, when its
-	// worker's mod named the reason (WorkerUnanswered); empty otherwise.
-	why string
 	// undelivered closes when the message never got into the target's PTY at
 	// all. See queueDelivery.
 	undelivered chan struct{}
@@ -346,10 +366,6 @@ type ticket struct {
 	// message handed to a busy session is answered a turn later — and the ending
 	// of the turn in progress says nothing about this request.
 	skipTurns int
-	// collected reports whether a poll carried the message to the target's mod;
-	// nil for a typed one. Until then nothing in that session has it, so a turn
-	// ending there is not its turn (turnCandidates).
-	collected func() bool
 }
 
 // Service relays prompts between sessions. Tickets live in memory only: one
@@ -428,9 +444,12 @@ type Service struct {
 	// settleLimit caps the wait for a target to finish taking a paste in
 	// (defaultSettleLimit). A field for the same reason.
 	settleLimit time.Duration
-	// modAckWait bounds the wait on a mod's ack for a delivery that carries no
-	// ticket (defaultModAckWait). A field for the same reason.
-	modAckWait time.Duration
+	// chatTurnWait bounds the wait on a chat's turn starting for a delivery
+	// that carries no ticket (defaultChatTurnWait). A field for the same reason.
+	chatTurnWait time.Duration
+	// finalSettle bounds how long a turn's end waits for its final message to
+	// reach the transcript (answerByTurn).
+	finalSettle time.Duration
 	// plugins answers what a provider's sessions can do, which depends on state
 	// this package has none of: whether the companion plugin is installed there,
 	// and whether it is new enough to carry lich's own operations. Nil — the
@@ -461,6 +480,9 @@ type Service struct {
 	// idle hops in a row per pair of sessions (pingpong.go).
 	turnTools map[string]turnTools
 	streaks   map[sessionPair]int
+	// edits is who last edited each path, for the edit-overlap notice
+	// (editnote.go).
+	edits edits
 }
 
 // Plugins is what the relay needs to know about the companion plugin
@@ -496,6 +518,7 @@ func New(sessions Sessions, term Terminal, events Events) *Service {
 		compacted:       make(map[string]bool),
 		turnTools:       make(map[string]turnTools),
 		streaks:         make(map[sessionPair]int),
+		edits:           edits{last: make(map[string]edit), held: make(map[string][]overlap)},
 		sessions:        sessions,
 		term:            term,
 		events:          events,
@@ -505,7 +528,8 @@ func New(sessions Sessions, term Terminal, events Events) *Service {
 		deliveryLimit:   defaultDeliveryLimit,
 		nudgeDelay:      defaultNudgeDelay,
 		settleLimit:     defaultSettleLimit,
-		modAckWait:      defaultModAckWait,
+		chatTurnWait:    defaultChatTurnWait,
+		finalSettle:     defaultFinalSettle,
 	}
 }
 
@@ -563,7 +587,7 @@ type SendOptions = api.SendOptions
 // (see queueDelivery). ctx is the caller's: one that hangs up mid-wait hears
 // nothing, and the errand's outcome goes to its inbox as if its wait had run out.
 func (s *Service) Send(ctx context.Context, opts SendOptions) (Result, error) {
-	return s.send(ctx, opts, errandShared)
+	return s.send(ctx, opts, errandShared, waitFor(opts.WaitSeconds))
 }
 
 // SendPrivate is Send for a caller that runs inside the sender session without
@@ -572,12 +596,12 @@ func (s *Service) Send(ctx context.Context, opts SendOptions) (Result, error) {
 // itself — the outcome is collected by its ticket alone, and nothing is typed at
 // the session's prompt or counted on its card about it.
 func (s *Service) SendPrivate(ctx context.Context, opts SendOptions) (Result, error) {
-	return s.send(ctx, opts, errandPrivate)
+	return s.send(ctx, opts, errandPrivate, waitFor(opts.WaitSeconds))
 }
 
 // SendSubagent is Send for a worker opened as the sender's subagent (`lich open
 // --subagent`), so the errand behaves like the subagent it replaces: the report
-// reaches the sender whole where its mod takes it (flushNudge), the errand is not
+// reaches the sender whole where its chat takes it (flushNudge), the errand is not
 // dropped by ticketTTL while the worker lives (sweep), and the sender hears once
 // when the worker blocks on a permission (Observe). It needs a sending session:
 // there is nobody else to report to.
@@ -585,7 +609,27 @@ func (s *Service) SendSubagent(ctx context.Context, opts SendOptions) (Result, e
 	if opts.From == "" {
 		return Result{}, fmt.Errorf("a subagent reports to the session that asked for it, and this call came from no session")
 	}
-	return s.send(ctx, opts, errandSubagent)
+	return s.send(ctx, opts, errandSubagent, waitFor(opts.WaitSeconds))
+}
+
+// ErrandOpen is whether errand ticket is still waiting on its worker's
+// answer.
+func (s *Service) ErrandOpen(ticket string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, open := s.tickets[ticket]
+	return open
+}
+
+// HandSubagent is SendSubagent that waits for nothing: the errand is opened
+// and its task handed over, or held until the worker is at a prompt, and the
+// ticket comes back at once, its outcome reaching the asker as an envelope.
+// /subagent answers in the time a hook waits, long before any worker could.
+func (s *Service) HandSubagent(ctx context.Context, opts SendOptions) (Result, error) {
+	if opts.From == "" {
+		return Result{}, fmt.Errorf("a subagent reports to the session that asked for it, and this call came from no session")
+	}
+	return s.send(ctx, opts, errandSubagent, 0)
 }
 
 // errandMode is who an errand's outcome is for: the sending session (Send), the
@@ -599,8 +643,8 @@ const (
 	errandSubagent
 )
 
-func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode) (Result, error) {
-	fromID, target, project, prompt, waitSeconds := opts.From, opts.Target, opts.Project, opts.Prompt, opts.WaitSeconds
+func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode, wait time.Duration) (Result, error) {
+	fromID, target, project, prompt := opts.From, opts.Target, opts.Project, opts.Prompt
 	prompt = sanitize(prompt)
 	if strings.TrimSpace(prompt) == "" {
 		return Result{}, fmt.Errorf("nothing to send: the prompt is empty")
@@ -623,7 +667,7 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode) (
 	if depth >= maxChainDepth {
 		return Result{}, chainTooDeep(depth, dest.Peer.Label)
 	}
-	warning, err := s.checkPingPong(fromID, dest.ID, dest.Peer.Label, dest.Peer.Kind)
+	loop, err := s.checkPingPong(fromID, dest.ID, dest.Peer.Label, dest.Peer.Kind)
 	if err != nil {
 		return Result{}, err
 	}
@@ -642,7 +686,8 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode) (
 		target:        dest.Peer.Label,
 		created:       s.now(),
 		asked:         askedExcerpt(prompt),
-		prompt:        prompt + warning,
+		prompt:        prompt,
+		loop:          loop,
 		depth:         depth,
 		private:       mode == errandPrivate,
 		subagent:      mode == errandSubagent,
@@ -661,6 +706,7 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode) (
 	s.clearAll(expired)
 	s.announceInboxAll(senders)
 
+	largeContext := s.largeContext(dest.ID)
 	takes, err := s.takesDelivery(dest.ID)
 	if err != nil {
 		s.mu.Lock()
@@ -685,35 +731,30 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode) (
 	// outlives it either way, and blocking past what was asked would run past
 	// the HTTP client's own budget (internal/cli, waitBudget) and report a
 	// timeout on an errand that is running perfectly well.
-	result := s.await(ctx, id, t, waitFor(waitSeconds))
+	result := s.await(ctx, id, t, wait)
 	result.Private = t.private
+	result.TargetContext = largeContext
 	return result, nil
 }
 
-// handOff composes a ticket's message, hands it to the target's mod, or types
-// it where no mod takes it, and starts everything that watches what becomes of
+// handOff composes a ticket's message, hands it to the target's chat, or types
+// it where no chat takes it, and starts everything that watches what becomes of
 // it. Called either on the caller's goroutine or, for a target that was not at
 // a prompt yet, on the one holding the message back; and once more from
 // watchReceipt, when the first write reached a terminal nothing was reading.
 func (s *Service) handOff(id string, t *ticket, kind string) error {
 	message := s.taskMessage(id, t, kind)
-	// Stamped before the mod is handed it too: its session's busy report can
+	// Stamped before the chat is handed it too: its session's busy report can
 	// arrive milliseconds after the prompt is queued.
 	busy := s.stampDelivery(t)
-	handed, err := s.term.SubmitPrompt(t.targetID, message, nil)
-	if errors.Is(err, ErrNoMod) {
+	if _, err := s.term.ChatPrompt(t.targetID, message); errors.Is(err, ErrNoChat) {
 		return s.typeTask(id, t, kind, message, busy)
-	}
-	if err != nil {
+	} else if err != nil {
 		return fmt.Errorf("deliver to %q: %w", t.target, err)
 	}
-	s.mu.Lock()
-	t.collected = handed.Collected
-	s.mu.Unlock()
-	// Queued for the mod is submitted the way an Enter typed into a busy
-	// session is: the agent reads it once its prompt is free.
+	// Queued for the chat is submitted the way an Enter typed into a busy
+	// session is: the agent reads it once its turn is free.
 	s.markSubmitted(id, t)
-	go s.watchModReceipt(id, t, kind, message, busy, handed.Await)
 	return nil
 }
 
@@ -927,7 +968,7 @@ func (s *Service) workerHolds(subagent bool, targetID string) bool {
 	if !subagent {
 		return false
 	}
-	live, err := s.term.Live(context.Background(), api.SessionIDOptions{ID: targetID})
+	live, err := s.term.Reachable(context.Background(), api.SessionIDOptions{ID: targetID})
 	if err != nil {
 		slog.Warn("relay: read whether a worker still runs", "session", targetID, "err", err)
 		return true

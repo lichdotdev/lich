@@ -72,21 +72,21 @@ type catalogGrid struct {
 	filter     catalogFilter
 	tabs       ui.TabsState
 	query      widget.Editor
-	clearQuery widget.Clickable
+	clearQuery ui.Clickable
 	sortMenu   ui.MenuState
-	sortButton widget.Clickable
-	retry      widget.Clickable
-	cards      map[string]*widget.Clickable
+	sortButton ui.Clickable
+	retry      ui.Clickable
+	cards      map[string]*ui.Clickable
 	detail     catalogDetail
 }
 
-func (g *catalogGrid) card(id string) *widget.Clickable {
+func (g *catalogGrid) card(id string) *ui.Clickable {
 	if g.cards == nil {
-		g.cards = map[string]*widget.Clickable{}
+		g.cards = map[string]*ui.Clickable{}
 	}
 	c, ok := g.cards[id]
 	if !ok {
-		c = new(widget.Clickable)
+		c = new(ui.Clickable)
 		g.cards[id] = c
 	}
 	return c
@@ -343,11 +343,7 @@ func catalogMeta(gtx C, th *ui.Theme, cat *backend.ExtensionCatalog, e extension
 	}
 	if installed {
 		add(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icCatalogCheck.Layout(gtx, ui.Space(3), th.TonePass) }),
-				ui.Gap(1),
-				layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.installed")).Muted().Layout),
-			)
+			return labeledGlyph(gtx, i18n.T("settings.extensionsSettings.catalog.installed"), func(gtx C) D { return icCatalogCheck.Layout(gtx, ui.Space(3), th.TonePass) })
 		})
 	}
 	if _, ok := e.Builds[cat.Platform]; !ok {

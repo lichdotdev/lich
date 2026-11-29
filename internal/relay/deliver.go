@@ -2,17 +2,17 @@ package relay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/lichdotdev/lich/api"
 	"log/slog"
 	"time"
 )
 
-// deliver hands a message that carries no ticket to the session's mod, as a
-// notification when note is not nil, and types it where no mod takes it (see
-// handToMod).
-func (s *Service) deliver(sessionID, message string, note *Notification) error {
-	handled, err := s.handToMod(sessionID, message, note)
+// deliver hands a message that carries no ticket to the session's chat, and
+// types it where no chat takes it (see handToChat).
+func (s *Service) deliver(sessionID, message string) error {
+	handled, err := s.handToChat(sessionID, message)
 	if handled || err != nil {
 		return err
 	}
@@ -27,6 +27,11 @@ func (s *Service) deliver(sessionID, message string, note *Notification) error {
 func (s *Service) typeIn(sessionID, message string) error {
 	if err := s.awaitFree(sessionID); err != nil {
 		return err
+	}
+	// A chat is ready with no terminal behind it, and a write there would
+	// return having typed nothing.
+	if live, err := s.term.Live(context.Background(), api.SessionIDOptions{ID: sessionID}); err != nil || !live {
+		return errors.Join(err, fmt.Errorf("session has no terminal to type at"))
 	}
 	// From here to the Enter, the prompt is this message's. Anything typed at it
 	// in between would be submitted as part of the message, so it is held and
@@ -123,7 +128,7 @@ func (s *Service) awaitReady(dest candidate, deadline time.Time) error {
 		if err != nil || takes {
 			return err
 		}
-		live, err := s.term.Live(context.Background(), api.SessionIDOptions{ID: dest.ID})
+		live, err := s.term.Reachable(context.Background(), api.SessionIDOptions{ID: dest.ID})
 		if err != nil {
 			return err
 		}
@@ -141,7 +146,9 @@ func (s *Service) awaitReady(dest candidate, deadline time.Time) error {
 }
 
 // reportsState is whether a provider tells lich what it is doing, which is what
-// makes its silence mean something (docs/hooks/session-state.md).
+// makes its silence mean something (docs/hooks/session-state.md), and whether
+// its terminal tells lich its turn ended, the done its final message is read at
+// (answerByTurn).
 func (s *Service) reportsState(kind string) bool {
 	return s.plugins != nil && s.plugins.Installed(kind)
 }

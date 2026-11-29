@@ -1,14 +1,11 @@
 package main
 
 import (
-	"image"
 	"log"
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -33,6 +30,7 @@ var (
 type fileCard struct {
 	git, shown patchFile // as git printed it, and as drawn (whitespace hidden)
 	gitText    string    // what tells a new version of the file from a refetch
+	gitHash    string    // gitText's diffHash, what a pull request's Viewed tick keeps
 	shownText  string
 	hiding     bool
 	patch      godemirror.FilePatch
@@ -53,10 +51,13 @@ type fileCard struct {
 	afford       *diffview.Buttons
 	blocks       diffview.Blocks
 	headerHeight int
+	// wrapped is the diff's measured height and what it was measured for:
+	// wrapped lines are counted by measuring every one, so not every frame.
+	wrapped wrappedHeight
 
-	toggle          widget.Clickable
+	toggle          ui.Clickable
 	attach, discard ui.IconActionState
-	resolve         widget.Clickable
+	resolve         ui.Clickable
 	preview         ui.IconActionState
 	menu            ui.MenuState
 	composer        commentComposer
@@ -80,6 +81,9 @@ func (c *fileCard) sync(f patchFile, hiding bool) {
 		return
 	}
 	c.git, c.gitText, c.hiding = f, text, hiding
+	if changed && c.panel.pr != nil {
+		c.gitHash = diffHash(text)
+	}
 	shown := f
 	if hiding {
 		shown = hideWhitespace(f)
@@ -163,16 +167,14 @@ func (c *fileCard) header(gtx C, p *reviewPanel) D {
 		},
 	)
 	c.headerHeight = dims.Size.Y
-	if c.open {
-		defer op.Offset(image.Pt(0, dims.Size.Y-gtx.Dp(1))).Push(gtx.Ops).Pop()
-		on.Separator(gtx)
-	}
 	return dims
 }
 
 func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 	children := []layout.FlexChild{
-		layout.Flexed(1, func(gtx C) D { return c.toggle.Layout(gtx, func(gtx C) D { return c.title(gtx, th, p.light) }) }),
+		layout.Flexed(1, func(gtx C) D {
+			return c.toggle.Layout(gtx, func(gtx C) D { return c.title(gtx, th, p.light, p.pr != nil && p.pr.changedSinceReview(c)) })
+		}),
 	}
 	conflicted := p.conflicted(c.git.path)
 	if !c.git.binary && !conflicted {
@@ -194,7 +196,9 @@ func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 		}))
 	switch {
 	case p.pr != nil:
-		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return c.viewedTick(gtx, th, p) }))
+		if p.pr.base == "" {
+			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return c.viewedTick(gtx, th, p) }))
+		}
 	case conflicted:
 		children = append(children, c.conflictActions(th, p)...)
 	case p.reverts(c.git.path):
@@ -205,8 +209,9 @@ func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-// title is the toggle's face: chevron, language badge, name, directory.
-func (c *fileCard) title(gtx C, th *ui.Theme, light bool) D {
+// title is the toggle's face: chevron, language badge, name, directory, and
+// in a pull request whether the file changed since the review.
+func (c *fileCard) title(gtx C, th *ui.Theme, light, changed bool) D {
 	chevron := icChevronRight
 	if c.open {
 		chevron = icChevronDown
@@ -227,7 +232,18 @@ func (c *fileCard) title(gtx C, th *ui.Theme, light bool) D {
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.Medium).Truncated().Layout(gtx) }),
 			ui.Gap(2),
-			layout.Flexed(1, func(gtx C) D { return th.Text(ui.TextXS, dir).Muted().Truncated().Layout(gtx) }),
+			// Its own width, not the slot's, so the label sits right after the path.
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return th.Text(ui.TextXS, dir).Muted().Truncated().Layout(gtx)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if !changed {
+					return D{}
+				}
+				return layout.Inset{Left: ui.Space(2)}.Layout(gtx,
+					th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.changedSinceReview")).In(th.ToneWait).Layout)
+			}),
 		)
 	})
 }
@@ -270,16 +286,17 @@ var reviewDiffLabels = diffview.Labels{
 // diff lays the editor out exactly as tall as its rows and the composer
 // open under them, so the panel scrolls and the editor never does.
 func (c *fileCard) diff(gtx C, p *reviewPanel, view *diffview.View) D {
-	split := p.splitShown(gtx)
-	dims, changed, err := view.Layout(gtx, diffview.Frame{
+	f := diffview.Frame{
 		Theme:  p.th,
 		Code:   p.code,
 		Patch:  c.patch,
-		Split:  split,
-		Height: diffRows(c.shown, split, c.filled) * p.cellHeight(gtx),
+		Split:  p.splitShown(gtx),
+		Wrap:   true,
 		Blocks: &c.blocks,
 		Items:  c.cardBlocks(p),
-	})
+	}
+	f.Height = c.wrappedHeight(gtx, p, view, f)
+	dims, changed, err := view.Layout(gtx, f)
 	if err != nil && !c.viewFail {
 		c.viewFail = true
 		log.Printf("review %s: %v", c.git.path, err)
@@ -288,6 +305,32 @@ func (c *fileCard) diff(gtx C, p *reviewPanel, view *diffview.View) D {
 		p.invalidate()
 	}
 	return dims
+}
+
+// wrappedHeight is what a wrapped diff's height is measured for: the
+// version drawn, its rows unwrapped (which move as gaps fill), the layout and
+// the room.
+type wrappedHeight struct {
+	gen, rows, width, cell int
+	split                  bool
+	height                 int
+}
+
+// wrappedHeight is f's rows wrapped at the card's width, measured again only
+// when what they depend on changed.
+func (c *fileCard) wrappedHeight(gtx C, p *reviewPanel, view *diffview.View, f diffview.Frame) int {
+	key := wrappedHeight{gen: c.gen, rows: diffRows(c.shown, f.Split, c.filled), width: gtx.Constraints.Max.X, cell: p.cellHeight(gtx), split: f.Split}
+	if key.height = c.wrapped.height; key == c.wrapped {
+		return key.height
+	}
+	h, err := view.Height(gtx, f, key.width)
+	if err != nil {
+		log.Printf("review %s: %v", c.git.path, err)
+		return key.rows * key.cell
+	}
+	key.height = h
+	c.wrapped = key
+	return h
 }
 
 // ensureView builds the card's editor on first need, and again when a merge
@@ -303,7 +346,9 @@ func (c *fileCard) ensureView(p *reviewPanel) *diffview.View {
 		return c.view
 	}
 	opts := diffview.Options{Buttons: c.afford,
-		Expand: func(g godemirror.Gap) { p.expand(c, c.gen, g) }}
+		Expand:   func(g godemirror.Gap) { p.expand(c, c.gen, g) },
+		Gutter:   godemirror.OneColumnGutter,
+		RevertAt: godemirror.RevertInGutter}
 	if reverts {
 		opts.Revert = func(ch godemirror.Chunk) { p.revert(c.git.path, lichdiff.RevertLines(ch)) }
 	}
@@ -359,6 +404,13 @@ func (c *fileCard) menuEntries(p *reviewPanel) []ui.MenuEntry {
 	// The last of injectEntries is Comment for the session.
 	entries[len(entries)-1].Spot = func(gtx C, row layout.Widget) D { return p.spot(gtx, tourReviewItem, row) }
 	if p.pr != nil {
+		if p.pr.base != "" {
+			// Add file alone: a run's line numbers are not the checkout's.
+			return entries[:1]
+		}
+		if p.pr.toReview == nil {
+			return entries
+		}
 		return append(entries, reviewCommentEntries(lines, p.pr.own, func() { c.composer.openReview(path, lines) })...)
 	}
 	if c.git.status == statusRenamed || !p.reverts(path) {

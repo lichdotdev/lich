@@ -297,10 +297,12 @@ func inkStroke(dst *image.RGBA, points []f32.Point, css float32, c color.Color) 
 }
 
 // sentSketch is the sketch a send took: the strokes, and the frame and page
-// width they were drawn over.
+// width they were drawn over; native is a page lich-browser shows in the
+// window, which has no frame and is shot instead.
 type sentSketch struct {
 	strokes []sketchStroke
-	frame   image.Image
+	frame   *image.RGBA
+	native  bool
 	viewW   int
 	url     string
 }
@@ -308,6 +310,13 @@ type sentSketch struct {
 // uploadSketch stores the sketch's picture among the session's dropped
 // files, which a confined session reads too, and answers with its path.
 func (u *window) uploadSketch(session string, s sentSketch) (string, error) {
+	if s.frame == nil && s.native {
+		shot, err := u.shootPage(u.ctx, session)
+		if err != nil {
+			return "", fmt.Errorf("shoot the page: %w", err)
+		}
+		s.frame = shot
+	}
 	if s.frame == nil {
 		return "", errors.New("the page has not drawn yet")
 	}

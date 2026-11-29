@@ -5,7 +5,8 @@ package prompt
 // each locale has it with the same format verbs.
 //
 // Untranslated in every locale, because agents and tools match them literally:
-// the [lich] token, tool and CLI names, ticket ids, and tool parameters.
+// the lich-notification tag and its attributes and values, tool and CLI names,
+// ticket ids, and tool parameters.
 type Catalog struct {
 	isOne func(int) bool
 	// isFew and isMany are nil in a language whose CLDR rule has no few or
@@ -16,9 +17,12 @@ type Catalog struct {
 	// internal/relay: SpawnBriefing. These are passed as one argv entry and a
 	// provider shipped as a .cmd is spawned through cmd.exe, so they must not
 	// contain a double quote or angle brackets in any locale.
-	BriefingIntro        string
-	BriefingCards        string
-	BriefingNative       string
+	BriefingIntro  string
+	BriefingCards  string
+	BriefingNative string
+	// BriefingOff is the route of a provider whose cards Settings › Subagents
+	// turned off: its subagents stay native, and nothing pushes delegation.
+	BriefingOff          string
 	BriefingSessions     string
 	BriefingCommandTools string
 	BriefingCommandCLI   string
@@ -27,42 +31,63 @@ type Catalog struct {
 	// page, a tool name or a command, never translated.
 	BriefingArtifacts string
 
-	// internal/relay: compose, origin and replyInstruction.
-	RelayMessage      string
-	OriginCLI         string
-	OriginSession     string
-	OriginExtension   string
-	ReplyCommand      string
-	ReplyRouteCLI     string
-	ReplyRouteTools   string
-	ReplyOnlyWayBack  string
-	PingPongWarning   string
-	WorkerTask        string
-	PickTicketNudge   string
-	CompactReminder   Plural
-	NudgeResultsReady Plural
-	NudgeRouteCLI     string
-	NudgeRouteTools   string
-	NudgeNotice       string
+	// BriefingEnvelope explains the notification envelope
+	// (docs/hooks/notification.md) to every route, its own leading space
+	// included where the language separates sentences with one. It names the
+	// block without angle brackets and the attribute values without quotes.
+	// %[1]s is how to reply and %[2]s how to collect, a tool name or a
+	// command, never translated.
+	BriefingEnvelope string
 
-	// internal/relay: a subagent's report and block, a merge notice, a late
-	// scheduled prompt and the continuation parked at a usage limit.
-	SubagentReport       string
-	SubagentReportBranch string
-	BlockedNotice        string
-	ReportSummary        Plural
-	BlockedSummary       string
-	MergeNotice          string
-	MergeSummary         string
-	LateNotice           string
+	// internal/relay: the text inside a notification envelope. Tags,
+	// attributes and their enumerated values stay English in every locale.
+	PingPongWarning     string
+	PickTicketNudge     string
+	CompactReminder     Plural
+	CollectWithTool     string
+	CollectWithCLI      string
+	WaitingOnPermission string
+	// PermissionToRun is what a blocked worker asks to run: %[1]s is the
+	// command or path its permission prompt names, or the tool.
+	PermissionToRun string
+	// TaskReplyTool and TaskReplyCLI are a task's summary when it is answered
+	// by its ticket, %[1]s: the tool for a session with lich's MCP tools, the
+	// command for the rest.
+	TaskReplyTool string
+	TaskReplyCLI  string
+
+	// MergeNoticeGitLab says MergeNotice of a GitLab merge request, which
+	// GitLab numbers !N.
+	MergeNotice       string
+	MergeNoticeGitLab string
+	// LateNotice and OnTimeNotice sum up a scheduled prompt come due: %[1]s is
+	// when it was parked for, %[2]s how late it is.
+	LateNotice   string
+	OnTimeNotice string
+	// LateMinutes, LateHours and LateDays word how late, %d the count.
+	LateMinutes Plural
+	LateHours   Plural
+	LateDays    Plural
+	// EditOverlap is an edit-overlap notice (docs/hooks/session-touched.md):
+	// %[1]s is the other session's label, %[2]s the paths, %[3]s EditAgo or
+	// EditJustNow, %[4]s how to reach it, a tool name or a command.
+	EditOverlap string
+	// EditAgo is %s, a LateMinutes count, said as time past.
+	EditAgo     string
+	EditJustNow string
+	// UsageReset sums up the notice that carries ResumePrompt.
+	UsageReset string
 	// ResumePrompt is stored in the sessions table as a parked prompt, marked
 	// as lich's (store SetLichSchedule); never recognise it by comparing text.
 	ResumePrompt string
-	// The line in front of a watch's prompt, naming what was met. %[1]d is the
-	// pull request; %[2]s, where it appears, the commit.
+	// What a watch met, above its prompt. %[1]d is the pull request; %[2]s,
+	// where it appears, the commit.
 	WatchChecksFailed string
 	WatchChecksPassed string
 	WatchReview       string
+	// A GitLab watch never meets a review: GitLab's carry no id to tell a new one by.
+	WatchChecksFailedGitLab string
+	WatchChecksPassedGitLab string
 	// `lich schedule` and schedule_prompt's answers.
 	ScheduledAtResult string // %[1]s is when
 	ScheduledOnResult string // %[1]s is the condition, %[2]d the run limit
@@ -76,6 +101,50 @@ type Catalog struct {
 	CheckLogCut     string // %[1]d is the lines left out
 	CheckLogNoLog   string
 
+	// internal/relay: a request the person made from the window
+	// (relay.Request). The *Summary fields title its box; the rest are the
+	// text the agent reads. GitLab variants say merge request and !N.
+	RequestConflictsSummary  string
+	RequestChecksSummary     string
+	RequestChecksMoreSummary Plural // %d checks not named
+	RequestThreadsSummary    Plural // %d threads
+	RequestCommentsSummary   Plural // %d comments
+	RequestNotesSummary      Plural // %d notes
+	RequestSketchSummary     string
+	RequestIssueSummary      string // %d is the issue
+	// %[1]d is the pull request, %[2]s its branch, %[3]s the base, and
+	// %[4]s the list of files.
+	PRConflicts              string
+	PRConflictsGitLab        string
+	PRConflictsListed        string
+	PRConflictsListedGitLab  string
+	PRChecksUnnamed          Plural // %[1]d pull request, %[2]s branch, %[3]d count
+	PRChecksUnnamedGitLab    Plural
+	PRChecksListed           string // %[1]d pull request, %[2]s branch, %[3]s the checks
+	PRChecksListedGitLab     string
+	PRChecksOmitted          Plural // %d checks
+	ReviewCommentsHeader     string
+	ReviewThreadHead         string // %[1]d pull request, %[2]s branch, %[3]s path, %[4]s lines
+	ReviewThreadHeadOutdated string
+	ReviewThreadID           string // %s
+	ReviewThreadAsk          Plural // no verb: the form follows the number of threads
+	IssueHead                string // %[1]d number, %[2]s title, %[3]s URL
+	BrowserNotesHead         Plural // %d notes
+	BrowserNotesItem         string // %[1]d index, %[2]s label, %[3]s URL
+	BrowserNotesNote         string // %s
+	BrowserNotesSketch       string // %s path
+	BrowserNotesSketchOnly   string // %[1]s URL, %[2]s path
+	BrowserNotesSelectors    string
+
+	// internal/subagent: the reason a /subagent deny gives the model. %[1]q is
+	// the session opened, %[2]s its ticket; SubagentOpenedMany lists
+	// SubagentOpenedSession for each.
+	SubagentOpened        string
+	SubagentOpenedSession string
+	SubagentOpenedMany    string
+	SubagentSealed        string
+	SubagentWait          string
+
 	// mark_thread_fixed's answer.
 	ThreadMarked string
 
@@ -87,7 +156,10 @@ type Catalog struct {
 
 	// internal/cli: the lich command line and its MCP server, read from
 	// EnvVar. MCP tool descriptions, flag help and errors stay English.
+	// MCPInstructions: %[1]s is the reply tool, %[2]s MCPSubagentCards or
+	// nothing, for a session whose provider's cards are off.
 	MCPInstructions        string
+	MCPSubagentCards       string
 	MCPArtifacts           string // %s is the session's artifact directory
 	HandOverFailed         string
 	SendToSessionPrivate   string
@@ -103,6 +175,11 @@ type Catalog struct {
 	CollectedNothing       string
 	CollectedAnswer        string
 	CollectedStillWorking  string
+	// LargeTarget follows a send_to_session result whose target's context is
+	// past relay.largeContextTokens: %[1]q is the target, %[2]d its context in
+	// thousands of tokens.
+	LargeTarget            string
+	LargeTargetCLI         string
 	OpenedProject          string
 	OpenedWorktree         string
 	OpenedConfined         string
@@ -112,9 +189,11 @@ type Catalog struct {
 	ClosedKept             string
 	ClosedPlain            string
 	ClosedProject          string
-	HandoffNote            string
-	HandoffNone            string
-	HandoffSent            string
+	// HandoffNote's first paragraph is the handoff notice's summary and the
+	// rest its prompt (relay.HandoffEnvelope).
+	HandoffNote string
+	HandoffNone string
+	HandoffSent string
 
 	HandoffProfileSuggested string
 	HandoffProfileDropped   string
@@ -136,4 +215,23 @@ type Catalog struct {
 	// PageDialogWaitsCLI is PageDialogWaits for `lich browser`, which names
 	// its own verb instead of the MCP tool.
 	PageDialogWaitsCLI string
+
+	// internal/chat: what a chat's agent is told when the person answers its
+	// permission question no.
+	ChatPermissionDenied string
+	// ChatQuestionDeclined is what it is told when the person answers none of
+	// its questions: they pressed Esc or wrote a message instead, which
+	// follows as its own.
+	ChatQuestionDeclined string
+	// ChatPlanDeclined is what it is told when the person answers its plan
+	// with no word, and ChatPlanFeedback when they answer it with the change
+	// they want (%s): either keeps it in plan mode.
+	ChatPlanDeclined string
+	ChatPlanFeedback string
+	// ChatSuggestPrompt asks a throwaway fork of a Codex chat for the
+	// person's likely next message: Claude Code's own prompt for its
+	// prompt_suggestion (2.1.330), with Claude named as the assistant.
+	ChatSuggestPrompt string
+	// ChatTitlePrompt asks for a chat's title from its first message (%s).
+	ChatTitlePrompt string
 }

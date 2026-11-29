@@ -41,19 +41,23 @@ type model struct {
 	// pendingOrder is a tab drag the backend has not confirmed: the strip
 	// shows it, the store's order does not hold it. projects-reordered
 	// settles it, a refused reorder drops it.
-	pendingOrder  []string
-	status        *statusStore
-	usage         *footerUsage
-	quota         *planQuota
-	cwd           map[string]sessionCwd          // session id -> last session-cwd report
-	agent         map[string]string              // session id -> provider CLI live in its PTY
-	sandbox       map[string]sandboxEvent        // session id -> how its spawn was confined
-	relay         map[string]sessionRelay        // session id -> request open with another
-	git           map[string]backend.DiffStats   // shown path -> its branch and changes
-	base          map[string]*backend.BaseStatus // shown path -> where it stands against its base
-	prs           map[string]prLookup            // shown path -> its open pull request
-	activeProject string                         // project id on screen
-	home          bool                           // Home is on screen instead
+	pendingOrder []string
+	status       *statusStore
+	usage        *footerUsage
+	quota        *planQuota
+	cwd          map[string]sessionCwd          // session id -> last session-cwd report
+	agent        map[string]string              // session id -> provider CLI live in its PTY
+	sandbox      map[string]sandboxEvent        // session id -> how its spawn was confined
+	relay        map[string]sessionRelay        // session id -> request open with another
+	git          map[string]backend.DiffStats   // shown path -> its branch and changes
+	base         map[string]*backend.BaseStatus // shown path -> where it stands against its base
+	prs          map[string]prLookup            // shown path -> its open pull request
+	// prLinks is each session's pull requests linked or unlinked by hand,
+	// newest first (sessionpr_store.go).
+	prLinks       map[string][]backend.SessionPullRequest
+	forges        *forgeStore
+	activeProject string // project id on screen
+	home          bool   // Home is on screen instead
 	// homeID is the project rooted at the home directory, which Home shows:
 	// pinned out of the strip and never closed.
 	homeID    string
@@ -81,11 +85,20 @@ type model struct {
 	// loginProgress takes each step of a profile login, of the provider kind
 	// names.
 	loginProgress func(kind string, step backend.ProfileLogin)
+	// installs is every provider install the window started, and
+	// providerInstalled hears one that finished with the provider on PATH.
+	installs          installBook
+	providerInstalled func(id string)
 	// diffTouched hears the checkout of a session that likely changed files,
 	// for the Review tab's diff, which is read apart from the git store.
 	diffTouched func(checkout string)
+	// editorTouched hears the same checkout, for the stage editor holding
+	// one of its files.
+	editorTouched func(checkout string)
 	// focusSession brings a session's card up, as `lich focus` asks.
 	focusSession func(projectID, id string)
+	// reviewHooks brings a session up with its chat's /hooks panel open.
+	reviewHooks func(projectID, id string)
 	// showToast puts a toast up.
 	showToast func(ui.Toast)
 	// raise brings the window forward, as the tray asks.
@@ -96,9 +109,6 @@ type model struct {
 	// once its tab is already gone: the window stops the terminals and moves
 	// the screen.
 	projectClosed func(closedProject)
-	// pluginProfiles hears a pass that put Personal's lich plugin into the
-	// other profiles of a provider.
-	pluginProfiles func(backend.PluginProfiles)
 	// prChanged hears a pull request write land (PRChangedEvent).
 	prChanged func()
 	// themeSelection hears the stored theme selection change
@@ -115,23 +125,37 @@ type model struct {
 	// profileOffer hears another profile offered to a session
 	// (api.SessionProfileOfferEvent).
 	profileOffer func(api.SessionProfileOffer)
-	// pluginIncompatible hears a session report from a lich plugin outside
-	// the range this lich speaks (PluginIncompatibleEvent).
-	pluginIncompatible func()
+	// pluginProblem hears what lich could not do to give its sessions their
+	// plugin, or that the failure is over (api.PluginProblemEvent).
+	pluginProblem func(backend.PluginProblem)
 	// appUpdateProgress hears a step of an update being applied.
 	appUpdateProgress func(backend.AppUpdateProgress)
 	// closed is the closed projects, which the menu and the palette read.
 	closed *closedProjects
 	// services is every project service and its state.
 	services servicesStore
+	// library is lich's library of skills and MCP servers.
+	library libraryStore
 	// threadFixes is the review threads waiting for a push.
 	threadFixes threadFixStore
+	// vetoes is the provider subagent calls lich opened as cards.
+	vetoes vetoStore
+	// subagentCards is Settings › Subagents.
+	subagentCards subagentCardsStore
 	// artifacts is every open session's artifact list.
 	artifacts artifactStore
+	// chat is every chat session's conversation (chat_store.go). toTerminal
+	// hears a session leaving its chat before the store says so, and toChat
+	// one that reached it.
+	chat       chatStore
+	toTerminal func(ctx context.Context, id string)
+	toChat     func(id string)
 	// extensions is every extension, its state and its surfaces' renders.
 	extensions extensionStore
 	// catalog is the lich catalog and the images it names.
 	catalog *catalogStore
+	// themeCatalog is the theme catalog, each listed theme read into its colors.
+	themeCatalog *themeCatalogStore
 	// extensionMessage hears a message an extension sent the window, a
 	// render aside.
 	extensionMessage func(id string, msg extension.Message)
@@ -143,6 +167,14 @@ type model struct {
 	// console is the service whose console is on screen in place of the
 	// active session, "" for none.
 	console string
+	// editors are the checkouts' files in the stage editor, by checkout, and
+	// editorOn the checkout whose editor the stage shows in place of the
+	// active session, "" for none.
+	editors  map[string]editorNode
+	editorOn string
+	// opened is a session just opened off the frame, whose window must take
+	// the screens that cover the stage away on its next frame (takeOpened).
+	opened bool
 	// serviceReveal hears the tray ask for a service's console.
 	serviceReveal func(id string)
 
@@ -172,7 +204,7 @@ func newModel(client *backend.Client, invalidate func()) *model {
 	quota := newPlanQuota(quotaReader(client), invalidate)
 	return &model{client: client, invalidate: invalidate, status: newStatusStore(), usage: newFooterUsage(), quota: quota, cwd: map[string]sessionCwd{},
 		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, git: map[string]backend.DiffStats{},
-		base: map[string]*backend.BaseStatus{}, prs: map[string]prLookup{}, folds: map[string]bool{},
+		base: map[string]*backend.BaseStatus{}, prs: map[string]prLookup{}, forges: newForgeStore(client, invalidate), folds: map[string]bool{},
 		profiles:      newProfileBook(claudeProfileProvider, client, invalidate, quota),
 		codexProfiles: newProfileBook(codexProfileProvider, client, invalidate, quota),
 		ompProfiles:   newProfileBook(ompProfileProvider, client, invalidate, quota),
@@ -180,6 +212,7 @@ func newModel(client *backend.Client, invalidate func()) *model {
 		providers:     newProviderBook(client, invalidate),
 		closed:        newClosedProjects(client, invalidate),
 		catalog:       newCatalogStore(client, invalidate),
+		themeCatalog:  newThemeCatalogStore(client, invalidate),
 		browsers:      newBrowserStore(),
 		pages:         pageViews{}, minimized: pageViews{}}
 }
@@ -287,7 +320,7 @@ func (m *model) setActiveProject(id string) bool {
 	m.activeProject, m.home = id, id == m.homeID
 	m.active = m.projects[i].ActiveSessionID
 	m.shownLayout = ""
-	m.console = ""
+	m.console, m.editorOn = "", ""
 	m.aloneLocked()
 	return true
 }
@@ -296,7 +329,7 @@ func (m *model) setActiveProject(id string) bool {
 // session, which comes back when a card is picked again.
 func (m *model) openConsole(id string) {
 	m.mu.Lock()
-	m.console = id
+	m.console, m.editorOn = id, ""
 	m.shownLayout = ""
 	m.mu.Unlock()
 }
@@ -388,6 +421,19 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if err := m.applyStatus(ctx, ev); err != nil {
 				log.Printf("%s: %v", ev.Name, err)
 			}
+		case api.LibraryChangedEvent.Name:
+			go func() {
+				if err := m.library.load(ctx, m.client); err != nil {
+					log.Printf("%s: %v", ev.Name, err)
+				}
+				m.reloadSubagentCards(ctx, ev.Name)
+			}()
+		case api.SubagentCardsChangedEvent.Name:
+			go m.reloadSubagentCards(ctx, ev.Name)
+		case api.SessionBroughtEvent.Name:
+			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
+				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })
+			}
 		case api.ServicesEvent.Name:
 			if list, err := backend.Decode(ev, api.ServicesEvent); err == nil {
 				m.services.set(list)
@@ -395,6 +441,14 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.ThreadFixesEvent.Name:
 			if list, err := backend.Decode(ev, api.ThreadFixesEvent); err == nil {
 				m.threadFixes.set(list)
+			}
+		case api.SubagentVetoEvent.Name:
+			if v, err := backend.Decode(ev, api.SubagentVetoEvent); err == nil {
+				m.vetoes.add(v)
+			}
+		case api.CodexHookUntrustedEvent.Name:
+			if h, err := backend.Decode(ev, api.CodexHookUntrustedEvent); err == nil && m.showToast != nil {
+				m.showToast(m.codexHookToast(h.SessionID))
 			}
 		case api.ArtifactsEvent.Name:
 			if a, err := backend.Decode(ev, api.ArtifactsEvent); err == nil {
@@ -405,6 +459,10 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.ExtensionCatalogEvent.Name:
 			if c, err := backend.Decode(ev, api.ExtensionCatalogEvent); err == nil {
 				m.catalog.set(c)
+			}
+		case api.ThemeCatalogEvent.Name:
+			if c, err := backend.Decode(ev, api.ThemeCatalogEvent); err == nil {
+				m.themeCatalog.set(c)
 			}
 		case api.ServiceRevealEvent.Name:
 			if r, err := backend.Decode(ev, api.ServiceRevealEvent); err == nil && m.serviceReveal != nil {
@@ -423,6 +481,9 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.SessionScheduleEvent.Name, api.SessionScheduleByEvent.Name, api.SessionWatchEvent.Name,
 			api.SessionWatchStoppedEvent.Name, api.ScheduleForfeitedEvent.Name:
 			m.scheduleEvent(ev)
+		case api.ChatItemEvent.Name, api.ChatTurnEvent.Name, api.ChatOptionsEvent.Name, api.ChatCommandsEvent.Name, api.ChatShellsEvent.Name, api.ChatWorkflowsEvent.Name,
+			api.ChatSuggestionEvent.Name, api.SessionViewEvent.Name:
+			m.chatEvent(ctx, ev)
 		case api.SessionConversationEvent.Name:
 			if c, err := backend.Decode(ev, api.SessionConversationEvent); err == nil {
 				m.setConversation(c.ID, c.ProviderSessionID)
@@ -444,9 +505,13 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if json.Unmarshal(ev.Data, &step) == nil {
 				m.loginStep(ctx, loginEventKind(ev.Name), step)
 			}
-		case api.PluginProfilesEvent.Name:
-			if pass, err := backend.Decode(ev, api.PluginProfilesEvent); err == nil && m.pluginProfiles != nil {
-				m.pluginProfiles(pass)
+		case api.ProviderInstallEvent.Name:
+			if step, err := backend.Decode(ev, api.ProviderInstallEvent); err == nil {
+				m.installEvent(ctx, step)
+			}
+		case api.PluginProblemEvent.Name:
+			if p, err := backend.Decode(ev, api.PluginProblemEvent); err == nil && m.pluginProblem != nil {
+				m.pluginProblem(p)
 			}
 		case api.ThemeSelectionEvent.Name:
 			if sel, err := backend.Decode(ev, api.ThemeSelectionEvent); err == nil && m.themeSelection != nil {
@@ -460,9 +525,17 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if m.prChanged != nil {
 				m.prChanged()
 			}
+		case api.SessionPullRequestsEvent.Name:
+			if list, err := backend.Decode(ev, api.SessionPullRequestsEvent); err == nil {
+				m.setSessionPRs(list)
+			}
 		case api.BranchPullRequestEvent.Name:
 			if b, err := backend.Decode(ev, api.BranchPullRequestEvent); err == nil {
 				m.setBranchPR(b)
+			}
+		case api.ForgeEvent.Name:
+			if f, err := backend.Decode(ev, api.ForgeEvent); err == nil {
+				m.forges.set(f.Path, f.Forge)
 			}
 		case api.AppUpdateProgressEvent.Name:
 			if p, err := backend.Decode(ev, api.AppUpdateProgressEvent); err == nil && m.appUpdateProgress != nil {
@@ -471,10 +544,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.SessionDuplicateEvent.Name:
 			if d, err := backend.Decode(ev, api.SessionDuplicateEvent); err == nil && m.duplicate != nil {
 				m.duplicate(d)
-			}
-		case api.PluginIncompatibleEvent.Name:
-			if m.pluginIncompatible != nil {
-				m.pluginIncompatible()
 			}
 		case api.SessionTouchedEvent.Name:
 			m.sessionTouched(ctx, ev)
@@ -650,6 +719,8 @@ type sessionView struct {
 	turn      statusTurn    // the last status change, which the ring plays
 	age       time.Duration // how long status has lasted, while aged
 	aged      bool          // status has a clock (busy, compacting, waiting)
+	idle      time.Duration // how long the last turn has been over, while idled
+	idled     bool          // the last turn ended in this window and nothing runs since
 	agent     string        // provider CLI live in the PTY, "" for none
 	sandbox   sandboxEvent
 	browser   bool         // a browser of this session runs
@@ -658,8 +729,15 @@ type sessionView struct {
 	tool      sessionTool  // Name "" outside a tool call
 	reason    string       // what a waiting session is blocked on, "" for unsaid
 	git       backend.DiffStats
-	base      *backend.BaseStatus  // nil without a base to stand against
-	pr        *backend.PullRequest // open PR of the shown path's branch, nil for none
+	base      *backend.BaseStatus // nil without a base to stand against
+	// pr is the session's pull request in any state, nil for none: its newest
+	// hand link (prLink), else its shown path's branch's unless unlinked.
+	// prOthers are the rest, branchPR the branch's whatever was unlinked.
+	pr       *backend.PullRequest
+	prLink   *backend.SessionPullRequest
+	prOthers []*backend.PullRequest
+	branchPR *backend.PullRequest
+	forge    string // the shown path's forge, "" while it is read
 	// profileName is the profile the session runs in, "" for Personal;
 	// continueIn are the other logins its conversation could move to.
 	profileName string
@@ -681,19 +759,22 @@ type sessionView struct {
 func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sessionView {
 	shown := m.shownPath(p, s)
 	age, aged := m.status.age(s.ID, now)
+	idle, idled := m.status.idle(s.ID, now)
 	tool, _ := m.status.tool(s.ID)
 	usage, _ := m.usage.get(s.ID)
 	st, page := m.browsers.states[s.ID], m.pages[s.ID]
-	web := webView{url: st.URL, title: st.Title, headed: st.Headed, shown: page != nil, focused: page != nil && page.focused}
+	web := webView{url: pageURL(st), title: pageTitle(st), headed: st.Headed, shown: page != nil, focused: page != nil && page.focused}
+	branchPR := m.prs[shown].pr
+	pr, prLink, prOthers := pickSessionPR(branchPR, m.prLinks[s.ID])
 	split := ""
 	if i := m.layouts.of(s.ID); i >= 0 {
 		split = m.layouts.tabs[i].ID
 	}
 	return sessionView{
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
-		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged,
+		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
-		base: m.base[shown], pr: m.prs[shown].pr,
+		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
 		relay: m.relay[s.ID], tool: tool, reason: m.status.reason(s.ID), browser: m.browsers.states[s.ID].Open,
 		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
 		split: split, running: usage.Model,
@@ -802,7 +883,7 @@ func (m *model) setActive(ctx context.Context, id string) {
 	refocused := m.routeLocked(id)
 	left := m.active
 	m.active = id
-	m.console = ""
+	m.console, m.editorOn = "", ""
 	if p := m.shownProject(); p != nil {
 		p.ActiveSessionID = id
 	}
@@ -876,6 +957,32 @@ func (m *model) closeSession(id string) (projectID, active string, ok bool) {
 
 // sessionAt finds the project holding a session and its slot there. Callers
 // hold m.mu.
+// sessionCalled is the open session target names as a lich tool takes it:
+// its id, or its label in project projectID; false for none or for a label
+// two of the project's sessions share.
+func (m *model) sessionCalled(projectID, target string) (id, label string, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p, i := m.sessionAt(target); p != nil {
+		return target, p.Sessions[i].Label, true
+	}
+	for _, p := range m.projects {
+		if p.ID != projectID {
+			continue
+		}
+		for _, s := range p.Sessions {
+			if s.Label != target {
+				continue
+			}
+			if ok {
+				return "", "", false
+			}
+			id, label, ok = s.ID, s.Label, true
+		}
+	}
+	return id, label, ok
+}
+
 func (m *model) sessionAt(id string) (*backend.Project, int) {
 	for pi := range m.projects {
 		if i := slices.IndexFunc(m.projects[pi].Sessions, func(s backend.Session) bool { return s.ID == id }); i >= 0 {
@@ -947,4 +1054,22 @@ func normalizeCheckouts(ps []backend.Project) {
 			s.Path = checkoutPath(s.Path, ps[pi].Path)
 		}
 	}
+}
+
+// sessionOpened says a session was just opened and set active off the frame:
+// the window's next frame shows it, taking away what covers the stage.
+func (m *model) sessionOpened() {
+	m.mu.Lock()
+	m.opened = true
+	m.mu.Unlock()
+	m.invalidate()
+}
+
+// takeOpened reports a session opened since the last frame asked, once.
+func (m *model) takeOpened() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	opened := m.opened
+	m.opened = false
+	return opened
 }

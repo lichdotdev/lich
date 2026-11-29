@@ -63,8 +63,7 @@
     "revertFailed": "Não foi possível reverter linhas em {name}",
     "notRepository": "Não é um repositório git",
     "loading": "Carregando…",
-    "noChanges": "Nenhuma alteração não commitada",
-    "squeezed": "A visão lado a lado precisa de um painel mais largo"
+    "noChanges": "Nenhuma alteração não commitada"
   },
   "reviewSlots": {
     "forSession": "para a sessão · {lines}",
@@ -75,7 +74,7 @@
     "reviewPlaceholder": "Deixe um comentário. Ele vai junto quando você enviar a revisão."
   },
   "dockReviewBody": {
-    "split": "Lado a lado",
+    "split": "Dividido",
     "unified": "Unificado"
   },
   "binaryState": {
@@ -87,7 +86,8 @@
     "revealFailed": "Não foi possível mostrar {name} na pasta"
   },
   "dockReviewBinary": {
-    "viewOnGitHub": "Ver no GitHub"
+    "viewOnGitHub": "Ver no GitHub",
+    "viewOnGitLab": "Ver no GitLab"
   },
   "blobPreview": {
     "tooManyPixels": "{width} × {height} passa do limite de {megapixels} MP da pré-visualização",

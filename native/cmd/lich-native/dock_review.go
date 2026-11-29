@@ -9,9 +9,13 @@ package main
 
 import (
 	"context"
+	"github.com/lichdotdev/lich/api"
+	"hash/maphash"
 	"image"
 	"log"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/layout"
@@ -37,14 +41,25 @@ const revertUndoFor = 10 * time.Second
 // under ~35 columns of code.
 const splitMinWidth = unit.Dp(560)
 
+// reviewSplitMinWidth is the Review panel's width from which it offers a
+// split (the approved narrow-diff mockup): under it each side wraps most lines
+// of code, so the panel shows only the unified diff.
+const reviewSplitMinWidth = unit.Dp(820)
+
 // reviewPanel is the Review tab. Every field is the UI goroutine's but the
 // gap answers, which arrive from the backend.
 type reviewPanel struct {
-	client     *backend.Client
-	root       *ui.Root
-	comments   *commentStore
-	notify     func(ui.Toast)
+	client   *backend.Client
+	root     *ui.Root
+	comments *commentStore
+	notify   func(ui.Toast)
+	// invalidate is the window's, counting into version: whatever the panel
+	// reads off the UI goroutine (the diff, its highlighting, gap answers)
+	// arrives through it, so version moves whenever the panel has something
+	// new to draw and memo replays the body while it holds.
 	invalidate func()
+	version    atomic.Uint64
+	memo       ui.Memo
 	family     string
 	size       unit.Sp
 	cells      *glyphs.Rasterizer
@@ -60,15 +75,18 @@ type reviewPanel struct {
 	// The frame's: theme, palette, checkout and its latest read. target keys
 	// the comment batch, a pull request's page when its branch has no
 	// checkout; checkout is always a clone the files are read from.
-	th       *ui.Theme
-	light    bool
-	code     godemirror.Theme
-	target   string
-	checkout string
-	inject   func(string) bool
-	submit   func(string, func(error)) bool
-	shown    *diffRead
-	splitOK  bool
+	th     *ui.Theme
+	light  bool
+	code   godemirror.Theme
+	target string
+	// resolveNext is a conflicted file to open in the resolver on the next
+	// layout, once target is the checkout it belongs to.
+	resolveNext string
+	checkout    string
+	inject      func(string) bool
+	submit      func(api.RequestOptions, func(error)) bool
+	shown       *diffRead
+	splitOK     bool
 	// git is the checkout's status from the window's store: the merge in
 	// progress, and which files are conflicted.
 	git   backend.DiffStats
@@ -100,7 +118,7 @@ type reviewPanel struct {
 	pendingDiscard *patchFile
 	discardShown   patchFile
 	dialog         ui.DialogState
-	confirm, back  widget.Clickable
+	confirm, back  ui.Clickable
 
 	mu      sync.Mutex
 	answers []gapAnswer
@@ -120,14 +138,20 @@ type reviewPanel struct {
 type prFiles struct {
 	number int
 	head   string
+	// base is a run of commits' old side, its first one's parent: lines and
+	// ticks belong to the whole pull request's diff, so a run takes neither.
+	// "" for the whole pull request.
+	base string
 	// mergeBase is the old side every image card reads, asked once per head.
 	mergeBase mergeBaseMemo
 	url       string // the pull request's page
-	// viewed is each ticked file's diff text when it was ticked: a commit
+	forge     string
+	// viewed is each ticked file's diff hash when it was ticked: a commit
 	// that changes the file unticks it, one that does not leaves it.
-	viewed map[string]string
-	ticks  map[string]*widget.Bool
-	// toReview files a line comment into the PR's pending review.
+	viewed *viewedTicks
+	ticks  map[string]*ui.Bool
+	// toReview files a line comment into the PR's pending review; nil on a
+	// merge request, which lich does not review.
 	toReview func(path, lines, body string)
 	// own is the account's own pull request, which takes no line comment.
 	own bool
@@ -136,7 +160,13 @@ type prFiles struct {
 	blocks func(path string) []diffview.Block
 }
 
-func (f *prFiles) isViewed(c *fileCard) bool { return f.viewed[c.git.path] == c.gitText }
+func (f *prFiles) isViewed(c *fileCard) bool {
+	return f.base == "" && f.viewed.state(c.git.path, c.gitHash) == viewedAsIs
+}
+
+func (f *prFiles) changedSinceReview(c *fileCard) bool {
+	return f.base == "" && f.viewed.state(c.git.path, c.gitHash) == changedSinceReview
+}
 
 type gapAnswer struct {
 	path  string
@@ -152,14 +182,21 @@ func newReviewPanel(client *backend.Client, root *ui.Root, comments *commentStor
 		return nil, err
 	}
 	p := &reviewPanel{tour: new(driver.Tour), client: client, root: root, comments: comments, notify: notify,
-		invalidate: invalidate, family: family, size: size, cells: cells, bulkOpen: true, cards: map[string]*fileCard{}}
-	p.feed = diffFeed{client: client, invalidate: invalidate}
+		family: family, size: size, cells: cells, bulkOpen: true, cards: map[string]*fileCard{}}
+	p.invalidate = func() {
+		p.version.Add(1)
+		invalidate()
+	}
+	p.feed = diffFeed{client: client, invalidate: p.invalidate}
 	p.list.Axis = layout.Vertical
 	return p, nil
 }
 
 // hidden stops the polling while the tab is off screen.
-func (p *reviewPanel) hidden() { p.feed.close() }
+func (p *reviewPanel) hidden() {
+	p.feed.close()
+	p.memo.Drop()
+}
 
 // holdsKeys keeps the terminal off the note field and any open composer. The
 // terminal asks before the dock is laid out, so it is read off the focus as
@@ -211,11 +248,43 @@ func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
 	p.th, p.light, p.code, p.target, p.checkout = th, in.light, in.code, in.checkout, in.checkout
 	p.git = in.git
 	p.takeResolvers()
+	if rel := p.resolveNext; rel != "" {
+		p.resolveNext = ""
+		p.openResolver(rel)
+		p.version.Add(1)
+	}
 	p.inject, p.submit = in.inject, in.submit
 	p.feed.follow(in.checkout)
 	p.takeRead(in.checkout, p.feed.latest())
 	p.takeAnswers()
-	return p.bodyWithBatch(gtx, th)
+	var err error
+	key := ui.MemoKey{Constraints: gtx.Constraints, Theme: th.Generation(), Version: p.memoVersion(in)}
+	p.memo.Layout(gtx, key, func(gtx C) D {
+		err = p.bodyWithBatch(gtx, th)
+		return D{Size: gtx.Constraints.Max}
+	})
+	if err != nil {
+		p.memo.Drop()
+	}
+	return err
+}
+
+// reviewLook is what the body draws from besides the panel's own reads.
+type reviewLook struct {
+	version                   uint64
+	checkout, branch, merging string
+	conflicted                string
+	light                     bool
+	code                      godemirror.Theme
+}
+
+var reviewLookSeed = maphash.MakeSeed()
+
+func (p *reviewPanel) memoVersion(in dockInput) uint64 {
+	return maphash.Comparable(reviewLookSeed, reviewLook{
+		version: p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
+		conflicted: strings.Join(in.git.Conflicted, "\x00"), light: in.light, code: in.code,
+	})
 }
 
 // bodyWithBatch is the files over the comment batch at their foot.
@@ -278,8 +347,7 @@ func (p *reviewPanel) cellHeight(gtx C) int {
 	return p.cells.CellH()
 }
 
-// scrollToFile brings path's card to the top of the list, past the squeezed
-// note when it is drawn.
+// scrollToFile brings path's card to the top of the list.
 func (p *reviewPanel) scrollToFile(path string) {
 	if i, ok := p.itemOf(path); ok {
 		p.list.Position.First, p.list.Position.Offset = i, 0
@@ -289,21 +357,11 @@ func (p *reviewPanel) scrollToFile(path string) {
 // itemOf is the list item path's card is drawn in.
 func (p *reviewPanel) itemOf(path string) (int, bool) {
 	for i, f := range p.order {
-		if f != path {
-			continue
+		if f == path {
+			return i, true
 		}
-		if p.split && !p.splitOK {
-			i++
-		}
-		return i, true
 	}
 	return 0, false
-}
-
-// markViewed ticks c and folds it.
-func (p *reviewPanel) markViewed(c *fileCard) {
-	p.pr.viewed[c.git.path] = c.gitText
-	p.fold(c)
 }
 
 // fold closes c. When its top had already scrolled away, the list moves back
@@ -316,7 +374,7 @@ func (p *reviewPanel) fold(c *fileCard) {
 	}
 }
 
-// splitShown is shownLayout: side by side only once the cards are wide
+// splitShown is shownLayout: side by side only once the panel is wide
 // enough.
 func (p *reviewPanel) splitShown(gtx C) bool { return p.split && p.splitOK }
 

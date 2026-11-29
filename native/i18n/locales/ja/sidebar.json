@@ -40,7 +40,19 @@
     "editor": "エディター",
     "fileManager": "ファイルマネージャー",
     "pullRequest": "プルリクエスト",
+    "mergeRequest": "マージリクエスト",
+    "linkPullRequest": "プルリクエストを関連付け…",
+    "linkMergeRequest": "マージリクエストを関連付け…",
+    "unlinkPullRequest": "プルリクエストの関連付けを解除",
+    "unlinkMergeRequest": "マージリクエストの関連付けを解除",
+    "linkPlaceholder": "#1214 または https://github.com/…/pull/1214",
+    "linkPlaceholderGitLab": "!1214 または https://gitlab.com/…/-/merge_requests/1214",
+    "link": "関連付け",
+    "linkFailed": "関連付けできませんでした: {error}",
+    "prUnreadable": "読み込めませんでした: {error}",
+    "prAlsoLinked": "このセッションのほかの関連: {numbers}",
     "closeSession": "セッションを閉じる",
+    "closeChildSessions": "子セッションを閉じる",
     "fork": "フォーク",
     "forkHere": "ここで",
     "forkWorktree": "ワークツリー…",
@@ -59,8 +71,7 @@
     "collapse": "サイドバーを折りたたむ"
   },
   "sidebarRail": {
-    "expand": "サイドバーを展開",
-    "newSession": "新しいセッション"
+    "expand": "サイドバーを展開"
   },
   "sessionPhaseChips": {
     "all": "すべて",
@@ -131,7 +142,8 @@
   "sessionTooltip": {
     "notMounted": "マウントされていません（シンボリックリンク）: {paths}",
     "morePaths": "ほか {count} 件",
-    "modelChanged": "{requested} で開始、{running} で実行中"
+    "modelChanged": "{requested} で開始、{running} で実行中",
+    "brought": "持ち込んだもの: {items}"
   },
   "worktreeDialogView": {
     "title": "新しいワークツリーセッション",
@@ -223,6 +235,15 @@
       "failedCode": "失敗 · 終了コード {code}",
       "never": "まだ開始していません",
       "stoppedAt": "停止 · {time}"
+    },
+    "runningCount": {
+      "other": "{count} 件実行中"
+    },
+    "failedCount": {
+      "other": "{count} 件失敗"
+    },
+    "stoppedCount": {
+      "other": "{count} 件停止"
     }
   },
   "checkoutRow": {
@@ -254,7 +275,9 @@
     "landsOn": "{date} {clock}、あと {left}",
     "runsOnce": "1 回だけ実行します。",
     "staysOn": "プルリクエストが閉じるまで有効です。{limit} 回実行すると停止します。",
+    "staysOnGitLab": "マージリクエストが閉じるまで有効です。{limit} 回実行すると停止します。",
     "noPR": "このブランチにはまだプルリクエストがありません。作成されると監視が始まります。",
+    "noPRGitLab": "このブランチにはまだマージリクエストがありません。作成されると監視が始まります。",
     "setByAgent": "このセッションのエージェントが設定しました。",
     "setByLich": "使用量の上限に達したため lich が設定しました。",
     "runsUsed": "{limit} 回中 {runs} 回実行済み。",
@@ -269,5 +292,9 @@
     "review": "レビューが届くとプロンプトを入力します",
     "at": "{when} にプロンプトを入力",
     "resume": "使用量の上限が解除される {when} に再開します"
+  },
+  "editorRow": {
+    "close": "エディターを閉じる",
+    "unsaved": "未保存の変更があります"
   }
 }

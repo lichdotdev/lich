@@ -50,11 +50,12 @@ func TestEveryProviderHasASkipFlagAndResumes(t *testing.T) {
 	}
 }
 
-func TestOnlyClaudeHasUltracodeAndSubagentCards(t *testing.T) {
+// The subagent cards switch is gone (they are no longer optional), so
+// ultracode is the one Claude-only switch left.
+func TestOnlyClaudeHasUltracode(t *testing.T) {
 	for _, kind := range providerKinds() {
-		want := kind == "claude"
-		if supportsUltracode(kind) != want || supportsSubagentCards(kind) != want {
-			t.Errorf("%s: ultracode %v, subagent cards %v", kind, supportsUltracode(kind), supportsSubagentCards(kind))
+		if want := kind == "claude"; supportsUltracode(kind) != want {
+			t.Errorf("%s: ultracode %v", kind, supportsUltracode(kind))
 		}
 	}
 }
@@ -194,10 +195,11 @@ func TestListRowsKeepOnlyDefaultHereAndNoPrompts(t *testing.T) {
 }
 
 func TestInstallSummaryNamesAConfiguredPath(t *testing.T) {
-	if got := installSummary(providerInfo{source: "path"}); got != "Installed" {
+	// "Installed" left the row: the mark says it (contract changed)
+	if got := installSummary(providerInfo{source: "path"}); got != "" {
 		t.Errorf("on $PATH: %q", got)
 	}
-	if got := installSummary(providerInfo{source: "setting"}); got != "Installed · custom path" {
+	if got := installSummary(providerInfo{source: "setting"}); got != "custom path" {
 		t.Errorf("configured: %q", got)
 	}
 }

@@ -1,0 +1,637 @@
+{
+  "switch": {
+    "gui": "GUI",
+    "tui": "TUI",
+    "working": "Cambia cuando el agente termine su turno",
+    "pending": "Cambiando…",
+    "failed": "No se pudo cambiar la vista"
+  },
+  "children": {
+    "title": "Sesiones abiertas desde aquí",
+    "count": {
+      "one": "{count} sesión",
+      "other": "{count} sesiones"
+    },
+    "waiting": {
+      "one": "{count} esperando",
+      "other": "{count} esperando"
+    },
+    "ended": "hace {time}"
+  },
+  "view": {
+    "failed": "La petición al chat falló",
+    "thought": "Razonamiento",
+    "toolFailed": "falló",
+    "shellMore": {
+      "one": "Mostrar {count} línea más",
+      "other": "Mostrar {count} líneas más"
+    },
+    "earlierCalls": {
+      "one": "Mostrar {count} llamada anterior",
+      "other": "Mostrar {count} llamadas anteriores"
+    },
+    "moreLines": {
+      "one": "Mostrar {count} línea más",
+      "other": "Mostrar {count} líneas más"
+    },
+    "shellLess": "Mostrar menos",
+    "answered": "{tool} · {choice}",
+    "verbs": "Conjurando|Invocando|Canalizando|Destilando|Vislumbrando|Inscribiendo|Tejiendo|Alzando",
+    "thinking": "Pensando",
+    "toolCalls": {
+      "one": "{count} llamada a herramienta",
+      "other": "{count} llamadas a herramientas"
+    },
+    "call": {
+      "ran": "Ejecutó",
+      "read": "Leyó",
+      "edited": "Editó",
+      "searched": "Buscó",
+      "fetched": "Obtuvo",
+      "running": "Ejecutando",
+      "reading": "Leyendo",
+      "editing": "Editando",
+      "searching": "Buscando",
+      "fetching": "Obteniendo"
+    },
+    "calls": {
+      "sep": ", ",
+      "edited": {
+        "one": "editó {count} archivo",
+        "other": "editó {count} archivos"
+      },
+      "ran": {
+        "one": "ejecutó {count} comando",
+        "other": "ejecutó {count} comandos"
+      },
+      "read": {
+        "one": "leyó {count} archivo",
+        "other": "leyó {count} archivos"
+      },
+      "searched": {
+        "one": "buscó {count} vez",
+        "other": "buscó {count} veces"
+      },
+      "fetched": {
+        "one": "obtuvo {count} página",
+        "other": "obtuvo {count} páginas"
+      },
+      "lich": {
+        "one": "hizo {count} llamada a lich",
+        "other": "hizo {count} llamadas a lich"
+      },
+      "others": {
+        "one": "usó {count} herramienta más",
+        "other": "usó {count} herramientas más"
+      },
+      "failed": {
+        "one": "{count} falló",
+        "other": "{count} fallaron"
+      }
+    },
+    "latest": "Lo último",
+    "newActivity": "Novedades",
+    "edited": "Editados",
+    "lich": {
+      "openedSession": "Abrió sesión",
+      "openingSession": "Abriendo sesión",
+      "sentTo": "Envió a",
+      "sendingTo": "Enviando a",
+      "replied": "Respondió",
+      "replying": "Respondiendo",
+      "waited": "Esperó",
+      "waiting": "Esperando",
+      "closed": "Cerró",
+      "closing": "Cerrando",
+      "renamed": "Renombró",
+      "renaming": "Renombrando",
+      "adjusted": "Ajustó",
+      "adjusting": "Ajustando",
+      "filed": "Movió",
+      "filing": "Moviendo",
+      "started": "Inició",
+      "starting": "Iniciando",
+      "stopped": "Detuvo",
+      "stopping": "Deteniendo",
+      "restarted": "Reinició",
+      "restarting": "Reiniciando",
+      "openedPage": "Abrió página",
+      "openingPage": "Abriendo página",
+      "wentTo": "Fue a",
+      "goingTo": "Yendo a",
+      "showed": "Mostró",
+      "showing": "Mostrando"
+    }
+  },
+  "done": {
+    "done": "Hecho",
+    "stopped": "Detenido",
+    "failed": "Falló",
+    "noChanges": "sin cambios"
+  },
+  "composer": {
+    "placeholder": "Pregúntale a {provider} sobre este proyecto",
+    "send": "Enviar",
+    "stop": "Detener",
+    "shell": "Modo shell"
+  },
+  "option": {
+    "model": "Modelo",
+    "effort": "Esfuerzo",
+    "mode": "Modo",
+    "busy": "Espera a que termine el turno para cambiarlo.",
+    "modelEffort": "Modelo y esfuerzo"
+  },
+  "permit": {
+    "allowOnce": "Permitir",
+    "allowAlways": "Permitir siempre",
+    "rejectOnce": "Denegar"
+  },
+  "choice": {
+    "manual": "Manual",
+    "plan": "Plan",
+    "auto": "Auto",
+    "yolo": "YOLO",
+    "readOnly": "Solo lectura",
+    "workspace": "Espacio de trabajo",
+    "acceptEdits": "Aceptar ediciones",
+    "preApproved": "Solo lo preaprobado",
+    "default": "Predeterminado",
+    "agent": "Agente",
+    "ask": "Preguntar",
+    "build": "Build",
+    "planner": "Planificador",
+    "guide": "Guía"
+  },
+  "day": {
+    "today": "Hoy",
+    "yesterday": "Ayer"
+  },
+  "model": {
+    "search": "Buscar modelos de {provider}…",
+    "showMore": "Mostrar más",
+    "default": "Predeterminado"
+  },
+  "question": {
+    "marked": {
+      "one": "{count} marcada",
+      "other": "{count} marcadas"
+    },
+    "write": "Otra…",
+    "declined": "Sin respuesta",
+    "label": "{header}:",
+    "own": "«{text}»",
+    "recommended": "Recomendada",
+    "continue": "Continuar",
+    "asks": "{provider} pregunta",
+    "more": "Mostrar todo",
+    "less": "Mostrar menos"
+  },
+  "proposal": {
+    "header": "Plan",
+    "ask": "¿Quieres continuar?",
+    "acceptEdits": "Sí, aceptar ediciones automáticamente",
+    "manual": "Sí, aprobar cada edición",
+    "keep": "No, seguir planificando",
+    "change": "No, seguir planificando: di qué cambiar",
+    "approved": "Aprobado"
+  },
+  "slash": {
+    "new": "Empieza una conversación nueva en esta sesión",
+    "resume": "Retoma una conversación de este proyecto",
+    "mcp": "Gestiona los servidores MCP",
+    "skills": "Activa o desactiva skills",
+    "plugin": "Instala y gestiona plugins",
+    "permissions": "Revisar y cambiar las reglas de permisos",
+    "hooks": "Ver los hooks que se ejecutan",
+    "memory": "Editar archivos de instrucciones y ajustes de memoria",
+    "agents": "Ver y añadir subagentes"
+  },
+  "start": {
+    "lines": "¿Qué conjuramos en {project}?|¿Qué invocamos para {project}?|¿Qué canalizamos hacia {project}?|¿Qué se cuece en {project}?|¿Qué quieres adivinar en {project}?|¿Qué inscribimos hoy en {project}?|¿Qué tejemos en {project}?|¿Qué levantamos en {project}?"
+  },
+  "queue": {
+    "sendNow": "Enviar ahora",
+    "count": {"one": "{count} en cola", "other": "{count} en cola"},
+    "drop": "Quitar de la cola",
+    "edit": "editar"
+  },
+  "search": {
+    "label": "Busca en tus mensajes",
+    "failed": "Ningún mensaje coincide"
+  },
+  "plan": {
+    "count": "{done}/{total}",
+    "title": "Tareas",
+    "done": "{done} de {total} hechas"
+  },
+  "tools": {
+    "loading": "Cargando…",
+    "keys": {
+      "close": "cerrar",
+      "back": "volver"
+    },
+    "mcpTitle": "Servidores MCP",
+    "toolCount": {
+      "one": "{count} herramienta",
+      "other": "{count} herramientas"
+    },
+    "group": {
+      "user": "Del usuario",
+      "project": "Del proyecto",
+      "local": "Locales",
+      "claudeai": "claude.ai",
+      "misc": "Otros",
+      "running": "En curso",
+      "ended": "Terminados"
+    },
+    "status": {
+      "connected": "conectado",
+      "pending": "conectando",
+      "failed": "falló",
+      "needsAuth": "falta iniciar sesión",
+      "disabled": "desactivado en este proyecto"
+    },
+    "mcpNone": "{provider} no le dice a lich cuáles son sus servidores MCP. Cambia a TUI y usa su propio /mcp.",
+    "skillsNone": "{provider} no separa sus skills de los demás comandos. Están en la lista de /.",
+    "back": "Servidores",
+    "act": {
+      "signIn": "Iniciar sesión",
+      "reconnect": "Reconectar",
+      "enable": "Activar en este proyecto",
+      "disable": "Desactivar en este proyecto",
+      "viewTools": "Ver herramientas",
+      "hideTools": "Ocultar herramientas"
+    },
+    "fact": {
+      "status": "Estado",
+      "auth": "Sesión",
+      "version": "Versión",
+      "target": "URL o comando",
+      "config": "Configurado en",
+      "tools": "Herramientas"
+    },
+    "auth": {
+      "signedIn": "sesión iniciada",
+      "notSignedIn": "sin sesión"
+    },
+    "skillsTitle": "Skills",
+    "skillCount": {
+      "one": "{count} skill",
+      "other": "{count} skills"
+    },
+    "search": "Buscar skills",
+    "sortName": "Ordenar: nombre",
+    "sortTokens": "Ordenar: tokens",
+    "skill": {
+      "nameOnly": "solo el nombre",
+      "userOnly": "solo tú",
+      "tokens": {
+        "one": "~{count} token",
+        "other": "~{count} tokens"
+      }
+    },
+    "lock": {
+      "author": "bloqueada por su autor",
+      "plugin": "bloqueada por su plugin",
+      "policy": "bloqueada por política",
+      "any": "bloqueada"
+    },
+    "pluginSkills": "Las skills de un plugin se gestionan con /plugin.",
+    "running": {
+      "one": "{count} en curso",
+      "other": "{count} en curso"
+    },
+    "skillsOn": "{on} activas · {count}",
+    "statusCount": {
+      "connected": {
+        "one": "{count} conectado",
+        "other": "{count} conectados"
+      },
+      "pending": {
+        "one": "{count} conectando",
+        "other": "{count} conectando"
+      },
+      "failed": {
+        "one": "{count} falló",
+        "other": "{count} fallaron"
+      },
+      "needsAuth": {
+        "one": "{count} sin sesión",
+        "other": "{count} sin sesión"
+      },
+      "disabled": {
+        "one": "{count} desactivado",
+        "other": "{count} desactivados"
+      }
+    }
+  },
+  "shells": {
+    "move": "al segundo plano",
+    "count": {
+      "one": "{count} shell",
+      "other": "{count} shells"
+    },
+    "monitors": {
+      "one": "{count} monitor",
+      "other": "{count} monitores"
+    },
+    "monitor": "monitor",
+    "title": "Shells en segundo plano",
+    "back": "Shells",
+    "none": "Ningún shell se ejecuta en segundo plano",
+    "noOutput": "Todavía sin salida",
+    "stop": "Detener",
+    "state": {
+      "failed": "falló",
+      "stopped": "detenido"
+    },
+    "exit": "salida {code}"
+  },
+  "workflow": {
+    "count": "{name} {done}/{total}",
+    "progress": "{done}/{total}",
+    "agents": {
+      "one": "{count} agente",
+      "other": "{count} agentes"
+    },
+    "started": "empezó a las {time}",
+    "back": "Agentes",
+    "calls": {
+      "one": "{count} llamada a herramienta",
+      "other": "{count} llamadas a herramientas"
+    },
+    "tokens": "{n} tokens",
+    "fact": {
+      "phase": "Fase",
+      "model": "Modelo",
+      "time": "Tiempo",
+      "now": "Ahora",
+      "last": "Última llamada",
+      "task": "Tarea",
+      "result": "Resultado"
+    }
+  },
+  "attach": {
+    "remove": "Quitar",
+    "pasteNeedsTool": "Para pegar una imagen hace falta wl-paste (wl-clipboard) o xclip",
+    "add": "Adjuntar archivos",
+    "drop": "Suelta para adjuntar"
+  },
+  "quote": {
+    "add": "Citar",
+    "remove": "Quitar"
+  },
+  "copy": {
+    "menu": {
+      "copy": "Copiar",
+      "upToHere": "Copiar la conversación hasta aquí"
+    },
+    "you": "Tú",
+    "edited": "Editó {path} (+{added} −{deleted})",
+    "attachments": {
+      "one": "El archivo adjunto no se copió, solo su nombre.",
+      "other": "Los archivos adjuntos no se copiaron, solo sus nombres."
+    },
+    "incomplete": "(incompleto)"
+  },
+  "plugins": {
+    "title": "Plugins",
+    "installedCount": {
+      "one": "{count} instalado",
+      "other": "{count} instalados"
+    },
+    "tab": {
+      "discover": "Descubrir",
+      "installed": "Instalados",
+      "markets": "Marketplaces"
+    },
+    "search": "Buscar plugins",
+    "none": "{provider} no le dice a lich cuáles son sus plugins. Cambia a TUI y usa su propio /plugin.",
+    "noneFound": "Ningún plugin coincide.",
+    "noneInstalled": "No hay ningún plugin instalado aquí.",
+    "scope": {
+      "user": "usuario",
+      "project": "proyecto",
+      "local": "local"
+    },
+    "installs": {
+      "one": "{n} instalación",
+      "other": "{n} instalaciones"
+    },
+    "pluginCount": {
+      "one": "{count} plugin",
+      "other": "{count} plugins"
+    },
+    "back": "Plugins",
+    "backMarkets": "Marketplaces",
+    "fact": {
+      "version": "Versión",
+      "state": "Estado",
+      "scope": "Instalado en",
+      "brings": "Trae",
+      "cost": "Coste",
+      "installs": "Instalaciones",
+      "source": "Origen",
+      "plugins": "Plugins"
+    },
+    "versionNewer": "{version}, ya salió la {latest}",
+    "state": {
+      "on": "activado",
+      "off": "desactivado"
+    },
+    "part": {
+      "agents": {
+        "one": "{count} agente",
+        "other": "{count} agentes"
+      },
+      "hooks": {
+        "one": "{count} hook",
+        "other": "{count} hooks"
+      },
+      "mcp": {
+        "one": "{count} servidor MCP",
+        "other": "{count} servidores MCP"
+      }
+    },
+    "act": {
+      "update": "Actualizar",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "uninstall": "Desinstalar",
+      "installUser": "Instalar para ti",
+      "installProject": "Instalar en el proyecto",
+      "installLocal": "Instalar solo aquí",
+      "marketUpdate": "Actualizar",
+      "marketRemove": "Quitar",
+      "marketAdd": "Añadir marketplace"
+    },
+    "sourceHint": "dueño/repo, URL o ruta",
+    "restart": "Actualizado. El chat usa la versión nueva cuando se reinicia.",
+    "current": "Ya es la versión más reciente.",
+    "fixed": "lich instala y actualiza este plugin por su cuenta.",
+    "updateCount": {
+      "one": "{count} actualización",
+      "other": "{count} actualizaciones"
+    },
+    "versionTo": "{version} → {latest}"
+  },
+  "permissions": {
+    "title": "Permisos",
+    "ruleCount": {
+      "one": "{count} regla",
+      "other": "{count} reglas"
+    },
+    "tab": {
+      "allow": "Permitir",
+      "ask": "Preguntar",
+      "deny": "Denegar",
+      "folders": "Carpetas"
+    },
+    "add": "Añadir una regla…",
+    "addTitle": {
+      "allow": "Nueva regla de permitir",
+      "ask": "Nueva regla de preguntar",
+      "deny": "Nueva regla de denegar"
+    },
+    "ruleHint": "Nombre de la herramienta, con un patrón si quieres: Bash(npm run *)",
+    "saveIn": "Guardar en",
+    "dest": {
+      "local": "Solo este checkout, sin compartir",
+      "project": "Todo el proyecto, en el repositorio",
+      "user": "Tú, en todos los proyectos"
+    },
+    "source": {
+      "user": "Usuario",
+      "project": "Proyecto",
+      "local": "Local",
+      "managed": "Gestionada",
+      "flag": "Flag de arranque",
+      "session": "Esta sesión",
+      "plugin": "Plugin",
+      "misc": "Otra"
+    },
+    "back": "Permisos",
+    "noRules": "No hay reglas en esta pestaña.",
+    "startedIn": "Empezó en",
+    "fact": {
+      "means": "Significa",
+      "source": "De"
+    },
+    "remove": "Quitar",
+    "ignored": "Tu organización solo admite sus propias reglas, así que esta no se aplica.",
+    "readOnly": "Esta regla no viene de un archivo de configuración que lich pueda cambiar.",
+    "locked": "Tu organización solo admite sus propias reglas.",
+    "skipped": "Omitidos por errores: {files}",
+    "none": "{provider} no le dice a lich sus permisos. Cambia a la TUI y usa su propio /permissions."
+  },
+  "hooks": {
+    "title": "Hooks",
+    "noHooks": "No hay ningún hook configurado.",
+    "none": "{provider} no le dice a lich sus hooks. Cambia a la TUI y usa su propio /hooks.",
+    "back": "Hooks",
+    "act": {
+      "trust": "Confiar"
+    },
+    "state": {
+      "on": "se ejecuta",
+      "off": "apagado",
+      "untrusted": "necesita tu confianza",
+      "modified": "cambió desde que confiaste en él"
+    },
+    "fact": {
+      "event": "Evento",
+      "matcher": "Para herramientas",
+      "condition": "Si",
+      "type": "Tipo",
+      "runs": "Ejecuta",
+      "timeout": "Tiempo límite"
+    },
+    "seconds": {
+      "one": "{count} segundo",
+      "other": "{count} segundos"
+    },
+    "readOnly": "Los hooks se cambian en los archivos de configuración, o pidiéndoselo al agente.",
+    "managed": "Tu organización configuró este hook, y siempre se ejecuta.",
+    "blocked": {
+      "policy": "Tu organización apagó todos los hooks.",
+      "managedOnly": "Tu organización solo ejecuta sus propios hooks, que no aparecen aquí.",
+      "off": "Los hooks están apagados (disableAllHooks), así que ninguno de estos se ejecuta.",
+      "safeMode": "El modo seguro está activo, así que estos hooks no se ejecutan.",
+      "bareMode": "El modo bare está activo, así que estos hooks no se ejecutan."
+    },
+    "needTrust": {
+      "one": "{count} necesita confianza",
+      "other": "{count} necesitan confianza"
+    }
+  },
+  "memory": {
+    "title": "Memoria",
+    "fileCount": {
+      "one": "{count} archivo",
+      "other": "{count} archivos"
+    },
+    "none": "{provider} no le dice a lich qué archivos de instrucciones carga.",
+    "user": "Instrucciones del usuario",
+    "project": "Instrucciones del proyecto",
+    "missing": "aún sin crear",
+    "saved": "Memorias guardadas",
+    "auto": "Memoria automática",
+    "dream": "Auto-dream"
+  },
+  "agents": {
+    "title": "Subagentes",
+    "count": {
+      "one": "{count} subagente",
+      "other": "{count} subagentes"
+    },
+    "none": "{provider} no le dice a lich sus subagentes.",
+    "group": {
+      "plugin": "Plugin",
+      "managed": "Gestionados",
+      "builtIn": "Integrados"
+    },
+    "name": "Nombre",
+    "description": "Cuándo usarlo",
+    "addProject": "Añadir a este proyecto",
+    "addUser": "Añadir a todos los proyectos"
+  },
+  "notification": {
+    "from": "De {label}",
+    "finished": "{label} terminó",
+    "failed": "{label} falló",
+    "stopped": "{label} se cerró",
+    "stoppedBy": "por {label}",
+    "stoppedByYou": "por ti",
+    "waiting": "{label} está esperando",
+    "expired": "{label} no respondió a tiempo"
+  },
+  "compaction": {
+    "running": "Compactando la conversación",
+    "done": "Conversación compactada",
+    "auto": "Conversación compactada automáticamente",
+    "failed": "No se pudo compactar",
+    "tokens": "{before} → {after} tokens"
+  },
+  "codexHook": {
+    "title": "Codex está ignorando el hook de lich, así que sus subagentes se ejecutan de forma nativa",
+    "steps": "Codex se salta un hook cuyo contenido cambió hasta que vuelvas a confiar en él. Confía en el hook PreToolUse de lich-plugin en el /hooks de esta sesión.",
+    "review": "Abrir /hooks"
+  },
+  "limit": {
+    "usedHours": "Has usado el {percent} de tu límite de {hours} horas.",
+    "usedWeekly": "Has usado el {percent} de tu límite semanal.",
+    "usedMonthly": "Has usado el {percent} de tu límite mensual.",
+    "usedNamed": "Has usado el {percent} de tu límite de {name}.",
+    "usedPlan": "Has usado el {percent} del límite de tu plan.",
+    "reachedHours": "Alcanzaste tu límite de {hours} horas.",
+    "reachedWeekly": "Alcanzaste tu límite semanal.",
+    "reachedMonthly": "Alcanzaste tu límite mensual.",
+    "reachedNamed": "Alcanzaste tu límite de {name}.",
+    "reachedPlan": "Alcanzaste el límite de tu plan.",
+    "resetsAt": "Se restablece a las {time}.",
+    "resetsIn": "Se restablece en {time}.",
+    "useReset": "Usar restablecimiento",
+    "dismiss": "Descartar"
+  }
+}

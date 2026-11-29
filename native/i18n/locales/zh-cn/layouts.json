@@ -9,8 +9,8 @@
     "hidden": {
       "other": "另外 {count} 个"
     },
-    "hiddenWaiting": {
-      "other": "另外 {count} 个 · {waiting} 个等待中"
+    "waiting": {
+      "other": "{count} 个等待中"
     }
   },
   "browser": {
@@ -20,7 +20,13 @@
     "newTab": "新建标签页",
     "closeTab": "关闭标签页",
     "blankTab": "新标签页",
-    "address": "输入网址",
+    "address": "搜索或输入网址",
+    "newTabAddress": "输入网址，或从下方选择",
+    "newTabAddressError": "无法打开该网址。",
+    "newTabRunning": "此项目中正在运行",
+    "newTabWorktree": "工作树端口",
+    "newTabArtifacts": "本会话的产物",
+    "newTabRecent": "最近",
     "back": "后退",
     "forward": "前进",
     "reload": "重新加载",
@@ -49,6 +55,8 @@
     "zoom": "页面缩放",
     "zoomReset": "重置为 100%",
     "notePlaceholder": "这里应该改成什么？",
+    "noteTitle": "备注",
+    "noteTitleNumbered": "备注 {number}",
     "closingPlaceholder": "针对全部备注的说明…",
     "addNote": "添加备注",
     "saveNote": "保存",

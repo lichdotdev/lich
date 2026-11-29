@@ -39,7 +39,7 @@ func (s *Service) roster(fromID string) ([]candidate, error) {
 			if sess.ID == fromID {
 				continue
 			}
-			live, err := s.term.Live(context.Background(), api.SessionIDOptions{ID: sess.ID})
+			live, err := s.term.Reachable(context.Background(), api.SessionIDOptions{ID: sess.ID})
 			if err != nil {
 				return nil, err
 			}
@@ -92,6 +92,7 @@ func (s *Service) peerOf(p store.Project, sess store.Session) Peer {
 		Path:        cwd,
 		ProjectPath: p.Path,
 		Focused:     sess.ID == s.shownID(),
+		Subagent:    s.sessions.SessionSubagentDepth(sess.ID),
 	}
 	// Only while both reads agree on the state: they come from the same hook
 	// report but are taken apart, and a tool beside a state it was not
@@ -170,14 +171,7 @@ func (s *Service) sessionOf(id string) (store.Session, bool) {
 	if err != nil {
 		return store.Session{}, false
 	}
-	for _, p := range projects {
-		for _, sess := range p.Sessions {
-			if sess.ID == id {
-				return sess, true
-			}
-		}
-	}
-	return store.Session{}, false
+	return findSession(projects, id)
 }
 
 // labelOf names the sending session for the message it is about to deliver.

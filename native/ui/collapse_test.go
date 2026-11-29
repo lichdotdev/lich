@@ -11,7 +11,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget"
 )
 
 // motionRig lays one widget out per frame on a clock it owns.
@@ -42,7 +41,7 @@ func (r *motionRig) click(p image.Point) {
 
 // clickBox is a 100x80 clickable that counts its clicks.
 type clickBox struct {
-	click  widget.Clickable
+	click  Clickable
 	clicks int
 }
 
@@ -196,5 +195,85 @@ func TestPresenceLeavingItemShrinksAndTakesNoInput(t *testing.T) {
 	}
 	if h := r.at(90*time.Millisecond, item).Size.Y; h != 0 {
 		t.Errorf("leaving at 180ms: height %d, want 0", h)
+	}
+}
+
+// Moving is true while an item enters or leaves, and only then.
+func TestPresenceIsMovingOnlyWhileAnItemEntersOrLeaves(t *testing.T) {
+	var r motionRig
+	var p Presence
+	draw := func(keys ...string) {
+		shown := p.Update(r.now, keys)
+		r.frame(func(gtx C) D {
+			for _, k := range shown {
+				p.Layout(gtx, k, func(gtx C) D { return D{Size: image.Pt(50, 20)} })
+			}
+			return D{}
+		})
+	}
+	draw("a")
+	if p.Moving() {
+		t.Error("the first list moved")
+	}
+	draw("a", "b")
+	r.at(time.Millisecond, func(gtx C) D { p.Layout(gtx, "b", func(gtx C) D { return D{Size: image.Pt(50, 20)} }); return D{} })
+	if !p.Moving() {
+		t.Error("an item entering is not moving")
+	}
+	r.at(presenceEnter+time.Millisecond, func(gtx C) D { p.Layout(gtx, "b", func(gtx C) D { return D{Size: image.Pt(50, 20)} }); return D{} })
+	if p.Moving() {
+		t.Error("an item that entered still moves")
+	}
+	r.now = r.now.Add(time.Second)
+	draw("a")
+	if !p.Moving() {
+		t.Error("an item leaving is not moving")
+	}
+}
+
+// An item scrolled out of view mid-entry is never laid out again, so its
+// motion has to stop by the clock alone: otherwise a list that asks Moving to
+// follow the end is told a finished motion is still going.
+func TestPresenceStopsMovingAnItemThatIsNoLongerDrawn(t *testing.T) {
+	var r motionRig
+	var p Presence
+	p.Update(r.now, []string{"a"})
+	r.frame(func(gtx C) D { p.Layout(gtx, "a", func(gtx C) D { return D{Size: image.Pt(50, 20)} }); return D{} })
+	p.Update(r.now, []string{"a", "b"})
+	r.at(time.Millisecond, func(gtx C) D { p.Layout(gtx, "b", func(gtx C) D { return D{Size: image.Pt(50, 20)} }); return D{} })
+	if !p.Moving() {
+		t.Fatal("an item entering is not moving")
+	}
+	// b is scrolled away: updated every frame, but never laid out again.
+	r.now = r.now.Add(presenceEnter + time.Millisecond)
+	p.Update(r.now, []string{"a", "b"})
+	if p.Moving() {
+		t.Error("an item whose time is up still moves")
+	}
+}
+
+// LayoutFlat grows an arriving item in its height and opacity alone: half way
+// in, the item already spans its whole width, where Layout's scale still
+// draws it narrower about its middle.
+func TestPresenceLayoutFlatGrowsInWithoutScale(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		layout func(*Presence, C, string, layout.Widget) D
+		whole  bool
+	}{{"Layout", (*Presence).Layout, false}, {"LayoutFlat", (*Presence).LayoutFlat, true}} {
+		var r motionRig
+		var p Presence
+		var b clickBox
+		item := func(gtx C) D { return tc.layout(&p, gtx, "b", b.Layout) }
+		p.Update(r.now, nil)
+		p.Update(r.now, []string{"b"})
+		r.frame(item)
+		r.at(80*time.Millisecond, item)
+		// The box's right edge, inside its first rows.
+		r.click(image.Pt(97, 2))
+		r.frame(item)
+		if got := b.clicks == 1; got != tc.whole {
+			t.Errorf("%s: a click at the right edge half way in landed %v, want %v", tc.name, got, tc.whole)
+		}
 	}
 }

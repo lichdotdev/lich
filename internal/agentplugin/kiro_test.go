@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
 )
@@ -233,7 +232,7 @@ func TestKiroAgentWritesNoTimeout(t *testing.T) {
 // detail filter the tool report reads — which no kiroHooks row names — are
 // fetched at all.
 func TestKiroScriptsAreFetchedOnce(t *testing.T) {
-	got := kiroScripts()
+	got := kiroScripts(testVersion)
 	want := []string{
 		"hooks/report-session-start.sh",
 		"hooks/report-state.sh",
@@ -297,7 +296,7 @@ func TestKiroInstallWritesTheSourcedConversationIDParser(t *testing.T) {
 	s.bins = stubBin(mustExecutable(t))
 	configDir, _ := kiroTestHome(t)
 
-	if _, err := s.Install(t.Context(), api.PluginProviderOptions{Provider: providers.Kiro}); err != nil {
+	if err := s.install(providers.Kiro); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 
@@ -318,7 +317,7 @@ func TestKiroInstallWritesTheToolDetailFilter(t *testing.T) {
 	s.bins = stubBin(mustExecutable(t))
 	configDir, _ := kiroTestHome(t)
 
-	if _, err := s.Install(t.Context(), api.PluginProviderOptions{Provider: providers.Kiro}); err != nil {
+	if err := s.install(providers.Kiro); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 
@@ -332,7 +331,7 @@ func TestKiroInstallWritesTheToolDetailFilter(t *testing.T) {
 // Kiro install fetches.
 func kiroFiles() map[string]string {
 	files := map[string]string{}
-	for _, script := range kiroScripts() {
+	for _, script := range kiroScripts(testVersion) {
 		files[tagged(script)] = "#!/bin/sh\n# " + script + "\nexit 0\n"
 	}
 	return files
@@ -356,7 +355,7 @@ func TestKiroInstallWritesTheAgentAndTheScripts(t *testing.T) {
 	s.bins = stubBin(self)
 	configDir, home := kiroTestHome(t)
 
-	if _, err := s.Install(t.Context(), api.PluginProviderOptions{Provider: providers.Kiro}); err != nil {
+	if err := s.install(providers.Kiro); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 
@@ -370,7 +369,7 @@ func TestKiroInstallWritesTheAgentAndTheScripts(t *testing.T) {
 		t.Fatalf("installed agent is not JSON: %v", err)
 	}
 	scriptDir := filepath.Join(configDir, "lich", "plugin", "hooks", providers.Kiro)
-	for _, script := range kiroScripts() {
+	for _, script := range kiroScripts(testVersion) {
 		installed := filepath.Join(scriptDir, filepath.Base(script))
 		info, err := os.Stat(installed)
 		if err != nil {
@@ -421,7 +420,7 @@ func TestKiroInstallRegistersTheServerInItsOwnAgent(t *testing.T) {
 	s.bins = stubBin(self)
 	kiroTestHome(t)
 
-	if _, err := s.Install(t.Context(), api.PluginProviderOptions{Provider: providers.Kiro}); err != nil {
+	if err := s.install(providers.Kiro); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 
@@ -446,7 +445,7 @@ func TestKiroInstallStopsOnAMissingScript(t *testing.T) {
 	s, _ := fileServer(t, files)
 	_, home := kiroTestHome(t)
 
-	if _, err := s.Install(t.Context(), api.PluginProviderOptions{Provider: providers.Kiro}); err == nil {
+	if err := s.install(providers.Kiro); err == nil {
 		t.Fatalf("Install = nil, want an error for a release missing a script")
 	}
 	if _, err := os.Stat(filepath.Join(home, ".kiro", "agents", "lich.json")); err == nil {

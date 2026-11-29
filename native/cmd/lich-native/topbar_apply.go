@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"gioui.org/layout"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -19,8 +18,8 @@ type closeConfirm struct {
 	id      string
 	name    string
 	running int
-	cancel  widget.Clickable
-	confirm widget.Clickable
+	cancel  ui.Clickable
+	confirm ui.Clickable
 }
 
 // layoutConfirm draws the dialog and answers the project its button closes,
@@ -59,6 +58,9 @@ func (u *window) applyTopbar(act topbarAction) {
 	u.applySettingsAction(act)
 	if act.tour != "" {
 		u.startGuide(act.tour)
+	}
+	if act.welcome {
+		u.reopenWelcome()
 	}
 	if act.captionClicked {
 		// Off the frame: Window.Option waits on the event loop this frame

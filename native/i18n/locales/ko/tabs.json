@@ -1,7 +1,13 @@
 {
   "notificationsButton": {
     "title": "알림",
-    "caughtUp": "새 알림이 없습니다"
+    "caughtUp": "새 알림이 없습니다",
+    "waiting": {
+      "other": "{count}개 대기 중"
+    },
+    "done": {
+      "other": "{count}개 완료"
+    }
   },
   "openProjectMenu": {
     "open": "프로젝트 열기",
@@ -11,6 +17,7 @@
   },
   "projectTabs": {
     "pullRequests": "풀 리퀘스트",
+    "mergeRequests": "병합 요청",
     "settings": "설정",
     "closeTitle": "세션이 아직 실행 중입니다",
     "closeBody": {
@@ -32,6 +39,7 @@
   "mainMenu": {
     "open": "메뉴",
     "guides": "가이드",
-    "basics": "기본 사용법"
+    "basics": "기본 사용법",
+    "welcome": "시작하기"
   }
 }

@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,13 +23,16 @@ import (
 	"github.com/lichdotdev/lich/internal/appupdate"
 	"github.com/lichdotdev/lich/internal/artifact"
 	"github.com/lichdotdev/lich/internal/browser"
+	"github.com/lichdotdev/lich/internal/chat"
 	"github.com/lichdotdev/lich/internal/claudeprofile"
 	"github.com/lichdotdev/lich/internal/cli"
 	"github.com/lichdotdev/lich/internal/codexprofile"
 	"github.com/lichdotdev/lich/internal/drop"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/extensions"
+	"github.com/lichdotdev/lich/internal/library"
 	"github.com/lichdotdev/lich/internal/logging"
+	"github.com/lichdotdev/lich/internal/newtab"
 	"github.com/lichdotdev/lich/internal/ompprofile"
 	"github.com/lichdotdev/lich/internal/patchnotes"
 	"github.com/lichdotdev/lich/internal/preview"
@@ -43,6 +48,7 @@ import (
 	"github.com/lichdotdev/lich/internal/singleton"
 	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
+	"github.com/lichdotdev/lich/internal/subagent"
 	"github.com/lichdotdev/lich/internal/system"
 	"github.com/lichdotdev/lich/internal/terminal"
 	"github.com/lichdotdev/lich/internal/themes"
@@ -157,6 +163,10 @@ func app() {
 	// session was worked in this run is still in memory until something writes
 	// it (internal/terminal.handsOn).
 	defer term.FlushHandsOn()
+	// Deferred after the hands-on flush, so it runs first: a chat's process
+	// is lich's child, as a terminal's is.
+	chats := chat.New(term, db, hub, db.PromptLanguage)
+	defer chats.Shutdown()
 	coord := newCoordinator()
 	svcs := services.New(db, term, hub.Emit)
 	// Deferred after the hands-on flush, so it runs first: a service's process
@@ -165,7 +175,7 @@ func app() {
 	exts := extensions.New(extensions.Dir(configDir), extensions.DataDir(configDir), version, env, hub.Emit)
 	exts.SetLanguage(db.InterfaceLanguage)
 	defer exts.Shutdown()
-	sys, closeBrowsers := registerServices(db, term, svcs, exts, hub, configDir, logPath, env, launchEnv, coord)
+	sys, closeBrowsers := registerServices(db, term, chats, svcs, exts, hub, configDir, logPath, env, launchEnv, coord)
 	defer closeBrowsers()
 
 	coord.SetWindowOpen(hub.Attached)
@@ -242,11 +252,11 @@ func resolveEnv() (launchEnv, env []string) {
 // in the order main built them: a service that hands another one a callback has
 // to exist first. It is lifted out of main only for its length; nothing here
 // runs anywhere else.
-func registerServices(db *store.Service, term *terminal.Service, svcs *services.Service, exts *extensions.Service, hub *events.Hub,
+func registerServices(db *store.Service, term *terminal.Service, chats *chat.Service, svcs *services.Service, exts *extensions.Service, hub *events.Hub,
 	configDir, logPath string, env, launchEnv []string, coord *restart.Coordinator) (*system.Service, func()) {
-	// One Chromium per session, closed with the card and with the process.
-	// Never the lich window: this is a second browser the agent drives.
-	brows := browser.New(hub.Emit)
+	// One page per session, closed with the card and with the process: in
+	// lich-browser, or a Chromium, never the lich window's own.
+	brows := browser.New(hub.Emit, filepath.Join(configDir, "lich"))
 	previews := preview.New()
 	artifacts := artifact.Dir(configDir)
 	artifactURL := func(session, raw string) (string, bool, error) {
@@ -275,6 +285,7 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	// A review thread handed to a session waits for the pull request's next
 	// push across restarts, since the push comes whenever the agent gets there.
 	proj.SetThreadFixes(db)
+	proj.SetSessionPullRequests(db)
 	go proj.RunThreadFixWatch()
 	// Parking a session records the branch its checkout was on, so the history
 	// search can match a branch the row is showing (store.SetBranchOf), and a
@@ -349,9 +360,11 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	}, hub.Emit)
 	go arts.RunWatch()
 	term.SetArtifactDir(artifacts)
+	forgetPages := wireNewTab(db, term, svcs, previews, arts, artifactURL, brows)
 	db.SetSessionGone(func(key string) {
 		drops.Purge(key)
 		arts.Purge(key)
+		forgetPages(key)
 	})
 	// The footer's attach button opens the picker through the drop service, so
 	// the file it copies for a confined session is one a human chose in a dialog
@@ -360,6 +373,7 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 		return proj.PickFile(context.Background(), api.PickFileOptions{Title: title})
 	})
 	routes.Terminal(dispatcher, term)
+	routes.Chat(dispatcher, chats)
 	routes.Browser(dispatcher, brows)
 	routes.Drop(dispatcher, drops)
 	routes.Artifact(dispatcher, arts)
@@ -367,16 +381,27 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	plugins := agentplugin.New(db)
 	routes.AgentPlugin(dispatcher, plugins)
 	go plugins.RepairRegistrations()
-	// A profile follows Personal's lich plugin: an install or update there
-	// reaches every Claude Code and Codex profile, and a start brings in the
-	// ones left behind or logged in before they got it.
 	plugins.SetEmit(hub.Emit)
 	// Before the pass and before any spawn, so no session of this lich runs a
 	// version the sweep takes (claudeprofile.SweepPluginStore).
 	if err := claudeprofile.SweepPluginStore(); err != nil {
 		slog.Warn("sweep the Claude Code plugin store", "err", err)
 	}
-	go plugins.SyncProfiles()
+	// The plugin sets itself up with no click: the release sessions load, and
+	// the install of every provider that still takes one, now and every hour,
+	// Codex's profiles included (agentplugin.Ensure).
+	plugins.SetInUse(term.PluginReleasesInUse)
+	go plugins.Watch()
+	// lich's library of skills and MCP servers, shared by every profile, and
+	// what each provider holds beside it, watched for the screens.
+	lib := library.New(db, hub.Emit, libraryProfiles, func() string {
+		dir, _, _ := agentplugin.BundleDir()
+		return dir
+	})
+	routes.Library(dispatcher, lib)
+	term.SetLibrary(lib)
+	go lib.Watch(context.Background())
+	term.SetPluginEnsure(plugins.EnsureFor)
 	// Every Claude Code profile gets the lich plugin once it is logged in, run as
 	// that profile so its account's plugin policy applies; a profile with a
 	// session running in it is never deleted, and deleting one clears the
@@ -419,6 +444,8 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	}
 	updates := appupdate.New(version, coord.Install, hub.Emit, db.BetaUpdates)
 	db.SetSessionGate(updates.RequiredUpdate)
+	// A new session is drawn as a chat where its provider has one.
+	db.SetChatKinds(func(kind string) bool { return slices.Contains(chat.Kinds, kind) })
 	routes.AppUpdate(dispatcher, updates)
 	routes.PatchNotes(dispatcher, patchnotes.New(version, changelog, changelogTranslations))
 	routes.Store(dispatcher, db)
@@ -470,14 +497,47 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	// binary through, what a new session inherits, and the editor lookup. They
 	// are replaced together or not at all — a failed re-read leaves every one of
 	// them on the pin lich booted with, which is what the surface reports.
+	// installDirs are the folders a provider's installer wrote into this run and
+	// left off PATH: every resolution keeps them on it, and the shell's startup
+	// file carries them to the next launch.
+	var installDirs struct {
+		sync.Mutex
+		list []string
+	}
+	applyEnv := func(next []string) {
+		installDirs.Lock()
+		for _, dir := range installDirs.list {
+			next = terminal.WithPathDir(next, dir)
+		}
+		installDirs.Unlock()
+		terminal.PinPath(next)
+		term.SetEnv(next)
+		sys.SetEnv(next)
+	}
 	providerSvc.SetPathRefresh(func() error {
 		next, err := terminal.ReresolveShellEnv(launchEnv)
 		if err != nil {
 			return err
 		}
-		terminal.PinPath(next)
-		term.SetEnv(next)
-		sys.SetEnv(next)
+		applyEnv(next)
+		return nil
+	})
+	providerSvc.SetPathAdder(func(dir string) error {
+		if home, err := os.UserHomeDir(); err == nil {
+			if file, err := terminal.AddToShellRC(os.Getenv("SHELL"), home, dir); err != nil {
+				slog.Warn("put an installer's folder in the shell's startup file", "dir", dir, "err", err)
+			} else if file != "" {
+				slog.Info("put an installer's folder in the shell's startup file", "dir", dir, "file", file)
+			}
+		}
+		installDirs.Lock()
+		installDirs.list = append(installDirs.list, dir)
+		installDirs.Unlock()
+		next, err := terminal.ReresolveShellEnv(launchEnv)
+		if err != nil {
+			next = env
+		}
+		applyEnv(next)
 		return nil
 	})
 	// Detection resolves a provider the way the spawn does, so an agent reached
@@ -485,6 +545,7 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	// with one configured agent and nothing on PATH reads as bare, and every
 	// implicit new session opens a terminal instead.
 	providerSvc.SetConfiguredBin(func(id string) string { return db.ProviderBin(id, "") })
+	providerSvc.SetEmit(hub.Emit)
 	routes.Providers(dispatcher, providerSvc)
 	// The quota reading is per session, not per machine: a session spawned from
 	// a binary the user configured can spend another account entirely, and the
@@ -501,6 +562,7 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 		}
 		return on
 	})
+	plans.SetBinary(func() string { return db.ProviderBin(providers.Claude, "") })
 	term.SetRateLimitReports(plans.ReportClaude)
 	routes.Quota(dispatcher, plans)
 	codexProfiles.SetAccount(func(slug string) (string, string) {
@@ -518,19 +580,19 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	term.SetSessionState(rl.Observe)
 	term.SetToolUse(rl.ObserveTool)
 	term.SetUserTyped(rl.UserTyped)
-	// A worker's mod reports its answer, and a closed worker's errand ends
-	// without a word to its caller.
-	term.SetWorkerAnswer(rl.WorkerAnswered)
-	term.SetWorkerUnanswered(rl.WorkerUnanswered)
+	term.SetEditNotes(rl.Touched)
+	// A closed worker's errand ends without a word to its caller.
 	term.SetSessionClosed(func(id, closerID string) {
 		rl.SessionClosed(id, closerID)
 	})
-	term.SetCardClosed(func(id string) { closeSessionBrowser(brows, id) })
+	term.SetCardClosed(func(id string) {
+		closeSessionBrowser(brows, id)
+		chats.End(id)
+	})
 	term.SetSessionExited(func(id string) {
 		rl.SessionExited(id)
 		closeSessionBrowser(brows, id)
 	})
-	term.SetErrandStatus(rl.Status)
 	// Both questions the relay asks about a provider — whether its sessions
 	// report at all, and whether they can answer with a tool — are about what
 	// the plugin put there.
@@ -571,14 +633,27 @@ func registerServices(db *store.Service, term *terminal.Service, svcs *services.
 	// Its caller is not the window either: opening a session for an agent starts
 	// the PTY here rather than waiting for someone to click the card.
 	spawner := spawn.New(db, proj, term, hub)
+	// A session the store drew as a chat at its birth starts its chat, not a
+	// terminal.
+	spawner.SetChat(chats)
 	// A subagent worker in its caller's checkout closes once it reported and
 	// its turn ended, the way a native subagent ends with its result.
 	rl.SetWorkerFinished(spawner.CloseFinishedWorker)
 	routes.Spawn(dispatcher, spawner)
+	// A provider's own subagent call asks /subagent first, which opens it as a
+	// card and tells the asker's chat which call it vetoed.
+	// What a card brings is Settings › Subagents', read at each card's spawn.
+	cardSettings := subagent.NewCards(db, lib, func() { events.Send(hub.Emit, api.SubagentCardsChangedEvent, api.None{}) })
+	term.SetCards(cardSettings.Card)
+	routes.SubagentCards(dispatcher, cardSettings)
+	cards := subagent.New(subagent.Workspace{Load: db.LoadState, Depth: db.SessionSubagentDepth, CardsOff: func(kind string) bool { return !cardSettings.On(kind) }},
+		spawner, rl, db.PromptLanguage, func(v api.SubagentVeto) { events.Send(hub.Emit, api.SubagentVetoEvent, v) })
+	term.SetSubagent(cards.Decide)
+	routes.Subagent(dispatcher, cards)
 	// An extension's calls reach what lich's MCP tools reach.
 	exts.SetLich(extensions.Lich{
 		Projects: db.LoadState, Peers: rl.Peers, Worktrees: spawner.Worktrees, Open: spawner.Open, Send: rl.Send,
-		Wait: rl.Wait, Ask: spawner.Ask, Project: spawner.Project,
+		Wait: rl.Wait, Project: spawner.Project,
 		Services: svcs.List, StartService: svcs.Start, StopService: svcs.Stop, RestartService: svcs.Restart,
 		Output: svcs.Output, LiveOutput: svcs.LiveOutput,
 		Diff: proj.Diff, BaseStatus: proj.BaseStatus, Upstream: proj.UpstreamCounts, PullRequest: proj.OpenPullRequest,
@@ -848,4 +923,84 @@ func showRunning(_ string, running *singleton.Info) {
 	if err := singleton.Show(running); err != nil {
 		slog.Warn("show the running lich's window", "err", err)
 	}
+}
+
+// listeningTimeout bounds the new-tab page's look at whether a port answers;
+// a loopback connect either lands at once or is refused.
+const listeningTimeout = 200 * time.Millisecond
+
+// wireNewTab hands the session browser the page a new tab opens on, built from
+// what lich knows of the session, and returns what forgets the pages a
+// session's browser visited once its row is gone.
+func wireNewTab(db *store.Service, term *terminal.Service, svcs *services.Service, previews *preview.Service, arts *artifact.Service,
+	artifactURL func(session, raw string) (string, bool, error), brows *browser.Service) func(filesKey string) {
+	pages := newtab.New(newtab.Source{
+		Project:  db.SessionProject,
+		Services: func() ([]api.Service, error) { return svcs.List(context.Background(), api.None{}) },
+		WorktreePort: func(session string) int {
+			_, port := term.SessionCheckout(session)
+			return port
+		},
+		Listening: func(port int) bool {
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), listeningTimeout)
+			if err != nil {
+				return false
+			}
+			_ = conn.Close()
+			return true
+		},
+		Artifacts: func(session string) []newtab.Artifact {
+			var out []newtab.Artifact
+			for _, a := range arts.Of(session) {
+				if u, ok, err := artifactURL(session, a.Path); ok && err == nil {
+					out = append(out, newtab.Artifact{Name: a.Name, URL: u, Modified: a.Modified})
+				}
+			}
+			return out
+		},
+		Resolve: brows.ResolveURL,
+		Key:     db.SessionFilesKey,
+		Load: func(key string) string {
+			value, _ := db.GetSetting(context.Background(), api.GetSettingOptions{Key: key})
+			return value
+		},
+		Save: func(key, value string) error {
+			_, err := db.SetSetting(context.Background(), api.SetSettingOptions{Key: key, Value: value})
+			return err
+		},
+		Drop: db.DeleteGlobalSetting,
+		Skip: previews.IsNewTab,
+	})
+	previews.SetNewTab(pages.Handler())
+	brows.SetNewTab(browser.NewTab{URL: previews.NewTabURL, Is: previews.IsNewTab, Visit: pages.Visit, Look: pages.Look})
+	return pages.Forget
+}
+
+// libraryProfiles are a provider's profiles for the library's switches,
+// Personal first, nil for a provider without any.
+func libraryProfiles(provider string) []api.Profile {
+	var list func() ([]api.Profile, error)
+	switch provider {
+	case providers.Claude:
+		list = claudeprofile.List
+	case providers.Codex:
+		list = codexprofile.List
+	case providers.OMP:
+		list = ompprofile.List
+	default:
+		for _, p := range xdgprofile.Providers() {
+			if p.ID == provider {
+				list = p.List
+			}
+		}
+		if list == nil {
+			return nil
+		}
+	}
+	profiles, err := list()
+	if err != nil {
+		slog.Warn("list profiles for the library", "provider", provider, "err", err)
+		return nil
+	}
+	return profiles
 }

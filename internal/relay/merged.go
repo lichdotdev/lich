@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/store"
 )
@@ -38,12 +37,10 @@ func (s *Service) AnnounceMerge(ctx context.Context, opts api.AnnounceMergeOptio
 		return api.None{}, nil
 	}
 	lang := s.lang()
-	message := mergeNotice(lang, opts.Number, opts.Title, opts.Branch, opts.Base)
-	summary := fmt.Sprintf(prompt.For(lang).MergeSummary, opts.Number, opts.Base)
-	note := &Notification{Status: NotifyCompleted, Summary: summary}
+	message := mergedEnvelope(lang, opts.Forge, opts.Number, opts.Title, opts.Branch, opts.Base).String()
 	for _, sess := range s.mergeAudience(projects, opts.Checkout) {
 		go func(id, label string) {
-			if err := s.deliver(id, message, note); err != nil {
+			if err := s.deliver(id, message); err != nil {
 				slog.Warn("relay: merge notice not delivered", "session", label, "err", err)
 			}
 		}(sess.ID, sess.Label)
@@ -104,7 +101,7 @@ func (s *Service) runsAgent(id, kind string) bool {
 	if !providers.Known(kind) {
 		return false
 	}
-	live, err := s.term.Live(context.Background(), api.SessionIDOptions{ID: id})
+	live, err := s.term.Reachable(context.Background(), api.SessionIDOptions{ID: id})
 	if err != nil {
 		slog.Warn("relay: read whether a session runs, leaving it out of the merge notice", "session", id, "err", err)
 		return false
@@ -121,10 +118,11 @@ func sessionCwd(sessionPath, projectPath string) string {
 	return sessionPath
 }
 
-// mergeNotice is what the agent reads. It says the work is done and asks for
-// nothing beyond keeping its record straight: a notice that read as a task would
-// start one (deleting the branch, pulling the base) in a checkout the user may
-// be about to remove.
-func mergeNotice(lang prompt.Lang, number int, title, branch, base string) string {
-	return fmt.Sprintf(prompt.For(lang).MergeNotice, number, sanitize(title), branch, base)
+// forgeText is a notice's GitLab wording on a GitLab checkout, its GitHub one
+// anywhere else.
+func forgeText(forge, github, gitlab string) string {
+	if forge == api.ForgeGitLab {
+		return gitlab
+	}
+	return github
 }

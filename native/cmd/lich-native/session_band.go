@@ -1,0 +1,84 @@
+package main
+
+import (
+	"image"
+	"image/color"
+
+	"gioui.org/font"
+	"gioui.org/layout"
+	"gioui.org/op"
+
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// sessionBandHeight is what a lone agent session's terminal gives up at its
+// top: the GUI | TUI selector with the island's edge over and under it, the
+// mirror of balloonBand, in whole rows once the grid rounds it down.
+var sessionBandHeight = balloonInset + chatSwitchBox + balloonInset
+
+// sessionBand is the height the stage's lone session leaves the strip at its
+// top, 0 where there is none. It follows the session's kind, as ptyBand does,
+// so the grid is resized once however the agent in its PTY comes and goes. A
+// layout's panes have their own header, a plain terminal, a service's console
+// and Home carry no strip, and an open Git panel does not take it back: it
+// rises from the foot.
+func (u *window) sessionBand(gtx C, v stageView) int {
+	if v.home || v.hasConsole || v.hasLayout || !v.hasActive || v.active.Kind == "shell" {
+		return 0
+	}
+	return gtx.Dp(sessionBandHeight)
+}
+
+// bandedSession lays out session sv over gtx's area under the strip it names
+// itself in, band tall: the terminal or the chat takes what the strip leaves.
+func (u *window) bandedSession(gtx C, sv sessionView, band int, bg color.NRGBA, keys bool) error {
+	if band == 0 {
+		return u.content(gtx, sv, keys)
+	}
+	size := gtx.Constraints.Max
+	strip := gtx
+	strip.Constraints = layout.Exact(image.Pt(size.X, band))
+	th := u.theme.On(bg)
+	u.sessionHeader(strip, th, sv, "", th.Foreground, nil)
+	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))
+	return u.content(gtx, sv, keys)
+}
+
+// sessionHeader is a session's header, alone on the stage and as a layout's
+// pane alike: the provider's mark and the session's name floating at the left, with
+// no ground, cut with "…" when the room is short, then the selector and
+// controls, a pane's own, which take their room first. project, when set,
+// leads the name; ink is the name's color.
+func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA, controls layout.Widget) {
+	gtx.Constraints.Min = gtx.Constraints.Max
+	layout.Inset{Left: balloonInset, Right: balloonInset}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { return u.sessionName(gtx, th, sv, project, ink) }),
+			layout.Rigid(func(gtx C) D { return u.chatSwitch(gtx, th, sv) }),
+			layout.Rigid(func(gtx C) D {
+				if controls == nil {
+					return D{}
+				}
+				return controls(gtx)
+			}),
+		)
+	})
+}
+
+// sessionName is the provider's mark, in its brand color as in the sidebar, and then "Cart totals a cent off": the
+// project leads the name when set, and the card's label is in semibold, the
+// one cut first when the room is short, all in ink: the backdrop's dots run
+// behind them, and a muted name would sink into it.
+func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA) D {
+	gtx.Constraints.Min.X = 0
+	row := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel) }),
+		ui.Gap(2),
+	}
+	if project != "" {
+		row = append(row, layout.Rigid(th.Text(ui.TextSM, project+" · ").In(ink).Truncated().Layout))
+	}
+	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).In(ink).Weight(font.SemiBold).Truncated().Layout))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+}

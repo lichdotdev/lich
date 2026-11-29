@@ -1,20 +1,8 @@
 {
-  "agentPluginGate": {
-    "updateAvailable": "O plugin do lich {version} está disponível",
-    "update": "Atualizar",
-    "later": "Depois",
-    "installVersion": "Instalar v{version}",
-    "updated": "Plugin atualizado. Reinicie suas sessões para aplicar.",
-    "installed": "Plugin instalado. Reinicie suas sessões para aplicar.",
-    "codexTrust": "Codex: rode /hooks em uma sessão do Codex para confiar nos hooks do plugin.",
-    "installFailed": "Falha na instalação: {error}",
-    "title": "Ativar a integração com agentes",
-    "description": "O plugin do lich informa ao app o status e os títulos das suas sessões, atualiza o status do git delas e permite que uma sessão restaurada retome a conversa. Instale-o nas CLIs que você usa.",
-    "needsHooks": "precisa de /hooks para confiar nele",
-    "dontAskAgain": "Não perguntar de novo",
-    "notNow": "Agora não",
-    "installing": "Instalando…",
-    "install": "Instalar"
+  "pluginProblem": {
+    "release": "O lich não conseguiu baixar o plugin, então as sessões novas abrem sem os hooks dele.",
+    "providers": "O lich não conseguiu preparar o plugin para {names}, então essas sessões abrem sem os hooks dele.",
+    "retry": "Tentar de novo"
   },
   "appUpdateGate": {
     "available": "O lich {version} está disponível",
@@ -49,22 +37,22 @@
   },
   "footerBar": {
     "attachFile": "Anexar arquivo",
-    "browseCode": "Navegar pelo código",
-    "reviewChanges": "Revisar alterações",
-    "viewPullRequest": "Ver pull request",
-    "pullRequest": "PR #{number}",
-    "showArtifacts": "Mostrar artifacts"
+    "reviewChanges": "Revisar alterações"
   },
   "footerSession": {
-    "contextWindow": "Janela de contexto",
-    "contextTokens": "{tokens} / {window} tokens",
     "cacheHit": "Cache: {percent}% de acerto",
     "costUnavailable": "Custo indisponível",
     "sessionCost": "Custo da sessão",
     "costOfBudget": "{cost} de {budget} de orçamento",
     "costNote": "Custo da API nas conversas desta sessão. As cobranças da assinatura podem ser diferentes.",
     "handsOnTime": "Tempo de interação",
-    "handsOnFailed": "Não foi possível ler o tempo de interação."
+    "handsOnFailed": "Não foi possível ler o tempo de interação.",
+    "context": "Contexto",
+    "tokens": "Tokens",
+    "modelWindow": "Janela do modelo",
+    "cache": "Cache",
+    "cacheHitShort": "{percent}% de acerto",
+    "cacheReads": "Leituras de cache"
   },
   "gitMissingGate": {
     "title": "O git não está instalado",
@@ -97,16 +85,39 @@
   },
   "planQuota": {
     "planUsage": "Uso do plano",
-    "locked": "Bloqueado"
-  },
-  "providerSetupDialog": {
-    "chooseTitle": "Escolha seus agentes",
-    "noneTitle": "Nenhum agente de código encontrado",
-    "chooseDescription": "O lich encontrou estes agentes na sua máquina. Ative os que você usa; os demais ficam fora do menu Nova sessão.",
-    "noneDescription": "O lich executa os agentes já instalados na sua máquina e não encontrou nenhum. Instale um e verifique de novo.",
-    "changeLater": "Você pode mudar isso quando quiser em Configurações › Provedores.",
-    "pointToBinary": "Já tem um instalado? Aponte o lich para o binário dele em Configurações › Provedores.",
-    "continue": "Continuar"
+    "locked": "Bloqueado",
+    "runsOut": "Acaba em {time}",
+    "resetsIn": "Renova em {time}",
+    "extraUsage": "Uso extra",
+    "extraOf": "{used} de {limit}",
+    "extraNoLimit": "{used} · sem limite",
+    "resets": "Resets",
+    "resetsLeft": {
+      "one": "{count} restante",
+      "other": "{count} restantes"
+    },
+    "resetFull": "Completo",
+    "resetUntil": "até {day} de {month}",
+    "shortMonths": "jan,fev,mar,abr,mai,jun,jul,ago,set,out,nov,dez",
+    "resetUse": "Usar",
+    "resetConfirm": "Usar um reset {name}?",
+    "resetClearsFull": "Zera os limites da sessão e da semana.",
+    "resetClearsModel": "Zera o limite da sessão e o limite semanal de {model}.",
+    "resetClearsSession": "Zera o limite da sessão.",
+    "resetDone": "Limite zerado",
+    "resetNothing": "Nada para zerar",
+    "resetNothingDetail": "Você não está em nenhum limite.",
+    "resetIneligible": "O Claude não está oferecendo este reset agora",
+    "resetCooldownAt": "Os resets estão em espera. Tente de novo em {time}.",
+    "resetCooldownLater": "Os resets estão em espera. Tente de novo mais tarde.",
+    "resetFailed": "Não foi possível usar o reset: {error}",
+    "resetCredits": "Créditos de reset",
+    "resetCreditsAvailable": {
+      "one": "{count} disponível",
+      "other": "{count} disponíveis"
+    },
+    "noUsage": "O uso por perfil não é medido para {provider}.",
+    "unreadable": "Não foi possível ler o uso do plano."
   },
   "resumeSessionDialog": {
     "title": "Retomar a sessão anterior?",
@@ -119,8 +130,7 @@
   },
   "shortcutsOverlay": {
     "title": "Atalhos de teclado",
-    "rebind": "Reatribua em Configurações › Atalhos",
-    "close": "fechar"
+    "rebind": "Reatribua em Configurações › Atalhos"
   },
   "tray": {
     "show": "Mostrar o lich",
@@ -181,6 +191,7 @@
     "needsInput": "{label} precisa da sua atenção",
     "finished": "{label} terminou o trabalho",
     "watchStopped": "Vigilância do pull request #{number} encerrada",
+    "watchStoppedGitLab": "Vigilância do merge request !{number} encerrada",
     "watchStoppedDetail": "{label} rodou o prompt {runs} vezes nele.",
     "scheduleLost": "Prompt agendado perdido",
     "scheduleLostDetail": "Ao excluir {label}, o prompt agendado para {when} também foi excluído."
@@ -215,5 +226,22 @@
     "available": "{name} {version} está disponível",
     "availableMany": "Atualizações de extensões disponíveis: {n}",
     "review": "Ver"
+  },
+  "welcome": {
+    "title": "Boas-vindas ao\n{name}",
+    "tagline": "Instale seus agentes e escolha com qual as sessões novas começam.",
+    "continue": "Continuar",
+    "notInstalled": "Não instalado",
+    "installing": "Instalando…",
+    "signedOut": "Sem login",
+    "signingIn": "Entrando…",
+    "ready": "Pronto",
+    "install": "Instalar",
+    "installPage": "Página de instalação",
+    "retry": "Tentar de novo",
+    "signIn": "Entrar",
+    "signInNeedsProject": "Abra um projeto antes: o login roda no terminal dele.",
+    "default": "Padrão",
+    "chooseHint": "Clique num agente pronto para as sessões novas começarem com ele."
   }
 }

@@ -5,10 +5,7 @@ import (
 	"image"
 
 	"gioui.org/layout"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
 )
 
 // GhostHoverFill is the opacity of the fill under a hovered ghost row or
@@ -18,7 +15,7 @@ const GhostHoverFill = 0.5
 // NavRow is a list row of the given height and side padding, the width it is
 // given: Accent while on, a ghost fill under the pointer. content draws on the
 // row's own surface.
-func (th *Theme) NavRow(gtx C, click *widget.Clickable, on bool, height, padX unit.Dp, content func(gtx C, th *Theme) D) D {
+func (th *Theme) NavRow(gtx C, click *Clickable, on bool, height, padX unit.Dp, content func(gtx C, th *Theme) D) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
 		bg := th.Surface
@@ -42,10 +39,9 @@ func (th *Theme) NavRow(gtx C, click *widget.Clickable, on bool, height, padX un
 
 // PanelRow is a list row of a panel, the width it is given, its content set
 // in by edge and padX from the sides and Space(2) high. It takes the ghost
-// fill under the pointer only while live, square and the row's whole width:
-// a rounded fill set in from the sides shows its corners against the seams a
-// panel draws between rows. content draws on the row's own surface.
-func (th *Theme) PanelRow(gtx C, click *widget.Clickable, live bool, edge, padX unit.Dp, content func(gtx C, th *Theme) D) D {
+// fill under the pointer only while live, rounded as the sidebar's rows.
+// content draws on the row's own surface.
+func (th *Theme) PanelRow(gtx C, click *Clickable, live bool, edge, padX unit.Dp, content func(gtx C, th *Theme) D) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
 		bg := th.Surface
@@ -53,7 +49,7 @@ func (th *Theme) PanelRow(gtx C, click *widget.Clickable, live bool, edge, padX 
 			bg = th.Over(Alpha(th.Accent, GhostHoverFill))
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return Fill(gtx, bg, 0) },
+			func(gtx C) D { return Fill(gtx, bg, RadiusMD) },
 			func(gtx C) D {
 				return layout.Inset{Left: edge + padX, Right: edge + padX, Top: Space(2), Bottom: Space(2)}.Layout(gtx, func(gtx C) D {
 					return content(gtx, th.On(bg))
@@ -80,9 +76,10 @@ func (th *Theme) MenuHeader(gtx C, title, count string) D {
 	})
 }
 
-// MenuSeparator is a Separator set Space(1) off the entries around it.
+// MenuSeparator is the space between a menu's groups, where a rule stood:
+// they are set apart by space.
 func (th *Theme) MenuSeparator(gtx C) D {
-	return layout.Inset{Top: Space(1), Bottom: Space(1)}.Layout(gtx, th.Separator)
+	return layout.Spacer{Height: Space(2)}.Layout(gtx)
 }
 
 // RailHairline is the short rule that splits two blocks of the collapsed
@@ -94,13 +91,11 @@ func (th *Theme) RailHairline(gtx C) D {
 	})
 }
 
-// CaptionDivider is a 1px vertical rule of the given height, set in by inset
-// on both sides: it splits the groups of a title bar.
+// CaptionDivider is the room between the groups of a title bar, inset on
+// both sides of where a 1px rule stood: they are set apart by space.
 func (th *Theme) CaptionDivider(gtx C, inset, height unit.Dp) D {
 	return layout.Inset{Left: inset, Right: inset}.Layout(gtx, func(gtx C) D {
-		size := image.Pt(gtx.Dp(1), gtx.Dp(height))
-		paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect{Max: size}.Op())
-		return D{Size: size}
+		return D{Size: image.Pt(gtx.Dp(1), gtx.Dp(height))}
 	})
 }
 

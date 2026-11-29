@@ -6,8 +6,6 @@ import (
 	"strings"
 	"sync"
 
-	"gioui.org/widget"
-
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -90,10 +88,9 @@ func pasteUnfoldTiming(kind string) uint8 {
 	return pasteNone
 }
 
-// supportsUltracode and supportsSubagentCards are terminal.SupportsUltracode
-// and the lich-plugin mod: Claude Code is the only provider with either.
-func supportsUltracode(kind string) bool     { return kind == "claude" }
-func supportsSubagentCards(kind string) bool { return kind == "claude" }
+// supportsUltracode is terminal.SupportsUltracode: Claude Code is the only
+// provider with it.
+func supportsUltracode(kind string) bool { return kind == "claude" }
 
 func canResume(kind string) bool { return slices.Contains(resumableKinds, kind) }
 
@@ -127,6 +124,7 @@ func kindsWhere(has func(kind string) bool) []string {
 func providerEntries() []settingEntry {
 	entries := []settingEntry{
 		{titleKey: "settings.providersPane.defaultTitle", alsoKey: "settings.providersPane.defaultSearchWords", key: providerDefaultKey, scope: scopeOverridable},
+		sessionViewEntry,
 		{titleKey: "settings.settingsProfiles.title", alsoKey: claudeProfileProvider.words.searchAlsoKey, key: claudeProfileKey, scope: scopeOverridable, perProvider: true, onlyFor: []string{claudeKind}},
 		{titleKey: "settings.settingsProfiles.profilesTitle", alsoKey: claudeProfileProvider.words.profilesAlsoKey, perProvider: true, onlyFor: []string{claudeKind}},
 		{titleKey: "settings.settingsProfiles.title", alsoKey: codexProfileProvider.words.searchAlsoKey, key: codexProfileKey, scope: scopeOverridable, perProvider: true, onlyFor: []string{codexKind}},
@@ -143,8 +141,9 @@ func providerEntries() []settingEntry {
 		{titleKey: "settings.planUsageSetting.title", alsoKey: "settings.planUsageSetting.searchWords", perProvider: true},
 		{titleKey: "settings.providerBinary.title", alsoKey: "settings.providerBinary.searchWords", perProvider: true},
 		{titleKey: "settings.providerBinSettings.skipTitle", alsoKey: "settings.providerBinSettings.skipSearchWords", perProvider: true, onlyFor: kindsWhere(hasSkipFlag)},
+		{titleKey: "settings.chatPrefSetting.modelTitle", alsoKey: "settings.chatPrefSetting.modelSearchWords", perProvider: true, onlyFor: kindsWhere(hasChatPrefs)},
+		{titleKey: "settings.chatPrefSetting.effortTitle", alsoKey: "settings.chatPrefSetting.effortSearchWords", perProvider: true, onlyFor: kindsWhere(hasChatPrefs)},
 		{titleKey: "settings.ultracodeSetting.title", alsoKey: "settings.ultracodeSetting.searchWords", perProvider: true, onlyFor: kindsWhere(supportsUltracode)},
-		{titleKey: "settings.subagentCardsSetting.title", alsoKey: "settings.subagentCardsSetting.searchWords", perProvider: true, onlyFor: kindsWhere(supportsSubagentCards)},
 		{titleKey: "settings.pasteUnfoldSetting.title", alsoKey: "settings.pasteUnfoldSetting.searchWords", perProvider: true, onlyFor: kindsWhere(hasPasteUnfold)},
 		{titleKey: "settings.restoreSetting.title", alsoKey: "settings.restoreSetting.searchWords", perProvider: true, onlyFor: kindsWhere(canResume)},
 	}...)
@@ -183,8 +182,6 @@ func providerSkipKey(kind string, worktree bool) string {
 
 func providerUltracodeKey(kind string) string { return "provider." + kind + ".ultracode" }
 
-func providerSubagentKey(kind string) string { return "provider." + kind + ".subagentCards" }
-
 func providerPasteKey(kind string) string { return "provider." + kind + ".pasteUnfold" }
 
 // providerGlobalKeys are the global values a provider's screen and row
@@ -200,11 +197,11 @@ func providerGlobalKeys(kind string) []string {
 	if supportsUltracode(kind) {
 		keys = append(keys, providerUltracodeKey(kind))
 	}
-	if supportsSubagentCards(kind) {
-		keys = append(keys, providerSubagentKey(kind))
-	}
 	if hasPasteUnfold(kind) {
 		keys = append(keys, providerPasteKey(kind))
+	}
+	if hasChatPrefs(kind) {
+		keys = append(keys, chatPrefKeys(kind)...)
 	}
 	return keys
 }
@@ -343,12 +340,12 @@ func binCheckDetail(c backend.BinaryCheck) string {
 
 // installSummary is what an installed provider's row says about where its
 // binary came from: a configured path is the one that answers when `which`
-// does not.
+// does not; one on PATH says nothing, the mark already says it is there.
 func installSummary(p providerInfo) string {
 	if p.source == "setting" {
-		return i18n.T("env.providerSummary.installedCustomPath")
+		return i18n.T("env.providerSummary.customPath")
 	}
-	return i18n.T("env.providerSummary.installed")
+	return ""
 }
 
 // planSummary is the plan reading in the width a list row has, "" for a
@@ -389,9 +386,9 @@ func providerTags(kind, projectDefault, skip string) []string {
 
 // providerState is one provider row's widgets.
 type providerState struct {
-	open   widget.Clickable
+	open   ui.Clickable
 	toggle ui.SwitchState
-	docs   widget.Clickable
+	docs   ui.Clickable
 }
 
 // providerSettings is the Providers pane's state: the verdicts it has asked
@@ -421,10 +418,10 @@ type providerSettings struct {
 	// unwatch stops each plan reading the open pane follows, by quota key.
 	unwatch map[string]func()
 
-	addToggle, recheck, back, docs widget.Clickable
+	addToggle, recheck, back, docs ui.Clickable
 	rows                           map[string]*providerState
 	picker                         ui.DropdownPanelState
-	options                        map[string]*widget.Clickable
+	options                        map[string]*ui.Clickable
 
 	bin binInput
 
@@ -433,17 +430,20 @@ type providerSettings struct {
 	claude, codex, omp profileSettings
 	xdg                map[string]*profileSettings
 
-	skip, restore  widget.Enum
-	ultra, agents  ui.SwitchState
+	model, effort chatPrefPicker
+
+	skip, restore  ui.Enum
+	ultra          ui.SwitchState
 	unfold, header ui.SwitchState
+	headerTip      ui.Tooltip
 
 	// change is the rung climb the dialog asks about while asking; it stays
 	// after an answer so the closing dialog keeps its text.
 	change  skipChange
 	asking  bool
 	dialog  ui.DialogState
-	cancel  widget.Clickable
-	confirm widget.Clickable
+	cancel  ui.Clickable
+	confirm ui.Clickable
 }
 
 // skipChange is a climb waiting on its confirmation.

@@ -23,6 +23,7 @@ var (
 	icNewFolder  = icons.Lucide("plus")
 	icMenuFork   = icons.Lucide("git-fork")
 	icMenuCopy   = icons.Lucide("copy")
+	icMenuUnlink = icons.Lucide("unlink")
 )
 
 // cardMenu is the session card's right-click menu, cut to what this window
@@ -37,7 +38,6 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		pin = ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.unpin"), Icon: icMenuUnpin, OnClick: func() { act.pin, act.pinTo = sv.ID, false }}
 	}
 	var entries []ui.MenuEntry
-	// The rail draws no name to edit, so it passes no rename.
 	if startRename != nil {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.rename"), Icon: icMenuRename, OnClick: startRename})
 	}
@@ -55,6 +55,7 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.openIn"), Icon: icOpenIn, Sub: openInMenu(sv, act)},
 		pullRequestItem(sv, act),
 	)
+	entries = append(entries, linkPRItems(sv, act)...)
 	if sv.Kind != "shell" {
 		entries = append(entries, scheduleItem(sv, act))
 	}
@@ -68,13 +69,17 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("layouts.pane.unsplit"), Icon: icSplit, OnClick: func() { act.unsplit = sv.ID }})
 	}
 	entries = append(entries, extra...)
-	if !sv.Pinned {
-		entries = append(entries,
-			ui.MenuEntry{Kind: ui.MenuSeparator},
-			ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeSession"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.close = sv.ID }},
-		)
+	var closes []ui.MenuEntry
+	if kids := sv.place.descendants; len(kids) > 0 {
+		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeChildSessions"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.closeAll = kids }})
 	}
-	return entries
+	if !sv.Pinned {
+		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeSession"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.close = sv.ID }})
+	}
+	if len(closes) == 0 {
+		return entries
+	}
+	return append(append(entries, ui.MenuEntry{Kind: ui.MenuSeparator}), closes...)
 }
 
 // replyCommand is what a session that lost its instruction runs to answer
@@ -171,11 +176,25 @@ func forkItem(sv *sessionView, act *sidebarAction) (ui.MenuEntry, bool) {
 }
 
 func pullRequestItem(sv *sessionView, act *sidebarAction) ui.MenuEntry {
-	item := ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.pullRequest"), Icon: icMenuPR, Disabled: sv.pr == nil}
+	item := ui.MenuEntry{Label: i18n.T(forgeKey(sv.forge, "sidebar.sessionCard.pullRequest", "sidebar.sessionCard.mergeRequest")), Icon: icMenuPR, Disabled: sv.pr == nil}
 	if sv.pr != nil {
 		id := sv.ID
 		number, url := prTarget(sv.pr, sv.shown, sv.path)
 		item.OnClick = func() { act.activate, act.openPR, act.openPRURL = id, number, url }
 	}
 	return item
+}
+
+// linkPRItems are Link pull request…, which asks for one, and Unlink pull
+// request, on a session showing one.
+func linkPRItems(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
+	id := sv.ID
+	items := []ui.MenuEntry{{Label: i18n.T(forgeKey(sv.forge, "sidebar.sessionCard.linkPullRequest", "sidebar.sessionCard.linkMergeRequest")),
+		Icon: icPRLinked, OnClick: func() { act.linkPR = id }}}
+	if sv.pr == nil {
+		return items
+	}
+	url := sv.pr.URL
+	return append(items, ui.MenuEntry{Label: i18n.T(forgeKey(sv.prForge(), "sidebar.sessionCard.unlinkPullRequest", "sidebar.sessionCard.unlinkMergeRequest")),
+		Icon: icMenuUnlink, OnClick: func() { act.unlinkPR = prUnlink{id: id, url: url} }})
 }

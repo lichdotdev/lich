@@ -193,7 +193,7 @@ func (s *sidebar) boxWidth(gtx C, open bool) int {
 // rail to 1 for the panel, mid-morph in between: what the topbar's brand
 // column follows.
 func (s *sidebar) column(gtx C) (int, float32) {
-	return brandColumn(s.boxWidth(gtx, false), s.boxWidth(gtx, true), s.open, s.morph.active(), s.morph.p)
+	return brandColumn(s.boxWidth(gtx, false), s.boxWidth(gtx, true), s.open, s.morph.active() && !s.peek.morph, s.morph.p)
 }
 
 // stageReserve is the sidebar width the stage makes room for. Mid-morph it is
@@ -219,17 +219,22 @@ func (s *sidebar) stageOverhang(gtx C) int {
 // clipped by it, the old one fading out as the new one fades in.
 func (s *sidebar) morphing(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
 	mo := &s.morph
-	width := lerpInt(s.boxWidth(gtx, !s.open), s.boxWidth(gtx, s.open), mo.p)
-	size := image.Pt(width, gtx.Constraints.Max.Y)
+	size := image.Pt(s.morphWidth(gtx), gtx.Constraints.Max.Y)
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	mo.side = sideFrom
-	s.faded(gtx.Disabled(), th, m, active, !s.open, 1-mo.p)
+	s.faded(gtx.Disabled(), th, m, active, !s.wide(), 1-mo.p)
 	mo.side = sideTo
 	to := gtx
 	if mo.phase == morphCapture {
 		to = gtx.Disabled()
 	}
-	return D{Size: size}, s.faded(to, th, m, active, s.open, mo.p)
+	return D{Size: size}, s.faded(to, th, m, active, s.wide(), mo.p)
+}
+
+// morphWidth is the box's width this frame of the morph, toward the shape
+// the sidebar shows.
+func (s *sidebar) morphWidth(gtx C) int {
+	return lerpInt(s.boxWidth(gtx, !s.wide()), s.boxWidth(gtx, s.wide()), s.morph.p)
 }
 
 func (s *sidebar) faded(gtx C, th *ui.Theme, m *model, active string, open bool, alpha float32) sidebarAction {
@@ -278,26 +283,15 @@ func (s *sidebar) flight(gtx C, th *ui.Theme, m *model) {
 }
 
 // nodeGlyphs draws, by glyph name, every node the tree names that is not a
-// session's ring: each checkout's node, each folder's and the pinned glyph.
+// session's mark: each folder's and the pinned glyph.
 func nodeGlyphs(th *ui.Theme, blocks []blockView) map[string]layout.Widget {
 	nodes := map[string]layout.Widget{}
 	for _, b := range blocks {
-		branch := func(gtx C) D {
-			on := onGround(th, nodeGround(th, b))
-			return layout.Center.Layout(gtx, func(gtx C) D { return checkoutNode(gtx, on, icBranch, treeEntry{}) })
-		}
 		switch {
 		case b.kind == blockFolder:
 			nodes[glyphNode+b.key] = headGlyph(th, icGroupFolder, b.color)
 		case b.kind == blockPinned:
 			nodes[glyphNode+b.key] = headGlyph(th, icMenuPin, "")
-		case b.under != "":
-			nodes[glyphNode+b.key] = branch
-		}
-		for _, r := range blockRows(b, b.sessions) {
-			if r.kind == rowNestedCheckout {
-				nodes[glyphNode+r.key] = branch
-			}
 		}
 	}
 	return nodes
@@ -313,7 +307,7 @@ func (s *sidebar) flyingGlyph(gtx C, th *ui.Theme, name string, side morphSide, 
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	defer paint.PushOpacity(gtx.Ops, alpha).Pop()
 	gtx.Constraints = layout.Exact(box.Size())
-	panel := (side == sideTo) == s.open
+	panel := (side == sideTo) == s.wide()
 	switch {
 	case name == glyphToggle && panel:
 		icCollapse.Layout(gtx, ui.Space(4), th.MutedForeground)

@@ -10,9 +10,9 @@
       "one": "{count} more",
       "other": "{count} more"
     },
-    "hiddenWaiting": {
-      "one": "{count} more · {waiting} waiting",
-      "other": "{count} more · {waiting} waiting"
+    "waiting": {
+      "one": "{count} waiting",
+      "other": "{count} waiting"
     }
   },
   "browser": {
@@ -22,7 +22,13 @@
     "newTab": "New tab",
     "closeTab": "Close tab",
     "blankTab": "New tab",
-    "address": "Type a URL",
+    "address": "Search or enter address",
+    "newTabAddress": "Enter an address, or pick below",
+    "newTabAddressError": "That address cannot be opened.",
+    "newTabRunning": "Running in this project",
+    "newTabWorktree": "Worktree port",
+    "newTabArtifacts": "Artifacts of this session",
+    "newTabRecent": "Recent",
     "back": "Back",
     "forward": "Forward",
     "reload": "Reload",
@@ -51,6 +57,8 @@
     "zoom": "Page zoom",
     "zoomReset": "Reset to 100%",
     "notePlaceholder": "What should change here?",
+    "noteTitle": "Note",
+    "noteTitleNumbered": "Note {number}",
     "closingPlaceholder": "A note about all of them…",
     "addNote": "Add note",
     "saveNote": "Save",

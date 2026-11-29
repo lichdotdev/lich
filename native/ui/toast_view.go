@@ -13,7 +13,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
 )
 
 // sonner 2.0.7's geometry (dist/index.mjs, dist/styles.css) and the toast
@@ -105,7 +104,7 @@ type toastView struct {
 	// offset is the expanded stack's distance from the top, frozen once
 	// the toast is removed (sonner's offsetBeforeRemove).
 	offset                          float32
-	action, cancel, secondary       widget.Clickable
+	action, cancel, secondary       Clickable
 	actionAt, cancelAt, secondaryAt image.Rectangle // body-local
 	drag                            toastDrag
 	swipedOut                       bool
@@ -175,7 +174,7 @@ func (s ToasterStyle) frame(gtx C) []func() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
 	if len(t.stack.entries) == 0 {
-		t.hovered, t.pressed = false, false
+		t.hovered, t.pressed, t.covers = false, false, t.covers[:0]
 		return clicked
 	}
 	s.place(gtx)
@@ -186,8 +185,11 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	}
 	off := op.Offset(at).Push(gtx.Ops)
 	entries := t.stack.entries
+	t.covers = t.covers[:0]
 	for _, e := range slices.Backward(entries) {
-		s.paint(gtx, e)
+		if place, ok := s.paint(gtx, e); ok {
+			t.covers = append(t.covers, coverOf(place, at, e.view.boxSize, gtx.Dp(RadiusLG), gtx.Dp(toastBorder)))
+		}
 	}
 	s.areas(gtx)
 	off.Pop()
@@ -235,7 +237,7 @@ func (s ToasterStyle) readEntries(gtx C) []func() {
 			clicked = append(clicked, e.OnDismiss)
 		}
 		for _, b := range []struct {
-			click  *widget.Clickable
+			click  *Clickable
 			button *ToastButton
 		}{{&e.view.action, e.Action}, {&e.view.cancel, e.Cancel}, {&e.view.secondary, e.Secondary}} {
 			if b.click.Clicked(gtx) && b.button != nil && !e.removed() {
@@ -385,14 +387,13 @@ func (s ToasterStyle) areas(gtx C) {
 	}
 }
 
-func buttonArea(gtx C, click *widget.Clickable, r image.Rectangle) {
+func buttonArea(gtx C, click *Clickable, r image.Rectangle) {
 	if r.Empty() {
 		return
 	}
 	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(r.Size())
 	click.Layout(gtx, func(gtx C) D {
-		pointer.CursorPointer.Add(gtx.Ops)
 		return D{Size: gtx.Constraints.Min}
 	})
 }
@@ -404,8 +405,9 @@ func boundsOf(a f32.Affine2D, size image.Point) image.Rectangle {
 	return image.Rect(int(lo.X), int(lo.Y), int(hi.X+0.5), int(hi.Y+0.5))
 }
 
-// paint draws one toast where place put it, plus its swipe.
-func (s ToasterStyle) paint(gtx C, e *toastEntry) {
+// paint draws one toast where place put it, plus its swipe, and returns
+// that placement; false for a toast faded out.
+func (s ToasterStyle) paint(gtx C, e *toastEntry) (f32.Affine2D, bool) {
 	v := &e.view
 	swipe, opacity := v.swipe, v.alpha
 	if v.swipedOut {
@@ -419,9 +421,11 @@ func (s ToasterStyle) paint(gtx C, e *toastEntry) {
 		}
 	}
 	if opacity <= 0 {
-		return
+		return f32.Affine2D{}, false
 	}
-	defer op.Affine(v.place.Offset(swipe)).Push(gtx.Ops).Pop()
+	place := v.place.Offset(swipe)
+	defer op.Affine(place).Push(gtx.Ops).Pop()
 	defer paint.PushOpacity(gtx.Ops, opacity).Pop()
 	s.drawBox(gtx, v)
+	return place, true
 }

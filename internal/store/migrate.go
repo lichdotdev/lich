@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
@@ -33,6 +34,11 @@ var migrations = []func(*sql.Tx) error{
 	markLichContinuations,
 	addCostResponses,
 	markThreadFixCommits,
+	addSessionView,
+	addSessionChatMode,
+	addViewedFiles,
+	addSessionPullRequests,
+	addSessionBrought,
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -83,7 +89,7 @@ func addSessionSubagent(tx *sql.Tx) error {
 
 // addCostReported is version 6: whether a ledger row holds a figure its
 // provider reported rather than one lich priced (ReplaceConversationCost). A
-// Claude Code session is priced from its transcripts until its mod reports what
+// Claude Code session is priced from its transcripts until its chat reports what
 // Claude Code measured, so the rung is a fact of the row there, not of the
 // provider (providers.CostSourceOf).
 func addCostReported(tx *sql.Tx) error {
@@ -224,15 +230,32 @@ func addSessionFilesID(tx *sql.Tx) error {
 // be told from a person's by its words alone. A continuation parked before this
 // step is marked from them, in every language it could have been parked in.
 func markLichContinuations(tx *sql.Tx) error {
+	texts := slices.Clone(legacyResumePrompts)
 	for _, lang := range prompt.Langs {
+		texts = append(texts, prompt.For(lang).ResumePrompt)
+	}
+	for _, text := range texts {
 		if _, err := tx.Exec(
 			`UPDATE sessions SET scheduled_by = ? WHERE scheduled_by = '' AND scheduled_prompt = ?`,
-			api.ScheduledByLich, prompt.For(lang).ResumePrompt,
+			api.ScheduledByLich, text,
 		); err != nil {
 			return fmt.Errorf("mark lich continuations: %w", err)
 		}
 	}
 	return nil
+}
+
+// legacyResumePrompts is the continuation in every language as builds before
+// the notification envelope parked it, the words a row from before version 15
+// holds.
+var legacyResumePrompts = []string{
+	"[lich] Your usage limit reset. Continue the task you were working on.",
+	"[lich] O seu limite de uso foi renovado. Continue a tarefa em que você estava trabalhando.",
+	"[lich] Tu límite de uso se restableció. Continúa la tarea en la que estabas trabajando.",
+	"[lich] 你的用量上限已重置。请继续之前进行的任务。",
+	"[lich] 利用上限がリセットされました。作業中だったタスクを続けてください。",
+	"[lich] 사용량 한도가 초기화되었습니다. 하던 작업을 계속하세요.",
+	"[lich] Ваш лимит использования сброшен. Продолжайте задачу, над которой работали.",
 }
 
 // addCostResponses is version 16: the provider responses a session's cost has
@@ -260,6 +283,56 @@ func markThreadFixCommits(tx *sql.Tx) error {
 		return err
 	}
 	_, err := tx.Exec(`ALTER TABLE thread_fixes ADD COLUMN commit_sha TEXT NOT NULL DEFAULT ''`)
+	return err
+}
+
+// addSessionView is version 18: whether a session is drawn as its terminal or
+// as a chat (SetSessionView), "" for the terminal every session was before.
+func addSessionView(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN view TEXT NOT NULL DEFAULT ''`)
+	return err
+}
+
+// addSessionChatMode is version 19: the mode the person picked in a session's
+// chat (SetSessionChatMode), "" for the provider's own.
+func addSessionChatMode(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN chat_mode TEXT NOT NULL DEFAULT ''`)
+	return err
+}
+
+// addViewedFiles is version 20: the files of a pull request ticked as viewed
+// on the Pulls screen (MarkViewed), kept past a restart so a review picks up
+// where it stopped. The hash is of the file's diff at the tick, never the diff.
+func addViewedFiles(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+CREATE TABLE viewed_files (
+    pr_url    TEXT    NOT NULL,
+    path      TEXT    NOT NULL,
+    hash      TEXT    NOT NULL,
+    viewed_at INTEGER NOT NULL,
+    PRIMARY KEY (pr_url, path)
+) WITHOUT ROWID`)
+	return err
+}
+
+// addSessionPullRequests is version 21: the pull requests linked to or
+// unlinked from a session by hand (SaveSessionPullRequest), the latest word
+// on each URL. The key is deferred because a resume re-keys a session by
+// deleting its row, and the links move to the new id before that delete
+// would cascade them away (reopen).
+func addSessionPullRequests(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+CREATE TABLE session_pull_requests (
+    session_id TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    pr_url     TEXT    NOT NULL,
+    linked     INTEGER NOT NULL,
+    at         INTEGER NOT NULL,
+    forge      TEXT    NOT NULL,
+    here       INTEGER NOT NULL,
+    pr         TEXT    NOT NULL DEFAULT '',
+    error      TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (session_id, pr_url)
+) WITHOUT ROWID`)
 	return err
 }
 
@@ -354,6 +427,13 @@ var legacyAlters = []string{
 	`ALTER TABLE projects ADD COLUMN closed_seq INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE session_costs ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE session_texts ADD COLUMN truncated INTEGER NOT NULL DEFAULT 0`,
+}
+
+// addSessionBrought is version 22: what a subagent card brought of the user's
+// setup at its spawn (SetSessionBrought), which its tooltip names.
+func addSessionBrought(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN brought TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 // migrationApplied reports whether an ALTER TABLE failed because the migration

@@ -1,0 +1,596 @@
+{
+  "switch": {
+    "gui": "GUI",
+    "tui": "TUI",
+    "working": "에이전트의 턴이 끝나면 전환할 수 있습니다",
+    "pending": "전환 중…",
+    "failed": "보기를 전환하지 못했습니다"
+  },
+  "children": {
+    "title": "여기서 연 세션",
+    "count": {
+      "other": "세션 {count}개"
+    },
+    "waiting": {
+      "other": "{count}개 대기 중"
+    },
+    "ended": "{time} 전"
+  },
+  "view": {
+    "failed": "채팅 요청이 실패했습니다",
+    "thought": "생각",
+    "toolFailed": "실패",
+    "shellMore": {
+      "other": "{count}줄 더 보기"
+    },
+    "earlierCalls": {
+      "other": "이전 호출 {count}개 보기"
+    },
+    "moreLines": {
+      "other": "{count}줄 더 보기"
+    },
+    "shellLess": "접기",
+    "answered": "{tool} · {choice}",
+    "verbs": "주문 외우는 중|소환하는 중|마력을 모으는 중|달이는 중|들여다보는 중|새기는 중|엮는 중|일으키는 중",
+    "thinking": "생각 중",
+    "toolCalls": {
+      "other": "도구 호출 {count}개"
+    },
+    "call": {
+      "ran": "실행",
+      "read": "읽기",
+      "edited": "편집",
+      "searched": "검색",
+      "fetched": "가져오기",
+      "running": "실행 중",
+      "reading": "읽는 중",
+      "editing": "편집 중",
+      "searching": "검색 중",
+      "fetching": "가져오는 중"
+    },
+    "calls": {
+      "sep": ", ",
+      "edited": {
+        "other": "파일 {count}개 편집"
+      },
+      "ran": {
+        "other": "명령 {count}개 실행"
+      },
+      "read": {
+        "other": "파일 {count}개 읽음"
+      },
+      "searched": {
+        "other": "검색 {count}회"
+      },
+      "fetched": {
+        "other": "페이지 {count}개 가져옴"
+      },
+      "lich": {
+        "other": "lich {count}회 호출"
+      },
+      "others": {
+        "other": "다른 도구 {count}개 사용"
+      },
+      "failed": {
+        "other": "{count}개 실패"
+      }
+    },
+    "latest": "최신으로",
+    "newActivity": "새 활동",
+    "edited": "편집함",
+    "lich": {
+      "openedSession": "세션 열기",
+      "openingSession": "세션 여는 중",
+      "sentTo": "보내기",
+      "sendingTo": "보내는 중",
+      "replied": "답장",
+      "replying": "답장하는 중",
+      "waited": "대기",
+      "waiting": "대기 중",
+      "closed": "닫기",
+      "closing": "닫는 중",
+      "renamed": "이름 변경",
+      "renaming": "이름 변경 중",
+      "adjusted": "조정",
+      "adjusting": "조정 중",
+      "filed": "폴더로 이동",
+      "filing": "폴더로 이동 중",
+      "started": "시작",
+      "starting": "시작 중",
+      "stopped": "중지",
+      "stopping": "중지 중",
+      "restarted": "재시작",
+      "restarting": "재시작 중",
+      "openedPage": "페이지 열기",
+      "openingPage": "페이지 여는 중",
+      "wentTo": "이동",
+      "goingTo": "이동 중",
+      "showed": "코드 표시",
+      "showing": "코드 표시 중"
+    }
+  },
+  "done": {
+    "done": "완료",
+    "stopped": "중지됨",
+    "failed": "실패",
+    "noChanges": "변경 사항 없음"
+  },
+  "composer": {
+    "placeholder": "이 프로젝트에 대해 {provider}에게 물어보세요",
+    "send": "보내기",
+    "stop": "중지",
+    "shell": "셸 모드"
+  },
+  "option": {
+    "model": "모델",
+    "effort": "추론 강도",
+    "mode": "모드",
+    "busy": "턴이 끝난 뒤에 바꿀 수 있습니다.",
+    "modelEffort": "모델 및 추론 강도"
+  },
+  "permit": {
+    "allowOnce": "허용",
+    "allowAlways": "항상 허용",
+    "rejectOnce": "거부"
+  },
+  "choice": {
+    "manual": "수동",
+    "plan": "계획",
+    "auto": "자동",
+    "yolo": "YOLO",
+    "readOnly": "읽기 전용",
+    "workspace": "작업 공간",
+    "acceptEdits": "편집 승인",
+    "preApproved": "사전 승인만",
+    "default": "기본",
+    "agent": "에이전트",
+    "ask": "질문",
+    "build": "Build",
+    "planner": "플래너",
+    "guide": "가이드"
+  },
+  "day": {
+    "today": "오늘",
+    "yesterday": "어제"
+  },
+  "model": {
+    "search": "{provider} 모델 검색…",
+    "showMore": "더 보기",
+    "default": "기본값"
+  },
+  "question": {
+    "marked": {
+      "other": "{count}개 선택"
+    },
+    "write": "기타…",
+    "declined": "답하지 않음",
+    "label": "{header}:",
+    "own": "“{text}”",
+    "recommended": "추천",
+    "continue": "계속",
+    "asks": "{provider}의 질문",
+    "more": "모두 보기",
+    "less": "접기"
+  },
+  "proposal": {
+    "header": "계획",
+    "ask": "이대로 진행할까요?",
+    "acceptEdits": "예, 편집 자동 승인",
+    "manual": "예, 편집마다 직접 승인",
+    "keep": "아니요, 계획 계속하기",
+    "change": "아니요, 계획 계속하기: 바꿀 점 쓰기",
+    "approved": "승인됨"
+  },
+  "slash": {
+    "new": "이 세션에서 새 대화를 시작",
+    "resume": "이 프로젝트의 대화 재개",
+    "mcp": "MCP 서버 관리",
+    "skills": "스킬 켜기 또는 끄기",
+    "plugin": "플러그인 설치 및 관리",
+    "permissions": "권한 규칙을 보고 바꾸기",
+    "hooks": "실행되는 훅 보기",
+    "memory": "지침 파일과 메모리 설정 편집",
+    "agents": "서브에이전트 보기 및 추가"
+  },
+  "start": {
+    "lines": "{project}에서 무엇을 빚어 볼까요?|{project}에 무엇을 소환할까요?|{project}에 무엇을 불어넣을까요?|{project}의 가마솥에서 무엇을 끓여 볼까요?|{project}에서 무엇을 점쳐 볼까요?|오늘은 {project}에 무엇을 새길까요?|{project}에 무엇을 엮어 넣을까요?|{project}에서 무엇을 되살려 볼까요?"
+  },
+  "queue": {
+    "sendNow": "지금 보내기",
+    "count": {"other": "대기 중 {count}개"},
+    "drop": "대기열에서 빼기",
+    "edit": "편집"
+  },
+  "search": {
+    "label": "보낸 메시지 검색",
+    "failed": "일치하는 메시지가 없습니다"
+  },
+  "plan": {
+    "count": "{done}/{total}",
+    "title": "작업",
+    "done": "{done}/{total} 완료"
+  },
+  "tools": {
+    "loading": "불러오는 중…",
+    "keys": {
+      "close": "닫기",
+      "back": "뒤로"
+    },
+    "mcpTitle": "MCP 서버",
+    "toolCount": {
+      "other": "도구 {count}개"
+    },
+    "group": {
+      "user": "사용자",
+      "project": "프로젝트",
+      "local": "로컬",
+      "claudeai": "claude.ai",
+      "misc": "기타",
+      "running": "실행 중",
+      "ended": "종료됨"
+    },
+    "status": {
+      "connected": "연결됨",
+      "pending": "연결 중",
+      "failed": "실패",
+      "needsAuth": "로그인 필요",
+      "disabled": "이 프로젝트에서 꺼짐"
+    },
+    "mcpNone": "{provider}는 lich에 MCP 서버를 알려 주지 않습니다. TUI로 바꾸고 {provider}의 /mcp를 사용하세요.",
+    "skillsNone": "{provider}는 스킬을 다른 명령과 구분하지 않습니다. / 목록에 있습니다.",
+    "back": "서버",
+    "act": {
+      "signIn": "로그인",
+      "reconnect": "다시 연결",
+      "enable": "이 프로젝트에서 켜기",
+      "disable": "이 프로젝트에서 끄기",
+      "viewTools": "도구 보기",
+      "hideTools": "도구 숨기기"
+    },
+    "fact": {
+      "status": "상태",
+      "auth": "로그인",
+      "version": "버전",
+      "target": "URL 또는 명령",
+      "config": "설정 위치",
+      "tools": "도구"
+    },
+    "auth": {
+      "signedIn": "로그인됨",
+      "notSignedIn": "로그인 안 됨"
+    },
+    "skillsTitle": "스킬",
+    "skillCount": {
+      "other": "스킬 {count}개"
+    },
+    "search": "스킬 검색",
+    "sortName": "정렬: 이름",
+    "sortTokens": "정렬: 토큰",
+    "skill": {
+      "nameOnly": "이름만",
+      "userOnly": "나만",
+      "tokens": {
+        "other": "약 {count}토큰"
+      }
+    },
+    "lock": {
+      "author": "작성자가 잠금",
+      "plugin": "플러그인이 잠금",
+      "policy": "정책으로 잠금",
+      "any": "잠김"
+    },
+    "pluginSkills": "플러그인 스킬은 /plugin에서 관리합니다.",
+    "running": {
+      "other": "{count}개 실행 중"
+    },
+    "skillsOn": "{on}개 켜짐 · 전체 {count}개",
+    "statusCount": {
+      "connected": {
+        "other": "{count}개 연결됨"
+      },
+      "pending": {
+        "other": "{count}개 연결 중"
+      },
+      "failed": {
+        "other": "{count}개 실패"
+      },
+      "needsAuth": {
+        "other": "{count}개 로그인 필요"
+      },
+      "disabled": {
+        "other": "{count}개 꺼짐"
+      }
+    }
+  },
+  "shells": {
+    "move": "백그라운드로",
+    "count": {
+      "other": "셸 {count}개"
+    },
+    "monitors": {
+      "other": "모니터 {count}개"
+    },
+    "monitor": "모니터",
+    "title": "백그라운드 셸",
+    "back": "셸",
+    "none": "백그라운드에서 실행 중인 셸이 없습니다",
+    "noOutput": "아직 출력이 없습니다",
+    "stop": "중지",
+    "state": {
+      "failed": "실패",
+      "stopped": "중지됨"
+    },
+    "exit": "종료 코드 {code}"
+  },
+  "workflow": {
+    "count": "{name} {done}/{total}",
+    "progress": "{done}/{total}",
+    "agents": {
+      "other": "에이전트 {count}개"
+    },
+    "started": "{time}에 시작",
+    "back": "에이전트",
+    "calls": {
+      "other": "도구 호출 {count}회"
+    },
+    "tokens": "토큰 {n}개",
+    "fact": {
+      "phase": "단계",
+      "model": "모델",
+      "time": "시간",
+      "now": "지금",
+      "last": "마지막 호출",
+      "task": "작업",
+      "result": "결과"
+    }
+  },
+  "attach": {
+    "remove": "빼기",
+    "pasteNeedsTool": "이미지를 붙여 넣으려면 wl-paste (wl-clipboard) 또는 xclip이 필요합니다",
+    "add": "파일 첨부",
+    "drop": "놓아서 첨부"
+  },
+  "quote": {
+    "add": "인용",
+    "remove": "빼기"
+  },
+  "copy": {
+    "menu": {
+      "copy": "복사",
+      "upToHere": "여기까지의 대화 복사"
+    },
+    "you": "나",
+    "edited": "{path} 편집 (+{added} −{deleted})",
+    "attachments": {
+      "other": "첨부 파일은 복사되지 않았고 이름만 들어 있습니다."
+    },
+    "incomplete": "(미완료)"
+  },
+  "plugins": {
+    "title": "플러그인",
+    "installedCount": {
+      "other": "{count}개 설치됨"
+    },
+    "tab": {
+      "discover": "찾아보기",
+      "installed": "설치됨",
+      "markets": "마켓플레이스"
+    },
+    "search": "플러그인 검색",
+    "none": "{provider}는 lich에 플러그인을 알려 주지 않습니다. TUI로 바꾸고 {provider}의 /plugin을 사용하세요.",
+    "noneFound": "맞는 플러그인이 없습니다.",
+    "noneInstalled": "여기에 설치된 플러그인이 없습니다.",
+    "scope": {
+      "user": "사용자",
+      "project": "프로젝트",
+      "local": "로컬"
+    },
+    "installs": {
+      "other": "설치 {n}회"
+    },
+    "pluginCount": {
+      "other": "플러그인 {count}개"
+    },
+    "back": "플러그인",
+    "backMarkets": "마켓플레이스",
+    "fact": {
+      "version": "버전",
+      "state": "상태",
+      "scope": "설치 위치",
+      "brings": "포함",
+      "cost": "비용",
+      "installs": "설치 수",
+      "source": "소스",
+      "plugins": "플러그인"
+    },
+    "versionNewer": "{version}, {latest} 출시됨",
+    "state": {
+      "on": "켜짐",
+      "off": "꺼짐"
+    },
+    "part": {
+      "agents": {
+        "other": "에이전트 {count}개"
+      },
+      "hooks": {
+        "other": "훅 {count}개"
+      },
+      "mcp": {
+        "other": "MCP 서버 {count}개"
+      }
+    },
+    "act": {
+      "update": "업데이트",
+      "enable": "켜기",
+      "disable": "끄기",
+      "uninstall": "제거",
+      "installUser": "나만 쓰도록 설치",
+      "installProject": "프로젝트에 설치",
+      "installLocal": "여기에만 설치",
+      "marketUpdate": "업데이트",
+      "marketRemove": "삭제",
+      "marketAdd": "마켓플레이스 추가"
+    },
+    "sourceHint": "owner/repo, URL 또는 경로",
+    "restart": "업데이트했습니다. 채팅을 다시 시작하면 새 버전으로 실행됩니다.",
+    "current": "이미 최신 버전입니다.",
+    "fixed": "이 플러그인은 lich가 직접 설치하고 업데이트합니다.",
+    "updateCount": {
+      "other": "업데이트 {count}개"
+    },
+    "versionTo": "{version} → {latest}"
+  },
+  "permissions": {
+    "title": "권한",
+    "ruleCount": {
+      "other": "규칙 {count}개"
+    },
+    "tab": {
+      "allow": "허용",
+      "ask": "확인",
+      "deny": "거부",
+      "folders": "폴더"
+    },
+    "add": "규칙 추가…",
+    "addTitle": {
+      "allow": "새 허용 규칙",
+      "ask": "새 확인 규칙",
+      "deny": "새 거부 규칙"
+    },
+    "ruleHint": "도구 이름, 원하면 패턴까지: Bash(npm run *)",
+    "saveIn": "저장 위치",
+    "dest": {
+      "local": "이 체크아웃에만, 공유 안 함",
+      "project": "프로젝트의 모두, 저장소에 들어감",
+      "user": "나, 모든 프로젝트"
+    },
+    "source": {
+      "user": "사용자",
+      "project": "프로젝트",
+      "local": "로컬",
+      "managed": "조직 관리",
+      "flag": "실행 플래그",
+      "session": "이 세션",
+      "plugin": "플러그인",
+      "misc": "기타"
+    },
+    "back": "권한",
+    "noRules": "이 탭에는 규칙이 없습니다.",
+    "startedIn": "시작 폴더",
+    "fact": {
+      "means": "뜻",
+      "source": "출처"
+    },
+    "remove": "삭제",
+    "ignored": "조직이 자체 규칙만 허용하므로 이 규칙은 적용되지 않습니다.",
+    "readOnly": "이 규칙은 lich가 바꿀 수 있는 설정 파일에서 오지 않았습니다.",
+    "locked": "조직이 자체 규칙만 허용합니다.",
+    "skipped": "오류로 건너뛴 파일: {files}",
+    "none": "{provider}은(는) 권한을 lich에 알려 주지 않습니다. TUI로 바꿔서 그쪽 /permissions를 쓰세요."
+  },
+  "hooks": {
+    "title": "훅",
+    "noHooks": "설정된 훅이 없습니다.",
+    "none": "{provider}은(는) 훅을 lich에 알려 주지 않습니다. TUI로 바꿔서 그쪽 /hooks를 쓰세요.",
+    "back": "훅",
+    "act": {
+      "trust": "신뢰"
+    },
+    "state": {
+      "on": "실행됨",
+      "off": "꺼짐",
+      "untrusted": "신뢰가 필요함",
+      "modified": "신뢰한 뒤 바뀜"
+    },
+    "fact": {
+      "event": "이벤트",
+      "matcher": "대상 도구",
+      "condition": "조건",
+      "type": "종류",
+      "runs": "실행",
+      "timeout": "시간 제한"
+    },
+    "seconds": {
+      "other": "{count}초"
+    },
+    "readOnly": "훅은 설정 파일에서 바꾸거나, 에이전트에게 부탁해서 바꿉니다.",
+    "managed": "조직이 설정한 훅이라 항상 실행됩니다.",
+    "blocked": {
+      "policy": "조직이 모든 훅을 껐습니다.",
+      "managedOnly": "조직은 자체 훅만 실행하며, 그 훅은 여기에 나오지 않습니다.",
+      "off": "훅이 꺼져 있어 (disableAllHooks) 이 중 어느 것도 실행되지 않습니다.",
+      "safeMode": "안전 모드라서 이 훅들은 실행되지 않습니다.",
+      "bareMode": "베어 모드라서 이 훅들은 실행되지 않습니다."
+    },
+    "needTrust": {
+      "other": "{count}개 신뢰 필요"
+    }
+  },
+  "memory": {
+    "title": "메모리",
+    "fileCount": {
+      "other": "파일 {count}개"
+    },
+    "none": "{provider}은(는) 불러오는 지침 파일을 lich에 알려 주지 않습니다.",
+    "user": "사용자 지침",
+    "project": "프로젝트 지침",
+    "missing": "아직 만들지 않음",
+    "saved": "저장된 메모리",
+    "auto": "자동 메모리",
+    "dream": "Auto-dream"
+  },
+  "agents": {
+    "title": "서브에이전트",
+    "count": {
+      "other": "서브에이전트 {count}개"
+    },
+    "none": "{provider}은(는) 서브에이전트를 lich에 알려 주지 않습니다.",
+    "group": {
+      "plugin": "플러그인",
+      "managed": "관리형",
+      "builtIn": "기본 제공"
+    },
+    "name": "이름",
+    "description": "사용할 때",
+    "addProject": "이 프로젝트에 추가",
+    "addUser": "모든 프로젝트에 추가"
+  },
+  "notification": {
+    "from": "{label}에서 보냄",
+    "finished": "{label} 완료",
+    "failed": "{label} 실패",
+    "stopped": "{label} 닫힘",
+    "stoppedBy": "{label}이(가) 닫음",
+    "stoppedByYou": "직접 닫음",
+    "waiting": "{label} 대기 중",
+    "expired": "{label}이(가) 제시간에 답하지 않음"
+  },
+  "compaction": {
+    "running": "대화를 압축하는 중",
+    "done": "대화를 압축했습니다",
+    "auto": "대화를 자동으로 압축했습니다",
+    "failed": "압축하지 못했습니다",
+    "tokens": "{before} → {after} 토큰"
+  },
+  "codexHook": {
+    "title": "Codex가 lich의 훅을 무시하고 있어 하위 에이전트가 네이티브로 실행됩니다",
+    "steps": "내용이 바뀐 훅은 다시 신뢰할 때까지 Codex가 건너뜁니다. 이 세션의 /hooks에서 lich-plugin의 PreToolUse 훅을 신뢰하세요.",
+    "review": "/hooks 열기"
+  },
+  "limit": {
+    "usedHours": "{hours}시간 한도의 {percent}를 사용했습니다.",
+    "usedWeekly": "주간 한도의 {percent}를 사용했습니다.",
+    "usedMonthly": "월간 한도의 {percent}를 사용했습니다.",
+    "usedNamed": "{name} 한도의 {percent}를 사용했습니다.",
+    "usedPlan": "플랜 한도의 {percent}를 사용했습니다.",
+    "reachedHours": "{hours}시간 한도에 도달했습니다.",
+    "reachedWeekly": "주간 한도에 도달했습니다.",
+    "reachedMonthly": "월간 한도에 도달했습니다.",
+    "reachedNamed": "{name} 한도에 도달했습니다.",
+    "reachedPlan": "플랜 한도에 도달했습니다.",
+    "resetsAt": "{time}에 초기화됩니다.",
+    "resetsIn": "{time} 후에 초기화됩니다.",
+    "useReset": "초기화 사용",
+    "dismiss": "닫기"
+  }
+}

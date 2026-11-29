@@ -129,6 +129,16 @@ var (
 	// the window, so there is no second spawn to report it again.
 	SessionMCPEvent = defineEvent[SessionMCP]("session-mcp")
 
+	// SessionBroughtEvent carries what a subagent card brought of the user's
+	// setup at its spawn ({id, brought}), emitted by every card's spawn and
+	// persisted with the row (store.Session's Brought) for SessionMCPEvent's
+	// reason. The card's tooltip names it.
+	SessionBroughtEvent = defineEvent[SessionBrought]("session-brought")
+
+	// SubagentCardsChangedEvent says a provider's card settings changed, once
+	// they are stored; the window reads subagent.Cards again.
+	SubagentCardsChangedEvent = defineEvent[None]("subagent-cards.changed")
+
 	// SessionDuplicateEvent carries a session that just reported a conversation
 	// another open card already runs ({id, heldBy}): a resume typed in the
 	// provider's own TUI, which lich cannot stop, only point out. Emitted once the
@@ -167,12 +177,10 @@ var (
 	// count it was abandoned at, until it writes another one.
 	SessionTodoEvent = defineEvent[SessionTodo]("session-todo")
 
-	// PluginIncompatibleEvent carries a session whose hooks report from a plugin
-	// release outside the range this lich speaks ({id, version}). The window
-	// answers it by asking for the plugin status again, which is where the fix is
-	// offered: an install moved by the harness's own marketplace shows up here
-	// first.
-	PluginIncompatibleEvent = defineEvent[PluginIncompatible]("plugin-incompatible")
+	// PluginProblemEvent carries what lich could not do to give its sessions
+	// their plugin, emitted after each pass that sets it up (agentplugin.Ensure);
+	// the zero value says the last failure is over.
+	PluginProblemEvent = defineEvent[PluginProblem]("lich-plugin-problem")
 
 	// TerminalDataEvents carries base64-encoded PTY output. Output is
 	// base64-encoded because raw PTY bytes may split a multi-byte UTF-8 sequence
@@ -277,13 +285,13 @@ var (
 	// CodexProfileLoginEvent is the event a login reports its progress on.
 	CodexProfileLoginEvent = defineEvent[ProfileLogin]("codex-profile-login")
 
+	// ProviderInstallEvent is the event an install ProvidersInstall started
+	// reports its progress on, the last one with Done set.
+	ProviderInstallEvent = defineEvent[ProviderInstall]("provider-install")
+
 	// ProfileChangedEvent is the event a profile's update emits once it is
 	// written: its name, color or image changed.
 	ProfileChangedEvent = defineEvent[ProfileChanged]("profile-changed")
-
-	// PluginProfilesEvent is the event a pass over a provider's profiles reports
-	// on, once it has installed into at least one.
-	PluginProfilesEvent = defineEvent[PluginProfiles]("lich-plugin-profiles")
 
 	// AppUpdateProgressEvent is the hub event Apply's phases ride on, for the
 	// toast.
@@ -298,6 +306,15 @@ var (
 	// update installed one. Theme.Latest carries them.
 	ThemeUpdatesEvent = defineEvent[None]("theme-updates")
 
+	// LibraryChangedEvent says lich's library changed, or what the providers
+	// have installed did, once the change is on disk; the window reads
+	// library.List again.
+	LibraryChangedEvent = defineEvent[None]("library.changed")
+
+	// ThemeCatalogEvent carries the theme catalog once the backend holds a copy
+	// newer than the one it last sent.
+	ThemeCatalogEvent = defineEvent[ThemeCatalog]("theme-catalog")
+
 	// PullRequestChangedEvent is what a pull request write through lich reports
 	// once GitHub took it, so every window's pull request store reads it again
 	// instead of the screen that made the change telling the others.
@@ -307,6 +324,11 @@ var (
 	// changed or not: the backend is the one reader of it, and a window that
 	// asked for a recheck hears its answer here.
 	BranchPullRequestEvent = defineEvent[BranchPullRequest]("branch-pull-request")
+
+	// ForgeEvent is a checkout's forge once the backend's answer for it
+	// changes: a host glab signs in to later turns a checkout GitLab, and
+	// nothing else would tell the window.
+	ForgeEvent = defineEvent[ForgeChange]("forge")
 
 	// ServicesEvent carries every project service and its state, emitted once a
 	// change to either is true: a save, a delete, a start, an exit.
@@ -334,6 +356,14 @@ var (
 	// ExtensionMessageEvent carries a line an extension wrote, after lich
 	// accepted it. With no window attached it is dropped, like every event.
 	ExtensionMessageEvent = defineEvent[ExtensionMessage]("extension-message")
+
+	// SubagentVetoEvent carries a tool call /subagent answered deny, once the
+	// answer was written, for the asker's chat to draw it as opened.
+	SubagentVetoEvent = defineEvent[SubagentVeto]("subagent-veto")
+
+	// CodexHookUntrustedEvent tells the window Codex is skipping lich-plugin's
+	// PreToolUse hook, read from a Codex chat's hooks/list once per run.
+	CodexHookUntrustedEvent = defineEvent[CodexHookUntrusted]("codex-hook-untrusted")
 
 	// WindowCloseEvent asks the native window to close, lich quitting.
 	WindowCloseEvent = defineEvent[None]("window-close")

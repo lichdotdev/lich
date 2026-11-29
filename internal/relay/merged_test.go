@@ -28,7 +28,7 @@ func merging() fakeSessions {
 func TestAnnounceMergeTellsTheAgentsInTheMergedCheckout(t *testing.T) {
 	t.Parallel()
 	term := newFakeTerminal("root", "agent", "modded", "shell", "other")
-	term.attachMod("modded", ackedOK)
+	term.openChat("modded", acked)
 	svc := newRelay(merging(), term, nil)
 
 	if _, err := svc.AnnounceMerge(t.Context(), api.AnnounceMergeOptions{Checkout: "/wt/feat", Number: 42, Title: "Add merge notice", Branch: "feat/merge", Base: "main"}); err != nil {
@@ -39,14 +39,13 @@ func TestAnnounceMergeTellsTheAgentsInTheMergedCheckout(t *testing.T) {
 		t.Fatalf("typed at agent = %q, want the merge notice", term.written("agent"))
 	}
 	if !awaitPrompts(term, "modded", 1) {
-		t.Fatal("modded's mod was handed nothing, want the merge notice")
+		t.Fatal("modded's chat was handed nothing, want the merge notice")
 	}
-	notes := term.notesTo("modded")
-	if len(notes) != 1 || notes[0] == nil || notes[0].Summary != "Pull request #42 merged into main" {
-		t.Fatalf("notes to modded = %+v, want one merge notification", notes)
+	if got := term.promptsTo("modded")[0]; !strings.Contains(got, "#42") {
+		t.Fatalf("modded's chat was handed %q, want the merge notice", got)
 	}
 	if got := term.written("modded"); got != "" {
-		t.Fatalf("typed at modded = %q, want nothing: its mod took the notice", got)
+		t.Fatalf("typed at modded = %q, want nothing: its chat took the notice", got)
 	}
 	// Who hears it is decided before AnnounceMerge returns; only the delivery
 	// itself runs behind it.
@@ -119,17 +118,19 @@ func TestAnnounceMergeReportsAStoreFailure(t *testing.T) {
 	}
 }
 
+// A merge is a merged envelope, which the briefing says is news and not a task,
+// and carries no prompt.
 func TestMergeNoticeNamesThePullRequestAndAsksForNoWork(t *testing.T) {
 	t.Parallel()
-	got := mergeNotice(prompt.English, 42, "Title \x1b[201~with escape", "feat/merge", "main")
+	got := mergedEnvelope(prompt.English, api.ForgeGitHub, 42, "Title \x1b[201~with escape", "feat/merge", "main").String()
 
-	for _, want := range []string{"#42", "feat/merge", "merged into main", "not a task"} {
+	for _, want := range []string{`kind="merged"`, `pr="42"`, `branch="feat/merge"`, "#42", "merged into main"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("notice %q is missing %q", got, want)
 		}
 	}
-	if strings.Contains(got, "\x1b") {
-		t.Errorf("notice %q carries an escape out of the title", got)
+	if strings.Contains(got, "\x1b") || strings.Contains(got, "<prompt>") {
+		t.Errorf("notice %q carries an escape out of the title, or a task", got)
 	}
 }
 
@@ -159,5 +160,38 @@ func TestAnnounceMergeTellsAMergeOnce(t *testing.T) {
 	}
 	if got := strings.Count(term.written("agent"), "#42"); got != 1 {
 		t.Fatalf("agent heard #42 %d times, want once", got)
+	}
+}
+
+func TestAGitLabNoticeNamesTheMergeRequest(t *testing.T) {
+	t.Parallel()
+	failedOn := api.SessionWatch{On: api.WatchChecksFailed}
+	passedOn := api.SessionWatch{On: api.WatchChecksPassed}
+	gitlab := api.PRRead{Number: 7, Head: "abc", Forge: api.ForgeGitLab}
+	en := map[string]string{
+		mergedEnvelope(prompt.English, api.ForgeGitLab, 42, "Title", "feat/merge", "main").String(): "Merge request !42",
+		watchEnvelope(prompt.English, failedOn, gitlab, "feat/merge").String():                      "merge request !7",
+		watchEnvelope(prompt.English, passedOn, gitlab, "feat/merge").String():                      "merge request !7",
+	}
+	for notice, want := range en {
+		if !strings.Contains(notice, want) || strings.Contains(notice, "pull request") {
+			t.Errorf("notice %q wants %q and no pull request", notice, want)
+		}
+	}
+	for _, lang := range prompt.Langs {
+		for name, notice := range map[string]string{
+			"merge":  mergedEnvelope(lang, api.ForgeGitLab, 42, "Title", "feat/merge", "main").String(),
+			"failed": watchEnvelope(lang, failedOn, gitlab, "feat/merge").String(),
+			"passed": watchEnvelope(lang, passedOn, gitlab, "feat/merge").String(),
+		} {
+			ref := map[string]string{"merge": "42", "failed": "7", "passed": "7"}[name]
+			if !strings.Contains(notice, "!"+ref) || strings.Contains(notice, "#"+ref) {
+				t.Errorf("%s %s: want !%s and no #%s:\n%s", lang, name, ref, ref, notice)
+			}
+		}
+		github := watchEnvelope(lang, failedOn, api.PRRead{Number: 7, Head: "abc"}, "feat/merge").String()
+		if !strings.Contains(github, "#7") {
+			t.Errorf("%s: a GitHub watch notice wants #7:\n%s", lang, github)
+		}
 	}
 }

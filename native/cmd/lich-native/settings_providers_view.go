@@ -8,8 +8,9 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/widget"
+	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -17,12 +18,17 @@ import (
 )
 
 var (
-	providerRowPadX   = ui.Space(2)
-	providerRowPadY   = ui.Space(2.5)
-	providerAddPadY   = ui.Space(3)
-	providerHeadIcon  = ui.Space(5.5) // ProviderIcon size={22}
-	providerTriggerW  = ui.Space(64)  // ProviderSelect's w-64
-	providerAddInsetR = ui.Space(9)   // pr-9: under the switches, not the chevrons
+	providerRowPadX = ui.Space(2)
+	providerRowPadY = ui.Space(2.5)
+	providerAddPadY = ui.Space(1.5)
+	// A provider's mark takes 2dp a cell in a box that holds the largest
+	// book mark, Cursor's 15 cells, so every name starts on one line; a
+	// picker's row keeps the sidebar's 1dp.
+	providerMarkBox   = ui.Space(7.5)
+	providerMarkCell  = unit.Dp(2)
+	providerPickBox   = ui.Space(4)
+	providerTriggerW  = ui.Space(64) // ProviderSelect's w-64
+	providerAddInsetR = ui.Space(9)  // pr-9: under the switches, not the chevrons
 	providerTitleGap  = ui.Space(4)
 	icProviderOpen    = icons.Lucide("chevron-right")
 	icProviderBack    = icons.Lucide("chevron-left")
@@ -92,12 +98,15 @@ func (s *settingsScreen) providerPaneClicks(gtx C) {
 	for id, st := range pr.rows {
 		if st.open.Clicked(gtx) {
 			pr.open = id
+			// What its chats offered is written by them, after the book was read.
+			s.providersChanged()
 		}
 	}
 }
 
-// providerListRows are the list: the default provider, the enabled providers
-// each a row that opens its screen, and the fold of the ones that are off.
+// providerListRows are the list: the default provider, the view new sessions
+// open in, the enabled providers each a row that opens its screen, and the
+// fold of the ones that are off.
 func (s *settingsScreen) providerListRows(th *ui.Theme, values scopedValues, m providersMachine, base int) []layout.Widget {
 	pr := &s.providers
 	enabled := m.enabled()
@@ -115,10 +124,12 @@ func (s *settingsScreen) providerListRows(th *ui.Theme, values scopedValues, m p
 	var rows []layout.Widget
 	if len(enabled) > 0 {
 		s.scrollToBlock(i18n.T("settings.providersPane.defaultTitle"), base+len(rows))
-		rows = append(rows, func(gtx C) D { return s.providerDefaultRow(gtx, th, values, m, true) },
-			func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(th.Separator), ui.VGap(4))
-			})
+		rows = append(rows, func(gtx C) D { return s.providerDefaultRow(gtx, th, values, m, true) })
+		if s.scope == "" {
+			s.scrollToBlock(sessionViewEntry.titleText(), base+len(rows))
+			rows = append(rows, func(gtx C) D { return s.sessionViewRow(gtx, th, values, false) })
+		}
+		rows = append(rows, func(gtx C) D { return layout.Spacer{Height: ui.Space(6)}.Layout(gtx) })
 	}
 	for _, p := range enabled {
 		rows = append(rows, func(gtx C) D { return s.providerListRow(gtx, th, values, m, p) })
@@ -128,6 +139,9 @@ func (s *settingsScreen) providerListRows(th *ui.Theme, values scopedValues, m p
 		if pr.adding {
 			rows = append(rows, func(gtx C) D { return s.providerAddList(gtx, th, off) })
 		}
+	}
+	if s.scope != "" && len(enabled) > 0 {
+		rows = append(rows, s.globalElsewhere(th, false))
 	}
 	return rows
 }
@@ -160,7 +174,11 @@ func (s *settingsScreen) providerPicker(gtx C, th *ui.Theme, m providersMachine,
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
-	return pop.Layout(gtx, th.SelectTrigger(m.nameOf(shown), providerTriggerW).Layout)
+	trigger := th.SelectTrigger(m.nameOf(shown), providerTriggerW)
+	if shown != "" {
+		trigger.Lead = func(gtx C) D { return providerGlyph(gtx, th, shown, providerPickBox, markPixel) }
+	}
+	return pop.Layout(gtx, trigger.Layout)
 }
 
 // providerOption is one SelectItem: the mark and the name, checked when
@@ -168,7 +186,7 @@ func (s *settingsScreen) providerPicker(gtx C, th *ui.Theme, m providersMachine,
 func (s *settingsScreen) providerOption(gtx C, th *ui.Theme, p providerInfo, chosen bool) D {
 	pr := &s.providers
 	if pr.options == nil {
-		pr.options = map[string]*widget.Clickable{}
+		pr.options = map[string]*ui.Clickable{}
 	}
 	click := clickableOf(pr.options, p.id)
 	if click.Clicked(gtx) {
@@ -185,7 +203,7 @@ func (s *settingsScreen) providerOption(gtx C, th *ui.Theme, p providerInfo, cho
 		on := th.On(bg)
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerIcon(p.id).Layout(gtx, ui.Space(3.5), on.Foreground) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, p.id, providerPickBox, markPixel) }),
 				ui.Gap(2),
 				layout.Flexed(1, on.Text(ui.TextSM, p.name).Layout),
 				layout.Rigid(func(gtx C) D {
@@ -242,8 +260,8 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		}),
 		layout.Stacked(func(gtx C) D {
 			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return providerIcon(p.id).Layout(gtx, ui.Space(4), th.Foreground) }),
-				ui.Gap(3),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+				ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
 				ui.Gap(3),
 			}
@@ -342,7 +360,10 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 	}
 	sw := th.Switch(&st.toggle)
 	sw.Disabled = !p.installed && !p.enabled
-	sub := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, installSummary(p)).Muted().Layout)}
+	var sub []layout.FlexChild
+	if p.source == "setting" {
+		sub = []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, installSummary(p)).Muted().Layout)}
+	}
 	if !p.installed {
 		sub = []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.providerToggleRow.notFound")).Muted().Layout)}
 		if p.docs != "" {
@@ -356,23 +377,17 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 		return layout.Inset{Top: providerAddPadY, Bottom: providerAddPadY}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerIcon(p.id).Layout(gtx, ui.Space(4), th.Foreground) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+				ui.Gap(2),
+				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
 				ui.Gap(3),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
-						layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, sub...) }),
-					)
-				}),
+				layout.Flexed(1, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, sub...) }),
 				ui.Gap(4),
 				layout.Rigid(sw.Layout),
 			)
 		})
 	}
-	if first {
-		return row(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(th.Separator), layout.Rigid(row))
+	return row(gtx)
 }
 
 // providerHeader is ProviderDetail's head: the way back, then the provider's
@@ -409,8 +424,8 @@ func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.W
 			loose.Constraints.Min = image.Point{}
 			name := record(loose, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return providerIcon(p.id).Layout(gtx, providerHeadIcon, th.Foreground) }),
-					ui.Gap(3),
+					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+					ui.Gap(2),
 					layout.Rigid(th.Text(settingsTitle, p.name).Weight(font.SemiBold).Leading(32).Layout),
 				)
 			})
@@ -422,11 +437,8 @@ func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.W
 				docs = &d
 			}
 			toggle := record(loose, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.providerDetail.enabled")).Muted().Layout),
-					ui.Gap(2),
-					layout.Rigid(th.Switch(&pr.header).Layout),
-				)
+				// the switch says whether it is on; its name is its tooltip
+				return th.Tooltip(s.root, &pr.headerTip, i18n.T("settings.providerDetail.enabled")).Layout(gtx, th.Switch(&pr.header).Layout)
 			})
 			return providerTitleRow(gtx, name, docs, toggle)
 		})
@@ -456,62 +468,139 @@ func providerTitleRow(gtx C, name recorded, docs *recorded, toggle recorded) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(row), layout.Rigid(docs.layout))
 }
 
-// providerScreenRows are one provider's blocks, each present only where the
-// provider has the setting.
+// The groups a provider's screen sorts its blocks under.
+const (
+	groupAccounts = "settings.providerGroups.accounts"
+	groupNewChats = "settings.providerGroups.newChats"
+	groupSessions = "settings.providerGroups.sessions"
+	groupAdvanced = "settings.providerGroups.advanced"
+)
+
+// providerScreenRows are one provider's blocks under their groups, each
+// present only where the provider has the setting. A project's scope leaves
+// out what only Global sets, and says so at the foot.
 func (s *settingsScreen) providerScreenRows(th *ui.Theme, values scopedValues, m providersMachine, p providerInfo, base int) []layout.Widget {
-	var rows []layout.Widget
-	first := true
-	add := func(title string, draw func(gtx C, first bool) D) {
-		s.scrollToBlock(title, base+len(rows))
-		isFirst := first
-		first = false
-		rows = append(rows, func(gtx C) D { return draw(gtx, isFirst) })
-	}
+	b := providerBlocks{s: s, base: base}
+	global := s.scope == ""
 	profiles := s.providers.profiles(p.id)
 	if profiles != nil {
 		s.ensureProfiles(profiles)
-		add(i18n.T("settings.settingsProfiles.title"), func(gtx C, first bool) D { return s.profilePickerRow(gtx, th, profiles, values, m, p, first) })
-		add(i18n.T("settings.settingsProfiles.profilesTitle"), func(gtx C, first bool) D { return s.profilesBlock(gtx, th, profiles, values, first) })
+		b.heading(th, groupAccounts)
+		b.add(i18n.T("settings.settingsProfiles.title"), func(gtx C, first bool) D { return s.profilePickerRow(gtx, th, profiles, values, m, p, first) })
+		b.only(global, i18n.T("settings.settingsProfiles.profilesTitle"), func(gtx C, first bool) D { return s.profilesBlock(gtx, th, profiles, values, m, first) })
 		slug := s.scopeProfile(profiles, values, m)
 		if plan, ok := s.profilePlan(profiles, slug); ok {
-			add(i18n.T("settings.planUsageSetting.title"), func(gtx C, first bool) D { return s.profilePlanBlock(gtx, th, profiles, values, slug, plan, first) })
+			b.add(i18n.T("settings.planUsageSetting.title"), func(gtx C, first bool) D { return s.profilePlanBlock(gtx, th, profiles, values, slug, plan, first) })
 		}
-	} else {
-		if plan, ok := s.planOf(p.id); ok {
-			add(i18n.T("settings.planUsageSetting.title"), func(gtx C, first bool) D { return s.planBlock(gtx, th, values, plan, first, "") })
-		}
-		add(i18n.T("settings.providerBinary.title"), func(gtx C, first bool) D { return s.binBlock(gtx, th, values, m, p, first) })
+	} else if plan, ok := s.planOf(p.id); ok {
+		b.heading(th, groupAccounts)
+		b.add(i18n.T("settings.planUsageSetting.title"), func(gtx C, first bool) D { return s.planBlock(gtx, th, values, plan, first, "") })
 	}
-	if hasSkipFlag(p.id) {
-		add(i18n.T("settings.providerBinSettings.skipTitle"), func(gtx C, first bool) D { return s.skipBlock(gtx, th, values, m, p, first) })
+	if hasChatPrefs(p.id) && !(global && profiles != nil) {
+		s.chatPrefRows(th, &b, values, m, p)
 	}
-	if supportsUltracode(p.id) {
-		add(i18n.T("settings.ultracodeSetting.title"), func(gtx C, first bool) D { return s.ultracodeRow(gtx, th, values, p, first) })
+	s.sessionBlocks(th, &b, values, m, p)
+	b.heading(th, groupAdvanced)
+	b.add(i18n.T("settings.providerBinary.title"), func(gtx C, first bool) D { return s.binBlock(gtx, th, values, m, p, first) })
+	if b.elsewhere {
+		b.rows = append(b.rows, s.globalElsewhere(th, false))
 	}
-	if supportsSubagentCards(p.id) {
-		add(i18n.T("settings.subagentCardsSetting.title"), func(gtx C, first bool) D { return s.subagentRow(gtx, th, values, p, first) })
-	}
-	if hasPasteUnfold(p.id) {
-		add(i18n.T("settings.pasteUnfoldSetting.title"), func(gtx C, first bool) D { return s.pasteRow(gtx, th, values, p, first) })
-	}
-	if canResume(p.id) {
-		add(i18n.T("settings.restoreSetting.title"), func(gtx C, first bool) D { return s.restoreBlock(gtx, th, values, p, first) })
-	}
-	if profiles != nil {
-		add(i18n.T("settings.providerBinary.title"), func(gtx C, first bool) D { return s.advancedBinaryFold(gtx, th, profiles, values, m, p, first) })
-	}
-	return rows
+	return b.rows
 }
 
-// switchRow is a global-only switch under a provider's screen: seen from a
-// project it is dimmed with no control, as every global row is. on reads the
+// providerBlocks gathers a provider's screen: each heading opens a group
+// whose first block draws no divider above it.
+type providerBlocks struct {
+	s         *settingsScreen
+	base      int
+	rows      []layout.Widget
+	first     bool
+	elsewhere bool
+}
+
+func (b *providerBlocks) heading(th *ui.Theme, key string) {
+	b.rows = append(b.rows, groupHeading(th, i18n.T(key), len(b.rows) == 0))
+	b.first = true
+}
+
+func (b *providerBlocks) add(title string, draw func(gtx C, first bool) D) {
+	b.s.scrollToBlock(title, b.base+len(b.rows))
+	first := b.first
+	b.first = false
+	b.rows = append(b.rows, func(gtx C) D { return draw(gtx, first) })
+}
+
+// only adds a block only Global sets: in a project's scope it is left out
+// and the foot says so.
+func (b *providerBlocks) only(global bool, title string, draw func(gtx C, first bool) D) {
+	if !global {
+		b.elsewhere = true
+		return
+	}
+	b.add(title, draw)
+}
+
+// chatPrefRows are New chats: the model and the effort a new chat starts on,
+// as rows a project can change.
+func (s *settingsScreen) chatPrefRows(th *ui.Theme, b *providerBlocks, values scopedValues, m providersMachine, p providerInfo) {
+	headed := false
+	for _, pref := range []struct {
+		category, titleKey string
+		picker             *chatPrefPicker
+	}{
+		{api.OptionModel, "settings.chatPrefSetting.modelTitle", &s.providers.model},
+		{api.OptionEffort, "settings.chatPrefSetting.effortTitle", &s.providers.effort},
+	} {
+		if !chatPrefShown(pref.category, chatPrefChoices(m.globals[providerChoicesKey(p.id, pref.category)]), m.globals[providerPrefKey(p.id, pref.category)]) {
+			continue
+		}
+		if !headed {
+			b.heading(th, groupNewChats)
+			headed = true
+		}
+		b.add(i18n.T(pref.titleKey), func(gtx C, first bool) D {
+			return s.chatPrefRow(gtx, th, values, m, p, pref.category, pref.picker, first)
+		})
+	}
+}
+
+// sessionBlocks are Sessions: how a session runs, set for every project.
+func (s *settingsScreen) sessionBlocks(th *ui.Theme, b *providerBlocks, values scopedValues, m providersMachine, p providerInfo) {
+	var blocks []func()
+	global := s.scope == ""
+	if hasSkipFlag(p.id) {
+		blocks = append(blocks, func() {
+			b.only(global, i18n.T("settings.providerBinSettings.skipTitle"), func(gtx C, first bool) D { return s.skipBlock(gtx, th, values, m, p, first) })
+		})
+	}
+	if canResume(p.id) {
+		blocks = append(blocks, func() {
+			b.only(global, i18n.T("settings.restoreSetting.title"), func(gtx C, first bool) D { return s.restoreBlock(gtx, th, values, p, first) })
+		})
+	}
+	if supportsUltracode(p.id) {
+		blocks = append(blocks, func() {
+			b.only(global, i18n.T("settings.ultracodeSetting.title"), func(gtx C, first bool) D { return s.ultracodeRow(gtx, th, values, p, first) })
+		})
+	}
+	if hasPasteUnfold(p.id) {
+		blocks = append(blocks, func() {
+			b.only(global, i18n.T("settings.pasteUnfoldSetting.title"), func(gtx C, first bool) D { return s.pasteRow(gtx, th, values, p, first) })
+		})
+	}
+	if len(blocks) > 0 && global {
+		b.heading(th, groupSessions)
+	}
+	for _, add := range blocks {
+		add()
+	}
+}
+
+// switchRow is a global-only switch under a provider's screen. on reads the
 // switch's value after its click is written, so it draws where it went.
 func (s *settingsScreen) switchRow(gtx C, th *ui.Theme, values scopedValues, first bool, titleKey, key, desc string, sw *ui.SwitchState, on func(providersMachine) bool) D {
 	r := s.providerRow(gtx, settingEntry{titleKey: titleKey, key: key}, values)
 	r.description = desc
-	if r.kind == rowGlobalOnly {
-		return r.layout(gtx, th, first, nil)
-	}
 	if sw.Update(gtx) {
 		s.writeProviderKey(key, "", strconv.FormatBool(sw.Value), nil)
 	}
@@ -522,12 +611,6 @@ func (s *settingsScreen) switchRow(gtx C, th *ui.Theme, values scopedValues, fir
 func (s *settingsScreen) ultracodeRow(gtx C, th *ui.Theme, values scopedValues, p providerInfo, first bool) D {
 	key := providerUltracodeKey(p.id)
 	return s.switchRow(gtx, th, values, first, "settings.ultracodeSetting.title", key, i18n.T("settings.ultracodeSetting.description", i18n.Args{"provider": p.name}), &s.providers.ultra, func(m providersMachine) bool { return m.globals[key] == "true" })
-}
-
-// subagentRow is on until turned off, so only a stored "false" reads as off.
-func (s *settingsScreen) subagentRow(gtx C, th *ui.Theme, values scopedValues, p providerInfo, first bool) D {
-	key := providerSubagentKey(p.id)
-	return s.switchRow(gtx, th, values, first, "settings.subagentCardsSetting.title", key, i18n.T("settings.subagentCardsSetting.description", i18n.Args{"provider": p.name}), &s.providers.agents, func(m providersMachine) bool { return m.globals[key] != "false" })
 }
 
 func (s *settingsScreen) pasteRow(gtx C, th *ui.Theme, values scopedValues, p providerInfo, first bool) D {
@@ -561,14 +644,11 @@ func (s *settingsScreen) restoreBlock(gtx C, th *ui.Theme, values scopedValues, 
 		func(next string) { s.writeProviderKey(key, "", next, nil) })
 }
 
-// ladderBlock is a global-only choice of one rung: the segmented control, and
-// under it what the chosen rung means. read answers the chosen rung after the
+// ladderBlock is a global-only choice of one rung: the segmented control at
+// the row's right, and what the chosen rung means under the description. read answers the chosen rung after the
 // click is chosen, so a rung written straight through draws where it went.
-func (s *settingsScreen) ladderBlock(gtx C, th *ui.Theme, r settingRow, first bool, enum *widget.Enum,
+func (s *settingsScreen) ladderBlock(gtx C, th *ui.Theme, r settingRow, first bool, enum *ui.Enum,
 	rungs []ladderRung, read func(providersMachine) string, choose func(next string)) D {
-	if r.kind == rowGlobalOnly {
-		return r.layout(gtx, th, first, nil)
-	}
 	if enum.Update(gtx) {
 		choose(enum.Value)
 	}
@@ -582,14 +662,11 @@ func (s *settingsScreen) ladderBlock(gtx C, th *ui.Theme, r settingRow, first bo
 			consequence = i18n.T(rung.consequenceKey)
 		}
 	}
-	return r.layoutBlock(gtx, th, first, func(gtx C, th *ui.Theme) D {
+	r.detail = consequence
+	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
 		g := th.ToggleGroup(enum, items...)
 		g.Size = ui.ToggleSizeSM
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return layout.W.Layout(gtx, g.Layout) }),
-			ui.VGap(2),
-			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, consequence).Muted().Wrapped().Layout(gtx) }),
-		)
+		return g.Layout(gtx)
 	})
 }
 

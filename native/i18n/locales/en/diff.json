@@ -63,8 +63,7 @@
     "revertFailed": "Couldn't revert lines in {name}",
     "notRepository": "Not a git repository",
     "loading": "Loading…",
-    "noChanges": "No uncommitted changes",
-    "squeezed": "Side-by-side needs a wider panel"
+    "noChanges": "No uncommitted changes"
   },
   "reviewSlots": {
     "forSession": "for the session · {lines}",
@@ -75,7 +74,7 @@
     "reviewPlaceholder": "Leave a comment. It is sent when you submit the review."
   },
   "dockReviewBody": {
-    "split": "Side by side",
+    "split": "Split",
     "unified": "Unified"
   },
   "binaryState": {
@@ -87,7 +86,8 @@
     "revealFailed": "Could not show {name} in its folder"
   },
   "dockReviewBinary": {
-    "viewOnGitHub": "View on GitHub"
+    "viewOnGitHub": "View on GitHub",
+    "viewOnGitLab": "View on GitLab"
   },
   "blobPreview": {
     "tooManyPixels": "{width} × {height} is above the {megapixels} MP preview limit",

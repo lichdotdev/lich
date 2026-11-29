@@ -1,20 +1,8 @@
 {
-  "agentPluginGate": {
-    "updateAvailable": "lich plugin {version} is available",
-    "update": "Update",
-    "later": "Later",
-    "installVersion": "Install v{version}",
-    "updated": "Plugin updated. Restart your sessions to apply.",
-    "installed": "Plugin installed. Restart your sessions to apply.",
-    "codexTrust": "Codex: run /hooks in a Codex session to trust the plugin's hooks.",
-    "installFailed": "Install failed: {error}",
-    "title": "Enable the agent integration",
-    "description": "The lich plugin reports your sessions' status and titles to the app, refreshes their git status, and lets a restored session resume its conversation. Install it into the CLIs you use.",
-    "needsHooks": "needs /hooks to trust it",
-    "dontAskAgain": "Don't ask again",
-    "notNow": "Not now",
-    "installing": "Installing…",
-    "install": "Install"
+  "pluginProblem": {
+    "release": "lich could not download its plugin, so new sessions start without its hooks.",
+    "providers": "lich could not set up its plugin for {names}, so their sessions start without its hooks.",
+    "retry": "Retry"
   },
   "appUpdateGate": {
     "available": "lich {version} is available",
@@ -49,22 +37,22 @@
   },
   "footerBar": {
     "attachFile": "Attach file",
-    "browseCode": "Browse code",
-    "reviewChanges": "Review changes",
-    "viewPullRequest": "View pull request",
-    "pullRequest": "PR #{number}",
-    "showArtifacts": "Show artifacts"
+    "reviewChanges": "Review changes"
   },
   "footerSession": {
-    "contextWindow": "Context window",
-    "contextTokens": "{tokens} / {window} tokens",
     "cacheHit": "Cache: {percent}% hit",
     "costUnavailable": "Cost unavailable",
     "sessionCost": "Session cost",
     "costOfBudget": "{cost} of {budget} budget",
     "costNote": "API cost across this session's conversations. Subscription charges may differ.",
     "handsOnTime": "Hands-on time",
-    "handsOnFailed": "Could not read hands-on time."
+    "handsOnFailed": "Could not read hands-on time.",
+    "context": "Context",
+    "tokens": "Tokens",
+    "modelWindow": "Model window",
+    "cache": "Cache",
+    "cacheHitShort": "{percent}% hit",
+    "cacheReads": "Cache reads"
   },
   "gitMissingGate": {
     "title": "git is not installed",
@@ -97,16 +85,39 @@
   },
   "planQuota": {
     "planUsage": "Plan usage",
-    "locked": "Locked"
-  },
-  "providerSetupDialog": {
-    "chooseTitle": "Choose your agents",
-    "noneTitle": "No coding agents found",
-    "chooseDescription": "lich found these on your machine. Turn on the ones you use; the rest stay out of the New Session menu.",
-    "noneDescription": "lich runs the agents already installed on your machine, and found none. Install one, then check again.",
-    "changeLater": "You can change this any time in Settings › Providers.",
-    "pointToBinary": "Already have one installed? Point lich at its binary in Settings › Providers.",
-    "continue": "Continue"
+    "locked": "Locked",
+    "runsOut": "Runs out in {time}",
+    "resetsIn": "Resets in {time}",
+    "extraUsage": "Extra usage",
+    "extraOf": "{used} of {limit}",
+    "extraNoLimit": "{used} · no limit",
+    "resets": "Resets",
+    "resetsLeft": {
+      "one": "{count} left",
+      "other": "{count} left"
+    },
+    "resetFull": "Full",
+    "resetUntil": "until {month} {day}",
+    "shortMonths": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+    "resetUse": "Use",
+    "resetConfirm": "Use one {name} reset?",
+    "resetClearsFull": "Clears the session and weekly limits.",
+    "resetClearsModel": "Clears the session limit and the weekly limit of {model}.",
+    "resetClearsSession": "Clears the session limit.",
+    "resetDone": "Limit reset",
+    "resetNothing": "Nothing to reset",
+    "resetNothingDetail": "You are not at a limit.",
+    "resetIneligible": "Claude is not offering this reset right now",
+    "resetCooldownAt": "Resets are cooling down. Try again in {time}.",
+    "resetCooldownLater": "Resets are cooling down. Try again later.",
+    "resetFailed": "Could not use the reset: {error}",
+    "resetCredits": "Reset credits",
+    "resetCreditsAvailable": {
+      "one": "{count} available",
+      "other": "{count} available"
+    },
+    "noUsage": "Usage is not measured per profile for {provider}.",
+    "unreadable": "Plan usage could not be read."
   },
   "resumeSessionDialog": {
     "title": "Resume previous session?",
@@ -119,8 +130,7 @@
   },
   "shortcutsOverlay": {
     "title": "Keyboard shortcuts",
-    "rebind": "Rebind in Settings › Hotkeys",
-    "close": "close"
+    "rebind": "Rebind in Settings › Hotkeys"
   },
   "tray": {
     "show": "Show lich",
@@ -181,6 +191,7 @@
     "needsInput": "{label} needs your input",
     "finished": "{label} has finished working",
     "watchStopped": "Stopped watching pull request #{number}",
+    "watchStoppedGitLab": "Stopped watching merge request !{number}",
     "watchStoppedDetail": "{label} ran its prompt {runs} times on it.",
     "scheduleLost": "Scheduled prompt lost",
     "scheduleLostDetail": "Deleting {label} also deleted the prompt set for {when}."
@@ -215,5 +226,22 @@
     "available": "{name} {version} is available",
     "availableMany": "Extension updates available: {n}",
     "review": "Review"
+  },
+  "welcome": {
+    "title": "Welcome to\n{name}",
+    "tagline": "Install your agents and choose the one new sessions start with.",
+    "continue": "Continue",
+    "notInstalled": "Not installed",
+    "installing": "Installing…",
+    "signedOut": "Signed out",
+    "signingIn": "Signing in…",
+    "ready": "Ready",
+    "install": "Install",
+    "installPage": "Install page",
+    "retry": "Retry",
+    "signIn": "Sign in",
+    "signInNeedsProject": "Open a project first: the sign-in runs in its terminal.",
+    "default": "Default",
+    "chooseHint": "Click a ready agent to make it the default for new sessions."
   }
 }

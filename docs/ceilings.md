@@ -27,7 +27,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   same files; the caller is only told to stop. The note is the caller's own account of its work, checked against
   nothing, and waits 45 seconds for the successor's prompt (inside the 120 seconds an MCP client gives the call),
   where a relayed task waits five minutes; past that the session is open without it. The successor inherits the
-  model, effort, ultracode and profile the caller was opened with, not one switched inside it (`/model`). It
+  model, effort, ultracode and profile the caller was opened with or last picked in its chat, not one switched
+  inside its terminal (`/model`). It
   reaches every provider through spawn and `relay.Submit`. The successor always starts on the caller's profile,
   because lich moves work to another account only on the user's click; a `profile` on the call is only a suggestion
   put to the user as a toast once the successor's first turn has ended, so its button works when it appears: the
@@ -62,9 +63,24 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`internal/terminal/command.go`, `ultracodeArgs`): Claude Code drops ultracode on `--resume`, so lich passes it
   on every spawn (`docs/providers/claude.md`, Spawn), and nothing turns it off for one session while the
   provider-wide switch is on.
+- **A new chat's model and effort come from its project, else from the profile it is born in, never from another
+  profile** (`internal/store/settings.go`, `ProviderModel`): Personal's are the provider's global keys and a named
+  profile's are its own (`provider.<id>.model@<slug>`), so a profile with none set starts on the provider's default
+  even when Personal names Opus. That is the point: an account on a smaller plan must not inherit a larger one's
+  model. Antigravity has no profiles, so it has only the global value and a project's. The list to pick from is
+  one per provider, what its last chat offered under whichever profile, so a smaller account can list a model it
+  cannot run. Terminals read none of this.
 - **A model or effort is a birth value, and some providers forget it on resume** (`internal/terminal/command.go`,
   `modelArgs`, `effortArgs`): lich passes neither when it resumes or forks a conversation, because a `/model` or
-  `/effort` typed inside the session is the user's decision and re-sending the birth value would undo it. Claude
+  `/effort` typed inside the session is the user's decision and re-sending the birth value would undo it. A pick
+  in the session's chat replaces the recorded model and effort, which a new conversation reads, and which a chat
+  sets again over the protocol each time it opens, a lich restart included (`internal/chat/options.go`,
+  `storedCarry`): the birth, a pick in the chat and any change the open chat hears of are recorded, a `/model` or
+  `/effort` typed in it included, on every provider as it reports one: Codex in `thread/settings/updated`, the ACP
+  servers (Antigravity, opencode, oh-my-pi, Crush, Cursor CLI, Kiro CLI) in `config_option_update`, and Claude Code
+  on no line, so lich asks `get_settings` again after each of its local commands (not measured against a real
+  Claude Code). A provider that offers no effort (opencode's TUI, Crush, Cursor CLI) records none. A `/model` or
+  `/effort` typed in the terminal is not heard, and the recorded value undoes it the next time the chat opens. A terminal's resume still leaves them to the provider. Claude
   Code's effort and all of Antigravity resume on the saved default rather than on the conversation's (each
   measurement in `docs/providers/`, Spawn), so a change made inside the session survives while a level or model
   lich set at birth falls back to that default. Cursor CLI also writes whatever model a spawn or resume runs on into
@@ -84,13 +100,577 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   machine, is what the sandbox confines; on Cursor CLI and Antigravity skipping it writes the trust down, so a
   folder once opened confined stays trusted outside the sandbox too. Whether Codex's trust and Cursor CLI's
   `--trust` loosen anything beyond the question was not measured.
+- **A session runs its chat or its terminal, never both, and only the providers in `chat.Kinds` have a chat**
+  (`internal/chat`, `internal/terminal/chat.go`): the structured modes keep no lock on a conversation, so two
+  processes on one would write one transcript from two histories; a switch stops one side, waits for it to exit
+  and resumes the other, and refuses while a turn runs. Crush has no chat: its structured mode is an HTTP server,
+  where every other provider speaks over stdio, Claude Code's stream-json, Codex's app-server (`codex_*.go`) or ACP.
+  A Codex chat's thread is the rollout `codex resume <id>` opens, both ways (measured on 0.170.0: a thread the
+  app-server opened took a turn in the TUI, and one the TUI wrote reopened in the app-server); `codex exec resume`
+  of an older Codex refuses these threads (`paginated_threads is not supported yet`), and lich never runs it. A
+  Codex resume that fails leaves a notice and opens a new thread. app-server takes the terminal's `-c` overrides
+  (trust, briefing, lich's MCP server) and no other flag of lich's, so a checkout that skips permissions opens the
+  thread on the never-ask, no-sandbox policy over the protocol. Cursor CLI's ACP server was measured only up to its login, so its chat is wired
+  and unverified. A resume is checked after the switch: an ACP load that fails or replays nothing (Kiro was
+  measured opening a new conversation in silence) and a Claude Code `system/init` naming another id each leave a
+  notice, but Claude Code names its conversation only once the first message is sent, so until then the only
+  check is that the transcript exists. An ACP server takes far fewer flags than its terminal: lich passes only
+  what each `acp --help` lists, sets the birth model and effort over the protocol, and answers every permission
+  yes itself where the checkout skips permissions, on every provider, a skip flag on its argv or not: Claude Code
+  launched with `--dangerously-skip-permissions` still asks through `can_use_tool` (a compound Bash command with
+  `default_to_no`, 2.1.331), and a chat that skips permissions shows no permission card. lich serves no ACP client
+  method (`fs/*`, `terminal/*`): a file the agent asked lich to write would land outside the sandbox. The text of
+  lich's own notices is English, like backend error text.
+- **A chat draws a tool call running only when its provider reports the call before its end, and times it only
+  when someone saw it end** (`internal/chat/conversation.go`, `claude.go`, `codex.go`, `acp.go`): Claude Code's
+  stream-json writes the `tool_use` before the tool runs and Codex's app-server sends `item/started`, so both show
+  the call as it starts. An ACP server reports a call with `tool_call`, pending or in progress, and the chat draws
+  it at once; that each of Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI sends it before the end was not
+  measured, and one that reports a call only once finished shows it ended, with no running time. The time a call
+  took is its result's time in a Claude Code transcript, and otherwise the moment lich first saw it ended live: a
+  conversation read back from Codex or an ACP server carries no end, so its calls show no time. A call the
+  provider left running when its turn ended (interrupted) ends at the turn's end, live; read back, it has no end.
+- **A chat draws a call to one of lich's own tools with its icon, verb and session link only on Claude Code and
+  Codex** (`native/cmd/lich-native/chat_lich.go`, `internal/chat/claude.go` `claudeTool`, `codex_items.go`
+  `argsTitle`): the window knows a lich tool by the name it is called under (`mcp__lich__…`, and the single
+  underscore and bare forms `toolline.go` lists), and a session by the `session` argument read into the call's
+  title. An ACP chat names a call after its kind, or Antigravity's `call_mcp_tool` and Kiro CLI's own name, and
+  titles it as its server does, so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI a lich call is a
+  plain MCP call; Crush has no chat. The pill shows only when the session is still open and its label is unique
+  in the project, and a failed call keeps its row so its reason shows.
+- **A chat draws a compaction only where its provider reports one, or where the person typed the provider's own
+  command for it** (`internal/chat/compaction.go`, `claude_compact.go`, `codex_compact.go`, `acp_compact.go`):
+  Claude Code (2.1.330) and Codex (0.170.0) report a compaction's start and end, typed or automatic, with the
+  tokens on each side (Claude Code's `compact_boundary`, Codex's token usage before and after). Kiro CLI (2.21.0)
+  reports it in `_kiro.dev/compaction/status`, with no token count: its metadata gives a percentage alone. lich
+  advertises ACP's `session.compaction` and reads `compaction_update`, but no agent it runs sends one yet.
+  Antigravity (1.5.14), opencode (1.19.4) and oh-my-pi (18.8.9) say nothing of a compaction: a /compact the person
+  types (or opencode's /summarize), where the agent lists it, makes its turn the compaction, done when the turn
+  ends, its tokens the agent's `usage_update` before and after where it sends one; a compaction they run on their
+  own draws nothing, and oh-my-pi's "Compaction complete" reply stays a message. Cursor CLI gets the same for a
+  /summarize its command list offers, not measured. Crush has no chat, and its card does not say it compacts
+  either: its PreCompact and PostCompact take no matcher, and one fixed closing state cannot tell a `/compact`
+  at the prompt from an auto-compaction mid-turn (`docs/hooks/session-state.md`, compaction). Read back, a Claude Code compaction comes
+  from the transcript's boundary and summary, and a Codex one from its `contextCompaction` item, typed when its
+  turn holds no message of the person's; an ACP agent draws one only where its replay sends `compaction_update`.
+  Codex runs `thread/compact/start` as a turn of its own (measured on 0.170.0): a failed one never completes its
+  item, and the failed turn ends it with its reason. Not measured, read from the binary: Claude Code's live order
+  of its compaction lines, its live `post_tokens`, and that it lists /compact at initialize. A compaction a chat
+  draws live reaches the card and the relay as `compacting`, once per compaction, and as `busy` again when it ends
+  inside a running turn (docs/hooks/session-state.md); one read back reaches neither, and a session in its
+  terminal reports no compaction on any provider.
+- **A new session is born as a chat only where its provider is in `chat.Kinds`, and a fork never is**
+  (`internal/store/sessionview.go`, `internal/spawn`): the store writes the view with the row, a chat unless the
+  global `session.view` (Settings › Providers › New sessions open as) asks for the terminal, so the window, the
+  `lich` CLI, `open_session` and a handoff all get it from the same insert. A provider outside `chat.Kinds` opens
+  its terminal whatever the setting says. A fork opens its terminal too (`MarkForked` clears the view): its first
+  start branches its source's conversation, and only the terminal's resume flag does that; the chat resumes a
+  conversation, it cannot branch one. The setting decides the birth only: a resumed or restored session keeps
+  the view it had.
+- **An agent forks only its own conversation, and only on Claude Code, Codex and opencode** (`internal/spawn/fork.go`):
+  `lich open --fork` and `open_session`'s `fork` branch the caller's conversation (`providers.SupportsFork`); the
+  other five are refused, as the window's Fork is. The fork runs the caller's agent on the conversation's own model
+  and effort, so naming a kind, model, effort or ultracode is refused rather than dropped, and so is another
+  project. Without a worktree it opens in the caller's checkout, where both agents edit the same files. Into a new
+  worktree it starts at the branch's last commit: the window's Fork carries the source's uncommitted work
+  (`seedWorktree`), and this does not. A caller with no conversation yet, or one its provider pruned, is refused.
+- **A session drawn as a chat takes the relay's tasks and notes as its next message, and nothing that needs its
+  terminal** (`internal/chat/relay.go`, `internal/terminal/chatprompt.go`): `ChatPrompt` hands the text to the
+  chat, which sends it at once or queues it, oldest first, behind the turn running; the receipt is acked when its
+  turn starts. What still needs a terminal refuses a chat with an error rather than writing nothing: Insert types
+  at a prompt a chat does not have. A chat's process starts when the window shows it, at
+  its birth, or on the first message the relay holds for it (`ChatOpened` starts it, and the next poll delivers):
+  a chat nobody opened since launch is in the roster, and the message waits the few seconds its agent takes to
+  resume. Shown, only a Claude Code chat draws its conversation before its agent is up: `History` answers with
+  the transcript lich reads itself and the handshake ends behind it (`begin`), while Codex and every ACP provider
+  replay the conversation in the handshake, so theirs appears once the agent is up. An ACP
+  chat opens its conversation with no MCP servers of its own (`mcpServers: []`), so whether its agent answers a
+  task with lich's tools rests on the provider loading lich's registration in its ACP mode, which was not
+  measured for any ACP provider in `chat.Kinds`; Claude Code's chat is given `--mcp-config` like its terminal.
+- **A message the chat's queue forces into the turn running reaches the agent in that turn only on Claude Code
+  and Codex** (`internal/chat/service.go` `Steer`, each driver's `follow`): Claude Code reads a user message
+  written mid-turn, and Codex takes it as `turn/steer`. ACP takes no message during a turn, so on Antigravity,
+  opencode, oh-my-pi, Cursor CLI and Kiro CLI forcing stops the turn and sends the message as the next one. The
+  queue itself is the window's (`native/cmd/lich-native/chat_queue.go`): on Claude Code and Codex it is steered,
+  joined, into the turn when a tool starts (`steerQueue`), which the agent reads as that tool ends, as Claude
+  Code's own queue does (measured on 2.1.331); a fast tool can end before the steer lands, and the message then
+  waits for the next tool or becomes the next turn. Steered, it is shown in the chat at once and can no longer
+  be edited or dropped. Elsewhere, and with no tool in the turn, it is sent, joined, when the turn ends as
+  anything but stopped, and lost if the window closes before. Crush has no chat.
+- **A chat runs a line that starts with `!` as the person's own shell command only on Claude Code, Codex and
+  opencode 1, and has no `#` memory line on any** (`internal/chat/shell.go`, `claude_shell.go`, `codex.go`
+  `shell`, `opencode_shell.go`, `native/cmd/lich-native/chat_shell.go`): each runs it the way its TUI's `!` does,
+  with no model and no permission check, through its structured mode, measured on Claude Code 2.1.330, Codex
+  0.170.0 and opencode 1.19.4. Claude Code's stream-json `bash_command` runs it beside the conversation, in a
+  one-shot `sh -c` whose working directory does not carry over, and writes nothing of it to the transcript
+  (stream-json joins it only on a cloud worker). So lich then hands the agent what the TUI's `!` does
+  (`processBashCommand` in 2.1.330): the `<bash-input>` and `<bash-stdout>`/`<bash-stderr>` lines as the person's
+  message, its output cut to the 30000 characters the Bash tool gives the model inline, which starts a turn the
+  agent answers, and lands in the transcript, so a chat read back shows the command. As the TUI does, a command
+  the person stopped or Claude Code refused never reaches the agent, and so is gone from a chat read back. The
+  TUI's `respondToBashCommands` setting is not read: the agent always answers. Codex's
+  `thread/shellCommand` runs it unsandboxed in a turn of its own, and the rollout files it for the agent's next
+  turn as a `<user_shell_command>` message, with no answer (measured on app-server 0.144.5; that its TUI's `!`
+  starts no turn either was read from its code, not run), but
+  `thread/turns/list` gives that turn back empty, so a chat read back no longer shows it.
+  opencode's `/session/{id}/shell`, on the server its ACP runs beside, runs it under the agent in force and files
+  it in the conversation, where the agent sees it on the next turn and does not answer it (measured on the server; the TUI calls the
+  same route, read from its code, not run); read back, the call
+  comes without the person's line, since the user message opencode files it under is addressed to the agent alone. Stop ends it on all three (Claude Code prints `[interrupted]`,
+  Codex interrupts the turn, opencode's `session/cancel` aborts the command), though opencode's turn then ends as
+  done, not stopped. One runs at a time, never while a turn runs, and never from the queue: joined with the queued
+  messages it would reach the agent as text. ACP has no such method, so on Antigravity, oh-my-pi, Cursor CLI, Kiro
+  CLI and opencode 2 (which runs no server) a `!` line goes to the agent as typed; this was read from their ACP
+  code and extension methods, not run. On opencode 2 the box still wears the shell mode, since the window cannot
+  tell it from opencode 1, and the agent's first call after the line is drawn as the command's, its output
+  open: the window knows the command's call only as the one right after a `!` message. Claude Code 2.1.330 has no
+  `#` memory mode (its prompt has only `prompt` and `bash` modes, and `?` lists `! for shell mode` alone), and
+  no other provider has one, so `#` is text everywhere. Shift+Tab walks the mode option's choices, Claude Code's
+  in its own order (default, accept edits, plan, auto where the model has it, back to default; dontAsk goes to
+  default), but never into a `Danger` one: Claude Code cycles into bypass only when launched for it, and lich
+  launches it so only for a person who picked bypass in the menu. While the agent works it does nothing, as the
+  mode's chip takes no click then, where Claude Code's prompt switches mode mid-turn. Crush has no chat.
+- **A chat shows the agent's task list only where its provider reports one, and every Claude Code spawn is
+  given its task tools for it** (`internal/chat/claude_plan.go`, `codex_items.go` `codexPlan`, `acp.go` `acpPlan`,
+  `internal/terminal/claude_todo.go`, `native/cmd/lich-native/chat_plan.go`): Claude Code 2.1.330 offers its task
+  tools only to the Claude 4 and older models unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (measured: a Claude 5 model
+  gets neither TaskCreate nor TodoWrite), so lich sets it on every Claude Code spawn, terminal and chat alike. A
+  value the person's environment already carries stays as it is: set to 0, a Claude 5 model keeps no list, and
+  the chat shows none. The terminal's agent gets the tools too, and its TUI draws the list its own way. lich reads the list off TaskCreate, whose result names the
+  task's id, TaskUpdate and TodoWrite, as Claude Code's own SDK does; a subagent's calls are not the session's
+  list. Codex sends `turn/plan/updated` with no words for a step while it runs, and `thread/turns/list` holds no
+  plan, so a resumed Codex chat shows none until the agent updates it. ACP's `plan` update is read for every ACP
+  provider, an empty one clearing the list: oh-my-pi and Cursor CLI were read sending it in their code, and
+  whether opencode 1.19.4, Antigravity and Kiro 2.21.0 send one is not verified (each carries the schema, none
+  was seen emitting it). The window shows the latest turn's list while a task is left, so a new message hides
+  a list the agent does not update in the new turn. Crush has no chat.
+- **A chat asks to start on the agent's plan with a card only for Claude Code** (`internal/chat/claude_proposal.go`,
+  `native/cmd/lich-native/chat_proposal.go`): ExitPlanMode reaches the chat as a `can_use_tool` holding the plan
+  and its file, which the card draws as Markdown under the two approvals Claude Code's TUI offers when the
+  context is kept, each an allow with a `setMode` to `acceptEdits` or `default`, and a field that denies it
+  with the person's words; Esc or a message sent instead denies it with none, which keeps plan mode (measured on
+  2.1.330, where an empty deny message fails the next API call, so lich always writes one). The allow leaves
+  the input empty, as the TUI's does, which approves the plan as written; a plan in it would read as edited by
+  the user and be written back to its file (read in Claude Code's code, not run).
+  The TUI's other rows are not offered: clearing the context (`showClearContextOnPlanAccept`), bypass
+  permissions or a return to auto mode in place of accepting edits, Ultraplan, and approving with feedback. A
+  conversation read back shows a plan approved without the mode it started in, and a deny without its words. Codex's plan mode is a collaboration mode lich's Codex chat never sets, and its "Implement
+  this plan?" is the TUI's own prompt, not an app-server request (0.170.0 schema). No ACP provider was measured
+  leaving a plan mode; read from their binaries, opencode's `plan_exit` asks with its own question (the question
+  card) and Antigravity's `exit_plan_mode` starts the work without asking, and Cursor CLI, oh-my-pi and Kiro CLI
+  are not verified. Crush has no chat.
+- **A chat lists the agent's background shells only on Claude Code, and they end with the chat's process**
+  (`internal/chat/claude_shells.go`, `shells.go`, `native/cmd/lich-native/chat_shells.go`): Claude Code 2.1.330
+  reports a command its Bash tool runs in the background as a `local_bash` task (`system/task_started` with
+  `is_backgrounded`, then `task_updated` and `task_notification` on its end), and lich stops one with the
+  `stop_task` control request and reads the end of its output with `read_file`, through Claude Code, since a
+  sandbox's private /tmp hides the file from lich (measured outside a sandbox; that `read_file` reaches the file
+  inside bubblewrap is inferred, Claude Code reading through its own view of the filesystem). A Monitor's
+  watch is the same `local_bash` task (measured), told apart only by its call's tool name and counted apart as
+  Claude Code's TUI does; its result names no output file, only its `task_notification` does, so its output
+  reads only once it has ended. A subagent's shells are listed with the session's, read in its code and not
+  seen. The move of a foreground command to the background is measured: `task_updated` patching
+  `is_backgrounded` to true. The shells run in the chat's process, so a switch to TUI, /new or a switch to YOLO mode,
+  which start a new one, stops them, and a conversation read back has none. A shell that ends after the turn
+  makes Claude Code answer on its own (measured): `background_tasks_changed` empties and a `system/init` opens a
+  turn no message started, which the chat runs as a turn of its own (`claudeWake`), busy and done on the card.
+  A failed shell's exit code is read from the prose of its `task_notification` summary ("failed with exit code 3",
+  measured on 2.1.332), the one place Claude Code writes it: a summary worded otherwise leaves the failure with no
+  code, said as "failed".
+  Codex lists its background terminals only on its experimental app-server API
+  (`thread/backgroundTerminals/list`, 0.170.0's schema), with no event and no output, and lich opens Codex on the
+  stable one; ACP has no such report, its `terminal/*` methods being the client running commands for the agent,
+  which lich does not offer (`terminal: false`). Their chats show no shells. Crush has no chat.
+- **A chat shows a running workflow only on Claude Code, and only to watch it**
+  (`internal/chat/claude_workflows.go`, `native/cmd/lich-native/chat_workflows.go`): Claude Code 2.1.330 reports
+  its Workflow tool as a `local_workflow` task (measured): `system/task_started` with `workflow_name`, then
+  `task_progress` whose `workflow_progress` lists the script's agents by index (label, phase, model, state
+  start/done/error, start, tokens, tool calls, last call, the start of the prompt and of the result), a line
+  sometimes carrying only part of them, and `task_updated` and `task_notification` on its end. None of it is a
+  contract: a field renamed in a later release leaves the line empty, not wrong. The workflow's agents are no
+  cards and lich cannot stop one: they run inside Claude Code, where no hook converts them
+  (`docs/hooks/subagent-cards.md`), and the panel only shows them. One workflow is drawn at a time, the newest
+  running; a failed one stays until the person's next message, a completed or stopped one leaves at once. They
+  run in the chat's process and end with it, as the shells do. A terminal session shows Claude Code's own view of
+  the workflow and lich draws nothing over it. A background `Agent` call (`local_agent`) is not read, so it stays
+  out of sight in a chat. No other provider has a workflow tool, and the background subagents some of them run
+  (Codex's spawned agents, opencode's behind `OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS`, Kiro CLI's delegates)
+  are not shown in their chats either.
+- **Ctrl+B moves a running command to the background only in a Claude Code chat** (`internal/chat/claude_shells.go`,
+  `native/cmd/lich-native/chat_shells.go`). Read in Claude Code 2.1.330's code: its Bash and PowerShell tools
+  register a foreground command as a `local_bash` task once it has run 2000ms, and offer Ctrl+B from then on,
+  unless background tasks are off (`backgroundTasksDisabled` in managed settings, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`,
+  `CLAUDE_CODE_SIMPLE` or `--bare`) or the command runs on a remote-tools machine whose profile forbids it; a
+  foreground `sleep N; …` is refused before it runs (measured). The task reaches stream-json as `task_started`
+  with `is_backgrounded` false (measured, 4.1s after the call was written in a fresh config), and only then does
+  the window show the hint in the turn's live line and take Ctrl+B in the message box, ahead of the window
+  hotkey bound to it (New worktree's default outside macOS), which works everywhere else. A Monitor's watch starts
+  in the background (measured), so it never offers it. Ctrl+B sends the `background_tasks` control request with
+  no `tool_use_id`, Claude Code's own Ctrl+B (measured): `task_updated` patches `is_backgrounded` true, the call
+  returns at once with "Command was manually backgrounded by user", the turn carries on, and the command joins
+  the background shells. What follows when it settles is the background shell's, measured above. The same
+  request also moves a subagent the turn waits on (read in its code, not measured; its hint waits 2000ms too
+  and is off where background agents are), which no chip lists; a turn that waits on a subagent alone shows no
+  hint, and neither does a command run inside a subagent, since lich keeps no item for a subagent's calls.
+  Codex has no request that moves a running command (codex-cli 0.170.0 app-server schema, `--experimental`
+  included: only `thread/backgroundTerminals/list`, `clean` and `terminate`), and ACP's schema has none either,
+  its `terminal/*` methods being the agent's requests to the client; Crush has no chat.
+- **A chat message waits two seconds in the window before it reaches the agent**
+  (`native/cmd/lich-native/chat_hold.go`): Esc or Stop takes it back meanwhile, and nothing reached the agent.
+  It is drawn sent with its turn running from Enter, so the wait does not show, and a window closed inside it
+  loses the message. Written in the wait, Enter and Ctrl+Enter queue: steered, the text would reach the agent
+  before it. A message sent while the agent's questions wait goes at once, since Esc there declines them.
+- **A chat names its session only on Claude Code, Codex, oh-my-pi and opencode 1** (`internal/chat/title.go`,
+  `claude_tools.go`, `codex_suggest.go` and `acp_title.go` `titleArgs`). As the first turn of a conversation lich
+  did not replay ends, and only when it opened with a message the person wrote, lich runs the provider's print mode
+  once (`claude -p`, `codex exec`, `omp -p`, `opencode run`), ephemeral where the CLI can be, no tools, at low
+  effort, with `LICH_PORT`, `LICH_TOKEN` and `LICH_SESSION_ID` removed from its environment: every hook reads
+  those, and a call that kept them would report a turn and a title as the session itself (measured: `codex exec`
+  ran lich's `UserPromptSubmit` hook; Antigravity's `/session-title` hook posted the prompt as the title). The card
+  takes the first line of the reply through the guarded write a reported title takes, so a name the person chose
+  stays. A failure is silence and is not retried: the call is made once per chat process, and a conversation
+  reopened with turns already in it is never asked. The Codex and oh-my-pi calls were written from `--help` and
+  never answered: the accounts they were built on refused every model (Codex), or held an expired key and a spent
+  limit (oh-my-pi), so their stdout and what they leave behind on a success are inferred. opencode has no
+  ephemeral flag: `run` always saves a session, so lich reads its id from `--format json`, runs
+  `opencode session delete <id>` once the call ends, and takes its title agent (no tool) and the session's model
+  as provider/model, since its own default can be a free tier that hangs until the timeout. A call killed before
+  it printed an id leaves its session in opencode's history, and opencode 2.x was not measured. Antigravity,
+  Cursor CLI and Kiro CLI are out, because each call leaves a conversation in the provider's history that lich
+  has no safe way to delete (Antigravity has no delete command; Kiro's id is printed only by an engine v2 JSON
+  mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model.
+  Crush has no chat.
+- **A chat suggests the next message only on Claude Code and Codex, or an ACP agent that sends its own, and only
+  in the chat** (`internal/chat/suggest.go`, `internal/chat/codex_suggest.go`,
+  `native/cmd/lich-native/chat_suggest.go`). Claude Code writes `prompt_suggestion` right after `result` once
+  initialize asks for `promptSuggestions` (2.1.330, measured 1.0 to 1.9s after the turn ends); it writes none
+  before its second answer (`early_conversation` in its code) and stays silent when the next step is not obvious:
+  in a ten-turn rig session it wrote three. Codex has no such message, so lich forks the thread (`thread/fork`,
+  ephemeral, read-only, approval never, `features.shell_tool` and `features.unified_exec` off, since read-only
+  alone let the model run `ls`) and asks Claude Code's suggestion prompt once, on the model that answered last, at
+  low effort. Measured on 0.170.0 (0.144.5 and 0.147.0 refuse the fork's `excludeTurns`, as they refuse it on
+  `thread/resume`, without the experimental API): the suggestion 1.7 to 2.4s after the turn ends, about 22.5k
+  input tokens per suggestion of which about 16.4k came from the cache, and a handful of output tokens; with the
+  tools left on it was 20.2k with 16.1k cached. Those tokens count against the plan; lich's cost readout never
+  sees them, as it reads the rollout an ephemeral fork never writes, and thread/list never lists the fork. Codex
+  0.170.0 has no `thread/close` and refuses `thread/archive` and `thread/delete` for an ephemeral thread, so lich
+  unsubscribes from the fork and Codex unloads it about a minute later (62s measured), its MCP servers exiting
+  with it: a turn every few seconds keeps several forks loaded at once. A non-ephemeral fork that `thread/delete`
+  unloads at once was not taken, since it writes a rollout in the meantime and a crash would leave it. An ACP agent's
+  suggestion shows only when the agent sends ACP's unstable `prompt_suggestions_update` (schema v1.34.1), which
+  lich asks for in initialize (`clientCapabilities.session.promptSuggestions`) and which none sends yet (opencode
+  1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.14, Kiro CLI 2.21.0 and Cursor CLI, read in their code, not run). lich
+  makes none for them: opencode and oh-my-pi have `session/fork`, but the fork is saved and listed among their
+  sessions (opencode's ACP closes a session, never deletes it); Antigravity, Kiro CLI and Cursor CLI have no fork,
+  and their one-shot modes (`agy -p --conversation`, `kiro-cli chat --no-interactive --resume-id`, `cursor-agent
+  -p --resume`) write into the real conversation. Crush has no chat. No suggestion follows a turn lich's relay
+  opened (its message is an envelope) or a `!` shell command, and none comes in a worker (a session another
+  opened, or a subagent card) until the person writes in it: that mark is the backend's memory, so after lich
+  restarts a worker waits for them again. Claude Code is sent `set_prompt_suggestions_paused` for a worker, which
+  2.1.330 acknowledges and ignores (its own description says a build where it is not enabled keeps generating), so
+  lich drops what it writes. A suggestion is no part of the history: a window that connects again shows none until
+  the next turn ends.
+- **A chat permission suggests Deny, and takes no digit, only on Claude Code** (`internal/chat/claude.go`
+  `default_to_no`, `native/cmd/lich-native/chat_permit.go`). Claude Code's `can_use_tool` carries
+  `default_to_no` (measured on 2.1.331) for an ask no stray key may allow: the box then fills the first one-time
+  reject and answers to no digit, as Claude Code's own prompt takes none, and Esc still rejects. Codex's approvals
+  and ACP's `session/request_permission` (`options{optionId,name,kind}`) carry no such field, so on Codex and the
+  five ACP agents (Antigravity, opencode, oh-my-pi, Cursor CLI, Kiro CLI) the suggestion is always the first
+  one-time allow and every digit answers. Crush has no chat. On every provider Enter answers nothing and an
+  "always" option is never the suggestion; a digit typed on an empty composer the instant the box comes still
+  answers, since nothing holds the keys for a moment after it shows.
+- **A chat turn's count of changes is a difference of two numstat readings, not a record of what the agent did**
+  (`internal/chat/changes.go`, `internal/project/lines.go`): lich reads `git diff --numstat HEAD` and the untracked
+  files before the message goes out and again when the turn ends, and counts the files whose numbers differ. It
+  therefore counts whatever else changed the checkout in between (a person's edit, a build), and misses an edit
+  that leaves a file's added and removed counts as they were (a line rewritten in a file already changed by as many
+  lines), and a binary file that stays binary. A turn that moved HEAD (the agent committed) has no count, since the
+  two readings are against different commits; so does a checkout that is not a repository, or whose reading takes
+  more than five seconds. The window then shows the turn's end without a count. The count is not kept: a chat
+  read back from the provider's history shows its turns as done with none. A session opened in a subdirectory
+  counts only that subdirectory. Every provider with a chat reads it the same way.
+- **The files a shell command or any call with no diff of its own changed are the same numstat reading, taken when
+  each call ends** (`internal/chat/files.go`, `ChatToolCall.Files`): every call that ends reads the checkout once and
+  takes the files whose counts moved since the reading before (the turn's start for the first), each with its
+  `git diff HEAD`. So a file's diff is its whole change against HEAD, not only that call's part; an edit that leaves
+  a file's counts as they were is missed, as in the turn's count; calls that run side by side hand a file to the
+  first to end, whichever wrote it; and a person's edit or a build landing mid-call is the call's. A call with a
+  diff of its own (Edit, Write, a patch) shows that diff and is handed none. The files are lich's, not the
+  provider's: a chat read back from history shows the calls without them. Every provider reads them the same way,
+  one `git` reading per call, bounded at five seconds.
+- **An answer names the model and effort that wrote it only as far as its provider says** (`ChatItem.Model`,
+  `Effort`; `internal/chat/claude.go`, `claude_options.go`, `acp_options.go`, `codex_items.go`): Claude Code puts `message.model` on
+  every message, live and in the transcript, which lich names with the display name of the `initialize` model that
+  resolves to it (an alias other than `default` first); the effort is the one the process runs on when the message
+  arrives, and the transcript keeps none, so a resumed conversation's answers name a model and no effort. An id
+  that `initialize` does not list stays as the id. An ACP server says neither on a message: an item takes the
+  current model and effort when it begins, and what `session/load` replays names nothing, so a resumed ACP chat's
+  old answers carry no model. Codex says neither on an item either: a live one takes the model and effort its
+  turn started on, and a resumed thread's answers take those of the `turn_context` the rollout wrote for their
+  turn, so they name both; an id `model/list` does not list stays as the id. The header then shows less, never
+  the model the chat is set to now.
+- **A chat recognises Claude Code's own lines in a conversation by their exact text** (`internal/chat/local_command.go`,
+  `claude.go`): `[Request interrupted by user]` and its `for tool use` form, a local command's `<command-name>`,
+  `<command-message>`, `<command-args>` and `<local-command-stdout>` lines (one muted notice, "/model haiku ·
+  Set model to haiku"), and the answer `No response requested.` written after one are Claude Code's, not the
+  person's or the agent's, and are left out or made a notice. Any other tag, `<local-command-stderr>` among them, or
+  text that only contains one of these, stays as written. Only Claude Code writes them; an ACP server has no such lines.
+- **A chat offers only the model, effort and mode its provider offers, and two of them restart its process**
+  (`internal/chat/options.go`, `claude_options.go`, `acp_options.go`, `codex_options.go`): Claude Code's come from its `initialize`
+  (the models, each with its efforts and whether it has an auto mode) and from the permission modes its `--help`
+  lists, `bypassPermissions` marked as dangerous; an ACP server's from its `configOptions`, or its older `modes`
+  and `models` where it has no option of that category. Labels are the provider's words where it has some; Claude
+  Code names neither its options, nor its efforts, nor its modes, so the window names those by id. Every one is
+  set over the protocol but two, which resume the conversation in a process started for them and are refused
+  while a turn runs: Claude Code's `bypassPermissions`, refused to a process launched without
+  `--allow-dangerously-skip-permissions`, and Kiro CLI's model, whose `session/set_model` never answers and
+  changes nothing (2.21.0) while `acp --model` holds on a load. Codex's model and effort come from `model/list`
+  (hidden models left out, the efforts each model lists), its modes are its three built-in permission profiles
+  (`:read-only` and `:workspace` asking before what the sandbox does not allow, `:danger-full-access` never
+  asking, marked as dangerous), named by the window by id; each is sent with the next `turn/start` and holds for
+  the turns after it, so a change made during a turn applies from the next message. The mode shown is read off
+  the thread's sandbox alone: a config.toml approval policy other than the profile's (`untrusted`) shows as the
+  mode of its sandbox until a mode is picked, and an external sandbox shows as none. A config.toml model that
+  `model/list` leaves out (one the account cannot run) stays the current choice, with no effort offered. No ACP
+  server offers a mode that runs every tool
+  without asking, so their chat has none; the checkout's skip-permissions setting still answers every question
+  yes (above). Kiro CLI offers no effort over ACP, opencode one only for a model that has one, and what Cursor
+  CLI offers was not measured past its login. The model and effort picked become the session's own, which a new
+  conversation starts on, and only that session's. A new session drawn as a chat is born on the model and effort
+  Settings › Providers names for its provider, global rather than per project or profile, so it starts on them in
+  every project and under every account; one that account cannot run is not set and the chat says so where its
+  protocol answers. A session born in its terminal is passed neither and runs on the provider's own configuration,
+  and one switched to a chat later keeps what it was born on. Settings lists what the provider's last chat offered,
+  so a provider never opened in a chat lists nothing yet, and Claude Code's efforts are those of the model that chat
+  ran. Crush has no chat, so no preference. The mode is kept for the session's later chats, because
+  Claude Code resumes on the mode of the last turn, not one picked after it, and oh-my-pi on its default. A later
+  chat leaves the model and effort to the provider's resume, which for Claude Code loses the effort and, after a
+  turn in plan mode, came back on
+  another model than the turn's (2.1.327). A terminal resumed after the chat is passed none of them (the
+  birth-value bullet), so there Claude Code's effort, and Antigravity's model and effort, come back on the
+  provider's default.
+- **A chat draws the agent's questions only where the provider hands them to the client** (`internal/chat/question.go`,
+  `claude_question.go`, `acp_question.go`, `codex_question.go`): every request is read into Claude Code's AskUserQuestion shape. Claude
+  Code asks through `can_use_tool` for `AskUserQuestion`, even in `bypassPermissions` (2.1.328), and takes the
+  answers in the allowed input, several picks and the person's own words joined by ", ", or a deny with a word to
+  the agent from the prompt catalog. Antigravity (1.5.3) and oh-my-pi (18.8.9) ask over ACP's `elicitation/create`
+  in form mode once the client declares it: lich reads the schema's properties in name order, folds `<key>__other`
+  and `<key>_other` into the question they belong to as its own words, and answers with each choice's `const`; a
+  form that is not one, or a mode other than form, is declined. opencode (1.19.4) leaves its `question` tool out
+  of an ACP session and, switched on, hands its questions to no ACP client: they wait on the HTTP server `opencode
+  acp` runs beside the protocol. lich starts an opencode chat with `OPENCODE_ENABLE_QUESTION_TOOL=1`, `--port` on a
+  free loopback port and `OPENCODE_SERVER_PASSWORD` set to a password of its own (without one that server answers
+  any process on the machine), finds the request behind the `question` tool call on `GET /question` by its call id,
+  and answers on `POST /question/{id}/reply`, the person's own words as one more label, or `/reject`. The port is
+  picked free and then handed over, so another process can take it in between; the chat then says it could not
+  read the question, and the turn waits until the person stops it. opencode 2's ACP server was not measured and
+  runs without any of it, so its agent asks in plain text.
+  Codex (0.170.0) asks through `item/tool/requestUserInput`, answered by each question's id with the labels
+  picked and the person's own words, and an MCP server's form through `mcpServer/elicitation/request`, read as an
+  ACP form is; a URL or other form dialect is declined. Neither was seen live: both are implemented from the
+  schema `codex app-server generate-ts` writes. Its command, patch and extra-permission approvals are permission
+  cards, a permission granted as asked for the turn or the session; one Codex resolves itself (a turn interrupted
+  under it) stops asking, and a request lich does not serve (a dynamic tool call) is refused as an unknown method.
+  Kiro CLI (2.21.0) has no question tool and asks in
+  plain text; Cursor CLI was not measured past its login. Nothing answers a
+  question on the person's behalf, a checkout that skips permissions included. A message sent while questions wait
+  declines them and goes to the agent: Claude Code takes it in the turn running, and so does Codex (`turn/steer`); ACP takes no message during a
+  turn, so lich stops the turn and sends it once the turn ended. A question the process never got an answer to, read
+  back from a transcript, shows as not answered. The window learns a turn is running from its start event, so one
+  opened mid-turn knows it only from a question still waiting.
+- **An image attached to a chat reaches the agent as an image only where its protocol takes one, and every
+  other file as its path** (`internal/chat/attach.go`, each driver's `prompt`; `native/cmd/lich-native/chat_attach.go`):
+  a drop, the attach "+" or an artifact sent to a chat is a card over the composer, and the message carries the
+  files as `api.ChatPromptOptions.Attachments`. A PNG, JPEG, GIF or WebP, told by its bytes and no larger than
+  3.75 MB (Claude Code's own cap for an image, whose base64 stays under 5 MB), goes as an image: Claude Code gets an image block
+  in the user message (measured on 2.1.330: seen with and without text), Codex a `localImage` it reads itself
+  (0.170.0's app-server schema, not sent to a real thread; that it shows the model the image was not measured), and an ACP agent an image block when its `initialize`
+  says `promptCapabilities.image`, which opencode 1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.11, Kiro CLI 2.21.0 and
+  Cursor CLI all declare; that each one shows the model the image was not measured. Any other file, a larger
+  image, and an image for an ACP agent that declares none go as their paths under the text, quoted where they
+  hold a space, with the copy notice a confined session's file outside its checkout gets, and the agent opens
+  them with tools of its own. The window reads the file to draw its thumbnail, and the backend reads it again to
+  send it, so a file changed between the two goes as it is at the send. The person's message keeps its cards
+  for as long as the chat's process runs: a conversation read back shows its text alone, and a message of
+  images alone read back from Claude Code or replayed by an ACP agent shows no message at all. Crush has no chat.
+- **A pasted image becomes a card only where the window can read it off the clipboard, and never beside text**
+  (`native/cmd/lich-native/chat_paste.go`, `clipboard_image*.go`): Ctrl+V (Cmd+V on macOS) in a chat's composer
+  pastes text through the editor as before, and beside it asks the OS for an image, since the Gio fork reads
+  the clipboard as text alone. A clipboard that offers any text type gives text and no card, where Claude Code's
+  own Ctrl+V takes the image (its text paste is another key). The image is stored through `/drop` as
+  `pasted-image.<type>` in the session's copies, so it goes when the session does, and carries no copy notice.
+  Linux runs `wl-paste` (wl-clipboard) then `xclip`, the session's display first, with Claude Code 2.1.330's
+  commands, type order and timeouts; measured on X11 (Xvfb). The Gio fork answers a text read the clipboard's
+  owner refuses empty on X11 as on Wayland (`app/os_x11.go`), which is what keeps the next text paste working
+  after an image: unanswered, the router asked for no later read for that editor (measured on Xvfb, before and
+  after). With neither `wl-paste` nor `xclip` installed the first Ctrl+V of a window toasts once, text or not,
+  since nothing tells an image was there. On a compositor without data-control
+  `wl-paste` may take the keyboard focus for a moment on every Ctrl+V: not measured. macOS (`osascript`, the
+  clipboard as «class PNGf», nothing over text) and Windows (PowerShell, `Clipboard.GetImage`, nothing over
+  text) are written from Claude Code's own commands and only cross-compiled: no Mac or Windows machine here,
+  so neither is measured. Every provider with a chat takes the card as any other attachment.
+- **A path picked from a chat's @ list reaches every agent as the `@path` typed, and only Claude Code reads the
+  file from it** (`native/cmd/lich-native/chat_mention.go`, `chat_mention_rank.go`): the list puts `@path ` in the
+  text, and the text goes as it is. Claude Code reads the file into the message before its model sees it (measured
+  on 2.1.330 in stream-json with every tool off: it answered from the file), but only from a text block
+  that ends the message: with the text before an attached image it left the mention unread, so lich sends a
+  message's images first (`internal/chat/claude.go` `claudeContent`). Codex passes it on as text (measured
+  on `codex exec` 0.170.0: the model said the file was not in the message) and opens the path with its own tools
+  when it wants it. An ACP agent (opencode, oh-my-pi, Antigravity, Kiro CLI, Cursor CLI) gets it inside the text
+  block; ACP carries a file as a `resource_link` block, which lich does not send, so what each does with the text
+  was not measured. The list is the checkout's listing the chat already reads to make an answer's paths links
+  (`project.Tree`: `git ls-files --cached --others --exclude-standard`, Claude Code's own listing), read again as
+  the conversation grows and not as you type, so a file created since the last message is missing until the
+  next one. It ranks the way Claude Code 2.1.330's file index does, its 15 best; a bare @ offers the listing's top
+  level, where Claude Code reads the directory, so an ignored folder such as `node_modules` is not offered. Claude
+  Code's @ also lists agents and MCP resources, and takes a quoted `@"path with spaces"` as typed; lich's lists
+  files and folders, and quotes a path with a space only when it puts one in. Crush has no chat.
+- **`lich insert` cannot reach a session drawn as a chat** (`internal/relay/insert.go` `refuseChat`): it leaves text
+  at a prompt unsent, and a chat's unsent text lives in the window's composer, which the backend has no way to type
+  into. It is refused, saying so, where it used to wait out its timeout and report the session stopped. Inside the
+  window a drop, a pasted image, the attach "+" and an artifact sent to a chat add a card to its composer
+  (`window.attachAtPrompt`), and a Code tab, editor or pull request reference types in it (`window.injector`); `send`, `submit` and the browser's notes reach a chat as a message.
+- **A chat lists the commands its provider names, and a picked one is sent as text** (`internal/chat/commands.go`,
+  `claude_commands.go`, `acp_commands.go`, `codex_commands.go`). Claude Code lists them in its initialize answer
+  (2.1.329), but says which are skills, and which five only its TUI runs, only in `system/init`, written once the
+  first message arrives: until then every one shows as a command and those five are listed. One sent as text runs
+  (measured: `/context` answered locally at no cost). opencode (1.19.4), oh-my-pi (18.8.9) and Antigravity (1.5.11)
+  list theirs in ACP's `available_commands_update` and do not tell skills apart. Kiro CLI (2.21.0) lists its own in
+  `_kiro.dev/commands/available`, the ones it marks local left out, and runs one sent as text (measured with
+  `/usage`). Codex lists no commands over app-server, its slash commands being its TUI's: the list holds the
+  enabled skills `skills/list` gives, typed `$name` as its TUI takes them, and a message naming one also hands
+  `turn/start` the skill as the schema has it; that this loads the skill was not measured. Cursor CLI was not
+  measured past its login, and Crush has no chat. lich adds one command of its own, `/new` (`internal/chat/new.go`):
+  the chat's process is started again with nothing to resume, which every provider opens as an empty
+  conversation, after the session forgets the one it leaves; that conversation stays the provider's, reopened from
+  the palette's History, which lists a conversation no row holds (Cursor CLI's not). `/clear` and `/reset`,
+  Claude Code's own aliases for a new session (2.1.330), are caught as `/new` for every provider: sent to Claude
+  Code they opened a conversation under another id, which the chat refused as one that did not come back.
+- **A chat's /mcp and /skills panels show what Claude Code and Codex report, and nothing for any other provider**
+  (`internal/chat/tools.go`, `claude_tools.go`, `codex_tools.go`). Claude Code (2.1.330) lists its servers with
+  `mcp_status` and its skills with `get_skills_dialog`, a request it marks @internal: a refusal or a reshaped
+  answer reads as nothing reported, never an error. Turning a server off is `mcp_toggle`, written to
+  `projects[<cwd>].disabledMcpServers` of the profile's `.claude.json`, so it holds for that checkout only.
+  Turning a skill off has no request: lich runs `claude edit-skill-overrides --json` in the checkout, outside the
+  sandbox and without `CLAUDE_CODE_CHILD_SESSION` (it refuses to run with it), which writes the person's
+  `.claude/settings.local.json` there, then `reload_skills` gives the slash list without it. Codex (0.170.0) lists
+  servers with `mcpServerStatus/list`; whether one is off and its URL or command come from `config/read`, since
+  `runtimeStatus` stayed null with the server on or off, a thread open or not (measured). Turning one off is
+  `config/value/write` of `mcp_servers.<name>.enabled` then `config/mcpServer/reload`, and a skill is
+  `skills/config/write` of its path, both into the session's `config.toml`; in a profile other than Personal that
+  file takes its MCP servers and skills from Personal's at every spawn (`internal/codexprofile/config.go`), so the
+  change lasts until a session next starts in that profile. Codex refuses the write for a server `config.toml` does
+  not declare (measured with a name it lacks), which `codex_apps` and a plugin's are. Sign-in on both was built from the schema, never called: Claude Code's
+  `mcp_authenticate` answers the page, refused when its callback would need relaying (no `callbackPort`), Codex's
+  `mcpServer/oauth/login` its `authorizationUrl`. lich's own server, injected at spawn, cannot be turned off. A
+  server's target is its URL or command line, never its env or headers, though an argument or a query string can
+  still carry a token. The ACP providers and Kiro CLI report neither list, and Crush has no chat.
+- **A chat's /plugin panel runs the CLI on Claude Code and the app-server on Codex, and nothing elsewhere**
+  (`internal/chat/plugins.go`, `claude_plugins.go`, `codex_plugins.go`). Claude Code (2.1.330) has no stream-json
+  request for plugins: lich runs `claude plugin list --json --available` and `claude plugin marketplace list
+  --json` in the checkout, outside the sandbox and without `CLAUDE_CODE_CHILD_SESSION`. Its installed list holds
+  every project's installs, so lich keeps the user ones and those whose `projectPath` is the checkout. What a
+  plugin brings and its always-on cost come from `claude plugin details`, which has no --json and answers only for
+  an installed plugin: lich reads its text, runs at most four at once and keeps each answer by install path, and a
+  wording it cannot read leaves the row without it. A newer version is known only for a plugin read from a folder
+  (`folderVersion`): the CLI's list says nothing of one for any other, and lich does not read the marketplace's
+  manifest, where most plugins measured named no version anyway. So Update is offered on every installed plugin
+  and says when it was already the latest. Each change is the CLI with `--json` and the plugin's
+  scope, then `reload_plugins` so the running chat takes it (measured on a turned-off plugin, whose skill left the
+  slash list); an update says it applies on a restart, which the panel repeats, and was measured only on a plugin
+  read from a folder. lich never passes `-y`, so an install whose marketplace declares a command to run is refused
+  by the CLI (not measured). Codex (0.170.0) installs for the person only, so it has one Install. Its catalog is
+  `plugin/list` with `marketplaceKinds: ["local"]`, since the remote one ran past 14,000 plugins and 43 MB; a remote
+  plugin is listed once installed (`plugin/installed`) but cannot be installed from the panel. Turning a plugin off
+  has no method: it is `config/value/write` of `plugins."<id>".enabled`, the key Codex writes itself, after which
+  `skills/list` drops its skills (measured). Codex has no plugin update and says nothing of a newer version, so the
+  panel offers none there; `marketplace/upgrade` updates a git marketplace and refuses any other. Whether a running
+  Codex chat picks up a plugin's hooks or MCP servers before it restarts is not measured. lich's own plugin and its
+  marketplace take no action in the panel: lich installs and pins them itself (Plugin install and upgrades). The
+  ACP providers and Kiro CLI report no plugins.
+- **A chat's /memory and /agents panels show what Claude Code and Codex report, and Claude Code has no /agents
+  screen to mirror** (`internal/chat/memory.go`, `claude_memory.go`, `codex_memory.go`). Claude Code (2.1.330)
+  answers `get_memory_dialog`, marked @internal, with the rows its /memory dialog draws: the instruction files that
+  load, the saved memories of the auto-memory folder and the auto-memory and auto-dream settings. A refusal reads
+  as nothing reported. Its folder rows (the auto-memory, team and agent memory folders) are left out: lich's
+  editor opens files, and the auto-memory folder's files are listed one by one. The memory settings are written by
+  `claude edit-memory-settings --json`, run as `edit-skill-overrides` is, into the profile's `settings.json`, so a
+  change holds for every project of that profile; the running chat reads it at once (measured). Only the user and
+  project files the dialog lists as missing can be created, empty, from the panel. Claude Code's /agents wizard is
+  gone (it prints where the files go), so the /agents panel is lich's: `initialize` lists every subagent by name,
+  description and model, `get_context_usage` (no turn) the source and file of each one not built in, and the
+  tools come from the file's frontmatter, read without a YAML library: a folded or multi-line value reads as
+  empty. Adding one writes `<name>.md` with its name and description, which Claude Code refuses to list without
+  (measured), into the checkout's `.claude/agents/` or the profile's `agents/`, never over a file, and opens it to
+  write its prompt; Claude Code watches those folders, so the chat lists it at once. There is no delete and no
+  "generate with Claude". A plugin's or a managed subagent opens read only. A subagent whose file goes away
+  mid-session still reads as built in until the chat restarts. Codex (0.170.0) has neither screen: /memory lists
+  `instructionSources` of `thread/start` and `thread/resume`, the AGENTS.md files the thread loaded, fixed for the
+  thread's life, with no setting; /agents lists the roles `config/read`'s `agents` table declares, opened by their
+  `config_file`, without Codex's built-in roles, which no method lists, and with no add, since a role is declared
+  in `config.toml`. A memory file outside the checkout opens in the checkout's stage editor and saves in place.
+  The ACP providers and Kiro CLI report neither, and Crush has no chat.
+
+- **A chat's /permissions and /hooks panels show what Claude Code and Codex report, and nothing elsewhere**
+  (`internal/chat/permissions.go`, `claude_permissions.go`, `claude_hooks.go`, `codex_hooks.go`). Claude Code
+  (2.1.330) lists its rules, with their source and the folders it may work in, through `list_permission_rules`,
+  and its hooks through `get_hooks_listing`; no stream-json request changes a rule, so lich runs `claude
+  edit-permission-rules --json`, the writer its VS Code extension runs, outside the sandbox and without
+  `CLAUDE_CODE_CHILD_SESSION`. That writer refuses a rule that holds a secret or would land in a file git tracks,
+  and its reason is the toast. The running chat watches its settings files and lists an edit about a second later,
+  so the call waits up to four seconds for the list to show it. In a git worktree the local file is the main
+  checkout's `.claude/settings.local.json`, which the CLI picks, not lich. Its /hooks is read only ("To add or
+  change a hook, edit settings.json or ask Claude"), and so is lich's, though `claude edit-hook --json` exists for
+  the VS Code extension. Left out of its /permissions: adding or removing a folder (the TUI's /add-dir answers are
+  a session-only grant no request makes, or a write of `additionalDirectories` no CLI does; `list_permission_rules`
+  also names a user settings folder `localSettings`, so its source cannot pick the file), the recent denials of
+  auto mode and the auto mode rules tabs. A rule of an untrusted folder's project settings is not listed by
+  Claude Code itself. Codex (0.170.0) has no permission rules: its /permissions is the permission profile, the
+  mode the chat already sets, which the panel lists to pick. Its hooks come from `hooks/list`; trusting one writes
+  `trusted_hash` of the hash the person saw, and turning one off `enabled = false`, both in its `hooks.state`
+  entry of `config.toml` through `config/batchWrite` with an upsert, which keeps every other entry and field
+  (lich-plugin's trust among them), and `reloadUserConfig`. Its /hooks "trust all" is not offered: each hook is
+  trusted from its own detail. Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI report neither over
+  ACP, so /permissions and /hooks go to their agent as typed, as /plugin does there.
+
+- **The Welcome installs a provider with the vendor's own command, and only where that runs as you**
+  (`internal/providers/install_recipes.go`). Each line is the vendor's install page word for word, run with no
+  terminal and no stdin, `SUDO_ASKPASS` and the askpass hooks emptied, refused outright when lich runs as root: a
+  step that would ask for a password fails on its own last line instead of waiting. Two have no install on
+  Windows, so their cell opens the install page: opencode, whose page offers a zip and says Windows package
+  managers are not supported, and Kiro CLI, whose page gives Windows the same `curl … | bash` line, which runs only
+  under bash (WSL or Git Bash). Crush has no script: it needs npm on Linux and Windows and Homebrew on macOS, and
+  the rest need curl with bash or sh, or PowerShell. An npm whose global prefix belongs to root fails with its own EACCES line,
+  never through sudo.
+- **An install's progress is an estimate** (`installProgress`): no vendor script states a percentage, so the bar
+  follows the lines the installer prints, rising toward 0.9, and lands on 1 when it exits.
+- **lich puts an installer's folder on PATH itself** (`putOnPath`, `terminal.AddToShellRC`). The login shell's
+  PATH is read again first, so an installer that edits the rc file is found. One that only prints the export line
+  (oh-my-pi's unix script, and Cursor's, which tells you to add `~/.local/bin` by hand) leaves its binary in the
+  folder its recipe names: lich puts that folder ahead on the PATH it resolves binaries through and hands its
+  sessions, for the rest of the run, and appends one marked line to the shell's startup file (`.zshrc` under
+  `ZDOTDIR`, `.bashrc`, or `.bash_profile` on macOS, a `conf.d` file for fish, `.profile` for any other shell)
+  unless it already names the folder, which carries it to the next launch and to terminals outside lich. A
+  terminal already open keeps its old PATH. Only a binary found in that folder counts: anything else still ends
+  on "installed, but omp is not on PATH". On Windows the scripts put their folder on the user's PATH themselves,
+  and lich adds it to its own for the run.
+  Cursor's pages name the binary `agent`; its script links `cursor-agent` beside it (on Windows,
+  `cursor-agent.cmd` beside `agent.cmd`), which is the one lich spawns. Kiro CLI's script adds `~/.local/bin` to
+  the rc files itself, but asks before replacing an install it finds, so a reinstall over one off PATH fails on
+  that question.
+- **The Welcome signs in only where lich runs the login or can open it in a terminal** (`welcomeFacts`). Claude
+  Code and Codex sign in in lich's own login dialog. oh-my-pi, opencode, Cursor CLI (Linux and Windows) and Kiro
+  CLI (Linux) log in in a shell card, so their Sign in needs a project open and is disabled, with the reason in
+  its tooltip, on a first launch that has none. Antigravity and Crush, and Cursor CLI on macOS and Kiro CLI on
+  macOS and Windows, have no login lich can read: they show Ready once installed and sign in, or take a key, on
+  their first session.
 
 ## Session state and hooks
 
 - **The sidebar's state chips read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
   Waiting, Running and Unread are the card's amber, spinning and unread green ring, and Idle is everything
   else, a read turn included. A provider that cannot raise a state cannot be filtered into it: Crush
-  reports no turn at all and always sits under Idle; Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no
+  below 0.99.0 reports no turn at all and always sits under Idle; Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no
   permission event, so they never reach Waiting (a Kiro or Cursor session blocked on a confirmation counts as
   Running).
   There is no error chip: no provider reports one, and a process that exited is known only to its terminal,
@@ -102,16 +682,21 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   search and state filter is skipped rather than unfolded, so a waiting session folded away is reached only through
   its block's mark. The active card never counts: when it is the only one waiting, the chord does nothing and
   goes on to the terminal.
+- **A hotkey in a terminal is Ctrl+Shift+letter** (`hotkeyFilters`, `native/cmd/lich-native/hotkeys_keys.go`):
+  off macOS a Ctrl+letter hotkey answers to Ctrl+Shift+letter while a terminal holds the keyboard, so Ctrl+letter
+  stays the program's control code; elsewhere both fire. Which one is live follows the focus of the frame before,
+  so the first key after the focus moves can still meet the old set. A Ctrl+Shift+letter whose action declines
+  reaches the program as a CSI u sequence (`ESC [110;6u` for N), which a shell without the kitty protocol may
+  print. On macOS a letter hotkey is Command only: Ctrl+letter never fires one.
 - **An interrupted turn is read off the keystrokes, not from the provider** (`internal/terminal/draft.go`,
   `hookstate.go`, `Service.noteInterrupt`): Claude Code, Codex and oh-my-pi all skip the hook that ends a turn when
   the user stops one, so lich publishes `interrupted` itself when a lone Ctrl+C or Escape reaches a session it knows
-  is mid-turn. It is also raised with no keystroke, when a Claude Code mod acks an abort sent from lich and when a
-  usage limit ends a Codex turn (`internal/terminal/limit.go`). It is a guess made from bytes, and it has three
+  is mid-turn. It is also raised with no keystroke when a usage limit ends a Codex turn (`internal/terminal/limit.go`). It is a guess made from bytes, and it has three
   edges. A provider session running a tool that owns the terminal — an editor opened through a shell command — takes
   Escape as the interrupt and clears the ring while the turn is still running; the next report from the provider
   puts it back. A provider that reports its own abort as the turn finishing wears the solid ring a completed turn
   does, because the provider's own word outranks the keystroke (opencode, `docs/providers/opencode.md`), and one
-  that reports no state at all has no turn to end (Crush). And an errand the relay delivered survives an interrupt
+  that reports no state at all has no turn to end (Crush below 0.99.0). And an errand the relay delivered survives an interrupt
   on purpose: stopping a turn is not answering the request, so the sender keeps waiting for the target's next turn
   rather than being told the work is over.
 - **A finished turn is unread until its own card is watched** (`native/cmd/lich-native/cardstate.go`,
@@ -119,23 +704,30 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   fades only for the session whose terminal is on screen **while the window has focus**. A card left focused in a
   background window keeps its ring solid until the window is touched again, which is the point, but it also means
   a desktop that reports focus oddly never fades one.
-- **Crush raises no hook at a turn's end, so nothing that waits for `done` fires there** (its only event is
-  `PreToolUse`, 0.98.1; `docs/hooks/session-state.md`). A task handed to a Crush session that ends its turn
-  without answering waits out its ticket (`internal/relay/observe.go`, `turnCandidates`): its database does mark
-  the end (`finish.reason` other than `tool_use` in `.crush/crush.db`), but the conversation id reaches lich only
-  on the first tool call, so a turn that calls no tool has nothing to read, and the asker hears nothing until the
-  ticket's deadline. A Crush card is never named after its conversation either: Crush files a title in that same
-  database, and nothing tells lich when to read it (`docs/hooks/session-title.md`). The day Crush ships `Stop`,
-  the existing `report-state.sh done` closes the first, and a read like Kiro's and Cursor's (`internal/terminal`,
-  `title_filed.go`) the second.
+- **Crush reports state only from 0.99.0, and only from a block written for one** (`internal/agentplugin/crush.go`,
+  `crushEventsVersion`; `docs/hooks/session-state.md`, Crush). Below it `PreToolUse` is Crush's only event, so
+  nothing that waits for `done` fires: a task handed to such a session gets `answer="reply"` and waits out its
+  ticket if the agent never calls `reply_to_session`, and its card is never named after the conversation. The
+  install reads `crush --version` and writes the lifecycle hooks only when it answers 0.99.0 or newer, and a block
+  is rewritten only by an install or a plugin update: a Crush upgraded past 0.99.0 under an existing block keeps
+  reporting nothing until lich's next pass writes the block again (at start and every hour, `crushBlockBehind`
+  asks `crush --version`), and the relay reads it that way (`Installed` asks whether lich's block registers
+  `TurnEnd`). A Crush downgraded under a block written for 0.99.0 is the other way round: the events it does not
+  know are recorded and never fire (0.98.1's `hook add` takes any name), so the relay waits for a `done` that does
+  not come until the ticket's deadline. A conversation picked in Crush's own session list is bound by
+  the `TurnStart` that also carries its first `busy`, and Crush runs the two hooks in parallel: when the `busy`
+  lands first it is dropped as another conversation's, so that turn spins only from its first tool report.
+  Of the 13 events lich leaves three out on purpose: `PermissionResult`,
+  which runs beside the tool's flow and can land after the turn's `done`; `Interrupt`, whose only contract word
+  would be `done`; and the compaction pair.
 - **A CLI run as a tool inside a session is told apart by conversation id, and Kiro has none to tell by**
   (`internal/terminal/nested.go`, docs/hooks/session-state.md "Nested agent CLIs"): a `claude -p` the agent runs
   inherits the card's `LICH_*` env and reports as it. A state report naming another conversation is dropped, and a
   session-start naming one is dropped while the card's turn is open. A scripted Kiro CLI run (`--no-interactive`, how
   an agent runs one) carries no id in any hook payload (measured on 2.21.0), so a nested `kiro-cli` still reports
   as its host. The
-  start guard reads lich's own turn, so a host lich never sees open cannot use it: a Crush session reports no turn
-  at all, so a nested CLI's start can still move what its card resumes. A plugin older than 0.20 sends no id on state reports, which are then taken as
+  start guard reads lich's own turn, so a host lich never sees open cannot use it: a Crush session below 0.99.0
+  reports no turn at all, so a nested CLI's start can still move what its card resumes. A plugin older than 0.20 sends no id on state reports, which are then taken as
   before.
 - **Keep-awake follows the session-state report, and only that** (`internal/awake`, `turnLog.onOpen`): the
   machine is held out of idle sleep while a hook says a turn is open, so what a provider reports decides whether
@@ -151,42 +743,37 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   row keeps the old id and a restart resumes the conversation the card opened with (each provider's version:
   `docs/providers/`, Hooks). Reopening from lich itself is not this gap: every door through `store.reopen`
   focuses the card that holds the conversation.
-- **Only a Claude Code session whose mod polls can be driven, asked, or report for itself** (`spawn.Control`,
-  `spawn.Ask`, `internal/terminal/modcontrol.go`, `modusage.go`, `modstatus.go`; each contract in `docs/hooks/`,
-  mod-control, mod-usage, mod-status and session-state, has its own Known ceilings): mods are a Claude Code
-  feature, from 2.1.280 and only with the lich-plugin mod loaded, 0.15.0 or newer. The other seven providers, and
-  a Claude Code session without the mod, have nothing that runs inside them and polls. So `lich control` and
-  `lich ask` refuse them by provider before anything is queued (no other CLI exposes a fork of its own
-  conversation to anything running inside it), their readout stays the one lich derives, their errands show only
-  in the card's tooltip and inbox mark, and a compaction keeps the finished turn's check or is a spinner with no
-  tool line, which reads as a stuck turn. The traps a caller walks into:
-  - `/model` and `/effort` are refused as slash commands: run through a mod they write `~/.claude/settings.json`,
-    the default for every new session (2.1.288). The `model` and `effort` actions are the per-session route.
-  - A slash command that opens a dialog (`/cost`) holds that session's later slash commands until someone
-    presses Esc in its terminal; lich cannot tell such a command apart before running it.
-  - A session cannot ask itself, nor control itself past `model` and `effort`: an abort would end the asking turn,
-    a prompt or a slash command would only run after it, and a question would ride the request it is waiting on.
-  - An ask knows the conversation only as of the last finished model response, cannot be cancelled (past lich's
-    90 seconds the fork runs on, billed, and its answer is dropped), never reaches the session's cost, and is cut
-    at 16,000 characters (2.1.289).
-  - A reported readout wins over the derived one, so two sessions on the same model can disagree by the requests
-    no transcript records (2.7% and 3.1% of a session's cost on 2.1.289). Its cost replaces the conversation's
-    ledger row and drops its sub-agent rows, so a lich restarted before the session's first report re-scans that
-    conversation from the transcript until the report lands again. Only a long-lived token login's plan gauge
-    uses the reported rate limits: a credentials login keeps its usage route, which names the plan, the account
-    and the model-scoped caps a report does not carry.
-  - An errand sent privately (a subagent or workflow step inside the session) never shows on the status line,
-    since the session's own collect never reaches it.
-  - A message to a Claude Code session with lich-plugin installed waits for its mod's first poll, up to 20 seconds
-    from the spawn and 10 from its session-start (`modFirstPoll`, `internal/terminal/startgate.go`): typed before
-    that poll, it was left on the prompt with its Enter lost (2.1.326). A session with mods off, or a Claude Code
-    older than 2.1.280, gets its first message that much later.
+- **Only a session drawn as a chat can be driven, so Crush never can** (`spawn.Control`,
+  `internal/spawn/control.go`): `lich control` and `control_session` act through the chat of Claude Code, Codex,
+  Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI, the way the person would there: a prompt or a slash
+  command goes in as the chat's next message, an abort is the chat's Stop, and a model or an effort is set through
+  the chat's own picker. A session on its terminal is refused on every provider until it is switched to GUI, since
+  lich has no way into a TUI but typing, and Crush has no chat, so it is always refused. The traps a caller walks
+  into:
+  - A prompt or a slash command queues behind a running turn, and the call waits up to 10 seconds (`promptWait`)
+    for its turn to start: past that it reports `delivered` (exit 2) and the message still goes in when the turn
+    ends. An abort with no turn running is refused.
+  - A model or an effort must be one of the choices that chat's picker offers, and the error lists them. A value
+    is required: there is no going back to the session's own. Codex applies the change from the next message.
+    Kiro CLI's chat offers no effort and takes a model only by restarting its process, which is refused while a
+    turn runs. Cursor CLI's chat is not verified.
+  - `/model` and `/effort` are refused as slash commands: Claude Code's TUI writes them to
+    `~/.claude/settings.json`, the default for every new session (2.1.288), and a chat's was not measured. The
+    `model` and `effort` actions are the per-session route.
+  - A session cannot control itself past `model`, `effort` and `compact`: an abort would end the asking turn, a new
+    conversation would drop the one it runs in, and a prompt or a slash command would only run after it. Its own
+    `compact` is taken as its next message, so it runs once the asking turn ends, and nothing tells the agent when.
+  - `compact` sends the compaction command the chat lists (`/compact`, `/summarize`, `internal/chat/compaction.go`)
+    and is refused on a chat that lists neither; which providers list one is whatever each reports at its start.
+  - A slash command reaches the agent as the text of a message, never the window: the commands the chat's own
+    box answers itself (`/new`, `/clear`, `/reset`, and the `/mcp`, `/memory`, `/permissions` panels) are
+    sent to the agent as typed, and what each agent makes of them in its structured mode was not measured.
 - **A program's own status (OSC 7501) is a second source, and the hook outranks it** (`internal/terminal/progwire.go`):
   from the first hook state the window hears until a hook reports `idle` or the shell starts a prompt (OSC 133 A),
-  the program's records are kept and the card is the hook's. Only Claude Code and Cursor CLI report `idle`, so
-  in a session lich spawned as any other provider, and in a shell lich does not integrate where one of them ran, a
-  program never drives the card again (Provider support table, README). Crush reports no state, so a program in a
-  Crush session drives the card throughout. A command an agent runs through its shell tool usually writes to a pipe
+  the program's records are kept and the card is the hook's. Only Claude Code, Cursor CLI and Crush from 0.99.0
+  report `idle`, so in a session lich spawned as any other provider, and in a shell lich does not integrate where one of them ran, a
+  program never drives the card again (Provider support table, README). Crush below 0.99.0 reports no state, so a
+  program in such a Crush session drives the card throughout. A command an agent runs through its shell tool usually writes to a pipe
   the agent reads, not to the PTY, so its report never reaches lich at all.
   - A `working`, `blocked` or `idle` record ends at a shell prompt (OSC 133 A, which lich's shell integration marks
     for bash, zsh and fish), at the next report, at a full reset (RIS) or when the session's process exits. There
@@ -217,6 +804,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   - **Unverified on Windows.** The PTY opens ConPTY without passthrough (`internal/terminal/pty_windows.go`), which
     may drop an OSC it does not know before lich reads it. Nobody has measured it there, so a report may simply never
     arrive.
+- **The edit-overlap note forgets on restart, and on Kiro CLI it waits for the next prompt**
+  (`internal/relay/editnote.go`, `docs/hooks/session-touched.md`). Who last wrote each path is kept in memory for the
+  10-minute window, so a lich restart forgets every edit and every held note, and the first edit after one tells
+  nobody. Kiro shows the model nothing a `postToolUse` hook prints, so its note is held and handed over by the next
+  `userPromptSubmit`: an agent mid-turn learns of the other session only when someone next sends it a message, and
+  not at all when that comes after the other session's edit left the window. Antigravity's `PostToolUse` output is
+  not read either, but its `PreInvocation` runs before every model call, so there the note arrives before the next
+  step. Crush older than v0.99.0 has no `PostToolUse` and gets no note. Edits made through a shell tool name no
+  path and are never seen.
 
 ## Transcripts, cost and plan usage
 
@@ -225,13 +821,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   session's number. A conversation branched inside the PTY bills each response once by the provider's id for it
   (`billedResponses`), so the copy is billed again wherever the figure carries no such id: a Codex rollout,
   priced from the running total a fork carries forward (measured on 0.153.4) rather than its per-response
-  records; an oh-my-pi turn written without a `responseId` (40 of 1,585 measured); and a Claude Code session
-  whose mod reports a cost, which is not scanned at all: the report replaces the transcript, sub-agents included. That once is per session, because a fork lich spawns is
+  records; an oh-my-pi turn written without a `responseId` (40 of 1,585 measured); and a Claude Code chat
+  whose stream-json reports a cost, which is not scanned at all: the report replaces the transcript and its
+  sub-agents' rows. That once is per session, because a fork lich spawns is
   netted by its fork offset instead (`SaveForkCostOffset`): skipping a response billed in another session would
   take that history off twice. A withheld number is marked `$—` on the footer
   only when the reason is standing (`costMiss.spoken` in `internal/terminal/usage_cost.go`): a transcript that
   merely could not be read this turn says nothing and keeps the last figure, so a reader cannot tell that
   absence from a session still on its first turn.
+- **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
+  (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
+  2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's
+  `contextWindow` in its `result`, and the plan's five-hour and seven-day windows in a `rate_limit_event` sent once
+  per process, not per turn. lich puts that cost in place of the transcript scan for the conversation and that
+  window under the footer's readout. Nothing in it lands mid-turn, it gives no context percentage or token count
+  of its own (the tokens stay the transcript's), and when the session's model alias matches no `modelUsage` key
+  and several models ran it names no window, so the readout keeps the one named from the model. The reports live
+  in memory: a lich restarted before a chat's next turn scans that conversation's transcript again until one
+  lands. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
+  its cost is the transcript scan. A chat switched to its terminal keeps the last cost its chat reported, frozen
+  while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
+  scan's place in the transcript, so the scan cannot pick up where the report left off without counting the
+  conversation twice.
 - **An opencode database can hold two generations, and each conversation is read from the newer one it is in**
   (`internal/terminal/sessiondb.go`, `opencode2Session`): opencode 2 copies a 1.x conversation into `session_v2`
   the first time it touches it and stops writing the 1.x tables, which it leaves in place (measured on 2.2.5
@@ -249,7 +860,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   they record for a free model and for a subscription. The last turn's cache line (`api.SessionCache`) sits in the context
   tooltip on Claude Code and Codex, and in the cost tooltip on oh-my-pi and opencode, which record the split but
   no window. Crush folds its cache counts into the prompt and completion totals, Kiro files every token count as
-  zero, and Cursor and Antigravity have no usage reader, so the four show none. Codex is the one provider lich prices itself, from a slice of
+  zero, and Cursor and Antigravity have no usage reader, so the four show none. The context tooltip's Cache reads line, the tokens every call of the session read back from the cache, is Claude Code only: it is summed from the transcript and its sub-agents' (`internal/terminal/usage_reread.go`), in memory and not in the cost ledger, so it works with the cost readout off and a restart of lich rescans each transcript once. A conversation branched inside the session's terminal opens with a copy of its parent's responses, and they are summed again. Codex is the one provider lich prices itself, from a slice of
   rates baked into the release (`internal/pricing/prices.json`), so an offline Codex session shows a cost at the
   rate that shipped — **stale by however long it has been since the release**, until the refresh
   (`internal/pricing/pricing.go`) lands and overrides it. What is left with no price at all is a model newer than
@@ -265,28 +876,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   transcripts are priced: when another profile disables it, an old layout cannot enable pricing just by
   moving an unrelated item. The editor takes no change until that setting has loaded.
   An item without data can occupy an editor slot while drawing
-  nothing in the live footer — a PR on a branch without one, or an unsupported provider reading.
+  nothing in the live footer — the changes outside a git checkout, or an unsupported provider reading.
 - **The card's tooltip names the running model only where the readout above has one**
   (`modelRuns`, `native/cmd/lich-native/sessiontooltip.go`): the line comes from the model the session-usage
   event carries, which only Claude Code, Codex and Kiro CLI record (`docs/providers/`, Transcript & cost), so
   oh-my-pi, opencode, Crush, Antigravity and Cursor CLI get no line at all, never the model the session was born
   on standing in for one nobody read. When that model differs from the birth model (`model` column,
-  `SetSessionModel`) the line reads "Opened on …, running …". The comparison is a heuristic, not a lookup:
+  `SetSessionModel`, which a pick in the session's chat replaces) the line reads "Opened on …, running …". The comparison is a heuristic, not a lookup:
   equal once both are shortened (`formatModel`), or the birth model is the family alias of the running id
   (`opus` against `claude-opus-5-5`, a `[1m]` suffix dropped). Any other alias the CLI accepts (`default`,
   `opusplan`) reads as a change, and so does a `/model` the user typed, which is intended.
-- **Hands-on time on a Crush card misses every turn that calls no tool**
+- **Hands-on time on a Crush card below 0.99.0 misses every turn that calls no tool**
   (`internal/terminal/handson.go`, `noteOutput`): the figure beside the cost counts the gap between consecutive
   signs of life in a session — any hook report naming it, a keystroke at its PTY, or its own output while a turn
   is open — and drops any gap longer than `handsOnIdleGap`. The output signal is gated on the provider having
   reported `busy`, because a `tail -f`, a dev server or a TUI repainting would otherwise bill hours nobody
-  worked. Crush opens no turn (`docs/hooks/session-state.md`) and is counted only through the reports its tool
-  calls fire (`docs/providers/crush.md`), so a long answer written straight out, with no keystroke and no report
-  between the prompt and the reply, is worth only the gap the prompt itself closed. The trap is reading the
-  number as exactly comparable across cards — a toolless turn is time on a Claude Code card and nothing on a
-  Crush one. The tooltip under the figure says which the session listened to, a turn or a tool call
-  (`handsOnDetail`, `native/cmd/lich-native/footer_handson.go`), and not how much that cost the figure. A plain
-  shell session is keystrokes-only by design and not a gap: there is no agent in it whose work could be missed.
+  worked. A Crush below 0.99.0 opens no turn (`docs/hooks/session-state.md`) and is counted only through the
+  reports its tool calls fire (`docs/providers/crush.md`), so a long answer written straight out, with no
+  keystroke and no report between the prompt and the reply, is worth only the gap the prompt itself closed. The
+  tooltip under the figure still says the session listened to a turn (`handsOnDetail`,
+  `native/cmd/lich-native/footer_handson.go`): the window reads it per provider and cannot see which Crush the
+  block was written for. A plain shell session is keystrokes-only by design and not a gap: there is no agent in
+  it whose work could be missed.
 - **The plan gauge answers to undocumented routes, and three providers have none** (`internal/quota`; each route
   is in `docs/providers/`, Account): every route is what a provider's own CLI or dashboard polls, and none is
   published API. oh-my-pi, Crush and Kiro CLI report no plan lich can read, and opencode reports one only for an
@@ -295,6 +906,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   writes them: it does not refresh a token, so an expired one reads as signed out until the provider's own CLI
   rotates it. A reading is cached for five minutes because the endpoints rate-limit hard; the number on screen is
   up to that old, and nothing on it says so.
+- **The usage limit notice is a chat's alone, follows only a plan lich reads, and forgets a dismissal on restart**
+  (`native/cmd/lich-native/chat_limit.go`): the balloon in the composer's head reads the session's own plan quota,
+  so it shows on the providers the plan gauge reads (above) and in no terminal, where the agent's own TUI holds the
+  prompt. It shows at 80%, comes back at 95% and at the limit, and reads the window that binds (a locked one, else
+  the provider's active verdict, else the fullest), so a weekly cap past 80% shows over a session window that is not.
+  A dismissal lives in the window's memory, per pane, until the step rises or the window starts over; a restart
+  shows it again. The reading is up to five minutes old (the cache above), so the notice can arrive after the
+  limit did. At the limit, Continue in offers the first other login with quota, on the providers whose
+  conversations change profile (Claude Code and Codex), and Use reset only opens the account's usage, where the
+  reset is spent, on Claude Code alone. "Plan usage" opens the sidebar's account panel in a dialog: the account
+  new sessions of the focused provider start in, which is not the session's own when it runs in another profile.
 - **A turn a usage limit stopped is picked back up on two providers only** (`internal/terminal/limit.go`,
   `internal/relay/resume.go`): Claude Code and Codex are the two that write the limit down with its reset. On
   Antigravity, Crush, Cursor CLI and Kiro CLI nothing marks a limit at all, so the card keeps spinning until the
@@ -323,34 +945,132 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   prompt a person parked there stays and goes out at its own time, so that click moves the session and sends
   nothing. The other six providers record no limit lich can read (above), so none of them is offered anything;
   opencode's conversations could not move between profiles anyway. Nothing crosses providers.
-- **The pace marker is borrowed calibration, and it is silent far more often than it is wrong**
-  (`internal/quota/pace.go`): the two numbers that decide when a weekly window is marked as spending ahead —
-  fifteen percentage points past the elapsed share, and no marking at all in the first twenty-four hours after
-  a reset — are the claude-swap project's measurements (`src/claude_swap/pace.py`, its issue #125), not lich's
-  own. Nothing here has been tuned against a lich user's accounts. The consequence to know before debugging a
-  marker that "never appears": a window ninety percent spent on the first day of its cycle is deliberately
-  unmarked, because just after a reset the elapsed share is near zero and almost any use at all would read as
-  far ahead. Only the weekly window is paced, so the five-hour one and Codex's monthly free-tier window carry
-  no marker however they are spent. The verdict is derived from the window's own reset time, which is the next
-  reset and never the start — the start is that time rolled back whole windows — so a provider that stops
-  reporting a reset time silently drops the marker rather than the gauge.
+- **The runs-out projection is a straight line over borrowed calibration, and it is silent far more often than it
+  is wrong** (`internal/quota/pace.go`): a weekly window that, spent at its average rate so far, would reach 100%
+  before it resets carries a time ("Runs out in 1d 9h"); every other window carries nothing. The line is the
+  whole cycle's average, not the last hours' rate, so a burst reads as a rate and a quiet day pulls it back. The
+  twenty-four hour grace after a reset, in which nothing is projected, is the claude-swap project's measurement
+  (`src/claude_swap/pace.py`, its issue #125), not lich's own, and nothing here has been tuned against a lich
+  user's accounts. The consequence to know before debugging a projection that "never appears": a window ninety
+  percent spent on the first day of its cycle is deliberately unprojected, because just after a reset the rate is
+  one request divided by almost nothing. Only the weekly window is projected, so the five-hour one and Codex's
+  monthly free-tier window carry nothing however they are spent. The verdict is derived from the window's own
+  reset time, which is the next reset and never the start (the start is that time rolled back whole windows),
+  so a provider that stops reporting a reset time silently drops the projection rather than the gauge. It is
+  computed when a reading is taken and so is up to the five-minute cache old; "% left at reset" is not shown.
+- **Extra usage is Claude Code's alone, and Codex's reset credits are Codex's alone** (`internal/quota/claude.go`,
+  `codex.go`; the usage panel and tooltip, `native/cmd/lich-native/usage_tip.go`): the Claude usage route's `extra_usage`
+  block (pay-as-you-go spend past the plan, with its monthly cap) and the Codex route's
+  `rate_limit_reset_credits.available_count` (how many on-demand window resets the account holds) are read from
+  the payloads lich already polls and shown as one more block of the usage panel, only when the account has them on:
+  an `extra_usage` that is disabled, and a count of zero, draw nothing. No other provider's route reports either,
+  so the other six show their windows alone. The sidebar's account row reads per-profile plans only for Claude Code
+  and Codex: Cursor CLI's and opencode's plans are read for the machine's login alone, so on their profiles other
+  than Personal (and on oh-my-pi's and Kiro CLI's, which have none) its panel says usage is not measured per profile
+  rather than draw another account's numbers, and the row shows no readout. The row reads the account new sessions
+  spend, not the open card's: after Continue in moves a card to another login, the row still shows the project's. A `claude setup-token` login reads its windows off response headers
+  (see the bullet below), which carry neither, so its panel never has the extra-usage block. The extra block's shape was
+  written against the field names and a disabled account's nulls: an enabled one has not been seen in a live
+  payload, so a currency or unit the route does not spell the documented way would draw a wrong amount. The
+  currency symbol is known for five currencies; any other shows its ISO code. Codex's payload also carries an
+  `applicable_available_count` beside the count lich reads, which says how many credits fit the window in hand;
+  lich reads and shows the first.
+- **Claude Code's limit resets appear only while the server believes lich is the CLI, and spending one is
+  irreversible** (`internal/quota/claude.go`, `resets`, and `resets.go`, `UseReset`; the usage panel): the grants
+  come in the usage route's `cedar_ember` block, which the server fills only for the user agent the CLI itself
+  sends and a version it still supports. The agent lich sends is `claude-cli/<version> (external, cli)` with the
+  version of the `claude` binary installed (`claude --version`, cached by path, size and modification time, one
+  probe per install), and `claude-cli/2.1.328 (external, cli)` when none can be read. A machine whose `claude` is
+  older than the server's floor reads `eligible: false` (`ineligible_reason: "cli_version"`) and the block silently
+  disappears while the windows keep reading; the same version is sent when spending. Spending is the `Use` button of
+  a grant, after an inline confirmation: `POST /api/organizations/<organization>/reset_rate_limits` with the grant,
+  the program `cedar_ember` and a request id. The organization is read from the account's own `.claude.json`
+  (`oauthAccount.organizationUuid`, in `CLAUDE_CONFIG_DIR` when the profile has one, else `~/.claude.json`), so an
+  account that never started Claude Code has none and the spend says so rather than guess. The request id of an
+  attempt is kept in the backend until the provider answers, so a retry after an error carries the id of the attempt
+  that may have gone through and the server counts one spend, not two; a restart of lich forgets it. The answer
+  decoding (`status` or `result`: `reset`, `already_used`, `not_limited`, `ineligible`, `cooldown`, and a
+  `cooldown_until`) is written from the statuses the Claude CLI's own messages name, never from a spend: no reset was
+  spent to measure the body, so a different shape reads as an error that says Claude did not say whether it went
+  through. The token is only read: a 401 or 403 is "sign in to Claude Code again", never a refresh. A reset that went
+  through drops the cached reading so the next one sees the limit cleared. The button exists on the sidebar footer's
+  panel only; the rail's profile button keeps the old menu. Any caller that holds the lich token can call
+  `quota.UseReset`, a session's own `lich` CLI included, as with every RPC method: nothing scopes a method to the
+  window. Only Claude Code has grants, and a `claude setup-token` login
+  has none (its windows come off headers). A grant is named for what it clears: "Full" for the weekly window, the
+  model of the plan's scoped weekly cap for a model-scoped one (the server's own label when the plan has no such
+  cap); the "N left" counts held grants too. The request does not send `skip_spend=1` as the CLI does: measured live, it removes the `extra_usage` block
+  altogether, and with it the extra spend the panel shows.
 - **Measuring a token-only Claude Code login costs a request against the very plan it measures**
   (`internal/quota/claude.go`): the usage route refuses a `claude setup-token` token, so the gauge reads that
   account the way Claude Code reads it for itself, with one message (`docs/providers/claude.md`, Account).
   Reading the gauge therefore spends quota (negligibly) and appears in the account's own usage, once per cache
-  window. A session on that login whose mod reports (docs/hooks/mod-usage.md) stands in for the request until one
-  of its windows resets, so the request is only spent for an account no such session has spoken for since.
+  window. A Claude Code chat on that login stands in for the request with the windows its stream-json reports
+  (`internal/quota/reported.go`) until one of them resets, so the request is only spent for an account no chat
+  has spoken for since, though that path was not measured on a token login. A session in its
+  terminal reports nothing, so a token login worked from terminals pays the request every cache window, where
+  the lich-plugin mod's report used to spare it. A credentials login never uses a report: its usage route also
+  names the plan, the account and the model-scoped caps a report does not carry.
 
 ## Relay, errands and subagents
 
-- **Only a Claude Code session with the mod is reminded of its errands after a compaction**
-  (`internal/relay/observe.go`, `compactReminderLocked`; docs/hooks/session-state.md): a relayed task is a turn of
-  the worker's conversation, and a compaction may summarise its ticket away. With two errands open an answer that
-  names none is refused, so the worker cannot answer either. The mod's `session.compact` is the only compaction
-  lich hears (`compacting`), so on the other seven providers, and on Claude Code without the mod, the ticket can
-  still be lost. The reminder is typed when the compaction's closing report arrives: after a mid-turn
-  auto-compaction that report is `busy`, and the reminder queues behind the running turn, so an errand that turn
-  ends unanswered is reminded after it is already closed, where only a late answer by its ticket still lands.
+- **Only Claude Code, Codex and Kiro CLI warn a sender that its target's context is large**
+  (`internal/relay/largecontext.go`, `largeContextTokens`; `terminal.ContextTokens`): a task handed to a session
+  whose context is past 200k tokens is delivered as any other, and the sender's result says how big that context
+  is and that an independent task costs less in a new session. The size is the footer's context readout, so the
+  providers that record no window (Antigravity, opencode, oh-my-pi, Crush, Cursor CLI) never warn. It is read
+  once, when the task is sent: a target that grows past the line while it works, or a task held until the target
+  is at a prompt, is not warned again.
+- **A compaction can cost a terminal worker its ticket, and nothing reminds it** (`internal/relay/observe.go`,
+  `compactReminderLocked`; docs/hooks/session-state.md): a relayed task is a turn of the worker's conversation,
+  and a compaction may summarise its ticket away; with two errands open an answer that names none is refused, so
+  the worker cannot answer either. The reminder after a compaction lists only the errands answered by their
+  ticket. A chat is never reminded, and that is intended: every errand there is answered by the turn's final
+  message, so there is no ticket to remember. Claude Code, Codex and Kiro CLI chats report each compaction they
+  run live; Antigravity, opencode, oh-my-pi and Cursor CLI report only a /compact or /summarize the person types
+  where the provider lists it. A session in its terminal reports no compaction on any provider, so a terminal
+  worker answered by its ticket (Cursor CLI, Crush, a provider without the plugin) can lose it to a compaction
+  with nothing to remind it, and its card keeps the finished turn's check or shows a spinner with no tool line
+  while it compacts, which reads as a stuck turn. A Claude Code terminal under a lich-plugin older than 0.22.0
+  still has its mod post `compacting` to `/hook`, which lich takes, but lich reads that terminal's final message,
+  so it has no ticket errand to be reminded of either.
+- **A delegated task comes back by itself only where lich reads the worker's final message**
+  (`internal/relay/workeranswer.go`, `answerByTurn`; `terminal.FinalMessage`; docs/hooks/notification.md, Which
+  errands use it): a task is answered by its worker's last message when the turn ends, read from the chat's driver
+  in a chat and from the provider's conversation in a terminal at its `done`. A terminal of Cursor CLI (no
+  conversation lich can read) and of Crush below 0.99.0 (no turn end reported), or of any provider whose plugin is not
+  installed,
+  gets `answer="reply"` and has to call `reply_to_session`. A turn whose final message is word for word the one on
+  record when the task went in reads as a turn that wrote nothing and ends `unanswered`; a final message that
+  reaches the transcript more than 1.5 s after the `done` (`defaultFinalSettle`, not measured per provider) does too,
+  and either can still be answered late by the ticket. A turn that could have been either of two open errands
+  answers neither, as before.
+- **A worker's background work holds its answer only on Claude Code, oh-my-pi in a terminal and Cursor CLI's
+  chat** (`internal/relay/observe.go`, `turnCandidates`; `terminal.BackgroundWork`; `internal/chat/claude_shells.go`,
+  `claudeWake`; docs/hooks/session-state.md, `background`): a turn that ends with a command or a subagent of the
+  provider's own still running answers no errand, and the turn the work's end starts does. Claude Code 2.1.330
+  (measured, shell and background subagent): its chat lists the work in `background_tasks_changed` and its `Stop`
+  in `background_tasks`, and the work's end starts a turn whose prompt is a task notification; in a terminal the
+  `done` carries it as `background` only from the lich-plugin release that forwards `background_tasks`, and
+  answers early until then. oh-my-pi holds its `session_stop` while async work is pending (read in its source,
+  not measured), and Cursor CLI's chat holds `session/prompt` open on the shells it watches, running the follow-up
+  turns itself (read in its bundle; background subagents only with the `subagents` client capability, which lich
+  does not send). Everywhere else a turn's end answers with the interim words, for one of two reasons. Codex
+  (measured on 0.170.0: a unified-exec command and a spawned agent both outlive the turn) starts no turn when
+  either ends, so holding the errand would hold it forever: its turn's end stays the answer, the honest one,
+  since the agent never learns the work finished either; its stable app-server API and its closed `Stop` schema
+  name no background work. The rest start a turn lich cannot tell from a finished one: opencode (background
+  subagents, behind `OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS`; its `session.status` goes idle with the child
+  busy), Crush (`TurnEnd` carries only the last message), Kiro CLI (a delegate's result waits for the next
+  prompt; its chat's `_kiro.dev/subagent/list_update` is not read), Antigravity (its `Stop` has `fullyIdle`, which
+  lich-plugin does not forward) and Cursor CLI's terminal (its `stop` names none); in a chat the ACP providers'
+  self-started turn arrives as updates with no `session/prompt` running, which the ACP driver does not run as a
+  turn. All read from shipped binaries, not measured.
+- **A subagent card is not listed lich's folder, project, service and handoff tools** (`internal/cli/mcp.go`,
+  `cardTools`): every request a card makes carries its tool list, and a card does the task it was handed. A
+  card asked to file sessions, close a project, run a service or hand off says it has no tool for it; a call by
+  name still runs, so a client that kept an older list loses nothing. Same on every provider that reaches
+  `lich mcp`: the depth is read from the backend by `LICH_SESSION_ID`, which every tool already needs.
 - **Codex and Kiro CLI sessions get the spawn briefing, not lich's MCP instructions** (`internal/cli/mcp.go`,
   `mcpInstructions`; `internal/terminal/command.go`, `codexBriefingArgs`, `briefingEnv`): both initialize the
   server, list its tools and never hand its initialize `instructions` to the model (measured 2026-11-07 on
@@ -374,7 +1094,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   session through its own messaging or by the card's label. A `/rename` or a fork puts a name on record, and from
   then on lich answers to it; a fork pays for it with its `ai-title`.
 - **A prompt in use is recognised from the bytes going in, never from the line itself**
-  (`internal/terminal/draft.go`; typed deliveries only, a Claude Code session with its mod is handed the message, see below): a relayed message pastes at the prompt and sends an Enter behind it, so lich
+  (`internal/terminal/draft.go`; typed deliveries only, a session drawn as a chat takes the message as its next one): a relayed message pastes at the prompt and sends an Enter behind it, so lich
   holds the delivery back while the user has unsent input there. What it counts is printable input since the last
   Enter, escape sequences skipped — it cannot see the line, so an edit that leaves it empty by another route
   (Ctrl+W, a click into the middle of it) reads as a draft that is still there, and a delivery waits out
@@ -383,7 +1103,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   invisible to every part of this.
 - **`lich insert` pastes and leaves it, so what the person sees is the provider's own paste handling**
   (`internal/relay/insert.go`, `internal/terminal` `AtPrompt`): it types a bracketed paste at the PTY of all eight
-  providers alike, a Claude Code session with the mod included, and presses nothing. The same gaps as a typed
+  providers alike and presses nothing. The same gaps as a typed
   delivery apply and are not closed here. On Windows (ConPTY) the paste markers are dropped, so a multi-line
   selection reaches the TUI as typed characters and each provider's burst heuristic decides whether a newline
   inside it submits the line — measured on none of them, since there is no Windows hardware here. A provider that
@@ -417,7 +1137,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   A private result is announced nowhere, so only its ticket recovers it, and when the ticket's hour runs out only a
   wait on that ticket hears it expired: one that comes back after another hour, or never, is told nothing. It covers tickets, not ownership: the sessions and worktrees a step opens still come from the session, their
   marks and stalled toasts land on its card, and closing them is the workflow's own job.
-- **A relayed Enter is timed against silence, not against the target** (`internal/relay`, `awaitSettled`; typed deliveries only, a Claude Code session with its mod is handed the message, see below): lich
+- **A relayed Enter is timed against silence, not against the target** (`internal/relay`, `awaitSettled`; typed deliveries only, a session drawn as a chat takes the message as its next one): lich
   presses Enter once the target's PTY has been quiet for `defaultSubmitDelay`, because nothing here can read a TUI's
   screen to know it has taken the paste in. The window that opens on the target's own keyboard is closed rather
   than lived with: from the paste to the Enter its keystrokes are held and written at the prompt the Enter leaves
@@ -427,21 +1147,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   events rather than bytes, the bracketed paste markers do not survive, and every provider TUI then guesses at where
   a paste ends from timing alone. A target that repaints on a timer of its own never goes quiet and gets its Enter
   at `defaultSettleLimit` regardless, which is the case this cannot tell from a paste still arriving.
-- **A relayed message reaches a Claude Code session through its mod, and every other session by typing**
-  (`internal/relay`, `deliver` and `handOff`; `terminal.SubmitPrompt`): the other seven providers have no mod
-  system, so a task, a result note and a scheduled prompt are typed at them with every trap the typed-delivery bullets above
-  describe. A Claude Code session is typed at too while no mod polls from it: lich-plugin older than 0.14.0, mods
-  off, a folder not trusted yet, or a session so new its mod has not polled. A session whose mod polls is handed
-  the message while its user is mid-sentence, since nothing is typed into that line. Delivery through the mod is at
-  most once: a prompt no poll collected is typed instead, one a poll collected is never typed again, so a collected
-  prompt lost on the way (the mod reloading as the response lands) is reported unread, not sent twice. A hook that
-  drops the prompt is reported undelivered with its reason, except at a session that was mid-turn, whose ack lich
-  stops waiting for after the receipt window.
+- **A relayed message reaches a session drawn as a chat as its next message, and every terminal by typing**
+  (`internal/relay`, `deliver`, `handOff` and `handToChat`; `terminal.ChatPrompt`): a task, a result and a
+  scheduled prompt, each in its notification envelope (docs/hooks/notification.md), are typed at a terminal
+  session of every provider, Claude Code's TUI included, with every trap the typed-delivery bullets above
+  describe; a session drawn as a chat takes the envelope as its next message instead. A Claude Code TUI is typed
+  at once it is ready, with nothing inside it waited for. A lich-plugin older than 0.22.0 still loads
+  that mod, and a message typed while the mod attached was measured left on the prompt with its Enter lost
+  (2.1.326): under such a plugin a new session's first message can be left on its prompt unsent, and updating
+  the plugin is the fix.
 - **A merge is announced only to a card running at that moment, and one made outside lich up to a minute late**
   (`internal/relay`, `AnnounceMerge`; called from the Pulls screen's merge and by the pull request watch,
   `internal/project` `RunBranchPRWatch`): a merge on github.com, with `gh` in a terminal or by an agent is found by
   the watch, the one reader of a checkout's pull request, which the cards' badges hear too. Each minute it reads,
-  one `gh pr view` each, every checkout a live agent runs in and every one whose last read found an open pull
+  one `gh pr view` (`glab mr list` on GitLab) each, every checkout a live agent runs in and every one whose last read found an open pull
   request; any other is read only when a window asks (its branch or head moved, a turn ended there, the window came
   back into focus). A merge is announced only when one read saw the pull request open and a later one sees it
   merged, so one that merged while lich was closed, or before any read saw it open, is never announced; a card
@@ -451,83 +1170,131 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   too, wherever it runs, but only that one: the session that opened the opener does not. The notice also lands as
   a delivery like any other, so a cleanup clicked in the second before it starts a turn finds no session mid-turn,
   asks nothing, and removes the checkout with the notice still on its way.
-- **Only a Claude Code subagent becomes a lich card** (lich-plugin's `hooks/agent-cards.js`, its
-  `docs/agent-cards.md`): the plugin's mod takes the model's general-purpose `Agent` call and runs it as a lich
-  session with `lich open --subagent --prompt`, in the background. The card opens in the asking session's checkout
+- **A provider's own subagent becomes a lich card only where its hooks run** (`internal/subagent`;
+  docs/hooks/subagent-cards.md; before lich-plugin 0.22.0, the Claude Code mod's `hooks/agent-cards.js`): the
+  plugin's pre-tool hook asks `/subagent` before the provider's subagent tool runs, and lich opens a
+  general-purpose task as a lich session and vetoes the native call. The card opens in the asking session's checkout
   (`spawn.OpenSubagent`), unless the call asked for worktree isolation, which opens a worktree of its own; it is
   filed with the asker (in the asker's folder, or one named after it that the asker is filed under too), its
   errand is kept past `ticketTTL` for as long as the worker runs,
-  the asker hears once per block when the worker waits on a permission, and the report comes back whole in a
-  `[lich]` note through the asker's mod. The worker's own mod answers for it (docs/hooks/mod-answer.md), so it is
-  handed the task with no ticket and its last message is its report; a worker whose mod had not polled when the
-  task went in (4 of 84 workers measured on 2026-10-09), or runs a lich-plugin older than 0.17.0, is handed
-  the ticket instead. A final turn that ends blank
-  ends the errand `unanswered` (`relay.WorkerUnanswered`), once the plugin posts it (docs/hooks/mod-answer.md,
-  Unanswered turns). A turn ended by an API error or a refusal fires `StopFailure`, which carries no background
-  list, and no `Stop` (measured on Claude Code 2.1.296), so the plugin cannot tell it from a turn whose background
-  work will resume the worker and posts nothing: that errand, like one whose turn was aborted with Esc, stays open
-  with nothing reported while the worker runs, kept past `ticketTTL` rather than ending at a deadline, until a later
-  turn answers or the worker is closed. A worker's report,
+  the asker hears once per block when the worker waits on a permission, and the report comes back in a
+  `worker-finished` envelope (docs/hooks/notification.md), whole as the asker's next chat message, cut at 4000
+  characters with `truncated` saying how much waits on the ticket. At an asker in its terminal the envelope is
+  typed without its `<result>`, and the report waits for `wait_for_answer`. The worker answers by its turn's final
+  message wherever lich reads one, so its task envelope says `answer="last-message"`, and by the ticket elsewhere
+  (the delegated-task bullet above). A worker's report,
   and a turn end that would call a ticket-carrying errand unanswered (`relay.turnCandidates`), wait for the
-  errands it sent itself (`relay.awaitsOutcomeLocked`), since Claude Code does not list them as
-  background work; one of those that ages out on `ticketTTL` is filed in the worker's inbox as `expired`
+  errands it sent itself (`relay.awaitsOutcomeLocked`); one of those that ages out on `ticketTTL` is filed in the worker's inbox as `expired`
   (`relay.sweep`, run on the scheduled-prompt tick, so it lands up to 30 seconds late), and that notice starts
   the turn whose report is the answer. Closing a worker
   ends its errand (`relay.SessionClosed`, wired before the PTY is killed so the SessionEnd its CLI reports finds
   nothing to call unanswered) without a word to an asker that closed it itself, as TaskStop does; closed from
   its card or by another session, the asker is told it `stopped`. Who closed it is the session `lich close` runs
-  in (`terminal.CloseBy`), so a TaskStop run from anywhere but the asker's own process reads as someone else's. Both reach the asker the way Claude Code's own background agent's
-  completion does, one `● lich session "…" finished` line on screen and the note whole in the model's context
-  (docs/hooks/mod-control.md, A prompt as a notification), through a render path Claude Code does not document:
-  a Claude Code that drops it shows the raw XML as a prompt, and a lich-plugin older than 0.16.0 shows the note as
-  a prompt from the plugin. Without a mod polling there the note is typed short and the report waits
-  for `wait_for_answer`, because typing a long report into a TUI is what the mod route exists to avoid. A worker in
+  in (`terminal.CloseBy`), so a TaskStop run from anywhere but the asker's own process reads as someone else's. A worker in
   the asker's checkout is parked once it answered and the turn it answered in ended (`relay.SetWorkerFinished`,
   `spawn.CloseFinishedWorker`) with nothing it sent still out, so typing into its card after its report means resuming it from the history; one
   on its own worktree, pinned, stopped with Esc, holding another errand, or whose asker is gone stays open. Esc in
   the asker leaves its workers running, as it leaves Claude Code's own background agents (measured on 2.1.289);
-  the mod's TaskStop stops one, Claude Code's `ctrl+x ctrl+k` does not, and the asker's status line counts them
-  from `lich sessions --json` every 5 seconds. Cards
-  nest two levels deep (`maxSubagentDepth`, internal/terminal): a worker turns its own subagents into cards,
+  under a lich-plugin older than 0.22.0 the mod's TaskStop stops one and Claude Code's `ctrl+x ctrl+k` does not.
+  Cards
+  nest two levels deep (`subagent.MaxDepth`): a worker turns its own subagents into cards,
   and a worker it opened spawns with `LICH_SUBAGENT_CARDS=off`, so that one's stay native, and is briefed to fan
   out with them rather than with new lich sessions; nothing but that briefing stops it opening plain sessions
   with `lich open`. A worker needs lich-plugin 0.19.0 to nest, since an older mod tells a worker only by
   `LICH_SUBAGENT_CARDS=off`; under one every worker keeps its subagents native. A nested card's report climbs
   back through each worker above it, and each answers only once its own outcomes are in, so a card stopped deep
   in the tree reaches its asker as a stop, not as silence. Closing a worker leaves the cards it opened running,
-  as it leaves its own. The other seven
-  providers have no mod system, so nothing can take a subagent call from them, and their subagents stay inside their CLI. On Claude
-  Code too, a typed agent (Explore, Plan, a plugin's), a workflow step, another plugin's spawn, a remote one and the
-  subagents of a worker two levels down stay native, and the worker is reached with `send_to_session` or `lich send`, never with
-  Claude Code's `SendMessage`. Settings › Providers › Claude Code turns it off with "Subagents as lich sessions"
-  (`store.SubagentCards`), which reaches the mod as `LICH_SUBAGENT_CARDS=off` at spawn, so a session already
-  running keeps the value it started with.
-- **A managed plugin can hide the Stop a worker's answer waits on**: on a machine with managed settings, Claude
-  Code's builtin `cc-plugin-sec-default` sends `classic.Stop` on past the plugins a person installs (measured on
-  2.1.306), and no mod call says so. The worker's mod then answers from `turn.complete` alone, held back only while
-  `$.agent.list()` shows a subagent at work (lich-plugin's `docs/mod-answer.md`). A turn that handed a background
-  shell, monitor or workflow off answers with what it said when it did, and the errand takes that first answer, so
-  the report of the turn that resumes later is lost. A lich-plugin older than the release carrying that fallback
-  never answers such a worker, and its errand stays open until the worker is closed.
+  as it leaves its own. Under a lich-plugin older than 0.22.0 only Claude Code's mod converts a call, and the other
+  seven providers' subagents stay inside their CLI. Each provider keeps its read-only exploration type native
+  (Claude Code every type but general-purpose and claude, Codex `explorer`, opencode `explore`, oh-my-pi `scout`, Antigravity
+  `research`, Cursor CLI `explore`), and a call that mixes one with other tasks stays native as a whole, since a
+  veto is the call's; so do a workflow step, another plugin's spawn, a call from inside a native subagent and the
+  subagents of a worker two levels down, and the worker is reached with `send_to_session` or `lich send`, never with
+  the provider's own message tool. Settings › Subagents turns a provider's cards off, and a plugin older than the
+  hook still reads `LICH_SUBAGENT_CARDS=off`, which lich exports to a worker past the depth cards nest to and, under
+  such a plugin, to every Claude Code session whose cards are off.
+  A call lich cannot open within 5 s runs natively, and what it opened after that is closed; so is a call whose
+  hook gave up before lich answered.
+- **A subagent card starts lean only on Claude Code, opencode and oh-my-pi** (`internal/subagent/cards.go`,
+  docs/hooks/subagent-cards.md, What a card brings): a card brings lich, the project's own instructions and what
+  Settings › Subagents has it bring, nothing else by default. Codex, Crush, Cursor CLI, Kiro CLI and Antigravity
+  have no way lich uses to start a session with less (no per-spawn knob for MCP, plugins or memory in their
+  `--help`; Codex's `-c plugins."<id>".enabled=false` and `--disable apps` are documented but not measured yet, and
+  Kiro injects AGENTS.md, README.md and its skills on its own), so a card of theirs brings everything; the switch that turns their cards off still works.
+  What always comes even where a card is lean: Claude Code's user hooks from `settings.json` (no knob drops them
+  without lich's), claude.ai connectors and a project's or local-scope MCP servers (not listed, since lich does
+  not read them without a session), opencode's plugins and oh-my-pi's MCP servers. A card the user takes over
+  keeps what it was born with until it is restarted. A Claude Code card no longer reads the user's auto memory
+  unless Memory is picked, which a user upgrading has to turn back on.
+- **Cursor CLI's chat runs no hooks** (docs/hooks/subagent-cards.md, Known ceilings): `cursor-agent acp` runs
+  neither Cursor's hooks nor the Claude Code install's, so a Cursor chat's subagent runs natively and never becomes a
+  card; in a terminal it does.
+- **Codex skips a changed lich hook in silence**: Codex trusts a hook by its hash and runs one whose content changed
+  not at all, with no warning (measured on 0.170.0), so its subagents run natively until the person trusts lich's
+  hook again. The first Codex session of a lich run reads `hooks/list` (`internal/codexhooks`): a chat through its
+  own app-server, a terminal session through a short-lived `codex app-server` started on the session's binary,
+  directory and `CODEX_HOME`, under a second (measured on 0.170.0), which only reads. When lich-plugin's PreToolUse
+  entry is `modified` or `untrusted` a toast says so and opens that session's chat `/hooks` panel, switching a
+  terminal session to its chat first; the person trusts the hook there, lich never does. One check per run: a hook
+  changed while lich runs is told on the next start.
+- **A disabled lich plugin is turned back on, or never read, wherever lich can do it** (`internal/agentplugin`,
+  `internal/terminal/plugin.go`): Claude Code, Cursor CLI, opencode and oh-my-pi sessions load lich's own copy of
+  the plugin on their command line or inline config (Plugin install and upgrades), so a plugin the person turned off
+  or removed in their config costs a lich session nothing. Codex and Antigravity take no plugin per session (Codex
+  0.170.0 runs no hook from a `-c` override, and ignores a `-c` that turns a plugin on or off; Antigravity 1.5.15's
+  `--settings` refuses every plugin key), so they keep the install and lich turns it back on before each spawn:
+  `enabled = false` under `[plugins."lich@lich-plugin"]` in the `config.toml` of the home the session runs in
+  becomes `true`, and Antigravity runs `agy plugin enable lich` when `plugins.lich.enabled` in
+  `~/.gemini/config/config.json` is false. A Codex session already open does not pick it up: Codex reads the switch
+  when a conversation starts, so it reaches the next conversation of the same process, a `/new` in its terminal
+  included (measured on 0.170.0). A Codex chat's `/plugin` detail also offers Turn on. Crush and Kiro
+  CLI have no switch for the files lich writes, beyond removing them, which costs their sessions the plugin until
+  lich's next pass writes them again.
+- **Codex runs every lich MCP tool without asking** (`internal/terminal/command.go`, `mcpArgs`): a Codex session
+  is spawned with `-c mcp_servers.lich.default_tools_approval_mode="approve"`, so the `open_session` a vetoed or
+  sealed subagent call is sent to never waits on an approval, and neither does any other lich tool. The tools only
+  reach lich's own loopback API with the session's token.
+- **Codex's default multi-agent (v2) hands lich the task encrypted**: lich opens nothing for it and its reason sends
+  the model to `open_session` with the task in clear, which is an ordinary errand; a `wait_agent` after it is vetoed
+  too while no native subagent can be running (docs/hooks/subagent-cards.md).
+- **The subagent veto needs jq, and only `lich doctor` checks for it**: `hooks/veto-subagent.sh` lets every call
+  run natively when `jq` is missing, as the reports already go silent without it. No install step brings jq and the
+  window says nothing, so a machine without jq sees no card for an agent's own subagent; `lich doctor` warns and
+  names the command that installs it.
+- **oh-my-pi's chat takes the plugin's extension only on its root, before `acp`**: `acp` takes no flags of its own,
+  and the root's (`-e`, `--config`, a lean card's `--no-extensions`, `--no-skills`, `--no-rules`) are passed before it
+  (measured on 19.1.1), so without the extension there a chat's subagent runs natively.
+- **A vetoed call is drawn as opened only where the chat's tool item carries the hook's `tool_use_id`**
+  (`native/cmd/lich-native/chat_veto.go`): Claude Code's chat does (its item id is the `toolu_` id). Codex's
+  app-server chat draws no item at all for a vetoed spawn, so nothing there is drawn as failed, and the redirect's
+  `open_session` item carries the hook's id (`exec-…`) (measured). The ACP chats' item ids were not measured against
+  their hooks' ids; where they differ the call is still drawn as the failed call the provider reports.
 - **The ping-pong breaker knows a turn did no work only from the tools its hooks named** (`internal/relay/pingpong.go`):
   a message between the same two sessions counts toward the streak only when the sending turn reported tools through
   `PreToolUse` and every one was a relay tool (`send_to_session`, `reply_to_session`, `wait_for_answer`,
-  `list_sessions`). The second such message in a row carries a warning and the fourth is refused. Crush reports no
-  tools, and neither does a provider without the plugin installed, so a message from or to such a session never
-  counts: it may be working unseen. A turn that reaches the relay through the command line
+  `list_sessions`). The second such message in a row carries a warning and the fourth is refused. Crush below 0.99.0
+  reports no tools, and neither does a provider without the plugin installed, so a message from or to such a
+  session never counts: it may be working unseen. A turn that reaches the relay through the command line
   (`lich send`, `"$LICH_BIN" reply`) ran a shell tool, which reads as work, so an exchange held that way is not caught
   either. A report that reaches lich after the send it precedes reads the same way: the breaker errs toward letting a
   message through. Only `send_to_session` and `lich send` count as hops; a reply closes an errand and is never
-  refused, and `ask_session` never enters the other conversation. The streak ends when either session messages a
+  refused. The streak ends when either session messages a
   third one, when a person sends a line at either prompt from the window, or when either session runs anything but a
-  relay tool, so a worker's work between a coordinator's tasks ends it; a prompt a Claude Code mod submits is not a
-  line typed there.
+  relay tool, so a worker's work between a coordinator's tasks ends it.
 - **The chain limit follows a message only through the errand it was sent on** (`internal/relay/chain.go`): a
   message is one deeper than the deepest relayed task its sender still owes an answer to, and the fifth in a chain is
   refused. That is read off the relay's own tickets, so it is the same on all eight providers. A session that replies
   to its task before passing it on, or whose turn ended and closed the errand unanswered, owes nothing and starts
-  the chain over, and so does a turn that worked, on the ping-pong breaker's rule and with its gaps (Crush is never
-  counted). A turn the user started while an errand is still owed keeps that errand's depth.
+  the chain over, and so does a turn that worked, on the ping-pong breaker's rule and with its gaps (Crush below 0.99.0 is
+  never counted). A turn the user started while an errand is still owed keeps that errand's depth.
+- **A pull request linked to a session by hand shows on its badges, and nothing else follows it**
+  (`internal/project/sessionpr.go`, `native/cmd/lich-native/sessionpr_store.go`). The watch, its merge notice and
+  the Schedule dialog's pull request conditions still read the branch's, even one the person unlinked. A link is
+  read again on the minute tick only while its session is live, and only while it is open or its last read
+  failed, so a closed card's link keeps the state it last read and a merged one is never read again. A link made
+  by number opens on Pulls, one made by URL in the browser, since Pulls lists the project's repository only. With
+  several links the newest one is the badge and the rest are named in its tooltip, the branch's among them; an
+  unlink of the branch's pull request hides it from that session for good, until it is linked again.
 - **A session's watch reads only what the pull request of its branch says** (`internal/relay/watch.go`,
   `internal/project/branchpr.go`). GitHub only, through `gh`, and the window cannot tell a remote gh does not
   speak to: such a session's dialog says "no pull request yet" for good. Checks count once none is pending, so
@@ -562,6 +1329,49 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   without comparing them — noreply forms, vanity domains and org aliases make a string comparison a
   false-positive farm. The Commits tab of the Pulls screen lists each commit's author and compares it with
   nothing either, so a branch built under the wrong identity says so nowhere in lich.
+- **A checkout is GitLab only when its remote says so, and glab is the judge of a self-hosted one**
+  (`internal/project/forge.go` `forgeOf`): the remote is origin, else the first one git lists. github.com is
+  GitHub, gitlab.com is GitLab, and any other host is GitLab only when `glab config get token --host <host>`
+  answers a token, the one key glab does not answer with a default for a host it has never seen (glab 1.131).
+  A GitHub Enterprise remote, a host glab is not signed in to and a checkout with no remote stay GitHub. The
+  answer is kept a minute per host (`glabProbeTTL`), so a `glab auth login` made meanwhile is seen within one.
+  A changed answer reaches the windows as `api.ForgeEvent`, and only when the backend next picks the forge for
+  that checkout, on its next pull request read (the badge watch, the Pulls screen); a forge that changed while
+  the backend was down is not announced.
+  An ssh host alias (`git@work:group/repo`) names no host glab knows, and reads as GitHub.
+- **On GitLab, the Pulls screen reads, merges and checks out, and the rest stays GitHub only**
+  (`internal/project/gitlab.go`, `gitlabchecks.go`): the badge, the watch and its merge notice, the list, a
+  merge request's detail, diff and pipeline jobs, `read_check_log`, Create (GitLab's page, through
+  `glab mr create --fill --web`, which pushes first), Merge and Open a session on one go through glab. Reviews
+  and their threads, comments, editing the title or the description, fixing a thread, avatars, the base
+  branch's rules, the merge base an image's old side is read at, and `#N` from an issue are gh calls, and on a
+  GitLab checkout gh answers "This checkout's git remotes do not point at GitHub." The conflicting files are
+  read from GitHub's own `refs/pull/<n>/head`, which a GitLab remote does not have, so that fetch fails. Within
+  what works, GitLab answers less than GitHub:
+  - glab runs as its own signed-in account. The project's Version Control account, the token a session is
+    spawned with (`GHTokenEnv`) and the account picker are gh's, so a session's own glab answers as whoever
+    glab is signed in as.
+  - A list row carries no checks: GitLab lists a merge request without its pipeline (measured), and a read per
+    row is not a list. Its review decision is only "review required", from `not_approved`.
+  - A detail's reviewers are the requested ones and whoever approved, never "changes requested" (GitLab has no
+    such verdict); a commit names no account (GitLab does not say whose an email is), and "approved" needs an
+    approver: GitLab's `approved` alone may hold for a merge request no rule asks anything of.
+  - A job allowed to fail passes, whatever became of it, and a manual job that is not allowed to fail is pending
+    until someone starts it, so the check log waits on it like a running one. A failed job's log is the tail of
+    its `step_script` section, or of the whole trace when it never got that far; a canceled one has no log.
+    The first 100 jobs of a pipeline and the first 100 commits of a merge request are read.
+  - A watch for a review never fires: a GitLab review has no id the watch could tell a new one by.
+  - A run of commits picked over Files (`internal/project/commitrange.go`) is diffed by git alone: GitLab's
+    compare answers JSON hunks, not a diff, and is not read. A merge request whose commits the clone never
+    fetched answers "these commits are not in this clone"; on GitHub the compare API answers for them.
+  - An administrator merge is refused: GitLab has no bypass of a branch's rules from the merge call. Merge,
+    squash and rebase map onto glab's own; glab's rebase rebases the branch on GitLab and then merges it.
+  - GitLab finds a branch's merge request by the branch's name alone, so a fork's merge request counts only
+    when the branch tracks that branch of a project other than the target (`tracksFork`), as
+    `glab mr checkout` leaves it: a stranger's merge request from a branch named like yours never badges
+    yours. A branch checked out by hand from a fork, with no upstream set, gets no badge, and two forks that
+    both hold the branch name the tracked one has are not told apart. A branch with several is read as its
+    open one, else the newest.
 - **A worktree off a local branch waits on a fetch first** (`internal/spawn/spawn.go` `newerOf`,
   `internal/project/freshness.go`): `lich open --worktree`, a subagent's worktree and `open_session` fetch the
   base's upstream to start from the newer of the two, so against a remote that does not answer the session
@@ -696,7 +1506,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A Markdown preview shows the file's new version, never the change** (`native/cmd/lich-native/dock_review_markdown.go`):
   the Review card's preview renders the whole file as the Pulls screen renders a PR body, with nothing marking
   what was added or removed, no line to hang a review comment on and no selection to inject. It reads the
-  working tree (`project.ReadFile`, as the Code tab does); on the Pulls screen an added file renders its patch,
+  working tree (`project.ReadFile`, as the stage editor does); on the Pulls screen an added file renders its patch,
   and an edited one is read at the pull request's head (`project.ReadFileAt`), from GitHub when the clone does
   not hold it, under ReadFile's size cap. A relative image
   shows its alt text (the renderer fetches nothing) and raw HTML is left out. A new version of the file puts
@@ -750,6 +1560,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   held (`provider_session_tombstones`, kept by triggers). A row deleted before that table existed left no stone,
   so its conversation lists once, as if started outside lich, on every provider but Claude Code, which carries
   the name lich spawned it under (`docs/providers/claude.md`, Transcript & cost).
+- **A pull request's Viewed ticks are kept by its page URL, on this machine, for 90 days after the last one**
+  (`internal/store/viewedfiles.go`, `native/cmd/lich-native/pulls_viewed.go`): a tick stores a hash of the
+  file's diff against the base, never the diff, so a file that moved comes back unticked and flagged "changed
+  since your review" and shows its whole diff again, not the change since the tick. A repository renamed or
+  transferred has new URLs and starts with none, and ticks follow no GitHub account: a review made on another
+  machine, or in GitHub's own page, is not seen. Nothing collects the rows of a merged or closed pull request;
+  instead, each start drops every pull request whose latest tick is older than `viewedFilesTTL`, so one still
+  under review keeps them all. A window reads a pull request's ticks once, when its Files tab first opens, so a
+  second window already showing it does not see a tick the first one made until it restarts.
 - **An external conversation matches a project only in a checkout's own directory** (`store.ExternalSessions`):
   a conversation started in a subdirectory of a project is not offered, because a session lich opens runs in
   the project's directory or a worktree and nowhere below it. Checkouts come from `git worktree list`, run for
@@ -759,23 +1578,98 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Plugin install and upgrades
 
+- **Claude Code, Cursor CLI, opencode and oh-my-pi load lich's copy of the plugin per session, and nothing outside
+  lich loads it** (`internal/agentplugin/bundle.go`, `internal/terminal/plugin.go`): lich unpacks the newest plugin
+  release inside the range it speaks into `<config>/lich/plugin/releases/<version>/`, once, on a first start, and
+  hands it to every spawn: `--plugin-dir=` to Claude Code and Cursor CLI, `-e omp/lich.js` to oh-my-pi (before
+  `acp` in its chat), and `file://…/opencode/lich.js` appended to the `plugin` list of `OPENCODE_CONFIG_CONTENT`
+  for opencode, the person's own list kept. That one module serves both opencode generations: 1.x runs its
+  default export's `server()` (measured on 1.18.23 and 1.19.4), 2.x its `setup()`. A release is never written again once unpacked, so a session runs on
+  the files it started with while a newer one lands beside it. A release goes once it is neither the current one
+  nor one a live session was spawned with (`pruneReleases`, after each pass that has a release there): the
+  terminal records the release each process was handed for as long as it lives, and answers under the lock a
+  spawn holds from reading the release to recording itself, so no spawn is handed a directory being removed. A
+  removal that fails is logged and tried again on the next pass. A newer
+  compatible release is unpacked by lich's next pass (agentplugin.Ensure: at start, every hour, and on a spawn
+  that finds the plugin missing), with no prompt. Each of those loads its own config's
+  plugins beside lich's, so lich takes out the install a lich of the past put there once a release is unpacked:
+  `claude plugin uninstall lich@lich-plugin` and its marketplace in Personal and every Claude Code profile (Cursor
+  runs every plugin installed in Claude Code beside `--plugin-dir`, which would report every event twice, measured
+  on 2026.11.19; the uninstall leaves the release in Claude Code's cache, so a session started on it runs on), and
+  the module or extension lich wrote into opencode's `plugins/` and `plugin/` and oh-my-pi's `extensions/`. A
+  Claude Code plugin named `lich` from `--plugin-dir` replaces an installed one of that name rather than loading
+  beside it (measured on 2.1.332). What it costs: an agent started by hand, outside lich or typed into a lich shell
+  session, runs without lich's hooks and skills, so a `claude` typed into a shell card reports nothing to it; a
+  first start offline leaves those four on the install of the past, or with no plugin at all, until the release
+  arrives; opencode 2 is handed the module the same way, not measured on 2.x; Cursor's chat (its ACP server) runs
+  no plugin hooks either way (measured on 2026.11.19). opencode and oh-my-pi still get the theme skill copied into
+  their own skills directory, and oh-my-pi its MCP registration, by lich's pass.
+- **The plugin sets itself up for the providers you turned on, and says so only when it cannot**
+  (`internal/agentplugin/ensure.go`): a pass at start, every hour and on a spawn or report that finds the plugin
+  missing unpacks the newest compatible release, takes out the install of the past, installs or updates the plugin
+  in each provider that still takes an install, and trusts lich's own Codex hooks at their current hash (the
+  `hooks.state` write a Codex chat's /hooks makes), so Codex needs no /hooks step. A provider turned off in
+  Settings › Providers, or whose CLI is not on PATH, is never written to; turning one on reaches it at its first
+  spawn. There is nothing to press: Settings › Updates shows the release sessions run. What a pass could not do (no
+  release unpacked, or a provider whose install failed) is one warning toast with the failure's text and Retry,
+  and the next start or spawn retries on its own; a session spawned meanwhile starts without the hooks. A failed
+  update leaves the release that is there in use and is only logged.
+- **lich's library hands skills and MCP servers to each provider by the route it takes, and some by none yet**
+  (`internal/library`, `internal/terminal/library.go`): the library is `<config>/lich/library/` (`skills/`,
+  `mcp.json`), shared by every profile, and each switch is a settings key in lich.db; a switch never stored is off,
+  so an item reaches only the providers it was moved in from. Skills reach Claude Code and Cursor CLI as a second
+  `--plugin-dir` (a plugin named `lich-library`, so a skill shows as `lich-library:<name>`), opencode through
+  `skills.paths` in its inline config, oh-my-pi through a `--config` overlay, and Crush through a composed
+  `CRUSH_SKILLS_DIR` that links Crush's four global folders beside the library's copies, since the variable
+  replaces its whole search (measured 109 skills to 110); that composition needs symlinks, so on Windows Crush gets
+  none. Codex, Antigravity and Kiro CLI take no skill per session, so lich copies each one on into their skills
+  folder before a spawn, marked with a `.lich-library` file, and removes only marked copies when it is turned off;
+  a folder of that name the person made stays theirs. MCP servers reach Claude Code (a second `--mcp-config`
+  document), Codex (`-c mcp_servers.*`; a name with a dot is left out) and opencode per session, and oh-my-pi and
+  Cursor CLI by an entry lich writes into their `mcp.json` and tracks by name; Antigravity, Crush and Kiro CLI get
+  none yet, and each one's row says so. A built folder is named by its content and never rewritten, so a session
+  keeps what it started with; old ones are not removed yet. Moving in copies the item and turns it off where it
+  was, never deleting: a skill folder's `SKILL.md` becomes `SKILL.md.lich-moved` (a link is renamed instead), and an
+  MCP entry moves under a `lichMoved_<key>` key beside the provider's own. Claude Code's user servers in
+  `~/.claude.json`, which it rewrites while it runs, leave through `claude mcp remove -s user`, whose change a
+  running Claude Code keeps (measured on 2.1.332), and Codex's in `config.toml` through `codex mcp get --json` and
+  `codex mcp remove`: lich does not rewrite either file. A server that sends its own headers (an `Authorization`
+  header, Codex's `bearer_token_env_var`) is refused, since the library has nowhere to keep them yet, and an
+  `opencode.jsonc` with comments is never rewritten, since JSON would drop them. A project's own servers show in
+  that project's scope, never moved: Claude Code's `.mcp.json` and its local scope in `~/.claude.json`, Codex's
+  `.codex/config.toml`, opencode's `opencode.json(c)`, Crush's `crush.json` and `.crush.json`, Cursor CLI's
+  `.cursor/mcp.json` and Kiro CLI's `.kiro/settings/mcp.json`; Antigravity and oh-my-pi read no project file lich
+  knows of yet. What the providers hold, and what the projects a screen showed declare, is read again every 30
+  seconds (go.mod carries no file watcher). A provider with profiles (Claude
+  Code, Codex and oh-my-pi, and opencode, Cursor CLI and Kiro CLI where `internal/xdgprofile` gives them some) gets
+  one switch per profile; a move in turns the item on for all of them at once, and a profile's own switch wins once
+  set. Where lich writes one file or folder that every profile of a provider reads, a split could not be kept, so
+  that provider gets one switch saying why: Codex's and Kiro CLI's skills (Codex's profiles link Personal's
+  `skills/`, and Kiro CLI's read one `~/.kiro/skills`), and oh-my-pi's and Cursor CLI's MCP servers (one `mcp.json`
+  each).
+- **Settings › Plugins switches the providers' own plugins through their own CLI, and some providers have no
+  switch** (`internal/library/plugins.go`): lich lists the plugins each provider loads in the screen's scope and
+  never holds or moves one. Claude Code's are the `enabledPlugins` of each profile's `settings.json`, one switch per
+  profile through `claude plugin enable|disable --scope user` with the profile's `CLAUDE_CONFIG_DIR`; in a project
+  they are Personal's as the project's `.claude/settings.json` and then `settings.local.json` override them, behind
+  one switch that runs `--scope local` in the project and so writes `settings.local.json`, never the committed
+  `settings.json`. A project that commits `settings.local.json` too gets no switch, saying why. Codex has no plugin
+  switch in its CLI (0.170.0), so lich flips the `enabled` line of the plugin's table in each profile's
+  `config.toml`, the file it already rewrites to turn its own plugin back on; Codex installs plugins for the user
+  alone. Antigravity's go through `agy plugin enable|disable`, oh-my-pi's through `omp plugin enable|disable`,
+  which flips them for every profile at once (its `--scope project` writes nothing, measured on 19.1.1). opencode
+  turns a plugin off only by removing it, so its plugins show without a switch, saying so. Crush and Kiro CLI take
+  no plugins, and Cursor CLI loads the ones Claude Code installed, which show under Claude Code.
 - **A plugin install is pinned, so the harness never updates it on its own** (`internal/agentplugin/compat.go`,
-  `claude.go` `claudePinMarketplace`, `codex.go` `codexPinMarketplace`): lich installs the newest plugin release inside the range it
-  speaks and declares Claude Code's and Codex's marketplace at that release's tag, so a plugin release this lich
-  would not parse never arrives behind its back. The price is that a newer compatible release only lands through
-  lich's own update prompt, and a marketplace the user pointed somewhere else is re-pointed on the next install.
-  Neither CLI can change a declared ref, so an install removes the marketplace and adds it back; on Claude Code the
-  remove also uninstalls the plugin, and an add that fails there (offline mid-install) leaves it uninstalled until
-  the next attempt, which the install prompt then offers. An install that was already outside the range, from
-  before the pin or by hand, is caught at startup from its installed version, and again by the `X-Lich-Plugin`
-  header its hooks send (docs/hooks/README.md) once a session reports. A report whose payload lich refuses never
-  reaches that check, so a plugin old enough to send one only shows up in the startup prompt and the log.
-- **One opencode module serves both generations, from the directory both read** (`internal/agentplugin/opencode.go`):
-  lich writes it to `~/.config/opencode/plugins/`, the only global plugin directory opencode 2 reads, and
-  removes the copy an older lich left in `plugin/` when it carries lich's marker, since 1.x reads both and would
-  report every event twice. A copy there without the marker is someone else's and stays, with the same double
-  report. 1.x runs the module through its default export's `server()` (measured on 1.18.23 and 1.19.4) and 2.x
-  through its `setup()`; an opencode older than 1.18.23 is not measured with that export.
+  `codex.go` `codexPinMarketplace`): for the providers that still install it (Codex, Antigravity, Crush, Kiro CLI),
+  lich installs the newest plugin release inside the range it speaks and declares Codex's marketplace at that
+  release's tag, so a plugin release this lich would not parse never arrives behind its back. The price is that a
+  newer compatible release lands at lich's next pass rather than when the harness refreshes, and a marketplace the
+  user pointed somewhere else is re-pointed on the next install. Codex cannot change a declared ref, so an install removes the marketplace
+  and adds it back. An install that was already outside the range, from before the pin or by hand, is caught at
+  startup from its installed version, and again by the `X-Lich-Plugin` header its hooks send (docs/hooks/README.md)
+  once a session reports. A report whose payload lich refuses never reaches that check, so a plugin old enough to
+  send one only shows up in the log, until the next pass reinstalls it.
 - **The `extension` skill stays out of Kiro CLI, and on Antigravity and Cursor CLI the agent sees it every turn**
   (`internal/agentplugin/skill.go`): the plugin's `extension` skill is manual only, kept out of the agent's context
   by its frontmatter on Claude Code, oh-my-pi, Crush and opencode 2 and by `agents/openai.yaml` on Codex, because
@@ -783,8 +1677,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that frontmatter and lists every skill that has a description, so lich's opencode copy goes without one
   (`installOpencodeSkills`); opencode 2 hides it either way. Kiro CLI has no such setting, so lich's Kiro install
   copies only the theme skill, and a Kiro user writes an extension from `docs/extensions.md`. Antigravity and
-  Cursor CLI have none either and read the skill from the plugin themselves (Cursor through Claude Code's
-  install, listing every skill a plugin ships), so there it is listed to the agent like any other and the agent
+  Cursor CLI have none either and read the skill from the plugin themselves (Cursor from lich's release,
+  listing every skill a plugin ships), so there it is listed to the agent like any other and the agent
   may load it on its own. lich copies it into opencode, oh-my-pi and Crush from plugin 0.21.1 on, the first
   release that ships it (`ExtensionSkillRelease`).
 - **A `lich` upgraded under a running lich is refused by a call the backend does not have**
@@ -985,7 +1879,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `lich` CLI says so. The relay stays, held to one more rule where each method resolves its target
   (`scope.Target`, called from `internal/relay` and `internal/spawn`, never from the transport, which cannot
   turn a label into a row): a confined session speaks to confined sessions and answers anyone. `relay.Send`,
-  `SendPrivate`, `SendSubagent`, `Insert`, `Submit`, `spawn.Control` and `spawn.Ask` put text at the target's
+  `SendPrivate`, `SendSubagent`, `Insert`, `Submit` and `spawn.Control` put text at the target's
   prompt, and the receiving agent carries it out as its task, so a target whose row is not confined is refused
   by label with the reason; `relay.Reply` reaches any ticket, since a reply is read as a result, and it is how a
   confined worker reports to the unconfined session that opened it. `spawn.Close` refuses `force` from the
@@ -1209,7 +2103,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   services' count says how many run, a "more" line counts the sessions past the slots, and the window lists
   them all. The menu and the icon's badge are read every five seconds, not on each report, so a badge can be
   that late. A session sorts into Needs you or Working by the state its provider's hooks report, the one its
-  card draws: a provider that reports none for a turn (Crush reports no `busy`) counts as idle there too. A
+  card draws: a provider that reports none for a turn (Crush below 0.99.0 reports no `busy`) counts as idle there too. A
   finished turn leaves Needs you only once its card is read in the window. The badge's dot is drawn in the
   window's dark-theme tones whatever the bar's colour. The tray's host draws the menu at its own width and cuts a long
   line there, and a menu entry has no tooltip on Linux (dbusmenu carries none) or Windows: the full lines go
@@ -1314,13 +2208,6 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   other; an extension cannot read another's answers, nor a session's, by guessing a ticket. A ticket is spent
   once its outcome is not `pending`. The tickets are kept in memory: a lich restart forgets them, and the relay
   with them.
-- **An extension with `sessions:ask` reads what a Claude Code session knows** (`internal/extensions/methods.go`,
-  `spawn.Ask`): a side question is answered from that session's whole conversation, so the extension can learn
-  anything said in it, and the answer arrives with nobody at the session told. It carries `ask_session`'s gaps
-  unchanged: only a Claude Code session with the lich-plugin mod loaded answers (every other provider is
-  refused before anything is queued, the Provider support table's `lich ask` row), the wait is 90 seconds with
-  no ticket and a later answer dropped, the fork runs on and is billed past it, and the answer is cut at 16,000
-  characters (the mod ceiling above).
 - **An extension with `services:write` runs the commands a project saved, and `services:read` reads what they
   print** (`internal/extensions/methods_services.go`): it starts, stops and restarts any saved service of any
   open project, as the service tools do for an agent, but cannot create, edit or delete one. A console read may
@@ -1365,8 +2252,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   goes when the extension fails, is removed, or the window restarts. A tree drawn for another checkout than the
   active one shows a placeholder, and an extension that never draws one for the new checkout leaves it there.
 - **The dock is never narrower than its tabs** (`native/cmd/lich-native/dock.go`, `fitTabs`): each extension with a
-  dock surface adds a tab with its icon and title, so with several the dock cannot be dragged narrow and the
-  terminal beside it loses the columns.
+  dock surface adds an icon button, 28px and a 2px gap, to the pill at the dock's foot, so with enough of them the
+  dock cannot be dragged narrow and the terminal beside it loses the columns. The title is only in the tooltip.
 - **`render` is coalesced, at 30 a second per surface** (`internal/extensions/throttle.go`): the first goes out at
   once, and while the interval has not passed only the newest is kept and sent when it ends, so a loop of renders
   costs the window a frame rate and the newest tree always arrives. The older ones in between never reach the
@@ -1466,7 +2353,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   zoom and a divider do not animate.
   Show beside puts the delegates in a column on the right half of their opener's pane, or stacked under it
   when that pane is too narrow to halve (`delegateRoom`), and lays out only the delegates that fit the 180dp pane
-  floor, counted from where the panes were drawn the frame before (`columnRoom`); the rest stay out and
+  floor, counted from where the panes were drawn the frame before (`columnRoom`), or, when that pane holds
+  none, as many as fit once the layout's dividers give way (`delegatesFitting`); the rest stay out and
   the pane header offers them. Its footer item is not an item of the Footer layout, so Settings can neither
   move nor hide it: it shows only while the session, in no layout, has delegates.
 - **Single instance via the pinned port**: the bind is the lock (`internal/singleton`); a duplicate launch asks
@@ -1576,7 +2464,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   could compile or run without a Mac. The BSDs read no scheme and draw dark.
 
 - **A session's browser is a second Chromium, one per card, drawn from frames** (`internal/browser`,
-  `docs/browser-tab.md`): a headless Chrome, Edge, Chromium, Brave, Vivaldi or Helium already installed,
+  `docs/browser-tab.md`), wherever lich-browser does not hold it (the bullet after this one): a headless Chrome, Edge, Chromium, Brave, Vivaldi or Helium already installed,
   whose page reaches the session's page pane as a JPEG screencast over `/events`, at the page's own frame
   rate; a window slower to decode skips to the newest frame. A HiDPI pane gets frames drawn at 1.5x at most
   (`frameScale`): 2x halved a busy page's frame rate. The browser draws at a scale forced at its launch, the one
@@ -1637,8 +2525,93 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Ubuntu 23.10 and later AppArmor refuses it the user namespace unless the browser ships an AppArmor profile,
   as the distribution's Chrome, Edge and Brave do: one unpacked from a tarball fails to start with "No usable
   sandbox!", which the agent reads as the browser's error.
+- **A page in lich-browser has no pause for the agent to hear** (`internal/browser/webkit*.go`,
+  `docs/lich-browser.md`): on Linux with an X or Wayland display and `lich-browser` beside `lich`, on macOS with
+  `lich-browser` beside `lich`, and on Windows with `lich-browser.exe` beside `lich.exe`, every page lives there,
+  and DevTools is the engine's inspector, a tab of the pane's. Nothing on the wire says the page stopped in its
+  debugger, so the agent's tools do not fail naming the pause as they do on a Chrome page: a read answers with the
+  document as it stood, and a click or a key waits on the paused page until the person resumes it or the call
+  times out.
+- **A page in lich-browser on macOS stands on private API and on input lich makes up**
+  (`native/cmd/lich-browser/*_darwin.m`, `native/internal/webview/host_darwin.m`): each tab exports its layer through
+  QuartzCore's `CAContext`, which the window shows in a `CALayerHost`, and WebKit's private calls keep the page
+  awake off screen (`_setWindowOcclusionDetectionEnabled:`), draw it a point to a device pixel whatever screen it
+  is on (`_setOverrideDeviceScaleFactor:`), tell its requests (`_setResourceLoadDelegate:`), hold a wheel until the page's layers are in
+  (`_doAfterNextPresentationUpdate:`) and open its inspector (`_inspector`). A macOS or WebKit that drops one degrades instead of crashing, and says which in
+  `lich-browser.log`: no page in the pane, a throttled page, a Settle that waits on no request, no inspector. The
+  pane's pointer, keys and text reach the page as NSEvents handed to its view: the page sees them trusted, but
+  `MouseEvent.buttons` reads the real mouse (0 during the pane's drag), and Command with a letter reaches the page
+  as its keydown alone, since lich-browser has no Edit menu to select all or undo with. A wheel's NSEvent is made
+  from a mouse event of the tab's window, the only kind AppKit gives a window, and scaled back from the
+  acceleration AppKit puts on it. A popped-out page's window has no Dock tile (lich-browser is an accessory app),
+  and the favicon is fetched apart from the page's cookies. WKDownload refuses a file that exists, so the name Go
+  reserves is freed just before WebKit takes it: two downloads of one name at once may race for it.
+- **A page in lich-browser on Wayland without X is drawn from frames, with three gaps against X11**
+  (`native/cmd/lich-browser/frames_linux.go`, `docs/lich-browser.md`): with no X display each tab draws in a
+  `GtkOffscreenWindow`, and the pane shows it the way it showed Chrome's screencast, so every frame crosses the
+  backend's `/events` as a base64 JPEG: 130 KiB a frame at 1280x720 and 353 KiB at 2x, about 65 a second while
+  the wheel scrolls, 2 ms and 8 ms to encode (KWin headless, 2026-11-26), and a PNG once the page holds still.
+  The pane's pointer, keys and committed text reach the page over the wire, trusted, and the clipboard goes
+  through the window, as with Chrome. The gaps: (1) the pane shows the window's arrow over the page, never its
+  I-beam or hand; (2) a file dragged from the desktop does not drop into the page; (3) a page just loaded may
+  show GTK's dark background for one frame, about 50 ms, before WebKit's first paint.
+- **A layer the window floats over the content shows over a page it draws itself only where it says so**
+  (`coverPages` in `native/cmd/lich-native/browser_native.go`): the page is a native child window over the pane,
+  above anything the window draws, so a layer that floats over the content (a dock or sidebar sliding in, and later
+  a menu or a tooltip) must name the rectangle it covers, in the window's pixels, every frame it draws; the page is
+  cut there and keeps going around it. On X11 the cut is the page window's X SHAPE, set in one request before the
+  frame reaches the window: set after it, a layer sliding onto the page showed a band of the window's background
+  for a frame on 20 of 288 frames over four 180 ms slides, and none set before (Xvfb, 60 fps, 2026-11-19). A
+  layer that forgets to name its rectangle draws under the page. On macOS the page is a CALayerHost the window
+  adds over its own drawing, masked to the page less those rectangles; the mask lands on AppKit's next commit
+  rather than in the frame Gio presents, so a sliding layer may trail by a frame there (not measured: no Mac
+  here). On Windows the cut is a region cut out of the page's child window (`SetWindowRgn`, its
+  rectangles combined with `RGN_DIFF`), set from the window's goroutine as on X11; whether it lands before the
+  frame is presented has not been measured on a Windows machine.
+- **A page in lich-browser on Windows is WebView2 driven over the DevTools protocol, with four gaps against
+  Linux** (`native/cmd/lich-browser/*_windows.*`, `cdp.go`, `docs/lich-browser.md`). Input is the protocol's
+  (`Input.dispatchMouseEvent`, `.dispatchKeyEvent`, `.insertText`): the page sees it trusted, as Chrome's DevTools
+  send it, and the window's own keys reach an embedded page by Windows focus, not the wire. The gaps: (1) the
+  inspector is Edge's DevTools window, found by its "DevTools" title among the browser process's windows after
+  `OpenDevToolsWindow` and made a child of a tab window; a DevTools whose title is translated, or that takes
+  over 10 seconds to open, stays a window of its own and the pane gets no tab for it. (2) The page script that
+  reports console errors posts through `chrome.webview`, which a cross-origin iframe does not have, so those
+  iframes' errors go untold. (3) `request` events come from the page target's Network domain: a cross-site
+  iframe in a process of its own is not in it, and Settle does not wait on its requests. (4) A window that
+  crashes takes the pages it holds with it: Windows has no save-set, and a child window dies with its parent,
+  where X hands the page back to the root; a window that closes normally hands them back first.
+- **Select on a page lich-browser shows in the window shows the window's drawing through cuts in the page**
+  (`native/internal/webview`, `docs/browser-tab.md`): on X11 the page is lich-browser's X window, reparented into
+  the window over the pane, and the window's drawing over it shows only where that window is cut away (X SHAPE).
+  The outlines are drawn into the page instead, in a layer of their own appended to its document
+  (`browser.Draw`), which the page's own scripts can see. Menus,
+  dropdown panels and tooltips cut the page where they land (`ui.Root.Popups`); a popup drawn outside those three
+  has no cut and stays under it. A cut shows the
+  window's drawing only while the window is not fullscreen: fullscreen, XWayland hands the window's frame to the
+  compositor whole and the cuts stay dark (measured on Umbriel with the NVIDIA GPU, 2026-11-19). The sketch's
+  strokes and the eraser are drawn in that layer too, and while strokes stand on the page the layer keeps the wheel
+  from scrolling it; keys (arrows, Page Down) still scroll a page whose strokes then point at the wrong place. The
+  sketch's picture is a shot of the page (`browser.Snapshot`) with the layer hidden for it. On macOS the page
+  takes no input of its own, so Select and Draw read the pane's pointer as the screencast's do, and the scripts
+  run in the page's own content world (`WKContentWorld.pageWorld`), since they read React's fiber on the element.
+  Windows runs the scripts with `ExecuteScript`, in the page's world, and cuts the page's child window with
+  `SetWindowRgn`; a disabled child window (`EnableWindow`) is how the pointer goes through the page while a tool
+  is on.
+- **The new-tab page is the backend's page in the window's colors and words, as of the last time the window sent
+  them** (`internal/newtab`, `docs/browser-tab.md`): a tab already open keeps its look until it is opened again, and
+  before the window has sent any it is the dark theme in English. It has a listener of its own from port 27000,
+  protected like the other preview listeners by a loopback bind and a Host check and no token. A service row is
+  never a link: `api.Service` holds a command and no URL or port, and lich does not parse one out of a command or
+  its output. The checkout's port is listed only while something answers on it, found by a connect when the page
+  renders. Recent pages are the last eight web pages of the session's browser, kept in the settings table under
+  `browser.recent.<files key>` and dropped with the session's row, with whatever title Chrome had when the page
+  was last seen. A browser opened in a window of its own shows the page's internal URL in Chrome's address bar,
+  and the agent's own open and new tab with no URL stay `about:blank`. A note waiting in the tray is hidden while
+  the new-tab page is in front, and comes back with the page it belongs to.
 - **The pane's DevTools is Chrome's front-end drawn as frames** (`internal/browser/chrome_devtools.go`,
-  `docs/browser-tab.md`): a target lich creates in a headless window of its own, loading the browser's own
+  `docs/browser-tab.md`), where the pane draws the screencast. Over a WebKitGTK page the button opens WebKit's
+  Web Inspector on that page instead, in a window of its own, never attached: the page's window is sized and
+  cut to the page alone. Chrome's DevTools would inspect the agent's page, not the one on screen. In Chrome, a target lich creates in a headless window of its own, loading the browser's own
   DevTools from its debugging port, screencast like a page. It has no device toolbar (it emulates on the
   page's own target, which the pane does not show as a device), no DevTools extensions, the arrow for every
   cursor, and Chrome's colors, not lich's theme. It draws its first frame about 2 s after the button on a warm
@@ -1693,9 +2666,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a parked session's pages show again only once it is resumed. Attach to prompt copies a page of another session
   into the active one's folder (a folder page with everything in it), read through an `os.Root` so a link inside
   the source cannot copy a file from elsewhere; edits to either copy never reach the other.
-  A `.md` row opens rendered in the tab itself (`native/cmd/lich-native/dock_artifacts_reader.go`), with the Code
-  tab's Markdown renderer; `browser_open` on the same file still loads its source in the browser, since the
-  renderer only draws in the window.
+  A `.md` row opens rendered on the stage, in the editor of the active session's checkout
+  (`openArtifactInEditor`, `native/cmd/lich-native/stage_editor_window.go`), with the Code tab's Markdown
+  renderer. The editor reads it from the artifact folder and never writes it, since `project.WriteFile` is bound
+  to the checkout; typing in its source changes nothing. `browser_open` on the same file still loads its source
+  in the browser, since the renderer only draws in the window. An absolute local link in a chat answer goes
+  through that session's browser and preview server, so artifact links load from their isolated HTTP origin.
 - **`browser_eval` hands the agent whatever the page holds, form values and passwords included**
   (`internal/browser/eval.go`): page info never reads a field's value, but a script asks for what it wants, and
   its answer lands in the session's transcript. It runs in the page's own world, so it changes what the user
@@ -1718,7 +2694,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Disabled is `:disabled` or `aria-disabled="true"`, which a page may set on something it still handles.
 - **A note left on the page names only what the page shows lich** (`internal/browser/notes.go`,
   `native/cmd/lich-native/browser_notes.go`): the pick asks the page for the element under the pointer, so an
-  element inside an iframe is picked as the iframe and one inside a closed shadow root as its host, and a
+  element inside a cross-origin iframe is picked as the iframe and one inside a closed shadow root as its host.
+  Inside a same-origin iframe the pick reaches the element, and its selector joins the frame's and the
+  element's with ` >>> `, which `browser_click` and the agent's other targets and `within` follow too. A
   selector picked inside an open shadow root finds it again only from that root, where `browser_click` does
   not look. The React component comes from the page's fiber, there only in a development build, and its file
   and line from `_debugSource`, which React 19 dropped. Pins follow their elements by looking them up again
@@ -1727,6 +2705,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   fixed one, so an absolutely positioned element that escapes such an ancestor is cut anyway, and one a
   sibling covers keeps its pin. Notes not sent yet
   live in the window: closing it, or the browser, loses them.
+- **The agent reads into a same-origin iframe only** (`internal/browser/pageinfo.go`, `pagescript/pagescript.go`):
+  a page's script reaches a frame's document only on its own origin, so a cross-origin frame's text and elements
+  stay out of `browser_info` and ` >>> ` does not step into it; a click at x and y off a screenshot still lands
+  there. A frame's text follows the page's, so the 1000-character cut can leave it out of a long page.
 - **A sketch on the page is a picture of what the pane showed, and only an agent that reads images sees it**
   (`native/cmd/lich-native/browser_sketch.go`): the strokes are in the pane's coordinates, not the page's, so
   the wheel is held while there are any, a navigation drops them, and a pane resized under them leaves them
@@ -1789,14 +2771,92 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   pane shows the page opens the chooser in front of the person. The input's `accept` filter is not passed on: the
   chooser lists every file and the page refuses a type it does not take.
 
-- **Showing code is one file, read-only, in the session's own checkout.** `show_code` and a Ctrl+click on a
-  `path:line` open the dock's Code tab, and a new one replaces the file on screen, with no history to go back
-  through, and an agent's comment under the lines goes with it. A path outside the session's checkout (a dependency's sources, the JDK, another worktree) is refused.
+- **Showing code is one file per checkout, in the session's own checkout.** `show_code`, a Ctrl+click on a
+  `path:line` and a file picked in the Code tab open the checkout's stage editor, and a new file replaces the one
+  on screen, with no history to go back through, and an agent's comment on the lines goes with it. The file on
+  screen is saved first, and asks Save, Discard or Cancel only when its save failed or a disk change waits on
+  the user; an agent's `show_code` never asks: while the editor is on the stage, or holds such a file, it only
+  offers the lines in a toast. A path outside the session's checkout (a dependency's sources, the JDK, another worktree) is refused.
   The terminal underlines by the text alone, because the
   hover runs every frame and cannot touch the disk: a `path:line` naming nothing still underlines, and the
   click answers with a toast, as it does for a host written like `example.com:443`. Only a soft-wrapped path is
   joined. Claude Code and Kiro CLI, measured at 44 columns, break a path wider than the terminal with a real
   line break, so the click reads only the half under the pointer; the other providers are not measured.
+
+- **The stage editor has no find, and its notes sit over the code** (`native/cmd/lich-native/stage_editor*.go`):
+  it is godemirror v0.9.0's `Editor`, which has neither the read-only `View`'s search nor its widgets under a
+  line, so Ctrl+F finds nothing in a file (the Code tab's Text search still finds across the checkout), and the
+  agent's `show_code` comment and the session comment box sit in a strip over the code, naming the lines. It
+  writes only a file that is UTF-8 on disk (`project.WriteFile`): another encoding is read decoded as
+  Windows-1252 and would be written back changed, so saving one fails with a toast. It saves by itself a second
+  after the last edit and when it is left (another file, session or node, Close, the window losing the focus),
+  so a window that closes loses at most that last second, never asking; a failed save keeps the dot and asks
+  only when its text is about to be left. A save first reads the file and writes nothing when it no longer
+  holds what the editor read: the disk's change is put to the user instead. An agent that writes in the moment
+  between that read and the write is still overwritten. An editor whose checkout row leaves the
+  tree (its last session closed) keeps its buffer with no node to reach it until a file of that checkout opens
+  again. A disk change made outside any session shows within `editorDiskTick` (5 s) while the editor is on the
+  stage, and when it comes back to it. The cursor line's blame (`project.GitBlame`) is read when the file is
+  opened, saved or reloaded, never on a timer, so a commit made meanwhile shows at the next of those. Its
+  room counts the line's runes as cells, so a line with tabs or wide characters cuts it at the code area's
+  edge without the "…".
+- **The editor's language servers come from godemirror's catalog, one per server and project folder**
+  (`native/cmd/lich-native/lsp_*.go`, `stage_editor_lsp.go`, off while Vim mode is on, where the person's
+  Neovim runs its own): a file gets the first server of `servers.Lookup` whose program is on the PATH or among
+  those lich installed, started at the nearest folder holding one of its root markers up to the checkout, and
+  kept for the window's life; a server whose lspconfig command is computed in Lua (no `Command` in the catalog)
+  is never started, a file outside the checkout gets none, and a server that exits is not restarted until the
+  file is opened again. Install runs mason-registry's recipe in the background into lich's cache folder
+  (`lich/lsp/<server>`), for Go, npm, PyPI and Cargo packages when go, npm, python3 or cargo is on the PATH; a
+  GitHub release (rust-analyzer, lua-language-server, clangd and most others) gets no Install yet. A definition
+  in another file of the checkout opens in the editor, one outside it read only; a rename's or a code action's
+  edits to other files are written to disk as they stand there, so an unsaved change in an editor of another
+  checkout is not seen. Find references, the outline and formatting have no place in the window yet.
+- **Vim mode is the person's own Neovim behind the editor, not an emulation** (`native/cmd/lich-native/vim*.go`,
+  Settings › Editor › Vim mode, off by default): the window starts one `nvim --embed` with the person's config at
+  the first key, every editor holds a buffer in it named as its file (so the filetype and its settings apply,
+  and the person's plugins and LSP attach as they would), and keys go there through `nvim_input`; lich only draws
+  what Neovim reports. It needs Neovim 0.10 or newer on the PATH (`getregionpos`), and the row stays disabled
+  without it. While the editor has the keyboard it keeps Ctrl+letter as a focused terminal does: a Ctrl+letter
+  hotkey of Settings › Hotkeys answers to Ctrl+Shift+letter there (the row's hint still says "in a terminal"),
+  and the other shortcuts, Ctrl+S included, are read before the editor, so a Vim mapping on one of them never
+  fires; on macOS the hotkeys are Command and win as they do everywhere. Neovim's grid is never drawn, so a
+  floating window, a completion menu or a plugin's UI (a statusline among them) does not show, and only the mode,
+  named in Vim's own English whatever 'showmode' says, the command line, the last message and the partial command
+  reach the strip under the code; the cursor takes 'guicursor''s shape but not
+  its blink or colors; `:w` saves through lich (`BufWriteCmd`); `:q`, `:qa`, `:wq`, `:x`, `:xa`, `ZZ` and `ZQ`
+  close the file in lich instead of quitting Neovim (the command line is swapped for lich's at `CmdlineLeave`),
+  `:qa` closing only that file, and a `:q` over changes not yet saved fails with E37 as Vim's does (an
+  auto-save clears 'modified'); a Neovim that quits anyway (`:cq`, a plugin) restarts at the next key with the
+  buffers rebuilt from the editors' text, losing undo, registers and marks; the search's matches ('hlsearch',
+  'incsearch'), a `:s`'s pattern and its 'inccommand' preview (run by Neovim on a scratch copy of the visible
+  lines, so `~` and `:&` take the last preview's replacement once one is abandoned), the matchparen pair and, when
+  the person's config lights yanks itself, a yank's flash are laid over the text on the visible lines only, and
+  one broken over a wrapped row is not; a message of many lines (`:ls`, `:reg`, `:messages`) shows its last
+  15 in the strip, with no pager; the completion menu is Neovim's popupmenu (Ctrl-N, Ctrl-X Ctrl-O, which an
+  attached LSP fills, and the built-in LSP completion), drawn by lich under the word, each item's kind a badge
+  (LSP's kind names and Vim's letters, an unknown one a dot), its detail (the item's menu) at the right and the
+  chosen item's info beside the menu as plain text, Markdown fences dropped and cut at 14 lines; a plugin that draws its own
+  floating windows (nvim-cmp, blink.cmp) shows no menu, and the command line's completion is not drawn; a file whose filetype has a server in vim.lua's
+  short table (gopls, typescript-language-server, basedpyright or pyright, rust-analyzer, clangd,
+  lua-language-server, jdtls) gets it started by lich, with completion as you type, when the person's config has
+  attached none 1.5 s after the file opens, and the strip names the servers attached or the one not on the PATH;
+  a server lich started that exits before attaching (a version manager's shim with no version for the folder)
+  shows as "failed to start", with the first line of its stderr as lsp.log keeps it in a tooltip, while one the
+  person's config started and lost leaves the strip silent; a missing or failed gopls, basedpyright or
+  rust-analyzer offers Install when go, pipx or pip, or rustup is on the PATH, which runs the install in the
+  background at the project, the strip saying so, and starts the server once it ends; a failed install shows its
+  output's last line in a tooltip and the rest in lich-native.log, and an installed server that lands outside the
+  PATH (go install's GOBIN, pip's user folder) still shows as not found (clangd, lua-language-server and jdtls come from the system's package manager, and get no Install); Settings › Editor › Vim mode › Edit config opens init.lua or
+  init.vim of the config folder Neovim reports (NVIM_APPNAME and XDG_CONFIG_HOME followed), writing an empty
+  init.lua where there is none, and saving any file under that folder restarts Neovim, as Restart Neovim in the
+  palette does;
+  a click moves Vim's cursor and a drag starts a characterwise Visual selection, but
+  the wheel only sets the top line, and with wrap off a long line never scrolls sideways to the cursor; a smooth
+  scroll of the config (snacks.nvim's, mini.animate's) is off in lich's buffers, since the editor follows every top
+  line Neovim reports. A click, a wheel or a save that reaches Neovim while it waits for the rest of a typed
+  command (a count, an operator's motion, the character of an `f`) cancels that command with Esc, as a click does
+  in Vim: Neovim answers no other call until the command ends. A key typed while Neovim is still starting is lost.
 
 ## Languages
 

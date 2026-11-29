@@ -36,6 +36,15 @@ type Service struct {
 	// they are testable without a GitHub remote. Call it through s.gh, which
 	// resolves the account the checkout runs as.
 	runner ghRunner
+	// glab runs the GitLab CLI for a checkout whose remote is a GitLab
+	// (forge.go, gitlab.go); nil, as in a test that does not wire it, treats
+	// every host but gitlab.com as GitHub. glabProbes caches its host probe.
+	glab       glabRunner
+	glabProbes glabHosts
+	// glabStatus is `glab auth status`'s output, a seam for GitLabAccounts.
+	glabStatus func() string
+	// forges is the last forge each checkout was answered with (forge.go).
+	forges forgeKinds
 	// accounts resolves the gh account a checkout's calls run as; nil (the
 	// default, and every test that does not wire it) means gh's own active
 	// account. Wired to the store in main (ghaccount.go).
@@ -60,6 +69,9 @@ type Service struct {
 	// fixes keeps the review threads handed to a session (threadfix.go); nil
 	// keeps nothing.
 	fixes threadFixStore
+	// links keeps the pull requests linked to a session by hand
+	// (sessionpr.go); nil keeps nothing.
+	links sessionPRStore
 	// prs is the pull request watch's last reads (branchpr.go). Zero value
 	// ready.
 	prs branchPRs
@@ -73,7 +85,7 @@ type Service struct {
 
 // New returns a project service using the given picker.
 func New(picker Picker) *Service {
-	return &Service{picker: picker, runner: runGH}
+	return &Service{picker: picker, runner: runGH, glab: runGLab, glabStatus: runGLabStatus}
 }
 
 // Open shows the native directory picker and returns the chosen project, or nil
@@ -259,7 +271,7 @@ func (s *Service) Diff(_ context.Context, opts api.PathOptions) (DiffStats, erro
 func (s *Service) diff(path string) DiffStats {
 	status := readWorkTree(path)
 	stats := DiffStats{Files: status.files, Head: status.head, Branch: status.branch,
-		Merging: mergingFrom(path), Conflicted: status.conflicted}
+		Merging: mergingFrom(path), Conflicted: status.conflicted, Changes: status.changes}
 	// A tree the status read found nothing dirty in has nothing to total, so the
 	// second child would spend a process to be told so — on a call the window
 	// polls every few seconds per checkout on screen, most of which nobody is

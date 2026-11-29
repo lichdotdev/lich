@@ -238,9 +238,26 @@ func (s *Service) Navigate(id, rawURL string) (Handle, error) {
 	return s.handleOf(sess), nil
 }
 
-// goTo is the agent loading u in sess's page. A download leaves the page
-// where it was, so its URL is not remembered as the page's.
+// goTo is the agent loading u in sess's page.
 func (s *Service) goTo(sess *session, u string) error {
+	s.mu.Lock()
+	again := sess.url == u
+	s.mu.Unlock()
+	if err := s.loadURL(sess, u); err != nil {
+		return err
+	}
+	if again {
+		if err := s.reloadShown(sess.owner); err != nil {
+			return err
+		}
+	}
+	s.agentActed(sess, api.BrowserAgentAct{Action: "navigate", URL: u})
+	return nil
+}
+
+// loadURL loads u in sess's page. A download leaves the page where it was, so
+// its URL is not remembered as the page's.
+func (s *Service) loadURL(sess *session, u string) error {
 	var download bool
 	if err := runPage(func(ctx context.Context) error {
 		var err error
@@ -249,12 +266,16 @@ func (s *Service) goTo(sess *session, u string) error {
 	}); err != nil {
 		return s.failed(sess, err)
 	}
-	if download {
+	_, own := sess.page.(*webkitPage)
+	switch {
+	case download, own:
+		// lich-browser told the page's URL and title (infoSink) before its
+		// load answered; Chrome's come after, and the old title meanwhile
+		// is the last page's.
 		s.touch(sess)
-	} else {
+	default:
 		s.remember(sess, u, "")
 	}
-	s.agentActed(sess, api.BrowserAgentAct{Action: "navigate", URL: u})
 	return nil
 }
 

@@ -16,15 +16,14 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // The classes of shadcn's DialogOverlay and DialogContent.
 const (
-	dialogTransition  = 100 * time.Millisecond // duration-100
-	dialogRadius      = unit.Dp(12)            // rounded-xl
+	dialogExit        = 100 * time.Millisecond // duration-100
+	dialogRadius      = RadiusXL               // rounded-xl
 	dialogRingOpacity = 0.1                    // ring-foreground/10
 	dialogScrim       = 0.1                    // bg-black/10
 )
@@ -47,10 +46,10 @@ const (
 )
 
 // DialogState is a dialog's widget state, owned by the caller like a
-// widget.Clickable. The open flag is not part of it: the caller owns that
+// Clickable. The open flag is not part of it: the caller owns that
 // and passes it to every Layout.
 type DialogState struct {
-	close widget.Clickable
+	close Clickable
 	scrim popupBackdrop
 	panel bool // the panel's event tag
 	shown transition
@@ -78,6 +77,9 @@ type DialogStyle struct {
 	Raw   layout.Widget
 	Top   float32
 	Scrim float64
+	// Radius, when set, replaces the dialog's rounded-xl: the command palette
+	// is an island, RadiusLG like the window's others.
+	Radius unit.Dp
 	// Root is the window's, for a dropdown or tooltip in the dialog: drawn
 	// deferred, the dialog is no descendant of the Root's pointer area, so it
 	// reports its presses to the Root itself.
@@ -102,7 +104,7 @@ func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 	if s.shown.set(gtx, d.Open && !dismissed) && s.shown.open {
 		gtx.Execute(key.FocusCmd{Tag: &s.panel})
 	}
-	amount, ok := s.shown.progress(gtx, dialogTransition)
+	amount, ok := s.shown.progress(gtx, s.transition())
 	if !ok {
 		return dismissed
 	}
@@ -118,13 +120,27 @@ func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 
 // OverlayCount counts the dialogs and menus on screen, a fading dialog
 // included, for what draws over the window and must step aside for them.
-type OverlayCount struct{ shown, last int }
+type OverlayCount struct {
+	shown, last int
+	boxes       []Cover
+}
 
 // Frame closes a frame's count; call it once a frame, before the overlays.
-func (c *OverlayCount) Frame() { c.last, c.shown = c.shown, 0 }
+func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0] }
 
-// Open is whether the last frame showed a dialog or a menu.
-func (c *OverlayCount) Open() bool { return c.last > 0 }
+// Boxes are where this frame's dialog panels landed, in window coordinates:
+// what a native window over the window's content has to leave uncovered for
+// them to show, as Root.Popups are for menus.
+func (c *OverlayCount) Boxes() []Cover {
+	if c == nil {
+		return nil
+	}
+	return c.boxes
+}
+
+// Open is whether the last frame showed a dialog or a menu; a Theme with no
+// count shows none.
+func (c *OverlayCount) Open() bool { return c != nil && c.last > 0 }
 
 // Shown is how many dialogs and menus the last frame showed, one over another.
 func (c *OverlayCount) Shown() int { return c.last }
@@ -140,7 +156,7 @@ func (c *OverlayCount) count() {
 // caller that skips a shut dialog must keep laying it out while this is true,
 // or its close transition is cut. It is false for one that never opened.
 func (s *DialogState) Animating(gtx C) bool {
-	return s.shown.drawing(gtx, dialogTransition)
+	return s.shown.drawing(gtx, s.transition())
 }
 
 func (s *DialogState) dismissed(gtx C) bool {
@@ -187,7 +203,12 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 		origin.Y = int(d.Top * float32(window.Y))
 	}
 	center := f32.Pt(float32(origin.X+size.X/2), float32(origin.Y+size.Y/2))
-	zoom := zoomFrom + (1-zoomFrom)*amount
+	zoom := surfaceZoomFrom + (1-surfaceZoomFrom)*amount
+	if c := d.theme.Overlays; c != nil {
+		half := f32.Pt(float32(size.X), float32(size.Y)).Mul(zoom / 2)
+		box := image.Rectangle{Min: center.Sub(half).Round(), Max: center.Add(half).Round()}
+		c.boxes = append(c.boxes, Cover{Box: box, Radius: int(zoom * float32(gtx.Dp(d.radius()))), Ring: gtx.Dp(1)})
+	}
 	defer op.Affine(f32.Affine2D{}.Scale(center, f32.Pt(zoom, zoom))).Push(gtx.Ops).Pop()
 	defer op.Offset(origin).Push(gtx.Ops).Pop()
 	panel.Add(gtx.Ops)
@@ -204,10 +225,12 @@ func (d DialogStyle) panel(gtx C) D {
 	call := macro.Stop()
 	size := content.Size
 
+	radius := gtx.Dp(d.radius())
+	ElevationHigh.Paint(gtx, d.theme, size, radius)
 	ringWidth := gtx.Dp(1)
-	outer := clip.UniformRRect(image.Rectangle{Min: image.Pt(-ringWidth, -ringWidth), Max: size.Add(image.Pt(ringWidth, ringWidth))}, gtx.Dp(dialogRadius)+ringWidth)
+	outer := clip.UniformRRect(image.Rectangle{Min: image.Pt(-ringWidth, -ringWidth), Max: size.Add(image.Pt(ringWidth, ringWidth))}, radius+ringWidth)
 	paint.FillShape(gtx.Ops, ring, outer.Op(gtx.Ops))
-	surface := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(dialogRadius)).Push(gtx.Ops)
+	surface := clip.UniformRRect(image.Rectangle{Max: size}, radius).Push(gtx.Ops)
 	paint.ColorOp{Color: d.theme.Popover}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
 	event.Op(gtx.Ops, &d.State.panel)
@@ -217,6 +240,22 @@ func (d DialogStyle) panel(gtx C) D {
 	}
 	surface.Pop()
 	return content
+}
+
+// transition is how long the dialog's motion runs: surfaceEnter opening,
+// dialogExit shutting.
+func (s *DialogState) transition() time.Duration {
+	if s.shown.open {
+		return surfaceEnter
+	}
+	return dialogExit
+}
+
+func (d DialogStyle) radius() unit.Dp {
+	if d.Radius > 0 {
+		return d.Radius
+	}
+	return dialogRadius
 }
 
 // scrim is the backdrop's opacity: Scrim, else the dialog's bg-black/10.
@@ -275,12 +314,13 @@ func (d DialogStyle) footer(gtx C) D {
 	return layout.Flex{Spacing: layout.SpaceStart}.Layout(gtx, children...)
 }
 
-// closeButton is the ghost icon-sm × at absolute top-4 right-4.
+// closeButton is the ghost icon-xs × at the top right, the × of every
+// floating surface, centred where shadcn's icon-sm stood.
 func (d DialogStyle) closeButton(gtx C, panelWidth int) {
 	b := d.theme.Button(&d.State.close, "")
-	b.Icon, b.Variant, b.Size = icons.Lucide("x"), VariantGhost, SizeIconSM
-	inset := gtx.Dp(Space(4))
-	defer op.Offset(image.Pt(panelWidth-inset-gtx.Dp(buttonSizes[SizeIconSM].height), inset)).Push(gtx.Ops).Pop()
+	b.Icon, b.Variant, b.Size = icons.Lucide("x"), VariantGhost, SizeIconXS
+	inset := gtx.Dp(Space(4)) + (gtx.Dp(buttonSizes[SizeIconSM].height)-gtx.Dp(buttonSizes[SizeIconXS].height))/2
+	defer op.Offset(image.Pt(panelWidth-inset-gtx.Dp(buttonSizes[SizeIconXS].height), inset)).Push(gtx.Ops).Pop()
 	gtx.Constraints.Min = image.Point{}
 	b.Layout(gtx)
 }

@@ -12,11 +12,11 @@
       "many": "ещё {count}",
       "other": "ещё {count}"
     },
-    "hiddenWaiting": {
-      "one": "ещё {count} · ждут: {waiting}",
-      "few": "ещё {count} · ждут: {waiting}",
-      "many": "ещё {count} · ждут: {waiting}",
-      "other": "ещё {count} · ждут: {waiting}"
+    "waiting": {
+      "one": "{count} ждёт",
+      "few": "{count} ждут",
+      "many": "{count} ждут",
+      "other": "{count} ждут"
     }
   },
   "browser": {
@@ -26,7 +26,13 @@
     "newTab": "Новая вкладка",
     "closeTab": "Закрыть вкладку",
     "blankTab": "Новая вкладка",
-    "address": "Введите URL",
+    "address": "Введите запрос или адрес",
+    "newTabAddress": "Введите адрес или выберите ниже",
+    "newTabAddressError": "Не удаётся открыть этот адрес.",
+    "newTabRunning": "Запущено в этом проекте",
+    "newTabWorktree": "Порт worktree",
+    "newTabArtifacts": "Артефакты этой сессии",
+    "newTabRecent": "Недавние",
     "back": "Назад",
     "forward": "Вперёд",
     "reload": "Обновить",
@@ -55,6 +61,8 @@
     "zoom": "Масштаб страницы",
     "zoomReset": "Сбросить до 100%",
     "notePlaceholder": "Что здесь изменить?",
+    "noteTitle": "Заметка",
+    "noteTitleNumbered": "Заметка {number}",
     "closingPlaceholder": "Заметка ко всем сразу…",
     "addNote": "Добавить заметку",
     "saveNote": "Сохранить",

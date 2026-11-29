@@ -57,11 +57,14 @@ type settingsScreen struct {
 	// applyEditor hands the review panel the Editor preference at key that
 	// just changed.
 	applyEditor func(key string, prefs editorPrefs)
+	// editVimConfig opens the person's Neovim config, at path, in the editor.
+	editVimConfig func(path string)
 	// promptUpdate is the update gate's prompt, for the manual check.
 	promptUpdate func(backend.AppUpdateStatus)
 
 	open     bool
 	section  string
+	page     string // the page of a split section, "" for its first
 	scope    string // a project id, "" for Global
 	projects []settingsProject
 
@@ -70,8 +73,10 @@ type settingsScreen struct {
 
 	nav    settingsNav
 	pane   widget.List
-	close  widget.Clickable
-	resets map[string]*widget.Clickable
+	close  ui.Clickable
+	resets map[string]*ui.Clickable
+	// openGlobal is the pane foot's way to the rows a project cannot change.
+	openGlobal ui.Clickable
 	// lit is the row the search sent the user to, lit until litUntil.
 	lit      string
 	litUntil time.Time
@@ -84,22 +89,26 @@ type settingsScreen struct {
 	// revealing is the row reveal asked for, lit on the next frame.
 	revealing *settingHit
 
-	general    generalSwitches
-	languages  languageMenus
-	notify     *notifier
-	sandbox    sandboxSettings
-	vcs        vcsSettings
-	help       helpSettings
-	hotkeys    hotkeyEditor
-	updates    updatesSettings
-	providers  providerSettings
-	services   servicesSettings
-	extensions extensionsSettings
+	general   generalSwitches
+	languages languageMenus
+	notify    *notifier
+	sandbox   sandboxSettings
+	vcs       vcsSettings
+	help      helpSettings
+	hotkeys   hotkeyEditor
+	updates   updatesSettings
+	providers providerSettings
+	// sessionView is the view new sessions open in, on the Providers page.
+	sessionView sessionViewSetting
+	services    servicesSettings
+	library     librarySettings
+	subagents   subagentSettings
+	extensions  extensionsSettings
 }
 
 func newSettingsScreen(ctx context.Context, c *backend.Client, root *ui.Root, invalidate func()) *settingsScreen {
 	s := &settingsScreen{ctx: ctx, client: c, root: root, invalidate: invalidate, section: defaultSection,
-		resets: map[string]*widget.Clickable{}, scrollTo: -1}
+		resets: map[string]*ui.Clickable{}, scrollTo: -1}
 	s.providers.book = newProviderBook(c, invalidate)
 	s.look.font = fontPicker{find: fonts.MonoFamilies, faces: gioterm.Faces, system: fonts.SystemMono}
 	s.look.editorFont = fontPicker{find: fonts.MonoFamilies, faces: gioterm.Faces, system: fonts.SystemMono}
@@ -115,7 +124,7 @@ func newSettingsScreen(ctx context.Context, c *backend.Client, root *ui.Root, in
 // load reads the remembered section before the first open.
 func (s *settingsScreen) load() error {
 	raw, err := s.client.GetSetting(s.ctx, settingsSectionKey, "")
-	s.section = parseSettingsSection(raw)
+	s.section, s.page = parseSettingsSection(raw), settingsPageOf(raw)
 	return err
 }
 
@@ -166,25 +175,21 @@ func (s *settingsScreen) snapshot() scopedValues {
 	return values
 }
 
-func (s *settingsScreen) openSection(id string) {
-	s.section = id
-	s.extensions.view.Selected = extensionsViewCatalog
-	go func() {
-		if err := s.client.SetSetting(s.ctx, settingsSectionKey, "", id); err != nil {
-			log.Printf("settings: save section: %v", err)
-		}
-	}()
-}
+func (s *settingsScreen) openSection(id string) { s.openPage(id, "") }
 
-// choose opens a search result's section and lights its row.
+// choose opens a search result's section on the page that holds its row, and
+// lights the row.
 func (s *settingsScreen) choose(gtx C, h settingHit) {
-	s.openSection(h.section)
+	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
 	if h.section == sectionExtensions && h.title == i18n.T("settings.extensionsSettings.listRow") {
 		s.extensions.view.Selected = extensionsViewInstalled
 	}
+	if s.theme != nil && h.title == i18n.T("settings.themesPage.installedRow") {
+		s.theme.view.Selected = themesViewInstalled
+	}
 	s.providers.open = h.providerID
 	s.lit, s.litUntil, s.scrollTo = h.title, gtx.Now.Add(settingsLitFor), -1
-	for i, e := range sectionByID(h.section).rows {
+	for i, e := range s.shown().rows {
 		if e.titleText() == h.title {
 			s.scrollTo = i
 		}
@@ -246,17 +251,19 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
 	ui.Fill(gtx, bg, ui.RadiusLG)
-	return w(gtx, th.On(bg))
+	on := th.On(bg)
+	defer ui.InsetBorder(gtx, gtx.Constraints.Max, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	return w(gtx, on)
 }
 
 // paneLayout is the open section: the project pill in a project's scope, the
 // title, the description, and the rows, the × in the top-right corner.
 func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	s.providerPaneClicks(gtx)
-	rows := s.paneRows(sectionByID(s.section), th, values)
+	rows := s.paneRows(s.shown(), th, values)
 	d := layout.Inset{Left: settingsPanePadX, Top: settingsPanePadY, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
 		return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
-			return layout.Inset{Right: settingsPanePadX}.Layout(gtx, rows[i])
+			return layout.Inset{Right: settingsPanePadX}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
 		})
 	})
 	inset := gtx.Dp(settingsCloseInset)
@@ -285,14 +292,20 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 			return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return s.scopePill(gtx, th) })
 		})
 	}
+	if sec.id == sectionSkills || sec.id == sectionMCP || sec.id == sectionPlugins {
+		return append(rows, s.libraryPaneRows(th, sec)...)
+	}
+	if sec.id == sectionSubagents {
+		return append(rows, s.subagentsPaneRows(th, sec)...)
+	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
 		rows = append(rows, s.providerHeader(th, p)...)
 	} else if sec.id == sectionExtensions {
 		rows = append(rows, s.extensionsTitle(th, sec.label()))
+	} else if s.onThemesPage() {
+		rows = append(rows, s.themesTitle(th, sec.label()))
 	} else {
-		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(settingsTitle, sec.label()).Weight(font.SemiBold).Leading(32).Layout)
-		})
+		rows = append(rows, s.pageTitle(th, sec))
 	}
 	if sec.id == sectionServices {
 		return append(rows, s.servicesPaneRows(th)...)
@@ -300,15 +313,8 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	if sec.id == sectionExtensions {
 		return append(rows, s.extensionsPaneRows(th)...)
 	}
-	if desc := s.paneDescription(sec); desc != "" {
-		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Top: -ui.Space(2), Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Sp(settingsDescSize)*settingsDescCh*6/10)
-				l := th.Text(settingsDescSize, desc).Muted().Leading(20)
-				l.MaxLines = 0
-				return l.Layout(gtx)
-			})
-		})
+	if s.onThemesPage() {
+		return append(rows, s.themesPaneRows(th)...)
 	}
 	if sec.id == sectionHotkeys {
 		return append(rows, s.hotkeyPaneRows(th)...)
@@ -319,10 +325,14 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	if len(sec.rows) == 0 {
 		return append(rows, th.Text(settingsDescSize, i18n.T("settings.settings.notYet")).Muted().Layout)
 	}
-	shown, group := 0, ""
+	headerRows := len(rows)
+	shown, group, elsewhere := 0, "", 0
 	for i, e := range sec.rows {
 		r := s.rowFor(e, values)
-		if r.kind == rowHidden || !s.rowApplies(e) {
+		if r.kind == rowGlobalOnly && s.rowApplies(e) {
+			elsewhere++
+		}
+		if r.kind == rowHidden || r.kind == rowGlobalOnly || !s.rowApplies(e) {
 			continue
 		}
 		if g := e.groupText(); g != group {
@@ -337,14 +347,44 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 		rows = append(rows, func(gtx C) D { return s.drawRow(gtx, th, e, r, first) })
 	}
 	s.scrollTo = -1
+	if elsewhere > 0 {
+		rows = append(rows, s.globalElsewhere(th, len(rows) == headerRows))
+	}
 	return rows
 }
 
-func (s *settingsScreen) paneDescription(sec settingsSection) string {
-	if s.scope != "" && sec.projectScoped() {
-		return i18n.T("settings.settings.projectDesc")
+// globalElsewhere is the foot of a project's page that leaves rows out: they
+// are the same in every project, and its button opens Global to change them.
+// all is a page that left out every row.
+func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
+	note := i18n.T("settings.settingsRow.restGlobal")
+	if all {
+		note = i18n.T("settings.settingsRow.allGlobal")
 	}
-	return ""
+	return func(gtx C) D {
+		if s.openGlobal.Clicked(gtx) {
+			s.scope = ""
+			s.invalidate() // the rows above were laid out in the project's scope
+		}
+		return layout.Inset{Top: ui.Space(6)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				ui.VGap(3.5),
+				layout.Rigid(func(gtx C) D {
+					return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, th.Text(ui.TextXS, note).Muted().Wrapped().Layout),
+							layout.Rigid(layout.Spacer{Width: rowGap}.Layout),
+							layout.Rigid(func(gtx C) D {
+								b := th.Button(&s.openGlobal, i18n.T("settings.settingsRow.openGlobal"))
+								b.Variant, b.Size = ui.VariantOutline, ui.SizeSM
+								return b.Layout(gtx)
+							}),
+						)
+					})
+				}),
+			)
+		})
+	}
 }
 
 // rowFor is e's SettingRow without its control.
@@ -373,9 +413,6 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 	switch e.key {
 	case uiLanguageKey, promptLanguageKey:
 		return s.languageRow(gtx, th, e.key, r, first)
-	case themeSettingKey:
-		r.description = i18n.T("settings.themePicker.description")
-		return s.theme.layoutRow(gtx, th, r, first)
 	case footerLayoutKey:
 		return s.footerRow(gtx, th, r, first)
 	case sandboxLadderKey:
@@ -404,7 +441,7 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 	return r.layout(gtx, th, first, control)
 }
 
-// scopePill is the pane's "● project" pill in a project's scope.
+// scopePill is the pane's pill naming the project whose scope is open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 	name := ""
 	for _, p := range s.projects {
@@ -412,19 +449,13 @@ func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 			name = p.name
 		}
 	}
-	return th.Pill(func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ui.Swatch(gtx, projectSwatch(s.scope)) }),
-			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout),
-		)
-	}, ui.Space(1.75), ui.Space(2.25)).Layout(gtx)
+	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, ui.Space(2.25), ui.Space(2.25)).Layout(gtx)
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {
 	projects := make([]settingsProject, len(tabs))
 	for i, t := range tabs {
-		projects[i] = settingsProject{id: t.ID, name: t.Name}
+		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, agents: t.agents, working: t.working}
 	}
 	return projects
 }
@@ -444,12 +475,16 @@ func (u *window) loadSettings() error {
 	if err := u.settings.loadHotkeys(); err != nil {
 		return err
 	}
+	if err := u.settings.loadSessionView(); err != nil {
+		return err
+	}
 	return u.settings.load()
 }
 
 // takeEditorPref is Settings › Editor's change reaching the diff panels:
 // whitespace at once, the layout as each panel's split, which its header
-// toggle goes on flipping from there.
+// toggle goes on flipping from there. Vim turned off ends the editors'
+// Neovim; the editors take their keys back on their next frame.
 func (u *window) takeEditorPref(key string, prefs editorPrefs) {
 	if key == diffLayoutKey {
 		u.git.detail.split = prefs.split()
@@ -461,6 +496,9 @@ func (u *window) takeEditorPref(key string, prefs editorPrefs) {
 		case diffLayoutKey:
 			panel.split = prefs.split()
 		}
+	}
+	if key == vimKey && !prefs.vim && u.vim != nil {
+		u.vim.close()
 	}
 }
 

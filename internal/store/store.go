@@ -234,6 +234,9 @@ type Service struct {
 	db *sql.DB
 	// sessionGate, when set, may refuse a new session. See SetSessionGate.
 	sessionGate func() error
+	// chatKinds, when set, says which providers can be drawn as a chat. See
+	// SetChatKinds.
+	chatKinds func(kind string) bool
 	// sessionGone, when set, is told the files key of every session whose row
 	// is deleted for good. See SetSessionGone.
 	sessionGone func(filesKey string)
@@ -394,7 +397,11 @@ func open(path string) (*Service, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Service{db: db, stopped: make(chan struct{})}, nil
+	s := &Service{db: db, stopped: make(chan struct{})}
+	if err := s.pruneViewedFiles(time.Now()); err != nil {
+		slog.Warn("could not prune old Viewed ticks", "err", err)
+	}
+	return s, nil
 }
 
 // databasePath resolves the on-disk location of the database file. LICH_DEV
@@ -608,7 +615,7 @@ func (s *Service) sessionsOf(projectID string) ([]Session, error) {
 	rows, err := s.db.Query(
 		`SELECT id, label, kind, path, provider_session_id, sandbox, pinned,
 		        folder, color, profile, model, origin_session_id, origin_label, forked, scheduled_at, scheduled_prompt, scheduled_by, unread,
-		        mcp_servers, sandbox_links, watch_on, watch_prompt, watch_by, watch_runs, watch_pr, watch_seen
+		        mcp_servers, sandbox_links, watch_on, watch_prompt, watch_by, watch_runs, watch_pr, watch_seen, view, brought
 		   FROM sessions WHERE project_id = ? AND is_open = 1 ORDER BY position, rowid`,
 		projectID,
 	)
@@ -620,18 +627,19 @@ func (s *Service) sessionsOf(projectID string) ([]Session, error) {
 	sessions := []Session{}
 	for rows.Next() {
 		var sess Session
-		var servers, links string
+		var servers, links, brought string
 		if err := rows.Scan(
 			&sess.ID, &sess.Label, &sess.Kind, &sess.Path, &sess.ProviderSessionID,
 			&sess.Sandbox, &sess.Pinned, &sess.Folder, &sess.Color, &sess.Profile, &sess.Model,
 			&sess.OriginSessionID, &sess.OriginLabel, &sess.Forked,
 			&sess.ScheduledAt, &sess.ScheduledPrompt, &sess.ScheduledBy, &sess.Unread, &servers, &links,
-			&sess.Watch.On, &sess.Watch.Prompt, &sess.Watch.By, &sess.Watch.Runs, &sess.Watch.PR, &sess.Watch.Seen,
+			&sess.Watch.On, &sess.Watch.Prompt, &sess.Watch.By, &sess.Watch.Runs, &sess.Watch.PR, &sess.Watch.Seen, &sess.View, &brought,
 		); err != nil {
 			return nil, fmt.Errorf("scan session: %w", err)
 		}
 		sess.MCPServers = decodeStrings(servers)
 		sess.SandboxSkippedLinks = decodeStrings(links)
+		sess.Brought = decodeStrings(brought)
 		sessions = append(sessions, sess)
 	}
 	if err := rows.Err(); err != nil {

@@ -1,0 +1,596 @@
+{
+  "switch": {
+    "gui": "GUI",
+    "tui": "TUI",
+    "working": "等智能体结束本轮后再切换",
+    "pending": "正在切换…",
+    "failed": "无法切换视图"
+  },
+  "children": {
+    "title": "从这里打开的会话",
+    "count": {
+      "other": "{count} 个会话"
+    },
+    "waiting": {
+      "other": "{count} 个等待中"
+    },
+    "ended": "{time}前"
+  },
+  "view": {
+    "failed": "聊天请求失败",
+    "thought": "思考",
+    "toolFailed": "失败",
+    "shellMore": {
+      "other": "再显示 {count} 行"
+    },
+    "earlierCalls": {
+      "other": "显示之前的 {count} 次调用"
+    },
+    "moreLines": {
+      "other": "再显示 {count} 行"
+    },
+    "shellLess": "收起",
+    "answered": "{tool} · {choice}",
+    "verbs": "施法中|召唤中|引导魔力中|熬制中|占卜中|铭刻中|编织中|唤醒中",
+    "thinking": "思考中",
+    "toolCalls": {
+      "other": "{count} 次工具调用"
+    },
+    "call": {
+      "ran": "运行",
+      "read": "读取",
+      "edited": "编辑",
+      "searched": "搜索",
+      "fetched": "获取",
+      "running": "正在运行",
+      "reading": "正在读取",
+      "editing": "正在编辑",
+      "searching": "正在搜索",
+      "fetching": "正在获取"
+    },
+    "calls": {
+      "sep": "，",
+      "edited": {
+        "other": "编辑了 {count} 个文件"
+      },
+      "ran": {
+        "other": "运行了 {count} 条命令"
+      },
+      "read": {
+        "other": "读取了 {count} 个文件"
+      },
+      "searched": {
+        "other": "搜索了 {count} 次"
+      },
+      "fetched": {
+        "other": "获取了 {count} 个页面"
+      },
+      "lich": {
+        "other": "调用了 {count} 次 lich"
+      },
+      "others": {
+        "other": "使用了 {count} 个其他工具"
+      },
+      "failed": {
+        "other": "{count} 个失败"
+      }
+    },
+    "latest": "最新",
+    "newActivity": "新动态",
+    "edited": "已编辑",
+    "lich": {
+      "openedSession": "打开会话",
+      "openingSession": "正在打开会话",
+      "sentTo": "发送给",
+      "sendingTo": "正在发送给",
+      "replied": "回复",
+      "replying": "正在回复",
+      "waited": "等待",
+      "waiting": "正在等待",
+      "closed": "关闭",
+      "closing": "正在关闭",
+      "renamed": "重命名",
+      "renaming": "正在重命名",
+      "adjusted": "调整",
+      "adjusting": "正在调整",
+      "filed": "移入文件夹",
+      "filing": "正在移入文件夹",
+      "started": "启动",
+      "starting": "正在启动",
+      "stopped": "停止",
+      "stopping": "正在停止",
+      "restarted": "重启",
+      "restarting": "正在重启",
+      "openedPage": "打开页面",
+      "openingPage": "正在打开页面",
+      "wentTo": "前往",
+      "goingTo": "正在前往",
+      "showed": "显示代码",
+      "showing": "正在显示代码"
+    }
+  },
+  "done": {
+    "done": "完成",
+    "stopped": "已停止",
+    "failed": "失败",
+    "noChanges": "没有更改"
+  },
+  "composer": {
+    "placeholder": "向 {provider} 询问有关此项目的问题",
+    "send": "发送",
+    "stop": "停止",
+    "shell": "Shell 模式"
+  },
+  "option": {
+    "model": "模型",
+    "effort": "思考强度",
+    "mode": "模式",
+    "busy": "请等本轮结束后再更改。",
+    "modelEffort": "模型与思考强度"
+  },
+  "permit": {
+    "allowOnce": "允许",
+    "allowAlways": "始终允许",
+    "rejectOnce": "拒绝"
+  },
+  "choice": {
+    "manual": "手动",
+    "plan": "计划",
+    "auto": "自动",
+    "yolo": "YOLO",
+    "readOnly": "只读",
+    "workspace": "工作区",
+    "acceptEdits": "接受编辑",
+    "preApproved": "仅限预先批准",
+    "default": "默认",
+    "agent": "智能体",
+    "ask": "提问",
+    "build": "Build",
+    "planner": "规划者",
+    "guide": "指南"
+  },
+  "day": {
+    "today": "今天",
+    "yesterday": "昨天"
+  },
+  "model": {
+    "search": "搜索 {provider} 的模型…",
+    "showMore": "显示更多",
+    "default": "默认"
+  },
+  "question": {
+    "marked": {
+      "other": "已选 {count} 项"
+    },
+    "write": "其他…",
+    "declined": "未回答",
+    "label": "{header}：",
+    "own": "“{text}”",
+    "recommended": "推荐",
+    "continue": "继续",
+    "asks": "{provider} 提问",
+    "more": "显示全部",
+    "less": "收起"
+  },
+  "proposal": {
+    "header": "计划",
+    "ask": "要继续吗？",
+    "acceptEdits": "是，自动接受编辑",
+    "manual": "是，逐个批准编辑",
+    "keep": "否，继续规划",
+    "change": "否，继续规划：写下要改什么",
+    "approved": "已批准"
+  },
+  "slash": {
+    "new": "在此会话中开始新对话",
+    "resume": "恢复此项目的对话",
+    "mcp": "管理 MCP 服务器",
+    "skills": "开启或关闭技能",
+    "plugin": "安装和管理插件",
+    "permissions": "查看并修改权限规则",
+    "hooks": "查看会运行的钩子",
+    "memory": "编辑指令文件和记忆设置",
+    "agents": "查看和添加子代理"
+  },
+  "start": {
+    "lines": "要在 {project} 里炼成什么？|要为 {project} 召唤些什么？|要往 {project} 里注入什么？|{project} 的坩埚里要熬点什么？|想在 {project} 里占卜些什么？|今天要在 {project} 上刻下什么？|要往 {project} 里织进什么？|要在 {project} 里唤醒什么？"
+  },
+  "queue": {
+    "sendNow": "立即发送",
+    "count": {"other": "{count} 条排队中"},
+    "drop": "移出队列",
+    "edit": "编辑"
+  },
+  "search": {
+    "label": "搜索已发送的消息",
+    "failed": "没有匹配的消息"
+  },
+  "plan": {
+    "count": "{done}/{total}",
+    "title": "任务",
+    "done": "已完成 {done}/{total}"
+  },
+  "tools": {
+    "loading": "加载中…",
+    "keys": {
+      "close": "关闭",
+      "back": "返回"
+    },
+    "mcpTitle": "MCP 服务器",
+    "toolCount": {
+      "other": "{count} 个工具"
+    },
+    "group": {
+      "user": "用户",
+      "project": "项目",
+      "local": "本地",
+      "claudeai": "claude.ai",
+      "misc": "其他",
+      "running": "运行中",
+      "ended": "已结束"
+    },
+    "status": {
+      "connected": "已连接",
+      "pending": "连接中",
+      "failed": "失败",
+      "needsAuth": "需要登录",
+      "disabled": "在此项目中已关闭"
+    },
+    "mcpNone": "{provider} 不会告诉 lich 它的 MCP 服务器。切换到 TUI，使用它自己的 /mcp。",
+    "skillsNone": "{provider} 不区分技能和其他命令。它们在 / 列表里。",
+    "back": "服务器",
+    "act": {
+      "signIn": "登录",
+      "reconnect": "重新连接",
+      "enable": "在此项目中开启",
+      "disable": "在此项目中关闭",
+      "viewTools": "查看工具",
+      "hideTools": "隐藏工具"
+    },
+    "fact": {
+      "status": "状态",
+      "auth": "登录",
+      "version": "版本",
+      "target": "URL 或命令",
+      "config": "配置位置",
+      "tools": "工具"
+    },
+    "auth": {
+      "signedIn": "已登录",
+      "notSignedIn": "未登录"
+    },
+    "skillsTitle": "技能",
+    "skillCount": {
+      "other": "{count} 个技能"
+    },
+    "search": "搜索技能",
+    "sortName": "排序：名称",
+    "sortTokens": "排序：token",
+    "skill": {
+      "nameOnly": "仅名称",
+      "userOnly": "仅限你",
+      "tokens": {
+        "other": "约 {count} token"
+      }
+    },
+    "lock": {
+      "author": "已被作者锁定",
+      "plugin": "已被插件锁定",
+      "policy": "已被策略锁定",
+      "any": "已锁定"
+    },
+    "pluginSkills": "插件的技能通过 /plugin 管理。",
+    "running": {
+      "other": "{count} 个运行中"
+    },
+    "skillsOn": "已开启 {on} 个 · 共 {count} 个",
+    "statusCount": {
+      "connected": {
+        "other": "{count} 个已连接"
+      },
+      "pending": {
+        "other": "{count} 个连接中"
+      },
+      "failed": {
+        "other": "{count} 个失败"
+      },
+      "needsAuth": {
+        "other": "{count} 个需要登录"
+      },
+      "disabled": {
+        "other": "{count} 个已关闭"
+      }
+    }
+  },
+  "shells": {
+    "move": "转到后台",
+    "count": {
+      "other": "{count} 个 shell"
+    },
+    "monitors": {
+      "other": "{count} 个监控"
+    },
+    "monitor": "监控",
+    "title": "后台 shell",
+    "back": "Shell",
+    "none": "没有在后台运行的 shell",
+    "noOutput": "暂无输出",
+    "stop": "停止",
+    "state": {
+      "failed": "失败",
+      "stopped": "已停止"
+    },
+    "exit": "退出码 {code}"
+  },
+  "workflow": {
+    "count": "{name} {done}/{total}",
+    "progress": "{done}/{total}",
+    "agents": {
+      "other": "{count} 个智能体"
+    },
+    "started": "{time} 开始",
+    "back": "智能体",
+    "calls": {
+      "other": "{count} 次工具调用"
+    },
+    "tokens": "{n} 个 token",
+    "fact": {
+      "phase": "阶段",
+      "model": "模型",
+      "time": "用时",
+      "now": "正在调用",
+      "last": "最后一次调用",
+      "task": "任务",
+      "result": "结果"
+    }
+  },
+  "attach": {
+    "remove": "移除",
+    "pasteNeedsTool": "粘贴图片需要 wl-paste（wl-clipboard）或 xclip",
+    "add": "附加文件",
+    "drop": "松开即可附加"
+  },
+  "quote": {
+    "add": "引用",
+    "remove": "移除"
+  },
+  "copy": {
+    "menu": {
+      "copy": "复制",
+      "upToHere": "复制到此为止的对话"
+    },
+    "you": "你",
+    "edited": "编辑了 {path} (+{added} −{deleted})",
+    "attachments": {
+      "other": "附件未复制，只保留了文件名。"
+    },
+    "incomplete": "(未完成)"
+  },
+  "plugins": {
+    "title": "插件",
+    "installedCount": {
+      "other": "已安装 {count} 个"
+    },
+    "tab": {
+      "discover": "发现",
+      "installed": "已安装",
+      "markets": "市场"
+    },
+    "search": "搜索插件",
+    "none": "{provider} 不会告诉 lich 它的插件。切换到 TUI，使用它自己的 /plugin。",
+    "noneFound": "没有匹配的插件。",
+    "noneInstalled": "这里没有安装任何插件。",
+    "scope": {
+      "user": "用户",
+      "project": "项目",
+      "local": "本地"
+    },
+    "installs": {
+      "other": "{n} 次安装"
+    },
+    "pluginCount": {
+      "other": "{count} 个插件"
+    },
+    "back": "插件",
+    "backMarkets": "市场",
+    "fact": {
+      "version": "版本",
+      "state": "状态",
+      "scope": "安装位置",
+      "brings": "包含",
+      "cost": "开销",
+      "installs": "安装次数",
+      "source": "来源",
+      "plugins": "插件"
+    },
+    "versionNewer": "{version}，{latest} 已发布",
+    "state": {
+      "on": "已开启",
+      "off": "已关闭"
+    },
+    "part": {
+      "agents": {
+        "other": "{count} 个代理"
+      },
+      "hooks": {
+        "other": "{count} 个钩子"
+      },
+      "mcp": {
+        "other": "{count} 个 MCP 服务器"
+      }
+    },
+    "act": {
+      "update": "更新",
+      "enable": "开启",
+      "disable": "关闭",
+      "uninstall": "卸载",
+      "installUser": "为自己安装",
+      "installProject": "安装到项目",
+      "installLocal": "仅安装在此处",
+      "marketUpdate": "更新",
+      "marketRemove": "移除",
+      "marketAdd": "添加市场"
+    },
+    "sourceHint": "owner/repo、URL 或路径",
+    "restart": "已更新。重启聊天后运行新版本。",
+    "current": "已经是最新版本。",
+    "fixed": "lich 会自己安装和更新这个插件。",
+    "updateCount": {
+      "other": "{count} 个可更新"
+    },
+    "versionTo": "{version} → {latest}"
+  },
+  "permissions": {
+    "title": "权限",
+    "ruleCount": {
+      "other": "{count} 条规则"
+    },
+    "tab": {
+      "allow": "允许",
+      "ask": "询问",
+      "deny": "拒绝",
+      "folders": "文件夹"
+    },
+    "add": "添加规则…",
+    "addTitle": {
+      "allow": "新的允许规则",
+      "ask": "新的询问规则",
+      "deny": "新的拒绝规则"
+    },
+    "ruleHint": "工具名，需要的话加上模式：Bash(npm run *)",
+    "saveIn": "保存到",
+    "dest": {
+      "local": "仅此检出，不共享",
+      "project": "项目里的所有人，提交到仓库",
+      "user": "你自己，所有项目"
+    },
+    "source": {
+      "user": "用户",
+      "project": "项目",
+      "local": "本地",
+      "managed": "组织管理",
+      "flag": "启动参数",
+      "session": "本次会话",
+      "plugin": "插件",
+      "misc": "其他"
+    },
+    "back": "权限",
+    "noRules": "这个标签页里没有规则。",
+    "startedIn": "启动于",
+    "fact": {
+      "means": "含义",
+      "source": "来自"
+    },
+    "remove": "删除",
+    "ignored": "你的组织只认可自己的规则，所以这条不生效。",
+    "readOnly": "这条规则不是来自 lich 能修改的设置文件。",
+    "locked": "你的组织只认可自己的规则。",
+    "skipped": "因出错而跳过：{files}",
+    "none": "{provider} 不把权限告诉 lich。切换到 TUI，使用它自己的 /permissions。"
+  },
+  "hooks": {
+    "title": "钩子",
+    "noHooks": "没有设置钩子。",
+    "none": "{provider} 不把钩子告诉 lich。切换到 TUI，使用它自己的 /hooks。",
+    "back": "钩子",
+    "act": {
+      "trust": "信任"
+    },
+    "state": {
+      "on": "会运行",
+      "off": "已关闭",
+      "untrusted": "需要你的信任",
+      "modified": "信任后被改过"
+    },
+    "fact": {
+      "event": "事件",
+      "matcher": "适用工具",
+      "condition": "条件",
+      "type": "类型",
+      "runs": "运行",
+      "timeout": "超时"
+    },
+    "seconds": {
+      "other": "{count} 秒"
+    },
+    "readOnly": "钩子要在设置文件里改，或者让代理去改。",
+    "managed": "这个钩子是你的组织设置的，总会运行。",
+    "blocked": {
+      "policy": "你的组织关闭了所有钩子。",
+      "managedOnly": "你的组织只运行自己的钩子，它们不在这里列出。",
+      "off": "钩子已关闭（disableAllHooks），所以这些都不会运行。",
+      "safeMode": "安全模式已开启，所以这些钩子不会运行。",
+      "bareMode": "精简模式已开启，所以这些钩子不会运行。"
+    },
+    "needTrust": {
+      "other": "{count} 个待信任"
+    }
+  },
+  "memory": {
+    "title": "记忆",
+    "fileCount": {
+      "other": "{count} 个文件"
+    },
+    "none": "{provider} 不会告诉 lich 它加载了哪些指令文件。",
+    "user": "用户指令",
+    "project": "项目指令",
+    "missing": "尚未创建",
+    "saved": "已保存的记忆",
+    "auto": "自动记忆",
+    "dream": "Auto-dream"
+  },
+  "agents": {
+    "title": "子代理",
+    "count": {
+      "other": "{count} 个子代理"
+    },
+    "none": "{provider} 不会告诉 lich 它的子代理。",
+    "group": {
+      "plugin": "插件",
+      "managed": "托管",
+      "builtIn": "内置"
+    },
+    "name": "名称",
+    "description": "何时使用",
+    "addProject": "添加到此项目",
+    "addUser": "添加到所有项目"
+  },
+  "notification": {
+    "from": "来自 {label}",
+    "finished": "{label} 已完成",
+    "failed": "{label} 失败了",
+    "stopped": "{label} 已被关闭",
+    "stoppedBy": "由 {label} 关闭",
+    "stoppedByYou": "由你关闭",
+    "waiting": "{label} 正在等待",
+    "expired": "{label} 未按时回复"
+  },
+  "compaction": {
+    "running": "正在压缩对话",
+    "done": "对话已压缩",
+    "auto": "对话已自动压缩",
+    "failed": "无法压缩",
+    "tokens": "{before} → {after} token"
+  },
+  "codexHook": {
+    "title": "Codex 正在忽略 lich 的钩子，所以它的子代理以原生方式运行",
+    "steps": "内容变化过的钩子，在你重新信任之前 Codex 会跳过它。请在本会话的 /hooks 中信任 lich-plugin 的 PreToolUse 钩子。",
+    "review": "打开 /hooks"
+  },
+  "limit": {
+    "usedHours": "你已用掉 {hours} 小时限额的 {percent}。",
+    "usedWeekly": "你已用掉每周限额的 {percent}。",
+    "usedMonthly": "你已用掉每月限额的 {percent}。",
+    "usedNamed": "你已用掉 {name} 限额的 {percent}。",
+    "usedPlan": "你已用掉套餐限额的 {percent}。",
+    "reachedHours": "你已达到 {hours} 小时限额。",
+    "reachedWeekly": "你已达到每周限额。",
+    "reachedMonthly": "你已达到每月限额。",
+    "reachedNamed": "你已达到 {name} 限额。",
+    "reachedPlan": "你已达到套餐限额。",
+    "resetsAt": "将于 {time} 重置。",
+    "resetsIn": "将在 {time} 后重置。",
+    "useReset": "使用重置",
+    "dismiss": "关闭"
+  }
+}

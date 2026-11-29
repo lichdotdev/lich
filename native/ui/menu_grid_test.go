@@ -132,9 +132,9 @@ func TestSwatchHintOpensAboveTheCell(t *testing.T) {
 	frame()
 	g.hover(dropdownRowCenter(0))
 	frame()
-	// The submenu animates in for menuDuration, its hit areas moving with
+	// The submenu animates in for surfaceEnter, its hit areas moving with
 	// it; the pointer reaches a cell once it has settled.
-	now = now.Add(menuDuration)
+	now = now.Add(surfaceEnter)
 	frame()
 	cell := swatchGridAt.Add(image.Pt(30+14, 30+14))
 	g.hover(cell)
@@ -146,10 +146,10 @@ func TestSwatchHintOpensAboveTheCell(t *testing.T) {
 	// The swatch's edge is 8px off the cell's center and the bubble sits
 	// sideOffset 4px beyond it, so 6px further is inside the bubble.
 	above, below := img.At(cell.X, cell.Y-8-4-6), img.At(cell.X, cell.Y+8+4+6)
-	if !near(color.NRGBAModel.Convert(above).(color.NRGBA), th.Foreground) {
-		t.Errorf("above the swatch is %v, want the bubble's %v", above, th.Foreground)
+	if !near(color.NRGBAModel.Convert(above).(color.NRGBA), th.Popover) {
+		t.Errorf("above the swatch is %v, want the bubble's %v", above, th.Popover)
 	}
-	if near(color.NRGBAModel.Convert(below).(color.NRGBA), th.Foreground) {
+	if near(color.NRGBAModel.Convert(below).(color.NRGBA), th.Popover) {
 		t.Errorf("below the swatch is the bubble's %v, want it above", below)
 	}
 }

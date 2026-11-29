@@ -4,7 +4,6 @@ import (
 	"errors"
 	"image"
 
-	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -12,16 +11,17 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// A layout on the island: its tree of panes, each a session's terminal under
-// a header naming it, with draggable gaps between them.
+// A layout on the stage: its tree of panes, each an island of its own holding
+// a session's terminal under a header naming it, with draggable gaps between
+// them.
 
 // The smallest pane a split leaves. 480dp is 51 columns at the default 13sp,
 // where Claude Code's and Codex's dialogs still wrap cleanly (measured
@@ -29,10 +29,10 @@ import (
 var (
 	paneMinWidth  = unit.Dp(480)
 	paneMinHeight = unit.Dp(180)
-	paneHeader    = ui.Space(8)
+	paneHeader    = sessionBandHeight
 	paneRadius    = ui.RadiusLG
-	// paneDim is how far an unfocused pane's terminal fades toward the
-	// island, so the one that takes the keys reads first.
+	// paneDim is how far an unfocused pane's terminal fades toward
+	// Background, so the one that takes the keys reads first.
 	paneDim = float32(0.35)
 )
 
@@ -44,7 +44,7 @@ var (
 
 // paneUI is one pane's widgets, kept across frames by session id.
 type paneUI struct {
-	zoom, unsplit, chip, delegates    widget.Clickable
+	zoom, unsplit, chip, delegates    ui.Clickable
 	zoomTip, unsplitTip, delegatesTip ui.Tooltip
 }
 
@@ -52,7 +52,7 @@ type paneUI struct {
 type layoutStage struct {
 	panes    map[string]*paneUI
 	dividers map[string]*ui.SplitPane
-	// metric is the island's, which the smallest pane is measured in.
+	// metric is the stage's, which the smallest pane is measured in.
 	metric  unit.Metric
 	move    moveConfirm
 	pointer dragPointer
@@ -95,8 +95,9 @@ func (s *layoutStage) divider(key string) *ui.SplitPane {
 	return d
 }
 
-// layoutIsland draws the layout on screen over the island's area.
-func (u *window) layoutIsland(gtx C, v stageView) error {
+// layoutPanes draws the layout on screen over the stage's area, its panes
+// running to the stage's edges and stopping over the balloons' band.
+func (u *window) layoutPanes(gtx C, v stageView) error {
 	st := &u.layoutStage
 	st.metric = gtx.Metric
 	st.sort.Carry = &u.sidebar.carry
@@ -109,7 +110,9 @@ func (u *window) layoutIsland(gtx C, v stageView) error {
 		root = &paneNode{Session: lt.Focus}
 	}
 	u.terms.onScreen(onScreenOf(root)...)
-	in := image.Rectangle{Max: gtx.Constraints.Max}.Inset(gtx.Dp(gutter))
+	in := image.Rectangle{Max: gtx.Constraints.Max}
+	in.Max.Y = max(0, in.Max.Y-u.ptyBand(gtx, v))
+	st.pointer.stage = in.Size()
 	drawn := layoutTab{Root: root}
 	st.motion.begin(gtx.Now, lt.Zoomed, drawn.panes())
 	err := u.paneTree(gtx, v, root, "", in, len(lt.panes()) > 1)
@@ -128,7 +131,7 @@ func (u *window) paneTree(gtx C, v stageView, n *paneNode, path string, r image.
 	if n.leaf() {
 		return u.paneLeaf(gtx, n.Session, r, func() error {
 			if owner, page := browserOwner(n.Session); page {
-				u.browserPaneAt(gtx, v, owner, r, several)
+				u.browserPaneAt(gtx, v, owner, r)
 				return nil
 			}
 			return u.paneAt(gtx, v, n.Session, r, several)
@@ -177,7 +180,7 @@ func pathSteps(path string) []bool {
 }
 
 // paneAt draws session id's pane in r: its header, its terminal, and with
-// more than one pane the focus ring or the fade.
+// more than one pane the fade of the unfocused ones.
 func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, several bool) error {
 	sv, ok := v.panes[id]
 	if !ok {
@@ -195,6 +198,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, rr)
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
+	u.backdrop(gtx, id, size, bg, gtx.Dp(paneHeader))
 	on := u.theme.On(bg)
 	head := gtx.Dp(paneHeader)
 	header := gtx
@@ -203,7 +207,6 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 		u.paneHeader(gtx, on, v, sv, focused)
 		return D{Size: gtx.Constraints.Max}
 	}, nil)
-	paint.FillShape(gtx.Ops, on.Over(on.Border), clip.Rect{Min: image.Pt(0, head-gtx.Dp(1)), Max: image.Pt(size.X, head)}.Op())
 	body := gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-head, 0)))
 	off := op.Offset(image.Pt(0, head)).Push(gtx.Ops)
@@ -216,23 +219,19 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	u.paneFocusTarget(gtx, id)
 	area.Pop()
 	u.paneDropZones(gtx, id, image.Rectangle{Max: size}, r.Add(u.islandAt), false)
-	border, width := on.Over(on.Border), float32(gtx.Dp(1))
-	if several && focused {
-		border, width = u.theme.Ring, float32(gtx.Dp(1.5))
-	}
-	paint.FillShape(gtx.Ops, border, clip.Stroke{Path: shape.Path(gtx.Ops), Width: width}.Op())
+	paint.FillShape(gtx.Ops, on.Over(on.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 	return err
 }
 
-// paneDrop takes a file dragged over the pane's terminal, at at in the
-// island.
+// paneDrop takes a file dragged over the pane's terminal or chat, at at in
+// the island; a chat shows the drag in its composer, not the hint.
 func (u *window) paneDrop(gtx C, th *ui.Theme, sv sessionView, at image.Point) {
-	if !u.terms.has(sv.ID) {
+	if !u.terms.has(sv.ID) && sv.View != api.ViewChat {
 		return
 	}
 	corner := u.islandAt.Add(at)
 	u.drop.add(sv.ID, image.Rectangle{Min: corner, Max: corner.Add(gtx.Constraints.Max)})
-	if u.drop.hinting(sv.ID) || *flagDropHint {
+	if sv.View != api.ViewChat && (u.drop.hinting(sv.ID) || *flagDropHint) {
 		dropHintFor(th, sv.Label, sv.sandbox.Confined).Layout(gtx)
 	}
 }
@@ -255,9 +254,11 @@ func (u *window) paneFocusTarget(gtx C, id string) {
 	event.Op(gtx.Ops, p)
 }
 
-// paneHeader is the pane's top row: its ring, its project when the layout
-// spans several, its name and checkout, and its zoom and unsplit buttons, or
-// while zoomed, the chip that tells what the zoom hides.
+// paneHeader is the pane's top row: the session's own header, as alone on
+// the stage, led by its project in a layout of several, its name muted out
+// of focus, then the delegates chip and the
+// zoom and unsplit buttons, or while zoomed, the chip that tells what the
+// zoom hides.
 func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, focused bool) {
 	p := u.layoutStage.pane(sv.ID)
 	if p.zoom.Clicked(gtx) || p.chip.Clicked(gtx) {
@@ -269,30 +270,17 @@ func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, fo
 	if p.delegates.Clicked(gtx) {
 		u.layoutStage.delegates = sv.ID
 	}
-	fg, weight := th.MutedForeground, font.Normal
+	ink := th.MutedForeground
 	if focused {
-		fg, weight = th.Foreground, font.Medium
+		ink = th.Foreground
 	}
-	layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.sidebar.statusGlyph(gtx, th, &sv) }),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D {
-				if !v.mixed {
-					return D{}
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(th.Tag(v.projectNames[sv.projectID], fg).Layout), ui.Gap(1.5))
-			}),
-			layout.Flexed(1, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextXS, sv.Label).In(fg).Weight(weight).Layout),
-					ui.Gap(2),
-					layout.Flexed(1, th.Text(ui.TextXS, worktreeLabel(sv, v.projectPaths[sv.projectID])).Muted().Mono().Layout),
-				)
-			}),
-			layout.Rigid(func(gtx C) D { return u.delegatesChip(gtx, th, v, sv, p) }),
-			layout.Rigid(func(gtx C) D { return u.paneButtons(gtx, th, v, sv, p) }),
-		)
+	u.sessionHeader(gtx, th, sv, v.projectNames[sv.projectID], ink, func(gtx C) D {
+		return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return u.delegatesChip(gtx, th, v, sv, p) }),
+				layout.Rigid(func(gtx C) D { return u.paneButtons(gtx, th, v, sv, p) }),
+			)
+		})
 	})
 }
 
@@ -327,26 +315,18 @@ func zoomChip(gtx C, th *ui.Theme, v stageView) D {
 			waiting++
 		}
 	}
-	text := i18n.T("layouts.pane.hidden", i18n.Args{"count": hidden})
+	row := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return icPaneUnzoom.Layout(gtx, 12, th.MutedForeground) }),
+		ui.Gap(1.5),
+		layout.Rigid(th.Text(ui.TextXS, i18n.T("layouts.pane.hidden", i18n.Args{"count": hidden})).Muted().Layout),
+	}
 	if waiting > 0 {
-		text = i18n.T("layouts.pane.hiddenWaiting", i18n.Args{"count": hidden, "waiting": waiting})
+		row = append(row, layout.Rigid(th.Text(ui.TextXS, " · ").Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, i18n.T("layouts.pane.waiting", i18n.Args{"count": waiting})).In(th.ToneWait).Layout))
 	}
 	return th.Pill(func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icPaneUnzoom.Layout(gtx, 12, th.MutedForeground) }),
-			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextXS, text).Muted().Layout),
-		)
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	}, ui.Space(2), ui.Space(2)).Layout(gtx)
-}
-
-// worktreeLabel names the worktree a pane's session runs in, "" for the
-// project's own checkout: the project already names that one.
-func worktreeLabel(sv sessionView, projectPath string) string {
-	if checkoutPath(sv.path, projectPath) == "" {
-		return ""
-	}
-	return checkoutLabel(sv.path, projectPath, sv.projectID)
 }
 
 // applyLayoutStage carries out what the frame's clicks asked of the panes.
@@ -385,9 +365,17 @@ func (u *window) applyLayoutStage() {
 	}
 }
 
-// content shows session s's terminal over gtx's area, keys typing into it
-// when it takes them.
+// content shows session s's terminal or its chat over gtx's area, keys
+// typing into it when it takes them.
 func (u *window) content(gtx C, s sessionView, keys bool) error {
+	u.chats.look(s)
+	if s.View == api.ViewChat {
+		if a := u.chats.viewFade(gtx, s.ID); a < 1 {
+			defer paint.PushOpacity(gtx.Ops, a).Pop()
+		}
+		u.chatScreen(gtx, s, keys)
+		return nil
+	}
 	resume, ok := "", u.terms.has(s.ID)
 	if !ok {
 		resume, ok = u.gate.release(u.ctx, s)
@@ -399,7 +387,11 @@ func (u *window) content(gtx C, s sessionView, keys bool) error {
 	if err != nil {
 		return err
 	}
+	if a := u.chats.viewFade(gtx, s.ID); a < 1 {
+		defer paint.PushOpacity(gtx.Ops, a).Pop()
+	}
 	err = u.terms.layout(gtx, t, keys)
+	u.backdrops.stirOf(s.ID).keep(gtx.Now, spins(s.status), t.typed, false)
 	// A closed session frees its terminal off the frame goroutine; one shown
 	// since is replaced on the next frame, which the window must survive.
 	if errors.Is(err, gioterm.ErrClosed) {

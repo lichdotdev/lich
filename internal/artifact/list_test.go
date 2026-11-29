@@ -163,7 +163,7 @@ func TestAttachCopiesAnotherSessionsPageBesideEarlierCopies(t *testing.T) {
 	if body, err := os.ReadFile(second.Path); err != nil || string(body) != "from a" {
 		t.Fatalf("copy holds %q (%v)", body, err)
 	}
-	if want := `[lich] copy of report.html from session "label of a"; edits stay in the copy.`; first.Notice != want {
+	if want := `lich copied report.html here from session "label of a"; edits stay in the copy.`; first.Notice != want {
 		t.Errorf("notice = %q, want %q", first.Notice, want)
 	}
 }
@@ -217,5 +217,17 @@ func TestOpenShowsAnotherSessionsPageFromItsOwnFolder(t *testing.T) {
 	}
 	if _, err := s.Open(t.Context(), api.AttachArtifactOptions{SessionID: "b", From: "a", Name: "missing.html"}); err == nil {
 		t.Error("Open of an artifact not listed went through")
+	}
+}
+
+func TestOfIsWhatTheArtifactsTabListsForASession(t *testing.T) {
+	s, _, root := newWired(t, map[string]string{"s1": "key1"})
+	put(t, filepath.Join(root, "key1", "old.html"), "old", time.Hour)
+	put(t, filepath.Join(root, "key1", "new.html"), "new", 0)
+	if got := strings.Join(names(s.Of("s1")), " "); got != "new.html old.html" {
+		t.Fatalf("Of = %q", got)
+	}
+	if got := s.Of("s2"); len(got) != 0 {
+		t.Fatalf("a session with no folder lists %v", got)
 	}
 }

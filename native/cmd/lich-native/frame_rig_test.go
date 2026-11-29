@@ -47,6 +47,8 @@ type frameRig struct {
 	// asked is an invalidate call since the last frame, for a screen that
 	// asks for frames through the window rather than through gtx.
 	asked atomic.Bool
+	// allowMixed lets a test draw a mixed row on purpose.
+	allowMixed bool
 }
 
 func newFrameRig(size image.Point, draw func(C, *ui.Theme)) *frameRig {
@@ -61,6 +63,11 @@ func (r *frameRig) frame() (drawn string, redraw bool) {
 	gtx := layout.Context{Ops: &r.ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size), Source: r.router.Source(), Now: r.now}
 	r.draw(gtx, r.theme)
 	r.router.Frame(&r.ops)
+	// Every screen a test draws answers to native/DESIGN.md › Buttons; the
+	// rig has no *testing.T, and a panic fails the test that drew it.
+	if m := mixedButtonRows(r.nodes()); len(m) > 0 && !r.allowMixed {
+		panic("buttons side by side mix heights:\n" + describeMixed(m))
+	}
 	at, wake := r.router.WakeupTime()
 	asked := r.asked.Swap(false)
 	return r.drawn(), asked || wake && !at.After(r.now)
@@ -94,6 +101,15 @@ func (r *frameRig) settle(t *testing.T) string {
 	}
 	t.Fatal("the screen never went still")
 	return ""
+}
+
+// frames lays the screen out n times, a second apart: for a screen that
+// never goes still, a turn in flight whose mark and verb keep moving.
+func (r *frameRig) frames(n int) {
+	for range n {
+		r.now = r.now.Add(time.Second)
+		r.frame()
+	}
 }
 
 // waitFor frames the screen until something is drawn with label, for a
@@ -183,6 +199,20 @@ func (r *frameRig) at(t *testing.T, label string) f32.Point {
 	return f32.Point{}
 }
 
+// glyphAt is a point on the first glyph drawn with label, for a control
+// that takes no click, as a disabled button.
+func (r *frameRig) glyphAt(t *testing.T, label string) f32.Point {
+	t.Helper()
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label {
+			glyph := n.Desc.Bounds.Min.Add(image.Pt(2, 2))
+			return f32.Pt(float32(glyph.X), float32(glyph.Y))
+		}
+	}
+	t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
+	return f32.Point{}
+}
+
 func (r *frameRig) smallestClickAt(p image.Point) (image.Rectangle, bool) {
 	var best image.Rectangle
 	for _, n := range r.nodes() {
@@ -248,4 +278,34 @@ func (r *frameRig) clickLabel(t *testing.T, label string) (took, next string) {
 	t.Helper()
 	r.settle(t)
 	return r.click(t, r.at(t, label))
+}
+
+// glyph is the point at the first glyph of the first thing drawn with label.
+func (r *frameRig) glyph(t *testing.T, label string) image.Point {
+	t.Helper()
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label {
+			return n.Desc.Bounds.Min.Add(image.Pt(2, 2))
+		}
+	}
+	t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
+	return image.Point{}
+}
+
+// boxAround is the largest semantic node inside a screen of size that holds
+// the first glyph of label: the widget the label sits in, not the root.
+func (r *frameRig) boxAround(t *testing.T, label string, size image.Point) image.Rectangle {
+	t.Helper()
+	glyph := r.glyph(t, label)
+	var best image.Rectangle
+	for _, n := range r.nodes() {
+		b := n.Desc.Bounds
+		if glyph.In(b) && b.Dx() <= size.X && b.Dy() <= size.Y && b.Dx()*b.Dy() > best.Dx()*best.Dy() {
+			best = b
+		}
+	}
+	if best.Empty() {
+		t.Fatalf("nothing holds %q", label)
+	}
+	return best
 }

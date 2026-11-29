@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -13,6 +14,7 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/x/richtext"
+	"github.com/lichdotdev/godemirror"
 
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -24,8 +26,6 @@ type (
 
 const (
 	BodySize        = unit.Sp(15)
-	markdownH1      = unit.Sp(20)
-	markdownH2      = unit.Sp(18)
 	LineHeightScale = 1.5
 	// markdownHeadingLineHeightScale is GitHub's line-height for headings,
 	// which keeps an h1 or h2's rule close to its text.
@@ -47,9 +47,21 @@ type markdownText struct {
 	fonts  [2]font.Typeface
 	shaper *text.Shaper
 	blocks []markdownBlock
+	look   look
 	// heights is each block's height as last laid out, 0 for one never laid
 	// out.
 	heights []int
+	// linked is the Paths.Version the path marks were checked against.
+	linked any
+	// highlight is the style the code blocks were highlighted with.
+	highlight *godemirror.HighlightStyle
+	// copies is each code block's copy button, in the order they are written.
+	copies []*codePanel
+	// cells are the blocks' cells a selection can be made in, in the order
+	// they are written, and sels the selection of each.
+	sels  []*textSelection
+	cells []*markdownCell
+	group selectGroup
 }
 
 // markdownBlock is prose, a GFM table, or a list with individually laid-out items.
@@ -57,12 +69,23 @@ type markdownBlock struct {
 	prose *markdownCell
 	table *markdownTable
 	list  *markdownList
-	// rule underlines the prose across the body's width, GitHub's border
-	// under an h1 or h2.
+	// heading is a heading's prose, which sits closer to what it opens than
+	// to what is above it.
+	heading bool
+	// props is a document's frontmatter, drawn in place of prose.
+	props []property
+	// rule is a thematic break, drawn as a line across the body.
 	rule bool
 	// quote draws the prose behind a bar, a blockquote; panel draws it on a
 	// fill of its own, a code block.
 	quote, panel bool
+	// alert is the kind of GitHub alert a quote is, noAlert for a quote.
+	alert Alert
+	// code is a panel's code as written, and copy its copy button.
+	code string
+	copy *codePanel
+	// diff is the tone of each line of a diff block, nil for other code.
+	diff []diffTone
 	// blocks is what a quote holds when that is more than paragraphs, each
 	// drawn as it is outside one; the quote then has no prose.
 	blocks []markdownBlock
@@ -72,9 +95,20 @@ type markdownBlock struct {
 type markdownCell struct {
 	spans []richtext.SpanStyle
 	code  []bool
+	// decor is what each span is drawn with besides its text: an underline,
+	// a mark before it.
+	decor []decoration
+	// paths is the pointer on each span that spells a path, by span.
+	paths []pathPointer
 	state richtext.InteractiveText
 	// lineHeight is the line height scale, LineHeightScale when 0.
 	lineHeight float32
+	// sel is the cell's selection, nil for text no selection is made in.
+	sel *textSelection
+	geo *cellGeometry
+	// inRow is a table cell, read after the cell on its left: a pointer
+	// beside it is before or after it, not on one of its lines.
+	inRow bool
 }
 
 // Cache keeps each body's markdownText by a key of the caller's, so
@@ -99,17 +133,49 @@ func ViewportWindow(top, viewport int) Window {
 
 // layout draws src as Markdown; a link clicked lands in open.
 func (m Cache) Layout(gtx C, th *ui.Theme, key, src string, open func(url string)) D {
-	return m.LayoutWindow(gtx, th, key, src, open, whole)
+	return m.layout(gtx, th, key, src, Links{Open: open}, whole)
 }
 
 // LayoutWindow is layout drawing only the blocks within window.
 func (m Cache) LayoutWindow(gtx C, th *ui.Theme, key, src string, open func(url string), window Window) D {
-	t := m.text(th, key, src)
-	gap, estimate := gtx.Dp(ui.Space(BlockGap)), t.estimate(gtx)
-	y, width := 0, gtx.Constraints.Min.X
+	return m.layout(gtx, th, key, src, Links{Open: open}, window)
+}
+
+// LayoutDocumentWindow is LayoutWindow for a file opened to read: a reading
+// column, its frontmatter as properties, headings a size up.
+func (m Cache) LayoutDocumentWindow(gtx C, th *ui.Theme, key, src string, open func(url string), window Window) D {
+	return m.layoutAs(gtx, th, key, src, Links{Open: open}, window, documentLook)
+}
+
+// LayoutLinks is layout handing what src links to, paths included, to l.
+func (m Cache) LayoutLinks(gtx C, th *ui.Theme, key, src string, l Links) D {
+	return m.layout(gtx, th, key, src, l, whole)
+}
+
+// LayoutLinksWindow is LayoutLinks drawing only the blocks within window.
+func (m Cache) LayoutLinksWindow(gtx C, th *ui.Theme, key, src string, l Links, window Window) D {
+	return m.layout(gtx, th, key, src, l, window)
+}
+
+func (m Cache) layout(gtx C, th *ui.Theme, key, src string, l Links, window Window) D {
+	return m.layoutAs(gtx, th, key, src, l, window, inlineLook)
+}
+
+func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Window, lk look) D {
+	t := m.text(th, key, src, l.Paths, lk)
+	t.selectKeys(gtx)
+	t.group.kept = false
+	if l.quoteAt = t.quoteAt(l); l.quoteAt >= 0 {
+		l.quoteText = t.selection()
+	}
+	estimate := t.estimate(gtx)
+	y, width, left := 0, gtx.Constraints.Min.X, 0
+	if column := gtx.Dp(lk.column); column > 0 && gtx.Constraints.Max.X > column {
+		left, gtx.Constraints.Max.X = (gtx.Constraints.Max.X-column)/2, column
+	}
 	for i, b := range t.blocks {
 		if i > 0 {
-			y += gap
+			y += gtx.Dp(ui.Space(lk.gapBefore(t.blocks, i)))
 		}
 		h := t.heights[i]
 		if h == 0 {
@@ -121,18 +187,19 @@ func (m Cache) LayoutWindow(gtx C, th *ui.Theme, key, src string, open func(url 
 		}
 		g := gtx
 		g.Constraints.Min = image.Point{}
-		stack := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
-		dims := b.layout(g, th, open)
+		stack := op.Offset(image.Pt(left, y)).Push(gtx.Ops)
+		dims := b.layout(g, th, l)
 		stack.Pop()
 		t.heights[i] = dims.Size.Y
 		y += dims.Size.Y
-		width = max(width, dims.Size.X)
+		width = max(width, left+dims.Size.X)
 	}
 	return D{Size: image.Pt(width, y)}
 }
 
-// text is the cache's entry for key, parsed again when src or the theme changes.
-func (m Cache) text(th *ui.Theme, key, src string) *markdownText {
+// text is the cache's entry for key, parsed again when src, the theme or
+// the listing paths looks paths up in changes.
+func (m Cache) text(th *ui.Theme, key, src string, paths *Paths, lk look) *markdownText {
 	t, ok := m[key]
 	if !ok {
 		t = new(markdownText)
@@ -140,9 +207,26 @@ func (m Cache) text(th *ui.Theme, key, src string) *markdownText {
 	}
 	fg := [3]color.NRGBA{markdownProseColor(th), th.Foreground, th.TonePass}
 	fonts := [2]font.Typeface{th.Sans, th.Mono}
-	if t.src != src || t.fg != fg || t.fonts != fonts || t.shaper != th.Shaper || t.blocks == nil {
-		t.src, t.fg, t.fonts, t.shaper, t.blocks = src, fg, fonts, th.Shaper, renderBlocks(th, src)
-		t.heights = make([]int, len(t.blocks))
+	var linked any
+	if paths != nil {
+		linked = paths.Version
+	}
+	if t.src != src || t.fg != fg || t.fonts != fonts || t.shaper != th.Shaper || t.blocks == nil || t.linked != linked || t.highlight != th.Code.Highlight || t.look != lk {
+		// A body streamed in only grows at its last block: the ones before
+		// keep their heights, or the blocks out of the window fall back to the
+		// estimate and the body shrinks and grows back frame after frame.
+		kept := t.heights
+		if t.fonts != fonts || t.shaper != th.Shaper || t.look != lk || !strings.HasPrefix(src, t.src) {
+			kept = nil
+		}
+		t.src, t.fg, t.fonts, t.shaper, t.look, t.blocks = src, fg, fonts, th.Shaper, lk, renderLook(th, src, lk)
+		t.heights, t.linked, t.highlight = make([]int, len(t.blocks)), linked, th.Code.Highlight
+		copy(t.heights, kept[:max(len(kept)-1, 0)])
+		t.keepCopies()
+		if paths != nil {
+			unmarkUnlinked(t.blocks, paths.Link)
+		}
+		t.keepSelections()
 	}
 	return t
 }
@@ -162,48 +246,78 @@ func (t *markdownText) estimate(gtx C) int {
 	return sum / measured
 }
 
-func (b markdownBlock) layout(gtx C, th *ui.Theme, open func(url string)) D {
+func (b markdownBlock) layout(gtx C, th *ui.Theme, l Links) D {
 	if b.table != nil {
-		return b.table.layout(gtx, th, open)
+		return b.table.layout(gtx, th, l)
 	}
 	if b.list != nil {
-		return b.list.layout(gtx, th, open)
+		return b.list.layout(gtx, th, l)
 	}
 	if b.quote {
-		return layoutQuote(gtx, th, func(gtx C) D {
-			if b.blocks != nil {
-				return layoutBlocks(gtx, th, open, b.blocks, BlockGap)
+		return layoutQuote(gtx, th, b.alert.tone(th), func(gtx C) D {
+			if b.alert != noAlert {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return layoutAlertHead(gtx, th, b.alert) }),
+					ui.VGap(alertHeadGap),
+					layout.Rigid(func(gtx C) D { return layoutBlocks(gtx, th, l, b.blocks, BlockGap) }))
 			}
-			return b.prose.layout(gtx, th, open)
+			if b.blocks != nil {
+				return layoutBlocks(gtx, th, l, b.blocks, BlockGap)
+			}
+			return b.prose.layout(gtx, th, l)
 		})
 	}
 	if b.panel {
-		return b.prose.layoutPanel(gtx, th, open)
+		return b.layoutPanel(gtx, th, l)
+	}
+	if b.props != nil {
+		return layoutProps(gtx, th, b.props)
 	}
 	if b.rule {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return b.prose.layout(gtx, th, open) }),
-			ui.VGap(1),
-			layout.Rigid(th.Separator),
-		)
+		return th.Separator(gtx)
 	}
-	return b.prose.layout(gtx, th, open)
+	return b.prose.layout(gtx, th, l)
 }
 
-func (c *markdownCell) layout(gtx C, th *ui.Theme, open func(url string)) D {
+func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
+	c.selectEvents(gtx, th)
+	if c.sel != nil {
+		c.sel.keep = image.Rectangle{}
+	}
 	for {
 		span, ev, ok := c.state.Update(gtx)
 		if !ok {
 			break
 		}
-		if url, isLink := span.Get(markdownURL).(string); isLink && url != "" && ev.Type == richtext.Click && open != nil {
-			open(url)
+		if url, isLink := span.Get(markdownURL).(string); isLink && url != "" && ev.Type == richtext.Click && l.Open != nil && !c.dragged() {
+			l.Open(url)
 		}
 	}
 	style := richtext.Text(&c.state, th.Shaper, c.spans...)
-	style.LineHeightScale = c.lineHeightScale()
-	c.codeBackgrounds(gtx, th)
-	return style.Layout(gtx)
+	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
+	m := op.Record(gtx.Ops)
+	c.decorate(gtx, th, l.Paths)
+	c.paintSelection(gtx, th)
+	dims := style.Layout(gtx)
+	c.selectArea(gtx, dims.Size, m.Stop())
+	c.quote(gtx, th, l, dims.Size.X)
+	return dims
+}
+
+// dragged is whether the press the cell last took became a selection, which
+// opens nothing.
+func (c *markdownCell) dragged() bool { return c.sel != nil && c.sel.dragged }
+
+// lineSize is what the cell's line height scales: its largest span's size.
+// styledtext otherwise scales each line's glyph height, ascent plus descent,
+// which is already past the size and differs by font: a body line came to
+// about 2.25 times its size, against the composer's 1.5.
+func (c *markdownCell) lineSize() unit.Sp {
+	var size unit.Sp
+	for _, s := range c.spans {
+		size = max(size, s.Size)
+	}
+	return size
 }
 
 func (c *markdownCell) lineHeightScale() float32 {

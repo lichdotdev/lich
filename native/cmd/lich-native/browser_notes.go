@@ -6,6 +6,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"gioui.org/f32"
@@ -56,12 +57,22 @@ type browserNote struct {
 	el          api.BrowserElement
 	text        string
 	box         api.BrowserRect
-	row, remove widget.Clickable
-	pin         widget.Clickable
+	row, remove ui.Clickable
+	pin         ui.Clickable
 }
 
 // browserNotes is one pane's pick and its notes.
 type browserNotes struct {
+	// chipMotion grows the bar or the folded tab in; chipKey is which one
+	// stands.
+	chipMotion panelMotion
+	chipKey    string
+	// cuts are where the notes drew over the page in the last layout, local to
+	// it: a page the window draws itself is left out there (webview.Page.Place).
+	cuts []image.Rectangle
+	// rings are the outlines the notes drew over the page in the last layout,
+	// which a page the window draws itself draws over its own content.
+	rings   []pageRing
 	picking bool
 	// drawing is the pencil, on instead of the pick; stroking is a drag of it
 	// under way. strokes are the sketch, drawn on the page at sketchURL.
@@ -79,14 +90,18 @@ type browserNotes struct {
 	rubAt    f32.Point
 	rubOver  bool
 	rubTrail []rubPoint
+	// trailOnPage is the eraser trail's outline in the last layout, in CSS
+	// pixels, which a page the window draws itself draws over its content.
+	trailOnPage []f32.Point
 	// The bar's widgets (browser_notes_dock.go). dock is its tag for the
 	// pointer, and docked how tall it stood last frame, off the page's bottom.
-	selectTool, drawTool, unfold, sketchGone widget.Clickable
-	shapeMenuTrigger                         widget.Clickable
+	selectTool, drawTool, unfold, sketchGone ui.Clickable
+	selectHint                               ui.Tooltip
+	shapeMenuTrigger                         ui.Clickable
 	shapeMenuMenu                            ui.MenuState
 	shapeMenuHint                            ui.Tooltip
 	fold, eraser                             ui.IconActionState
-	inks                                     []widget.Clickable
+	inks                                     []ui.Clickable
 	dock                                     int
 	docked                                   int
 	// hover is the element under the pointer while picking; its outline
@@ -109,8 +124,9 @@ type browserNotes struct {
 	closing widget.Editor
 	// closingHeight is how tall closing stood last frame, for the tray's height.
 	closingHeight    int
-	add, cancel, del widget.Clickable
-	clear, send      widget.Clickable
+	add, cancel, del ui.Clickable
+	dismiss          ui.Clickable
+	clear, send      ui.Clickable
 	list             []*browserNote
 	rows             layout.List
 	found            chan foundElement
@@ -151,7 +167,7 @@ type locatedNotes struct {
 }
 
 func newBrowserNotes() browserNotes {
-	n := browserNotes{found: make(chan foundElement, 4), located: make(chan locatedNotes, 1), sent: make(chan sentNotes, 4), failed: make(chan string, 1), inks: make([]widget.Clickable, len(cardColorNames))}
+	n := browserNotes{found: make(chan foundElement, 4), located: make(chan locatedNotes, 1), sent: make(chan sentNotes, 4), failed: make(chan string, 1), inks: make([]ui.Clickable, len(cardColorNames))}
 	n.rows.Axis = layout.Vertical
 	return n
 }
@@ -253,8 +269,15 @@ func (n *browserNotes) draftBox() api.BrowserRect {
 	return n.draft.Box
 }
 
-// commit keeps the popover's note, replacing the one it edits.
+// written is whether the popover holds a note to keep: blank is not one.
+func (n *browserNotes) written() bool { return strings.TrimSpace(n.editor.Text()) != "" }
+
+// commit keeps the popover's note, replacing the one it edits; a blank one
+// stays open.
 func (n *browserNotes) commit() {
+	if !n.written() {
+		return
+	}
 	text := n.editor.Text()
 	if n.editing >= 0 && n.editing < len(n.list) {
 		n.list[n.editing].text = text
@@ -403,7 +426,8 @@ func (u *window) notesPointer(gtx C, p *browserPaneUI, session string, x, y floa
 }
 
 // notesKey takes the keys of the pick and the pencil from the page:
-// Ctrl+Shift+E (Cmd on macOS) turns the pick on and off, Esc closes the note
+// Ctrl+Shift+X (Cmd on macOS) turns the pick on and off, Ctrl+Shift+D the
+// pencil, Esc closes the note
 // or stops the tool, Ctrl+Z takes back the last stroke and Ctrl+Enter sends
 // what waits. It reports whether it took e.
 func (u *window) notesKey(p *browserPaneUI, session string, e key.Event) bool {
@@ -412,8 +436,10 @@ func (u *window) notesKey(p *browserPaneUI, session string, e key.Event) bool {
 	}
 	n := &p.notes
 	switch {
-	case e.Name == "E" && e.Modifiers == key.ModShortcut|key.ModShift:
+	case e.Name == "X" && e.Modifiers == key.ModShortcut|key.ModShift:
 		n.setPicking(!n.picking)
+	case e.Name == "D" && e.Modifiers == key.ModShortcut|key.ModShift:
+		n.setDrawing(!n.drawing)
 	case e.Name == key.NameEscape && n.picking:
 		if n.open {
 			n.open = false
@@ -441,6 +467,10 @@ func (u *window) sendNotes(p *browserPaneUI, session string) {
 	sent := sentNotes{notes: n.sending(), strokes: len(n.strokes), closing: n.closing.Text()}
 	_, frame, _ := u.model.browserView(session)
 	sketch := sentSketch{strokes: slices.Clone(n.strokes), frame: frame.src, viewW: p.view.W, url: n.sketchURL}
+	if p.native != nil {
+		// The pane shows lich-browser's window, not the backend's frame.
+		sketch.frame, sketch.native = nil, true
+	}
 	n.setPicking(false)
 	n.setDrawing(false)
 	label := u.model.sessionLabel(session)
@@ -460,13 +490,13 @@ func (u *window) sendNotes(p *browserPaneUI, session string) {
 // naming it.
 func (u *window) submitNotes(session string, sent sentNotes, sketch sentSketch) error {
 	if len(sketch.strokes) == 0 {
-		return u.client.Submit(u.ctx, session, notesMessage(sent.notes, sent.closing))
+		return u.client.Request(u.ctx, notesRequest(session, sent.notes, "", "", sent.closing))
 	}
 	path, err := u.uploadSketch(session, sketch)
 	if err != nil {
 		return err
 	}
-	return u.client.Submit(u.ctx, session, sketchedMessage(sent.notes, path, sketch.url, sent.closing))
+	return u.client.Request(u.ctx, notesRequest(session, sent.notes, path, sketch.url, sent.closing))
 }
 
 // sending is the notes a send takes: those in the tray now.

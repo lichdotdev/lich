@@ -9,7 +9,9 @@ package terminal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/lichdotdev/lich/internal/library"
 	"io"
 	"net/http"
 	"os"
@@ -24,6 +26,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/subagent"
 )
 
 // stubBins is a Store returning a fixed binary path and project directory,
@@ -37,6 +40,7 @@ import (
 // value receivers can still write to it; a test that exercises cost builds one
 // with newCostStore.
 type stubBins struct {
+	views             map[string]string
 	bin               string
 	projectPath       string
 	providerSession   string
@@ -51,7 +55,6 @@ type stubBins struct {
 	ghAccount         string
 	skipPerms         bool
 	ultracode         bool
-	subagentCardsOff  bool
 	pasteUnfold       bool
 	subagentDepth     int
 	subagentParents   map[string]int
@@ -104,6 +107,11 @@ type stubBins struct {
 	// filesKeys are what SessionFilesKey answers per session; a session not
 	// listed keys its files by its own id.
 	filesKeys map[string]string
+	// cardsOff are the providers whose subagent cards Settings › Subagents
+	// turned off; brought is what store.SetSessionBrought wrote per card. Nil
+	// until a test cares.
+	cardsOff map[string]bool
+	brought  map[string][]string
 }
 
 // stubLedger mirrors one session_costs row.
@@ -129,8 +137,8 @@ func (s stubBins) ProjectPath(_ string) string         { return s.projectPath }
 func (s stubBins) SessionModel(_ string) string        { return s.model }
 func (s stubBins) SessionEffort(_ string) string       { return s.effort }
 func (s stubBins) Ultracode(_ string) bool             { return s.ultracode }
-func (s stubBins) SubagentCards(_ string) bool         { return !s.subagentCardsOff }
 func (s stubBins) PasteUnfold(_ string) bool           { return s.pasteUnfold }
+func (s stubBins) SessionView(id string) string        { return s.views[id] }
 func (s stubBins) SessionFilesKey(id string) string {
 	if key, ok := s.filesKeys[id]; ok {
 		return key
@@ -178,6 +186,15 @@ func (s stubBins) SetSessionSandboxLinks(id string, links []string) error {
 	}
 	return nil
 }
+
+func (s stubBins) SetSessionBrought(id string, items []string) error {
+	if s.brought != nil {
+		s.brought[id] = items
+	}
+	return nil
+}
+
+func (s stubBins) SubagentCards(kind string) bool { return !s.cardsOff[kind] }
 
 func (s stubBins) SandboxDefault(_, _, _ string) bool   { return s.sandboxOn }
 func (s stubBins) SandboxSSHAgent(_ string) bool        { return s.sshAgent }
@@ -440,13 +457,18 @@ func TestNewSessionEnv(t *testing.T) {
 	}
 }
 
-// TestOperationsOnUnknownSessionAreNoops proves Write/Resize/Close on a session
-// that was never started return nil instead of panicking on a missing PTY.
+// TestOperationsOnUnknownSessionAreNoops proves Resize/Close on a session that
+// was never started return nil instead of panicking on a missing PTY, and that
+// Write says it had nowhere to go: what it carried is lost otherwise, as a
+// path the attach "+" wrote for a session drawn as a chat was.
 func TestOperationsOnUnknownSessionAreNoops(t *testing.T) {
 	t.Parallel()
 	svc := New(stubBins{}, nil, events.New())
-	if _, err := svc.Write(t.Context(), api.WriteOptions{ID: "ghost", Data: "hi"}); err != nil {
-		t.Errorf("Write unknown = %v, want nil", err)
+	if _, err := svc.Write(t.Context(), api.WriteOptions{ID: "ghost", Data: "hi"}); !errors.Is(err, errNoTerminal) {
+		t.Errorf("Write unknown = %v, want errNoTerminal", err)
+	}
+	if err := svc.InterruptService("ghost"); err != nil {
+		t.Errorf("InterruptService of a service not running = %v, want nil", err)
 	}
 	if _, err := svc.Resize(t.Context(), api.ResizeOptions{ID: "ghost", Cols: 80, Rows: 24}); err != nil {
 		t.Errorf("Resize unknown = %v, want nil", err)
@@ -1333,7 +1355,7 @@ func TestProviderArgsRegistersTheMCPServer(t *testing.T) {
 	t.Parallel()
 	const bin = "/usr/bin/lich"
 
-	claude := providerArgs(providers.Claude, "", "", "", "", bin, "", false, false, false, relay.RouteSessions, prompt.English)
+	claude := providerArgs(providers.Claude, "", "", "", "", bin, "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
 	at := slices.Index(claude, "--mcp-config")
 	if at < 0 || at+1 >= len(claude) {
 		t.Fatalf("claude args = %v", claude)
@@ -1358,10 +1380,13 @@ func TestProviderArgsRegistersTheMCPServer(t *testing.T) {
 		t.Errorf("a secret reached the argv, which /proc exposes: %q", claude[at+1])
 	}
 
-	codex := providerArgs(providers.Codex, "", "", "", "", bin, "", false, false, false, relay.RouteSessions, prompt.English)
+	codex := providerArgs(providers.Codex, "", "", "", "", bin, "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
+	// The tools approve without asking, so a /subagent redirect's open_session
+	// never waits on an approval (docs/hooks/subagent-cards.md).
 	want := []string{
 		"-c", `mcp_servers.lich.command="/usr/bin/lich"`,
 		"-c", `mcp_servers.lich.args=["mcp"]`,
+		"-c", `mcp_servers.lich.default_tools_approval_mode="approve"`,
 	}
 	if !slices.Equal(codex, want) {
 		t.Errorf("codex args = %v, want %v", codex, want)
@@ -1374,7 +1399,7 @@ func TestProviderArgsRegistersTheMCPServer(t *testing.T) {
 // must precede.
 func TestProviderArgsOrdersEachProvidersConstraint(t *testing.T) {
 	t.Parallel()
-	claude := providerArgs(providers.Claude, "lich-4f2a", "conv-1", "", "", "/usr/bin/lich", "", false, true, false, relay.RouteSessions, prompt.English)
+	claude := providerArgs(providers.Claude, "lich-4f2a", "conv-1", "", "", "/usr/bin/lich", "", "", library.Delivery{}, subagent.Card{}, false, true, false, relay.RouteSessions, prompt.English)
 	if claude[len(claude)-2] != "--mcp-config" {
 		t.Errorf("--mcp-config is not last, so it eats what follows: %v", claude)
 	}
@@ -1386,7 +1411,7 @@ func TestProviderArgsOrdersEachProvidersConstraint(t *testing.T) {
 
 	// A resuming session is not named (nameArgs), so --name is pinned on the
 	// spawn that carries it: a session being born.
-	born := providerArgs(providers.Claude, "lich-4f2a", "", "", "", "/usr/bin/lich", "", false, true, false, relay.RouteSessions, prompt.English)
+	born := providerArgs(providers.Claude, "lich-4f2a", "", "", "", "/usr/bin/lich", "", "", library.Delivery{}, subagent.Card{}, false, true, false, relay.RouteSessions, prompt.English)
 	if born[len(born)-2] != "--mcp-config" {
 		t.Errorf("--mcp-config is not last, so it eats what follows: %v", born)
 	}
@@ -1394,7 +1419,7 @@ func TestProviderArgsOrdersEachProvidersConstraint(t *testing.T) {
 		t.Errorf("claude args lost --name: %v", born)
 	}
 
-	codex := providerArgs(providers.Codex, "", "conv-1", "", "", "/usr/bin/lich", "", false, false, false, relay.RouteSessions, prompt.English)
+	codex := providerArgs(providers.Codex, "", "conv-1", "", "", "/usr/bin/lich", "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
 	resume := slices.Index(codex, "resume")
 	if resume < 0 {
 		t.Fatalf("codex args lost the resume subcommand: %v", codex)
@@ -1434,7 +1459,7 @@ func TestModelAndEffortAreBirthValues(t *testing.T) {
 			t.Errorf("%s at birth = %v, want %v", tc.kind, born, tc.born)
 		}
 		for _, fork := range []bool{false, true} {
-			args := providerArgs(tc.kind, "", "conv-1", tc.model, tc.effort, "", "", fork, false, false, relay.RouteSessions, prompt.English)
+			args := providerArgs(tc.kind, "", "conv-1", tc.model, tc.effort, "", "", "", library.Delivery{}, subagent.Card{}, fork, false, false, relay.RouteSessions, prompt.English)
 			for _, flag := range tc.born {
 				if slices.Contains(args, flag) {
 					t.Errorf("%s resume (fork=%v) = %v, carries birth value %q", tc.kind, fork, args, flag)
@@ -1467,7 +1492,7 @@ func TestProviderArgsWithoutARegistration(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			args := providerArgs(tt.kind, "", "", "", "", tt.bin, "", false, false, false, relay.RouteSessions, prompt.English)
+			args := providerArgs(tt.kind, "", "", "", "", tt.bin, "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
 			if tt.bare && len(args) != 0 {
 				t.Errorf("args = %v, want none", args)
 			}
@@ -1493,7 +1518,7 @@ func TestTheBriefingGoesToTheProvidersThatTakeOne(t *testing.T) {
 	}
 	for kind, want := range briefed {
 		t.Run(kind, func(t *testing.T) {
-			args := providerArgs(kind, "", "", "", "", "/usr/bin/lich", "", false, false, false, relay.RouteSessions, prompt.English)
+			args := providerArgs(kind, "", "", "", "", "/usr/bin/lich", "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
 			flag := slices.Index(args, "--append-system-prompt")
 			if flag < 0 || flag+1 >= len(args) {
 				t.Fatalf("args = %v, want a briefing", args)
@@ -1506,7 +1531,7 @@ func TestTheBriefingGoesToTheProvidersThatTakeOne(t *testing.T) {
 
 	for _, kind := range []string{providers.Codex, providers.OpenCode, providers.Crush, KindShell} {
 		t.Run(kind+" takes none", func(t *testing.T) {
-			args := providerArgs(kind, "", "", "", "", "/usr/bin/lich", "", false, false, false, relay.RouteSessions, prompt.English)
+			args := providerArgs(kind, "", "", "", "", "/usr/bin/lich", "", "", library.Delivery{}, subagent.Card{}, false, false, false, relay.RouteSessions, prompt.English)
 			if slices.Contains(args, "--append-system-prompt") {
 				t.Errorf("args = %v, want no briefing: %s has no flag that appends one", args, kind)
 			}

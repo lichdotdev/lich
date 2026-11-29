@@ -10,14 +10,17 @@
 //     uses.
 //   - Sonner (sonner.emilkowal.ski, MIT): the four type icons its toasts
 //     draw, Heroicons solid paths sonner 2.0.7 ships in its bundle.
-//   - Devicons (devicon.dev via devicons-react 1.5.0, MIT): the language marks
-//     the file tree draws, rendered to PNG by devicon/gen.sh since they are
+//   - Material Icon Theme (github.com/material-extensions/vscode-material-icon-theme
+//     5.40.0, MIT): the file icons, every one its manifest gives a file name
+//     or extension, rendered to PNG by material/gen.sh since they are
 //     multi-colored.
+//   - Devicons (devicon.dev via devicons-react 1.5.0, MIT): the language marks
+//     an extension names as "devicon:name", rendered to PNG by devicon/gen.sh.
 //   - Bibata (github.com/ful1e5/Bibata_Cursor, GPL-3.0): the arrow of Bibata
 //     Modern, the agent's pointer over its browser page.
 //
 // Each set's license sits beside it (lucide/LICENSE, lobe/LICENSE,
-// sonner/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
+// sonner/LICENSE, material/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
 // notices included.
 package icons
 
@@ -202,6 +205,25 @@ func (ic *Icon) LayoutFilled(gtx layout.Context, size unit.Dp, c color.NRGBA) la
 		paint.FillShape(gtx.Ops, c, clip.Outline{Path: path}.Op())
 	}
 	return ic.Layout(gtx, size, c)
+}
+
+// LayoutPainted draws the icon filled as LayoutFilled does, with fill
+// painting each of its shapes instead of one color: a gradient.
+func (ic *Icon) LayoutPainted(gtx layout.Context, size unit.Dp, fill func(gtx layout.Context)) layout.Dimensions {
+	px := gtx.Dp(size)
+	scale := float32(px) / viewBox
+	paths := ic.at(scale)
+	for i, sh := range ic.shapes {
+		st := clip.Outline{Path: paths[i]}.Op().Push(gtx.Ops)
+		fill(gtx)
+		st.Pop()
+		if sh.stroke {
+			st := clip.Stroke{Path: paths[i], Width: lucideStroke * scale}.Op().Push(gtx.Ops)
+			fill(gtx)
+			st.Pop()
+		}
+	}
+	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 
 // at is the shapes' paths at scale, recorded on first use.
