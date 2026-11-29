@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -129,7 +130,9 @@ func closeServers(t *testing.T, h *lspHost) {
 			t.Logf("server %v not running at cleanup: %v %q", key, err, reason)
 			continue
 		}
-		if err := c.Close(); err != nil {
+		// lsp.Client.Close reports the pipes cmd.Wait already closed once the
+		// server exits on exit, as it should (godemirror v0.13.0).
+		if err := c.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 			t.Error(err)
 		}
 	}
