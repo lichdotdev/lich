@@ -213,3 +213,32 @@ latest.then(function (release) {
     if (file) a.href = file.browser_download_url;
   });
 })();
+
+// The extensions lich's catalog lists, the most starred first, read from the same catalog.json the extension page
+// renders (extension.Catalog), so a newly listed one shows here without editing this page. Each opens its details
+// there. In another language an entry's own name and description are used when it has them.
+(function () {
+  var list = document.getElementById("xlist"), more = document.querySelector(".xmore a");
+  var locale = document.documentElement.lang.toLowerCase(), SHOWN = 3;
+  var LUCIDE = "https://cdn.jsdelivr.net/npm/lucide-static@0.460.0/icons/";
+  function escape(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function own(e) { for (var tag in e.translations || {}) if (tag.toLowerCase() === locale) return e.translations[tag]; return {}; }
+  function tile(e) {
+    if (e.icon) return '<img src="' + escape(e.icon) + '" alt="" />';
+    if (e.glyph && e.glyph.indexOf(":") < 0) return '<i class="xc-glyph" style="--g: url(\'' + LUCIDE + escape(e.glyph) + '.svg\')"></i>';
+    return "<b>" + escape(e.name.charAt(0)) + "</b>";
+  }
+  fetch("https://raw.githubusercontent.com/lichdotdev/extensions/main/catalog.json")
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (c) {
+      list.innerHTML = c.extensions.slice().sort(function (a, b) { return b.stars - a.stars || b.released.localeCompare(a.released); })
+        .slice(0, SHOWN).map(function (e) {
+          var t = own(e);
+          return '<a class="xrow" href="' + more.getAttribute("href") + "#" + escape(e.id) + '"><span class="xt">' + tile(e) + "</span><span class=\"xb\"><b>" +
+            escape(t.name || e.name) + "</b><small>" + escape(e.publisher) + "</small><span>" + escape(t.description || e.description) + "</span></span>" +
+            '<span class="xs">★ ' + e.stars + "</span></a>";
+        }).join("");
+    })
+    .catch(function () { list.remove(); });
+})();
+
