@@ -101,6 +101,7 @@ func TestASaveTellsTheLanguageServer(t *testing.T) {
 	f := loadedEditor(t, srv, d, "package main\n")
 	f.checkout, f.rel = dir, "main.go"
 	f.env.lsp = newLspHost(func() {})
+	t.Cleanup(func() { closeServers(t, f.env.lsp) })
 	for deadline := time.Now().Add(10 * time.Second); f.lsp.doc == nil; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the fake server never attached")
