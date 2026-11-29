@@ -638,19 +638,27 @@ never makes the Latest pill show.
   Claude Code's AskUserQuestion shape, which every provider's request for input is read into, in a box on
   `Sidebar`, `RadiusLG`, with no edge, `Space(2)` over the composer, growing out of the box's left corner as the
   lists over it do (`panelMotion`). Its
-  head is the ask's header, muted `TextXS` in its own case on no fill, and a ghost `SizeIconXS` × at the right
-  that declines; several asks turn the headers into pill tabs, as a project tab is (the one on show filled in
-  `Accent`, each led by its muted number, which a `TonePass` check replaces once answered, each a click back to
-  it; the pill's padding lines its text up with the question's), with no count. Under it the question in `TextSM` medium. Each option is a row: a keycap with its
-  number (a checkbox when it takes several), the label in `TextSM` regular and the description muted under it;
-  the row the keys stand on is lit on `Accent`, `RadiusMD`. A label ending in Claude Code's "(Recommended)"
-  is drawn without it, a `Primary` `TextXS` "Recommended" beside it; the reply keeps the label as it came.
-  The last option row is "Other…", a bare field whose placeholder reads as its label. There is no Send button
-  and no summary, as in Claude Code's terminal: a single choice answers on a click, its digit or Enter on the
-  lit row, and that row carries Enter's keycap (↵) at its right; several are marked with a click, Space or
-  Enter, and a last row, an arrow and "Continue" with "2 marked" muted, sends them, muted until something is
-  marked or written. Answering an ask moves to the first one left, and answering the last one left sends them
-  all. An ask with no options is a textarea with a `SizeSM` Send under it at the right, wearing Enter's cap; the
+  head is a `ToneWait` status dot, then "Claude Code asks", the provider's name, and the ask's header after a
+  "·", all muted `TextXS` on no fill, and a ghost `SizeIconXS` × at the right that declines; several asks keep
+  the dot and turn the rest into pill tabs, as a project tab is (the one on show filled in `Accent`, each led by
+  its muted number, which a `TonePass` check replaces once answered, each a click back to it), with no count.
+  Under it the ask's text in two parts, cut where its last sentence starts when that sentence ends in "?"
+  (`askParts`): what leads to the question in muted `TextSM`, held to two lines with a muted `TextXS` "Show
+  all" under it when longer ("Show less" once open), then the question alone in `TextBase` semibold. A text that
+  does not end in a question is all question, so nothing the agent asks hides in the fold. Each option is a
+  row: a keycap with its number (a checkbox when it takes several), the label in `TextSM` medium and the
+  description muted under it; the row the keys stand on is lit on `Accent`, `RadiusMD`. A label ending in
+  Claude Code's "(Recommended)" is drawn without it, a `Primary` `TextXS` "Recommended" beside it; the reply
+  keeps the label as it came. The last option row is "Other…", a bare field whose placeholder reads as its
+  label, underlined in `Border` while it is not lit so it does not read as a muted option. There is no summary,
+  as in Claude Code's terminal: a single choice answers on a click, its digit or Enter on the lit row, and that
+  row carries Enter's keycap (↵) at its right; once the field holds text, a `SizeSM` Send wearing ↵ stands at
+  the card's foot at the right and the field's row carries no cap. Several are marked with a click, Space or
+  Enter, and Continue, a `SizeSM` button at the card's foot at the right with "2 marked" muted at its left,
+  sends them: disabled until something is marked or written, it is the last stop of the arrows and wears ↵
+  while the keys stand on it. The card's action always sits in that corner. Answering an ask moves to the
+  first one left, and answering the last one left sends them all. An ask with no options is a textarea with a
+  `SizeSM` Send under it at the right, wearing Enter's cap; the
   head's × declines, as Esc does. When the options
   carry a preview, the list takes the left half and the highlighted one's preview stands at the right in mono
   on `Background`. The keys go to the card while it waits, Esc declines, and the composer stays clickable: a
