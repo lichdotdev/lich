@@ -6,7 +6,7 @@
 <title>lich: the multi-agent ADE</title>
 <link rel="icon" href="../media/appicon.svg">
 <style>
-  /* godemirror's page: light zinc around, the app's dark inside the figures. The pixel tones are the
+  /* A light zinc page with the window's dark inside the figures. The pixel tones are the
      five grays the window paints its books and flame in (native/grimoire). */
   :root {
     --bg: #ebebed; --paper: #f5f5f6; --line: #d4d4d8; --fg: #18181b; --muted: #64636e; --faint: #9f9fa9;
@@ -66,16 +66,16 @@
   .fig { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 10px; }
   .fig-head, .fig-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font: 12px var(--mono); color: var(--muted); padding: 2px 4px 10px; }
   .fig-foot { justify-content: flex-start; padding: 10px 4px 2px; }
-  .panel { display: grid; grid-template-columns: 210px minmax(0, 1fr); border: 1px solid var(--dline); border-radius: 4px; overflow: hidden; background: var(--dark); }
-  .side { border-right: 1px solid var(--dline); padding: 10px 0; font: 13px var(--mono); color: var(--dmuted); }
-  .side .grp { padding: 10px 14px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #71717a; }
-  .side button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 9px; width: calc(100% - 28px); padding: 6px 14px; }
-  .side button svg { width: 14px; height: 14px; --t4: currentColor; }
-  .side button[aria-selected="true"] { background: var(--dpaper); color: var(--dfg); box-shadow: inset 2px 0 0 var(--dkw); }
-  .side button:hover { color: var(--dfg); }
-  .stage { position: relative; aspect-ratio: 16 / 10; }
-  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; display: none; }
-  .stage img.on { display: block; }
+  /* The tour's tabs, as the previous site had them: a pill of labels, the open one filling a bar while it plays. */
+  .seg { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 12px; padding: 4px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+  .seg button { all: unset; position: relative; overflow: hidden; cursor: pointer; padding: 6px 14px; border-radius: 7px; font: 13px var(--mono); color: var(--muted); transition: background-color .15s, color .15s; }
+  .seg button:hover { color: var(--fg); }
+  .seg button[aria-selected="true"] { background: var(--paper); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+  .seg button::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: var(--fg); transform: scaleX(0); transform-origin: left; opacity: 0; }
+  .seg.auto button.run::after { opacity: .7; animation: run var(--dur) linear forwards; }
+  @keyframes run { to { transform: scaleX(1); } }
+  .stage { border: 1px solid var(--dline); border-radius: 4px; overflow: hidden; background: var(--dark); }
+  .stage img, .stage video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
   .cap { font: 13px var(--sans); color: var(--muted); padding: 10px 4px 0; }
 
   section { padding: 88px 0 0; }
@@ -159,6 +159,14 @@
   pre .c { color: #71717a; }
   .dls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .os p { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+  /* The copy button as the app's code blocks wear it: Lucide copy, a check for 1.5 s after a click. */
+  .os .cmd { position: relative; }
+  .os .cmd pre { padding-right: 52px; }
+  .copy { all: unset; position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: var(--dmuted); cursor: pointer; transition: background-color .15s, color .15s; }
+  .copy:hover { background: #27272a; color: var(--dfg); }
+  .copy:focus-visible { outline: 2px solid var(--dfg); }
+  .copy svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .copy .ok { display: none; } .copy.done .ok { display: block; } .copy.done .cp { display: none; } .copy.done { color: var(--ok); }
 
   footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 28px 0 40px; font: 13px var(--mono); color: var(--muted); }
   footer .cols { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 24px; }
@@ -168,11 +176,10 @@
   footer .bottom a { display: inline; }
 
   @media (max-width: 900px) {
-    .hero, .panel, .two { grid-template-columns: 1fr; } .flame { display: none; }
+    .hero, .two { grid-template-columns: 1fr; } .flame { display: none; }
     .shelf { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } .spec { grid-template-columns: 1fr 1fr; }
     .hero h1 { font-size: 30px; } .hero { padding-top: 36px; }
-    .side { display: flex; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--dline); padding: 6px; } .side .grp { display: none; }
-    .side button { width: auto; padding: 5px 10px; }
+    .seg { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; } .seg button { flex: none; }
     nav .r .wide { display: none; } footer .cols { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 560px) { .shelf { grid-template-columns: 1fr; } }
@@ -201,24 +208,17 @@
   </div>
 
   <div class="fig" id="window">
-    <div class="fig-head"><span class="label">the window <i>·</i> <span class="ok">recorded</span></span><span id="figtheme">dark</span></div>
-    <div class="panel">
-      <div class="side" role="tablist">
-        <div class="grp">a session</div>
-        <button role="tab" aria-selected="true" data-shot="chat"><svg class="px"><use href="../media/px/icon-send.svg#s"/></svg>Chat</button>
-        <button role="tab" aria-selected="false" data-shot="editor"><svg class="px"><use href="../media/px/icon-code.svg#s"/></svg>Editor + gopls</button>
-        <button role="tab" aria-selected="false" data-shot="waiting"><svg class="px"><use href="../media/px/icon-wait.svg#s"/></svg>Needs you</button>
-        <button role="tab" aria-selected="false" data-shot="empty-chat"><svg class="px"><use href="../media/px/icon-session.svg#s"/></svg>New session</button>
-        <div class="grp">first launch</div>
-        <button role="tab" aria-selected="false" data-shot="welcome"><svg class="px"><use href="../media/px/icon-open.svg#s"/></svg>Welcome</button>
-        <div class="grp">theme</div>
-        <button data-t="dark" aria-selected="true">Dark</button>
-        <button data-t="light" aria-selected="false">Light</button>
-      </div>
-      <div class="stage" id="stage"></div>
+    <div class="fig-head"><span class="label">the window <i>·</i> <span class="ok">recorded</span></span></div>
+    <div class="seg" role="tablist" id="seg">
+      <button role="tab" aria-selected="true" data-shot="chat">Chat</button>
+      <button role="tab" aria-selected="false" data-shot="editor">Editor</button>
+      <button role="tab" aria-selected="false" data-shot="waiting">Needs you</button>
+      <button role="tab" aria-selected="false" data-shot="empty-chat">New session</button>
+      <button role="tab" aria-selected="false" data-shot="welcome">Welcome</button>
     </div>
+    <div class="stage" id="stage"></div>
     <p class="cap" id="cap"></p>
-    <div class="fig-foot"><span>lich-native on Linux</span><span>Claude Code in a chat</span><span>gopls on PATH</span><span>recorded at 2x</span></div>
+    <div class="fig-foot"><span>lich-native on Linux</span><span>Claude Code in a chat</span></div>
   </div>
 
   <section id="agents">
@@ -310,9 +310,9 @@
     <h2>Install it in one line.</h2>
     <p class="lede">Then open a project and pick an agent. <code>git</code> on your <code>PATH</code>; <code>gh</code> or <code>glab</code> only for pull requests.</p>
     <div class="tabs" role="tablist"><button aria-selected="true" data-os="linux">linux</button><button aria-selected="false" data-os="macos">macOS</button><button aria-selected="false" data-os="windows">windows</button></div>
-    <div class="os" data-os="linux"><pre><span class="c">$</span> curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><p>Picks the <code>.deb</code>, <code>.rpm</code> or <code>.pkg.tar.zst</code> for your distribution and checks it against <code>checksums.txt</code>. On Arch: <code>yay -S lich-bin</code>. x86_64, glibc 2.34+ and <code>zenity</code>.</p><div class="dls"><a class="b" href="#">debian, ubuntu · .deb</a><a class="b" href="#">fedora, opensuse · .rpm</a><a class="b" href="#">arch · .pkg.tar.zst</a></div></div>
-    <div class="os" data-os="macos" hidden><pre><span class="c">$</span> brew install --cask lichdotdev/tap/lich</pre><p>Through Homebrew; <code>brew upgrade</code> takes the next release.</p><div class="dls"><a class="b" href="#">apple silicon · .zip</a><a class="b" href="#">intel · .zip</a></div></div>
-    <div class="os" data-os="windows" hidden><pre><span class="c">$</span> scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><p>Through Scoop, or the installer, which updates itself in place.</p><div class="dls"><a class="b" href="#">installer · .exe</a><a class="b" href="#">portable · .zip</a></div></div>
+    <div class="os" data-os="linux"><div class="cmd"><pre><span class="c">$</span> curl -fsSL https://raw.githubusercontent.com/lichdotdev/lich/main/install.sh | sh</pre><button class="copy" type="button" aria-label="Copy"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Picks the <code>.deb</code>, <code>.rpm</code> or <code>.pkg.tar.zst</code> for your distribution and checks it against <code>checksums.txt</code>. On Arch: <code>yay -S lich-bin</code>. x86_64, glibc 2.34+ and <code>zenity</code>.</p><div class="dls"><a class="b" href="#">debian, ubuntu · .deb</a><a class="b" href="#">fedora, opensuse · .rpm</a><a class="b" href="#">arch · .pkg.tar.zst</a></div></div>
+    <div class="os" data-os="macos" hidden><div class="cmd"><pre><span class="c">$</span> brew install --cask lichdotdev/tap/lich</pre><button class="copy" type="button" aria-label="Copy"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Through Homebrew; <code>brew upgrade</code> takes the next release.</p><div class="dls"><a class="b" href="#">apple silicon · .zip</a><a class="b" href="#">intel · .zip</a></div></div>
+    <div class="os" data-os="windows" hidden><div class="cmd"><pre><span class="c">$</span> scoop install https://github.com/lichdotdev/lich/releases/latest/download/lich.json</pre><button class="copy" type="button" aria-label="Copy"><svg class="cp" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button></div><p>Through Scoop, or the installer, which updates itself in place.</p><div class="dls"><a class="b" href="#">installer · .exe</a><a class="b" href="#">portable · .zip</a></div></div>
   </section>
 </main>
 
@@ -414,26 +414,51 @@
     sh.addEventListener("pointerleave", function () { sh.classList.remove("lit"); });
   });
 
+  // A recording plays from its start each time its tab opens, and the tour moves on when it ends; a still holds
+  // for its own time. A click stops the tour on the tab clicked, and its recording then loops.
   var shots = {
-    chat: ["chat", "gif", "A task typed into a new chat: the agent reads, edits and tests, each edit opens into its diff, and the dock reviews the whole change."],
-    editor: ["editor", "gif", "A typo in the editor: gopls underlines it, the header counts it and the pointer shows why."],
-    waiting: ["waiting", "webp", "An agent asking for permission waits in its chat, its card says so, and one key allows or denies."],
-    "empty-chat": ["empty-chat", "webp", "A new chat starts on its own branch, with the model, effort and mode under the message box."],
-    welcome: ["welcome", "webp", "On first launch lich installs the agents you pick and signs you in with their own login."]};
-  var shot = "chat", look = "dark", stage = document.getElementById("stage");
-  function show() {
-    var s = shots[shot];
-    stage.innerHTML = '<img class="on" alt="' + s[2] + '" src="../media/window/' + s[0] + "-" + look + "." + s[1] + '">';
-    document.getElementById("cap").textContent = s[2];
-    document.getElementById("figtheme").textContent = look;
+    chat: ["chat", "mp4", 0, "A task typed into a new chat: the agent reads, edits and tests, each edit opens into its diff, and the dock reviews the whole change."],
+    editor: ["editor", "mp4", 0, "A typo in the editor: the language server underlines it, the header counts it and the pointer shows why."],
+    waiting: ["waiting", "webp", 6000, "An agent asking for permission waits in its chat, its card says so, and one key allows or denies."],
+    "empty-chat": ["newsession", "mp4", 0, "A new chat starts on its own branch, with the model, effort and mode under the message box."],
+    welcome: ["welcome", "mp4", 0, "On first launch lich installs the agents you pick and signs you in with their own login."]};
+  var seg = document.getElementById("seg"), tabs = [].slice.call(seg.querySelectorAll("button")), stage = document.getElementById("stage"), cur = 0, timer = null, shown = 0;
+  function look() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+  function bar(t, ms) { t.style.setProperty("--dur", ms + "ms"); void t.offsetWidth; t.classList.add("run"); }
+  function next() { show((cur + 1) % tabs.length, true); }
+  function show(i, play) {
+    cur = i;
+    var t = tabs[i], s = shots[t.dataset.shot], mine = ++shown, src = "../media/window/" + s[0] + "-" + look() + "." + s[1];
+    tabs.forEach(function (x) { x.setAttribute("aria-selected", x === t); x.classList.remove("run"); });
+    document.getElementById("cap").textContent = s[3];
+    clearTimeout(timer);
+    if (s[1] !== "mp4") {
+      var img = new Image(2880, 1800);
+      img.alt = s[3];
+      img.onload = function () { if (mine !== shown) return; stage.querySelectorAll("video").forEach(function (o) { o.removeAttribute("src"); o.load(); }); stage.replaceChildren(img); if (play) { bar(t, s[2]); timer = setTimeout(next, s[2]); } };
+      img.src = src;
+      return;
+    }
+    // The video goes on the page before it loads: WebKit does not advance one that started off the page. WebM
+    // first, since lich's own browser stalls on H.264; the MP4 is for a browser without VP9.
+    var v = document.createElement("video"), base = "../media/window/" + s[0] + "-" + look();
+    v.muted = true; v.playsInline = true; v.autoplay = true; v.loop = !play;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.setAttribute("aria-label", s[3]);
+    // A video left behind keeps its connection open until it is emptied; a few of those starve the next one.
+    stage.querySelectorAll("video").forEach(function (o) { o.removeAttribute("src"); o.load(); });
+    stage.replaceChildren(v);
+    v.src = base + (v.canPlayType('video/webm; codecs="vp9"') ? ".webm" : ".mp4");
+    if (play) {
+      v.onloadedmetadata = function () { if (mine === shown) bar(t, v.duration * 1000); };
+      v.onended = function () { if (mine === shown) next(); };
+    }
   }
-  document.querySelectorAll(".side [data-shot]").forEach(function (b) {
-    b.onclick = function () { shot = b.dataset.shot; document.querySelectorAll(".side [data-shot]").forEach(function (x) { x.setAttribute("aria-selected", x === b); }); show(); };
-  });
-  document.querySelectorAll(".side [data-t]").forEach(function (b) {
-    b.onclick = function () { look = b.dataset.t; document.querySelectorAll(".side [data-t]").forEach(function (x) { x.setAttribute("aria-selected", x === b); }); show(); };
-  });
-  show();
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce) seg.classList.add("auto");
+  tabs.forEach(function (t, i) { t.onclick = function () { seg.classList.remove("auto"); show(i, false); }; });
+  show(0, false);
+  if (!reduce) new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); show(0, true); } }, { threshold: .4 }).observe(stage);
 
   document.querySelectorAll(".tabs button").forEach(function (b) {
     b.onclick = function () {
@@ -442,11 +467,20 @@
     };
   });
 
+  document.querySelectorAll(".copy").forEach(function (b) {
+    b.onclick = function () {
+      navigator.clipboard.writeText(b.previousElementSibling.lastChild.textContent.trim()).then(function () {
+        b.classList.add("done");
+        setTimeout(function () { b.classList.remove("done"); }, 1500);
+      });
+    };
+  });
   document.getElementById("theme").onclick = function () {
     var dark = document.documentElement.dataset.theme !== "dark";
     if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
     try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
     tomes.forEach(function (t) { t.theme(); });
+    show(cur, seg.classList.contains("auto"));
   };
 
   // The flame plays the window's own sheet: 32 frames of 56x84 on 8 columns, 70 ms each (grimoire/logo.go).
@@ -454,7 +488,15 @@
     var sp = pixelSprite(document.getElementById("flame"), null, 56, 84, 8, 224), i = 0;
     sp.src("../media/px/flame-sheet.png");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setInterval(function () { i = (i + 1) % 32; sp.draw(i); }, 70);
+    // Frames by requestAnimationFrame, and none while the flame is off screen: a timer repainting the canvas
+    // starved lich's own browser of the video under it.
+    var seen = true, last = 0;
+    new IntersectionObserver(function (e) { seen = e[0].isIntersecting; if (seen) requestAnimationFrame(tick); }).observe(document.getElementById("flame"));
+    function tick(now) {
+      if (!seen) return;
+      if (now - last >= 70) { last = now; i = (i + 1) % 32; sp.draw(i); }
+      requestAnimationFrame(tick);
+    }
   })();
   (function () {
     var h = document.getElementById("hero");
