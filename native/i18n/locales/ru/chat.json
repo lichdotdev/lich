@@ -212,7 +212,10 @@
     "label": "{header}:",
     "own": "«{text}»",
     "recommended": "Рекомендуется",
-    "continue": "Продолжить"
+    "continue": "Продолжить",
+    "asks": "{provider} спрашивает",
+    "more": "Показать всё",
+    "less": "Свернуть"
   },
   "proposal": {
     "header": "План",

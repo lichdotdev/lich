@@ -33,6 +33,9 @@ type chatQuiz struct {
 	send    ui.Clickable
 	motion  panelMotion
 	decline ui.Clickable
+	// lead toggles leadOpen, the whole of the text before the question.
+	lead     ui.Clickable
+	leadOpen bool
 	// moved asks for the focus to follow the step.
 	moved bool
 	// sent holds the card back from a second reply while the first is on its
@@ -89,6 +92,28 @@ func (v *chatView) dropQuizzes(asking *backend.ChatItem) {
 	if asking == nil {
 		v.asked = ""
 	}
+}
+
+// askParts is an ask's text cut at the start of its last sentence when that
+// sentence is a question: what leads to it, and the question. The agent often
+// writes both into one field; text that does not end in a question is all
+// question, so nothing it asks hides in the lead.
+func askParts(text string) (lead, question string) {
+	text = strings.TrimSpace(text)
+	if !strings.HasSuffix(text, "?") && !strings.HasSuffix(text, "？") {
+		return "", text
+	}
+	body := strings.TrimRight(text, "?？")
+	cut := strings.LastIndexFunc(body, func(r rune) bool { return r == '\n' })
+	for _, end := range []string{". ", "! ", "? ", "。", "！", "？"} {
+		if i := strings.LastIndex(body, end); i >= 0 {
+			cut = max(cut, i+len(end)-1)
+		}
+	}
+	if cut < 0 {
+		return "", text
+	}
+	return strings.TrimSpace(text[:cut+1]), strings.TrimSpace(text[cut+1:])
 }
 
 // questionWaiting is the question item still unanswered, the last one, nil
@@ -152,6 +177,9 @@ func (u *window) questionActs(gtx C, p *chatPane, sv sessionView, it *backend.Ch
 	if q.decline.Clicked(gtx) {
 		reply(api.ChatQReplied{Declined: true})
 		return
+	}
+	if q.lead.Clicked(gtx) {
+		q.leadOpen = !q.leadOpen
 	}
 	for i := range asks {
 		u.questionFieldActs(gtx, q, asks, i, reply)

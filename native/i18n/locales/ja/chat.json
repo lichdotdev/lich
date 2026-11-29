@@ -167,7 +167,10 @@
     "label": "{header}:",
     "own": "「{text}」",
     "recommended": "おすすめ",
-    "continue": "次へ"
+    "continue": "次へ",
+    "asks": "{provider} からの質問",
+    "more": "すべて表示",
+    "less": "折りたたむ"
   },
   "proposal": {
     "header": "プラン",

@@ -346,3 +346,36 @@ func TestAnsweringALongerAskThanTheNextMovesOn(t *testing.T) {
 		t.Errorf("the next ask is not drawn:\n%s", r.drawn())
 	}
 }
+
+func TestAskPartsCutsTheLeadFromTheQuestion(t *testing.T) {
+	for _, c := range []struct{ text, lead, question string }{
+		{"Which fruit?", "", "Which fruit?"},
+		{"Pick one: A or B?", "", "Pick one: A or B?"},
+		{"The click opens it. Does it work for you?", "The click opens it.", "Does it work for you?"},
+		{"Is it a bug? Or should the pencil show?", "Is it a bug?", "Or should the pencil show?"},
+		{"It broke!\nWhat now?", "It broke!", "What now?"},
+		{"Lay it out by route.", "", "Lay it out by route."},
+		{"それは壊れた。どうする？", "それは壊れた。", "どうする？"},
+		{"  Trailing space? ", "", "Trailing space?"},
+	} {
+		lead, q := askParts(c.text)
+		if lead != c.lead || q != c.question {
+			t.Errorf("askParts(%q) = %q, %q; want %q, %q", c.text, lead, q, c.lead, c.question)
+		}
+	}
+}
+
+// The text before the question is held to its first lines until opened, and
+// the question stands on its own line under it.
+func TestTheLeadFoldsUntilOpened(t *testing.T) {
+	lead := strings.Repeat("The click on a note's row opens it with Save and Delete. ", 8)
+	_, r, _ := questionFrames(t, nil, api.ChatAsk{Header: "Note", Text: lead + "Does the click do nothing for you?", Options: askFruit.Options})
+	if !r.shows("Does the click do nothing for you?") {
+		t.Fatalf("the question is not drawn apart from its lead:\n%s", r.drawn())
+	}
+	writeShot(t, r, "question-lead.png")
+	r.click(t, r.at(t, i18n.T("chat.question.more")))
+	if !r.shows(i18n.T("chat.question.less")) {
+		t.Errorf("Show all did not open the lead:\n%s", r.drawn())
+	}
+}

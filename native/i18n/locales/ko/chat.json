@@ -167,7 +167,10 @@
     "label": "{header}:",
     "own": "“{text}”",
     "recommended": "추천",
-    "continue": "계속"
+    "continue": "계속",
+    "asks": "{provider}의 질문",
+    "more": "모두 보기",
+    "less": "접기"
   },
   "proposal": {
     "header": "계획",

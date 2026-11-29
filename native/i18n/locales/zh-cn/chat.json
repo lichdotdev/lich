@@ -167,7 +167,10 @@
     "label": "{header}：",
     "own": "“{text}”",
     "recommended": "推荐",
-    "continue": "继续"
+    "continue": "继续",
+    "asks": "{provider} 提问",
+    "more": "显示全部",
+    "less": "收起"
   },
   "proposal": {
     "header": "计划",

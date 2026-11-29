@@ -182,7 +182,10 @@
     "label": "{header}:",
     "own": "“{text}”",
     "recommended": "Recommended",
-    "continue": "Continue"
+    "continue": "Continue",
+    "asks": "{provider} asks",
+    "more": "Show all",
+    "less": "Show less"
   },
   "proposal": {
     "header": "Plan",

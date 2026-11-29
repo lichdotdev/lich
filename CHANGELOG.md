@@ -94,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **An agent's question puts the question first, in larger type, with what leads to it folded above.** The card over the message box says which agent asks; Show all opens the rest of its text, and Continue on a question with several choices is now a button at the card's foot.
 - **A profile's model and effort moved off its row, into Model and effort… in the profile's menu.** The row still names them after the account; Settings › your provider › Profiles, then ⋯ on the profile.
 - **A running service is easy to spot: its icon in the sidebar turns green.** It turns red when the service failed and stays grey while it is stopped.
 - **lich opens at once however many chat sessions you have, and a chat's agent starts when you open it.** A Claude Code chat shows its conversation at once while its agent starts. A chat you have not opened since launch still takes a task or a note from another session, and starts to take it.
