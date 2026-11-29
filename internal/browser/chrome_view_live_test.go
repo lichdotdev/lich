@@ -128,7 +128,7 @@ func waitFrameSize(t *testing.T, frames <-chan string, w, h int) {
 // ones after it.
 func TestChromeStillDrawsNoNewFrameAndMatchesTheFrames(t *testing.T) {
 	p, frames, ctx := castRigAt(t, frameScale)
-	last, size := quietFrames(t, frames)
+	last, size := quietFrames(t, frames, 600*frameScale)
 	for range 5 {
 		_, data, err := p.Still(ctx)
 		if err != nil {
@@ -160,9 +160,11 @@ func TestChromeStillDrawsNoNewFrameAndMatchesTheFrames(t *testing.T) {
 // took 22 ms to 2 s (Chrome 156, 20 runs, measured 2026-11-13).
 const firstFrameWait = 10 * time.Second
 
-// quietFrames waits for the first frame, then until the page sends no frame
-// for a second, and returns its last one and that one's size.
-func quietFrames(t *testing.T, frames <-chan string) (string, image.Config) {
+// quietFrames waits for the first frame h pixels tall, then until the page
+// sends no frame for a second, and returns its last one and that one's size.
+// Frames of another height predate the viewport: on the windows-latest runner
+// one 276 pixels tall came, then none for over a second (CI, 2026-11-29).
+func quietFrames(t *testing.T, frames <-chan string, h int) (string, image.Config) {
 	t.Helper()
 	var last string
 	var size image.Config
@@ -170,15 +172,19 @@ func quietFrames(t *testing.T, frames <-chan string) (string, image.Config) {
 	deadline := time.After(firstFrameWait + 10*time.Second)
 	for {
 		select {
-		case last = <-frames:
-			raw, err := base64.StdEncoding.DecodeString(last)
+		case data := <-frames:
+			raw, err := base64.StdEncoding.DecodeString(data)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if size, err = jpeg.DecodeConfig(bytes.NewReader(raw)); err != nil {
+			cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+			if err != nil {
 				t.Fatal(err)
 			}
-			quiet = time.Second
+			if cfg.Height != h {
+				continue
+			}
+			last, size, quiet = data, cfg, time.Second
 		case <-time.After(quiet):
 			if last == "" {
 				t.Fatal("no frame came")
