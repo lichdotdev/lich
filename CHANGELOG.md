@@ -20,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Close several sessions at once: a folder's, a session's children, or the ones you pick with Ctrl+click.** Close all sessions is in a folder's menu, Close child sessions in a mother session's, and Ctrl+click (Cmd+click on macOS) on cards selects them for one right-click Close all sessions.
 - **Keep your skills and MCP servers in lich, and choose which agent and which profile gets each one.** Settings › Skills and MCP servers list what your agents have installed, to move in with one click, then each item's switches, and in a project's scope MCP servers also shows the ones the project declares; Plugins lists lich's own and every plugin your agents load, each with its switch. MCP servers do not reach Antigravity, Crush or Kiro CLI yet.
 - **Number the editor's lines from the cursor's, as Vim's relativenumber does.** Turn it on in Settings › Editor › Relative line numbers; the cursor's own line keeps its number.
-- **A Homebrew install follows the beta channel through the `lich@beta` cask.** Pick Beta in Settings › Updates › Channel, and the update command swaps the cask for you.
 - **See the diff of one commit, or of a run of commits, of a pull request.** In Pulls, the chip over Files picks them, Shift+click extends the pick, and View changes on a row of Commits opens that commit; comments and Viewed are off while a pick is shown. On GitLab, only commits your clone holds.
 - **Link a pull request to a session by hand, and unlink one that does not belong.** Pick Link pull request… in the session's menu and type #N or the pull request's URL; it shows with a link glyph wherever the session's pull request does, and Unlink pull request hides it, the branch's own included.
 - **Turn the browser's Select and Draw on and off from the keyboard.** Ctrl+Shift+X is Select and Ctrl+Shift+D is Draw (Cmd on macOS) while the page has focus; each button shows its keys.
@@ -71,13 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Attach images and files to a chat message and see them before you send.** Drop them on a chat, paste an image with Ctrl+V (Cmd+V on macOS) or pick one with its "+": each stands over the message box as a card, an image as its thumbnail, that a click opens whole and an × takes off; an image reaches the agent as an image, any other file as its path.
 - **An empty chat opens with the composer in the middle, under lich's mark and a question about your project.** The first message takes it down to its usual place at the foot.
 - **The chat's changes play in place instead of jumping.** New rows grow in, a finished turn's live line turns into its closing line, folds open and shut, and a message sent while scrolled up glides the conversation back to its end. Switching between GUI and TUI fades the new view in.
-- **Draw rectangles, ellipses and arrows on a browser page.** Turn on Draw, choose a shape from the outlined tool button, and drag to place it.
 - **The collapsed sidebar and dock come out when you point at them.** Rest the pointer on the sidebar's rail, or touch the window's right edge with the dock collapsed by its new collapse button, and the panel opens over the terminal without resizing it; it goes back when the pointer leaves.
 - **Open a file and edit it on the whole stage.** A file picked in the dock's Code tab, a path Ctrl+clicked in a terminal or one an agent shows opens in an editor that takes the stage and saves by itself a second after you stop typing, or when you leave it; it stays in the sidebar as a row under a session working in that checkout until you close it with the × on its row. If an agent changes the file before your edits are saved, the editor shows what changed on disk and lets you reload it or keep yours.
 - **See who last changed the line you are on.** In the editor, the end of the cursor's line names the commit's author, how long ago and its summary, or says the line is yours and not committed; hover it for the whole message.
-- **A beta channel delivers release candidates before the stable release.** Pick it in Settings › Updates › Channel; Homebrew and Scoop installs on beta get the release page instead of a command.
 - **Files you marked Viewed in a pull request stay marked after lich restarts.** On reopening its Files tab, a file whose diff moved since you ticked it comes back open and says "changed since your review", and the bar counts those files.
-- **Click an installed extension to see its catalog page.** In Settings › Extensions › Installed, a row the catalog lists opens the same detail its card does, with Update when there is a newer release.
 - **A browser tab shows its page's icon.** The icon the site declares, or its /favicon.ico, takes the place of the gray square; a page without one keeps the square.
 - **A browser tab shows a spinner while its page loads.** It turns where the tab's icon sits, from a navigation, a reload or a clicked link until the page has loaded or failed.
 - **Session panes wear a field of dots that drifts slowly from their top to their middle.** Bands of dots in the color of the theme's buttons flow behind the terminal's text, and a chat with nothing in it yet shows the whole field, calm behind its question, with lich's mark drawn in its dots and the message box in the theme's color. It moves while the agent works or you type, and holds still ten seconds after; None in Settings › Appearance › Backdrop turns it off.
@@ -155,9 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The dock's tabs are icons at its foot.** Code, Review, Artifacts and an extension's tabs now sit in a row of icons at the bottom of the dock; hover one for its name. A dot on the icon marks a tab with changes or files.
 - **The footer floats as two balloons over the foot of the stage, and the dock no longer closes.** The terminal keeps a few rows clear under the agent's prompt for them, and over it a strip names the provider and the session, so nothing covers the agent's banner; a plain terminal has neither. Code and Artifacts open from the dock's tabs; the dock stays docked or collapsed and opens on the tab you used last.
 - **A browser note's box stands out from the page and won't add an empty note.** Add note stays off until you write something, and the × in its corner closes it like Cancel.
-- **An extension's detail grows with the window.** On a tall or ultrawide screen the dialog and its screenshots take more of it.
 - **A Markdown artifact opens rendered, on the stage.** Clicking a `.md` file in the dock's Artifacts tab shows it formatted in the editor, read only, instead of its source in the browser. It stays in the tree as the checkout's editor node until you close it from the node's menu.
-- **Review threads sent to a session are resolved only when the agent fixed them.** A question or a point for the team comes back to you in the session instead of getting "Fixing this" on GitHub. A thread the agent fixed is resolved, with a reply naming its commit, once that commit is pushed.
 - **Project tabs and split panes float on the canvas as islands of their own.** The active tab is a filled pill instead of growing out of the terminal, and each pane of a split or of a session beside its browser is its own rounded island. In a split, the footer's balloons sit at the foot of the stage, under the panes.
 - **Project tabs line their names up and show status where the close button goes.** A tab's busy, waiting or done mark sits at its right end, the × takes its place on hover and on the active tab, and the tabs are a little narrower with a brighter name when idle.
 - **A split's pane has the same header as a session alone.** It names the provider and the session in the same type, with GUI | TUI beside them; only zoom and close are added at its right. In a split of sessions from more than one project, each pane names its project first.
@@ -179,7 +173,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Add service dialog keeps the keyboard when a terminal is open.** Typing in its fields no longer goes to the terminal behind it.
 - **The Services icon in the collapsed sidebar keeps its count badge inside the button.** The count no longer clips against the rail.
 - **lich no longer keeps a CPU core busy listing your sessions when dozens are open.** The tray, `lich sessions` and the agents' list of sessions read only what each transcript added since the last look, so opening a session or a worktree no longer waits behind them.
-- **Switching between stable and beta on Arch is an ordinary package upgrade, with no removal by hand.** The update keeps the name of the package you installed, `lich` from install.sh or `lich-bin` from the AUR.
 - **A site whose server leaves out part of its certificate chain opens in the built-in browser on Linux, as it does in Chrome.** It showed "Unacceptable TLS certificate"; lich now fetches the missing certificate the way Chrome does and still refuses one that fails any other check.
 - **New session here opens a session in the selected checkout.** The card menu now carries the launch action through to the window, including its worktree and folder.
 
@@ -192,13 +185,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A session shown as a chat now gets the tasks and messages other sessions send it.** Sending to one used to fail with "no live session"; the message now arrives as its next one, after the turn it is in.
 - **Everything you can click shows the hand.** Buttons, tabs, rows, menu items, checkboxes, switches and links now change the pointer on hover; a disabled control keeps the arrow.
 - **Only the terminal that takes your keys draws a full cursor.** In a split the other panes, and every terminal while the window is out of focus, show the cursor as an outline.
+- **A Claude Code worker that leaves a command or a subagent running in the background no longer answers its task with its interim words.** The answer is the turn that leaves nothing running, in the chat and, with lich-plugin 0.23.0, in the terminal.
+- **The subagents Claude Code 2.1.331 starts open their own card again.** Its default subagent ran out of view inside the session.
+
+## [0.93.1] - 2026-11-25
+
+### Added
+
+- **A Homebrew install follows the beta channel through the `lich@beta` cask.** Pick Beta in Settings › Updates › Channel, and the update command swaps the cask for you.
+
+### Fixed
+
+- **Switching between stable and beta on Arch is an ordinary package upgrade, with no removal by hand.** The update keeps the name of the package you installed, `lich` from install.sh or `lich-bin` from the AUR.
+
+## [0.93.0] - 2026-11-25
+
+### Added
+
+- **Draw rectangles, ellipses and arrows on a browser page.** Turn on Draw, choose a shape from the outlined tool button, and drag to place it.
+- **A beta channel delivers release candidates before the stable release.** Pick it in Settings › Updates › Channel; Homebrew and Scoop installs on beta get the release page instead of a command.
+- **Click an installed extension to see its catalog page.** In Settings › Extensions › Installed, a row the catalog lists opens the same detail its card does, with Update when there is a newer release.
+
+### Changed
+
+- **An extension's detail grows with the window.** On a tall or ultrawide screen the dialog and its screenshots take more of it.
+- **A Markdown artifact opens rendered, in the Artifacts tab.** Clicking a `.md` file in the dock's Artifacts tab shows it formatted, as the Code tab's Markdown preview does, instead of its source in the browser.
+- **Review threads sent to a session are resolved only when the agent fixed them.** A question or a point for the team comes back to you in the session instead of getting "Fixing this" on GitHub. A thread the agent fixed is resolved, with a reply naming its commit, once that commit is pushed.
+
+### Fixed
+
 - **Clicks in the session browser keep waiting for their requests when the system clock changes.**
 - **The window startup error now points to the native window log.** That log contains the window process's error when it exits before opening.
 - **A message to a Claude Code session that just opened is no longer left unsent on its prompt.**
-- **A Claude Code worker that leaves a command or a subagent running in the background no longer answers its task with its interim words.** The answer is the turn that leaves nothing running, in the chat and, with lich-plugin 0.23.0, in the terminal.
 - **Changing the advisor model, fast mode, thinking or ultracode in one Claude Code account no longer changes it in your other accounts.** Each profile now keeps these alongside its own default model and effort, as well as whether to switch models when safeguards flag a message.
 - **Typing in the command palette opened over a browser page no longer piles every letter at the start.** The page took the keyboard back on each frame; now the palette, and any field over the page, keeps it until it closes.
-- **The subagents Claude Code 2.1.331 starts open their own card again.** Its default subagent ran out of view inside the session.
 
 ## [0.92.0] - 2026-11-16
 
@@ -6964,7 +6984,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CPU, costing ~40ms per frame in a full-size window. Under Xwayland typing is
   stall-free at full frame rate.
 
-[Unreleased]: https://github.com/lichdotdev/lich/compare/v0.92.0...HEAD
+[Unreleased]: https://github.com/lichdotdev/lich/compare/v0.93.1...HEAD
+[0.93.1]: https://github.com/lichdotdev/lich/compare/v0.93.0...v0.93.1
+[0.93.0]: https://github.com/lichdotdev/lich/compare/v0.92.0...v0.93.0
 [0.92.0]: https://github.com/lichdotdev/lich/compare/v0.91.0...v0.92.0
 [0.91.0]: https://github.com/lichdotdev/lich/compare/v0.90.1...v0.91.0
 [0.90.1]: https://github.com/lichdotdev/lich/compare/v0.90.0...v0.90.1
