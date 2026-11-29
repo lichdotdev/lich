@@ -83,6 +83,7 @@
 
 ### Changed
 
+- **El navegador junto a una sesión usa el motor web de tu propio sistema en lugar de Chrome.** Las páginas se abren en WebKitGTK en Linux, WKWebView en macOS y WebView2 en Windows, dentro de la ventana de lich, y las herramientas de navegador de tu agente funcionan en ellas como antes; los paquetes de Linux ahora dependen de WebKitGTK 4.1.
 - **La pregunta de un agente pone primero la pregunta, en letra más grande, con lo que lleva a ella plegado encima.** La tarjeta sobre el cuadro de mensaje dice qué agente pregunta; Mostrar todo abre el resto de su texto, y Continuar en una pregunta con varias opciones es ahora un botón al pie de la tarjeta.
 - **El modelo y el esfuerzo de un perfil salieron de su fila a Modelo y esfuerzo… en el menú del perfil.** La fila aún los nombra después de la cuenta; Ajustes › tu proveedor › Perfiles, y luego ⋯ en el perfil.
 - **Un servicio en ejecución se distingue fácilmente: su icono en la barra lateral se vuelve verde.** Se vuelve rojo cuando el servicio falló y sigue gris mientras está detenido.

@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The browser beside a session runs on your system's own web engine instead of Chrome.** Pages open in WebKitGTK on Linux, WKWebView on macOS and WebView2 on Windows, inside lich's window, and your agent's browser tools work on them as before; the Linux packages now depend on WebKitGTK 4.1.
 - **An agent's question puts the question first, in larger type, with what leads to it folded above.** The card over the message box says which agent asks; Show all opens the rest of its text, and Continue on a question with several choices is now a button at the card's foot.
 - **A profile's model and effort moved off its row, into Model and effort… in the profile's menu.** The row still names them after the account; Settings › your provider › Profiles, then ⋯ on the profile.
 - **A running service is easy to spot: its icon in the sidebar turns green.** It turns red when the service failed and stays grey while it is stopped.
