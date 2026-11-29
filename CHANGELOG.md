@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-11-28
+
 > [!NOTE]
 > **If your agents open subagent cards, a card now starts without your MCP servers, plugins and memory.** Turn back on what a card needs in Settings › Subagents.
 
@@ -6984,7 +6986,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CPU, costing ~40ms per frame in a full-size window. Under Xwayland typing is
   stall-free at full frame rate.
 
-[Unreleased]: https://github.com/lichdotdev/lich/compare/v0.93.1...HEAD
+[Unreleased]: https://github.com/lichdotdev/lich/compare/v0.94.0...HEAD
+[0.94.0]: https://github.com/lichdotdev/lich/compare/v0.93.1...v0.94.0
 [0.93.1]: https://github.com/lichdotdev/lich/compare/v0.93.0...v0.93.1
 [0.93.0]: https://github.com/lichdotdev/lich/compare/v0.92.0...v0.93.0
 [0.92.0]: https://github.com/lichdotdev/lich/compare/v0.91.0...v0.92.0
