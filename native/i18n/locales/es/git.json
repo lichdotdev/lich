@@ -42,7 +42,6 @@
     "dateMonth": "Últimos 30 días",
     "local": "Locales",
     "tags": "Etiquetas",
-    "head": "HEAD ({name})",
     "selectCommit": "Selecciona un commit para ver sus archivos.",
     "noCommits": "Ningún commit coincide.",
     "loadFailed": "No se pudo leer el historial: {error}",

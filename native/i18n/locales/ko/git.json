@@ -38,7 +38,6 @@
     "dateMonth": "최근 30일",
     "local": "로컬",
     "tags": "태그",
-    "head": "HEAD ({name})",
     "selectCommit": "커밋을 선택하면 파일이 표시됩니다.",
     "noCommits": "일치하는 커밋이 없습니다.",
     "loadFailed": "기록을 읽을 수 없습니다: {error}",

@@ -42,7 +42,6 @@
     "dateMonth": "最近 30 天",
     "local": "本地",
     "tags": "标签",
-    "head": "HEAD ({name})",
     "selectCommit": "选择一个提交以查看其文件。",
     "noCommits": "没有匹配的提交。",
     "loadFailed": "无法读取历史记录：{error}",

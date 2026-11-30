@@ -42,7 +42,6 @@
     "dateMonth": "Últimos 30 dias",
     "local": "Locais",
     "tags": "Tags",
-    "head": "HEAD ({name})",
     "selectCommit": "Selecione um commit para ver os arquivos.",
     "noCommits": "Nenhum commit encontrado.",
     "loadFailed": "Não foi possível ler o histórico: {error}",

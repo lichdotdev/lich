@@ -42,7 +42,6 @@
     "dateMonth": "過去 30 日間",
     "local": "ローカル",
     "tags": "タグ",
-    "head": "HEAD ({name})",
     "selectCommit": "コミットを選択するとファイルが表示されます。",
     "noCommits": "一致するコミットはありません。",
     "loadFailed": "履歴を読み取れませんでした: {error}",
