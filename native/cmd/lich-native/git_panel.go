@@ -251,7 +251,7 @@ func (g *gitPanel) header(gtx C, th *ui.Theme) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
 	return layout.Inset{Left: ui.Space(3.5), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextSM, i18n.T("git.panel.log")).Layout),
+			layout.Rigid(th.Text(ui.TextSM, i18n.T("git.panel.title")).Layout),
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 			layout.Rigid(func(gtx C) D {
 				ic, label := icDockMaximize, i18n.T("dock.rightDock.fullScreen")

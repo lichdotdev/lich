@@ -28,7 +28,7 @@
     "revert": "Revert"
   },
   "panel": {
-    "log": "Log",
+    "title": "Git",
     "close": "Close the Git panel",
     "searchPlaceholder": "Text or hash",
     "pathPlaceholder": "Path",

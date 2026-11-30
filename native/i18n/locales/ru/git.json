@@ -36,7 +36,7 @@
     "revert": "Откатить"
   },
   "panel": {
-    "log": "Журнал",
+    "title": "Git",
     "close": "Закрыть панель Git",
     "searchPlaceholder": "Текст или хеш",
     "pathPlaceholder": "Путь",

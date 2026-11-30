@@ -28,7 +28,7 @@
     "revert": "还原"
   },
   "panel": {
-    "log": "日志",
+    "title": "Git",
     "close": "关闭 Git 面板",
     "searchPlaceholder": "文本或哈希",
     "pathPlaceholder": "路径",

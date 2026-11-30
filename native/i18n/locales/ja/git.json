@@ -28,7 +28,7 @@
     "revert": "元に戻す"
   },
   "panel": {
-    "log": "ログ",
+    "title": "Git",
     "close": "Git パネルを閉じる",
     "searchPlaceholder": "テキストまたはハッシュ",
     "pathPlaceholder": "パス",
