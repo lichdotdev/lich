@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
+	"gioui.org/io/pointer"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
@@ -108,6 +110,45 @@ func TestALongEditShowsItsFirstRowsAndTheWayToTheRest(t *testing.T) {
 	r.settle(t)
 	if r.shows("Show 30 more lines") || !u.chats.pane("s1").fold("edit:e1").diff.whole {
 		t.Errorf("the edit still holds rows back after the click:\n%s", r.drawn())
+	}
+}
+
+// A folded edit scrolls its hidden rows under the wheel and stops at its
+// last one, the rest of the wheel left to the conversation.
+func TestAFoldedEditScrollsItsHiddenRows(t *testing.T) {
+	u, r, _ := chatFrames(t, api.ViewChat)
+	r.theme.Code = godemirror.DarkTheme
+	var b strings.Builder
+	b.WriteString("--- /dev/null\n+++ b/a.go\n@@ -0,0 +1,50 @@\n")
+	for i := range 50 {
+		fmt.Fprintf(&b, "+line %d\n", i)
+	}
+	u.model.chat.history("s1", []backend.ChatItem{
+		{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"},
+		{ID: "e1", Kind: api.ItemTool, Turn: 1, Tool: &backend.ChatToolCall{Name: "Write", Title: "/repo/a.go", State: api.ToolDone, Diff: b.String()}},
+	})
+	r.settle(t)
+	r.click(t, r.at(t, "a.go"))
+	r.settle(t)
+	diff := u.chats.pane("s1").fold("edit:e1").diff
+	over := r.at(t, "Show 30 more lines").Sub(f32.Pt(0, 60))
+	wheel := func(dy float32) {
+		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: over, Scroll: f32.Pt(0, dy)})
+		r.settle(t)
+	}
+	wheel(40)
+	if diff.offset <= 0 || !r.shows("Show 30 more lines") {
+		t.Fatalf("offset = %d after a wheel down, want the hidden rows moving up under the fold", diff.offset)
+	}
+	wheel(1 << 20)
+	end := diff.offset
+	wheel(40)
+	if diff.offset != end {
+		t.Errorf("offset = %d after a wheel past the end, want it held at %d", diff.offset, end)
+	}
+	wheel(-(1 << 20))
+	if diff.offset != 0 {
+		t.Errorf("offset = %d after a long wheel up, want back at the first row", diff.offset)
 	}
 }
 

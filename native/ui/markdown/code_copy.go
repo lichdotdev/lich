@@ -6,12 +6,14 @@ import (
 	"strings"
 	"time"
 
+	"gioui.org/gesture"
 	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/widget"
 	"github.com/yuin/goldmark/ast"
 
 	"github.com/lichdotdev/lich/native/ui"
@@ -30,8 +32,8 @@ var (
 // button does.
 const codeCopiedFor = 1500 * time.Millisecond
 
-// codePanel is a code block's copy button, its fold and the pointer over
-// the block. It outlives the block: a streaming answer renders its blocks
+// codePanel is a code block's copy button, its fold, how far its folded
+// lines are scrolled and the pointer over the block. It outlives the block: a streaming answer renders its blocks
 // again on every change, and a hover, a check or an opened fold must not
 // flicker away with them.
 type codePanel struct {
@@ -40,6 +42,9 @@ type codePanel struct {
 	copiedAt time.Time
 	more     ui.Clickable
 	open     bool
+	scroll   gesture.Scroll
+	bar      widget.Scrollbar
+	offset   int
 }
 
 func (c *codePanel) done(now time.Time) bool {

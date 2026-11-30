@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"strings"
 
+	"gioui.org/gesture"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -31,7 +33,7 @@ const codeShown = 20
 // layoutPanel draws the block's cell as a code block: across the body, on a
 // fill of its own, with room at its right for the copy button, which stands
 // on the first line. A block past codeShown lines shows those until its fold
-// is opened, the copy button still copying all of it.
+// is opened, the rest a scroll away, the copy button still copying all of it.
 func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	c, state := b.prose, b.copy
 	if state.more.Clicked(gtx) {
@@ -51,19 +53,34 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	if b.diff != nil || hidden > 0 {
 		tops = c.lineTops(inner, th.Shaper, d.Size.Y)
 	}
-	ink := pad + d.Size.Y + pad
-	if hidden > 0 && !state.open && codeShown < len(tops) {
-		height, ink = tops[codeShown], pad+c.glyphsEnd(inner, th.Shaper, codeShown)
+	folded := hidden > 0 && !state.open && codeShown < len(tops)
+	view := image.Rect(0, 0, width, pad+d.Size.Y+pad)
+	if folded {
+		height = tops[codeShown]
+		view.Max.Y = pad + c.glyphsEnd(inner, th.Shaper, codeShown)
 	}
 	size := image.Pt(width, height+2*pad)
+	offset := 0
+	if folded {
+		offset = state.scrollFolded(gtx, d.Size.Y, height)
+	}
+	if offset > 0 {
+		view = image.Rect(0, pad, width, pad+height)
+	}
 	panel := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Push(gtx.Ops)
 	paint.ColorOp{Color: fill}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
+	// a folded block's padding shows none of the line under its last, nor,
+	// scrolled, of the one over its first
+	shown := clip.Rect(view).Push(gtx.Ops)
+	shift := op.Offset(image.Pt(0, -offset)).Push(gtx.Ops)
 	b.paintDiffRows(gtx, th, fill, tops, pad, width)
-	// a folded block's padding shows none of the line under its last
-	shown := clip.Rect{Max: image.Pt(width, ink)}.Push(gtx.Ops)
 	text.Add(gtx.Ops)
+	shift.Pop()
 	shown.Pop()
+	if folded {
+		state.layoutBar(gtx, th, size, pad, d.Size.Y, height)
+	}
 	panel.Pop()
 	line := int(float32(gtx.Sp(BodySize)) * markdownCodeLineHeightScale)
 	state.layout(gtx, th, b.code, size, image.Pt(width-pad-side, pad+(line-side)/2))
@@ -74,6 +91,34 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	more := layoutCodeMore(gtx, th, state, hidden)
 	off.Pop()
 	return D{Size: image.Pt(width, size.Y+more.Size.Y)}
+}
+
+// scrollFolded moves a folded block's lines by the wheel or its bar, total
+// px of them behind a window of shown px, and reports how far down they are.
+// The wheel only takes what the block can still scroll, so the rest of a
+// turn of it scrolls the conversation.
+func (c *codePanel) scrollFolded(gtx C, total, shown int) int {
+	c.offset += c.scroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Vertical,
+		pointer.ScrollRange{}, pointer.ScrollRange{Min: -c.offset, Max: total - shown - c.offset})
+	if d := c.bar.ScrollDistance(); d != 0 {
+		c.offset += int(d * float32(total))
+	}
+	c.offset = min(max(c.offset, 0), total-shown)
+	return c.offset
+}
+
+// layoutBar takes the wheel over a folded block of size and draws its bar in
+// the block's right padding.
+func (c *codePanel) layoutBar(gtx C, th *ui.Theme, size image.Point, pad, total, shown int) {
+	area := clip.Rect{Max: size}.Push(gtx.Ops)
+	c.scroll.Add(gtx.Ops)
+	area.Pop()
+	bar := th.ThinScrollbar(&c.bar)
+	g := gtx
+	g.Constraints = layout.Exact(image.Pt(pad, size.Y-2*pad))
+	defer op.Offset(image.Pt(size.X-pad, pad)).Push(gtx.Ops).Pop()
+	start := float32(c.offset) / float32(total)
+	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
 }
 
 // paintDiffRows tints the added and removed lines of a diff block across the

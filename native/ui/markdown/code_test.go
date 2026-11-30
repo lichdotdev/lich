@@ -7,7 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/paint"
@@ -226,6 +229,45 @@ func TestALongCodeBlockFoldsPastItsShownLines(t *testing.T) {
 	}
 	if !strings.HasSuffix(long[0].code, fmt.Sprintf("line %d", codeShown+10)) {
 		t.Errorf("the copied code ends %q, want every line", long[0].code[len(long[0].code)-10:])
+	}
+}
+
+// A folded block scrolls its hidden lines under the wheel without growing,
+// and stops at its last line, the rest of the wheel left to the conversation.
+func TestAFoldedCodeBlockScrollsItsHiddenLines(t *testing.T) {
+	th := markdownTheme()
+	block := renderBlocks(th, numberedCode(codeShown+10))[0]
+	var r input.Router
+	frame := func() D {
+		gtx, ops := markdownFrame(2000)
+		gtx.Source = r.Source()
+		d := block.layout(gtx, th, Links{})
+		r.Frame(ops)
+		return d
+	}
+	wheel := func(dy float32) {
+		r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(50, 50), Scroll: f32.Pt(0, dy)})
+		frame()
+	}
+	folded := frame()
+	wheel(40)
+	if block.copy.offset <= 0 {
+		t.Fatalf("offset = %d after a wheel down, want the hidden lines moving up", block.copy.offset)
+	}
+	if d := frame(); d.Size != folded.Size {
+		t.Errorf("a scrolled block is %v, want the folded %v", d.Size, folded.Size)
+	}
+	wheel(1 << 20)
+	block.copy.open = true
+	opened := frame()
+	block.copy.open = false
+	frame()
+	if want := opened.Size.Y - folded.Size.Y; block.copy.offset != want {
+		t.Errorf("offset = %d after a long wheel, want it held at the last line, %d", block.copy.offset, want)
+	}
+	wheel(-(1 << 20))
+	if block.copy.offset != 0 {
+		t.Errorf("offset = %d after a long wheel up, want back at the first line", block.copy.offset)
 	}
 }
 
