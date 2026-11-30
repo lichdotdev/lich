@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,9 @@ func (d *gitDetailPane) diffOpen() bool { return d.open != nil }
 func (d *gitDetailPane) closeFile()     { d.open = nil }
 
 func (g *gitPanel) detailColumn(gtx C, th *ui.Theme, in gitPanelInput) D {
+	if g.selected == gitWorkTree {
+		return g.commitForm(gtx, th, in)
+	}
 	if g.selected == "" {
 		return gitNotice(gtx, th, i18n.T("git.panel.selectCommit"))
 	}
@@ -244,6 +248,9 @@ func (d *gitDetailPane) layoutDiff(gtx C, th *ui.Theme, g *gitPanel, in gitPanel
 }
 
 func (d *gitDetailPane) diffBody(gtx C, th *ui.Theme, g *gitPanel, in gitPanelInput, key gitDiffKey) D {
+	if key.hash == "" {
+		key.stamp = g.store.workTreeStamp(in.cur)
+	}
 	read := g.store.fileDiff(in.path, key)
 	switch {
 	case !read.loaded && !read.prev:
@@ -252,7 +259,7 @@ func (d *gitDetailPane) diffBody(gtx C, th *ui.Theme, g *gitPanel, in gitPanelIn
 		return gitNotice(gtx, th, i18n.T("git.panel.diffFailed", i18n.Args{"error": read.err}))
 	}
 	if read.loaded {
-		d.takeDiff(read)
+		d.takeDiff(read, key.file)
 	}
 	switch {
 	case d.binary:
@@ -283,8 +290,9 @@ func (d *gitDetailPane) diffBody(gtx C, th *ui.Theme, g *gitPanel, in gitPanelIn
 	return dims
 }
 
-// takeDiff parses an answer once.
-func (d *gitDetailPane) takeDiff(read gitLoaded[string]) {
+// takeDiff parses an answer once. A commit's answer is the one file asked
+// for; the work tree's holds every file, and file picks one.
+func (d *gitDetailPane) takeDiff(read gitLoaded[string], file string) {
 	if d.patchFor == read.key {
 		return
 	}
@@ -297,11 +305,16 @@ func (d *gitDetailPane) takeDiff(read gitLoaded[string]) {
 		d.empty = true
 		return
 	}
-	// A rename's old side prints no header of its own, so the first file is
-	// the one asked for.
-	d.binary = files[0].binary
-	if d.patch, err = files[0].filePatch(); err != nil {
+	// A rename's old side prints no header of its own, so in a commit's
+	// answer the first file is the one asked for.
+	at := slices.IndexFunc(files, func(f patchFile) bool { return f.path == file })
+	if at < 0 {
+		d.empty = true
+		return
+	}
+	d.binary = files[at].binary
+	if d.patch, err = files[at].filePatch(); err != nil {
 		log.Printf("git diff: %v", err)
 	}
-	d.empty = !d.binary && len(files[0].hunks) == 0
+	d.empty = !d.binary && len(files[at].hunks) == 0
 }

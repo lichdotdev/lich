@@ -340,6 +340,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   has no safe way to delete (Antigravity has no delete command; Kiro's id is printed only by an engine v2 JSON
   mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model.
   Crush has no chat.
+- **The Git panel's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
+  (`internal/commitmsg`). The sparkle runs the print mode of the provider of the session working in that checkout,
+  on its profile, or with none the default provider on Personal, once and outside any session: the same split and
+  the same environment as a chat's title (above), with the prompt, the staged diff cut to 48 KiB and the last ten
+  subjects, on stdin, measured to be read there by all four. The model is the cheapest the CLI lets lich name:
+  `haiku` on Claude Code, the `@smol` role on oh-my-pi, opencode's title agent (its small model); Codex names
+  none, since its catalog is the account's and a model one account has another refuses (measured: the default
+  and a named mini model both refused on a ChatGPT account), so it runs on the user's default at low effort, and
+  its successful reply is inferred, the account having hit its limit. opencode's run saves a session lich deletes
+  by the id its JSON prints. Antigravity, Cursor CLI and Kiro CLI are out for the title's reasons. Crush is out
+  too: its `run` can be kept out of the user's history with a throwaway `--data-dir` (measured: the session lands
+  there), but it cannot run without its tools in the checkout and cannot be told to answer on its small model
+  (`--small-model` only sets which one that is). An unsupported provider answers "<Provider> can't write commit
+  messages."
 - **A chat suggests the next message only on Claude Code and Codex, or an ACP agent that sends its own, and only
   in the chat** (`internal/chat/suggest.go`, `internal/chat/codex_suggest.go`,
   `native/cmd/lich-native/chat_suggest.go`). Claude Code writes `prompt_suggestion` right after `result` once

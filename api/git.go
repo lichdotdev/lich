@@ -22,6 +22,12 @@ var (
 	ProjectGitMergeAbort   = define[PathOptions, None]("project.GitMergeAbort")
 	ProjectGitMergeCommit  = define[PathOptions, None]("project.GitMergeCommit")
 	ProjectGitMarkResolved = define[CheckoutFileOptions, None]("project.GitMarkResolved")
+
+	ProjectGitChanges      = define[PathOptions, GitChanges]("project.GitChanges")
+	ProjectGitStage        = define[GitFilesOptions, None]("project.GitStage")
+	ProjectGitUnstage      = define[GitFilesOptions, None]("project.GitUnstage")
+	ProjectGitCreateCommit = define[GitCreateCommitOptions, string]("project.GitCreateCommit")
+	ProjectGitWriteMessage = define[GitWriteMessageOptions, GitWrittenMessage]("project.GitWriteMessage")
 )
 
 // A GitRef's Kind, read from its full name: a remote branch called origin/x and
@@ -263,4 +269,67 @@ type GitRenameBranchOptions struct {
 type GitBranchOptions struct {
 	Path string `json:"path"`
 	Name string `json:"name"`
+}
+
+// A GitChange's Staged: how much of the file's change the index holds.
+const (
+	GitStagedNone = ""
+	GitStagedAll  = "all"
+	GitStagedPart = "part"
+)
+
+// FileDeleted is a GitChange's State for a file gone from the work tree or the
+// index; DiffStats.Changes never holds it, since the Files tree lists only
+// what is on disk.
+const FileDeleted = "deleted"
+
+// GitChange is one uncommitted file of the repository at a GitChanges' path,
+// relative to the repository root. State is a File* constant. Added and Deleted
+// count the file's lines against HEAD, index and work tree together, an
+// untracked file's every line added; Binary has no counts.
+type GitChange struct {
+	Path    string `json:"path"`
+	OldPath string `json:"oldPath,omitempty"`
+	State   string `json:"state"`
+	Staged  string `json:"staged,omitempty"`
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+	Binary  bool   `json:"binary,omitempty"`
+}
+
+// GitChanges is every uncommitted file of the whole repository, in path order.
+type GitChanges struct {
+	Files []GitChange `json:"files"`
+}
+
+// GitFilesOptions names files of the repository at Path, relative to its root,
+// for the index to take in or let go of whole.
+type GitFilesOptions struct {
+	Path  string   `json:"path"`
+	Files []string `json:"files"`
+}
+
+// GitCreateCommitOptions commits what the index holds at Path with Message,
+// its hooks running; the result is the new commit's hash.
+type GitCreateCommitOptions struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+// GitWriteMessageOptions asks an agent for a commit message for what the index
+// holds at Path. SessionID is the session working in that checkout, whose
+// provider and profile write it; "" asks the default provider on Personal.
+type GitWriteMessageOptions struct {
+	Path      string `json:"path"`
+	ProjectID string `json:"projectId,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
+}
+
+// GitWrittenMessage is the message an agent wrote. Read is how many lines of
+// the staged diff it was shown, Total how many there were: Read < Total when
+// the diff was cut to fit the call.
+type GitWrittenMessage struct {
+	Message string `json:"message"`
+	Read    int    `json:"read"`
+	Total   int    `json:"total"`
 }

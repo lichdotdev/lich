@@ -143,5 +143,22 @@
       "one": "应用 {count} 处更改",
       "other": "应用 {count} 处更改"
     }
+  },
+  "commit": {
+    "uncommitted": "未提交的更改",
+    "changes": "更改",
+    "checked": "{checked}/{count}",
+    "resolveFirst": "请先解决冲突",
+    "checkFile": "勾选要提交的文件",
+    "writeMessage": "请填写提交信息",
+    "placeholder": "提交信息",
+    "writing": "正在撰写提交信息…",
+    "write": "用 AI 撰写",
+    "writeAgain": "重新撰写",
+    "cancelWrite": "停止撰写",
+    "commit": "提交",
+    "readPart": "已读取 {total} 行中的前 {read} 行",
+    "writeFailed": "无法撰写提交信息：{error}",
+    "readFailed": "无法读取更改：{error}"
   }
 }

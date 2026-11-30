@@ -45,6 +45,10 @@ const (
 	gitLogFloorRem = 18
 )
 
+// gitColumnGap is the space between the tree, the log and the detail, the
+// window's gutter between islands.
+const gitColumnGap = gutter
+
 // gitColumn is a side column whose width is dragged and kept.
 type gitColumn struct {
 	key                 string
@@ -125,6 +129,11 @@ type gitPanel struct {
 	selected string
 
 	detail gitDetailPane
+	form   gitCommitForm
+	// shown is whether the panel was on screen last frame: opening it with
+	// uncommitted changes selects them.
+	shown bool
+	work  gitRowState
 	branchOps
 }
 
@@ -140,6 +149,7 @@ func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, inv
 	}
 	g.tree.Axis, g.log.Axis = layout.Vertical, layout.Vertical
 	g.detail.init()
+	g.form.init()
 	return g
 }
 
@@ -158,13 +168,17 @@ func (g *gitPanel) pending() int {
 }
 
 // hidden stops the reads of a panel off the screen.
-func (g *gitPanel) hidden() { g.store.close() }
+func (g *gitPanel) hidden() {
+	g.store.close()
+	g.shown = false
+}
 
 func (g *gitPanel) holdsKeys(gtx C) bool {
 	if !g.open {
 		return false
 	}
-	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.treeField) || g.authorMenu.Opened() || g.dateMenu.Opened() ||
+	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.treeField) || gtx.Focused(&g.form.message) ||
+		g.authorMenu.Opened() || g.dateMenu.Opened() ||
 		g.editing != nil || g.menuOpen
 }
 
@@ -200,6 +214,7 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	g.applyTyped(gtx)
 	g.store.follow(in.path, g.filter)
 	view := g.store.snapshot()
+	g.followWork(in, view)
 
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
@@ -213,6 +228,22 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	)
 	if !g.expanded {
 		g.resize.Layout(gtx, on)
+	}
+}
+
+// followWork selects the uncommitted changes when the panel opens on some,
+// and HEAD once they are all committed.
+func (g *gitPanel) followWork(in gitPanelInput, view gitLogView) {
+	if !g.shown {
+		g.shown = true
+		if in.cur.Files > 0 {
+			g.selected = gitWorkTree
+			g.detail.closeFile()
+		}
+	}
+	if g.selected == gitWorkTree && in.cur.Files == 0 && view.loaded {
+		g.selected = view.refs.Head
+		g.detail.closeFile()
 	}
 }
 
@@ -255,10 +286,11 @@ func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) 
 			return w(gtx)
 		})
 	}
-	rule := layout.Rigid(func(gtx C) D { return th.VerticalRule(gtx) })
+	// Columns stand apart by space, never a rule; their handles take the gap.
+	gap := layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(gitColumnGap), 0)} })
 	dims := layout.Flex{}.Layout(gtx,
 		column(treeWidth, func(gtx C) D { return g.treeColumn(gtx, th, view, in) }),
-		rule,
+		gap,
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			if g.detail.diffOpen() {
@@ -266,25 +298,26 @@ func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) 
 			}
 			return g.logColumn(gtx, th, view, in)
 		}),
-		rule,
+		gap,
 		column(detailWidth, func(gtx C) D { return g.detailColumn(gtx, th, in) }),
 	)
-	g.columnHandles(gtx, th, treeWidth, detailWidth)
+	g.columnHandles(gtx, treeWidth, detailWidth)
 	return dims
 }
 
-// columnHandles lays the two handles out over what the columns drew. The
-// tree's sits past its rule, over the log's margin: on the tree's own edge its
-// lit strip would cover the tree's scrollbar.
-func (g *gitPanel) columnHandles(gtx C, th *ui.Theme, treeWidth, detailWidth int) {
+// columnHandles lays the two handles out in the gaps between the columns,
+// as the sidebar's and the dock's are: they draw nothing over a column, so
+// neither covers the tree's scrollbar.
+func (g *gitPanel) columnHandles(gtx C, treeWidth, detailWidth int) {
 	size := gtx.Constraints.Max
+	gap := gtx.Dp(gitColumnGap)
 	tree := gtx
-	tree.Constraints = layout.Exact(image.Pt(treeWidth+gtx.Dp(1)+gtx.Dp(ui.ResizeWidth), size.Y))
-	g.treeCol.resize.Layout(tree, th)
+	tree.Constraints = layout.Exact(image.Pt(treeWidth, size.Y))
+	g.treeCol.resize.LayoutGap(tree, gap)
 	defer op.Offset(image.Pt(size.X-detailWidth, 0)).Push(gtx.Ops).Pop()
 	detail := gtx
 	detail.Constraints = layout.Exact(image.Pt(detailWidth, size.Y))
-	g.detailCol.resize.Layout(detail, th)
+	g.detailCol.resize.LayoutGap(detail, gap)
 }
 
 func (g *gitPanel) saveColumn(c gitColumn) {

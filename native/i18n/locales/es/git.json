@@ -143,5 +143,22 @@
       "one": "Aplicar {count} cambio",
       "other": "Aplicar {count} cambios"
     }
+  },
+  "commit": {
+    "uncommitted": "Cambios sin commit",
+    "changes": "Cambios",
+    "checked": "{checked} de {count}",
+    "resolveFirst": "Resuelve el conflicto primero",
+    "checkFile": "Marca un archivo para hacer commit",
+    "writeMessage": "Escribe el mensaje del commit",
+    "placeholder": "Mensaje del commit",
+    "writing": "Escribiendo el mensaje…",
+    "write": "Escribir con IA",
+    "writeAgain": "Escribir de nuevo",
+    "cancelWrite": "Dejar de escribir",
+    "commit": "Commit",
+    "readPart": "Leyó las primeras {read} líneas de {total}",
+    "writeFailed": "No se pudo escribir el mensaje: {error}",
+    "readFailed": "No se pudieron leer los cambios: {error}"
   }
 }

@@ -156,11 +156,51 @@ func (g *gitPanel) logBody(gtx C, th *ui.Theme, view gitLogView, in gitPanelInpu
 		return gitLogSkeleton(gtx, th)
 	case view.err != "":
 		return gitNotice(gtx, th, i18n.T("git.panel.loadFailed", i18n.Args{"error": view.err}))
-	case len(view.commits) == 0:
+	}
+	wip := in.cur.Files > 0 && g.filter.ref == "" && !g.filter.narrowed()
+	if len(view.commits) == 0 && !wip {
 		return gitNotice(gtx, th, i18n.T("git.panel.noCommits"))
 	}
+	first := 0
+	if wip {
+		first = 1
+	}
 	list := gitScroll(th, &g.log)
-	return list.Layout(gtx, len(view.commits), func(gtx C, i int) D { return g.logRow(gtx, th, view, i, in) })
+	return list.Layout(gtx, len(view.commits)+first, func(gtx C, i int) D {
+		if i < first {
+			return g.workRow(gtx, th, view, in)
+		}
+		return g.logRow(gtx, th, view, i-first, in)
+	})
+}
+
+// workRow is Uncommitted changes, over the history: a ring in HEAD's lane in
+// no branch's color, since nothing holds it yet, and the lines it changes.
+func (g *gitPanel) workRow(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
+	r := &g.work
+	for r.click.Clicked(gtx) {
+		g.selected = gitWorkTree
+		g.detail.closeFile()
+	}
+	return r.click.Layout(gtx, func(gtx C) D {
+		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
+		gtx.Constraints = layout.Exact(size)
+		rowFill(gtx, th, g.selected == gitWorkTree, r.click.Hovered())
+		graph := gitGraphWidth(gtx, view.lanes)
+		drawGitWorkNode(gtx, th, gitHeadLane(view), size.Y)
+		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))
+		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("git.commit.uncommitted")).Truncated().Layout),
+				ui.Gap(2),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min = image.Point{}
+					return th.DiffStat(in.cur.Added, in.cur.Deleted).Layout(gtx)
+				}),
+				layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(gitAuthorWidth+gitWhenWidth), 0)} }),
+			)
+		})
+	})
 }
 
 // gitLogSkeleton is the log's rows as bars, in the rows' own measures.

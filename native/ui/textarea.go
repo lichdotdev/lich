@@ -49,6 +49,9 @@ type TextareaStyle struct {
 	// the Input's and py-2 when 0.
 	Size, Leading unit.Sp
 	PadX, PadY    unit.Dp
+	// PadRight, when wider than PadX, is the room on the right instead: the
+	// text wraps short of a control drawn in the frame's corner.
+	PadRight unit.Dp
 
 	Placeholder string
 	Width       unit.Dp // 0 is w-full
@@ -96,6 +99,7 @@ func (s TextareaStyle) Layout(gtx C) D {
 	if s.PadY > 0 {
 		field.padY = s.PadY
 	}
+	field.padRight = max(field.padRight, s.PadRight)
 	r := s.Resize
 	if r != nil {
 		floor := max(gtx.Dp(textareaMinHeight), gtx.Constraints.Min.Y)

@@ -197,3 +197,23 @@ func gitWhen(unix int64, now time.Time) string {
 	}
 	return t.Format("15:04")
 }
+
+// gitHeadLane is the lane of the commit HEAD is at, 0 when it is not on the
+// page or no graph is drawn.
+func gitHeadLane(view gitLogView) int {
+	for i, c := range view.commits {
+		if c.Head && i < len(view.rows) {
+			return view.rows[i].lane
+		}
+	}
+	return 0
+}
+
+// drawGitWorkNode is the uncommitted changes' ring at lane, in the muted
+// foreground: a lane's color says which branch a line is, and no branch holds
+// these yet.
+func drawGitWorkNode(gtx C, th *ui.Theme, lane, height int) {
+	x := float32(gtx.Dp(gitGraphInset)) + float32(lane)*float32(gtx.Dp(gitLaneWidth))
+	radius := float32(gtx.Dp(gitNodeRadius))
+	ui.StrokeArc(gtx, f32.Pt(x, float32(height)/2), radius/2, radius, 0, 2*math.Pi, th.MutedForeground)
+}

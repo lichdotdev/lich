@@ -167,5 +167,22 @@
       "many": "Применить {count} изменений",
       "other": "Применить {count} изменения"
     }
+  },
+  "commit": {
+    "uncommitted": "Незакоммиченные изменения",
+    "changes": "Изменения",
+    "checked": "{checked} из {count}",
+    "resolveFirst": "Сначала разрешите конфликт",
+    "checkFile": "Отметьте файл для коммита",
+    "writeMessage": "Напишите сообщение коммита",
+    "placeholder": "Сообщение коммита",
+    "writing": "Пишу сообщение…",
+    "write": "Написать с ИИ",
+    "writeAgain": "Написать заново",
+    "cancelWrite": "Остановить",
+    "commit": "Коммит",
+    "readPart": "Прочитаны первые {read} строк из {total}",
+    "writeFailed": "Не удалось написать сообщение: {error}",
+    "readFailed": "Не удалось прочитать изменения: {error}"
   }
 }

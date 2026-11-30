@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
@@ -52,7 +53,9 @@ type gitLoaded[T any] struct {
 	err    string
 }
 
-type gitDiffKey struct{ hash, file, oldFile string }
+// gitDiffKey names a file's diff: in a commit, or for an empty hash in the
+// work tree as it stood at stamp.
+type gitDiffKey struct{ hash, file, oldFile, stamp string }
 
 // gitStore reads the history of the path the panel shows, off the UI
 // goroutine, while the panel is open.
@@ -72,6 +75,12 @@ type gitStore struct {
 	detail  gitLoaded[backend.GitCommitDetail]
 	diff    gitLoaded[string]
 	authors gitLoaded[[]string]
+	changes gitLoaded[backend.GitChanges]
+	// ticks counts the polls, so the uncommitted files are read again while
+	// shown: an agent's git add moves no count the status store watches.
+	ticks int
+	// writes counts the panel's own writes to the index and commits.
+	writes int
 }
 
 // follow points the store at path and filter, starting over when either
@@ -138,6 +147,9 @@ func (s *gitStore) poll(ctx context.Context, path string, f gitLogFilter, kick c
 		case <-tick.C:
 		case <-kick:
 		}
+		s.mu.Lock()
+		s.ticks++
+		s.mu.Unlock()
 	}
 }
 
@@ -265,7 +277,42 @@ func (s *gitStore) authorsOf(view gitLogView) []string {
 }
 
 func (s *gitStore) fileDiff(path string, k gitDiffKey) gitLoaded[string] {
-	return gitFetch(s, &s.diff, path+"\x00"+k.hash+"\x00"+k.file+"\x00"+k.oldFile, func(ctx context.Context) (string, error) {
+	return gitFetch(s, &s.diff, path+"\x00"+k.hash+"\x00"+k.file+"\x00"+k.oldFile+"\x00"+k.stamp, func(ctx context.Context) (string, error) {
+		if k.hash == "" {
+			return s.client.DiffText(ctx, path)
+		}
 		return s.client.GitCommitDiff(ctx, path, k.hash, k.file, k.oldFile)
 	})
+}
+
+// changed says the panel wrote the index, so the files are read again.
+func (s *gitStore) changed() {
+	s.mu.Lock()
+	s.writes++
+	s.mu.Unlock()
+}
+
+// changesOf is every uncommitted file of path's repository, read again when
+// the status store's reading of path moves, at each poll and after the
+// panel's own writes; the last answer stays on screen until the next one.
+func (s *gitStore) changesOf(path string, cur backend.DiffStats) gitLoaded[backend.GitChanges] {
+	s.mu.Lock()
+	key := path + "\x00" + gitStatusStamp(cur) + "\x00" + strconv.Itoa(s.ticks) + "\x00" + strconv.Itoa(s.writes)
+	s.mu.Unlock()
+	return gitFetch(s, &s.changes, key, func(ctx context.Context) (backend.GitChanges, error) {
+		return s.client.GitChanges(ctx, path)
+	})
+}
+
+// gitStatusStamp is what of a status reading moves with an edit or a commit.
+func gitStatusStamp(d backend.DiffStats) string {
+	return d.Head + " " + strconv.Itoa(d.Files) + " " + strconv.Itoa(d.Added) + " " + strconv.Itoa(d.Deleted)
+}
+
+// workTreeStamp is what a work tree diff is read again on: an edit, a
+// commit, or the panel's own write to the index.
+func (s *gitStore) workTreeStamp(cur backend.DiffStats) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return gitStatusStamp(cur) + " " + strconv.Itoa(s.writes)
 }

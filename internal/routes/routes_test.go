@@ -64,9 +64,10 @@ func TestHandleAppServicesCoverEveryMethod(t *testing.T) {
 		"providers.":   func(d *rpc.Handler) { Providers(d, nil) },
 		"terminal.":    func(d *rpc.Handler) { Terminal(d, nil) },
 		"chat.":        func(d *rpc.Handler) { Chat(d, nil) },
-		"project.":     func(d *rpc.Handler) { Project(d, nil) },
-		"services.":    func(d *rpc.Handler) { Services(d, nil) },
-		"extensions.":  func(d *rpc.Handler) { Extensions(d, nil) },
+		// project.GitWriteMessage runs a provider, so its route is its own.
+		"project.":    func(d *rpc.Handler) { Project(d, nil); CommitMessage(d, nil) },
+		"services.":   func(d *rpc.Handler) { Services(d, nil) },
+		"extensions.": func(d *rpc.Handler) { Extensions(d, nil) },
 	} {
 		d := rpc.New()
 		route(d)

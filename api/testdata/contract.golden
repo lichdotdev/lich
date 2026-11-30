@@ -166,11 +166,13 @@ project.Forge(PathOptions) string
 project.GitAuthors(GitAuthorsOptions) []string
 project.GitBlame(CheckoutFileOptions) GitBlame
 project.GitBranchOnly(GitBranchOptions) int
+project.GitChanges(PathOptions) GitChanges
 project.GitCheckout(GitCheckoutOptions) None
 project.GitCommit(GitCommitOptions) GitCommitDetail
 project.GitCommitDiff(GitCommitDiffOptions) string
 project.GitConflict(CheckoutFileOptions) GitConflict
 project.GitCreateBranch(GitCreateBranchOptions) None
+project.GitCreateCommit(GitCreateCommitOptions) string
 project.GitDeleteBranch(GitBranchOptions) GitDeletedBranch
 project.GitHubAccountOf(PathOptions) GitHubAccountState
 project.GitHubAccounts(None) []string
@@ -185,6 +187,9 @@ project.GitMergeUndo(GitMergeUndoOptions) None
 project.GitRefs(PathOptions) GitRefs
 project.GitRenameBranch(GitRenameBranchOptions) None
 project.GitResolveFile(GitResolveFileOptions) None
+project.GitStage(GitFilesOptions) None
+project.GitUnstage(GitFilesOptions) None
+project.GitWriteMessage(GitWriteMessageOptions) GitWrittenMessage
 project.GlobalCommitIdentity(None) CommitIdentity
 project.Home(None) *OpenedProject
 project.Issue(NumberOptions) Issue
@@ -1234,6 +1239,10 @@ GitBranchOptions {
 	name string
 }
 
+GitChanges {
+	files []GitChange
+}
+
 GitCheckoutOptions {
 	path string
 	branch string
@@ -1274,6 +1283,11 @@ GitCreateBranchOptions {
 	name string
 	from string
 	upstream GitUpstream
+}
+
+GitCreateCommitOptions {
+	path string
+	message string
 }
 
 GitDeletedBranch {
@@ -1341,6 +1355,23 @@ GitResolveFileOptions {
 	path string
 	rel string
 	content string
+}
+
+GitFilesOptions {
+	path string
+	files []string
+}
+
+GitWriteMessageOptions {
+	path string
+	projectId,omitempty string
+	sessionId,omitempty string
+}
+
+GitWrittenMessage {
+	message string
+	read int
+	total int
 }
 
 OpenedProject {
@@ -3058,6 +3089,16 @@ GitBlameCommit {
 	time int64
 	summary string
 	message string
+}
+
+GitChange {
+	path string
+	oldPath,omitempty string
+	state string
+	staged,omitempty string
+	added int
+	deleted int
+	binary,omitempty bool
 }
 
 GitRef {

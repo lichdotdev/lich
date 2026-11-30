@@ -143,5 +143,22 @@
       "one": "Apply {count} change",
       "other": "Apply {count} changes"
     }
+  },
+  "commit": {
+    "uncommitted": "Uncommitted changes",
+    "changes": "Changes",
+    "checked": "{checked} of {count}",
+    "resolveFirst": "Resolve the conflict first",
+    "checkFile": "Check a file to commit",
+    "writeMessage": "Write a commit message",
+    "placeholder": "Commit message",
+    "writing": "Writing the message…",
+    "write": "Write with AI",
+    "writeAgain": "Write again",
+    "cancelWrite": "Stop writing",
+    "commit": "Commit",
+    "readPart": "Read the first {read} lines of {total}",
+    "writeFailed": "Couldn't write the message: {error}",
+    "readFailed": "Couldn't read the changes: {error}"
   }
 }
