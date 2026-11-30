@@ -6,10 +6,14 @@ import (
 	"log"
 	"strings"
 
+	"gioui.org/gesture"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/glyphs"
@@ -31,6 +35,10 @@ type chatEditDiff struct {
 	fail  bool
 	more  ui.Clickable
 	whole bool
+	// scroll, bar and offset move a folded diff's rows.
+	scroll gesture.Scroll
+	bar    widget.Scrollbar
+	offset int
 }
 
 type chatDiffFile struct {
@@ -91,28 +99,28 @@ func (d *chatEditDiff) build(diff, family string, size unit.Sp) {
 }
 
 // layout draws the files' diffs one under the other, chatDiffShown rows of
-// them until the way to the rest under them is clicked.
+// them, the rest a scroll away, until the way to the rest under them is
+// clicked.
 func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell int) D {
 	if d.more.Clicked(gtx) {
 		d.whole = true
 	}
-	budget, total := chatDiffShown, 0
-	children := make([]layout.FlexChild, 0, len(d.files)+1)
+	total := 0
+	files := make([]layout.FlexChild, 0, len(d.files))
 	for i := range d.files {
 		f := &d.files[i]
 		total += f.rows
-		rows := f.rows
-		if !d.whole {
-			rows = min(rows, budget)
-			budget -= rows
+		if f.rows > 0 {
+			files = append(files, layout.Rigid(func(gtx C) D { return f.layout(gtx, th, code, f.rows*cell) }))
 		}
-		if rows == 0 {
-			continue
-		}
-		children = append(children, layout.Rigid(func(gtx C) D { return f.layout(gtx, th, code, rows*cell) }))
 	}
+	body := func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, files...) }
+	children := []layout.FlexChild{layout.Rigid(body)}
 	if hidden := total - chatDiffShown; !d.whole && hidden > 0 {
-		children = append(children, layout.Rigid(func(gtx C) D { return chatDiffMore(gtx, th, &d.more, hidden) }))
+		children = []layout.FlexChild{
+			layout.Rigid(func(gtx C) D { return d.layoutFolded(gtx, th, body, total*cell, chatDiffShown*cell) }),
+			layout.Rigid(func(gtx C) D { return chatDiffMore(gtx, th, &d.more, hidden) }),
+		}
 	}
 	// The code view is drawn on th.Surface; the room around it takes the same
 	// color, rounded where it meets the box's bottom corners.
@@ -127,6 +135,33 @@ func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell i
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 			})
 		})
+}
+
+// layoutFolded draws body, total px tall, behind a window of shown px that
+// the wheel or the bar over its right edge moves. The wheel only takes what
+// the window can still scroll, so the rest of a turn of it scrolls the
+// conversation.
+func (d *chatEditDiff) layoutFolded(gtx C, th *ui.Theme, body layout.Widget, total, shown int) D {
+	d.offset += d.scroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Vertical,
+		pointer.ScrollRange{}, pointer.ScrollRange{Min: -d.offset, Max: total - shown - d.offset})
+	if dist := d.bar.ScrollDistance(); dist != 0 {
+		d.offset += int(dist * float32(total))
+	}
+	d.offset = min(max(d.offset, 0), total-shown)
+	size := image.Pt(gtx.Constraints.Max.X, shown)
+	area := clip.Rect{Max: size}.Push(gtx.Ops)
+	d.scroll.Add(gtx.Ops)
+	shift := op.Offset(image.Pt(0, -d.offset)).Push(gtx.Ops)
+	body(gtx)
+	shift.Pop()
+	area.Pop()
+	bar := th.ThinScrollbar(&d.bar)
+	g := gtx
+	g.Constraints = layout.Exact(image.Pt(gtx.Dp(bar.Width()), shown))
+	defer op.Offset(image.Pt(size.X-g.Constraints.Max.X, 0)).Push(gtx.Ops).Pop()
+	start := float32(d.offset) / float32(total)
+	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
+	return D{Size: size}
 }
 
 func (f *chatDiffFile) layout(gtx C, th *ui.Theme, code godemirror.Theme, height int) D {
