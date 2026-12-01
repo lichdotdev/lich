@@ -235,7 +235,7 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
 	cols := g.columns(gtx)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, cols) }),
+		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in, cols) }),
 		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in, cols) }),
 	)
 	if !g.expanded {
@@ -261,8 +261,9 @@ func (g *gitPanel) followWork(in gitPanelInput, view gitLogView) {
 }
 
 // header is the panel's one line: its name over the tree, the log's filters
-// over the log, and the panel's actions at the right.
-func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, cols gitColumns) D {
+// over the log, the push or pull the branch calls for, and the panel's
+// actions at the right.
+func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput, cols gitColumns) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -276,6 +277,7 @@ func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, cols gitColumns)
 			gtx.Constraints.Min.X = 0
 			return g.filterBar(gtx, th, view)
 		}),
+		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

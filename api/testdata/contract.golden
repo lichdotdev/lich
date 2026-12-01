@@ -184,6 +184,9 @@ project.GitMergeAbort(PathOptions) None
 project.GitMergeCommit(PathOptions) None
 project.GitMergePreview(GitMergeOptions) GitMergePreview
 project.GitMergeUndo(GitMergeUndoOptions) None
+project.GitPublish(PathOptions) None
+project.GitPull(PathOptions) None
+project.GitPush(PathOptions) None
 project.GitRefs(PathOptions) GitRefs
 project.GitRenameBranch(GitRenameBranchOptions) None
 project.GitResolveFile(GitResolveFileOptions) None
@@ -1189,6 +1192,9 @@ DiffStats {
 	merging,omitempty string
 	conflicted,omitempty []string
 	changes,omitempty map[string]string
+	upstream,omitempty string
+	ahead,omitempty int
+	behind,omitempty int
 }
 
 CheckoutFileOptions {

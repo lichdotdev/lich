@@ -84,8 +84,10 @@ type gitEdit struct {
 }
 
 // gitConfirm is a checkout or a delete waiting on the dialog.
+// pull is a pull under a session's agent.
 type gitConfirm struct {
 	remove  bool
+	pull    bool
 	row     gitTreeRow
 	session string
 	only    int
@@ -113,6 +115,7 @@ type branchOps struct {
 	// frame to put up.
 	asked *gitConfirm
 
+	sync         gitSync
 	confirm      *gitConfirm
 	confirmShown gitConfirm
 	dialog       ui.DialogState
@@ -338,10 +341,15 @@ func (g *gitPanel) layoutDialogs(gtx C, th *ui.Theme) {
 	title := i18n.T("git.branch.checkoutTitle", i18n.Args{"session": c.session, "branch": c.row.name})
 	body := i18n.T("git.branch.checkoutBody", i18n.Args{"session": c.session})
 	label, variant := i18n.T("git.branch.checkout"), ui.VariantDefault
-	if c.remove {
+	switch {
+	case c.remove:
 		title = i18n.T("git.branch.deleteTitle", i18n.Args{"name": c.row.name})
 		body = i18n.T("git.branch.deleteBody", i18n.Args{"count": c.only})
 		label, variant = i18n.T("git.branch.delete"), ui.VariantDestructive
+	case c.pull:
+		title = i18n.T("git.sync.pullTitle", i18n.Args{"branch": c.row.name})
+		body = i18n.T("git.sync.pullBody", i18n.Args{"session": c.session})
+		label = i18n.T("git.sync.pullConfirm")
 	}
 	pop := th.On(th.Popover)
 	d := th.Dialog(&g.dialog, g.confirm != nil, title, body)
@@ -356,7 +364,11 @@ func (g *gitPanel) layoutDialogs(gtx C, th *ui.Theme) {
 }
 
 func (g *gitPanel) carryOut(c gitConfirm) {
-	if !c.remove {
+	switch {
+	case c.pull:
+		g.runSync(gitSyncPull, c.row.name)
+		return
+	case !c.remove:
 		g.checkout(c.row)
 		return
 	}

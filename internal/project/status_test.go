@@ -28,6 +28,17 @@ func v2(records ...string) string {
 // spells a detached HEAD "(detached)" where Branch answers "", and a repository
 // with no commits "(initial)" where the diff base is git's empty tree — mapped
 // straight through, the badge would read a literal "(detached)".
+func TestParseWorkTreeReadsTheUpstreamAndAheadBehind(t *testing.T) {
+	oid := strings.Repeat("a", 40)
+	got := parseWorkTree(v2("# branch.oid "+oid, "# branch.head main", "# branch.upstream origin/main", "# branch.ab +3 -2"))
+	if got.upstream != "origin/main" || got.ahead != 3 || got.behind != 2 {
+		t.Errorf("upstream %q ahead %d behind %d, want origin/main 3 2", got.upstream, got.ahead, got.behind)
+	}
+	if none := parseWorkTree(v2("# branch.oid "+oid, "# branch.head main")); none.upstream != "" || none.ahead != 0 {
+		t.Errorf("a branch with no upstream: %+v", none)
+	}
+}
+
 func TestParseWorkTreeBranchAndHead(t *testing.T) {
 	t.Parallel()
 	oid := "6d19bac07168c90c890aab654501e68498ac4d57"
@@ -60,7 +71,7 @@ func TestParseWorkTreeBranchAndHead(t *testing.T) {
 			wantBase:   emptyTreeHash,
 		},
 		{
-			name:       "upstream headers are ignored",
+			name:       "upstream headers leave the branch and head alone",
 			out:        v2("# branch.oid "+oid, "# branch.head main", "# branch.upstream origin/main", "# branch.ab +0 -2"),
 			wantBranch: "main",
 			wantHead:   oid,

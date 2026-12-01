@@ -139,3 +139,21 @@ func (c *Client) GitCreateCommit(ctx context.Context, path, message string) (str
 func (c *Client) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageOptions) (GitWrittenMessage, error) {
 	return callMethod(ctx, c, api.ProjectGitWriteMessage, opts)
 }
+
+// GitPush sends the checked out branch to its upstream.
+func (c *Client) GitPush(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPush, api.PathOptions{Path: path})
+	return err
+}
+
+// GitPublish pushes the checked out branch to origin as its upstream.
+func (c *Client) GitPublish(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPublish, api.PathOptions{Path: path})
+	return err
+}
+
+// GitPull fast-forwards the checked out branch to its upstream.
+func (c *Client) GitPull(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPull, api.PathOptions{Path: path})
+	return err
+}

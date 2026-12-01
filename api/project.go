@@ -446,6 +446,12 @@ type DiffStats struct {
 	// relative to the path read, as the Files tree lists it.
 	// The values are the File* constants.
 	Changes map[string]string `json:"changes,omitempty"`
+	// Upstream is the branch's upstream ("origin/main"), "" for none; Ahead
+	// and Behind count the commits each side has that the other lacks, as
+	// the last fetch left the remote refs.
+	Upstream string `json:"upstream,omitempty"`
+	Ahead    int    `json:"ahead,omitempty"`
+	Behind   int    `json:"behind,omitempty"`
 }
 
 // A dirty file's state in DiffStats.Changes.

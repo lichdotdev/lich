@@ -51,6 +51,9 @@ func projectCommits(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectGitStage, s.GitStage)
 	rpc.Handle(d, api.ProjectGitUnstage, s.GitUnstage)
 	rpc.Handle(d, api.ProjectGitCreateCommit, s.GitCreateCommit)
+	rpc.Handle(d, api.ProjectGitPush, s.GitPush)
+	rpc.Handle(d, api.ProjectGitPublish, s.GitPublish)
+	rpc.Handle(d, api.ProjectGitPull, s.GitPull)
 }
 
 // CommitMessage exposes the agent that writes a commit message, a project

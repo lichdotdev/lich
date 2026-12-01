@@ -159,5 +159,20 @@
     "readPart": "Read the first {read} lines of {total}",
     "writeFailed": "Couldn't write the message: {error}",
     "readFailed": "Couldn't read the changes: {error}"
+  },
+  "sync": {
+    "publish": "Publish",
+    "push": "Push {count}",
+    "pull": "Pull {count}",
+    "pullFirst": {
+      "one": "Pull first: {upstream} has {count} commit this branch doesn't",
+      "other": "Pull first: {upstream} has {count} commits this branch doesn't"
+    },
+    "pushFailed": "Couldn't push {branch}",
+    "pullFailed": "Couldn't pull {branch}",
+    "publishFailed": "Couldn't publish {branch}",
+    "pullTitle": "Pull into {branch}?",
+    "pullBody": "{session} is working in this checkout. Pulling changes files under it.",
+    "pullConfirm": "Pull"
   }
 }

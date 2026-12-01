@@ -1,11 +1,13 @@
 package main
 
 import (
+	"image"
 	"image/color"
 	"strconv"
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -155,6 +157,43 @@ func branchContent(ic icons.Glyph, text string) footerContent {
 			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, text).In(fg).Truncated().Layout(gtx) }),
 		)
 	}
+}
+
+// syncedBranchContent is branchContent with what the branch has to push and
+// pull after the name, in muted mono; the name truncates first.
+func syncedBranchContent(ic icons.Glyph, text, sync string) footerContent {
+	if sync == "" {
+		return branchContent(ic, text)
+	}
+	return func(gtx C, th *ui.Theme, fg color.NRGBA) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, footerGlyph, fg) }),
+			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D {
+				return nameThenTail(gtx, th.Text(ui.TextXS, text).In(fg).Truncated().Layout, th.Text(ui.TextXS, sync).Mono().Muted().Layout)
+			}),
+		)
+	}
+}
+
+// nameThenTail lays tail out first, then name in the room left before it, so
+// a long name is cut and tail always shows; they stand Space(1.5) apart.
+func nameThenTail(gtx C, name, tail layout.Widget) D {
+	m := op.Record(gtx.Ops)
+	tgtx := gtx
+	tgtx.Constraints.Min = image.Point{}
+	td := tail(tgtx)
+	tc := m.Stop()
+	gap := gtx.Dp(ui.Space(1.5))
+	ngtx := gtx
+	ngtx.Constraints.Min.X = 0
+	ngtx.Constraints.Max.X = max(gtx.Constraints.Max.X-td.Size.X-gap, 0)
+	nd := name(ngtx)
+	h := max(nd.Size.Y, td.Size.Y)
+	off := op.Offset(image.Pt(nd.Size.X+gap, (h-td.Size.Y)/2)).Push(gtx.Ops)
+	tc.Add(gtx.Ops)
+	off.Pop()
+	return D{Size: image.Pt(nd.Size.X+gap+td.Size.X, h), Baseline: nd.Baseline}
 }
 
 // footerText is a plain reading in fg.

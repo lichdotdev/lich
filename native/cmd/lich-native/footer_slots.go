@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -66,7 +68,9 @@ type footerSlot struct {
 	ID   string
 	Text string // checkout, path, model, clock
 	// Hint is the tooltip of checkout, path and model.
-	Hint    string
+	Hint string
+	// Sync is checkout's commits to push and pull, "↑2 ↓1", "" when even.
+	Sync    string
 	Readout footerReadout // context, plan, cost, handsOn
 	Plan    backend.QuotaPlan
 	// Pane names the chat pane an item is drawn in when it is not the one the
@@ -112,10 +116,22 @@ func footerSlotOf(id string, in footerInput) (footerSlot, bool) {
 		if in.git.Merging != "" {
 			s.Text = i18n.T("git.merge.footer", i18n.Args{"branch": s.Text, "source": in.git.Merging})
 		}
-		s.Hint = s.Text
+		s.Hint, s.Sync = s.Text, gitSyncText(in.git)
 		return s, in.path != ""
 	}
 	return sessionSlot(s, in)
+}
+
+// gitSyncText is what a branch has to push and pull, each left out at zero.
+func gitSyncText(git backend.DiffStats) string {
+	var parts []string
+	if git.Ahead > 0 {
+		parts = append(parts, "↑"+strconv.Itoa(git.Ahead))
+	}
+	if git.Behind > 0 {
+		parts = append(parts, "↓"+strconv.Itoa(git.Behind))
+	}
+	return strings.Join(parts, " ")
 }
 
 // sessionSlot is FooterSession: the readings of the active session's

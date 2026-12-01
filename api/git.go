@@ -28,6 +28,10 @@ var (
 	ProjectGitUnstage      = define[GitFilesOptions, None]("project.GitUnstage")
 	ProjectGitCreateCommit = define[GitCreateCommitOptions, string]("project.GitCreateCommit")
 	ProjectGitWriteMessage = define[GitWriteMessageOptions, GitWrittenMessage]("project.GitWriteMessage")
+
+	ProjectGitPush    = define[PathOptions, None]("project.GitPush")
+	ProjectGitPublish = define[PathOptions, None]("project.GitPublish")
+	ProjectGitPull    = define[PathOptions, None]("project.GitPull")
 )
 
 // A GitRef's Kind, read from its full name: a remote branch called origin/x and

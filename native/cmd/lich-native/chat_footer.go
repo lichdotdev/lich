@@ -311,7 +311,13 @@ func (f *footer) crumb(gtx C, th *ui.Theme, id string, ic icons.Glyph, s footerS
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, chatCrumbGlyph, fg) }),
 			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D { return th.Text(size, s.Text).In(fg).Truncated().Layout(gtx) }),
+			layout.Rigid(func(gtx C) D {
+				name := th.Text(size, s.Text).In(fg).Truncated().Layout
+				if s.Sync == "" {
+					return name(gtx)
+				}
+				return nameThenTail(gtx, name, th.Text(size, s.Sync).Mono().Muted().Layout)
+			}),
 		)
 	}
 	if !link {

@@ -183,5 +183,22 @@
     "readPart": "Прочитаны первые {read} строк из {total}",
     "writeFailed": "Не удалось написать сообщение: {error}",
     "readFailed": "Не удалось прочитать изменения: {error}"
+  },
+  "sync": {
+    "publish": "Опубликовать",
+    "push": "Push {count}",
+    "pull": "Pull {count}",
+    "pullFirst": {
+      "one": "Сначала сделайте pull: в {upstream} есть {count} коммит, которого нет в этой ветке",
+      "few": "Сначала сделайте pull: в {upstream} есть {count} коммита, которых нет в этой ветке",
+      "many": "Сначала сделайте pull: в {upstream} есть {count} коммитов, которых нет в этой ветке",
+      "other": "Сначала сделайте pull: в {upstream} есть {count} коммита, которых нет в этой ветке"
+    },
+    "pushFailed": "Не удалось сделать push {branch}",
+    "pullFailed": "Не удалось сделать pull {branch}",
+    "publishFailed": "Не удалось опубликовать {branch}",
+    "pullTitle": "Сделать pull в {branch}?",
+    "pullBody": "{session} работает в этом checkout. Pull изменит файлы у неё под руками.",
+    "pullConfirm": "Pull"
   }
 }

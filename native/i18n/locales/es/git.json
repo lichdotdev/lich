@@ -159,5 +159,20 @@
     "readPart": "Leyó las primeras {read} líneas de {total}",
     "writeFailed": "No se pudo escribir el mensaje: {error}",
     "readFailed": "No se pudieron leer los cambios: {error}"
+  },
+  "sync": {
+    "publish": "Publicar",
+    "push": "Push {count}",
+    "pull": "Pull {count}",
+    "pullFirst": {
+      "one": "Haz pull primero: {upstream} tiene {count} commit que esta rama no tiene",
+      "other": "Haz pull primero: {upstream} tiene {count} commits que esta rama no tiene"
+    },
+    "pushFailed": "No se pudo hacer push de {branch}",
+    "pullFailed": "No se pudo hacer pull de {branch}",
+    "publishFailed": "No se pudo publicar {branch}",
+    "pullTitle": "¿Hacer pull en {branch}?",
+    "pullBody": "{session} está trabajando en este checkout. El pull cambia archivos debajo de ella.",
+    "pullConfirm": "Pull"
   }
 }
