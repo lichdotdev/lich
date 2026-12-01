@@ -992,6 +992,40 @@ to the chrome takes the same gap rather than a number of its own.
   under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
   tab is named New tab, the toolbar's address is empty, and there is no Select and Draw bar.
 
+### The Git panel
+
+The panel that rises from the stage's foot (`git_panel.go`) is three columns, the branch tree, the log and the
+detail, a `gutter` apart with no rule between them; their resize handles take the gaps, as the sidebar's and the
+dock's do.
+
+- **One header line.** "Git" stands over the tree, the log's filters (text or hash, Author, Date, Path) over the
+  log, and full screen and close at the right. The tree's own field is its first row, not a band of its own.
+- **The tree.** Its first row is the branch HEAD is on, by name, in `Foreground` and medium, with no "HEAD" before
+  it. Local branches that share a prefix before their first slash (`feat/`, `fix/`) sit in a folder row: a chevron,
+  the prefix and the count in mono, all muted; a click opens or shuts it, the folder holding HEAD's branch opens by
+  itself and a typed filter opens them all. Its branches stand `gitFolderIndent` in; branches with no prefix stay
+  loose after the folders.
+- **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
+  and the name in mono, in its lane's tone), and who and when in fixed columns at the right. The ref is laid out
+  first, so a long subject is cut short of it.
+- **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
+  on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
+  hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes
+  state" (see Semantic color).
+- **Uncommitted changes** is the log's first row while the checkout has any and no filter narrows the log: a
+  hollow ring in HEAD's lane and tone, tied to HEAD's node by a dashed line when HEAD heads the page, and the
+  lines it changes as `+a -d`. The panel opens on it when there are changes and on HEAD when there are none, so
+  the detail never opens empty.
+- **The commit form** is that row's detail, in the shape a commit's has: the files over the message, the seam
+  between them dragged. A file's box is the index itself (checked while it holds the file), a conflicted file's
+  box is disabled with why in its tooltip, and the rest of the row opens its diff in the log's place; the file's
+  name and git's letter take the Code tab's tree's tones, a deleted file `D` in `Destructive`. The message is a
+  `Textarea` with a ghost `IconAction` sparkle (Lucide `sparkles`) in its top right corner, the text wrapping
+  short of it (`PadRight`); while the agent writes, the field is read only and the sparkle is the kit's spinner,
+  which cancels. Commit stands last, filled, with its keys after the text; disabled, it says why in its tooltip.
+  A failure is git's first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the
+  message stays.
+
 ### Pulls: Files and Commits
 
 - **Viewed is kept** (`pulls_viewed.go`): a file ticked comes back ticked and folded after a restart while its diff
