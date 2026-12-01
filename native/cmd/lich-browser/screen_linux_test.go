@@ -35,3 +35,6 @@ func browserEnv() []string {
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "DISPLAY=") })
 	return append(env, "WAYLAND_DISPLAY="+wayland)
 }
+
+// warmUp has nothing to do: no runtime here starts cold past waitFor.
+func warmUp(string) error { return nil }
