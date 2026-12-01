@@ -2,6 +2,7 @@ package routes
 
 import (
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/commitmsg"
 	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/rpc"
 )
@@ -12,6 +13,7 @@ func Project(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectCheckLog, s.CheckLog)
 	projectFiles(d, s)
 	projectChanges(d, s)
+	projectCommits(d, s)
 	projectBranches(d, s)
 	projectPullRequests(d, s)
 	projectPullRequestWrites(d, s)
@@ -42,6 +44,19 @@ func projectChanges(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectRestoreLines, s.RestoreLines)
 	rpc.Handle(d, api.ProjectCarryUncommitted, s.CarryUncommitted)
 	rpc.Handle(d, api.ProjectCommitIdentity, s.CommitIdentity)
+}
+
+func projectCommits(d *rpc.Handler, s *project.Service) {
+	rpc.Handle(d, api.ProjectGitChanges, s.GitChanges)
+	rpc.Handle(d, api.ProjectGitStage, s.GitStage)
+	rpc.Handle(d, api.ProjectGitUnstage, s.GitUnstage)
+	rpc.Handle(d, api.ProjectGitCreateCommit, s.GitCreateCommit)
+}
+
+// CommitMessage exposes the agent that writes a commit message, a project
+// method in api that lives outside the project service: it runs a provider.
+func CommitMessage(d *rpc.Handler, s *commitmsg.Service) {
+	rpc.Handle(d, api.ProjectGitWriteMessage, s.GitWriteMessage)
 }
 
 func projectBranches(d *rpc.Handler, s *project.Service) {

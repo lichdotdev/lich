@@ -27,6 +27,7 @@ import (
 	"github.com/lichdotdev/lich/internal/claudeprofile"
 	"github.com/lichdotdev/lich/internal/cli"
 	"github.com/lichdotdev/lich/internal/codexprofile"
+	"github.com/lichdotdev/lich/internal/commitmsg"
 	"github.com/lichdotdev/lich/internal/drop"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/extensions"
@@ -378,6 +379,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	routes.Drop(dispatcher, drops)
 	routes.Artifact(dispatcher, arts)
 	routes.Project(dispatcher, proj)
+	routes.CommitMessage(dispatcher, commitmsg.New(term, db, db.PromptLanguage))
 	plugins := agentplugin.New(db)
 	routes.AgentPlugin(dispatcher, plugins)
 	go plugins.RepairRegistrations()

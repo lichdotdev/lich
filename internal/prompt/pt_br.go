@@ -258,4 +258,14 @@ Responda SÓ com o título: sem aspas, sem ponto final, sem explicação.
 
 Mensagem:
 %s`,
+	CommitMessagePrompt: `Escreva uma mensagem de commit do git para as mudanças staged abaixo.
+Siga o estilo dos assuntos de commit recentes do repositório (Conventional Commits ou não) e escreva no idioma deles; sem assuntos recentes, escreva no idioma desta mensagem.
+Uma linha de assunto de no máximo 72 caracteres; depois, só se ajudar, uma linha em branco e um corpo quebrado em 72 caracteres que diga o porquê.
+Responda SÓ com a mensagem: sem aspas, sem blocos de código, sem explicação.
+
+Assuntos recentes:
+%s
+
+Diff staged:
+%s`,
 }

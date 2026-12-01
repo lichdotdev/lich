@@ -234,4 +234,7 @@ type Catalog struct {
 	ChatSuggestPrompt string
 	// ChatTitlePrompt asks for a chat's title from its first message (%s).
 	ChatTitlePrompt string
+	// CommitMessagePrompt asks for a commit message for the staged diff (the
+	// second %s), written like the repository's recent subjects (the first).
+	CommitMessagePrompt string
 }

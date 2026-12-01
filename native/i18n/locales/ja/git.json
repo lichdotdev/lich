@@ -28,7 +28,7 @@
     "revert": "元に戻す"
   },
   "panel": {
-    "log": "ログ",
+    "title": "Git",
     "close": "Git パネルを閉じる",
     "searchPlaceholder": "テキストまたはハッシュ",
     "pathPlaceholder": "パス",
@@ -42,7 +42,6 @@
     "dateMonth": "過去 30 日間",
     "local": "ローカル",
     "tags": "タグ",
-    "head": "HEAD ({name})",
     "selectCommit": "コミットを選択するとファイルが表示されます。",
     "noCommits": "一致するコミットはありません。",
     "loadFailed": "履歴を読み取れませんでした: {error}",
@@ -143,5 +142,22 @@
       "one": "{count} 件の変更を適用",
       "other": "{count} 件の変更を適用"
     }
+  },
+  "commit": {
+    "uncommitted": "未コミットの変更",
+    "changes": "変更",
+    "checked": "{count} 件中 {checked} 件",
+    "resolveFirst": "先にコンフリクトを解消してください",
+    "checkFile": "コミットするファイルにチェックを入れてください",
+    "writeMessage": "コミットメッセージを入力してください",
+    "placeholder": "コミットメッセージ",
+    "writing": "メッセージを作成中…",
+    "write": "AI で作成",
+    "writeAgain": "もう一度作成",
+    "cancelWrite": "作成を中止",
+    "commit": "コミット",
+    "readPart": "{total} 行のうち最初の {read} 行を読みました",
+    "writeFailed": "メッセージを作成できませんでした: {error}",
+    "readFailed": "変更を読み取れませんでした: {error}"
   }
 }

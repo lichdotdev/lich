@@ -108,3 +108,35 @@ func (c *Client) GitResolveFile(ctx context.Context, path, rel, content string) 
 	_, err := callMethod(ctx, c, api.ProjectGitResolveFile, api.GitResolveFileOptions{Path: path, Rel: rel, Content: content})
 	return err
 }
+
+type (
+	GitChange         = api.GitChange
+	GitChanges        = api.GitChanges
+	GitWrittenMessage = api.GitWrittenMessage
+)
+
+// GitChanges lists every uncommitted file of the repository at path.
+func (c *Client) GitChanges(ctx context.Context, path string) (GitChanges, error) {
+	return callMethod(ctx, c, api.ProjectGitChanges, api.PathOptions{Path: path})
+}
+
+func (c *Client) GitStage(ctx context.Context, path string, files []string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitStage, api.GitFilesOptions{Path: path, Files: files})
+	return err
+}
+
+func (c *Client) GitUnstage(ctx context.Context, path string, files []string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitUnstage, api.GitFilesOptions{Path: path, Files: files})
+	return err
+}
+
+// GitCreateCommit commits what the index holds and answers the new commit.
+func (c *Client) GitCreateCommit(ctx context.Context, path, message string) (string, error) {
+	return callMethod(ctx, c, api.ProjectGitCreateCommit, api.GitCreateCommitOptions{Path: path, Message: message})
+}
+
+// GitWriteMessage asks the agent of sessionID, or the default provider for
+// "", to write a commit message for what the index holds.
+func (c *Client) GitWriteMessage(ctx context.Context, path, projectID, sessionID string) (GitWrittenMessage, error) {
+	return callMethod(ctx, c, api.ProjectGitWriteMessage, api.GitWriteMessageOptions{Path: path, ProjectID: projectID, SessionID: sessionID})
+}

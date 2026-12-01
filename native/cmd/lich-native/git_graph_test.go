@@ -140,15 +140,49 @@ func TestGitTreeRowsGroupsAndFilters(t *testing.T) {
 	for i, r := range rows {
 		labels[i] = r.label
 	}
-	want := []string{"Local", "feat/x", "origin", "feat/x", "upstream", "main", "Tags", "v1"}
+	want := []string{"Local", "feat/", "x", "origin", "feat/x", "upstream", "main", "Tags", "v1"}
 	if !reflect.DeepEqual(labels, want) {
 		t.Fatalf("labels = %v", labels)
 	}
-	if rows[3].ref != "refs/remotes/origin/feat/x" || rows[1].branch != "feat/x" || rows[3].branch != "" {
+	if rows[1].folder != "feat" || rows[1].count != 1 || rows[2].parent != "feat" {
+		t.Errorf("a local branch's prefix is its folder: %+v", rows[1:3])
+	}
+	if rows[4].ref != "refs/remotes/origin/feat/x" || rows[2].branch != "feat/x" || rows[4].branch != "" {
 		t.Errorf("rows = %+v", rows)
 	}
 	if got := gitTreeRows(refs, "V1"); len(got) != 2 || !got[0].group || !got[1].tag {
 		t.Errorf("filtered = %+v, a group nothing matched is left out", got)
+	}
+}
+
+func TestGitFoldersGoFirstAndShutFoldersHideTheirBranches(t *testing.T) {
+	refs := []backend.GitRef{
+		{Name: "amber-comet", Kind: backend.GitRefLocal},
+		{Name: "fix/b", Kind: backend.GitRefLocal},
+		{Name: "feat/a", Kind: backend.GitRefLocal, Head: true},
+		{Name: "feat/c", Kind: backend.GitRefLocal},
+	}
+	rows := gitTreeRows(refs, "")
+	shown := gitShownRows(rows, func(folder string) bool { return folder == "feat" })
+	labels := make([]string, len(shown))
+	for i, r := range shown {
+		labels[i] = r.label
+	}
+	want := []string{"Local", "feat/", "a", "c", "fix/", "amber-comet"}
+	if !reflect.DeepEqual(labels, want) {
+		t.Fatalf("labels = %v, want %v", labels, want)
+	}
+	g := &gitPanel{folders: map[string]bool{}}
+	open := g.folderOpen(rows, "")
+	if !open("feat") || open("fix") {
+		t.Error("only the folder holding HEAD's branch opens by itself")
+	}
+	g.folders["feat"] = false
+	if open("feat") {
+		t.Error("a folder the person shut stays shut")
+	}
+	if !g.folderOpen(rows, "b")("fix") {
+		t.Error("a typed filter opens every folder")
 	}
 }
 
@@ -248,5 +282,21 @@ func TestGitBranchMenu(t *testing.T) {
 		if last := items[len(items)-1]; last.act == gitActDelete && last.blocked != c.blocked {
 			t.Errorf("%s: delete blocked %v, want %v", c.name, last.blocked, c.blocked)
 		}
+	}
+}
+
+func TestGitHeadNodeTiesTheChangesOnlyWhenHeadHeadsThePage(t *testing.T) {
+	commits := []backend.GitCommit{{Hash: "a", Parents: []string{"b"}}, {Hash: "b", Head: true}}
+	rows, lanes := layoutGitGraph(commits)
+	view := gitLogView{commits: commits, rows: rows, lanes: lanes}
+	if _, first, ok := gitHeadNode(view); !ok || first {
+		t.Errorf("HEAD under a newer commit: ok=%v first=%v, want found and not first", ok, first)
+	}
+	view.commits[0].Head, view.commits[1].Head = true, false
+	if _, first, ok := gitHeadNode(view); !ok || !first {
+		t.Errorf("HEAD heading the page: ok=%v first=%v", ok, first)
+	}
+	if _, _, ok := gitHeadNode(gitLogView{commits: commits}); ok {
+		t.Error("a page with no graph has no node to tie to")
 	}
 }

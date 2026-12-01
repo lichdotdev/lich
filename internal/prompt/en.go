@@ -261,4 +261,14 @@ Reply with ONLY the title: no quotes, no final punctuation, no explanation.
 
 Message:
 %s`,
+	CommitMessagePrompt: `Write a git commit message for the staged changes below.
+Follow the style of the repository's recent commit subjects (Conventional Commits or not) and write it in their language; with no recent subjects, write it in the language of this message.
+A subject line of at most 72 characters; then, only if it helps, a blank line and a body wrapped at 72 characters that says why.
+Reply with ONLY the message: no quotes, no code fences, no explanation.
+
+Recent subjects:
+%s
+
+Staged diff:
+%s`,
 }

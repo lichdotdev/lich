@@ -1,0 +1,240 @@
+// Package commitmsg has an agent write a commit message for what a checkout's
+// index holds, by running a provider's CLI once outside any session.
+package commitmsg
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/project"
+	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/providers"
+)
+
+const (
+	// subjectCount is how many recent subjects show the agent the repository's
+	// style: enough to see a convention, not so many the prompt is mostly log.
+	subjectCount = 10
+	// maxDiffBytes caps the staged diff the agent reads. The prompt goes in on
+	// stdin, so this bounds the call's cost and wait, not a command line.
+	maxDiffBytes = 48 << 10
+	// callTimeout bounds the one call: a model that has not answered by then
+	// is not going to be waited for in front of a dialog.
+	callTimeout = 90 * time.Second
+	// providerDefaultKey is store.providerDefaultKey: the provider a new
+	// session spawns, per project or global.
+	providerDefaultKey = "provider.default"
+)
+
+// printArgs is each provider's print mode with the prompt on stdin, measured
+// to read it there: nothing kept, no tools, on the cheapest model the CLI
+// lets lich name. Codex names none: its catalog is the account's, and a model
+// one account has, another refuses. opencode's title agent runs no tool on
+// its small model, and its run saves a session that reply deletes.
+var printArgs = map[string][]string{
+	providers.Claude: {"-p", "--model", "haiku", "--effort", "low", "--no-session-persistence", "--tools", "",
+		"--strict-mcp-config", "--disable-slash-commands"},
+	providers.Codex:    {"exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-c", "model_reasoning_effort=low", "-"},
+	providers.OMP:      {"-p", "--no-session", "--no-tools", "--thinking", "low", "--no-title", "--model", "@smol"},
+	providers.OpenCode: {"run", "--format", "json", "--agent", "title"},
+}
+
+// printer runs a provider's CLI once (terminal.Service.PrintCommand).
+type printer interface {
+	PrintCommand(ctx context.Context, sessionID, kind, projectID, cwd string, args ...string) (*exec.Cmd, error)
+}
+
+// settings is the store this package reads.
+type settings interface {
+	SessionKind(sessionID string) string
+	GetSetting(ctx context.Context, opts api.GetSettingOptions) (string, error)
+}
+
+// Service writes commit messages.
+type Service struct {
+	run   printer
+	store settings
+	lang  func() prompt.Lang
+}
+
+func New(run printer, store settings, lang func() prompt.Lang) *Service {
+	return &Service{run: run, store: store, lang: lang}
+}
+
+// GitWriteMessage asks the provider of session opts.SessionID, or the
+// default one with none, for a message for what the index holds.
+func (s *Service) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageOptions) (api.GitWrittenMessage, error) {
+	kind := s.kind(ctx, opts)
+	args, ok := printArgs[kind]
+	if !ok {
+		return api.GitWrittenMessage{}, fmt.Errorf("%s can't write commit messages.", providerName(kind))
+	}
+	diff, subjects, err := project.StagedDiff(opts.Path, subjectCount)
+	if err != nil {
+		return api.GitWrittenMessage{}, err
+	}
+	if strings.TrimSpace(diff) == "" {
+		return api.GitWrittenMessage{}, errors.New("Nothing is staged to write a message for.")
+	}
+	shown, read, total := clipDiff(diff)
+	text := fmt.Sprintf(prompt.For(s.lang()).CommitMessagePrompt, strings.Join(subjects, "\n"), shown)
+	reply, err := s.call(ctx, opts, kind, args, text)
+	if err != nil {
+		return api.GitWrittenMessage{}, err
+	}
+	message := cleanMessage(reply)
+	if message == "" {
+		return api.GitWrittenMessage{}, fmt.Errorf("%s wrote no message.", providerName(kind))
+	}
+	return api.GitWrittenMessage{Message: message, Read: read, Total: total}, nil
+}
+
+// kind is the session's provider, else the project's default, else the
+// global one, else Claude Code, the default a fresh install has.
+func (s *Service) kind(ctx context.Context, opts api.GitWriteMessageOptions) string {
+	if opts.SessionID != "" {
+		if kind := s.store.SessionKind(opts.SessionID); kind != "" {
+			return kind
+		}
+	}
+	for _, scope := range []string{opts.ProjectID, ""} {
+		if v, _ := s.store.GetSetting(ctx, api.GetSettingOptions{Key: providerDefaultKey, ProjectID: scope}); v != "" {
+			return v
+		}
+	}
+	return providers.Claude
+}
+
+// call runs the CLI with text on stdin and answers its reply.
+func (s *Service) call(ctx context.Context, opts api.GitWriteMessageOptions, kind string, args []string, text string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, kind, opts.ProjectID, opts.Path, args...)
+	if err != nil {
+		return "", err
+	}
+	cmd.Stdin = strings.NewReader(text)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, runErr := cmd.Output()
+	reply := string(out)
+	if kind == providers.OpenCode {
+		var session string
+		reply, session = openCodeReply(out)
+		// Even after a failure: the call may have saved its session first.
+		if session != "" {
+			s.forgetOpenCode(opts, session)
+		}
+	}
+	if runErr != nil {
+		slog.Warn("commitmsg: write a commit message", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("%s could not write the message: %s", providerName(kind), failureLine(stderr.String(), runErr))
+	}
+	return reply, nil
+}
+
+// failureLine is the last non-empty line of a CLI's stderr, where print modes
+// leave the error, or the process error with nothing there.
+func failureLine(stderr string, runErr error) string {
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
+		return last
+	}
+	return runErr.Error()
+}
+
+// openCodeReply reads the reply out of opencode's JSON events, one per line,
+// and the id of the session the run saved.
+func openCodeReply(out []byte) (reply, session string) {
+	var text strings.Builder
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(nil, 1<<20)
+	for sc.Scan() {
+		var e struct {
+			Type      string `json:"type"`
+			SessionID string `json:"sessionID"`
+			Part      struct {
+				Text string `json:"text"`
+			} `json:"part"`
+		}
+		if json.Unmarshal(sc.Bytes(), &e) != nil {
+			continue
+		}
+		if e.SessionID != "" {
+			session = e.SessionID
+		}
+		if e.Type == "text" {
+			text.WriteString(e.Part.Text)
+		}
+	}
+	return text.String(), session
+}
+
+// forgetOpenCode deletes the session a run saved, on a timeout of its own:
+// the call it follows may have been killed by its timeout.
+func (s *Service) forgetOpenCode(opts api.GitWriteMessageOptions, session string) {
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, providers.OpenCode, opts.ProjectID, opts.Path, "session", "delete", session)
+	if err == nil {
+		err = cmd.Run()
+	}
+	if err != nil {
+		slog.Warn("commitmsg: delete opencode's session", "session", session, "err", err)
+	}
+}
+
+// clipDiff cuts diff at the last whole line within maxDiffBytes, and counts
+// the lines kept and the lines there were.
+func clipDiff(diff string) (shown string, read, total int) {
+	total = strings.Count(diff, "\n")
+	if !strings.HasSuffix(diff, "\n") {
+		total++
+	}
+	if len(diff) <= maxDiffBytes {
+		return diff, total, total
+	}
+	cut := strings.LastIndexByte(diff[:maxDiffBytes], '\n') + 1
+	if cut == 0 {
+		cut = maxDiffBytes
+	}
+	shown = diff[:cut]
+	return shown, strings.Count(shown, "\n"), total
+}
+
+// cleanMessage is a model's reply as a commit message: out of a code fence
+// and quotes, each line without trailing space.
+func cleanMessage(reply string) string {
+	text := strings.TrimSpace(reply)
+	if strings.HasPrefix(text, "```") {
+		_, text, _ = strings.Cut(text, "\n")
+		text = strings.TrimSuffix(strings.TrimSpace(text), "```")
+	}
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	// The subject alone quoted, or the whole message.
+	lines[0] = strings.Trim(lines[0], quotes)
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " \t\r")
+	}
+	return strings.TrimSpace(strings.Trim(strings.Join(lines, "\n"), quotes))
+}
+
+const quotes = "\"'`“”‘’"
+
+func providerName(kind string) string {
+	for _, p := range providers.Registry {
+		if p.ID == kind {
+			return p.Name
+		}
+	}
+	return kind
+}

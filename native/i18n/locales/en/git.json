@@ -28,7 +28,7 @@
     "revert": "Revert"
   },
   "panel": {
-    "log": "Log",
+    "title": "Git",
     "close": "Close the Git panel",
     "searchPlaceholder": "Text or hash",
     "pathPlaceholder": "Path",
@@ -42,7 +42,6 @@
     "dateMonth": "Last 30 days",
     "local": "Local",
     "tags": "Tags",
-    "head": "HEAD ({name})",
     "selectCommit": "Select a commit to see its files.",
     "noCommits": "No commits match.",
     "loadFailed": "Could not read the history: {error}",
@@ -143,5 +142,22 @@
       "one": "Apply {count} change",
       "other": "Apply {count} changes"
     }
+  },
+  "commit": {
+    "uncommitted": "Uncommitted changes",
+    "changes": "Changes",
+    "checked": "{checked} of {count}",
+    "resolveFirst": "Resolve the conflict first",
+    "checkFile": "Check a file to commit",
+    "writeMessage": "Write a commit message",
+    "placeholder": "Commit message",
+    "writing": "Writing the message…",
+    "write": "Write with AI",
+    "writeAgain": "Write again",
+    "cancelWrite": "Stop writing",
+    "commit": "Commit",
+    "readPart": "Read the first {read} lines of {total}",
+    "writeFailed": "Couldn't write the message: {error}",
+    "readFailed": "Couldn't read the changes: {error}"
   }
 }

@@ -258,4 +258,14 @@ Responde SOLO con el título: sin comillas, sin punto final, sin explicación.
 
 Mensaje:
 %s`,
+	CommitMessagePrompt: `Escribe un mensaje de commit de git para los cambios preparados (staged) de abajo.
+Sigue el estilo de los asuntos de commit recientes del repositorio (Conventional Commits o no) y escríbelo en su idioma; sin asuntos recientes, escríbelo en el idioma de este mensaje.
+Una línea de asunto de 72 caracteres como máximo; después, solo si ayuda, una línea en blanco y un cuerpo ajustado a 72 caracteres que diga el porqué.
+Responde SOLO con el mensaje: sin comillas, sin bloques de código, sin explicación.
+
+Asuntos recientes:
+%s
+
+Diff preparado:
+%s`,
 }
