@@ -421,14 +421,10 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.serverRows = u.serverSettingsRows
 	u.settings.vcs.pathOf, u.settings.vcs.onAccount = u.model.projectPath, u.model.accountChanged
 	u.settings.vcs.gitLab = u.model.forges.gitLab
-	u.settings.providers.claude.bind(u.model.profiles, u.openLoginTerminal)
-	u.settings.providers.codex.bind(u.model.codexProfiles, u.openLoginTerminal)
-	u.settings.providers.omp.bind(u.model.ompProfiles, u.openLoginTerminal)
-	u.settings.providers.bindXDG(u.model.xdgProfiles, u.openLoginTerminal)
+	u.bindSettingsMachines()
 	u.settings.vcs.setup.openTerminal = u.openLoginTerminal
 	u.model.loginProgress = u.settings.loginProgress
 	u.bindWelcome()
-	u.settings.providers.book = u.model.providers
 	u.model.projectClosed = u.projectClosed
 	u.settings.theme = newThemePicker(ctx, client, u.appearance, &u.toaster, &u.root)
 	u.settings.theme.catalog = u.model.themeCatalog

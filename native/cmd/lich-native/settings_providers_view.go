@@ -125,7 +125,7 @@ func (s *settingsScreen) providerListRows(th *ui.Theme, values scopedValues, m p
 	if len(enabled) > 0 {
 		s.scrollToBlock(i18n.T("settings.providersPane.defaultTitle"), base+len(rows))
 		rows = append(rows, func(gtx C) D { return s.providerDefaultRow(gtx, th, values, m, true) })
-		if s.scope == "" {
+		if !s.inProject() {
 			s.scrollToBlock(sessionViewEntry.titleText(), base+len(rows))
 			rows = append(rows, func(gtx C) D { return s.sessionViewRow(gtx, th, values, false) })
 		}
@@ -140,7 +140,7 @@ func (s *settingsScreen) providerListRows(th *ui.Theme, values scopedValues, m p
 			rows = append(rows, func(gtx C) D { return s.providerAddList(gtx, th, off) })
 		}
 	}
-	if s.scope != "" && len(enabled) > 0 {
+	if s.inProject() && len(enabled) > 0 {
 		rows = append(rows, s.globalElsewhere(th, false))
 	}
 	return rows
@@ -155,7 +155,7 @@ func (s *settingsScreen) providerDefaultRow(gtx C, th *ui.Theme, values scopedVa
 	list := m.launchList()
 	global := resolveProjectDefaultProvider(list, m.globals[providerDefaultKey], "")
 	shown := global
-	if s.scope != "" {
+	if s.inProject() {
 		stored, _ := values.set(providerDefaultKey, s.scope)
 		shown = resolveProjectDefaultProvider(list, m.globals[providerDefaultKey], stored)
 	}
@@ -240,7 +240,7 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		summary, mono = strings.TrimSpace(p.binary+" "+versions.version), true
 	}
 	projectDefault := ""
-	if s.scope != "" {
+	if s.inProject() {
 		projectDefault, _ = values.set(providerDefaultKey, s.scope)
 	}
 	tags := append(providerTags(p.id, projectDefault, m.skipLevel(p.id)), s.profileTags(p.id, values, m)...)
@@ -481,7 +481,7 @@ const (
 // out what only Global sets, and says so at the foot.
 func (s *settingsScreen) providerScreenRows(th *ui.Theme, values scopedValues, m providersMachine, p providerInfo, base int) []layout.Widget {
 	b := providerBlocks{s: s, base: base}
-	global := s.scope == ""
+	global := !s.inProject()
 	profiles := s.providers.profiles(p.id)
 	if profiles != nil {
 		s.ensureProfiles(profiles)
@@ -567,7 +567,7 @@ func (s *settingsScreen) chatPrefRows(th *ui.Theme, b *providerBlocks, values sc
 // sessionBlocks are Sessions: how a session runs, set for every project.
 func (s *settingsScreen) sessionBlocks(th *ui.Theme, b *providerBlocks, values scopedValues, m providersMachine, p providerInfo) {
 	var blocks []func()
-	global := s.scope == ""
+	global := !s.inProject()
 	if hasSkipFlag(p.id) {
 		blocks = append(blocks, func() {
 			b.only(global, i18n.T("settings.providerBinSettings.skipTitle"), func(gtx C, first bool) D { return s.skipBlock(gtx, th, values, m, p, first) })

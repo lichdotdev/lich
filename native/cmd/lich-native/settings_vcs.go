@@ -104,7 +104,7 @@ func (v *vcsSettings) ensure(s *settingsScreen) {
 // unknown rather than missing: nothing answered.
 func (v *vcsSettings) verifyTools(s *settingsScreen) {
 	for _, t := range vcsTools {
-		c, err := s.client.Verify(s.ctx, t.bin)
+		c, err := s.machine().Verify(s.ctx, t.bin)
 		if err != nil {
 			log.Printf("settings: verify %s: %v", t.bin, err)
 			continue
@@ -120,7 +120,7 @@ func (v *vcsSettings) verifyTools(s *settingsScreen) {
 }
 
 func (v *vcsSettings) listAccounts(s *settingsScreen) {
-	accounts, err := s.client.GitHubAccounts(s.ctx)
+	accounts, err := s.machine().GitHubAccounts(s.ctx)
 	v.mu.Lock()
 	v.accountsErr = ""
 	if err != nil {
@@ -151,7 +151,7 @@ func (v *vcsSettings) recheckTools(s *settingsScreen) {
 	v.checking, v.recheckErr = true, ""
 	v.mu.Unlock()
 	go func() {
-		err := s.client.RefreshPath(s.ctx)
+		err := s.machine().RefreshPath(s.ctx)
 		if err == nil {
 			v.verifyTools(s)
 		}

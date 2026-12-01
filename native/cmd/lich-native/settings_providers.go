@@ -483,7 +483,7 @@ func (p *providerSettings) recheckPath(s *settingsScreen) {
 	p.rechecking, p.recheckErr = true, ""
 	p.mu.Unlock()
 	go func() {
-		err := s.client.RefreshPath(s.ctx)
+		err := s.machine().RefreshPath(s.ctx)
 		if err == nil {
 			err = p.book.reload(s.ctx)
 		}
@@ -529,7 +529,7 @@ func (p *providerSettings) enqueue(id string, do func()) {
 // frame. after runs once the backend has it.
 func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()) {
 	switch {
-	case scope == "":
+	case globalScope(scope):
 		s.providers.book.setGlobal(key, value)
 	case key == providerDefaultKey:
 		s.providers.book.setProjectDefault(scope, value)
@@ -550,8 +550,9 @@ func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()
 		}
 		s.mu.Unlock()
 	}
+	client := s.machine()
 	s.providers.enqueue(key+"\x00"+scope, func() {
-		if err := s.client.SetSetting(s.ctx, key, scope, value); err != nil {
+		if err := client.SetSetting(s.ctx, key, scope, value); err != nil {
 			log.Printf("settings: save %s: %v", key, err)
 			return
 		}
@@ -572,8 +573,15 @@ func (s *settingsScreen) setProviderEnabled(id string, on bool) {
 	s.writeProviderKey(providerEnabledKey(id), "", flag, s.providersChanged)
 }
 
-// providersChanged tells the book that something it reads was written.
-func (s *settingsScreen) providersChanged() { s.providers.book.changed(s.ctx) }
+// providersChanged tells the book of the bound lich that something it reads
+// was written; it runs off the frame, once the write landed.
+func (s *settingsScreen) providersChanged() {
+	if b := s.bound.Load(); b != nil {
+		b.book.changed(s.ctx)
+		return
+	}
+	s.providers.book.changed(s.ctx)
+}
 
 // setProviderDefault stores the default of the open scope.
 func (s *settingsScreen) setProviderDefault(id string) {
@@ -603,11 +611,11 @@ func (s *settingsScreen) watchPlans(keys ...string) {
 	}
 }
 
-// planKeys are the readings the open pane draws: the machine's own on the
+// planKeys are the readings the open pane draws: this computer's own on the
 // Providers pane, and the profile of the scope on the screen of a provider
 // with profiles.
 func (s *settingsScreen) planKeys(values scopedValues) []string {
-	if !s.open || s.section != sectionProviders {
+	if !s.open || s.section != sectionProviders || s.shownServer != "" {
 		return nil
 	}
 	keys := []string{""}
@@ -621,16 +629,17 @@ func (s *settingsScreen) planKeys(values scopedValues) []string {
 }
 
 // planOf is the machine's reading for kind, false for a provider lich reads no
-// plan from and until the first reading lands.
+// plan from, until the first reading lands, and on a server, since a reading
+// names no machine and is this computer's.
 func (s *settingsScreen) planOf(kind string) (backend.QuotaPlan, bool) {
-	if s.footer == nil {
+	if s.footer == nil || s.shownServer != "" {
 		return backend.QuotaPlan{}, false
 	}
 	return planFor(s.footer.quota.plans(""), kind)
 }
 
 // bindXDG connects each link-home provider's screen to its book.
-func (p *providerSettings) bindXDG(books map[string]*profileBook, openTerminal func(command string) bool) {
+func (p *providerSettings) bindXDG(books map[string]*profileBook, openTerminal func(server, command string) bool) {
 	p.xdg = map[string]*profileSettings{}
 	for kind, book := range books {
 		p.xdg[kind] = new(profileSettings)

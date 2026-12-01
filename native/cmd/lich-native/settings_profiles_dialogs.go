@@ -173,7 +173,7 @@ func (s *settingsScreen) submitLoginCode(c *profileSettings, slug, code string) 
 	}
 	c.flow.set(func(d *flowData) { d.authenticating, d.failure = true, "" })
 	go func() {
-		if err := c.provider.api(s.client).LoginCode(s.ctx, slug, code); err != nil {
+		if err := c.provider.api(c.book.client).LoginCode(s.ctx, slug, code); err != nil {
 			c.flow.set(func(d *flowData) { d.authenticating, d.failure = false, backend.ErrorText(err) })
 			s.invalidate()
 		}

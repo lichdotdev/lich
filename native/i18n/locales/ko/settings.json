@@ -442,6 +442,8 @@
     "scopeLabel": "범위",
     "scopeGlobal": "전역",
     "everyProject": "모든 프로젝트",
+    "thisComputer": "이 컴퓨터",
+    "scopeProjects": "프로젝트",
     "scopeNote": "프로젝트가 바꿀 수 있는 설정만 켜져 있습니다. 나머지는 어디서나 같습니다.",
     "groupAgents": "에이전트",
     "groupWorkspace": "작업 공간"
@@ -528,7 +530,8 @@
     "deleting": "삭제 중…",
     "installing": "플러그인 설치 중…",
     "loginFailed": "로그인이 완료되지 않았습니다.",
-    "noTerminal": "터미널에서 로그인하려면 프로젝트를 여세요."
+    "noTerminal": "터미널에서 로그인하려면 프로젝트를 여세요.",
+    "noTerminalOn": "{server}에서 터미널로 로그인하려면 그곳의 프로젝트를 여세요."
   },
   "settingsProfilesView": {
     "defaultTag": "· 기본값",

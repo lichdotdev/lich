@@ -27,8 +27,8 @@ var (
 // serverEvents is every /events message a server's lich sends that its
 // client delivers, with what in its payload names that server's things. A
 // message not listed is about the window or this machine (a theme, an
-// extension, a profile, the app update, closing the window): only the
-// window's own backend speaks for those.
+// extension, the app update, closing the window): only the window's own
+// backend speaks for those.
 var serverEvents = map[string]keyNames{
 	api.SessionStatusEvent.Name: sessionKeys, api.SessionUsageEvent.Name: sessionKeys,
 	api.SessionTitleEvent.Name: sessionKeys, api.SessionTouchedEvent.Name: sessionKeys,
@@ -60,7 +60,9 @@ var serverEvents = map[string]keyNames{
 	api.CodexHookUntrustedEvent.Name: sessionIDKeys,
 	api.SubagentVetoEvent.Name:       {"sessionId", "id"},
 	api.LibraryChangedEvent.Name:     nil, api.SubagentCardsChangedEvent.Name: nil,
-	api.BrowserStateEvent.Name: ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
+	api.ProfileChangedEvent.Name: nil, api.ClaudeProfileLoginEvent.Name: nil,
+	api.CodexProfileLoginEvent.Name: nil,
+	api.BrowserStateEvent.Name:      ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
 	api.BrowserDownloadEvent.Name: ownerKeys,
 }
 

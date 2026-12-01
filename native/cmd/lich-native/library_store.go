@@ -90,12 +90,17 @@ func (s *libraryStore) loadProject(ctx context.Context, client *backend.Client, 
 	return nil
 }
 
-// snapshot is the library in project's scope ("" for the user's), false
+// snapshot is the library in project's scope ("" for the user's on client's
+// lich), false
 // until it was read; a project not asked about yet is read in the background,
 // then done runs.
 func (s *libraryStore) snapshot(ctx context.Context, client *backend.Client, project string, done func()) (backend.Library, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if project == "" && client != nil && client.Server() != "" {
+		lib, ok := s.servers[client.Server()]
+		return lib, ok
+	}
 	if project == "" {
 		return s.lib, s.loaded
 	}
@@ -117,12 +122,17 @@ func (s *libraryStore) snapshot(ctx context.Context, client *backend.Client, pro
 	return backend.Library{}, false
 }
 
-// newCount is how many found items of kind appeared since the last visit.
-func (s *libraryStore) newCount(kind string) int {
+// newCount is how many found items of kind appeared on server's lich ("" for
+// this computer's) since the last visit.
+func (s *libraryStore) newCount(server, kind string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lib := s.lib
+	if server != "" {
+		lib = s.servers[server]
+	}
 	n := 0
-	for _, f := range s.lib.Found {
+	for _, f := range lib.Found {
 		if f.Kind == kind && f.New {
 			n++
 		}
@@ -130,12 +140,15 @@ func (s *libraryStore) newCount(kind string) int {
 	return n
 }
 
-// setSwitch files a switch the person just pressed, until the backend's
-// answer replaces it.
-func (s *libraryStore) setSwitch(opts api.LibrarySwitchOptions) {
+// setSwitch files a switch the person just pressed on server's lich, until
+// the backend's answer replaces it.
+func (s *libraryStore) setSwitch(server string, opts api.LibrarySwitchOptions) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	lib := s.lib
+	if server != "" {
+		lib = s.servers[server]
+	}
 	if opts.Project != "" {
 		lib = s.projects[opts.Project]
 	}

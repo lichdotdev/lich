@@ -446,6 +446,8 @@
     "scopeLabel": "范围",
     "scopeGlobal": "全局",
     "everyProject": "所有项目",
+    "thisComputer": "这台电脑",
+    "scopeProjects": "项目",
     "scopeNote": "只有项目可以单独更改的设置可用，其余设置全局统一。",
     "groupAgents": "智能体",
     "groupWorkspace": "工作区"
@@ -532,7 +534,8 @@
     "deleting": "正在删除…",
     "installing": "正在安装插件…",
     "loginFailed": "登录未完成。",
-    "noTerminal": "请先打开一个项目，才能在终端中登录。"
+    "noTerminal": "请先打开一个项目，才能在终端中登录。",
+    "noTerminalOn": "请先在 {server} 上打开一个项目，才能在那里的终端中登录。"
   },
   "settingsProfilesView": {
     "defaultTag": "· 默认",

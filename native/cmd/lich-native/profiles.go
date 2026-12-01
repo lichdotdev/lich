@@ -196,6 +196,15 @@ func newProfileBook(prov profileProvider, c *backend.Client, invalidate func(), 
 	return &profileBook{provider: prov, client: c, invalidate: invalidate, quota: quota, quoted: map[string]func(){}}
 }
 
+// server is the server whose lich holds the profiles, "" for this computer's
+// and for a book with no client.
+func (b *profileBook) server() string {
+	if b.client == nil {
+		return ""
+	}
+	return b.client.Server()
+}
+
 // reload asks the backend for the profiles. It runs one CLI per profile, so
 // callers keep it off the frame.
 func (b *profileBook) reload(ctx context.Context) error {

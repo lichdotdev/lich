@@ -52,7 +52,7 @@ func differingProfile(global, project string, projectSet bool) string {
 
 func (s *settingsScreen) scopeProfile(c *profileSettings, values scopedValues, m providersMachine) string {
 	project, set := "", false
-	if s.scope != "" {
+	if s.inProject() {
 		project, set = values.set(c.provider.key, s.scope)
 	}
 	return effectiveScopeProfile(m.globals[c.provider.key], project, set)
@@ -62,7 +62,7 @@ func (s *settingsScreen) scopeProfile(c *profileSettings, values scopedValues, m
 // in the list when it uses another than Global's.
 func (s *settingsScreen) profileTags(kind string, values scopedValues, m providersMachine) []string {
 	c := s.providers.profiles(kind)
-	if c == nil || s.scope == "" || c.book == nil {
+	if c == nil || !s.inProject() || c.book == nil {
 		return nil
 	}
 	project, set := values.set(c.provider.key, s.scope)
@@ -144,7 +144,7 @@ func (s *settingsScreen) profilesBlock(gtx C, th *ui.Theme, c *profileSettings, 
 	r.description = profileSentence(c.provider, c.provider.words.profilesDescKey)
 	cols := s.profilePrefColumns(c, m)
 	for _, col := range cols {
-		if names := overriders(settingEntry{key: col.key, scope: scopeOverridable}, s.projects, values); len(names) > 0 {
+		if names := overriders(settingEntry{key: col.key, scope: scopeOverridable}, s.scope, s.projects, values); len(names) > 0 {
 			r.kind, r.overriddenIn = rowOverridden, names
 		}
 	}
@@ -320,7 +320,7 @@ func (s *settingsScreen) profilePlanBlock(gtx C, th *ui.Theme, c *profileSetting
 
 // profilePlan is the reading of the profile slug, the one the pane watches.
 func (s *settingsScreen) profilePlan(c *profileSettings, slug string) (backend.QuotaPlan, bool) {
-	if s.footer == nil {
+	if s.footer == nil || s.shownServer != "" {
 		return backend.QuotaPlan{}, false
 	}
 	return planFor(s.footer.quota.plans(profileQuotaKey(c.provider, slug)), c.provider.kind)

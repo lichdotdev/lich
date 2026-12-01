@@ -78,8 +78,10 @@ func providerFrom(d backend.DetectedProvider, enabled bool) providerInfo {
 
 // readProvidersMachine is the one read of the providers: detection, each
 // provider's enabled flag and the global values of the keys its screen reads,
-// and the default and profiles of each project in projectIDs.
+// and the default and profiles of each project in projectIDs that lives on
+// c's lich.
 func readProvidersMachine(ctx context.Context, c *backend.Client, projectIDs []string) (providersMachine, error) {
+	projectIDs = ownProjects(c, projectIDs)
 	detected, err := c.DetectProviders(ctx)
 	if err != nil {
 		return providersMachine{}, err
@@ -111,6 +113,15 @@ func readProvidersMachine(ctx context.Context, c *backend.Client, projectIDs []s
 		}
 	}
 	return m, m.readProfiles(ctx, c, projectIDs)
+}
+
+// ownProjects are the ids of ids that live on c's lich; a book with no client
+// (a test's) keeps them all.
+func ownProjects(c *backend.Client, ids []string) []string {
+	if c == nil {
+		return ids
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return backend.ServerOf(id) != c.Server() })
 }
 
 // readProfiles reads each project's profile of every detected provider with
@@ -328,6 +339,7 @@ func (b *providerBook) setProjectDefault(projectID, id string) {
 // state, without detecting the providers again. Before the first read there is
 // no provider to read them for, and that read takes them.
 func (b *providerBook) readProfiles(ctx context.Context, projectIDs []string) {
+	projectIDs = ownProjects(b.client, projectIDs)
 	b.mu.Lock()
 	m := providersMachine{list: slices.Clone(b.machine.list), projectProfiles: scopedValues{}}
 	b.mu.Unlock()

@@ -189,12 +189,16 @@ func (s *settingsScreen) searchKey(gtx C, name key.Name, hits []settingHit, curs
 	return cursor
 }
 
-// sectionList is the nav's entries under their headings, the scope note
-// under them in a project's scope; the footer's entries have no heading.
+// sectionList is the nav's entries under their headings, those a server's
+// scope has, the scope note under them in a project's scope; the footer's
+// entries have no heading.
 func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, footer bool) D {
 	var children []layout.Widget
 	heading := ""
 	for _, e := range navEntries(footer) {
+		if !shownIn(e.section, s.scope) {
+			continue
+		}
 		if g := e.sec.navGroupKey; g != heading {
 			children = append(children, navHeading(th, i18n.T(g), heading == ""))
 			heading = g
@@ -203,7 +207,7 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 			return layout.Inset{Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return s.sectionRow(gtx, th, e, values) })
 		})
 	}
-	if !footer && s.scope != "" {
+	if !footer && s.inProject() {
 		children = append(children, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(2.5), Left: ui.Space(2.5), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
 				l := th.Text(ui.TextXS, i18n.T("settings.settingsNav.scopeNote")).Muted().Leading(17.4)
@@ -269,7 +273,7 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 		where = p.name
 	}
 	badge := sectionBadge(sec, s.scope, s.projects, values) + s.libraryBadge(sec.id)
-	dim := s.scope != "" && !sec.projectScoped()
+	dim := s.inProject() && !sec.projectScoped()
 	return th.NavRow(gtx, click, s.on(e), navRowHeight, navRowPadX, func(gtx C, th *ui.Theme) D {
 		fg, icon := th.Foreground, th.MutedForeground
 		if dim {

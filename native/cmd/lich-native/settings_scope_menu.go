@@ -19,14 +19,15 @@ var (
 	scopeMaxMarks = 4
 )
 
-// scopeSelector is the button at the top of the nav, Global or the project
-// being edited, and the menu it opens: Global, then each open project with
-// its path, the agents open in it and how many settings it changed.
+// scopeSelector is the button at the top of the nav, the scope being edited,
+// and the menu it opens: Global, each server the window holds, then each
+// open project with its path, the agents open in it and how many settings it
+// changed.
 func (s *settingsScreen) scopeSelector(gtx C, th *ui.Theme, values scopedValues) D {
 	n := &s.nav
-	for _, id := range append([]string{""}, projectIDs(s.projects)...) {
-		if clickableOf(n.scopeRows, id).Clicked(gtx) {
-			s.scope = id
+	for _, p := range s.scopeEntries() {
+		if clickableOf(n.scopeRows, p.id).Clicked(gtx) {
+			s.scope = p.id
 			n.scopeMenu.Close()
 		}
 	}
@@ -34,6 +35,26 @@ func (s *settingsScreen) scopeSelector(gtx C, th *ui.Theme, values scopedValues)
 		return s.scopeMenu(gtx, th, values)
 	})
 	return pop.Layout(gtx, func(gtx C) D { return s.scopeButton(gtx, th) })
+}
+
+// scopeEntries are the menu's rows in order: Global, the servers, the
+// projects. A server is a settingsProject whose path is its ssh destination.
+func (s *settingsScreen) scopeEntries() []settingsProject {
+	entries := []settingsProject{{}}
+	for _, srv := range s.scopeServers() {
+		entries = append(entries, settingsProject{id: serverScope(srv.id), name: srv.name, path: srv.destination})
+	}
+	return append(entries, s.projects...)
+}
+
+// scopeOf is the entry of the open scope.
+func (s *settingsScreen) scopeOf() settingsProject {
+	for _, p := range s.scopeEntries() {
+		if p.id == s.scope {
+			return p
+		}
+	}
+	return settingsProject{}
 }
 
 func projectIDs(projects []settingsProject) []string {
@@ -61,12 +82,12 @@ func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 				ui.Fill(gtx, bg, ui.RadiusMD)
 			}
 			on := th.On(bg)
-			p, _ := s.scopeProject()
+			p := s.scopeOf()
 			return layout.Inset{Left: navRowPadX, Right: navRowPadX}.Layout(gtx, func(gtx C) D {
 				return layout.W.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, scopeName(on, scopeTitle(p), scopePath(p), font.Medium)),
+						layout.Flexed(1, s.scopeLabel(on, p, font.Medium)),
 						layout.Rigid(scopeLive(on, p)),
 						ui.Gap(1.5),
 						layout.Rigid(func(gtx C) D { return icScopeChevron.Layout(gtx, ui.Space(4), on.MutedForeground) }),
@@ -77,17 +98,7 @@ func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 	})
 }
 
-func (s *settingsScreen) scopeProject() (settingsProject, bool) {
-	for _, p := range s.projects {
-		if p.id == s.scope {
-			return p, true
-		}
-	}
-	return settingsProject{}, false
-}
-
-// scopeTitle and scopePath are a scope's two lines: Global over "every
-// project", a project's name over its path.
+// scopeTitle is a scope's name: Global, or the server's or project's.
 func scopeTitle(p settingsProject) string {
 	if p.id == "" {
 		return i18n.T("settings.settingsNav.scopeGlobal")
@@ -95,20 +106,35 @@ func scopeTitle(p settingsProject) string {
 	return p.name
 }
 
-func scopePath(p settingsProject) string {
-	if p.id == "" {
+// scopeLine is the line under a scope's name: what Global covers, a server's
+// ssh destination, a project's path.
+func (s *settingsScreen) scopeLine(p settingsProject) string {
+	switch {
+	case p.id == "" && len(s.scopeServers()) > 0:
+		return i18n.T("settings.settingsNav.thisComputer")
+	case p.id == "":
 		return i18n.T("settings.settingsNav.everyProject")
+	case globalScope(p.id):
+		return p.path
 	}
 	return shortPath(p.path)
 }
 
-// scopeName is the name over the muted mono line under it, both cut with an
-// ellipsis when the row is short.
-func scopeName(th *ui.Theme, name, line string, weight font.Weight) layout.Widget {
+// scopeLabel is the name over the muted mono line under it, both cut with an
+// ellipsis when the row is short; a remote project's server leads its name in
+// mono.
+func (s *settingsScreen) scopeLabel(th *ui.Theme, p settingsProject, weight font.Weight) layout.Widget {
 	return func(gtx C) D {
+		name := th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout
+		if p.server != "" {
+			host := th.Text(ui.TextXS, p.server).Muted().Mono().Layout
+			name = func(gtx C) D {
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(host), ui.Gap(1.5), layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout))
+			}
+		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextSM, name).Weight(weight).Layout),
-			layout.Rigid(th.Text(ui.TextXS, line).Muted().Mono().Layout),
+			layout.Rigid(name),
+			layout.Rigid(th.Text(ui.TextXS, s.scopeLine(p)).Muted().Mono().Layout),
 		)
 	}
 }
@@ -140,7 +166,15 @@ func scopeLive(th *ui.Theme, p settingsProject) layout.Widget {
 func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return s.scopeRow(gtx, th, settingsProject{}, 0) }),
-		ui.VGap(2),
+	}
+	servers := s.scopeServers()
+	for _, srv := range servers {
+		p := settingsProject{id: serverScope(srv.id), name: srv.name, path: srv.destination}
+		children = append(children, layout.Rigid(func(gtx C) D { return s.scopeRow(gtx, th, p, 0) }))
+	}
+	children = append(children, ui.VGap(2))
+	if len(servers) > 0 && len(s.projects) > 0 {
+		children = append(children, layout.Rigid(navHeading(th, i18n.T("settings.settingsNav.scopeProjects"), true)))
 	}
 	for _, p := range s.projects {
 		children = append(children, layout.Rigid(func(gtx C) D {
@@ -173,7 +207,7 @@ func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, change
 	changes := changesCount(changed, p.working || len(p.agents) > 0)
 	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, scopeName(th, scopeTitle(p), scopePath(p), font.Normal)),
+			layout.Flexed(1, s.scopeLabel(th, p, font.Normal)),
 			layout.Rigid(scopeLive(th, p)),
 			layout.Rigid(func(gtx C) D {
 				if changes == "" {

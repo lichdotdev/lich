@@ -123,6 +123,7 @@ distinto.
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | Instalarlo desde la bienvenida | sí | sí | sí | sí; no en Windows | sí | con npm, o Homebrew en macOS | sí | Linux y macOS |
 | Iniciar sesión desde la bienvenida | sí | sí | no, en su primera ejecución | en una terminal, con un proyecto abierto | en una terminal, con un proyecto abierto | no, en su primera ejecución | en una terminal, con un proyecto abierto; no en macOS | en una terminal, con un proyecto abierto; solo Linux |
+| Iniciar sesión en un servidor de lich, desde su ámbito en Ajustes | sí | en una terminal allí, con un código de dispositivo | no, en su primera ejecución allí; sin verificar | en una terminal allí; no un proveedor cuyo inicio de sesión vuelve a localhost | en una terminal allí; no un proveedor cuyo inicio de sesión vuelve a localhost | no, en su primera ejecución allí; sin verificar | en una terminal allí | en una terminal allí, con un código de dispositivo |
 | Ventana de contexto en el pie de ventana | sí | sí | no | no | no | no | no | sí |
 | Un agente que pasa una tarea a una sesión con más de 200k tokens de contexto se entera de que una sesión nueva costaría menos | sí | sí | no | no | no | no | no | sí |
 | Cuánto del último turno salió de la caché de prompts, en el pie de ventana | sí | sí | no | en el tooltip del costo | en el tooltip del costo | no | no | no |

@@ -446,6 +446,8 @@
     "scopeLabel": "スコープ",
     "scopeGlobal": "グローバル",
     "everyProject": "すべてのプロジェクト",
+    "thisComputer": "このコンピューター",
+    "scopeProjects": "プロジェクト",
     "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。",
     "groupAgents": "エージェント",
     "groupWorkspace": "ワークスペース"
@@ -532,7 +534,8 @@
     "deleting": "削除中…",
     "installing": "プラグインをインストール中…",
     "loginFailed": "ログインが完了しませんでした。",
-    "noTerminal": "ターミナルからログインするには、プロジェクトを開いてください。"
+    "noTerminal": "ターミナルからログインするには、プロジェクトを開いてください。",
+    "noTerminalOn": "{server} でターミナルからログインするには、そこでプロジェクトを開いてください。"
   },
   "settingsProfilesView": {
     "defaultTag": "· デフォルト",

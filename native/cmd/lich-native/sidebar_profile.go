@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"context"
 	"log"
 
@@ -134,12 +136,20 @@ func (u *window) loadProfiles() {
 	}
 }
 
-// openLoginTerminal runs a profile's login command in a shell card of the
-// project on screen and takes Settings out of the way. It reports false when
-// there is no project to open the card in.
-func (u *window) openLoginTerminal(command string) bool {
-	if _, ok := u.model.project(); !ok {
-		return false
+// openLoginTerminal runs a profile's login command in a shell card on server
+// ("" for this computer): in the project on screen when it is one of that
+// machine's, else in the first open one, which it puts on screen. It takes
+// Settings out of the way, and reports false when that machine has no project
+// open to hold the card.
+func (u *window) openLoginTerminal(server, command string) bool {
+	p, ok := u.model.project()
+	if !ok || backend.ServerOf(p.ID) != server {
+		tabs, _ := u.model.projectTabs()
+		i := slices.IndexFunc(tabs, func(t projectTab) bool { return !t.layout && t.server == server })
+		if i < 0 {
+			return false
+		}
+		u.showProject(tabs[i].ID)
 	}
 	u.settings.hide()
 	go u.newSession(launchRequest{kind: "shell"}, command+"\n")

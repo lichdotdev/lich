@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"slices"
 
@@ -72,6 +73,15 @@ func (m *model) applyWhole(ctx context.Context, server string, ev backend.Event)
 		}()
 	case api.SubagentCardsChangedEvent.Name:
 		go m.reloadSubagentCards(ctx, m.clientOf(server), ev.Name)
+	case api.ProfileChangedEvent.Name:
+		if c, err := backend.Decode(ev, api.ProfileChangedEvent); err == nil {
+			m.profileChanged(server, c)
+		}
+	case api.ClaudeProfileLoginEvent.Name, api.CodexProfileLoginEvent.Name:
+		var step backend.ProfileLogin
+		if json.Unmarshal(ev.Data, &step) == nil {
+			m.loginStep(ctx, server, loginEventKind(ev.Name), step)
+		}
 	default:
 		return false
 	}
@@ -114,6 +124,7 @@ func (m *model) reloadServer(ctx context.Context, client *backend.Client) error 
 	m.mu.Lock()
 	m.projects = fromServer(m.projects, client.Server(), ps, projectKey)
 	m.providers.noteProjects(m.projects)
+	m.noteServerProjects(client.Server())
 	m.settleProjects()
 	m.invalidate()
 	return nil
@@ -203,6 +214,7 @@ func (m *model) forgetServerFacts(server string) {
 	forgetServer(m.base, server)
 	forgetServer(m.prs, server)
 	forgetServer(m.browsers.states, server)
+	delete(m.machines, server)
 	m.mu.Unlock()
 	m.invalidate()
 }
