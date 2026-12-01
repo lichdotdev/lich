@@ -19,10 +19,27 @@ import (
 
 var (
 	gitRowHeight  = ui.Space(6.5)
-	gitLaneWidth  = unit.Dp(14)
+	gitLaneWidth  = unit.Dp(12)
 	gitGraphInset = ui.Space(3)
-	gitNodeRadius = unit.Dp(3)
+	gitNodeRadius = unit.Dp(4)
+	// gitGraphStroke is a lane's line; at the sidebar tree's 1.25 the lanes
+	// faded behind the subjects on a dark theme.
+	gitGraphStroke = unit.Dp(2)
+	// gitNodeHalo is the row's own ground around a node, so a line stops short
+	// of it instead of running through it.
+	gitNodeHalo = unit.Dp(2)
+	// gitRingStroke draws a merge's hollow node and HEAD's outer ring.
+	gitRingStroke = unit.Dp(1.5)
+	// gitHeadGap is how far HEAD's outer ring stands off its node.
+	gitHeadGap = unit.Dp(3)
 )
+
+// gitNode is how a row's node reads: on what ground, and whether it is a
+// merge (hollow) or HEAD (ringed).
+type gitNode struct {
+	ground      color.NRGBA
+	merge, head bool
+}
 
 // gitMaxLanes is how many lanes the graph column grows to: past it the
 // message would have no room, so the outer lanes are clipped.
@@ -105,13 +122,13 @@ func gitGraphWidth(gtx C, lanes int) int {
 
 // drawGitRow draws one row of the graph in a box of its column's width and the
 // row's height.
-func drawGitRow(gtx C, th *ui.Theme, r gitGraphRow, size image.Point) {
+func drawGitRow(gtx C, th *ui.Theme, r gitGraphRow, size image.Point, n gitNode) {
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	h := float32(size.Y)
 	inset, lane := float32(gtx.Dp(gitGraphInset)), float32(gtx.Dp(gitLaneWidth))
 	x := func(l int) float32 { return inset + float32(l)*lane }
 	node := f32.Pt(x(r.lane), h/2)
-	width := float32(gtx.Dp(sessionTreeStroke))
+	width := float32(gtx.Dp(gitGraphStroke))
 	tone := func(c int) color.NRGBA { return th.GraphLanes[c%len(th.GraphLanes)] }
 	for _, l := range r.through {
 		strokeGitLink(gtx, tone(l.color), f32.Pt(x(l.lane), 0), f32.Pt(x(l.lane), h), width)
@@ -122,8 +139,24 @@ func drawGitRow(gtx C, th *ui.Theme, r gitGraphRow, size image.Point) {
 	for _, l := range r.down {
 		strokeGitLink(gtx, tone(l.color), node, f32.Pt(x(l.lane), h), width)
 	}
+	drawGitNode(gtx, node, tone(r.color), n)
+}
+
+// drawGitNode is a disc on a halo of the row's ground; a merge's is a hollow
+// ring, and HEAD's wears a second ring around it.
+func drawGitNode(gtx C, at f32.Point, tone color.NRGBA, n gitNode) {
 	radius := float32(gtx.Dp(gitNodeRadius))
-	ui.StrokeArc(gtx, node, radius/2, radius, 0, 2*math.Pi, tone(r.color))
+	halo, ring := float32(gtx.Dp(gitNodeHalo)), float32(gtx.Dp(gitRingStroke))
+	disc := func(r float32, c color.NRGBA) { ui.StrokeArc(gtx, at, r/2, r, 0, 2*math.Pi, c) }
+	disc(radius+halo, n.ground)
+	if n.head {
+		ui.StrokeArc(gtx, at, radius+float32(gtx.Dp(gitHeadGap)), ring, 0, 2*math.Pi, tone)
+	}
+	if n.merge {
+		ui.StrokeArc(gtx, at, radius-ring/2, ring, 0, 2*math.Pi, tone)
+		return
+	}
+	disc(radius, tone)
 }
 
 func strokeGitLink(gtx C, c color.NRGBA, from, to f32.Point, width float32) {
@@ -214,6 +247,6 @@ func gitHeadLane(view gitLogView) int {
 // these yet.
 func drawGitWorkNode(gtx C, th *ui.Theme, lane, height int) {
 	x := float32(gtx.Dp(gitGraphInset)) + float32(lane)*float32(gtx.Dp(gitLaneWidth))
-	radius := float32(gtx.Dp(gitNodeRadius))
-	ui.StrokeArc(gtx, f32.Pt(x, float32(height)/2), radius/2, radius, 0, 2*math.Pi, th.MutedForeground)
+	radius, ring := float32(gtx.Dp(gitNodeRadius)), float32(gtx.Dp(gitRingStroke))
+	ui.StrokeArc(gtx, f32.Pt(x, float32(height)/2), radius-ring/2, ring, 0, 2*math.Pi, th.MutedForeground)
 }

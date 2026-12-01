@@ -225,10 +225,12 @@ func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, in gitPan
 	return r.click.Layout(gtx, func(gtx C) D {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
 		gtx.Constraints = layout.Exact(size)
-		rowFill(gtx, th, c.Hash == g.selected, r.click.Hovered())
+		selected, hovered := c.Hash == g.selected, r.click.Hovered()
+		rowFill(gtx, th, selected, hovered)
 		graph := gitGraphWidth(gtx, view.lanes)
 		if view.rows != nil {
-			drawGitRow(gtx, th, view.rows[i], image.Pt(graph, size.Y))
+			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head}
+			drawGitRow(gtx, th, view.rows[i], image.Pt(graph, size.Y), n)
 		}
 		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))
 		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {

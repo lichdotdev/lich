@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"image"
+	"image/color"
 	"log"
 	"math"
 	"strconv"
@@ -379,12 +380,21 @@ func gitNotice(gtx C, th *ui.Theme, text string) D {
 
 // rowFill paints a row's selection or hover, the window's lists' language.
 func rowFill(gtx C, th *ui.Theme, selected, hovered bool) {
+	if selected || hovered {
+		ui.Fill(gtx, rowGround(th, selected, hovered), ui.RadiusMD)
+	}
+}
+
+// rowGround is what a row stands on: its selection, its hover, or the
+// surface itself.
+func rowGround(th *ui.Theme, selected, hovered bool) color.NRGBA {
 	switch {
 	case selected:
-		ui.Fill(gtx, th.Over(th.Accent), ui.RadiusMD)
+		return th.Over(th.Accent)
 	case hovered:
-		ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, hoverFill)), ui.RadiusMD)
+		return th.Over(ui.Alpha(th.Accent, hoverFill))
 	}
+	return th.Over(color.NRGBA{})
 }
 
 // gitScroll is a panel list with its bar over the rows.
