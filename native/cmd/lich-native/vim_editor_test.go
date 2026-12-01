@@ -694,3 +694,14 @@ func TestVimsDiagnosticsShowInTheEditor(t *testing.T) {
 		return f.vim.state != nil && f.vim.state.row == 4 && f.vim.state.col == 1
 	})
 }
+
+func TestAJumpToAnotherFileInVimOpensItInTheEditor(t *testing.T) {
+	dir := t.TempDir()
+	other := filepath.Join(dir, "b.go")
+	if err := os.WriteFile(other, []byte("package main\n\n// helper is in b.go.\nfunc helper() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := vimEditorOf(t, dir, "main.go", "package main\n\nfunc main() { helper() }\n")
+	vimCommand(f, "edit +4 "+other)
+	vimUntil(t, f, "b.go open in the editor on helper's line", func() bool { return f.rel == "b.go" && f.line == 4 })
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/io/key"
+
 	"github.com/lichdotdev/godemirror"
+
+	"github.com/lichdotdev/lich/native/ui"
 
 	"github.com/lichdotdev/lich/native/backend"
 )
@@ -168,4 +173,72 @@ func TestAServersFileStartsNoLanguageServerHere(t *testing.T) {
 	if f.lsp.name != "" || f.lsp.srv != nil {
 		t.Errorf("chose %q for a server's file", f.lsp.name)
 	}
+}
+
+func TestF12GoesToADefinitionInAnotherFile(t *testing.T) {
+	gopls, err := exec.LookPath("gopls")
+	dir := t.TempDir()
+	if err == nil {
+		version := exec.Command(gopls, "version")
+		version.Dir = dir
+		err = version.Run()
+	}
+	if err != nil {
+		t.Skip("no gopls that runs here on the PATH")
+	}
+	files := map[string]string{
+		"go.mod":  "module example.com/m\n\ngo 1.22\n",
+		"main.go": "package main\n\nfunc main() { helper() }\n",
+		"b.go":    "package main\n\n// helper is in b.go.\nfunc helper() {}\n",
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv, d := diskBackend(t)
+	f := loadedEditor(t, srv, d, files["main.go"])
+	f.checkout, f.rel = dir, "main.go"
+	f.env.lsp = newLspHost(func() {})
+	for deadline := time.Now().Add(20 * time.Second); f.lsp.doc == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("gopls never attached")
+		}
+		f.syncLSP()
+	}
+	focused := false
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, _ *ui.Theme) {
+		if !focused {
+			f.ed.Focus(gtx)
+			focused = true
+		}
+		_, _ = f.ed.Layout(gtx)
+	})
+	r.frame()
+	at := strings.Index(files["main.go"], "helper") + 2
+	if err := f.ed.Dispatch(godemirror.TransactionSpec{Selection: godemirror.SingleSelection(at, at)}); err != nil {
+		t.Fatal(err)
+	}
+	r.frame()
+	typeAt(t, f, 0, "// edited\n")
+	r.router.Queue(key.Event{Name: key.NameF12, State: key.Press})
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		r.frame()
+		f.takeSave()
+		if f.rel == "b.go" {
+			if f.line != 4 {
+				t.Fatalf("opened b.go on line %d, want 4, helper's", f.line)
+			}
+			select {
+			case w := <-d.writes:
+				if w.Rel != "main.go" || !strings.HasPrefix(w.Content, "// edited\n") {
+					t.Fatalf("wrote %+v before leaving main.go, want its edit", w)
+				}
+			default:
+				t.Fatal("left main.go for b.go without saving its edit")
+			}
+			return
+		}
+	}
+	t.Fatalf("F12 on helper never opened b.go; the editor shows %q", f.rel)
 }

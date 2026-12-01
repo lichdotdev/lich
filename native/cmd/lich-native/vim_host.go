@@ -80,6 +80,13 @@ type vimEvent struct {
 	yank *vimState
 	// diags is all of the buffer's diagnostics, each time they change.
 	diags *[]vimDiag
+	// jump is a file Vim jumped to out of the buffer, and the row it landed on.
+	jump *vimJump
+}
+
+type vimJump struct {
+	path string
+	row  int
 }
 
 // vimDiag is a diagnostic as vim.diagnostic keeps it: 0-based rows and byte
@@ -267,6 +274,7 @@ func (h *vimHost) start() (*nvim.Nvim, error) {
 		"lich_quit":  func(buf int, discard bool) { h.push(buf, vimEvent{quit: true, discard: discard}) },
 		"lich_yank":  h.onYank,
 		"lich_diags": h.onDiags,
+		"lich_jump":  func(buf int, path string, row int) { h.push(buf, vimEvent{jump: &vimJump{path, row}}) },
 	}
 	for name, fn := range handlers {
 		if err := v.RegisterHandler(name, fn); err != nil {
