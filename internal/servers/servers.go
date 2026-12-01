@@ -31,6 +31,8 @@ type Store interface {
 	Servers() ([]api.ServerConfig, error)
 	SaveServer(c api.ServerConfig) error
 	DeleteServer(id string) error
+	ServerConnected(id string, seen api.ServerSeen) error
+	ServerLeft(id string) error
 }
 
 // idBytes is the length of a server id before hex encoding, opaque like a

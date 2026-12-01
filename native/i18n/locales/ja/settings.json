@@ -36,7 +36,8 @@
       "skills": "スキル",
       "mcp": "MCP サーバー",
       "plugins": "プラグイン",
-      "subagents": "サブエージェント"
+      "subagents": "サブエージェント",
+      "servers": "サーバー"
     },
     "notYet": "まだありません"
   },
@@ -870,5 +871,8 @@
     "originLibrary": "ライブラリ",
     "mcpCost": "カードは呼び出しのたびに、このサーバーのツールと指示を読みます。カードの作業に必要なときだけオンにしてください。",
     "saveFailed": "サブエージェントの設定を保存できませんでした: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "サーバー リモート ssh ホスト マシン 接続 切断 停止"
   }
 }

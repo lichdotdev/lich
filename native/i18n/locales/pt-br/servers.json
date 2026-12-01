@@ -39,5 +39,35 @@
   "remote": {
     "hereOnly": "não num servidor",
     "hereOnlyTip": "Abre neste computador, e este arquivo está num servidor"
-  }
+  },
+  "settings": {
+    "failed": "Falhou",
+    "outdated": "Desatualizado",
+    "seen": "lich {version} · conectado {ago}",
+    "options": "Opções de {name}"
+  },
+  "menu": {
+    "connect": "Conectar",
+    "edit": "Editar…",
+    "disconnect": "Desconectar",
+    "stop": "Parar o lich em {name}",
+    "remove": "Remover"
+  },
+  "edit": {
+    "title": "Editar {name}",
+    "save": "Salvar"
+  },
+  "stop": {
+    "title": "Parar o lich em {name}?",
+    "body": {
+      "one": "A sessão que roda lá termina junto.",
+      "other": "As {count} sessões que rodam lá terminam junto."
+    },
+    "bodyNone": "Nenhuma sessão roda lá.",
+    "bodyUnknown": "Todas as sessões que rodam lá terminam junto.",
+    "action": "Parar o lich",
+    "failed": "Não foi possível parar o lich em {name}: {error}"
+  },
+  "listFailed": "Não foi possível salvar os servidores: {error}",
+  "windowsOff": "O ssh do Windows não compartilha uma conexão entre comandos, e o lich precisa disso para chegar a um servidor."
 }

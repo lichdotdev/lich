@@ -36,7 +36,8 @@
       "skills": "Skills",
       "mcp": "Servidores MCP",
       "plugins": "Plugins",
-      "subagents": "Subagentes"
+      "subagents": "Subagentes",
+      "servers": "Servidores"
     },
     "notYet": "Aún no está aquí"
   },
@@ -870,5 +871,8 @@
     "originLibrary": "biblioteca",
     "mcpCost": "Cada tarjeta lee las herramientas y las instrucciones de este servidor en cada llamada. Actívalo solo si la tarea de una tarjeta lo necesita.",
     "saveFailed": "No se pudo guardar el ajuste de subagentes: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "servidores remoto ssh host máquina conectar desconectar detener"
   }
 }

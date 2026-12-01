@@ -609,3 +609,48 @@ func TestReleaseInstallFailures(t *testing.T) {
 		})
 	}
 }
+
+func (r *rig) saved(id string) api.ServerConfig {
+	r.t.Helper()
+	configs, _ := r.svc.store.Servers()
+	for _, c := range configs {
+		if c.ID == id {
+			return c
+		}
+	}
+	r.t.Fatalf("server %s is not saved", id)
+	return api.ServerConfig{}
+}
+
+func TestReconnectConnectsTheServersLeftConnectedWhenLichClosed(t *testing.T) {
+	r := newRig(t)
+	id, idle := r.add("devbox"), r.add("idle")
+	before := time.Now()
+	if _, err := r.svc.Connect(t.Context(), api.ServerIDOptions{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	ready := r.await(0, id, func(v api.Server) bool { return v.State == api.ServerReady })
+	if ready.Seen.Version != fakeVersion || ready.Seen.At.Before(before) {
+		t.Errorf("ready server seen = %+v, want version %s at or after %v", ready.Seen, fakeVersion, before)
+	}
+	r.svc.Shutdown()
+	if !r.saved(id).Reconnect {
+		t.Fatal("closing lich forgot the server was connected")
+	}
+
+	mark := r.mark()
+	r.svc.Reconnect()
+	r.await(mark, id, func(v api.Server) bool { return v.State == api.ServerReady })
+	for _, v := range r.since(mark, idle) {
+		if v.State != api.ServerDisconnected {
+			t.Errorf("a server never connected went %s on start", v.State)
+		}
+	}
+
+	if _, err := r.svc.Disconnect(t.Context(), api.ServerIDOptions{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if r.saved(id).Reconnect {
+		t.Error("a server disconnected on purpose would connect again on start")
+	}
+}

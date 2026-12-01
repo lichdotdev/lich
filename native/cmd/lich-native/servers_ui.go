@@ -26,6 +26,7 @@ type serversUI struct {
 	open     serverOpen
 	ask      serverAsk
 	outdated serverOutdated
+	settings serverSettings
 }
 
 // layoutServers draws the servers' dialogs, the questions over the rest.
@@ -34,6 +35,7 @@ func (u *window) layoutServers(gtx C, th *ui.Theme) {
 	u.layoutServerAdd(gtx, th)
 	u.layoutServerOpen(gtx, th)
 	u.layoutServerOutdated(gtx, th)
+	u.layoutServerStop(gtx, th)
 	u.layoutServerAsk(gtx, th)
 }
 

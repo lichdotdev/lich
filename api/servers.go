@@ -57,6 +57,18 @@ type ServerConfig struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Destination string `json:"destination"`
+	// Seen is when lich last reached the server, and the lich version it ran
+	// there; zero for one never reached.
+	Seen ServerSeen `json:"seen,omitzero"`
+	// Reconnect is a server left connected when lich last closed, which lich
+	// connects again when it starts.
+	Reconnect bool `json:"-"`
+}
+
+// ServerSeen is the last time a server was ready, and its lich version then.
+type ServerSeen struct {
+	At      time.Time `json:"at"`
+	Version string    `json:"version"`
 }
 
 // SaveServerOptions writes a server: a new one when ID is "", the one ID names

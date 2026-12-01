@@ -30,6 +30,15 @@ func TestServerCallsSendTheirOptions(t *testing.T) {
 		{"UpdateServer", "servers.Update", `{"id":"s"}`, api.ServerConnection{}, func(c *Client) error {
 			return c.UpdateServer(ctx, "s")
 		}},
+		{"DisconnectServer", "servers.Disconnect", `{"id":"s"}`, nil, func(c *Client) error {
+			return c.DisconnectServer(ctx, "s")
+		}},
+		{"StopServer", "servers.Stop", `{"id":"s"}`, nil, func(c *Client) error {
+			return c.StopServer(ctx, "s")
+		}},
+		{"DeleteServer", "servers.Delete", `{"id":"s"}`, nil, func(c *Client) error {
+			return c.DeleteServer(ctx, "s")
+		}},
 		{"SSHHosts", "servers.SSHHosts", ``, []SSHHost{}, func(c *Client) error {
 			_, err := c.SSHHosts(ctx)
 			return err

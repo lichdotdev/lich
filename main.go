@@ -177,7 +177,7 @@ func app() {
 	exts := extensions.New(extensions.Dir(configDir), extensions.DataDir(configDir), version, env, hub.Emit)
 	exts.SetLanguage(db.InterfaceLanguage)
 	defer exts.Shutdown()
-	sys, closeBrowsers := registerServices(db, term, chats, svcs, exts, hub, configDir, logPath, env, launchEnv, coord)
+	sys, closeBrowsers, reconnectServers := registerServices(db, term, chats, svcs, exts, hub, configDir, logPath, env, launchEnv, coord)
 	defer closeBrowsers()
 
 	coord.SetWindowOpen(hub.Attached)
@@ -186,6 +186,7 @@ func app() {
 	bootServices := servicesBoot(svcs)
 	boot := func() {
 		bootServices()
+		reconnectServers()
 		exts.Boot()
 		exts.WatchUpdates()
 	}
@@ -255,7 +256,7 @@ func resolveEnv() (launchEnv, env []string) {
 // to exist first. It is lifted out of main only for its length; nothing here
 // runs anywhere else.
 func registerServices(db *store.Service, term *terminal.Service, chats *chat.Service, svcs *services.Service, exts *extensions.Service, hub *events.Hub,
-	configDir, logPath string, env, launchEnv []string, coord *restart.Coordinator) (*system.Service, func()) {
+	configDir, logPath string, env, launchEnv []string, coord *restart.Coordinator) (sys *system.Service, closeAll, reconnectServers func()) {
 	// One page per session, closed with the card and with the process: in
 	// lich-browser, or a Chromium, never the lich window's own.
 	brows := browser.New(hub.Emit, filepath.Join(configDir, "lich"))
@@ -456,7 +457,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// run's: a file still there is the only trace a bad exit leaves, and the
 	// restored workspace looks exactly like one closed on purpose.
 	uncleanExit := singleton.UncleanExit(configDir, os.Getenv(restart.WaitEnv))
-	sys := system.New(env, logPath, version, uncleanExit)
+	sys = system.New(env, logPath, version, uncleanExit)
 	// A second launch of lich asks for the window here, and `lich quit` is the
 	// one way to end a lich whose window is closed.
 	sys.SetQuit(coord.Quit)
@@ -706,7 +707,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		if err := previews.Close(); err != nil {
 			slog.Warn("close the checkout preview servers on exit", "err", err)
 		}
-	}
+	}, remote.Reconnect
 }
 
 func closeSessionBrowser(brows *browser.Service, id string) {

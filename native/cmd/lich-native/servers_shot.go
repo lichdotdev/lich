@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"image"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -10,9 +11,12 @@ import (
 )
 
 var (
-	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen) or reconnecting")
+	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen), reconnecting, settings (with staging failed, for -settings servers) or stop (gpu-box's Stop confirm)")
 	flagServerRuntime = flag.String("server-runtime", "", "for -shot: attach the backend of this runtime file as the server devbox, ready")
 )
+
+// shotVersion is the lich version -servers-shot says its servers ran.
+const shotVersion = "0.95.0"
 
 // shotQuestions are the questions -servers-shot puts in ssh's mouth.
 var shotQuestions = map[string]*api.ServerQuestion{
@@ -34,7 +38,15 @@ func shotServers(shot string) []backend.Server {
 		devbox.State, devbox.Version, devbox.Sessions = api.ServerOutdated, "0.94.2", 2
 	}
 	gpu := backend.Server{ID: "gpu-box", Name: "gpu-box", Destination: "gpu-box", State: api.ServerDisconnected}
-	return []backend.Server{devbox, gpu}
+	if shot != "settings" && shot != "stop" {
+		return []backend.Server{devbox, gpu}
+	}
+	now := time.Now()
+	devbox.Seen = api.ServerSeen{At: now.Add(-25 * time.Minute), Version: shotVersion}
+	gpu.Seen = api.ServerSeen{At: now.Add(-2 * time.Hour), Version: shotVersion}
+	staging := backend.Server{ID: "staging", Name: "staging", Destination: "deploy@staging.internal", State: api.ServerFailed,
+		Error: "ssh: connect to host staging.internal port 22: Connection refused"}
+	return []backend.Server{devbox, gpu, staging}
 }
 
 // serversShot puts the servers' screens where -servers-shot asks.
@@ -66,6 +78,8 @@ func (u *window) serversShot() error {
 	case "folders", "relocate":
 		o.start("devbox")
 		o.path.SetText("~/src/")
+	case "stop":
+		u.servers.settings.stop.begin("gpu-box")
 	case "tab", "reconnecting":
 		u.showServerProject("devbox")
 	}

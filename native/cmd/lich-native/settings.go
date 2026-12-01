@@ -61,6 +61,8 @@ type settingsScreen struct {
 	editVimConfig func(path string)
 	// promptUpdate is the update gate's prompt, for the manual check.
 	promptUpdate func(backend.AppUpdateStatus)
+	// serverRows is the Servers pane, which the window's servers draw.
+	serverRows func(th *ui.Theme) []layout.Widget
 
 	open     bool
 	section  string
@@ -297,6 +299,9 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	}
 	if sec.id == sectionSubagents {
 		return append(rows, s.subagentsPaneRows(th, sec)...)
+	}
+	if sec.id == sectionServers && s.serverRows != nil {
+		return append(rows, s.serverRows(th)...)
 	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
 		rows = append(rows, s.providerHeader(th, p)...)

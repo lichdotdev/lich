@@ -3366,6 +3366,7 @@ ServerConfig {
 	id string
 	name string
 	destination string
+	seen ServerSeen
 }
 
 ServerQuestion {
@@ -3554,6 +3555,11 @@ PRThreadComment {
 RequestComment {
 	author string
 	body string
+}
+
+ServerSeen {
+	at time.Time
+	version string
 }
 
 SyntaxStyle {

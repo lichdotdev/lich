@@ -2134,7 +2134,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A server must run Linux, and the computer connecting to it Linux or macOS** (`internal/servers`): the probe
   refuses any other `uname -s`, and a processor other than x86_64 or arm64. A connection rides one ssh master
   (`ControlMaster`), which the OpenSSH that ships with Windows does not have, so a Windows lich refuses to connect
-  (`askpass_windows.go`). The suite drives a fake `ssh` and a fake server directory; the real thing was run only
+  (`askpass_windows.go`), and the window shows Add server disabled there (`servers_windows.go`). The suite drives a fake `ssh` and a fake server directory; the real thing was run only
   against OpenSSH 10.6 on the same machine, key and host-key question, never a password.
 - **lich installs itself on the server, and the fallback has limits** (`install`, `source`): it goes to
   `~/.local/share/lich/bin/lich`, no sudo, unless the lich on the server's `PATH` already is this version. A
@@ -2162,10 +2162,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
   server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
   lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.
-- **A server's tabs come back only once it is connected again** (`native/cmd/lich-native/servers_store.go`): the
-  window holds a server while the backend says it is ready, and nothing connects one on its own. After lich
-  restarts, a server's projects and its closed ones in Recent projects stay out of the window until its row
-  under Servers in the Open project menu is clicked.
+- **lich connects again on start every server it left connected** (`Reconnect`, the `reconnect` column): the
+  window holds a server while the backend says it is ready, and a server reached once stays marked until
+  Disconnect or Stop, which closing the window or quitting lich are not. So a server whose tabs were all closed
+  without Disconnect is still connected on start, one signed into with a password asks it again as lich starts,
+  and one that fails there shows Failed in Settings › Servers rather than a toast.
 - **A server's session gets copies of this computer's files, and what opens here is off**
   (`native/cmd/lich-native`: `resolveDrop`, `serverImageKey`, `attachHere`, `hereOnly`): a file dropped on
   it, picked with attach or pasted as an image goes to the server's `/drop` and the session gets the copy's

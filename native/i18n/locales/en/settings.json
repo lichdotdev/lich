@@ -36,7 +36,8 @@
       "skills": "Skills",
       "mcp": "MCP servers",
       "plugins": "Plugins",
-      "subagents": "Subagents"
+      "subagents": "Subagents",
+      "servers": "Servers"
     },
     "notYet": "Not here yet"
   },
@@ -870,5 +871,8 @@
     "originLibrary": "library",
     "mcpCost": "Every card reads this server's tools and instructions on each call. Turn it on only if a card's task needs it.",
     "saveFailed": "Could not save the subagent setting: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "servers remote ssh host machine connect disconnect stop"
   }
 }
