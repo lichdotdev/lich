@@ -236,6 +236,8 @@ func askedExcerpt(prompt string) string {
 func (s *Service) await(ctx context.Context, id string, t *ticket, wait time.Duration) Result {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
+	s.beginAwait(t.fromID, []string{t.targetID})
+	defer s.endAwait(t.fromID, []string{t.targetID})
 
 	// An answer that is already in outranks everything: a target may reply and
 	// end its turn in the same breath, and a select over two ready channels

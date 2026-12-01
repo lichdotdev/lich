@@ -403,6 +403,7 @@ event pull-request-changed PRChanged
 event service-reveal ServiceIDOptions
 event services []Service
 event session-agent SessionAgent
+event session-awaiting SessionAwaiting
 event session-brought SessionBrought
 event session-closed SessionClosed
 event session-conversation SessionConversation
@@ -2619,6 +2620,11 @@ PRChanged {
 SessionAgent {
 	id string
 	agent string
+}
+
+SessionAwaiting {
+	id string
+	on []string
 }
 
 SessionBrought {

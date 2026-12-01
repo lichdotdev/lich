@@ -224,6 +224,11 @@ var (
 	// keyed by id — outlives any one card, exactly as the status event's does.
 	SessionRelayEvent = defineEvent[SessionRelay]("session-relay")
 
+	// SessionAwaitingEvent is emitted when a session starts or stops being
+	// blocked on other sessions' answers, so its chat can say the turn waits on
+	// them rather than works. Payload: SessionAwaiting.
+	SessionAwaitingEvent = defineEvent[SessionAwaiting]("session-awaiting")
+
 	// RelayStalledEvent carries a request whose target ended its turn without
 	// answering through lich. The window turns it into a toast that opens the
 	// target's card, because the answer — if there is one — is on that screen and

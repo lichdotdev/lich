@@ -94,9 +94,11 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 		open := s.openLocked(fromID)
 		remaining := deadline.Sub(s.now())
 		var wake chan struct{}
+		var targets []string
 		if len(results) == 0 && len(open) > 0 && remaining > 0 {
 			wake = make(chan struct{}, 1)
 			s.collectors[fromID] = append(s.collectors[fromID], wake)
+			targets = s.openTargetsLocked(fromID)
 		}
 		s.mu.Unlock()
 		s.clearAll(expired)
@@ -108,6 +110,7 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 			return Collected{Results: results, Open: open}, nil
 		}
 
+		s.beginAwait(fromID, targets)
 		timer := time.NewTimer(remaining)
 		select {
 		case <-wake:
@@ -120,6 +123,7 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 		}
 		timer.Stop()
 		s.unregister(fromID, wake)
+		s.endAwait(fromID, targets)
 	}
 }
 
