@@ -1,0 +1,38 @@
+{
+  "add": {
+    "title": "서버 추가",
+    "description": "lich는 사용자의 ssh로 접속하고, 필요하면 서버에 스스로를 설치합니다.",
+    "host": "호스트",
+    "hostHint": "~/.ssh/config의 호스트 또는 user@host:port.",
+    "name": "이름",
+    "submit": "추가하고 연결"
+  },
+  "ask": {
+    "trustTitle": "{name}을(를) 신뢰할까요?",
+    "trustDescription": "이 호스트에 처음 연결합니다. 관리자에게 키를 확인하세요.",
+    "trust": "신뢰하고 연결",
+    "passwordTitle": "{who}의 비밀번호",
+    "secretTitle": "{name}에 로그인",
+    "connect": "연결"
+  },
+  "open": {
+    "title": "{name}에서 폴더 열기",
+    "signIn": "ssh로 로그인함",
+    "install": "lich 설치 중",
+    "start": "lich 시작 중",
+    "megabytes": "{received} / {total} MB",
+    "open": "열기",
+    "retry": "다시 시도",
+    "connectFailed": "{name}에 연결하지 못했습니다: {error}"
+  },
+  "outdated": {
+    "title": "{name}의 lich를 업데이트할까요?",
+    "body": {
+      "one": "{name}에서 lich {version}이(가) 세션 1개를 실행 중입니다. 업데이트하면 이 세션이 종료됩니다.",
+      "other": "{name}에서 lich {version}이(가) 세션 {count}개를 실행 중입니다. 업데이트하면 모두 종료됩니다."
+    },
+    "bodyUnknown": "{name}에서 lich {version}이(가) 실행 중이지만 세션 수를 확인하지 못했습니다. 업데이트하면 실행 중인 세션이 모두 종료됩니다.",
+    "update": "업데이트"
+  },
+  "reconnecting": "{name}에 다시 연결하는 중…"
+}

@@ -12,6 +12,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -38,7 +39,9 @@ var (
 
 const (
 	// tabNameGap, in Space steps, keeps the name off the slot at its end.
-	tabNameGap     = 3
+	tabNameGap = 3
+	// tabHostGap, in Space steps, is between a remote tab's glyph and host.
+	tabHostGap     = 1.5
 	tabTextSize    = 13
 	tabTextLeading = 20
 	// tabHoverFill is the mockup's --hover-faint, the foreground at 4%.
@@ -122,8 +125,8 @@ func tabMarginPixels(gtx C, tabs []projectTab, i int) (left, right int) {
 }
 
 // tabNatural is the width a tab wants: its padding, glyphs, name and the slot
-// at its end, capped at tabWidthMax. The name is measured in the active
-// weight so a tab does not grow when it is picked.
+// at its end, capped at tabWidthMax, then a remote tab's mark. The name is
+// measured in the active weight so a tab does not grow when it is picked.
 func (t *topbar) tabNatural(gtx C, th *ui.Theme, tab projectTab) int {
 	m := op.Record(gtx.Ops)
 	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<24, gtx.Constraints.Max.Y)}
@@ -136,7 +139,13 @@ func (t *topbar) tabNatural(gtx C, th *ui.Theme, tab projectTab) int {
 	if tab.pinned {
 		w += gtx.Dp(tabGlyph) + gtx.Dp(ui.Space(2))
 	}
-	return min(w, gtx.Dp(tabWidthMax))
+	// A remote tab's mark comes on top of the ceiling, so its name gets the
+	// room a local one's does.
+	host := 0
+	if tab.server != "" {
+		host = gtx.Dp(tabGlyph) + gtx.Dp(ui.Space(tabHostGap)) + tabHostWidth(gtx, th, tab) + gtx.Dp(ui.Space(2))
+	}
+	return min(w, gtx.Dp(tabWidthMax)) + host
 }
 
 // strip is the scrolling row of tabs with the open-project button right after
@@ -158,6 +167,14 @@ func (t *topbar) strip(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) D 
 		totalMargins += left + right
 	}
 	w := tabWidths(gtx.Constraints.Max.X-plus-totalMargins, natural, gtx.Dp(tabWidthMin))
+	t.hostless = map[string]bool{}
+	for i, tab := range f.tabs {
+		// A strip too full for every name drops a remote tab's host first,
+		// keeping its glyph.
+		if tab.server != "" && w[i] < natural[i] {
+			t.hostless[tab.ID] = true
+		}
+	}
 	t.lay(gtx, f, w)
 	ids := make([]string, len(f.tabs))
 	for i, tab := range f.tabs {
@@ -320,6 +337,7 @@ func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState
 // tabContent is the name and, in the slot at its end, the × or the badge.
 func (t *topbar) tabContent(gtx C, on *ui.Theme, tab projectTab, st *tabState, fg color.NRGBA, weight font.Weight, showClose bool, act *topbarAction) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return tabHost(gtx, on, tab, t.hostless[tab.ID]) }),
 		layout.Rigid(func(gtx C) D {
 			if !tab.layout {
 				return D{}
@@ -354,10 +372,56 @@ func (t *topbar) tabContent(gtx C, on *ui.Theme, tab projectTab, st *tabState, f
 	)
 }
 
+// tabHost is a remote tab's mark before its name: the server glyph, or a
+// spinner while the window has no way to the server, and the server's name in
+// mono unless the strip is too full for it.
+func tabHost(gtx C, th *ui.Theme, tab projectTab, hostless bool) D {
+	if tab.server == "" {
+		return D{}
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			if tab.detached {
+				return th.Spinner(gtx, tabGlyph, th.MutedForeground)
+			}
+			return icServer.Layout(gtx, tabGlyph, th.MutedForeground)
+		}),
+		layout.Rigid(func(gtx C) D {
+			if hostless {
+				return D{}
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				ui.Gap(tabHostGap),
+				layout.Rigid(th.Text(ui.TextXS, tab.host).Mono().In(th.MutedForeground).Layout),
+			)
+		}),
+		ui.Gap(2),
+	)
+}
+
+func tabHostWidth(gtx C, th *ui.Theme, tab projectTab) int {
+	m := op.Record(gtx.Ops)
+	defer m.Stop()
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<24, gtx.Constraints.Max.Y)}
+	return th.Text(ui.TextXS, tab.host).Mono().Layout(gtx).Size.X
+}
+
+// tabPath is where a tab's project lives as its tooltip says it: a remote
+// one's ssh destination before its path there.
+func tabPath(tab projectTab) string {
+	if tab.server == "" {
+		return tab.Path
+	}
+	if tab.destination == "" {
+		return backend.IDOf(tab.Path)
+	}
+	return tab.destination + " · " + backend.IDOf(tab.Path)
+}
+
 // tabTooltip is ProjectTab's card tooltip: the name, and the path in mono.
 func tabTooltip(th *ui.Theme, tab projectTab) layout.Widget {
 	return func(gtx C) D {
-		path := th.Text(ui.TextXS, tab.Path).Muted().Mono()
+		path := th.Text(ui.TextXS, tabPath(tab)).Muted().Mono()
 		path.MaxLines = 0
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextXS, tab.Name).Weight(font.Medium).Layout),

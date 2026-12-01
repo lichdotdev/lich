@@ -1,0 +1,38 @@
+{
+  "add": {
+    "title": "サーバーを追加",
+    "description": "lich はあなたの ssh で接続し、必要ならサーバーに自分をインストールします。",
+    "host": "ホスト",
+    "hostHint": "~/.ssh/config のホスト、または user@host:port。",
+    "name": "名前",
+    "submit": "追加して接続"
+  },
+  "ask": {
+    "trustTitle": "{name} を信頼しますか？",
+    "trustDescription": "このホストへの初めての接続です。管理者に鍵を確認してください。",
+    "trust": "信頼して接続",
+    "passwordTitle": "{who} のパスワード",
+    "secretTitle": "{name} にサインイン",
+    "connect": "接続"
+  },
+  "open": {
+    "title": "{name} のフォルダーを開く",
+    "signIn": "ssh でサインインしました",
+    "install": "lich をインストールしています",
+    "start": "lich を起動しています",
+    "megabytes": "{received} / {total} MB",
+    "open": "開く",
+    "retry": "再試行",
+    "connectFailed": "{name} に接続できませんでした: {error}"
+  },
+  "outdated": {
+    "title": "{name} の lich を更新しますか？",
+    "body": {
+      "one": "{name} では lich {version} がセッションを 1 件実行中です。更新するとそのセッションは終了します。",
+      "other": "{name} では lich {version} がセッションを {count} 件実行中です。更新するとそれらは終了します。"
+    },
+    "bodyUnknown": "{name} では lich {version} が動いていますが、セッション数を確認できませんでした。更新すると実行中のセッションはすべて終了します。",
+    "update": "更新"
+  },
+  "reconnecting": "{name} に再接続しています…"
+}

@@ -2162,6 +2162,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
   server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
   lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.
+- **A server's tabs come back only once it is connected again** (`native/cmd/lich-native/servers_store.go`): the
+  window holds a server while the backend says it is ready, and nothing connects one on its own. After lich
+  restarts, a server's projects and its closed ones in Recent projects stay out of the window until its row
+  under Servers in the Open project menu is clicked.
 - **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
   the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
   would resolve are left out.

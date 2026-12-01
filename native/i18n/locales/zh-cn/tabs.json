@@ -13,7 +13,9 @@
     "open": "打开项目",
     "recent": "最近的项目",
     "relocate": "重新定位",
-    "openFolder": "打开文件夹…"
+    "openFolder": "打开文件夹…",
+    "servers": "服务器",
+    "addServer": "添加服务器…"
   },
   "projectTabs": {
     "pullRequests": "拉取请求",

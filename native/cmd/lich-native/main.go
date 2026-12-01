@@ -121,8 +121,12 @@ type window struct {
 	model   *model
 	// reconnect paces the tries after a drop (stayAttached).
 	reconnect backoff
-	terms     *terminals
-	review    *reviewPanel
+	// serverSync keeps two syncServers from overlapping.
+	serverSync sync.Mutex
+	// servers is the screens of the remote servers (servers_ui.go).
+	servers serversUI
+	terms   *terminals
+	review  *reviewPanel
 	// comments is the review batch every surface shares.
 	comments commentStore
 	// vim is the Neovim the editors run in while Settings › Editor › Vim
@@ -354,6 +358,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.topbar = newTopbar(&u.root)
 	u.topbar.tour = &u.tour.Tour
 	u.topbar.open.closed = u.model.closed
+	u.topbar.open.remotes = &u.model.remotes
 	notes := newDesktopNotes(ctx, backendNotes{ctx: ctx, client: client}, func(projectID, id, token string) {
 		u.focusSession(projectID, id)
 		w.Activate(token)
@@ -408,6 +413,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.showToast = u.showToast
 	u.model.raise = func() { w.Activate("") }
 	u.model.leave = u.leave
+	u.model.remotesChanged = func() { go u.syncServers() }
 	u.review.wrote = func(checkout string) { u.model.checkoutWritten(u.ctx, checkout) }
 	u.settings.applyEditor = u.takeEditorPref
 	u.settings.editVimConfig = u.editVimConfig
@@ -519,6 +525,7 @@ func (u *window) readLive() error {
 	if err := u.model.reload(u.ctx); err != nil {
 		return err
 	}
+	u.readServers()
 	if err := u.model.hydrateTurnStates(u.ctx); err != nil {
 		return err
 	}
@@ -665,6 +672,9 @@ func (u *window) connect() error {
 	}
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
+	if err := u.serversShot(); err != nil {
+		return err
+	}
 	u.linkPRShot()
 	if err := u.welcomeShot(*flagWelcomeShot); err != nil {
 		return err
@@ -754,6 +764,7 @@ func (u *window) layout(gtx C) error {
 		u.shortcuts.layout(gtx, u.theme, u.settings.hotkeys.current())
 		u.layoutPalette(gtx, u.theme)
 		u.layoutWorktreeDialog(gtx, u.theme)
+		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
@@ -912,6 +923,9 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						u.pulls.files = filesInput{activeID: v.in.sessionID, injector: u.injector, submitter: u.terms.submitter, light: u.light, code: u.code}
 						u.applyPulls(u.pulls.layout(gtx, u.theme))
 						return D{Size: gtx.Constraints.Max}
+					}
+					if t, ok := detachedTab(v.tabs, v.project); ok {
+						return pullsIsland(gtx, u.theme, u.theme.Background, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
 					}
 					err = u.stageRow(gtx, v)
 					return D{Size: gtx.Constraints.Max}

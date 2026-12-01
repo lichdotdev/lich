@@ -1,0 +1,40 @@
+{
+  "add": {
+    "title": "Добавить сервер",
+    "description": "lich подключается через ваш ssh и при необходимости устанавливает себя на сервер.",
+    "host": "Хост",
+    "hostHint": "Хост из ~/.ssh/config или пользователь@хост:порт.",
+    "name": "Название",
+    "submit": "Добавить и подключиться"
+  },
+  "ask": {
+    "trustTitle": "Доверять {name}?",
+    "trustDescription": "Первое подключение к этому хосту. Сверьте ключ с тем, кто им управляет.",
+    "trust": "Доверять и подключиться",
+    "passwordTitle": "Пароль для {who}",
+    "secretTitle": "Вход на {name}",
+    "connect": "Подключиться"
+  },
+  "open": {
+    "title": "Открыть папку на {name}",
+    "signIn": "Вход по ssh выполнен",
+    "install": "Установка lich",
+    "start": "Запуск lich",
+    "megabytes": "{received} / {total} МБ",
+    "open": "Открыть",
+    "retry": "Повторить",
+    "connectFailed": "Не удалось подключиться к {name}: {error}"
+  },
+  "outdated": {
+    "title": "Обновить lich на {name}?",
+    "body": {
+      "one": "На {name} работает lich {version} с {count} сессией; обновление её завершит.",
+      "few": "На {name} работает lich {version} с {count} сессиями; обновление их завершит.",
+      "many": "На {name} работает lich {version} с {count} сессиями; обновление их завершит.",
+      "other": "На {name} работает lich {version} с {count} сессиями; обновление их завершит."
+    },
+    "bodyUnknown": "На {name} работает lich {version}, но число его сессий узнать не удалось; обновление завершит все запущенные.",
+    "update": "Обновить"
+  },
+  "reconnecting": "Переподключение к {name}…"
+}

@@ -53,7 +53,9 @@ type topbar struct {
 	sort  ui.Sortable
 	list  layout.List
 	// laid is where each tab was drawn, in window pixels.
-	laid     []laidTab
+	laid []laidTab
+	// hostless is the remote tabs drawn without their host this frame.
+	hostless map[string]bool
 	tabs     map[string]*tabState
 	open     openMenu
 	bell     bellMenu
@@ -89,6 +91,8 @@ type topbarAction struct {
 	dismiss    string // session id
 	pick       bool   // the directory picker
 	reopen     *backend.RecentProject
+	server     string // a server's row: open a folder there
+	addServer  bool
 	// settings is the menu's Settings; projectSettings a tab's "Project
 	// settings…", by project id. tour is the menu's Basics guide.
 	settings        bool

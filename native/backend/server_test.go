@@ -39,6 +39,9 @@ func TestAKeyNamesItsServer(t *testing.T) {
 		if got := ServerOf(key); got != tc.server {
 			t.Errorf("ServerOf(Key(%q, %q)) = %q", tc.server, tc.id, got)
 		}
+		if got := IDOf(key); got != tc.id {
+			t.Errorf("IDOf(Key(%q, %q)) = %q", tc.server, tc.id, got)
+		}
 		if (tc.server == "") != (key == tc.id) {
 			t.Errorf("Key(%q, %q) = %q: want the id itself exactly for the local backend", tc.server, tc.id, key)
 		}

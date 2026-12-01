@@ -8,6 +8,7 @@ var (
 	ProjectRelocate                 = define[ProjectIDOptions, *OpenedProject]("project.Relocate")
 	ProjectExists                   = define[PathOptions, bool]("project.Exists")
 	ProjectMissing                  = define[PathsOptions, []string]("project.Missing")
+	ProjectFolders                  = define[PathOptions, Folders]("project.Folders")
 	ProjectPickFile                 = define[PickFileOptions, string]("project.PickFile")
 	ProjectPickDirectory            = define[PickFileOptions, string]("project.PickDirectory")
 	ProjectPickSaveFile             = define[PickSaveFileOptions, string]("project.PickSaveFile")
@@ -398,6 +399,14 @@ type FileListing struct {
 	// and deduped: the panel names them, so somebody keeping source under a
 	// build/ or vendor/ reads why it is missing instead of guessing.
 	Hidden []string `json:"hidden"`
+}
+
+// Folders is a directory as the project it would open, and the names of the
+// folders in it: how the window picks a folder on a lich server, whose disk
+// the system's directory picker cannot see.
+type Folders struct {
+	Project OpenedProject `json:"project"`
+	Folders []string      `json:"folders"`
 }
 
 // OpenedProject identifies an opened project directory.

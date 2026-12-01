@@ -86,12 +86,17 @@ func (m *model) clientOf(server string) *backend.Client {
 	return m.client.For(backend.Key(server, ""))
 }
 
-func (m *model) reloadAfter(ctx context.Context, server string, event string) {
-	reload := m.reload
-	if server != "" {
-		reload = func(ctx context.Context) error { return m.reloadServer(ctx, m.clientOf(server)) }
+// reloadBackend reads the projects of server's backend again, "" the
+// window's own.
+func (m *model) reloadBackend(ctx context.Context, server string) error {
+	if server == "" {
+		return m.reload(ctx)
 	}
-	if err := reload(ctx); err != nil {
+	return m.reloadServer(ctx, m.clientOf(server))
+}
+
+func (m *model) reloadAfter(ctx context.Context, server string, event string) {
+	if err := m.reloadBackend(ctx, server); err != nil {
 		log.Printf("reload after %s: %v", event, err)
 	} else if err := m.loadFolds(ctx); err != nil {
 		log.Printf("load folds after %s: %v", event, err)

@@ -1,0 +1,38 @@
+{
+  "add": {
+    "title": "添加服务器",
+    "description": "lich 通过你自己的 ssh 连接，必要时会在服务器上安装自己。",
+    "host": "主机",
+    "hostHint": "~/.ssh/config 中的主机，或 user@host:port。",
+    "name": "名称",
+    "submit": "添加并连接"
+  },
+  "ask": {
+    "trustTitle": "信任 {name}？",
+    "trustDescription": "这是首次连接此主机。请向管理员核对密钥。",
+    "trust": "信任并连接",
+    "passwordTitle": "{who} 的密码",
+    "secretTitle": "登录 {name}",
+    "connect": "连接"
+  },
+  "open": {
+    "title": "在 {name} 上打开文件夹",
+    "signIn": "已通过 ssh 登录",
+    "install": "正在安装 lich",
+    "start": "正在启动 lich",
+    "megabytes": "{received} / {total} MB",
+    "open": "打开",
+    "retry": "重试",
+    "connectFailed": "无法连接到 {name}：{error}"
+  },
+  "outdated": {
+    "title": "更新 {name} 上的 lich？",
+    "body": {
+      "one": "{name} 上的 lich {version} 正在运行 1 个会话，更新会结束它。",
+      "other": "{name} 上的 lich {version} 正在运行 {count} 个会话，更新会结束它们。"
+    },
+    "bodyUnknown": "{name} 上运行着 lich {version}，但无法统计它的会话数；更新会结束所有正在运行的会话。",
+    "update": "更新"
+  },
+  "reconnecting": "正在重新连接 {name}…"
+}

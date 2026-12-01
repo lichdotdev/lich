@@ -1,0 +1,95 @@
+package main
+
+import (
+	"flag"
+	"image"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+var (
+	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, outdated, tab (a devbox project on screen) or reconnecting")
+	flagServerRuntime = flag.String("server-runtime", "", "for -shot: attach the backend of this runtime file as the server devbox, ready")
+)
+
+// shotQuestions are the questions -servers-shot puts in ssh's mouth.
+var shotQuestions = map[string]*api.ServerQuestion{
+	"trust":    {ID: "shot", Confirm: true, Prompt: "The authenticity of host '10.0.4.12' can't be established.\nED25519 key fingerprint is SHA256:p2Qx7cW9vR1kZt0yHq3mLs8NfB4eUa6dJo5iGx2TnYw.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? "},
+	"password": {ID: "shot", Prompt: "ana@10.0.4.12's password: "},
+}
+
+// shotServers is devbox in the state shot draws, and gpu-box disconnected.
+func shotServers(shot string) []backend.Server {
+	devbox := backend.Server{ID: "devbox", Name: "devbox", Destination: "ana@10.0.4.12", State: api.ServerReady}
+	switch shot {
+	case "connecting":
+		devbox.State, devbox.Received, devbox.Total = api.ServerInstalling, 14<<20, 31<<20
+	case "failed":
+		devbox.State, devbox.Error = api.ServerFailed, "ssh: connect to host 10.0.4.12 port 22: Connection timed out"
+	case "trust", "password":
+		devbox.State, devbox.Question = api.ServerConnecting, shotQuestions[shot]
+	case "outdated":
+		devbox.State, devbox.Version, devbox.Sessions = api.ServerOutdated, "0.94.2", 2
+	}
+	gpu := backend.Server{ID: "gpu-box", Name: "gpu-box", Destination: "gpu-box", State: api.ServerDisconnected}
+	return []backend.Server{devbox, gpu}
+}
+
+// serversShot puts the servers' screens where -servers-shot asks.
+func (u *window) serversShot() error {
+	shot := *flagServersShot
+	if shot == "" && *flagServerRuntime == "" {
+		return nil
+	}
+	u.model.remotes.set(shotServers(shot))
+	if *flagServerRuntime != "" {
+		rt, err := backend.ReadRuntime(*flagServerRuntime)
+		if err != nil {
+			return err
+		}
+		if err := u.addServer("devbox", rt); err != nil {
+			return err
+		}
+	}
+	o := &u.servers.open
+	switch shot {
+	case "menu":
+		u.topbar.open.shotOpen = true
+	case "add":
+		u.startServerAdd()
+		u.servers.add.host.SetText("dev")
+	case "connecting", "failed", "trust", "password", "outdated":
+		o.start("devbox")
+		o.installed, o.at = true, api.ServerInstalling
+	case "folders":
+		o.start("devbox")
+		o.path.SetText("~/src/")
+	case "tab", "reconnecting":
+		u.showServerProject("devbox")
+	}
+	if shot == "reconnecting" {
+		u.model.setServerReconnecting("devbox", true)
+	}
+	return nil
+}
+
+func (u *window) showServerProject(server string) {
+	tabs, _ := u.model.projectTabs()
+	for _, t := range tabs {
+		if t.server == server {
+			u.showProject(t.ID)
+			return
+		}
+	}
+}
+
+// openForShot opens the Open project menu under the "+" it is laid at.
+func (t *topbar) openForShot(gtx C) {
+	if !t.open.shotOpen {
+		return
+	}
+	t.open.shotOpen = false
+	t.open.popover.OpenAt(image.Pt(0, gtx.Dp(ui.BarButtonSize)))
+}
