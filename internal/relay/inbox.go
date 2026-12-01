@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -82,6 +83,11 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 			"collecting needs a session of your own — outside one, wait on the ticket instead: lich wait <ticket>")
 	}
 	deadline := s.now().Add(wait)
+	// held is what this collect announced it waits on. It is kept across a
+	// wake that finds nothing and goes back to waiting, so the window never
+	// hears the wait end and start again in between.
+	var held []string
+	defer func() { s.endAwait(fromID, held) }()
 	for {
 		s.mu.Lock()
 		if err := ctx.Err(); err != nil {
@@ -110,7 +116,11 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 			return Collected{Results: results, Open: open}, nil
 		}
 
-		s.beginAwait(fromID, targets)
+		if !slices.Equal(targets, held) {
+			s.beginAwait(fromID, targets)
+			s.endAwait(fromID, held)
+			held = targets
+		}
 		timer := time.NewTimer(remaining)
 		select {
 		case <-wake:
@@ -123,7 +133,6 @@ func (s *Service) collect(ctx context.Context, fromID string, wait time.Duration
 		}
 		timer.Stop()
 		s.unregister(fromID, wake)
-		s.endAwait(fromID, targets)
 	}
 }
 

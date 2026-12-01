@@ -64,7 +64,7 @@ func (s *Service) moveAwait(fromID string, targets []string, by int) {
 }
 
 // openTargetsLocked is the sessions still owing fromID an answer a collect
-// can drain, the ones a Collect blocks on. Called under s.mu.
+// can drain, the ones a Collect blocks on, sorted. Called under s.mu.
 func (s *Service) openTargetsLocked(fromID string) []string {
 	var ids []string
 	for _, t := range s.tickets {
@@ -72,5 +72,6 @@ func (s *Service) openTargetsLocked(fromID string) []string {
 			ids = append(ids, t.targetID)
 		}
 	}
+	slices.Sort(ids)
 	return ids
 }
