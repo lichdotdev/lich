@@ -55,7 +55,9 @@ func gitSyncRig(t *testing.T, b *gitWorkBackend, cur backend.DiffStats, here *se
 			return D{Size: gtx.Constraints.Max}
 		})
 	}
-	r.waitFor(t, "first")
+	// The panel opens on HEAD, whose detail it reads only once the log is in:
+	// the screen is still only once that answer is drawn, not the log.
+	r.waitFor(t, gitHeadMessage)
 	return r, g
 }
 
