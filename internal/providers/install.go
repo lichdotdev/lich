@@ -211,12 +211,15 @@ func scanLines(data []byte, atEOF bool) (int, []byte, error) {
 // finishInstall sends the last event: why the install failed, or, once the
 // PATH lich resolves binaries through is read again and the installer's
 // folder is on it, that the provider is.
+//
+// The install is released before that event goes out: a window retries on
+// it, and a retry that landed first found the provider still installing.
 func (s *Service) finishInstall(ctx context.Context, id string, dir installDir, last string, waitErr error) {
-	defer s.releaseInstall(id)
 	done := Install{ID: id, Progress: 1, Done: true}
 	if failure := installFailure(ctx.Err(), last, waitErr); failure != "" {
 		slog.Warn("provider install failed", "provider", id, "err", failure)
 		done.Error = failure
+		s.releaseInstall(id)
 		s.sendInstall(done)
 		return
 	}
@@ -227,6 +230,7 @@ func (s *Service) finishInstall(ctx context.Context, id string, dir installDir, 
 	if d := s.resolve(Detected{ID: id}, p.Binaries); !d.Installed && !s.putOnPath(id, dir) {
 		done.Error = fmt.Sprintf("%s installed, but %s is not on PATH", p.Name, DefaultBinary(id))
 	}
+	s.releaseInstall(id)
 	s.sendInstall(done)
 }
 
