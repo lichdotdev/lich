@@ -135,8 +135,7 @@ func (c *Client) GitCreateCommit(ctx context.Context, path, message string) (str
 	return callMethod(ctx, c, api.ProjectGitCreateCommit, api.GitCreateCommitOptions{Path: path, Message: message})
 }
 
-// GitWriteMessage asks the agent of sessionID, or the default provider for
-// "", to write a commit message for what the index holds.
-func (c *Client) GitWriteMessage(ctx context.Context, path, projectID, sessionID string) (GitWrittenMessage, error) {
-	return callMethod(ctx, c, api.ProjectGitWriteMessage, api.GitWriteMessageOptions{Path: path, ProjectID: projectID, SessionID: sessionID})
+// GitWriteMessage asks for a commit message for what the index holds.
+func (c *Client) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageOptions) (GitWrittenMessage, error) {
+	return callMethod(ctx, c, api.ProjectGitWriteMessage, opts)
 }

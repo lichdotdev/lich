@@ -1241,7 +1241,7 @@ func (u *window) gitShown(v stageView) bool {
 }
 
 func (u *window) layoutGit(gtx C, v stageView) {
-	in := gitPanelInput{path: v.in.path, sessions: u.model.branchSessions(gtx.Now), code: u.code, status: u.model.gitStatus}
+	in := gitPanelInput{path: v.in.path, sessions: u.model.branchSessions(gtx.Now), code: u.code, status: u.model.gitStatus, newKind: u.model.newSessionKind()}
 	in.cur, _ = u.model.gitStatus(v.in.path)
 	if sv, ok := u.model.sessionIn(v.in.path, gtx.Now); ok {
 		in.here = &sv

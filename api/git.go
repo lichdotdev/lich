@@ -318,11 +318,14 @@ type GitCreateCommitOptions struct {
 
 // GitWriteMessageOptions asks an agent for a commit message for what the index
 // holds at Path. SessionID is the session working in that checkout, whose
-// provider and profile write it; "" asks the default provider on Personal.
+// provider and profile write it; with none, Kind's provider writes it on
+// Personal. Kind is the window's default for a new session, which knows the
+// providers switched off; "" is Claude Code.
 type GitWriteMessageOptions struct {
 	Path      string `json:"path"`
 	ProjectID string `json:"projectId,omitempty"`
 	SessionID string `json:"sessionId,omitempty"`
+	Kind      string `json:"kind,omitempty"`
 }
 
 // GitWrittenMessage is the message an agent wrote. Read is how many lines of

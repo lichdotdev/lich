@@ -79,6 +79,10 @@ type gitPanelInput struct {
 	// branch is checked out in included.
 	cur    backend.DiffStats
 	status func(path string) (backend.DiffStats, bool)
+	// newKind is the provider a new session would start with, the switched
+	// off ones left out: it writes the commit message when no session works
+	// in path.
+	newKind string
 }
 
 // gitRowState is a list row's clickable and its tooltip.

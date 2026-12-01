@@ -1366,6 +1366,7 @@ GitWriteMessageOptions {
 	path string
 	projectId,omitempty string
 	sessionId,omitempty string
+	kind,omitempty string
 }
 
 GitWrittenMessage {

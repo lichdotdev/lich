@@ -30,9 +30,6 @@ const (
 	// callTimeout bounds the one call: a model that has not answered by then
 	// is not going to be waited for in front of a dialog.
 	callTimeout = 90 * time.Second
-	// providerDefaultKey is store.providerDefaultKey: the provider a new
-	// session spawns, per project or global.
-	providerDefaultKey = "provider.default"
 )
 
 // printArgs is each provider's print mode with the prompt on stdin, measured
@@ -56,7 +53,6 @@ type printer interface {
 // settings is the store this package reads.
 type settings interface {
 	SessionKind(sessionID string) string
-	GetSetting(ctx context.Context, opts api.GetSettingOptions) (string, error)
 }
 
 // Service writes commit messages.
@@ -73,7 +69,7 @@ func New(run printer, store settings, lang func() prompt.Lang) *Service {
 // GitWriteMessage asks the provider of session opts.SessionID, or the
 // default one with none, for a message for what the index holds.
 func (s *Service) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageOptions) (api.GitWrittenMessage, error) {
-	kind := s.kind(ctx, opts)
+	kind := s.kind(opts)
 	args, ok := printArgs[kind]
 	if !ok {
 		return api.GitWrittenMessage{}, fmt.Errorf("%s can't write commit messages.", providerName(kind))
@@ -98,18 +94,16 @@ func (s *Service) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageO
 	return api.GitWrittenMessage{Message: message, Read: read, Total: total}, nil
 }
 
-// kind is the session's provider, else the project's default, else the
-// global one, else Claude Code, the default a fresh install has.
-func (s *Service) kind(ctx context.Context, opts api.GitWriteMessageOptions) string {
+// kind is the session's provider, else the one the window asked for, else
+// Claude Code, the default a fresh install has.
+func (s *Service) kind(opts api.GitWriteMessageOptions) string {
 	if opts.SessionID != "" {
 		if kind := s.store.SessionKind(opts.SessionID); kind != "" {
 			return kind
 		}
 	}
-	for _, scope := range []string{opts.ProjectID, ""} {
-		if v, _ := s.store.GetSetting(ctx, api.GetSettingOptions{Key: providerDefaultKey, ProjectID: scope}); v != "" {
-			return v
-		}
+	if opts.Kind != "" {
+		return opts.Kind
 	}
 	return providers.Claude
 }

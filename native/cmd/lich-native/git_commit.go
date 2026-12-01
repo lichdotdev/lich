@@ -448,7 +448,8 @@ func (g *gitPanel) commitNow(repo, message string) {
 }
 
 // writeMessage asks the agent of the session in the checkout for a message,
-// or cancels the one it is writing.
+// or the provider a new session would start with when none works there, or
+// cancels the one it is writing.
 func (g *gitPanel) writeMessage(in gitPanelInput, writing bool) {
 	f := &g.form
 	f.mu.Lock()
@@ -460,14 +461,14 @@ func (g *gitPanel) writeMessage(in gitPanelInput, writing bool) {
 		}
 		return
 	}
-	project, session := "", ""
+	opts := api.GitWriteMessageOptions{Path: in.path, Kind: in.newKind}
 	if in.here != nil {
-		project, session = in.here.projectID, in.here.ID
+		opts.ProjectID, opts.SessionID = in.here.projectID, in.here.ID
 	}
 	ctx, cancel := context.WithCancel(g.store.ctx)
 	f.cancel, f.err = cancel, ""
 	go func() {
-		got, err := g.store.client.GitWriteMessage(ctx, in.path, project, session)
+		got, err := g.store.client.GitWriteMessage(ctx, opts)
 		f.mu.Lock()
 		defer g.invalidate()
 		defer f.mu.Unlock()

@@ -342,7 +342,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Crush has no chat.
 - **The Git panel's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
   (`internal/commitmsg`). The sparkle runs the print mode of the provider of the session working in that checkout,
-  on its profile, or with none the default provider on Personal, once and outside any session: the same split and
+  on its profile, or with none the provider a new session would start with (the window's default, switched off
+  providers left out) on Personal, once and outside any session: the same split and
   the same environment as a chat's title (above), with the prompt, the staged diff cut to 48 KiB and the last ten
   subjects, on stdin, measured to be read there by all four. The model is the cheapest the CLI lets lich name:
   `haiku` on Claude Code, the `@smol` role on oh-my-pi, opencode's title agent (its small model); Codex names
