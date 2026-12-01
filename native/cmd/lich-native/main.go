@@ -1495,7 +1495,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 		log.Print("new session: the backend has no project open")
 		return false
 	}
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
 	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
 		u.logErr("new session", err)

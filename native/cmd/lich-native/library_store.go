@@ -21,6 +21,8 @@ type libraryStore struct {
 	// asked about and not loaded yet is in asked.
 	projects map[string]backend.Library
 	asked    map[string]bool
+	// servers is each server's user scope, by id.
+	servers map[string]backend.Library
 }
 
 // load reads the user's scope and every project's already asked about.
@@ -28,6 +30,10 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 	lib, err := client.Library(ctx, "")
 	if err != nil {
 		return err
+	}
+	if server := client.Server(); server != "" {
+		s.loadServer(server, lib)
+		return nil
 	}
 	s.mu.Lock()
 	s.lib, s.loaded = lib, true
@@ -42,6 +48,32 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 		}
 	}
 	return nil
+}
+
+func (s *libraryStore) loadServer(server string, lib backend.Library) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.servers == nil {
+		s.servers = map[string]backend.Library{}
+	}
+	s.servers[server] = lib
+}
+
+// ofServer is server's user scope, false before the first read.
+func (s *libraryStore) ofServer(server string) (backend.Library, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lib, ok := s.servers[server]
+	return lib, ok
+}
+
+// forget drops what server said: its user scope and its projects'.
+func (s *libraryStore) forget(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.servers, server)
+	forgetServer(s.projects, server)
+	forgetServer(s.asked, server)
 }
 
 func (s *libraryStore) loadProject(ctx context.Context, client *backend.Client, project string) error {

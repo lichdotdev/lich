@@ -180,7 +180,7 @@ func (m *model) ensureHome(ctx context.Context, ps []backend.Project) ([]backend
 	if err != nil || !added {
 		return ps, err
 	}
-	if err := m.client.For(home.ID).AddSession(ctx, home.ID, strings.ToLower(rand.Text()), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
+	if err := m.client.For(home.ID).AddSession(ctx, home.ID, backend.Key(backend.ServerOf(home.ID), strings.ToLower(rand.Text())), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
 		return nil, err
 	}
 	return m.client.LoadState(ctx)

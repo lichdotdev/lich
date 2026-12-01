@@ -26,9 +26,6 @@ func (s *servicesStore) set(server string, list []backend.Service) {
 
 func (s *servicesStore) load(ctx context.Context, client *backend.Client) error {
 	list, err := client.Services(ctx)
-	if err == nil {
-		list, err = keyed(client.Server(), list, serviceKeys)
-	}
 	if err != nil {
 		return err
 	}

@@ -425,7 +425,7 @@ func (u *window) addWorktreeSession(r worktreeRequest, wt *backend.Worktree, san
 // recordWorktreeSession records the worktree's session, named after it,
 // without reloading the projects.
 func (u *window) recordWorktreeSession(r worktreeRequest, wt *backend.Worktree, sandbox string) (string, error) {
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(r.project.ID), strings.ToLower(rand.Text()))
 	return id, u.client.For(r.project.ID).AddSessionWithSandbox(u.ctx, r.project.ID, id, wt.Name, r.kind, wt.Path, r.project.NextSeq+1, sandbox)
 }
 
@@ -433,7 +433,7 @@ func (u *window) recordWorktreeSession(r worktreeRequest, wt *backend.Worktree, 
 // opens a fresh one there.
 func (u *window) reopenWorktree(r worktreeRequest, path string) {
 	d := u.worktree
-	restored, err := u.client.For(r.project.ID).ReopenWorktreeSession(u.ctx, r.project.ID, path, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(r.project.ID).ReopenWorktreeSession(u.ctx, r.project.ID, path, backend.Key(backend.ServerOf(r.project.ID), strings.ToLower(rand.Text())))
 	if err != nil {
 		d.setSubmitting(backend.ErrorText(err))
 		return

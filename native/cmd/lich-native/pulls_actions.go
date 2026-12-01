@@ -290,7 +290,7 @@ func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, ex
 	if existing.Path == project.Path {
 		return u.recordSessionAt(project, existing.Path)
 	}
-	restored, err := u.client.For(project.ID).ReopenWorktreeSession(u.ctx, project.ID, existing.Path, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(project.ID).ReopenWorktreeSession(u.ctx, project.ID, existing.Path, backend.Key(backend.ServerOf(project.ID), strings.ToLower(rand.Text())))
 	if err != nil {
 		return "", err
 	}
@@ -304,7 +304,7 @@ func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, ex
 // project's own checkout.
 func (u *window) recordSessionAt(project backend.Project, path string) (string, error) {
 	kind := u.model.newSessionKind()
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(project.ID), strings.ToLower(rand.Text()))
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], project.NextSeq+1)
 	return id, u.client.For(project.ID).AddSessionInFolder(u.ctx, project.ID, id, label, kind, path, project.NextSeq+1, "")
 }

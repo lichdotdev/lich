@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"slices"
 	"sync"
 
 	"github.com/lichdotdev/lich/api"
@@ -17,12 +18,14 @@ type subagentCardsStore struct {
 	mu     sync.Mutex
 	list   []api.SubagentCardProvider
 	loaded bool
+	// servers is each server's settings, by id.
+	servers map[string][]api.SubagentCardProvider
 }
 
-// reloadSubagentCards reads the settings again after event name said they
-// moved.
-func (m *model) reloadSubagentCards(ctx context.Context, name string) {
-	if err := m.subagentCards.load(ctx, m.client); err != nil {
+// reloadSubagentCards reads client's backend's settings again after event
+// name said they moved.
+func (m *model) reloadSubagentCards(ctx context.Context, client *backend.Client, name string) {
+	if err := m.subagentCards.load(ctx, client); err != nil {
 		log.Printf("%s: %v", name, err)
 	}
 	m.invalidate()
@@ -34,9 +37,30 @@ func (s *subagentCardsStore) load(ctx context.Context, client *backend.Client) e
 		return err
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if server := client.Server(); server != "" {
+		if s.servers == nil {
+			s.servers = map[string][]api.SubagentCardProvider{}
+		}
+		s.servers[server] = list
+		return nil
+	}
 	s.list, s.loaded = list, true
-	s.mu.Unlock()
 	return nil
+}
+
+// ofServer is server's settings, false before the first read.
+func (s *subagentCardsStore) ofServer(server string) ([]api.SubagentCardProvider, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, ok := s.servers[server]
+	return slices.Clone(list), ok
+}
+
+func (s *subagentCardsStore) forget(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.servers, server)
 }
 
 // provider is provider's settings, false before the first read or for a

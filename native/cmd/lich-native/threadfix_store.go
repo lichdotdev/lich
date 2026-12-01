@@ -32,9 +32,6 @@ func (s *threadFixStore) set(server string, list []backend.ThreadFix) {
 
 func (s *threadFixStore) load(ctx context.Context, client *backend.Client) error {
 	list, err := client.ThreadFixes(ctx)
-	if err == nil {
-		list, err = keyed(client.Server(), list, keyNames{"path"})
-	}
 	if err != nil {
 		return err
 	}

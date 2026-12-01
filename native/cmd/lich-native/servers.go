@@ -8,9 +8,11 @@ import (
 )
 
 // serverLink is how the window holds a server: the context its sockets live
-// under, and whether they are attaching again after a drop or were given up.
+// under, closed once nothing applies its events any more (done), and whether
+// they are attaching again after a drop or were given up.
 type serverLink struct {
 	cancel       context.CancelFunc
+	done         chan struct{}
 	reconnecting bool
 	lost         bool
 }
@@ -38,23 +40,31 @@ func (u *window) addServer(server string, rt backend.Runtime) error {
 		u.terms.setStream(server, nil)
 		return fmt.Errorf("attach to lich server %s: %w", server, err)
 	}
-	u.model.holdServer(server, cancel)
-	go a.stayAttached(s)
+	done := make(chan struct{})
+	u.model.holdServer(server, cancel, done)
+	go func() {
+		defer close(done)
+		a.stayAttached(s)
+	}()
 	return nil
 }
 
 // removeServer lets server go: its sockets close, what it said leaves the
-// stores, and a call on one of its keys fails from then on.
+// stores, and a call on one of its keys fails from then on. The stores are
+// emptied once the server's events stopped being applied, so one that was
+// in flight cannot put back what they lost.
 func (u *window) removeServer(server string) {
 	u.client.RemoveServer(server)
-	u.model.dropServer(server)
+	if done := u.model.dropServer(server); done != nil {
+		<-done
+	}
 	u.terms.setStream(server, nil)
 	u.model.forgetServerFacts(server)
 }
 
 func (u *window) serverAttachment(ctx context.Context, client *backend.Client) attachment {
 	server := client.Server()
-	follow := func(ctx context.Context, events <-chan backend.Event) { u.model.followServer(ctx, client, events) }
+	follow := func(ctx context.Context, events <-chan backend.Event) { u.model.followFrom(ctx, server, events) }
 	return attachment{ctx: ctx, client: client, terms: u.terms, retry: u.reconnect, follow: follow,
 		catchUp: func() error {
 			if err := u.model.readServer(ctx, client); err != nil {
@@ -67,24 +77,28 @@ func (u *window) serverAttachment(ctx context.Context, client *backend.Client) a
 		markLost:        func() { u.model.markServerLost(server) }}
 }
 
-func (m *model) holdServer(server string, cancel context.CancelFunc) {
+func (m *model) holdServer(server string, cancel context.CancelFunc, done chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.servers == nil {
 		m.servers = map[string]*serverLink{}
 	}
-	m.servers[server] = &serverLink{cancel: cancel}
+	m.servers[server] = &serverLink{cancel: cancel, done: done}
 }
 
-func (m *model) dropServer(server string) {
+// dropServer closes server's sockets and returns what closes once its events
+// stopped being applied, nil for a server the window does not hold.
+func (m *model) dropServer(server string) <-chan struct{} {
 	m.mu.Lock()
 	l := m.servers[server]
 	delete(m.servers, server)
 	m.mu.Unlock()
-	if l != nil {
-		l.cancel()
-	}
 	m.invalidate()
+	if l == nil {
+		return nil
+	}
+	l.cancel()
+	return l.done
 }
 
 func (m *model) setServerReconnecting(server string, on bool) {

@@ -135,8 +135,8 @@ func TestOnlyOneSwitchAtATime(t *testing.T) {
 
 func TestOffersOnlyTheBackendsKindsAndNeverAShell(t *testing.T) {
 	s := chatStore{kinds: []string{"claude", "shell"}}
-	if !s.offers("claude") || s.offers("codex") || s.offers("shell") {
-		t.Errorf("claude %v codex %v shell %v", s.offers("claude"), s.offers("codex"), s.offers("shell"))
+	if !s.offers("s", "claude") || s.offers("s", "codex") || s.offers("s", "shell") {
+		t.Errorf("claude %v codex %v shell %v", s.offers("s", "claude"), s.offers("s", "codex"), s.offers("s", "shell"))
 	}
 }
 

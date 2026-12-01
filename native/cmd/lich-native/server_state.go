@@ -63,16 +63,33 @@ func (m *model) applyWhole(ctx context.Context, server string, ev backend.Event)
 		m.reloadAfter(ctx, server, ev.Name)
 	case api.SessionOpenedEvent.Name, api.SessionClosedEvent.Name, api.SessionsFiledEvent.Name, api.SessionsColoredEvent.Name:
 		m.reloadAfter(ctx, server, ev.Name)
+	case api.LibraryChangedEvent.Name:
+		go func() {
+			if err := m.library.load(ctx, m.clientOf(server)); err != nil {
+				log.Printf("%s: %v", ev.Name, err)
+			}
+			m.reloadSubagentCards(ctx, m.clientOf(server), ev.Name)
+		}()
+	case api.SubagentCardsChangedEvent.Name:
+		go m.reloadSubagentCards(ctx, m.clientOf(server), ev.Name)
 	default:
 		return false
 	}
 	return true
 }
 
+// clientOf is the client of server, the window's own backend's for "".
+func (m *model) clientOf(server string) *backend.Client {
+	if server == "" {
+		return m.client
+	}
+	return m.client.For(backend.Key(server, ""))
+}
+
 func (m *model) reloadAfter(ctx context.Context, server string, event string) {
 	reload := m.reload
 	if server != "" {
-		reload = func(ctx context.Context) error { return m.reloadServer(ctx, m.client.For(backend.Key(server, ""))) }
+		reload = func(ctx context.Context) error { return m.reloadServer(ctx, m.clientOf(server)) }
 	}
 	if err := reload(ctx); err != nil {
 		log.Printf("reload after %s: %v", event, err)
@@ -85,37 +102,16 @@ func (m *model) reloadAfter(ctx context.Context, server string, event string) {
 // had; the window's own and other servers' stay as they are.
 func (m *model) reloadServer(ctx context.Context, client *backend.Client) error {
 	ps, err := client.LoadState(ctx)
-	if err == nil {
-		ps, err = keyed(client.Server(), ps, projectKeys)
-	}
 	if err != nil {
 		return err
 	}
 	normalizeCheckouts(ps)
 	m.mu.Lock()
 	m.projects = fromServer(m.projects, client.Server(), ps, projectKey)
+	m.providers.noteProjects(m.projects)
 	m.settleProjects()
 	m.invalidate()
 	return nil
-}
-
-// followServer applies the /events of client's server, keyed, and only those
-// about its projects and sessions (keyEvent).
-func (m *model) followServer(ctx context.Context, client *backend.Client, events <-chan backend.Event) {
-	keyedEvents := make(chan backend.Event)
-	go func() {
-		defer close(keyedEvents)
-		for ev := range events {
-			ev, ok, err := keyEvent(client.Server(), ev)
-			if err != nil {
-				log.Printf("lich server %s: %v", client.Server(), err)
-			}
-			if ok && err == nil {
-				keyedEvents <- ev
-			}
-		}
-	}()
-	m.followFrom(ctx, client.Server(), keyedEvents)
 }
 
 // readServer reads what the window shows of client's server, as connect
@@ -158,6 +154,18 @@ func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
 	if err := m.hydrateBrowsers(ctx, client); err != nil {
 		log.Printf("lich server %s: read the session browsers: %v", client.Server(), err)
 	}
+	if err := m.library.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read the library: %v", client.Server(), err)
+	}
+	if err := m.vetoes.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read subagent vetoes: %v", client.Server(), err)
+	}
+	if err := m.subagentCards.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read subagent cards: %v", client.Server(), err)
+	}
+	if err := m.chat.loadKinds(ctx, client); err != nil {
+		log.Printf("lich server %s: read the chat providers: %v", client.Server(), err)
+	}
 }
 
 // forgetServerFacts drops everything server said: its projects leave the
@@ -176,6 +184,10 @@ func (m *model) forgetServerFacts(server string) {
 	m.setSessionPRs(server, nil)
 	m.artifacts.forget(server)
 	m.usage.forget(server)
+	m.library.forget(server)
+	m.vetoes.forget(server)
+	m.subagentCards.forget(server)
+	m.chat.forgetKinds(server)
 	m.mu.Lock()
 	m.status.forget(server)
 	forgetServer(m.cwd, server)

@@ -7,11 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 // asServer is c as the client of server: same port and token.
@@ -149,5 +152,82 @@ func TestAServerStreamKeysItsSessions(t *testing.T) {
 	}
 	if got := <-sent; got != "\x02s1in" {
 		t.Errorf("sent %q, want the session id the server knows", got)
+	}
+}
+
+// fakeServer adds server, answered by handle, to local's window.
+func fakeServer(t *testing.T, local *Client, server string, handle func(method string, args []json.RawMessage) (any, int)) {
+	t.Helper()
+	fake := fakeBackend(t, handle)
+	u, _ := url.Parse(fake.base)
+	port, _ := strconv.Atoi(u.Port())
+	if _, err := local.AddServer(server, Runtime{Port: port, Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A server's result names its things as the window does; a path relative to
+// a checkout means the same everywhere and stays as it is.
+func TestAServerResultIsKeyed(t *testing.T) {
+	local := New(Runtime{Port: 1, Token: "x"})
+	fakeServer(t, local, "box", func(method string, _ []json.RawMessage) (any, int) {
+		if method == "project.GitChanges" {
+			return api.GitChanges{Files: []api.GitChange{{Path: "src/a.go"}}}, http.StatusOK
+		}
+		return []Project{{ID: "p", Path: "/repo", Sessions: []Session{{ID: "s1", Path: ""}}}}, http.StatusOK
+	})
+	box := local.For(Key("box", ""))
+	ps, err := box.LoadState(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := ps[0]; p.ID != Key("box", "p") || p.Path != Key("box", "/repo") || p.Sessions[0].ID != Key("box", "s1") || p.Sessions[0].Path != "" {
+		t.Errorf("LoadState from a server = %+v", p)
+	}
+	changes, err := box.GitChanges(context.Background(), Key("box", "/repo"))
+	if err != nil || changes.Files[0].Path != "src/a.go" {
+		t.Errorf("GitChanges = %+v, %v: want the relative path as it is", changes, err)
+	}
+}
+
+// A call on several keys asks each backend about its own, with its own ids.
+func TestACallOnSeveralKeysAsksEachBackend(t *testing.T) {
+	asked := map[string]string{}
+	answer := func(who string) func(string, []json.RawMessage) (any, int) {
+		return func(method string, args []json.RawMessage) (any, int) {
+			asked[who] = string(args[0])
+			return []string{"/gone"}, http.StatusOK
+		}
+	}
+	local := fakeBackend(t, answer("local"))
+	fakeServer(t, local, "box", answer("box"))
+	gone, err := local.MissingPaths(context.Background(), []string{"/gone", Key("box", "/gone"), "/here"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked["local"] != `{"paths":["/gone","/here"]}` || asked["box"] != `{"paths":["/gone"]}` {
+		t.Errorf("asked %v", asked)
+	}
+	if want := []string{"/gone", Key("box", "/gone")}; !slices.Equal(gone, want) {
+		t.Errorf("gone = %q, want %q", gone, want)
+	}
+}
+
+// A list that names no backend joins every backend's, the local one first; a
+// server that fails is left out, the local backend's failure is the call's.
+func TestAListJoinsEveryBackend(t *testing.T) {
+	local := fakeBackend(t, func(string, []json.RawMessage) (any, int) {
+		return []RecentProject{{ID: "a", Path: "/a"}}, http.StatusOK
+	})
+	fakeServer(t, local, "box", func(string, []json.RawMessage) (any, int) {
+		return []RecentProject{{ID: "b", Path: "/b"}}, http.StatusOK
+	})
+	fakeServer(t, local, "down", func(string, []json.RawMessage) (any, int) { return "no", http.StatusInternalServerError })
+	got, err := local.RecentProjects(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].ID != "a" || got[1].ID != Key("box", "b") || got[1].Path != Key("box", "/b") {
+		t.Errorf("RecentProjects = %+v", got)
 	}
 }

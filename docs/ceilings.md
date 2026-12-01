@@ -2475,21 +2475,23 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   again on a cleared screen. A session whose process ended during the drop keeps its last screen, with no
   word in its terminal that the process is gone; a desktop notification for a turn that finished during the
   drop is not sent.
-- **A server's state reaches the stores through a list of what is its own** (`native/cmd/lich-native/server_state.go`,
-  `server_keys.go`): on attach and after each of its drops the window reads a server's projects, turn states,
-  services, review threads, linked pull requests, artifacts and running browsers, in place of what that server
-  said before, and applies only the `/events` `serverEvents` lists, keyed. Anything else a server sends is
-  dropped: closing or raising the window, themes, extensions, profiles, provider installs, the app update, the
-  library. Its library, subagent vetoes and cards, chat providers, closed projects and each project's default
-  provider are not read, and calls that are about no project (settings, providers and their quota, profiles,
-  notifications, extensions, themes, the app update, the tray, the file pickers, opening a folder or a link on
-  this desktop) go to the window's own backend whatever tab is shown. Only those store reads key what a server
-  answers: the result of any other call (a git log, a file tree, a chat's history, a pull request list) comes
-  back with the server's own ids and paths, an id the window mints for a server's new session is not a key yet
-  and sent bare reaches the local backend, and a path inside a chat's text stays the server's. The calls that
-  take several paths or ids at once (`project.MissingPaths`, `project.BranchesOf`, `store.ReorderProjects`, a
-  transcript search) go to the local backend too. Removing a server closes its projects in the window and drops
-  its entries from every store.
+- **What a server sends is keyed by two lists of what is its own** (`native/backend/keys.go`): a server's client
+  delivers only the `/events` messages `serverEvents` names and keys the members it lists, and keys each RPC
+  result the members `serverResults` lists; anything else a server sends (closing or raising the window, themes,
+  extensions, profiles, provider installs, the app update) is dropped, and a result of a method not listed comes
+  back as the server wrote it. A method added to the api whose result carries a project, session, checkout or
+  service id, or an absolute path of the server, has to be added there too, or a server's answer to it reaches
+  the window bare and reads as the local backend's. A path relative to a checkout is never keyed, and a path
+  inside a chat's text stays the server's. On attach and after each drop the window reads a server's projects,
+  turn states, services, review threads, linked pull requests, artifacts, running browsers, library, subagent
+  settings and vetoes and chat providers, in place of what it said before (`native/cmd/lich-native/server_state.go`);
+  the closed projects, the parked and outside sessions and the open-project list join every backend's, a server
+  that fails being left out (`native/backend/fanout.go`), and a call on several keys asks each backend about its
+  own. A session the window opens on a server's project gets a key of that server. Calls that are about no
+  project (settings, providers and their quota, profiles, notifications, extensions, themes, the app update, the
+  tray, the file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever tab
+  is shown, and so do a project's per-provider profile settings. Removing a server waits for its events to stop
+  being applied, then closes its projects in the window and drops its entries from every store.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

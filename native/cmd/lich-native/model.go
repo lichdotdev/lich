@@ -255,7 +255,7 @@ func (m *model) reload(ctx context.Context) error {
 	if first {
 		m.pinnedProjects = pinned
 	}
-	fresh := m.providers.noteProjects(ps)
+	fresh := m.providers.noteProjects(m.projects)
 	if !m.restored {
 		m.status.restoreUnread(unreadSessions(ps))
 		m.restored = true
@@ -373,9 +373,6 @@ func (m *model) hydrateTurnStates(ctx context.Context) error {
 // hydrateTurnStatesOf is hydrateTurnStates from client's backend.
 func (m *model) hydrateTurnStatesOf(ctx context.Context, client *backend.Client) error {
 	states, err := client.TurnStates(ctx)
-	if err == nil {
-		states, err = keyed(client.Server(), states, turnKeys)
-	}
 	if err != nil {
 		return err
 	}
@@ -450,15 +447,6 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 			if err := m.applyStatus(ctx, ev); err != nil {
 				log.Printf("%s: %v", ev.Name, err)
 			}
-		case api.LibraryChangedEvent.Name:
-			go func() {
-				if err := m.library.load(ctx, m.client); err != nil {
-					log.Printf("%s: %v", ev.Name, err)
-				}
-				m.reloadSubagentCards(ctx, ev.Name)
-			}()
-		case api.SubagentCardsChangedEvent.Name:
-			go m.reloadSubagentCards(ctx, ev.Name)
 		case api.SessionBroughtEvent.Name:
 			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
 				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })

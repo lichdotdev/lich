@@ -21,9 +21,6 @@ type artifactStore struct {
 
 func (s *artifactStore) load(ctx context.Context, client *backend.Client) error {
 	all, err := client.Artifacts(ctx)
-	if err == nil {
-		all, err = keyed(client.Server(), all, sessionIDKey)
-	}
 	if err != nil {
 		return err
 	}
