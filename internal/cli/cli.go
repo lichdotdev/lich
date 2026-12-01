@@ -195,6 +195,8 @@ func dispatch(args []string, c *client) int {
 		return c.run(c.theme, args[1:])
 	case "quit":
 		return c.run(c.quit, args[1:])
+	case "ssh-askpass":
+		return c.run(c.sshAskpass, args[1:])
 	case "rage":
 		return c.run(c.rage, args[1:])
 	case "browser":

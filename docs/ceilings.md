@@ -2129,6 +2129,40 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `CTRL_C_EVENT`, which a process that left the console or turned the event off never sees. Not measured: the
   service tests spawn real PTYs and run on Linux and macOS only.
 
+## Remote servers
+
+- **A server must run Linux, and the computer connecting to it Linux or macOS** (`internal/servers`): the probe
+  refuses any other `uname -s`, and a processor other than x86_64 or arm64. A connection rides one ssh master
+  (`ControlMaster`), which the OpenSSH that ships with Windows does not have, so a Windows lich refuses to connect
+  (`askpass_windows.go`). The suite drives a fake `ssh` and a fake server directory; the real thing was run only
+  against OpenSSH 10.6 on the same machine, key and host-key question, never a password.
+- **lich installs itself on the server, and the fallback has limits** (`install`, `source`): it goes to
+  `~/.local/share/lich/bin/lich`, no sudo, unless the lich on the server's `PATH` already is this version. A
+  local lich built for linux and the server's processor uploads its own binary. Any other one downloads its
+  release's archive, checks it against the release's `checksums.txt` and uploads that, which the server unpacks
+  with `tar --zstd`: a server without zstd fails there. Releases ship linux/amd64 only, so an arm64 server is
+  reachable only from a linux/arm64 lich, and a development build installs nothing but itself.
+- **Connecting replaces a lich of another version, and its sessions end** (`ensure`): lich on the server runs the
+  same version as the one connecting, so a lich left running there by an older or newer release is quit
+  (`lich quit`) and this one started. Updating the local lich does this on the next connect to every server.
+- **Stop ends lich on the server and every session it runs** (`stop`): it connects first when nothing is
+  connected, which can install lich only to quit it. Disconnect, Delete, closing the window and quitting the local
+  lich end the tunnel and leave the server's lich and sessions running. A local lich that crashes leaves its ssh
+  masters running until they lose the server.
+- **A password is asked again on every dial and kept nowhere** (`ask`): ssh runs `lich ssh-askpass`, which puts
+  the question to the window and hands the answer straight back to ssh. A reconnect after a drop dials again, so
+  a server signed into with a password asks it again; a question nobody answers within two minutes fails the
+  dial, and only one question per server is open at a time. The question reaches only a backend that started
+  that ssh (a key in its environment), not any process holding the token.
+- **The server's lich takes its pinned port** (`singleton.DefaultPort`, 47821, on the server's loopback): a
+  second user on the same server finds the port taken and their lich does not start.
+- **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
+  server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
+  lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.
+- **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
+  the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
+  would resolve are left out.
+
 ## Extensions
 
 - **An extension runs unsandboxed, as the user, and placing its directory is the only consent** (`internal/extensions`):
