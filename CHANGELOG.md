@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Scroll through a long code block or edit in the chat without opening it.** The wheel scrolls the lines past its fold in place, and keeps scrolling the chat once it reaches the end; Show more lines still opens it all.
 
+### Fixed
+
+- **Inline code keeps its padding when it ends a line.** In some widths the code at the end of a line in a chat lost the room after it, and its background stopped at the last letter.
+
 ## [0.94.0] - 2026-11-29
 
 > [!NOTE]

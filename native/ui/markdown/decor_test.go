@@ -6,7 +6,10 @@ import (
 	"testing"
 
 	"gioui.org/gpu/headless"
+	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/x/richtext"
 )
 
@@ -101,7 +104,7 @@ func TestTheMarkHasRoomBeforeItsText(t *testing.T) {
 			code = spans[i].Content
 		}
 	}
-	if link != linkIconRoom+"repo" || code != codeIconRoom+"x/y.go\u00a0" {
+	if link != linkIconRoom+"repo" || code != codeIconRoom+"x/y.go\u00a0\u2060" {
 		t.Errorf("link %q, code %q: want the room before each", link, code)
 	}
 }
@@ -181,5 +184,33 @@ func TestAPathThatWrapsWearsItsMarkOnItsFirstLineOnly(t *testing.T) {
 	}
 	if last-first > int(BodySize) {
 		t.Errorf("the mark is drawn from row %d to %d, more than one line", first, last)
+	}
+}
+
+// codeGround is the width of the ground each line of src's inline code is
+// drawn on, laid out w px wide.
+func codeGround(t *testing.T, src string, w int) []int {
+	t.Helper()
+	th := markdownTheme()
+	cell := renderBlocks(th, src)[0].prose
+	gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(w, 400)}}
+	var widths []int
+	styledFrom(th, cell).Layout(gtx, func(_ layout.Context, i int, dims layout.Dimensions) {
+		if cell.code[i] && dims.Size.X > 0 {
+			widths = append(widths, dims.Size.X)
+		}
+	})
+	return widths
+}
+
+// The room after inline code is a no-break space, whitespace the wrapper lets
+// hang past the line's end at no width when the code ends a line just short of it.
+func TestInlineCodeKeepsItsRoomAtTheEndOfALine(t *testing.T) {
+	const src = "dar checkout na `main`"
+	want := codeGround(t, src, 400)
+	for w := 100; w <= 200; w++ {
+		if got := codeGround(t, src, w); !slices.Equal(got, want) {
+			t.Errorf("%d px wide: code ground %v, want %v", w, got, want)
+		}
 	}
 }

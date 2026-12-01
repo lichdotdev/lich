@@ -42,6 +42,10 @@ const (
 	// before a path in code; linkIconRoom, an em and a thin space, the room before a link.
 	codeIconRoom = "\u00a0\u00a0"
 	linkIconRoom = "\u2003\u2009"
+	// codeTrailRoom is the room after inline code. The word joiner keeps the
+	// no-break space off a line's end, where the wrapper lets trailing
+	// whitespace hang at no width and the code's ground loses its right edge.
+	codeTrailRoom = "\u00a0\u2060"
 	// markSize is the mark's side.
 	markSize = 13
 )
