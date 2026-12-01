@@ -86,7 +86,7 @@ func (u *window) attachAtPrompt(ctx context.Context, id string, a backend.Attach
 		u.model.invalidate()
 		return nil
 	}
-	return u.terms.writePaste(ctx, id, composeDroppedPaths([]string{a.Path}, runtime.GOOS == "windows", []string{a.Notice}))
+	return u.terms.writePaste(ctx, id, composeDroppedPaths([]string{a.Path}, powerShellPrompt(id), []string{a.Notice}))
 }
 
 // typeInChat hands a paste to session id's composer, which types it at its
@@ -102,7 +102,13 @@ func (u *window) typeInChat(_ context.Context, id, block string) error {
 // yielded none; "" when nothing did.
 func (u *window) droppedPaste(target dropTarget, paths []string) string {
 	r := u.resolved(target, paths)
-	return composeDroppedPaths(r.paths, runtime.GOOS == "windows", r.notices)
+	return composeDroppedPaths(r.paths, powerShellPrompt(target.sessionID), r.notices)
+}
+
+// powerShellPrompt is whether session id's prompt quotes the PowerShell way:
+// a Windows session's. A server's runs Linux.
+func powerShellPrompt(id string) bool {
+	return runtime.GOOS == "windows" && backend.ServerOf(id) == ""
 }
 
 // resolved resolves a drop, toasting what yielded no path.

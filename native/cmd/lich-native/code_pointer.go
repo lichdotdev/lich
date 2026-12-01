@@ -210,8 +210,16 @@ func codeRefMatches(files []string, checkout string, ref gioterm.CodeRef) []stri
 // codeRefRel is printed relative to checkout with forward slashes, false for a
 // path outside it.
 func codeRefRel(checkout, printed string) (string, bool) {
-	if filepath.IsAbs(printed) {
-		rel, err := filepath.Rel(backend.IDOf(checkout), printed)
+	switch {
+	case backend.ServerOf(checkout) != "" && path.IsAbs(printed):
+		// A server runs Linux: its paths are slashed whatever runs the window.
+		rel, ok := strings.CutPrefix(path.Clean(printed), path.Clean(backend.IDOf(checkout))+"/")
+		if !ok {
+			return "", false
+		}
+		printed = rel
+	case filepath.IsAbs(printed):
+		rel, err := filepath.Rel(checkout, printed)
 		if err != nil {
 			return "", false
 		}
