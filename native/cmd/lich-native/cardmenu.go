@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -139,16 +140,26 @@ func cardFolderMenu(sv *sessionView, folders []string, act *sidebarAction, newFo
 }
 
 // openInMenu opens the directory the card shows. A shell session has no use
-// for another terminal there.
+// for another terminal there. The editor and the file manager run on this
+// computer, so a session on a server keeps them dead, saying so.
 func openInMenu(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
 	var sub []ui.MenuEntry
 	if sv.Kind != "shell" {
 		sub = append(sub, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.terminal"), Icon: icInTerminal, OnClick: func() { act.terminalAt = sv.shown }})
 	}
 	return append(sub,
-		ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.editor"), Icon: icInEditor, OnClick: func() { act.editorAt = sv.shown }},
-		ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.fileManager"), Icon: icOpenIn, OnClick: func() { act.folderAt = sv.shown }},
+		hereOnly(sv.ID, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.editor"), Icon: icInEditor, OnClick: func() { act.editorAt = sv.shown }}),
+		hereOnly(sv.ID, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.fileManager"), Icon: icOpenIn, OnClick: func() { act.folderAt = sv.shown }}),
 	)
+}
+
+// hereOnly is e, an item that opens something on this computer, dead and
+// saying why when key lives on a server.
+func hereOnly(key string, e ui.MenuEntry) ui.MenuEntry {
+	if backend.ServerOf(key) != "" {
+		e.Disabled, e.Shortcut, e.OnClick = true, i18n.T("servers.remote.hereOnly"), nil
+	}
+	return e
 }
 
 // pullRequestItem opens the branch's PR on the Pulls screen, the session

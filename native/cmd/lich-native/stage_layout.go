@@ -232,7 +232,7 @@ func (u *window) paneDrop(gtx C, th *ui.Theme, sv sessionView, at image.Point) {
 	corner := u.islandAt.Add(at)
 	u.drop.add(sv.ID, image.Rectangle{Min: corner, Max: corner.Add(gtx.Constraints.Max)})
 	if sv.View != api.ViewChat && (u.drop.hinting(sv.ID) || *flagDropHint) {
-		dropHintFor(th, sv.Label, sv.sandbox.Confined).Layout(gtx)
+		dropHintFor(th, sv.Label, sv.sandbox.Confined, u.model.hostOf(sv.ID)).Layout(gtx)
 	}
 }
 

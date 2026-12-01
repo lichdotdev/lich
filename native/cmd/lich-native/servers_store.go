@@ -148,6 +148,14 @@ func (m *model) heldServers() []string {
 // serverName is server id's name as saved, the id itself while unknown.
 func (m *model) serverName(id string) string { return serverNameIn(&m.remotes, id) }
 
+// hostOf is the name of the server key lives on, "" on this computer.
+func (m *model) hostOf(key string) string {
+	if server := backend.ServerOf(key); server != "" {
+		return m.serverName(server)
+	}
+	return ""
+}
+
 func serverNameIn(store *serverStore, id string) string {
 	if s, ok := store.byID(id); ok {
 		return s.Name

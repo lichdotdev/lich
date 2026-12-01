@@ -62,6 +62,10 @@ func TestStoreCallsSendTheirOptions(t *testing.T) {
 			_, err := c.RelocateProject(ctx, "p")
 			return err
 		}},
+		{"RelocateProjectTo", "project.RelocateTo", `{"id":"p","path":"/a"}`, nil, func(c *Client) error {
+			_, err := c.RelocateProjectTo(ctx, "p", "/a")
+			return err
+		}},
 		{"PathExists", "project.Exists", `{"path":"/a"}`, true, func(c *Client) error {
 			_, err := c.PathExists(ctx, "/a")
 			return err

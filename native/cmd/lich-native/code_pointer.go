@@ -211,7 +211,7 @@ func codeRefMatches(files []string, checkout string, ref gioterm.CodeRef) []stri
 // path outside it.
 func codeRefRel(checkout, printed string) (string, bool) {
 	if filepath.IsAbs(printed) {
-		rel, err := filepath.Rel(checkout, printed)
+		rel, err := filepath.Rel(backend.IDOf(checkout), printed)
 		if err != nil {
 			return "", false
 		}

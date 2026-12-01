@@ -228,7 +228,7 @@ func (t *artifactsTab) actions(active, owner string, f backend.Artifact) artifac
 			t.open(active, owner, f.Name)
 		},
 		attach: func() { t.attach(active, owner, f.Name) },
-		copy:   func() { t.copyText = f.Path },
+		copy:   func() { t.copyText = backend.IDOf(f.Path) },
 		reveal: func() { t.reveal(filepath.Dir(f.Path)) },
 	}
 }
@@ -250,7 +250,7 @@ func artifactMenu(own bool, do artifactActions) []ui.MenuEntry {
 		first, second,
 		{Kind: ui.MenuSeparator},
 		{Label: i18n.T("dock.artifacts.copyPath"), Icon: icMenuCopy, OnClick: do.copy},
-		{Label: i18n.T("dock.artifacts.showInFileManager"), Icon: icOpenIn, OnClick: do.reveal},
+		hereOnly(do.path, ui.MenuEntry{Label: i18n.T("dock.artifacts.showInFileManager"), Icon: icOpenIn, OnClick: do.reveal}),
 	}
 }
 

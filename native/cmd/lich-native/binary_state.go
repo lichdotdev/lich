@@ -15,14 +15,18 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// fileExits are the two buttons out of lich for one work-tree file.
+// fileExits are the two buttons out of lich for one work-tree file. Both
+// open on this computer, so a file on a server keeps them dead, saying so.
 type fileExits struct {
-	open, reveal ui.Clickable
+	open, reveal       ui.Clickable
+	openTip, revealTip ui.Tooltip
+	remote             bool
 }
 
 // update runs this frame's clicks against rel in checkout, off the UI
 // goroutine; a failure comes back as a toast.
 func (e *fileExits) update(gtx C, client *backend.Client, notify func(ui.Toast), checkout, rel string) {
+	e.remote = backend.ServerOf(checkout) != ""
 	_, name := splitPath(rel)
 	if e.open.Clicked(gtx) {
 		go func() {
@@ -41,20 +45,24 @@ func (e *fileExits) update(gtx C, client *backend.Client, notify func(ui.Toast),
 	}
 }
 
-func (e *fileExits) layout(gtx C, th *ui.Theme) D {
+func (e *fileExits) layout(gtx C, th *ui.Theme, root *ui.Root) D {
 	open := th.Button(&e.open, i18n.T("diff.binaryState.open"))
-	open.Size = ui.SizeXS
+	open.Size, open.Disabled = ui.SizeXS, e.remote
 	reveal := th.Button(&e.reveal, i18n.T("diff.binaryState.reveal"))
-	reveal.Size, reveal.Variant = ui.SizeXS, ui.VariantOutline
+	reveal.Size, reveal.Variant, reveal.Disabled = ui.SizeXS, ui.VariantOutline, e.remote
+	tip := ""
+	if e.remote {
+		tip = i18n.T("servers.remote.hereOnlyTip")
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(open.Layout),
+		layout.Rigid(func(gtx C) D { return th.Tooltip(root, &e.openTip, tip).Layout(gtx, open.Layout) }),
 		ui.Gap(1.5),
-		layout.Rigid(reveal.Layout),
+		layout.Rigid(func(gtx C) D { return th.Tooltip(root, &e.revealTip, tip).Layout(gtx, reveal.Layout) }),
 	)
 }
 
 // binaryState is a file the preview cannot draw: title, an optional hint
 // under it, and the exits.
-func binaryState(gtx C, th *ui.Theme, title, hint string, exits *fileExits) D {
-	return th.InlineEmptyState(title, hint, func(gtx C) D { return exits.layout(gtx, th) }).Layout(gtx)
+func binaryState(gtx C, th *ui.Theme, root *ui.Root, title, hint string, exits *fileExits) D {
+	return th.InlineEmptyState(title, hint, func(gtx C) D { return exits.layout(gtx, th, root) }).Layout(gtx)
 }

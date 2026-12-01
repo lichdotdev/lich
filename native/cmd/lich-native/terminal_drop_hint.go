@@ -14,10 +14,14 @@ import (
 )
 
 // dropHintFor is the hint for a file drag over the terminal of the session
-// named label, its detail line what the drop does there.
-func dropHintFor(th *ui.Theme, label string, confined bool) ui.DropHintStyle {
+// named label, its detail line what the drop does there. host is the server
+// the session runs on, "" for this computer.
+func dropHintFor(th *ui.Theme, label string, confined bool, host string) ui.DropHintStyle {
 	detail := i18n.T("terminal.dropHint.pasted")
-	if confined {
+	switch {
+	case host != "":
+		detail = i18n.T("terminal.dropHint.remote", i18n.Args{"name": host})
+	case confined:
 		detail = i18n.T("terminal.dropHint.confined")
 	}
 	before, after := attachToSplit()
@@ -50,7 +54,7 @@ func (u *window) onDrag(e app.DropEvent, invalidate func()) {
 	}
 	u.model.focusPane(u.ctx, id)
 	invalidate()
-	target := dropTarget{sessionID: sv.ID, checkout: sv.path, confined: sv.sandbox.Confined}
+	target := dropTarget{sessionID: sv.ID, checkout: sv.path, confined: sv.sandbox.Confined, host: u.model.hostOf(sv.ID)}
 	if sv.View == api.ViewChat {
 		u.chats.land(id)
 		go u.dropInChat(target, paths)

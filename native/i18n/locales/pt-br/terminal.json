@@ -2,7 +2,8 @@
   "dropHint": {
     "attachTo": "Anexar a {label}",
     "confined": "Fora do checkout, chega como uma cópia",
-    "pasted": "O caminho é colado no prompt"
+    "pasted": "O caminho é colado no prompt",
+    "remote": "Chega a {name} como uma cópia"
   },
   "exitToast": {
     "ended": "{label} encerrou",
@@ -27,7 +28,8 @@
     "startFailed": "Falha ao iniciar a sessão: {error}"
   },
   "dropFiles": {
-    "folderConfined": "pastas fora do checkout desta sessão em sandbox não podem ser entregues; solte arquivos"
+    "folderConfined": "pastas fora do checkout desta sessão em sandbox não podem ser entregues; solte arquivos",
+    "folderRemote": "pastas não podem ser enviadas para {name}; solte arquivos"
   },
   "copyToast": {
     "copied": {

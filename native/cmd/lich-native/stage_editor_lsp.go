@@ -20,6 +20,7 @@ import (
 	"github.com/lichdotdev/godemirror/lsp"
 	"github.com/lichdotdev/godemirror/lsp/servers"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -47,9 +48,10 @@ type editorLsp struct {
 	warnings   ui.Clickable
 }
 
-// syncLSP binds the editor to its file's server, once the server is up.
+// syncLSP binds the editor to its file's server, once the server is up. A
+// file on a lich server gets none: it would run here, away from the file.
 func (f *fileEditor) syncLSP() {
-	if f.env.lsp == nil || f.vimOn() || f.kind != blobNone || f.ed == nil || f.loaded != f.opens || f.dir != "" {
+	if f.env.lsp == nil || f.vimOn() || f.kind != blobNone || f.ed == nil || f.loaded != f.opens || f.dir != "" || backend.ServerOf(f.checkout) != "" {
 		f.lspOff()
 		return
 	}

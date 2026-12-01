@@ -23,7 +23,8 @@
     "megabytes": "{received} / {total} MB",
     "open": "Open",
     "retry": "Retry",
-    "connectFailed": "Could not connect to {name}: {error}"
+    "connectFailed": "Could not connect to {name}: {error}",
+    "relocate": "{name} is no longer at {path}. Pick the folder it moved to."
   },
   "outdated": {
     "title": "Update lich on {name}?",
@@ -34,5 +35,9 @@
     "bodyUnknown": "{name} runs lich {version}, and its sessions could not be counted; updating ends any it runs.",
     "update": "Update"
   },
-  "reconnecting": "Reconnecting to {name}…"
+  "reconnecting": "Reconnecting to {name}…",
+  "remote": {
+    "hereOnly": "not on a server",
+    "hereOnlyTip": "Opens on this computer, and this file is on a server"
+  }
 }

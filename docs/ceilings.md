@@ -2166,6 +2166,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   window holds a server while the backend says it is ready, and nothing connects one on its own. After lich
   restarts, a server's projects and its closed ones in Recent projects stay out of the window until its row
   under Servers in the Open project menu is clicked.
+- **A server's session gets copies of this computer's files, and what opens here is off**
+  (`native/cmd/lich-native`: `resolveDrop`, `serverImageKey`, `attachHere`, `hereOnly`): a file dropped on
+  it, picked with attach or pasted as an image goes to the server's `/drop` and the session gets the copy's
+  path there, sandbox or not; a folder cannot go, nor a file over 32 MB. The image key (Ctrl+V, Alt+V on
+  Windows) in its terminal is lich's: the agent there would read the server's clipboard, so lich reads this
+  one and pastes the copy's path, and sends the key on when there is no image or the session is a shell.
+  The editor and file manager of Open in, Show in file manager, Show in folder, Open in default app and a
+  download's folder are dead or absent for a server's project, since they would run here on a path that only
+  exists there. Its files get no language server either: one would run on this computer. Vim mode is left as it
+  is: this computer's Neovim edits the text, under a buffer name that is no path here, so a language server
+  your Neovim config starts for it finds nothing. A relocate whose folder is gone asks in
+  Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
 - **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
   the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
   would resolve are left out.

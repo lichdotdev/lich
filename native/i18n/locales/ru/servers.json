@@ -23,7 +23,8 @@
     "megabytes": "{received} / {total} МБ",
     "open": "Открыть",
     "retry": "Повторить",
-    "connectFailed": "Не удалось подключиться к {name}: {error}"
+    "connectFailed": "Не удалось подключиться к {name}: {error}",
+    "relocate": "{name} больше нет в {path}. Выберите папку, куда его перенесли."
   },
   "outdated": {
     "title": "Обновить lich на {name}?",
@@ -36,5 +37,9 @@
     "bodyUnknown": "На {name} работает lich {version}, но число его сессий узнать не удалось; обновление завершит все запущенные.",
     "update": "Обновить"
   },
-  "reconnecting": "Переподключение к {name}…"
+  "reconnecting": "Переподключение к {name}…",
+  "remote": {
+    "hereOnly": "не на сервере",
+    "hereOnlyTip": "Открывается на этом компьютере, а файл лежит на сервере"
+  }
 }

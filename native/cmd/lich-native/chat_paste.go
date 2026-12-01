@@ -13,8 +13,10 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// A terminal agent reads an image off the clipboard at its own prompt; a
-// chat's has nobody to, so the composer's paste does: an image with no text
+// A terminal agent reads an image off the clipboard at its own prompt, unless
+// it runs on a server, whose clipboard holds nothing copied here (the image
+// goes there as one dropped does, serverImageKey); a chat's has nobody to, so
+// the composer's paste does: an image with no text
 // beside it becomes a card, stored through /drop as a dropped file is, so the
 // copy lives under the session's copies and goes when the session does
 // (internal/drop).
@@ -49,6 +51,34 @@ func (u *window) pasteKeys(gtx C, p *chatPane, id string) {
 // pasteImage reads the clipboard's image, off the UI goroutine, into a card
 // in session id's composer.
 func (u *window) pasteImage(id string) {
+	a, ok := u.uploadClipboardImage(id)
+	if !ok {
+		return
+	}
+	// No notice: a pasted image is no copy of a file the session cannot reach.
+	u.chats.attachIn(id, []backend.Attachment{{Path: a.Path}})
+	u.model.invalidate()
+}
+
+// serverImageKey pastes the clipboard's image at the prompt of session id, a
+// terminal on a server, as the path of its copy there. A shell, or a
+// clipboard with no image, gets key as typed.
+func (u *window) serverImageKey(id string, key func()) {
+	if sv, ok := u.model.sessionViewOf(id); !ok || sv.Kind == "shell" {
+		key()
+		return
+	}
+	a, ok := u.uploadClipboardImage(id)
+	if !ok {
+		key()
+		return
+	}
+	u.logErr("paste image", u.terms.writePaste(u.ctx, id, composeDroppedPaths([]string{a.Path}, false, nil)))
+}
+
+// uploadClipboardImage stores the clipboard's image through session id's
+// /drop; false when there is none or it could not, which it says.
+func (u *window) uploadClipboardImage(id string) (backend.Attachment, bool) {
 	img, err := u.chats.readImage(u.ctx)
 	switch {
 	case errors.Is(err, errNoClipboardTool):
@@ -57,20 +87,18 @@ func (u *window) pasteImage(id string) {
 		if u.chats.toolWarned.CompareAndSwap(false, true) {
 			u.toaster.Show(ui.Toast{ID: pasteToolToast, Variant: ui.ToastError, Title: i18n.T("chat.attach.pasteNeedsTool")})
 		}
-		return
+		return backend.Attachment{}, false
 	case err != nil:
 		log.Printf("paste image into %s: %v", id, err)
-		return
+		return backend.Attachment{}, false
 	case len(img.data) == 0:
-		return
+		return backend.Attachment{}, false
 	}
 	name := pastedImageBase + img.ext
 	a, err := u.client.For(id).UploadDrop(u.ctx, id, name, bytes.NewReader(img.data))
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("terminal.drop.notAttached", i18n.Args{"files": skippedDrop(name, backend.ErrorText(err))})})
-		return
+		return backend.Attachment{}, false
 	}
-	// No notice: a pasted image is no copy of a file the session cannot reach.
-	u.chats.attachIn(id, []backend.Attachment{{Path: a.Path}})
-	u.model.invalidate()
+	return a, true
 }

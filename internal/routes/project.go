@@ -23,6 +23,7 @@ func projectFiles(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectOpen, s.Open)
 	rpc.Handle(d, api.ProjectHome, s.Home)
 	rpc.Handle(d, api.ProjectRelocate, s.Relocate)
+	rpc.Handle(d, api.ProjectRelocateTo, s.RelocateTo)
 	rpc.Handle(d, api.ProjectExists, s.Exists)
 	rpc.Handle(d, api.ProjectMissing, s.Missing)
 	rpc.Handle(d, api.ProjectFolders, s.Folders)

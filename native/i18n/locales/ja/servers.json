@@ -23,7 +23,8 @@
     "megabytes": "{received} / {total} MB",
     "open": "開く",
     "retry": "再試行",
-    "connectFailed": "{name} に接続できませんでした: {error}"
+    "connectFailed": "{name} に接続できませんでした: {error}",
+    "relocate": "{name} は {path} にありません。移動先のフォルダーを選んでください。"
   },
   "outdated": {
     "title": "{name} の lich を更新しますか？",
@@ -34,5 +35,9 @@
     "bodyUnknown": "{name} では lich {version} が動いていますが、セッション数を確認できませんでした。更新すると実行中のセッションはすべて終了します。",
     "update": "更新"
   },
-  "reconnecting": "{name} に再接続しています…"
+  "reconnecting": "{name} に再接続しています…",
+  "remote": {
+    "hereOnly": "サーバーでは不可",
+    "hereOnlyTip": "このコンピューターで開きますが、このファイルはサーバー上にあります"
+  }
 }

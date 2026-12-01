@@ -60,12 +60,13 @@ func windowsDrive(p string) string {
 }
 
 // dropTarget is the session a drop lands on: whether it is confined, the
-// checkout that bounds what a confined one reads, and the id its copies are
-// kept under.
+// checkout that bounds what a confined one reads, the id its copies are
+// kept under, and the name of the server it runs on, "" on this computer.
 type dropTarget struct {
 	sessionID string
 	checkout  string
 	confined  bool
+	host      string
 }
 
 // dropResult is a resolved drop: the paths to paste, in drop order, the
@@ -76,16 +77,21 @@ type dropResult struct {
 	files                   []backend.Attachment
 }
 
-// resolveDrop turns dropped paths into what the session can open.
+// resolveDrop turns dropped paths into what the session can open. A session
+// on a server reads none of this computer's paths, so every file is copied
+// there.
 func resolveDrop(ctx context.Context, up *backend.Client, target dropTarget, dropped []string) dropResult {
 	var r dropResult
+	remote := backend.ServerOf(target.sessionID) != ""
 	for _, path := range dropped {
 		name := filepath.Base(path)
 		info, err := os.Stat(path)
 		switch {
 		case err != nil:
 			r.skipped = append(r.skipped, skippedDrop(name, err.Error()))
-		case !target.confined || under(target.checkout, path):
+		case remote && info.IsDir():
+			r.skipped = append(r.skipped, skippedDrop(name, i18n.T("terminal.dropFiles.folderRemote", i18n.Args{"name": target.host})))
+		case !remote && (!target.confined || under(target.checkout, path)):
 			r.paths = append(r.paths, path)
 			r.files = append(r.files, backend.Attachment{Path: path})
 		case info.IsDir():

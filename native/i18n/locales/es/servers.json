@@ -23,7 +23,8 @@
     "megabytes": "{received} / {total} MB",
     "open": "Abrir",
     "retry": "Reintentar",
-    "connectFailed": "No se pudo conectar con {name}: {error}"
+    "connectFailed": "No se pudo conectar con {name}: {error}",
+    "relocate": "{name} ya no está en {path}. Elige la carpeta a la que se movió."
   },
   "outdated": {
     "title": "¿Actualizar lich en {name}?",
@@ -34,5 +35,9 @@
     "bodyUnknown": "{name} ejecuta lich {version} y no se pudieron contar sus sesiones; al actualizar, se cierran las que tenga.",
     "update": "Actualizar"
   },
-  "reconnecting": "Reconectando con {name}…"
+  "reconnecting": "Reconectando con {name}…",
+  "remote": {
+    "hereOnly": "no en un servidor",
+    "hereOnlyTip": "Se abre en este equipo, y este archivo está en un servidor"
+  }
 }

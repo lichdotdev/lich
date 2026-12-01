@@ -52,7 +52,7 @@ func (c *fileCard) binaryBody(gtx C, p *reviewPanel) D {
 			if c.git.status == statusDeleted {
 				return D{}
 			}
-			return layout.Inset{Left: ui.Space(9), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D { return c.bin.exits.layout(gtx, p.th) })
+			return layout.Inset{Left: ui.Space(9), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D { return c.bin.exits.layout(gtx, p.th, p.root) })
 		}),
 	)
 }

@@ -277,7 +277,7 @@ func (u *window) pickProject() {
 }
 
 // reopenProject opens a recent project; one whose directory is gone asks the
-// picker where it went, keeping its id.
+// picker where it went, keeping its id, or Open folder on its server.
 func (u *window) reopenProject(r backend.RecentProject) {
 	there, err := u.client.For(r.Path).PathExists(u.ctx, r.Path)
 	if err != nil {
@@ -286,6 +286,10 @@ func (u *window) reopenProject(r backend.RecentProject) {
 	}
 	if there {
 		u.logErr("reopen project", u.adopt(r))
+		return
+	}
+	if backend.ServerOf(r.ID) != "" {
+		u.relocateServerFolder(r)
 		return
 	}
 	moved, err := u.client.For(r.ID).RelocateProject(u.ctx, r.ID)
