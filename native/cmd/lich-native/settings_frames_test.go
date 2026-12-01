@@ -35,6 +35,7 @@ func settingsFramesOn(t *testing.T, section string) (*settingsScreen, *frameRig,
 	s.theme = &themePicker{toaster: new(ui.Toaster)}
 	s.notify = newNotifier(t.Context(), client, nil, r.invalidate)
 	s.open, s.section, s.page = true, parseSettingsSection(section), settingsPageOf(section)
+	r.reading = s.providers.reading
 	r.draw = func(gtx C, th *ui.Theme) {
 		root.Layout(gtx, func(gtx C) D {
 			s.layoutPatchNotesDialog(gtx, th)
@@ -163,4 +164,22 @@ func TestAProfileRowsMenuOpensFromItsDots(t *testing.T) {
 	if title := i18n.T("settings.settingsProfilesDialogs.prefsTitle", i18n.Args{"name": "Work"}); !r.shows(title) {
 		t.Errorf("no %q after picking it in the menu:\n%s", title, r.drawn())
 	}
+}
+
+// reading is whether a binary's check, its versions or a project's bin-off
+// flag was asked and has not answered yet.
+func (p *providerSettings) reading() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.projectOff.pending() || p.checks.pending() || p.versions.pending()
+}
+
+// pending is whether a key was asked and has no answer yet.
+func (a *askOnce[V]) pending() bool {
+	for key := range a.asked {
+		if _, ok := a.got[key]; !ok {
+			return true
+		}
+	}
+	return false
 }
