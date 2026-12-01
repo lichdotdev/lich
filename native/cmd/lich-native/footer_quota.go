@@ -79,7 +79,7 @@ func quotaReader(c *backend.Client) func(key string) ([]backend.QuotaPlan, error
 			}
 			return []backend.QuotaPlan{plan}, nil
 		}
-		return c.QuotaPlans(ctx, key)
+		return c.For(key).QuotaPlans(ctx, key)
 	}
 }
 

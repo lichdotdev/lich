@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -15,16 +16,58 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 )
 
-// newServerBackend is a flakyBackend holding the same project as the window's
-// own backend: id "p" at /repo, the ids two machines share for one path.
-func newServerBackend(t *testing.T) *flakyBackend {
+// serverBackend is a flakyBackend holding the same project and session as the
+// window's own backend, id "p" at /repo with session "s1": the ids two
+// machines share for one path. Its /events sends what push is given.
+type serverBackend struct {
+	*flakyBackend
+	push chan backend.Event
+}
+
+func newServerBackend(t *testing.T) *serverBackend {
 	t.Helper()
-	gate := &gateBackend{calls: make(chan string, 64), answer: map[string]any{}, dropEvents: make(chan struct{}),
-		state: []backend.Project{{ID: "p", Name: "repo", Path: "/repo"}}}
-	b := &flakyBackend{gateBackend: gate, ends: make(chan websocket.StatusCode, 1)}
+	gate := &gateBackend{calls: make(chan string, 256), answer: map[string]any{}, dropEvents: make(chan struct{}),
+		state: []backend.Project{{ID: "p", Name: "repo", Path: "/repo", Sessions: []backend.Session{{ID: "s1", Label: "Shell 1"}}}}}
+	b := &serverBackend{flakyBackend: &flakyBackend{gateBackend: gate, ends: make(chan websocket.StatusCode, 1)},
+		push: make(chan backend.Event, 8)}
 	gate.srv = httptest.NewServer(http.HandlerFunc(b.serve))
 	t.Cleanup(gate.srv.Close)
 	return b
+}
+
+func (b *serverBackend) serve(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/events" || b.refuse.Load() != 0 {
+		b.flakyBackend.serve(w, r)
+		return
+	}
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	b.accepted.Add(1)
+	gone := conn.CloseRead(r.Context())
+	for {
+		select {
+		case ev := <-b.push:
+			data, _ := json.Marshal(ev)
+			_ = conn.Write(gone, websocket.MessageText, data)
+		case code := <-b.ends:
+			if code == 0 {
+				conn.CloseNow()
+				return
+			}
+			_ = conn.Close(code, "")
+			return
+		case <-gone.Done():
+			return
+		}
+	}
+}
+
+// backendEvent is name with data as its payload.
+func backendEvent(name string, data any) backend.Event {
+	raw, _ := json.Marshal(data)
+	return backend.Event{Name: name, Data: raw}
 }
 
 func runtimeOf(srv *httptest.Server) backend.Runtime {
@@ -35,7 +78,7 @@ func runtimeOf(srv *httptest.Server) backend.Runtime {
 
 // twoBackends is a window attached to its own backend local and to server
 // "box" on box.
-func twoBackends(t *testing.T) (u *window, local, box *flakyBackend) {
+func twoBackends(t *testing.T) (u *window, local *flakyBackend, box *serverBackend) {
 	t.Helper()
 	u, local, cancel := newReconnectWindow(t)
 	t.Cleanup(cancel)

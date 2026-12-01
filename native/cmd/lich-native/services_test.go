@@ -19,7 +19,7 @@ func svc(id, project, state string) backend.Service {
 
 func TestServicesStoreReadsWhatTheEventSent(t *testing.T) {
 	var s servicesStore
-	s.set([]backend.Service{svc("a", "p1", api.ServiceRunning), svc("b", "p2", api.ServiceStopping), svc("c", "p1", api.ServiceFailed)})
+	s.set("", []backend.Service{svc("a", "p1", api.ServiceRunning), svc("b", "p2", api.ServiceStopping), svc("c", "p1", api.ServiceFailed)})
 	if got := s.of("p1"); len(got) != 2 || got[0].ID != "a" || got[1].ID != "c" {
 		t.Errorf("of(p1) = %+v", got)
 	}
@@ -205,7 +205,7 @@ func TestTheServiceDialogOpensOnTheSavedServiceOrANewOne(t *testing.T) {
 	var s servicesStore
 	saved := svc("a", "p1", api.ServiceStopped)
 	saved.Command, saved.StartWithLich = "pnpm dev", true
-	s.set([]backend.Service{saved})
+	s.set("", []backend.Service{saved})
 	if v := serviceDialogOf(&s, "p1", "a"); v.ID != "a" || v.Command != "pnpm dev" {
 		t.Fatalf("saved: %+v", v)
 	}

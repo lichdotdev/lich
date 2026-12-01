@@ -2475,14 +2475,21 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   again on a cleared screen. A session whose process ended during the drop keeps its last screen, with no
   word in its terminal that the process is gone; a desktop notification for a turn that finished during the
   drop is not sent.
-- **A server the window holds is attached, not read** (`native/cmd/lich-native/servers.go`): its sockets and
-  reconnect run, but no store takes its projects, and its `/events` are read and dropped. Calls that are about no
-  project (settings, providers and their quota, profiles, notifications, extensions, themes, the app update, the
-  tray, the file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever
-  tab is shown. A call reaches a server only through a key of it: an id the window mints for a server's new
-  session, or one a server's result or event carries, is not one yet, and sent bare it reaches the local
-  backend. The calls that take several paths or ids at once (`project.MissingPaths`, `project.BranchesOf`,
-  `store.ReorderProjects`, a transcript search) go to the local backend too.
+- **A server's state reaches the stores through a list of what is its own** (`native/cmd/lich-native/server_state.go`,
+  `server_keys.go`): on attach and after each of its drops the window reads a server's projects, turn states,
+  services, review threads, linked pull requests, artifacts and running browsers, in place of what that server
+  said before, and applies only the `/events` `serverEvents` lists, keyed. Anything else a server sends is
+  dropped: closing or raising the window, themes, extensions, profiles, provider installs, the app update, the
+  library. Its library, subagent vetoes and cards, chat providers, closed projects and each project's default
+  provider are not read, and calls that are about no project (settings, providers and their quota, profiles,
+  notifications, extensions, themes, the app update, the tray, the file pickers, opening a folder or a link on
+  this desktop) go to the window's own backend whatever tab is shown. Only those store reads key what a server
+  answers: the result of any other call (a git log, a file tree, a chat's history, a pull request list) comes
+  back with the server's own ids and paths, an id the window mints for a server's new session is not a key yet
+  and sent bare reaches the local backend, and a path inside a chat's text stays the server's. The calls that
+  take several paths or ids at once (`project.MissingPaths`, `project.BranchesOf`, `store.ReorderProjects`, a
+  transcript search) go to the local backend too. Removing a server closes its projects in the window and drops
+  its entries from every store.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

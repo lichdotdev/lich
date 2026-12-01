@@ -332,10 +332,10 @@ func (m *model) storeOrder(ctx context.Context, ids []string) error {
 
 // applyOrder is projects-reordered: the order the backend stored, from this
 // window's drag or from another client. It settles the drag it confirms.
-func (m *model) applyOrder(ids []string) {
+func (m *model) applyOrder(server string, ids []string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.projects = orderedBy(m.projects, ids)
+	m.projects = fromServer(m.projects, server, orderedBy(projectsOf(m.projects, server), ids), projectKey)
 	if slices.Equal(m.pendingOrder, ids) {
 		m.pendingOrder = nil
 	}

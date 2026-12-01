@@ -26,6 +26,6 @@ func (u *window) linkPRShot() {
 	case "linked":
 		url := "https://github.com/lichdotdev/lich/pull/1214"
 		pr := &backend.PullRequest{Number: 1214, URL: url, Title: "Fix the downloads race", State: "OPEN"}
-		u.model.setSessionPRs([]backend.SessionPullRequest{{Session: sv.ID, URL: url, Linked: true, Forge: api.ForgeGitHub, Here: true, PR: pr}})
+		u.model.setSessionPRs("", []backend.SessionPullRequest{{Session: sv.ID, URL: url, Linked: true, Forge: api.ForgeGitHub, Here: true, PR: pr}})
 	}
 }

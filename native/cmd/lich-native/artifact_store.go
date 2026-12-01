@@ -21,18 +21,36 @@ type artifactStore struct {
 
 func (s *artifactStore) load(ctx context.Context, client *backend.Client) error {
 	all, err := client.Artifacts(ctx)
+	if err == nil {
+		all, err = keyed(client.Server(), all, sessionIDKey)
+	}
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lists, s.unread = map[string][]backend.Artifact{}, map[string]map[string]bool{}
+	if s.lists == nil {
+		s.lists, s.unread = map[string][]backend.Artifact{}, map[string]map[string]bool{}
+	}
+	s.forgetLocked(client.Server())
 	for _, a := range all {
 		if len(a.Files) > 0 {
 			s.lists[a.SessionID] = a.Files
 		}
 	}
 	return nil
+}
+
+// forget drops what server ("" for the window's own backend) said.
+func (s *artifactStore) forget(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forgetLocked(server)
+}
+
+func (s *artifactStore) forgetLocked(server string) {
+	forgetServer(s.lists, server)
+	forgetServer(s.unread, server)
 }
 
 // apply takes one session's whole list. A file not in its last list, or

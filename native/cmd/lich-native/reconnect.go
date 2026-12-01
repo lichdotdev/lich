@@ -170,7 +170,7 @@ func (u *window) catchUp() error {
 	if err := u.readLive(); err != nil {
 		return err
 	}
-	if err := u.model.hydrateBrowsers(u.ctx); err != nil {
+	if err := u.model.hydrateBrowsers(u.ctx, u.client); err != nil {
 		u.logErr("read the session browsers", err)
 	}
 	u.terms.reseed(u.ctx, "")
