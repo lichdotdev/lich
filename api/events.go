@@ -344,6 +344,11 @@ var (
 	// tray's Show output does from outside it.
 	ServiceRevealEvent = defineEvent[ServiceIDOptions]("service-reveal")
 
+	// ServersEvent carries every remote server with its connection, emitted once
+	// a change to either is true: a save, a delete, a step of a connect, the
+	// bytes of an install, a question ssh asks or one answered, a drop.
+	ServersEvent = defineEvent[[]Server]("servers")
+
 	// ExtensionStatusEvent carries an extension once its state has changed.
 	ExtensionStatusEvent = defineEvent[Extension]("extension-status")
 

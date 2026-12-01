@@ -262,6 +262,16 @@ relay.SetSchedule(SetScheduleOptions) None
 relay.SetShown(ShownSessionOptions) None
 relay.Submit(SubmitOptions) None
 relay.Wait(WaitOptions) SendResult
+servers.Answer(AnswerServerOptions) None
+servers.Ask(ServerAskOptions) ServerAnswer
+servers.Connect(ServerIDOptions) ServerConnection
+servers.Delete(ServerIDOptions) None
+servers.Disconnect(ServerIDOptions) None
+servers.List(None) []Server
+servers.SSHHosts(None) []SSHHost
+servers.Save(SaveServerOptions) Server
+servers.Stop(ServerIDOptions) None
+servers.Update(ServerIDOptions) ServerConnection
 services.Delete(ServiceIDOptions) None
 services.ForceStop(ServiceIDOptions) None
 services.List(None) []Service
@@ -400,6 +410,7 @@ event project-opened Project
 event projects-reordered ProjectsReordered
 event provider-install ProviderInstall
 event pull-request-changed PRChanged
+event servers []Server
 event service-reveal ServiceIDOptions
 event services []Service
 event session-agent SessionAgent
@@ -1818,6 +1829,55 @@ SubmitOptions {
 WaitOptions {
 	ticket string
 	waitSeconds int
+}
+
+AnswerServerOptions {
+	id string
+	answer string
+	cancel bool
+}
+
+ServerAskOptions {
+	key string
+	prompt string
+}
+
+ServerAnswer {
+	answer string
+}
+
+ServerIDOptions {
+	id string
+}
+
+ServerConnection {
+	port int
+	token string
+}
+
+Server {
+	...ServerConfig
+	state string
+	version,omitempty string
+	sessions,omitempty int
+	received,omitempty int64
+	total,omitempty int64
+	error,omitempty string
+	port,omitempty int
+	token,omitempty string
+	question,omitempty *ServerQuestion
+}
+
+SSHHost {
+	name string
+	user,omitempty string
+	hostName,omitempty string
+}
+
+SaveServerOptions {
+	id string
+	name string
+	destination string
 }
 
 ServiceIDOptions {
@@ -3288,6 +3348,18 @@ RequestItem {
 	html,omitempty string
 	text,omitempty string
 	comments,omitempty []RequestComment
+}
+
+ServerConfig {
+	id string
+	name string
+	destination string
+}
+
+ServerQuestion {
+	id string
+	prompt string
+	confirm bool
 }
 
 ServiceConfig {

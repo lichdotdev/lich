@@ -39,6 +39,7 @@ var migrations = []func(*sql.Tx) error{
 	addViewedFiles,
 	addSessionPullRequests,
 	addSessionBrought,
+	addServers,
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -433,6 +434,19 @@ var legacyAlters = []string{
 // setup at its spawn (SetSessionBrought), which its tooltip names.
 func addSessionBrought(tx *sql.Tx) error {
 	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN brought TEXT NOT NULL DEFAULT ''`)
+	return err
+}
+
+// addServers is version 23: the remote machines lich runs projects on over
+// ssh (internal/servers), each as the user typed it for ssh.
+func addServers(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+CREATE TABLE servers (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    name        TEXT    NOT NULL,
+    destination TEXT    NOT NULL,
+    position    INTEGER NOT NULL DEFAULT 0
+)`)
 	return err
 }
 

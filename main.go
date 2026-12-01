@@ -44,6 +44,7 @@ import (
 	"github.com/lichdotdev/lich/internal/restart"
 	"github.com/lichdotdev/lich/internal/routes"
 	"github.com/lichdotdev/lich/internal/rpc"
+	"github.com/lichdotdev/lich/internal/servers"
 	"github.com/lichdotdev/lich/internal/services"
 	"github.com/lichdotdev/lich/internal/shellintegration"
 	"github.com/lichdotdev/lich/internal/singleton"
@@ -688,11 +689,17 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	routes.Tray(dispatcher, trayIcon)
 	routes.Services(dispatcher, svcs)
 	routes.Extensions(dispatcher, exts)
+	remote := servers.New(db, version, func() (int, string) {
+		t := term.Transport()
+		return t.Port, t.Token
+	}, hub.Emit)
+	routes.Servers(dispatcher, remote)
 	term.Mount("/rpc/", dispatcher)
 	term.Mount("/drop", http.HandlerFunc(drops.Upload))
 	term.Mount("/blob", http.HandlerFunc(proj.ServeBlob))
 	term.Mount("/events", hub)
 	return sys, func() {
+		remote.Shutdown()
 		if err := brows.Cleanup(); err != nil {
 			slog.Warn("close the session browsers on exit", "err", err)
 		}
