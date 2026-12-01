@@ -1,0 +1,38 @@
+{
+  "add": {
+    "title": "Add server",
+    "description": "lich connects over your own ssh, and installs itself there if it has to.",
+    "host": "Host",
+    "hostHint": "A host from ~/.ssh/config, or user@host:port.",
+    "name": "Name",
+    "submit": "Add and connect"
+  },
+  "ask": {
+    "trustTitle": "Trust {name}?",
+    "trustDescription": "First connection to this host. Check the key with whoever runs it.",
+    "trust": "Trust and connect",
+    "passwordTitle": "Password for {who}",
+    "secretTitle": "Sign in to {name}",
+    "connect": "Connect"
+  },
+  "open": {
+    "title": "Open folder on {name}",
+    "signIn": "Signed in over ssh",
+    "install": "Installing lich",
+    "start": "Starting lich",
+    "megabytes": "{received} / {total} MB",
+    "open": "Open",
+    "retry": "Retry",
+    "connectFailed": "Could not connect to {name}: {error}"
+  },
+  "outdated": {
+    "title": "Update lich on {name}?",
+    "body": {
+      "one": "{name} runs lich {version} with a session; updating ends it.",
+      "other": "{name} runs lich {version} with {count} sessions; updating ends them."
+    },
+    "bodyUnknown": "{name} runs lich {version}, and its sessions could not be counted; updating ends any it runs.",
+    "update": "Update"
+  },
+  "reconnecting": "Reconnecting to {name}…"
+}

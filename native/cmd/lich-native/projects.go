@@ -43,6 +43,11 @@ type projectTab struct {
 	// working whether one of them is mid-turn: Settings' scope menu shows them.
 	agents  []string
 	working bool
+	// server is the server the project lives on, "" for this machine, with
+	// its name, where ssh reaches it, and whether the window lost its way to
+	// it for now.
+	server, host, destination string
+	detached                  bool
 }
 
 // projectTabs is the strip: every open project in order with its badge, and
@@ -57,7 +62,10 @@ func (m *model) projectTabs() (tabs []projectTab, active string) {
 		if p.ID == m.homeID {
 			continue
 		}
-		t := projectTab{ID: p.ID, Name: p.Name, Path: p.Path, pinned: m.pinnedProjects[p.ID]}
+		t := projectTab{ID: p.ID, Name: p.Name, Path: p.Path, pinned: m.pinnedProjects[p.ID], server: backend.ServerOf(p.ID)}
+		if t.server != "" {
+			t.host, t.destination, t.detached = m.serverTab(t.server)
+		}
 		t.agents, t.working = m.projectAgents(p)
 		if p.ID != active {
 			t.status = m.status.projectStatus(sessionIDs(p))

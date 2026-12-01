@@ -131,6 +131,12 @@ func (u *window) applyTopbar(act topbarAction) {
 	if r := act.reopen; r != nil {
 		go u.reopenProject(*r)
 	}
+	if act.server != "" {
+		u.openServerFolder(act.server)
+	}
+	if act.addServer {
+		u.startServerAdd()
+	}
 }
 
 // applySettingsAction opens or closes Settings from the strip: its button,
@@ -299,10 +305,10 @@ func (u *window) reopenProject(r backend.RecentProject) {
 
 // adopt adds (or reopens) the project, reloads, and puts it on screen.
 func (u *window) adopt(p backend.RecentProject) error {
-	if err := u.client.AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
+	if err := u.client.For(p.ID).AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
 		return fmt.Errorf("add project: %w", err)
 	}
-	if err := u.model.reload(u.ctx); err != nil {
+	if err := u.model.reloadBackend(u.ctx, backend.ServerOf(p.ID)); err != nil {
 		return fmt.Errorf("reload: %w", err)
 	}
 	u.logErr("load folds", u.model.loadFolds(u.ctx))

@@ -79,6 +79,7 @@ var serverResults = map[string]keyNames{
 	api.StoreExternalSessions.Name:      {"projectId", "projectPath", "path"},
 	api.ProjectHome.Name:                {"id", "path"}, api.ProjectOpen.Name: {"id", "path"},
 	api.ProjectRelocate.Name:            {"id", "path"},
+	api.ProjectFolders.Name:             {"id", "path"},
 	api.TerminalTurnStates.Name:         {"id", "cwd"},
 	api.TerminalSearchTranscripts.Name:  {"id"},
 	api.ServicesList.Name:               serviceKeys,

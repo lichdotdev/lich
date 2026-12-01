@@ -11,6 +11,7 @@ import (
 // under, closed once nothing applies its events any more (done), and whether
 // they are attaching again after a drop or were given up.
 type serverLink struct {
+	rt           backend.Runtime
 	cancel       context.CancelFunc
 	done         chan struct{}
 	reconnecting bool
@@ -41,7 +42,7 @@ func (u *window) addServer(server string, rt backend.Runtime) error {
 		return fmt.Errorf("attach to lich server %s: %w", server, err)
 	}
 	done := make(chan struct{})
-	u.model.holdServer(server, cancel, done)
+	u.model.holdServer(server, rt, cancel, done)
 	go func() {
 		defer close(done)
 		a.stayAttached(s)
@@ -77,13 +78,13 @@ func (u *window) serverAttachment(ctx context.Context, client *backend.Client) a
 		markLost:        func() { u.model.markServerLost(server) }}
 }
 
-func (m *model) holdServer(server string, cancel context.CancelFunc, done chan struct{}) {
+func (m *model) holdServer(server string, rt backend.Runtime, cancel context.CancelFunc, done chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.servers == nil {
 		m.servers = map[string]*serverLink{}
 	}
-	m.servers[server] = &serverLink{cancel: cancel, done: done}
+	m.servers[server] = &serverLink{rt: rt, cancel: cancel, done: done}
 }
 
 // dropServer closes server's sockets and returns what closes once its events

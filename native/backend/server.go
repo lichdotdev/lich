@@ -36,6 +36,17 @@ func ServerOf(key string) string {
 	return server
 }
 
+// IDOf is the id key names on its own backend, key itself for the local
+// backend's: what a person reads, a path on that machine.
+func IDOf(key string) string {
+	rest, ok := strings.CutPrefix(key, keyMark)
+	if !ok {
+		return key
+	}
+	_, id, _ := strings.Cut(rest, keyMark)
+	return id
+}
+
 // servers is the servers a window holds besides the backend it started on,
 // shared by every client of that window.
 type servers struct {

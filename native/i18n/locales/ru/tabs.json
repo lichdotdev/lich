@@ -19,7 +19,9 @@
     "open": "Открыть проект",
     "recent": "Недавние проекты",
     "relocate": "указать заново",
-    "openFolder": "Открыть папку…"
+    "openFolder": "Открыть папку…",
+    "servers": "Серверы",
+    "addServer": "Добавить сервер…"
   },
   "projectTabs": {
     "pullRequests": "Pull requests",

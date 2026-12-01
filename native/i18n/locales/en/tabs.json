@@ -15,7 +15,9 @@
     "open": "Open project",
     "recent": "Recent projects",
     "relocate": "relocate",
-    "openFolder": "Open folder…"
+    "openFolder": "Open folder…",
+    "servers": "Servers",
+    "addServer": "Add server…"
   },
   "projectTabs": {
     "pullRequests": "Pull requests",

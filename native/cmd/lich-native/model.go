@@ -202,6 +202,10 @@ type model struct {
 	// servers is each server the window holds besides the local backend, by
 	// id, and where its sockets stand (servers.go).
 	servers map[string]*serverLink
+	// remotes is the saved servers as the local backend last told them, and
+	// remotesChanged hears every new word on them (servers_store.go).
+	remotes        serverStore
+	remotesChanged func()
 }
 
 type sessionCwd = api.SessionCwd
@@ -545,6 +549,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.AppUpdateProgressEvent.Name:
 			if p, err := backend.Decode(ev, api.AppUpdateProgressEvent); err == nil && m.appUpdateProgress != nil {
 				m.appUpdateProgress(p)
+			}
+		case api.ServersEvent.Name:
+			if list, err := backend.Decode(ev, api.ServersEvent); err == nil {
+				m.setRemotes(list)
 			}
 		case api.SessionDuplicateEvent.Name:
 			if d, err := backend.Decode(ev, api.SessionDuplicateEvent); err == nil && m.duplicate != nil {

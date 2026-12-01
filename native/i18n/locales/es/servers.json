@@ -1,0 +1,38 @@
+{
+  "add": {
+    "title": "Añadir servidor",
+    "description": "lich se conecta con tu propio ssh y se instala allí si hace falta.",
+    "host": "Host",
+    "hostHint": "Un host de ~/.ssh/config, o usuario@host:puerto.",
+    "name": "Nombre",
+    "submit": "Añadir y conectar"
+  },
+  "ask": {
+    "trustTitle": "¿Confiar en {name}?",
+    "trustDescription": "Es la primera conexión con este host. Comprueba la clave con quien lo administra.",
+    "trust": "Confiar y conectar",
+    "passwordTitle": "Contraseña de {who}",
+    "secretTitle": "Iniciar sesión en {name}",
+    "connect": "Conectar"
+  },
+  "open": {
+    "title": "Abrir carpeta en {name}",
+    "signIn": "Sesión iniciada por ssh",
+    "install": "Instalando lich",
+    "start": "Iniciando lich",
+    "megabytes": "{received} / {total} MB",
+    "open": "Abrir",
+    "retry": "Reintentar",
+    "connectFailed": "No se pudo conectar con {name}: {error}"
+  },
+  "outdated": {
+    "title": "¿Actualizar lich en {name}?",
+    "body": {
+      "one": "{name} ejecuta lich {version} con una sesión; al actualizar, se cierra.",
+      "other": "{name} ejecuta lich {version} con {count} sesiones; al actualizar, se cierran."
+    },
+    "bodyUnknown": "{name} ejecuta lich {version} y no se pudieron contar sus sesiones; al actualizar, se cierran las que tenga.",
+    "update": "Actualizar"
+  },
+  "reconnecting": "Reconectando con {name}…"
+}
