@@ -159,8 +159,60 @@ func (s *Service) source(arch string) (*upload, int64, error) {
 	return s.downloadRelease(arch)
 }
 
+// outdatedError is a server that runs another lich version with sessions on
+// it, or sessions it could not count.
+type outdatedError struct {
+	name, version, want string
+	sessions            int
+}
+
+func (e *outdatedError) Error() string {
+	if e.sessions == api.ServerSessionsUnknown {
+		return fmt.Sprintf("%s runs lich %s, which could not say what runs on it; updating it to %s ends whatever does",
+			e.name, e.version, e.want)
+	}
+	return fmt.Sprintf("%s runs lich %s with %d sessions, which updating it to %s ends", e.name, e.version, e.sessions, e.want)
+}
+
+// outdated refuses a server running another lich version unless it runs no
+// session: replacing it would end them, and only Update does that.
+func (s *Service) outdated(c *conn, p probe) error {
+	if p.server == "" || p.server == s.version {
+		return nil
+	}
+	n := s.sessions(c, p.anyLich())
+	if n == 0 {
+		return nil
+	}
+	return &outdatedError{name: c.cfg.Name, version: p.server, want: s.version, sessions: n}
+}
+
+// sessions is how many sessions the lich running on c's server runs, asked
+// through bin, or api.ServerSessionsUnknown.
+func (s *Service) sessions(c *conn, bin string) int {
+	out, err := s.run(c, bin+" sessions --json", nil)
+	var list []json.RawMessage
+	if err != nil || json.Unmarshal([]byte(out), &list) != nil {
+		return api.ServerSessionsUnknown
+	}
+	return len(list)
+}
+
+// anyLich is a lich on the server as a shell word, the one running there
+// first: what asks the running one about itself. The probe only knows the
+// running version through one of them, so there is always one.
+func (p probe) anyLich() string {
+	switch {
+	case p.path != "" && (p.onPath == p.server || p.own == ""):
+		return shquote.Quote(p.path)
+	default:
+		return ownBin
+	}
+}
+
 // ensure starts lich on the server unless it runs on this version, quitting
-// one that runs another first, and returns where it listens there.
+// one that runs another first, and returns where it listens there. A
+// version running sessions never gets here: outdated stopped the connect.
 func (s *Service) ensure(c *conn, bin string, p probe) (singleton.Info, error) {
 	if p.server != "" && p.server != s.version {
 		if _, err := s.run(c, bin+" quit", nil); err != nil {

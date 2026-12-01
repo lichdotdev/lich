@@ -9,7 +9,10 @@ var (
 	ServersConnect    = define[ServerIDOptions, ServerConnection]("servers.Connect")
 	ServersDisconnect = define[ServerIDOptions, None]("servers.Disconnect")
 	ServersStop       = define[ServerIDOptions, None]("servers.Stop")
-	ServersSSHHosts   = define[None, []SSHHost]("servers.SSHHosts")
+	// ServersUpdate replaces a lich of another version running on a server,
+	// ending its sessions, and connects: what Connect stops short of.
+	ServersUpdate   = define[ServerIDOptions, ServerConnection]("servers.Update")
+	ServersSSHHosts = define[None, []SSHHost]("servers.SSHHosts")
 	// ServersAsk is how `lich ssh-askpass`, the program ssh runs for a
 	// question, hands the question to the backend and waits for the answer.
 	ServersAsk    = define[ServerAskOptions, ServerAnswer]("servers.Ask")
@@ -18,7 +21,10 @@ var (
 
 // The states of a Server's connection, in the order a connect walks them.
 // Failed and reconnecting carry ssh's error; reconnecting is a connection that
-// was ready and dropped, which the backend dials again on its own.
+// was ready and dropped, which the backend dials again on its own. Outdated is
+// a connect that stopped because the server runs another lich version with
+// sessions on it (or sessions it could not count): replacing it ends them, so
+// only Update does.
 const (
 	ServerDisconnected = "disconnected"
 	ServerConnecting   = "connecting"
@@ -28,7 +34,12 @@ const (
 	ServerReady        = "ready"
 	ServerFailed       = "failed"
 	ServerReconnecting = "reconnecting"
+	ServerOutdated     = "outdated"
 )
+
+// ServerSessionsUnknown is an outdated Server's Sessions when the lich running
+// there could not say how many it runs.
+const ServerSessionsUnknown = -1
 
 // ServerQuestionTimeout is how long a question ssh asks waits for its answer
 // before the connect fails: the backend gives up after it, and `lich
@@ -59,10 +70,14 @@ type SaveServerOptions struct {
 // Server is a server and where its connection is. Received and Total count
 // the bytes of an install while State is installing. Port and Token are set
 // while it is ready: the loopback port on this machine that reaches the lich
-// running there, and that lich's token. Question is what ssh is asking now.
+// running there, and that lich's token. Version and Sessions are set while it
+// is outdated: the version running there and the sessions it runs, or
+// ServerSessionsUnknown. Question is what ssh is asking now.
 type Server struct {
 	ServerConfig
 	State    string          `json:"state"`
+	Version  string          `json:"version,omitempty"`
+	Sessions int             `json:"sessions,omitempty"`
 	Received int64           `json:"received,omitempty"`
 	Total    int64           `json:"total,omitempty"`
 	Error    string          `json:"error,omitempty"`

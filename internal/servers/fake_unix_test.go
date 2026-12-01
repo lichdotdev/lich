@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -67,11 +68,14 @@ func fake(role string, args []string) int {
 		return 0
 	case "--no-window":
 		return fakeLich()
+	case "sessions":
+		return fakeSessions()
 	case "quit":
 		if info := fakeRunning(); info != nil {
 			_ = syscall.Kill(info.PID, syscall.SIGTERM)
 			_ = os.Remove(fakeRuntimeFile())
 			_ = os.Remove(fakeServerVersionFile())
+			_ = os.Remove(fakeSessionsFile())
 		}
 		return 0
 	}
@@ -100,6 +104,24 @@ func fakeServerVersion() string {
 		return strings.TrimSpace(string(data))
 	}
 	return fakeVersion
+}
+
+// fakeSessionsFile, when there, holds how many sessions the lich running on
+// the server runs, or "fail" for one that cannot say; none means none.
+func fakeSessionsFile() string {
+	return filepath.Join(os.Getenv("HOME"), ".config", "lich", "fake-sessions")
+}
+
+// fakeSessions is `lich sessions --json`: the running lich's live sessions.
+func fakeSessions() int {
+	data, _ := os.ReadFile(fakeSessionsFile())
+	n, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if fakeRunning() == nil || (len(data) > 0 && err != nil) {
+		fmt.Fprintln(os.Stderr, "lich: no lich is running")
+		return 1
+	}
+	fmt.Println("[" + strings.TrimSuffix(strings.Repeat("{},", n), ",") + "]")
+	return 0
 }
 
 func fakeRunning() *fakeInfo {

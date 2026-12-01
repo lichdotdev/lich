@@ -259,7 +259,8 @@ func TestConnectReplacesALichOfAnotherVersion(t *testing.T) {
 	}
 	r.svc.disconnect(id)
 
-	// The lich left running is an older one: it is quit and this version starts.
+	// The lich left running is an older one with no session: it is quit and
+	// this version starts.
 	old := r.running()
 	writeFile(t, filepath.Join(r.home, ".config", "lich", "fake-server-version"), "0.9.0", 0o644)
 	got, err := r.svc.Connect(t.Context(), api.ServerIDOptions{ID: id})
@@ -268,6 +269,107 @@ func TestConnectReplacesALichOfAnotherVersion(t *testing.T) {
 	}
 	if got.Token == old.Token || syscall.Kill(old.PID, 0) == nil {
 		t.Errorf("the lich of another version still runs (pid %d)", old.PID)
+	}
+}
+
+// olderLichRunning connects once, so a lich runs on the server, and leaves it
+// running as version 0.9.0 with sessions as fake-sessions says.
+func (r *rig) olderLichRunning(id, sessions string) *singleton.Info {
+	r.t.Helper()
+	if _, err := r.svc.Connect(r.t.Context(), api.ServerIDOptions{ID: id}); err != nil {
+		r.t.Fatal(err)
+	}
+	r.svc.disconnect(id)
+	writeFile(r.t, filepath.Join(r.home, ".config", "lich", "fake-server-version"), "0.9.0", 0o644)
+	writeFile(r.t, filepath.Join(r.home, ".config", "lich", "fake-sessions"), sessions, 0o644)
+	return r.running()
+}
+
+func TestConnectStopsAtALichOfAnotherVersionRunningSessions(t *testing.T) {
+	for _, tc := range []struct {
+		name, sessions string
+		want           int
+	}{
+		{"two sessions", "2", 2},
+		{"sessions it cannot count", "fail", api.ServerSessionsUnknown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			id := r.add("devbox")
+			old := r.olderLichRunning(id, tc.sessions)
+			mark := r.mark()
+			_, err := r.svc.Connect(t.Context(), api.ServerIDOptions{ID: id})
+			if err == nil || !strings.Contains(err.Error(), "runs lich 0.9.0") {
+				t.Fatalf("err = %v, want one naming the version running there", err)
+			}
+			v := r.await(mark, id, func(v api.Server) bool { return v.State == api.ServerOutdated })
+			if v.Version != "0.9.0" || v.Sessions != tc.want || v.Error != err.Error() {
+				t.Errorf("outdated = version %q, sessions %d, error %q; want 0.9.0, %d", v.Version, v.Sessions, v.Error, tc.want)
+			}
+			if syscall.Kill(old.PID, 0) != nil || r.conn(id) != nil {
+				t.Error("Connect ended the lich running there, or kept the connection")
+			}
+			if slices.Contains(states(r.since(mark, id)), api.ServerInstalling) {
+				t.Error("Connect installed over the lich running there")
+			}
+		})
+	}
+}
+
+func TestUpdateReplacesALichOfAnotherVersionAndConnects(t *testing.T) {
+	r := newRig(t)
+	id := r.add("devbox")
+	old := r.olderLichRunning(id, "2")
+	if _, err := r.svc.Connect(t.Context(), api.ServerIDOptions{ID: id}); err == nil {
+		t.Fatal("Connect replaced a lich running sessions")
+	}
+	got, err := r.svc.Update(t.Context(), api.ServerIDOptions{ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if syscall.Kill(old.PID, 0) == nil || got.Token == old.Token || !singleton.Ping(got.Port, got.Token) {
+		t.Errorf("Update left lich %d running, or this version does not answer on %d", old.PID, got.Port)
+	}
+}
+
+func TestStopQuitsALichOfAnotherVersionWithoutConnecting(t *testing.T) {
+	r := newRig(t)
+	id := r.add("devbox")
+	old := r.olderLichRunning(id, "2")
+	mark := r.mark()
+	if _, err := r.svc.Stop(t.Context(), api.ServerIDOptions{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if syscall.Kill(old.PID, 0) == nil {
+		t.Error("lich still runs on the server after Stop")
+	}
+	if got := states(r.since(mark, id)); slices.Contains(got, api.ServerInstalling) || got[len(got)-1] != api.ServerDisconnected {
+		t.Errorf("states = %v, want no install and disconnected at the end", got)
+	}
+}
+
+func TestReconnectStopsAtALichOfAnotherVersion(t *testing.T) {
+	r := newRig(t)
+	id := r.add("devbox")
+	if _, err := r.svc.Connect(t.Context(), api.ServerIDOptions{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	// Somebody replaced lich on the server under the connection.
+	writeFile(t, filepath.Join(r.home, ".config", "lich", "fake-server-version"), "0.9.0", 0o644)
+	writeFile(t, filepath.Join(r.home, ".config", "lich", "fake-sessions"), "1", 0o644)
+	running := r.running()
+	mark := r.mark()
+	r.conn(id).kill()
+	r.await(mark, id, func(v api.Server) bool { return v.State == api.ServerOutdated && v.Sessions == 1 })
+	if syscall.Kill(running.PID, 0) != nil {
+		t.Error("the reconnect ended the lich running there")
+	}
+	deadline := time.Now().Add(waitFor)
+	for r.conn(id) != nil && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if r.conn(id) != nil {
+		t.Error("an outdated connection keeps reconnecting")
 	}
 }
 

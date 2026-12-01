@@ -38,6 +38,12 @@ func (s *Service) Stop(_ context.Context, opts api.ServerIDOptions) (api.None, e
 	return api.None{}, s.stop(opts.ID)
 }
 
+// Update replaces the lich of another version running on a server, ending
+// its sessions, and connects; see update.
+func (s *Service) Update(_ context.Context, opts api.ServerIDOptions) (api.ServerConnection, error) {
+	return s.update(opts.ID)
+}
+
 // SSHHosts is the Host entries of ~/.ssh/config; see sshHosts.
 func (s *Service) SSHHosts(_ context.Context, _ api.None) ([]api.SSHHost, error) {
 	return s.sshHosts(), nil

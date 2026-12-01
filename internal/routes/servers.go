@@ -14,6 +14,7 @@ func Servers(d *rpc.Handler, s *servers.Service) {
 	rpc.Handle(d, api.ServersConnect, s.Connect)
 	rpc.Handle(d, api.ServersDisconnect, s.Disconnect)
 	rpc.Handle(d, api.ServersStop, s.Stop)
+	rpc.Handle(d, api.ServersUpdate, s.Update)
 	rpc.Handle(d, api.ServersSSHHosts, s.SSHHosts)
 	rpc.Handle(d, api.ServersAsk, s.Ask)
 	rpc.Handle(d, api.ServersAnswer, s.Answer)

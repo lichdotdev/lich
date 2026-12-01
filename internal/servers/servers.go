@@ -75,6 +75,9 @@ type status struct {
 	err             string
 	port            int
 	token           string
+	// version and sessions are an outdated server's.
+	version  string
+	sessions int
 }
 
 // New returns the servers of store, none connected. backend reports this
@@ -109,6 +112,7 @@ func (s *Service) view(c api.ServerConfig) api.Server {
 	v := api.Server{ServerConfig: c, State: api.ServerDisconnected}
 	if st, ok := s.status[c.ID]; ok {
 		v.State, v.Received, v.Total, v.Error, v.Port, v.Token = st.state, st.received, st.total, st.err, st.port, st.token
+		v.Version, v.Sessions = st.version, st.sessions
 	}
 	if cn, ok := s.conns[c.ID]; ok && cn.question != nil {
 		q := cn.question.q

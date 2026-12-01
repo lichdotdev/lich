@@ -2142,11 +2142,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   release's archive, checks it against the release's `checksums.txt` and uploads that, which the server unpacks
   with `tar --zstd`: a server without zstd fails there. Releases ship linux/amd64 only, so an arm64 server is
   reachable only from a linux/arm64 lich, and a development build installs nothing but itself.
-- **Connecting replaces a lich of another version, and its sessions end** (`ensure`): lich on the server runs the
-  same version as the one connecting, so a lich left running there by an older or newer release is quit
-  (`lich quit`) and this one started. Updating the local lich does this on the next connect to every server.
-- **Stop ends lich on the server and every session it runs** (`stop`): it connects first when nothing is
-  connected, which can install lich only to quit it. Disconnect, Delete, closing the window and quitting the local
+- **Connecting never ends sessions; updating the server's lich does** (`outdated`, `update`): lich on the server
+  runs the same version as the one connecting. A lich of another version running there with no session is quit
+  and replaced on connect. One running sessions, or one that cannot say (`lich sessions --json` fails), stops the
+  connect at `outdated`, with its version and how many sessions it runs, and only Update replaces it, ending them.
+  After the local lich updates, every server running sessions stops there until Update, and a lich replaced on
+  the server under a live connection ends that connection at `outdated` instead of reconnecting.
+- **Stop ends lich on the server and every session it runs** (`stop`), whatever version it is: it signs in when
+  nothing is connected and installs nothing. Disconnect, Delete, closing the window and quitting the local
   lich end the tunnel and leave the server's lich and sessions running. A local lich that crashes leaves its ssh
   masters running until they lose the server.
 - **A password is asked again on every dial and kept nowhere** (`ask`): ssh runs `lich ssh-askpass`, which puts

@@ -75,7 +75,6 @@ type conn struct {
 	stderr *bytes.Buffer
 
 	// Owned by loop.
-	bin       string
 	port      int
 	rport     int
 	token     string
@@ -137,25 +136,93 @@ func (c *conn) kill() {
 // connect brings server id's connection up, or waits for the one coming up,
 // and returns how the window reaches the lich there.
 func (s *Service) connect(id string) (api.ServerConnection, error) {
-	cfg, err := s.server(id)
+	s.mu.Lock()
+	c, ok := s.conns[id]
+	s.mu.Unlock()
+	if !ok {
+		var err error
+		if c, err = s.open(id); err != nil {
+			return api.ServerConnection{}, err
+		}
+		go s.loop(c)
+	}
+	return s.await(c)
+}
+
+// update quits the lich running on server id, whatever version it is and
+// whatever runs on it, then connects over the same master, which installs and
+// starts this version.
+func (s *Service) update(id string) (api.ServerConnection, error) {
+	s.disconnect(id)
+	c, err := s.open(id)
 	if err != nil {
 		return api.ServerConnection{}, err
+	}
+	if err := s.replace(c); err != nil {
+		s.drop(c)
+		s.setStatus(id, status{state: api.ServerFailed, err: err.Error()})
+		return api.ServerConnection{}, err
+	}
+	go s.loop(c)
+	return s.await(c)
+}
+
+// replace signs c in and quits the lich running on its server.
+func (s *Service) replace(c *conn) error {
+	if err := s.signIn(c); err != nil {
+		return err
+	}
+	return s.quitRunning(c)
+}
+
+// signIn dials c's master, saying so on the way.
+func (s *Service) signIn(c *conn) error {
+	s.setStatus(c.cfg.ID, status{state: api.ServerConnecting})
+	if err := s.dial(c); err != nil {
+		return err
+	}
+	s.setStatus(c.cfg.ID, status{state: api.ServerSignedIn})
+	return nil
+}
+
+// quitRunning quits the lich running on c's server, if one runs.
+func (s *Service) quitRunning(c *conn) error {
+	p, err := s.probe(c)
+	if err != nil || p.server == "" {
+		return err
+	}
+	if _, err := s.run(c, p.anyLich()+" quit", nil); err != nil {
+		return fmt.Errorf("quit lich %s running on %s: %w", p.server, c.cfg.Name, err)
+	}
+	return nil
+}
+
+// open registers a new connection for server id, refusing one already there.
+func (s *Service) open(id string) (*conn, error) {
+	cfg, err := s.server(id)
+	if err != nil {
+		return nil, err
 	}
 	dest, err := destinationArg(cfg.Destination)
 	if err != nil {
-		return api.ServerConnection{}, err
+		return nil, err
 	}
 	s.mu.Lock()
-	c, ok := s.conns[id]
-	if !ok {
-		if c, err = newConn(cfg, dest); err != nil {
-			s.mu.Unlock()
-			return api.ServerConnection{}, err
-		}
-		s.conns[id] = c
-		go s.loop(c)
+	defer s.mu.Unlock()
+	if _, ok := s.conns[id]; ok {
+		return nil, fmt.Errorf("%s is already connecting", cfg.Name)
 	}
-	s.mu.Unlock()
+	c, err := newConn(cfg, dest)
+	if err != nil {
+		return nil, err
+	}
+	s.conns[id] = c
+	return c, nil
+}
+
+// await waits for c's first dial and returns how the window reaches it.
+func (s *Service) await(c *conn) (api.ServerConnection, error) {
+	cfg, id := c.cfg, c.cfg.ID
 	<-c.first
 	if c.firstErr != nil {
 		return api.ServerConnection{}, c.firstErr
@@ -169,18 +236,30 @@ func (s *Service) connect(id string) (api.ServerConnection, error) {
 	return api.ServerConnection{Port: st.port, Token: st.token}, nil
 }
 
+// loop dials c and keeps it up. It ends when c is stopped, or on a dial that
+// fails, the first or one found outdated: that one drops c and says why.
 func (s *Service) loop(c *conn) {
 	defer close(c.done)
-	c.firstErr = s.establish(c, api.ServerConnecting)
+	err := s.establish(c, api.ServerConnecting)
+	c.firstErr = err
 	close(c.first)
-	if c.firstErr == nil {
-		s.supervise(c)
+	if err == nil {
+		err = s.supervise(c)
+	}
+	if err == nil {
 		return
 	}
 	s.drop(c)
 	if !c.stopped() {
-		s.setStatus(c.cfg.ID, status{state: api.ServerFailed, err: c.firstErr.Error()})
+		s.setStatus(c.cfg.ID, failure(err))
 	}
+}
+
+func failure(err error) status {
+	if o, ok := errors.AsType[*outdatedError](err); ok {
+		return status{state: api.ServerOutdated, err: err.Error(), version: o.version, sessions: o.sessions}
+	}
+	return status{state: api.ServerFailed, err: err.Error()}
 }
 
 // establish walks a connect from state, skipping what is already true: a
@@ -198,6 +277,9 @@ func (s *Service) establish(c *conn, state string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.outdated(c, p); err != nil {
+		return err
+	}
 	bin, err := s.install(c, p)
 	if err != nil {
 		return err
@@ -213,45 +295,46 @@ func (s *Service) establish(c *conn, state string) error {
 	if !awaitPing(c.port, info.Token) {
 		return fmt.Errorf("lich on %s listens on its port %d and does not answer through the tunnel", c.cfg.Name, info.Port)
 	}
-	c.bin, c.token = bin, info.Token
+	c.token = info.Token
 	s.setStatus(c.cfg.ID, status{state: api.ServerReady, port: c.port, token: c.token})
 	return nil
 }
 
-// supervise keeps a ready connection up until it is stopped: a master that
-// exits, or a lich on the server that stops answering, is a reconnect.
-func (s *Service) supervise(c *conn) {
+// supervise keeps a ready connection up until it is stopped (nil) or found
+// outdated: a master that exits, or a lich on the server that stops
+// answering, is a reconnect.
+func (s *Service) supervise(c *conn) error {
 	tick := time.NewTicker(s.healthEvery)
 	defer tick.Stop()
 	for {
 		select {
 		case <-c.stop:
-			return
+			return nil
 		case <-c.masterExited():
 		case <-tick.C:
 			if singleton.Ping(c.port, c.token) {
 				continue
 			}
 		}
-		if !s.reconnect(c) {
-			return
+		if err := s.reconnect(c); err != nil || c.stopped() {
+			return err
 		}
 	}
 }
 
-// reconnect establishes c again, spacing the attempts, until one works (true)
-// or c is stopped (false).
-func (s *Service) reconnect(c *conn) bool {
+// reconnect establishes c again, spacing the attempts, until one works or c
+// is stopped (nil), or the server is found outdated, which no retry changes.
+func (s *Service) reconnect(c *conn) error {
 	delay := firstBackoff
 	for {
 		err := s.establish(c, api.ServerReconnecting)
-		if err == nil {
-			return true
+		if _, outdated := errors.AsType[*outdatedError](err); err == nil || outdated {
+			return err
 		}
 		s.setStatus(c.cfg.ID, status{state: api.ServerReconnecting, err: err.Error()})
 		select {
 		case <-c.stop:
-			return false
+			return nil
 		case <-time.After(delay):
 		}
 		delay = min(delay*2, maxBackoff)
@@ -290,27 +373,43 @@ func (s *Service) disconnect(id string) {
 	s.setStatus(id, status{state: api.ServerDisconnected})
 }
 
-// stop quits lich on server id, its sessions with it, connecting first when it
-// is not connected, and then disconnects.
+// stop quits lich on server id, its sessions with it, whatever version it is,
+// and disconnects. It signs in when nothing is connected, and installs nothing.
 func (s *Service) stop(id string) error {
-	if _, err := s.connect(id); err != nil {
+	c, err := s.unsupervised(id)
+	if err != nil {
 		return err
 	}
+	defer func() {
+		s.drop(c)
+		s.setStatus(id, status{state: api.ServerDisconnected})
+	}()
+	return s.quitRunning(c)
+}
+
+// unsupervised is a signed-in connection to server id that nothing will
+// start lich again behind: the one up, its supervision ended, or a new one.
+func (s *Service) unsupervised(id string) (*conn, error) {
 	s.mu.Lock()
 	c := s.conns[id]
 	s.mu.Unlock()
-	if c == nil {
-		return fmt.Errorf("server %q was disconnected", id)
+	if c != nil {
+		s.halt(c)
+		if c.alive() {
+			return c, nil
+		}
+		s.drop(c)
 	}
-	// Supervision ends first, or it would start lich again once it is gone.
-	s.halt(c)
-	_, err := s.run(c, c.bin+" quit", nil)
-	s.drop(c)
-	s.setStatus(id, status{state: api.ServerDisconnected})
+	c, err := s.open(id)
 	if err != nil {
-		return fmt.Errorf("quit lich on %s: %w", c.cfg.Name, err)
+		return nil, err
 	}
-	return nil
+	if err := s.signIn(c); err != nil {
+		s.drop(c)
+		s.setStatus(id, status{state: api.ServerFailed, err: err.Error()})
+		return nil, err
+	}
+	return c, nil
 }
 
 // Shutdown ends every connection; lich on the servers keeps running.
