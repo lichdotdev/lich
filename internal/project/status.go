@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
@@ -29,6 +30,10 @@ type workTreeStatus struct {
 	// changes is every dirty file still on disk by its state, relative to the
 	// path that was read.
 	changes map[string]string
+	// upstream, ahead and behind are the branch.upstream and branch.ab
+	// headers, which v2 prints only for a branch with an upstream.
+	upstream      string
+	ahead, behind int
 }
 
 // readWorkTree runs the single status call and parses it. A path git will not
@@ -184,6 +189,14 @@ func (s *workTreeStatus) readHeader(record string) {
 	case "branch.oid":
 		if value != "(initial)" {
 			s.head, s.base = value, "HEAD"
+		}
+	case "branch.upstream":
+		s.upstream = value
+	case "branch.ab":
+		// "+<ahead> -<behind>"
+		if a, b, ok := strings.Cut(value, " "); ok {
+			s.ahead, _ = strconv.Atoi(strings.TrimPrefix(a, "+"))
+			s.behind, _ = strconv.Atoi(strings.TrimPrefix(b, "-"))
 		}
 	}
 }

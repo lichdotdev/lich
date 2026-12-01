@@ -68,6 +68,7 @@ func mergingText(git backend.DiffStats) string {
 
 func sameDiff(a, b backend.DiffStats) bool {
 	return a.Files == b.Files && a.Added == b.Added && a.Deleted == b.Deleted && a.Head == b.Head &&
+		a.Upstream == b.Upstream && a.Ahead == b.Ahead && a.Behind == b.Behind &&
 		a.Branch == b.Branch && a.Merging == b.Merging && slices.Equal(a.Conflicted, b.Conflicted) && maps.Equal(a.Changes, b.Changes)
 }
 

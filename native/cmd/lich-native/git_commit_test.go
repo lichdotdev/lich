@@ -83,12 +83,24 @@ func (b *gitWorkBackend) asked(t *testing.T, method string, opts any) {
 	t.Fatalf("%s was never called", method)
 }
 
+func TestWithNoSessionTheSparkleAsksTheNewSessionsProvider(t *testing.T) {
+	b := &gitWorkBackend{}
+	r, _ := gitWorkRig(t, b, nil)
+	r.queueClick(gitSparkle(t, r))
+	r.frame()
+	var got api.GitWriteMessageOptions
+	b.asked(t, "project.GitWriteMessage", &got)
+	if got != (api.GitWriteMessageOptions{Path: "/repo", Kind: "codex"}) {
+		t.Fatalf("asked %+v, want the default provider the window resolved", got)
+	}
+}
+
 func gitWorkRig(t *testing.T, b *gitWorkBackend, here *sessionView) (*frameRig, *gitPanel) {
 	t.Helper()
 	r := newFrameRig(image.Pt(1200, 400), nil)
 	var root ui.Root
 	g := newGitPanel(t.Context(), b.client(t), &root, r.invalidate, func(ui.Toast) {}, "monospace", 12)
-	in := gitPanelInput{path: "/repo", here: here, cur: backend.DiffStats{Files: 2, Added: 10, Head: "aaaaaaaaaaaa"}}
+	in := gitPanelInput{path: "/repo", here: here, newKind: "codex", cur: backend.DiffStats{Files: 2, Added: 10, Head: "aaaaaaaaaaaa"}}
 	r.draw = func(gtx C, th *ui.Theme) {
 		root.Layout(gtx, func(gtx C) D {
 			g.layout(gtx, th, in)
@@ -196,7 +208,7 @@ func TestTheSparkleAsksTheSessionsAgentForTheMessage(t *testing.T) {
 	r.frame()
 	var got api.GitWriteMessageOptions
 	b.asked(t, "project.GitWriteMessage", &got)
-	if got != (api.GitWriteMessageOptions{Path: "/repo", ProjectID: "p1", SessionID: "s1"}) {
+	if got != (api.GitWriteMessageOptions{Path: "/repo", ProjectID: "p1", SessionID: "s1", Kind: "codex"}) {
 		t.Fatalf("asked %+v", got)
 	}
 	for deadline := time.Now().Add(5 * time.Second); g.form.message.Text() != "feat: write the message"; time.Sleep(time.Millisecond) {

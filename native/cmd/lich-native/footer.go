@@ -296,7 +296,7 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 		if f.git != nil && in.inRepository() {
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
 			return f.tour.Anchor(gtx, worktreesBranch, func(gtx C) D {
-				return footerButton(gtx, th, f.root, w, s.Hint, true, false, branchContent(ic, s.Text))
+				return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
 			})
 		}
 		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }

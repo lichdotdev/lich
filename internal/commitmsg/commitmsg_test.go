@@ -74,18 +74,10 @@ func (f *fakePrinter) logged() string {
 }
 
 type fakeStore struct {
-	kinds    map[string]string
-	defaults map[string]string // project id ("" global) → provider
+	kinds map[string]string
 }
 
 func (f fakeStore) SessionKind(id string) string { return f.kinds[id] }
-
-func (f fakeStore) GetSetting(_ context.Context, opts api.GetSettingOptions) (string, error) {
-	if opts.Key != providerDefaultKey {
-		return "", nil
-	}
-	return f.defaults[opts.ProjectID], nil
-}
 
 // stagedRepo is a repository with one commit and one staged change.
 func stagedRepo(t *testing.T) string {
@@ -193,22 +185,20 @@ func TestGitWriteMessageFailures(t *testing.T) {
 	}
 }
 
-func TestKindFallsBackThroughTheDefaults(t *testing.T) {
-	store := fakeStore{kinds: map[string]string{"s1": providers.OMP}, defaults: map[string]string{"p1": providers.Codex, "": providers.OpenCode}}
+func TestKindIsTheSessionsElseTheOneTheWindowAskedFor(t *testing.T) {
+	store := fakeStore{kinds: map[string]string{"s1": providers.OMP}}
 	for _, tc := range []struct {
 		opts api.GitWriteMessageOptions
 		want string
 	}{
-		{api.GitWriteMessageOptions{SessionID: "s1", ProjectID: "p1"}, providers.OMP},
-		{api.GitWriteMessageOptions{SessionID: "gone", ProjectID: "p1"}, providers.Codex},
-		{api.GitWriteMessageOptions{ProjectID: "p2"}, providers.OpenCode},
+		{api.GitWriteMessageOptions{SessionID: "s1", Kind: providers.Codex}, providers.OMP},
+		{api.GitWriteMessageOptions{SessionID: "gone", Kind: providers.Codex}, providers.Codex},
+		{api.GitWriteMessageOptions{Kind: providers.OpenCode}, providers.OpenCode},
+		{api.GitWriteMessageOptions{}, providers.Claude},
 	} {
-		if got := New(nil, store, english).kind(context.Background(), tc.opts); got != tc.want {
+		if got := New(nil, store, english).kind(tc.opts); got != tc.want {
 			t.Errorf("kind(%+v) = %q, want %q", tc.opts, got, tc.want)
 		}
-	}
-	if got := New(nil, fakeStore{}, english).kind(context.Background(), api.GitWriteMessageOptions{}); got != providers.Claude {
-		t.Errorf("with no default, kind = %q", got)
 	}
 }
 

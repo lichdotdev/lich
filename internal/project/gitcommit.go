@@ -189,6 +189,11 @@ func (s *Service) GitCreateCommit(ctx context.Context, opts api.GitCreateCommitO
 // the hook. git says "nothing to commit" on stdout, the rest on stderr.
 func commitFailure(stdout, stderr string, runErr error) error {
 	logToolFailure("git", []string{"commit"}, stderr+stdout, runErr)
+	return gitOwnFailure(stdout, stderr, runErr)
+}
+
+// gitOwnFailure is git's own words for a failure, out of stderr, else stdout.
+func gitOwnFailure(stdout, stderr string, runErr error) error {
 	// Not the gitFailures table: a hook's words can match one of its entries
 	// and be replaced by a cause that is not theirs.
 	if missingTool(stderr, runErr) {

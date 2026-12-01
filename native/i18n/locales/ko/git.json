@@ -155,5 +155,19 @@
     "readPart": "{total}줄 중 처음 {read}줄을 읽었습니다",
     "writeFailed": "메시지를 작성할 수 없습니다: {error}",
     "readFailed": "변경을 읽을 수 없습니다: {error}"
+  },
+  "sync": {
+    "publish": "게시",
+    "push": "푸시 {count}",
+    "pull": "풀 {count}",
+    "pullFirst": {
+      "other": "먼저 풀하세요: {upstream}에 이 브랜치에 없는 커밋이 {count}개 있습니다"
+    },
+    "pushFailed": "{branch}을(를) 푸시할 수 없습니다",
+    "pullFailed": "{branch}을(를) 풀할 수 없습니다",
+    "publishFailed": "{branch}을(를) 게시할 수 없습니다",
+    "pullTitle": "{branch}에 풀할까요?",
+    "pullBody": "{session}이(가) 이 체크아웃에서 작업 중입니다. 풀하면 작업 중인 파일이 바뀝니다.",
+    "pullConfirm": "풀"
   }
 }

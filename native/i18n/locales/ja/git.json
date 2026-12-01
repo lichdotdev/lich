@@ -159,5 +159,19 @@
     "readPart": "{total} 行のうち最初の {read} 行を読みました",
     "writeFailed": "メッセージを作成できませんでした: {error}",
     "readFailed": "変更を読み取れませんでした: {error}"
+  },
+  "sync": {
+    "publish": "公開",
+    "push": "プッシュ {count}",
+    "pull": "プル {count}",
+    "pullFirst": {
+      "other": "先にプルしてください: {upstream} にはこのブランチにないコミットが {count} 件あります"
+    },
+    "pushFailed": "{branch} をプッシュできませんでした",
+    "pullFailed": "{branch} をプルできませんでした",
+    "publishFailed": "{branch} を公開できませんでした",
+    "pullTitle": "{branch} にプルしますか?",
+    "pullBody": "{session} がこのチェックアウトで作業中です。プルすると作業中のファイルが変わります。",
+    "pullConfirm": "プル"
   }
 }

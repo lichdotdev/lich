@@ -135,8 +135,25 @@ func (c *Client) GitCreateCommit(ctx context.Context, path, message string) (str
 	return callMethod(ctx, c, api.ProjectGitCreateCommit, api.GitCreateCommitOptions{Path: path, Message: message})
 }
 
-// GitWriteMessage asks the agent of sessionID, or the default provider for
-// "", to write a commit message for what the index holds.
-func (c *Client) GitWriteMessage(ctx context.Context, path, projectID, sessionID string) (GitWrittenMessage, error) {
-	return callMethod(ctx, c, api.ProjectGitWriteMessage, api.GitWriteMessageOptions{Path: path, ProjectID: projectID, SessionID: sessionID})
+// GitWriteMessage asks for a commit message for what the index holds.
+func (c *Client) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageOptions) (GitWrittenMessage, error) {
+	return callMethod(ctx, c, api.ProjectGitWriteMessage, opts)
+}
+
+// GitPush sends the checked out branch to its upstream.
+func (c *Client) GitPush(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPush, api.PathOptions{Path: path})
+	return err
+}
+
+// GitPublish pushes the checked out branch to origin as its upstream.
+func (c *Client) GitPublish(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPublish, api.PathOptions{Path: path})
+	return err
+}
+
+// GitPull fast-forwards the checked out branch to its upstream.
+func (c *Client) GitPull(ctx context.Context, path string) error {
+	_, err := callMethod(ctx, c, api.ProjectGitPull, api.PathOptions{Path: path})
+	return err
 }
