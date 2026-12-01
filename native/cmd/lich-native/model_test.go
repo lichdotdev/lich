@@ -154,28 +154,6 @@ func TestCloseSessionActivatesNeighbor(t *testing.T) {
 	}
 }
 
-func TestFollowMarksTheWindowLostWhenTheStreamEnds(t *testing.T) {
-	m := newModel(nil, func() {})
-	events := make(chan backend.Event)
-	close(events)
-	m.follow(context.Background(), events)
-	if !m.connectionLost() {
-		t.Error("the stream ended under a live window and the model is not lost")
-	}
-}
-
-func TestFollowStaysQuietWhenTheWindowCloses(t *testing.T) {
-	m := newModel(nil, func() {})
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	events := make(chan backend.Event)
-	close(events)
-	m.follow(ctx, events)
-	if m.connectionLost() {
-		t.Error("the window closing itself marked the model lost")
-	}
-}
-
 func TestSessionsOfEveryWorktreeShareOneList(t *testing.T) {
 	const root = "/home/me/.local/share/lich/worktrees/p"
 	m := newModel(nil, func() {})

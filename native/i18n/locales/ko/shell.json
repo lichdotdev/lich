@@ -207,6 +207,7 @@
   "main": {
     "lostTitle": "다른 lich 창이 넘겨받았거나 lich가 종료되었습니다.",
     "lostHint": "여기서 다시 열려면 `lich native`를 실행하세요.",
+    "reconnecting": "lich에 다시 연결하는 중…",
     "renameFailed": "세션 이름을 바꾸지 못했습니다: {error}"
   },
   "notifyPrompt": {

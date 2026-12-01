@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 // writeTimeout bounds a send to the local client; a stalled write drops the
@@ -98,7 +100,9 @@ func (h *Hub) attach(conn *websocket.Conn) {
 	h.gone = make(chan struct{})
 	h.mu.Unlock()
 	if previous != nil {
-		_ = previous.CloseNow()
+		// Off this goroutine: a graceful close waits for the replaced window's
+		// reply before it lets go, and the new window's read loop starts here.
+		go func() { _ = previous.Close(websocket.StatusCode(api.WindowReplacedStatus), "another window took over") }()
 	}
 }
 

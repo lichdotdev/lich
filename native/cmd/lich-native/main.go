@@ -119,8 +119,10 @@ type window struct {
 	// uiFonts is what the interface's shaper was last built from.
 	uiFonts *interfaceFonts
 	model   *model
-	terms   *terminals
-	review  *reviewPanel
+	// reconnect paces the tries after a drop (stayAttached).
+	reconnect backoff
+	terms     *terminals
+	review    *reviewPanel
 	// comments is the review batch every surface shares.
 	comments commentStore
 	// vim is the Neovim the editors run in while Settings › Editor › Vim
@@ -291,7 +293,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	defer frameLog.Close()
 	invalidate := frameLog.Invalidator(w.Invalidate)
 	u := &window{
-		ctx: ctx, client: client, th: th, win: w, zoom: defaultZoom, browserZoom: defaultZoom, browserViews: newBrowserQueue(),
+		ctx: ctx, client: client, reconnect: reconnectBackoff, th: th, win: w, zoom: defaultZoom, browserZoom: defaultZoom, browserViews: newBrowserQueue(),
 		theme: &ui.Theme{Palette: ui.Dark, Shaper: th.Shaper, Sans: fonts.Sans, Mono: faces[0].Font.Typeface, Surface: ui.Dark.Canvas, Beat: beat, Overlays: &ui.OverlayCount{}},
 		model: newModel(client, invalidate),
 		terms: &terminals{client: client, invalidate: invalidate, beat: beat, renderer: *flagRenderer, family: *flagFont,
@@ -511,26 +513,15 @@ func run(w *app.Window, rt backend.Runtime) error {
 	}
 }
 
-// connect opens the event and terminal sockets before loading state, so no
-// change made in between is missed.
-func (u *window) connect() error {
-	events, err := u.client.Events(u.ctx)
-	if err != nil {
-		return err
-	}
-	stream, _, err := u.client.Terminal(u.ctx, u.terms.onOutput, u.terms.onReplay)
-	if err != nil {
-		return err
-	}
-	u.terms.stream = stream
+// readLive reads the backend's state the window draws and /events keeps up
+// to date, after /events attached: a change from then on lands on top.
+func (u *window) readLive() error {
 	if err := u.model.reload(u.ctx); err != nil {
 		return err
 	}
 	if err := u.model.hydrateTurnStates(u.ctx); err != nil {
 		return err
 	}
-	// After /events attached, like the turn states: a change from here on
-	// lands on top of what this read.
 	if err := u.model.services.load(u.ctx, u.client); err != nil {
 		return err
 	}
@@ -557,6 +548,19 @@ func (u *window) connect() error {
 	}
 	if err := u.model.extensions.load(u.ctx, u.client); err != nil {
 		u.logErr("read the extensions", err)
+	}
+	return nil
+}
+
+// connect opens the event and terminal sockets before loading state, so no
+// change made in between is missed.
+func (u *window) connect() error {
+	s, err := u.dial()
+	if err != nil {
+		return err
+	}
+	if err := u.readLive(); err != nil {
+		return err
 	}
 	u.openTabSurface()
 	// The backend's first look for updates may have ended before this window
@@ -683,7 +687,7 @@ func (u *window) connect() error {
 	if err := u.footer.start(); err != nil {
 		return err
 	}
-	go u.model.follow(u.ctx, events)
+	go u.stayAttached(s)
 	go u.browserViews.run(u.ctx, func(err error) { log.Printf("browser default view: %v", err) })
 	go u.extOutbox.run(u.ctx, u.client.SendExtension, func(err error) { log.Printf("send to an extension: %v", err) })
 	go u.loadProfiles()
@@ -713,6 +717,10 @@ func (u *window) layout(gtx C) error {
 	u.backdrops.sweep(gtx.Now)
 	if u.model.connectionLost() {
 		u.lostNotice(gtx)
+		return nil
+	}
+	if u.model.detached() {
+		u.reconnectingNotice(gtx)
 		return nil
 	}
 	u.sidebar.morph.advance(gtx)
@@ -1289,6 +1297,13 @@ func (u *window) lostNotice(gtx C) D {
 			layout.Rigid(u.theme.Text(ui.TextSM, i18n.T("shell.main.lostHint")).Muted().Layout),
 		)
 	})
+}
+
+// reconnectingNotice replaces the whole window while it attaches again after
+// a drop, for the reason lostNotice does.
+func (u *window) reconnectingNotice(gtx C) D {
+	gtx.Constraints.Min = gtx.Constraints.Max
+	return layout.Center.Layout(gtx, u.theme.Text(ui.TextSM, i18n.T("shell.main.reconnecting")).Muted().Layout)
 }
 
 // terminalTakesKeys is whether the terminal on screen takes the keyboard back

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"image"
 	"io"
@@ -104,8 +105,7 @@ func (b *gateBackend) hold(w http.ResponseWriter, r *http.Request, refuse *atomi
 	}
 }
 
-// dropEventStream ends /events under the window, as a backend that gave its
-// sockets to another window does.
+// dropEventStream ends /events under the window with no close frame.
 func (b *gateBackend) dropEventStream() { b.dropEventsOnce.Do(func() { close(b.dropEvents) }) }
 
 // goAway stops the backend the way a quit does: nothing answers, and the
@@ -118,8 +118,14 @@ func (b *gateBackend) goAway() {
 func newGateWindow(t *testing.T) (*window, *gateBackend) {
 	t.Helper()
 	b := newGateBackend(t)
+	return windowOn(t.Context(), b), b
+}
+
+// windowOn is a window living for ctx, attached to nothing yet, whose client
+// talks to b.
+func windowOn(ctx context.Context, b *gateBackend) *window {
 	client := clientOf(b.srv)
-	u := &window{ctx: t.Context(), client: client, win: new(app.Window),
+	u := &window{ctx: ctx, client: client, win: new(app.Window),
 		theme: &ui.Theme{Palette: ui.Dark, Shaper: text.NewShaper(text.WithCollection(gofont.Collection())), Surface: ui.Dark.Canvas}}
 	u.model = newModel(client, func() {})
 	u.model.launched, u.model.projects = true, b.state
@@ -127,7 +133,7 @@ func newGateWindow(t *testing.T) (*window, *gateBackend) {
 	u.terms = &terminals{client: client, byID: map[string]*termView{}}
 	u.settings = newSettingsScreen(u.ctx, client, &u.root, func() {})
 	u.settings.theme = &themePicker{toaster: &u.toaster}
-	return u, b
+	return u
 }
 
 // await is the next call to method, failing the test when none comes.

@@ -60,14 +60,16 @@ type model struct {
 	home          bool   // Home is on screen instead
 	// homeID is the project rooted at the home directory, which Home shows:
 	// pinned out of the strip and never closed.
-	homeID    string
-	active    string          // session id on screen
-	lost      bool            // /events ended under an open window
-	focused   bool            // the window has the user's focus
-	restored  bool            // unread marks taken from the first LoadState
-	launched  bool            // the first screen was chosen from the last one
-	folds     map[string]bool // foldKey -> block folded, once read or written
-	providers *providerBook   // detected providers, their flags and defaults
+	homeID string
+	active string // session id on screen
+	lost   bool   // the window gave the backend up
+	// reconnecting is a drop the window is attaching again after.
+	reconnecting bool
+	focused      bool            // the window has the user's focus
+	restored     bool            // unread marks taken from the first LoadState
+	launched     bool            // the first screen was chosen from the last one
+	folds        map[string]bool // foldKey -> block folded, once read or written
+	providers    *providerBook   // detected providers, their flags and defaults
 	// profiles is who is logged in to each Claude Code profile, and
 	// codexProfiles who is logged in to each Codex one and ompProfiles each
 	// oh-my-pi one.
@@ -385,9 +387,8 @@ func (m *model) hydrateTurnStates(ctx context.Context) error {
 	return nil
 }
 
-// follow applies /events until ctx ends. The backend replays nothing beyond
-// what hydrateTurnStates read. When the stream ends first, the backend dropped this window: /events
-// serves one client and a newer one replaces it, or lich is gone.
+// follow applies /events until the stream ends. The backend replays nothing
+// beyond what hydrateTurnStates read; stayAttached decides what an end means.
 func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 	kick := make(chan struct{}, frameDecoders)
 	decoded := m.decodeFrames(kick)
@@ -609,13 +610,10 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		}
 		m.invalidate()
 	}
-	if ctx.Err() != nil {
-		return
-	}
-	m.markLost()
 }
 
-// markLost gives the window up: the backend serves another one, or is gone.
+// markLost gives the window up: the backend serves another one, refuses its
+// token, or stayed out of reach.
 func (m *model) markLost() {
 	m.mu.Lock()
 	m.lost = true
@@ -623,11 +621,36 @@ func (m *model) markLost() {
 	m.invalidate()
 }
 
-// connectionLost reports whether the backend dropped this window.
+// connectionLost reports whether the window gave the backend up.
 func (m *model) connectionLost() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.lost
+}
+
+func (m *model) setReconnecting(on bool) {
+	m.mu.Lock()
+	m.reconnecting = on
+	m.mu.Unlock()
+	m.invalidate()
+}
+
+// detached reports whether the window has no backend to talk to right now:
+// it is reconnecting, or gave the backend up.
+func (m *model) detached() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lost || m.reconnecting
+}
+
+// forgetHeard has the next hydrateTurnStates and reload read the backend's
+// snapshot as a fresh window does: what /events said before a drop is older
+// than the snapshot taken after it.
+func (m *model) forgetHeard() {
+	m.mu.Lock()
+	m.status, m.restored = newStatusStore(), false
+	m.mu.Unlock()
+	m.usage.forgetHeard()
 }
 
 func (m *model) rename(id, label string) {

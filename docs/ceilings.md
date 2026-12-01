@@ -2416,17 +2416,27 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   dialog with the reason and the native and backend log paths. With no session running lich then quits; with one, it keeps serving
   it, and the tray, launching again or `lich quit` is the way back.
 - **A backend holds one window at a time** (`lich native`, `docs/native-window.md`): `/events` and `/ws` hold one
-  client, and a new one replaces the old with no close frame, so two windows cannot share a backend: the window
-  already up, its `/events` dropped, says lich lost it (`native/cmd/lich-native/model.go`, `follow`). A focus that has to start the window again loses the
+  client, and a new one replaces the old, closing its `/events` with `api.WindowReplacedStatus`, so two windows
+  cannot share a backend: the window already up says lich lost it and never dials again, since two windows that
+  each reconnected would take the sockets from each other for good. A backend older than the window closes the
+  replaced socket with no status, and two such windows on it do exactly that. A focus that has to start the window again loses the
   card it named: the window comes up on the session it last showed. On macOS the window is built and run only on
   GitHub's runners (`native.yml` draws one frame against a real backend, `.github/scripts/mac-e2e.sh` opens it from
   the bundle): its keys, Retina scaling, IME and menu bar have never been looked at on a Mac. Option types what it
   composes there (Option+c is ç), as Ghostty's and Terminal.app's default does, so an agent's Alt/Meta shortcut on a
   letter (Option+P) never reaches it; Option with Backspace or an arrow still does
   (`native/gioterm/keys_option_darwin.go`). A quit or a restart (`lich quit`, the tray, an update, SIGINT or
-  SIGTERM) closes it with the `window-close` event; a backend killed outright or crashed sends nothing, so the
-  window shows lich as lost. `/events` replays nothing,
-  so the window reads each session's status, usage and working directory from `terminal.TurnStates` on connect.
+  SIGTERM) closes it with the `window-close` event. Any other end of `/events` or `/ws` is a drop the window
+  attaches again after (`native/cmd/lich-native/reconnect.go`), covering the whole window with Reconnecting
+  meanwhile: tries 250 ms apart, doubling up to 5 s, for 2 minutes, then lich is lost. A backend killed outright
+  or crashed sends nothing, so its window shows lich as lost only once those 2 minutes run out. It reattaches to
+  the same backend only: the token is the backend's identity, drawn anew by each one, so a lich restarted on the
+  same port refuses it and the window stops at the first refusal. `/events` replays nothing, so the window reads
+  each session's status, usage and working directory from `terminal.TurnStates` on connect and again after a
+  drop, with the projects and the stores the first connect reads, and asks every open terminal for its tail
+  again on a cleared screen. A session whose process ended during the drop keeps its last screen, with no
+  word in its terminal that the process is gone; a desktop notification for a turn that finished during the
+  drop is not sent.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

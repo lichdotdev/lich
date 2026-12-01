@@ -44,6 +44,9 @@ type termView struct {
 	// seeded is set once vt holds the session's replayed tail: the stream
 	// writes output into it from then on, and its replies reach the session.
 	seeded atomic.Bool
+	// reseeding is a tail asked for again after a drop: the screen it lands
+	// on is cleared first.
+	reseeding atomic.Bool
 	// keyboard is the last focus the terminal was told of: its tag took the
 	// keyboard and the window has it. The cursor is an outline without it.
 	keyboard bool
@@ -245,13 +248,21 @@ func (ts *terminals) rides(now time.Time) bool {
 	return ts.beat.Pending(now) && !ts.echoing(now)
 }
 
-// onReplay seeds a terminal attach left waiting with its session's tail.
+// resetScreen is RIS and then ED 3: a terminal reseeded after a drop starts
+// from a blank screen and scrollback, as a fresh one does, before its tail.
+var resetScreen = []byte("\x1bc\x1b[3J")
+
+// onReplay seeds a terminal attach or reseed left waiting with its session's
+// tail.
 func (ts *terminals) onReplay(id string, tail []byte) {
 	ts.mu.Lock()
 	t, shown := ts.byID[id], ts.shown[id]
 	ts.mu.Unlock()
 	if t == nil || t.seeded.Load() {
 		return
+	}
+	if t.reseeding.Swap(false) {
+		t.vt.Write(resetScreen)
 	}
 	t.vt.Write(tail)
 	t.seeded.Store(true)
@@ -430,6 +441,38 @@ func (ts *terminals) attach(ctx context.Context, t *termView, cols, rows int) er
 		t.seeded.Store(true)
 	}
 	return nil
+}
+
+// setStream sends what is typed from now on through stream.
+func (ts *terminals) setStream(stream *backend.Stream) {
+	ts.mu.Lock()
+	ts.stream = stream
+	ts.mu.Unlock()
+}
+
+// reseed asks every open terminal's session for its tail again, after a drop
+// that lost the output written meanwhile. Until the tail lands a terminal
+// takes no output, as on attach; one whose session has none left (a process
+// gone) keeps what it shows.
+func (ts *terminals) reseed(ctx context.Context) {
+	ts.mu.Lock()
+	views := maps.Clone(ts.byID)
+	ts.mu.Unlock()
+	for id, t := range views {
+		if t.readOnly.Load() {
+			continue
+		}
+		t.reseeding.Store(true)
+		t.seeded.Store(false)
+		coming, err := ts.client.Replay(ctx, id)
+		if err != nil {
+			log.Printf("replay %s after reconnecting: %v", id, err)
+		}
+		if err != nil || !coming {
+			t.reseeding.Store(false)
+			t.seeded.Store(true)
+		}
+	}
 }
 
 // setColors gives every terminal, and every one opened after, a theme's

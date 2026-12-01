@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/coder/websocket"
 	"github.com/lichdotdev/lich/api"
@@ -189,22 +190,41 @@ func Decode[T any](ev Event, e api.Event[T]) (T, error) {
 	return payload, nil
 }
 
+// ErrOtherBackend is a socket the backend refused this client's token for:
+// the port answers, but for a lich other than the one the token came from (each
+// backend draws its own token), or for none.
+var ErrOtherBackend = errors.New("the backend refused the token: it is not the lich this window started on")
+
+// dial opens the socket at path, telling a refused token (ErrOtherBackend) from
+// a backend that cannot be reached.
+func (c *Client) dial(ctx context.Context, path string) (*websocket.Conn, error) {
+	conn, resp, err := websocket.Dial(ctx, c.url("ws", path), nil)
+	if err != nil && resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+		err = fmt.Errorf("%w: %w", ErrOtherBackend, err)
+	}
+	return conn, err
+}
+
 // Events connects to /events and delivers its messages until ctx ends or the
 // connection drops, then closes the channel. Events sent while no client is
-// connected are lost: the backend does not replay them.
-func (c *Client) Events(ctx context.Context) (<-chan Event, error) {
-	conn, _, err := websocket.Dial(ctx, c.url("ws", "/events"), nil)
+// connected are lost: the backend does not replay them. Once the channel is
+// closed, replaced reports whether the backend gave the socket to another
+// window (api.WindowReplacedStatus).
+func (c *Client) Events(ctx context.Context) (events <-chan Event, replaced func() bool, err error) {
+	conn, err := c.dial(ctx, "/events")
 	if err != nil {
-		return nil, fmt.Errorf("events: %w", err)
+		return nil, nil, fmt.Errorf("events: %w", err)
 	}
 	conn.SetReadLimit(api.MaxEventBytes)
 	out := make(chan Event, 64)
+	var took atomic.Bool
 	go func() {
 		defer close(out)
 		defer conn.CloseNow()
 		for {
 			_, data, err := conn.Read(ctx)
 			if err != nil {
+				took.Store(websocket.CloseStatus(err) == websocket.StatusCode(api.WindowReplacedStatus))
 				return
 			}
 			var ev Event
@@ -218,7 +238,7 @@ func (c *Client) Events(ctx context.Context) (<-chan Event, error) {
 			}
 		}
 	}()
-	return out, nil
+	return out, took.Load, nil
 }
 
 // maxFrame bounds one /ws message: output frames carry PTY reads, far smaller,
@@ -237,7 +257,7 @@ type Stream struct {
 // order they arrive, until ctx ends or the connection drops; done is closed
 // then.
 func (c *Client) Terminal(ctx context.Context, onOutput, onReplay func(id string, data []byte)) (s *Stream, done <-chan struct{}, err error) {
-	conn, _, err := websocket.Dial(ctx, c.url("ws", "/ws"), nil)
+	conn, err := c.dial(ctx, "/ws")
 	if err != nil {
 		return nil, nil, fmt.Errorf("terminal stream: %w", err)
 	}
