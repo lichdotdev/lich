@@ -187,6 +187,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   chat opens its conversation with no MCP servers of its own (`mcpServers: []`), so whether its agent answers a
   task with lich's tools rests on the provider loading lich's registration in its ACP mode, which was not
   measured for any ACP provider in `chat.Kinds`; Claude Code's chat is given `--mcp-config` like its terminal.
+- **A chat says its turn waits on other sessions only while the turn is blocked in one of lich's own waits, and
+  only Claude Code and Codex are known to reach them from the chat** (`internal/relay/awaiting.go`,
+  `native/cmd/lich-native/chat_awaiting.go`): the relay announces `session-awaiting` while a `send_to_session`
+  that waits or a `wait_for_answer` holds the call, naming the sessions it waits on. A turn that handed its work
+  to subagent cards and ended is not blocked, so it keeps the chip rather than the line, and a window that
+  connects mid-wait shows nothing until the next one: the event is live, never replayed. An ACP chat opens with
+  no MCP servers of its own (above), so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI the line
+  shows only if the agent loaded lich's registration, which was not measured; Crush has no chat.
 - **A message the chat's queue forces into the turn running reaches the agent in that turn only on Claude Code
   and Codex** (`internal/chat/service.go` `Steer`, each driver's `follow`): Claude Code reads a user message
   written mid-turn, and Codex takes it as `turn/steer`. ACP takes no message during a turn, so on Antigravity,

@@ -11,10 +11,21 @@
     "count": {
       "other": "세션 {count}개"
     },
-    "waiting": {
-      "other": "{count}개 대기 중"
+    "ended": "{time} 전",
+    "needYou": {
+      "other": "{count}개 확인 필요"
     },
-    "ended": "{time} 전"
+    "done": {
+      "other": "{count}개 완료"
+    },
+    "awaitingOn": "{names} 기다리는 중",
+    "listSeparator": ", ",
+    "needsYou": "{name}에서 확인이 필요합니다",
+    "needsYouFor": "{name}에서 확인이 필요합니다: {reason}",
+    "awaitingMore": {
+      "other": "{count}개 더 기다리는 중"
+    },
+    "open": "열기"
   },
   "view": {
     "failed": "채팅 요청이 실패했습니다",

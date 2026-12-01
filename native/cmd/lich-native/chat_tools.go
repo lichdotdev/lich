@@ -69,6 +69,7 @@ type chatTools struct {
 	cursor    int
 	moved     bool
 	rows      []ui.Clickable
+	tips      []ui.Tooltip
 	back      ui.Clickable
 	close     ui.Clickable
 	motion    panelMotion

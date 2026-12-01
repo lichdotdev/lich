@@ -11,10 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Commit from the Git panel.** The Uncommitted changes row at the top of the Git panel's log lists every changed file: check the ones to commit and write the message, or have the session's agent write it with the sparkle. The sparkle is not on Antigravity, Crush, Cursor CLI or Kiro CLI.
 - **Push and pull from the Git panel.** The branch item in the footer counts the commits to push and pull, and the panel's header offers the one the branch needs: Push, Pull, or Publish for a branch with no upstream yet.
+- **A chat waiting on the sessions it asked says which ones, and lets you stop it.** Over the message box, Waiting on names each session still owing an answer, one that needs you first with what it needs, a click opening it; Stop ends the turn. Only on Claude Code and Codex.
 
 ### Changed
 
 - **Scroll through a long code block or edit in the chat without opening it.** The wheel scrolls the lines past its fold in place, and keeps scrolling the chat once it reaches the end; Show more lines still opens it all.
+- **The chip of the sessions a chat opened shows how each one is doing.** Each wears the sidebar's status corner, counted as needing you, running or done, and the list it opens names what a session waits on, with its provider, model and branch in the tooltip.
 
 ### Fixed
 

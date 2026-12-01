@@ -44,6 +44,7 @@ func (m *model) applyStatus(ctx context.Context, ev backend.Event) error {
 		// The CLI left: it can no longer answer a request either.
 		delete(m.agent, s.ID)
 		delete(m.relay, s.ID)
+		delete(m.awaiting, s.ID)
 	}
 	read := m.focused && s.ID == m.active && m.status.markSeen(s.ID)
 	m.mu.Unlock()
@@ -112,6 +113,8 @@ func (m *model) applyLive(ev backend.Event) (bool, error) {
 		} else {
 			delete(m.relay, r.ID)
 		}
+	case api.SessionAwaitingEvent.Name:
+		return true, m.applyAwaiting(ev)
 	case api.SessionSandboxEvent.Name:
 		s, err := backend.Decode(ev, api.SessionSandboxEvent)
 		if err != nil {
@@ -124,6 +127,22 @@ func (m *model) applyLive(ev backend.Event) (bool, error) {
 		return false, nil
 	}
 	return true, nil
+}
+
+// applyAwaiting keeps which sessions a session's turn is blocked on.
+func (m *model) applyAwaiting(ev backend.Event) error {
+	a, err := backend.Decode(ev, api.SessionAwaitingEvent)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(a.On) > 0 {
+		m.awaiting[a.ID] = a.On
+	} else {
+		delete(m.awaiting, a.ID)
+	}
+	return nil
 }
 
 // setFocused follows the window's focus: a finished turn is read only while
