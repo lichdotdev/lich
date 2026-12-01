@@ -164,6 +164,37 @@ func TestInstallRetriesAfterAFailure(t *testing.T) {
 	}
 }
 
+// An install's last event is what a window retries on, so the install must
+// be over by the time it is sent; it was released after, and a retry right
+// on the event found the provider still installing (CI, PR #1230).
+func TestInstallIsReleasedBeforeItsLastEvent(t *testing.T) {
+	for _, mode := range []string{"fail", "ok"} {
+		t.Run(mode, func(t *testing.T) {
+			s, _ := fakeInstaller(t, mode)
+			withRecipe(t, Claude, testRecipe)
+			held := make(chan bool, 1)
+			s.SetEmit(func(name string, data any) {
+				if step, ok := data.(Install); ok && name == api.ProviderInstallEvent.Name && step.Done {
+					s.mu.Lock()
+					held <- s.installing[Claude]
+					s.mu.Unlock()
+				}
+			})
+			if _, err := s.Install(t.Context(), api.ProviderIDOptions{ID: Claude}); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case still := <-held:
+				if still {
+					t.Fatal("the last event went out while the install still held the provider")
+				}
+			case <-time.After(30 * time.Second):
+				t.Fatal("no last event")
+			}
+		})
+	}
+}
+
 func TestInstallRunsOneAtATimePerProvider(t *testing.T) {
 	s, steps := fakeInstaller(t, "slow")
 	withRecipe(t, Claude, testRecipe)
