@@ -173,8 +173,8 @@ func TestNotificationsJoinProjectsAndSkipTheFocusedSession(t *testing.T) {
 	report(t, m, "c1", statusBusy)      // not pending
 	got := m.notifications()
 	want := []notification{
-		{pendingStatus{"a2", statusDone}, "a", "alpha", "A two"},
-		{pendingStatus{"b1", statusWaiting}, "b", "beta", "B one"},
+		{pendingStatus{"a2", statusDone}, "a", "alpha", "A two", ""},
+		{pendingStatus{"b1", statusWaiting}, "b", "beta", "B one", ""},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("queue %+v, want %+v", got, want)

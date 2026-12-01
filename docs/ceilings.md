@@ -2179,6 +2179,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   is: this computer's Neovim edits the text, under a buffer name that is no path here, so a language server
   your Neovim config starts for it finds nothing. A relocate whose folder is gone asks in
   Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
+- **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's
+  account line of a project on a server reads the plan of the login on that server, for every provider alike,
+  and the profiles it would switch between are this machine's, so on a server it offers none.
 - **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
   the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
   would resolve are left out.

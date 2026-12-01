@@ -325,6 +325,12 @@ func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
 			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.projectName).Layout),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
+				if item.host == "" {
+					return D{}
+				}
+				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, item.host).Muted().Mono().Layout)
+			}),
+			layout.Rigid(func(gtx C) D {
 				if !click.Hovered() && !x.Hovered() {
 					return D{Size: image.Pt(gtx.Dp(16), gtx.Dp(16))}
 				}

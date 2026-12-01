@@ -30,6 +30,12 @@ func (m *model) focusedAccount() (sidebarAccount, bool) {
 		return sidebarAccount{}, false
 	}
 	a := sidebarAccount{kind: m.focusedKind(), readable: true}
+	// A server's project spends the login on that machine; the profile books
+	// are this machine's, so its row reads the server's plan with none.
+	if server := backend.ServerOf(p.ID); server != "" {
+		a.key = backend.Key(server, "")
+		return a, true
+	}
 	book := m.profileBook(a.kind)
 	if book == nil {
 		return a, true

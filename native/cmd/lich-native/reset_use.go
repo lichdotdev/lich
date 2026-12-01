@@ -121,7 +121,7 @@ func (u *window) applyUseReset(r resetRequest) {
 			u.sidebar.profile.reset.setBusy("")
 			u.model.invalidate()
 		}()
-		res, err := u.client.QuotaUseReset(u.ctx, r.profile, r.grantID)
+		res, err := u.client.For(r.key).QuotaUseReset(u.ctx, r.profile, r.grantID)
 		u.toaster.Show(useResetToast(res, err, time.Now()))
 		// Whatever the answer, the reset may have gone through: the backend
 		// dropped its cache, and the reading is taken again at once.

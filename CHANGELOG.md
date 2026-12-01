@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Commit from the Git panel.** The Uncommitted changes row at the top of the Git panel's log lists every changed file: check the ones to commit and write the message, or have the session's agent write it with the sparkle. The sparkle is not on Antigravity, Crush, Cursor CLI or Kiro CLI.
-- **Open projects on another machine over ssh.** Add a server from the `+` after the tabs or from Settings › Servers, which also connects, stops or removes one; lich installs itself there, the folder you pick opens as a tab marked with the server's name, and those tabs come back when lich starts again. The server must run Linux, Windows cannot connect yet, and files you drop, attach or paste into its sessions are copied there.
+- **Open projects on another machine over ssh.** Add a server from the `+` after the tabs or from Settings › Servers, which also connects, stops or removes one; lich installs itself there, the folder you pick opens as a tab marked with the server's name, its sessions are marked the same way in the bell, the sidebar's usage line shows the server's own plan, and those tabs come back when lich starts again. The server must run Linux, Windows cannot connect yet, and files you drop, attach or paste into its sessions are copied there.
 - **Push and pull from the Git panel.** The branch item in the footer counts the commits to push and pull, and the panel's header offers the one the branch needs: Push, Pull, or Publish for a branch with no upstream yet.
 
 ### Changed
