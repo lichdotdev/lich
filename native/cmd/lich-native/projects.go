@@ -377,6 +377,8 @@ func (m *model) askClose(ctx context.Context, id string) ([]string, error) {
 type notification struct {
 	pendingStatus
 	projectID, projectName, sessionLabel string
+	// host is the name of the server the session runs on, "" for a local one.
+	host string
 }
 
 // notifications joins the pending queue to the open projects, dropping a
@@ -395,7 +397,11 @@ func (m *model) notifications() []notification {
 		if p == nil || item.ID == focused {
 			continue
 		}
-		out = append(out, notification{pendingStatus: item, projectID: p.ID, projectName: p.Name, sessionLabel: p.Sessions[i].Label})
+		n := notification{pendingStatus: item, projectID: p.ID, projectName: p.Name, sessionLabel: p.Sessions[i].Label}
+		if server := backend.ServerOf(p.ID); server != "" {
+			n.host = m.serverName(server)
+		}
+		out = append(out, n)
 	}
 	return out
 }

@@ -52,6 +52,11 @@ type frameRig struct {
 	asked atomic.Bool
 	// allowMixed lets a test draw a mixed row on purpose.
 	allowMixed bool
+	// reading is whether the screen still waits on a read it started off the
+	// frame and draws nothing for meanwhile, nil for a screen with none: such
+	// a screen asks for no frame while it waits, so it looks still until the
+	// answer lands and moves what is drawn.
+	reading func() bool
 }
 
 func newFrameRig(size image.Point, draw func(C, *ui.Theme)) *frameRig {
@@ -100,7 +105,7 @@ func (r *frameRig) settle(t *testing.T) string {
 	for deadline := time.Now().Add(settleTimeout); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		r.now = r.now.Add(time.Second)
 		drawn, redraw := r.frame()
-		if drawn == last && !redraw {
+		if drawn == last && !redraw && (r.reading == nil || !r.reading()) {
 			return drawn
 		}
 		last = drawn

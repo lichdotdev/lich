@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"image"
 	"time"
@@ -11,7 +12,7 @@ import (
 )
 
 var (
-	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen), reconnecting, settings (with staging failed, for -settings servers) or stop (gpu-box's Stop confirm)")
+	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen), reconnecting, settings (with staging failed, for -settings servers), stop (gpu-box's Stop confirm), footer (a devbox project with its plan) or bell (a devbox session waiting)")
 	flagServerRuntime = flag.String("server-runtime", "", "for -shot: attach the backend of this runtime file as the server devbox, ready")
 )
 
@@ -82,6 +83,11 @@ func (u *window) serversShot() error {
 		u.servers.settings.stop.begin("gpu-box")
 	case "tab", "reconnecting":
 		u.showServerProject("devbox")
+	case "footer":
+		u.model.quota.pin(backend.Key("devbox", ""), []backend.QuotaPlan{shotUsagePlan(claudeKind)})
+		go u.whenServerRead(func() { u.showServerProject("devbox") })
+	case "bell":
+		go u.whenServerRead(u.shotBellItems)
 	}
 	if shot == "relocate" {
 		tabs, _ := u.model.projectTabs()
@@ -103,6 +109,44 @@ func (u *window) showServerProject(server string) {
 		if t.server == server {
 			u.showProject(t.ID)
 			return
+		}
+	}
+}
+
+// whenServerRead runs then once devbox's projects are in the stores: the
+// server is read off the frame, after the shot's setup.
+func (u *window) whenServerRead(then func()) {
+	for range 50 {
+		if _, ok := u.firstSessionOf("devbox"); ok {
+			then()
+			u.model.invalidate()
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// firstSessionOf is the first session of server's projects, "" the window's own.
+func (u *window) firstSessionOf(server string) (string, bool) {
+	u.model.mu.Lock()
+	defer u.model.mu.Unlock()
+	for _, p := range u.model.projects {
+		if backend.ServerOf(p.ID) == server && len(p.Sessions) > 0 {
+			return p.Sessions[0].ID, true
+		}
+	}
+	return "", false
+}
+
+// shotBellItems puts a devbox session waiting and a local one done in the bell.
+func (u *window) shotBellItems() {
+	for server, state := range map[string]string{"devbox": statusWaiting, "": statusDone} {
+		if id, ok := u.firstSessionOf(server); ok {
+			data, err := json.Marshal(api.SessionStatus{ID: id, State: state})
+			if err == nil {
+				err = u.model.applyStatus(u.ctx, backend.Event{Name: api.SessionStatusEvent.Name, Data: data})
+			}
+			u.logErr("shot status", err)
 		}
 	}
 }
