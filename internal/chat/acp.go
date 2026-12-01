@@ -136,9 +136,7 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 			} `json:"promptCapabilities"`
 		} `json:"agentCapabilities"`
 	}
-	if err := json.Unmarshal(raw, &init); err != nil {
-		slog.Warn("chat: read the agent's initialize", "session", d.c.id, "err", err)
-	}
+	d.decode("initialize", raw, &init)
 	d.mu.Lock()
 	d.images = init.Caps.Prompt.Image
 	d.mu.Unlock()
@@ -243,7 +241,7 @@ func (d *acpDriver) prompt(m message) error {
 		var done struct {
 			Stop string `json:"stopReason"`
 		}
-		_ = json.Unmarshal(raw, &done)
+		d.decode("session/prompt", raw, &done)
 		if done.Stop == "" {
 			done.Stop = stopEndTurn
 		}
@@ -299,8 +297,7 @@ func (d *acpDriver) stopped() {
 
 func (d *acpDriver) handle(raw []byte) {
 	var m acpMessage
-	if err := json.Unmarshal(raw, &m); err != nil {
-		slog.Warn("chat: an agent line that is not JSON-RPC", "session", d.c.id, "err", err)
+	if !d.decode("an agent line", raw, &m) {
 		return
 	}
 	switch {
@@ -358,7 +355,7 @@ func (d *acpDriver) request(m acpMessage) {
 			Kind string `json:"kind"`
 		} `json:"options"`
 	}
-	_ = json.Unmarshal(m.Params, &ask)
+	d.decode(m.Method, m.Params, &ask)
 	options := make([]api.ChatPermitOption, 0, len(ask.Options))
 	for _, o := range ask.Options {
 		options = append(options, api.ChatPermitOption{ID: o.ID, Label: o.Name, Kind: o.Kind})
@@ -403,17 +400,22 @@ type acpUpdate struct {
 	acpToolCall
 }
 
+var acpTextChunks = []string{"agent_message_chunk", "agent_thought_chunk", "user_message_chunk"}
+
 func (d *acpDriver) update(params json.RawMessage) {
 	var p struct {
 		Update json.RawMessage `json:"update"`
 	}
-	_ = json.Unmarshal(params, &p)
+	d.decode("session/update", params, &p)
 	var u acpUpdate
-	if json.Unmarshal(p.Update, &u) != nil {
+	if !d.decode("session/update", p.Update, &u) {
 		return
 	}
+	// A tool call's content is a list of blocks, read by tool.
 	var content acpContent
-	_ = json.Unmarshal(u.Body, &content)
+	if slices.Contains(acpTextChunks, u.Kind) {
+		d.decode(u.Kind, u.Body, &content)
+	}
 	switch u.Kind {
 	case "agent_message_chunk":
 		d.chunk(api.ItemAgent, content)
@@ -429,7 +431,7 @@ func (d *acpDriver) update(params json.RawMessage) {
 		d.tool(u.acpToolCall)
 		d.openCodeQuestion(u.acpToolCall)
 	case "plan":
-		d.c.conv.plan(acpPlan(p.Update))
+		d.c.conv.plan(d.plan(p.Update))
 	case "config_option_update":
 		d.configChanged(p.Update)
 	case "current_mode_update":
@@ -509,12 +511,12 @@ func (d *acpDriver) tool(t acpToolCall) {
 	}
 }
 
-// acpPlan reads a plan update, the whole list each time; an empty one clears
+// plan reads a plan update, the whole list each time; an empty one clears
 // it (oh-my-pi sends one when its todos are cleared).
-func acpPlan(raw json.RawMessage) []api.ChatPlanEntry {
+func (d *acpDriver) plan(raw json.RawMessage) []api.ChatPlanEntry {
 	var u struct {
 		Entries []api.ChatPlanEntry `json:"entries"`
 	}
-	_ = json.Unmarshal(raw, &u)
+	d.decode("plan", raw, &u)
 	return u.Entries
 }

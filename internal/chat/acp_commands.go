@@ -23,7 +23,7 @@ func (d *acpDriver) commandsAvailable(update json.RawMessage) {
 			} `json:"input"`
 		} `json:"availableCommands"`
 	}
-	if json.Unmarshal(update, &u) != nil {
+	if !d.decode("available_commands_update", update, &u) {
 		return
 	}
 	cmds := make([]api.ChatCommand, 0, len(u.Commands))
@@ -52,7 +52,7 @@ func (d *acpDriver) kiroCommandsAvailable(params json.RawMessage) {
 			} `json:"meta"`
 		} `json:"commands"`
 	}
-	if json.Unmarshal(params, &p) != nil {
+	if !d.decode(kiroCommands, params, &p) {
 		return
 	}
 	cmds := make([]api.ChatCommand, 0, len(p.Commands))

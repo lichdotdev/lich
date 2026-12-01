@@ -1,6 +1,9 @@
 package chat
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"log/slog"
+)
 
 // Every struct here lists its fields in alphabetical JSON key order: the test
 // rigs match what the agent read byte for byte.
@@ -111,4 +114,12 @@ type acpElicitResult struct {
 	Action string `json:"action"`
 	// Content is any so that an empty accepted form still goes out as {}.
 	Content any `json:"content,omitempty"`
+}
+
+func (d *acpDriver) decode(what string, raw json.RawMessage, v any) bool {
+	if err := json.Unmarshal(raw, v); err != nil {
+		slog.Warn("chat: decode an ACP message", "session", d.c.id, "what", what, "err", err)
+		return false
+	}
+	return true
 }

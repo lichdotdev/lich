@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"encoding/json"
 	"log/slog"
 	"slices"
 	"strings"
@@ -147,7 +146,7 @@ func (d *acpDriver) elicit(m acpMessage) {
 			Properties map[string]acpProperty `json:"properties"`
 		} `json:"requestedSchema"`
 	}
-	_ = json.Unmarshal(m.Params, &req)
+	d.decode(acpElicit, m.Params, &req)
 	respond := func(result acpElicitResult) error {
 		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: result})
 	}

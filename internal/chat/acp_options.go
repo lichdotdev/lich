@@ -69,7 +69,7 @@ type acpSettings struct {
 // readSession keeps what a session/new or session/load answer says.
 func (d *acpDriver) readSession(raw json.RawMessage) {
 	var s acpSession
-	_ = json.Unmarshal(raw, &s)
+	d.decode("session", raw, &s)
 	var modes, models *api.ChatOption
 	if s.Modes != nil {
 		modes = &api.ChatOption{ID: acpModesOption, Category: api.OptionMode, Current: s.Modes.Current}
@@ -131,7 +131,7 @@ func (d *acpDriver) configChanged(raw json.RawMessage) {
 	var u struct {
 		Config []acpConfigOption `json:"configOptions"`
 	}
-	if json.Unmarshal(raw, &u) != nil || u.Config == nil {
+	if !d.decode("config_option_update", raw, &u) || u.Config == nil {
 		return
 	}
 	d.mu.Lock()
@@ -207,7 +207,7 @@ func (d *acpDriver) configSet(id, value string, raw json.RawMessage) {
 	var set struct {
 		Config []acpConfigOption `json:"configOptions"`
 	}
-	_ = json.Unmarshal(raw, &set)
+	d.decode("session/set_config_option", raw, &set)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if set.Config != nil {
