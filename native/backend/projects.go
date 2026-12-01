@@ -49,6 +49,13 @@ func (c *Client) RelocateProject(ctx context.Context, id string) (*RecentProject
 	return (*RecentProject)(p), err
 }
 
+// RelocateProjectTo points project id at dir, a directory on its backend's
+// machine, keeping its id. A directory another project holds is an error.
+func (c *Client) RelocateProjectTo(ctx context.Context, id, dir string) (*RecentProject, error) {
+	p, err := callMethod(ctx, c, api.ProjectRelocateTo, api.RelocateOptions{ID: id, Path: dir})
+	return (*RecentProject)(p), err
+}
+
 // PathExists reports whether a project directory is still there.
 func (c *Client) PathExists(ctx context.Context, path string) (bool, error) {
 	return callMethod(ctx, c, api.ProjectExists, api.PathOptions{Path: path})

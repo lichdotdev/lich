@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/lichdotdev/godemirror"
+
+	"github.com/lichdotdev/lich/native/backend"
 )
 
 func TestApplyTextEditsMakesEveryEditInTheTextAsItWas(t *testing.T) {
@@ -150,5 +152,20 @@ func removeBuiltExe(t *testing.T, dir string) {
 	}
 	if err != nil {
 		t.Error(err)
+	}
+}
+
+// A file on a server gets no language server: one would run on this
+// computer, where the server's checkout is not.
+func TestAServersFileStartsNoLanguageServerHere(t *testing.T) {
+	text := "package main\n"
+	srv, d := diskBackend(t)
+	f := loadedEditor(t, srv, d, text)
+	f.checkout, f.rel = backend.Key("box", "/srv/repo"), "main.go"
+	f.env.lsp = newLspHost(func() {})
+	t.Cleanup(func() { closeServers(t, f.env.lsp) })
+	f.syncLSP()
+	if f.lsp.name != "" || f.lsp.srv != nil {
+		t.Errorf("chose %q for a server's file", f.lsp.name)
 	}
 }

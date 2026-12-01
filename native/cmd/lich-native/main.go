@@ -351,6 +351,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.browserDownloaded = u.tellDownload
 	u.model.showCode = u.tellShowCode
 	u.terms.followCode = u.followCodeRef
+	u.terms.imageKey = u.serverImageKey
 	u.model.pluginProblem = u.showPluginProblem
 	go u.checkPluginProblem()
 	u.model.appUpdateProgress = u.updateProgressed
@@ -1064,7 +1065,7 @@ func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, te
 	if u.terms.has(v.active.ID) || v.active.View == api.ViewChat {
 		u.drop.add(v.active.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(size)})
 		if v.active.View != api.ViewChat && (u.drop.hinting(v.active.ID) || *flagDropHint) {
-			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined).Layout(gtx)
+			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined, u.model.hostOf(v.active.ID)).Layout(gtx)
 		}
 	}
 	return nil

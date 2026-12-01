@@ -376,7 +376,7 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 			return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
-		return binaryState(gtx, th, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint"), &f.exits), nil
+		return binaryState(gtx, th, f.env.root, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint"), &f.exits), nil
 	}
 	_, loading, err := f.file.get()
 	switch {
@@ -384,7 +384,7 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		return f.markdownBody(gtx, th), nil
 	case f.loaded == f.opens:
 	case err != nil:
-		return binaryState(gtx, th, backend.ErrorText(err), "", &f.exits), nil
+		return binaryState(gtx, th, f.env.root, backend.ErrorText(err), "", &f.exits), nil
 	case loading || f.loaded != f.opens:
 		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx), nil
 	}

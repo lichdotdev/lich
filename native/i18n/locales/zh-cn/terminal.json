@@ -2,7 +2,8 @@
   "dropHint": {
     "attachTo": "附加到 {label}",
     "confined": "位于检出目录之外时，会以副本形式传入",
-    "pasted": "文件路径会粘贴到提示符处"
+    "pasted": "文件路径会粘贴到提示符处",
+    "remote": "会以副本形式传到 {name}"
   },
   "exitToast": {
     "ended": "{label} 已结束",
@@ -27,7 +28,8 @@
     "startFailed": "会话启动失败：{error}"
   },
   "dropFiles": {
-    "folderConfined": "无法移交沙箱会话检出目录之外的文件夹，请拖入文件"
+    "folderConfined": "无法移交沙箱会话检出目录之外的文件夹，请拖入文件",
+    "folderRemote": "无法把文件夹发送到 {name}，请拖入文件"
   },
   "copyToast": {
     "copied": {

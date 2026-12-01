@@ -23,7 +23,8 @@
     "megabytes": "{received} / {total} MB",
     "open": "열기",
     "retry": "다시 시도",
-    "connectFailed": "{name}에 연결하지 못했습니다: {error}"
+    "connectFailed": "{name}에 연결하지 못했습니다: {error}",
+    "relocate": "{name}은(는) 더 이상 {path}에 없습니다. 옮겨 간 폴더를 고르세요."
   },
   "outdated": {
     "title": "{name}의 lich를 업데이트할까요?",
@@ -34,5 +35,9 @@
     "bodyUnknown": "{name}에서 lich {version}이(가) 실행 중이지만 세션 수를 확인하지 못했습니다. 업데이트하면 실행 중인 세션이 모두 종료됩니다.",
     "update": "업데이트"
   },
-  "reconnecting": "{name}에 다시 연결하는 중…"
+  "reconnecting": "{name}에 다시 연결하는 중…",
+  "remote": {
+    "hereOnly": "서버에서는 불가",
+    "hereOnlyTip": "이 컴퓨터에서 열리는데, 이 파일은 서버에 있습니다"
+  }
 }

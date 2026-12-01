@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, outdated, tab (a devbox project on screen) or reconnecting")
+	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen) or reconnecting")
 	flagServerRuntime = flag.String("server-runtime", "", "for -shot: attach the backend of this runtime file as the server devbox, ready")
 )
 
@@ -63,11 +63,19 @@ func (u *window) serversShot() error {
 	case "connecting", "failed", "trust", "password", "outdated":
 		o.start("devbox")
 		o.installed, o.at = true, api.ServerInstalling
-	case "folders":
+	case "folders", "relocate":
 		o.start("devbox")
 		o.path.SetText("~/src/")
 	case "tab", "reconnecting":
 		u.showServerProject("devbox")
+	}
+	if shot == "relocate" {
+		tabs, _ := u.model.projectTabs()
+		for _, t := range tabs {
+			if t.server == "devbox" {
+				o.relocating = relocateAsk{server: "devbox", project: t.ID, name: t.Name, path: t.Path}
+			}
+		}
 	}
 	if shot == "reconnecting" {
 		u.model.setServerReconnecting("devbox", true)

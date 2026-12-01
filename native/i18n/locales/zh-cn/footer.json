@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "自定义页脚…"
+  },
+  "attach": {
+    "pickTitle": "附加文件"
   }
 }

@@ -30,6 +30,7 @@ type serversUI struct {
 
 // layoutServers draws the servers' dialogs, the questions over the rest.
 func (u *window) layoutServers(gtx C, th *ui.Theme) {
+	u.takeRelocate()
 	u.layoutServerAdd(gtx, th)
 	u.layoutServerOpen(gtx, th)
 	u.layoutServerOutdated(gtx, th)
@@ -43,6 +44,29 @@ func (u *window) openServerFolder(id string) {
 	u.servers.outdated.declined = ""
 	if s, ok := u.model.remotes.byID(id); !ok || s.State != api.ServerReady {
 		u.connectServer(id, u.client.ConnectServer)
+	}
+}
+
+// relocateServerFolder asks, from any goroutine, Open folder on r's server
+// where r went: the server has no display for a picker.
+func (u *window) relocateServerFolder(r backend.RecentProject) {
+	o := &u.servers.open
+	o.mu.Lock()
+	o.asked = relocateAsk{server: backend.ServerOf(r.ID), project: r.ID, name: r.Name, path: r.Path}
+	o.mu.Unlock()
+	u.model.invalidate()
+}
+
+// takeRelocate opens the dialog a relocate asked for.
+func (u *window) takeRelocate() {
+	o := &u.servers.open
+	o.mu.Lock()
+	r := o.asked
+	o.asked = relocateAsk{}
+	o.mu.Unlock()
+	if r.server != "" {
+		u.openServerFolder(r.server)
+		o.relocating = r
 	}
 }
 
@@ -105,8 +129,15 @@ func (u *window) openRemoteFolder(id, path string) {
 	o.mu.Lock()
 	o.opening, o.failure = true, ""
 	o.mu.Unlock()
+	project := o.relocating.project
 	go func() {
-		key, err := u.adoptOn(id, path)
+		var key string
+		var err error
+		if project != "" {
+			key, err = u.relocateOn(id, project, path)
+		} else {
+			key, err = u.adoptOn(id, path)
+		}
 		o.mu.Lock()
 		o.opening = false
 		if err != nil {
@@ -126,11 +157,33 @@ func (u *window) adoptOn(id, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	p := f.Project
+	return u.addOn(id, f.Project)
+}
+
+// relocateOn points project, on server, at the folder path names there,
+// keeping its id, and reads it into the window, answering its key.
+func (u *window) relocateOn(server, project, path string) (string, error) {
+	f, err := u.client.For(backend.Key(server, "")).Folders(u.ctx, path)
+	if err != nil {
+		return "", err
+	}
+	moved, err := u.client.For(project).RelocateProjectTo(u.ctx, project, f.Project.Path)
+	if err != nil {
+		return "", err
+	}
+	key, err := u.addOn(server, api.OpenedProject(*moved))
+	if err == nil {
+		u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("shell.projects.relocated", i18n.Args{"name": moved.Name, "path": backend.IDOf(moved.Path)})})
+	}
+	return key, err
+}
+
+// addOn adds p as a project on server and reads it into the window.
+func (u *window) addOn(server string, p api.OpenedProject) (string, error) {
 	if err := u.client.For(p.ID).AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
 		return "", err
 	}
-	if err := u.model.reloadBackend(u.ctx, id); err != nil {
+	if err := u.model.reloadBackend(u.ctx, server); err != nil {
 		return "", err
 	}
 	u.logErr("load folds", u.model.loadFolds(u.ctx))

@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "Customize footer…"
+  },
+  "attach": {
+    "pickTitle": "Attach a file"
   }
 }

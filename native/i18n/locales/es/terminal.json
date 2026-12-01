@@ -2,7 +2,8 @@
   "dropHint": {
     "attachTo": "Adjuntar a {label}",
     "confined": "Fuera del checkout llega como una copia",
-    "pasted": "Su ruta se pega en el prompt"
+    "pasted": "Su ruta se pega en el prompt",
+    "remote": "Llega a {name} como una copia"
   },
   "exitToast": {
     "ended": "{label} terminó",
@@ -27,7 +28,8 @@
     "startFailed": "La sesión no se pudo iniciar: {error}"
   },
   "dropFiles": {
-    "folderConfined": "las carpetas fuera del checkout de esta sesión en sandbox no se pueden entregar; suelta archivos"
+    "folderConfined": "las carpetas fuera del checkout de esta sesión en sandbox no se pueden entregar; suelta archivos",
+    "folderRemote": "las carpetas no se pueden enviar a {name}; suelta archivos"
   },
   "copyToast": {
     "copied": {

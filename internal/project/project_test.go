@@ -561,3 +561,33 @@ func TestPickDirectoryUsesRequestedTitle(t *testing.T) {
 		t.Fatal("PickDirectory hid the picker's error")
 	}
 }
+
+// TestRelocateToTakesTheGivenDirectory: a server has no display for a picker,
+// so the window names the directory itself and the same guard applies.
+func TestRelocateToTakesTheGivenDirectory(t *testing.T) {
+	t.Parallel()
+	moved := filepath.Join(t.TempDir(), "renamed")
+	taken := filepath.Join(t.TempDir(), "taken")
+	picker := &pickerStub{}
+	svc := New(picker)
+	svc.SetProjects(func(path string) (string, string) {
+		if path == taken {
+			return "other-id", "warm-fjord"
+		}
+		return "", ""
+	})
+
+	project, err := svc.RelocateTo(t.Context(), api.RelocateOptions{ID: "stored-id", Path: moved})
+	if err != nil || project == nil || project.ID != "stored-id" || project.Path != moved || project.Name != "renamed" {
+		t.Fatalf("RelocateTo = %+v, %v; want stored-id at %q", project, err, moved)
+	}
+	if picker.dirTitle != "" {
+		t.Errorf("picker opened with %q, want no dialog", picker.dirTitle)
+	}
+	if project, err := svc.RelocateTo(t.Context(), api.RelocateOptions{ID: "stored-id", Path: taken}); project != nil || err == nil || !strings.Contains(err.Error(), "warm-fjord") {
+		t.Fatalf("RelocateTo(taken) = %+v, %v; want the project holding it named", project, err)
+	}
+	if project, err := svc.RelocateTo(t.Context(), api.RelocateOptions{ID: "stored-id", Path: "relative"}); project != nil || err == nil {
+		t.Fatalf("RelocateTo(relative) = %+v, %v; want refused", project, err)
+	}
+}

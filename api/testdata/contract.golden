@@ -218,6 +218,7 @@ project.ReadFile(CheckoutFileOptions) string
 project.ReadFileAt(ReadFileAtOptions) string
 project.RecheckPullRequest(PathOptions) None
 project.Relocate(ProjectIDOptions) *OpenedProject
+project.RelocateTo(RelocateOptions) *OpenedProject
 project.RemoveWorktree(RemoveWorktreeOptions) None
 project.ReplyToReviewThread(PRCommentBodyOptions) None
 project.ResolveReviewThread(ResolveThreadOptions) None
@@ -1523,6 +1524,11 @@ ReadFileAtOptions {
 
 ProjectIDOptions {
 	id string
+}
+
+RelocateOptions {
+	id string
+	path string
 }
 
 RemoveWorktreeOptions {

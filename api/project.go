@@ -6,6 +6,7 @@ var (
 	ProjectOpen                     = define[None, *OpenedProject]("project.Open")
 	ProjectHome                     = define[None, *OpenedProject]("project.Home")
 	ProjectRelocate                 = define[ProjectIDOptions, *OpenedProject]("project.Relocate")
+	ProjectRelocateTo               = define[RelocateOptions, *OpenedProject]("project.RelocateTo")
 	ProjectExists                   = define[PathOptions, bool]("project.Exists")
 	ProjectMissing                  = define[PathsOptions, []string]("project.Missing")
 	ProjectFolders                  = define[PathOptions, Folders]("project.Folders")
@@ -83,6 +84,12 @@ type ForgeChange struct {
 
 // PathOptions names a checkout, or a directory, by its path.
 type PathOptions struct {
+	Path string `json:"path"`
+}
+
+// RelocateOptions points project ID at the directory Path.
+type RelocateOptions struct {
+	ID   string `json:"id"`
 	Path string `json:"path"`
 }
 

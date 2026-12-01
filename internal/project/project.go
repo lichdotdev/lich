@@ -121,13 +121,23 @@ func (s *Service) SetProjects(lookup projectLookup) {
 // hold the same path under different ids, and every path-addressed lookup the
 // app makes — which project a checkout belongs to, which account its gh calls
 // run as — answers with whichever row the query reached first.
-func (s *Service) Relocate(_ context.Context, opts api.ProjectIDOptions) (*Project, error) {
+func (s *Service) Relocate(ctx context.Context, opts api.ProjectIDOptions) (*Project, error) {
 	path, err := s.picker.PickDirectory("Relocate Project")
 	if err != nil {
 		return nil, fmt.Errorf("open dialog failed: %w", err)
 	}
 	if path == "" {
 		return nil, nil // cancelled
+	}
+	return s.RelocateTo(ctx, api.RelocateOptions{ID: opts.ID, Path: path})
+}
+
+// RelocateTo is Relocate with the directory already chosen, for a backend
+// whose window is on another machine and has no picker here.
+func (s *Service) RelocateTo(_ context.Context, opts api.RelocateOptions) (*Project, error) {
+	path := opts.Path
+	if !filepath.IsAbs(path) {
+		return nil, fmt.Errorf("relocate to %q: not an absolute path", path)
 	}
 	if s.projects != nil {
 		if owner, name := s.projects(path); owner != "" && owner != opts.ID {

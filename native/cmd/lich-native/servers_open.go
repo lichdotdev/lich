@@ -28,7 +28,10 @@ type serverOpen struct {
 	dialog ui.DialogState
 	open   bool
 	id     string
-	focus  bool
+	// relocating is the project whose folder is gone that Open repoints, no
+	// project to open a new one.
+	relocating relocateAsk
+	focus      bool
 	// installed is whether this connect went through an install, which keeps
 	// its step listed once done; at is the last state seen in progress, the
 	// step a failure lands on.
@@ -46,7 +49,9 @@ type serverOpen struct {
 	listing folderListing
 	// gen counts the dialog's openings, so a listing asked for an earlier
 	// one never lands in this one.
-	gen     int
+	gen int
+	// asked is a relocate asked for off the frame, which opens the dialog.
+	asked   relocateAsk
 	opening bool
 	failure string
 	opened  string
@@ -61,8 +66,11 @@ type folderListing struct {
 	err     string
 }
 
+// relocateAsk is project, on server, whose folder path is gone.
+type relocateAsk struct{ server, project, name, path string }
+
 func (o *serverOpen) start(id string) {
-	o.open, o.focus, o.id = true, true, id
+	o.open, o.focus, o.id, o.relocating = true, true, id, relocateAsk{}
 	o.installed, o.at, o.cursor = false, "", 0
 	o.path.SetText(startPath)
 	o.path.SetCaret(o.path.Len(), o.path.Len())
@@ -139,8 +147,11 @@ func (u *window) layoutServerOpen(gtx C, th *ui.Theme) {
 	_, asking := pendingQuestion([]backend.Server{s}, u.servers.ask.answered)
 	shown := o.open && !asking && s.State != api.ServerOutdated
 	d := th.Dialog(&o.dialog, shown, i18n.T("servers.open.title", i18n.Args{"name": s.Name}), "")
-	if !ready {
+	switch {
+	case !ready:
 		d.Description = s.Destination
+	case o.relocating.project != "":
+		d.Description = i18n.T("servers.open.relocate", i18n.Args{"name": o.relocating.name, "path": backend.IDOf(o.relocating.path)})
 	}
 	d.Root = &u.root
 	d.Body = func(gtx C) D {

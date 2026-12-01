@@ -141,6 +141,10 @@ type terminals struct {
 
 	// followCode opens a path:line a person clicked in session id's terminal.
 	followCode func(id string, ref gioterm.CodeRef)
+	// imageKey takes the agent's image key in session id on a server, whose
+	// agent reads that machine's clipboard, not this one's; key sends it on
+	// as typed.
+	imageKey func(id string, key func())
 
 	mu   sync.Mutex
 	byID map[string]*termView
@@ -730,7 +734,9 @@ func (ts *terminals) input(gtx layout.Context, t *termView, focus bool) {
 				}
 				break
 			}
-			ts.sendTyped(t, terminalKeyBytes(t.vt, e, runtime.GOOS))
+			if b := terminalKeyBytes(t.vt, e, runtime.GOOS); !ts.tookImageKey(t, b) {
+				ts.sendTyped(t, b)
+			}
 			t.typed++
 		case transfer.DataEvent:
 			text, err := readTransfer(e)

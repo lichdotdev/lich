@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"path"
 	"path/filepath"
 
 	"github.com/lichdotdev/lich/api"
@@ -134,12 +135,22 @@ func (u *window) tellDownload(d api.BrowserDownload) {
 	}))
 }
 
+// downloadToast offers no folder to open for a session on a server, whose
+// downloads land on the server.
 func downloadToast(d api.BrowserDownload, openFolder func(dir string)) ui.Toast {
 	dir := filepath.Dir(d.Path)
-	return ui.Toast{
-		Title:  i18n.T("layouts.browser.downloaded", i18n.Args{"name": filepath.Base(d.Path)}),
-		Icon:   icDownload,
-		Lines:  []ui.ToastLine{{Icon: icFolder, Text: dir}},
-		Action: &ui.ToastButton{Label: i18n.T("layouts.browser.showFolder"), OnClick: func() { openFolder(dir) }},
+	remote := backend.ServerOf(d.Owner) != ""
+	if remote {
+		// A server runs Linux: its paths are slashed whatever runs the window.
+		dir = path.Dir(backend.IDOf(d.Path))
 	}
+	toast := ui.Toast{
+		Title: i18n.T("layouts.browser.downloaded", i18n.Args{"name": filepath.Base(d.Path)}),
+		Icon:  icDownload,
+		Lines: []ui.ToastLine{{Icon: icFolder, Text: dir}},
+	}
+	if !remote {
+		toast.Action = &ui.ToastButton{Label: i18n.T("layouts.browser.showFolder"), OnClick: func() { openFolder(dir) }}
+	}
+	return toast
 }
