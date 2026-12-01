@@ -171,13 +171,13 @@ func (d *acpDriver) setOption(ctx context.Context, o api.ChatOption, value strin
 	d.mu.Unlock()
 	switch {
 	case config:
-		raw, err := d.call(ctx, "session/set_config_option", map[string]any{"sessionId": session, "configId": o.ID, "value": value})
+		raw, err := d.call(ctx, "session/set_config_option", acpSetConfigOption{SessionID: session, ConfigID: o.ID, Value: value})
 		if err != nil {
 			return err
 		}
 		d.configSet(o.ID, value, raw)
 	case o.ID == acpModesOption:
-		if _, err := d.call(ctx, "session/set_mode", map[string]any{"sessionId": session, "modeId": value}); err != nil {
+		if _, err := d.call(ctx, "session/set_mode", acpSetMode{SessionID: session, ModeID: value}); err != nil {
 			return err
 		}
 		d.mu.Lock()
@@ -188,7 +188,7 @@ func (d *acpDriver) setOption(ctx context.Context, o api.ChatOption, value strin
 		// was; `acp --model` holds on a session/load (measured on 2.21.0).
 		return errRelaunch
 	default:
-		if _, err := d.call(ctx, "session/set_model", map[string]any{"sessionId": session, "modelId": value}); err != nil {
+		if _, err := d.call(ctx, "session/set_model", acpSetModel{SessionID: session, ModelID: value}); err != nil {
 			return err
 		}
 		d.mu.Lock()

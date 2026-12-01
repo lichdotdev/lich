@@ -86,7 +86,7 @@ func (d *acpDriver) call(ctx context.Context, method string, params any) (json.R
 	reply := make(chan acpReply, 1)
 	d.calls[id] = reply
 	d.mu.Unlock()
-	if err := d.c.out.send(map[string]any{"jsonrpc": "2.0", "id": n, "method": method, "params": params}); err != nil {
+	if err := d.c.out.send(acpRequest{JSONRPC: jsonRPCVersion, ID: n, Method: method, Params: params}); err != nil {
 		return nil, err
 	}
 	select {
@@ -104,7 +104,7 @@ func (d *acpDriver) call(ctx context.Context, method string, params any) (json.R
 }
 
 func (d *acpDriver) notify(method string, params any) error {
-	return d.c.out.send(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+	return d.c.out.send(acpRequest{JSONRPC: jsonRPCVersion, Method: method, Params: params})
 }
 
 // open runs initialize, then session/load for a resume, session/new for the
@@ -112,19 +112,18 @@ func (d *acpDriver) notify(method string, params any) error {
 // was measured opening a fresh conversation for an id it did not find, with no
 // error.
 func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
-	raw, err := d.call(ctx, "initialize", map[string]any{
-		"protocolVersion": 1,
+	raw, err := d.call(ctx, "initialize", acpInitialize{
+		ProtocolVersion: acpProtocolVersion,
 		// lich serves neither fs nor terminal: a file the agent asked lich to
 		// write would be written outside the session's sandbox. A form
 		// elicitation is the agent's question to the person (acp_question.go);
 		// a compaction is drawn as it runs and ends (acp_compact.go), and
 		// promptSuggestions takes the agent's own suggestions (acp_suggest.go).
-		"clientCapabilities": map[string]any{
-			"fs":       map[string]bool{"readTextFile": false, "writeTextFile": false},
-			"terminal": false, "elicitation": map[string]any{"form": map[string]any{}},
-			"session": map[string]any{"compaction": map[string]any{}, "promptSuggestions": map[string]any{}},
+		ClientCapabilities: acpClientCaps{
+			Elicitation: acpElicitationCaps{Form: &acpCapability{}},
+			Session:     acpSessionCaps{Compaction: &acpCapability{}, PromptSuggestions: &acpCapability{}},
 		},
-		"clientInfo": map[string]string{"name": "lich", "version": "1"},
+		ClientInfo: acpClientInfo{Name: "lich", Version: "1"},
 	})
 	if err != nil {
 		return "", fmt.Errorf("the agent did not start its chat: %w", err)
@@ -137,7 +136,9 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 			} `json:"promptCapabilities"`
 		} `json:"agentCapabilities"`
 	}
-	_ = json.Unmarshal(raw, &init)
+	if err := json.Unmarshal(raw, &init); err != nil {
+		slog.Warn("chat: read the agent's initialize", "session", d.c.id, "err", err)
+	}
 	d.mu.Lock()
 	d.images = init.Caps.Prompt.Image
 	d.mu.Unlock()
@@ -156,7 +157,7 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 func (d *acpDriver) load(ctx context.Context, id string) bool {
 	d.c.conv.setQuiet(true)
 	d.setSession(id)
-	raw, err := d.call(ctx, "session/load", map[string]any{"sessionId": id, "cwd": d.c.cwd, "mcpServers": []any{}})
+	raw, err := d.call(ctx, "session/load", acpOpenSession{SessionID: id, Cwd: d.c.cwd, MCPServers: []any{}})
 	d.endRun()
 	// A compaction the replay left running ended with the process that ran it.
 	d.c.conv.compactClose(api.CompactionCancelled)
@@ -178,7 +179,7 @@ func (d *acpDriver) load(ctx context.Context, id string) bool {
 // create opens a new conversation, on the model and effort the session was
 // born with when the argv could not carry them.
 func (d *acpDriver) create(ctx context.Context) (string, error) {
-	raw, err := d.call(ctx, "session/new", map[string]any{"cwd": d.c.cwd, "mcpServers": []any{}})
+	raw, err := d.call(ctx, "session/new", acpOpenSession{Cwd: d.c.cwd, MCPServers: []any{}})
 	if err != nil {
 		return "", fmt.Errorf("the agent did not open a conversation: %w", err)
 	}
@@ -229,10 +230,7 @@ func (d *acpDriver) prompt(m message) error {
 	d.endRun()
 	blocks := d.content(m)
 	go func() {
-		raw, err := d.call(context.Background(), "session/prompt", map[string]any{
-			"sessionId": d.sessionID(),
-			"prompt":    blocks,
-		})
+		raw, err := d.call(context.Background(), "session/prompt", acpPrompt{SessionID: d.sessionID(), Prompt: blocks})
 		d.endRun()
 		if errors.Is(err, errExited) {
 			return // the chat's death ends the turn, saying why (died)
@@ -287,7 +285,7 @@ func (d *acpDriver) follow(m message) error {
 }
 
 func (d *acpDriver) cancel() error {
-	return d.notify("session/cancel", map[string]string{"sessionId": d.sessionID()})
+	return d.notify("session/cancel", acpSessionRef{SessionID: d.sessionID()})
 }
 
 func (d *acpDriver) stopped() {
@@ -301,7 +299,8 @@ func (d *acpDriver) stopped() {
 
 func (d *acpDriver) handle(raw []byte) {
 	var m acpMessage
-	if json.Unmarshal(raw, &m) != nil {
+	if err := json.Unmarshal(raw, &m); err != nil {
+		slog.Warn("chat: an agent line that is not JSON-RPC", "session", d.c.id, "err", err)
 		return
 	}
 	switch {
@@ -345,7 +344,10 @@ func (d *acpDriver) request(m acpMessage) {
 		return
 	}
 	if m.Method != "session/request_permission" {
-		_ = d.c.out.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "error": map[string]any{"code": -32601, "message": "method not found"}})
+		refusal := acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Error: &acpError{Code: jsonRPCMethodNotFound, Message: "method not found"}}
+		if err := d.c.out.send(refusal); err != nil {
+			slog.Debug("chat: refuse an agent request", "session", d.c.id, "method", m.Method, "err", err)
+		}
 		return
 	}
 	var ask struct {
@@ -361,17 +363,17 @@ func (d *acpDriver) request(m acpMessage) {
 	for _, o := range ask.Options {
 		options = append(options, api.ChatPermitOption{ID: o.ID, Label: o.Name, Kind: o.Kind})
 	}
-	respond := func(outcome map[string]any) error {
-		return d.c.out.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{"outcome": outcome}})
+	respond := func(outcome acpPermissionOutcome) error {
+		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: acpPermissionResult{Outcome: outcome}})
 	}
 	tool := ask.Tool.call(api.ChatToolCall{State: api.ToolPending})
 	d.c.ask("perm-"+strings.Trim(string(m.ID), `"`), tool, permission{
 		options: options,
 		reply: func(o api.ChatPermitOption) error {
-			return respond(map[string]any{"outcome": "selected", "optionId": o.ID})
+			return respond(acpPermissionOutcome{Outcome: "selected", OptionID: o.ID})
 		},
 		dismiss: func() {
-			if err := respond(map[string]any{"outcome": "cancelled"}); err != nil {
+			if err := respond(acpPermissionOutcome{Outcome: "cancelled"}); err != nil {
 				slog.Debug("chat: dismiss permission", "session", d.c.id, "err", err)
 			}
 		},
