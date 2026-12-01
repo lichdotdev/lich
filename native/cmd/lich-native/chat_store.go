@@ -23,6 +23,7 @@ type chatStore struct {
 	commands  map[string][]backend.ChatCommand
 	shells    map[string][]backend.ChatShell
 	workflows map[string][]backend.ChatWorkflow
+	subagents map[string][]backend.ChatSubagent
 	switching map[string]string
 	// queue is each session's messages written while its turn ran, sent
 	// together once it ends (chatQueue).
@@ -244,6 +245,24 @@ func (s *chatStore) workflowsOf(id string) []backend.ChatWorkflow {
 	return s.workflows[id]
 }
 
+// setSubagents takes session id's native subagents whole, as ChatSubagents or
+// the subagents event left them.
+func (s *chatStore) setSubagents(id string, subagents []backend.ChatSubagent) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.subagents == nil {
+		s.subagents = map[string][]backend.ChatSubagent{}
+	}
+	s.subagents[id] = slices.Clone(subagents)
+}
+
+// subagentsOf is session id's native subagents, in the order they started.
+func (s *chatStore) subagentsOf(id string) []backend.ChatSubagent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.subagents[id]
+}
+
 // commandsOf is what session id's provider takes typed at its prompt.
 func (s *chatStore) commandsOf(id string) []backend.ChatCommand {
 	s.mu.Lock()
@@ -349,6 +368,10 @@ func (m *model) chatEvent(ctx context.Context, ev backend.Event) {
 		if u, err := backend.Decode(ev, api.ChatWorkflowsEvent); err == nil {
 			m.chat.setWorkflows(u.SessionID, u.Workflows)
 		}
+	case api.ChatSubagentsEvent.Name:
+		if u, err := backend.Decode(ev, api.ChatSubagentsEvent); err == nil {
+			m.chat.setSubagents(u.SessionID, u.Subagents)
+		}
 	case api.ChatSuggestionEvent.Name:
 		if u, err := backend.Decode(ev, api.ChatSuggestionEvent); err == nil {
 			m.chat.suggest(u)
@@ -445,4 +468,10 @@ func (m *model) loadChat(ctx context.Context, id string) {
 		return
 	}
 	m.chat.setWorkflows(id, workflows)
+	subagents, err := m.client.For(id).ChatSubagents(ctx, id)
+	if err != nil {
+		log.Printf("chat subagents of %s: %v", id, err)
+		return
+	}
+	m.chat.setSubagents(id, subagents)
 }

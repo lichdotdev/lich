@@ -348,6 +348,18 @@
     },
     "exit": "exit {code}"
   },
+  "subagents": {
+    "title": "Subagents in this chat",
+    "count": {
+      "one": "{count} subagent",
+      "other": "{count} subagents"
+    },
+    "none": "No subagent runs in this chat",
+    "state": {
+      "failed": "failed",
+      "stopped": "stopped"
+    }
+  },
   "workflow": {
     "count": "{name} {done}/{total}",
     "progress": "{done}/{total}",

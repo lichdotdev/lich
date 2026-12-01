@@ -282,6 +282,11 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.claudeMovedTurn(msg)
 	case "wake":
 		f.claudeWakeTurn(msg)
+	case "subagents":
+		for line := range bytes.Lines(claudeSubagentLines) {
+			f.send(json.RawMessage(bytes.TrimSpace(line)))
+		}
+		f.claudeResult(false, "completed", "")
 	case "workflow":
 		for line := range bytes.Lines(claudeWorkflowLines) {
 			f.send(json.RawMessage(bytes.TrimSpace(line)))
@@ -438,6 +443,13 @@ func (f *fake) acpTurn(id any, text string) {
 	// an envelope plays as "suggest" does: lich drops its suggestion
 	if strings.HasPrefix(text, "<lich-notification ") {
 		text = "suggest"
+	}
+	if kind, ok := strings.CutPrefix(text, "subagent-"); ok {
+		for line := range bytes.Lines(acpSubagentLines(kind)) {
+			var u map[string]any
+			_ = json.Unmarshal(line, &u)
+			f.update(u)
+		}
 	}
 	switch text {
 	case "suggest":

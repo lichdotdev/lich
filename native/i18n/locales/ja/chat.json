@@ -322,6 +322,17 @@
     },
     "exit": "終了コード {code}"
   },
+  "subagents": {
+    "title": "このチャットのサブエージェント",
+    "count": {
+      "other": "サブエージェント {count} 件"
+    },
+    "none": "このチャットで動いているサブエージェントはありません",
+    "state": {
+      "failed": "失敗",
+      "stopped": "停止済み"
+    }
+  },
   "workflow": {
     "count": "{name} {done}/{total}",
     "progress": "{done}/{total}",

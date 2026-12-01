@@ -14,25 +14,26 @@ import (
 )
 
 // What runs for a chat while its turn goes on, the agent's task list, the
-// sessions it opened and its background shells, stands in one strip over the
+// sessions it opened, its native subagents and its background shells, stands in one strip over the
 // composer's box, only while something is there: the task running on the
 // left, a pill per kind on the right. Each opens its panel over the strip.
 
 // chatActivityPanels are the panels the strip opens: they stand over it, so
 // the line that opened one stays in view.
-var chatActivityPanels = []string{chatPlanPanel, chatChildrenPanel, chatShellsPanel}
+var chatActivityPanels = []string{chatPlanPanel, chatChildrenPanel, chatSubagentsPanel, chatShellsPanel}
 
 // outsideReach is how far past the panel a press is read: the whole window.
 const outsideReach = 1 << 15
 
-// chatActivity is the strip: the task line, then the subagents' and the
-// shells' pills; nothing while none of them has anything.
+// chatActivity is the strip: the task line, then the sessions', the native
+// subagents' and the shells' pills; nothing while none of them has anything.
 func (u *window) chatActivity(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool) D {
 	m := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints.Min = image.Point{}
 	pills := layout.Flex{Alignment: layout.Middle}.Layout(g,
 		layout.Rigid(func(gtx C) D { return u.childrenChip(gtx, th, p, sv) }),
+		layout.Rigid(func(gtx C) D { return u.subagentsChip(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.shellsChip(gtx, th, p, sv) }),
 	)
 	pillsCall := m.Stop()
@@ -98,7 +99,7 @@ func (u *window) outsideActs(gtx C, p *chatPane) {
 			if _, isPointer := ev.(pointer.Event); !isPointer || !t.opened() {
 				continue
 			}
-			if p.plan.toggle.Hovered() || p.shellsChip.click.Hovered() || p.childrenChip.click.Hovered() {
+			if p.plan.toggle.Hovered() || p.shellsChip.click.Hovered() || p.childrenChip.click.Hovered() || p.subagentsChip.click.Hovered() {
 				continue
 			}
 			t.shut()

@@ -292,10 +292,22 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`docs/hooks/subagent-cards.md`), and the panel only shows them. One workflow is drawn at a time, the newest
   running; a failed one stays until the person's next message, a completed or stopped one leaves at once. They
   run in the chat's process and end with it, as the shells do. A terminal session shows Claude Code's own view of
-  the workflow and lich draws nothing over it. A background `Agent` call (`local_agent`) is not read, so it stays
-  out of sight in a chat. No other provider has a workflow tool, and the background subagents some of them run
-  (Codex's spawned agents, opencode's behind `OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS`, Kiro CLI's delegates)
-  are not shown in their chats either.
+  the workflow and lich draws nothing over it. No other provider has a workflow tool.
+- **A chat lists its native subagents on Claude Code, opencode, oh-my-pi, Cursor CLI and Kiro CLI, not on Codex or
+  Antigravity** (`internal/chat/claude_subagents.go`, `acp_subagents.go`,
+  `native/cmd/lich-native/chat_subagents.go`): a native subagent is one the agent runs inside its own process,
+  the types lich keeps native or every type when cards are off (`docs/hooks/subagent-cards.md`). Claude Code
+  2.1.333 reports one as a `local_agent` task, in the foreground and the background alike: `system/task_started`
+  with `subagent_type` and `description`, `task_updated` and `task_notification` on its end (measured). On ACP the
+  subagent is its tool's call (opencode 1.19.4 `task` by the first report's title, oh-my-pi 19.1.1 `name` `task`,
+  Kiro 2.21.0 `_meta.kiro.toolName` `subagent`, Cursor 2026.11.19 `rawInput._toolName` `task`), and it runs as
+  long as the call does; oh-my-pi completes the call once it is spawned, runs it again and completes it a second
+  time when it ends, so the last report wins. Antigravity 1.5.21's `invoke_subagent` completes the moment it spawns
+  and nothing reports the end, so lich leaves it out rather than show it finished while it runs. Codex's
+  `collabAgentToolCall` item was not measured (its quota ran out), so a Codex chat shows none. The list starts with
+  the chat's process: a resumed chat shows only the subagents started since, and they end with it. Kiro CLI also
+  sends `_kiro.dev/subagent/list_update` with each running subagent, which lich does not read. None of it opens: a
+  native subagent is no lich session, and lich cannot stop one.
 - **Ctrl+B moves a running command to the background only in a Claude Code chat** (`internal/chat/claude_shells.go`,
   `native/cmd/lich-native/chat_shells.go`). Read in Claude Code 2.1.330's code: its Bash and PowerShell tools
   register a foreground command as a `local_bash` task once it has run 2000ms, and offer Ctrl+B from then on,

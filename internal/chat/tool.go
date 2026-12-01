@@ -23,6 +23,7 @@ type acpToolCall struct {
 	Status   string          `json:"status"`
 	Name     string          `json:"name"`
 	Body     json.RawMessage `json:"content"`
+	RawInput json.RawMessage `json:"rawInput"`
 	Meta     struct {
 		Kiro struct {
 			Tool string `json:"toolName"`

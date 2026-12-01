@@ -148,6 +148,9 @@ type chatView struct {
 	// childrenChip is the activity strip's pill of the sessions this one
 	// opened.
 	childrenChip footerWidgets
+	// subagentsChip is the activity strip's pill of the native subagents
+	// running.
+	subagentsChip footerWidgets
 	// stripH is the activity strip's height this frame: its panels stand
 	// over it, never on their anchor.
 	stripH  int
@@ -541,6 +544,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	if keys {
 		u.shellsChipActs(gtx, p)
 		u.childrenChipActs(gtx, p)
+		u.subagentsChipActs(gtx, p)
 		u.planActs(gtx, p, sv.ID)
 		u.toolsActs(gtx, p, sv.ID)
 	}

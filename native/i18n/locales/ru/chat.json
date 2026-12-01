@@ -400,6 +400,20 @@
     },
     "exit": "код {code}"
   },
+  "subagents": {
+    "title": "Субагенты в этом чате",
+    "count": {
+      "one": "{count} субагент",
+      "few": "{count} субагента",
+      "many": "{count} субагентов",
+      "other": "{count} субагента"
+    },
+    "none": "В этом чате не работает ни один субагент",
+    "state": {
+      "failed": "сбой",
+      "stopped": "остановлен"
+    }
+  },
   "workflow": {
     "count": "{name} {done}/{total}",
     "progress": "{done}/{total}",

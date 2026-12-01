@@ -20,6 +20,7 @@ type (
 	ChatCommand    = api.ChatCommand
 	ChatShell      = api.ChatShell
 	ChatWorkflow   = api.ChatWorkflow
+	ChatSubagent   = api.ChatSubagent
 )
 
 // ChatKinds is the providers whose sessions can be drawn as a chat.
@@ -83,6 +84,11 @@ func (c *Client) ChatCommands(ctx context.Context, id string) ([]ChatCommand, er
 // ChatShells is session id's background shells, running and ended.
 func (c *Client) ChatShells(ctx context.Context, id string) ([]ChatShell, error) {
 	return callMethod(ctx, c, api.ChatShells, api.SessionIDOptions{ID: id})
+}
+
+// ChatSubagents is session id's native subagents, running and ended.
+func (c *Client) ChatSubagents(ctx context.Context, id string) ([]ChatSubagent, error) {
+	return callMethod(ctx, c, api.ChatSubagents, api.SessionIDOptions{ID: id})
 }
 
 // ChatWorkflows is session id's workflows, running and ended.

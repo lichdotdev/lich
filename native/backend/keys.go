@@ -55,7 +55,7 @@ var serverEvents = map[string]keyNames{
 	api.SessionPullRequestsEvent.Name: {"session"}, api.ArtifactsEvent.Name: {"sessionId", "path"},
 	api.ChatItemEvent.Name: sessionIDKeys, api.ChatTurnEvent.Name: sessionIDKeys,
 	api.ChatOptionsEvent.Name: sessionIDKeys, api.ChatCommandsEvent.Name: sessionIDKeys,
-	api.ChatShellsEvent.Name: sessionIDKeys, api.ChatWorkflowsEvent.Name: sessionIDKeys,
+	api.ChatShellsEvent.Name: sessionIDKeys, api.ChatWorkflowsEvent.Name: sessionIDKeys, api.ChatSubagentsEvent.Name: sessionIDKeys,
 	api.ChatSuggestionEvent.Name: sessionIDKeys, api.ShowCodeEvent.Name: sessionIDKeys,
 	api.CodexHookUntrustedEvent.Name: sessionIDKeys,
 	api.SubagentVetoEvent.Name:       {"sessionId", "id"},

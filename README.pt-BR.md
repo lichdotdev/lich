@@ -217,6 +217,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | No chat, a imagem que você anexa chega ao agente como imagem, e qualquer outro arquivo como o caminho dele na mensagem | sim | vai como imagem; não verificado se o agente a vê | vai como imagem; não verificado se o agente a vê | vai como imagem; não verificado se o agente a vê | vai como imagem; não verificado se o agente a vê | não | não verificado | vai como imagem; não verificado se o agente a vê |
 | No chat, quando um turno que você começou termina, a caixa de mensagem vazia sugere o que você escreveria em seguida, e Tab põe a sugestão na caixa | sim | sim; o lich pergunta ao mesmo modelo com esforço baixo, o que gasta um pouco do seu plano | não | não | não | sem chat | não | não |
 | No chat, quando sua primeira mensagem é respondida, a sessão ganha nome a partir dela, com uma chamada ao mesmo agente com esforço baixo, o que gasta um pouco do seu plano | sim | sim; não verificado em conta real | não: deixaria uma conversa no histórico dele | sim; só opencode 1, e a sessão descartável é apagada | sim; não verificado em conta real | sem chat | não: deixaria um chat no histórico e mudaria seu modelo padrão | não: deixaria uma conversa no histórico dele |
+| No chat, um chip acima da caixa de mensagem conta os subagentes que o agente roda dentro dele e os lista | sim | não | não | sim | sim | sem chat | sim | sim |
 
 </details>
 

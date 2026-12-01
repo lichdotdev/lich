@@ -322,6 +322,17 @@
     },
     "exit": "종료 코드 {code}"
   },
+  "subagents": {
+    "title": "이 채팅의 서브에이전트",
+    "count": {
+      "other": "서브에이전트 {count}개"
+    },
+    "none": "이 채팅에서 실행 중인 서브에이전트가 없습니다",
+    "state": {
+      "failed": "실패",
+      "stopped": "중지됨"
+    }
+  },
   "workflow": {
     "count": "{name} {done}/{total}",
     "progress": "{done}/{total}",

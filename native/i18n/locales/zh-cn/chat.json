@@ -322,6 +322,17 @@
     },
     "exit": "退出码 {code}"
   },
+  "subagents": {
+    "title": "此对话中的子代理",
+    "count": {
+      "other": "{count} 个子代理"
+    },
+    "none": "此对话中没有正在运行的子代理",
+    "state": {
+      "failed": "失败",
+      "stopped": "已停止"
+    }
+  },
   "workflow": {
     "count": "{name} {done}/{total}",
     "progress": "{done}/{total}",
