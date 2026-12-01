@@ -21,6 +21,8 @@ type libraryStore struct {
 	// asked about and not loaded yet is in asked.
 	projects map[string]backend.Library
 	asked    map[string]bool
+	// servers is each server's user scope, by id.
+	servers map[string]backend.Library
 }
 
 // load reads the user's scope and every project's already asked about.
@@ -28,6 +30,10 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 	lib, err := client.Library(ctx, "")
 	if err != nil {
 		return err
+	}
+	if server := client.Server(); server != "" {
+		s.loadServer(server, lib)
+		return nil
 	}
 	s.mu.Lock()
 	s.lib, s.loaded = lib, true
@@ -44,8 +50,34 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 	return nil
 }
 
+func (s *libraryStore) loadServer(server string, lib backend.Library) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.servers == nil {
+		s.servers = map[string]backend.Library{}
+	}
+	s.servers[server] = lib
+}
+
+// ofServer is server's user scope, false before the first read.
+func (s *libraryStore) ofServer(server string) (backend.Library, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lib, ok := s.servers[server]
+	return lib, ok
+}
+
+// forget drops what server said: its user scope and its projects'.
+func (s *libraryStore) forget(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.servers, server)
+	forgetServer(s.projects, server)
+	forgetServer(s.asked, server)
+}
+
 func (s *libraryStore) loadProject(ctx context.Context, client *backend.Client, project string) error {
-	lib, err := client.Library(ctx, project)
+	lib, err := client.For(project).Library(ctx, project)
 	if err != nil {
 		return err
 	}
@@ -58,12 +90,17 @@ func (s *libraryStore) loadProject(ctx context.Context, client *backend.Client, 
 	return nil
 }
 
-// snapshot is the library in project's scope ("" for the user's), false
+// snapshot is the library in project's scope ("" for the user's on client's
+// lich), false
 // until it was read; a project not asked about yet is read in the background,
 // then done runs.
 func (s *libraryStore) snapshot(ctx context.Context, client *backend.Client, project string, done func()) (backend.Library, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if project == "" && client != nil && client.Server() != "" {
+		lib, ok := s.servers[client.Server()]
+		return lib, ok
+	}
 	if project == "" {
 		return s.lib, s.loaded
 	}
@@ -85,12 +122,17 @@ func (s *libraryStore) snapshot(ctx context.Context, client *backend.Client, pro
 	return backend.Library{}, false
 }
 
-// newCount is how many found items of kind appeared since the last visit.
-func (s *libraryStore) newCount(kind string) int {
+// newCount is how many found items of kind appeared on server's lich ("" for
+// this computer's) since the last visit.
+func (s *libraryStore) newCount(server, kind string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	lib := s.lib
+	if server != "" {
+		lib = s.servers[server]
+	}
 	n := 0
-	for _, f := range s.lib.Found {
+	for _, f := range lib.Found {
 		if f.Kind == kind && f.New {
 			n++
 		}
@@ -98,12 +140,15 @@ func (s *libraryStore) newCount(kind string) int {
 	return n
 }
 
-// setSwitch files a switch the person just pressed, until the backend's
-// answer replaces it.
-func (s *libraryStore) setSwitch(opts api.LibrarySwitchOptions) {
+// setSwitch files a switch the person just pressed on server's lich, until
+// the backend's answer replaces it.
+func (s *libraryStore) setSwitch(server string, opts api.LibrarySwitchOptions) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	lib := s.lib
+	if server != "" {
+		lib = s.servers[server]
+	}
 	if opts.Project != "" {
 		lib = s.projects[opts.Project]
 	}

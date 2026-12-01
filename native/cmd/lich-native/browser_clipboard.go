@@ -45,7 +45,7 @@ func browserClipboardChord(e key.Event, goos string) string {
 // frame to write: a clipboard write runs on the frame's goroutine.
 func (u *window) copyPageSelection(p *browserPaneUI, session string) {
 	u.sendBrowser(session, "copy", func(ctx context.Context) error {
-		text, err := u.client.BrowserSelection(ctx, session)
+		text, err := u.client.For(session).BrowserSelection(ctx, session)
 		if err != nil || text == "" {
 			return err
 		}

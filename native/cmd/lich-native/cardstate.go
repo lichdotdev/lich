@@ -174,7 +174,7 @@ func (m *model) markRead(ctx context.Context, id string) {
 		m.seen(id)
 	}
 	go func() {
-		if err := m.client.SetSessionUnread(ctx, id, false); err != nil {
+		if err := m.client.For(id).SetSessionUnread(ctx, id, false); err != nil {
 			log.Printf("mark %s read: %v", id, err)
 		}
 	}()

@@ -2,7 +2,8 @@
   "dropHint": {
     "attachTo": "Attach to {label}",
     "confined": "Outside the checkout it arrives as a copy",
-    "pasted": "Its path is pasted at the prompt"
+    "pasted": "Its path is pasted at the prompt",
+    "remote": "It arrives on {name} as a copy"
   },
   "exitToast": {
     "ended": "{label} ended",
@@ -27,7 +28,8 @@
     "startFailed": "Session failed to start: {error}"
   },
   "dropFiles": {
-    "folderConfined": "folders outside this sandboxed session's checkout cannot be handed over; drop files"
+    "folderConfined": "folders outside this sandboxed session's checkout cannot be handed over; drop files",
+    "folderRemote": "folders cannot be sent to {name}; drop files"
   },
   "copyToast": {
     "copied": {

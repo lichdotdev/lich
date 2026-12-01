@@ -146,13 +146,13 @@ func (s *settingsScreen) chatPrefRow(gtx C, th *ui.Theme, values scopedValues, m
 	if c := s.providers.profiles(p.id); c != nil {
 		slug := s.scopeProfile(c, values, m)
 		inherited = c.pref(key, slug, m)
-		if s.scope != "" {
+		if s.inProject() {
 			from = c.book.nameOf(slug)
 		}
 	}
 	r.globalValue, r.from = chatPrefLabel(choices, inherited, p.name), from
 	current, shown, defaultLabel := inherited, inherited, chatPrefLabel(choices, "", p.name)
-	if s.scope != "" {
+	if s.inProject() {
 		current, _ = values.set(key, s.scope)
 		if current != "" {
 			shown = current

@@ -61,11 +61,11 @@ func (b *binInput) sync(provider, scope, stored string) (typed string, edited bo
 // per visit: it is not a setting the pane lists, so loadScopedValues does not
 // read it.
 func (p *providerSettings) projectOffOf(s *settingsScreen, scope, kind string) bool {
-	if scope == "" {
+	if globalScope(scope) {
 		return false
 	}
 	v, ok := p.projectOff.get(&p.mu, scope+"\x00"+kind, s.invalidate, func() (string, bool) {
-		v, err := s.client.GetSetting(s.ctx, providerBinOffKey(kind), scope)
+		v, err := s.machine().GetSetting(s.ctx, providerBinOffKey(kind), scope)
 		if err != nil {
 			log.Printf("settings: read %s: %v", providerBinOffKey(kind), err)
 			return "", false
@@ -80,7 +80,7 @@ func (p *providerSettings) projectOffOf(s *settingsScreen, scope, kind string) b
 // time is asked once per letter and never twice.
 func (p *providerSettings) check(s *settingsScreen, bin string) (backend.BinaryCheck, bool) {
 	return p.checks.get(&p.mu, bin, s.invalidate, func() (backend.BinaryCheck, bool) {
-		c, err := s.client.Verify(s.ctx, bin)
+		c, err := s.machine().Verify(s.ctx, bin)
 		if err != nil {
 			log.Printf("settings: verify %s: %v", bin, err)
 			return c, false
@@ -100,9 +100,9 @@ func (s *settingsScreen) writeBin(m providersMachine, kind, scope, value string)
 	offKey := providerBinOffKey(kind)
 	p := &s.providers
 	switch {
-	case scope == "" && m.globals[offKey] == "true":
+	case globalScope(scope) && m.globals[offKey] == "true":
 		s.writeProviderKey(offKey, "", "", s.providersChanged)
-	case scope != "" && p.projectOffOf(s, scope, kind):
+	case !globalScope(scope) && p.projectOffOf(s, scope, kind):
 		s.writeProviderKey(offKey, scope, "", s.providersChanged)
 		p.mu.Lock()
 		p.projectOff.put(scope+"\x00"+kind, "")
@@ -133,7 +133,7 @@ func (s *settingsScreen) binBlock(gtx C, th *ui.Theme, values scopedValues, m pr
 	r := s.providerRow(gtx, e, values)
 	name := s.scopeName()
 	r.description = i18n.T("settings.providerBinary.description")
-	if s.scope != "" {
+	if s.inProject() {
 		r.description = i18n.T("settings.providerBinary.descriptionProject", i18n.Args{"name": name})
 	}
 	r.globalValue = m.globals[providerBinKey(p.id)]
@@ -143,12 +143,12 @@ func (s *settingsScreen) binBlock(gtx C, th *ui.Theme, values scopedValues, m pr
 
 	project, global := s.binLayers(values, m, p.id)
 	stored := global.bin
-	if s.scope != "" {
+	if s.inProject() {
 		stored = project.bin
 	}
 	if typed, edited := pr.bin.sync(p.id, s.scope, stored); edited {
 		s.writeBin(m, p.id, s.scope, typed)
-		if s.scope == "" {
+		if !s.inProject() {
 			global.bin = typed
 		} else {
 			project.bin = typed
@@ -179,7 +179,7 @@ func (s *settingsScreen) binBlock(gtx C, th *ui.Theme, values scopedValues, m pr
 // them: the project's (zero on Global) and Global's.
 func (s *settingsScreen) binLayers(values scopedValues, m providersMachine, kind string) (project, global binLayer) {
 	global = binLayer{bin: m.globals[providerBinKey(kind)], off: m.globals[providerBinOffKey(kind)] == "true"}
-	if s.scope != "" {
+	if s.inProject() {
 		stored, _ := values.set(providerBinKey(kind), s.scope)
 		project = binLayer{bin: stored, off: s.providers.projectOffOf(s, s.scope, kind)}
 	}
@@ -214,6 +214,10 @@ func (s *settingsScreen) binField(gtx C, th *ui.Theme, p providerInfo) D {
 	b := &s.providers.bin
 	field := th.Input(&b.editor, p.binary)
 	field.Mono, field.Height, field.TextSize = true, ui.Space(8), ui.TextXS
+	if s.shownServer != "" {
+		// The file dialog browses this computer, not the server.
+		return field.Layout(gtx)
+	}
 	browse := th.Button(&b.browse, i18n.T("settings.providerBinary.browse"))
 	browse.Variant, browse.Size, browse.Icon = ui.VariantGhost, ui.SizeSM, icBinBrowse
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

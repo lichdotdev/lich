@@ -20,6 +20,7 @@ import (
 	"github.com/lichdotdev/godemirror/lsp"
 	"github.com/lichdotdev/godemirror/lsp/servers"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -47,9 +48,10 @@ type editorLsp struct {
 	warnings   ui.Clickable
 }
 
-// syncLSP binds the editor to its file's server, once the server is up.
+// syncLSP binds the editor to its file's server, once the server is up. A
+// file on a lich server gets none: it would run here, away from the file.
 func (f *fileEditor) syncLSP() {
-	if f.env.lsp == nil || f.vimOn() || f.kind != blobNone || f.ed == nil || f.loaded != f.opens || f.dir != "" {
+	if f.env.lsp == nil || f.vimOn() || f.kind != blobNone || f.ed == nil || f.loaded != f.opens || f.dir != "" || backend.ServerOf(f.checkout) != "" {
 		f.lspOff()
 		return
 	}
@@ -140,19 +142,24 @@ func lspPathOf(uri string) string {
 	return filepath.FromSlash(u.Path)
 }
 
-// lspGoTo opens where a definition lies in another file: the checkout's in
-// this editor, any other read only.
+// lspGoTo opens where a definition lies in another file, in its own editor
+// once the file open now is saved: the checkout's to edit, any other read
+// only.
 func (f *fileEditor) lspGoTo(loc godemirror.Location) {
 	path := lspPathOf(loc.URI)
 	if path == "" {
 		return
 	}
 	line := loc.Start.Line + 1
-	if rel, err := filepath.Rel(f.checkout, path); err == nil && !strings.HasPrefix(rel, "..") {
-		f.open(filepath.ToSlash(rel), line, line, agentNote{})
-		return
-	}
-	f.openReference(filepath.Dir(path), filepath.Base(path), line)
+	f.startSave(func() {
+		if rel, err := filepath.Rel(f.checkout, path); err == nil && !strings.HasPrefix(rel, "..") {
+			rel = filepath.ToSlash(rel)
+			f.goTo("", rel, func(e *fileEditor) { e.open(rel, line, line, agentNote{}) })
+			return
+		}
+		dir, name := filepath.Dir(path), filepath.Base(path)
+		f.goTo(dir, name, func(e *fileEditor) { e.openReference(dir, name, line) })
+	}, false)
 }
 
 // lspCounts is how many errors and warnings are reported on the file, by

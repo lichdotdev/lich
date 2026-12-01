@@ -294,7 +294,9 @@
     "resume": "用量限制后于 {when} 继续"
   },
   "editorRow": {
-    "close": "关闭编辑器",
+    "close": "关闭",
+    "closeOthers": "关闭其他文件",
+    "copyPath": "复制路径",
     "unsaved": "有未保存的更改"
   }
 }

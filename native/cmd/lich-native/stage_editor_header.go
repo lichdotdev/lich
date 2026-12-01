@@ -118,13 +118,13 @@ func (f *fileEditor) startSave(then func(), overwrite bool) {
 		saved := &editorSaved{doc: doc, opens: opens, then: then}
 		ctx := context.Background()
 		if !overwrite {
-			disk, err := client.ReadFile(ctx, root, rel)
+			disk, err := client.For(root).ReadFile(ctx, root, rel)
 			if err == nil && normalizedText(disk) != base {
 				saved.disk = &disk
 			}
 		}
 		if saved.disk == nil {
-			saved.err = client.WriteFile(ctx, root, rel, content)
+			saved.err = client.For(root).WriteFile(ctx, root, rel, content)
 		}
 		f.saving.mu.Lock()
 		f.saving.busy, f.saving.done = false, saved

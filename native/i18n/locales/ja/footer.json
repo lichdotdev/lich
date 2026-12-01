@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "フッターをカスタマイズ…"
+  },
+  "attach": {
+    "pickTitle": "ファイルを添付"
   }
 }

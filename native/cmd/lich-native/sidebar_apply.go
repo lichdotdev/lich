@@ -44,7 +44,7 @@ func (m *model) paintSessions(ctx context.Context, ids []string, tint string) er
 	}
 	m.invalidate()
 	for _, id := range ids {
-		if err := m.client.SetSessionColor(ctx, id, tint); err != nil {
+		if err := m.client.For(id).SetSessionColor(ctx, id, tint); err != nil {
 			return err
 		}
 	}

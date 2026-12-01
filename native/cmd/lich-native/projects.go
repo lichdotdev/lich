@@ -43,6 +43,11 @@ type projectTab struct {
 	// working whether one of them is mid-turn: Settings' scope menu shows them.
 	agents  []string
 	working bool
+	// server is the server the project lives on, "" for this machine, with
+	// its name, where ssh reaches it, and whether the window lost its way to
+	// it for now.
+	server, host, destination string
+	detached                  bool
 }
 
 // projectTabs is the strip: every open project in order with its badge, and
@@ -57,7 +62,10 @@ func (m *model) projectTabs() (tabs []projectTab, active string) {
 		if p.ID == m.homeID {
 			continue
 		}
-		t := projectTab{ID: p.ID, Name: p.Name, Path: p.Path, pinned: m.pinnedProjects[p.ID]}
+		t := projectTab{ID: p.ID, Name: p.Name, Path: p.Path, pinned: m.pinnedProjects[p.ID], server: backend.ServerOf(p.ID)}
+		if t.server != "" {
+			t.host, t.destination, t.detached = m.serverTab(t.server)
+		}
 		t.agents, t.working = m.projectAgents(p)
 		if p.ID != active {
 			t.status = m.status.projectStatus(sessionIDs(p))
@@ -180,7 +188,7 @@ func (m *model) ensureHome(ctx context.Context, ps []backend.Project) ([]backend
 	if err != nil || !added {
 		return ps, err
 	}
-	if err := m.client.AddSession(ctx, home.ID, strings.ToLower(rand.Text()), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
+	if err := m.client.For(home.ID).AddSession(ctx, home.ID, backend.Key(backend.ServerOf(home.ID), strings.ToLower(rand.Text())), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
 		return nil, err
 	}
 	return m.client.LoadState(ctx)
@@ -332,10 +340,10 @@ func (m *model) storeOrder(ctx context.Context, ids []string) error {
 
 // applyOrder is projects-reordered: the order the backend stored, from this
 // window's drag or from another client. It settles the drag it confirms.
-func (m *model) applyOrder(ids []string) {
+func (m *model) applyOrder(server string, ids []string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.projects = orderedBy(m.projects, ids)
+	m.projects = fromServer(m.projects, server, orderedBy(projectsOf(m.projects, server), ids), projectKey)
 	if slices.Equal(m.pendingOrder, ids) {
 		m.pendingOrder = nil
 	}
@@ -359,7 +367,7 @@ func (m *model) askClose(ctx context.Context, id string) ([]string, error) {
 		sessions = sessionIDs(m.projects[i])
 	}
 	m.mu.Unlock()
-	if err := m.client.CloseProject(ctx, id); err != nil {
+	if err := m.client.For(id).CloseProject(ctx, id); err != nil {
 		return nil, err
 	}
 	return sessions, nil
@@ -369,6 +377,8 @@ func (m *model) askClose(ctx context.Context, id string) ([]string, error) {
 type notification struct {
 	pendingStatus
 	projectID, projectName, sessionLabel string
+	// host is the name of the server the session runs on, "" for a local one.
+	host string
 }
 
 // notifications joins the pending queue to the open projects, dropping a
@@ -387,7 +397,11 @@ func (m *model) notifications() []notification {
 		if p == nil || item.ID == focused {
 			continue
 		}
-		out = append(out, notification{pendingStatus: item, projectID: p.ID, projectName: p.Name, sessionLabel: p.Sessions[i].Label})
+		n := notification{pendingStatus: item, projectID: p.ID, projectName: p.Name, sessionLabel: p.Sessions[i].Label}
+		if server := backend.ServerOf(p.ID); server != "" {
+			n.host = m.serverName(server)
+		}
+		out = append(out, n)
 	}
 	return out
 }

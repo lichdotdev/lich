@@ -57,7 +57,7 @@ func (u *window) tellShowCode(s api.ShowCode) {
 // terminal. From anywhere else, the stage editor included, it only offers
 // them: taking the screen would pull them off what they are typing into.
 func (u *window) agentPointed(t codeTarget) {
-	if !u.settings.open && u.model.sessionOnScreen(t.session) && u.model.editorShown() == "" && !u.editorWouldAsk(t) {
+	if !u.settings.open && u.model.sessionOnScreen(t.session) && u.model.editorShown() == "" {
 		u.openCode(t)
 		return
 	}
@@ -125,7 +125,7 @@ func (u *window) followCodeRef(session string, ref gioterm.CodeRef) {
 // itself: the listing leaves out what git ignores, and the backend refuses a
 // path outside the checkout.
 func checkoutMatches(ctx context.Context, c *backend.Client, checkout string, ref gioterm.CodeRef) ([]string, error) {
-	listing, err := c.Tree(ctx, checkout)
+	listing, err := c.For(checkout).Tree(ctx, checkout)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func checkoutMatches(ctx context.Context, c *backend.Client, checkout string, re
 	if !ok {
 		return nil, nil
 	}
-	if _, err := c.ReadFile(ctx, checkout, rel); err != nil {
+	if _, err := c.For(checkout).ReadFile(ctx, checkout, rel); err != nil {
 		return nil, nil
 	}
 	return []string{rel}, nil
@@ -210,7 +210,15 @@ func codeRefMatches(files []string, checkout string, ref gioterm.CodeRef) []stri
 // codeRefRel is printed relative to checkout with forward slashes, false for a
 // path outside it.
 func codeRefRel(checkout, printed string) (string, bool) {
-	if filepath.IsAbs(printed) {
+	switch {
+	case backend.ServerOf(checkout) != "" && path.IsAbs(printed):
+		// A server runs Linux: its paths are slashed whatever runs the window.
+		rel, ok := strings.CutPrefix(path.Clean(printed), path.Clean(backend.IDOf(checkout))+"/")
+		if !ok {
+			return "", false
+		}
+		printed = rel
+	case filepath.IsAbs(printed):
 		rel, err := filepath.Rel(checkout, printed)
 		if err != nil {
 			return "", false

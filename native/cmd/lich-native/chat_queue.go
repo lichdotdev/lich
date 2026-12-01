@@ -94,7 +94,7 @@ func (m *model) flushQueue(ctx context.Context, t api.ChatTurn) {
 	}
 	joined := joinMessages(q)
 	go func() {
-		if err := m.client.ChatPrompt(ctx, t.SessionID, joined.text, joined.files); err != nil {
+		if err := m.client.For(t.SessionID).ChatPrompt(ctx, t.SessionID, joined.text, joined.files); err != nil {
 			log.Printf("chat queue of %s: %v", t.SessionID, err)
 			m.chat.requeue(t.SessionID, q)
 			m.invalidate()
@@ -124,7 +124,7 @@ func (m *model) steerQueue(ctx context.Context, u api.ChatItemUpdate) {
 	}
 	joined := joinMessages(q)
 	go func() {
-		if err := m.client.ChatSteer(ctx, u.SessionID, joined.text, joined.files); err != nil {
+		if err := m.client.For(u.SessionID).ChatSteer(ctx, u.SessionID, joined.text, joined.files); err != nil {
 			log.Printf("chat queue of %s: %v", u.SessionID, err)
 			m.chat.requeue(u.SessionID, q)
 			m.invalidate()
@@ -154,7 +154,7 @@ func (u *window) steerChat(id string, m chatMessage) {
 		return
 	}
 	go func() {
-		if err := u.client.ChatSteer(u.ctx, id, m.text, m.files); err != nil {
+		if err := u.client.For(id).ChatSteer(u.ctx, id, m.text, m.files); err != nil {
 			u.model.chat.requeue(id, []chatMessage{m})
 			u.chatFailed(err)
 		}

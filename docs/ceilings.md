@@ -2140,6 +2140,81 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `CTRL_C_EVENT`, which a process that left the console or turned the event off never sees. Not measured: the
   service tests spawn real PTYs and run on Linux and macOS only.
 
+## Remote servers
+
+- **A server must run Linux, and the computer connecting to it Linux or macOS** (`internal/servers`): the probe
+  refuses any other `uname -s`, and a processor other than x86_64 or arm64. A connection rides one ssh master
+  (`ControlMaster`), which the OpenSSH that ships with Windows does not have, so a Windows lich refuses to connect
+  (`askpass_windows.go`), and the window shows Add server disabled there (`servers_windows.go`). The suite drives a fake `ssh` and a fake server directory; the real thing was run only
+  against OpenSSH 10.6 on the same machine, key and host-key question, never a password.
+- **lich installs itself on the server, and the fallback has limits** (`install`, `source`): it goes to
+  `~/.local/share/lich/bin/lich`, no sudo, unless the lich on the server's `PATH` already is this version. A
+  local lich built for linux and the server's processor uploads its own binary. Any other one downloads its
+  release's archive, checks it against the release's `checksums.txt` and uploads that, which the server unpacks
+  with `tar --zstd`: a server without zstd fails there. Releases ship linux/amd64 only, so an arm64 server is
+  reachable only from a linux/arm64 lich, and a development build installs nothing but itself.
+- **Connecting never ends sessions; updating the server's lich does** (`outdated`, `update`): lich on the server
+  runs the same version as the one connecting. A lich of another version running there with no session is quit
+  and replaced on connect. One running sessions, or one that cannot say (`lich sessions --json` fails), stops the
+  connect at `outdated`, with its version and how many sessions it runs, and only Update replaces it, ending them.
+  After the local lich updates, every server running sessions stops there until Update, and a lich replaced on
+  the server under a live connection ends that connection at `outdated` instead of reconnecting.
+- **Stop ends lich on the server and every session it runs** (`stop`), whatever version it is: it signs in when
+  nothing is connected and installs nothing. Disconnect, Delete, closing the window and quitting the local
+  lich end the tunnel and leave the server's lich and sessions running. A local lich that crashes leaves its ssh
+  masters running until they lose the server.
+- **A password is asked again on every dial and kept nowhere** (`ask`): ssh runs `lich ssh-askpass`, which puts
+  the question to the window and hands the answer straight back to ssh. A reconnect after a drop dials again, so
+  a server signed into with a password asks it again; a question nobody answers within two minutes fails the
+  dial, and only one question per server is open at a time. The question reaches only a backend that started
+  that ssh (a key in its environment), not any process holding the token.
+- **The server's lich takes its pinned port** (`singleton.DefaultPort`, 47821, on the server's loopback): a
+  second user on the same server finds the port taken and their lich does not start.
+- **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
+  server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
+  lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.
+- **lich connects again on start every server it left connected** (`Reconnect`, the `reconnect` column): the
+  window holds a server while the backend says it is ready, and a server reached once stays marked until
+  Disconnect or Stop, which closing the window or quitting lich are not. So a server whose tabs were all closed
+  without Disconnect is still connected on start, one signed into with a password asks it again as lich starts,
+  and one that fails there shows Failed in Settings › Servers rather than a toast.
+- **A server's session gets copies of this computer's files, and what opens here is off**
+  (`native/cmd/lich-native`: `resolveDrop`, `serverImageKey`, `attachHere`, `hereOnly`): a file dropped on
+  it, picked with attach or pasted as an image goes to the server's `/drop` and the session gets the copy's
+  path there, sandbox or not; a folder cannot go, nor a file over 32 MB. The image key (Ctrl+V, Alt+V on
+  Windows) in its terminal is lich's: the agent there would read the server's clipboard, so lich reads this
+  one and pastes the copy's path, and sends the key on when there is no image or the session is a shell.
+  The editor and file manager of Open in, Show in file manager, Show in folder, Open in default app and a
+  download's folder are dead or absent for a server's project, since they would run here on a path that only
+  exists there. Its files get no language server either: one would run on this computer. Vim mode is left as it
+  is: this computer's Neovim edits the text, under a buffer name that is no path here, so a language server
+  your Neovim config starts for it finds nothing. A relocate whose folder is gone asks in
+  Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
+- **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's
+  account line of a project on a server reads the plan of the login on that server, for every provider alike,
+  and the profiles it would switch between are this machine's, so on a server it offers none.
+- **A server's scope in Settings edits that lich, and only its machine pages** (`settings_machine.go`): the scope
+  selector lists the servers the window reaches now, and a server's scope reads and writes its own Global there:
+  Providers with their profiles and sign-in, Subagents, Skills, MCP servers, Plugins, Sandbox and Version control,
+  read from that server's own provider and profile books (`server_machine.go`). General, Hotkeys, Appearance,
+  Editor, Chat, Services, Extensions, Servers, Updates and Help exist only in this computer's Global, so a
+  server's prompt language is its own lich's default and nothing in the window sets it. A remote project's scope
+  writes to its server. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
+  browses this computer), and a profile shows no plan, since a plan reading names no machine.
+- **Signing in on a server runs where no browser opens** (`serverLoginLine`, `openLoginTerminal`): Claude Code
+  signs in from the dialog, its address opened on this computer and the code pasted back. Every other login is
+  typed into a shell card on the server, which needs one of its projects open (the dialog says so otherwise):
+  Codex with `--device-auth` (its own login waits for a callback on the server's localhost:1455), Kiro CLI with
+  `--use-device-flow`, Cursor CLI with `NO_OPEN_BROWSER=1`, which prints the address and waits. oh-my-pi and
+  opencode open their own picker of providers, and one whose sign-in page returns to localhost cannot finish
+  there. Antigravity and Crush have no sign-in in lich; they ask on their first run, in the session's terminal on
+  the server, which was not tried. Measured with no browser on Linux, never signed in to the end: codex-cli
+  0.170.0 prints `https://auth.openai.com/codex/device` and a code, cursor-agent a cursor.com address and a code,
+  kiro-cli a code.
+- **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
+  the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
+  would resolve are left out.
+
 ## Extensions
 
 - **An extension runs unsandboxed, as the user, and placing its directory is the only consent** (`internal/extensions`):
@@ -2427,17 +2502,46 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   dialog with the reason and the native and backend log paths. With no session running lich then quits; with one, it keeps serving
   it, and the tray, launching again or `lich quit` is the way back.
 - **A backend holds one window at a time** (`lich native`, `docs/native-window.md`): `/events` and `/ws` hold one
-  client, and a new one replaces the old with no close frame, so two windows cannot share a backend: the window
-  already up, its `/events` dropped, says lich lost it (`native/cmd/lich-native/model.go`, `follow`). A focus that has to start the window again loses the
+  client, and a new one replaces the old, closing its `/events` with `api.WindowReplacedStatus`, so two windows
+  cannot share a backend: the window already up says lich lost it and never dials again, since two windows that
+  each reconnected would take the sockets from each other for good. A backend older than the window closes the
+  replaced socket with no status, and two such windows on it do exactly that. A focus that has to start the window again loses the
   card it named: the window comes up on the session it last showed. On macOS the window is built and run only on
   GitHub's runners (`native.yml` draws one frame against a real backend, `.github/scripts/mac-e2e.sh` opens it from
   the bundle): its keys, Retina scaling, IME and menu bar have never been looked at on a Mac. Option types what it
   composes there (Option+c is ç), as Ghostty's and Terminal.app's default does, so an agent's Alt/Meta shortcut on a
   letter (Option+P) never reaches it; Option with Backspace or an arrow still does
   (`native/gioterm/keys_option_darwin.go`). A quit or a restart (`lich quit`, the tray, an update, SIGINT or
-  SIGTERM) closes it with the `window-close` event; a backend killed outright or crashed sends nothing, so the
-  window shows lich as lost. `/events` replays nothing,
-  so the window reads each session's status, usage and working directory from `terminal.TurnStates` on connect.
+  SIGTERM) closes it with the `window-close` event. Any other end of `/events` or `/ws` is a drop the window
+  attaches again after (`native/cmd/lich-native/reconnect.go`), a drop of the window's own backend covering the
+  whole window with Reconnecting meanwhile, a server's (`docs/native-window.md` › one window, several backends)
+  marking only that server: tries 250 ms apart, doubling up to 5 s, for 2 minutes, then lich is lost. A backend killed outright
+  or crashed sends nothing, so its window shows lich as lost only once those 2 minutes run out. It reattaches to
+  the same backend only: the token is the backend's identity, drawn anew by each one, so a lich restarted on the
+  same port refuses it and the window stops at the first refusal. `/events` replays nothing, so the window reads
+  each session's status, usage and working directory from `terminal.TurnStates` on connect and again after a
+  drop, with the projects and the stores the first connect reads, and asks every open terminal for its tail
+  again on a cleared screen. A session whose process ended during the drop keeps its last screen, with no
+  word in its terminal that the process is gone; a desktop notification for a turn that finished during the
+  drop is not sent.
+- **What a server sends is keyed by two lists of what is its own** (`native/backend/keys.go`): a server's client
+  delivers only the `/events` messages `serverEvents` names and keys the members it lists, and keys each RPC
+  result the members `serverResults` lists; anything else a server sends (closing or raising the window, themes,
+  extensions, provider installs, the app update) is dropped, and a result of a method not listed comes
+  back as the server wrote it. A method added to the api whose result carries a project, session, checkout or
+  service id, or an absolute path of the server, has to be added there too, or a server's answer to it reaches
+  the window bare and reads as the local backend's. A path relative to a checkout is never keyed, and a path
+  inside a chat's text stays the server's. On attach and after each drop the window reads a server's projects,
+  turn states, services, review threads, linked pull requests, artifacts, running browsers, library, subagent
+  settings and vetoes and chat providers, in place of what it said before (`native/cmd/lich-native/server_state.go`);
+  the closed projects, the parked and outside sessions and the open-project list join every backend's, a server
+  that fails being left out (`native/backend/fanout.go`), and a call on several keys asks each backend about its
+  own. A session the window opens on a server's project gets a key of that server. Calls that are about no
+  project (providers and their quota, profiles, notifications, extensions, themes, the app update, the tray, the
+  file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever tab is shown,
+  but in Settings, where a server's scope or a remote project's sends them to that server (below); the launch
+  menus still read this computer's providers and defaults for a remote project. Removing a server waits for its
+  events to stop being applied, then closes its projects in the window and drops its entries from every store.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

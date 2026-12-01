@@ -36,7 +36,8 @@
       "skills": "スキル",
       "mcp": "MCP サーバー",
       "plugins": "プラグイン",
-      "subagents": "サブエージェント"
+      "subagents": "サブエージェント",
+      "servers": "サーバー"
     },
     "notYet": "まだありません"
   },
@@ -445,6 +446,8 @@
     "scopeLabel": "スコープ",
     "scopeGlobal": "グローバル",
     "everyProject": "すべてのプロジェクト",
+    "thisComputer": "このコンピューター",
+    "scopeProjects": "プロジェクト",
     "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。",
     "groupAgents": "エージェント",
     "groupWorkspace": "ワークスペース"
@@ -531,7 +534,8 @@
     "deleting": "削除中…",
     "installing": "プラグインをインストール中…",
     "loginFailed": "ログインが完了しませんでした。",
-    "noTerminal": "ターミナルからログインするには、プロジェクトを開いてください。"
+    "noTerminal": "ターミナルからログインするには、プロジェクトを開いてください。",
+    "noTerminalOn": "{server} でターミナルからログインするには、そこでプロジェクトを開いてください。"
   },
   "settingsProfilesView": {
     "defaultTag": "· デフォルト",
@@ -870,5 +874,8 @@
     "originLibrary": "ライブラリ",
     "mcpCost": "カードは呼び出しのたびに、このサーバーのツールと指示を読みます。カードの作業に必要なときだけオンにしてください。",
     "saveFailed": "サブエージェントの設定を保存できませんでした: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "サーバー リモート ssh ホスト マシン 接続 切断 停止"
   }
 }

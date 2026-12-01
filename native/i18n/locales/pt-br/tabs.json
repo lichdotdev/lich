@@ -15,7 +15,9 @@
     "open": "Abrir projeto",
     "recent": "Projetos recentes",
     "relocate": "relocalizar",
-    "openFolder": "Abrir pasta…"
+    "openFolder": "Abrir pasta…",
+    "servers": "Servidores",
+    "addServer": "Adicionar servidor…"
   },
   "projectTabs": {
     "pullRequests": "Pull requests",

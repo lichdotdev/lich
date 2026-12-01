@@ -27,6 +27,10 @@ type gitWorkBackend struct {
 	calls map[string][]json.RawMessage
 }
 
+// gitHeadMessage is the message of the HEAD commit the fake answers with,
+// which the panel's detail shows once it has read it.
+const gitHeadMessage = "the head commit"
+
 func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 	t.Helper()
 	b.calls = map[string][]json.RawMessage{}
@@ -49,6 +53,8 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 			}}
 		case "project.GitWriteMessage":
 			out = backend.GitWrittenMessage{Message: "feat: write the message", Read: 10, Total: 10}
+		case "project.GitCommit":
+			out = backend.GitCommitDetail{Hash: "aaaaaaaaaaaa", Author: "me", Message: gitHeadMessage}
 		case "project.GitCreateCommit":
 			out = "bbbbbbbbbbbb"
 		}

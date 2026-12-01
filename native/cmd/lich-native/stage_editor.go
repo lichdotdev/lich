@@ -1,8 +1,8 @@
 package main
 
 // The stage editor: a checkout's file on the whole stage, read and edited in
-// the conflict resolver's godemirror editor. There is one per checkout, kept
-// for as long as its node is in the tree. An image or a PDF shows read-only,
+// the conflict resolver's godemirror editor. There is one per open file,
+// kept for as long as its row is in the tree. An image or a PDF shows read-only,
 // and a Markdown file can be read rendered.
 
 import (
@@ -54,6 +54,9 @@ type fileEditor struct {
 	// are to be dropped.
 	onDirty, onSaved func()
 	onQuit           func(discard bool)
+	// goTo opens another file rel of dir ("" for the checkout's) in an
+	// editor of its own, pointed with open.
+	goTo func(dir, rel string, open func(*fileEditor))
 
 	rel   string
 	kind  blobKind
@@ -116,7 +119,7 @@ type editorEnv struct {
 
 func newFileEditor(client *backend.Client, invalidate func(), family string, size unit.Sp, checkout string) *fileEditor {
 	f := &fileEditor{client: client, invalidate: invalidate, family: family, size: size, checkout: checkout,
-		image: newBlobView(invalidate), onDirty: func() {}, onSaved: func() {}, onQuit: func(bool) {}, now: time.Now}
+		image: newBlobView(invalidate), onDirty: func() {}, onSaved: func() {}, onQuit: func(bool) {}, goTo: func(string, string, func(*fileEditor)) {}, now: time.Now}
 	f.file.invalidate, f.disk.read.invalidate, f.blame.read.invalidate = invalidate, invalidate, invalidate
 	f.scroll.Axis = layout.Vertical
 	f.md.rendered = markdown.Cache{}
@@ -199,7 +202,7 @@ func (f *fileEditor) read() {
 	key, client, root, rel := f.fileKey(), f.client, f.root(), f.rel
 	build, family, size := f.ed == nil, f.family, f.size
 	f.file.want(key, key, func(ctx context.Context) (editorLoad, error) {
-		text, err := client.ReadFile(ctx, root, rel)
+		text, err := client.For(root).ReadFile(ctx, root, rel)
 		if err != nil || !build {
 			return editorLoad{text: text}, err
 		}
@@ -376,7 +379,7 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 			return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
-		return binaryState(gtx, th, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint"), &f.exits), nil
+		return binaryState(gtx, th, f.env.root, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint"), &f.exits), nil
 	}
 	_, loading, err := f.file.get()
 	switch {
@@ -384,7 +387,7 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		return f.markdownBody(gtx, th), nil
 	case f.loaded == f.opens:
 	case err != nil:
-		return binaryState(gtx, th, backend.ErrorText(err), "", &f.exits), nil
+		return binaryState(gtx, th, f.env.root, backend.ErrorText(err), "", &f.exits), nil
 	case loading || f.loaded != f.opens:
 		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx), nil
 	}

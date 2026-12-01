@@ -21,7 +21,7 @@ var ErrNoBlob = errors.New("not in this revision")
 // refuses (a type with no preview, one above its size limit) is a
 // RemoteError whose Message is the backend's own sentence.
 func (c *Client) Blob(ctx context.Context, path, rel, ref string) ([]byte, error) {
-	query := url.Values{"path": {path}, "rel": {rel}, "ref": {ref}}
+	query := url.Values{"path": {c.unkey(path)}, "rel": {rel}, "ref": {ref}}
 	u := c.url("http", "/blob") + "&" + query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {

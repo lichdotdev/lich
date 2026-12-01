@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"encoding/json"
 	"log/slog"
 	"slices"
 	"strings"
@@ -147,21 +146,21 @@ func (d *acpDriver) elicit(m acpMessage) {
 			Properties map[string]acpProperty `json:"properties"`
 		} `json:"requestedSchema"`
 	}
-	_ = json.Unmarshal(m.Params, &req)
-	respond := func(result map[string]any) error {
-		return d.c.out.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": result})
+	d.decode(acpElicit, m.Params, &req)
+	respond := func(result acpElicitResult) error {
+		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: result})
 	}
 	q, asks := readElicitation(req.Schema.Properties)
 	if req.Mode != "form" || len(asks) == 0 {
-		if err := respond(map[string]any{"action": "decline"}); err != nil {
+		if err := respond(acpElicitResult{Action: "decline"}); err != nil {
 			slog.Debug("chat: decline an elicitation", "session", d.c.id, "err", err)
 		}
 		return
 	}
 	d.c.question("elicit-"+strings.Trim(string(m.ID), `"`), q, func(r api.ChatQReplied) error {
 		if r.Declined {
-			return respond(map[string]any{"action": "decline"})
+			return respond(acpElicitResult{Action: "decline"})
 		}
-		return respond(map[string]any{"action": "accept", "content": elicitContent(asks, r)})
+		return respond(acpElicitResult{Action: "accept", Content: elicitContent(asks, r)})
 	})
 }

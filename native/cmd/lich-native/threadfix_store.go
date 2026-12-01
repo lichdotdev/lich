@@ -12,18 +12,22 @@ import (
 // only the event writes it.
 type threadFixStore struct {
 	mu sync.Mutex
-	// fixed is whether a sent thread's agent marked the commit that fixes it.
+	// list is every backend's last list, and fixed whether a sent thread's
+	// agent marked the commit that fixes it.
+	list  []backend.ThreadFix
 	fixed map[string]bool
 }
 
-func (s *threadFixStore) set(list []backend.ThreadFix) {
-	fixed := make(map[string]bool, len(list))
-	for _, f := range list {
-		fixed[f.ThreadID] = f.Commit != ""
-	}
+// set takes server's whole list ("" for the window's own backend), in place
+// of the one it sent before.
+func (s *threadFixStore) set(server string, list []backend.ThreadFix) {
 	s.mu.Lock()
-	s.fixed = fixed
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	s.list = fromServer(s.list, server, list, func(f backend.ThreadFix) string { return f.Path })
+	s.fixed = make(map[string]bool, len(s.list))
+	for _, f := range s.list {
+		s.fixed[f.ThreadID] = f.Commit != ""
+	}
 }
 
 func (s *threadFixStore) load(ctx context.Context, client *backend.Client) error {
@@ -31,7 +35,7 @@ func (s *threadFixStore) load(ctx context.Context, client *backend.Client) error
 	if err != nil {
 		return err
 	}
-	s.set(list)
+	s.set(client.Server(), list)
 	return nil
 }
 

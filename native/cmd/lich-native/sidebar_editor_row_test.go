@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -16,9 +17,9 @@ import (
 
 func TestAnEditorHangsUnderTheSessionThatHoldsIt(t *testing.T) {
 	b := blockView{sessions: []sessionView{treeSession("a", "", "/repo"), treeSession("b", "", "/repo/wt/b")},
-		editors: map[string]editorNode{"a": {rel: "src/total.ts"}}}
+		editors: map[string][]editorNode{"a": {fileNode("src/total.ts")}}}
 	rows := blockRows(b, b.sessions)
-	want := []string{"0:a", "1:__editor__:a.", "0:b."}
+	want := []string{"0:a", "1:__editor__:a:/repo/src/total.ts.", "0:b."}
 	if got := rowShape(rows); !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
 	}
@@ -30,15 +31,15 @@ func TestAnEditorHangsUnderTheSessionThatHoldsIt(t *testing.T) {
 func TestAnEditorFollowsItsSessionsBrowser(t *testing.T) {
 	a := treeSession("a", "", "/repo")
 	a.browser = true
-	rows := sessionRows([]sessionView{a}, func(string) bool { return false }, map[string]editorNode{"a": {rel: "go.mod"}})
-	if got, want := rowShape(rows), []string{"0:a.", "1:" + browserRowKey("a"), "1:__editor__:a."}; !slices.Equal(got, want) {
+	rows := sessionRows([]sessionView{a}, func(string) bool { return false }, map[string][]editorNode{"a": {fileNode("go.mod")}})
+	if got, want := rowShape(rows), []string{"0:a.", "1:" + browserRowKey("a"), "1:__editor__:a:/repo/go.mod."}; !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
 	}
 }
 
 func TestTheActiveSessionHoldsItsCheckoutsEditor(t *testing.T) {
 	m := editorModel(t)
-	m.openEditor("/repo", "a.go")
+	m.openEditor("/repo", fileNode("a.go"))
 	held := 0
 	for _, b := range m.sidebarBlocks(sidebarFilter{}).blocks {
 		for id := range b.editors {
@@ -78,45 +79,98 @@ func editorsOf(v sidebarView) map[string]int {
 	return count
 }
 
-func TestACheckoutHasOneEditorNodeNamedAfterItsFile(t *testing.T) {
+// fileNode is rel of /repo as the editor's row names it.
+func fileNode(rel string) editorNode { return editorNode{path: "/repo/" + rel, rel: rel} }
+
+// editorRowsOf is the editor rows of the sidebar in the order drawn, each
+// as its name, then "*" when unsaved and "^" when on the stage.
+func editorRowsOf(v sidebarView) []string {
+	var out []string
+	for _, b := range v.blocks {
+		for _, r := range blockRows(b, b.sessions) {
+			if r.kind != rowEditor {
+				continue
+			}
+			s := r.editor.name()
+			if r.editor.dirty {
+				s += "*"
+			}
+			if r.editor.shown {
+				s += "^"
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func TestEveryOpenedFileHangsItsOwnRowInTheOrderOpened(t *testing.T) {
 	m := editorModel(t)
-	m.openEditor("/repo", "src/a.go")
-	m.markEditorDirty("/repo", true)
-	view := func() sidebarView { return m.sidebarBlocks(sidebarFilter{}) }
-	if got := editorsOf(view()); len(got) != 1 || got["/repo a.go"] != 1 {
-		t.Fatalf("editor nodes %v, want one for /repo named a.go", got)
+	for _, rel := range []string{"src/a.go", "README.md", "b.go"} {
+		m.openEditor("/repo", fileNode(rel))
 	}
-	m.openEditor("/repo", "README.md")
-	if got := editorsOf(view()); len(got) != 1 || got["/repo README.md"] != 1 {
-		t.Fatalf("editor nodes %v, want the one node renamed to README.md", got)
+	m.markEditorDirty("/repo", "/repo/README.md", true)
+	view := func() []string { return editorRowsOf(m.sidebarBlocks(sidebarFilter{})) }
+	if got, want := view(), []string{"a.go", "README.md*", "b.go^"}; !slices.Equal(got, want) {
+		t.Fatalf("editor rows %v, want %v", got, want)
 	}
-	m.mu.Lock()
-	n, _ := m.editorOf("/repo")
-	m.mu.Unlock()
-	if n.dirty || !n.shown {
-		t.Errorf("node %+v: another file starts clean, and on the stage", n)
+	m.openEditor("/repo", fileNode("src/a.go"))
+	if got, want := view(), []string{"a.go^", "README.md*", "b.go"}; !slices.Equal(got, want) {
+		t.Fatalf("editor rows %v after a.go opened again, want %v: its row lit, no second one", got, want)
+	}
+}
+
+func TestClosingTheFileOnTheStageShowsItsNeighbourAndTheLastLeavesTheStage(t *testing.T) {
+	m := editorModel(t)
+	for _, rel := range []string{"a.go", "b.go", "c.go"} {
+		m.openEditor("/repo", fileNode(rel))
+	}
+	m.showEditor(editorRef{"/repo", "/repo/b.go"})
+	view := func() []string { return editorRowsOf(m.sidebarBlocks(sidebarFilter{})) }
+	m.closeEditor(editorRef{"/repo", "/repo/b.go"})
+	if got, want := view(), []string{"a.go", "c.go^"}; !slices.Equal(got, want) {
+		t.Fatalf("rows %v after closing b.go, want %v: the one after it on the stage", got, want)
+	}
+	m.closeEditor(editorRef{"/repo", "/repo/c.go"})
+	if got, want := view(), []string{"a.go^"}; !slices.Equal(got, want) {
+		t.Fatalf("rows %v after closing the last row's file, want %v: the one before it", got, want)
+	}
+	m.setActive(t.Context(), "a1")
+	m.closeEditor(editorRef{"/repo", "/repo/a.go"})
+	if got := m.editorShown(); got != "" {
+		t.Fatalf("editor shown %q after its last file closed, want none", got)
+	}
+}
+
+func TestClosingAFileOffTheStageLeavesTheStageAlone(t *testing.T) {
+	m := editorModel(t)
+	m.openEditor("/repo", fileNode("a.go"))
+	m.openEditor("/repo", fileNode("b.go"))
+	m.closeEditor(editorRef{"/repo", "/repo/a.go"})
+	if got := m.editorFileShown(); got != (editorRef{"/repo", "/repo/b.go"}) {
+		t.Fatalf("stage shows %+v, want b.go still", got)
 	}
 }
 
 func TestPickingASessionTakesTheEditorOffTheStageAndTheNodeBringsItBack(t *testing.T) {
 	m := editorModel(t)
-	m.openEditor("/repo", "a.go")
+	m.openEditor("/repo", fileNode("a.go"))
 	m.setActive(t.Context(), "a1")
 	if got := m.editorShown(); got != "" {
 		t.Fatalf("editor shown %q after a session was picked, want none", got)
 	}
-	m.showEditor("/repo")
+	m.showEditor(editorRef{"/repo", "/repo/a.go"})
 	if got := m.editorShown(); got != "/repo" {
 		t.Fatalf("editor shown %q after its node was picked, want /repo", got)
 	}
-	m.closeEditor("/repo")
+	m.closeEditor(editorRef{"/repo", "/repo/a.go"})
 	if got, nodes := m.editorShown(), editorsOf(m.sidebarBlocks(sidebarFilter{})); got != "" || len(nodes) != 0 {
 		t.Fatalf("after Close: shown %q, nodes %v; want neither", got, nodes)
 	}
 }
 
 func TestTheRailDrawsTheEditorNode(t *testing.T) {
-	b := blockView{sessions: []sessionView{treeSession("a", "", "/repo")}, editors: map[string]editorNode{"a": {rel: "a.go"}}}
+	b := blockView{sessions: []sessionView{treeSession("a", "", "/repo")}, editors: map[string][]editorNode{"a": {fileNode("a.go")}}}
 	items := railRows(b)
 	if len(items) != 2 || items[1].kind != railEditor || items[1].path != "/repo" {
 		t.Fatalf("rail items %+v, want the session then /repo's editor", items)
@@ -128,7 +182,7 @@ func TestTheRailDrawsTheEditorNode(t *testing.T) {
 func editorFrames(t *testing.T) (*model, *frameRig, *sidebarAction) {
 	t.Helper()
 	m := editorModel(t)
-	m.openEditor("/repo", "src/a.go")
+	m.openEditor("/repo", fileNode("src/a.go"))
 	m.setActive(t.Context(), "a2")
 	root := new(ui.Root)
 	s := newSidebar(root)
@@ -137,7 +191,7 @@ func editorFrames(t *testing.T) (*model, *frameRig, *sidebarAction) {
 	r := newFrameRig(image.Pt(400, 700), func(gtx C, th *ui.Theme) {
 		root.Layout(gtx, func(gtx C) D {
 			_, a := s.layout(gtx, th, m, active(m))
-			if a.editor != "" || a.editorClose != "" || a.activate != "" {
+			if a.editor != (editorRef{}) || a.editorClose != (editorRef{}) || a.editorCloseOthers != (editorRef{}) || a.activate != "" {
 				*act = a
 			}
 			return D{Size: gtx.Constraints.Max}
@@ -149,7 +203,7 @@ func editorFrames(t *testing.T) (*model, *frameRig, *sidebarAction) {
 func TestTheEditorNodeOpensTheEditorInTheFrameThatTookTheClick(t *testing.T) {
 	_, r, act := editorFrames(t)
 	r.clickLabel(t, "a.go")
-	if act.editor != "/repo" {
+	if act.editor != (editorRef{"/repo", "/repo/src/a.go"}) {
 		t.Fatalf("act %+v, want /repo's editor shown", *act)
 	}
 	*act = sidebarAction{}
@@ -169,19 +223,83 @@ func TestTheEditorNodesMenuClosesIt(t *testing.T) {
 		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: at},
 	)
 	r.frame()
-	r.clickLabel(t, i18n.T("sidebar.editorRow.close"))
-	if act.editorClose != "/repo" {
-		t.Fatalf("act %+v, want /repo's editor closed", *act)
+	clickEntry(r, t, i18n.T("sidebar.editorRow.close"))
+	if act.editorClose != (editorRef{"/repo", "/repo/src/a.go"}) {
+		t.Fatalf("act %+v, want a.go closed", *act)
 	}
 }
 
-func TestTheEditorNodesCornerClosesIt(t *testing.T) {
+// clickEntry clicks the menu entry labelled label halfway down its label,
+// clear of the row the menu opened over.
+func clickEntry(r *frameRig, t *testing.T, label string) {
+	t.Helper()
+	r.settle(t)
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label {
+			b := n.Desc.Bounds
+			r.click(t, f32.Pt(float32(b.Min.X+4), float32(b.Min.Y+b.Dy()/2)))
+			return
+		}
+	}
+	t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
+}
+
+// openRowMenu opens the context menu of the row labelled name.
+func openRowMenu(r *frameRig, t *testing.T, name string) {
+	t.Helper()
+	r.settle(t)
+	at := r.at(t, name)
+	r.hover(at)
+	r.router.Queue(
+		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonSecondary, Position: at},
+		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: at},
+	)
+	r.frame()
+}
+
+func TestTheEditorRowsMenuClosesTheOthers(t *testing.T) {
+	_, r, act := editorFrames(t)
+	openRowMenu(r, t, "a.go")
+	clickEntry(r, t, i18n.T("sidebar.editorRow.closeOthers"))
+	if act.editorCloseOthers != (editorRef{"/repo", "/repo/src/a.go"}) {
+		t.Fatalf("act %+v, want every file but a.go closed", *act)
+	}
+}
+
+func TestTheEditorRowsMenuCopiesThePath(t *testing.T) {
+	_, r, _ := editorFrames(t)
+	openRowMenu(r, t, "a.go")
+	clickEntry(r, t, i18n.T("sidebar.editorRow.copyPath"))
+	if got := clipboardText(t, r); got != "/repo/src/a.go" {
+		t.Fatalf("copied %q, want a.go's path", got)
+	}
+}
+
+func TestAMiddleClickOnAnEditorRowClosesItsFile(t *testing.T) {
 	_, r, act := editorFrames(t)
 	r.settle(t)
+	at := r.at(t, "a.go")
+	r.hover(at)
+	r.router.Queue(
+		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonTertiary, Position: at},
+		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: at},
+	)
+	r.frame()
+	if act.editorClose != (editorRef{"/repo", "/repo/src/a.go"}) || act.editor != (editorRef{}) {
+		t.Fatalf("act %+v, want a.go closed and not shown", *act)
+	}
+}
+
+func TestAnEditorRowCarriesNoButton(t *testing.T) {
+	_, r, _ := editorFrames(t)
+	r.settle(t)
 	r.hover(r.at(t, "a.go"))
-	r.click(t, r.controlOf(t, "a.go"))
-	if act.editorClose != "/repo" {
-		t.Fatalf("act %+v, want /repo's editor closed by the row's corner", *act)
+	r.frame()
+	row := r.boxAround(t, "a.go", image.Pt(r.size.X, 48))
+	for _, n := range r.nodes() {
+		if b := n.Desc.Bounds; n.Desc.Gestures != 0 && b.In(row) && b != row {
+			t.Fatalf("a control at %v on the hovered row %v, want the row alone", b, row)
+		}
 	}
 }
 

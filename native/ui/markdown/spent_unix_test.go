@@ -3,16 +3,20 @@
 package markdown
 
 import (
-	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
-// spent is the CPU time this process has used: a loaded runner gives the
-// CPU to other packages' tests, which a wall clock would count as ours.
+// spent is the CPU time the calling thread has used, so a caller locked to
+// its thread counts its own work and the GC assists it pays. The process's
+// time also counted the GC's mark workers on the other cores, up to twice the
+// render's own time (measured 2026-12-01), and a loaded runner's other tests;
+// neither is on the frame's path.
 func spent() time.Duration {
-	var ru syscall.Rusage
-	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &ru); err != nil {
+	var ts unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_THREAD_CPUTIME_ID, &ts); err != nil {
 		panic(err)
 	}
-	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
+	return time.Duration(ts.Nano())
 }

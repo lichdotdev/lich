@@ -185,8 +185,11 @@ func (u *window) canNewSession() bool {
 }
 
 // canCloseActive is no ×, which is what the pin withholds: the shortcut
-// withholds it too.
+// withholds it too. Over the stage editor it closes the file instead.
 func (u *window) canCloseActive() bool {
+	if u.model.editorShown() != "" {
+		return true
+	}
 	sv, ok := u.model.activeSession()
 	return ok && !sv.Pinned
 }
@@ -222,6 +225,10 @@ func (u *window) hotkeyRename(gtx C) {
 }
 
 func (u *window) hotkeyClose(C) {
+	if ref := u.model.editorFileShown(); ref != (editorRef{}) {
+		u.closeEditor(ref, false)
+		return
+	}
 	if sv, ok := u.model.activeSession(); ok {
 		u.closeSession(sv.ID)
 	}

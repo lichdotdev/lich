@@ -316,7 +316,7 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 	}
 	go u.prWrite(editBusy, failed, func() error {
 		if title != "" {
-			if err := u.client.EditPullRequestTitle(u.ctx, path, number, title); err != nil {
+			if err := u.client.For(path).EditPullRequestTitle(u.ctx, path, number, title); err != nil {
 				v.onFrame(v.edit.heldTitle.release)
 				if body != nil {
 					v.onFrame(v.edit.heldBody.release)
@@ -325,7 +325,7 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 			}
 		}
 		if body != nil {
-			if err := u.client.EditPullRequestBody(u.ctx, path, number, *body); err != nil {
+			if err := u.client.For(path).EditPullRequestBody(u.ctx, path, number, *body); err != nil {
 				failedBody = true
 				v.onFrame(v.edit.heldBody.release)
 				return err

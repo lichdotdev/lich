@@ -26,7 +26,7 @@ type chatFiles struct {
 }
 
 func readChatFiles(ctx context.Context, client *backend.Client, checkout string) (*chatFiles, error) {
-	l, err := client.Tree(ctx, checkout)
+	l, err := client.For(checkout).Tree(ctx, checkout)
 	if err != nil {
 		return nil, err
 	}

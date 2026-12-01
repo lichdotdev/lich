@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "Настроить нижнюю панель…"
+  },
+  "attach": {
+    "pickTitle": "Прикрепить файл"
   }
 }

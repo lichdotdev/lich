@@ -36,7 +36,8 @@
       "skills": "Skills",
       "mcp": "Servidores MCP",
       "plugins": "Plugins",
-      "subagents": "Subagentes"
+      "subagents": "Subagentes",
+      "servers": "Servidores"
     },
     "notYet": "Aún no está aquí"
   },
@@ -445,6 +446,8 @@
     "scopeLabel": "Ámbito",
     "scopeGlobal": "Global",
     "everyProject": "Todos los proyectos",
+    "thisComputer": "Este equipo",
+    "scopeProjects": "Proyectos",
     "scopeNote": "Solo están activos los ajustes que un proyecto puede cambiar. El resto es igual en todas partes.",
     "groupAgents": "Agentes",
     "groupWorkspace": "Espacio de trabajo"
@@ -531,7 +534,8 @@
     "deleting": "Eliminando…",
     "installing": "Instalando plugins…",
     "loginFailed": "El inicio de sesión no se completó.",
-    "noTerminal": "Abre un proyecto para iniciar sesión desde una terminal."
+    "noTerminal": "Abre un proyecto para iniciar sesión desde una terminal.",
+    "noTerminalOn": "Abre un proyecto en {server} para iniciar sesión allí desde una terminal."
   },
   "settingsProfilesView": {
     "defaultTag": "· predeterminado",
@@ -870,5 +874,8 @@
     "originLibrary": "biblioteca",
     "mcpCost": "Cada tarjeta lee las herramientas y las instrucciones de este servidor en cada llamada. Actívalo solo si la tarea de una tarjeta lo necesita.",
     "saveFailed": "No se pudo guardar el ajuste de subagentes: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "servidores remoto ssh host máquina conectar desconectar detener"
   }
 }

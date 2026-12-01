@@ -326,7 +326,7 @@ func TestALoginEndingReloadsTheProfilesBeforeTheScreenHearsIt(t *testing.T) {
 	loggedIn = true
 	mu.Unlock()
 	heard := make(chan []string, 1)
-	m.loginProgress = func(string, backend.ProfileLogin) {
+	m.loginProgress = func(string, string, backend.ProfileLogin) {
 		var slugs []string
 		for _, p := range m.profiles.loggedIn() {
 			slugs = append(slugs, p.Slug)

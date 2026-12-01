@@ -12,6 +12,12 @@ import (
 // envelope, so the two sides share this value instead of each keeping a copy.
 const MaxEventBytes = 8 << 20
 
+// WindowReplacedStatus is the WebSocket close code /events ends a window's
+// socket with when another window connects. A window closed with it never
+// connects again: two windows that each reconnected would take the socket from
+// each other for good. Any other end is a drop the window retries.
+const WindowReplacedStatus = 4001
+
 // Event names one message of the /events stream; T is its payload (None for
 // one that carries nothing).
 type Event[T any] struct {
@@ -342,6 +348,11 @@ var (
 	// ServiceRevealEvent asks the window to open a service's console, which the
 	// tray's Show output does from outside it.
 	ServiceRevealEvent = defineEvent[ServiceIDOptions]("service-reveal")
+
+	// ServersEvent carries every remote server with its connection, emitted once
+	// a change to either is true: a save, a delete, a step of a connect, the
+	// bytes of an install, a question ssh asks or one answered, a drop.
+	ServersEvent = defineEvent[[]Server]("servers")
 
 	// ExtensionStatusEvent carries an extension once its state has changed.
 	ExtensionStatusEvent = defineEvent[Extension]("extension-status")

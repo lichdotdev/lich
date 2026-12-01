@@ -6,7 +6,9 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op/paint"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -27,16 +29,22 @@ var (
 )
 
 // openMenu is OpenProjectMenu: the projects closed earlier, newest first,
-// above the directory picker. With none to offer the "+" is the picker.
+// above the directory picker, then the saved servers and Add server.
 type openMenu struct {
 	popover ui.DropdownPanelState
 	plus    ui.Clickable
 	folder  ui.Clickable
 	rows    []ui.Clickable
+	servers []ui.Clickable
+	add     ui.Clickable
+	addTip  ui.Tooltip
 
 	// closed is the window's store of closed projects, shared with the
-	// command palette.
-	closed *closedProjects
+	// command palette; remotes its store of servers.
+	closed  *closedProjects
+	remotes *serverStore
+	// shotOpen opens the menu on the next frame, for -servers-shot.
+	shotOpen bool
 }
 
 // snapshot is the menu's page of the closed projects and which of their
@@ -49,6 +57,13 @@ func (o *openMenu) snapshot() ([]backend.RecentProject, map[string]bool) {
 	return answer.rows[:min(len(answer.rows), recentLimit)], answer.missing
 }
 
+func (o *openMenu) savedServers() []backend.Server {
+	if o.remotes == nil {
+		return nil
+	}
+	return o.remotes.all()
+}
+
 // openButton is the "+" right after the last tab, where the tour opens a
 // project.
 func (t *topbar) openButton(gtx C, th *ui.Theme, act *topbarAction) D {
@@ -56,22 +71,23 @@ func (t *topbar) openButton(gtx C, th *ui.Theme, act *topbarAction) D {
 }
 
 func (t *topbar) openButtonFace(gtx C, th *ui.Theme, act *topbarAction) D {
+	t.openForShot(gtx)
 	o := &t.open
 	recents, missing := o.snapshot()
+	servers := o.savedServers()
 	tip := th.Tooltip(t.root, t.hint("open"), i18n.T("tabs.openProjectMenu.open"))
 	tip.Side = ui.SideBottom
-	if len(recents) == 0 {
-		if o.plus.Clicked(gtx) {
-			act.pick = true
-		}
-		return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&o.plus, icPlus, false).Layout(gtx) })
-	}
-	if len(o.rows) < len(recents) {
-		o.rows = make([]ui.Clickable, len(recents))
-	}
+	o.rows = grown(o.rows, len(recents))
+	o.servers = grown(o.servers, len(servers))
 	for i := range recents {
 		if o.rows[i].Clicked(gtx) {
 			act.reopen = &recents[i]
+			o.popover.Close()
+		}
+	}
+	for i := range servers {
+		if o.servers[i].Clicked(gtx) {
+			act.server = servers[i].ID
 			o.popover.Close()
 		}
 	}
@@ -79,37 +95,112 @@ func (t *topbar) openButtonFace(gtx C, th *ui.Theme, act *topbarAction) D {
 		act.pick = true
 		o.popover.Close()
 	}
-	content := func(gtx C, th *ui.Theme) D { return o.content(gtx, th, recents, missing) }
+	if o.add.Clicked(gtx) {
+		act.addServer = true
+		o.popover.Close()
+	}
+	content := func(gtx C, th *ui.Theme) D { return o.content(gtx, th, t.root, recents, missing, servers) }
 	pop := th.DropdownPanel(t.root, &o.popover, menuWidth, content)
 	return tip.Layout(gtx, func(gtx C) D {
 		return pop.Layout(gtx, func(gtx C) D { return th.BarIconButton(&o.plus, icPlus, o.popover.Opened()).Layout(gtx) })
 	})
 }
 
-func (o *openMenu) content(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return th.MenuHeader(gtx, i18n.T("tabs.openProjectMenu.recent"), "") }),
-		layout.Rigid(th.MenuSeparator),
+// grown is c with room for n clickables.
+func grown(c []ui.Clickable, n int) []ui.Clickable {
+	if len(c) < n {
+		return make([]ui.Clickable, n)
+	}
+	return c
+}
+
+func (o *openMenu) content(gtx C, th *ui.Theme, root *ui.Root, recents []backend.RecentProject, missing map[string]bool, servers []backend.Server) D {
+	var children []layout.FlexChild
+	if len(recents) > 0 {
+		children = append(children,
+			layout.Rigid(func(gtx C) D { return th.MenuHeader(gtx, i18n.T("tabs.openProjectMenu.recent"), "") }),
+			layout.Rigid(th.MenuSeparator),
+		)
 	}
 	for i, r := range recents {
-		children = append(children, layout.Rigid(func(gtx C) D { return recentRow(gtx, th, &o.rows[i], r, missing[r.Path]) }))
+		host := ""
+		if server := backend.ServerOf(r.ID); server != "" && o.remotes != nil {
+			host = serverNameIn(o.remotes, server)
+		}
+		children = append(children, layout.Rigid(func(gtx C) D { return recentRow(gtx, th, &o.rows[i], r, host, missing[r.Path]) }))
+	}
+	if len(recents) > 0 {
+		children = append(children, layout.Rigid(th.MenuSeparator))
 	}
 	children = append(children,
-		layout.Rigid(th.MenuSeparator),
 		layout.Rigid(func(gtx C) D {
-			return th.PopoverRow(&o.folder, func(gtx C, th *ui.Theme) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icFolderOpen.Layout(gtx, ui.Space(4), th.MutedForeground) }),
-					ui.Gap(2),
-					layout.Rigid(th.Text(ui.TextSM, i18n.T("tabs.openProjectMenu.openFolder")).Layout),
-				)
-			}).Layout(gtx)
+			return menuAction(gtx, th, &o.folder, icFolderOpen, i18n.T("tabs.openProjectMenu.openFolder"))
+		}),
+		layout.Rigid(th.MenuSeparator),
+		layout.Rigid(func(gtx C) D { return th.MenuHeader(gtx, i18n.T("tabs.openProjectMenu.servers"), "") }),
+	)
+	for i, s := range servers {
+		children = append(children, layout.Rigid(func(gtx C) D { return serverRow(gtx, th, &o.servers[i], s) }))
+	}
+	children = append(children,
+		layout.Rigid(func(gtx C) D {
+			if serversOff != "" {
+				return th.Tooltip(root, &o.addTip, i18n.T(serversOff)).Layout(gtx, func(gtx C) D {
+					defer paint.PushOpacity(gtx.Ops, rowOffOpacity).Pop()
+					return menuAction(gtx, th, &ui.Clickable{}, icServerAdd, i18n.T("tabs.openProjectMenu.addServer"))
+				})
+			}
+			return menuAction(gtx, th, &o.add, icServerAdd, i18n.T("tabs.openProjectMenu.addServer"))
 		}),
 	)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func recentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, gone bool) D {
+// menuAction is a menu row that does something rather than open a project:
+// its glyph and its label.
+func menuAction(gtx C, th *ui.Theme, click *ui.Clickable, ic *icons.Icon, label string) D {
+	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(4), th.MutedForeground) }),
+			ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextSM, label).Layout),
+		)
+	}).Layout(gtx)
+}
+
+// serverRow is a saved server: its name and, at the end, a TonePass dot once
+// it is connected or a spinner while it connects.
+func serverRow(gtx C, th *ui.Theme, click *ui.Clickable, s backend.Server) D {
+	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return icServer.Layout(gtx, ui.Space(4), th.MutedForeground) }),
+			ui.Gap(2),
+			layout.Flexed(1, th.Text(ui.TextSM, s.Name).Layout),
+			layout.Rigid(func(gtx C) D {
+				switch {
+				case s.State == api.ServerReady:
+					return ui.StatusDot(gtx, th.TonePass)
+				case serverConnecting(s.State):
+					return th.Spinner(gtx, ui.Space(3.5), th.MutedForeground)
+				}
+				return D{}
+			}),
+		)
+	}).Layout(gtx)
+}
+
+// serverConnecting is whether a connection in state is on its way up.
+func serverConnecting(state string) bool {
+	switch state {
+	case api.ServerConnecting, api.ServerSignedIn, api.ServerInstalling, api.ServerStarting, api.ServerReconnecting:
+		return true
+	}
+	return false
+}
+
+// recentRow is a closed project: its name over its path, and the server it
+// lives on in mono at the end when it is not this machine's.
+func recentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, host string, gone bool) D {
 	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
 		ic := icFolderPlain
 		if gone {
@@ -118,7 +209,10 @@ func recentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(4), th.MutedForeground) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.TwoLines(r.Name, displayPath(r.Path)).Layout),
+			layout.Flexed(1, th.TwoLines(r.Name, displayPath(backend.IDOf(r.Path))).Layout),
+		}
+		if host != "" {
+			children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, host).Muted().Mono().Layout))
 		}
 		if gone {
 			children = append(children, ui.Gap(2), layout.Rigid(th.Text(10, i18n.T("tabs.openProjectMenu.relocate")).Muted().Mono().Layout))
@@ -230,6 +324,12 @@ func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
 			ui.Gap(2),
 			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.projectName).Layout),
 			ui.Gap(2),
+			layout.Rigid(func(gtx C) D {
+				if item.host == "" {
+					return D{}
+				}
+				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, item.host).Muted().Mono().Layout)
+			}),
 			layout.Rigid(func(gtx C) D {
 				if !click.Hovered() && !x.Hovered() {
 					return D{Size: image.Pt(gtx.Dp(16), gtx.Dp(16))}

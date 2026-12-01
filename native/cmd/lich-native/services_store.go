@@ -16,9 +16,11 @@ type servicesStore struct {
 	list []backend.Service
 }
 
-func (s *servicesStore) set(list []backend.Service) {
+// set takes server's whole list ("" for the window's own backend), in place
+// of the one it sent before.
+func (s *servicesStore) set(server string, list []backend.Service) {
 	s.mu.Lock()
-	s.list = list
+	s.list = fromServer(s.list, server, list, func(v backend.Service) string { return v.ID })
 	s.mu.Unlock()
 }
 
@@ -27,7 +29,7 @@ func (s *servicesStore) load(ctx context.Context, client *backend.Client) error 
 	if err != nil {
 		return err
 	}
-	s.set(list)
+	s.set(client.Server(), list)
 	return nil
 }
 

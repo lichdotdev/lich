@@ -20,7 +20,7 @@ func (c *Client) UploadDrop(ctx context.Context, sessionID, name string, body io
 		return Attachment{}, fmt.Errorf("drop upload: %w", err)
 	}
 	q := u.Query()
-	q.Set("session", sessionID)
+	q.Set("session", c.unkey(sessionID))
 	q.Set("name", name)
 	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), body)
@@ -43,5 +43,6 @@ func (c *Client) UploadDrop(ctx context.Context, sessionID, name string, body io
 	if a.Path == "" {
 		return Attachment{}, errors.New("drop upload: no path in response")
 	}
+	a.Path = c.key(a.Path)
 	return a, nil
 }

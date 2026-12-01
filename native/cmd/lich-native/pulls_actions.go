@@ -118,7 +118,8 @@ func (u *window) applyPulls(act pullsAction) {
 	}
 	if act.create {
 		go func() {
-			if err := u.client.CreatePullRequest(u.ctx, u.checkoutPath(path)); err != nil {
+			checkout := u.checkoutPath(path)
+			if err := u.client.For(checkout).CreatePullRequest(u.ctx, checkout); err != nil {
 				key := forgeKey(p.forge(), "pulls.pullsEmptyState.openFailed", "pulls.pullsEmptyState.openFailedGitLab")
 				u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T(key, i18n.Args{"error": backend.ErrorText(err)})})
 			}
@@ -176,7 +177,7 @@ func (u *window) prChanged() {
 func (u *window) approvePR(path string, number int) {
 	u.pulls.view.setBusy("approve")
 	defer u.pulls.view.setBusy("")
-	if err := u.client.SubmitReview(u.ctx, path, number, "approve", "", "", nil); err != nil {
+	if err := u.client.For(path).SubmitReview(u.ctx, path, number, "approve", "", "", nil); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pullRequestView.reviewFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return
 	}
@@ -280,7 +281,7 @@ func (u *window) prSession(project backend.Project, d backend.PRDetail) (string,
 func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, existing *backend.Worktree) (string, error) {
 	r := worktreeRequest{project: project, kind: u.model.newSessionKind()}
 	if existing == nil {
-		wt, err := u.client.CreateWorktreeFromPR(u.ctx, project.Path, project.ID, d.Number)
+		wt, err := u.client.For(project.Path).CreateWorktreeFromPR(u.ctx, project.Path, project.ID, d.Number)
 		if err != nil {
 			return "", err
 		}
@@ -289,7 +290,7 @@ func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, ex
 	if existing.Path == project.Path {
 		return u.recordSessionAt(project, existing.Path)
 	}
-	restored, err := u.client.ReopenWorktreeSession(u.ctx, project.ID, existing.Path, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(project.ID).ReopenWorktreeSession(u.ctx, project.ID, existing.Path, backend.Key(backend.ServerOf(project.ID), strings.ToLower(rand.Text())))
 	if err != nil {
 		return "", err
 	}
@@ -303,9 +304,9 @@ func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, ex
 // project's own checkout.
 func (u *window) recordSessionAt(project backend.Project, path string) (string, error) {
 	kind := u.model.newSessionKind()
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(project.ID), strings.ToLower(rand.Text()))
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], project.NextSeq+1)
-	return id, u.client.AddSessionInFolder(u.ctx, project.ID, id, label, kind, path, project.NextSeq+1, "")
+	return id, u.client.For(project.ID).AddSessionInFolder(u.ctx, project.ID, id, label, kind, path, project.NextSeq+1, "")
 }
 
 // mergePR merges with subject and body as the commit message (gh's own for an
@@ -315,7 +316,7 @@ func (u *window) recordSessionAt(project backend.Project, path string) (string, 
 func (u *window) mergePR(project backend.Project, d backend.PRDetail, method string, admin bool, subject, body string) bool {
 	u.pulls.view.setBusy("merge")
 	defer u.pulls.view.setBusy("")
-	if err := u.client.MergePullRequest(u.ctx, project.Path, d.Number, method, subject, body, admin); err != nil {
+	if err := u.client.For(project.Path).MergePullRequest(u.ctx, project.Path, d.Number, method, subject, body, admin); err != nil {
 		text := backend.ErrorText(err)
 		if note := mergeRuleNote(d, u.pulls.store.branchRules(project.Path, d.BaseRefName)); note != "" {
 			text += " " + note
@@ -333,7 +334,7 @@ func (u *window) mergePR(project backend.Project, d backend.PRDetail, method str
 		return true
 	}
 	wt := checkouts[i]
-	if err := u.client.AnnounceMerge(u.ctx, wt.Path, d.Number, d.Title, d.HeadRefName, d.BaseRefName, u.model.forgeOf(project.Path)); err != nil {
+	if err := u.client.For(wt.Path).AnnounceMerge(u.ctx, wt.Path, d.Number, d.Title, d.HeadRefName, d.BaseRefName, u.model.forgeOf(project.Path)); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.announceFailed", i18n.Args{"name": filepath.Base(wt.Path), "error": backend.ErrorText(err)})})
 	}
 	if wt.Path != project.Path {
@@ -362,11 +363,11 @@ func (u *window) removePRWorktree(project backend.Project, path string) {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.pinnedSession")})
 		return
 	}
-	if adopted, err := u.client.WorktreeAdopted(u.ctx, path); err != nil || adopted {
+	if adopted, err := u.client.For(path).WorktreeAdopted(u.ctx, path); err != nil || adopted {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.notCreatedByLich")})
 		return
 	}
-	if dirty, err := u.client.WorktreeDirty(u.ctx, path); err == nil && dirty {
+	if dirty, err := u.client.For(path).WorktreeDirty(u.ctx, path); err == nil && dirty {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.dirty")})
 		return
 	}
@@ -386,10 +387,10 @@ func (u *window) removeCheckout(project backend.Project, path string, force, ado
 	for _, id := range ids {
 		u.parkSession(id)
 		u.terms.drop(id)
-		u.logErr("close terminal", u.client.CloseTerminal(u.ctx, id))
+		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}
-	u.logErr("purge worktree sessions", u.client.PurgeWorktreeSessions(u.ctx, project.ID, path))
-	if err := u.client.RemoveWorktree(u.ctx, project.Path, path, force, adoptedAck); err != nil {
+	u.logErr("purge worktree sessions", u.client.For(project.ID).PurgeWorktreeSessions(u.ctx, project.ID, path))
+	if err := u.client.For(project.Path).RemoveWorktree(u.ctx, project.Path, path, force, adoptedAck); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.removeFailed", i18n.Args{"error": backend.ErrorText(err)})})
 	} else {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pulls.removed", i18n.Args{"name": filepath.Base(path)})})

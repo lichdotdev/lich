@@ -198,7 +198,7 @@ func (u *window) forgetParked(h paletteHistory) {
 	u.palette.dropped[h.ID] = true
 	u.model.invalidate()
 	go func() {
-		if err := u.client.ForgetSession(u.ctx, h.ID); err != nil {
+		if err := u.client.For(h.ID).ForgetSession(u.ctx, h.ID); err != nil {
 			u.logErr("forget session", err)
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("palette.commandPalette.forgetFailed", i18n.Args{"label": h.Label, "error": backend.ErrorText(err)})})
 		}
@@ -217,7 +217,7 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 			return
 		}
 	}
-	restored, err := u.client.ReopenSession(u.ctx, c.ID, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(c.ID).ReopenSession(u.ctx, c.ID, backend.Key(backend.ServerOf(c.ID), strings.ToLower(rand.Text())))
 	switch {
 	case err != nil:
 		u.logErr("reopen session", err)
@@ -241,9 +241,9 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 // and resumes it through the history's own door, which reopens a closed
 // project first.
 func (u *window) adoptExternal(e backend.ExternalSession) {
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(e.ProjectID), strings.ToLower(rand.Text()))
 	label := externalLabel(e)
-	if err := u.client.AdoptExternalSession(u.ctx, e.ProjectID, id, e.Kind, e.Path, e.ProviderSessionID, label); err != nil {
+	if err := u.client.For(e.ProjectID).AdoptExternalSession(u.ctx, e.ProjectID, id, e.Kind, e.Path, e.ProviderSessionID, label); err != nil {
 		u.logErr("adopt external session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("palette.commandPalette.resumeFailed", i18n.Args{"label": label, "error": backend.ErrorText(err)})})
 		return

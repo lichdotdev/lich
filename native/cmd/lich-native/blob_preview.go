@@ -148,7 +148,7 @@ func newBlobView(invalidate func()) *blobView {
 func (v *blobView) want(client *backend.Client, checkout, rel, ref, version string) {
 	key := strings.Join([]string{checkout, rel, ref, version}, "\x00")
 	v.read.want(key, checkout, func(ctx context.Context) (*previewImage, error) {
-		data, err := client.Blob(ctx, checkout, rel, ref)
+		data, err := client.For(checkout).Blob(ctx, checkout, rel, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -164,12 +164,12 @@ func (v *blobView) wantMergeBase(client *backend.Client, checkout, rel string, p
 	baseKey := strings.Join([]string{checkout, strconv.Itoa(number), pr.head}, "\x00")
 	v.read.want(key, checkout, func(ctx context.Context) (*previewImage, error) {
 		base, err := pr.mergeBase.get(ctx, baseKey, func() (string, error) {
-			return client.PullRequestMergeBase(context.Background(), checkout, number)
+			return client.For(checkout).PullRequestMergeBase(context.Background(), checkout, number)
 		})
 		if err != nil {
 			return nil, err
 		}
-		data, err := client.Blob(ctx, checkout, rel, base)
+		data, err := client.For(checkout).Blob(ctx, checkout, rel, base)
 		if err != nil {
 			return nil, err
 		}

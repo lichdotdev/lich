@@ -35,7 +35,8 @@
       "skills": "스킬",
       "mcp": "MCP 서버",
       "plugins": "플러그인",
-      "subagents": "서브에이전트"
+      "subagents": "서브에이전트",
+      "servers": "서버"
     },
     "notYet": "아직 여기에 없습니다"
   },
@@ -441,6 +442,8 @@
     "scopeLabel": "범위",
     "scopeGlobal": "전역",
     "everyProject": "모든 프로젝트",
+    "thisComputer": "이 컴퓨터",
+    "scopeProjects": "프로젝트",
     "scopeNote": "프로젝트가 바꿀 수 있는 설정만 켜져 있습니다. 나머지는 어디서나 같습니다.",
     "groupAgents": "에이전트",
     "groupWorkspace": "작업 공간"
@@ -527,7 +530,8 @@
     "deleting": "삭제 중…",
     "installing": "플러그인 설치 중…",
     "loginFailed": "로그인이 완료되지 않았습니다.",
-    "noTerminal": "터미널에서 로그인하려면 프로젝트를 여세요."
+    "noTerminal": "터미널에서 로그인하려면 프로젝트를 여세요.",
+    "noTerminalOn": "{server}에서 터미널로 로그인하려면 그곳의 프로젝트를 여세요."
   },
   "settingsProfilesView": {
     "defaultTag": "· 기본값",
@@ -862,5 +866,8 @@
     "originLibrary": "라이브러리",
     "mcpCost": "카드는 호출할 때마다 이 서버의 도구와 지침을 읽습니다. 카드의 작업에 필요할 때만 켜세요.",
     "saveFailed": "서브에이전트 설정을 저장할 수 없습니다: {error}"
+  },
+  "serversSettings": {
+    "searchWords": "서버 원격 ssh 호스트 머신 연결 끊기 중지"
   }
 }

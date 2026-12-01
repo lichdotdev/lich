@@ -43,7 +43,7 @@ func TestRowStateFollowsTheScope(t *testing.T) {
 
 func TestOverriddenInNamesEveryProjectInTabOrder(t *testing.T) {
 	values := scopedValues{"sandbox.ssh-agent": {"ij": "false", "pg": "true"}}
-	got := overriders(overridable, openTabs, values)
+	got := overriders(overridable, "", openTabs, values)
 	if !slices.Equal(got, []string{"lich-playground", "lich-intellij"}) {
 		t.Fatalf("overriders = %v", got)
 	}
@@ -117,10 +117,10 @@ func TestSearchRanksPrefixThenContainsThenAlso(t *testing.T) {
 }
 
 func TestRememberedScopeFallsBackToGlobalOnceItsProjectCloses(t *testing.T) {
-	if got := resolveScope("pg", openTabs); got != "pg" {
+	if got := resolveScope("pg", openTabs, nil); got != "pg" {
 		t.Errorf("open project: %q", got)
 	}
-	if got := resolveScope("gone", openTabs); got != "" {
+	if got := resolveScope("gone", openTabs, nil); got != "" {
 		t.Errorf("closed project: %q, want Global", got)
 	}
 }

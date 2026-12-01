@@ -160,7 +160,7 @@ func (u *window) submitPR(path string, d backend.PRDetail, verdict, summary stri
 		head = conv.HeadRefOID
 	}
 	sent := review.snapshot()
-	if err := u.client.SubmitReview(u.ctx, path, d.Number, verdict, summary, head, sent); err != nil {
+	if err := u.client.For(path).SubmitReview(u.ctx, path, d.Number, verdict, summary, head, sent); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pullRequestView.reviewFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return
 	}
@@ -182,7 +182,7 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 		go u.prWrite("comment", func(err error) string {
 			return i18n.T("pulls.pullsConversation.commentFailed", i18n.Args{"error": backend.ErrorText(err)})
 		}, func() error {
-			if err := u.client.CommentOnPullRequest(u.ctx, path, number, body); err != nil {
+			if err := u.client.For(path).CommentOnPullRequest(u.ctx, path, number, body); err != nil {
 				return err
 			}
 			v.onFrame(func() { v.talk.comment.SetText("") })
@@ -194,7 +194,7 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 		go u.prWrite("reply:"+reply.thread, func(err error) string {
 			return i18n.T("pulls.reviewThread.replyFailed", i18n.Args{"error": backend.ErrorText(err)})
 		}, func() error {
-			if err := u.client.ReplyToReviewThread(u.ctx, path, number, reply.commentID, reply.body); err != nil {
+			if err := u.client.For(path).ReplyToReviewThread(u.ctx, path, number, reply.commentID, reply.body); err != nil {
 				return err
 			}
 			v.onFrame(func() {
@@ -216,7 +216,7 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 			}
 			return i18n.T("pulls.reviewThread.reopenFailed", args)
 		}, func() error {
-			return u.client.ResolveReviewThread(u.ctx, path, resolve.id, resolve.resolved)
+			return u.client.For(path).ResolveReviewThread(u.ctx, path, resolve.id, resolve.resolved)
 		})
 	}
 }

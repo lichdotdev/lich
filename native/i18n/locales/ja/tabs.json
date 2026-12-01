@@ -13,7 +13,9 @@
     "open": "プロジェクトを開く",
     "recent": "最近のプロジェクト",
     "relocate": "場所を変更",
-    "openFolder": "フォルダーを開く…"
+    "openFolder": "フォルダーを開く…",
+    "servers": "サーバー",
+    "addServer": "サーバーを追加…"
   },
   "projectTabs": {
     "pullRequests": "プルリクエスト",

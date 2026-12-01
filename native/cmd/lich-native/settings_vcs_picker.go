@@ -84,7 +84,7 @@ func (s *settingsScreen) scopeName() string {
 // git answered.
 func (v *vcsSettings) identity(s *settingsScreen, path string) (backend.CommitIdentity, bool) {
 	return v.identities.get(&v.mu, path, s.invalidate, func() (backend.CommitIdentity, bool) {
-		id, err := s.client.CommitIdentity(s.ctx, path)
+		id, err := s.client.For(path).CommitIdentity(s.ctx, path)
 		if err != nil {
 			log.Printf("settings: commit identity of %s: %v", path, err)
 			return id, false
@@ -111,7 +111,7 @@ func (s *settingsScreen) setAccount(projectID, account string) {
 	}
 	s.mu.Unlock()
 	go func() {
-		if err := s.client.SetSetting(s.ctx, vcsAccountKey, projectID, account); err != nil {
+		if err := s.client.For(projectID).SetSetting(s.ctx, vcsAccountKey, projectID, account); err != nil {
 			log.Printf("settings: save %s: %v", vcsAccountKey, err)
 			return
 		}

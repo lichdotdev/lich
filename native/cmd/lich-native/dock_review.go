@@ -386,7 +386,7 @@ func (p *reviewPanel) expand(c *fileCard, gen int, g godemirror.Gap) {
 		ref = p.pr.head
 	}
 	go func() {
-		lines, err := p.client.FileLines(context.Background(), path, rel, ref, g.From, g.To)
+		lines, err := p.client.For(path).FileLines(context.Background(), path, rel, ref, g.From, g.To)
 		if err != nil {
 			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.fileDiff.readFailed", i18n.Args{"path": rel})})
 			return
@@ -425,7 +425,7 @@ func (p *reviewPanel) revert(rel string, lines []backend.RevertLine) {
 	_, name := splitPath(rel)
 	go func() {
 		defer p.written(path)
-		undo, err := p.client.RevertLines(context.Background(), path, rel, lines)
+		undo, err := p.client.For(path).RevertLines(context.Background(), path, rel, lines)
 		if err != nil {
 			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.reviewPanel.revertFailed", i18n.Args{"name": name}), Description: backend.ErrorText(err)})
 			return
@@ -438,7 +438,7 @@ func (p *reviewPanel) revert(rel string, lines []backend.RevertLine) {
 
 func (p *reviewPanel) restore(path, rel, name string, undo backend.RevertResult) {
 	defer p.written(path)
-	if err := p.client.RestoreLines(context.Background(), path, rel, undo); err != nil {
+	if err := p.client.For(path).RestoreLines(context.Background(), path, rel, undo); err != nil {
 		p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.reviewPanel.undoFailed", i18n.Args{"name": name}), Description: backend.ErrorText(err)})
 	}
 }
@@ -493,7 +493,7 @@ func (p *reviewPanel) discard(f patchFile) {
 	go func() {
 		defer p.written(path)
 		for _, rel := range discardTargets(f) {
-			if err := p.client.DiscardFile(context.Background(), path, rel); err != nil {
+			if err := p.client.For(path).DiscardFile(context.Background(), path, rel); err != nil {
 				p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.reviewPanel.discardFailed", i18n.Args{"error": backend.ErrorText(err)})})
 				return
 			}

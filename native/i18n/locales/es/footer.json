@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "Personalizar pie de ventana…"
+  },
+  "attach": {
+    "pickTitle": "Adjuntar un archivo"
   }
 }

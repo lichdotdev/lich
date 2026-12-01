@@ -119,6 +119,12 @@ type window struct {
 	// uiFonts is what the interface's shaper was last built from.
 	uiFonts *interfaceFonts
 	model   *model
+	// reconnect paces the tries after a drop (stayAttached).
+	reconnect backoff
+	// serverSync keeps two syncServers from overlapping.
+	serverSync sync.Mutex
+	// servers is the screens of the remote servers (servers_ui.go).
+	servers serversUI
 	terms   *terminals
 	review  *reviewPanel
 	// comments is the review batch every surface shares.
@@ -291,7 +297,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	defer frameLog.Close()
 	invalidate := frameLog.Invalidator(w.Invalidate)
 	u := &window{
-		ctx: ctx, client: client, th: th, win: w, zoom: defaultZoom, browserZoom: defaultZoom, browserViews: newBrowserQueue(),
+		ctx: ctx, client: client, reconnect: reconnectBackoff, th: th, win: w, zoom: defaultZoom, browserZoom: defaultZoom, browserViews: newBrowserQueue(),
 		theme: &ui.Theme{Palette: ui.Dark, Shaper: th.Shaper, Sans: fonts.Sans, Mono: faces[0].Font.Typeface, Surface: ui.Dark.Canvas, Beat: beat, Overlays: &ui.OverlayCount{}},
 		model: newModel(client, invalidate),
 		terms: &terminals{client: client, invalidate: invalidate, beat: beat, renderer: *flagRenderer, family: *flagFont,
@@ -345,6 +351,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.browserDownloaded = u.tellDownload
 	u.model.showCode = u.tellShowCode
 	u.terms.followCode = u.followCodeRef
+	u.terms.imageKey = u.serverImageKey
 	u.model.pluginProblem = u.showPluginProblem
 	go u.checkPluginProblem()
 	u.model.appUpdateProgress = u.updateProgressed
@@ -352,11 +359,12 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.topbar = newTopbar(&u.root)
 	u.topbar.tour = &u.tour.Tour
 	u.topbar.open.closed = u.model.closed
+	u.topbar.open.remotes = &u.model.remotes
 	notes := newDesktopNotes(ctx, backendNotes{ctx: ctx, client: client}, func(projectID, id, token string) {
 		u.focusSession(projectID, id)
 		w.Activate(token)
 	}, func(id string) { u.notifier.closed(id) })
-	sink := recapping{next: notes, said: func(id string) (string, error) { return client.LastTurnSaid(ctx, id) }}
+	sink := recapping{next: notes, said: func(id string) (string, error) { return client.For(id).LastTurnSaid(ctx, id) }}
 	u.notifier = newNotifier(ctx, client, sink, invalidate)
 	u.model.seen = u.notifier.seen
 	attention := attentionToast{show: func(t ui.Toast) { u.toaster.Show(t) }, open: func(projectID, id string) {
@@ -379,7 +387,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.promptUpdate = u.promptAppUpdate
 	u.footer = newFooter(ctx, client, &u.root, u.model.usage, u.model.quota, invalidate)
 	u.footer.tour = &u.tour.Tour
-	u.gate = &spawnGate{probe: client, invalidate: invalidate, park: u.parkSession, notify: func(t ui.Toast) { u.toaster.Show(t) }}
+	u.gate = &spawnGate{probe: routedProbe{client}, invalidate: invalidate, park: u.parkSession, notify: func(t ui.Toast) { u.toaster.Show(t) }}
 	u.footer.toaster = &u.toaster
 	comments, notify := &u.comments, func(t ui.Toast) { u.toaster.Show(t) }
 	if u.review, err = newReviewPanel(client, &u.root, comments, *flagFont, unit.Sp(*flagSize), invalidate, notify); err != nil {
@@ -390,9 +398,12 @@ func run(w *app.Window, rt backend.Runtime) error {
 	}
 	u.pulls.view.files.pr = &prFiles{ticks: map[string]*ui.Bool{}}
 	u.editors = stageEditors{client: client, invalidate: invalidate, family: *flagFont, size: unit.Sp(*flagSize),
-		dirty: func(checkout string, dirty bool) { u.model.markEditorDirty(checkout, dirty); u.model.invalidate() },
+		dirty: func(checkout, path string, dirty bool) {
+			u.model.markEditorDirty(checkout, path, dirty)
+			u.model.invalidate()
+		},
 		saved: func(checkout string) { go u.model.checkoutWritten(u.ctx, checkout) },
-		quit:  u.closeEditor}
+		quit:  u.closeEditor, goTo: u.stageFile}
 	code := newCodeTab(client, invalidate, comments, notify, func(checkout, rel string, line int) {
 		u.openInEditor(checkout, rel, line, 0, agentNote{})
 	})
@@ -406,19 +417,17 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.showToast = u.showToast
 	u.model.raise = func() { w.Activate("") }
 	u.model.leave = u.leave
+	u.model.remotesChanged = func() { go u.syncServers() }
 	u.review.wrote = func(checkout string) { u.model.checkoutWritten(u.ctx, checkout) }
 	u.settings.applyEditor = u.takeEditorPref
 	u.settings.editVimConfig = u.editVimConfig
+	u.settings.serverRows = u.serverSettingsRows
 	u.settings.vcs.pathOf, u.settings.vcs.onAccount = u.model.projectPath, u.model.accountChanged
 	u.settings.vcs.gitLab = u.model.forges.gitLab
-	u.settings.providers.claude.bind(u.model.profiles, u.openLoginTerminal)
-	u.settings.providers.codex.bind(u.model.codexProfiles, u.openLoginTerminal)
-	u.settings.providers.omp.bind(u.model.ompProfiles, u.openLoginTerminal)
-	u.settings.providers.bindXDG(u.model.xdgProfiles, u.openLoginTerminal)
+	u.bindSettingsMachines()
 	u.settings.vcs.setup.openTerminal = u.openLoginTerminal
 	u.model.loginProgress = u.settings.loginProgress
 	u.bindWelcome()
-	u.settings.providers.book = u.model.providers
 	u.model.projectClosed = u.projectClosed
 	u.settings.theme = newThemePicker(ctx, client, u.appearance, &u.toaster, &u.root)
 	u.settings.theme.catalog = u.model.themeCatalog
@@ -511,26 +520,16 @@ func run(w *app.Window, rt backend.Runtime) error {
 	}
 }
 
-// connect opens the event and terminal sockets before loading state, so no
-// change made in between is missed.
-func (u *window) connect() error {
-	events, err := u.client.Events(u.ctx)
-	if err != nil {
-		return err
-	}
-	stream, _, err := u.client.Terminal(u.ctx, u.terms.onOutput, u.terms.onReplay)
-	if err != nil {
-		return err
-	}
-	u.terms.stream = stream
+// readLive reads the backend's state the window draws and /events keeps up
+// to date, after /events attached: a change from then on lands on top.
+func (u *window) readLive() error {
 	if err := u.model.reload(u.ctx); err != nil {
 		return err
 	}
+	u.readServers()
 	if err := u.model.hydrateTurnStates(u.ctx); err != nil {
 		return err
 	}
-	// After /events attached, like the turn states: a change from here on
-	// lands on top of what this read.
 	if err := u.model.services.load(u.ctx, u.client); err != nil {
 		return err
 	}
@@ -558,6 +557,19 @@ func (u *window) connect() error {
 	if err := u.model.extensions.load(u.ctx, u.client); err != nil {
 		u.logErr("read the extensions", err)
 	}
+	return nil
+}
+
+// connect opens the event and terminal sockets before loading state, so no
+// change made in between is missed.
+func (u *window) connect() error {
+	s, err := u.dial()
+	if err != nil {
+		return err
+	}
+	if err := u.readLive(); err != nil {
+		return err
+	}
 	u.openTabSurface()
 	// The backend's first look for updates may have ended before this window
 	// listened for its events.
@@ -571,7 +583,7 @@ func (u *window) connect() error {
 	if err := u.model.loadPages(u.ctx); err != nil {
 		u.logErr("load the shown pages", err)
 	}
-	if err := u.model.hydrateBrowsers(u.ctx); err != nil {
+	if err := u.model.hydrateBrowsers(u.ctx, u.client); err != nil {
 		u.logErr("read the session browsers", err)
 	}
 	if _, ok := u.model.project(); !ok && *flagProject != "" {
@@ -661,6 +673,9 @@ func (u *window) connect() error {
 	}
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
+	if err := u.serversShot(); err != nil {
+		return err
+	}
 	u.linkPRShot()
 	if err := u.welcomeShot(*flagWelcomeShot); err != nil {
 		return err
@@ -683,7 +698,7 @@ func (u *window) connect() error {
 	if err := u.footer.start(); err != nil {
 		return err
 	}
-	go u.model.follow(u.ctx, events)
+	go u.stayAttached(s)
 	go u.browserViews.run(u.ctx, func(err error) { log.Printf("browser default view: %v", err) })
 	go u.extOutbox.run(u.ctx, u.client.SendExtension, func(err error) { log.Printf("send to an extension: %v", err) })
 	go u.loadProfiles()
@@ -715,9 +730,16 @@ func (u *window) layout(gtx C) error {
 		u.lostNotice(gtx)
 		return nil
 	}
+	if u.model.detached() {
+		u.reconnectingNotice(gtx)
+		return nil
+	}
 	u.sidebar.morph.advance(gtx)
 	if *flagCardMenu != "" {
 		u.openShotMenu()
+	}
+	if *flagEditorFiles != "" {
+		u.openShotFiles()
 	}
 	fired := u.pollHotkeys(gtx)
 	u.readDragPointer(gtx)
@@ -746,6 +768,7 @@ func (u *window) layout(gtx C) error {
 		u.shortcuts.layout(gtx, u.theme, u.settings.hotkeys.current())
 		u.layoutPalette(gtx, u.theme)
 		u.layoutWorktreeDialog(gtx, u.theme)
+		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
@@ -754,7 +777,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutSubmitDialog(gtx, u.theme)
 		u.layoutMergeDialog(gtx, u.theme)
 		u.layoutDeleteCommentDialog(gtx, u.theme)
-		u.editors.follow(u.model.editorShown())
+		u.editors.follow(u.model.editorFileShown())
 		u.editors.layoutAsk(gtx, u.theme, &u.root)
 		u.review.layoutDialogs(gtx, u.theme)
 		u.git.layoutDialogs(gtx, u.theme)
@@ -905,6 +928,9 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						u.applyPulls(u.pulls.layout(gtx, u.theme))
 						return D{Size: gtx.Constraints.Max}
 					}
+					if t, ok := detachedTab(v.tabs, v.project); ok {
+						return pullsIsland(gtx, u.theme, u.theme.Background, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
+					}
 					err = u.stageRow(gtx, v)
 					return D{Size: gtx.Constraints.Max}
 				}),
@@ -1042,7 +1068,7 @@ func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, te
 	if u.terms.has(v.active.ID) || v.active.View == api.ViewChat {
 		u.drop.add(v.active.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(size)})
 		if v.active.View != api.ViewChat && (u.drop.hinting(v.active.ID) || *flagDropHint) {
-			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined).Layout(gtx)
+			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined, u.model.hostOf(v.active.ID)).Layout(gtx)
 		}
 	}
 	return nil
@@ -1291,6 +1317,13 @@ func (u *window) lostNotice(gtx C) D {
 	})
 }
 
+// reconnectingNotice replaces the whole window while it attaches again after
+// a drop, for the reason lostNotice does.
+func (u *window) reconnectingNotice(gtx C) D {
+	gtx.Constraints.Min = gtx.Constraints.Max
+	return layout.Center.Layout(gtx, u.theme.Text(ui.TextSM, i18n.T("shell.main.reconnecting")).Muted().Layout)
+}
+
 // terminalTakesKeys is whether the terminal on screen takes the keyboard back
 // this frame: not while a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
@@ -1313,7 +1346,7 @@ func (u *window) apply(act sidebarAction) {
 		u.model.setActive(u.ctx, act.activate)
 		if p, ok := u.model.project(); ok {
 			id := act.activate
-			go func() { u.logErr("set active session", u.client.SetActiveSession(u.ctx, p.ID, id)) }()
+			go func() { u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id)) }()
 		}
 		u.model.invalidate()
 	}
@@ -1337,7 +1370,7 @@ func (u *window) apply(act sidebarAction) {
 		}
 	}
 	if l := act.unlinkPR; l.id != "" {
-		go func() { u.logErr("unlink a pull request", u.client.UnlinkPullRequest(u.ctx, l.id, l.url)) }()
+		go func() { u.logErr("unlink a pull request", u.client.For(l.id).UnlinkPullRequest(u.ctx, l.id, l.url)) }()
 	}
 	if act.forkWorktree != "" {
 		u.showForkDialog(act.forkWorktree)
@@ -1352,7 +1385,7 @@ func (u *window) apply(act sidebarAction) {
 	if act.pin != "" && u.model.setPinned(act.pin, act.pinTo) {
 		u.model.invalidate()
 		id, pinned := act.pin, act.pinTo
-		go func() { u.logErr("pin session", u.client.SetSessionPinned(u.ctx, id, pinned)) }()
+		go func() { u.logErr("pin session", u.client.For(id).SetSessionPinned(u.ctx, id, pinned)) }()
 	}
 	u.applyOpenIn(act)
 	u.applyBrowser(act)
@@ -1370,7 +1403,7 @@ func (u *window) apply(act sidebarAction) {
 	if act.color != "" && u.model.setColor(act.color, act.colorTo) {
 		u.model.invalidate()
 		id, tint := act.color, act.colorTo
-		go func() { u.logErr("color session", u.client.SetSessionColor(u.ctx, id, tint)) }()
+		go func() { u.logErr("color session", u.client.For(id).SetSessionColor(u.ctx, id, tint)) }()
 	}
 	if r := act.rename; r.id != "" {
 		go renameSession(u.ctx, u.client, u.toaster.Show, r.id, r.label)
@@ -1381,7 +1414,7 @@ func (u *window) apply(act sidebarAction) {
 // session-title event the backend emits once the row is written, so a rename
 // that fails changes nothing on screen and says why.
 func renameSession(ctx context.Context, c *backend.Client, show func(ui.Toast) string, id, label string) {
-	if err := c.RenameSession(ctx, id, label); err != nil {
+	if err := c.For(id).RenameSession(ctx, id, label); err != nil {
 		show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("shell.main.renameFailed", i18n.Args{"error": backend.ErrorText(err)})})
 	}
 }
@@ -1429,10 +1462,10 @@ func (u *window) closeSession(id string) {
 	u.model.invalidate()
 	parked := make(chan error, 1)
 	go func() {
-		err := u.client.CloseSession(u.ctx, projectID, id, active)
+		err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
 		parked <- err
 		u.logErr("close session", err)
-		u.logErr("close terminal", u.client.CloseTerminal(u.ctx, id))
+		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}()
 	toast := u.closedToast(projectID, closed, index, parked)
 	if worktree != "" {
@@ -1450,7 +1483,7 @@ func (u *window) parkSession(id string) {
 	if !ok {
 		return
 	}
-	u.logErr("park session", u.client.CloseSession(u.ctx, projectID, id, active))
+	u.logErr("park session", u.client.For(projectID).CloseSession(u.ctx, projectID, id, active))
 }
 
 func (u *window) logErr(what string, err error) {
@@ -1480,9 +1513,9 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 		log.Print("new session: the backend has no project open")
 		return false
 	}
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
-	if err := u.client.AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
+	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
 		u.logErr("new session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		return false
@@ -1496,7 +1529,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 	}
 	u.model.setActive(u.ctx, id)
 	u.model.sessionOpened()
-	u.logErr("set active session", u.client.SetActiveSession(u.ctx, p.ID, id))
+	u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id))
 	return true
 }
 

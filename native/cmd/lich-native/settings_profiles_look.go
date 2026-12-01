@@ -24,7 +24,11 @@ func (s *settingsScreen) profileLookEntries(c *profileSettings, p backend.Profil
 	swatches[0].Swatch, swatches[0].Label = profileColor(p.Slug, ""), i18n.T("settings.settingsProfilesView.automaticColor")
 	entries := []ui.MenuEntry{
 		{Kind: ui.MenuSubTrigger, Label: i18n.T("settings.settingsProfilesView.color"), Icon: icMenuColor, Columns: 3, Sub: swatches},
-		{Label: i18n.T("settings.settingsProfilesView.chooseImage"), Icon: icProfileImage, OnClick: func() { go s.chooseProfileImage(c, p.Slug) }},
+	}
+	// The file dialog browses this computer, and a server's lich reads the
+	// image's path on its own disk.
+	if c.book.server() == "" {
+		entries = append(entries, ui.MenuEntry{Label: i18n.T("settings.settingsProfilesView.chooseImage"), Icon: icProfileImage, OnClick: func() { go s.chooseProfileImage(c, p.Slug) }})
 	}
 	if len(p.Image) > 0 {
 		none := ""
@@ -48,7 +52,7 @@ func (s *settingsScreen) chooseProfileImage(c *profileSettings, slug string) {
 }
 
 func (s *settingsScreen) updateLook(c *profileSettings, slug string, u backend.ProfileUpdate) {
-	if _, err := c.provider.api(s.client).Update(s.ctx, slug, u); err != nil {
+	if _, err := c.provider.api(c.book.client).Update(s.ctx, slug, u); err != nil {
 		s.lookFailed(slug, err)
 	}
 }

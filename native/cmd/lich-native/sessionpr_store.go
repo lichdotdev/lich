@@ -10,13 +10,17 @@ import (
 // setSessionPRs keeps the backend's word on each session's pull requests
 // (api.SessionPullRequestsEvent), by session, newest first as it comes; every
 // badge reads it through viewOf, and only the event and the first load write it.
-func (m *model) setSessionPRs(list []backend.SessionPullRequest) {
-	by := map[string][]backend.SessionPullRequest{}
-	for _, l := range list {
-		by[l.Session] = append(by[l.Session], l)
-	}
+// It takes server's whole list ("" for the window's own backend), in place of
+// the one it sent before.
+func (m *model) setSessionPRs(server string, list []backend.SessionPullRequest) {
 	m.mu.Lock()
-	m.prLinks = by
+	if m.prLinks == nil {
+		m.prLinks = map[string][]backend.SessionPullRequest{}
+	}
+	forgetServer(m.prLinks, server)
+	for _, l := range list {
+		m.prLinks[l.Session] = append(m.prLinks[l.Session], l)
+	}
 	m.mu.Unlock()
 	m.invalidate()
 }
@@ -26,7 +30,7 @@ func (m *model) loadSessionPRs(ctx context.Context, client *backend.Client) erro
 	if err != nil {
 		return err
 	}
-	m.setSessionPRs(list)
+	m.setSessionPRs(client.Server(), list)
 	return nil
 }
 

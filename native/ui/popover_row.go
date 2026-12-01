@@ -15,7 +15,9 @@ import (
 type PopoverRowStyle struct {
 	Click   *Clickable
 	Content func(gtx C, th *Theme) D
-	theme   *Theme
+	// Lit draws it hovered: the row the keyboard's cursor is on.
+	Lit   bool
+	theme *Theme
 }
 
 func (th *Theme) PopoverRow(click *Clickable, content func(gtx C, th *Theme) D) PopoverRowStyle {
@@ -27,7 +29,7 @@ func (r PopoverRowStyle) Layout(gtx C) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
 		bg := th.Surface
-		if click.Hovered() {
+		if click.Hovered() || r.Lit {
 			bg = th.Accent
 		}
 		return layout.Background{}.Layout(gtx,

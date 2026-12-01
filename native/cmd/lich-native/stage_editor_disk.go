@@ -60,7 +60,7 @@ func (f *fileEditor) watchDisk(gtx C) {
 	gtx.Execute(op.InvalidateCmd{At: tick.Add(editorDiskTick)})
 	key := fmt.Sprintf("%s\x00%d\x00%d", f.fileKey(), tick.Unix(), f.disk.nudge)
 	client, root, rel := f.client, f.root(), f.rel
-	f.disk.read.want(key, fmt.Sprintf("%s\x00%d", f.fileKey(), f.disk.saves), func(ctx context.Context) (string, error) { return client.ReadFile(ctx, root, rel) })
+	f.disk.read.want(key, fmt.Sprintf("%s\x00%d", f.fileKey(), f.disk.saves), func(ctx context.Context) (string, error) { return client.For(root).ReadFile(ctx, root, rel) })
 	if f.disk.reload.Clicked(gtx) && f.disk.theirs != nil {
 		f.reloadFrom(*f.disk.theirs)
 	}

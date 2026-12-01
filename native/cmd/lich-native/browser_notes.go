@@ -301,7 +301,7 @@ func (u *window) probeElement(p *browserPaneUI, session string, x, y float64, op
 		merge = ""
 	}
 	p.queue.push(browserCall{merge: merge, send: func(ctx context.Context) error {
-		el, err := u.client.BrowserElementAt(ctx, session, x, y)
+		el, err := u.client.For(session).BrowserElementAt(ctx, session, x, y)
 		if err != nil {
 			return fmt.Errorf("element at: %w", err)
 		}
@@ -330,7 +330,7 @@ func (u *window) relocateNotes(p *browserPaneUI, session string) {
 		merge = ""
 	}
 	p.queue.push(browserCall{merge: merge, send: func(ctx context.Context) error {
-		boxes, err := u.client.BrowserLocate(ctx, session, selectors, reveal)
+		boxes, err := u.client.For(session).BrowserLocate(ctx, session, selectors, reveal)
 		if err != nil {
 			return fmt.Errorf("locate notes: %w", err)
 		}
@@ -490,13 +490,13 @@ func (u *window) sendNotes(p *browserPaneUI, session string) {
 // naming it.
 func (u *window) submitNotes(session string, sent sentNotes, sketch sentSketch) error {
 	if len(sketch.strokes) == 0 {
-		return u.client.Request(u.ctx, notesRequest(session, sent.notes, "", "", sent.closing))
+		return u.client.For(session).Request(u.ctx, notesRequest(session, sent.notes, "", "", sent.closing))
 	}
 	path, err := u.uploadSketch(session, sketch)
 	if err != nil {
 		return err
 	}
-	return u.client.Request(u.ctx, notesRequest(session, sent.notes, path, sketch.url, sent.closing))
+	return u.client.For(session).Request(u.ctx, notesRequest(session, sent.notes, path, sketch.url, sent.closing))
 }
 
 // sending is the notes a send takes: those in the tray now.

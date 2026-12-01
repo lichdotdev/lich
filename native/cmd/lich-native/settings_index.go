@@ -177,6 +177,9 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.extensionsSettings.installRow", alsoKey: "settings.extensionsSettings.installSearchWords", key: extensionsInstallKey},
 		{titleKey: "settings.extensionsSettings.listRow", alsoKey: "settings.extensionsSettings.listSearchWords", key: extensionsListKey},
 	}},
+	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icServer, navGroupKey: navGroupWorkspace, rows: []settingEntry{
+		{titleKey: "settings.settings.section.servers", alsoKey: "settings.serversSettings.searchWords", key: serversKey},
+	}},
 	{id: sectionUpdates, labelKey: "settings.settings.section.updates", icon: icons.Lucide("download"), footer: true, rows: []settingEntry{
 		{titleKey: "settings.updatesSettings.applicationTitle", alsoKey: "settings.updatesSettings.applicationSearchWords", key: updatesAppKey},
 		{titleKey: "settings.updatesSettings.channelTitle", alsoKey: "settings.updatesSettings.channelSearchWords", key: updateChannelKey},

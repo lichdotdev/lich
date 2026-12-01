@@ -119,7 +119,7 @@ func (u *window) shellActs(gtx C, p *chatPane, id string) (int, func(int)) {
 	}
 	if t.shell.stop.Clicked(gtx) && shells[i].State == api.ShellRunning {
 		shell := shells[i].ID
-		go func() { u.chatFailed(u.client.ChatStopShell(u.ctx, id, shell)) }()
+		go func() { u.chatFailed(u.client.For(id).ChatStopShell(u.ctx, id, shell)) }()
 	}
 	return 0, func(int) {}
 }
@@ -137,7 +137,7 @@ func (u *window) backgroundKeys(gtx C, p *chatPane, id string) {
 			return
 		}
 		if e, isKey := ev.(key.Event); isKey && e.State == key.Press {
-			go func() { u.chatFailed(u.client.ChatBackground(u.ctx, id)) }()
+			go func() { u.chatFailed(u.client.For(id).ChatBackground(u.ctx, id)) }()
 		}
 	}
 }
@@ -165,7 +165,7 @@ func (u *window) pollShell(gtx C, p *chatPane, id string, s backend.ChatShell) {
 	}
 	state := s.State
 	go func() {
-		text, err := u.client.ChatShellOutput(u.ctx, id, s.ID)
+		text, err := u.client.For(id).ChatShellOutput(u.ctx, id, s.ID)
 		p.tools.mu.Lock()
 		o.fetching = false
 		if o.id == s.ID {

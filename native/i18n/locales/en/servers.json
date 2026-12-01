@@ -1,0 +1,73 @@
+{
+  "add": {
+    "title": "Add server",
+    "description": "lich connects over your own ssh, and installs itself there if it has to.",
+    "host": "Host",
+    "hostHint": "A host from ~/.ssh/config, or user@host:port.",
+    "name": "Name",
+    "submit": "Add and connect"
+  },
+  "ask": {
+    "trustTitle": "Trust {name}?",
+    "trustDescription": "First connection to this host. Check the key with whoever runs it.",
+    "trust": "Trust and connect",
+    "passwordTitle": "Password for {who}",
+    "secretTitle": "Sign in to {name}",
+    "connect": "Connect"
+  },
+  "open": {
+    "title": "Open folder on {name}",
+    "signIn": "Signed in over ssh",
+    "install": "Installing lich",
+    "start": "Starting lich",
+    "megabytes": "{received} / {total} MB",
+    "open": "Open",
+    "retry": "Retry",
+    "connectFailed": "Could not connect to {name}: {error}",
+    "relocate": "{name} is no longer at {path}. Pick the folder it moved to."
+  },
+  "outdated": {
+    "title": "Update lich on {name}?",
+    "body": {
+      "one": "{name} runs lich {version} with a session; updating ends it.",
+      "other": "{name} runs lich {version} with {count} sessions; updating ends them."
+    },
+    "bodyUnknown": "{name} runs lich {version}, and its sessions could not be counted; updating ends any it runs.",
+    "update": "Update"
+  },
+  "reconnecting": "Reconnecting to {name}…",
+  "remote": {
+    "hereOnly": "not on a server",
+    "hereOnlyTip": "Opens on this computer, and this file is on a server"
+  },
+  "settings": {
+    "failed": "Failed",
+    "outdated": "Outdated",
+    "seen": "lich {version} · connected {ago}",
+    "options": "Options for {name}"
+  },
+  "menu": {
+    "connect": "Connect",
+    "edit": "Edit…",
+    "disconnect": "Disconnect",
+    "stop": "Stop lich on {name}",
+    "remove": "Remove"
+  },
+  "edit": {
+    "title": "Edit {name}",
+    "save": "Save"
+  },
+  "stop": {
+    "title": "Stop lich on {name}?",
+    "body": {
+      "one": "The session running there ends with it.",
+      "other": "The {count} sessions running there end with it."
+    },
+    "bodyNone": "No session runs there.",
+    "bodyUnknown": "Every session running there ends with it.",
+    "action": "Stop lich",
+    "failed": "Could not stop lich on {name}: {error}"
+  },
+  "listFailed": "Could not save the servers: {error}",
+  "windowsOff": "Windows' ssh cannot share one connection between commands, which lich needs to reach a server."
+}

@@ -198,7 +198,7 @@ func TestAFocusedVimEditorKeepsTheControlKeys(t *testing.T) {
 	srv, d := diskBackend(t)
 	f := loadedEditor(t, srv, d, "one\n")
 	f.env.vim = newVimHost(func() {})
-	s := stageEditors{byCheckout: map[string]*fileEditor{"/c": f}}
+	s := stageEditors{byCheckout: map[string]map[string]*fileEditor{"/c": {"/c/f": f}}}
 	var router input.Router
 	var ops op.Ops
 	frame := func() C {
@@ -693,4 +693,22 @@ func TestVimsDiagnosticsShowInTheEditor(t *testing.T) {
 	vimUntil(t, f, "Neovim's cursor on the error the header jumped to", func() bool {
 		return f.vim.state != nil && f.vim.state.row == 4 && f.vim.state.col == 1
 	})
+}
+
+func TestAJumpToAnotherFileInVimOpensItInTheEditor(t *testing.T) {
+	dir := t.TempDir()
+	other := filepath.Join(dir, "b.go")
+	if err := os.WriteFile(other, []byte("package main\n\n// helper is in b.go.\nfunc helper() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := vimEditorOf(t, dir, "main.go", "package main\n\nfunc main() { helper() }\n")
+	opened := goToInto(f)
+	vimCommand(f, "edit +4 "+other)
+	vimUntil(t, f, "b.go open in an editor of its own on helper's line", func() bool {
+		to := *opened
+		return to != nil && to.rel == "b.go" && to.line == 4
+	})
+	if f.rel != "main.go" {
+		t.Fatalf("main.go's editor now holds %q, want it kept", f.rel)
+	}
 }

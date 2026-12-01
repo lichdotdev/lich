@@ -161,19 +161,19 @@ func (u *window) fetchTools(p *chatPane, id string) {
 		)
 		switch kind {
 		case chatMemoryCommand:
-			memory, err = u.client.ChatMemory(u.ctx, id)
+			memory, err = u.client.For(id).ChatMemory(u.ctx, id)
 		case chatAgentsCommand:
-			agents, err = u.client.ChatAgents(u.ctx, id)
+			agents, err = u.client.For(id).ChatAgents(u.ctx, id)
 		case chatMCPCommand:
-			mcp, err = u.client.ChatMCP(u.ctx, id)
+			mcp, err = u.client.For(id).ChatMCP(u.ctx, id)
 		case chatSkillsCommand:
-			skills, err = u.client.ChatSkills(u.ctx, id)
+			skills, err = u.client.For(id).ChatSkills(u.ctx, id)
 		case chatPermissionsCommand:
-			perms, err = u.client.ChatPermissions(u.ctx, id)
+			perms, err = u.client.For(id).ChatPermissions(u.ctx, id)
 		case chatHooksCommand:
-			hooks, err = u.client.ChatHooks(u.ctx, id)
+			hooks, err = u.client.For(id).ChatHooks(u.ctx, id)
 		default:
-			plugins, err = u.client.ChatPlugins(u.ctx, id)
+			plugins, err = u.client.For(id).ChatPlugins(u.ctx, id)
 		}
 		t.mu.Lock()
 		t.fetching = false
@@ -193,7 +193,7 @@ func (u *window) fetchTools(p *chatPane, id string) {
 // the servers again.
 func (u *window) mcpAct(p *chatPane, id, server, action string) {
 	go func() {
-		res, err := u.client.ChatMCPAct(u.ctx, id, server, action)
+		res, err := u.client.For(id).ChatMCPAct(u.ctx, id, server, action)
 		if err != nil {
 			u.chatFailed(err)
 			return
@@ -212,7 +212,7 @@ func (u *window) toggleSkill(p *chatPane, id string, s api.ChatSkill) {
 		return
 	}
 	go func() {
-		u.chatFailed(u.client.ChatSetSkill(u.ctx, id, s.Name, s.State == api.SkillOff))
+		u.chatFailed(u.client.For(id).ChatSetSkill(u.ctx, id, s.Name, s.State == api.SkillOff))
 		u.fetchTools(p, id)
 	}()
 }

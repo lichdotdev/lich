@@ -36,6 +36,10 @@ type chatStore struct {
 	// loading is each session whose history is being read off the event
 	// loop, with the items heard meanwhile, laid on top once it lands.
 	loading map[string][]api.ChatItemUpdate
+
+	// serverKinds is each server's kinds, by id, as kinds is the window's own
+	// backend's.
+	serverKinds map[string][]string
 }
 
 func (s *chatStore) loadKinds(ctx context.Context, client *backend.Client) error {
@@ -44,17 +48,36 @@ func (s *chatStore) loadKinds(ctx context.Context, client *backend.Client) error
 		return err
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if server := client.Server(); server != "" {
+		if s.serverKinds == nil {
+			s.serverKinds = map[string][]string{}
+		}
+		s.serverKinds[server] = kinds
+		return nil
+	}
 	s.kinds = kinds
-	s.mu.Unlock()
 	return nil
 }
 
-// offers reports whether a session of provider kind can be drawn as a chat.
-// A plain terminal never is, whatever the backend lists.
-func (s *chatStore) offers(kind string) bool {
+// offers reports whether session, of provider kind, can be drawn as a chat:
+// its backend lists the kind. A plain terminal never is, whatever the backend
+// lists.
+func (s *chatStore) offers(session, kind string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return kind != "shell" && slices.Contains(s.kinds, kind)
+	kinds := s.kinds
+	if server := backend.ServerOf(session); server != "" {
+		kinds = s.serverKinds[server]
+	}
+	return kind != "shell" && slices.Contains(kinds, kind)
+}
+
+// forgetKinds drops server's providers.
+func (s *chatStore) forgetKinds(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.serverKinds, server)
 }
 
 // history takes session id's conversation whole: what was heard before it is
@@ -388,7 +411,7 @@ func (m *model) loadChat(ctx context.Context, id string) {
 	if m.client == nil {
 		return
 	}
-	items, err := m.client.ChatHistory(ctx, id)
+	items, err := m.client.For(id).ChatHistory(ctx, id)
 	if err != nil {
 		m.chat.dropLoad(id)
 		log.Printf("chat history of %s: %v", id, err)
@@ -398,25 +421,25 @@ func (m *model) loadChat(ctx context.Context, id string) {
 	m.invalidate()
 	// Each RPC from here waits out the agent's handshake, which the history
 	// of a Claude Code transcript did not.
-	options, err := m.client.ChatOptions(ctx, id)
+	options, err := m.client.For(id).ChatOptions(ctx, id)
 	if err != nil {
 		log.Printf("chat options of %s: %v", id, err)
 		return
 	}
 	m.chat.setOptions(id, options)
-	commands, err := m.client.ChatCommands(ctx, id)
+	commands, err := m.client.For(id).ChatCommands(ctx, id)
 	if err != nil {
 		log.Printf("chat commands of %s: %v", id, err)
 		return
 	}
 	m.chat.setCommands(id, commands)
-	shells, err := m.client.ChatShells(ctx, id)
+	shells, err := m.client.For(id).ChatShells(ctx, id)
 	if err != nil {
 		log.Printf("chat shells of %s: %v", id, err)
 		return
 	}
 	m.chat.setShells(id, shells)
-	workflows, err := m.client.ChatWorkflows(ctx, id)
+	workflows, err := m.client.For(id).ChatWorkflows(ctx, id)
 	if err != nil {
 		log.Printf("chat workflows of %s: %v", id, err)
 		return

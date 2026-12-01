@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"strings"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -110,7 +111,7 @@ func (ts *terminals) unfolded(ctx context.Context, id, text, paste string) strin
 // unfolded where its provider would fold it.
 func (ts *terminals) writePaste(ctx context.Context, id, block string) error {
 	text := strings.TrimSuffix(strings.TrimPrefix(block, pasteStart), pasteEnd)
-	return ts.client.Write(ctx, id, ts.unfolded(ctx, id, text, block))
+	return ts.client.For(id).Write(ctx, id, ts.unfolded(ctx, id, text, block))
 }
 
 // pasteClipboard is the clipboard paste into t, off the UI goroutine.
@@ -118,6 +119,18 @@ func (ts *terminals) pasteClipboard(t *termView, text string, goos string) {
 	paste := string(pastedClipboard(t.vt, text, goos))
 	if text != "" {
 		paste = ts.unfolded(context.Background(), t.id, text, paste)
+	} else if ts.tookImageKey(t, []byte(paste)) {
+		return
 	}
 	ts.sendTyped(t, []byte(paste))
+}
+
+// tookImageKey hands b to imageKey, off the UI goroutine, when it is the
+// image key in a session on a server.
+func (ts *terminals) tookImageKey(t *termView, b []byte) bool {
+	if ts.imageKey == nil || backend.ServerOf(t.id) == "" || string(b) != imageAttach(runtime.GOOS) {
+		return false
+	}
+	go ts.imageKey(t.id, func() { ts.sendTyped(t, b) })
+	return true
 }

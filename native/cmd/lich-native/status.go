@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -334,6 +335,12 @@ func (s *statusStore) exited(id string) bool {
 	e.reason = ""
 	e.tool = nil
 	return true
+}
+
+// forget drops every session of server ("" for the window's own backend).
+func (s *statusStore) forget(server string) {
+	forgetServer(s.entries, server)
+	s.order = slices.DeleteFunc(s.order, func(id string) bool { return backend.ServerOf(id) == server })
 }
 
 // pending is the notification queue: sessions blocked waiting, or holding an

@@ -8,11 +8,12 @@ import (
 )
 
 // settingsProject is an open project as the scope selector lists it: its
-// path, the providers its sessions run and whether one of them works.
+// path, the server it lives on by name ("" for this computer), the providers
+// its sessions run and whether one of them works.
 type settingsProject struct {
-	id, name, path string
-	agents         []string
-	working        bool
+	id, name, path, server string
+	agents                 []string
+	working                bool
 }
 
 // scopedValues is what the open projects set: key, then project id, to a
@@ -64,13 +65,14 @@ const (
 	rowHidden
 )
 
-// rowKindOf is the state of e seen from scope, a project id or "" for Global.
+// rowKindOf is the state of e seen from scope: a Global, this computer's ("")
+// or a server's, or a project.
 func rowKindOf(e settingEntry, scope string, projects []settingsProject, values scopedValues) rowKind {
-	if scope == "" {
+	if globalScope(scope) {
 		switch {
 		case e.scope == scopeProjectOnly:
 			return rowHidden
-		case e.scope == scopeOverridable && len(overriders(e, projects, values)) > 0:
+		case e.scope == scopeOverridable && len(overriders(e, scope, projects, values)) > 0:
 			return rowOverridden
 		}
 		return rowPlain
@@ -87,13 +89,17 @@ func rowKindOf(e settingEntry, scope string, projects []settingsProject, values 
 	return rowFollows
 }
 
-// overriders are the names of the open projects that set e, in tab order.
-func overriders(e settingEntry, projects []settingsProject, values scopedValues) []string {
+// overriders are the names of the open projects that set e, in tab order:
+// those of the lich whose Global scope is.
+func overriders(e settingEntry, scope string, projects []settingsProject, values scopedValues) []string {
 	if e.scope != scopeOverridable {
 		return nil
 	}
 	var names []string
 	for _, p := range projects {
+		if backend.ServerOf(p.id) != backend.ServerOf(scope) {
+			continue
+		}
 		if _, ok := values.set(e.key, p.id); ok {
 			names = append(names, p.name)
 		}
@@ -124,11 +130,16 @@ func projectChanges(projectID string, values scopedValues) int {
 	return n
 }
 
-// resolveScope is the remembered scope if its project is still open, else
-// Global.
-func resolveScope(scope string, projects []settingsProject) string {
+// resolveScope is the remembered scope if its project or server is still
+// open, else this computer's Global.
+func resolveScope(scope string, projects []settingsProject, servers []settingsServer) string {
 	for _, p := range projects {
 		if p.id == scope {
+			return scope
+		}
+	}
+	for _, srv := range servers {
+		if serverScope(srv.id) == scope {
 			return scope
 		}
 	}
@@ -148,8 +159,8 @@ func scopedKeys() []string {
 	return keys
 }
 
-// loadScopedValues reads every scoped key of every open project, but the
-// provider default and profiles, which the provider book reads. There is no
+// loadScopedValues reads every scoped key of every open project from its own
+// lich, but the provider default and profiles, which the provider book reads. There is no
 // RPC that lists a project's settings, so it is one GetSetting per pair; the
 // keys are a handful and the projects are the open tabs.
 func loadScopedValues(ctx context.Context, c *backend.Client, projects []settingsProject) (scopedValues, error) {
@@ -159,7 +170,7 @@ func loadScopedValues(ctx context.Context, c *backend.Client, projects []setting
 			continue
 		}
 		for _, p := range projects {
-			v, err := c.GetSetting(ctx, key, p.id)
+			v, err := c.For(p.id).GetSetting(ctx, key, p.id)
 			if err != nil {
 				return nil, err
 			}

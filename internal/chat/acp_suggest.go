@@ -16,7 +16,7 @@ func (d *acpDriver) suggestions(raw json.RawMessage) {
 			Prompt []acpContent `json:"prompt"`
 		} `json:"suggestions"`
 	}
-	if json.Unmarshal(raw, &u) != nil {
+	if !d.decode("prompt_suggestions_update", raw, &u) {
 		return
 	}
 	var text strings.Builder

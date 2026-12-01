@@ -35,7 +35,7 @@ var (
 // switch on its way.
 func (u *window) chatSwitch(gtx C, th *ui.Theme, sv sessionView) D {
 	c := &u.model.chat
-	shown, block := chatSwitchState(c.offers(sv.Kind), sv, c.isRunning(sv.ID), c.isSwitching(sv.ID))
+	shown, block := chatSwitchState(c.offers(sv.ID, sv.Kind), sv, c.isRunning(sv.ID), c.isSwitching(sv.ID))
 	if !shown {
 		return D{}
 	}
@@ -89,7 +89,7 @@ func (u *window) switchView(id, view string) {
 		return
 	}
 	go func() {
-		err := u.client.ChatSetView(u.ctx, id, view)
+		err := u.client.For(id).ChatSetView(u.ctx, id, view)
 		if err == nil {
 			return
 		}

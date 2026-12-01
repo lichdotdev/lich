@@ -131,6 +131,12 @@ func (u *window) applyTopbar(act topbarAction) {
 	if r := act.reopen; r != nil {
 		go u.reopenProject(*r)
 	}
+	if act.server != "" {
+		u.openServerFolder(act.server)
+	}
+	if act.addServer {
+		u.startServerAdd()
+	}
 }
 
 // applySettingsAction opens or closes Settings from the strip: its button,
@@ -220,7 +226,7 @@ func (u *window) closeProject(id string) {
 			return
 		}
 		for _, s := range sessions {
-			u.logErr("close terminal", u.client.CloseTerminal(u.ctx, s))
+			u.logErr("close terminal", u.client.For(s).CloseTerminal(u.ctx, s))
 		}
 	}()
 }
@@ -250,7 +256,7 @@ func (u *window) openSession(projectID, id string) {
 	u.model.setActive(u.ctx, id)
 	u.model.invalidate()
 	u.saveScreen(projectID)
-	go func() { u.logErr("set active session", u.client.SetActiveSession(u.ctx, projectID, id)) }()
+	go func() { u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id)) }()
 }
 
 // focusSession is `lich focus`: the card comes up, over Settings too, which
@@ -271,9 +277,9 @@ func (u *window) pickProject() {
 }
 
 // reopenProject opens a recent project; one whose directory is gone asks the
-// picker where it went, keeping its id.
+// picker where it went, keeping its id, or Open folder on its server.
 func (u *window) reopenProject(r backend.RecentProject) {
-	there, err := u.client.PathExists(u.ctx, r.Path)
+	there, err := u.client.For(r.Path).PathExists(u.ctx, r.Path)
 	if err != nil {
 		u.logErr("reopen project", err)
 		return
@@ -282,7 +288,11 @@ func (u *window) reopenProject(r backend.RecentProject) {
 		u.logErr("reopen project", u.adopt(r))
 		return
 	}
-	moved, err := u.client.RelocateProject(u.ctx, r.ID)
+	if backend.ServerOf(r.ID) != "" {
+		u.relocateServerFolder(r)
+		return
+	}
+	moved, err := u.client.For(r.ID).RelocateProject(u.ctx, r.ID)
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("shell.projects.relocateFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return
@@ -299,10 +309,10 @@ func (u *window) reopenProject(r backend.RecentProject) {
 
 // adopt adds (or reopens) the project, reloads, and puts it on screen.
 func (u *window) adopt(p backend.RecentProject) error {
-	if err := u.client.AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
+	if err := u.client.For(p.ID).AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
 		return fmt.Errorf("add project: %w", err)
 	}
-	if err := u.model.reload(u.ctx); err != nil {
+	if err := u.model.reloadBackend(u.ctx, backend.ServerOf(p.ID)); err != nil {
 		return fmt.Errorf("reload: %w", err)
 	}
 	u.logErr("load folds", u.model.loadFolds(u.ctx))

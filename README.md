@@ -119,6 +119,7 @@ what lich can read back out of it, since each CLI records different things.
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | Install it from the Welcome | yes | yes | yes | yes; not on Windows | yes | with npm, or Homebrew on macOS | yes | Linux and macOS |
 | Sign in from the Welcome | yes | yes | no, on its first run | in a terminal, with a project open | in a terminal, with a project open | no, on its first run | in a terminal, with a project open; not on macOS | in a terminal, with a project open; Linux only |
+| Sign in on a lich server, from its scope in Settings | yes | in a terminal there, with a device code | no, on its first run there; not verified | in a terminal there; not a provider whose sign-in returns to localhost | in a terminal there; not a provider whose sign-in returns to localhost | no, on its first run there; not verified | in a terminal there | in a terminal there, with a device code |
 | Context window in the footer | yes | yes | no | no | no | no | no | yes |
 | An agent that hands a task to a session past 200k tokens of context is told a new session would cost less | yes | yes | no | no | no | no | no | yes |
 | How much of the last turn came from the prompt cache, in the footer | yes | yes | no | in the cost tooltip | in the cost tooltip | no | no | no |

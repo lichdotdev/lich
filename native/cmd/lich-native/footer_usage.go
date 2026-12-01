@@ -130,6 +130,29 @@ func (f *footerUsage) seed(data json.RawMessage) error {
 	return nil
 }
 
+// forgetHeard lets the next seed overwrite every session, after a drop that
+// may have lost reports.
+func (f *footerUsage) forgetHeard() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	clear(f.heard)
+}
+
+// forgetHeardFrom is forgetHeard for server's sessions alone.
+func (f *footerUsage) forgetHeardFrom(server string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	forgetServer(f.heard, server)
+}
+
+// forget drops every report of server's sessions.
+func (f *footerUsage) forget(server string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	forgetServer(f.heard, server)
+	forgetServer(f.usage, server)
+}
+
 // decodeUsage reads a session-usage payload. ok is false for one missing a
 // context field, which is not a report.
 func decodeUsage(data json.RawMessage) (id string, u sessionUsage, ok bool, err error) {

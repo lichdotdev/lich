@@ -24,9 +24,12 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// maxSettleFrames bounds the frames a rig waits for its screen to go still:
-// far more than any transition in the window takes at a second a frame.
+// maxSettleFrames is far more frames than any transition in the window takes
+// at a second a frame.
 const maxSettleFrames = 30
+
+// settleTimeout bounds the real time a rig waits for its screen to go still.
+const settleTimeout = 5 * time.Second
 
 const (
 	// quickClick is how long the mouse rests on a control before a click,
@@ -55,6 +58,11 @@ type frameRig struct {
 	// without it the frame is transparent, and a headless screenshot of text
 	// edges over nothing reads as fringes in colors the ink never had.
 	ground color.NRGBA
+	// reading is whether the screen still waits on a read it started off the
+	// frame and draws nothing for meanwhile, nil for a screen with none: such
+	// a screen asks for no frame while it waits, so it looks still until the
+	// answer lands and moves what is drawn.
+	reading func() bool
 }
 
 func newFrameRig(size image.Point, draw func(C, *ui.Theme)) *frameRig {
@@ -100,10 +108,13 @@ func (r *frameRig) drawn() string {
 func (r *frameRig) settle(t *testing.T) string {
 	t.Helper()
 	last, _ := r.frame()
-	for range maxSettleFrames {
+	// A read the screen started off the frame (a Git log, an author list)
+	// lands in real time, and its loading mark asks for a frame meanwhile:
+	// frames alone, a second apart, can run out before it answers.
+	for deadline := time.Now().Add(settleTimeout); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		r.now = r.now.Add(time.Second)
 		drawn, redraw := r.frame()
-		if drawn == last && !redraw {
+		if drawn == last && !redraw && (r.reading == nil || !r.reading()) {
 			return drawn
 		}
 		last = drawn

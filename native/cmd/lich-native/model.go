@@ -61,14 +61,16 @@ type model struct {
 	home          bool   // Home is on screen instead
 	// homeID is the project rooted at the home directory, which Home shows:
 	// pinned out of the strip and never closed.
-	homeID    string
-	active    string          // session id on screen
-	lost      bool            // /events ended under an open window
-	focused   bool            // the window has the user's focus
-	restored  bool            // unread marks taken from the first LoadState
-	launched  bool            // the first screen was chosen from the last one
-	folds     map[string]bool // foldKey -> block folded, once read or written
-	providers *providerBook   // detected providers, their flags and defaults
+	homeID string
+	active string // session id on screen
+	lost   bool   // the window gave the backend up
+	// reconnecting is a drop the window is attaching again after.
+	reconnecting bool
+	focused      bool            // the window has the user's focus
+	restored     bool            // unread marks taken from the first LoadState
+	launched     bool            // the first screen was chosen from the last one
+	folds        map[string]bool // foldKey -> block folded, once read or written
+	providers    *providerBook   // detected providers, their flags and defaults
 	// profiles is who is logged in to each Claude Code profile, and
 	// codexProfiles who is logged in to each Codex one and ompProfiles each
 	// oh-my-pi one.
@@ -83,9 +85,9 @@ type model struct {
 	alerts programAlerts
 	// seen hears a session the window just showed the user.
 	seen func(id string)
-	// loginProgress takes each step of a profile login, of the provider kind
-	// names.
-	loginProgress func(kind string, step backend.ProfileLogin)
+	// loginProgress takes each step of a profile login on server's lich ("" for
+	// the window's own), of the provider kind names.
+	loginProgress func(server, kind string, step backend.ProfileLogin)
 	// installs is every provider install the window started, and
 	// providerInstalled hears one that finished with the provider on PATH.
 	installs          installBook
@@ -171,7 +173,7 @@ type model struct {
 	// editors are the checkouts' files in the stage editor, by checkout, and
 	// editorOn the checkout whose editor the stage shows in place of the
 	// active session, "" for none.
-	editors  map[string]editorNode
+	editors  map[string]editorFiles
 	editorOn string
 	// opened is a session just opened off the frame, whose window must take
 	// the screens that cover the stage away on its next frame (takeOpened).
@@ -197,6 +199,17 @@ type model struct {
 	showCode func(api.ShowCode)
 	// browserDownloaded hears a file a session's page finished downloading.
 	browserDownloaded func(api.BrowserDownload)
+
+	// servers is each server the window holds besides the local backend, by
+	// id, and where its sockets stand (servers.go).
+	servers map[string]*serverLink
+	// machines is each held server's providers and profiles, made on first
+	// use.
+	machines map[string]*serverMachine
+	// remotes is the saved servers as the local backend last told them, and
+	// remotesChanged hears every new word on them (servers_store.go).
+	remotes        serverStore
+	remotesChanged func()
 }
 
 type sessionCwd = api.SessionCwd
@@ -246,11 +259,11 @@ func (m *model) reload(ctx context.Context) error {
 	}
 	normalizeCheckouts(ps)
 	m.mu.Lock()
-	m.projects = ps
+	m.projects = fromServer(m.projects, "", ps, projectKey)
 	if first {
 		m.pinnedProjects = pinned
 	}
-	fresh := m.providers.noteProjects(ps)
+	fresh := m.providers.noteProjects(m.projects)
 	if !m.restored {
 		m.status.restoreUnread(unreadSessions(ps))
 		m.restored = true
@@ -259,6 +272,17 @@ func (m *model) reload(ctx context.Context) error {
 		m.launched = true
 		m.activeProject, m.home = launch, launch == "" || launch == m.homeID
 	}
+	m.settleProjects()
+	if len(fresh) > 0 {
+		go m.providers.readProfiles(ctx, fresh)
+	}
+	m.invalidate()
+	return nil
+}
+
+// settleProjects follows the projects just read: the active session, the
+// layouts of sessions gone. It unlocks m.mu, which the caller holds.
+func (m *model) settleProjects() {
 	if p := m.shownProject(); p != nil && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		m.active = p.ActiveSessionID
 	}
@@ -271,11 +295,6 @@ func (m *model) reload(ctx context.Context) error {
 	if pruned {
 		m.saveLayouts()
 	}
-	if len(fresh) > 0 {
-		go m.providers.readProfiles(ctx, fresh)
-	}
-	m.invalidate()
-	return nil
 }
 
 // launchProject is the project the window opens on: the one the last screen
@@ -356,7 +375,12 @@ func (m *model) consoleShown() string {
 // is queued behind it and lands on top, and a store that already heard a
 // session ignores the snapshot for it.
 func (m *model) hydrateTurnStates(ctx context.Context) error {
-	states, err := m.client.TurnStates(ctx)
+	return m.hydrateTurnStatesOf(ctx, m.client)
+}
+
+// hydrateTurnStatesOf is hydrateTurnStates from client's backend.
+func (m *model) hydrateTurnStatesOf(ctx context.Context, client *backend.Client) error {
+	states, err := client.TurnStates(ctx)
 	if err != nil {
 		return err
 	}
@@ -386,14 +410,23 @@ func (m *model) hydrateTurnStates(ctx context.Context) error {
 	return nil
 }
 
-// follow applies /events until ctx ends. The backend replays nothing beyond
-// what hydrateTurnStates read. When the stream ends first, the backend dropped this window: /events
-// serves one client and a newer one replaces it, or lich is gone.
+// follow applies /events until the stream ends. The backend replays nothing
+// beyond what hydrateTurnStates read; stayAttached decides what an end means.
 func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
+	m.followFrom(ctx, "", events)
+}
+
+// followFrom applies the /events of server's backend ("" for the window's
+// own), keyed already when it is a server's (followServer).
+func (m *model) followFrom(ctx context.Context, server string, events <-chan backend.Event) {
 	kick := make(chan struct{}, frameDecoders)
 	decoded := m.decodeFrames(kick)
 	defer func() { close(kick); <-decoded }()
 	for ev := range events {
+		if m.applyWhole(ctx, server, ev) {
+			m.invalidate()
+			continue
+		}
 		if owner, frame := api.BrowserFrameEvents.ID(ev.Name); frame {
 			m.offerBrowserFrame(owner, ev, kick)
 			continue
@@ -422,26 +455,9 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if err := m.applyStatus(ctx, ev); err != nil {
 				log.Printf("%s: %v", ev.Name, err)
 			}
-		case api.LibraryChangedEvent.Name:
-			go func() {
-				if err := m.library.load(ctx, m.client); err != nil {
-					log.Printf("%s: %v", ev.Name, err)
-				}
-				m.reloadSubagentCards(ctx, ev.Name)
-			}()
-		case api.SubagentCardsChangedEvent.Name:
-			go m.reloadSubagentCards(ctx, ev.Name)
 		case api.SessionBroughtEvent.Name:
 			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
 				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })
-			}
-		case api.ServicesEvent.Name:
-			if list, err := backend.Decode(ev, api.ServicesEvent); err == nil {
-				m.services.set(list)
-			}
-		case api.ThreadFixesEvent.Name:
-			if list, err := backend.Decode(ev, api.ThreadFixesEvent); err == nil {
-				m.threadFixes.set(list)
 			}
 		case api.SubagentVetoEvent.Name:
 			if v, err := backend.Decode(ev, api.SubagentVetoEvent); err == nil {
@@ -497,15 +513,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if o, err := backend.Decode(ev, api.SessionProfileOfferEvent); err == nil && m.profileOffer != nil {
 				m.profileOffer(o)
 			}
-		case api.ProfileChangedEvent.Name:
-			if c, err := backend.Decode(ev, api.ProfileChangedEvent); err == nil {
-				m.profileChanged(c)
-			}
-		case api.ClaudeProfileLoginEvent.Name, api.CodexProfileLoginEvent.Name:
-			var step backend.ProfileLogin
-			if json.Unmarshal(ev.Data, &step) == nil {
-				m.loginStep(ctx, loginEventKind(ev.Name), step)
-			}
 		case api.ProviderInstallEvent.Name:
 			if step, err := backend.Decode(ev, api.ProviderInstallEvent); err == nil {
 				m.installEvent(ctx, step)
@@ -526,10 +533,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if m.prChanged != nil {
 				m.prChanged()
 			}
-		case api.SessionPullRequestsEvent.Name:
-			if list, err := backend.Decode(ev, api.SessionPullRequestsEvent); err == nil {
-				m.setSessionPRs(list)
-			}
 		case api.BranchPullRequestEvent.Name:
 			if b, err := backend.Decode(ev, api.BranchPullRequestEvent); err == nil {
 				m.setBranchPR(b)
@@ -541,6 +544,10 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.AppUpdateProgressEvent.Name:
 			if p, err := backend.Decode(ev, api.AppUpdateProgressEvent); err == nil && m.appUpdateProgress != nil {
 				m.appUpdateProgress(p)
+			}
+		case api.ServersEvent.Name:
+			if list, err := backend.Decode(ev, api.ServersEvent); err == nil {
+				m.setRemotes(list)
 			}
 		case api.SessionDuplicateEvent.Name:
 			if d, err := backend.Decode(ev, api.SessionDuplicateEvent); err == nil && m.duplicate != nil {
@@ -582,23 +589,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 					m.projectClosed(out)
 				}
 			}
-		case api.ProjectsReorderedEvent.Name:
-			if order, err := backend.Decode(ev, api.ProjectsReorderedEvent); err == nil {
-				m.applyOrder(order.IDs)
-			}
-		case api.ProjectAddedEvent.Name, api.ProjectOpenedEvent.Name:
-			m.closed.stale()
-			if err := m.reload(ctx); err != nil {
-				log.Printf("reload after %s: %v", ev.Name, err)
-			} else if err := m.loadFolds(ctx); err != nil {
-				log.Printf("load folds after %s: %v", ev.Name, err)
-			}
-		case api.SessionOpenedEvent.Name, api.SessionClosedEvent.Name, api.SessionsFiledEvent.Name, api.SessionsColoredEvent.Name:
-			if err := m.reload(ctx); err != nil {
-				log.Printf("reload after %s: %v", ev.Name, err)
-			} else if err := m.loadFolds(ctx); err != nil {
-				log.Printf("load folds after %s: %v", ev.Name, err)
-			}
 		default:
 			live, err := m.applyLive(ev)
 			if err != nil {
@@ -610,13 +600,10 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		}
 		m.invalidate()
 	}
-	if ctx.Err() != nil {
-		return
-	}
-	m.markLost()
 }
 
-// markLost gives the window up: the backend serves another one, or is gone.
+// markLost gives the window up: the backend serves another one, refuses its
+// token, or stayed out of reach.
 func (m *model) markLost() {
 	m.mu.Lock()
 	m.lost = true
@@ -624,11 +611,36 @@ func (m *model) markLost() {
 	m.invalidate()
 }
 
-// connectionLost reports whether the backend dropped this window.
+// connectionLost reports whether the window gave the backend up.
 func (m *model) connectionLost() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.lost
+}
+
+func (m *model) setReconnecting(on bool) {
+	m.mu.Lock()
+	m.reconnecting = on
+	m.mu.Unlock()
+	m.invalidate()
+}
+
+// detached reports whether the window has no backend to talk to right now:
+// it is reconnecting, or gave the backend up.
+func (m *model) detached() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lost || m.reconnecting
+}
+
+// forgetHeard has the next hydrateTurnStates and reload read the backend's
+// snapshot as a fresh window does: what /events said before a drop is older
+// than the snapshot taken after it.
+func (m *model) forgetHeard() {
+	m.mu.Lock()
+	m.status, m.restored = newStatusStore(), false
+	m.mu.Unlock()
+	m.usage.forgetHeard()
 }
 
 func (m *model) rename(id, label string) {

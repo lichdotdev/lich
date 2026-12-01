@@ -210,6 +210,7 @@
   "main": {
     "lostTitle": "Otra ventana de lich tomó el control, o lich se cerró.",
     "lostHint": "Ejecuta `lich native` para volver a abrirla aquí.",
+    "reconnecting": "Reconectando con lich…",
     "renameFailed": "No se pudo renombrar la sesión: {error}"
   },
   "notifyPrompt": {

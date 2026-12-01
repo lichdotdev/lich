@@ -222,6 +222,7 @@
   "main": {
     "lostTitle": "Управление перехватило другое окно lich, или lich завершил работу.",
     "lostHint": "Выполните `lich native`, чтобы открыть окно здесь снова.",
+    "reconnecting": "Переподключение к lich…",
     "renameFailed": "Не удалось переименовать сессию: {error}"
   },
   "notifyPrompt": {

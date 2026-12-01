@@ -480,7 +480,7 @@ func (u *window) modeEntries(sv sessionView, opt backend.ChatOption) []ui.MenuEn
 }
 
 func (u *window) setChatOption(id, optionID, value string) {
-	go func() { u.chatFailed(u.client.ChatSetOption(u.ctx, id, optionID, value)) }()
+	go func() { u.chatFailed(u.client.For(id).ChatSetOption(u.ctx, id, optionID, value)) }()
 }
 
 // optionContent is a glyph, the choice's name cut at modelMaxWidth and a

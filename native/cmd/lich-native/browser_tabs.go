@@ -206,7 +206,7 @@ func tabLabel(tab api.BrowserTab) string {
 // in the address field, to type where it goes.
 func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.BrowserTab) {
 	nav := func(action, tab string) {
-		u.sendBrowser(session, "tab", func(ctx context.Context) error { return u.client.BrowserTabNav(ctx, session, action, tab) })
+		u.sendBrowser(session, "tab", func(ctx context.Context) error { return u.client.For(session).BrowserTabNav(ctx, session, action, tab) })
 	}
 	if p.tabs.newTab.Click.Clicked(gtx) {
 		nav(api.TabNew, "")

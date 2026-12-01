@@ -133,7 +133,7 @@ func (s *settingsScreen) saveService(opts api.SaveServiceOptions) {
 	p.mu.Lock()
 	p.saving = true
 	p.mu.Unlock()
-	_, err := s.client.SaveService(s.ctx, opts)
+	_, err := s.client.For(opts.ProjectID).SaveService(s.ctx, opts)
 	p.mu.Lock()
 	p.saving = false
 	p.mu.Unlock()
@@ -148,7 +148,7 @@ func (s *settingsScreen) saveService(opts api.SaveServiceOptions) {
 }
 
 func (s *settingsScreen) deleteService(id string) {
-	if err := s.client.DeleteService(s.ctx, id); err != nil {
+	if err := s.client.For(id).DeleteService(s.ctx, id); err != nil {
 		s.services.setErr(backend.ErrorText(err))
 		s.invalidate()
 		return

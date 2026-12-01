@@ -86,8 +86,8 @@ func newBrowserStore() browserStore {
 // hydrateBrowsers reads the browsers running now, and takes off the screen
 // every page whose browser did not survive (a backend restarted, or a
 // browser moved to its own window while this one was away).
-func (m *model) hydrateBrowsers(ctx context.Context) error {
-	running, err := m.client.RunningBrowsers(ctx)
+func (m *model) hydrateBrowsers(ctx context.Context, client *backend.Client) error {
+	running, err := client.RunningBrowsers(ctx)
 	if err != nil {
 		return err
 	}

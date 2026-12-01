@@ -39,6 +39,13 @@ func (s *vetoStore) load(ctx context.Context, client *backend.Client) error {
 	return nil
 }
 
+// forget drops the calls of server's sessions.
+func (s *vetoStore) forget(server string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	forgetServer(s.byCall, server)
+}
+
 // opened is the sessions tool call toolUseID of session's chat was opened as,
 // false for a call lich did not veto.
 func (s *vetoStore) opened(session, toolUseID string) ([]api.SubagentOpened, bool) {

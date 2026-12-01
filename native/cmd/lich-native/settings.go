@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/font"
@@ -61,11 +62,23 @@ type settingsScreen struct {
 	editVimConfig func(path string)
 	// promptUpdate is the update gate's prompt, for the manual check.
 	promptUpdate func(backend.AppUpdateStatus)
+	// serverRows is the Servers pane, which the window's servers draw.
+	serverRows func(th *ui.Theme) []layout.Widget
+	// servers are the servers the window holds, whose lich a scope edits;
+	// machines are the providers and profiles of one ("" for this computer's);
+	// openTerminal runs a sign-in command in a shell card on one.
+	servers      func() []settingsServer
+	machines     func(server string) (*providerBook, machineProfiles)
+	openTerminal func(server, command string) bool
+	// shownServer is the server whose books the pages read, "" for this
+	// computer, and bound its client and book for what runs off the frame.
+	shownServer string
+	bound       atomic.Pointer[machineBinding]
 
 	open     bool
 	section  string
 	page     string // the page of a split section, "" for its first
-	scope    string // a project id, "" for Global
+	scope    string // a project id, "" for Global, a server's for its Global
 	projects []settingsProject
 
 	mu     sync.Mutex
@@ -132,9 +145,13 @@ func (s *settingsScreen) load() error {
 // falls back to it) and rereads what the open projects set.
 func (s *settingsScreen) show(scope string, projects []settingsProject) {
 	s.open, s.projects = true, projects
-	s.scope = resolveScope(scope, projects)
-	s.vcs.revalidate()
+	s.scope = resolveScope(scope, projects, s.scopeServers())
 	s.updates.revalidate()
+	if server := backend.ServerOf(s.scope); server != s.shownServer {
+		s.showMachine(server)
+		return
+	}
+	s.vcs.revalidate()
 	s.providers.revalidate()
 	s.refresh()
 }
@@ -177,9 +194,12 @@ func (s *settingsScreen) snapshot() scopedValues {
 
 func (s *settingsScreen) openSection(id string) { s.openPage(id, "") }
 
-// choose opens a search result's section on the page that holds its row, and
-// lights the row.
+// choose opens a search result's section on the page that holds its row, in
+// this computer's Global when the scope has no such page, and lights the row.
 func (s *settingsScreen) choose(gtx C, h settingHit) {
+	if !shownIn(h.section, s.scope) {
+		s.scope = ""
+	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
 	if h.section == sectionExtensions && h.title == i18n.T("settings.extensionsSettings.listRow") {
 		s.extensions.view.Selected = extensionsViewInstalled
@@ -209,7 +229,7 @@ func (s *settingsScreen) useGlobal(key, projectID string) {
 		s.mu.Unlock()
 	}
 	go func() {
-		if err := s.client.SetSetting(s.ctx, key, projectID, ""); err != nil {
+		if err := s.client.For(projectID).SetSetting(s.ctx, key, projectID, ""); err != nil {
 			log.Printf("settings: use global: %v", err)
 			return
 		}
@@ -222,7 +242,10 @@ func (s *settingsScreen) useGlobal(key, projectID string) {
 // layout draws the two islands across gtx; th is on the window's canvas.
 func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject) {
 	s.projects = projects
-	s.scope = resolveScope(s.scope, projects)
+	s.scope = resolveScope(s.scope, projects, s.scopeServers())
+	if server := backend.ServerOf(s.scope); server != s.shownServer {
+		s.showMachine(server)
+	}
 	if s.close.Clicked(gtx) {
 		s.open = false
 		s.invalidate() // the window read open before laying Settings out
@@ -298,6 +321,9 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	if sec.id == sectionSubagents {
 		return append(rows, s.subagentsPaneRows(th, sec)...)
 	}
+	if sec.id == sectionServers && s.serverRows != nil {
+		return append(rows, s.serverRows(th)...)
+	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
 		rows = append(rows, s.providerHeader(th, p)...)
 	} else if sec.id == sectionExtensions {
@@ -363,7 +389,7 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 	}
 	return func(gtx C) D {
 		if s.openGlobal.Clicked(gtx) {
-			s.scope = ""
+			s.scope = serverScope(backend.ServerOf(s.scope))
 			s.invalidate() // the rows above were laid out in the project's scope
 		}
 		return layout.Inset{Top: ui.Space(6)}.Layout(gtx, func(gtx C) D {
@@ -392,7 +418,7 @@ func (s *settingsScreen) rowFor(e settingEntry, values scopedValues) settingRow 
 	r := settingRow{title: e.titleText(), kind: rowKindOf(e, s.scope, s.projects, values)}
 	switch r.kind {
 	case rowOverridden:
-		r.overriddenIn = overriders(e, s.projects, values)
+		r.overriddenIn = overriders(e, s.scope, s.projects, values)
 	case rowChanged:
 		r.reset = clickableOf(s.resets, e.key)
 	}
@@ -441,21 +467,17 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 	return r.layout(gtx, th, first, control)
 }
 
-// scopePill is the pane's pill naming the project whose scope is open.
+// scopePill is the pane's pill naming the project or server whose scope is
+// open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
-	name := ""
-	for _, p := range s.projects {
-		if p.id == s.scope {
-			name = p.name
-		}
-	}
+	name := scopeTitle(s.scopeOf())
 	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, ui.Space(2.25), ui.Space(2.25)).Layout(gtx)
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {
 	projects := make([]settingsProject, len(tabs))
 	for i, t := range tabs {
-		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, agents: t.agents, working: t.working}
+		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, server: t.host, agents: t.agents, working: t.working}
 	}
 	return projects
 }

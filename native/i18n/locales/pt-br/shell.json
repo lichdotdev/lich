@@ -210,6 +210,7 @@
   "main": {
     "lostTitle": "Outra janela do lich assumiu, ou o lich foi encerrado.",
     "lostHint": "Execute `lich native` para reabrir aqui.",
+    "reconnecting": "Reconectando ao lich…",
     "renameFailed": "Não foi possível renomear a sessão: {error}"
   },
   "notifyPrompt": {

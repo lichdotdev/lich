@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 func TestEmitDropsWithoutClient(t *testing.T) {
@@ -248,5 +250,32 @@ func TestGoneClosesWhenAnotherClientTakesOver(t *testing.T) {
 	case <-gone:
 	case <-ctx.Done():
 		t.Fatal("Gone of the replaced client still open")
+	}
+}
+
+// The replaced window learns why its socket ended: a window that reconnected
+// after any drop would take the socket back from the one that replaced it.
+func TestReplacedClientIsToldAnotherWindowTookOver(t *testing.T) {
+	hub := New()
+	server := httptest.NewServer(hub)
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	url := "ws" + strings.TrimPrefix(server.URL, "http")
+	first, _, err := websocket.Dial(ctx, url, nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer first.CloseNow()
+	waitForAttach(t, hub)
+	second, _, err := websocket.Dial(ctx, url, nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer second.CloseNow()
+	_, _, err = first.Read(ctx)
+	if got := websocket.CloseStatus(err); got != websocket.StatusCode(api.WindowReplacedStatus) {
+		t.Fatalf("replaced client ended with %v (status %d), want status %d", err, got, api.WindowReplacedStatus)
 	}
 }

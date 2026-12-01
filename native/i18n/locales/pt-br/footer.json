@@ -12,5 +12,8 @@
   },
   "footerMenu": {
     "customize": "Personalizar rodapé…"
+  },
+  "attach": {
+    "pickTitle": "Anexar um arquivo"
   }
 }

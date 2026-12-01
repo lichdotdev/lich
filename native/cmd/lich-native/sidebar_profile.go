@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"context"
 	"log"
 
@@ -100,7 +102,7 @@ func (u *window) applyContinueIn(act sidebarAction) {
 		return
 	}
 	go func() {
-		if err := u.client.ContinueIn(u.ctx, req.id, req.slug); err != nil {
+		if err := u.client.For(req.id).ContinueIn(u.ctx, req.id, req.slug); err != nil {
 			u.toaster.Show(failure("%v", err))
 			return
 		}
@@ -119,7 +121,7 @@ func (ts *terminals) resync(ctx context.Context, id string) {
 		return
 	}
 	cols, rows := t.vt.Size()
-	if err := ts.client.Resize(ctx, id, cols, rows); err != nil {
+	if err := ts.client.For(id).Resize(ctx, id, cols, rows); err != nil {
 		log.Printf("resize %s: %v", id, err)
 	}
 }
@@ -134,12 +136,20 @@ func (u *window) loadProfiles() {
 	}
 }
 
-// openLoginTerminal runs a profile's login command in a shell card of the
-// project on screen and takes Settings out of the way. It reports false when
-// there is no project to open the card in.
-func (u *window) openLoginTerminal(command string) bool {
-	if _, ok := u.model.project(); !ok {
-		return false
+// openLoginTerminal runs a profile's login command in a shell card on server
+// ("" for this computer): in the project on screen when it is one of that
+// machine's, else in the first open one, which it puts on screen. It takes
+// Settings out of the way, and reports false when that machine has no project
+// open to hold the card.
+func (u *window) openLoginTerminal(server, command string) bool {
+	p, ok := u.model.project()
+	if !ok || backend.ServerOf(p.ID) != server {
+		tabs, _ := u.model.projectTabs()
+		i := slices.IndexFunc(tabs, func(t projectTab) bool { return !t.layout && t.server == server })
+		if i < 0 {
+			return false
+		}
+		u.showProject(tabs[i].ID)
 	}
 	u.settings.hide()
 	go u.newSession(launchRequest{kind: "shell"}, command+"\n")
@@ -222,7 +232,7 @@ func limitOfferToast(id, label, profile string, take func()) ui.Toast {
 // session has moved past, and the error says so.
 func (u *window) takeProfileOffer(o api.SessionProfileOffer, label, profile string) {
 	go func() {
-		if err := u.client.TakeProfileOffer(u.ctx, o.ID, o.Profile); err != nil {
+		if err := u.client.For(o.ID).TakeProfileOffer(u.ctx, o.ID, o.Profile); err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.sidebarProfile.offerFailed",
 				i18n.Args{"label": label, "profile": profile, "error": backend.ErrorText(err)})})
 		}

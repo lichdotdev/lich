@@ -119,7 +119,7 @@ func TestNewProfileBringsItsPluginsOnlyOnceTheLoginIsThrough(t *testing.T) {
 	s.confirmFlow(&s.providers.claude, f.view())
 	eventually(t, "the login is waiting", func() bool { return f.view().step == stepWaiting })
 
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Output: "visit", URL: "https://claude.com/oauth"})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Output: "visit", URL: "https://claude.com/oauth"})
 	if got := f.view().url; got != "https://claude.com/oauth" {
 		t.Errorf("address = %q", got)
 	}
@@ -130,7 +130,7 @@ func TestNewProfileBringsItsPluginsOnlyOnceTheLoginIsThrough(t *testing.T) {
 	b.mu.Lock()
 	b.loggedIn = true
 	b.mu.Unlock()
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Done: true, LoggedIn: true})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Done: true, LoggedIn: true})
 	eventually(t, "the result", func() bool { return f.view().step == stepResult })
 
 	d := f.view()
@@ -156,7 +156,7 @@ func TestCancellingAWaitingLoginEndsItAndClosesTheDialog(t *testing.T) {
 	eventually(t, "the backend was told", func() bool {
 		return slices.Contains(b.log(), `claudeprofile.CancelLogin[{"slug":"work"}]`)
 	})
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Done: true, Cancelled: true, Error: "login cancelled"})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Done: true, Cancelled: true, Error: "login cancelled"})
 	if f.view().open {
 		t.Error("the cancelled event reopened it")
 	}
@@ -168,7 +168,7 @@ func TestALoginThatDidNotTakeShowsItsReason(t *testing.T) {
 	f := &s.providers.claude.flow
 	s.startLogin(&s.providers.claude, backend.Profile{Slug: "work", Name: "Work"}, []string{"a@m"})
 	eventually(t, "waiting", func() bool { return f.view().step == stepWaiting })
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Done: true, Error: "claude auth login: exit status 1"})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Done: true, Error: "claude auth login: exit status 1"})
 	d := f.view()
 	if d.step != stepResult || d.failure != "claude auth login: exit status 1" {
 		t.Errorf("flow = %+v", d)
@@ -209,15 +209,15 @@ func TestALoginPastTheBrowserShowsItIsAuthenticating(t *testing.T) {
 	f := &c.flow
 	s.startLogin(c, backend.Profile{Slug: "work", Name: "Work"}, nil)
 	eventually(t, "waiting", func() bool { return f.view().step == stepWaiting })
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Authenticating: true})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Authenticating: true})
 	if f.view().authenticating {
 		t.Error("a Claude login step reached the Codex dialog")
 	}
-	s.loginProgress(codexKind, backend.ProfileLogin{Profile: "other", Authenticating: true})
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "other", Authenticating: true})
 	if f.view().authenticating {
 		t.Error("another profile's login reached this dialog")
 	}
-	s.loginProgress(codexKind, backend.ProfileLogin{Profile: "work", Authenticating: true})
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "work", Authenticating: true})
 	if !f.view().authenticating {
 		t.Error("the dialog did not show the login is authenticating")
 	}
@@ -533,15 +533,15 @@ func TestACodexProfileBringsPluginsAndHasNoCodeToPaste(t *testing.T) {
 	s.confirmFlow(c, f.view())
 	eventually(t, "the login is waiting", func() bool { return f.view().step == stepWaiting })
 
-	s.loginProgress(claudeKind, backend.ProfileLogin{Profile: "work", Output: "x", URL: "https://claude.com/oauth"})
+	s.loginProgress("", claudeKind, backend.ProfileLogin{Profile: "work", Output: "x", URL: "https://claude.com/oauth"})
 	if got := f.view().url; got != "" {
 		t.Errorf("a Claude login step reached the Codex dialog: %q", got)
 	}
-	s.loginProgress(codexKind, backend.ProfileLogin{Profile: "work", Output: "visit", URL: "https://auth.openai.com/oauth/authorize"})
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "work", Output: "visit", URL: "https://auth.openai.com/oauth/authorize"})
 	if got := f.view().url; got != "https://auth.openai.com/oauth/authorize" {
 		t.Errorf("address = %q", got)
 	}
-	s.loginProgress(codexKind, backend.ProfileLogin{Profile: "work", Done: true, LoggedIn: true})
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "work", Done: true, LoggedIn: true})
 	eventually(t, "the result", func() bool { return f.view().step == stepResult })
 
 	want := []string{`codexprofile.CreateProfile[{"name":"Work"}]`, `codexprofile.Login[{"slug":"work"}]`, `codexprofile.InstallPlugins[{"slug":"work","keys":["a@m","b@m"]}]`}
@@ -607,7 +607,7 @@ func TestEachProvidersProfileReadingHasItsOwnKey(t *testing.T) {
 
 // ompFlowScreen is a settings screen whose oh-my-pi profiles talk to b and open
 // their login commands through openTerminal.
-func ompFlowScreen(t *testing.T, b *profileBackend, openTerminal func(string) bool) *settingsScreen {
+func ompFlowScreen(t *testing.T, b *profileBackend, openTerminal func(string, string) bool) *settingsScreen {
 	t.Helper()
 	c := b.client(t)
 	s := newSettingsScreen(t.Context(), c, new(ui.Root), func() {})
@@ -621,7 +621,7 @@ func ompFlowScreen(t *testing.T, b *profileBackend, openTerminal func(string) bo
 func TestAnOMPProfileLogsInFromATerminalAndNeverRunsALogin(t *testing.T) {
 	b := &profileBackend{}
 	var ran []string
-	s := ompFlowScreen(t, b, func(command string) bool { ran = append(ran, command); return true })
+	s := ompFlowScreen(t, b, func(_, command string) bool { ran = append(ran, command); return true })
 	c := &s.providers.omp
 	f := &c.flow
 	s.startNewProfile(c)
@@ -642,7 +642,7 @@ func TestAnOMPProfileLogsInFromATerminalAndNeverRunsALogin(t *testing.T) {
 
 func TestAnOMPLoginWithNoCardToOpenEndsOnTheFailure(t *testing.T) {
 	b := &profileBackend{}
-	s := ompFlowScreen(t, b, func(string) bool { return false })
+	s := ompFlowScreen(t, b, func(string, string) bool { return false })
 	c := &s.providers.omp
 	f := &c.flow
 	s.startLogin(c, backend.Profile{Slug: "work", Name: "Work"}, nil)

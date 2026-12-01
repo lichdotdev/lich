@@ -105,7 +105,7 @@ func (d *worktreeDialog) show(ctx context.Context, p backend.Project, kind, sour
 }
 
 func (d *worktreeDialog) loadBranches(ctx context.Context) {
-	b, err := d.client.ListBranches(ctx, d.project.Path)
+	b, err := d.client.For(d.project.Path).ListBranches(ctx, d.project.Path)
 	d.mu.Lock()
 	if err != nil {
 		d.loadErr = backend.ErrorText(err)
@@ -183,7 +183,7 @@ func (d *worktreeDialog) checkBase(ctx context.Context, base string) {
 	d.checks[branch] = check
 	d.mu.Unlock()
 	go func() {
-		f, err := d.client.BaseFreshness(ctx, d.project.Path, branch)
+		f, err := d.client.For(d.project.Path).BaseFreshness(ctx, d.project.Path, branch)
 		d.mu.Lock()
 		check.freshness = f
 		if err != nil {
@@ -230,7 +230,7 @@ func (d *worktreeDialog) lookUpIssue(ctx context.Context, typed string) {
 		if !current {
 			return
 		}
-		issue, err := d.client.Issue(ctx, d.project.Path, ref)
+		issue, err := d.client.For(d.project.Path).Issue(ctx, d.project.Path, ref)
 		d.mu.Lock()
 		if d.issueRef == ref {
 			if err != nil {
@@ -364,7 +364,7 @@ func (u *window) openWorktree(r worktreeRequest) {
 		<-r.check.done
 	}
 	start, remote := startPoint(r.base, r.check, r.carry)
-	wt, err := u.client.CreateWorktree(u.ctx, r.project.Path, r.project.ID, r.name, start, remote, r.seedFrom())
+	wt, err := u.client.For(r.project.Path).CreateWorktree(u.ctx, r.project.Path, r.project.ID, r.name, start, remote, r.seedFrom())
 	if err != nil {
 		d.setSubmitting(backend.ErrorText(err))
 		return
@@ -398,7 +398,7 @@ func (u *window) carryInto(from string, wt *backend.Worktree) {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastWarning, Title: i18n.T("sidebar.worktreeDialog.carryReused", i18n.Args{"name": wt.Name})})
 		return
 	}
-	if err := u.client.CarryUncommitted(u.ctx, from, wt.Path); err != nil {
+	if err := u.client.For(from).CarryUncommitted(u.ctx, from, wt.Path); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.worktreeDialog.carryFailed", i18n.Args{"error": backend.ErrorText(err)})})
 	}
 }
@@ -425,15 +425,15 @@ func (u *window) addWorktreeSession(r worktreeRequest, wt *backend.Worktree, san
 // recordWorktreeSession records the worktree's session, named after it,
 // without reloading the projects.
 func (u *window) recordWorktreeSession(r worktreeRequest, wt *backend.Worktree, sandbox string) (string, error) {
-	id := strings.ToLower(rand.Text())
-	return id, u.client.AddSessionWithSandbox(u.ctx, r.project.ID, id, wt.Name, r.kind, wt.Path, r.project.NextSeq+1, sandbox)
+	id := backend.Key(backend.ServerOf(r.project.ID), strings.ToLower(rand.Text()))
+	return id, u.client.For(r.project.ID).AddSessionWithSandbox(u.ctx, r.project.ID, id, wt.Name, r.kind, wt.Path, r.project.NextSeq+1, sandbox)
 }
 
 // reopenWorktree brings back the session parked on an existing worktree, or
 // opens a fresh one there.
 func (u *window) reopenWorktree(r worktreeRequest, path string) {
 	d := u.worktree
-	restored, err := u.client.ReopenWorktreeSession(u.ctx, r.project.ID, path, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(r.project.ID).ReopenWorktreeSession(u.ctx, r.project.ID, path, backend.Key(backend.ServerOf(r.project.ID), strings.ToLower(rand.Text())))
 	if err != nil {
 		d.setSubmitting(backend.ErrorText(err))
 		return
@@ -460,7 +460,7 @@ func (u *window) showNewSession(projectID, id string) error {
 		return err
 	}
 	u.model.setActive(u.ctx, id)
-	u.logErr("set active session", u.client.SetActiveSession(u.ctx, projectID, id))
+	u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id))
 	u.model.invalidate()
 	return nil
 }
@@ -497,7 +497,7 @@ func (u *window) handOff(id string, req api.RequestOptions) error {
 		return errors.New(i18n.T("sidebar.worktreeDialog.neverPrompted"))
 	}
 	req.SessionID = id
-	return u.client.Request(u.ctx, req)
+	return u.client.For(req.SessionID).Request(u.ctx, req)
 }
 
 // awaitPrompt waits for the session to sit at a prompt, false when it never
@@ -505,7 +505,7 @@ func (u *window) handOff(id string, req api.RequestOptions) error {
 func (u *window) awaitPrompt(id string) bool {
 	deadline := time.Now().Add(promptLimit)
 	for {
-		ready, err := u.client.Ready(u.ctx, id)
+		ready, err := u.client.For(id).Ready(u.ctx, id)
 		if err == nil && ready {
 			return true
 		}

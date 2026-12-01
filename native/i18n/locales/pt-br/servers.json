@@ -1,0 +1,73 @@
+{
+  "add": {
+    "title": "Adicionar servidor",
+    "description": "O lich conecta pelo seu próprio ssh e se instala lá se precisar.",
+    "host": "Host",
+    "hostHint": "Um host do ~/.ssh/config, ou usuário@host:porta.",
+    "name": "Nome",
+    "submit": "Adicionar e conectar"
+  },
+  "ask": {
+    "trustTitle": "Confiar em {name}?",
+    "trustDescription": "Primeira conexão com este host. Confira a chave com quem administra a máquina.",
+    "trust": "Confiar e conectar",
+    "passwordTitle": "Senha de {who}",
+    "secretTitle": "Entrar em {name}",
+    "connect": "Conectar"
+  },
+  "open": {
+    "title": "Abrir pasta em {name}",
+    "signIn": "Conectado pelo ssh",
+    "install": "Instalando o lich",
+    "start": "Iniciando o lich",
+    "megabytes": "{received} / {total} MB",
+    "open": "Abrir",
+    "retry": "Tentar de novo",
+    "connectFailed": "Não foi possível conectar a {name}: {error}",
+    "relocate": "{name} não está mais em {path}. Escolha a pasta para onde ele foi."
+  },
+  "outdated": {
+    "title": "Atualizar o lich em {name}?",
+    "body": {
+      "one": "{name} roda o lich {version} com uma sessão; atualizar encerra essa sessão.",
+      "other": "{name} roda o lich {version} com {count} sessões; atualizar encerra todas."
+    },
+    "bodyUnknown": "{name} roda o lich {version}, e não deu para contar as sessões dele; atualizar encerra as que estiverem rodando.",
+    "update": "Atualizar"
+  },
+  "reconnecting": "Reconectando a {name}…",
+  "remote": {
+    "hereOnly": "não num servidor",
+    "hereOnlyTip": "Abre neste computador, e este arquivo está num servidor"
+  },
+  "settings": {
+    "failed": "Falhou",
+    "outdated": "Desatualizado",
+    "seen": "lich {version} · conectado {ago}",
+    "options": "Opções de {name}"
+  },
+  "menu": {
+    "connect": "Conectar",
+    "edit": "Editar…",
+    "disconnect": "Desconectar",
+    "stop": "Parar o lich em {name}",
+    "remove": "Remover"
+  },
+  "edit": {
+    "title": "Editar {name}",
+    "save": "Salvar"
+  },
+  "stop": {
+    "title": "Parar o lich em {name}?",
+    "body": {
+      "one": "A sessão que roda lá termina junto.",
+      "other": "As {count} sessões que rodam lá terminam junto."
+    },
+    "bodyNone": "Nenhuma sessão roda lá.",
+    "bodyUnknown": "Todas as sessões que rodam lá terminam junto.",
+    "action": "Parar o lich",
+    "failed": "Não foi possível parar o lich em {name}: {error}"
+  },
+  "listFailed": "Não foi possível salvar os servidores: {error}",
+  "windowsOff": "O ssh do Windows não compartilha uma conexão entre comandos, e o lich precisa disso para chegar a um servidor."
+}

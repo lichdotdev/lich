@@ -416,7 +416,9 @@ moving the focus resizes no pane; a layout of chats carries none. Settings, Pull
 extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into the Git panel.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
-default attach and the changes on the left, the branch and the context on the right; the model, the cost and
+default attach and the changes on the left, the branch and the context on the right (the branch followed by what
+it has to push and pull, "↑2 ↓1" in muted mono, each count left out at zero and the name cut first, in the
+balloon and the chat's crumbs alike); the model, the cost and
 the hands-on time wait in the editor's pool. A fact another place already shows is no item: the pull request
 is the card's chip, the project the tab, the plan's usage the sidebar's account row.
 
@@ -1000,6 +1002,15 @@ dock's do.
 
 - **One header line.** "Git" stands over the tree, the log's filters (text or hash, Author, Date, Path) over the
   log, and full screen and close at the right. The tree's own field is its first row, not a band of its own.
+- **Push and pull** (`git_sync.go`) stand in the header left of full screen, and only the action the branch's
+  standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
+  the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
+  with its upstream, or on a detached HEAD, the header has none. The one that resolves the state is filled and
+  stands last. Diverged, Pull is filled and Push is a ghost, disabled, saying why in its tooltip ("Pull first:
+  origin/x has 1 commit this branch doesn't"). While one runs it is `Busy` and the other is disabled. A pull
+  under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
+  and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
+  status read, and lich already fetches origin for the base status.
 - **The tree.** Its first row is the branch HEAD is on, by name, in `Foreground` and medium, with no "HEAD" before
   it. Local branches that share a prefix before their first slash (`feat/`, `fix/`) sit in a folder row: a chevron,
   the prefix and the count in mono, all muted; a click opens or shuts it, the folder holding HEAD's branch opens by
@@ -1090,10 +1101,14 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
   "From the agent · read only" its semantic label, nothing is saved and the unsaved dot never lights, the source view takes
   no edits, and the context menu that hands lines to a session is left out. Its row in the sidebar is the file's name
   like any other, closed from the same menu.
-- In the sidebar the editor is a row under the session working in its checkout: the file glyph and
-  the file's name in mono, the unsaved dot after the name, lit as an active session is while the editor is on the
-  stage. Its only action is Close, in its menu and its `⋯`; there is no ✕ on the row. In the rail it is the glyph
-  in the card's 32px square, the path and the unsaved state in its tooltip.
+- In the sidebar every open file is a row under the session working in its checkout, in the order opened: the
+  file glyph and the file's name in mono, the unsaved dot after the name, lit as an active session is while that
+  file is on the stage. Opening a file already open lights its row; each file keeps its own editor (text, cursor,
+  scroll, Vim buffer) while another is on the stage. The row carries no button: a middle click closes the file, and
+  its menu holds Close, Close others and Copy path. Ctrl+W over the editor closes the file on the stage, its
+  neighbour after it (else before it) taking the stage; the last one closed gives the stage back to the session.
+  With Vim on, Ctrl+W stays Vim's, and `:q` closes the file. In the rail each file is the glyph in the card's
+  32px square, the path and the unsaved state in its tooltip.
 
 ### The Welcome
 
@@ -1397,7 +1412,7 @@ Every row is one line, 34dp tall: `Space(1.5)` above and below a 22px node. Rows
 - **A browser row**: a session's running browser, under it: the globe, the page's title as its name (its host
   while it has none), the corner slot. The name is `MutedForeground` while the page is off the stage. A
   folded mother shows a globe on her own row instead.
-- **An editor row**: the file a session's checkout holds in the stage editor, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
+- **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.

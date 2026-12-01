@@ -381,6 +381,32 @@ api.nvim_create_autocmd('LspAttach', {
     vim.schedule(state)
   end,
 })
+-- A jump out of lich's buffer into a file (gd to another file, gf, :edit)
+-- opens that file in lich's editor: Neovim goes back to lich's buffer and
+-- drops its own, and lich opens the file in a buffer of its own.
+api.nvim_create_autocmd('BufEnter', {
+  group = group,
+  callback = function(ev)
+    local from = vim.fn.bufnr('#')
+    local path = api.nvim_buf_get_name(ev.buf)
+    if owned[ev.buf] or not owned[from] or vim.bo[ev.buf].buftype ~= '' or vim.fn.filereadable(path) == 0 then
+      return
+    end
+    -- Scheduled: a jump sets the cursor after it enters the buffer.
+    vim.schedule(function()
+      if api.nvim_get_current_buf() ~= ev.buf then
+        return
+      end
+      local cur = api.nvim_win_get_cursor(0)
+      api.nvim_set_current_buf(from)
+      if not vim.bo[ev.buf].modified then
+        pcall(api.nvim_buf_delete, ev.buf, {})
+      end
+      vim.rpcnotify(chan, 'lich_jump', from, path, cur[1])
+    end)
+  end,
+})
+
 -- The buffer's diagnostics, from the person's servers and linters alike,
 -- for lich to underline: Neovim draws them in its own window, not lich's.
 api.nvim_create_autocmd('DiagnosticChanged', {

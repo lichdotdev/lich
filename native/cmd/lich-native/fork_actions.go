@@ -65,16 +65,16 @@ func (u *window) conversationLeft(p backend.Project, src forkSource) error {
 // stores it), named after src, right under it in the drag order, and puts it
 // on screen; its first start branches src's conversation.
 func (u *window) addForkSession(p backend.Project, src forkSource, path string) (string, error) {
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
 	label := forkLabel(src.label, labelsOf(p))
-	if err := u.client.AddSessionFrom(u.ctx, p.ID, id, label, src.kind, checkoutPath(path, p.Path), p.NextSeq+1, src.id, src.label, src.folder); err != nil {
+	if err := u.client.For(p.ID).AddSessionFrom(u.ctx, p.ID, id, label, src.kind, checkoutPath(path, p.Path), p.NextSeq+1, src.id, src.label, src.folder); err != nil {
 		return "", err
 	}
-	if err := u.client.MarkForked(u.ctx, id); err != nil {
+	if err := u.client.For(id).MarkForked(u.ctx, id); err != nil {
 		return "", err
 	}
 	u.terms.queueFork(id, src.conversation)
-	u.logErr("reorder sessions", u.client.ReorderSessions(u.ctx, p.ID, placedAfter(sessionIDs(p), id, src.id)))
+	u.logErr("reorder sessions", u.client.For(p.ID).ReorderSessions(u.ctx, p.ID, placedAfter(sessionIDs(p), id, src.id)))
 	return id, u.showNewSession(p.ID, id)
 }
 

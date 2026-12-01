@@ -75,7 +75,7 @@ func newFooter(ctx context.Context, client *backend.Client, root *ui.Root, usage
 	return &footer{
 		tour: new(driver.Tour), ctx: ctx, client: client, root: root, invalidate: invalidate, usage: usage,
 		quota:   quota,
-		handsOn: newHandsOn(func(id string) (int64, error) { return client.HandsOn(ctx, id) }, invalidate),
+		handsOn: newHandsOn(func(id string) (int64, error) { return client.For(id).HandsOn(ctx, id) }, invalidate),
 		cost:    &costGate{get: client.GetSetting, set: client.SetSetting, onChange: invalidate},
 		layout:  defaultFooterLayout(),
 		widgets: map[string]*footerWidgets{},

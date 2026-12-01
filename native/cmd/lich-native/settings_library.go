@@ -83,7 +83,7 @@ func (s *settingsScreen) libraryBadge(section string) int {
 	if kind == "" || s.library.store == nil {
 		return 0
 	}
-	return s.library.store.newCount(kind)
+	return s.library.store.newCount(s.shownServer, kind)
 }
 
 // libraryPaneRows is a library screen under its title, or an item's detail,
@@ -97,7 +97,7 @@ func (s *settingsScreen) libraryPaneRows(th *ui.Theme, sec settingsSection) []la
 		return nil
 	}
 	project := s.scopePath()
-	lib, _ := l.store.snapshot(s.ctx, s.client, project, s.invalidate)
+	lib, _ := l.store.snapshot(s.ctx, s.machine(), project, s.invalidate)
 	if sec.id == sectionPlugins {
 		return s.pluginsPaneRows(th, sec, lib, project)
 	}
@@ -185,14 +185,14 @@ func projectServerRow(gtx C, th *ui.Theme, f backend.LibraryFound) D {
 func (s *settingsScreen) markLibrarySeen(kind string) {
 	l := &s.library
 	l.mu.Lock()
-	ask := !l.seen[kind] && l.store.newCount(kind) > 0
+	ask := !l.seen[kind] && l.store.newCount(s.shownServer, kind) > 0
 	if ask {
 		l.seen[kind] = true
 	}
 	l.mu.Unlock()
 	if ask {
 		go func() {
-			if err := s.client.LibrarySeen(s.ctx, kind); err != nil {
+			if err := s.machine().LibrarySeen(s.ctx, kind); err != nil {
 				log.Printf("library: seen: %v", err)
 			}
 		}()
@@ -450,7 +450,7 @@ func (s *settingsScreen) librarySwitchRow(gtx C, th *ui.Theme, it backend.Librar
 		if it.Kind == api.LibraryPluginKind {
 			opts.Project = s.scopePath()
 		}
-		l.store.setSwitch(opts)
+		l.store.setSwitch(s.shownServer, opts)
 		go s.setLibrarySwitch(opts)
 	}
 	for _, sw := range it.Switches {
@@ -525,7 +525,7 @@ func (s *settingsScreen) moveIn(found ...backend.LibraryFound) {
 		s.invalidate()
 	}()
 	for _, f := range found {
-		if err := s.client.MoveIn(s.ctx, f.Kind, f.Name); err != nil {
+		if err := s.machine().MoveIn(s.ctx, f.Kind, f.Name); err != nil {
 			s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.librarySettings.moveFailed", i18n.Args{"name": f.Name, "error": backend.ErrorText(err)})})
 			return
 		}
@@ -533,9 +533,9 @@ func (s *settingsScreen) moveIn(found ...backend.LibraryFound) {
 }
 
 func (s *settingsScreen) setLibrarySwitch(opts api.LibrarySwitchOptions) {
-	if err := s.client.SetLibrarySwitch(s.ctx, opts); err != nil {
+	if err := s.machine().SetLibrarySwitch(s.ctx, opts); err != nil {
 		s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.librarySettings.setFailed", i18n.Args{"error": backend.ErrorText(err)})})
-		if err := s.library.store.load(s.ctx, s.client); err != nil {
+		if err := s.library.store.load(s.ctx, s.machine()); err != nil {
 			log.Printf("library: reload: %v", err)
 		}
 	}

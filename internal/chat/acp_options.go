@@ -69,7 +69,7 @@ type acpSettings struct {
 // readSession keeps what a session/new or session/load answer says.
 func (d *acpDriver) readSession(raw json.RawMessage) {
 	var s acpSession
-	_ = json.Unmarshal(raw, &s)
+	d.decode("session", raw, &s)
 	var modes, models *api.ChatOption
 	if s.Modes != nil {
 		modes = &api.ChatOption{ID: acpModesOption, Category: api.OptionMode, Current: s.Modes.Current}
@@ -131,7 +131,7 @@ func (d *acpDriver) configChanged(raw json.RawMessage) {
 	var u struct {
 		Config []acpConfigOption `json:"configOptions"`
 	}
-	if json.Unmarshal(raw, &u) != nil || u.Config == nil {
+	if !d.decode("config_option_update", raw, &u) || u.Config == nil {
 		return
 	}
 	d.mu.Lock()
@@ -171,13 +171,13 @@ func (d *acpDriver) setOption(ctx context.Context, o api.ChatOption, value strin
 	d.mu.Unlock()
 	switch {
 	case config:
-		raw, err := d.call(ctx, "session/set_config_option", map[string]any{"sessionId": session, "configId": o.ID, "value": value})
+		raw, err := d.call(ctx, "session/set_config_option", acpSetConfigOption{SessionID: session, ConfigID: o.ID, Value: value})
 		if err != nil {
 			return err
 		}
 		d.configSet(o.ID, value, raw)
 	case o.ID == acpModesOption:
-		if _, err := d.call(ctx, "session/set_mode", map[string]any{"sessionId": session, "modeId": value}); err != nil {
+		if _, err := d.call(ctx, "session/set_mode", acpSetMode{SessionID: session, ModeID: value}); err != nil {
 			return err
 		}
 		d.mu.Lock()
@@ -188,7 +188,7 @@ func (d *acpDriver) setOption(ctx context.Context, o api.ChatOption, value strin
 		// was; `acp --model` holds on a session/load (measured on 2.21.0).
 		return errRelaunch
 	default:
-		if _, err := d.call(ctx, "session/set_model", map[string]any{"sessionId": session, "modelId": value}); err != nil {
+		if _, err := d.call(ctx, "session/set_model", acpSetModel{SessionID: session, ModelID: value}); err != nil {
 			return err
 		}
 		d.mu.Lock()
@@ -207,7 +207,7 @@ func (d *acpDriver) configSet(id, value string, raw json.RawMessage) {
 	var set struct {
 		Config []acpConfigOption `json:"configOptions"`
 	}
-	_ = json.Unmarshal(raw, &set)
+	d.decode("session/set_config_option", raw, &set)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if set.Config != nil {

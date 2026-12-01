@@ -1,11 +1,11 @@
 package main
 
-// The window's side of the stage editor: one editor per checkout, what puts
-// a file in one (the Code tab, a path Ctrl+clicked in a terminal, an agent's
-// show_code), the node's Show and Close, and the saves leaving an editor
-// makes: another file, another session or node, Close, the window losing
-// the focus. Only a save that failed, or a disk change nobody decided on,
-// asks before its text is left.
+// The window's side of the stage editor: one editor per open file, what
+// opens one (the Code tab, a path Ctrl+clicked in a terminal, an agent's
+// show_code, a definition), a row's Show and Close, and the saves leaving an
+// editor makes: another file, another session or row, Close, the window
+// losing the focus. Only a save that failed, or a disk change nobody decided
+// on, asks before a file is closed.
 
 import (
 	"os"
@@ -28,16 +28,19 @@ type stageEditors struct {
 	family     string
 	size       unit.Sp
 	// dirty hears an editor start or stop holding unsaved changes, and saved
-	// a save that landed, each with the editor's checkout.
-	dirty func(checkout string, dirty bool)
+	// a save that landed in a checkout.
+	dirty func(checkout, path string, dirty bool)
 	saved func(checkout string)
-	// quit closes checkout's editor, dropping what it has not saved when
-	// discard.
-	quit       func(checkout string, discard bool)
-	byCheckout map[string]*fileEditor
+	// quit closes a file, dropping what it has not saved when discard.
+	quit func(ref editorRef, discard bool)
+	// goTo opens file rel of dir ("" for the checkout's) in checkout, and
+	// points its editor with open.
+	goTo func(checkout, dir, rel string, open func(*fileEditor))
+	// byCheckout are the open files' editors by checkout, then by path.
+	byCheckout map[string]map[string]*fileEditor
 	ask        unsavedAsk
-	// shown is the checkout whose editor was on the stage last frame.
-	shown string
+	// shown is the file on the stage last frame.
+	shown editorRef
 	// pending are the checkouts a session wrote to since the last frame,
 	// heard off the UI goroutine.
 	mu      sync.Mutex
@@ -54,27 +57,44 @@ type unsavedAsk struct {
 	save, discard, cancel ui.Clickable
 }
 
-// of is checkout's editor, made the first time.
-func (s *stageEditors) of(checkout string) *fileEditor {
-	if f, ok := s.byCheckout[checkout]; ok {
-		return f
+// of is the editor of file rel of dir ("" for the checkout's) open in
+// checkout, made the first time, and its path.
+func (s *stageEditors) of(checkout, dir, rel string) (*fileEditor, string) {
+	root := dir
+	if root == "" {
+		root = checkout
+	}
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	if f, ok := s.byCheckout[checkout][path]; ok {
+		return f, path
 	}
 	if s.byCheckout == nil {
-		s.byCheckout = map[string]*fileEditor{}
+		s.byCheckout = map[string]map[string]*fileEditor{}
+	}
+	if s.byCheckout[checkout] == nil {
+		s.byCheckout[checkout] = map[string]*fileEditor{}
 	}
 	f := newFileEditor(s.client, s.invalidate, s.family, s.size, checkout)
-	f.onDirty = func() { s.dirty(checkout, f.dirty) }
+	f.onDirty = func() { s.dirty(checkout, path, f.dirty) }
 	f.onSaved = func() { s.saved(checkout) }
-	f.onQuit = func(discard bool) { s.quit(checkout, discard) }
-	s.byCheckout[checkout] = f
-	return f
+	f.onQuit = func(discard bool) { s.quit(editorRef{checkout, path}, discard) }
+	f.goTo = func(dir, rel string, open func(*fileEditor)) { s.goTo(checkout, dir, rel, open) }
+	s.byCheckout[checkout][path] = f
+	return f, path
+}
+
+// all runs do on every open file's editor.
+func (s *stageEditors) all(do func(*fileEditor)) {
+	for _, files := range s.byCheckout {
+		for _, f := range files {
+			do(f)
+		}
+	}
 }
 
 func (s *stageEditors) setFont(family string, size unit.Sp) {
 	s.family, s.size = family, size
-	for _, f := range s.byCheckout {
-		f.setFont(family, size)
-	}
+	s.all(func(f *fileEditor) { f.setFont(family, size) })
 }
 
 // touched hears a session write to checkout; the editor reads its file
@@ -89,7 +109,7 @@ func (s *stageEditors) touched(checkout string) {
 	s.invalidate()
 }
 
-// takeTouched has the editor of every checkout touched since the last frame
+// takeTouched has every editor of a checkout touched since the last frame
 // read its file again.
 func (s *stageEditors) takeTouched() {
 	s.mu.Lock()
@@ -97,7 +117,7 @@ func (s *stageEditors) takeTouched() {
 	s.pending = nil
 	s.mu.Unlock()
 	for checkout := range pending {
-		if f, ok := s.byCheckout[checkout]; ok {
+		for _, f := range s.byCheckout[checkout] {
 			f.recheck()
 		}
 	}
@@ -105,11 +125,7 @@ func (s *stageEditors) takeTouched() {
 
 // recheckAll has every editor read its file again: the window came back,
 // and anything may have written meanwhile.
-func (s *stageEditors) recheckAll() {
-	for _, f := range s.byCheckout {
-		f.recheck()
-	}
-}
+func (s *stageEditors) recheckAll() { s.all((*fileEditor).recheck) }
 
 // saveThen saves f, then runs then; it asks first while f's text is one a
 // save cannot simply write (mustAsk).
@@ -121,33 +137,27 @@ func (s *stageEditors) saveThen(f *fileEditor, then func()) {
 	f.startSave(then, false)
 }
 
-// follow saves the editor that left the stage since the last frame: a
-// session, another node or another project took its place.
-func (s *stageEditors) follow(shown string) {
+// follow saves the file that left the stage since the last frame: another
+// file, a session, another row or another project took its place.
+func (s *stageEditors) follow(shown editorRef) {
 	if shown == s.shown {
 		return
 	}
-	if f, ok := s.byCheckout[s.shown]; ok {
+	if f, ok := s.byCheckout[s.shown.checkout][s.shown.path]; ok {
 		f.flush(nil)
 	}
 	s.shown = shown
 }
 
 // flushAll saves every editor: the window lost the focus.
-func (s *stageEditors) flushAll() {
-	for _, f := range s.byCheckout {
-		f.flush(nil)
-	}
-}
+func (s *stageEditors) flushAll() { s.all(func(f *fileEditor) { f.flush(nil) }) }
 
 // layoutAsk draws the question while it is open and runs the answer.
 func (s *stageEditors) layoutAsk(gtx C, th *ui.Theme, root *ui.Root) {
 	s.takeTouched()
 	// A save asked for from the question lands here when its editor is off
 	// the stage, and what waited on it runs.
-	for _, f := range s.byCheckout {
-		f.takeSave()
-	}
+	s.all((*fileEditor).takeSave)
 	a := &s.ask
 	if !a.open && !a.state.Animating(gtx) {
 		return
@@ -203,56 +213,70 @@ func (u *window) openArtifactInEditor(session string, f backend.Artifact) {
 	u.stageFile(view.path, dir, name, func(e *fileEditor) { e.openArtifact(dir, name) })
 }
 
-// stageFile puts rel on the stage in checkout's editor: dir is where an
-// artifact lives, "" for the checkout's own file. open points the editor at
-// it, once the file it held is saved.
+// stageFile puts file rel on the stage in its own editor among checkout's
+// open files: dir is where a file outside the checkout lives, "" for the
+// checkout's own. open points the editor at it.
 func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
-	f := u.editors.of(checkout)
-	show := func() {
-		open(f)
-		u.model.openEditor(checkout, rel)
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.model.invalidate()
-	}
-	if f.holds(dir, rel) {
-		show()
-		return
-	}
-	u.editors.saveThen(f, show)
+	f, path := u.editors.of(checkout, dir, rel)
+	open(f)
+	u.model.openEditor(checkout, editorNode{path: path, rel: rel})
+	u.settings.hide()
+	u.pulls.hide()
+	u.extension.hide()
+	u.model.invalidate()
 }
 
-// applyEditor carries out what an editor node asked: show the editor, or
-// close it, asking first about unsaved changes.
+// applyEditor carries out what an editor row asked: show its file, close
+// it, or close the others, asking first about unsaved changes.
 func (u *window) applyEditor(act sidebarAction) {
-	if c := act.editor; c != "" {
+	if ref := act.editor; ref != (editorRef{}) {
 		u.settings.hide()
 		u.pulls.hide()
 		u.extension.hide()
-		u.model.showEditor(c)
-		if f, ok := u.editors.byCheckout[c]; ok {
+		u.model.showEditor(ref)
+		if f, ok := u.editors.byCheckout[ref.checkout][ref.path]; ok {
 			f.focus = true
 			f.recheck()
 		}
 		u.model.invalidate()
 	}
-	if c := act.editorClose; c != "" {
-		u.closeEditor(c, false)
+	if ref := act.editorClose; ref != (editorRef{}) {
+		u.closeEditor(ref, false)
+	}
+	if ref := act.editorCloseOthers; ref != (editorRef{}) {
+		var others []editorRef
+		for path := range u.editors.byCheckout[ref.checkout] {
+			if path != ref.path {
+				others = append(others, editorRef{ref.checkout, path})
+			}
+		}
+		u.closeEditors(others)
 	}
 }
 
-// closeEditor closes checkout's editor, asking first about unsaved changes,
-// or dropping them when discard.
-func (u *window) closeEditor(checkout string, discard bool) {
-	f, ok := u.editors.byCheckout[checkout]
+// closeEditors closes refs one after the other, so that each question about
+// unsaved changes waits on the one before; Cancel stops the rest.
+func (u *window) closeEditors(refs []editorRef) {
+	if len(refs) > 0 {
+		u.closeEditorThen(refs[0], false, func() { u.closeEditors(refs[1:]) })
+	}
+}
+
+// closeEditor closes an open file, asking first about unsaved changes, or
+// dropping them when discard.
+func (u *window) closeEditor(ref editorRef, discard bool) { u.closeEditorThen(ref, discard, func() {}) }
+
+func (u *window) closeEditorThen(ref editorRef, discard bool, then func()) {
+	f, ok := u.editors.byCheckout[ref.checkout][ref.path]
 	closeIt := func() {
 		if ok {
 			f.vimOff()
+			f.lspOff()
 		}
-		delete(u.editors.byCheckout, checkout)
-		u.model.closeEditor(checkout)
+		delete(u.editors.byCheckout[ref.checkout], ref.path)
+		u.model.closeEditor(ref)
 		u.model.invalidate()
+		then()
 	}
 	if !ok || discard {
 		closeIt()
@@ -261,11 +285,17 @@ func (u *window) closeEditor(checkout string, discard bool) {
 	u.editors.saveThen(f, closeIt)
 }
 
-// editorIsland draws checkout's editor over the island, its code on the
+// shownEditor is the editor of the file on the stage, nil for none.
+func (u *window) shownEditor() *fileEditor {
+	ref := u.model.editorFileShown()
+	return u.editors.byCheckout[ref.checkout][ref.path]
+}
+
+// editorIsland draws the file on the stage over the island, its code on the
 // island's own fill.
 func (u *window) editorIsland(gtx C, v stageView) error {
-	f, ok := u.editors.byCheckout[v.editor]
-	if !ok {
+	f := u.shownEditor()
+	if f == nil {
 		return nil
 	}
 	fill := u.islandColor(v)
@@ -301,17 +331,6 @@ func (u *window) lspHost() *lspHost {
 		u.lsp = newLspHost(u.editors.invalidate)
 	}
 	return u.lsp
-}
-
-// editorWouldAsk is whether opening t would ask about unsaved changes to
-// another file of its checkout: an agent never raises that question.
-func (u *window) editorWouldAsk(t codeTarget) bool {
-	view, ok := u.model.sessionViewOf(t.session)
-	if !ok {
-		return false
-	}
-	f, ok := u.editors.byCheckout[view.path]
-	return ok && f.mustAsk() && f.rel != t.rel
 }
 
 // vimRunning is whether a Neovim runs behind the editors, which Restart

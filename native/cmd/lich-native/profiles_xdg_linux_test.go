@@ -40,7 +40,7 @@ func TestAnXDGProfileLogsInFromATerminal(t *testing.T) {
 	var ran []string
 	s := newSettingsScreen(t.Context(), c, new(ui.Root), func() {})
 	books := map[string]*profileBook{kiroKind: newProfileBook(kiroProfileProvider, c, func() {}, newPlanQuota(quotaReader(c), func() {}))}
-	s.providers.bindXDG(books, func(command string) bool { ran = append(ran, command); return true })
+	s.providers.bindXDG(books, func(_, command string) bool { ran = append(ran, command); return true })
 	ps := s.providers.profiles(kiroKind)
 	if ps == nil {
 		t.Fatal("no Kiro profiles on its screen")

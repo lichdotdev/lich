@@ -164,7 +164,7 @@ func welcomeRig(t *testing.T, detected []backend.DetectedProvider) (*window, *fr
 	u.model = newModel(client, r.invalidate)
 	u.settings = newSettingsScreen(t.Context(), client, &u.root, r.invalidate)
 	u.settings.providers.book = u.model.providers
-	u.settings.providers.claude.bind(u.model.profiles, func(string) bool { return false })
+	u.settings.providers.claude.bind(u.model.profiles, func(string, string) bool { return false })
 	u.model.profiles.list, u.model.profiles.loaded = []backend.Profile{{Slug: personalProfile, Name: "Personal"}}, true
 	if err := u.model.providers.reload(t.Context()); err != nil {
 		t.Fatal(err)

@@ -132,7 +132,7 @@ func (s *pullsStore) list(path string, state pullsState) pullsRead[[]backend.PRS
 		return approvedOnly(s.list(path, pullsOpen))
 	}
 	return read(s, s.lists, path+"\x00"+string(state), func() ([]backend.PRSummary, error) {
-		return s.client.ListPullRequests(s.ctx, path, string(state))
+		return s.client.For(path).ListPullRequests(s.ctx, path, string(state))
 	})
 }
 
@@ -156,7 +156,7 @@ func (s *pullsStore) detail(path string, number int) pullsRead[*backend.PRDetail
 	}
 	s.mu.Unlock()
 	return read(s, s.details, key, func() (*backend.PRDetail, error) {
-		return s.client.PullRequestDetail(s.ctx, path, number)
+		return s.client.For(path).PullRequestDetail(s.ctx, path, number)
 	})
 }
 
@@ -178,7 +178,7 @@ func (s *pullsStore) branchRules(path, base string) *backend.BranchRules {
 		return nil
 	}
 	return read(s, s.rules, path+"\x00"+base, func() (*backend.BranchRules, error) {
-		return s.client.BranchRules(s.ctx, path, base)
+		return s.client.For(path).BranchRules(s.ctx, path, base)
 	}).val
 }
 
@@ -187,19 +187,19 @@ func (s *pullsStore) conflictFiles(path string, d *backend.PRDetail) pullsRead[[
 		return pullsRead[[]string]{}
 	}
 	return read(s, s.conflicts, d.URL, func() ([]string, error) {
-		return s.client.PullRequestConflicts(s.ctx, path, d.Number, d.BaseRefName, d.URL)
+		return s.client.For(path).PullRequestConflicts(s.ctx, path, d.Number, d.BaseRefName, d.URL)
 	})
 }
 
 func (s *pullsStore) diff(path string, number int) pullsRead[string] {
 	return read(s, s.diffs, fmt.Sprint(path, "\x00", number), func() (string, error) {
-		return s.client.PullRequestDiff(s.ctx, path, number)
+		return s.client.For(path).PullRequestDiff(s.ctx, path, number)
 	})
 }
 
 func (s *pullsStore) commitRange(path, first, last string) pullsRead[backend.CommitRangeDiff] {
 	return read(s, s.ranges, path+"\x00"+first+".."+last, func() (backend.CommitRangeDiff, error) {
-		return s.client.CommitRangeDiff(s.ctx, path, first, last)
+		return s.client.For(path).CommitRangeDiff(s.ctx, path, first, last)
 	})
 }
 
@@ -208,7 +208,7 @@ func (s *pullsStore) conversation(path string, number int) pullsRead[*backend.PR
 		return pullsRead[*backend.PRConversation]{loaded: true}
 	}
 	return read(s, s.talks, fmt.Sprint(path, "\x00", number), func() (*backend.PRConversation, error) {
-		return s.client.PullRequestConversation(s.ctx, path, number)
+		return s.client.For(path).PullRequestConversation(s.ctx, path, number)
 	})
 }
 
@@ -219,7 +219,7 @@ func (s *pullsStore) avatar(path, url string) *ui.AvatarImage {
 		return nil
 	}
 	return read(s, s.avatars, url, func() (*ui.AvatarImage, error) {
-		data, err := s.client.PullRequestAvatar(s.ctx, path, url)
+		data, err := s.client.For(path).PullRequestAvatar(s.ctx, path, url)
 		if err != nil {
 			return nil, err
 		}
@@ -232,20 +232,20 @@ func (s *pullsStore) account(path string) pullsRead[backend.GitHubAccountState] 
 		return pullsRead[backend.GitHubAccountState]{loaded: true}
 	}
 	return read(s, s.accounts, path, func() (backend.GitHubAccountState, error) {
-		return s.client.GitHubAccountOf(s.ctx, path)
+		return s.client.For(path).GitHubAccountOf(s.ctx, path)
 	})
 }
 
 func (s *pullsStore) checkoutsOf(path string) []backend.Worktree {
 	return read(s, s.checkouts, path, func() ([]backend.Worktree, error) {
-		return s.client.ListCheckouts(s.ctx, path)
+		return s.client.For(path).ListCheckouts(s.ctx, path)
 	}).val
 }
 
 // freshCheckouts reads path's checkouts now, for an action that must not act
 // on a directory removed since the screen was drawn.
 func (s *pullsStore) freshCheckouts(path string) ([]backend.Worktree, error) {
-	list, err := s.client.ListCheckouts(s.ctx, path)
+	list, err := s.client.For(path).ListCheckouts(s.ctx, path)
 	if err != nil {
 		return nil, err
 	}

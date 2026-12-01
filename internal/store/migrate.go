@@ -39,6 +39,8 @@ var migrations = []func(*sql.Tx) error{
 	addViewedFiles,
 	addSessionPullRequests,
 	addSessionBrought,
+	addServers,
+	addServerSeen,
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -434,6 +436,35 @@ var legacyAlters = []string{
 func addSessionBrought(tx *sql.Tx) error {
 	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN brought TEXT NOT NULL DEFAULT ''`)
 	return err
+}
+
+// addServers is version 23: the remote machines lich runs projects on over
+// ssh (internal/servers), each as the user typed it for ssh.
+func addServers(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+CREATE TABLE servers (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    name        TEXT    NOT NULL,
+    destination TEXT    NOT NULL,
+    position    INTEGER NOT NULL DEFAULT 0
+)`)
+	return err
+}
+
+// addServerSeen is version 24: when each server was last reached and the lich
+// version it ran then, and whether it was connected when lich closed, which
+// lich connects again on start.
+func addServerSeen(tx *sql.Tx) error {
+	for _, column := range []string{
+		`seen_at INTEGER NOT NULL DEFAULT 0`,
+		`seen_version TEXT NOT NULL DEFAULT ''`,
+		`reconnect INTEGER NOT NULL DEFAULT 0`,
+	} {
+		if _, err := tx.Exec(`ALTER TABLE servers ADD COLUMN ` + column); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // migrationApplied reports whether an ALTER TABLE failed because the migration
