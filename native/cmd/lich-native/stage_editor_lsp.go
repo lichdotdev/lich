@@ -142,19 +142,21 @@ func lspPathOf(uri string) string {
 	return filepath.FromSlash(u.Path)
 }
 
-// lspGoTo opens where a definition lies in another file: the checkout's in
-// this editor, any other read only.
+// lspGoTo opens where a definition lies in another file, once the file
+// open now is saved: the checkout's in this editor, any other read only.
 func (f *fileEditor) lspGoTo(loc godemirror.Location) {
 	path := lspPathOf(loc.URI)
 	if path == "" {
 		return
 	}
 	line := loc.Start.Line + 1
-	if rel, err := filepath.Rel(f.checkout, path); err == nil && !strings.HasPrefix(rel, "..") {
-		f.open(filepath.ToSlash(rel), line, line, agentNote{})
-		return
-	}
-	f.openReference(filepath.Dir(path), filepath.Base(path), line)
+	f.startSave(func() {
+		if rel, err := filepath.Rel(f.checkout, path); err == nil && !strings.HasPrefix(rel, "..") {
+			f.open(filepath.ToSlash(rel), line, line, agentNote{})
+			return
+		}
+		f.openReference(filepath.Dir(path), filepath.Base(path), line)
+	}, false)
 }
 
 // lspCounts is how many errors and warnings are reported on the file, by

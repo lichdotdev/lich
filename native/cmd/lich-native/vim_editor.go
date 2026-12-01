@@ -242,6 +242,8 @@ func (f *fileEditor) vimApply(ev vimEvent) {
 				Severity: godemirror.Severity(d.severity), Message: d.message, Source: d.source, Code: d.code})
 		}
 		f.ed.SetDiagnostics(out)
+	case ev.jump != nil:
+		f.lspGoTo(godemirror.Location{URI: lspURI(ev.jump.path), Start: godemirror.LineColumn{Line: ev.jump.row - 1}})
 	case ev.quit:
 		f.onQuit(ev.discard)
 	case ev.write:
