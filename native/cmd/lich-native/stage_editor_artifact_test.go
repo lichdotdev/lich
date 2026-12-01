@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"path/filepath"
 	"testing"
 
 	"gioui.org/io/pointer"
@@ -102,7 +103,7 @@ func TestClosingAnArtifactFromItsNodesMenuTakesItOffTheStage(t *testing.T) {
 	)
 	r.frame()
 	clickEntry(r, t, i18n.T("sidebar.editorRow.close"))
-	if act.editorClose != (editorRef{"/repo", osPath("/art/notes.md")}) {
+	if act.editorClose != (editorRef{"/repo", filepath.FromSlash("/art/notes.md")}) {
 		t.Fatalf("act %+v, want /repo's editor closed", *act)
 	}
 	u.applyEditor(*act)

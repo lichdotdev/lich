@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestEachOpenFileKeepsItsOwnEditorAcrossSwitches(t *testing.T) {
 	if b := u.shownEditor(); b == a || b.rel != "b.go" || a.rel != "a.go" {
 		t.Fatalf("b.go opened in %p holding %q, a.go's editor %p holds %q; want two editors", b, b.rel, a, a.rel)
 	}
-	u.applyEditor(sidebarAction{editor: editorRef{"/repo", osPath("/repo/a.go")}})
+	u.applyEditor(sidebarAction{editor: editorRef{"/repo", filepath.FromSlash("/repo/a.go")}})
 	if got := u.shownEditor(); got != a || got.line != 7 {
 		t.Fatalf("a.go's row brought back %p at line %d, want its own editor %p where it was", got, got.line, a)
 	}
@@ -56,7 +57,7 @@ func TestCtrlWOnTheEditorClosesItsFileNotTheSession(t *testing.T) {
 func TestCloseOthersLeavesOnlyThatFile(t *testing.T) {
 	u, m := artifactWindow(t)
 	openFiles(u, "a.go", "b.go", "c.go")
-	u.applyEditor(sidebarAction{editorCloseOthers: editorRef{"/repo", osPath("/repo/b.go")}})
+	u.applyEditor(sidebarAction{editorCloseOthers: editorRef{"/repo", filepath.FromSlash("/repo/b.go")}})
 	if got, want := editorRows(m), []string{"b.go^"}; !slices.Equal(got, want) {
 		t.Fatalf("rows %v, want %v", got, want)
 	}
