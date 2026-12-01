@@ -42,6 +42,22 @@ type spawnProbe interface {
 	SetSetting(ctx context.Context, key, scope, value string) error
 }
 
+// routedProbe asks a session's own backend about it, and the window's own
+// backend for the choices stored in settings.
+type routedProbe struct{ *backend.Client }
+
+func (p routedProbe) Live(ctx context.Context, id string) (bool, error) {
+	return p.For(id).Live(ctx, id)
+}
+
+func (p routedProbe) WorkdirMissing(ctx context.Context, cwd string) (bool, error) {
+	return p.For(cwd).WorkdirMissing(ctx, cwd)
+}
+
+func (p routedProbe) ResumeAvailable(ctx context.Context, kind, providerSessionID, cwd string) (bool, error) {
+	return p.For(cwd).ResumeAvailable(ctx, kind, providerSessionID, cwd)
+}
+
 // restoreKey is the global setting holding what a restored card of provider
 // kind does when its conversation is still there.
 func restoreKey(kind string) string { return "provider." + kind + ".on-restore" }

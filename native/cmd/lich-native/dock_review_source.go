@@ -96,7 +96,7 @@ func (f *diffFeed) poll(ctx context.Context, path string, kick chan struct{}) {
 	tick := time.NewTicker(diffPoll)
 	defer tick.Stop()
 	for {
-		text, err := f.client.DiffText(ctx, path)
+		text, err := f.client.For(path).DiffText(ctx, path)
 		if ctx.Err() != nil {
 			return
 		}

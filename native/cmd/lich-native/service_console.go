@@ -84,7 +84,7 @@ func (ts *terminals) showLiveService(ctx context.Context, gtx layout.Context, id
 	if err := ts.attach(ctx, t, cols, rows); err != nil {
 		return nil, err
 	}
-	return t, ts.client.Resize(ctx, id, cols, rows)
+	return t, ts.client.For(id).Resize(ctx, id, cols, rows)
 }
 
 // showStoppedService draws what a stopped service printed in a terminal of
@@ -234,7 +234,7 @@ func (u *window) fetchTail(v backend.Service) {
 	}
 	c.tails[v.ID] = consoleTail{stoppedAt: v.StoppedAt}
 	c.mu.Unlock()
-	data, err := u.client.ServiceOutput(u.ctx, v.ID)
+	data, err := u.client.For(v.ID).ServiceOutput(u.ctx, v.ID)
 	if err != nil {
 		u.logErr("service output", err)
 	}

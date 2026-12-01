@@ -65,7 +65,7 @@ func (u *window) pasteImage(id string) {
 		return
 	}
 	name := pastedImageBase + img.ext
-	a, err := u.client.UploadDrop(u.ctx, id, name, bytes.NewReader(img.data))
+	a, err := u.client.For(id).UploadDrop(u.ctx, id, name, bytes.NewReader(img.data))
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("terminal.drop.notAttached", i18n.Args{"files": skippedDrop(name, backend.ErrorText(err))})})
 		return

@@ -298,7 +298,7 @@ func TestAReseededTerminalShowsOnlyTheNewTail(t *testing.T) {
 	t.Cleanup(tv.vt.Close)
 	ts.onReplay("s", []byte("a\r\nb\r\nc\r\n"))
 
-	ts.reseed(t.Context())
+	ts.reseed(t.Context(), "")
 	ts.onOutput("s", []byte("already in the new tail\r\n"))
 	ts.onReplay("s", []byte("x\r\n"))
 	if got, want := cursorReport(t, ts, frames), "\x01s\x1b[2;1R"; got != want {
@@ -320,7 +320,7 @@ func TestATerminalWithNoTailKeepsItsScreen(t *testing.T) {
 	ts.onReplay("s", []byte("a\r\nb\r\nc\r\n"))
 
 	coming.Store(false)
-	ts.reseed(t.Context())
+	ts.reseed(t.Context(), "")
 	if got, want := cursorReport(t, ts, frames), "\x01s\x1b[4;1R"; got != want {
 		t.Errorf("after reseeding with no tail the cursor is at %q, want %q: the screen kept", got, want)
 	}

@@ -30,5 +30,5 @@ func devtoolsOf(tabs []api.BrowserTab) (open, shown bool) {
 // openDevTools opens the inspector of session's front tab: the backend opens
 // WebKit's for a page lich-browser holds, Chrome's DevTools otherwise.
 func (u *window) openDevTools(session string) {
-	u.sendBrowser(session, "devtools", func(ctx context.Context) error { return u.client.BrowserDevTools(ctx, session) })
+	u.sendBrowser(session, "devtools", func(ctx context.Context) error { return u.client.For(session).BrowserDevTools(ctx, session) })
 }

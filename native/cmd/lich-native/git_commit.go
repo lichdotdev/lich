@@ -409,9 +409,9 @@ func (g *gitPanel) stage(repo string, files []string, in bool) {
 	go func() {
 		var err error
 		if in {
-			err = g.store.client.GitStage(g.store.ctx, repo, files)
+			err = g.store.client.For(repo).GitStage(g.store.ctx, repo, files)
 		} else {
-			err = g.store.client.GitUnstage(g.store.ctx, repo, files)
+			err = g.store.client.For(repo).GitUnstage(g.store.ctx, repo, files)
 		}
 		f.mu.Lock()
 		f.staging = false
@@ -432,7 +432,7 @@ func (g *gitPanel) commitNow(repo, message string) {
 	f.committing, f.err = true, ""
 	f.mu.Unlock()
 	go func() {
-		_, err := g.store.client.GitCreateCommit(g.store.ctx, repo, message)
+		_, err := g.store.client.For(repo).GitCreateCommit(g.store.ctx, repo, message)
 		f.mu.Lock()
 		f.committing = false
 		if err != nil {
@@ -468,7 +468,7 @@ func (g *gitPanel) writeMessage(in gitPanelInput, writing bool) {
 	ctx, cancel := context.WithCancel(g.store.ctx)
 	f.cancel, f.err = cancel, ""
 	go func() {
-		got, err := g.store.client.GitWriteMessage(ctx, opts)
+		got, err := g.store.client.For(opts.Path).GitWriteMessage(ctx, opts)
 		f.mu.Lock()
 		defer g.invalidate()
 		defer f.mu.Unlock()

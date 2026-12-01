@@ -224,7 +224,7 @@ func (g *gitPanel) runBranchOp(fail string, op func(context.Context, *backend.Cl
 
 func (g *gitPanel) checkout(row gitTreeRow) {
 	g.runBranchOp(i18n.T("git.branch.checkoutFailed", i18n.Args{"name": row.name}), func(ctx context.Context, c *backend.Client, path string) error {
-		return c.GitCheckout(ctx, path, row.name, row.remote)
+		return c.For(path).GitCheckout(ctx, path, row.name, row.remote)
 	}, nil)
 }
 
@@ -233,7 +233,7 @@ func (g *gitPanel) checkout(row gitTreeRow) {
 func (g *gitPanel) askDelete(row gitTreeRow) {
 	path, fail := g.path, i18n.T("git.branch.deleteFailed", i18n.Args{"name": row.name})
 	go func() {
-		only, err := g.store.client.GitBranchOnly(g.store.ctx, path, row.name)
+		only, err := g.store.client.For(path).GitBranchOnly(g.store.ctx, path, row.name)
 		if err != nil {
 			g.notify(ui.Toast{Variant: ui.ToastError, Title: fail, Description: backend.ErrorText(err)})
 			return
@@ -252,7 +252,7 @@ func (g *gitPanel) askDelete(row gitTreeRow) {
 // deleteBranch deletes, off the UI goroutine, and offers to make the branch
 // again at the commit it pointed at, with the upstream it tracked.
 func (g *gitPanel) deleteBranch(path, name string, only int) {
-	deleted, err := g.store.client.GitDeleteBranch(g.store.ctx, path, name)
+	deleted, err := g.store.client.For(path).GitDeleteBranch(g.store.ctx, path, name)
 	if err != nil {
 		g.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.branch.deleteFailed", i18n.Args{"name": name}), Description: backend.ErrorText(err)})
 		return
@@ -261,7 +261,7 @@ func (g *gitPanel) deleteBranch(path, name string, only int) {
 	toast := ui.Toast{Title: i18n.T("git.branch.deleted", i18n.Args{"name": name}), Duration: revertUndoFor,
 		Action: &ui.ToastButton{Label: i18n.T("git.branch.undo"), OnClick: func() {
 			g.runBranchOp(i18n.T("git.branch.undoFailed", i18n.Args{"name": name}), func(ctx context.Context, c *backend.Client, _ string) error {
-				return c.GitCreateBranch(ctx, path, name, deleted.Hash, deleted.Upstream)
+				return c.For(path).GitCreateBranch(ctx, path, name, deleted.Hash, deleted.Upstream)
 			}, nil)
 		}}}
 	if only > 0 {
@@ -279,7 +279,7 @@ func (g *gitPanel) renameField(gtx C, th *ui.Theme) D {
 		g.editing = nil
 		name, newName := e.from.name, res.Value
 		g.runBranchOp(i18n.T("git.branch.renameFailed", i18n.Args{"name": name}), func(ctx context.Context, c *backend.Client, path string) error {
-			return c.GitRenameBranch(ctx, path, name, newName)
+			return c.For(path).GitRenameBranch(ctx, path, name, newName)
 		}, nil)
 	case ui.InlineEditCancelled:
 		g.editing = nil
@@ -303,7 +303,7 @@ func (g *gitPanel) newBranchRow(gtx C, th *ui.Theme) D {
 					g.editing = nil
 					name, from := res.Value, e.from.ref
 					g.runBranchOp(i18n.T("git.branch.createFailed", i18n.Args{"name": name}), func(ctx context.Context, c *backend.Client, path string) error {
-						return c.GitCreateBranch(ctx, path, name, from, api.GitUpstream{})
+						return c.For(path).GitCreateBranch(ctx, path, name, from, api.GitUpstream{})
 					}, nil)
 				case ui.InlineEditCancelled:
 					g.editing = nil

@@ -145,7 +145,7 @@ func (u *window) setMemory(p *chatPane, id, setting string, t *api.ChatMemoryTog
 	}
 	on := !t.Enabled
 	go func() {
-		u.chatFailed(u.client.ChatSetMemory(u.ctx, id, setting, on))
+		u.chatFailed(u.client.For(id).ChatSetMemory(u.ctx, id, setting, on))
 		u.fetchTools(p, id)
 	}()
 }
@@ -158,7 +158,7 @@ func (u *window) openMemoryFile(p *chatPane, sv sessionView, f api.ChatMemoryFil
 		return
 	}
 	go func() {
-		if err := u.client.ChatCreateMemory(u.ctx, sv.ID, f.Path); err != nil {
+		if err := u.client.For(sv.ID).ChatCreateMemory(u.ctx, sv.ID, f.Path); err != nil {
 			u.chatFailed(err)
 			return
 		}
@@ -172,7 +172,7 @@ func (u *window) newAgent(p *chatPane, id, scope string) {
 	m := &p.tools.mem
 	name, desc := strings.TrimSpace(m.name.Text()), strings.TrimSpace(m.desc.Text())
 	go func() {
-		path, err := u.client.ChatNewAgent(u.ctx, id, scope, name, desc)
+		path, err := u.client.For(id).ChatNewAgent(u.ctx, id, scope, name, desc)
 		if err != nil {
 			u.chatFailed(err)
 			return

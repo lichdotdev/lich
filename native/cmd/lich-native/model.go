@@ -198,6 +198,10 @@ type model struct {
 	showCode func(api.ShowCode)
 	// browserDownloaded hears a file a session's page finished downloading.
 	browserDownloaded func(api.BrowserDownload)
+
+	// servers is each server the window holds besides the local backend, by
+	// id, and where its sockets stand (servers.go).
+	servers map[string]*serverLink
 }
 
 type sessionCwd = api.SessionCwd

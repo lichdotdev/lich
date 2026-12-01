@@ -37,9 +37,9 @@ func (u *window) removeClosedWorktree(project backend.Project, path string, park
 	if err := <-parked; err != nil {
 		return // closeSession logged it; the session still holds the checkout
 	}
-	adopted, err := u.client.WorktreeAdopted(u.ctx, path)
+	adopted, err := u.client.For(path).WorktreeAdopted(u.ctx, path)
 	adopted = adopted || err != nil
-	dirty, err := u.client.WorktreeDirty(u.ctx, path)
+	dirty, err := u.client.For(path).WorktreeDirty(u.ctx, path)
 	u.logErr("worktree dirty", err)
 	if adopted || dirty {
 		u.closeWorktree.ask(project, path, adopted, dirty)

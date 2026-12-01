@@ -579,7 +579,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	if p.stop.Clicked(gtx) && !u.unholdChat(p, sv.ID) {
 		id := sv.ID
-		go func() { u.chatFailed(u.client.ChatCancel(u.ctx, id)) }()
+		go func() { u.chatFailed(u.client.For(id).ChatCancel(u.ctx, id)) }()
 	}
 	for k, c := range p.answers {
 		if c.Clicked(gtx) {
@@ -624,7 +624,7 @@ func (u *window) escapeChat(gtx C, p *chatPane, id string, waiting, asking *back
 				u.answerChat(id, waiting.ID, permitOption(waiting.Permission, api.PermitRejectOnce))
 			}
 		case asking == nil && u.model.chat.isRunning(id):
-			go func() { u.chatFailed(u.client.ChatCancel(u.ctx, id)) }()
+			go func() { u.chatFailed(u.client.For(id).ChatCancel(u.ctx, id)) }()
 		}
 	}
 }
@@ -648,14 +648,14 @@ func (u *window) sendChat(p *chatPane, id string) bool {
 		return true
 	}
 	if isNewCommand(m.text) && len(m.files) == 0 {
-		go func() { u.chatFailed(u.client.ChatNew(u.ctx, id)) }()
+		go func() { u.chatFailed(u.client.For(id).ChatNew(u.ctx, id)) }()
 		return true
 	}
 	// A message sent while the agent's questions wait declines them, and goes
 	// at once: Esc there is the questions'.
 	if u.model.chat.isRunning(id) {
 		go func() {
-			if err := u.client.ChatPrompt(u.ctx, id, m.text, m.files); err != nil {
+			if err := u.client.For(id).ChatPrompt(u.ctx, id, m.text, m.files); err != nil {
 				u.chatRefused(p, m, err)
 			}
 		}()
@@ -669,7 +669,7 @@ func (u *window) answerChat(id, item, option string) {
 	if option == "" {
 		return
 	}
-	go func() { u.chatFailed(u.client.ChatAnswer(u.ctx, id, item, option)) }()
+	go func() { u.chatFailed(u.client.For(id).ChatAnswer(u.ctx, id, item, option)) }()
 }
 
 func (u *window) chatFailed(err error) {

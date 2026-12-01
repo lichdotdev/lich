@@ -220,7 +220,7 @@ func (u *window) closeProject(id string) {
 			return
 		}
 		for _, s := range sessions {
-			u.logErr("close terminal", u.client.CloseTerminal(u.ctx, s))
+			u.logErr("close terminal", u.client.For(s).CloseTerminal(u.ctx, s))
 		}
 	}()
 }
@@ -250,7 +250,7 @@ func (u *window) openSession(projectID, id string) {
 	u.model.setActive(u.ctx, id)
 	u.model.invalidate()
 	u.saveScreen(projectID)
-	go func() { u.logErr("set active session", u.client.SetActiveSession(u.ctx, projectID, id)) }()
+	go func() { u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id)) }()
 }
 
 // focusSession is `lich focus`: the card comes up, over Settings too, which
@@ -273,7 +273,7 @@ func (u *window) pickProject() {
 // reopenProject opens a recent project; one whose directory is gone asks the
 // picker where it went, keeping its id.
 func (u *window) reopenProject(r backend.RecentProject) {
-	there, err := u.client.PathExists(u.ctx, r.Path)
+	there, err := u.client.For(r.Path).PathExists(u.ctx, r.Path)
 	if err != nil {
 		u.logErr("reopen project", err)
 		return
@@ -282,7 +282,7 @@ func (u *window) reopenProject(r backend.RecentProject) {
 		u.logErr("reopen project", u.adopt(r))
 		return
 	}
-	moved, err := u.client.RelocateProject(u.ctx, r.ID)
+	moved, err := u.client.For(r.ID).RelocateProject(u.ctx, r.ID)
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("shell.projects.relocateFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return

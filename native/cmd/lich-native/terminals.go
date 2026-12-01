@@ -113,8 +113,10 @@ func (t *termView) refitDue(size image.Point, now time.Time) (bool, time.Time) {
 // stream carries every session's output; a session gets a termView, and from
 // then on all its output, the first time it is shown.
 type terminals struct {
-	client     *backend.Client
+	client *backend.Client
+	// stream is the local backend's /ws, and servers each server's.
 	stream     *backend.Stream
+	servers    map[string]*backend.Stream
 	invalidate func()
 	// invalidateEcho is invalidate for output inside the echo window, which
 	// the frame log tells from other output; nil is invalidate.
@@ -209,9 +211,9 @@ func (ts *terminals) takeFork(id string) string {
 // resume (or a fresh one for "").
 func (ts *terminals) start(ctx context.Context, s sessionView, resume string, cols, rows int) error {
 	if parent := ts.takeFork(s.ID); parent != "" {
-		return ts.client.Fork(ctx, s.ID, s.projectID, s.path, s.Kind, parent, cols, rows)
+		return ts.client.For(s.ID).Fork(ctx, s.ID, s.projectID, s.path, s.Kind, parent, cols, rows)
 	}
-	return ts.client.Start(ctx, s.ID, s.projectID, s.path, s.Kind, resume, cols, rows)
+	return ts.client.For(s.ID).Start(ctx, s.ID, s.projectID, s.path, s.Kind, resume, cols, rows)
 }
 
 func (ts *terminals) onOutput(id string, data []byte) {
@@ -334,9 +336,13 @@ func (ts *terminals) deliver(id string, b []byte, write func(*backend.Stream, co
 		return
 	}
 	ts.mu.Lock()
-	stream, t := ts.stream, ts.byID[id]
+	stream, t := ts.streamOf(id), ts.byID[id]
 	ts.mu.Unlock()
 	if t != nil && t.readOnly.Load() {
+		return
+	}
+	if stream == nil {
+		log.Printf("send to %s: %v", id, backend.ErrServerGone)
 		return
 	}
 	if err := write(stream, context.Background(), id, b); err != nil {
@@ -403,7 +409,7 @@ func (ts *terminals) show(ctx context.Context, gtx layout.Context, s sessionView
 	delete(ts.typeahead, s.ID)
 	ts.mu.Unlock()
 	ts.send(s.ID, []byte(pending))
-	return t, ts.client.Resize(ctx, s.ID, cols, rows)
+	return t, ts.client.For(s.ID).Resize(ctx, s.ID, cols, rows)
 }
 
 // attach gives t a cols x rows terminal, registers it and asks for the
@@ -432,7 +438,7 @@ func (ts *terminals) attach(ctx context.Context, t *termView, cols, rows int) er
 	ts.mu.Lock()
 	ts.byID[t.id] = t
 	ts.mu.Unlock()
-	coming, err := ts.client.Replay(ctx, t.id)
+	coming, err := ts.client.For(t.id).Replay(ctx, t.id)
 	if err != nil {
 		ts.drop(t.id)
 		return err
@@ -443,28 +449,48 @@ func (ts *terminals) attach(ctx context.Context, t *termView, cols, rows int) er
 	return nil
 }
 
-// setStream sends what is typed from now on through stream.
-func (ts *terminals) setStream(stream *backend.Stream) {
+// setStream sends what is typed from now on to server's sessions ("" for
+// the local backend's) through stream, nil once the server is gone.
+func (ts *terminals) setStream(server string, stream *backend.Stream) {
 	ts.mu.Lock()
-	ts.stream = stream
-	ts.mu.Unlock()
+	defer ts.mu.Unlock()
+	switch {
+	case server == "":
+		ts.stream = stream
+	case stream == nil:
+		delete(ts.servers, server)
+	default:
+		if ts.servers == nil {
+			ts.servers = map[string]*backend.Stream{}
+		}
+		ts.servers[server] = stream
+	}
 }
 
-// reseed asks every open terminal's session for its tail again, after a drop
-// that lost the output written meanwhile. Until the tail lands a terminal
+// streamOf is the /ws session id is typed through. Callers hold ts.mu.
+func (ts *terminals) streamOf(id string) *backend.Stream {
+	if server := backend.ServerOf(id); server != "" {
+		return ts.servers[server]
+	}
+	return ts.stream
+}
+
+// reseed asks every open terminal's session of server ("" for the local
+// backend) for its tail again, after a drop that lost the output written
+// meanwhile. Until the tail lands a terminal
 // takes no output, as on attach; one whose session has none left (a process
 // gone) keeps what it shows.
-func (ts *terminals) reseed(ctx context.Context) {
+func (ts *terminals) reseed(ctx context.Context, server string) {
 	ts.mu.Lock()
 	views := maps.Clone(ts.byID)
 	ts.mu.Unlock()
 	for id, t := range views {
-		if t.readOnly.Load() {
+		if t.readOnly.Load() || backend.ServerOf(id) != server {
 			continue
 		}
 		t.reseeding.Store(true)
 		t.seeded.Store(false)
-		coming, err := ts.client.Replay(ctx, id)
+		coming, err := ts.client.For(id).Replay(ctx, id)
 		if err != nil {
 			log.Printf("replay %s after reconnecting: %v", id, err)
 		}
@@ -563,12 +589,12 @@ func (ts *terminals) onScreen(ids ...string) {
 func (ts *terminals) setVisible(hidden, shown []string) {
 	ctx := context.Background()
 	for _, id := range hidden {
-		if err := ts.client.SetVisible(ctx, id, false); err != nil {
+		if err := ts.client.For(id).SetVisible(ctx, id, false); err != nil {
 			log.Printf("hide %s: %v", id, err)
 		}
 	}
 	for _, id := range shown {
-		if err := ts.client.SetVisible(ctx, id, true); err != nil {
+		if err := ts.client.For(id).SetVisible(ctx, id, true); err != nil {
 			log.Printf("show %s: %v", id, err)
 		}
 	}
@@ -658,7 +684,7 @@ func (ts *terminals) refit(gtx layout.Context, t *termView, size image.Point, co
 		return err
 	}
 	go func() {
-		if err := ts.client.Resize(context.Background(), t.id, cols, rows); err != nil {
+		if err := ts.client.For(t.id).Resize(context.Background(), t.id, cols, rows); err != nil {
 			log.Printf("resize %s: %v", t.id, err)
 		}
 	}()

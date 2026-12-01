@@ -230,7 +230,7 @@ func (u *window) browserHeader(gtx C, p *browserPaneUI, session string, st api.B
 	}
 	if p.close.Clicked(gtx) {
 		session := paneSession(pane)
-		u.sendBrowser(session, "close", func(ctx context.Context) error { return u.client.CloseBrowser(ctx, session) })
+		u.sendBrowser(session, "close", func(ctx context.Context) error { return u.client.For(session).CloseBrowser(ctx, session) })
 	}
 	layout.Inset{Left: browserChromeGap, Right: browserChromeGap, Top: browserChromeGap}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
@@ -261,7 +261,7 @@ func (u *window) browserHeader(gtx C, p *browserPaneUI, session string, st api.B
 func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
 	th := u.theme
 	nav := func(action string) {
-		u.sendBrowser(session, action, func(ctx context.Context) error { return u.client.BrowserNav(ctx, session, action, "") })
+		u.sendBrowser(session, action, func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, action, "") })
 	}
 	if p.back.Click.Clicked(gtx) {
 		nav("back")
@@ -287,7 +287,7 @@ func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.
 		}
 		if submit, ok := ev.(widget.SubmitEvent); ok {
 			target := typedURL(submit.Text)
-			u.sendBrowser(session, "go", func(ctx context.Context) error { return u.client.BrowserNav(ctx, session, "go", target) })
+			u.sendBrowser(session, "go", func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, "go", target) })
 			gtx.Execute(key.FocusCmd{Tag: &p.tag})
 		}
 	}
@@ -377,9 +377,9 @@ func (u *window) browserPage(gtx C, p *browserPaneUI, session string, st api.Bro
 		attach := p.view.ID == ""
 		p.view = want
 		if attach {
-			u.sendBrowser(session, "attach", func(ctx context.Context) error { return u.client.AttachBrowser(ctx, want) })
+			u.sendBrowser(session, "attach", func(ctx context.Context) error { return u.client.For(want.ID).AttachBrowser(ctx, want) })
 		} else {
-			u.browserPane(session).queue.push(browserCall{resize: true, send: func(ctx context.Context) error { return u.client.ResizeBrowser(ctx, want) }})
+			u.browserPane(session).queue.push(browserCall{resize: true, send: func(ctx context.Context) error { return u.client.For(want.ID).ResizeBrowser(ctx, want) }})
 		}
 	}
 	if native {
@@ -472,7 +472,7 @@ func (u *window) browserInput(gtx C, p *browserPaneUI, session string, scale flo
 		switch e := ev.(type) {
 		case key.EditEvent, key.CompositionEvent, key.SelectionEvent, key.FocusEvent:
 			if text := p.composition.Update(e, &p.tag, gtx.Execute); text != "" {
-				u.sendBrowser(session, "text", func(ctx context.Context) error { return u.client.BrowserText(ctx, session, text) })
+				u.sendBrowser(session, "text", func(ctx context.Context) error { return u.client.For(session).BrowserText(ctx, session, text) })
 			}
 		case key.Event:
 			if u.dialogPageKey(p, session, e) || u.notesKey(p, session, e) {
@@ -492,7 +492,7 @@ func (u *window) browserInput(gtx C, p *browserPaneUI, session string, scale flo
 				u.copyPageSelection(p, session)
 			}
 			if k, ok := browserKey(session, e); ok {
-				u.sendBrowser(session, "key", func(ctx context.Context) error { return u.client.BrowserKey(ctx, k) })
+				u.sendBrowser(session, "key", func(ctx context.Context) error { return u.client.For(k.ID).BrowserKey(ctx, k) })
 			}
 		case transfer.DataEvent:
 			text, err := readTransfer(e)
@@ -500,7 +500,7 @@ func (u *window) browserInput(gtx C, p *browserPaneUI, session string, scale flo
 				log.Printf("paste into the browser of %s: %v", session, err)
 				break
 			}
-			u.sendBrowser(session, "paste", func(ctx context.Context) error { return u.client.BrowserText(ctx, session, text) })
+			u.sendBrowser(session, "paste", func(ctx context.Context) error { return u.client.For(session).BrowserText(ctx, session, text) })
 		case pointer.Event:
 			u.browserPointer(gtx, p, session, scale, e)
 		}
@@ -552,7 +552,7 @@ func (u *window) browserPointer(gtx C, p *browserPaneUI, session string, scale f
 	default:
 		return
 	}
-	u.browserPane(session).queue.push(browserCall{mouse: &m, send: func(ctx context.Context) error { return u.client.BrowserMouse(ctx, m) }})
+	u.browserPane(session).queue.push(browserCall{mouse: &m, send: func(ctx context.Context) error { return u.client.For(m.ID).BrowserMouse(ctx, m) }})
 }
 
 // settleBrowserPanes stops the frames of every page pane that was on screen
@@ -572,7 +572,7 @@ func (u *window) settleBrowserPanes() {
 		if st, ok := u.model.browserState(session); !ok || !st.Open {
 			continue
 		}
-		u.sendBrowser(session, "detach", func(ctx context.Context) error { return u.client.DetachBrowser(ctx, session) })
+		u.sendBrowser(session, "detach", func(ctx context.Context) error { return u.client.For(session).DetachBrowser(ctx, session) })
 	}
 }
 

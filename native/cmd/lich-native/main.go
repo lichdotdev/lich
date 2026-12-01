@@ -358,7 +358,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 		u.focusSession(projectID, id)
 		w.Activate(token)
 	}, func(id string) { u.notifier.closed(id) })
-	sink := recapping{next: notes, said: func(id string) (string, error) { return client.LastTurnSaid(ctx, id) }}
+	sink := recapping{next: notes, said: func(id string) (string, error) { return client.For(id).LastTurnSaid(ctx, id) }}
 	u.notifier = newNotifier(ctx, client, sink, invalidate)
 	u.model.seen = u.notifier.seen
 	attention := attentionToast{show: func(t ui.Toast) { u.toaster.Show(t) }, open: func(projectID, id string) {
@@ -381,7 +381,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.promptUpdate = u.promptAppUpdate
 	u.footer = newFooter(ctx, client, &u.root, u.model.usage, u.model.quota, invalidate)
 	u.footer.tour = &u.tour.Tour
-	u.gate = &spawnGate{probe: client, invalidate: invalidate, park: u.parkSession, notify: func(t ui.Toast) { u.toaster.Show(t) }}
+	u.gate = &spawnGate{probe: routedProbe{client}, invalidate: invalidate, park: u.parkSession, notify: func(t ui.Toast) { u.toaster.Show(t) }}
 	u.footer.toaster = &u.toaster
 	comments, notify := &u.comments, func(t ui.Toast) { u.toaster.Show(t) }
 	if u.review, err = newReviewPanel(client, &u.root, comments, *flagFont, unit.Sp(*flagSize), invalidate, notify); err != nil {
@@ -1328,7 +1328,7 @@ func (u *window) apply(act sidebarAction) {
 		u.model.setActive(u.ctx, act.activate)
 		if p, ok := u.model.project(); ok {
 			id := act.activate
-			go func() { u.logErr("set active session", u.client.SetActiveSession(u.ctx, p.ID, id)) }()
+			go func() { u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id)) }()
 		}
 		u.model.invalidate()
 	}
@@ -1352,7 +1352,7 @@ func (u *window) apply(act sidebarAction) {
 		}
 	}
 	if l := act.unlinkPR; l.id != "" {
-		go func() { u.logErr("unlink a pull request", u.client.UnlinkPullRequest(u.ctx, l.id, l.url)) }()
+		go func() { u.logErr("unlink a pull request", u.client.For(l.id).UnlinkPullRequest(u.ctx, l.id, l.url)) }()
 	}
 	if act.forkWorktree != "" {
 		u.showForkDialog(act.forkWorktree)
@@ -1367,7 +1367,7 @@ func (u *window) apply(act sidebarAction) {
 	if act.pin != "" && u.model.setPinned(act.pin, act.pinTo) {
 		u.model.invalidate()
 		id, pinned := act.pin, act.pinTo
-		go func() { u.logErr("pin session", u.client.SetSessionPinned(u.ctx, id, pinned)) }()
+		go func() { u.logErr("pin session", u.client.For(id).SetSessionPinned(u.ctx, id, pinned)) }()
 	}
 	u.applyOpenIn(act)
 	u.applyBrowser(act)
@@ -1385,7 +1385,7 @@ func (u *window) apply(act sidebarAction) {
 	if act.color != "" && u.model.setColor(act.color, act.colorTo) {
 		u.model.invalidate()
 		id, tint := act.color, act.colorTo
-		go func() { u.logErr("color session", u.client.SetSessionColor(u.ctx, id, tint)) }()
+		go func() { u.logErr("color session", u.client.For(id).SetSessionColor(u.ctx, id, tint)) }()
 	}
 	if r := act.rename; r.id != "" {
 		go renameSession(u.ctx, u.client, u.toaster.Show, r.id, r.label)
@@ -1396,7 +1396,7 @@ func (u *window) apply(act sidebarAction) {
 // session-title event the backend emits once the row is written, so a rename
 // that fails changes nothing on screen and says why.
 func renameSession(ctx context.Context, c *backend.Client, show func(ui.Toast) string, id, label string) {
-	if err := c.RenameSession(ctx, id, label); err != nil {
+	if err := c.For(id).RenameSession(ctx, id, label); err != nil {
 		show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("shell.main.renameFailed", i18n.Args{"error": backend.ErrorText(err)})})
 	}
 }
@@ -1444,10 +1444,10 @@ func (u *window) closeSession(id string) {
 	u.model.invalidate()
 	parked := make(chan error, 1)
 	go func() {
-		err := u.client.CloseSession(u.ctx, projectID, id, active)
+		err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
 		parked <- err
 		u.logErr("close session", err)
-		u.logErr("close terminal", u.client.CloseTerminal(u.ctx, id))
+		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}()
 	toast := u.closedToast(projectID, closed, index, parked)
 	if worktree != "" {
@@ -1465,7 +1465,7 @@ func (u *window) parkSession(id string) {
 	if !ok {
 		return
 	}
-	u.logErr("park session", u.client.CloseSession(u.ctx, projectID, id, active))
+	u.logErr("park session", u.client.For(projectID).CloseSession(u.ctx, projectID, id, active))
 }
 
 func (u *window) logErr(what string, err error) {
@@ -1497,7 +1497,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 	}
 	id := strings.ToLower(rand.Text())
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
-	if err := u.client.AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
+	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
 		u.logErr("new session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		return false
@@ -1511,7 +1511,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 	}
 	u.model.setActive(u.ctx, id)
 	u.model.sessionOpened()
-	u.logErr("set active session", u.client.SetActiveSession(u.ctx, p.ID, id))
+	u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id))
 	return true
 }
 

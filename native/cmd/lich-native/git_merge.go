@@ -81,7 +81,7 @@ func (g *gitPanel) preview(row gitTreeRow, cur backend.DiffStats) mergePreview {
 	g.previews[row.ref] = p
 	path, head := g.path, cur.Head
 	go func() {
-		got, err := g.store.client.GitMergePreview(g.store.ctx, path, row.ref)
+		got, err := g.store.client.For(path).GitMergePreview(g.store.ctx, path, row.ref)
 		g.mu.Lock()
 		if g.previewHead == head {
 			g.previews[row.ref] = mergePreview{done: true, failed: err != nil, GitMergePreview: got}
@@ -101,7 +101,7 @@ func (g *gitPanel) merge(row gitTreeRow, in gitPanelInput) {
 		behind = st.Files
 	}
 	go func() {
-		res, err := g.store.client.GitMerge(g.store.ctx, path, row.ref)
+		res, err := g.store.client.For(path).GitMerge(g.store.ctx, path, row.ref)
 		g.store.refresh()
 		if g.wrote != nil {
 			g.wrote(path)
@@ -122,7 +122,7 @@ func (g *gitPanel) merge(row gitTreeRow, in gitPanelInput) {
 		g.notify(ui.Toast{Title: i18n.T("git.merge.merged", i18n.Args{"source": row.name, "branch": into}), Description: description,
 			Duration: revertUndoFor, Action: &ui.ToastButton{Label: i18n.T("git.branch.undo"), OnClick: func() {
 				g.runBranchOp(i18n.T("git.merge.undoFailed"), func(ctx context.Context, c *backend.Client, path string) error {
-					return c.GitMergeUndo(ctx, path, res.Before, res.After)
+					return c.For(path).GitMergeUndo(ctx, path, res.Before, res.After)
 				}, func() {
 					if g.wrote != nil {
 						g.wrote(path)

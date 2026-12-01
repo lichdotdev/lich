@@ -118,7 +118,7 @@ func uploadDropped(ctx context.Context, up *backend.Client, sessionID, path stri
 		return backend.Attachment{}, err
 	}
 	defer f.Close()
-	return up.UploadDrop(ctx, sessionID, filepath.Base(path), f)
+	return up.For(sessionID).UploadDrop(ctx, sessionID, filepath.Base(path), f)
 }
 
 // under reports whether path is inside root, as internal/drop under does:

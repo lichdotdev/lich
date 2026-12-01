@@ -125,7 +125,7 @@ func (u *window) followCodeRef(session string, ref gioterm.CodeRef) {
 // itself: the listing leaves out what git ignores, and the backend refuses a
 // path outside the checkout.
 func checkoutMatches(ctx context.Context, c *backend.Client, checkout string, ref gioterm.CodeRef) ([]string, error) {
-	listing, err := c.Tree(ctx, checkout)
+	listing, err := c.For(checkout).Tree(ctx, checkout)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func checkoutMatches(ctx context.Context, c *backend.Client, checkout string, re
 	if !ok {
 		return nil, nil
 	}
-	if _, err := c.ReadFile(ctx, checkout, rel); err != nil {
+	if _, err := c.For(checkout).ReadFile(ctx, checkout, rel); err != nil {
 		return nil, nil
 	}
 	return []string{rel}, nil

@@ -388,7 +388,7 @@ func (m *model) loadChat(ctx context.Context, id string) {
 	if m.client == nil {
 		return
 	}
-	items, err := m.client.ChatHistory(ctx, id)
+	items, err := m.client.For(id).ChatHistory(ctx, id)
 	if err != nil {
 		m.chat.dropLoad(id)
 		log.Printf("chat history of %s: %v", id, err)
@@ -398,25 +398,25 @@ func (m *model) loadChat(ctx context.Context, id string) {
 	m.invalidate()
 	// Each RPC from here waits out the agent's handshake, which the history
 	// of a Claude Code transcript did not.
-	options, err := m.client.ChatOptions(ctx, id)
+	options, err := m.client.For(id).ChatOptions(ctx, id)
 	if err != nil {
 		log.Printf("chat options of %s: %v", id, err)
 		return
 	}
 	m.chat.setOptions(id, options)
-	commands, err := m.client.ChatCommands(ctx, id)
+	commands, err := m.client.For(id).ChatCommands(ctx, id)
 	if err != nil {
 		log.Printf("chat commands of %s: %v", id, err)
 		return
 	}
 	m.chat.setCommands(id, commands)
-	shells, err := m.client.ChatShells(ctx, id)
+	shells, err := m.client.For(id).ChatShells(ctx, id)
 	if err != nil {
 		log.Printf("chat shells of %s: %v", id, err)
 		return
 	}
 	m.chat.setShells(id, shells)
-	workflows, err := m.client.ChatWorkflows(ctx, id)
+	workflows, err := m.client.For(id).ChatWorkflows(ctx, id)
 	if err != nil {
 		log.Printf("chat workflows of %s: %v", id, err)
 		return

@@ -409,7 +409,7 @@ func (p *reviewPanel) saveResolution(r *conflictResolver) {
 	_, name := splitPath(rel)
 	go func() {
 		defer p.written(path)
-		if err := p.client.GitResolveFile(context.Background(), path, rel, content); err != nil {
+		if err := p.client.For(path).GitResolveFile(context.Background(), path, rel, content); err != nil {
 			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.resolve.applyFailed", i18n.Args{"name": name}), Description: backend.ErrorText(err)})
 			return
 		}
@@ -440,7 +440,7 @@ func (p *reviewPanel) openResolver(rel string) {
 	path, family, size := p.target, p.family, p.size
 	_, name := splitPath(rel)
 	go func() {
-		c, err := p.client.GitConflict(context.Background(), path, rel)
+		c, err := p.client.For(path).GitConflict(context.Background(), path, rel)
 		var r *conflictResolver
 		if err == nil {
 			r, err = newConflictResolver(rel, c, family, size)

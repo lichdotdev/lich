@@ -100,7 +100,7 @@ func (u *window) applyContinueIn(act sidebarAction) {
 		return
 	}
 	go func() {
-		if err := u.client.ContinueIn(u.ctx, req.id, req.slug); err != nil {
+		if err := u.client.For(req.id).ContinueIn(u.ctx, req.id, req.slug); err != nil {
 			u.toaster.Show(failure("%v", err))
 			return
 		}
@@ -119,7 +119,7 @@ func (ts *terminals) resync(ctx context.Context, id string) {
 		return
 	}
 	cols, rows := t.vt.Size()
-	if err := ts.client.Resize(ctx, id, cols, rows); err != nil {
+	if err := ts.client.For(id).Resize(ctx, id, cols, rows); err != nil {
 		log.Printf("resize %s: %v", id, err)
 	}
 }
@@ -222,7 +222,7 @@ func limitOfferToast(id, label, profile string, take func()) ui.Toast {
 // session has moved past, and the error says so.
 func (u *window) takeProfileOffer(o api.SessionProfileOffer, label, profile string) {
 	go func() {
-		if err := u.client.TakeProfileOffer(u.ctx, o.ID, o.Profile); err != nil {
+		if err := u.client.For(o.ID).TakeProfileOffer(u.ctx, o.ID, o.Profile); err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.sidebarProfile.offerFailed",
 				i18n.Args{"label": label, "profile": profile, "error": backend.ErrorText(err)})})
 		}

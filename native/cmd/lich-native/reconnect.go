@@ -41,7 +41,7 @@ func (b backoff) retry(ctx context.Context, try func() error) error {
 	}
 }
 
-// sockets is one attachment to the backend: /events and /ws under one
+// sockets is one attachment to a backend: /events and /ws under one
 // context, so either one ending ends both.
 type sockets struct {
 	events   <-chan backend.Event
@@ -50,44 +50,71 @@ type sockets struct {
 	cancel   context.CancelFunc
 }
 
+// attachment is the window's hold on one backend: its sockets, what its
+// events feed, and what a drop and a loss of them change. The local backend's
+// feed the model and cover the window (local); a server's are its own
+// (servers.go), and no other backend's drop touches them.
+type attachment struct {
+	ctx             context.Context
+	client          *backend.Client
+	terms           *terminals
+	retry           backoff
+	follow          func(ctx context.Context, events <-chan backend.Event)
+	catchUp         func() error
+	setReconnecting func(on bool)
+	markLost        func()
+}
+
+// local is the attachment to the backend the window started on.
+func (u *window) local() attachment {
+	return attachment{ctx: u.ctx, client: u.client, terms: u.terms, retry: u.reconnect, follow: u.model.follow,
+		catchUp: u.catchUp, setReconnecting: u.model.setReconnecting, markLost: u.model.markLost}
+}
+
+// dial opens the local backend's sockets.
+func (u *window) dial() (sockets, error) { return u.local().dial() }
+
+// stayAttached keeps the window on the local backend until it closes.
+func (u *window) stayAttached(s sockets) { u.local().stayAttached(s) }
+
 // dial opens /events and then /ws, and types through the new /ws from then on.
-func (u *window) dial() (sockets, error) {
-	ctx, cancel := context.WithCancel(u.ctx)
-	events, replaced, err := u.client.Events(ctx)
+func (a attachment) dial() (sockets, error) {
+	ctx, cancel := context.WithCancel(a.ctx)
+	events, replaced, err := a.client.Events(ctx)
 	if err != nil {
 		cancel()
 		return sockets{}, err
 	}
-	stream, done, err := u.client.Terminal(ctx, u.terms.onOutput, u.terms.onReplay)
+	stream, done, err := a.client.Terminal(ctx, a.terms.onOutput, a.terms.onReplay)
 	if err != nil {
 		cancel()
 		return sockets{}, err
 	}
-	u.terms.setStream(stream)
+	a.terms.setStream(a.client.Server(), stream)
 	return sockets{events: events, replaced: replaced, wsDone: done, cancel: cancel}, nil
 }
 
-// stayAttached applies /events until the window closes, attaching again
-// after a drop. The token is what tells a drop from another lich: each
-// backend draws its own, so a lich restarted on the same port refuses this
-// window's (a restart closes the window anyway, with window-close). A socket
-// another window took is never taken back.
-func (u *window) stayAttached(s sockets) {
+// stayAttached applies /events until a.ctx ends, attaching again after a
+// drop. The token is what tells a drop from another lich: each backend draws
+// its own, so a lich restarted on the same port refuses this window's (a
+// restart closes the window anyway, with window-close). A socket another
+// window took is never taken back.
+func (a attachment) stayAttached(s sockets) {
 	for {
-		replaced := u.follow(s)
-		if u.ctx.Err() != nil {
+		replaced := a.followUntilDrop(s)
+		if a.ctx.Err() != nil {
 			return
 		}
 		if replaced {
-			log.Print("another window took lich's sockets")
-			u.model.markLost()
+			log.Printf("%s: another window took lich's sockets", a.name())
+			a.markLost()
 			return
 		}
-		next, err := u.reattach()
+		next, err := a.reattach()
 		if err != nil {
-			if u.ctx.Err() == nil {
-				log.Printf("reconnect to lich: %v", err)
-				u.model.markLost()
+			if a.ctx.Err() == nil {
+				log.Printf("reconnect to %s: %v", a.name(), err)
+				a.markLost()
 			}
 			return
 		}
@@ -95,30 +122,38 @@ func (u *window) stayAttached(s sockets) {
 	}
 }
 
-// follow applies s's events until either socket ends, and reports whether
-// another window took them.
-func (u *window) follow(s sockets) bool {
+// name is the backend in a log line.
+func (a attachment) name() string {
+	if server := a.client.Server(); server != "" {
+		return "lich server " + server
+	}
+	return "lich"
+}
+
+// followUntilDrop applies s's events until either socket ends, and reports
+// whether another window took them.
+func (a attachment) followUntilDrop(s sockets) bool {
 	go func() {
 		<-s.wsDone
 		s.cancel()
 	}()
-	u.model.follow(u.ctx, s.events)
+	a.follow(a.ctx, s.events)
 	s.cancel()
 	return s.replaced()
 }
 
-// reattach dials again until it holds, showing the window as reconnecting
+// reattach dials again until it holds, showing the backend as reconnecting
 // meanwhile, and reads what the drop may have hidden.
-func (u *window) reattach() (sockets, error) {
-	u.model.setReconnecting(true)
-	defer u.model.setReconnecting(false)
+func (a attachment) reattach() (sockets, error) {
+	a.setReconnecting(true)
+	defer a.setReconnecting(false)
 	var s sockets
-	err := u.reconnect.retry(u.ctx, func() error {
-		next, err := u.dial()
+	err := a.retry.retry(a.ctx, func() error {
+		next, err := a.dial()
 		if err != nil {
 			return err
 		}
-		if err := u.catchUp(); err != nil {
+		if err := a.catchUp(); err != nil {
 			next.cancel()
 			return err
 		}
@@ -138,6 +173,6 @@ func (u *window) catchUp() error {
 	if err := u.model.hydrateBrowsers(u.ctx); err != nil {
 		u.logErr("read the session browsers", err)
 	}
-	u.terms.reseed(u.ctx)
+	u.terms.reseed(u.ctx, "")
 	return nil
 }

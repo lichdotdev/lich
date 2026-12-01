@@ -324,7 +324,7 @@ func (u *window) uploadSketch(session string, s sentSketch) (string, error) {
 	if err := png.Encode(&buf, sketchPicture(s.frame, s.strokes, s.viewW)); err != nil {
 		return "", fmt.Errorf("encode the sketch: %w", err)
 	}
-	a, err := u.client.UploadDrop(u.ctx, session, sketchName, &buf)
+	a, err := u.client.For(session).UploadDrop(u.ctx, session, sketchName, &buf)
 	if err != nil {
 		return "", err
 	}

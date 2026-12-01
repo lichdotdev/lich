@@ -16,7 +16,7 @@ import (
 // carries the backend's sentence, which names why a file was refused. put
 // puts the file at the prompt.
 func attachFile(ctx context.Context, c *backend.Client, put func(ctx context.Context, id string, a backend.Attachment) error, sessionID, checkout string, sandboxed bool) error {
-	a, err := c.Attach(ctx, sessionID, checkout, sandboxed)
+	a, err := c.For(sessionID).Attach(ctx, sessionID, checkout, sandboxed)
 	if err != nil || a.Path == "" {
 		return err
 	}
