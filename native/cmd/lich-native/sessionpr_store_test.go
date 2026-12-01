@@ -53,12 +53,12 @@ func TestTheComposerShowsWhatTheSessionLinked(t *testing.T) {
 	u, r, _ := composerWithPR(t, rigWindow, backend.PullRequest{Number: 1187, URL: "https://github.com/o/r/pull/1187", State: "OPEN"}, api.ForgeGitHub, "s1")
 	id := u.model.projects[0].Sessions[0].ID
 	linked := &backend.PullRequest{Number: 1214, URL: "https://gitlab.com/g/p/-/merge_requests/1214", State: "OPEN", Title: "Fix"}
-	u.model.setSessionPRs([]backend.SessionPullRequest{{Session: id, URL: linked.URL, Linked: true, Forge: api.ForgeGitLab, PR: linked}})
+	u.model.setSessionPRs("", []backend.SessionPullRequest{{Session: id, URL: linked.URL, Linked: true, Forge: api.ForgeGitLab, PR: linked}})
 	r.settle(t)
 	if !r.shows("!1214") || r.shows("#1187") {
 		t.Fatal("the composer did not swap the branch's PR for the linked merge request")
 	}
-	u.model.setSessionPRs([]backend.SessionPullRequest{{Session: id, URL: "https://github.com/o/r/pull/1187"}})
+	u.model.setSessionPRs("", []backend.SessionPullRequest{{Session: id, URL: "https://github.com/o/r/pull/1187"}})
 	r.settle(t)
 	if r.shows("#1187") {
 		t.Error("the composer drew the branch's PR the session unlinked")

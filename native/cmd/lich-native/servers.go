@@ -27,9 +27,15 @@ func (u *window) addServer(server string, rt backend.Runtime) error {
 	ctx, cancel := context.WithCancel(u.ctx)
 	a := u.serverAttachment(ctx, client)
 	s, err := a.dial()
+	if err == nil {
+		if err = u.model.readServer(ctx, client); err != nil {
+			s.cancel()
+		}
+	}
 	if err != nil {
 		cancel()
 		u.client.RemoveServer(server)
+		u.terms.setStream(server, nil)
 		return fmt.Errorf("attach to lich server %s: %w", server, err)
 	}
 	u.model.holdServer(server, cancel)
@@ -37,28 +43,28 @@ func (u *window) addServer(server string, rt backend.Runtime) error {
 	return nil
 }
 
-// removeServer lets server go: its sockets close, and a call on one of its
-// keys fails from then on.
+// removeServer lets server go: its sockets close, what it said leaves the
+// stores, and a call on one of its keys fails from then on.
 func (u *window) removeServer(server string) {
 	u.client.RemoveServer(server)
 	u.model.dropServer(server)
 	u.terms.setStream(server, nil)
+	u.model.forgetServerFacts(server)
 }
 
 func (u *window) serverAttachment(ctx context.Context, client *backend.Client) attachment {
 	server := client.Server()
-	return attachment{ctx: ctx, client: client, terms: u.terms, retry: u.reconnect, follow: skipEvents,
-		catchUp:         func() error { u.terms.reseed(ctx, server); return nil },
+	follow := func(ctx context.Context, events <-chan backend.Event) { u.model.followServer(ctx, client, events) }
+	return attachment{ctx: ctx, client: client, terms: u.terms, retry: u.reconnect, follow: follow,
+		catchUp: func() error {
+			if err := u.model.readServer(ctx, client); err != nil {
+				return err
+			}
+			u.terms.reseed(ctx, server)
+			return nil
+		},
 		setReconnecting: func(on bool) { u.model.setServerReconnecting(server, on) },
 		markLost:        func() { u.model.markServerLost(server) }}
-}
-
-// skipEvents reads a server's /events and applies none of them.
-// shortcut: no store holds a server's projects yet, so nothing reads what
-// its events say; apply them once the stores take a server's state.
-func skipEvents(_ context.Context, events <-chan backend.Event) {
-	for range events {
-	}
 }
 
 func (m *model) holdServer(server string, cancel context.CancelFunc) {

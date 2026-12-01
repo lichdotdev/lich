@@ -575,7 +575,7 @@ func (u *window) connect() error {
 	if err := u.model.loadPages(u.ctx); err != nil {
 		u.logErr("load the shown pages", err)
 	}
-	if err := u.model.hydrateBrowsers(u.ctx); err != nil {
+	if err := u.model.hydrateBrowsers(u.ctx, u.client); err != nil {
 		u.logErr("read the session browsers", err)
 	}
 	if _, ok := u.model.project(); !ok && *flagProject != "" {

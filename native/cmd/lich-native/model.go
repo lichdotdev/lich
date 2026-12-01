@@ -251,7 +251,7 @@ func (m *model) reload(ctx context.Context) error {
 	}
 	normalizeCheckouts(ps)
 	m.mu.Lock()
-	m.projects = ps
+	m.projects = fromServer(m.projects, "", ps, projectKey)
 	if first {
 		m.pinnedProjects = pinned
 	}
@@ -264,6 +264,17 @@ func (m *model) reload(ctx context.Context) error {
 		m.launched = true
 		m.activeProject, m.home = launch, launch == "" || launch == m.homeID
 	}
+	m.settleProjects()
+	if len(fresh) > 0 {
+		go m.providers.readProfiles(ctx, fresh)
+	}
+	m.invalidate()
+	return nil
+}
+
+// settleProjects follows the projects just read: the active session, the
+// layouts of sessions gone. It unlocks m.mu, which the caller holds.
+func (m *model) settleProjects() {
 	if p := m.shownProject(); p != nil && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		m.active = p.ActiveSessionID
 	}
@@ -276,11 +287,6 @@ func (m *model) reload(ctx context.Context) error {
 	if pruned {
 		m.saveLayouts()
 	}
-	if len(fresh) > 0 {
-		go m.providers.readProfiles(ctx, fresh)
-	}
-	m.invalidate()
-	return nil
 }
 
 // launchProject is the project the window opens on: the one the last screen
@@ -361,7 +367,15 @@ func (m *model) consoleShown() string {
 // is queued behind it and lands on top, and a store that already heard a
 // session ignores the snapshot for it.
 func (m *model) hydrateTurnStates(ctx context.Context) error {
-	states, err := m.client.TurnStates(ctx)
+	return m.hydrateTurnStatesOf(ctx, m.client)
+}
+
+// hydrateTurnStatesOf is hydrateTurnStates from client's backend.
+func (m *model) hydrateTurnStatesOf(ctx context.Context, client *backend.Client) error {
+	states, err := client.TurnStates(ctx)
+	if err == nil {
+		states, err = keyed(client.Server(), states, turnKeys)
+	}
 	if err != nil {
 		return err
 	}
@@ -394,10 +408,20 @@ func (m *model) hydrateTurnStates(ctx context.Context) error {
 // follow applies /events until the stream ends. The backend replays nothing
 // beyond what hydrateTurnStates read; stayAttached decides what an end means.
 func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
+	m.followFrom(ctx, "", events)
+}
+
+// followFrom applies the /events of server's backend ("" for the window's
+// own), keyed already when it is a server's (followServer).
+func (m *model) followFrom(ctx context.Context, server string, events <-chan backend.Event) {
 	kick := make(chan struct{}, frameDecoders)
 	decoded := m.decodeFrames(kick)
 	defer func() { close(kick); <-decoded }()
 	for ev := range events {
+		if m.applyWhole(ctx, server, ev) {
+			m.invalidate()
+			continue
+		}
 		if owner, frame := api.BrowserFrameEvents.ID(ev.Name); frame {
 			m.offerBrowserFrame(owner, ev, kick)
 			continue
@@ -438,14 +462,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 		case api.SessionBroughtEvent.Name:
 			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
 				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })
-			}
-		case api.ServicesEvent.Name:
-			if list, err := backend.Decode(ev, api.ServicesEvent); err == nil {
-				m.services.set(list)
-			}
-		case api.ThreadFixesEvent.Name:
-			if list, err := backend.Decode(ev, api.ThreadFixesEvent); err == nil {
-				m.threadFixes.set(list)
 			}
 		case api.SubagentVetoEvent.Name:
 			if v, err := backend.Decode(ev, api.SubagentVetoEvent); err == nil {
@@ -530,10 +546,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 			if m.prChanged != nil {
 				m.prChanged()
 			}
-		case api.SessionPullRequestsEvent.Name:
-			if list, err := backend.Decode(ev, api.SessionPullRequestsEvent); err == nil {
-				m.setSessionPRs(list)
-			}
 		case api.BranchPullRequestEvent.Name:
 			if b, err := backend.Decode(ev, api.BranchPullRequestEvent); err == nil {
 				m.setBranchPR(b)
@@ -585,23 +597,6 @@ func (m *model) follow(ctx context.Context, events <-chan backend.Event) {
 				if out, ok := m.closeProject(gone.ID); ok && m.projectClosed != nil {
 					m.projectClosed(out)
 				}
-			}
-		case api.ProjectsReorderedEvent.Name:
-			if order, err := backend.Decode(ev, api.ProjectsReorderedEvent); err == nil {
-				m.applyOrder(order.IDs)
-			}
-		case api.ProjectAddedEvent.Name, api.ProjectOpenedEvent.Name:
-			m.closed.stale()
-			if err := m.reload(ctx); err != nil {
-				log.Printf("reload after %s: %v", ev.Name, err)
-			} else if err := m.loadFolds(ctx); err != nil {
-				log.Printf("load folds after %s: %v", ev.Name, err)
-			}
-		case api.SessionOpenedEvent.Name, api.SessionClosedEvent.Name, api.SessionsFiledEvent.Name, api.SessionsColoredEvent.Name:
-			if err := m.reload(ctx); err != nil {
-				log.Printf("reload after %s: %v", ev.Name, err)
-			} else if err := m.loadFolds(ctx); err != nil {
-				log.Printf("load folds after %s: %v", ev.Name, err)
 			}
 		default:
 			live, err := m.applyLive(ev)
