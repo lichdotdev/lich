@@ -356,7 +356,7 @@ func (u *window) replyChat(id, item string, q *chatQuiz, r api.ChatQReplied) {
 		return
 	}
 	go func() {
-		err := u.client.ChatReply(u.ctx, id, item, r)
+		err := u.client.For(id).ChatReply(u.ctx, id, item, r)
 		if err != nil {
 			q.sent.Store(false)
 		}

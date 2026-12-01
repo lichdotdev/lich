@@ -88,7 +88,7 @@ func (u *window) sendThreads(project backend.Project, d backend.PRDetail, thread
 	}
 	for _, t := range threads {
 		opts := api.ThreadFixOptions{Path: project.Path, Number: d.Number, ThreadID: t.ID, CommentID: t.Comments[len(t.Comments)-1].ID}
-		if err := u.client.AwaitThreadFix(u.ctx, opts); err != nil {
+		if err := u.client.For(opts.Path).AwaitThreadFix(u.ctx, opts); err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.threadSend.awaitFailed", i18n.Args{"error": backend.ErrorText(err)})})
 			return
 		}

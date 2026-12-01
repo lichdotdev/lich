@@ -98,9 +98,9 @@ func (c *fileCard) markdownSource(p *reviewPanel) (src string, loading bool, err
 	key := strings.Join([]string{checkout, rel, ref, c.git.blobs}, "\x00")
 	c.md.read.want(key, checkout, func(ctx context.Context) (string, error) {
 		if ref == "" {
-			return client.ReadFile(ctx, checkout, rel)
+			return client.For(checkout).ReadFile(ctx, checkout, rel)
 		}
-		return client.ReadFileAt(ctx, checkout, rel, ref)
+		return client.For(checkout).ReadFileAt(ctx, checkout, rel, ref)
 	})
 	return c.md.read.get()
 }
@@ -139,7 +139,7 @@ func openChatBrowserURL(ctx context.Context, session, url string, open func(cont
 func (u *window) openChatLink(session string, notify func(ui.Toast), url string) {
 	routeChatLink(session, url, func(session, url string) {
 		u.sendBrowser(session, "open link", func(ctx context.Context) error {
-			return openChatBrowserURL(ctx, session, url, u.client.OpenBrowserURL, notify)
+			return openChatBrowserURL(ctx, session, url, u.client.For(session).OpenBrowserURL, notify)
 		})
 		u.openBrowser(session)
 	}, func(url string) { openLink(u.client, notify, url) })

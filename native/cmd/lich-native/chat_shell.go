@@ -48,7 +48,7 @@ func (u *window) takeShell(p *chatPane, id string) bool {
 	m := p.composed()
 	p.clearComposer()
 	go func() {
-		if err := u.client.ChatRunShell(u.ctx, id, command); err != nil {
+		if err := u.client.For(id).ChatRunShell(u.ctx, id, command); err != nil {
 			u.chatRefused(p, m, err)
 		}
 	}()

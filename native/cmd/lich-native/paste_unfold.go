@@ -110,7 +110,7 @@ func (ts *terminals) unfolded(ctx context.Context, id, text, paste string) strin
 // unfolded where its provider would fold it.
 func (ts *terminals) writePaste(ctx context.Context, id, block string) error {
 	text := strings.TrimSuffix(strings.TrimPrefix(block, pasteStart), pasteEnd)
-	return ts.client.Write(ctx, id, ts.unfolded(ctx, id, text, block))
+	return ts.client.For(id).Write(ctx, id, ts.unfolded(ctx, id, text, block))
 }
 
 // pasteClipboard is the clipboard paste into t, off the UI goroutine.

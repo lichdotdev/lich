@@ -32,7 +32,7 @@ func (u *window) sendShown() {
 	if id == u.shown.sent {
 		return
 	}
-	if err := u.client.SetShown(u.ctx, id); err != nil {
+	if err := u.client.For(id).SetShown(u.ctx, id); err != nil {
 		u.logErr("report the card on screen", err)
 		return
 	}

@@ -25,10 +25,10 @@ func (u *window) applyBrowser(act sidebarAction) {
 		u.model.invalidate()
 	}
 	if id := act.browserWindow; id != "" {
-		u.sendBrowser(id, "show", func(ctx context.Context) error { return u.client.ShowBrowser(ctx, id) })
+		u.sendBrowser(id, "show", func(ctx context.Context) error { return u.client.For(id).ShowBrowser(ctx, id) })
 	}
 	if id := act.browserClose; id != "" {
-		u.sendBrowser(id, "close", func(ctx context.Context) error { return u.client.CloseBrowser(ctx, id) })
+		u.sendBrowser(id, "close", func(ctx context.Context) error { return u.client.For(id).CloseBrowser(ctx, id) })
 	}
 }
 
@@ -39,7 +39,7 @@ func (u *window) applyBrowser(act sidebarAction) {
 func (u *window) openBrowser(session string) {
 	if st, ok := u.model.browserState(session); ok && st.Open && st.Headed {
 		go func() {
-			if err := u.client.ShowBrowser(u.ctx, session); err != nil {
+			if err := u.client.For(session).ShowBrowser(u.ctx, session); err != nil {
 				u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.sessionCard.browserFailed", i18n.Args{"error": backend.ErrorText(err)})})
 			}
 		}()
@@ -90,8 +90,8 @@ func (u *window) askIdleBrowser(st api.BrowserState) {
 	if label == "" {
 		return
 	}
-	u.toaster.Show(idleBrowserToast(st, label, project, func() { u.answerIdleBrowser(st.Owner, u.client.KeepBrowser) },
-		func() { u.answerIdleBrowser(st.Owner, u.client.CloseBrowser) }))
+	u.toaster.Show(idleBrowserToast(st, label, project, func() { u.answerIdleBrowser(st.Owner, u.client.For(st.Owner).KeepBrowser) },
+		func() { u.answerIdleBrowser(st.Owner, u.client.For(st.Owner).CloseBrowser) }))
 }
 
 func idleBrowserToastID(session string) string { return "browser-idle:" + session }

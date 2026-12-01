@@ -180,7 +180,7 @@ func (m *model) ensureHome(ctx context.Context, ps []backend.Project) ([]backend
 	if err != nil || !added {
 		return ps, err
 	}
-	if err := m.client.AddSession(ctx, home.ID, strings.ToLower(rand.Text()), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
+	if err := m.client.For(home.ID).AddSession(ctx, home.ID, strings.ToLower(rand.Text()), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
 		return nil, err
 	}
 	return m.client.LoadState(ctx)
@@ -359,7 +359,7 @@ func (m *model) askClose(ctx context.Context, id string) ([]string, error) {
 		sessions = sessionIDs(m.projects[i])
 	}
 	m.mu.Unlock()
-	if err := m.client.CloseProject(ctx, id); err != nil {
+	if err := m.client.For(id).CloseProject(ctx, id); err != nil {
 		return nil, err
 	}
 	return sessions, nil

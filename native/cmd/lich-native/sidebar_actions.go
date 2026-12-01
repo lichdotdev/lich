@@ -34,7 +34,7 @@ func (m *model) reorderSessions(ctx context.Context, ids []string) error {
 	projectID := p.ID
 	m.mu.Unlock()
 	m.invalidate()
-	return m.client.ReorderSessions(ctx, projectID, ids)
+	return m.client.For(projectID).ReorderSessions(ctx, projectID, ids)
 }
 
 // commitDragOrder stores the blocks dragged into keys order. keys names
@@ -71,7 +71,7 @@ func (m *model) fileSessions(ctx context.Context, ids []string, folder string) e
 		return nil
 	}
 	for _, id := range ids {
-		if err := m.client.SetSessionFolder(ctx, id, folder); err != nil {
+		if err := m.client.For(id).SetSessionFolder(ctx, id, folder); err != nil {
 			return err
 		}
 	}
@@ -94,7 +94,7 @@ func (m *model) renameFolder(ctx context.Context, from, to string) error {
 	if err := m.moveFold(ctx, p.ID, folderKey(from), to); err != nil {
 		return err
 	}
-	_, err := m.client.RenameFolder(ctx, p.ID, from, to)
+	_, err := m.client.For(p.ID).RenameFolder(ctx, p.ID, from, to)
 	return err
 }
 

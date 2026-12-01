@@ -67,7 +67,7 @@ func (u *window) hookActs(gtx C, p *chatPane, id string) (int, func(int)) {
 	for _, a := range hookActions(h, l) {
 		if t.act(chatPluginAction{action: a}.key()).Clicked(gtx) {
 			go func() {
-				u.chatFailed(u.client.ChatHookAct(u.ctx, api.ChatHookActOptions{ID: id, Key: h.Key, Action: a, Hash: h.Hash}))
+				u.chatFailed(u.client.For(id).ChatHookAct(u.ctx, api.ChatHookActOptions{ID: id, Key: h.Key, Action: a, Hash: h.Hash}))
 				u.fetchTools(p, id)
 			}()
 		}

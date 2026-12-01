@@ -71,11 +71,20 @@ type Client struct {
 	mu    sync.Mutex
 	base  string // http://127.0.0.1:<port>
 	token string
+
+	// server is the server c reaches, "" for the local backend, and
+	// escapedMark its keys' mark as JSON encodes it; servers is every
+	// backend of c's window (server.go).
+	server      string
+	escapedMark []byte
+	servers     *servers
 }
 
-// New returns a client for the backend rt describes.
+// New returns a client for the backend rt describes, the one a window starts
+// on.
 func New(rt Runtime) *Client {
 	c := &Client{http: http.DefaultClient}
+	c.servers = &servers{local: c, byID: map[string]*Client{}}
 	c.Retarget(rt)
 	return c
 }
@@ -122,6 +131,7 @@ func callMethod[Req, Resp any](ctx context.Context, c *Client, m api.Method[Req,
 	if err != nil {
 		return out, fmt.Errorf("%s: %w", m.Name, err)
 	}
+	body = c.unkeyJSON(body)
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url("http", "/rpc/"+m.Name), bytes.NewReader(body))
 	if err != nil {
 		return out, fmt.Errorf("%s: %w", m.Name, err)
@@ -248,8 +258,9 @@ const maxFrame = 4 << 20
 
 // Stream is the /ws socket: PTY output of every session in, keystrokes out.
 type Stream struct {
-	conn *websocket.Conn
-	mu   sync.Mutex
+	conn  *websocket.Conn
+	unkey func(string) string
+	mu    sync.Mutex
 }
 
 // Terminal connects to /ws and calls onOutput with every output frame and
@@ -282,15 +293,16 @@ func (c *Client) Terminal(ctx context.Context, onOutput, onReplay func(id string
 			if err != nil {
 				continue
 			}
-			handle(id, payload)
+			handle(c.key(id), payload)
 		}
 	}()
-	return &Stream{conn: conn}, finished, nil
+	return &Stream{conn: conn, unkey: c.unkey}, finished, nil
 }
 
 // Send writes bytes to session id's PTY that nobody typed: an emulator's reply,
 // a mouse report.
 func (s *Stream) Send(ctx context.Context, id string, data []byte) error {
+	id = s.unkey(id)
 	frame, err := encodeFrame(id, data)
 	if err != nil {
 		return err
@@ -304,6 +316,7 @@ func (s *Stream) Send(ctx context.Context, id string, data []byte) error {
 // the text frame that tells the backend somebody typed
 // (internal/terminal/transport.go, readLoop).
 func (s *Stream) SendTyped(ctx context.Context, id string, data []byte) error {
+	id = s.unkey(id)
 	frame, err := encodeFrame(id, data)
 	if err != nil {
 		return err

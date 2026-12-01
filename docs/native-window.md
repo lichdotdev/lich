@@ -47,6 +47,13 @@ from `main` either drowns in merges or freezes the web app for months.
   `LICH_NATIVE` pins) with the backend's port and token in its environment. A window that cannot start
   shows an error dialog with the reason and the log path; lich then quits when no session is running, and
   otherwise keeps running (the tray, a second launch and `lich quit` still reach it).
+- **One window, several backends.** Besides the backend it starts on, the window can hold lich servers added
+  while it runs, each by the loopback port and token of the ssh tunnel the local backend opens to it
+  (`native/cmd/lich-native/servers.go`). Each gets its own client, `/events`, `/ws` and reconnect. A project,
+  session or checkout of a server is a key, the server's id between two U+001F marks before the id that server
+  knows, so the same path on two machines is two keys; the local backend's keys are its ids as they are. A
+  call reaches the backend its key names (`backend.Client.For`), and a server's client sends its keys as that
+  server's ids (`native/backend/server.go`).
 - **`lich native`** opens the window on the running lich. The subcommand finds it the way `lich quit` and
   `lich focus` do (its runtime file: port and token), or starts `lich --no-window` in the background when none
   is running. Closing the window ends nothing: the backend and its sessions go on, and a window can be
@@ -101,7 +108,8 @@ a static one that `native/libjpeg-turbo.sh` builds from a pinned commit, so the 
 - **The window catches up on what it missed by asking.** `/events` replays nothing, so right after attaching
   the window reads `terminal.TurnStates`: each live session's status, usage and the working directory (or
   tmux, ssh and the like) it last moved to. A dropped `/events` or `/ws` is attached again, to the same backend
-  only, and read the same way (`docs/ceilings.md` › a backend holds one window at a time).
+  only, and read the same way (`docs/ceilings.md` › a backend holds one window at a time). A server's drop is
+  that server's: the window's own backend and the other servers stay attached.
 - **Notifications are clickable on every system, each its own way.** On Linux the native window talks to
   the freedesktop notification server itself (`desktop_notes_linux.go`). On Windows it raises a toast under
   lich's AppUserModelID through Windows PowerShell (`desktop_notes_windows.go`): Open and a click on the

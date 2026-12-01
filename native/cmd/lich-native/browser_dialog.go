@@ -142,7 +142,7 @@ func (u *window) answerDialog(p *browserPaneUI, session string, accept bool) {
 		text := p.dialog.field.Text()
 		o.Text = &text
 	}
-	u.sendBrowser(session, "answer", func(ctx context.Context) error { return u.client.BrowserAnswer(ctx, o) })
+	u.sendBrowser(session, "answer", func(ctx context.Context) error { return u.client.For(o.ID).BrowserAnswer(ctx, o) })
 }
 
 // dialogPageKey takes the keys the page would get while the card is up: Enter

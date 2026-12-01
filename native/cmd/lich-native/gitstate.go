@@ -96,12 +96,12 @@ type prLookup struct {
 // again on its own (internal/project branchpr.go); one the session just opened,
 // the window asks for at the end of its turn (recheckMissingPR).
 func (m *model) refreshPath(ctx context.Context, path string) {
-	d, err := m.client.Diff(ctx, path)
+	d, err := m.client.For(path).Diff(ctx, path)
 	if err != nil {
 		m.forgetIfGone(ctx, path)
 		return
 	}
-	b, err := m.client.BaseStatus(ctx, path)
+	b, err := m.client.For(path).BaseStatus(ctx, path)
 	if err != nil {
 		return
 	}
@@ -131,7 +131,7 @@ func (m *model) refreshPath(ctx context.Context, path string) {
 }
 
 func (m *model) recheckPR(ctx context.Context, path string) {
-	if err := m.client.RecheckPullRequest(ctx, path); err != nil {
+	if err := m.client.For(path).RecheckPullRequest(ctx, path); err != nil {
 		log.Printf("recheck the pull request of %s: %v", path, err)
 	}
 }
@@ -192,7 +192,7 @@ func (m *model) forgetIfGone(ctx context.Context, path string) {
 	if !known {
 		return
 	}
-	there, err := m.client.PathExists(ctx, path)
+	there, err := m.client.For(path).PathExists(ctx, path)
 	if err != nil || there {
 		return
 	}

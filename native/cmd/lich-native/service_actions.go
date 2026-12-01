@@ -34,22 +34,26 @@ func (u *window) applyService(r serviceRequest) {
 
 // serviceCalls are the service ops the backend carries out, each as its call.
 var serviceCalls = map[serviceOp]func(c *backend.Client, ctx context.Context, r serviceRequest) error{
-	serviceStart: func(c *backend.Client, ctx context.Context, r serviceRequest) error { return c.StartService(ctx, r.id) },
-	serviceStop:  func(c *backend.Client, ctx context.Context, r serviceRequest) error { return c.StopService(ctx, r.id) },
+	serviceStart: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
+		return c.For(r.id).StartService(ctx, r.id)
+	},
+	serviceStop: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
+		return c.For(r.id).StopService(ctx, r.id)
+	},
 	serviceRestart: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
-		return c.RestartService(ctx, r.id)
+		return c.For(r.id).RestartService(ctx, r.id)
 	},
 	serviceForceStop: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
-		return c.ForceStopService(ctx, r.id)
+		return c.For(r.id).ForceStopService(ctx, r.id)
 	},
 	serviceDelete: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
-		return c.DeleteService(ctx, r.id)
+		return c.For(r.id).DeleteService(ctx, r.id)
 	},
 	serviceStartAll: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
-		return c.StartAllServices(ctx, r.project)
+		return c.For(r.project).StartAllServices(ctx, r.project)
 	},
 	serviceStopAll: func(c *backend.Client, ctx context.Context, r serviceRequest) error {
-		return c.StopAllServices(ctx, r.project)
+		return c.For(r.project).StopAllServices(ctx, r.project)
 	},
 }
 

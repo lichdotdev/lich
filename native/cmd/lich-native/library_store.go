@@ -45,7 +45,7 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 }
 
 func (s *libraryStore) loadProject(ctx context.Context, client *backend.Client, project string) error {
-	lib, err := client.Library(ctx, project)
+	lib, err := client.For(project).Library(ctx, project)
 	if err != nil {
 		return err
 	}

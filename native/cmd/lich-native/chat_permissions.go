@@ -185,7 +185,7 @@ func (u *window) permissionAct(p *chatPane, id string, opts api.ChatPermissionAc
 	t.mu.Unlock()
 	opts.ID = id
 	go func() {
-		res, err := u.client.ChatPermissionAct(u.ctx, opts)
+		res, err := u.client.For(opts.ID).ChatPermissionAct(u.ctx, opts)
 		t.mu.Lock()
 		t.set.running, t.set.note = false, strings.Join(res.Warnings, " ")
 		t.set.saved = err == nil && opts.Action == api.PermissionAdd

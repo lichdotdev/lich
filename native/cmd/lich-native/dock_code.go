@@ -191,14 +191,14 @@ func (c *codeTab) fetchTree(gtx C, in dockInput) {
 }
 
 func readTree(ctx context.Context, client *backend.Client, path string) (*treeData, error) {
-	l, err := client.Tree(ctx, path)
+	l, err := client.For(path).Tree(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 	// The diff only feeds the rows' +/- badges: a checkout with nothing to
 	// diff answers an error here, and that means no badges, never no tree.
 	stats := map[string]filetree.Delta{}
-	if text, err := client.DiffText(ctx, path); err == nil {
+	if text, err := client.For(path).DiffText(ctx, path); err == nil {
 		if files, err := godemirror.ParsePatch(text); err == nil {
 			stats = diffStatsByPath(files)
 		}

@@ -118,7 +118,7 @@ func (c *codeTab) fetchSearch(query string) {
 		key = c.treeKey + " " + query
 	}
 	c.search.want(key, path, func(ctx context.Context) (searchResult, error) {
-		return c.client.Search(ctx, path, query)
+		return c.client.For(path).Search(ctx, path, query)
 	})
 }
 

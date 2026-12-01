@@ -142,12 +142,12 @@ func (p *reviewPanel) endMerge(commit bool) {
 	go func() {
 		defer p.written(path)
 		if !commit {
-			if err := p.client.GitMergeAbort(context.Background(), path); err != nil {
+			if err := p.client.For(path).GitMergeAbort(context.Background(), path); err != nil {
 				p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.merge.abortFailed"), Description: backend.ErrorText(err)})
 			}
 			return
 		}
-		if err := p.client.GitMergeCommit(context.Background(), path); err != nil {
+		if err := p.client.For(path).GitMergeCommit(context.Background(), path); err != nil {
 			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.merge.commitFailed"), Description: backend.ErrorText(err)})
 			return
 		}
@@ -165,7 +165,7 @@ func (p *reviewPanel) markResolved(rel string) {
 	_, name := splitPath(rel)
 	go func() {
 		defer p.written(path)
-		if err := p.client.GitMarkResolved(context.Background(), path, rel); err != nil {
+		if err := p.client.For(path).GitMarkResolved(context.Background(), path, rel); err != nil {
 			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.merge.markFailed", i18n.Args{"name": name}), Description: backend.ErrorText(err)})
 		}
 	}()

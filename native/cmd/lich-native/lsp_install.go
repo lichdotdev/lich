@@ -147,11 +147,11 @@ func applyFileEdits(client *backend.Client, checkout string, e godemirror.Docume
 		return fmt.Errorf("outside the checkout")
 	}
 	ctx := context.Background()
-	text, err := client.ReadFile(ctx, checkout, filepath.ToSlash(rel))
+	text, err := client.For(checkout).ReadFile(ctx, checkout, filepath.ToSlash(rel))
 	if err != nil {
 		return err
 	}
-	return client.WriteFile(ctx, checkout, filepath.ToSlash(rel), applyTextEdits(text, e.Edits))
+	return client.For(checkout).WriteFile(ctx, checkout, filepath.ToSlash(rel), applyTextEdits(text, e.Edits))
 }
 
 // applyTextEdits is text with edits made, their spans all in text as it is;

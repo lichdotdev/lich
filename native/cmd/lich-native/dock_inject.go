@@ -58,7 +58,7 @@ func (ts *terminals) injector(id string) func(string) bool {
 			return false
 		}
 		go func() {
-			if err := ts.client.Write(context.Background(), id, safeToWrite(text)); err != nil {
+			if err := ts.client.For(id).Write(context.Background(), id, safeToWrite(text)); err != nil {
 				log.Printf("inject: %v", err)
 			}
 		}()
@@ -77,7 +77,7 @@ func (ts *terminals) submitter(id string) func(api.RequestOptions, func(error)) 
 		}
 		req.SessionID = id
 		go func() {
-			err := ts.client.Request(context.Background(), req)
+			err := ts.client.For(req.SessionID).Request(context.Background(), req)
 			if err != nil {
 				ts.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.sendFailed"), Description: backend.ErrorText(err)})
 			}

@@ -89,7 +89,7 @@ func (u *window) switchView(id, view string) {
 		return
 	}
 	go func() {
-		err := u.client.ChatSetView(u.ctx, id, view)
+		err := u.client.For(id).ChatSetView(u.ctx, id, view)
 		if err == nil {
 			return
 		}

@@ -60,8 +60,8 @@ func (u *window) switchToHolder(w duplicateWarning) {
 	u.gate.forget(w.id)
 	u.openSession(w.holderProject, w.holder)
 	go func() {
-		u.logErr("close session", u.client.CloseSession(u.ctx, projectID, w.id, active))
-		u.logErr("forget session", u.client.ForgetSession(u.ctx, w.id))
-		u.logErr("close terminal", u.client.CloseTerminal(u.ctx, w.id))
+		u.logErr("close session", u.client.For(projectID).CloseSession(u.ctx, projectID, w.id, active))
+		u.logErr("forget session", u.client.For(w.id).ForgetSession(u.ctx, w.id))
+		u.logErr("close terminal", u.client.For(w.id).CloseTerminal(u.ctx, w.id))
 	}()
 }

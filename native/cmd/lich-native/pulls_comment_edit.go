@@ -182,11 +182,11 @@ func (u *window) editComment(path string, number int, e commentEdit) {
 		var err error
 		switch e.target.kind {
 		case threadComment:
-			err = u.client.EditReviewComment(u.ctx, path, number, e.target.id, e.body)
+			err = u.client.For(path).EditReviewComment(u.ctx, path, number, e.target.id, e.body)
 		case prComment:
-			err = u.client.EditPullRequestComment(u.ctx, path, number, e.target.id, e.body)
+			err = u.client.For(path).EditPullRequestComment(u.ctx, path, number, e.target.id, e.body)
 		case reviewSummary:
-			err = u.client.EditReviewBody(u.ctx, path, number, e.target.id, e.body)
+			err = u.client.For(path).EditReviewBody(u.ctx, path, number, e.target.id, e.body)
 		}
 		if err != nil {
 			return err
@@ -203,9 +203,9 @@ func (u *window) deleteComment(path string, number int, t commentTarget) {
 		return i18n.T("pulls.reviewThread.deleteFailed", i18n.Args{"error": backend.ErrorText(err)})
 	}, func() error {
 		if t.kind == prComment {
-			return u.client.DeletePullRequestComment(u.ctx, path, number, t.id)
+			return u.client.For(path).DeletePullRequestComment(u.ctx, path, number, t.id)
 		}
-		return u.client.DeleteReviewComment(u.ctx, path, number, t.id)
+		return u.client.For(path).DeleteReviewComment(u.ctx, path, number, t.id)
 	})
 }
 

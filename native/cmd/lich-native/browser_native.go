@@ -172,7 +172,7 @@ func keyboardFromPages(gtx C) {
 // not yet sent.
 func (u *window) drawOverPage(p *browserPaneUI, session, script string) {
 	p.queue.push(browserCall{merge: "draw", send: func(ctx context.Context) error {
-		return u.client.BrowserDraw(ctx, session, script)
+		return u.client.For(session).BrowserDraw(ctx, session, script)
 	}})
 }
 
@@ -184,7 +184,7 @@ const pageShotWait = 5 * time.Second
 func (u *window) shootPage(ctx context.Context, session string) (*image.RGBA, error) {
 	ctx, cancel := context.WithTimeout(ctx, pageShotWait)
 	defer cancel()
-	raw, err := u.client.BrowserSnapshot(ctx, session)
+	raw, err := u.client.For(session).BrowserSnapshot(ctx, session)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (u *window) scrollNativePage(gtx C, p *browserPaneUI, session string, x, y 
 	p.notes.nextLocate, p.notes.followUntil = time.Time{}, gtx.Now.Add(noteFollowFor)
 	p.notes.hover = api.BrowserElement{}
 	m := api.BrowserMouseOptions{ID: session, Type: "wheel", X: x, Y: y, DX: float64(d.X), DY: float64(d.Y)}
-	p.queue.push(browserCall{mouse: &m, send: func(ctx context.Context) error { return u.client.BrowserMouse(ctx, m) }})
+	p.queue.push(browserCall{mouse: &m, send: func(ctx context.Context) error { return u.client.For(m.ID).BrowserMouse(ctx, m) }})
 	u.probeElement(p, session, x, y, false)
 }
 

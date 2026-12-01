@@ -199,7 +199,7 @@ func (f *fileEditor) read() {
 	key, client, root, rel := f.fileKey(), f.client, f.root(), f.rel
 	build, family, size := f.ed == nil, f.family, f.size
 	f.file.want(key, key, func(ctx context.Context) (editorLoad, error) {
-		text, err := client.ReadFile(ctx, root, rel)
+		text, err := client.For(root).ReadFile(ctx, root, rel)
 		if err != nil || !build {
 			return editorLoad{text: text}, err
 		}

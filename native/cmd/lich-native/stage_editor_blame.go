@@ -58,7 +58,7 @@ func (f *fileEditor) readBlame() {
 	key := f.fileKey() + "\x00" + strconv.Itoa(f.blame.gen)
 	client, checkout, rel := f.client, f.checkout, f.rel
 	f.blame.read.want(key, f.fileKey(), func(ctx context.Context) (api.GitBlame, error) {
-		return client.GitBlame(ctx, checkout, rel)
+		return client.For(checkout).GitBlame(ctx, checkout, rel)
 	})
 }
 

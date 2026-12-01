@@ -2427,8 +2427,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   letter (Option+P) never reaches it; Option with Backspace or an arrow still does
   (`native/gioterm/keys_option_darwin.go`). A quit or a restart (`lich quit`, the tray, an update, SIGINT or
   SIGTERM) closes it with the `window-close` event. Any other end of `/events` or `/ws` is a drop the window
-  attaches again after (`native/cmd/lich-native/reconnect.go`), covering the whole window with Reconnecting
-  meanwhile: tries 250 ms apart, doubling up to 5 s, for 2 minutes, then lich is lost. A backend killed outright
+  attaches again after (`native/cmd/lich-native/reconnect.go`), a drop of the window's own backend covering the
+  whole window with Reconnecting meanwhile, a server's (`docs/native-window.md` › one window, several backends)
+  marking only that server: tries 250 ms apart, doubling up to 5 s, for 2 minutes, then lich is lost. A backend killed outright
   or crashed sends nothing, so its window shows lich as lost only once those 2 minutes run out. It reattaches to
   the same backend only: the token is the backend's identity, drawn anew by each one, so a lich restarted on the
   same port refuses it and the window stops at the first refusal. `/events` replays nothing, so the window reads
@@ -2437,6 +2438,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   again on a cleared screen. A session whose process ended during the drop keeps its last screen, with no
   word in its terminal that the process is gone; a desktop notification for a turn that finished during the
   drop is not sent.
+- **A server the window holds is attached, not read** (`native/cmd/lich-native/servers.go`): its sockets and
+  reconnect run, but no store takes its projects, and its `/events` are read and dropped. Calls that are about no
+  project (settings, providers and their quota, profiles, notifications, extensions, themes, the app update, the
+  tray, the file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever
+  tab is shown. A call reaches a server only through a key of it: an id the window mints for a server's new
+  session, or one a server's result or event carries, is not one yet, and sent bare it reaches the local
+  backend. The calls that take several paths or ids at once (`project.MissingPaths`, `project.BranchesOf`,
+  `store.ReorderProjects`, a transcript search) go to the local backend too.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

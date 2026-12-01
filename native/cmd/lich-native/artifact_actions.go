@@ -21,7 +21,7 @@ func (u *window) newArtifactsTab() *artifactsTab {
 // openArtifact loads artifact name of session from in session's browser,
 // starting it when the session has none, and puts the browser on screen.
 func (u *window) openArtifact(session, from, name string) {
-	u.sendBrowser(session, "open", func(ctx context.Context) error { return u.client.OpenArtifact(ctx, session, from, name) })
+	u.sendBrowser(session, "open", func(ctx context.Context) error { return u.client.For(session).OpenArtifact(ctx, session, from, name) })
 	u.openBrowser(session)
 }
 
@@ -30,7 +30,7 @@ func (u *window) openArtifact(session, from, name string) {
 // from, as the footer's attach does.
 func (u *window) attachArtifact(target, from, name string) {
 	go func() {
-		a, err := u.client.AttachArtifact(u.ctx, target, from, name)
+		a, err := u.client.For(target).AttachArtifact(u.ctx, target, from, name)
 		if err == nil && a.Path != "" {
 			err = u.attachAtPrompt(u.ctx, target, a)
 		}

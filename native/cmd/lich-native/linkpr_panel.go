@@ -151,7 +151,7 @@ func (p *linkPRPanel) start(ctx context.Context, client *backend.Client, ref str
 	p.mu.Unlock()
 	session, path := p.session, p.path
 	go func() {
-		err := client.LinkPullRequest(ctx, session, path, ref)
+		err := client.For(session).LinkPullRequest(ctx, session, path, ref)
 		p.mu.Lock()
 		if gen == p.gen {
 			p.busy, p.done = false, err == nil

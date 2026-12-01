@@ -239,7 +239,7 @@ func (u *window) pluginAct(p *chatPane, id, action, target, scope string) {
 	t.plug.running, t.plug.note = chatPluginAction{action: action, scope: scope}.key(), ""
 	t.mu.Unlock()
 	go func() {
-		res, err := u.client.ChatPluginAct(u.ctx, id, action, target, scope)
+		res, err := u.client.For(id).ChatPluginAct(u.ctx, id, action, target, scope)
 		note := ""
 		switch {
 		case res.Restart:

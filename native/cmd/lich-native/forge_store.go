@@ -32,7 +32,7 @@ func newForgeStore(c *backend.Client, invalidate func()) *forgeStore {
 // of is path's forge, known false until the backend answered.
 func (f *forgeStore) of(path string) (forge string, known bool) {
 	return f.forges.get(&f.mu, path, f.invalidate, func() (string, bool) {
-		forge, err := f.client.Forge(context.Background(), path)
+		forge, err := f.client.For(path).Forge(context.Background(), path)
 		if err != nil {
 			log.Printf("forge of %s: %v", path, err)
 			time.AfterFunc(forgeRetry, func() {

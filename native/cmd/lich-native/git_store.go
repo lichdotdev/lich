@@ -131,7 +131,7 @@ func (s *gitStore) poll(ctx context.Context, path string, f gitLogFilter, kick c
 	defer tick.Stop()
 	stamp := ""
 	for {
-		refs, err := s.client.GitRefs(ctx, path)
+		refs, err := s.client.For(path).GitRefs(ctx, path)
 		switch {
 		case ctx.Err() != nil:
 			return
@@ -172,7 +172,7 @@ func (s *gitStore) reload(ctx context.Context, path string, f gitLogFilter, refs
 	s.reads++
 	read, limit := s.reads, max(gitLogPage, len(s.view.commits))
 	s.mu.Unlock()
-	page, err := s.client.GitLog(ctx, gitLogOptions(path, f, 0, limit))
+	page, err := s.client.For(path).GitLog(ctx, gitLogOptions(path, f, 0, limit))
 	if err != nil {
 		s.fail(ctx, err)
 		return
@@ -197,7 +197,7 @@ func (s *gitStore) more() {
 	s.reads++
 	read, path, f, skip := s.reads, s.path, s.filter, len(s.view.commits)
 	go func() {
-		page, err := s.client.GitLog(s.ctx, gitLogOptions(path, f, skip, gitLogPage))
+		page, err := s.client.For(path).GitLog(s.ctx, gitLogOptions(path, f, skip, gitLogPage))
 		s.mu.Lock()
 		defer s.invalidate()
 		defer s.mu.Unlock()
@@ -253,7 +253,7 @@ func gitFetch[T any](s *gitStore, slot *gitLoaded[T], key string, load func(cont
 
 func (s *gitStore) commit(path, hash string) gitLoaded[backend.GitCommitDetail] {
 	return gitFetch(s, &s.detail, path+"\x00"+hash, func(ctx context.Context) (backend.GitCommitDetail, error) {
-		return s.client.GitCommit(ctx, path, hash)
+		return s.client.For(path).GitCommit(ctx, path, hash)
 	})
 }
 
@@ -268,7 +268,7 @@ func (s *gitStore) authorsOf(view gitLogView) []string {
 		return gitAuthors(view.commits)
 	}
 	read := gitFetch(s, &s.authors, path+"\x00"+ref+"\x00"+view.refs.Stamp, func(ctx context.Context) ([]string, error) {
-		return s.client.GitAuthors(ctx, path, ref)
+		return s.client.For(path).GitAuthors(ctx, path, ref)
 	})
 	if read.err != "" || !(read.loaded || read.prev) {
 		return gitAuthors(view.commits)
@@ -279,9 +279,9 @@ func (s *gitStore) authorsOf(view gitLogView) []string {
 func (s *gitStore) fileDiff(path string, k gitDiffKey) gitLoaded[string] {
 	return gitFetch(s, &s.diff, path+"\x00"+k.hash+"\x00"+k.file+"\x00"+k.oldFile+"\x00"+k.stamp, func(ctx context.Context) (string, error) {
 		if k.hash == "" {
-			return s.client.DiffText(ctx, path)
+			return s.client.For(path).DiffText(ctx, path)
 		}
-		return s.client.GitCommitDiff(ctx, path, k.hash, k.file, k.oldFile)
+		return s.client.For(path).GitCommitDiff(ctx, path, k.hash, k.file, k.oldFile)
 	})
 }
 
@@ -300,7 +300,7 @@ func (s *gitStore) changesOf(path string, cur backend.DiffStats) gitLoaded[backe
 	key := path + "\x00" + gitStatusStamp(cur) + "\x00" + strconv.Itoa(s.ticks) + "\x00" + strconv.Itoa(s.writes)
 	s.mu.Unlock()
 	return gitFetch(s, &s.changes, key, func(ctx context.Context) (backend.GitChanges, error) {
-		return s.client.GitChanges(ctx, path)
+		return s.client.For(path).GitChanges(ctx, path)
 	})
 }
 
