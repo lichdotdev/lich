@@ -52,10 +52,10 @@ func (d *acpDriver) compactionUpdate(raw json.RawMessage) {
 		Status string                     `json:"status"`
 		Fields map[string]json.RawMessage `json:"-"`
 	}
-	if json.Unmarshal(raw, &u) != nil || u.ID == "" {
+	if !d.decode("compaction_update", raw, &u) || u.ID == "" {
 		return
 	}
-	_ = json.Unmarshal(raw, &u.Fields)
+	d.decode("compaction_update", raw, &u.Fields)
 	d.compactFor(u.ID)
 	state, known := acpCompactStates[u.Status]
 	if !known && u.Status != acpCompactInProgress {
@@ -80,7 +80,7 @@ func (d *acpDriver) compactionChunk(raw json.RawMessage) {
 		ID      string     `json:"compactionId"`
 		Content acpContent `json:"content"`
 	}
-	if json.Unmarshal(raw, &u) != nil || u.ID == "" || u.Content.Type != "text" {
+	if !d.decode("compaction_summary_chunk", raw, &u) || u.ID == "" || u.Content.Type != "text" {
 		return
 	}
 	d.compactFor(u.ID)
@@ -92,7 +92,7 @@ func (d *acpDriver) usageUpdate(raw json.RawMessage) {
 	var u struct {
 		Used int `json:"used"`
 	}
-	if json.Unmarshal(raw, &u) == nil && u.Used > 0 {
+	if d.decode("usage_update", raw, &u) && u.Used > 0 {
 		d.c.reading(u.Used)
 	}
 }
@@ -107,7 +107,7 @@ func (d *acpDriver) kiroCompactionStatus(params json.RawMessage) {
 		} `json:"status"`
 		Summary json.RawMessage `json:"summary"`
 	}
-	if json.Unmarshal(params, &p) != nil {
+	if !d.decode(kiroCompaction, params, &p) {
 		return
 	}
 	state, known := acpCompactStates[p.Status.Type]
