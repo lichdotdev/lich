@@ -62,6 +62,22 @@
     "lspFailed": "{name} não iniciou",
     "lspInstall": "Instalar",
     "lspInstalling": "Instalando {name}…",
-    "lspInstallFailed": "Falha ao instalar {name}"
+    "lspInstallFailed": "Falha ao instalar {name}",
+    "locDefinitions": {
+      "one": "{count} definição de {name}",
+      "other": "{count} definições de {name}"
+    },
+    "locTypeDefinitions": {
+      "one": "{count} definição de tipo de {name}",
+      "other": "{count} definições de tipo de {name}"
+    },
+    "locImplementations": {
+      "one": "{count} implementação de {name}",
+      "other": "{count} implementações de {name}"
+    },
+    "locReferences": {
+      "one": "{count} referência a {name}",
+      "other": "{count} referências a {name}"
+    }
   }
 }

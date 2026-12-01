@@ -62,6 +62,18 @@
     "lspFailed": "{name}을(를) 시작하지 못함",
     "lspInstall": "설치",
     "lspInstalling": "{name} 설치 중…",
-    "lspInstallFailed": "{name} 설치 실패"
+    "lspInstallFailed": "{name} 설치 실패",
+    "locDefinitions": {
+      "other": "{name}의 정의 {count}개"
+    },
+    "locTypeDefinitions": {
+      "other": "{name}의 타입 정의 {count}개"
+    },
+    "locImplementations": {
+      "other": "{name}의 구현 {count}개"
+    },
+    "locReferences": {
+      "other": "{name}에 대한 참조 {count}개"
+    }
   }
 }

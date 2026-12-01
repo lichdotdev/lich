@@ -407,6 +407,42 @@ api.nvim_create_autocmd('BufEnter', {
   end,
 })
 
+-- A list Neovim opens in its quickfix or location window from lich's buffer
+-- (several definitions, the references) shows in the editor's location list
+-- instead: lich draws none of Neovim's windows.
+api.nvim_create_autocmd('FileType', {
+  group = group,
+  pattern = 'qf',
+  callback = function(ev)
+    vim.schedule(function()
+      local win = vim.fn.bufwinid(ev.buf)
+      if win == -1 then
+        return
+      end
+      local back = vim.fn.win_getid(vim.fn.winnr('#'))
+      local buf = back ~= 0 and api.nvim_win_get_buf(back) or 0
+      if not owned[buf] then
+        return
+      end
+      local what = { title = 1, items = 1 }
+      local list = vim.fn.getwininfo(win)[1].loclist == 1 and vim.fn.getloclist(back, what) or vim.fn.getqflist(what)
+      api.nvim_win_close(win, true)
+      api.nvim_set_current_win(back)
+      local out = {}
+      for _, it in ipairs(list.items) do
+        local path = it.bufnr > 0 and api.nvim_buf_get_name(it.bufnr) or ''
+        if path ~= '' then
+          out[#out + 1] = { path, it.lnum, it.col }
+        end
+      end
+      if #out > 0 then
+        local kind = list.title:find('Reference') and 'references' or 'definitions'
+        vim.rpcnotify(chan, 'lich_locations', buf, kind, vim.fn.expand('<cword>'), out)
+      end
+    end)
+  end,
+})
+
 -- The buffer's diagnostics, from the person's servers and linters alike,
 -- for lich to underline: Neovim draws them in its own window, not lich's.
 api.nvim_create_autocmd('DiagnosticChanged', {

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lichdotdev/godemirror"
 	"github.com/neovim/go-client/nvim"
 )
 
@@ -82,6 +83,15 @@ type vimEvent struct {
 	diags *[]vimDiag
 	// jump is a file Vim jumped to out of the buffer, and the row it landed on.
 	jump *vimJump
+	// locations is a list Vim would have shown in its quickfix window.
+	locations *vimLocations
+}
+
+// vimLocations is a quickfix list: "references" or "definitions", the word
+// it was asked from, and its places, as godemirror lists them.
+type vimLocations struct {
+	kind, name string
+	places     []godemirror.Location
 }
 
 type vimJump struct {
@@ -267,14 +277,15 @@ func (h *vimHost) start() (*nvim.Nvim, error) {
 		return nil, err
 	}
 	handlers := map[string]any{
-		"redraw":     h.redraw,
-		"lich_lines": h.onLines,
-		"lich_state": h.onState,
-		"lich_write": func(buf int) { h.push(buf, vimEvent{write: true}) },
-		"lich_quit":  func(buf int, discard bool) { h.push(buf, vimEvent{quit: true, discard: discard}) },
-		"lich_yank":  h.onYank,
-		"lich_diags": h.onDiags,
-		"lich_jump":  func(buf int, path string, row int) { h.push(buf, vimEvent{jump: &vimJump{path, row}}) },
+		"redraw":         h.redraw,
+		"lich_lines":     h.onLines,
+		"lich_state":     h.onState,
+		"lich_write":     func(buf int) { h.push(buf, vimEvent{write: true}) },
+		"lich_quit":      func(buf int, discard bool) { h.push(buf, vimEvent{quit: true, discard: discard}) },
+		"lich_yank":      h.onYank,
+		"lich_diags":     h.onDiags,
+		"lich_locations": h.onLocations,
+		"lich_jump":      func(buf int, path string, row int) { h.push(buf, vimEvent{jump: &vimJump{path, row}}) },
 	}
 	for name, fn := range handlers {
 		if err := v.RegisterHandler(name, fn); err != nil {
@@ -463,6 +474,19 @@ func (h *vimHost) onDiags(buf int, raw [][]any) {
 		diags = append(diags, d)
 	}
 	h.push(buf, vimEvent{diags: &diags})
+}
+
+func (h *vimHost) onLocations(buf int, kind, name string, raw [][]any) {
+	l := &vimLocations{kind: kind, name: name}
+	for _, r := range raw {
+		if len(r) != 3 {
+			continue
+		}
+		path, _ := r[0].(string)
+		l.places = append(l.places, godemirror.Location{URI: lspURI(path),
+			Start: godemirror.LineColumn{Line: vimInt(r[1]) - 1, Column: max(vimInt(r[2])-1, 0)}})
+	}
+	h.push(buf, vimEvent{locations: l})
 }
 
 // vimInt is a number msgpack decoded into an any.
