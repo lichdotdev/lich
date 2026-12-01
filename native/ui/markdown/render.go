@@ -274,8 +274,8 @@ func (w *spanWriter) codeSpan(entering bool) {
 		w.spans[w.codeStart].Content = prefix + w.spans[w.codeStart].Content
 		w.decor[w.codeStart].lead += utf8.RuneCountInString(prefix)
 		last := len(w.spans) - 1
-		w.spans[last].Content += "\u00a0"
-		w.decor[last].trail++
+		w.spans[last].Content += codeTrailRoom
+		w.decor[last].trail += utf8.RuneCountInString(codeTrailRoom)
 	}
 	w.inlineCode = false
 }

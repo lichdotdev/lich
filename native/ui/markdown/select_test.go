@@ -217,7 +217,8 @@ func TestTheGeometryLaysOutAsStyledtextDraws(t *testing.T) {
 	lines := map[int]bool{}
 	for i, b := range g.boxes {
 		lines[b.top] = true
-		if unicode.IsSpace(runes[i]) {
+		// a format character, the word joiner after inline code, has no ink
+		if unicode.IsSpace(runes[i]) || unicode.Is(unicode.Cf, runes[i]) {
 			continue
 		}
 		if !ink(image.Rect(b.x0, b.top, b.x1, b.top+b.height)) {
