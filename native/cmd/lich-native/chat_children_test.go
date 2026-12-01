@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"image"
+	"image/color"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -139,14 +143,17 @@ func awaitFrames(t *testing.T, on ...string) (*window, *frameRig, *chatBackend) 
 	return u, r, f
 }
 
-// A turn blocked on sessions that work says on whom, a name opening its
-// session, and Stop ends the turn.
+// A turn blocked on sessions says on whom, those done left out, a name
+// opening its session, and Stop ends the turn.
 func TestAWaitingTurnSaysOnWhom(t *testing.T) {
 	u, r, f := awaitFrames(t, "k2", "k1")
 	before, _ := aroundValue("chat.children.awaitingOn", "names")
 	writeShot(t, r, "children-awaiting.png")
-	if !r.showsAll(before, "Fix #412: relay handshake", "Fix #421: stale Docker docs", i18n.T("chat.composer.stop")) {
+	if !r.showsAll(before, "Fix #412: relay handshake", i18n.T("chat.composer.stop")) {
 		t.Fatalf("no line naming the sessions the turn waits on:\n%s", r.drawn())
+	}
+	if r.shows("Fix #421: stale Docker docs") {
+		t.Errorf("the line names k1, which is done:\n%s", r.drawn())
 	}
 	if r.shows(i18n.T("chat.tools.running", i18n.Args{"count": 1})) {
 		t.Errorf("the chip stands beside the waiting line:\n%s", r.drawn())
@@ -192,4 +199,120 @@ func TestTheChipComesBackWhenTheWaitEnds(t *testing.T) {
 	if r.shows(before) || !r.shows(i18n.T("chat.tools.running", i18n.Args{"count": 1})) {
 		t.Errorf("the strip did not go back to the chip:\n%s", r.drawn())
 	}
+}
+
+// The line names only those still owing the turn work: waiting on the
+// person first, then working; a finished one leaves it.
+func TestTheWaitingLineKeepsOnlyThoseStillOwing(t *testing.T) {
+	kid := func(id, status string, unread bool) sessionView {
+		return sessionView{ID: id, status: status, unread: unread}
+	}
+	cases := map[string]struct {
+		kids []sessionView
+		want []string
+	}{
+		"working ones":              {[]sessionView{kid("a", statusBusy, false), kid("b", statusCompacting, false)}, []string{"a", "b"}},
+		"the one needing you first": {[]sessionView{kid("a", statusBusy, false), kid("b", statusWaiting, false)}, []string{"b", "a"}},
+		"a done one unread leaves":  {[]sessionView{kid("a", statusBusy, false), kid("b", statusDone, true)}, []string{"a"}},
+		"a done one read leaves":    {[]sessionView{kid("a", statusDone, false), kid("b", statusWaiting, false)}, []string{"b"}},
+		"all done leaves none":      {[]sessionView{kid("a", statusDone, true), kid("b", statusDone, false)}, nil},
+	}
+	for name, c := range cases {
+		var got []string
+		for _, k := range stillOwing(c.kids) {
+			got = append(got, k.ID)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// A turn whose awaited sessions have all finished, still in its wait, shows
+// the chip again; "waiting on N more" counts only the ones still working.
+func TestFinishedSessionsLeaveTheWaitingLine(t *testing.T) {
+	_, r, _ := awaitFrames(t, "k1", "k2", "k3")
+	if r.shows("Fix #421: stale Docker docs") {
+		t.Errorf("the done k1 stands in the line:\n%s", r.drawn())
+	}
+	if !r.shows(" · " + i18n.T("chat.children.awaitingMore", i18n.Args{"count": 1})) {
+		t.Errorf("waiting on N more counts the done one:\n%s", r.drawn())
+	}
+	_, r, _ = awaitFrames(t, "k1")
+	before, _ := aroundValue("chat.children.awaitingOn", "names")
+	if r.shows(before) || !r.shows(i18n.T("chat.children.done", i18n.Args{"count": 1})) {
+		t.Errorf("a wait on finished sessions alone does not give the strip back to the chip:\n%s", r.drawn())
+	}
+}
+
+// "needs you" is drawn in ToneWait on the chip and in the waiting line as it
+// is in the list: the ink each path hands its text.
+func TestNeedsYouIsToneWaitOnEveryPath(t *testing.T) {
+	_, r, _ := childFrames(t)
+	wantInk(t, r, i18n.T("chat.children.needYou", i18n.Args{"count": 1}), r.theme.ToneWait)
+	r.click(t, r.at(t, i18n.T("chat.tools.running", i18n.Args{"count": 1})))
+	r.frames(3)
+	wantInk(t, r, "Permission to run: go test ./...", r.theme.ToneWait)
+	_, r, _ = awaitFrames(t, "k3")
+	_, after := aroundValue("chat.children.needsYouFor", "name", i18n.Args{"reason": "Permission to run: go test ./..."})
+	wantInk(t, r, after, r.theme.ToneWait)
+}
+
+// inkSample is the opening of a label wantInk reads: a few glyphs of one
+// line at TextXS and TextSM.
+var inkSample = image.Pt(40, 14)
+
+// wantInk fails unless every colored pixel of label's opening wears ink's
+// hue: the grounds and the gray text around it carry none and are left out,
+// and antialiasing only moves a pixel toward its ground, never round the
+// wheel, so a pixel of another hue is another tone or a bad render.
+func wantInk(t *testing.T, r *frameRig, label string, ink color.NRGBA) {
+	t.Helper()
+	// A label's semantic bounds run to its constraints: read the opening of
+	// its first line only, short of whatever follows it on the row.
+	at := labelBox(t, r, label).Min
+	box := image.Rect(at.X, at.Y, at.X+inkSample.X, at.Y+inkSample.Y)
+	img := renderGrounded(t, r)
+	want := hueOf(color.RGBAModel.Convert(ink).(color.RGBA))
+	seen := 0
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			c := img.RGBAAt(x, y)
+			if max(c.R, c.G, c.B)-min(c.R, c.G, c.B) <= inkChroma {
+				continue
+			}
+			seen++
+			if d := math.Abs(hueOf(c) - want); min(d, 360-d) > inkHueSlack {
+				t.Fatalf("%q has a pixel %v of hue %.0f, want ink %v's %.0f", label, c, hueOf(c), ink, want)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Errorf("%q drew no colored pixel", label)
+	}
+}
+
+const (
+	// inkChroma is how far apart a pixel's channels are before it counts as
+	// colored rather than gray.
+	inkChroma = 40
+	// inkHueSlack is how far round the wheel, in degrees, a pixel of ink
+	// blended over a gray ground may land.
+	inkHueSlack = 15
+)
+
+// hueOf is c's hue in degrees, 0 red, 120 green.
+func hueOf(c color.RGBA) float64 {
+	r, g, b := float64(c.R), float64(c.G), float64(c.B)
+	hi, lo := max(r, g, b), min(r, g, b)
+	var h float64
+	switch hi {
+	case r:
+		h = math.Mod((g-b)/(hi-lo), 6)
+	case g:
+		h = (b-r)/(hi-lo) + 2
+	default:
+		h = (r-g)/(hi-lo) + 4
+	}
+	return math.Mod(h*60+360, 360)
 }

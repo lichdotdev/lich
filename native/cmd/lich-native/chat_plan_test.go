@@ -1,6 +1,8 @@
 package main
 
 import (
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -144,6 +146,16 @@ func TestThePlanItemIsNoConversationRow(t *testing.T) {
 }
 
 // writeShot writes r's frame to LICH_SHOT_DIR, when set, for a person to look at.
+// renderGrounded is the last frame drawn again on the theme's Background,
+// as the window's stage would show it.
+func renderGrounded(t *testing.T, r *frameRig) *image.RGBA {
+	t.Helper()
+	r.ground = r.theme.Background
+	defer func() { r.ground = color.NRGBA{} }()
+	r.frame()
+	return renderRig(t, r)
+}
+
 func writeShot(t *testing.T, r *frameRig, name string) {
 	t.Helper()
 	dir := os.Getenv("LICH_SHOT_DIR")
@@ -155,7 +167,7 @@ func writeShot(t *testing.T, r *frameRig, name string) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if err := png.Encode(f, renderRig(t, r)); err != nil {
+	if err := png.Encode(f, renderGrounded(t, r)); err != nil {
 		t.Fatal(err)
 	}
 }

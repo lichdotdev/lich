@@ -18,8 +18,10 @@ import (
 // or, when one of them waits on the person, that one first with what it
 // waits on. Stop ends the turn, as the composer's Stop and Esc do.
 
-// awaitedOf are the open sessions sv's turn is blocked on, one waiting on
-// the person first.
+// awaitedOf are the open sessions sv's turn is blocked on that still owe
+// it work, one waiting on the person first. One that finished leaves the
+// line though its ticket stays open until the turn collects it; with none
+// left the strip goes back to the chip.
 func (m *model) awaitedOf(sv sessionView, now time.Time) []sessionView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -29,17 +31,14 @@ func (m *model) awaitedOf(sv sessionView, now time.Time) []sessionView {
 			out = append(out, m.viewOf(*p, p.Sessions[i], now))
 		}
 	}
-	slices.SortStableFunc(out, func(a, b sessionView) int {
-		return cmp.Compare(awaitRank(a), awaitRank(b))
-	})
-	return out
+	return stillOwing(out)
 }
 
-func awaitRank(sv sessionView) int {
-	if sv.status == statusWaiting {
-		return 0
-	}
-	return 1
+// stillOwing keeps those waiting on the person or working, in that order.
+func stillOwing(kids []sessionView) []sessionView {
+	kids = slices.DeleteFunc(kids, func(k sessionView) bool { return childRank(k) > 1 })
+	slices.SortStableFunc(kids, func(a, b sessionView) int { return cmp.Compare(childRank(a), childRank(b)) })
+	return kids
 }
 
 // awaitLine is the strip while the turn waits on kids, the first of them
