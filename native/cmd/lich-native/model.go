@@ -172,7 +172,7 @@ type model struct {
 	// editors are the checkouts' files in the stage editor, by checkout, and
 	// editorOn the checkout whose editor the stage shows in place of the
 	// active session, "" for none.
-	editors  map[string]editorNode
+	editors  map[string]editorFiles
 	editorOn string
 	// opened is a session just opened off the frame, whose window must take
 	// the screens that cover the stage away on its next frame (takeOpened).

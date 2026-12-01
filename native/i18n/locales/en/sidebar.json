@@ -297,7 +297,9 @@
     "resume": "Continues after the usage limit at {when}"
   },
   "editorRow": {
-    "close": "Close the editor",
+    "close": "Close",
+    "closeOthers": "Close others",
+    "copyPath": "Copy path",
     "unsaved": "Unsaved changes"
   }
 }

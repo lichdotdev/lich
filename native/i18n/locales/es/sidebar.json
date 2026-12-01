@@ -297,7 +297,9 @@
     "resume": "Continúa tras el límite de uso a las {when}"
   },
   "editorRow": {
-    "close": "Cerrar el editor",
+    "close": "Cerrar",
+    "closeOthers": "Cerrar los demás",
+    "copyPath": "Copiar ruta",
     "unsaved": "Cambios sin guardar"
   }
 }

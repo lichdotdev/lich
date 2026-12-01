@@ -84,12 +84,9 @@ func (b *vimBuffer) held() (buf, gen, opens int) {
 // vimHasKeys is whether an editor Vim runs has the keyboard, which the
 // window's Ctrl+letter shortcuts then leave to it, as to a focused terminal.
 func (s *stageEditors) vimHasKeys(gtx C) bool {
-	for _, f := range s.byCheckout {
-		if f.vimOn() && f.ed.HasFocus(gtx) {
-			return true
-		}
-	}
-	return false
+	held := false
+	s.all(func(f *fileEditor) { held = held || (f.vimOn() && f.ed.HasFocus(gtx)) })
+	return held
 }
 
 // vimOn is whether Neovim runs the editor's keys now: not when it failed to

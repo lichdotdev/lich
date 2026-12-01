@@ -2,26 +2,37 @@ package main
 
 import (
 	"image"
+	"io"
+	"strings"
 
+	"gioui.org/io/clipboard"
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// A checkout's editor is a node of the tree, the last row under the
-// checkout for as long as the editor holds a file: a click puts it on the
-// stage, and its menu is the only way to close it. It is no session, so it
-// files nowhere and a drag leaves it where it was.
+// A file open in the stage editor is a row of the tree, under the session of
+// its checkout for as long as it is open: a click puts it on the stage, a
+// middle click or its menu closes it. It is no session, so it files nowhere
+// and a drag leaves it where it was.
 
 // editorDirtyDot is the unsaved mark beside the file's name, the size the
 // editor's header draws it.
 const editorDirtyDot = unit.Dp(6)
 
-// editorMenu is the node's menu: Close, the one way to take the editor away.
-func editorMenu(checkout string, act *sidebarAction) []ui.MenuEntry {
-	return []ui.MenuEntry{{Label: i18n.T("sidebar.editorRow.close"), Variant: ui.VariantDestructive, OnClick: func() { act.editorClose = checkout }}}
+// editorMenu is the row's menu.
+func editorMenu(ref editorRef, act *sidebarAction) []ui.MenuEntry {
+	return []ui.MenuEntry{
+		{Label: i18n.T("sidebar.editorRow.close"), OnClick: func() { act.editorClose = ref }},
+		{Label: i18n.T("sidebar.editorRow.closeOthers"), OnClick: func() { act.editorCloseOthers = ref }},
+		{Label: i18n.T("sidebar.editorRow.copyPath"), Icon: icMenuCopy, OnClick: func() { act.copyText = ref.path }},
+	}
 }
 
 // editorTooltip is what the row's line cuts: the file's path in the
@@ -35,9 +46,8 @@ func editorTooltip(th *ui.Theme, n editorNode) layout.Widget {
 	return func(gtx C) D { return ui.Stack(1.5, sections...)(gtx) }
 }
 
-// editorRow is a checkout's editor in the tree: the file's icon and its name
-// in mono, lit while the editor is on the stage, with the unsaved dot after
-// the name.
+// editorRow is an open file in the tree: the file's icon and its name in
+// mono, lit while it is on the stage, with the unsaved dot after the name.
 func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act *sidebarAction, tree, dragEnded bool) D {
 	n := r.editor
 	tip, ok := s.tips[r.key]
@@ -47,17 +57,17 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 	}
 	tooltip := th.TooltipCard(s.root, tip, editorTooltip(th, n))
 	tooltip.Side = ui.SideRight
-	entries := func() []ui.MenuEntry { return editorMenu(r.path, act) }
+	ref := editorRef{r.path, n.path}
+	entries := func() []ui.MenuEntry { return editorMenu(ref, act) }
 	menu := s.menuState(s.menus, r.key)
-	closer := clickable(s.moreClicks, r.key)
-	if closer.Clicked(gtx) {
-		act.editorClose = r.path
-	}
 	hover := clickable(s.checkoutRows, r.key)
-	if hover.Clicked(gtx) && !dragEnded && !closer.Hovered() {
-		act.editor = r.path
+	if hover.Clicked(gtx) && !dragEnded {
+		act.editor = ref
 	}
-	hovered := hover.Hovered() || closer.Hovered()
+	if middlePressed(gtx, hover) {
+		act.editorClose = ref
+	}
+	hovered := hover.Hovered()
 	p := r.place(tree)
 	p.ground = nodeGround(th, b)
 	line := func(gtx C) D {
@@ -83,25 +93,57 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				size := gtx.Dp(cardSlotSize)
-				gtx.Constraints = layout.Exact(image.Pt(size, size))
-				if !hovered {
-					return D{Size: gtx.Constraints.Min}
-				}
-				return layout.Center.Layout(gtx, th.CornerButton(closer, icTabClose, false).Layout)
+				return D{Size: image.Pt(size, size)}
 			}),
 		)
 		return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}
-	return th.ContextMenuLazy(s.root, menu, entries).Layout(gtx, func(gtx C) D {
+	d := th.ContextMenuLazy(s.root, menu, entries).Layout(gtx, func(gtx C) D {
 		return tooltip.Layout(gtx, func(gtx C) D {
-			return hover.Layout(gtx, func(gtx C) D {
-				return layout.Background{}.Layout(gtx,
-					func(gtx C) D { return treeRowFill(gtx, cardLayer(th, "", n.shown, hovered), p) },
-					line,
-				)
+			return middleArea(gtx, hover, func(gtx C) D {
+				return hover.Layout(gtx, func(gtx C) D {
+					return layout.Background{}.Layout(gtx,
+						func(gtx C) D { return treeRowFill(gtx, cardLayer(th, "", n.shown, hovered), p) },
+						line,
+					)
+				})
 			})
 		})
 	})
+	if act.copyText != "" {
+		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(act.copyText))})
+	}
+	return d
+}
+
+// middlePressed is whether a middle press landed on the area middleArea
+// laid out for tag last frame.
+func middlePressed(gtx C, tag event.Tag) bool {
+	pressed := false
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: middleTag{tag}, Kinds: pointer.Press})
+		if !ok {
+			return pressed
+		}
+		if e, ok := ev.(pointer.Event); ok && e.Buttons.Contain(pointer.ButtonTertiary) {
+			pressed = true
+		}
+	}
+}
+
+// middleTag is tag's middle-press area, apart from the presses tag itself
+// reads.
+type middleTag struct{ tag event.Tag }
+
+// middleArea lays w out over an area that hears middlePressed for tag.
+func middleArea(gtx C, tag event.Tag, w layout.Widget) D {
+	m := op.Record(gtx.Ops)
+	d := w(gtx)
+	call := m.Stop()
+	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, middleTag{tag})
+	call.Add(gtx.Ops)
+	return d
 }

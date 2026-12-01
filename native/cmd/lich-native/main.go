@@ -398,9 +398,12 @@ func run(w *app.Window, rt backend.Runtime) error {
 	}
 	u.pulls.view.files.pr = &prFiles{ticks: map[string]*ui.Bool{}}
 	u.editors = stageEditors{client: client, invalidate: invalidate, family: *flagFont, size: unit.Sp(*flagSize),
-		dirty: func(checkout string, dirty bool) { u.model.markEditorDirty(checkout, dirty); u.model.invalidate() },
+		dirty: func(checkout, path string, dirty bool) {
+			u.model.markEditorDirty(checkout, path, dirty)
+			u.model.invalidate()
+		},
 		saved: func(checkout string) { go u.model.checkoutWritten(u.ctx, checkout) },
-		quit:  u.closeEditor}
+		quit:  u.closeEditor, goTo: u.stageFile}
 	code := newCodeTab(client, invalidate, comments, notify, func(checkout, rel string, line int) {
 		u.openInEditor(checkout, rel, line, 0, agentNote{})
 	})
@@ -735,6 +738,9 @@ func (u *window) layout(gtx C) error {
 	if *flagCardMenu != "" {
 		u.openShotMenu()
 	}
+	if *flagEditorFiles != "" {
+		u.openShotFiles()
+	}
 	fired := u.pollHotkeys(gtx)
 	u.readDragPointer(gtx)
 	pointerArea := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
@@ -771,7 +777,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutSubmitDialog(gtx, u.theme)
 		u.layoutMergeDialog(gtx, u.theme)
 		u.layoutDeleteCommentDialog(gtx, u.theme)
-		u.editors.follow(u.model.editorShown())
+		u.editors.follow(u.model.editorFileShown())
 		u.editors.layoutAsk(gtx, u.theme, &u.root)
 		u.review.layoutDialogs(gtx, u.theme)
 		u.git.layoutDialogs(gtx, u.theme)

@@ -282,7 +282,7 @@ func TestAFailedSaveKeepsTheDotAndClosingAsks(t *testing.T) {
 		t.Fatal("a failed save retried by itself with nothing new to save")
 	}
 	closed := false
-	s := &stageEditors{byCheckout: map[string]*fileEditor{"/c": f}}
+	s := &stageEditors{byCheckout: map[string]map[string]*fileEditor{"/c": {"/c/f": f}}}
 	s.saveThen(f, func() { closed = true })
 	if !s.ask.open || closed {
 		t.Fatalf("asked %v closed %v; want the question before the text is left", s.ask.open, closed)
@@ -291,10 +291,10 @@ func TestAFailedSaveKeepsTheDotAndClosingAsks(t *testing.T) {
 
 func TestLeavingTheEditorOrTheWindowSavesIt(t *testing.T) {
 	f, d, _ := clockedEditor(t, "one\n")
-	s := &stageEditors{byCheckout: map[string]*fileEditor{"/c": f}}
-	s.follow("/c")
+	s := &stageEditors{byCheckout: map[string]map[string]*fileEditor{"/c": {"/c/f": f}}}
+	s.follow(editorRef{"/c", "/c/f"})
 	typeAt(t, f, 0, "x")
-	s.follow("")
+	s.follow(editorRef{})
 	if !busy(f) {
 		t.Fatal("leaving the editor saved nothing")
 	}
@@ -315,7 +315,7 @@ func TestLeavingTheEditorOrTheWindowSavesIt(t *testing.T) {
 // text for then.
 func askFrames(t *testing.T, f *fileEditor, then func()) (*stageEditors, *frameRig) {
 	t.Helper()
-	s := &stageEditors{byCheckout: map[string]*fileEditor{"/c": f}, invalidate: func() {}}
+	s := &stageEditors{byCheckout: map[string]map[string]*fileEditor{"/c": {"/c/f": f}}, invalidate: func() {}}
 	s.saveThen(f, then)
 	root := new(ui.Root)
 	r := newFrameRig(image.Pt(800, 600), func(gtx C, th *ui.Theme) {

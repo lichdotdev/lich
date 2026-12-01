@@ -200,6 +200,7 @@ func TestF12GoesToADefinitionInAnotherFile(t *testing.T) {
 	f := loadedEditor(t, srv, d, files["main.go"])
 	f.checkout, f.rel = dir, "main.go"
 	f.env.lsp = newLspHost(func() {})
+	opened := goToInto(f)
 	for deadline := time.Now().Add(20 * time.Second); f.lsp.doc == nil; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("gopls never attached")
@@ -225,9 +226,9 @@ func TestF12GoesToADefinitionInAnotherFile(t *testing.T) {
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		r.frame()
 		f.takeSave()
-		if f.rel == "b.go" {
-			if f.line != 4 {
-				t.Fatalf("opened b.go on line %d, want 4, helper's", f.line)
+		if to := *opened; to != nil && to.rel == "b.go" {
+			if to.line != 4 {
+				t.Fatalf("opened b.go on line %d, want 4, helper's", to.line)
 			}
 			select {
 			case w := <-d.writes:
@@ -240,5 +241,17 @@ func TestF12GoesToADefinitionInAnotherFile(t *testing.T) {
 			return
 		}
 	}
-	t.Fatalf("F12 on helper never opened b.go; the editor shows %q", f.rel)
+	t.Fatalf("F12 on helper never opened b.go; main.go's editor shows %q", f.rel)
+}
+
+// goToInto has f open the file it goes to in an editor of its own, as the
+// window does, and is where that editor lands.
+func goToInto(f *fileEditor) **fileEditor {
+	opened := new(*fileEditor)
+	f.goTo = func(_, _ string, open func(*fileEditor)) {
+		e := newFileEditor(f.client, func() {}, f.family, f.size, f.checkout)
+		open(e)
+		*opened = e
+	}
+	return opened
 }
