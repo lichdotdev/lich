@@ -217,7 +217,7 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 			return
 		}
 	}
-	restored, err := u.client.For(c.ID).ReopenSession(u.ctx, c.ID, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(c.ID).ReopenSession(u.ctx, c.ID, backend.Key(backend.ServerOf(c.ID), strings.ToLower(rand.Text())))
 	switch {
 	case err != nil:
 		u.logErr("reopen session", err)
@@ -241,7 +241,7 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 // and resumes it through the history's own door, which reopens a closed
 // project first.
 func (u *window) adoptExternal(e backend.ExternalSession) {
-	id := strings.ToLower(rand.Text())
+	id := backend.Key(backend.ServerOf(e.ProjectID), strings.ToLower(rand.Text()))
 	label := externalLabel(e)
 	if err := u.client.For(e.ProjectID).AdoptExternalSession(u.ctx, e.ProjectID, id, e.Kind, e.Path, e.ProviderSessionID, label); err != nil {
 		u.logErr("adopt external session", err)

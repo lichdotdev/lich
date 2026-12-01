@@ -54,7 +54,7 @@ from `main` either drowns in merges or freezes the web app for months.
   knows, so the same path on two machines is two keys; the local backend's keys are its ids as they are. A
   call reaches the backend its key names (`backend.Client.For`), and a server's client sends its keys as that
   server's ids (`native/backend/server.go`). A server's projects, sessions and their facts land in the same
-  stores as the local backend's, keyed as they arrive (`server_keys.go`), and what a backend sends whole (its
+  stores as the local backend's, keyed as they arrive (`native/backend/keys.go`), and what a backend sends whole (its
   projects, its services) replaces only what that backend sent before (`server_state.go`).
 - **`lich native`** opens the window on the running lich. The subcommand finds it the way `lich quit` and
   `lich focus` do (its runtime file: port and token), or starts `lich --no-window` in the background when none

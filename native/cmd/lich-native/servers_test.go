@@ -26,8 +26,15 @@ type serverBackend struct {
 
 func newServerBackend(t *testing.T) *serverBackend {
 	t.Helper()
-	gate := &gateBackend{calls: make(chan string, 256), answer: map[string]any{}, dropEvents: make(chan struct{}),
-		state: []backend.Project{{ID: "p", Name: "repo", Path: "/repo", Sessions: []backend.Session{{ID: "s1", Label: "Shell 1"}}}}}
+	gate := &gateBackend{calls: make(chan string, 256), dropEvents: make(chan struct{}),
+		answer: map[string]any{
+			api.LibraryList.Name:    backend.Library{Found: []api.LibraryFound{{Name: "remote-skill", Paths: []string{"/srv/skill"}}}},
+			api.SubagentCards.Name:  []api.SubagentCardProvider{{Provider: "claude", Cards: true}},
+			api.ChatKinds.Name:      []string{"claude"},
+			api.SubagentVetoed.Name: []api.SubagentVeto{{SessionID: "s1", ToolUseID: "t1", Sessions: []api.SubagentOpened{{ID: "s2"}}}},
+		},
+		state: []backend.Project{{ID: "p", Name: "repo", Path: "/repo", DefaultProvider: "codex",
+			Sessions: []backend.Session{{ID: "s1", Label: "Shell 1"}}}}}
 	b := &serverBackend{flakyBackend: &flakyBackend{gateBackend: gate, ends: make(chan websocket.StatusCode, 1)},
 		push: make(chan backend.Event, 8)}
 	gate.srv = httptest.NewServer(http.HandlerFunc(b.serve))

@@ -27,9 +27,6 @@ func (m *model) setSessionPRs(server string, list []backend.SessionPullRequest) 
 
 func (m *model) loadSessionPRs(ctx context.Context, client *backend.Client) error {
 	list, err := client.SessionPullRequests(ctx)
-	if err == nil {
-		list, err = keyed(client.Server(), list, keyNames{"session"})
-	}
 	if err != nil {
 		return err
 	}

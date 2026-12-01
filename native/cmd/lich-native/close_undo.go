@@ -32,7 +32,7 @@ func (u *window) undoClose(projectID string, s backend.Session, index int, parke
 	if err := <-parked; err != nil {
 		return // closeSession logged it; there is no parked row to bring back
 	}
-	restored, err := u.client.For(s.ID).ReopenSession(u.ctx, s.ID, strings.ToLower(rand.Text()))
+	restored, err := u.client.For(s.ID).ReopenSession(u.ctx, s.ID, backend.Key(backend.ServerOf(s.ID), strings.ToLower(rand.Text())))
 	if err != nil || restored == nil {
 		u.logErr("reopen session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("shell.projects.bringBackFailed", i18n.Args{"label": s.Label})})

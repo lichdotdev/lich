@@ -1,9 +1,10 @@
 package main
 
 import (
-	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -128,30 +129,87 @@ func TestRemovingAServerDropsWhatCameFromIt(t *testing.T) {
 	}
 }
 
-func TestKeyEventKeysWhatNamesTheServersThings(t *testing.T) {
-	for _, tc := range []struct {
-		ev       backend.Event
-		name     string
-		data     string
-		applied  bool
-		testName string
-	}{
-		{backendEvent(api.SessionCwdEvent.Name, api.SessionCwd{ID: "s1", Cwd: "/repo"}), api.SessionCwdEvent.Name,
-			`{"cwd":"\u001fbox\u001f/repo","host":"","id":"\u001fbox\u001fs1"}`, true, "named members"},
-		{backendEvent(api.SessionsFiledEvent.Name, api.SessionsFiled{ProjectID: "p", IDs: []string{"a", ""}}), api.SessionsFiledEvent.Name,
-			`{"folder":"","ids":["\u001fbox\u001fa",""],"projectId":"\u001fbox\u001fp"}`, true, "lists, an empty id left empty"},
-		{backendEvent(api.ThreadFixesEvent.Name, []api.ThreadFix{{Path: "/repo", CommentID: 9007199254740993}}), api.ThreadFixesEvent.Name,
-			`[{"commentId":9007199254740993,"number":0,"path":"\u001fbox\u001f/repo","threadId":""}]`, true, "nested, numbers kept whole"},
-		{backend.Event{Name: api.TerminalExitEvents.Prefix + "s1", Data: json.RawMessage(`{}`)},
-			api.TerminalExitEvents.Prefix + backend.Key("box", "s1"), `{}`, true, "an id in the name"},
-		{backendEvent(api.WindowCloseEvent.Name, nil), api.WindowCloseEvent.Name, `null`, false, "about the window"},
-	} {
-		got, applied, err := keyEvent("box", tc.ev)
-		if err != nil {
-			t.Fatalf("%s: %v", tc.testName, err)
-		}
-		if applied != tc.applied || got.Name != tc.name || (applied && string(got.Data) != tc.data) {
-			t.Errorf("%s: got %s %s applied=%v, want %s %s applied=%v", tc.testName, got.Name, got.Data, applied, tc.name, tc.data, tc.applied)
-		}
+// What a server says about its own machine is read into the stores beside
+// the local backend's, keyed: its library, subagent settings and vetoes, chat
+// providers and each project's default provider.
+func TestAServerMachineFactsAreRead(t *testing.T) {
+	u, _, _ := twoBackends(t)
+	lib, ok := u.model.library.ofServer("box")
+	if !ok || len(lib.Found) != 1 || lib.Found[0].Paths[0] != backend.Key("box", "/srv/skill") {
+		t.Errorf("the server's library reads %+v, %v: want its skill at its keyed path", lib, ok)
+	}
+	if cards, ok := u.model.subagentCards.ofServer("box"); !ok || len(cards) != 1 {
+		t.Errorf("the server's subagent cards read %+v, %v", cards, ok)
+	}
+	if _, ok := u.model.subagentCards.provider("claude"); ok {
+		t.Error("the server's subagent cards landed as the window's own")
+	}
+	if !u.model.chat.offers(backend.Key("box", "s1"), "claude") || u.model.chat.offers("s1", "claude") {
+		t.Error("a session's chat providers are not its own backend's")
+	}
+	if opened, ok := u.model.vetoes.opened(backend.Key("box", "s1"), "t1"); !ok || opened[0].ID != backend.Key("box", "s2") {
+		t.Errorf("the server's veto reads %+v, %v: want its opened session keyed", opened, ok)
+	}
+	u.model.providers.mu.Lock()
+	def := u.model.providers.machine.projectDefaults[backend.Key("box", "p")]
+	u.model.providers.mu.Unlock()
+	if def != "codex" {
+		t.Errorf("the server project's default provider is %q, want codex", def)
+	}
+	u.removeServer("box")
+	if _, ok := u.model.library.ofServer("box"); ok || u.model.chat.offers(backend.Key("box", "s1"), "claude") {
+		t.Error("a removed server's machine facts stayed")
+	}
+}
+
+// A session the window opens on a server's project is named by a key of that
+// server, which reaches the server as its own id.
+func TestANewSessionOnAServerIsKeyed(t *testing.T) {
+	u, _, box := twoBackends(t)
+	u.model.mu.Lock()
+	p := *u.model.projectByID(backend.Key("box", "p"))
+	u.model.mu.Unlock()
+	id, err := u.recordWorktreeSession(worktreeRequest{project: p, kind: "shell"}, &backend.Worktree{Name: "wt", Path: backend.Key("box", "/repo-wt")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backend.ServerOf(id) != "box" {
+		t.Fatalf("the new session is %q, not a key of its server", id)
+	}
+	got := box.await(t, api.StoreAddSession.Name)
+	if raw := strings.TrimPrefix(id, backend.Key("box", "")); !strings.Contains(got, `"sessionId":"`+raw+`"`) || strings.Contains(got, "\\u001f") {
+		t.Errorf("the server got %s, want its own ids for session %q", got, raw)
+	}
+}
+
+// An event a server sent just before it was removed never lands after the
+// stores let the server go: one still queued behind the event being applied
+// when the removal starts is applied first, then dropped with the rest.
+func TestRemovingAServerOutlastsItsEventsInFlight(t *testing.T) {
+	u, _, box := twoBackends(t)
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	u.model.exited = func(string, sessionExit) {
+		entered <- struct{}{}
+		<-release
+	}
+	box.push <- backend.Event{Name: api.TerminalExitEvents.Prefix + "s1", Data: []byte(`{}`)}
+	<-entered
+	box.push <- backendEvent(api.SessionCwdEvent.Name, api.SessionCwd{ID: "s1", Cwd: "/repo/sub"})
+	waitFor(t, "the server sent the queued event", func() bool { return len(box.push) == 0 })
+	time.Sleep(100 * time.Millisecond) // the client reads it into its queue
+	removed := make(chan struct{})
+	go func() {
+		u.removeServer("box")
+		close(removed)
+	}()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	<-removed
+	time.Sleep(100 * time.Millisecond) // anything still applying lands by now
+	u.model.mu.Lock()
+	_, cwd := u.model.cwd[backend.Key("box", "s1")]
+	u.model.mu.Unlock()
+	if cwd {
+		t.Error("a removed server's event landed after its stores were emptied")
 	}
 }

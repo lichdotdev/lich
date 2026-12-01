@@ -43,5 +43,6 @@ func (c *Client) UploadDrop(ctx context.Context, sessionID, name string, body io
 	if a.Path == "" {
 		return Attachment{}, errors.New("drop upload: no path in response")
 	}
+	a.Path = c.key(a.Path)
 	return a, nil
 }

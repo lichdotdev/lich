@@ -88,9 +88,6 @@ func newBrowserStore() browserStore {
 // browser moved to its own window while this one was away).
 func (m *model) hydrateBrowsers(ctx context.Context, client *backend.Client) error {
 	running, err := client.RunningBrowsers(ctx)
-	if err == nil {
-		running, err = keyed(client.Server(), running, ownerKeys)
-	}
 	if err != nil {
 		return err
 	}

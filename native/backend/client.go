@@ -155,6 +155,9 @@ func callMethod[Req, Resp any](ctx context.Context, c *Client, m api.Method[Req,
 		}
 		return out, &RemoteError{Method: m.Name, Message: failure.Error, Status: resp.StatusCode}
 	}
+	if data, err = c.keyResult(m.Name, data); err != nil {
+		return out, fmt.Errorf("%s: key result: %w", m.Name, err)
+	}
 	if err := json.Unmarshal(data, &out); err != nil {
 		return out, fmt.Errorf("%s: decode result: %w", m.Name, err)
 	}
@@ -239,6 +242,10 @@ func (c *Client) Events(ctx context.Context) (events <-chan Event, replaced func
 			}
 			var ev Event
 			if err := json.Unmarshal(data, &ev); err != nil {
+				continue
+			}
+			ev, ok := c.keyEvent(ev)
+			if !ok {
 				continue
 			}
 			select {
