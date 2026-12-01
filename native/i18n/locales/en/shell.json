@@ -210,6 +210,7 @@
   "main": {
     "lostTitle": "Another lich window took over, or lich quit.",
     "lostHint": "Run `lich native` to reopen here.",
+    "reconnecting": "Reconnecting to lich…",
     "renameFailed": "Couldn't rename the session: {error}"
   },
   "notifyPrompt": {

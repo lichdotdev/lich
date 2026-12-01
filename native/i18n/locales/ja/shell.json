@@ -210,6 +210,7 @@
   "main": {
     "lostTitle": "別の lich ウィンドウが接続を引き継いだか、lich が終了しました。",
     "lostHint": "ここで開き直すには `lich native` を実行してください。",
+    "reconnecting": "lich に再接続しています…",
     "renameFailed": "セッション名を変更できませんでした: {error}"
   },
   "notifyPrompt": {

@@ -100,7 +100,8 @@ a static one that `native/libjpeg-turbo.sh` builds from a pinned commit, so the 
   `.github/scripts/mac-e2e.sh`): nobody here has looked at it on a Mac.
 - **The window catches up on what it missed by asking.** `/events` replays nothing, so right after attaching
   the window reads `terminal.TurnStates`: each live session's status, usage and the working directory (or
-  tmux, ssh and the like) it last moved to.
+  tmux, ssh and the like) it last moved to. A dropped `/events` or `/ws` is attached again, to the same backend
+  only, and read the same way (`docs/ceilings.md` › a backend holds one window at a time).
 - **Notifications are clickable on every system, each its own way.** On Linux the native window talks to
   the freedesktop notification server itself (`desktop_notes_linux.go`). On Windows it raises a toast under
   lich's AppUserModelID through Windows PowerShell (`desktop_notes_windows.go`): Open and a click on the

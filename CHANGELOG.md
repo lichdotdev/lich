@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Scroll through a long code block or edit in the chat without opening it.** The wheel scrolls the lines past its fold in place, and keeps scrolling the chat once it reaches the end; Show more lines still opens it all.
+- **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 
 ### Fixed
 

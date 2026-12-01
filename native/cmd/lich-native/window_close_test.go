@@ -3,7 +3,7 @@ package main
 import "testing"
 
 // Ask and Quit hold a close until lich counts its sessions. A window lich
-// dropped has nobody to count them: holding the close there only raised a
+// dropped, reconnecting or given up, has nobody to count them: holding the close there only raised a
 // toast, and the window never closed, not even for the Windows installer.
 func TestCloseIsHeldOnlyWhileLichCanCountTheSessions(t *testing.T) {
 	u, b := newGateWindow(t)
@@ -18,14 +18,14 @@ func TestCloseIsHeldOnlyWhileLichCanCountTheSessions(t *testing.T) {
 		t.Error("background: a close is held, want it let through")
 	}
 
-	events, err := u.client.Events(t.Context())
+	s, err := u.dial()
 	if err != nil {
 		t.Fatal(err)
 	}
-	go u.model.follow(t.Context(), events)
+	go u.stayAttached(s)
 	waitFor(t, "the window attached to /events", func() bool { return b.eventsOpened.Load() == 1 })
 	b.goAway()
-	waitFor(t, "the window lost", u.model.connectionLost)
+	waitFor(t, "the window detached", u.model.detached)
 	for _, action := range []string{closeAsk, closeQuit} {
 		u.settings.look.prefs.closeAction = action
 		if u.closeIsHeld() {
