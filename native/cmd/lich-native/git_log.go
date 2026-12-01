@@ -152,6 +152,7 @@ func (g *gitPanel) logBody(gtx C, th *ui.Theme, view gitLogView, in gitPanelInpu
 		return gitNotice(gtx, th, i18n.T("git.panel.loadFailed", i18n.Args{"error": view.err}))
 	}
 	wip := in.cur.Files > 0 && g.filter.ref == "" && !g.filter.narrowed()
+	g.workShown = wip
 	if len(view.commits) == 0 && !wip {
 		return gitNotice(gtx, th, i18n.T("git.panel.noCommits"))
 	}
@@ -168,8 +169,8 @@ func (g *gitPanel) logBody(gtx C, th *ui.Theme, view gitLogView, in gitPanelInpu
 	})
 }
 
-// workRow is Uncommitted changes, over the history: a ring in HEAD's lane in
-// no branch's color, since nothing holds it yet, and the lines it changes.
+// workRow is Uncommitted changes, over the history: a hollow ring tied to
+// HEAD, and the lines it changes.
 func (g *gitPanel) workRow(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	r := &g.work
 	for r.click.Clicked(gtx) {
@@ -179,9 +180,10 @@ func (g *gitPanel) workRow(gtx C, th *ui.Theme, view gitLogView, in gitPanelInpu
 	return r.click.Layout(gtx, func(gtx C) D {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
 		gtx.Constraints = layout.Exact(size)
-		rowFill(gtx, th, g.selected == gitWorkTree, r.click.Hovered())
+		selected, hovered := g.selected == gitWorkTree, r.click.Hovered()
+		rowFill(gtx, th, selected, hovered)
 		graph := gitGraphWidth(gtx, view.lanes)
-		drawGitWorkNode(gtx, th, gitHeadLane(view), size.Y)
+		drawGitWorkNode(gtx, th, view, size.Y, rowGround(th, selected, hovered))
 		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))
 		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -229,7 +231,7 @@ func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, in gitPan
 		rowFill(gtx, th, selected, hovered)
 		graph := gitGraphWidth(gtx, view.lanes)
 		if view.rows != nil {
-			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head}
+			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head, workAbove: c.Head && i == 0 && g.workShown}
 			drawGitRow(gtx, th, view.rows[i], image.Pt(graph, size.Y), n)
 		}
 		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))

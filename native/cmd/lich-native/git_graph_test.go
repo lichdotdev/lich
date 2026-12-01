@@ -284,3 +284,19 @@ func TestGitBranchMenu(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHeadNodeTiesTheChangesOnlyWhenHeadHeadsThePage(t *testing.T) {
+	commits := []backend.GitCommit{{Hash: "a", Parents: []string{"b"}}, {Hash: "b", Head: true}}
+	rows, lanes := layoutGitGraph(commits)
+	view := gitLogView{commits: commits, rows: rows, lanes: lanes}
+	if _, first, ok := gitHeadNode(view); !ok || first {
+		t.Errorf("HEAD under a newer commit: ok=%v first=%v, want found and not first", ok, first)
+	}
+	view.commits[0].Head, view.commits[1].Head = true, false
+	if _, first, ok := gitHeadNode(view); !ok || !first {
+		t.Errorf("HEAD heading the page: ok=%v first=%v", ok, first)
+	}
+	if _, _, ok := gitHeadNode(gitLogView{commits: commits}); ok {
+		t.Error("a page with no graph has no node to tie to")
+	}
+}

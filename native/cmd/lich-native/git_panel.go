@@ -138,6 +138,9 @@ type gitPanel struct {
 	// uncommitted changes selects them.
 	shown bool
 	work  gitRowState
+	// workShown is whether this frame's log heads its rows with the
+	// uncommitted changes.
+	workShown bool
 	branchOps
 }
 
