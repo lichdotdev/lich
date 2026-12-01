@@ -404,11 +404,12 @@ func (c *chatSession) answer(itemID, optionID string) error {
 		c.mu.Unlock()
 		return fmt.Errorf("permission %q has no option %q", itemID, optionID)
 	}
+	// Before the answer, as in reply (question.go).
+	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
 	if err := p.reply(chosen); err != nil {
 		return err
 	}
 	c.conv.update(itemID, api.ItemPermission, true, func(it *api.ChatItem) { it.Permission.Chosen = chosen.ID })
-	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
 	return nil
 }
 

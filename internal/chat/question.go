@@ -51,11 +51,10 @@ func (c *chatSession) reply(itemID string, r api.ChatQReplied) error {
 	// Claude Code transcript's tool result) can be read back before this
 	// returns, and the first record of a question is the one that stays.
 	c.replied(itemID, r)
-	if err := q.reply(r); err != nil {
-		return err
-	}
+	// Busy goes out before the answer: the agent can end its turn before the
+	// send returns, and a busy reported after that end reopens the turn.
 	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
-	return nil
+	return q.reply(r)
 }
 
 // replied records how question item itemID was answered, once.
@@ -74,6 +73,11 @@ func (c *chatSession) declineQuestions() bool {
 	waiting := c.questions
 	c.questions = map[string]question{}
 	c.mu.Unlock()
+	if len(waiting) == 0 {
+		return false
+	}
+	// Before the answers, as in reply.
+	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
 	declined := api.ChatQReplied{Declined: true}
 	for id, q := range waiting {
 		if err := q.reply(declined); err != nil {
@@ -81,10 +85,6 @@ func (c *chatSession) declineQuestions() bool {
 		}
 		c.replied(id, declined)
 	}
-	if len(waiting) == 0 {
-		return false
-	}
-	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
 	return true
 }
 
