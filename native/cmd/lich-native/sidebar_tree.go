@@ -60,8 +60,8 @@ const (
 	rowCard sessionRowKind = iota
 	// rowBrowser is a session's running browser, the first row under it.
 	rowBrowser
-	// rowEditor is a checkout's file in the stage editor, the last row under
-	// the checkout.
+	// rowEditor is a file open in the stage editor, under the session of its
+	// checkout after its browser.
 	rowEditor
 	// rowCheckout is the label over the roots of a block that share a
 	// checkout, when there are two or more of them.
@@ -95,9 +95,9 @@ type sessionRow struct {
 
 // sessionRows lays a block's sessions out as trees: every session whose origin
 // is in the block hangs from it, a level deeper each generation, in stored
-// order, with its browser and the editor it holds under it. folded reports a
-// mother's stored fold.
-func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string]editorNode) []sessionRow {
+// order, with its browser and the files it holds open under it. folded
+// reports a mother's stored fold.
+func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) []sessionRow {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
 		in[sv.ID] = true
@@ -148,13 +148,8 @@ func byCheckout(roots []sessionView) []sessionView {
 
 const editorRowPrefix = "__editor__:"
 
-// editorRow is checkout's editor node, the last row under it.
-func editorRow(key, checkout string, n editorNode, depth int, lanes []bool) sessionRow {
-	return sessionRow{kind: rowEditor, key: key, path: checkout, editor: n, depth: depth, lanes: lanes, tail: true}
-}
-
 // blockRows is a block's rows: its sessions, each with its browser and its
-// editor under it.
+// open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
 	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
@@ -178,7 +173,7 @@ func withoutCarriedBrowser(rows []sessionRow, carried string) []sessionRow {
 type tree struct {
 	children map[string][]sessionView
 	folded   func(id string) bool
-	editors  map[string]editorNode
+	editors  map[string][]editorNode
 	rows     []sessionRow
 }
 
@@ -211,15 +206,18 @@ func (t *tree) walk(sv sessionView, depth int, lanes []bool, tail, branchSaid bo
 	}
 	open := len(all) > 0 && !row.folded
 	browser := sv.browser && !row.folded
-	editor, hasEditor := t.editors[sv.ID]
-	hasEditor = hasEditor && !row.folded
-	row.stub = open || browser || hasEditor
+	var files []editorNode
+	if !row.folded {
+		files = t.editors[sv.ID]
+	}
+	row.stub = open || browser || len(files) > 0
 	t.rows = append(t.rows, row)
 	if browser {
-		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: sv, depth: depth + 1, lanes: childLanes(row), tail: !open && !hasEditor})
+		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: sv, depth: depth + 1, lanes: childLanes(row), tail: !open && len(files) == 0})
 	}
-	if hasEditor {
-		t.rows = append(t.rows, editorRow(editorRowPrefix+sv.ID, sv.path, editor, depth+1, childLanes(row)))
+	for i, n := range files {
+		t.rows = append(t.rows, sessionRow{kind: rowEditor, key: editorRowPrefix + sv.ID + ":" + n.path, path: sv.path, editor: n,
+			depth: depth + 1, lanes: childLanes(row), tail: !open && i == len(files)-1})
 	}
 	if open {
 		t.group(sv, depth+1, childLanes(row), seen)

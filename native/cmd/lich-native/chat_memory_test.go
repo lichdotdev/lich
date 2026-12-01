@@ -76,7 +76,7 @@ func TestMemoryRowsOpenCreateAndTurn(t *testing.T) {
 		t.Errorf("the setting asked %s", body)
 	}
 	r.click(t, r.at(t, "Project instructions"))
-	if ed := u.editors.byCheckout[osPath("/repo")]; ed == nil || ed.rel != "CLAUDE.md" || ed.dir != "" || p.tools.opened() {
+	if ed := u.shownEditor(); ed == nil || ed.rel != "CLAUDE.md" || ed.dir != "" || p.tools.opened() {
 		t.Fatalf("the project's file did not open in the checkout's editor: %+v", ed)
 	}
 	p.tools.open(chatMemoryCommand)
@@ -89,7 +89,7 @@ func TestMemoryRowsOpenCreateAndTurn(t *testing.T) {
 	}
 	toolsSettle(r)
 	u.takeCodeAsk()
-	if ed := u.editors.byCheckout[osPath("/repo")]; ed.dir != osPath("/Users/me/.claude") || ed.rel != "CLAUDE.md" || !ed.writable {
+	if ed := u.shownEditor(); ed.dir != osPath("/Users/me/.claude") || ed.rel != "CLAUDE.md" || !ed.writable {
 		t.Errorf("the user's file opened as %q in %q writable %v", ed.rel, ed.dir, ed.writable)
 	}
 }
@@ -105,7 +105,7 @@ func TestAgentsListOpenAndAdd(t *testing.T) {
 	}
 	writeShot(t, r, "agents-list.png")
 	r.click(t, r.at(t, "plug-agent"))
-	if ed := u.editors.byCheckout[osPath("/repo")]; ed == nil || ed.dir != osPath("/Users/me/.claude/plugins/p/agents") || ed.writable {
+	if ed := u.shownEditor(); ed == nil || ed.dir != osPath("/Users/me/.claude/plugins/p/agents") || ed.writable {
 		t.Fatalf("the plugin's agent did not open read only: %+v", ed)
 	}
 	p.tools.open(chatAgentsCommand)
@@ -124,7 +124,7 @@ func TestAgentsListOpenAndAdd(t *testing.T) {
 	}
 	toolsSettle(r)
 	u.takeCodeAsk()
-	if ed := u.editors.byCheckout[osPath("/repo")]; ed.rel != ".claude/agents/scout.md" || ed.dir != "" {
+	if ed := u.shownEditor(); ed.rel != ".claude/agents/scout.md" || ed.dir != "" {
 		t.Errorf("the new agent opened as %q in %q", ed.rel, ed.dir)
 	}
 }
@@ -162,7 +162,7 @@ func TestAgentsWithoutFieldsKeepTheKeysOnTheBox(t *testing.T) {
 	}
 	r.press(key.NameDownArrow)
 	r.press(key.NameReturn)
-	if ed := u.editors.byCheckout[osPath("/repo")]; ed == nil || ed.rel != "writer.toml" || !ed.writable {
+	if ed := u.shownEditor(); ed == nil || ed.rel != "writer.toml" || !ed.writable {
 		t.Fatalf("Down and Enter opened %+v, want writer.toml", ed)
 	}
 	p.tools.open(chatAgentsCommand)

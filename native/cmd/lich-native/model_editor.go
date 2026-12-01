@@ -7,67 +7,103 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 )
 
-// A checkout's file in the stage editor: the node its tree hangs under the
-// checkout, one per checkout, named after the file the editor holds, and
-// whether the editor is what the stage shows in place of a session.
+// The files open in the stage editor: each checkout's, in the order
+// opened, each the row its tree hangs under the checkout, and which of them
+// is what the stage shows in place of a session.
 
-// editorNode is what a checkout's editor node shows.
+// editorNode is what an open file's row shows.
 type editorNode struct {
-	rel   string
-	dirty bool
-	// shown is the editor on the stage, which lights its node.
+	// path is where the file lies, which names it among the checkout's open
+	// files; rel is its path under the folder it was opened from.
+	path, rel string
+	dirty     bool
+	// shown is the file on the stage, which lights its row.
 	shown bool
 }
 
 func (n editorNode) name() string { return path.Base(n.rel) }
 
-// openEditor puts checkout's editor on the stage, holding rel.
-func (m *model) openEditor(checkout, rel string) {
+// editorRef is one open file: its checkout and its path.
+type editorRef struct{ checkout, path string }
+
+// editorFiles are a checkout's open files, in the order opened, and on the
+// one its editor shows.
+type editorFiles struct {
+	nodes []editorNode
+	on    string
+}
+
+func (e editorFiles) index(path string) int {
+	return slices.IndexFunc(e.nodes, func(n editorNode) bool { return n.path == path })
+}
+
+// openEditor puts n on the stage in checkout's editor, adding its row after
+// the others unless it is open already.
+func (m *model) openEditor(checkout string, n editorNode) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	n := m.editors[checkout]
-	if n.rel != rel {
-		n = editorNode{rel: rel}
-	}
 	if m.editors == nil {
-		m.editors = map[string]editorNode{}
+		m.editors = map[string]editorFiles{}
 	}
-	m.editors[checkout] = n
+	e := m.editors[checkout]
+	if e.index(n.path) < 0 {
+		e.nodes = append(e.nodes, editorNode{path: n.path, rel: n.rel})
+	}
+	e.on = n.path
+	m.editors[checkout] = e
 	m.showEditorLocked(checkout)
 }
 
-// showEditor brings checkout's editor back to the stage, if it has one.
-func (m *model) showEditor(checkout string) {
+// showEditor brings an open file back to the stage.
+func (m *model) showEditor(ref editorRef) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.editors[checkout]; ok {
-		m.showEditorLocked(checkout)
+	e := m.editors[ref.checkout]
+	if e.index(ref.path) < 0 {
+		return
 	}
+	e.on = ref.path
+	m.editors[ref.checkout] = e
+	m.showEditorLocked(ref.checkout)
 }
 
 func (m *model) showEditorLocked(checkout string) {
 	m.editorOn, m.console, m.shownLayout = checkout, "", ""
 }
 
-// markEditorDirty records whether checkout's editor holds unsaved changes.
-func (m *model) markEditorDirty(checkout string, dirty bool) {
+// markEditorDirty records whether the open file path of checkout holds
+// unsaved changes.
+func (m *model) markEditorDirty(checkout, path string, dirty bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if n, ok := m.editors[checkout]; ok && n.dirty != dirty {
-		n.dirty = dirty
-		m.editors[checkout] = n
+	if i := m.editors[checkout].index(path); i >= 0 {
+		m.editors[checkout].nodes[i].dirty = dirty
 	}
 }
 
-// closeEditor takes checkout's node out of the tree, and its editor off the
-// stage.
-func (m *model) closeEditor(checkout string) {
+// closeEditor takes an open file's row out of the tree. The file after it,
+// else the one before, takes its place on the stage; the checkout's last
+// takes the editor off the stage.
+func (m *model) closeEditor(ref editorRef) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.editors, checkout)
-	if m.editorOn == checkout {
-		m.editorOn = ""
+	e := m.editors[ref.checkout]
+	i := e.index(ref.path)
+	if i < 0 {
+		return
 	}
+	e.nodes = slices.Delete(e.nodes, i, i+1)
+	if len(e.nodes) == 0 {
+		delete(m.editors, ref.checkout)
+		if m.editorOn == ref.checkout {
+			m.editorOn = ""
+		}
+		return
+	}
+	if e.on == ref.path {
+		e.on = e.nodes[min(i, len(e.nodes)-1)].path
+	}
+	m.editors[ref.checkout] = e
 }
 
 // editorShown is the checkout whose editor is on the stage, "" for none.
@@ -77,11 +113,25 @@ func (m *model) editorShown() string {
 	return m.editorOn
 }
 
-// editorOf is checkout's node. Callers hold m.mu.
-func (m *model) editorOf(checkout string) (editorNode, bool) {
-	n, ok := m.editors[checkout]
-	n.shown = ok && m.editorOn == checkout
-	return n, ok
+// editorFileShown is the file on the stage, the zero editorRef for none.
+func (m *model) editorFileShown() editorRef {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.editorOn == "" {
+		return editorRef{}
+	}
+	return editorRef{m.editorOn, m.editors[m.editorOn].on}
+}
+
+// editorsOf is checkout's open files, the one on the stage shown. Callers
+// hold m.mu.
+func (m *model) editorsOf(checkout string) []editorNode {
+	e := m.editors[checkout]
+	nodes := slices.Clone(e.nodes)
+	for i := range nodes {
+		nodes[i].shown = m.editorOn == checkout && nodes[i].path == e.on
+	}
+	return nodes
 }
 
 // gitOf is the git state of checkout.

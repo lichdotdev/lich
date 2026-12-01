@@ -44,9 +44,9 @@ type blockView struct {
 	ofLayout bool
 	// carried is the session whose card is in the air, "" for none.
 	carried string
-	// editors are the editor nodes the block hangs under its checkouts, by
-	// checkout (hangEditors).
-	editors map[string]editorNode
+	// editors are the open files the block hangs under its sessions, by
+	// session (hangEditors).
+	editors map[string][]editorNode
 	// move is a checkout block or a folder coming in or leaving by the tree's
 	// motion, and head its header's share of it this frame; nil at rest.
 	move *blockMove
@@ -97,7 +97,7 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	return v
 }
 
-// hangEditors hangs each checkout's editor node under one session of that
+// hangEditors hangs each checkout's open files under one session of that
 // checkout: the active one when it runs there, else the first drawn. Callers
 // hold m.mu.
 // shortcut: the editor still belongs to its checkout, so it follows whichever
@@ -115,14 +115,14 @@ func (m *model) hangEditors(blocks []blockView) {
 	for i := range blocks {
 		b := &blocks[i]
 		for _, sv := range b.sessions {
-			n, ok := m.editorOf(sv.path)
-			if !ok || owner[sv.path] != sv.ID {
+			nodes := m.editorsOf(sv.path)
+			if len(nodes) == 0 || owner[sv.path] != sv.ID {
 				continue
 			}
 			if b.editors == nil {
-				b.editors = map[string]editorNode{}
+				b.editors = map[string][]editorNode{}
 			}
-			b.editors[sv.ID] = n
+			b.editors[sv.ID] = nodes
 		}
 	}
 }

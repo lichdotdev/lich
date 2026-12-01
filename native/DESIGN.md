@@ -1101,10 +1101,14 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
   "From the agent · read only" its semantic label, nothing is saved and the unsaved dot never lights, the source view takes
   no edits, and the context menu that hands lines to a session is left out. Its row in the sidebar is the file's name
   like any other, closed from the same menu.
-- In the sidebar the editor is a row under the session working in its checkout: the file glyph and
-  the file's name in mono, the unsaved dot after the name, lit as an active session is while the editor is on the
-  stage. Its only action is Close, in its menu and its `⋯`; there is no ✕ on the row. In the rail it is the glyph
-  in the card's 32px square, the path and the unsaved state in its tooltip.
+- In the sidebar every open file is a row under the session working in its checkout, in the order opened: the
+  file glyph and the file's name in mono, the unsaved dot after the name, lit as an active session is while that
+  file is on the stage. Opening a file already open lights its row; each file keeps its own editor (text, cursor,
+  scroll, Vim buffer) while another is on the stage. The row carries no button: a middle click closes the file, and
+  its menu holds Close, Close others and Copy path. Ctrl+W over the editor closes the file on the stage, its
+  neighbour after it (else before it) taking the stage; the last one closed gives the stage back to the session.
+  With Vim on, Ctrl+W stays Vim's, and `:q` closes the file. In the rail each file is the glyph in the card's
+  32px square, the path and the unsaved state in its tooltip.
 
 ### The Welcome
 
@@ -1408,7 +1412,7 @@ Every row is one line, 34dp tall: `Space(1.5)` above and below a 22px node. Rows
 - **A browser row**: a session's running browser, under it: the globe, the page's title as its name (its host
   while it has none), the corner slot. The name is `MutedForeground` while the page is off the stage. A
   folded mother shows a globe on her own row instead.
-- **An editor row**: the file a session's checkout holds in the stage editor, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
+- **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.

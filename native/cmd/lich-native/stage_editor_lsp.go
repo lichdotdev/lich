@@ -142,8 +142,9 @@ func lspPathOf(uri string) string {
 	return filepath.FromSlash(u.Path)
 }
 
-// lspGoTo opens where a definition lies in another file, once the file
-// open now is saved: the checkout's in this editor, any other read only.
+// lspGoTo opens where a definition lies in another file, in its own editor
+// once the file open now is saved: the checkout's to edit, any other read
+// only.
 func (f *fileEditor) lspGoTo(loc godemirror.Location) {
 	path := lspPathOf(loc.URI)
 	if path == "" {
@@ -152,10 +153,12 @@ func (f *fileEditor) lspGoTo(loc godemirror.Location) {
 	line := loc.Start.Line + 1
 	f.startSave(func() {
 		if rel, err := filepath.Rel(f.checkout, path); err == nil && !strings.HasPrefix(rel, "..") {
-			f.open(filepath.ToSlash(rel), line, line, agentNote{})
+			rel = filepath.ToSlash(rel)
+			f.goTo("", rel, func(e *fileEditor) { e.open(rel, line, line, agentNote{}) })
 			return
 		}
-		f.openReference(filepath.Dir(path), filepath.Base(path), line)
+		dir, name := filepath.Dir(path), filepath.Base(path)
+		f.goTo(dir, name, func(e *fileEditor) { e.openReference(dir, name, line) })
 	}, false)
 }
 
