@@ -39,5 +39,35 @@
   "remote": {
     "hereOnly": "サーバーでは不可",
     "hereOnlyTip": "このコンピューターで開きますが、このファイルはサーバー上にあります"
-  }
+  },
+  "settings": {
+    "failed": "失敗",
+    "outdated": "古いバージョン",
+    "seen": "lich {version} · 最終接続 {ago}",
+    "options": "{name} のオプション"
+  },
+  "menu": {
+    "connect": "接続",
+    "edit": "編集…",
+    "disconnect": "切断",
+    "stop": "{name} の lich を停止",
+    "remove": "削除"
+  },
+  "edit": {
+    "title": "{name} を編集",
+    "save": "保存"
+  },
+  "stop": {
+    "title": "{name} の lich を停止しますか？",
+    "body": {
+      "one": "そこで実行中のセッション 1 件も終了します。",
+      "other": "そこで実行中のセッション {count} 件も終了します。"
+    },
+    "bodyNone": "実行中のセッションはありません。",
+    "bodyUnknown": "そこで実行中のセッションはすべて終了します。",
+    "action": "lich を停止",
+    "failed": "{name} の lich を停止できませんでした: {error}"
+  },
+  "listFailed": "サーバーを保存できませんでした: {error}",
+  "windowsOff": "Windows の ssh はコマンド間で 1 つの接続を共有できません。lich がサーバーにつなぐにはそれが必要です。"
 }

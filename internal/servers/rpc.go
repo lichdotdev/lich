@@ -2,6 +2,7 @@ package servers
 
 import (
 	"context"
+	"errors"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -27,15 +28,17 @@ func (s *Service) Connect(_ context.Context, opts api.ServerIDOptions) (api.Serv
 	return s.connect(opts.ID)
 }
 
-// Disconnect ends a server's connection and leaves lich running there.
+// Disconnect ends a server's connection and leaves lich running there. lich
+// starting again leaves it disconnected.
 func (s *Service) Disconnect(_ context.Context, opts api.ServerIDOptions) (api.None, error) {
 	s.disconnect(opts.ID)
-	return api.None{}, nil
+	return api.None{}, s.store.ServerLeft(opts.ID)
 }
 
-// Stop quits lich on a server, and every session it runs; see stop.
+// Stop quits lich on a server, and every session it runs; see stop. lich
+// starting again leaves it disconnected.
 func (s *Service) Stop(_ context.Context, opts api.ServerIDOptions) (api.None, error) {
-	return api.None{}, s.stop(opts.ID)
+	return api.None{}, errors.Join(s.stop(opts.ID), s.store.ServerLeft(opts.ID))
 }
 
 // Update replaces the lich of another version running on a server, ending

@@ -39,5 +39,35 @@
   "remote": {
     "hereOnly": "서버에서는 불가",
     "hereOnlyTip": "이 컴퓨터에서 열리는데, 이 파일은 서버에 있습니다"
-  }
+  },
+  "settings": {
+    "failed": "실패",
+    "outdated": "구버전",
+    "seen": "lich {version} · 마지막 연결 {ago}",
+    "options": "{name} 옵션"
+  },
+  "menu": {
+    "connect": "연결",
+    "edit": "편집…",
+    "disconnect": "연결 끊기",
+    "stop": "{name}의 lich 중지",
+    "remove": "삭제"
+  },
+  "edit": {
+    "title": "{name} 편집",
+    "save": "저장"
+  },
+  "stop": {
+    "title": "{name}의 lich를 중지할까요?",
+    "body": {
+      "one": "거기서 실행 중인 세션 {count}개도 함께 종료됩니다.",
+      "other": "거기서 실행 중인 세션 {count}개도 함께 종료됩니다."
+    },
+    "bodyNone": "실행 중인 세션이 없습니다.",
+    "bodyUnknown": "거기서 실행 중인 세션이 모두 함께 종료됩니다.",
+    "action": "lich 중지",
+    "failed": "{name}의 lich를 중지하지 못했습니다: {error}"
+  },
+  "listFailed": "서버 목록을 저장하지 못했습니다: {error}",
+  "windowsOff": "Windows의 ssh는 명령 사이에 연결 하나를 공유하지 못합니다. lich가 서버에 접속하려면 이 기능이 필요합니다."
 }

@@ -28,10 +28,30 @@ func (m *memStore) SaveServer(c api.ServerConfig) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if i := slices.IndexFunc(m.servers, func(s api.ServerConfig) bool { return s.ID == c.ID }); i >= 0 {
+		c.Seen, c.Reconnect = m.servers[i].Seen, m.servers[i].Reconnect
 		m.servers[i] = c
 		return nil
 	}
 	m.servers = append(m.servers, c)
+	return nil
+}
+
+func (m *memStore) ServerConnected(id string, seen api.ServerSeen) error {
+	return m.update(id, func(c *api.ServerConfig) { c.Seen, c.Reconnect = seen, true })
+}
+
+func (m *memStore) ServerLeft(id string) error {
+	return m.update(id, func(c *api.ServerConfig) { c.Reconnect = false })
+}
+
+func (m *memStore) update(id string, change func(*api.ServerConfig)) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.servers {
+		if m.servers[i].ID == id {
+			change(&m.servers[i])
+		}
+	}
 	return nil
 }
 

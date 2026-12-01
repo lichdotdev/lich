@@ -37,6 +37,24 @@ func (c *Client) UpdateServer(ctx context.Context, id string) error {
 	return err
 }
 
+// DisconnectServer ends server id's connection; lich keeps running there.
+func (c *Client) DisconnectServer(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ServersDisconnect, api.ServerIDOptions{ID: id})
+	return err
+}
+
+// StopServer quits lich on server id, and every session it runs.
+func (c *Client) StopServer(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ServersStop, api.ServerIDOptions{ID: id})
+	return err
+}
+
+// DeleteServer forgets server id; lich keeps running there.
+func (c *Client) DeleteServer(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ServersDelete, api.ServerIDOptions{ID: id})
+	return err
+}
+
 // SSHHosts is the Host entries of ~/.ssh/config.
 func (c *Client) SSHHosts(ctx context.Context) ([]SSHHost, error) {
 	return callMethod(ctx, c, api.ServersSSHHosts, api.None{})

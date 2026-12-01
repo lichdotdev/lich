@@ -6,6 +6,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -36,6 +37,7 @@ type openMenu struct {
 	rows    []ui.Clickable
 	servers []ui.Clickable
 	add     ui.Clickable
+	addTip  ui.Tooltip
 
 	// closed is the window's store of closed projects, shared with the
 	// command palette; remotes its store of servers.
@@ -97,7 +99,7 @@ func (t *topbar) openButtonFace(gtx C, th *ui.Theme, act *topbarAction) D {
 		act.addServer = true
 		o.popover.Close()
 	}
-	content := func(gtx C, th *ui.Theme) D { return o.content(gtx, th, recents, missing, servers) }
+	content := func(gtx C, th *ui.Theme) D { return o.content(gtx, th, t.root, recents, missing, servers) }
 	pop := th.DropdownPanel(t.root, &o.popover, menuWidth, content)
 	return tip.Layout(gtx, func(gtx C) D {
 		return pop.Layout(gtx, func(gtx C) D { return th.BarIconButton(&o.plus, icPlus, o.popover.Opened()).Layout(gtx) })
@@ -112,7 +114,7 @@ func grown(c []ui.Clickable, n int) []ui.Clickable {
 	return c
 }
 
-func (o *openMenu) content(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool, servers []backend.Server) D {
+func (o *openMenu) content(gtx C, th *ui.Theme, root *ui.Root, recents []backend.RecentProject, missing map[string]bool, servers []backend.Server) D {
 	var children []layout.FlexChild
 	if len(recents) > 0 {
 		children = append(children,
@@ -142,6 +144,12 @@ func (o *openMenu) content(gtx C, th *ui.Theme, recents []backend.RecentProject,
 	}
 	children = append(children,
 		layout.Rigid(func(gtx C) D {
+			if serversOff != "" {
+				return th.Tooltip(root, &o.addTip, i18n.T(serversOff)).Layout(gtx, func(gtx C) D {
+					defer paint.PushOpacity(gtx.Ops, rowOffOpacity).Pop()
+					return menuAction(gtx, th, &ui.Clickable{}, icServerAdd, i18n.T("tabs.openProjectMenu.addServer"))
+				})
+			}
 			return menuAction(gtx, th, &o.add, icServerAdd, i18n.T("tabs.openProjectMenu.addServer"))
 		}),
 	)

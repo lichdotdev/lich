@@ -37,14 +37,24 @@ type serverAdd struct {
 	failure string
 	// saved is the server just saved, for the frame to connect to.
 	saved string
+	// editing is the server Edit… changes, "" while it adds one.
+	editing backend.Server
 }
 
 // startServerAdd opens Add server emptied, and reads the hosts it suggests.
-func (u *window) startServerAdd() {
+func (u *window) startServerAdd() { u.startServerDialog(backend.Server{}) }
+
+// startServerEdit opens the same dialog on s, saving in place of connecting.
+func (u *window) startServerEdit(s backend.Server) { u.startServerDialog(s) }
+
+func (u *window) startServerDialog(s backend.Server) {
+	if serversOff != "" && s.ID == "" {
+		return
+	}
 	a := &u.servers.add
-	a.open, a.focus = true, true
-	a.host.SetText("")
-	a.name.SetText("")
+	a.open, a.focus, a.editing = true, true, s
+	a.host.SetText(s.Destination)
+	a.name.SetText(s.Name)
 	a.mu.Lock()
 	a.failure, a.saving = "", false
 	a.mu.Unlock()
@@ -91,7 +101,9 @@ func (u *window) layoutServerAdd(gtx C, th *ui.Theme) {
 	a.mu.Unlock()
 	if saved != "" && a.open {
 		a.open = false
-		u.openServerFolder(saved)
+		if a.editing.ID == "" {
+			u.openServerFolder(saved)
+		}
 	}
 	for i := range matches {
 		if a.picks[i].Clicked(gtx) {
@@ -101,7 +113,7 @@ func (u *window) layoutServerAdd(gtx C, th *ui.Theme) {
 	}
 	host := strings.TrimSpace(a.host.Text())
 	if (submitted(gtx, &a.host) || submitted(gtx, &a.name) || a.add.Clicked(gtx)) && host != "" && !saving && a.open {
-		u.saveServer(host, strings.TrimSpace(a.name.Text()))
+		u.saveServer(a.editing.ID, host, strings.TrimSpace(a.name.Text()))
 	}
 	if a.cancel.Clicked(gtx) {
 		a.open = false
@@ -109,9 +121,13 @@ func (u *window) layoutServerAdd(gtx C, th *ui.Theme) {
 	on := th.On(th.Popover)
 	cancel := on.Button(&a.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant = ui.VariantGhost
-	add := on.Button(&a.add, i18n.T("servers.add.submit"))
+	title, desc, submit := i18n.T("servers.add.title"), i18n.T("servers.add.description"), i18n.T("servers.add.submit")
+	if a.editing.ID != "" {
+		title, desc, submit = i18n.T("servers.edit.title", i18n.Args{"name": a.editing.Name}), "", i18n.T("servers.edit.save")
+	}
+	add := on.Button(&a.add, submit)
 	add.Disabled, add.Busy, add.Keys = host == "", saving, "↵"
-	d := th.Dialog(&a.dialog, a.open, i18n.T("servers.add.title"), i18n.T("servers.add.description"))
+	d := th.Dialog(&a.dialog, a.open, title, desc)
 	d.Body = func(gtx C) D { return a.fields(gtx, on, matches, host, failure) }
 	d.Actions = []layout.Widget{cancel.Layout, add.Layout}
 	if d.Layout(gtx) {
@@ -170,15 +186,15 @@ func (a *serverAdd) fields(gtx C, th *ui.Theme, matches []backend.SSHHost, host,
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// saveServer saves the server Add server describes and, once saved, opens
-// the dialog that connects to it.
-func (u *window) saveServer(destination, name string) {
+// saveServer saves the server the dialog describes, a new one when id is "";
+// the frame then opens the dialog that connects to a new one.
+func (u *window) saveServer(id, destination, name string) {
 	a := &u.servers.add
 	a.mu.Lock()
 	a.saving, a.failure = true, ""
 	a.mu.Unlock()
 	go func() {
-		s, err := u.client.SaveServer(u.ctx, api.SaveServerOptions{Name: name, Destination: destination})
+		s, err := u.client.SaveServer(u.ctx, api.SaveServerOptions{ID: id, Name: name, Destination: destination})
 		a.mu.Lock()
 		a.saving = false
 		if err != nil {

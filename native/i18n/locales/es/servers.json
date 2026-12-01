@@ -39,5 +39,35 @@
   "remote": {
     "hereOnly": "no en un servidor",
     "hereOnlyTip": "Se abre en este equipo, y este archivo está en un servidor"
-  }
+  },
+  "settings": {
+    "failed": "Falló",
+    "outdated": "Desactualizado",
+    "seen": "lich {version} · conectado {ago}",
+    "options": "Opciones de {name}"
+  },
+  "menu": {
+    "connect": "Conectar",
+    "edit": "Editar…",
+    "disconnect": "Desconectar",
+    "stop": "Detener lich en {name}",
+    "remove": "Quitar"
+  },
+  "edit": {
+    "title": "Editar {name}",
+    "save": "Guardar"
+  },
+  "stop": {
+    "title": "¿Detener lich en {name}?",
+    "body": {
+      "one": "La sesión que se ejecuta allí se cierra con él.",
+      "other": "Las {count} sesiones que se ejecutan allí se cierran con él."
+    },
+    "bodyNone": "No se ejecuta ninguna sesión allí.",
+    "bodyUnknown": "Todas las sesiones que se ejecutan allí se cierran con él.",
+    "action": "Detener lich",
+    "failed": "No se pudo detener lich en {name}: {error}"
+  },
+  "listFailed": "No se pudieron guardar los servidores: {error}",
+  "windowsOff": "El ssh de Windows no puede compartir una conexión entre comandos, y lich la necesita para llegar a un servidor."
 }

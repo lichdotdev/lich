@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -296,6 +297,9 @@ func (s *Service) establish(c *conn, state string) error {
 		return fmt.Errorf("lich on %s listens on its port %d and does not answer through the tunnel", c.cfg.Name, info.Port)
 	}
 	c.token = info.Token
+	if err := s.store.ServerConnected(c.cfg.ID, api.ServerSeen{At: time.Now(), Version: s.version}); err != nil {
+		slog.Warn("record a server as connected", "server", c.cfg.Name, "err", err)
+	}
 	s.setStatus(c.cfg.ID, status{state: api.ServerReady, port: c.port, token: c.token})
 	return nil
 }
@@ -410,6 +414,25 @@ func (s *Service) unsupervised(id string) (*conn, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// Reconnect connects, in the background, every server left connected when
+// lich last closed. Where each stands comes on the servers event.
+func (s *Service) Reconnect() {
+	configs, err := s.store.Servers()
+	if err != nil {
+		slog.Warn("read the servers to connect again", "err", err)
+		return
+	}
+	for _, c := range configs {
+		if c.Reconnect {
+			go func() {
+				if _, err := s.connect(c.ID); err != nil {
+					slog.Warn("connect a server again", "server", c.Name, "err", err)
+				}
+			}()
+		}
+	}
 }
 
 // Shutdown ends every connection; lich on the servers keeps running.

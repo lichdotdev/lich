@@ -39,5 +39,35 @@
   "remote": {
     "hereOnly": "not on a server",
     "hereOnlyTip": "Opens on this computer, and this file is on a server"
-  }
+  },
+  "settings": {
+    "failed": "Failed",
+    "outdated": "Outdated",
+    "seen": "lich {version} · connected {ago}",
+    "options": "Options for {name}"
+  },
+  "menu": {
+    "connect": "Connect",
+    "edit": "Edit…",
+    "disconnect": "Disconnect",
+    "stop": "Stop lich on {name}",
+    "remove": "Remove"
+  },
+  "edit": {
+    "title": "Edit {name}",
+    "save": "Save"
+  },
+  "stop": {
+    "title": "Stop lich on {name}?",
+    "body": {
+      "one": "The session running there ends with it.",
+      "other": "The {count} sessions running there end with it."
+    },
+    "bodyNone": "No session runs there.",
+    "bodyUnknown": "Every session running there ends with it.",
+    "action": "Stop lich",
+    "failed": "Could not stop lich on {name}: {error}"
+  },
+  "listFailed": "Could not save the servers: {error}",
+  "windowsOff": "Windows' ssh cannot share one connection between commands, which lich needs to reach a server."
 }
