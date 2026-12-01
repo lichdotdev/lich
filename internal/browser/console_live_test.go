@@ -24,6 +24,7 @@ func TestChromeNamesTheConsoleErrorsOnceInTheNextPageAnswer(t *testing.T) {
 	if _, err := chromium.FindBrowser(exec.LookPath); err != nil {
 		t.Skip("no Chromium-family browser on this machine")
 	}
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Chrome asks for a favicon on its own, at a moment of its choosing:
 		// its 404 would land in whichever answer comes next.

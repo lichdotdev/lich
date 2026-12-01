@@ -32,6 +32,11 @@ func liveChromeAt(t *testing.T, scale float64) (*chromePage, *httptest.Server) {
 	if _, err := chromium.FindBrowser(exec.LookPath); err != nil {
 		t.Skip("no Chromium-family browser on this machine")
 	}
+	// Every test that launches a browser runs beside the others: a launch took
+	// 2.5 to 5.5 s on the macos-15-intel runner, and over a hundred of them in a
+	// row passed the package's 10-minute timeout there (697 s, 2026-12-01).
+	// Those that set downloadFolder stay in a row.
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, `<title>Probe</title>
@@ -379,6 +384,7 @@ func (r newTabRig) eval(t *testing.T, ctx context.Context, script string, out an
 }
 
 func TestChromeLinkToANewTabComesToTheFrontAndKeepsTheOneUnderIt(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), pageWait)
 	defer cancel()
 	r := startNewTabRig(t, ctx, "/")
@@ -405,6 +411,7 @@ func TestChromeLinkToANewTabComesToTheFrontAndKeepsTheOneUnderIt(t *testing.T) {
 }
 
 func TestChromeDialogTheTabBehindOpensIsAnsweredThere(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), pageWait)
 	defer cancel()
 	r := startNewTabRig(t, ctx, "/opener")

@@ -66,6 +66,7 @@ func TestABrowserOpenedOnAPageLoadsUntilItLanded(t *testing.T) {
 	if _, err := chromium.FindBrowser(exec.LookPath); err != nil {
 		t.Skip("no Chromium-family browser on this machine")
 	}
+	t.Parallel()
 	release := make(chan struct{})
 	srv := httptest.NewServer(heldPages(release))
 	t.Cleanup(srv.Close)
