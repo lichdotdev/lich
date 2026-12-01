@@ -100,6 +100,11 @@ func (u *window) serversShot() error {
 	if shot == "reconnecting" {
 		u.model.setServerReconnecting("devbox", true)
 	}
+	if _, held := u.model.serverRuntime(*flagSettingsScope); held && *flagSettings != "" {
+		tabs, _ := u.model.projectTabs()
+		u.settings.show(serverScope(*flagSettingsScope), settingsProjectsOf(tabs))
+		u.settings.providers.open = *flagSettingsProvider
+	}
 	return nil
 }
 

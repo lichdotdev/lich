@@ -2182,6 +2182,24 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's
   account line of a project on a server reads the plan of the login on that server, for every provider alike,
   and the profiles it would switch between are this machine's, so on a server it offers none.
+- **A server's scope in Settings edits that lich, and only its machine pages** (`settings_machine.go`): the scope
+  selector lists the servers the window reaches now, and a server's scope reads and writes its own Global there:
+  Providers with their profiles and sign-in, Subagents, Skills, MCP servers, Plugins, Sandbox and Version control,
+  read from that server's own provider and profile books (`server_machine.go`). General, Hotkeys, Appearance,
+  Editor, Chat, Services, Extensions, Servers, Updates and Help exist only in this computer's Global, so a
+  server's prompt language is its own lich's default and nothing in the window sets it. A remote project's scope
+  writes to its server. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
+  browses this computer), and a profile shows no plan, since a plan reading names no machine.
+- **Signing in on a server runs where no browser opens** (`serverLoginLine`, `openLoginTerminal`): Claude Code
+  signs in from the dialog, its address opened on this computer and the code pasted back. Every other login is
+  typed into a shell card on the server, which needs one of its projects open (the dialog says so otherwise):
+  Codex with `--device-auth` (its own login waits for a callback on the server's localhost:1455), Kiro CLI with
+  `--use-device-flow`, Cursor CLI with `NO_OPEN_BROWSER=1`, which prints the address and waits. oh-my-pi and
+  opencode open their own picker of providers, and one whose sign-in page returns to localhost cannot finish
+  there. Antigravity and Crush have no sign-in in lich; they ask on their first run, in the session's terminal on
+  the server, which was not tried. Measured with no browser on Linux, never signed in to the end: codex-cli
+  0.170.0 prints `https://auth.openai.com/codex/device` and a code, cursor-agent a cursor.com address and a code,
+  kiro-cli a code.
 - **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with
   the first `User` and `HostName` under them, `Include` followed. Patterns, `Match` blocks and what `ssh -G`
   would resolve are left out.
@@ -2498,7 +2516,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **What a server sends is keyed by two lists of what is its own** (`native/backend/keys.go`): a server's client
   delivers only the `/events` messages `serverEvents` names and keys the members it lists, and keys each RPC
   result the members `serverResults` lists; anything else a server sends (closing or raising the window, themes,
-  extensions, profiles, provider installs, the app update) is dropped, and a result of a method not listed comes
+  extensions, provider installs, the app update) is dropped, and a result of a method not listed comes
   back as the server wrote it. A method added to the api whose result carries a project, session, checkout or
   service id, or an absolute path of the server, has to be added there too, or a server's answer to it reaches
   the window bare and reads as the local backend's. A path relative to a checkout is never keyed, and a path
@@ -2508,10 +2526,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the closed projects, the parked and outside sessions and the open-project list join every backend's, a server
   that fails being left out (`native/backend/fanout.go`), and a call on several keys asks each backend about its
   own. A session the window opens on a server's project gets a key of that server. Calls that are about no
-  project (settings, providers and their quota, profiles, notifications, extensions, themes, the app update, the
-  tray, the file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever tab
-  is shown, and so do a project's per-provider profile settings. Removing a server waits for its events to stop
-  being applied, then closes its projects in the window and drops its entries from every store.
+  project (providers and their quota, profiles, notifications, extensions, themes, the app update, the tray, the
+  file pickers, opening a folder or a link on this desktop) go to the window's own backend whatever tab is shown,
+  but in Settings, where a server's scope or a remote project's sends them to that server (below); the launch
+  menus still read this computer's providers and defaults for a remote project. Removing a server waits for its
+  events to stop being applied, then closes its projects in the window and drops its entries from every store.
 - **Only a native window the backend starts tells lich how it ended** (`restart.StartNative`,
   `restart.WatchNative`): the backend waits on the native window it starts again (the tray's Show lich after the
   window closed) and logs its exit code or the signal that killed it, with its last `VmRSS`/`VmHWM` (Linux only,

@@ -84,9 +84,9 @@ type model struct {
 	alerts programAlerts
 	// seen hears a session the window just showed the user.
 	seen func(id string)
-	// loginProgress takes each step of a profile login, of the provider kind
-	// names.
-	loginProgress func(kind string, step backend.ProfileLogin)
+	// loginProgress takes each step of a profile login on server's lich ("" for
+	// the window's own), of the provider kind names.
+	loginProgress func(server, kind string, step backend.ProfileLogin)
 	// installs is every provider install the window started, and
 	// providerInstalled hears one that finished with the provider on PATH.
 	installs          installBook
@@ -202,6 +202,9 @@ type model struct {
 	// servers is each server the window holds besides the local backend, by
 	// id, and where its sockets stand (servers.go).
 	servers map[string]*serverLink
+	// machines is each held server's providers and profiles, made on first
+	// use.
+	machines map[string]*serverMachine
 	// remotes is the saved servers as the local backend last told them, and
 	// remotesChanged hears every new word on them (servers_store.go).
 	remotes        serverStore
@@ -508,15 +511,6 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.SessionProfileOfferEvent.Name:
 			if o, err := backend.Decode(ev, api.SessionProfileOfferEvent); err == nil && m.profileOffer != nil {
 				m.profileOffer(o)
-			}
-		case api.ProfileChangedEvent.Name:
-			if c, err := backend.Decode(ev, api.ProfileChangedEvent); err == nil {
-				m.profileChanged(c)
-			}
-		case api.ClaudeProfileLoginEvent.Name, api.CodexProfileLoginEvent.Name:
-			var step backend.ProfileLogin
-			if json.Unmarshal(ev.Data, &step) == nil {
-				m.loginStep(ctx, loginEventKind(ev.Name), step)
 			}
 		case api.ProviderInstallEvent.Name:
 			if step, err := backend.Decode(ev, api.ProviderInstallEvent); err == nil {

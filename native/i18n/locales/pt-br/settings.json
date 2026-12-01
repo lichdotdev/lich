@@ -446,6 +446,8 @@
     "scopeLabel": "Escopo",
     "scopeGlobal": "Global",
     "everyProject": "Todos os projetos",
+    "thisComputer": "Este computador",
+    "scopeProjects": "Projetos",
     "scopeNote": "Só as configurações que um projeto pode mudar ficam ativas. As demais são iguais em todo lugar.",
     "groupAgents": "Agentes",
     "groupWorkspace": "Espaço de trabalho"
@@ -532,7 +534,8 @@
     "deleting": "Excluindo…",
     "installing": "Instalando plugins…",
     "loginFailed": "O login não foi concluído.",
-    "noTerminal": "Abra um projeto para fazer login em um terminal."
+    "noTerminal": "Abra um projeto para fazer login em um terminal.",
+    "noTerminalOn": "Abra um projeto em {server} para fazer login em um terminal de lá."
   },
   "settingsProfilesView": {
     "defaultTag": "· padrão",

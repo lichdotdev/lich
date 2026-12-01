@@ -63,7 +63,7 @@ func (u *subagentSettings) tipOf(id string) *ui.Tooltip {
 func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []layout.Widget {
 	u := &s.subagents
 	u.init()
-	if s.scope != "" {
+	if s.inProject() {
 		return []layout.Widget{s.pageTitle(th, sec), s.globalElsewhere(th, true)}
 	}
 	if u.store == nil {
@@ -72,7 +72,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	enabled := s.providers.snapshot().enabled()
 	if u.open != "" {
 		for _, p := range enabled {
-			if c, ok := u.store.provider(p.id); ok && p.id == u.open {
+			if c, ok := u.store.provider(s.shownServer, p.id); ok && p.id == u.open {
 				return s.subagentProviderRows(th, sec, p, c)
 			}
 		}
@@ -81,7 +81,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	rows := []layout.Widget{titled(th, sec.label(), i18n.T("settings.subagentsSettings.subtitle")),
 		groupHeading(th, i18n.T("settings.settings.section.providers"), true)}
 	for _, p := range enabled {
-		if c, ok := u.store.provider(p.id); ok {
+		if c, ok := u.store.provider(s.shownServer, p.id); ok {
 			rows = append(rows, func(gtx C) D { return s.subagentListRow(gtx, th, p, c) })
 		}
 	}
@@ -150,10 +150,10 @@ func (s *settingsScreen) cardsSwitch(gtx C, provider string, on bool) *ui.Switch
 	u := &s.subagents
 	sw := u.switchOf(provider)
 	if sw.Update(gtx) {
-		u.store.setCards(provider, sw.Value)
+		u.store.setCards(s.shownServer, provider, sw.Value)
 		s.invalidate() // the rows above were built before the press
 		opts := api.SubagentSetCardsOptions{Provider: provider, On: sw.Value}
-		go s.saveSubagents(func() error { return s.client.SetSubagentCards(s.ctx, opts) })
+		go s.saveSubagents(func() error { return s.machine().SetSubagentCards(s.ctx, opts) })
 		return sw
 	}
 	sw.Value = on
@@ -165,7 +165,7 @@ func (s *settingsScreen) cardsSwitch(gtx C, provider string, on bool) *ui.Switch
 func (s *settingsScreen) saveSubagents(save func() error) {
 	if err := save(); err != nil {
 		s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.subagentsSettings.saveFailed", i18n.Args{"error": backend.ErrorText(err)})})
-		if err := s.subagents.store.load(s.ctx, s.client); err != nil {
+		if err := s.subagents.store.load(s.ctx, s.machine()); err != nil {
 			log.Printf("subagents: reload: %v", err)
 		}
 	}
@@ -295,10 +295,10 @@ func (s *settingsScreen) subagentItemRow(gtx C, th *ui.Theme, provider string, i
 	u := &s.subagents
 	sw := u.switchOf(provider + "/" + it.ID)
 	if sw.Update(gtx) {
-		u.store.setBring(provider, it.ID, sw.Value)
+		u.store.setBring(s.shownServer, provider, it.ID, sw.Value)
 		s.invalidate() // the group's count was drawn before the press
 		opts := api.SubagentSetBringOptions{Provider: provider, Item: it.ID, On: sw.Value}
-		go s.saveSubagents(func() error { return s.client.SetSubagentBring(s.ctx, opts) })
+		go s.saveSubagents(func() error { return s.machine().SetSubagentBring(s.ctx, opts) })
 	} else {
 		sw.Value = it.On
 	}

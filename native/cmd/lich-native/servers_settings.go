@@ -220,3 +220,15 @@ func (u *window) changeServer(s backend.Server, change func(context.Context, str
 		}
 	}()
 }
+
+// settingsServers are the servers whose lich Settings can edit: those the
+// window holds and reaches now.
+func (u *window) settingsServers() []settingsServer {
+	var out []settingsServer
+	for _, srv := range u.model.remotes.all() {
+		if !u.model.serverDetached(srv.ID) {
+			out = append(out, settingsServer{id: srv.ID, name: srv.Name, destination: srv.Destination})
+		}
+	}
+	return out
+}

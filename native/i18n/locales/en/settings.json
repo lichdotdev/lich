@@ -446,6 +446,8 @@
     "scopeLabel": "Scope",
     "scopeGlobal": "Global",
     "everyProject": "Every project",
+    "thisComputer": "This computer",
+    "scopeProjects": "Projects",
     "scopeNote": "Only the settings a project can change are on. The rest are the same everywhere.",
     "groupAgents": "Agents",
     "groupWorkspace": "Workspace"
@@ -532,7 +534,8 @@
     "deleting": "Deleting…",
     "installing": "Installing plugins…",
     "loginFailed": "The login did not complete.",
-    "noTerminal": "Open a project to log in from a terminal."
+    "noTerminal": "Open a project to log in from a terminal.",
+    "noTerminalOn": "Open a project on {server} to log in from a terminal there."
   },
   "settingsProfilesView": {
     "defaultTag": "· default",

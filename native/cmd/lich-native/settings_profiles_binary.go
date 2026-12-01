@@ -32,7 +32,7 @@ func (s *settingsScreen) profileBinaryWarning(gtx C, c *profileSettings, values 
 	if links.show.Clicked(gtx) {
 		s.choose(gtx, settingHit{section: sectionProviders, title: i18n.T("settings.providerBinary.title"), providerID: p.id})
 	}
-	ownPath := (s.scope == "") == (scope == binScopeGlobal)
+	ownPath := (!s.inProject()) == (scope == binScopeGlobal)
 	if ownPath && links.clear.Clicked(gtx) {
 		s.writeBin(m, p.id, s.scope, "")
 	}

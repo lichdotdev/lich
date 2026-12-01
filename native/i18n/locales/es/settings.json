@@ -446,6 +446,8 @@
     "scopeLabel": "Ámbito",
     "scopeGlobal": "Global",
     "everyProject": "Todos los proyectos",
+    "thisComputer": "Este equipo",
+    "scopeProjects": "Proyectos",
     "scopeNote": "Solo están activos los ajustes que un proyecto puede cambiar. El resto es igual en todas partes.",
     "groupAgents": "Agentes",
     "groupWorkspace": "Espacio de trabajo"
@@ -532,7 +534,8 @@
     "deleting": "Eliminando…",
     "installing": "Instalando plugins…",
     "loginFailed": "El inicio de sesión no se completó.",
-    "noTerminal": "Abre un proyecto para iniciar sesión desde una terminal."
+    "noTerminal": "Abre un proyecto para iniciar sesión desde una terminal.",
+    "noTerminalOn": "Abre un proyecto en {server} para iniciar sesión allí desde una terminal."
   },
   "settingsProfilesView": {
     "defaultTag": "· predeterminado",

@@ -141,7 +141,7 @@ func TestAServerMachineFactsAreRead(t *testing.T) {
 	if cards, ok := u.model.subagentCards.ofServer("box"); !ok || len(cards) != 1 {
 		t.Errorf("the server's subagent cards read %+v, %v", cards, ok)
 	}
-	if _, ok := u.model.subagentCards.provider("claude"); ok {
+	if _, ok := u.model.subagentCards.provider("", "claude"); ok {
 		t.Error("the server's subagent cards landed as the window's own")
 	}
 	if !u.model.chat.offers(backend.Key("box", "s1"), "claude") || u.model.chat.offers("s1", "claude") {

@@ -33,9 +33,10 @@ type vcsSetup struct {
 	global       *backend.CommitIdentity
 	failure      string // why the last terminal or save did not happen
 
-	// openTerminal runs a command in a new shell card and takes Settings out
+	// openTerminal runs a command in a new shell card on a server ("" for
+	// this computer) and takes Settings out
 	// of the way, false with no project to open it in.
-	openTerminal func(command string) bool
+	openTerminal func(server, command string) bool
 	run, site    map[string]*ui.Clickable
 	more         map[string]*vcsMore
 	form         identityForm
@@ -63,20 +64,20 @@ type identityForm struct {
 func (v *vcsSettings) readSetup(s *settingsScreen) {
 	installs, versions := map[string]string{}, map[string]string{}
 	for _, t := range vcsTools {
-		cmd, err := s.client.ToolInstall(s.ctx, t.bin)
+		cmd, err := s.machine().ToolInstall(s.ctx, t.bin)
 		if err != nil {
 			log.Printf("settings: install command for %s: %v", t.bin, err)
 		}
 		installs[t.bin] = cmd
 		// A missing tool fails here; its row says so without a version.
-		versions[t.bin], _ = s.client.ProviderVersion(s.ctx, t.bin)
+		versions[t.bin], _ = s.machine().ProviderVersion(s.ctx, t.bin)
 	}
-	glab, err := s.client.GitLabAccounts(s.ctx)
+	glab, err := s.machine().GitLabAccounts(s.ctx)
 	if err != nil {
 		log.Printf("settings: glab accounts: %v", err)
 		glab = nil
 	}
-	global, gerr := s.client.GlobalCommitIdentity(s.ctx)
+	global, gerr := s.machine().GlobalCommitIdentity(s.ctx)
 	v.mu.Lock()
 	v.setup.installs, v.setup.versions, v.setup.glabAccounts, v.setup.global = installs, versions, glab, nil
 	if gerr == nil {
@@ -89,8 +90,8 @@ func (v *vcsSettings) readSetup(s *settingsScreen) {
 // runInTerminal opens command in a shell card, or says why it could not.
 func (v *vcsSettings) runInTerminal(s *settingsScreen, command string) {
 	failure := ""
-	if v.setup.openTerminal == nil || !v.setup.openTerminal(command) {
-		failure = i18n.T("settings.settingsProfiles.noTerminal")
+	if server := s.shownServer; v.setup.openTerminal == nil || !v.setup.openTerminal(server, command) {
+		failure = s.noTerminal(server)
 	}
 	v.mu.Lock()
 	v.setup.failure = failure
@@ -107,7 +108,7 @@ func (v *vcsSettings) saveIdentity(s *settingsScreen) {
 	f.saving = true
 	v.mu.Unlock()
 	go func() {
-		err := s.client.SetGlobalCommitIdentity(s.ctx, name, email)
+		err := s.machine().SetGlobalCommitIdentity(s.ctx, name, email)
 		v.mu.Lock()
 		f.saving, v.setup.failure = false, ""
 		if err != nil {

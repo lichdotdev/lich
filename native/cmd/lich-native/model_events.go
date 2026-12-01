@@ -137,28 +137,28 @@ func (m *model) sessionFocus(ev backend.Event) {
 	}
 }
 
-// profileChanged takes a profile's update into its provider's book, whichever
-// window or call made it.
-func (m *model) profileChanged(c backend.ProfileChanged) {
-	if book := m.profileBook(c.Provider); book != nil {
+// profileChanged takes a profile's update on server's lich ("" for the
+// window's own) into its provider's book, whichever window or call made it.
+func (m *model) profileChanged(server string, c backend.ProfileChanged) {
+	if book := m.profilesOn(server).book(c.Provider); book != nil {
 		book.changed(backend.Profile{Profile: c.Profile})
 	}
 }
 
-// loginStep is one step of a profile login of the provider kind names. The
-// profiles are read again before the screen hears the login ended, so what it
-// draws next is the account that just signed in, whichever window or terminal
-// ran the login.
-func (m *model) loginStep(ctx context.Context, kind string, step backend.ProfileLogin) {
+// loginStep is one step of a profile login on server's lich of the provider
+// kind names. The profiles are read again before the screen hears the login
+// ended, so what it draws next is the account that just signed in, whichever
+// window or terminal ran the login.
+func (m *model) loginStep(ctx context.Context, server, kind string, step backend.ProfileLogin) {
 	if !step.Done {
-		m.forwardLogin(kind, step)
+		m.forwardLogin(server, kind, step)
 		return
 	}
 	go func() {
-		if book := m.profileBook(kind); book != nil {
+		if book := m.profilesOn(server).book(kind); book != nil {
 			book.loginFinished(ctx)
 		}
-		m.forwardLogin(kind, step)
+		m.forwardLogin(server, kind, step)
 	}()
 }
 
@@ -170,8 +170,8 @@ func loginEventKind(event string) string {
 	return claudeKind
 }
 
-func (m *model) forwardLogin(kind string, step backend.ProfileLogin) {
+func (m *model) forwardLogin(server, kind string, step backend.ProfileLogin) {
 	if m.loginProgress != nil {
-		m.loginProgress(kind, step)
+		m.loginProgress(server, kind, step)
 	}
 }

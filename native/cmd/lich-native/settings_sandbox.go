@@ -75,7 +75,7 @@ func grantLabel(raw string) string {
 // effectiveValue is what a spawn in scope reads, as the backend's
 // projectSetting: the project's value, else the global one.
 func effectiveValue(values scopedValues, globals map[string]string, key, scope string) string {
-	if v, ok := values.set(key, scope); ok && scope != "" {
+	if v, ok := values.set(key, scope); ok && !globalScope(scope) {
 		return v
 	}
 	return globals[key]
@@ -174,7 +174,7 @@ func (s *sandboxSettings) canConfine() bool {
 // of every provider's rung and of the grants.
 func (s *settingsScreen) loadSandbox() {
 	go func() {
-		m, err := readSandboxMachine(s.ctx, s.client)
+		m, err := readSandboxMachine(s.ctx, s.machine())
 		if err != nil {
 			log.Printf("settings: sandbox: %v", err)
 			return
@@ -212,7 +212,7 @@ func readSandboxMachine(ctx context.Context, c *backend.Client) (sandboxMachine,
 // pane draws from so the change shows on the next frame.
 func (s *settingsScreen) writeSandbox(key, value string) {
 	scope := s.scope
-	if scope == "" {
+	if globalScope(scope) {
 		s.sandbox.mu.Lock()
 		s.sandbox.machine.globals[key] = value
 		s.sandbox.mu.Unlock()
@@ -227,8 +227,9 @@ func (s *settingsScreen) writeSandbox(key, value string) {
 		s.values[key][scope] = value
 		s.mu.Unlock()
 	}
+	client := s.machine()
 	go func() {
-		if err := s.client.SetSetting(s.ctx, key, scope, value); err != nil {
+		if err := client.SetSetting(s.ctx, key, scope, value); err != nil {
 			log.Printf("settings: save %s: %v", key, err)
 		}
 	}()

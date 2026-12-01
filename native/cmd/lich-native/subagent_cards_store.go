@@ -63,12 +63,12 @@ func (s *subagentCardsStore) forget(server string) {
 	delete(s.servers, server)
 }
 
-// provider is provider's settings, false before the first read or for a
-// provider the backend does not list.
-func (s *subagentCardsStore) provider(id string) (api.SubagentCardProvider, bool) {
+// provider is provider's settings on server's lich ("" for this computer's),
+// false before the first read or for a provider that lich does not list.
+func (s *subagentCardsStore) provider(server, id string) (api.SubagentCardProvider, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, p := range s.list {
+	for _, p := range s.listOf(server) {
 		if p.Provider == id {
 			p.Items = append([]api.SubagentCardItem(nil), p.Items...)
 			return p, true
@@ -77,15 +77,23 @@ func (s *subagentCardsStore) provider(id string) (api.SubagentCardProvider, bool
 	return api.SubagentCardProvider{}, false
 }
 
+// listOf is server's list; the caller holds s.mu.
+func (s *subagentCardsStore) listOf(server string) []api.SubagentCardProvider {
+	if server == "" {
+		return s.list
+	}
+	return s.servers[server]
+}
+
 // setCards files a cards switch the person just pressed, until the backend's
 // answer replaces it.
-func (s *subagentCardsStore) setCards(provider string, on bool) {
-	s.edit(provider, func(p *api.SubagentCardProvider) { p.Cards = on })
+func (s *subagentCardsStore) setCards(server, provider string, on bool) {
+	s.edit(server, provider, func(p *api.SubagentCardProvider) { p.Cards = on })
 }
 
 // setBring files an item switch the same way.
-func (s *subagentCardsStore) setBring(provider, item string, on bool) {
-	s.edit(provider, func(p *api.SubagentCardProvider) {
+func (s *subagentCardsStore) setBring(server, provider, item string, on bool) {
+	s.edit(server, provider, func(p *api.SubagentCardProvider) {
 		for i := range p.Items {
 			if p.Items[i].ID == item {
 				p.Items[i].On = on
@@ -94,12 +102,13 @@ func (s *subagentCardsStore) setBring(provider, item string, on bool) {
 	})
 }
 
-func (s *subagentCardsStore) edit(provider string, edit func(*api.SubagentCardProvider)) {
+func (s *subagentCardsStore) edit(server, provider string, edit func(*api.SubagentCardProvider)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i := range s.list {
-		if s.list[i].Provider == provider {
-			edit(&s.list[i])
+	list := s.listOf(server)
+	for i := range list {
+		if list[i].Provider == provider {
+			edit(&list[i])
 		}
 	}
 }

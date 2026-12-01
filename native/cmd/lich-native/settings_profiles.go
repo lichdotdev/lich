@@ -119,9 +119,9 @@ func (f *profileFlow) checkedKeys(plugins []backend.ProfilePlugin) []string {
 type profileSettings struct {
 	provider profileProvider
 	book     *profileBook
-	// openTerminal runs a command in a new shell card and takes Settings out
-	// of the way; the window wires it.
-	openTerminal func(command string) bool
+	// openTerminal runs a command in a new shell card on a server ("" for
+	// this computer) and takes Settings out of the way; the window wires it.
+	openTerminal func(server, command string) bool
 	// asked is whether the book was read again on this visit.
 	asked   bool
 	binary  profileBinaryLinks
@@ -158,9 +158,49 @@ func (c *profileSettings) prefPicker(slug, category string) *chatPrefPicker {
 }
 
 // bind connects the screen's profiles to the window's book of them.
-func (c *profileSettings) bind(book *profileBook, openTerminal func(command string) bool) {
+func (c *profileSettings) bind(book *profileBook, openTerminal func(server, command string) bool) {
 	c.provider, c.book, c.openTerminal = book.provider, book, openTerminal
 	c.flow.ps = c
+	c.asked = false
+}
+
+// onServer reports whether the profiles are a server's lich's.
+func (c *profileSettings) onServer() bool { return c.book.server() != "" }
+
+// terminalLogin is whether a login runs only in a shell card: always for the
+// providers whose login is a picker, and on a server for Codex, whose own
+// login waits there for a sign-in page calling back to its localhost.
+func (c *profileSettings) terminalLogin() bool {
+	return c.provider.terminalLogin || c.onServer() && c.provider.kind == codexKind
+}
+
+// runLogin types a login command into a shell card on the profiles' machine.
+func (c *profileSettings) runLogin(command string) bool {
+	if c.openTerminal == nil {
+		return false
+	}
+	server := c.book.server()
+	if server != "" {
+		command = serverLoginLine(c.provider.kind, command)
+	}
+	return c.openTerminal(server, command)
+}
+
+// serverLoginLine is a login command as it runs on a server, where no browser
+// opens and a sign-in page cannot reach its localhost: the device flow of the
+// CLIs that have one (codex 0.170 --device-auth, kiro-cli 1.x
+// --use-device-flow), and Cursor CLI kept from opening a browser, which then
+// prints the address and waits for it.
+func serverLoginLine(kind, command string) string {
+	switch kind {
+	case codexKind:
+		return command + " --device-auth"
+	case kiroKind:
+		return command + " --use-device-flow"
+	case cursorKind:
+		return "NO_OPEN_BROWSER=1 " + command
+	}
+	return command
 }
 
 func (c *profileSettings) row(slug string) *profileRowState {
@@ -204,7 +244,7 @@ func (s *settingsScreen) readProfilePrefs(c *profileSettings) {
 		}
 		for _, category := range []string{api.OptionModel, api.OptionEffort} {
 			key := profilePrefKey(providerPrefKey(c.provider.kind, category), p.Slug)
-			v, err := s.client.GetSetting(s.ctx, key, "")
+			v, err := c.book.client.GetSetting(s.ctx, key, "")
 			if err != nil {
 				log.Printf("settings: read %s: %v", key, err)
 				continue
@@ -251,7 +291,7 @@ func (s *settingsScreen) setProfilePref(c *profileSettings, key, slug, value str
 	c.prefs[k] = value
 	c.prefsMu.Unlock()
 	s.providers.enqueue(k+"\x00", func() {
-		if err := s.client.SetSetting(s.ctx, k, "", value); err != nil {
+		if err := c.book.client.SetSetting(s.ctx, k, "", value); err != nil {
 			log.Printf("settings: save %s: %v", k, err)
 		}
 	})
@@ -336,7 +376,7 @@ func defaultCopySource(list []backend.Profile, target string) string {
 // loadPluginChoices reads the plugins slug has, for the checklist.
 func (s *settingsScreen) loadPluginChoices(c *profileSettings, slug string) {
 	f := &c.flow
-	plugins, err := c.provider.api(s.client).Plugins(s.ctx, slug)
+	plugins, err := c.provider.api(c.book.client).Plugins(s.ctx, slug)
 	if err != nil {
 		log.Printf("settings: plugins of %s: %v", slug, err)
 	}
@@ -385,7 +425,7 @@ func (s *settingsScreen) createProfile(c *profileSettings, name string, keys []s
 		d.step, d.working, d.failure = stepWorking, i18n.T("settings.settingsProfiles.creating"), ""
 	})
 	go func() {
-		p, err := c.provider.api(s.client).Create(s.ctx, name)
+		p, err := c.provider.api(c.book.client).Create(s.ctx, name)
 		if err != nil {
 			s.failFlow(c, err)
 			return
@@ -404,7 +444,7 @@ func (s *settingsScreen) renameProfile(c *profileSettings, slug, name string) {
 		d.step, d.working, d.failure = stepWorking, i18n.T("settings.settingsProfiles.renaming"), ""
 	})
 	go func() {
-		if _, err := c.provider.api(s.client).Update(s.ctx, slug, backend.ProfileUpdate{Name: name}); err != nil {
+		if _, err := c.provider.api(c.book.client).Update(s.ctx, slug, backend.ProfileUpdate{Name: name}); err != nil {
 			s.failFlow(c, err)
 			return
 		}
@@ -419,7 +459,7 @@ func (s *settingsScreen) deleteProfile(c *profileSettings, slug string) {
 		d.step, d.working, d.failure = stepWorking, i18n.T("settings.settingsProfiles.deleting"), ""
 	})
 	go func() {
-		if err := c.provider.api(s.client).Delete(s.ctx, slug); err != nil {
+		if err := c.provider.api(c.book.client).Delete(s.ctx, slug); err != nil {
 			s.failFlow(c, err)
 			return
 		}
@@ -434,7 +474,7 @@ func (s *settingsScreen) copyPlugins(c *profileSettings, target backend.Profile,
 		d.step, d.working, d.failure = stepWorking, i18n.T("settings.settingsProfiles.installing"), ""
 	})
 	go func() {
-		results, err := c.provider.api(s.client).InstallPlugins(s.ctx, target.Slug, keys)
+		results, err := c.provider.api(c.book.client).InstallPlugins(s.ctx, target.Slug, keys)
 		if err != nil {
 			s.failFlow(c, err)
 			return
@@ -448,7 +488,7 @@ func (s *settingsScreen) copyPlugins(c *profileSettings, target backend.Profile,
 // it is through. It is called from any goroutine.
 func (s *settingsScreen) startLogin(c *profileSettings, p backend.Profile, keys []string) {
 	f := &c.flow
-	if c.provider.terminalLogin {
+	if c.terminalLogin() {
 		s.startTerminalLogin(c, p)
 		return
 	}
@@ -457,7 +497,7 @@ func (s *settingsScreen) startLogin(c *profileSettings, p backend.Profile, keys 
 	})
 	s.invalidate()
 	go func() {
-		err := c.provider.api(s.client).Login(s.ctx, p.Slug)
+		err := c.provider.api(c.book.client).Login(s.ctx, p.Slug)
 		f.set(func(d *flowData) {
 			switch {
 			case err != nil:
@@ -480,12 +520,12 @@ func (s *settingsScreen) startTerminalLogin(c *profileSettings, p backend.Profil
 	})
 	s.invalidate()
 	go func() {
-		command, err := c.provider.api(s.client).LoginCommand(s.ctx, p.Slug)
+		command, err := c.provider.api(c.book.client).LoginCommand(s.ctx, p.Slug)
 		switch {
 		case err != nil:
 			f.set(func(d *flowData) { d.step, d.failure = stepResult, backend.ErrorText(err) })
-		case c.openTerminal == nil || !c.openTerminal(command):
-			f.set(func(d *flowData) { d.step, d.failure = stepResult, i18n.T("settings.settingsProfiles.noTerminal") })
+		case !c.runLogin(command):
+			f.set(func(d *flowData) { d.step, d.failure = stepResult, s.noTerminal(c.book.server()) })
 		default:
 			f.set(func(d *flowData) { d.open = false })
 		}
@@ -493,12 +533,12 @@ func (s *settingsScreen) startTerminalLogin(c *profileSettings, p backend.Profil
 	}()
 }
 
-// loginProgress takes one step of a login of the provider kind names, as the
-// backend reports it: the sign-in address while the CLI waits, then how it
-// ended.
-func (s *settingsScreen) loginProgress(kind string, ev backend.ProfileLogin) {
+// loginProgress takes one step of a login of the provider kind names on
+// server's lich, as it reports it: the sign-in address while the CLI waits,
+// then how it ended. The dialog shows the profiles of one lich at a time.
+func (s *settingsScreen) loginProgress(server, kind string, ev backend.ProfileLogin) {
 	c := s.providers.profiles(kind)
-	if c == nil {
+	if c == nil || c.book.server() != server {
 		return
 	}
 	f := &c.flow
@@ -541,7 +581,7 @@ func (s *settingsScreen) finishLogin(c *profileSettings, d flowData, ev backend.
 		c.flow.set(func(d *flowData) { d.step, d.working = stepWorking, i18n.T("settings.settingsProfiles.installing") })
 		s.invalidate()
 		var err error
-		if results, err = c.provider.api(s.client).InstallPlugins(s.ctx, d.target.Slug, d.keys); err != nil {
+		if results, err = c.provider.api(c.book.client).InstallPlugins(s.ctx, d.target.Slug, d.keys); err != nil {
 			ev.PluginError = backend.ErrorText(err)
 		}
 	}
@@ -556,7 +596,7 @@ func (s *settingsScreen) dismissFlow(c *profileSettings, d flowData) {
 	c.flow.set(func(data *flowData) { data.open = false })
 	if d.kind == flowLogin && d.step != stepResult {
 		go func() {
-			if err := c.provider.api(s.client).CancelLogin(s.ctx, d.target.Slug); err != nil {
+			if err := c.provider.api(c.book.client).CancelLogin(s.ctx, d.target.Slug); err != nil {
 				log.Printf("settings: cancel login %s: %v", d.target.Slug, err)
 			}
 		}()
@@ -567,13 +607,13 @@ func (s *settingsScreen) dismissFlow(c *profileSettings, d flowData) {
 // shell card, for a browser lich's own flow cannot work with.
 func (s *settingsScreen) loginInTerminal(c *profileSettings, d flowData) {
 	go func() {
-		command, err := c.provider.api(s.client).LoginCommand(s.ctx, d.target.Slug)
+		command, err := c.provider.api(c.book.client).LoginCommand(s.ctx, d.target.Slug)
 		if err != nil {
 			s.failFlow(c, err)
 			return
 		}
-		if c.openTerminal == nil || !c.openTerminal(command) {
-			c.flow.set(func(d *flowData) { d.failure = i18n.T("settings.settingsProfiles.noTerminal") })
+		if !c.runLogin(command) {
+			c.flow.set(func(d *flowData) { d.failure = s.noTerminal(c.book.server()) })
 			s.invalidate()
 			return
 		}
