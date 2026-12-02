@@ -4,15 +4,17 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 )
 
 // homeRoot matches a home directory prefix on Linux, macOS and Windows.
 var homeRoot = regexp.MustCompile(`^(?:/home/[^/]+|/Users/[^/]+|[A-Za-z]:\\Users\\[^\\]+)`)
 
-// displayPath collapses a home directory prefix to "~", as shells render it.
+// displayPath is path as its own machine names it, a server's key left out,
+// with a home directory prefix collapsed to "~", as shells render it.
 func displayPath(path string) string {
-	return homeRoot.ReplaceAllLiteralString(path, "~")
+	return homeRoot.ReplaceAllLiteralString(backend.IDOf(path), "~")
 }
 
 // shortPathParts is how many of a long path's last parts shortPath keeps:

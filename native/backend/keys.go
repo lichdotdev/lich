@@ -44,6 +44,7 @@ var serverEvents = map[string]keyNames{
 	api.SessionCwdEvent.Name:       {"id", "cwd"},
 	api.SessionDuplicateEvent.Name: {"id", "heldBy"},
 	api.RelayStalledEvent.Name:     {"id", "targetId"},
+	api.SessionAwaitingEvent.Name:  {"id", "on"},
 	api.SessionOpenedEvent.Name:    {"id", "projectId", "path", "originSessionId"},
 	api.SessionClosedEvent.Name:    {"id", "projectId", "activeId"},
 	api.SessionsFiledEvent.Name:    {"projectId", "ids"}, api.SessionsColoredEvent.Name: {"projectId", "ids"},

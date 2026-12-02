@@ -20,6 +20,8 @@ import (
 type closedProjects struct {
 	client     *backend.Client
 	invalidate func()
+	// here is the closed projects only the window knows, offered first.
+	here func(term string) []backend.RecentProject
 
 	mu      sync.Mutex
 	gen     int
@@ -75,6 +77,11 @@ func (b *closedProjects) fetch(term string, e *closedEntry) {
 	answer, err := fetchClosed(context.Background(), b.client, term)
 	if err != nil {
 		log.Printf("closed projects: %v", err)
+	}
+	if err == nil && b.here != nil {
+		here := b.here(term)
+		answer.rows = append(here, answer.rows...)
+		answer.total += len(here)
 	}
 	b.mu.Lock()
 	e.fetching = false

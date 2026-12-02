@@ -126,6 +126,14 @@ func (m *model) reloadServer(ctx context.Context, client *backend.Client) error 
 	}
 	normalizeCheckouts(ps)
 	m.mu.Lock()
+	ps, pruned := m.withoutClosedHere(client.Server(), ps)
+	if pruned {
+		go func() {
+			if err := m.persistClosedHere(ctx); err != nil {
+				log.Printf("save the projects closed here: %v", err)
+			}
+		}()
+	}
 	m.projects = fromServer(m.projects, client.Server(), ps, projectKey)
 	m.providers.noteProjects(m.projects)
 	m.noteServerProjects(client.Server())
