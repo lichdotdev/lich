@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lichdotdev/lich/native/backend"
+)
 
 func TestShortPathKeepsTheLastThreeParts(t *testing.T) {
 	cases := []struct{ path, want string }{
@@ -15,5 +19,17 @@ func TestShortPathKeepsTheLastThreeParts(t *testing.T) {
 		if got := shortPath(c.path); got != c.want {
 			t.Errorf("shortPath(%q) = %q, want %q", c.path, got, c.want)
 		}
+	}
+}
+
+// A path on a server is shown as that machine's path, never with the key that
+// names the server around it.
+func TestAServersPathShowsAsItsOwn(t *testing.T) {
+	key := backend.Key("box", "/home/u/src/a/b/c")
+	if got := displayPath(key); got != "~/src/a/b/c" {
+		t.Errorf("displayPath = %q", got)
+	}
+	if got := shortPath(key); got != "…a/b/c" {
+		t.Errorf("shortPath = %q", got)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // serverBackend is a flakyBackend holding the same project and session as the
@@ -215,5 +216,42 @@ func TestAddingAServerTwiceIsRefused(t *testing.T) {
 	u, _, box := twoBackends(t)
 	if err := u.addServer("box", runtimeOf(box.srv)); err == nil {
 		t.Error("the same server was added twice")
+	}
+}
+
+// A session added to a server's project is read back from that server, so its
+// card and terminal appear; the window's own backend is not asked.
+func TestANewSessionOnAServerIsReadFromIt(t *testing.T) {
+	u, local, box := twoBackends(t)
+	waitFor(t, "the server's project", func() bool { return u.model.setActiveProject(backend.Key("box", "p")) })
+	for _, b := range []*gateBackend{box.gateBackend, local.gateBackend} {
+		for len(b.calls) > 0 {
+			<-b.calls
+		}
+	}
+
+	if !u.newSession(launchRequest{kind: "shell"}, "") {
+		t.Fatal("the session was not added")
+	}
+	box.await(t, api.StoreAddSessionInFolder.Name)
+	box.await(t, api.StoreLoadState.Name)
+	noCall(t, local.gateBackend, api.StoreLoadState.Name)
+}
+
+// A server let go of (an update replaces its lich, which ends its sessions)
+// takes its sessions' spawn decisions with it: once it is back, a card
+// shown again asks whether its process runs and what it resumes, instead of
+// starting it on what was decided for the process that ended.
+func TestALetGoServerForgetsItsSpawnDecisions(t *testing.T) {
+	u, _, _ := twoBackends(t)
+	u.model.projectClosed = u.projectClosed
+	u.gate = &spawnGate{probe: &fakeProbe{live: true}, invalidate: func() {}, notify: func(ui.Toast) {}}
+	id := backend.Key("box", "s1")
+	waitFor(t, "the server's session", func() bool { _, ok := u.firstSessionOf("box"); return ok })
+	u.gate.releaseLocked(id, "")
+
+	u.removeServer("box")
+	if _, ok := u.gate.release(t.Context(), sessionView{ID: id}); ok {
+		t.Error("a session of the server let go of still spawns on its old decision")
 	}
 }

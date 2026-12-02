@@ -36,3 +36,12 @@ func TestKeyEventKeysWhatNamesTheServersThings(t *testing.T) {
 		}
 	}
 }
+
+// A server's session waiting on others reaches the window, keyed: the chip
+// over its composer names the sessions it waits on.
+func TestAServersAwaitingIsKeyed(t *testing.T) {
+	got, applied := (&Client{server: "box"}).keyEvent(eventOf(api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1", On: []string{"s2"}}))
+	if want := `{"id":"\u001fbox\u001fs1","on":["\u001fbox\u001fs2"]}`; !applied || string(got.Data) != want {
+		t.Errorf("got %s applied=%v, want %s", got.Data, applied, want)
+	}
+}
