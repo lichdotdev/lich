@@ -3,28 +3,29 @@ package browser
 import (
 	"fmt"
 	"strings"
-
-	"github.com/chromedp/chromedp/kb"
 )
 
-// namedKeys maps the names agents and `lich browser press` use to the
-// single-rune sequences chromedp's KeyEvent understands (kb package).
-// Aliases are folded in normalizeKey; this table is the canonical spellings.
-var namedKeys = map[string]string{
-	"enter":      kb.Enter,
-	"tab":        kb.Tab,
-	"escape":     kb.Escape,
-	"backspace":  kb.Backspace,
-	"delete":     kb.Delete,
-	"space":      " ",
-	"arrowup":    kb.ArrowUp,
-	"arrowdown":  kb.ArrowDown,
-	"arrowleft":  kb.ArrowLeft,
-	"arrowright": kb.ArrowRight,
-	"home":       kb.Home,
-	"end":        kb.End,
-	"pageup":     kb.PageUp,
-	"pagedown":   kb.PageDown,
+// domKey is a key as a DOM KeyboardEvent names it.
+type domKey struct{ Key, Code string }
+
+// namedKeys maps the names agents and `lich browser press` use to the key
+// they send. Aliases are folded in normalizeKey; this table is the canonical
+// spellings.
+var namedKeys = map[string]domKey{
+	"enter":      {"Enter", "Enter"},
+	"tab":        {"Tab", "Tab"},
+	"escape":     {"Escape", "Escape"},
+	"backspace":  {"Backspace", "Backspace"},
+	"delete":     {"Delete", "Delete"},
+	"space":      {" ", "Space"},
+	"arrowup":    {"ArrowUp", "ArrowUp"},
+	"arrowdown":  {"ArrowDown", "ArrowDown"},
+	"arrowleft":  {"ArrowLeft", "ArrowLeft"},
+	"arrowright": {"ArrowRight", "ArrowRight"},
+	"home":       {"Home", "Home"},
+	"end":        {"End", "End"},
+	"pageup":     {"PageUp", "PageUp"},
+	"pagedown":   {"PageDown", "PageDown"},
 }
 
 // keyAliases fold common short names onto the table above.
@@ -41,19 +42,18 @@ var keyAliases = map[string]string{
 	"pgdn":   "pagedown",
 }
 
-// keySequence turns a named key into the string chromedp.KeyEvent expects.
-// Unknown names are refused so agents cannot invent chords or paste text here —
+// keyNamed is the key a name stands for. Unknown names are refused so agents cannot invent chords or paste text here —
 // that is what Type is for.
-func keySequence(name string) (string, error) {
+func keyNamed(name string) (domKey, error) {
 	n := normalizeKey(name)
 	if n == "" {
-		return "", fmt.Errorf("press needs a key name (Enter, Tab, Escape, …)")
+		return domKey{}, fmt.Errorf("press needs a key name (Enter, Tab, Escape, …)")
 	}
-	seq, ok := namedKeys[n]
+	k, ok := namedKeys[n]
 	if !ok {
-		return "", fmt.Errorf("unknown key %q — use Enter, Tab, Escape, Backspace, Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown", name)
+		return domKey{}, fmt.Errorf("unknown key %q — use Enter, Tab, Escape, Backspace, Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown", name)
 	}
-	return seq, nil
+	return k, nil
 }
 
 func normalizeKey(name string) string {

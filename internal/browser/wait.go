@@ -41,7 +41,7 @@ func (s *Service) waitText(opts api.BrowserInfoOptions) (timedOut bool, err erro
 	tick := time.NewTicker(textPoll)
 	defer tick.Stop()
 	// A failed read is the page between two documents, which a click that
-	// navigates leaves for a moment: the wait reads again. A Chrome that died
+	// navigates leaves for a moment: the wait reads again. A page that died
 	// stops it, and the page read after reports that.
 	for sess.page.Alive() {
 		ok, err := textSettled(ctx, sess.page, opts)

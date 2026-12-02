@@ -101,8 +101,8 @@ func (s *Service) showCode(ctx context.Context, _ *installed, params extension.S
 	return extension.ShownCode{Session: shown.SessionID, Path: shown.Rel, Line: shown.Line, EndLine: shown.EndLine}, nil
 }
 
-// openURL checks the session is live first: the browser starts one Chromium
-// for any owner it is given.
+// openURL checks the session is live first: the browser opens a page for any
+// owner it is given.
 func (s *Service) openURL(ctx context.Context, _ *installed, params extension.OpenURLParams) (extension.OpenedURL, error) {
 	if !s.lich.Attached() {
 		return extension.OpenedURL{}, errNoWindow

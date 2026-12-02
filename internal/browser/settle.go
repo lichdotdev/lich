@@ -2,15 +2,8 @@ package browser
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
-
-	"github.com/chromedp/cdproto/cdp"
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/performance"
-	"github.com/chromedp/cdproto/runtime"
-	"github.com/chromedp/chromedp"
 )
 
 // quietFor and quietMax are chrome-devtools-mcp's stableDomFor and
@@ -25,7 +18,7 @@ const (
 // settlePoll is how often a settle looks at the page again.
 const settlePoll = 40 * time.Millisecond
 
-// Reading the clock must give up promptly if Chrome is busy or held.
+// Reading the clock must give up promptly if the page is busy or held.
 const actionClockWait = 500 * time.Millisecond
 
 type browserTime struct {
@@ -33,7 +26,7 @@ type browserTime struct {
 	ticks time.Duration
 }
 
-// Using Chrome's ticks on both sides keeps system clock changes out of the comparison.
+// Using the browser's ticks on both sides keeps system clock changes out of the comparison.
 func (at browserTime) before(other browserTime) bool {
 	if at.ticks != 0 && other.ticks != 0 {
 		return at.ticks < other.ticks
@@ -44,44 +37,15 @@ func (at browserTime) before(other browserTime) bool {
 // fetches are a tab's fetch and XHR requests in flight, by when they began.
 type fetches struct {
 	mu sync.Mutex
-	at map[network.RequestID]browserTime
-}
-
-// track keeps ev when it is a fetch or XHR beginning or a request ending, and
-// says whether it was a request's event. heard is when lich got ev.
-func (f *fetches) track(ev any, heard time.Time) bool {
-	switch e := ev.(type) {
-	case *network.EventRequestWillBeSent:
-		if e.Type == network.ResourceTypeFetch || e.Type == network.ResourceTypeXHR {
-			f.begin(e.RequestID, requestTime(e, heard))
-		}
-	case *network.EventLoadingFinished:
-		f.end(e.RequestID)
-	case *network.EventLoadingFailed:
-		f.end(e.RequestID)
-	default:
-		return false
-	}
-	return true
-}
-
-func requestTime(e *network.EventRequestWillBeSent, heard time.Time) browserTime {
-	at := browserTime{wall: heard}
-	if e.WallTime != nil {
-		at.wall = e.WallTime.Time()
-	}
-	if e.Timestamp != nil {
-		at.ticks = e.Timestamp.Time().Sub(*cdp.MonotonicTimeEpoch)
-	}
-	return at
+	at map[string]browserTime
 }
 
 // begin keeps the first time of a request: a redirect sends it again.
-func (f *fetches) begin(id network.RequestID, at browserTime) {
+func (f *fetches) begin(id string, at browserTime) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.at == nil {
-		f.at = map[network.RequestID]browserTime{}
+		f.at = map[string]browserTime{}
 	}
 	if _, ok := f.at[id]; !ok {
 		f.at[id] = at
@@ -95,7 +59,7 @@ func (f *fetches) clear() {
 	clear(f.at)
 }
 
-func (f *fetches) end(id network.RequestID) {
+func (f *fetches) end(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.at, id)
@@ -114,27 +78,6 @@ func (f *fetches) since(start browserTime) bool {
 	return false
 }
 
-func (p *chromePage) ActionTime(ctx context.Context) (time.Duration, error) {
-	var ticks time.Duration
-	err := p.run(ctx, performance.Enable(), chromedp.ActionFunc(func(ctx context.Context) error {
-		metrics, err := performance.GetMetrics().Do(ctx)
-		if err != nil {
-			return err
-		}
-		for _, metric := range metrics {
-			if metric.Name == "Timestamp" {
-				ticks = time.Duration(metric.Value * float64(time.Second))
-				return nil
-			}
-		}
-		return fmt.Errorf("browser clock is unavailable")
-	}))
-	if err != nil {
-		return 0, err
-	}
-	return ticks, nil
-}
-
 // quietScript resolves true once the document has gone quiet ms without a
 // mutation, or false at max ms.
 const quietScript = `((quiet, max) => new Promise(done => {
@@ -145,20 +88,6 @@ const quietScript = `((quiet, max) => new Promise(done => {
   t = setTimeout(end, quiet, true);
   m = setTimeout(end, max, false);
 }))(%d, %d)`
-
-// chromeSettleQuiet is settleQuiet on t's fetches and document.
-func chromeSettleQuiet(t *tab, since browserTime) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
-		return settleQuiet(ctx, t.fetches.since, domQuiet, since)
-	})
-}
-
-func domQuiet(ctx context.Context, max time.Duration) (bool, error) {
-	var quiet bool
-	err := chromedp.Evaluate(fmt.Sprintf(quietScript, quietFor.Milliseconds(), max.Milliseconds()), &quiet,
-		func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }).Do(ctx)
-	return quiet, err
-}
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)

@@ -72,7 +72,7 @@ func TestWebkitOpenAndNavigateAnswerWithTheLoadedPage(t *testing.T) {
 	}
 }
 
-// A history step answers once its load landed, as Chrome's does: lich-browser
+// A history step answers once its load landed: lich-browser
 // answers the request at once and loads after.
 func TestWebkitHistoryStepsAnswerOnceLoaded(t *testing.T) {
 	for _, tc := range []struct {
@@ -196,7 +196,7 @@ func TestWebkitNavigationOutcomes(t *testing.T) {
 			if err != nil || h.URL != tc.wantURL {
 				t.Fatalf("Navigate = %+v, %v: want at %s", h, err, tc.wantURL)
 			}
-			if took := time.Since(begun); took >= downloadNotice {
+			if took := time.Since(begun); took >= time.Second {
 				t.Fatalf("Navigate took %v: a load that says it became a download waits for nothing", took)
 			}
 		})
@@ -274,7 +274,7 @@ func inputs(t *testing.T, f *fakeLichBrowser) []string {
 
 func ftoa(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 
-func TestWebkitEvalAnswersAsChromeDoes(t *testing.T) {
+func TestWebkitEvalAnswersWithTheValue(t *testing.T) {
 	for _, tc := range []struct {
 		name, json, err string
 		want, wantErr   string
@@ -496,7 +496,7 @@ func TestWebkitOpensInAWindowOfItsOwn(t *testing.T) {
 	}
 }
 
-func TestWebkitPageDownloadsWhereChromesDo(t *testing.T) {
+func TestWebkitPageDownloadsToTheDownloadsFolder(t *testing.T) {
 	f := newFakeLichBrowser(t)
 	s, _ := wkService(t, f)
 	if _, err := s.Open("s", "https://example.com/"); err != nil {
@@ -511,11 +511,10 @@ func TestWebkitPageDownloadsWhereChromesDo(t *testing.T) {
 func TestWebkitScaleIsAZoomNeverARelaunch(t *testing.T) {
 	f := newFakeLichBrowser(t)
 	s, _ := wkService(t, f)
-	s.rescaleWait = time.Millisecond
 	if _, err := s.Attach("s", Viewport{W: 900, H: 700, Scale: 1}); err != nil {
 		t.Fatal(err)
 	}
-	s.SetDefaultView(Viewport{W: 1200, H: 800, Scale: 2}, 2)
+	s.SetDefaultView(Viewport{W: 1200, H: 800, Scale: 2})
 	if err := s.Resize("s", Viewport{W: 900, H: 700, Scale: 2}); err != nil {
 		t.Fatal(err)
 	}
@@ -632,13 +631,13 @@ func TestWebkitWindowLayerIsNeverTheAgents(t *testing.T) {
 	}
 }
 
-func TestChromePageHasNoWindowLayer(t *testing.T) {
+func TestAPageNotLichBrowsersHasNoWindowLayer(t *testing.T) {
 	s, _, _ := viewService(t)
 	if _, err := s.Open("s", "https://example.com/"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Draw(t.Context(), api.BrowserDrawOptions{ID: "s", Script: "x"}); !errors.Is(err, errNoLayer) {
-		t.Fatalf("Draw on Chrome's page = %v, want errNoLayer", err)
+		t.Fatalf("Draw on a page not lich-browser's = %v, want errNoLayer", err)
 	}
 }
 

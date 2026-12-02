@@ -1,7 +1,7 @@
 // Package preview serves a session's checkout, and its artifact directory,
 // over loopback HTTP, so the session's browser can load a local file without a
 // file: URL. A file: page follows its own links to any path on the machine,
-// and the Chromium that loads it runs outside a confined session's sandbox; it
+// and the browser that loads it runs outside a confined session's sandbox; it
 // also gets a null origin, which blocks module scripts and fetch. Served from an os.Root, the
 // directory is the whole of what the page can reach.
 package preview

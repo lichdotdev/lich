@@ -2,23 +2,23 @@ package browser
 
 import "testing"
 
-func TestKeySequenceAcceptsNamedKeysAndAliases(t *testing.T) {
+func TestKeyNamedAcceptsNamedKeysAndAliases(t *testing.T) {
 	cases := []struct {
 		in   string
-		want string
+		want domKey
 	}{
-		{"Enter", "\r"},
-		{"return", "\r"},
-		{"Tab", "\t"},
-		{"Esc", "\u001b"},
-		{"Escape", "\u001b"},
-		{"Arrow-Down", "\u0301"},
-		{"arrow_up", "\u0304"},
-		{"Space", " "},
-		{"  ENTER  ", "\r"},
+		{"Enter", domKey{"Enter", "Enter"}},
+		{"return", domKey{"Enter", "Enter"}},
+		{"Tab", domKey{"Tab", "Tab"}},
+		{"Esc", domKey{"Escape", "Escape"}},
+		{"Escape", domKey{"Escape", "Escape"}},
+		{"Arrow-Down", domKey{"ArrowDown", "ArrowDown"}},
+		{"arrow_up", domKey{"ArrowUp", "ArrowUp"}},
+		{"Space", domKey{" ", "Space"}},
+		{"  ENTER  ", domKey{"Enter", "Enter"}},
 	}
 	for _, c := range cases {
-		got, err := keySequence(c.in)
+		got, err := keyNamed(c.in)
 		if err != nil {
 			t.Fatalf("%q: %v", c.in, err)
 		}
@@ -28,14 +28,14 @@ func TestKeySequenceAcceptsNamedKeysAndAliases(t *testing.T) {
 	}
 }
 
-func TestKeySequenceRejectsUnknownAndEmpty(t *testing.T) {
-	if _, err := keySequence(""); err == nil {
+func TestKeyNamedRejectsUnknownAndEmpty(t *testing.T) {
+	if _, err := keyNamed(""); err == nil {
 		t.Fatal("empty key was allowed")
 	}
-	if _, err := keySequence("Ctrl+C"); err == nil {
+	if _, err := keyNamed("Ctrl+C"); err == nil {
 		t.Fatal("chord was allowed")
 	}
-	if _, err := keySequence("hello"); err == nil {
+	if _, err := keyNamed("hello"); err == nil {
 		t.Fatal("text was allowed through press")
 	}
 }

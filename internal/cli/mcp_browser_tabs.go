@@ -8,7 +8,7 @@ import (
 )
 
 // indexedTab is a tab as browser_tabs and lich browser tabs list it: by the
-// index a tab action takes, not Chrome's id.
+// index a tab action takes, not the browser's own id.
 type indexedTab struct {
 	Index int    `json:"index"`
 	Title string `json:"title"`

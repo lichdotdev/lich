@@ -45,7 +45,7 @@ func (s *Service) Keep(owner string) error {
 	return nil
 }
 
-// drop takes out a browser a call failed on, if its Chrome is gone. One that
+// drop takes out a browser a call failed on, if its page is gone. One that
 // is alive stays: a click on a stale index or on a page between documents
 // fails and the next call works, and closing the browser lost the person's
 // page and the agent's login with it.
@@ -107,7 +107,6 @@ func (s *Service) Click(id string, t Target) error {
 	if err != nil {
 		return err
 	}
-	s.holdForStartup(sess)
 	var x, y float64
 	err = runPage(func(ctx context.Context) error {
 		var e error
@@ -138,7 +137,7 @@ func (s *Service) Type(id, text string, clear bool, t Target) error {
 // Press sends one named key (Enter, Tab, Escape, …) as a real key event.
 // An optional target is focused first, the same way Type focuses before typing.
 func (s *Service) Press(id, key string, t Target) error {
-	if _, err := keySequence(key); err != nil {
+	if _, err := keyNamed(key); err != nil {
 		return err
 	}
 	t = s.withShot(id, t)
@@ -255,27 +254,17 @@ func (s *Service) goTo(sess *session, u string) error {
 	return nil
 }
 
-// loadURL loads u in sess's page. A download leaves the page where it was, so
-// its URL is not remembered as the page's.
+// loadURL loads u in sess's page.
 func (s *Service) loadURL(sess *session, u string) error {
-	var download bool
 	if err := runPage(func(ctx context.Context) error {
-		var err error
-		download, err = s.navigate(ctx, sess, u)
+		_, err := s.navigate(ctx, sess, u)
 		return err
 	}); err != nil {
 		return s.failed(sess, err)
 	}
-	_, own := sess.page.(*webkitPage)
-	switch {
-	case download, own:
-		// lich-browser told the page's URL and title (infoSink) before its
-		// load answered; Chrome's come after, and the old title meanwhile
-		// is the last page's.
-		s.touch(sess)
-	default:
-		s.remember(sess, u, "")
-	}
+	// lich-browser told the page's URL and title (infoSink) before its load
+	// answered.
+	s.touch(sess)
 	return nil
 }
 
@@ -340,7 +329,6 @@ func (s *Service) drive(id string, fn func(Page, context.Context) error) (*sessi
 	if err != nil {
 		return nil, err
 	}
-	s.holdForStartup(sess)
 	err = runPage(func(ctx context.Context) error { return fn(sess.page, ctx) })
 	if err != nil {
 		return nil, s.failed(sess, err)

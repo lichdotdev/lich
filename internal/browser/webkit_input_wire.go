@@ -9,8 +9,7 @@ import (
 
 // Where the window shows a page it does not hold (a layer of lich-browser's
 // on macOS, frames on Wayland), the page takes no input of its own: the
-// pane's pointer, keys and text go over the wire, as the screencast's went
-// to Chrome (docs/lich-browser.md).
+// pane's pointer, keys and text go over the wire (docs/lich-browser.md).
 
 var wireMouseKinds = map[string]string{
 	"press": browserwire.MouseDown, "release": browserwire.MouseUp, "move": browserwire.MouseMove, "wheel": browserwire.MouseWheel,

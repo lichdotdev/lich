@@ -21,15 +21,15 @@ import (
 const BrowserEnv = "LICH_BROWSER"
 
 // lichBrowserBeside is the lich-browser beside this lich, or the one
-// BrowserEnv pins; nil when there is none, howToBuild ending the sentence the
-// log says so with, and the pages run in Chrome.
-func lichBrowserBeside(logDir, howToBuild string) *lichBrowser {
+// BrowserEnv pins; an error when there is none, howToBuild ending the
+// sentence that says what to do.
+func lichBrowserBeside(logDir, howToBuild string) (*lichBrowser, error) {
 	path, err := restart.Companion(os.Getenv, BrowserEnv, "lich-browser", howToBuild)
 	if err != nil {
-		slog.Info("browser: pages run in Chrome", "why", err)
-		return nil
+		return nil, fmt.Errorf("no browser: %w", err)
 	}
-	return &lichBrowser{spawn: func() (*wireConn, error) { return spawnProcess(path, logDir) }}
+	log := logging.BrowserPath(logDir)
+	return &lichBrowser{log: log, spawn: func() (*wireConn, error) { return spawnProcess(path, logDir) }}, nil
 }
 
 // helloWait bounds lich-browser's start, up to its answer to hello: a GTK
@@ -42,6 +42,9 @@ const helloWait = 15 * time.Second
 type lichBrowser struct {
 	// spawn starts a process and connects to it; tests hand a pipe.
 	spawn func() (*wireConn, error)
+	// log is the file lich-browser writes its stderr to, which says why one
+	// stopped before it answered: on Windows, a missing WebView2 runtime.
+	log string
 	// gone runs, on a goroutine of its own, when pages died without a Close:
 	// the process ended, or a page's web process crashed.
 	gone func()
@@ -66,6 +69,9 @@ func (b *lichBrowser) connect() (*wireConn, error) {
 	defer cancel()
 	if err := hello(ctx, c); err != nil {
 		c.fail(err)
+		if b.log != "" {
+			err = fmt.Errorf("%w; %s says why", err, b.log)
+		}
 		return nil, err
 	}
 	if b.window != 0 {
@@ -114,9 +120,8 @@ func (b *lichBrowser) stop() {
 }
 
 // launch is the Launcher of a page in lich-browser, in a window of its own
-// when headed. The profile dir is the service's to delete: each page's
-// context is lich-browser's own and ends with it.
-func (b *lichBrowser) launch(_ string, headed bool, scale float64) (Page, error) {
+// when headed. Each page's context is lich-browser's own and ends with it.
+func (b *lichBrowser) launch(headed bool, scale float64) (Page, error) {
 	c, err := b.connect()
 	if err != nil {
 		return nil, err
@@ -138,8 +143,8 @@ func (b *lichBrowser) launch(_ string, headed bool, scale float64) (Page, error)
 	return p, nil
 }
 
-// downloadsFor is the folder a page's downloads land in, the one Chrome's
-// do; "" when there is none, which leaves them to lich-browser.
+// downloadsFor is the folder a page's downloads land in, the system's
+// Downloads; "" when there is none, which leaves them to lich-browser.
 func downloadsFor() string {
 	dir, err := downloadFolder()
 	if err == nil {
@@ -192,3 +197,7 @@ func spawnProcess(path, logDir string) (*wireConn, error) {
 	}
 	return newWireConn(stdout, stdin, func() { go stop() }), nil
 }
+
+// downloadFolder is downloadDir, which the suite points at a folder of its
+// own.
+var downloadFolder = downloadDir

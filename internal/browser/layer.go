@@ -9,8 +9,7 @@ import (
 )
 
 // The window's layer over a page lich-browser shows in it (browser.Draw,
-// browser.Snapshot): a page Chrome holds is a screencast the window draws
-// over itself, and has none.
+// browser.Snapshot).
 
 var errNoLayer = errors.New("the window draws over this page itself: it is not lich-browser's")
 

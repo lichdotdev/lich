@@ -2605,74 +2605,45 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   up to that late: observing `AppleInterfaceThemeChangedNotification` needs an Objective-C shim no one
   could compile or run without a Mac. The BSDs read no scheme and draw dark.
 
-- **A session's browser is a second Chromium, one per card, drawn from frames** (`internal/browser`,
-  `docs/browser-tab.md`), wherever lich-browser does not hold it (the bullet after this one): a headless Chrome, Edge, Chromium, Brave, Vivaldi or Helium already installed,
-  whose page reaches the session's page pane as a JPEG screencast over `/events`, at the page's own frame
-  rate; a window slower to decode skips to the newest frame. A HiDPI pane gets frames drawn at 1.5x at most
-  (`frameScale`): 2x halved a busy page's frame rate. The browser draws at a scale forced at its launch, the one
-  the window drew pages at then (its own scale times the page zoom, 1 at least; 1.5 when no window had said).
-  A page zoom changed afterwards keeps the frames of the launch, enlarged by the window past that scale and under
-  it reduced by Chrome, which blurs text (between 100% and 150% on a 1x screen), until the browser is closed and
-  opened again or relaunched: a relaunch on a zoom would cost the page its scroll and a half-filled form. A move
-  of the window to a monitor of another density does relaunch it once the window's own scale holds still for a
-  second (`rescaleWait`), on its profile at that scale times the zoom then, with its tabs, the front one, their
-  DevTools and its cookies, never while a dialog is open, a page is paused in the debugger, an agent's call runs
-  or it is in its own window, and one no pane shows when a pane next does. A half-filled form, sessionStorage,
-  where each tab was scrolled and a download under way are lost to it. A browser drawing at 1.5x
-  under a 1x pane also cost a 1140x1300 pane 11 to 29 frames a second, for the pixels it draws; one drawing at 1x
-  under a page zoomed to 90% lost none (measured 2026-11-11). A frame past what the window's `/events` socket reads, 8 MiB as base64, is not sent, since it would end
-  that socket for every session: the pane keeps its last frame until one fits. A wall of photographs in a 4K
-  pane made 2.7 MiB frames and a page drawing pure noise in a 3440x1440 one 4.5 MiB (measured 2026-11-11);
-  noise in a 4K pane, about 7.5 MiB by pixel count, still fits. A page still for 600 ms (`stillAfter`) gets one
-  PNG capture of it, and none while a caret blinks in a focused field, which the capture checks first since a
-  late blink frame passes 600 ms on a loaded machine, so still text loses the JPEG's ringing; nothing is captured while the page holds a dialog,
-  and a PNG over 3 times its JPEG (`stillGrowth`) is not sent: a photo, 11 times its JPEG and no sharper,
-  keeps the JPEG (measured 2026-11-12). A still page gets two captures at most (`stillTries`): where the frame
-  a capture draws is not the one before it byte for byte, as on Apple silicon under a pane drawn below the
-  browser's scale, that frame replaces the PNG and the pane stays on the JPEG (CI, macos-latest, 2026-11-12). The native window cannot hold a webview: on Linux it speaks Wayland without GTK. So the pane
-  shows the arrow whatever cursor the page asks for, draws only the front tab, and leaves the page's own dialogs out. Its
-  tabs sit on the pane's header (`internal/browser/tabs.go`): what a tab opens in a new tab or window joins
-  them, in front when its opener was, and closing it brings its opener back as it was. A tab behind the front
-  one is never drawn, so the header names it by title and has no thumbnail, and switching shows that tab's own last frame
-  (the window keeps one for each of the last four tabs fronted; a tab never in front shows the empty pane)
-  until its live one. Tabs shrink to share the header and those past its width are cut off; there is
-  no overflow menu and no reordering. A dialog a tab behind opens reaches the agent at once, since with its
-  opener the front tab shares that renderer and is held by it too. Open in
-  a window moves the front tab to a real Chromium window for those, reopening it on the same profile with every
-  cookie, since chromedp cannot show a headless process in place. A half-filled form or sessionStorage is
-  lost on that move. The page is drawn beside its session's terminal and is a pane of no stored layout
-  (`native/cmd/lich-native/pages.go`): it sits after the terminal, at its right or under it, and cannot be
-  dragged anywhere else or dropped on. Minimize on its header hides it and leaves the Chromium running.
-  A running browser is a row of the sidebar's tree under its
+- **Where lich-browser does not run there is no browser** (`internal/browser/launcher_*.go`, `lichbrowser.go`,
+  `docs/browser-tab.md`): Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, a server reached over SSH among
+  them; Windows without the WebView2 runtime; a lich with no lich-browser beside it, or a `LICH_BROWSER` pointing
+  nowhere; and any other system. No browser installed on the machine stands in. Every `browser_*` tool and
+  `lich browser` fail with an error that starts `no browser:` and names the cause and what to do (run lich in a
+  graphical session, build lich-browser from `native/`); the card's Browser item opens an empty pane, the error
+  only in the window's log, which nothing on screen points at yet; a lich-browser that stops
+  before it answers names its log file, which on Windows says the WebView2 runtime is missing.
+- **A session's browser is one lich-browser page per card, beside its terminal** (`internal/browser`,
+  `docs/browser-tab.md`). Where the pane draws it from frames (Wayland without X), a frame past what the window's
+  `/events` socket reads, 8 MiB as base64 (`maxFrameData`), is not sent, since it would end that socket for every
+  session: the pane keeps its last frame until one fits. A page still for 600 ms (`stillAfter`) gets one PNG
+  capture of it, none while the page holds a dialog, and a PNG over 3 times its JPEG (`stillGrowth`) is not sent:
+  a photo, 11 times its JPEG and no sharper, keeps the JPEG (measured 2026-11-12); a still page gets two captures
+  at most (`stillTries`). The page is a pane of no stored layout (`native/cmd/lich-native/pages.go`): it sits
+  after the terminal, at its right or under it, and cannot be dragged anywhere else or dropped on. Minimize on
+  its header hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
   session (`sidebar_browser_row.go`), named by the page's host and muted while minimized or in a window of its
   own, so the name does not say which of the two; the tooltip does. The row is no session: it files nowhere,
   a drag leaves it where it was, a folded mother hides it behind a globe on her own row, and the collapsed
-  sidebar does not draw it at all. Closing the card, or the session's process ending, closes the browser; Continue in,
-  which ends the process and spawns it again in the same card, keeps it. Closing that
-  window does not close the session. A headless browser no pane shows and no one used for five minutes is
-  only asked about, in a toast, and closes only on Close: an unanswered one holds its Chromium until the
-  person answers or closes the card, and with the window closed nobody is asked; one a pane shows, or a
-  window, never is. It loads only http, https and about:blank. An action's page answer waits for the fetch
-  and XHR requests the action began, then for the document to go 100 ms without a change, at most 3 seconds
+  sidebar does not draw it at all. Closing the card, or the session's process ending, closes the browser;
+  Continue in, which ends the process and spawns it again in the same card, keeps it. Closing a popped-out
+  page's window ends the page, not the session. A browser no pane shows and no one used for five minutes is
+  only asked about, in a toast, and closes only on Close: an unanswered one stays open until the person answers
+  or closes the card, and with the window closed nobody is asked; one a pane shows, or a window, never is. It
+  loads only http, https and about:blank. An action's page answer waits for the fetch and XHR requests the
+  action began, then for the document to go 100 ms without a change, at most 3 seconds
   (`internal/browser/settle.go`): a page whose script changes the DOM all the time makes every click and key
   3 seconds long, and a change a timer makes after the page went quiet is not waited for, so the agent reads
-  it with `wait_for`. Request ordering uses Chrome's monotonic clock. A dialog answer or an unavailable clock
-  reading falls back to wall time. Page info never
-  includes a form's value, though `browser_eval` reads whatever the agent asks for. Screenshots are files, their
-  longest side at most 1280 pixels, so a wide pane's is smaller than the page and x and y are read off it. An
-  annotated screenshot draws its index labels into the page itself, so the person's pane shows them for the
-  capture, a frame or two, and a label covers the start of its element's text; a dialog opened during the capture
-  leaves them up to 5 seconds, until the page's own timer removes them. It is
-  not a sandbox: the page runs as the user, in an ephemeral profile. Chromium needs its own sandbox, and on
-  Ubuntu 23.10 and later AppArmor refuses it the user namespace unless the browser ships an AppArmor profile,
-  as the distribution's Chrome, Edge and Brave do: one unpacked from a tarball fails to start with "No usable
-  sandbox!", which the agent reads as the browser's error.
+  it with `wait_for`. Page info never includes a form's value, though `browser_eval` reads whatever the agent
+  asks for. Screenshots are files, their longest side at most 1280 pixels, so a wide pane's is smaller than the
+  page and x and y are read off it. An annotated screenshot draws its index labels into the page itself, so the
+  person's pane shows them for the capture, and a label covers the start of its element's text; a dialog
+  opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. It is not a
+  sandbox: the page runs as the user, its cookies and storage its own and gone when it closes.
 - **A page in lich-browser has no pause for the agent to hear** (`internal/browser/webkit*.go`,
-  `docs/lich-browser.md`): on Linux with an X or Wayland display and `lich-browser` beside `lich`, on macOS with
-  `lich-browser` beside `lich`, and on Windows with `lich-browser.exe` beside `lich.exe`, every page lives there,
-  and DevTools is the engine's inspector, a tab of the pane's. Nothing on the wire says the page stopped in its
-  debugger, so the agent's tools do not fail naming the pause as they do on a Chrome page: a read answers with the
-  document as it stood, and a click or a key waits on the paused page until the person resumes it or the call
+  `docs/lich-browser.md`): every page lives there, and DevTools is the engine's inspector, a tab of the pane's.
+  Nothing on the wire says the page stopped in its debugger, so the agent's tools do not fail naming the pause: a
+  read answers with the document as it stood, and a click or a key waits on the paused page until the person resumes it or the call
   times out.
 - **A page in lich-browser on macOS stands on private API and on input lich makes up**
   (`native/cmd/lich-browser/*_darwin.m`, `native/internal/webview/host_darwin.m`): each tab exports its layer through
@@ -2690,11 +2661,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   reserves is freed just before WebKit takes it: two downloads of one name at once may race for it.
 - **A page in lich-browser on Wayland without X is drawn from frames, with three gaps against X11**
   (`native/cmd/lich-browser/frames_linux.go`, `docs/lich-browser.md`): with no X display each tab draws in a
-  `GtkOffscreenWindow`, and the pane shows it the way it showed Chrome's screencast, so every frame crosses the
+  `GtkOffscreenWindow`, and the pane shows it from frames, so every frame crosses the
   backend's `/events` as a base64 JPEG: 130 KiB a frame at 1280x720 and 353 KiB at 2x, about 65 a second while
   the wheel scrolls, 2 ms and 8 ms to encode (KWin headless, 2026-11-26), and a PNG once the page holds still.
   The pane's pointer, keys and committed text reach the page over the wire, trusted, and the clipboard goes
-  through the window, as with Chrome. The gaps: (1) the pane shows the window's arrow over the page, never its
+  through the window. The gaps: (1) the pane shows the window's arrow over the page, never its
   I-beam or hand; (2) a file dragged from the desktop does not drop into the page; (3) a page just loaded may
   show GTK's dark background for one frame, about 50 ms, before WebKit's first paint.
 - **A layer the window floats over the content shows over a page it draws itself only where it says so**
@@ -2712,8 +2683,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   frame is presented has not been measured on a Windows machine.
 - **A page in lich-browser on Windows is WebView2 driven over the DevTools protocol, with four gaps against
   Linux** (`native/cmd/lich-browser/*_windows.*`, `cdp.go`, `docs/lich-browser.md`). Input is the protocol's
-  (`Input.dispatchMouseEvent`, `.dispatchKeyEvent`, `.insertText`): the page sees it trusted, as Chrome's DevTools
-  send it, and the window's own keys reach an embedded page by Windows focus, not the wire. The gaps: (1) the
+  (`Input.dispatchMouseEvent`, `.dispatchKeyEvent`, `.insertText`): the page sees it trusted, and the window's own keys reach an embedded page by Windows focus, not the wire. The gaps: (1) the
   inspector is Edge's DevTools window, found by its "DevTools" title among the browser process's windows after
   `OpenDevToolsWindow` and made a child of a tab window; a DevTools whose title is translated, or that takes
   over 10 seconds to open, stays a window of its own and the pane gets no tab for it. (2) The page script that
@@ -2746,30 +2716,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   never a link: `api.Service` holds a command and no URL or port, and lich does not parse one out of a command or
   its output. The checkout's port is listed only while something answers on it, found by a connect when the page
   renders. Recent pages are the last eight web pages of the session's browser, kept in the settings table under
-  `browser.recent.<files key>` and dropped with the session's row, with whatever title Chrome had when the page
-  was last seen. A browser opened in a window of its own shows the page's internal URL in Chrome's address bar,
-  and the agent's own open and new tab with no URL stay `about:blank`. A note waiting in the tray is hidden while
+  `browser.recent.<files key>` and dropped with the session's row, with whatever title the page had when it
+  was last seen. The agent's own open and new tab with no URL stay `about:blank`. A note waiting in the tray is hidden while
   the new-tab page is in front, and comes back with the page it belongs to.
-- **The pane's DevTools is Chrome's front-end drawn as frames** (`internal/browser/chrome_devtools.go`,
-  `docs/browser-tab.md`), where the pane draws the screencast. Over a WebKitGTK page the button opens WebKit's
-  Web Inspector on that page instead, in a window of its own, never attached: the page's window is sized and
-  cut to the page alone. Chrome's DevTools would inspect the agent's page, not the one on screen. In Chrome, a target lich creates in a headless window of its own, loading the browser's own
-  DevTools from its debugging port, screencast like a page. It has no device toolbar (it emulates on the
-  page's own target, which the pane does not show as a device), no DevTools extensions, the arrow for every
-  cursor, and Chrome's colors, not lich's theme. It draws its first frame about 2 s after the button on a warm
-  browser and 5 s right after the browser launched, its first document blank until a second replaces it 4.5 s
-  after the launch, and 16 s at 40% of a core (Helium 157, measured 2026-11-12), and scrolls its Console
-  at about 40 frames a second in a 900x600 pane; idle, it gets the still PNG a page gets, except while the
-  Console's prompt caret blinks. The page zoom scales DevTools as it scales a page. A page stopped in its
-  debugger stops drawing: the pane keeps its last frame and the DevTools tab carries a pause glyph, which
-  lich hears by enabling the debugger on its own session of that page, breakpoints off, while DevTools is
-  open (under 4 ms, and the page's scriptParsed events a second time). Every agent tool then fails at once
-  naming the pause: a paused page answered reads with the document as it stood and lost clicks and keys
-  while reporting them done. The person resumes in DevTools or closes it. A dialog DevTools itself opens is
-  not handled. Opening DevTools logs chromedp's `unhandled node event *dom.EventAdoptedStyleSheetsModified`
-  once or twice: chromedp 0.16 has no case for that DOM event its own session receives, and the node tree
-  lich never reads loses nothing, so it is left in the log rather than filtered. A browser relaunched closes
-  its DevTools.
 - **An element's index is never handed out twice, so indexes only grow** (`internal/browser/pageinfo.go`): an
   element keeps the index it was first listed with while it lives, and a new one takes the next number of a
   counter each browser carries across documents and tabs, so an index from a replaced element, a page left or
@@ -2830,7 +2779,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   says so in one line. An agent whose context was compacted since no longer holds that list, and has to ask
   `browser_info`, which always answers whole.
 - **A click by index or selector tests the point at the element's box center** (`resolveJS` in
-  `internal/browser/chrome.go`): `elementFromPoint` there must be the element, inside it, or the label of a
+  `internal/browser/script.go`): `elementFromPoint` there must be the element, inside it, or the label of a
   control the element is. An element with a hole at its center can have that point on something else, and the
   click fails as covered though a click elsewhere on it would land.
   Disabled is `:disabled` or `aria-disabled="true"`, which a page may set on something it still handles.
@@ -2859,56 +2808,24 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   provider the same way, as a PNG's path in the message; what the agent makes of a path is its harness's, and
   one whose model reads no images gets the notes and a file it cannot look at. One sketch a message.
 
-- **On macOS, a JavaScript dialog a page opens before its first paint leaves the pane black behind the dialog's
-  card** (`internal/browser/chrome_view.go`): headless Chrome there paints a page some time after its load, and
-  a page held by a dialog cannot paint, so a screencast started then has no frame to send until the dialog is
-  answered (Chrome 155 on the macos-latest runner, measured). A dialog opened once the page has been drawn, as
-  one an agent's click opens, shows the page behind it. Linux and Windows paint before the load returns.
-
-- **A session browser's downloads go straight to the user's Downloads folder** (`internal/browser/downloads.go`,
-  `session_downloads.go`, `docs/browser-tab.md`): `XDG_DOWNLOAD_DIR` on Linux, `~/Downloads` on macOS, the Downloads
-  known folder on Windows. Chrome writes each one under its download id into a staging
-  folder in the session's profile, and only a download a page announced moves to Downloads, once complete. The
-  download behaviour is the whole browser's, so what Chrome downloads on its own, with no page (4 KB to 33 MB files
-  on the macOS and Windows runners), lands in staging, is never moved and goes with the profile when the browser
-  closes; until then it takes the profile's disk. The profile sits in the temp dir, so with Downloads on another
-  filesystem or volume the move is a copy, written under a hidden `.part` name and renamed once whole; the agent
-  hears the download completed once it is in place. A move that fails is reported to the agent as a failed download
-  and the file goes with the profile; the window shows no toast for it. A download the page asks for in the
-  browser's first seconds is held back, shows nothing (no event, no request) until Chrome reloads the page and
-  starts it, and the reload aborts a navigation started before it (`net::ERR_ABORTED`) and wipes a click that
-  landed before it. On Chromium 157 (Helium 0.21.1.1) that reload came 4.3 to 5.3 seconds after the launch in 35
-  of 39 downloads asked for 0.7 to 3.3 seconds after it (7.4 once), for `<a download>`, an attachment link and
-  `location.href`; the other four began without one, and a download asked for after 5 seconds began at once with
-  none. So an agent's click, key press or other action after one whose answer showed the page as it was waits for
-  the browser to be 6 seconds old or for a reload to land, and a navigation the reload aborts is tried again; a
-  page that changed or opened a dialog is no download request and holds nothing. A download asked for in the first
-  seconds that changes the page too, a click that lands before a reload of more than 6 seconds, and a navigation
-  the person starts in the pane are not held. A download still running after ten seconds is reported in progress and named again when it
-  ends. No tool lists past downloads or cancels one, nothing caps their size, and closing the browser cancels one
-  still running.
+- **A session browser's downloads go straight to the user's Downloads folder** (`session_downloads.go`,
+  `downloads_dir_*.go`, `docs/browser-tab.md`): `XDG_DOWNLOAD_DIR` on Linux, `~/Downloads` on macOS, the Downloads
+  known folder on Windows, where lich-browser writes each one under a name made unique there. A download still
+  running after ten seconds is reported in progress and named again when it ends. No tool lists past downloads or
+  cancels one, nothing caps their size, and closing the browser cancels one still running.
 - **A dialog a session's page opens holds the page until someone answers it** (`internal/browser/dialogs.go`,
-  `chrome_dialog.go`, `docs/browser-tab.md`): nothing answers it on its own, so an agent that never calls
+  `webkit.go`, `docs/browser-tab.md`): nothing answers it on its own, so an agent that never calls
   `browser_dialog` and a person who never looks at the pane leave the page frozen, every other agent call failing
   with the dialog's name, until the browser is closed. The agent's click that opened it answers with the page as it
   stood, not as the dialog's answer left it. A dialog the page opens on a timer interrupts whichever call is
-  running. Accepting a `beforeunload` less than a second after it opened is held to that second: accepted sooner,
-  Chrome aborts the navigation it held and reloads the page, which asks again (3 of 3 at 300 ms, 3 of 6 at 400 ms,
-  none of 30 from 500 ms; Chrome for Testing 155 and Helium 0.19.2.1). That bound grows with the machine's load
-  (2 to 3 s with Chromium held to 30% of a core), so a reload after an accepted `beforeunload` is taken for an
-  abort: lich accepts the reload's own `beforeunload` unseen and loads the held URL again once the reload lands,
-  up to three times, and the agent's answer waits up to 15 seconds for it. A held navigation that a redirect
-  would have sent elsewhere is taken up at the URL it started with. The agent hears of a dialog the person
+  running. The agent hears of a dialog the person
   answered, at most twenty between two page answers, but not of one the agent itself answered. A held page cannot lay
   out, so a pane opened or resized meanwhile shows it at the size it had, and lays it out at the pane's once the
-  dialog closes; a screenshot fails until then. On Chrome 153 and older, which answers a screencast's start and
-  stop only once the dialog closes, a pane resized while one is open keeps its last frame until it is answered
-  (Chrome 151 on the macos-15-intel runner, measured; 154 on answers at once).
-  A window opened with Open in a window was not tried with a dialog.
+  dialog closes; a screenshot fails until then. A window opened with Open in a window was not tried with a dialog.
 
 - **A file input in a session's page opens the OS file chooser only while a pane shows the page**
-  (`internal/browser/files.go`, `chrome_files.go`): headless Chrome has no chooser of its own, so lich intercepts
-  it and opens the one the attach button uses, one file or several as the input asks. An agent's click on a file
+  (`internal/browser/files.go`, `webkit.go`): lich-browser hands the page's chooser to lich, which opens the one
+  the attach button uses, one file or several as the input asks. An agent's click on a file
   input in a page nobody is looking at leaves the input empty, and no tool fills one; an agent's click while a
   pane shows the page opens the chooser in front of the person. The input's `accept` filter is not passed on: the
   chooser lists every file and the page refuses a type it does not take.

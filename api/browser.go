@@ -61,7 +61,7 @@ var (
 	BrowserWindow = define[BrowserWindowOptions, None]("browser.Window")
 	// BrowserIcon is the PNG a BrowserTab's Icon names.
 	BrowserIcon = define[BrowserIconOptions, []byte]("browser.Icon")
-	// BrowserDevTools is the person opening Chrome's DevTools for the front
+	// BrowserDevTools is the person opening the engine's DevTools for the front
 	// tab in the pane, as a tab of its own, or selecting it when it is open.
 	// The agent never sees that tab.
 	BrowserDevTools = define[SessionIDOptions, None]("browser.DevTools")
@@ -108,8 +108,8 @@ var (
 	BrowserDownloadEvent = defineEvent[BrowserDownload]("browser-download")
 )
 
-// Download states, Chrome's own (Browser.downloadProgress), and lich's
-// DownloadFailed: Chrome completed it, and moving it into Downloads failed.
+// Download states, lich-browser's (browserwire), and DownloadFailed, lich's
+// own for a download that ended without its file, which no engine sends.
 const (
 	DownloadInProgress = "inProgress"
 	DownloadCompleted  = "completed"
@@ -156,14 +156,14 @@ type BrowserState struct {
 }
 
 // BrowserFrame is one screencast frame: Data is the base64 JPEG, Tab the
-// BrowserTab.ID of the tab it is of. Chrome sends no frames for a tab behind
-// another, so the window keeps each tab's last one to show on a switch.
+// BrowserTab.ID of the tab it is of. lich-browser sends no frames for a tab
+// behind another, so the window keeps each tab's last one to show on a switch.
 type BrowserFrame struct {
 	Tab  string `json:"tab"`
 	Data string `json:"data"`
 }
 
-// BrowserTab is one tab of a session's browser. ID is Chrome's own for it;
+// BrowserTab is one tab of a session's browser. ID is lich-browser's for it;
 // Front marks the one shown and driven. In BrowserState, a DevTools tab
 // follows the page tab it inspects, and is Front while the pane shows it in
 // place of that page, which the agent still drives; Paused says that page is
@@ -221,7 +221,7 @@ type BrowserTabOptions struct {
 }
 
 // BrowserDialog is a JavaScript dialog a session's page opened. Type is
-// Chrome's: alert, confirm, prompt or beforeunload. Default is a prompt's
+// alert, confirm, prompt or beforeunload. Default is a prompt's
 // default text; URL is the page that opened it. Answer, on one the person
 // answered, is DialogAccepted or DialogDismissed.
 type BrowserDialog struct {

@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -99,4 +100,26 @@ func tabStep(opts api.BrowserTabOptions) (func(Page, context.Context) error, err
 		return func(p Page, ctx context.Context) error { return p.CloseTab(ctx, opts.Tab) }, nil
 	}
 	return nil, fmt.Errorf("unknown tab action %q", opts.Action)
+}
+
+var (
+	errNoTab   = errors.New("no such tab in this session's browser")
+	errLastTab = errors.New("the browser's last tab cannot be closed; close the browser instead")
+)
+
+// agentTabs is the pane's tabs as the agent sees them: no DevTools tab, and
+// in front the tab the agent drives, which a DevTools tab in front inspects.
+func agentTabs(pane []api.BrowserTab) []api.BrowserTab {
+	out := make([]api.BrowserTab, 0, len(pane))
+	for _, t := range pane {
+		if !t.DevTools {
+			t.Icon, t.XID = "", 0
+			out = append(out, t)
+			continue
+		}
+		if t.Front && len(out) > 0 {
+			out[len(out)-1].Front = true
+		}
+	}
+	return out
 }

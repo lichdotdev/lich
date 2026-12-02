@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/lichdotdev/lich/api"
 )
 
@@ -93,45 +91,5 @@ func TestConsoleTextIsOneLineCutToItsLimit(t *testing.T) {
 	}
 	if got := consoleLine("  a\n\tb  c "); got != "a b c" {
 		t.Fatalf("got %q, want the whitespace folded", got)
-	}
-}
-
-func TestConsoleAPIErrorJoinsItsArguments(t *testing.T) {
-	ev := &runtime.EventConsoleAPICalled{Type: runtime.APITypeError, Args: []*runtime.RemoteObject{
-		{Type: runtime.TypeString, Value: []byte(`"failed: save"`)},
-		{Type: runtime.TypeNumber, Value: []byte(`42`)},
-		{Type: runtime.TypeObject, Description: "Error: nope\n    at f (app.js:1:2)"},
-		{Type: runtime.TypeNumber, UnserializableValue: "NaN"},
-		{Type: runtime.TypeUndefined},
-	}}
-	if got, want := consoleCallText(ev), "failed: save 42 Error: nope NaN undefined"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
-
-func TestExceptionTextNamesTheErrorAndWhereItWasThrown(t *testing.T) {
-	d := &runtime.ExceptionDetails{
-		Text: "Uncaught", URL: "http://x/app.js", LineNumber: 11,
-		Exception: &runtime.RemoteObject{Description: "TypeError: a is null\n    at g (app.js:12:3)"},
-	}
-	if got, want := exceptionText(d), "Uncaught TypeError: a is null (http://x/app.js:12)"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-	thrown := &runtime.ExceptionDetails{Text: "Uncaught", Exception: &runtime.RemoteObject{Value: []byte(`"plain"`)}}
-	if got := exceptionText(thrown); got != "Uncaught plain" {
-		t.Fatalf("a thrown string read %q", got)
-	}
-	if got := exceptionText(&runtime.ExceptionDetails{Text: "Uncaught SyntaxError"}); got != "Uncaught SyntaxError" {
-		t.Fatalf("an exception without its object read %q", got)
-	}
-}
-
-func TestLogEntryNamesTheResourceThatFailed(t *testing.T) {
-	e := &log.Entry{Level: log.LevelError, Text: "Failed to load resource: 404 (Not Found)", URL: "http://x/a.png"}
-	if got, want := logEntryText(e), "Failed to load resource: 404 (Not Found) http://x/a.png"; got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-	if got := logEntryText(&log.Entry{Text: "CSP"}); got != "CSP" {
-		t.Fatalf("got %q", got)
 	}
 }

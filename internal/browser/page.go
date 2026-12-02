@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/page"
 	"github.com/lichdotdev/lich/api"
 )
 
@@ -95,7 +93,7 @@ type PageInfo struct {
 	Dialogs           []api.BrowserDialog   `json:"-"`
 }
 
-// Page is one Chromium tab the service drives. chrome.go is the real one;
+// Page is one session's page the service drives. webkit.go is the real one;
 // tests inject a fake.
 type Page interface {
 	Navigate(ctx context.Context, url string) error
@@ -111,7 +109,7 @@ type Page interface {
 	// began since have landed and the page stopped changing, bounded by
 	// quietMax.
 	Settle(ctx context.Context, since browserTime) error
-	// ActionTime reads the same monotonic clock as Chrome's request events.
+	// ActionTime reads the same monotonic clock as the page's request events.
 	ActionTime(ctx context.Context) (time.Duration, error)
 	// Click returns where it clicked, in CSS pixels.
 	Click(ctx context.Context, t Target) (x, y float64, err error)
@@ -130,14 +128,12 @@ type Page interface {
 	// middle when at is nil, and returns where it turned it.
 	Scroll(ctx context.Context, at *point, dy int) (x, y float64, err error)
 	Focus(ctx context.Context) error
+	// PopOut moves the page to a window of its own, as it is: nothing reloads.
+	PopOut(ctx context.Context) error
 	// Eval runs script in the page, awaiting a promise it returns, and
 	// returns its value: a string as it is, anything else as JSON. A script
 	// that throws is an error carrying the exception's text.
 	Eval(ctx context.Context, script string) (string, error)
-	// Cookies and SetCookies carry a browser's cookies, session ones included,
-	// into the process that replaces it.
-	Cookies(ctx context.Context) ([]*network.CookieParam, error)
-	SetCookies(ctx context.Context, cookies []*network.CookieParam) error
 	// Listen hands the page what to call with each screencast frame (a tab's
 	// id and its base64 JPEG), with its URL and title whenever they change, with each step of a
 	// download it starts, with each error its console shows, and with each
@@ -145,18 +141,10 @@ type Page interface {
 	// with its tabs whenever one opens, closes, comes to the front or changes
 	// its URL or title.
 	Listen(onFrame func(tab, data string), onInfo func(url, title string), onDownload func(guid string, d api.BrowserDownload), onConsoleError func(text string), onDialog func(*api.BrowserDialog), onTabs func([]api.BrowserTab))
-	// OnReload hands the page what to call at each step of its front tab's
-	// reloads.
-	OnReload(onReload func(reloadStep))
 	// NewTab opens a blank tab in front; SelectTab brings the tab id to the
 	// front; CloseTab closes it, unless it is the last one. Every other call
 	// acts on the front tab.
 	NewTab(ctx context.Context) error
-	// IndexNext is the element index Info hands out next. SetIndexNext
-	// carries it into the browser that replaces this one, so a number the
-	// agent holds is never handed to a second element.
-	IndexNext() int
-	SetIndexNext(n int)
 	SelectTab(ctx context.Context, id string) error
 	CloseTab(ctx context.Context, id string) error
 	// DevTools shows in the pane, in place of the front tab, that tab's
@@ -170,9 +158,9 @@ type Page interface {
 	// open.
 	AnswerDialog(ctx context.Context, accept bool, text string) error
 	// OnFileChooser hands the page what to call when a file input asks for
-	// files, in the input's own mode; the paths it answers fill the input,
-	// and none leaves it as it was.
-	OnFileChooser(pick func(page.FileChooserOpenedMode) ([]string, error))
+	// files, one or several as the input takes; the paths it answers fill the
+	// input, and none leaves it as it was.
+	OnFileChooser(pick func(multiple bool) ([]string, error))
 	Screencast(ctx context.Context, v Viewport) error
 	// Still is what the screencast shows, as the front tab's id and a base64
 	// PNG.
@@ -193,7 +181,5 @@ type Page interface {
 	Close() error
 }
 
-// Launcher starts a Chromium with its own user-data-dir. headed is a real
-// window; false is headless, which draws at scale until it is closed. The
-// directory is the caller's to delete.
-type Launcher func(dir string, headed bool, scale float64) (Page, error)
+// Launcher opens a page drawing at scale, in a window of its own when headed.
+type Launcher func(headed bool, scale float64) (Page, error)

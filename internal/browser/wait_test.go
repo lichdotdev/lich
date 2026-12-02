@@ -98,7 +98,7 @@ func TestReadStopsWaitingWhenTheBrowserDies(t *testing.T) {
 		t.Fatal("a browser that died answered a page")
 	}
 	if p.textReads != 2 {
-		t.Fatalf("read the text %d times, want the wait to stop once Chrome died", p.textReads)
+		t.Fatalf("read the text %d times, want the wait to stop once the page died", p.textReads)
 	}
 }
 

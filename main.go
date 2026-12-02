@@ -257,8 +257,8 @@ func resolveEnv() (launchEnv, env []string) {
 // runs anywhere else.
 func registerServices(db *store.Service, term *terminal.Service, chats *chat.Service, svcs *services.Service, exts *extensions.Service, hub *events.Hub,
 	configDir, logPath string, env, launchEnv []string, coord *restart.Coordinator) (sys *system.Service, closeAll, reconnectServers func()) {
-	// One page per session, closed with the card and with the process: in
-	// lich-browser, or a Chromium, never the lich window's own.
+	// One page per session in lich-browser, closed with the card and with the
+	// process.
 	brows := browser.New(hub.Emit, filepath.Join(configDir, "lich"))
 	previews := preview.New()
 	artifacts := artifact.Dir(configDir)
