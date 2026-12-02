@@ -116,7 +116,7 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 	island := image.Rect(g, 0, size.X-g, size.Y-g)
 	defer op.Offset(island.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(island.Size())
-	list := welcomeProviders(u.settings.providers.snapshot())
+	list := welcomeProviders(u.model.providers.snapshot())
 	rows := (len(list) + welcomeColumns - 1) / welcomeColumns
 	books := min(island.Dx(), max(island.Dx()/2, welcomeColumns*gtx.Dp(welcomeCellMinWidth)))
 	if island.Dx()-books < gtx.Dp(welcomeIntroMinWidth) {

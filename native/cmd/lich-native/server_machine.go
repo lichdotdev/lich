@@ -53,12 +53,7 @@ func newServerMachine(c *backend.Client, invalidate func()) *serverMachine {
 // its providers and found none installed: "" for a project on this computer,
 // and until the read lands.
 func (m *model) agentlessServer() string {
-	m.mu.Lock()
-	server := ""
-	if p := m.shownProject(); p != nil {
-		server = backend.ServerOf(p.ID)
-	}
-	m.mu.Unlock()
+	server := backend.ServerOf(m.shownProjectID())
 	if server == "" || !m.providersOn(server).noneInstalled() {
 		return ""
 	}

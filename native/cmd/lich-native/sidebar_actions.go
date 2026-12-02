@@ -139,17 +139,28 @@ func (m *model) storedSessions() ([]backend.Session, bool) {
 	return slices.Clone(p.Sessions), ok
 }
 
-// launchProviders are the providers a launch menu lists, in detection order.
-func (m *model) launchProviders() []launchProvider { return m.providers.launchProviders() }
+// launchProviders are the providers a launch menu lists, in detection order,
+// those of the shown project's own machine.
+func (m *model) launchProviders() []launchProvider {
+	return m.providersOn(backend.ServerOf(m.shownProjectID())).launchProviders()
+}
 
 // newSessionKind is what an implicit new session spawns in the shown
 // project.
-func (m *model) newSessionKind() string {
+func (m *model) newSessionKind() string { return m.sessionKindIn(m.shownProjectID()) }
+
+// sessionKindIn is what an implicit new session spawns in projectID, read off
+// the providers and defaults of the machine it lives on.
+func (m *model) sessionKindIn(projectID string) string {
+	return m.providersOn(backend.ServerOf(projectID)).implicitKind(projectID)
+}
+
+// shownProjectID is the id of the project on screen, "" with none.
+func (m *model) shownProjectID() string {
 	m.mu.Lock()
-	projectID := ""
+	defer m.mu.Unlock()
 	if p := m.shownProject(); p != nil {
-		projectID = p.ID
+		return p.ID
 	}
-	m.mu.Unlock()
-	return m.providers.implicitKind(projectID)
+	return ""
 }
