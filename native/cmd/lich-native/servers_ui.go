@@ -29,6 +29,12 @@ type serversUI struct {
 	settings serverSettings
 }
 
+// holdsKeys is whether a server dialog is up: its fields, a password among
+// them, type there and never into the terminal under it.
+func (s *serversUI) holdsKeys() bool {
+	return s.add.open || s.open.open || s.ask.open || s.settings.stop.open
+}
+
 // layoutServers draws the servers' dialogs, the questions over the rest.
 func (u *window) layoutServers(gtx C, th *ui.Theme) {
 	u.takeRelocate()
