@@ -9,6 +9,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/gioterm"
 )
 
 // A server project's tab closed while its server is out of reach leaves at
@@ -192,4 +193,24 @@ func TestAServerSessionReportNamesItsServer(t *testing.T) {
 	if len(local.Lines) != 1 {
 		t.Errorf("a local session's toast has lines %v, want the project only", local.Lines)
 	}
+}
+
+// A file:// link in a server's terminal names a path on that server: it goes
+// to the code pointer as a path, never to this computer's OpenExternal. A
+// local session's still opens here.
+func TestAFileLinkInAServerTerminalIsAPathThere(t *testing.T) {
+	u, local, box := twoBackends(t)
+	var got []string
+	ts := &terminals{client: u.client, followCode: func(id string, ref gioterm.CodeRef) { got = append(got, id+" "+ref.Path) }}
+
+	ts.openLink(backend.Key("box", "s1"), "file:///srv/my%20repo/a.go")
+	ts.openLink(backend.Key("box", "s1"), "file://other/srv/a.go")
+	if want := []string{backend.Key("box", "s1") + " /srv/my repo/a.go"}; !slices.Equal(got, want) {
+		t.Errorf("followed %q, want %q", got, want)
+	}
+	noCall(t, local.gateBackend, api.SystemOpenExternal.Name)
+	noCall(t, box.gateBackend, api.SystemOpenExternal.Name)
+
+	ts.openLink("local-s", "file:///home/me/a.go")
+	local.await(t, api.SystemOpenExternal.Name)
 }

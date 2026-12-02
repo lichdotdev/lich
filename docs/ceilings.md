@@ -2212,7 +2212,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   download's folder are dead or absent for a server's project, since they would run here on a path that only
   exists there. Its files get no language server either: one would run on this computer. Vim mode is left as it
   is: this computer's Neovim edits the text, under a buffer name that is no path here, so a language server
-  your Neovim config starts for it finds nothing. A relocate whose folder is gone asks in
+  your Neovim config starts for it finds nothing. A Ctrl+click on a `file://` link in a server's terminal is
+  followed as a path on that server (`serverFileLink`), as a printed path:line is; a link naming another host
+  is ignored. A relocate whose folder is gone asks in
   Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
 - **A tab closed while its server is out of reach only closes here** (`native/cmd/lich-native/closed_here.go`):
   a server's tab leaves on the click, before the server answers, since a call over an ssh forward that died

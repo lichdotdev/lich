@@ -13,6 +13,7 @@ import (
 	"gioui.org/app"
 
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 )
 
@@ -221,4 +222,14 @@ func (d *terminalDrop) at(e app.DropEvent) string {
 		}
 	}
 	return ""
+}
+
+// serverFileLink is the path a file:// link names, for a server's terminal;
+// false for another host's file or anything else.
+func serverFileLink(link string) (gioterm.CodeRef, bool) {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "file" || (u.Host != "" && u.Host != "localhost") || u.Path == "" {
+		return gioterm.CodeRef{}, false
+	}
+	return gioterm.CodeRef{Path: u.Path}, true
 }
