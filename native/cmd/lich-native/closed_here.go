@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/native/backend"
 )
 
-// closedHereKey holds the server projects whose tab was closed while the close
-// could not reach their server. They stay open there, sessions and all: a
-// close delivered later could end sessions nobody confirmed ending, so the
-// window only stops showing them until they are reopened from Recent.
+// closedHereKey holds the server projects whose tab was closed and whose
+// server has not closed them (yet): the close is still on its way, failed, or
+// was never sent because the server was away. These stay open there, sessions
+// and all: a close delivered later could end sessions nobody confirmed ending,
+// so the window only stops showing them until they are reopened from Recent.
 const closedHereKey = "window.closedHere"
 
 func loadClosedHere(ctx context.Context, c *backend.Client) (map[string]backend.RecentProject, error) {
@@ -84,6 +86,19 @@ func (m *model) reopenHere(id string) bool {
 	_, held := m.closedHere[id]
 	delete(m.closedHere, id)
 	return held
+}
+
+// closedThere lets go of a project closed here once its server closed it too,
+// whose own Recent offers it from then on.
+func (m *model) closedThere(ctx context.Context, id string) {
+	if !m.reopenHere(id) {
+		return
+	}
+	go func() {
+		if err := m.persistClosedHere(ctx); err != nil {
+			log.Printf("save the projects closed here: %v", err)
+		}
+	}()
 }
 
 // withoutClosedHere is server's open projects ps less those closed here. An

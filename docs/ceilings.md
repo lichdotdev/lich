@@ -2205,9 +2205,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   your Neovim config starts for it finds nothing. A relocate whose folder is gone asks in
   Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
 - **A tab closed while its server is out of reach only closes here** (`native/cmd/lich-native/closed_here.go`):
-  a close that cannot reach the server (it is reconnecting, or the call fails on the way) takes the tab off at
-  once and leaves the project open on the server, sessions running, since a close delivered later would end
-  sessions nobody confirmed ending. The window keeps it closed in the local `window.closedHere` setting through
+  a server's tab leaves on the click, before the server answers, since a call over an ssh forward that died
+  hangs until ssh gives up. While the window shows the server reconnecting nothing is sent, and a close that
+  fails on the way is not retried: the project stays open on the server, sessions running, since a close
+  delivered later would end sessions nobody confirmed ending. The window keeps it closed in the local `window.closedHere` setting through
   reconnects and restarts and offers it first in Recent projects, which reopens it. A lich connected to the same
   server from another computer still shows it, and once the server itself closes the project the entry is let go.
 - **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's

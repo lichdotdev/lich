@@ -16,9 +16,15 @@ import (
 // offered in Recent and reopens from there. Nothing is closed on the server.
 func TestClosingAServerTabWhileItIsAwayHolds(t *testing.T) {
 	u, local, events := followingServers(t)
+	// The backend's servers.List says what its events say: the window reads it
+	// again whenever it attaches.
+	say := func(list ...backend.Server) {
+		local.setAnswer(api.ServersList.Name, list)
+		events <- backendEvent(api.ServersEvent.Name, list)
+	}
 	box := newServerBackend(t)
 	key := backend.Key("box", "p")
-	events <- backendEvent(api.ServersEvent.Name, []backend.Server{readyOn(box)})
+	say(readyOn(box))
 	waitFor(t, "the server's project arrived", func() bool { return slices.Contains(openProjectIDs(u.model), key) })
 	u.model.setActiveProject(key)
 	u.topbar = &topbar{}
@@ -27,7 +33,7 @@ func TestClosingAServerTabWhileItIsAwayHolds(t *testing.T) {
 	}
 
 	box.goAway()
-	events <- backendEvent(api.ServersEvent.Name, []backend.Server{savedBox(api.ServerReconnecting)})
+	say(savedBox(api.ServerReconnecting))
 	waitFor(t, "the tab reads detached", func() bool {
 		tabs, _ := u.model.projectTabs()
 		i := slices.IndexFunc(tabs, func(t projectTab) bool { return t.ID == key })
@@ -46,7 +52,7 @@ func TestClosingAServerTabWhileItIsAwayHolds(t *testing.T) {
 	}
 
 	back := newServerBackend(t)
-	events <- backendEvent(api.ServersEvent.Name, []backend.Server{readyOn(back)})
+	say(readyOn(back))
 	back.await(t, api.ServicesList.Name)
 	if slices.Contains(openProjectIDs(u.model), key) {
 		t.Fatal("the tab came back on its own with its server")
@@ -73,21 +79,26 @@ func TestClosingAServerTabWhileItIsAwayHolds(t *testing.T) {
 	}
 }
 
-// A close the server never answered, the connection gone under it, closes the
-// tab here; one the server refused stays a refusal.
-func TestAServerCloseThatCannotArriveClosesHere(t *testing.T) {
-	u, _, box := twoBackends(t)
+// A server tab leaves on the click, before its server answers: a call over a
+// dead ssh forward hangs until ssh gives up. A refusal is said and the tab
+// stays closed here; the server's own project-closed lets go of the entry.
+func TestAServerTabLeavesOnTheClick(t *testing.T) {
+	u, local, box := twoBackends(t)
 	key := backend.Key("box", "p")
 	box.failing.Store(api.StoreCloseProject.Name, true)
 	u.closeProject(key)
+	if slices.Contains(openProjectIDs(u.model), key) {
+		t.Fatal("the tab waited for its server")
+	}
 	box.await(t, api.StoreCloseProject.Name)
-	if !slices.Contains(openProjectIDs(u.model), key) {
-		t.Fatal("a close the server refused took the tab")
+	if got := awaitClosedHere(t, local.gateBackend); !strings.Contains(got, "/repo") {
+		t.Errorf("kept the close as %s", got)
 	}
 
-	box.goAway()
-	u.closeProject(key)
-	waitFor(t, "the tab left", func() bool { return !slices.Contains(openProjectIDs(u.model), key) })
+	box.push <- backendEvent(api.ProjectClosedEvent.Name, api.ProjectClosed{ID: "p"})
+	if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "/repo") {
+		t.Errorf("a project its server closed is still kept: %s", got)
+	}
 }
 
 // What was closed here holds across a restart, through the servers that

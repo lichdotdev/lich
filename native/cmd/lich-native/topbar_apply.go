@@ -220,19 +220,28 @@ func (u *window) requestClose(id string) {
 	}
 }
 
-// closeProject has the backend close a project. The tab leaves, and the
-// screen moves, when project-closed comes back (projectClosed); a refusal is a
-// toast and the strip stays as it was.
+// closeProject has the backend close a project. A local tab leaves, and the
+// screen moves, when project-closed comes back (projectClosed), and a refusal
+// is a toast with the strip as it was. A server's tab leaves at once and stays
+// closed here until its server confirms: a call over an ssh forward that died
+// hangs until ssh gives up, and the click would look swallowed.
 func (u *window) closeProject(id string) {
+	remote := backend.ServerOf(id) != ""
+	var shown []string
+	if remote {
+		shown = u.closeHere(id)
+	}
 	go func() {
 		sessions, err := u.model.askClose(u.ctx, id)
 		if err != nil && cannotReach(id, err) {
-			u.closeHere(id)
 			return
 		}
 		if err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("tabs.topbarApply.closeProjectFailed", i18n.Args{"error": backend.ErrorText(err)})})
 			return
+		}
+		if remote {
+			sessions = shown
 		}
 		for _, s := range sessions {
 			u.logErr("close terminal", u.client.For(s).CloseTerminal(u.ctx, s))
@@ -240,17 +249,19 @@ func (u *window) closeProject(id string) {
 	}()
 }
 
-// closeHere closes a server project's tab without its server, and keeps it
-// closed when the server lists it again (closed_here.go).
-func (u *window) closeHere(id string) {
+// closeHere closes a server project's tab without waiting on its server, and
+// keeps it closed when the server lists it again (closed_here.go). It answers
+// the sessions the tab held.
+func (u *window) closeHere(id string) []string {
 	out, ok := u.model.closeHere(id)
 	if !ok {
-		return
+		return nil
 	}
 	u.projectClosed(out)
 	u.model.closed.stale()
 	u.model.invalidate()
 	go func() { u.logErr("save the projects closed here", u.model.persistClosedHere(u.ctx)) }()
+	return out.sessions
 }
 
 // projectClosed carries out what a project leaving the strip leaves to do:

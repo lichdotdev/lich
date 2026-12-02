@@ -591,6 +591,7 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 				if out, ok := m.closeProject(gone.ID); ok && m.projectClosed != nil {
 					m.projectClosed(out)
 				}
+				m.closedThere(ctx, gone.ID)
 			}
 		default:
 			live, err := m.applyLive(ev)
