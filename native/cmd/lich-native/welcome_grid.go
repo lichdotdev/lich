@@ -39,7 +39,7 @@ func (u *window) welcomeCells(list []providerInfo) (cells []welcomeCell, main st
 		cells = append(cells, c)
 	}
 	if main == "" {
-		main = welcomeMain(u.settings.providers.snapshot().globals[providerDefaultKey], ready)
+		main = welcomeMain(u.model.providers.snapshot().globals[providerDefaultKey], ready)
 	}
 	return cells, main
 }

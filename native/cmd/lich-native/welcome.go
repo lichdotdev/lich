@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"slices"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -72,9 +73,9 @@ func (w *welcome) tome(id string) *tome {
 // the absent providers off and the preselected one on, as the dialog it
 // replaces did, so the launch menus list what is there.
 func (u *window) decideWelcome() {
-	w, s := &u.welcome, u.settings
+	w, book := &u.welcome, u.model.providers
 	if !w.decided {
-		decision, _ := decideWelcome(s.providers.snapshot())
+		decision, _ := decideWelcome(book.snapshot())
 		if decision == welcomeWait {
 			return
 		}
@@ -83,17 +84,42 @@ func (u *window) decideWelcome() {
 	if !w.firstRun || w.installed {
 		return
 	}
-	_, preselect := decideWelcome(s.providers.snapshot())
+	_, preselect := decideWelcome(book.snapshot())
 	if preselect == "" {
 		return
 	}
 	w.installed = true
-	for _, p := range s.providers.snapshot().list {
+	for _, p := range book.snapshot().list {
 		if !p.installed && p.enabled {
-			s.setProviderEnabled(p.id, false)
+			u.enableHere(p.id, false)
 		}
 	}
-	s.setProviderEnabled(preselect, true)
+	u.enableHere(preselect, true)
+}
+
+// enableHere switches a provider on or off on this computer, which the
+// Welcome is about whatever scope Settings shows.
+func (u *window) enableHere(id string, on bool) {
+	flag := "0"
+	if on {
+		flag = "1"
+	}
+	u.model.providers.setEnabled(id, on)
+	u.writeHere(providerEnabledKey(id), flag)
+}
+
+// writeHere stores value at key in this computer's Global, shown in its book
+// at once, in order with Settings' own writes of that key there.
+func (u *window) writeHere(key, value string) {
+	book := u.model.providers
+	book.setGlobal(key, value)
+	u.settings.providers.enqueue(key+"\x00", func() {
+		if err := u.client.SetSetting(u.ctx, key, "", value); err != nil {
+			log.Printf("welcome: save %s: %v", key, err)
+			return
+		}
+		book.changed(u.ctx)
+	})
 }
 
 // reopenWelcome is the menu's Welcome. The login states are read again: a
@@ -107,9 +133,9 @@ func (u *window) reopenWelcome() {
 // first launch it stores the default provider; the menu's Welcome leaves the
 // one chosen alone.
 func (u *window) closeWelcome() {
-	w, s := &u.welcome, u.settings
+	w := &u.welcome
 	w.open = false
-	m := s.providers.snapshot()
+	m := u.model.providers.snapshot()
 	if !w.firstRun || m.globals[providerDefaultKey] != "" {
 		return
 	}
@@ -117,7 +143,7 @@ func (u *window) closeWelcome() {
 	if id == "" {
 		id = resolveProjectDefaultProvider(m.launchList(), "", "")
 	}
-	s.writeProviderKey(providerDefaultKey, "", id, s.providersChanged)
+	u.writeHere(providerDefaultKey, id)
 }
 
 // welcomeMain is the book that shows as the default: the stored default
@@ -134,10 +160,7 @@ func welcomeMain(stored string, ready []string) string {
 
 // chooseMain makes id the default new sessions start with: the setting
 // Settings › Providers writes, shown at once.
-func (u *window) chooseMain(id string) {
-	s := u.settings
-	s.writeProviderKey(providerDefaultKey, "", id, s.providersChanged)
-}
+func (u *window) chooseMain(id string) { u.writeHere(providerDefaultKey, id) }
 
 // welcomeFacts reads one provider's facts off the window's stores.
 func (u *window) welcomeFacts(p providerInfo) tomeFacts {

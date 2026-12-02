@@ -279,7 +279,7 @@ func (u *window) prSession(project backend.Project, d backend.PRDetail) (string,
 // recordPRSession records a session for the PR at existing, a checkout with
 // no session in it, or in a new worktree for nil.
 func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, existing *backend.Worktree) (string, error) {
-	r := worktreeRequest{project: project, kind: u.model.newSessionKind()}
+	r := worktreeRequest{project: project, kind: u.model.sessionKindIn(project.ID)}
 	if existing == nil {
 		wt, err := u.client.For(project.Path).CreateWorktreeFromPR(u.ctx, project.Path, project.ID, d.Number)
 		if err != nil {
@@ -303,7 +303,7 @@ func (u *window) recordPRSession(project backend.Project, d backend.PRDetail, ex
 // recordSessionAt records a session of the kind a new one spawns in the
 // project's own checkout.
 func (u *window) recordSessionAt(project backend.Project, path string) (string, error) {
-	kind := u.model.newSessionKind()
+	kind := u.model.sessionKindIn(project.ID)
 	id := backend.Key(backend.ServerOf(project.ID), strings.ToLower(rand.Text()))
 	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], project.NextSeq+1)
 	return id, u.client.For(project.ID).AddSessionInFolder(u.ctx, project.ID, id, label, kind, path, project.NextSeq+1, "")
