@@ -30,6 +30,7 @@ var built string
 func TestMain(m *testing.M) {
 	if bin := os.Getenv(builtEnv); bin != "" {
 		built = bin
+		warm()
 		os.Exit(m.Run())
 	}
 	if why := noScreen(); why != "" {
@@ -45,9 +46,17 @@ func TestMain(m *testing.M) {
 		fmt.Printf("build lich-browser: %v\n%s", err, out)
 		os.Exit(1)
 	}
+	warm()
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+func warm() {
+	if err := warmUp(built); err != nil {
+		fmt.Printf("lich-browser: warming up: %v\n", err)
+		os.Exit(1)
+	}
 }
 
 // waitFor bounds every wait on the wire: a page load, an answer, an event.
