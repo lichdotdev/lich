@@ -32,6 +32,7 @@ func (m *model) applyStatus(ctx context.Context, ev backend.Event) error {
 	if err != nil {
 		return err
 	}
+	m.chat.retry(s.ID)
 	m.mu.Lock()
 	previous := m.status.status(s.ID)
 	_, err = m.status.apply(ev, time.Now())
