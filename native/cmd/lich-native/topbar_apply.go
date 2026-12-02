@@ -199,6 +199,11 @@ func (u *window) requestClose(id string) {
 		u.model.invalidate()
 		return
 	}
+	// Its server cannot be told, nor counted on for what runs there.
+	if u.model.awayFrom(id) {
+		u.closeHere(id)
+		return
+	}
 	running := u.model.runningIn(id)
 	if running == 0 {
 		u.closeProject(id)
@@ -221,6 +226,10 @@ func (u *window) requestClose(id string) {
 func (u *window) closeProject(id string) {
 	go func() {
 		sessions, err := u.model.askClose(u.ctx, id)
+		if err != nil && cannotReach(id, err) {
+			u.closeHere(id)
+			return
+		}
 		if err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("tabs.topbarApply.closeProjectFailed", i18n.Args{"error": backend.ErrorText(err)})})
 			return
@@ -229,6 +238,19 @@ func (u *window) closeProject(id string) {
 			u.logErr("close terminal", u.client.For(s).CloseTerminal(u.ctx, s))
 		}
 	}()
+}
+
+// closeHere closes a server project's tab without its server, and keeps it
+// closed when the server lists it again (closed_here.go).
+func (u *window) closeHere(id string) {
+	out, ok := u.model.closeHere(id)
+	if !ok {
+		return
+	}
+	u.projectClosed(out)
+	u.model.closed.stale()
+	u.model.invalidate()
+	go func() { u.logErr("save the projects closed here", u.model.persistClosedHere(u.ctx)) }()
 }
 
 // projectClosed carries out what a project leaving the strip leaves to do:
@@ -311,6 +333,9 @@ func (u *window) reopenProject(r backend.RecentProject) {
 func (u *window) adopt(p backend.RecentProject) error {
 	if err := u.client.For(p.ID).AddProject(u.ctx, p.ID, p.Name, p.Path); err != nil {
 		return fmt.Errorf("add project: %w", err)
+	}
+	if u.model.reopenHere(p.ID) {
+		go func() { u.logErr("save the projects closed here", u.model.persistClosedHere(u.ctx)) }()
 	}
 	if err := u.model.reloadBackend(u.ctx, backend.ServerOf(p.ID)); err != nil {
 		return fmt.Errorf("reload: %w", err)
