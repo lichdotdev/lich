@@ -2230,8 +2230,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   server from another computer still shows it, and once the server itself closes the project the entry is let go.
   A session card on a server is kept closed from the click in the same setting, and its close is sent when the
   window can reach the server and again at every attach until the server has it (`deliverClosedCards`), with the
-  terminal's; no confirmation is asked, as for any card. Undo before that only drops the entry and puts the card
-  back. An entry the server stops listing is let go.
+  terminal's; no confirmation is asked, as for any card. The entry goes as soon as the server has the close,
+  before the terminal's wait. Undo before a send only drops the entry and puts the card back; during a send it
+  waits for the outcome (the server's row is closed, so `ReopenSession` brings it back, and a refusal drops the
+  entry); after one it reopens the row. The send and the Undo are decided under the model's lock. An entry the
+  server stops listing is let go.
 - **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's
   account line of a project on a server reads the plan of the login on that server, for every provider alike,
   and the profiles it would switch between are this machine's, so on a server it offers none.

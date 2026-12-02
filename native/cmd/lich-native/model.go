@@ -41,6 +41,8 @@ type model struct {
 	// closedHere is what closed_here.go keeps closed, by project key.
 	closedHere        map[string]backend.RecentProject
 	closedHereWriteMu sync.Mutex
+	// sending holds the closes of server cards on their way to the server.
+	sending map[string]*cardSend
 	// pendingOrder is a tab drag the backend has not confirmed: the strip
 	// shows it, the store's order does not hold it. projects-reordered
 	// settles it, a refused reorder drops it.

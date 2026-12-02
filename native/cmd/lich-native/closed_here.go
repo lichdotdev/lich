@@ -187,22 +187,78 @@ func (u *window) deliverClosedCards(client *backend.Client) {
 }
 
 func (u *window) deliverClosedCard(client *backend.Client, project, id string) {
-	if !u.model.stillHeld(id) {
-		return
-	}
-	if err := client.CloseSession(u.ctx, project, id, u.model.activeOf(project)); err != nil {
-		u.logErr("deliver the close of a card", err)
-		return
-	}
-	u.logErr("close terminal", client.CloseTerminal(u.ctx, id))
-	u.model.closedThere(u.ctx, id)
+	u.sendCardClose(client, project, id, u.model.activeOf(project))
 }
 
-func (m *model) stillHeld(id string) bool {
+// sendCardClose sends the held close of card id to client's server, unless an
+// Undo or another send took it first. The entry goes as soon as the server has
+// the close, before the terminal's wait, which the process ends in.
+func (u *window) sendCardClose(client *backend.Client, project, id, active string) error {
+	send, ok := u.model.beginSend(id)
+	if !ok {
+		return errCloseTaken
+	}
+	err := client.CloseSession(u.ctx, project, id, active)
+	u.model.endSend(id, send, err)
+	if err != nil {
+		u.logErr("close session", err)
+		return err
+	}
+	go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
+	u.logErr("close terminal", client.CloseTerminal(u.ctx, id))
+	return nil
+}
+
+var errCloseTaken = errors.New("the card's close was taken back or is being sent")
+
+// cardSend is a close on its way to a server; done closes with its outcome.
+type cardSend struct {
+	done chan struct{}
+	err  error
+}
+
+// beginSend marks the held close of id as being sent, so that an Undo waits for
+// it. It refuses one already sent or being sent, or dropped by an Undo.
+func (m *model) beginSend(id string) (*cardSend, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	_, held := m.closedHere[id]
-	return held
+	if _, held := m.closedHere[id]; !held || m.sending[id] != nil {
+		return nil, false
+	}
+	if m.sending == nil {
+		m.sending = map[string]*cardSend{}
+	}
+	send := &cardSend{done: make(chan struct{})}
+	m.sending[id] = send
+	return send, true
+}
+
+// endSend settles a send: the server's answer decides whether the entry goes.
+func (m *model) endSend(id string, send *cardSend, err error) {
+	m.mu.Lock()
+	delete(m.sending, id)
+	if err == nil {
+		delete(m.closedHere, id)
+	}
+	send.err = err
+	m.mu.Unlock()
+	close(send.done)
+}
+
+// undoPlan says what an Undo of server card id does: drop its held close
+// (taken under the lock, so no send starts after it), wait for the close being
+// sent, or reopen the row the server closed.
+func (m *model) undoPlan(id string) (dropped bool, inFlight *cardSend) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if send := m.sending[id]; send != nil {
+		return false, send
+	}
+	if _, held := m.closedHere[id]; held {
+		delete(m.closedHere, id)
+		return true, nil
+	}
+	return false, nil
 }
 
 // activeOf is the session the project shows as its active one, "" for none.

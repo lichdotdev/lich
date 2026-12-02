@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -266,4 +267,84 @@ func TestUndoingAHeldServerCardCloseBringsItBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	noCall(t, box.gateBackend, api.StoreCloseSession.Name)
+}
+
+// holdOn keeps method unanswered on b until the returned release is called.
+func holdOn(t *testing.T, b *gateBackend, method string) (release func()) {
+	t.Helper()
+	ch := make(chan struct{})
+	b.holds.Store(method, ch)
+	var once sync.Once
+	release = func() { once.Do(func() { close(ch) }) }
+	t.Cleanup(release)
+	return release
+}
+
+// undoDone runs Undo of the card closed with parked, and says when it returned.
+func undoDone(u *window, key string, card backend.Session, index int, parked chan error) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		u.undoClose(backend.Key("box", "p"), card, index, parked)
+	}()
+	return done
+}
+
+// An Undo while the close is on its way to a reachable server waits for its
+// outcome: the server took it, so the card comes back through ReopenSession,
+// never as a local card whose row the server already closed. The entry is gone
+// as soon as the server has the close, before the terminal's wait.
+func TestUndoWhileAServerCardCloseIsInFlightReopensIt(t *testing.T) {
+	for _, method := range []string{api.StoreCloseSession.Name, api.TerminalClose.Name} {
+		t.Run(method, func(t *testing.T) {
+			u, local, box := twoBackends(t)
+			key := backend.Key("box", "s1")
+			card, index, _ := u.model.slotOf(key)
+			release := holdOn(t, box.gateBackend, method)
+			parked := make(chan error, 1)
+			u.closeServerCard(backend.Key("box", "p"), key, card.Label, "", parked)
+			box.await(t, method)
+			if method == api.TerminalClose.Name {
+				if got := awaitClosedHere(t, local.gateBackend); !strings.Contains(got, "s1") {
+					t.Fatalf("the click was not recorded: %s", got)
+				}
+				if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "s1") {
+					t.Errorf("the entry outlived the server's close: %s", got)
+				}
+			}
+
+			done := undoDone(u, key, card, index, parked)
+			if method == api.StoreCloseSession.Name {
+				select {
+				case <-done:
+					t.Fatal("Undo did not wait for the close in flight")
+				case <-time.After(200 * time.Millisecond):
+				}
+			}
+			release()
+			<-done
+			box.await(t, api.StoreReopenSession.Name)
+		})
+	}
+}
+
+// An Undo after the close was delivered on attach takes ReopenSession too.
+func TestUndoAfterAHeldServerCardCloseWasDeliveredReopensIt(t *testing.T) {
+	u, local, box := twoBackends(t)
+	key := backend.Key("box", "s1")
+	card, index, _ := u.model.slotOf(key)
+	u.model.setServerReconnecting("box", true)
+	parked := make(chan error, 1)
+	u.closeServerCard(backend.Key("box", "p"), key, card.Label, "", parked)
+	awaitClosedHere(t, local.gateBackend)
+
+	u.model.setServerReconnecting("box", false)
+	u.deliverClosedCards(u.model.clientOf("box"))
+	box.await(t, api.StoreCloseSession.Name)
+	if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "s1") {
+		t.Fatalf("a delivered close is still kept: %s", got)
+	}
+
+	<-undoDone(u, key, card, index, parked)
+	box.await(t, api.StoreReopenSession.Name)
 }

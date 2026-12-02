@@ -47,6 +47,9 @@ type gateBackend struct {
 	eventsOpened, terminalOpened, socketsLive atomic.Int32
 	// failing holds the RPC methods that answer with an error.
 	failing sync.Map
+	// holds keeps the RPC methods named in it unanswered until their channel
+	// closes.
+	holds sync.Map
 
 	dropEvents     chan struct{}
 	dropEventsOnce sync.Once
@@ -76,6 +79,12 @@ func (b *gateBackend) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	method := strings.TrimPrefix(r.URL.Path, "/rpc/")
 	b.calls <- method + " " + string(body)
+	if hold, held := b.holds.Load(method); held {
+		select {
+		case <-hold.(chan struct{}):
+		case <-r.Context().Done():
+		}
+	}
 	if _, fails := b.failing.Load(method); fails {
 		http.Error(w, `{"error":"failing"}`, http.StatusInternalServerError)
 		return
