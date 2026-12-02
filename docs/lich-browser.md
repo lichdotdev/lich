@@ -1,8 +1,8 @@
 # lich-browser: the process that holds every page
 
-**Status: contract, Linux first.** This replaces the headless Chromium of
-`docs/browser-tab.md`. Windows (WebView2) and macOS (WKWebView) follow on the
-same contract; Chrome and chromedp go once all three run.
+**Status: every page of `docs/browser-tab.md` lives here,** on Linux
+(WebKitGTK), Windows (WebView2) and macOS (WKWebView), on one contract. Where
+lich-browser does not run there is no browser (the last section).
 
 ## Why a process of its own
 
@@ -77,10 +77,9 @@ the same.
 - **macOS** (WKWebView): one process cannot put a view in another's window,
   so each tab's WKWebView draws in an off-screen window of `lich-browser`'s
   and exports its layer as a `CAContext`; `xid` is that context's id. The
-  window shows it in a `CALayerHost` over the pane, the way Chromium shows
-  its GPU process, and sends the pane's pointer and keys over the wire
-  (`browser.Mouse`, `.Key`, `.Text`, as the screencast does). `CALayerHost`
-  is private API.
+  window shows it in a `CALayerHost` over the pane and sends the pane's
+  pointer and keys over the wire (`browser.Mouse`, `.Key`, `.Text`, as the
+  frames path does). `CALayerHost` is private API.
 
 ## Showing a page in the window (Wayland without XWayland)
 
@@ -88,20 +87,20 @@ With no X display (`DISPLAY` unset), `lich-browser` runs GTK on Wayland and
 each tab draws in a `GtkOffscreenWindow`: no surface on screen, but mapped,
 so WebKit runs it as a page in sight, as the X11 path's off-screen window
 does. `hello` answers `frames`, and every tab carries `xid` 0, so the window
-draws the page the way it drew Chrome's screencast: the backend asks for
+draws the page from frames: the backend asks for
 frames with `screencast` while a pane shows the page, `lich-browser` sends a
 `frame` each time the shown tab draws, and the pane's pointer, wheel, keys
 and committed text come back as `mouse`, `key` and `text`, which WebKit
 takes as native input (`isTrusted`).
 
-A frame is a JPEG (libjpeg-turbo, quality 85, as Chrome's screencast was), base64 on the wire and on to
+A frame is a JPEG (libjpeg-turbo, quality 85), base64 on the wire and on to
 the window as `browser:frame` unchanged: 2 ms to encode a 1280x720 page and
 8 ms at 2560x1440, where PNG took 18 and 57 ms and raw pixels (19 MiB at
 2560x1440) do not fit an `/events` message (measured 2026-11-26). One frame
 is encoded at a time; a tab that draws meanwhile is captured again once it
 is done, so a page that draws faster than that sends its newest frame. Once
 the page is still, the backend sends the window one PNG of it from
-`snapshot`, as it did with Chrome's.
+`snapshot`.
 
 ## The wire
 
@@ -128,7 +127,7 @@ import; this table is what each one does.
 |---|---|---|---|
 | `hello` | | `version`, `frames` | first request; a version the backend does not know ends the process. `frames`: pages draw off screen and the window draws their frames (Wayland without XWayland) |
 | `window` | `xid` | | the window's X window, 0 once it closed |
-| `open` | `page`, `url`, `scale`, `w`, `h`, `downloads` | | a page with one tab on `url`, laid out at `w`×`h` CSS pixels drawn at `scale` while no window shows it. Its cookies and storage are its own and end with it. Downloads land in the `downloads` directory under the name the server suggests, made unique there as Chrome makes it (`name (1).ext`) |
+| `open` | `page`, `url`, `scale`, `w`, `h`, `downloads` | | a page with one tab on `url`, laid out at `w`×`h` CSS pixels drawn at `scale` while no window shows it. Its cookies and storage are its own and end with it. Downloads land in the `downloads` directory under the name the server suggests, made unique there the way browsers do (`name (1).ext`) |
 | `close` | `page` | | ends the page and its tabs |
 | `newTab` | `page` | | a blank tab in front |
 | `selectTab` | `page`, `tab` | | brings `tab` to the front |
@@ -169,10 +168,14 @@ import; this table is what each one does.
 | `closed` | `page` | the person closed a popped-out page's window, which ends the page |
 | `frame` | `page`, `tab`, `data` | while a `screencast` runs, what the shown tab drew, `data` a base64 JPEG at `scale`; `tab` is the inspector's while it is shown |
 
-## What stays Chrome's until the end
+## Where it is found
 
-All three systems hold their pages here. `internal/browser` picks the
-launcher at start: `lich-browser` beside the backend and an X or Wayland
+`internal/browser` looks for it at start (`findLichBrowser`,
+`launcher_*.go`): `lich-browser` beside the backend and an X or Wayland
 display on Linux, `lich-browser` beside `lich` in Lich.app's
-`Contents/MacOS` on macOS, `lich-browser.exe` beside `lich.exe` on Windows.
-Chrome stays only where none is found; then Chrome and chromedp go.
+`Contents/MacOS` on macOS, `lich-browser.exe` beside `lich.exe` on Windows,
+or the one `LICH_BROWSER` names. Where none is found, or Linux has no display,
+or the system is another, there is no browser: every page fails with an error
+that starts `no browser:` and names the cause. A `lich-browser.exe` that
+starts without the WebView2 runtime stops before it answers `hello`, and the
+error names its log, which says so.

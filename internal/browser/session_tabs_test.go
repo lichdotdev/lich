@@ -116,3 +116,11 @@ func TestPageTabsReachTheWindowAndTheAgent(t *testing.T) {
 		t.Fatalf("agent's tabs = %+v, want %+v", got, tabs)
 	}
 }
+
+func TestAgentTabsLeaveDevToolsOutAndKeepTheirOrder(t *testing.T) {
+	pane := []api.BrowserTab{{ID: "a"}, {ID: "dt-a", DevTools: true}, {ID: "b", Front: true}, {ID: "dt-b", DevTools: true, Paused: true}}
+	want := []api.BrowserTab{{ID: "a"}, {ID: "b", Front: true}}
+	if got := agentTabs(pane); !slices.Equal(got, want) {
+		t.Fatalf("agentTabs = %+v, want %+v", got, want)
+	}
+}

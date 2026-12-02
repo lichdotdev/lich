@@ -9,12 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/page"
 	"github.com/lichdotdev/lich/api"
 )
 
-// fakePage is a Page that never talks to Chrome. Tests inject it through
+// fakePage is a Page that never talks to lich-browser. Tests inject it through
 // Launcher so the suite stays off the OS boundary.
 type fakePage struct {
 	mu             sync.Mutex
@@ -33,15 +31,13 @@ type fakePage struct {
 	scrolled       []int
 	scrolledAt     []*point
 	focused        int
-	cookies        []*network.CookieParam
-	setCookies     []*network.CookieParam
+	poppedOut      int
 	clickAt        [2]float64
 	onFrame        func(tab, data string)
 	onInfo         func(url, title string)
 	onDownload     func(guid string, d api.BrowserDownload)
 	onConsoleError func(text string)
 	onDialog       func(*api.BrowserDialog)
-	onReload       func(reloadStep)
 	answers        []answer
 	// onClick runs after a click, as what the page does in answer to it;
 	// onNavigate as a navigation starts.
@@ -59,13 +55,12 @@ type fakePage struct {
 	mice      []api.BrowserMouseOptions
 	mouseErr  error
 	clickErr  error
-	// dead is a Chrome whose process ended under the page.
+	// dead is a lich-browser whose process ended under the page.
 	dead      bool
 	keys      []api.BrowserKeyOptions
 	texts     []string
 	settles   int
 	selection string
-	navAborts int
 	evals     []string
 	evalOut   string
 	evalErr   error
@@ -85,9 +80,8 @@ type fakePage struct {
 	pageText   string
 	textReads  int
 	onTextRead func(reads int)
-	// idxNext is IndexNext's. listsTabs: NewTab tells onTabs every tab, as
-	// Chrome's does, its ids t0, t1 and on.
-	idxNext   int
+	// listsTabs: NewTab tells onTabs every tab, as lich-browser's does, its
+	// ids t0, t1 and on.
 	listsTabs bool
 	tabs      []api.BrowserTab
 }
@@ -124,16 +118,18 @@ func (p *fakePage) Navigate(_ context.Context, url string) error {
 		then()
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.navErr != nil {
+		defer p.mu.Unlock()
 		return p.navErr
-	}
-	if p.navAborts > 0 {
-		p.navAborts--
-		return errNavAborted
 	}
 	p.url = url
 	p.navigations = append(p.navigations, url)
+	onInfo := p.onInfo
+	p.mu.Unlock()
+	// lich-browser tells the new page's URL before its load answers.
+	if onInfo != nil {
+		onInfo(url, "")
+	}
 	return nil
 }
 
@@ -221,15 +217,10 @@ func (p *fakePage) AnnotatedScreenshot(ctx context.Context, dest string) (w, h i
 	return p.Screenshot(ctx, dest)
 }
 
-// Reload starts a reload past the cache, as Chrome's Page.Reload does.
 func (p *fakePage) Reload(context.Context) error {
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.reloads++
-	onReload := p.onReload
-	p.mu.Unlock()
-	if onReload != nil {
-		onReload(reloadPastCacheStarted)
-	}
 	return nil
 }
 
@@ -265,19 +256,6 @@ func (p *fakePage) Focus(context.Context) error {
 	return nil
 }
 
-func (p *fakePage) Cookies(context.Context) ([]*network.CookieParam, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.cookies, nil
-}
-
-func (p *fakePage) SetCookies(_ context.Context, cookies []*network.CookieParam) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.setCookies = append(p.setCookies, cookies...)
-	return nil
-}
-
 func (p *fakePage) Listen(onFrame func(tab, data string), onInfo func(url, title string), onDownload func(string, api.BrowserDownload), onConsoleError func(string), onDialog func(*api.BrowserDialog), onTabs func([]api.BrowserTab)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -285,13 +263,14 @@ func (p *fakePage) Listen(onFrame func(tab, data string), onInfo func(url, title
 	p.onTabs = onTabs
 }
 
-func (p *fakePage) OnReload(onReload func(reloadStep)) {
+func (p *fakePage) OnFileChooser(func(multiple bool) ([]string, error)) {}
+
+func (p *fakePage) PopOut(context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.onReload = onReload
+	p.poppedOut++
+	return nil
 }
-
-func (p *fakePage) OnFileChooser(func(page.FileChooserOpenedMode) ([]string, error)) {}
 
 // NewTab, SelectTab, CloseTab and DevTools record the tab action and fail
 // with tabErr.
@@ -312,18 +291,6 @@ func (p *fakePage) NewTab(context.Context) error {
 	return err
 }
 
-func (p *fakePage) IndexNext() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.idxNext
-}
-
-func (p *fakePage) SetIndexNext(n int) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.idxNext = n
-}
-
 func (p *fakePage) SelectTab(_ context.Context, id string) error { return p.tabAction("select", id) }
 
 func (p *fakePage) CloseTab(_ context.Context, id string) error { return p.tabAction("close", id) }
@@ -337,7 +304,7 @@ func (p *fakePage) tabAction(action, id string) error {
 	return p.tabErr
 }
 
-// openDialog is the page opening d: reads fail as Chrome's do until it is
+// openDialog is the page opening d: reads fail as lich-browser's do until it is
 // answered.
 func (p *fakePage) openDialog(d api.BrowserDialog) {
 	p.mu.Lock()
@@ -473,7 +440,6 @@ type fakeLauncher struct {
 	mu     sync.Mutex
 	pages  []*fakePage
 	headed []bool
-	dirs   []string
 	scales []float64
 	// listsTabs is each page's.
 	listsTabs bool
@@ -482,7 +448,7 @@ type fakeLauncher struct {
 	gate func()
 }
 
-func (f *fakeLauncher) launch(dir string, headed bool, scale float64) (Page, error) {
+func (f *fakeLauncher) launch(headed bool, scale float64) (Page, error) {
 	if f.gate != nil {
 		f.gate()
 	}
@@ -491,7 +457,6 @@ func (f *fakeLauncher) launch(dir string, headed bool, scale float64) (Page, err
 	p := &fakePage{url: "about:blank", listsTabs: f.listsTabs}
 	f.pages = append(f.pages, p)
 	f.headed = append(f.headed, headed)
-	f.dirs = append(f.dirs, dir)
 	f.scales = append(f.scales, scale)
 	return p, nil
 }

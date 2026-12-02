@@ -10,7 +10,7 @@ import (
 )
 
 // A lich-browser that draws its pages off screen (Wayland without X) is
-// shown by the frames it sends, as Chrome's screencast was; one whose
+// shown by the frames it sends; one whose
 // surfaces the window embeds gets only the size.
 func TestWebkitPaneAsksFramesOnlyOfPagesDrawnOffScreen(t *testing.T) {
 	for _, tc := range []struct {

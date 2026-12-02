@@ -7,8 +7,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/chromedp/cdproto/network"
 )
 
 func testService(t *testing.T, launch *fakeLauncher) *Service {
@@ -18,7 +16,6 @@ func testService(t *testing.T, launch *fakeLauncher) *Service {
 		return t.TempDir(), nil
 	}, func() time.Time { return now }, 5*time.Minute)
 	s.now = func() time.Time { return now }
-	s.startup, s.reloadWait = 0, 0
 	t.Cleanup(func() { _ = s.Cleanup() })
 	return s
 }
@@ -73,7 +70,7 @@ func TestOpenRejectsBlockedURL(t *testing.T) {
 	}
 }
 
-func TestOpenVisibleReusesHeadedAndReplacesHeadless(t *testing.T) {
+func TestOpenVisibleReusesHeadedAndPopsOutHeadless(t *testing.T) {
 	launch := &fakeLauncher{}
 	s := testService(t, launch)
 
@@ -106,14 +103,12 @@ func TestOpenVisibleReusesHeadedAndReplacesHeadless(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vis.ID == h.ID {
-		t.Fatal("OpenVisible kept the headless page instead of replacing it")
+	if vis.ID != h.ID || !vis.Headed || vis.URL != "https://example.com/page" {
+		t.Fatalf("popped out handle = %+v, want %+v headed", vis, h)
 	}
-	if !vis.Headed || vis.URL != "https://example.com/page" {
-		t.Fatalf("replaced handle = %+v", vis)
-	}
-	if !launch.pages[1].closed {
-		t.Fatal("headless page was not closed when promoting")
+	if p := launch.pages[1]; p.poppedOut != 1 || p.closed || len(launch.pages) != 2 || len(p.navigations) != 1 {
+		t.Fatalf("pop-out: poppedOut %d, closed %v, %d launches, navigations %v; want the same page moved, not reloaded",
+			p.poppedOut, p.closed, len(launch.pages), p.navigations)
 	}
 }
 
@@ -429,11 +424,11 @@ func TestOpenKeepsALiveBrowserWhenReuseNavigateFails(t *testing.T) {
 		t.Fatal("Open reported success for a navigation that failed")
 	}
 	if launch.pages[0].closed {
-		t.Fatal("a failed navigation closed a browser whose Chrome is alive")
+		t.Fatal("a failed navigation closed a browser whose page is alive")
 	}
 }
 
-func TestOpenReplacesABrowserWhoseChromeDied(t *testing.T) {
+func TestOpenReplacesABrowserWhosePageDied(t *testing.T) {
 	launch := &fakeLauncher{}
 	s := testService(t, launch)
 	if _, err := s.Open("s", "https://a.example"); err != nil {
@@ -444,13 +439,13 @@ func TestOpenReplacesABrowserWhoseChromeDied(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(launch.pages) != 2 || launch.pages[1].url != "https://b.example" {
-		t.Fatalf("pages %d: a dead Chrome should be replaced by a fresh one at the new URL", len(launch.pages))
+		t.Fatalf("pages %d: a dead page should be replaced by a fresh one at the new URL", len(launch.pages))
 	}
 }
 
 func TestLaunchFailureLeavesNoBrowser(t *testing.T) {
-	s := newService(func(string, bool, float64) (Page, error) {
-		return nil, errors.New("no chrome")
+	s := newService(func(bool, float64) (Page, error) {
+		return nil, errors.New("no lich-browser")
 	}, func(string, string) (string, error) {
 		return t.TempDir(), nil
 	}, time.Now, time.Minute)
@@ -515,34 +510,6 @@ func TestIdleReaperKeepsHeadedWindow(t *testing.T) {
 	}
 }
 
-func TestOpenVisibleKeepsProfileAndCookies(t *testing.T) {
-	launch := &fakeLauncher{}
-	s := testService(t, launch)
-
-	if _, err := s.Open("s", "https://example.com/app"); err != nil {
-		t.Fatal(err)
-	}
-	sid := &network.CookieParam{Name: "sid", Value: "1", Domain: "example.com", Path: "/"}
-	launch.pages[0].cookies = []*network.CookieParam{sid}
-
-	if _, err := s.OpenVisible("s"); err != nil {
-		t.Fatal(err)
-	}
-	if launch.dirs[1] != launch.dirs[0] {
-		t.Fatalf("window launched on profile %q, headless was on %q", launch.dirs[1], launch.dirs[0])
-	}
-	if _, err := os.Stat(launch.dirs[0]); err != nil {
-		t.Fatalf("profile dir gone after promotion: %v", err)
-	}
-	got := launch.pages[1].setCookies
-	if len(got) != 1 || got[0].Name != "sid" || got[0].Value != "1" {
-		t.Fatalf("window cookies = %+v, want the headless session's sid", got)
-	}
-	if nav := launch.pages[1].navigations; len(nav) != 1 || nav[0] != "https://example.com/app" {
-		t.Fatalf("window navigations = %v", nav)
-	}
-}
-
 func TestLaunchDoesNotHoldOtherSessions(t *testing.T) {
 	release := make(chan struct{})
 	entered := make(chan struct{})
@@ -577,7 +544,7 @@ func TestLaunchDoesNotHoldOtherSessions(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		close(release)
-		t.Fatal("one session's Chrome launch held every other session's browser call")
+		t.Fatal("one session's launch held every other session's browser call")
 	}
 	close(release)
 	if err := <-slow; err != nil {
@@ -633,5 +600,27 @@ func TestPointActionsCarryTheLastScreenshotsViewport(t *testing.T) {
 		if c.shotW != 800 || c.shotH != 600 {
 			t.Fatalf("click %d read off %dx%d, want the screenshot's 800x600", i, c.shotW, c.shotH)
 		}
+	}
+}
+
+// Where lich-browser does not run there is no browser: the agent's tools and
+// the pane fail with why, and nothing is left behind.
+func TestWithNoLichBrowserEveryPageFailsWithWhy(t *testing.T) {
+	why := errors.New("no browser: lich-browser draws its pages on a display")
+	s := newService(noBrowser(why), func(string, string) (string, error) {
+		return t.TempDir(), nil
+	}, time.Now, time.Minute)
+	t.Cleanup(func() { _ = s.Cleanup() })
+	for name, open := range map[string]func() (Handle, error){
+		"open":         func() (Handle, error) { return s.Open("s", "https://example.com") },
+		"open visible": func() (Handle, error) { return s.OpenVisible("s") },
+		"attach":       func() (Handle, error) { return s.Attach("s", Viewport{W: 800, H: 600, Scale: 1}) },
+	} {
+		if _, err := open(); !errors.Is(err, why) {
+			t.Errorf("%s: %v, want %v", name, err, why)
+		}
+	}
+	if list, _ := s.List("s"); len(list) != 0 {
+		t.Fatalf("no browser left %v", list)
 	}
 }

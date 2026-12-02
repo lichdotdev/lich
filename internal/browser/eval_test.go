@@ -1,12 +1,10 @@
 package browser
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/lichdotdev/lich/api"
 )
 
@@ -64,28 +62,5 @@ func TestEvalThatThrowsKeepsTheBrowser(t *testing.T) {
 	}
 	if _, err := s.Info("s", ""); err != nil {
 		t.Fatalf("the browser went with the script's error: %v", err)
-	}
-}
-
-func TestEvalValueReadsEachKindOfResult(t *testing.T) {
-	cases := []struct {
-		name string
-		obj  *runtime.RemoteObject
-		want string
-	}{
-		{"nothing", nil, "undefined"},
-		{"undefined", &runtime.RemoteObject{Type: runtime.TypeUndefined}, "undefined"},
-		{"string unquoted", &runtime.RemoteObject{Type: runtime.TypeString, Value: json.RawMessage(`"a \"b\"\nc"`)}, "a \"b\"\nc"},
-		{"number", &runtime.RemoteObject{Type: runtime.TypeNumber, Value: json.RawMessage(`42`)}, "42"},
-		{"object as JSON", &runtime.RemoteObject{Type: runtime.TypeObject, Value: json.RawMessage(`{"a":[1,2]}`)}, `{"a":[1,2]}`},
-		{"null", &runtime.RemoteObject{Type: runtime.TypeObject, Value: json.RawMessage(`null`)}, "null"},
-		{"NaN", &runtime.RemoteObject{Type: runtime.TypeNumber, UnserializableValue: "NaN"}, "NaN"},
-		{"description", &runtime.RemoteObject{Type: runtime.TypeFunction, Description: "function f() {}"}, "function f() {}"},
-		{"bare type", &runtime.RemoteObject{Type: runtime.TypeSymbol}, "symbol"},
-	}
-	for _, c := range cases {
-		if got := evalValue(c.obj); got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
-		}
 	}
 }

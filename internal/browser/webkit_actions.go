@@ -15,8 +15,6 @@ import (
 	"os"
 	"slices"
 
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/chromedp/kb"
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/browserwire"
 	xdraw "golang.org/x/image/draw"
@@ -130,14 +128,12 @@ func (p *webkitPage) Type(ctx context.Context, text string, clear bool, t Target
 	})
 }
 
-// Press sends the named key down and up, by the DOM key and code chromedp's
-// table gives the rune keySequence names it by.
+// Press sends the named key down and up.
 func (p *webkitPage) Press(ctx context.Context, key string, t Target) error {
-	seq, err := keySequence(key)
+	k, err := keyNamed(key)
 	if err != nil {
 		return err
 	}
-	k := kb.Keys[[]rune(seq)[0]]
 	if !t.empty() {
 		if _, _, err := p.Click(ctx, t); err != nil {
 			return err
@@ -195,7 +191,7 @@ func evalText(raw string) string {
 }
 
 // Screenshot is the front tab's snapshot scaled to shotScale image pixels
-// per CSS pixel, as Chrome's clip is, without the window's layer: the notes
+// per CSS pixel, without the window's layer: the notes
 // and the agent's own cursor and chip are the window's, not the page's.
 func (p *webkitPage) Screenshot(ctx context.Context, dest string) (w, h int, err error) {
 	var snap browserwire.SnapshotResult
@@ -301,8 +297,7 @@ func (p *webkitPage) AnswerDialog(ctx context.Context, accept bool, text string)
 }
 
 // Resize lays the page out at v while no window shows it, and draws it at
-// v's scale: the page zoom and a monitor of another density reach it here,
-// where Chrome had to relaunch.
+// v's scale: the page zoom and a monitor of another density reach it here.
 func (p *webkitPage) Resize(ctx context.Context, v Viewport) error {
 	if err := p.do(ctx, browserwire.Size, browserwire.SizeParams{Page: p.id, W: v.W, H: v.H}, nil); err != nil {
 		return err
@@ -325,7 +320,7 @@ func (p *webkitPage) Resize(ctx context.Context, v Viewport) error {
 // The pane's screencast path. Where the window embeds the page's surface it
 // gets no frames, and the person's input reaches the page from the system,
 // never through the backend; where lich-browser draws pages off screen, it
-// sends the frames Chrome's screencast did.
+// sends the frames.
 
 func (p *webkitPage) Screencast(ctx context.Context, v Viewport) error {
 	if !p.conn.frames {
@@ -380,10 +375,3 @@ func (p *webkitPage) Focus(ctx context.Context) error {
 func (p *webkitPage) PopOut(ctx context.Context) error {
 	return p.do(ctx, browserwire.PopOut, browserwire.PageParams{Page: p.id}, nil)
 }
-
-// Cookies and SetCookies carry cookies across a Chrome relaunch, which a
-// lich-browser page never has: a zoom replaces the rescale's, and PopOut the
-// promotion's.
-func (p *webkitPage) Cookies(context.Context) ([]*network.CookieParam, error) { return nil, nil }
-
-func (p *webkitPage) SetCookies(context.Context, []*network.CookieParam) error { return nil }

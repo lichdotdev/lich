@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The chip of the sessions a chat opened shows how each one is doing.** Each wears the sidebar's status corner, counted as needing you, running or done, and the list it opens names what a session waits on, with its provider, model and branch in the tooltip.
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 
+### Removed
+
+- **The session's browser runs only in lich-browser, and no installed Chrome, Edge or Brave is used anymore.** Where lich-browser does not run there is no browser: a Linux machine without a display, such as a server reached over ssh, Windows without the WebView2 runtime, or a lich without lich-browser beside it. There the agent's browser tools answer with the reason instead of opening a page.
+
 ### Fixed
 
 - **Going to a definition in another file works with Vim on,** and saves the file you leave first: `gd`, `gf` or `:edit` opens the other file in the editor instead of hiding it inside Neovim.

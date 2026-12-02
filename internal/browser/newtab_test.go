@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
@@ -134,7 +135,8 @@ func TestEveryPageTheBrowserComesToIsHeard(t *testing.T) {
 		t.Fatal(err)
 	}
 	launch.pages[0].onInfo("https://example.com/docs", "Docs")
-	if len(*visits) != 1 || (*visits)[0] != (heard{"s", "https://example.com/docs", "Docs"}) {
+	want := []heard{{"s", "https://example.com", ""}, {"s", "https://example.com/docs", "Docs"}}
+	if !slices.Equal(*visits, want) {
 		t.Fatalf("visits = %v", *visits)
 	}
 }

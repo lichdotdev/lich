@@ -14,10 +14,9 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 )
 
-// inputWait bounds one of the pane's input events. Chrome answers one in
-// ~15ms, but an event dispatched while a navigation swaps the document can go
-// unanswered (as Puppeteer has seen); the pane's queue waits on it, so it
-// must give up long before pageWait.
+// inputWait bounds one of the pane's input events. An event dispatched while
+// a navigation swaps the document can go unanswered; the pane's queue waits
+// on it, so it must give up long before pageWait.
 const inputWait = 2 * time.Second
 
 // errInWindow: the pane draws a headless browser, and this one moved to its
@@ -41,11 +40,6 @@ func (s *Service) AttachDrawn(owner string, v Viewport) (Handle, error) {
 func (s *Service) attach(owner string, v Viewport, windowDraws bool) (Handle, error) {
 	if owner == "" {
 		return Handle{}, errNoOwner
-	}
-	// A browser drawing at another scale than the window's would show the
-	// pane blurred frames.
-	if _, err := s.rescale(owner); err != nil {
-		return Handle{}, err
 	}
 	lock := s.ownerLock(owner)
 	lock.Lock()
@@ -134,12 +128,10 @@ func (s *Service) Resize(owner string, v Viewport) error {
 
 // SetDefaultView sets the size a headless page no pane shows lays out at, and
 // lays out the running ones there. It is not a use: a window resized does not
-// keep an idle browser from the reaper. window is the window's own scale: a
-// pane's browser launched under another relaunches once it holds still.
-func (s *Service) SetDefaultView(v Viewport, window float64) {
+// keep an idle browser from the reaper.
+func (s *Service) SetDefaultView(v Viewport) {
 	s.mu.Lock()
-	s.defaultView, s.window = v, window
-	s.scheduleRescaleLocked()
+	s.defaultView = v
 	var pages []Page
 	for _, sess := range s.byID {
 		if sess.alive() && !sess.headed && !sess.watching {
@@ -210,7 +202,7 @@ func (s *Service) Nav(owner, action, rawURL string) error {
 // the person can do.
 func (s *Service) steer(owner string, wait time.Duration, fn func(Page, context.Context) error) (*session, error) {
 	sess, err := s.onPage(owner, wait, fn)
-	if errors.Is(err, errDialogOpen) || errors.Is(err, errPaused) {
+	if errors.Is(err, errDialogOpen) {
 		return sess, nil
 	}
 	return sess, err
@@ -391,7 +383,7 @@ func (s *Service) captureStill(sess *session) (tab, data string, ok bool) {
 	defer cancel()
 	tab, data, err := sess.page.Still(ctx)
 	if err != nil {
-		if sess.alive() && !errors.Is(err, errDialogOpen) && !errors.Is(err, errPaused) && !errors.Is(err, errAnnotating) && !errors.Is(err, errTabChanged) && !errors.Is(err, errCaret) {
+		if sess.alive() && !errors.Is(err, errDialogOpen) {
 			slog.Warn("browser: capture a still page", "owner", sess.owner, "err", err)
 		}
 		return "", "", false
@@ -479,4 +471,23 @@ func (s *session) stateLocked(open bool) api.BrowserState {
 		state.Tabs[i].NewTab = s.isNewTab(state.Tabs[i].URL)
 	}
 	return state
+}
+
+// frameScale is the most a page opens drawing at, and minFrameScale the
+// least, until a pane's size sets its zoom (Resize). A busy page drawn at 2x
+// ran at 28 fps against 45 at 1x, and at 33 drawn at 1.5x (measured
+// 2026-10-29): 1.5 trades sharpness for frame rate.
+const (
+	frameScale    = 1.5
+	minFrameScale = 1
+)
+
+// launchScale is the scale a page opened for a window drawing pages at scale
+// draws at: the window's own, so the frames are the pane's pixels. With no
+// window heard from yet it is frameScale.
+func launchScale(scale float64) float64 {
+	if scale <= 0 {
+		return frameScale
+	}
+	return min(max(scale, minFrameScale), frameScale)
 }

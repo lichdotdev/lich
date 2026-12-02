@@ -2,11 +2,11 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
 	"github.com/lichdotdev/lich/browserwire"
 )
 
@@ -117,13 +117,13 @@ func (l *loadTrack) awaitSince(ctx context.Context, since browserTime, wait time
 }
 
 // noteRequest keeps a fetch or XHR of the front tab beginning, and any
-// request ending, for the settle, as Chrome's page keeps them.
+// request ending, for the settle.
 func (p *webkitPage) noteRequest(ev browserwire.RequestEvent, heard time.Time) {
 	switch {
 	case ev.Started && (ev.Type == browserwire.RequestFetch || ev.Type == browserwire.RequestXHR):
-		p.requests.begin(network.RequestID(ev.ID), browserTime{wall: heard, ticks: time.Duration(ev.At)})
+		p.requests.begin(ev.ID, browserTime{wall: heard, ticks: time.Duration(ev.At)})
 	case ev.Finished:
-		p.requests.end(network.RequestID(ev.ID))
+		p.requests.end(ev.ID)
 	}
 }
 
@@ -136,8 +136,7 @@ func (p *webkitPage) ActionTime(ctx context.Context) (time.Duration, error) {
 }
 
 // Settle waits out navGrace, a load the action started up to domSettle, the
-// new document's readiness, and then its fetches and changes as Chrome's
-// page does.
+// new document's readiness, and then its fetches and changes.
 func (p *webkitPage) Settle(ctx context.Context, since browserTime) error {
 	if err := sleepCtx(ctx, navGrace); err != nil {
 		return err
@@ -159,8 +158,7 @@ func (p *webkitPage) quiet(ctx context.Context, max time.Duration) (bool, error)
 }
 
 // load sends a request that loads the front tab, then waits for the load it
-// starts to end and for the new document's readiness, as Chrome's
-// settleAfter does. A load that failed is a failedLoad.
+// starts to end and for the new document's readiness. A load that failed is a failedLoad.
 func (p *webkitPage) load(ctx context.Context, method string, params any) error {
 	return p.gated(ctx, func(ctx context.Context) error {
 		from := p.loads.mark()
@@ -180,9 +178,23 @@ func (p *webkitPage) load(ctx context.Context, method string, params any) error 
 
 // failedLoad is a load that ended before it committed: an error to the
 // agent's navigation, none to a reload or a history step, which leave the
-// page as WebKit shows it, as Chrome's do.
+// page as the engine shows it.
 type failedLoad struct{ err error }
 
 func (e failedLoad) Error() string { return e.err.Error() }
 
 func (e failedLoad) Unwrap() error { return e.err }
+
+// domSettle is how long a navigation waits for the document to become
+// interactive, not for the load event, which is every image and tracker: the
+// page is already on screen and the tool would still be held, up to
+// pageWait. Past this, the agent reads whatever is there.
+const domSettle = 1500 * time.Millisecond
+
+// navGrace is how long after an action a navigation it starts may take to
+// replace the document: until then the old one reads as complete.
+const navGrace = 150 * time.Millisecond
+
+// errNavDownload is a navigation its engine says became a download, which
+// lich-browser's does: no wait for the download's own event to tell.
+var errNavDownload = errors.New("the navigation became a download")

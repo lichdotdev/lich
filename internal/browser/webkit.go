@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chromedp/cdproto/page"
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/browserwire"
 )
@@ -40,7 +39,7 @@ type webkitPage struct {
 	onConsoleError func(text string)
 	onDialog       func(*api.BrowserDialog)
 	onTabs         func([]api.BrowserTab)
-	onFiles        func(page.FileChooserOpenedMode) ([]string, error)
+	onFiles        func(multiple bool) ([]string, error)
 }
 
 func newWebkitPage(c *wireConn, id string, zoom float64, died func()) *webkitPage {
@@ -181,7 +180,7 @@ func tabIcon(t browserwire.Tab) string {
 	if len(t.Icon) == 0 || len(t.Icon) > iconMaxBytes {
 		return ""
 	}
-	return icons.store("lich-browser "+t.URL, t.Icon, time.Now())
+	return icons.store(t.Icon)
 }
 
 func (p *webkitPage) consoleError(text string) {
@@ -194,7 +193,7 @@ func (p *webkitPage) consoleError(text string) {
 }
 
 // dialog holds every call that runs the page's script or input while d is
-// open, as chromePage does: WebKit runs none of the page's script until it
+// open: WebKit runs none of the page's script until it
 // is answered.
 func (p *webkitPage) dialog(d *browserwire.JSDialog) {
 	p.mu.Lock()
@@ -223,11 +222,7 @@ func (p *webkitPage) chooseFiles(multiple bool) {
 	p.mu.Unlock()
 	paths := []string{}
 	if pick != nil {
-		mode := page.FileChooserOpenedModeSelectSingle
-		if multiple {
-			mode = page.FileChooserOpenedModeSelectMultiple
-		}
-		picked, err := pick(mode)
+		picked, err := pick(multiple)
 		if err != nil {
 			slog.Warn("browser: open the file chooser", "err", err)
 		}
@@ -251,11 +246,7 @@ func (p *webkitPage) Listen(onFrame func(tab, data string), onInfo func(url, tit
 	}
 }
 
-// OnReload is Chrome's: the young browser's reload over a download and the
-// window's own page following a reload are none of lich-browser's.
-func (p *webkitPage) OnReload(func(reloadStep)) {}
-
-func (p *webkitPage) OnFileChooser(pick func(page.FileChooserOpenedMode) ([]string, error)) {
+func (p *webkitPage) OnFileChooser(pick func(multiple bool) ([]string, error)) {
 	p.mu.Lock()
 	p.onFiles = pick
 	p.mu.Unlock()
@@ -307,7 +298,7 @@ func (p *webkitPage) gated(ctx context.Context, fn func(context.Context) error) 
 	}
 	done := make(chan error, 1)
 	go func() { done <- fn(ctx) }()
-	return awaitAction(done, held, nil)
+	return awaitAction(done, held)
 }
 
 // evalRaw is the evalFunc of the page's own scripts, which a dialog holds.
@@ -325,3 +316,29 @@ func (p *webkitPage) evalRaw(ctx context.Context, expr string, out any) error {
 func (p *webkitPage) evaluate(ctx context.Context, expr string, out any) error {
 	return p.gated(ctx, func(ctx context.Context) error { return p.evalRaw(ctx, expr, out) })
 }
+
+// closeWait bounds a page's close: a hung lich-browser does not hold the
+// card's teardown.
+const closeWait = 5 * time.Second
+
+// awaitAction returns the call's result, or errDialogOpen when a dialog holds
+// it past dialogGrace.
+func awaitAction(done <-chan error, held <-chan struct{}) error {
+	select {
+	case err := <-done:
+		return err
+	case <-held:
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(dialogGrace):
+		return errDialogOpen
+	}
+}
+
+// dialogGrace is how long a call whose page just opened a dialog still waits
+// for its own result: a call that finished just before a timer opened an
+// alert can see the dialog first, which lost the call's result on every
+// Windows CI run, never on Linux (2026-10-29).
+const dialogGrace = 250 * time.Millisecond

@@ -6,7 +6,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 )
 
-// ShowBrowser moves session id's browser to its own Chromium window, or
+// ShowBrowser moves session id's browser to a window of its own, or
 // brings that window forward when it is there already.
 func (c *Client) ShowBrowser(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.BrowserShow, api.SessionIDOptions{ID: id})

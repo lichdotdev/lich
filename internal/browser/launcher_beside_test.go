@@ -5,6 +5,7 @@ package browser
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -23,8 +24,12 @@ func TestFindLichBrowserNeedsTheBinary(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(BrowserEnv, tc.pinned)
-			if got := findLichBrowser(t.TempDir()) != nil; got != tc.want {
-				t.Fatalf("found = %v, want %v", got, tc.want)
+			b, err := findLichBrowser(t.TempDir())
+			if got := b != nil && err == nil; got != tc.want {
+				t.Fatalf("found = %v, %v; want %v", b, err, tc.want)
+			}
+			if !tc.want && (err == nil || !strings.HasPrefix(err.Error(), "no browser: ") || !strings.Contains(err.Error(), BrowserEnv)) {
+				t.Fatalf("err = %v, want no browser naming %s", err, BrowserEnv)
 			}
 		})
 	}

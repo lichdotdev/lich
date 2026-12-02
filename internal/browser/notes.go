@@ -10,14 +10,6 @@ import (
 // note on it for the agent. The page only reports what is where; the pane
 // draws the outline and the pins, so nothing is injected into its DOM.
 
-func (p *chromePage) ElementAt(ctx context.Context, x, y float64) (api.BrowserElement, error) {
-	return elementAt(ctx, p.evaluate, x, y)
-}
-
-func (p *chromePage) Locate(ctx context.Context, selectors []string, reveal string) ([]api.BrowserRect, error) {
-	return locate(ctx, p.evaluate, selectors, reveal)
-}
-
 // ElementAtPoint is the element under a point of this session's page.
 func (s *Service) ElementAtPoint(_ context.Context, opts api.BrowserPointOptions) (api.BrowserElement, error) {
 	var el api.BrowserElement

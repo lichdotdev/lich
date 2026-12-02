@@ -1,92 +1,75 @@
-# Decision: the session browser is a pane of frames
+# Decision: the session browser is a lich-browser page beside the terminal
 
 **Status: the card's Browser item opens it.** Right-click a session card →
 **Browser**, above Open in. That puts the page beside the session's terminal,
 wherever that terminal is shown. The agent drives the same page through
 `lich browser` and the `browser_*` MCP tools.
 
-On Linux with an X display and `lich-browser` beside `lich` (or pinned by
-`LICH_BROWSER`), the page is not Chrome's: it lives in lich-browser, whose X
-window the window embeds over the pane (`docs/lich-browser.md`,
-`internal/browser/webkit.go`). On Wayland without X, lich-browser draws the
-page off screen and the pane shows its frames and sends it its input as
-below, from WebKit instead of Chrome. Everything below about relaunching at
-another scale and Chrome's DevTools is the Chrome page's, which Windows,
-macOS and Linux without lich-browser keep. With
-lich-browser a scale or zoom change reaches the page as its zoom, DevTools is
-WebKit's inspector as a tab of the pane's (an X window of its own the window
-embeds as it does the page's), and Open in a window moves the
-same page out (`popOut`), nothing reloaded or lost.
-
-## Why frames and not a webview
+## Where the page draws
 
 lich's window is native (`docs/native-window.md`). On Linux it speaks Wayland
-directly, without GTK, so no system webview fits inside it; Windows and macOS
-would take one, Linux would not. The page is a **headless Chromium** on
-`chromium.FindBrowser` (the system's Chrome, Edge, Chromium, Brave, Vivaldi
-or Helium), with its own user-data directory. The browser draws at the scale
-the window drew pages at when it launched (`launchScale`), so the frames are
-the pane's own pixels. A page zoom changed after the launch keeps drawing
-from the launch's frames, blurred between 100% and 150% on a 1x screen,
-until the browser is reopened. A move to a monitor of another density
-relaunches a browser a pane shows at the new scale once it holds still
-(`internal/browser/rescale.go`), like Open in a window below, with its tabs
-and their DevTools too. `browser.Attach` starts its
-screencast at the pane's size; each frame reaches the window as
-`browser:frame:<session>`, naming the tab it is of, and is acked only once sent, so a window slow to
-draw slows the stream. Once the page sends no frame for `stillAfter`, the
-backend sends one PNG capture of what the pane shows, the front tab or its
-DevTools, as the next frame
-(`frameSink`), dropped if a JPEG came while it was taken or if it is over
-`stillGrowth` times the JPEG it would replace; a frame byte for byte the last
-one, which a capture draws, is no change, and any other frame within
-`stillEcho` of a capture starts the settle over only `stillTries` times. The pane's pointer, keys, committed text (an input
-method's or a paste) and toolbar go back through `browser.Mouse`, `.Key`,
-`.Text` and `.Nav`, which light nothing up: only the agent's actions emit
-`browser-agent`, which the pane shows as the agent chip and a mark where it
-clicked.
+directly, without GTK, so no system webview fits inside it, and a page the
+window held would die with it. The page lives in lich-browser
+(`docs/lich-browser.md`, `internal/browser/webkit.go`): WebKitGTK on Linux,
+WKWebView on macOS, WebView2 on Windows, started by the backend from beside
+`lich` or from `LICH_BROWSER`. One page per session is the page the agent
+drives and the person sees.
+
+With X on Linux, and on Windows and macOS, the window places the front tab's
+own surface over the pane (`native/internal/webview`); on X and Windows the
+person's input reaches the page from the system, and on macOS the pane sends
+it over the wire. On Wayland without X, lich-browser draws the
+page off screen: `browser.Attach` starts its screencast at the pane's size;
+each frame reaches the window as `browser:frame:<session>`, naming the tab it
+is of. Once the page sends no frame for `stillAfter`, the backend sends one
+PNG capture of what the pane shows, the front tab or its inspector, as the
+next frame (`frameSink`), dropped if a JPEG came while it was taken or if it
+is over `stillGrowth` times the JPEG it would replace; a frame byte for byte
+the last one, which a capture draws, is no change, and any other frame within
+`stillEcho` of a capture starts the settle over only `stillTries` times. The
+pane's pointer, keys, committed text (an input method's or a paste) and
+toolbar go back through `browser.Mouse`, `.Key`, `.Text` and `.Nav`.
+
+A page opens at the scale the window draws pages at (`launchScale`, clamped to
+1 to 1.5); a page zoom or a move to a monitor of another density reaches it as
+its zoom (`Resize`), nothing reloaded. Neither the person's input nor the
+toolbar lights anything up: only the agent's actions emit `browser-agent`,
+which the pane shows as the agent chip and a mark where it clicked.
+
+## Where there is no browser
+
+lich-browser runs where it has a web engine and somewhere to draw. Where it
+does not, there is no browser (`internal/browser/launcher_*.go`,
+`lichbrowser.go`): Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, a
+server reached over SSH among them; Windows without the WebView2 runtime; a
+lich with no lich-browser beside it, or a `LICH_BROWSER` pointing nowhere; and
+any other system. Every `browser_*` tool and `lich browser` then fail with an
+error that starts `no browser:` and names the cause and what to do: run lich
+in a graphical session, or build lich-browser from `native/`. The card's
+Browser item opens an empty pane, and the window only logs the error. A lich-browser that does not start names its log file, which
+on Windows says WebView2 is missing.
 
 ## One browser per card
 
-- the card's Browser item → its page beside its terminal, starting a headless
+- the card's Browser item → its page beside its terminal, starting a
   browser on the new-tab page when there is none. A pane with no room for both
   refuses with a toast, as a split does.
-- the agent's `browser_open` first → a headless browser, and a toast in the
+- the agent's `browser_open` first → a browser, and a toast in the
   bottom-right corner whose Open shows that same page beside the terminal
-- **Open in a window** → the page reopens as a headed window on the same
-  profile, with its cookies (session ones included); its pane goes. chromedp
-  cannot show a headless process in place, so what lives only in the page, a
-  half-filled form or sessionStorage, does not survive. Browser on the card
-  then brings that window forward. A lich-browser page moves out as it is,
-  half-filled form included.
+- **Open in a window** → the same page moves to a window of its own
+  (`PopOut`), as it is: nothing reloads, a half-filled form included; its pane
+  goes. Browser on the card then brings that window forward, and closing the
+  window ends the page.
 
 `browser-state` tells the window when a browser starts, closes, moves to a
-window or loads another page, and each tab's `loading` from Chrome's
-`frameStartedLoading` to its `frameStoppedLoading` of the tab's main frame,
-which also ends a load that failed, never committed (a 204) or only moved
-within the page. A tab the page opens can start loading before lich attaches
-to it, so once attached its `document.readyState` seeds `loading` unless a
-load event came first; `browser.Running` is what a window reads when
-it attaches. On X11 the page is lich-browser's (`docs/lich-browser.md`), one
-page the agent drives and the person sees: its loads reach `browser-state`
-from lich-browser's own `load` and `tabs` events, and the window only places
-the front tab's X window (`xid`) over the pane (`native/internal/webview`).
+window or loads another page, and each tab's `loading`, from lich-browser's
+own `tabs` events; `browser.Running` is what a window reads when it
+attaches.
 
 Each tab's `icon` names its page's icon, never the image: the window reads
-the PNG once per name with `browser.Icon`. Once Chrome's renderer fires the
-page's load event (`frameStoppedLoading` can come before the new document is
-the one a script reads), the backend lists the icons the page declares
-(`<link rel="icon">`, scalable or 32px and up first, then its touch icon, then
-`/favicon.ico` on its origin) and has the page draw the first that loads onto
-a 32px canvas, so every format the browser decodes, ICO and SVG included,
-arrives as a PNG. A read a later navigation overtook is dropped. The answer of
-an icon address, an icon or none, is kept for a minute for every browser
-(`internal/browser/favicon.go`), so an edited icon or a dev server that was
-down shows on a later load. An icon on another origin that sends no CORS
-header taints the canvas and leaves the square. An SVG that colors itself by
-`prefers-color-scheme` draws in the window's scheme, which the backend reads
-from the background of the new-tab page's colors (`browser.NewTabPage`). A page
-lich-browser holds hands its icon over itself, as a PNG on its tab.
+the PNG once per name with `browser.Icon`. lich-browser hands each tab's icon
+over as a PNG on its tab, and the backend keeps it by a hash of its bytes, for
+every browser (`internal/browser/favicon.go`).
 
 A browser no pane shows and no one used for five minutes is
 never closed on its own: its state turns `idle`, the window asks with a toast,
@@ -114,7 +97,7 @@ and carries the two ways out, which are the person's to pick:
   terminal's out of that pair when the session is in no layout, does the same.
 - **Close** (the ×) closes the browser.
 
-For as long as the Chromium runs, the sidebar's tree shows it as a row under
+For as long as the browser runs, the sidebar's tree shows it as a row under
 its session, the globe in a ring and the page's host: a minimized browser is
 seen there, its name muted. A click on the row shows the page, and its menu
 holds Show or Minimize, Open in a window (the toolbar has no button for it) and Close
@@ -140,7 +123,7 @@ never share the checkout's origin.
 Page info never includes form values. Screenshots are files, their longest
 side at most 1280 pixels (`shotMax`); a click at x and y is in that image's
 pixels and lands scaled back to the page's. An annotated screenshot reads the
-page first and draws each element's index on the image (`chrome_annotate.go`);
+page first and draws each element's index on the image (`script.go`);
 that read is not told, as its list never reached the agent in text. A click, key, tab or dialog
 answer whose element list is the one the agent's last page answer gave says
 so in one line instead (`internal/browser/told.go`); `browser_info` always
@@ -222,8 +205,8 @@ strokes itself.
 Each page answer (`browser_info`, `browser_click`, `browser_press`) names the
 errors the page's console showed since the agent's last one, once each, as
 `console error:` lines: a `console.error` call, an uncaught exception with
-where it was thrown, or an error Chrome logs itself, such as a resource that
-failed to load. Each is one line cut to 200 characters; past the first five, a
+where it was thrown, or an error the engine logs itself, such as a resource
+that failed to load. Each is one line cut to 200 characters; past the first five, a
 `(N more console errors)` line counts the rest. Warnings, info and log
 messages are left out. The text is what the page logs, so a page that logs a
 form's value hands it to the agent; lich reads nothing else.
@@ -245,12 +228,6 @@ input. lich answers no dialog on its own:
   out, it returns its default text.
 - Whichever answers first wins. A dialog the person answered reaches the
   agent's next page answer as a `dialog answered:` line.
-
-Accepting a `beforeunload` less than a second after it opened waits out the
-rest of that second: Chrome aborts the navigation it held when it is accepted
-sooner, and reloads the page, which asks again. On a busy machine that second
-can still be too soon; lich then takes the leave up again once the reload
-lands, so Leave goes where it was going.
 
 ## File inputs
 
@@ -280,31 +257,21 @@ What the page wrote (`title:`, `console error:`, `dialog answered:` and
 A file the page downloads lands in the user's Downloads folder
 (`XDG_DOWNLOAD_DIR`, from the environment or `user-dirs.dirs`, on Linux;
 `~/Downloads` elsewhere) under the name the page suggests, made unique the way
-browsers do (`report (1).csv`): nothing already there is overwritten. Chrome
-writes it under its download id into a staging folder inside the session's own
-profile, and lich moves it to Downloads once it is complete; across
-filesystems the move is a copy. What Chrome downloads on its own, with no page
-announcing it, stays in staging and is deleted with the profile. A
-click or key press that starts one answers with a `downloaded:` line, its path
-and size, after waiting up to ten seconds for it; one still running answers
-`downloading:`, and the next page read says when it ends. A file Chrome
-finished but lich could not move into Downloads answers `download failed:`
-with the path it would have taken. `browser_open` and
-`browser_navigate` on a URL that answers with a file download it the same way:
-Chrome aborts that navigation and the page stays where it was, so the answer
-is the handle with `downloads` rather than an error. A download a page asks
-for in a browser's first seconds reloads the page when Chrome starts it, so
-the agent's next click or key press waits for that reload when the answer
-before it showed the page as it was, and a navigation the reload aborts is
-loaded again. `browser-download` tells the
+browsers do (`report (1).csv`): nothing already there is overwritten.
+lich-browser writes it there directly. A click or key press that starts one
+answers with a `downloaded:` line, its path and size, after waiting up to ten
+seconds for it (`downloadWait`); one still running answers `downloading:`, and
+the next page read says when it ends. `browser_open` and `browser_navigate` on
+a URL that answers with a file download it the same way: the page stays where
+it was, so the answer is the handle with `downloads` rather than an error.
+`browser-download` tells the
 window when a file is complete, and the window shows a toast naming it with a
 button that opens its folder. The same holds in a window opened with Open in a
 window.
 
 ## Tabs
 
-The browser keeps a list of tabs and draws one, the front tab: a headless
-Chrome draws no frames for a tab behind another. The pane's header shows the
+The browser keeps a list of tabs and the pane shows one, the front tab. The pane's header shows the
 pane's name and a + while there is one tab, and the tabs in its place once
 there are more.
 
@@ -319,9 +286,6 @@ there are more.
   [url] | select <i> | close <i>`), which answers with the page then in front.
   Every other tool acts on the front tab. The pane plays the agent's cursor
   pressing the tab, its × or the +.
-- A tab opened behind the front one shares its renderer when it keeps its
-  opener, so a dialog there holds the front tab too: it reaches the pane and
-  the agent at once, and the answer goes to the tab that opened it.
 
 ## The new-tab page
 
@@ -329,8 +293,7 @@ A new tab, from the pane's +, and the first page of a browser the window
 opened with no address (the card's Browser item, the pane attaching) load
 lich's own page, `internal/newtab`, instead of `about:blank`. The agent's own
 `browser_open` and `browser_tab new` with no URL keep `about:blank`: nobody
-looks at a page the agent has not asked for. A browser opened in a window of its
-own (`OpenVisible`) shows the page's internal URL in Chrome's own address bar.
+looks at a page the agent has not asked for.
 
 - **Where it is served.** One listener of its own, on `127.0.0.1` from port
   27000 (`internal/preview`, `NewTabURL`), behind the same Host check as the
@@ -374,35 +337,19 @@ own (`OpenVisible`) shows the page's internal URL in Chrome's own address bar.
 
 ## DevTools
 
-The toolbar's DevTools button opens Chrome's own DevTools for the front tab
-as one more tab of the pane, right after the tab it inspects, and selects it;
-with one open, the button is lit and only selects it. While the DevTools tab is
-selected the pane draws DevTools in the page's place and sends it the pointer,
-the keys and the pane's size; the notes bar is gone, and back, forward,
-reload and the address still act on the page. Closing the page tab closes its
-DevTools.
+The toolbar's DevTools button opens the engine's own inspector for the front
+tab (`browser.DevTools`), WebKit's on Linux and macOS and Edge's DevTools on
+Windows, as one more tab of the pane right after the tab it inspects, and
+selects it (`docs/lich-browser.md`). With one open, the button is lit and only selects it. Back, forward, reload and the
+address still act on the page, and closing the page tab closes its inspector.
 
-- It is the browser's own front-end, served on its debugging port
-  (`inspector.html?ws=...`), loaded by a target lich creates in a headless
-  window of its own (`internal/browser/chrome_devtools.go`): as a tab behind
-  the page it drew no frames. Its own screencast of the page and its Paused in
-  debugger bar over the page are turned off before it loads.
 - The agent never sees it. `browser_tabs` lists the pages only, with the page
-  DevTools inspects in front, every tool keeps acting on that page, the
-  agent's cursor is not drawn over DevTools, and a tab action naming a DevTools
-  tab is refused (`agentTabs`, `Service.TabAct`). Its URL, which reaches the
-  whole browser, is in no state the window or the agent receives.
-- What DevTools opens in a new window (a Learn more link, a request opened in
-  a new tab) joins the tabs as a page, after the page it inspects, behind:
-  DevTools stays on the pane and the agent on its page. The agent lists the new
-  tab like any other.
-- While a page is stopped in DevTools' debugger, its DevTools tab carries a
-  pause glyph. Lich hears the pause on its own session of the page: it enables
-  the debugger there with breakpoints off, only while DevTools is open, so it
-  never pauses the page itself. A paused page answers a script with the
-  document as it stood and takes a click or a key as done and loses it, so
-  every agent tool fails at once naming the pause, and the pane's own input to
-  the page does nothing. Closing DevTools lets the page go on.
+  the inspector inspects in front, every tool keeps acting on that page, and a
+  tab action naming a DevTools tab is refused (`agentTabs`, `Service.TabAct`).
+- A page stopped in the inspector's debugger says so nowhere on the wire, so
+  the agent's tools do not name the pause: a read answers with the document as
+  it stood, and a click or a key waits on the paused page until the person
+  resumes it or the call times out.
 
 ## Providers
 

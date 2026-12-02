@@ -119,22 +119,3 @@ func TestDevToolsIsRefusedForABrowserInItsOwnWindow(t *testing.T) {
 		t.Fatalf("page tab actions %q, want none", got)
 	}
 }
-
-func TestAPausedPageFailsTheAgentsReadNamingThePause(t *testing.T) {
-	s, launch, _ := inspecting(t)
-	launch.pages[0].infoErr = errPaused
-	if _, err := s.Read(context.Background(), api.BrowserInfoOptions{ID: "s"}); !errors.Is(err, errPaused) {
-		t.Fatalf("Read = %v, want the pause named", err)
-	}
-	if !launch.pages[0].Alive() {
-		t.Fatal("a paused page closed the browser")
-	}
-}
-
-func TestAPausedPageTakesThePanesInputWithoutAnError(t *testing.T) {
-	s, launch, _ := inspecting(t)
-	launch.pages[0].mouseErr = errPaused
-	if _, err := s.MouseInput(context.Background(), api.BrowserMouseOptions{ID: "s", Type: "move"}); err != nil {
-		t.Fatalf("pane input on a paused page = %v, want none", err)
-	}
-}

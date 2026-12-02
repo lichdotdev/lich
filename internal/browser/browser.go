@@ -11,9 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/internal/winretry"
 )
 
 // idleAfter is how long a headless browser no pane shows sits unused before
@@ -29,9 +27,9 @@ const idleAfter = 5 * time.Minute
 // not a full extra one.
 const reapEvery = 30 * time.Second
 
-// pageWait bounds one CDP action. Under the 90 seconds an MCP tool call may
-// block for, long enough for a cold page, short enough that a hung Chrome
-// does not take the tool with it.
+// pageWait bounds one page action. Under the 90 seconds an MCP tool call may
+// block for, long enough for a cold page, short enough that a hung
+// lich-browser does not take the tool with it.
 const pageWait = 30 * time.Second
 
 var (
@@ -39,32 +37,24 @@ var (
 	errStopped = errors.New("browser service is shutting down")
 )
 
-// Service is one Chromium context per lich session: the page the window
-// shows beside the session and the page the agent drives are the same one. Headless until
-// someone asks for a window; headed after OpenVisible.
+// Service is one lich-browser page per lich session: the page the window
+// shows beside the session and the page the agent drives are the same one.
+// Beside the session until someone asks for a window; headed after
+// OpenVisible.
 type Service struct {
-	mu     sync.Mutex
-	launch Launcher
-	mkTmp  func(dir, pattern string) (string, error)
-	now    func() time.Time
-	idle   time.Duration
-	// startup and reloadWait are startupGrace and reloadWait, which the suite's
-	// fake pages do without.
-	startup, reloadWait time.Duration
-	byOwner             map[string]*session
-	byID                map[string]*session
-	// owners serializes one session's launch, promotion and reuse, so a slow
-	// Chrome start holds that card alone and mu is never held across CDP.
+	mu      sync.Mutex
+	launch  Launcher
+	mkTmp   func(dir, pattern string) (string, error)
+	now     func() time.Time
+	idle    time.Duration
+	byOwner map[string]*session
+	byID    map[string]*session
+	// owners serializes one session's launch, pop-out and reuse, so a slow
+	// lich-browser start holds that card alone and mu is never held across a
+	// page call.
 	owners map[string]*sync.Mutex
-	// turns holds a relaunch off one session's browser while an agent's call
-	// on it runs (agentTurn). Taken before owners, never after.
-	turns map[string]*sync.RWMutex
-	// rescaleWait is how long the window's scale must hold still before the
-	// browsers it shows relaunch at it; rescaleTimer counts it down.
-	rescaleWait  time.Duration
-	rescaleTimer *time.Timer
 	// dead holds what the locked code took out of the maps; unlock closes it
-	// after mu is released, because closing waits for Chrome to exit.
+	// after mu is released, because closing waits on lich-browser.
 	dead    []*session
 	stop    chan struct{}
 	stopped bool
@@ -73,12 +63,9 @@ type Service struct {
 	// textWait is maxTextWait, which the suite shortens to test a wait that
 	// gives up.
 	textWait time.Duration
-	// defaultView is the size a headless page no pane shows lays out at: the
-	// window's, since Chrome's own 800x600 lays most sites out cramped. Zero
-	// until the window says.
+	// defaultView is the size a page no pane shows lays out at: the
+	// window's. Zero until the window says.
 	defaultView Viewport
-	// window is the window's own scale, the monitor's, without the page zoom.
-	window float64
 	// isLocal and local are SetLocal's.
 	isLocal func(raw string) bool
 	local   func(owner, raw string) (string, error)
@@ -87,8 +74,8 @@ type Service struct {
 	// pickFile and pickFiles are SetPicker's.
 	pickFile  func(title string) (string, error)
 	pickFiles func(title string) ([]string, error)
-	// wk is the lich-browser every page lives in, nil while pages are
-	// Chrome's.
+	// wk is the lich-browser every page lives in, nil where there is none and
+	// so no browser.
 	wk *lichBrowser
 }
 
@@ -107,30 +94,16 @@ type session struct {
 	// attaches counts the panes that started drawing it, each on a window
 	// that may hold none of its frames.
 	attaches uint64
-	// scale is what the browser draws at, forced at its launch, and window
-	// the window's own scale it was launched or last kept under; view is the
-	// pane that shows it, while watching.
-	scale, window float64
-	view          Viewport
+	// view is the pane that shows it, while watching.
+	view Viewport
 	// agentAt is where the agent last acted, where its next scroll turns.
 	agentAt *point
 	// shotW and shotH are the viewport of the agent's last screenshot.
 	shotW, shotH int
 	// told is the element list of the agent's last page answer.
 	told []Interactive
-	// downloads are the page's, until the agent has heard how each ended;
-	// downloadBegun is when the last one began.
-	downloads     []*download
-	downloadBegun time.Time
-	// launched is when the browser started. still: the answer to the agent's
-	// last click or key press showed the page as it was before it, which sat
-	// at beforeURL and beforeTitle. reloading: the page has a reload in
-	// flight; reloads counts those that landed.
-	launched               time.Time
-	still                  bool
-	beforeURL, beforeTitle string
-	reloading              bool
-	reloads                int
+	// downloads are the page's, until the agent has heard how each ended.
+	downloads []*download
 	// consoleErrors are the page's since the agent's last page answer, the
 	// first consoleErrorMax of them; consoleMore counts the rest.
 	consoleErrors []string
@@ -138,7 +111,6 @@ type session struct {
 	// dialog is the JavaScript dialog the page holds open; answered are the
 	// ones the person answered since the agent's last page answer.
 	dialog   *api.BrowserDialog
-	dialogAt time.Time
 	answered []api.BrowserDialog
 	// tabs are the page's as the agent lists them; paneTabs as the pane does,
 	// with its DevTools tabs.
@@ -151,13 +123,16 @@ type session struct {
 	isNewTab func(raw string) bool
 }
 
-// New starts a service that holds its pages in lich-browser where it runs
-// (findLichBrowser), its log under logDir, else launches the system Chromium
-// (chromium.FindBrowser) into an ephemeral profile, never the lich --app one,
-// and tells the window about each browser through emit.
+// New starts a service that holds its pages in lich-browser (findLichBrowser),
+// its log under logDir, and tells the window about each browser through emit.
+// Where lich-browser does not run there is no browser: every page fails with
+// the reason.
 func New(emit func(name string, data any), logDir string) *Service {
-	s := newService(chromeLaunch, os.MkdirTemp, time.Now, idleAfter)
-	if b := findLichBrowser(logDir); b != nil {
+	s := newService(nil, os.MkdirTemp, time.Now, idleAfter)
+	if b, err := findLichBrowser(logDir); err != nil {
+		slog.Info("browser: no browser", "why", err)
+		s.launch = noBrowser(err)
+	} else {
 		s.useLichBrowser(b)
 	}
 	s.emit = emit
@@ -165,10 +140,15 @@ func New(emit func(name string, data any), logDir string) *Service {
 	return s
 }
 
-// useLichBrowser opens every page in b. Chrome's young-browser reload over a
-// download is not lich-browser's, so no action waits it out.
+// noBrowser is the Launcher where lich-browser does not run: every page fails
+// with why.
+func noBrowser(why error) Launcher {
+	return func(bool, float64) (Page, error) { return nil, why }
+}
+
+// useLichBrowser opens every page in b.
 func (s *Service) useLichBrowser(b *lichBrowser) {
-	s.launch, s.wk, s.startup = b.launch, b, 0
+	s.launch, s.wk = b.launch, b
 	b.gone = s.buryDead
 }
 
@@ -187,25 +167,21 @@ func (s *Service) buryDead() {
 
 func newService(launch Launcher, mkTmp func(string, string) (string, error), now func() time.Time, idle time.Duration) *Service {
 	return &Service{
-		launch:      launch,
-		mkTmp:       mkTmp,
-		now:         now,
-		idle:        idle,
-		startup:     startupGrace,
-		reloadWait:  reloadWait,
-		textWait:    maxTextWait,
-		byOwner:     make(map[string]*session),
-		byID:        make(map[string]*session),
-		owners:      make(map[string]*sync.Mutex),
-		turns:       make(map[string]*sync.RWMutex),
-		rescaleWait: rescaleWait,
-		stop:        make(chan struct{}),
-		emit:        func(string, any) {},
+		launch:   launch,
+		mkTmp:    mkTmp,
+		now:      now,
+		idle:     idle,
+		textWait: maxTextWait,
+		byOwner:  make(map[string]*session),
+		byID:     make(map[string]*session),
+		owners:   make(map[string]*sync.Mutex),
+		stop:     make(chan struct{}),
+		emit:     func(string, any) {},
 	}
 }
 
-// Open navigates this session's browser to url, creating a headless one if
-// none exists. A headed window the user already opened is reused, not replaced.
+// Open navigates this session's browser to url, creating one beside the
+// session if none exists. A headed window the user already opened is reused, not replaced.
 func (s *Service) Open(owner, rawURL string) (Handle, error) {
 	if owner == "" {
 		return Handle{}, errNoOwner
@@ -228,8 +204,8 @@ func (s *Service) Open(owner, rawURL string) (Handle, error) {
 }
 
 // OpenVisible brings this session's browser on screen. No browser yet: a
-// headed window on the new-tab page. Already headed: focus it. Headless only:
-// reopen it as a window (promote).
+// headed window on the new-tab page. Already headed: focus it. Beside the
+// session only: move it to a window of its own (popOut).
 func (s *Service) OpenVisible(owner string) (Handle, error) {
 	if owner == "" {
 		return Handle{}, errNoOwner
@@ -241,10 +217,8 @@ func (s *Service) OpenVisible(owner string) (Handle, error) {
 	switch {
 	case sess == nil:
 		return s.launchFresh(owner, s.blankURL(owner), true, false)
-	case !sess.headed && s.wk != nil:
-		return s.popOut(sess)
 	case !sess.headed:
-		return s.promote(sess)
+		return s.popOut(sess)
 	}
 	if err := runPage(sess.page.Focus); err != nil {
 		return Handle{}, s.failed(sess, err)
@@ -253,24 +227,10 @@ func (s *Service) OpenVisible(owner string) (Handle, error) {
 	return s.handleOf(sess), nil
 }
 
-// promote reopens a headless browser as a window on the same profile and
-// carries its cookies across: chromedp cannot show a headless process in
-// place, and a session cookie lives only in the process. What else lives only
-// in the page (a half-filled form, sessionStorage) does not survive.
-func (s *Service) promote(sess *session) (Handle, error) {
-	spec, err := s.handOver(sess)
-	if err != nil {
-		return Handle{}, err
-	}
-	s.emitState(sess, false)
-	spec.headed = true
-	return s.start(spec)
-}
-
-// popOut moves a lich-browser page to a window of its own in place: unlike
-// Chrome's promote, the half-filled form and sessionStorage stay.
+// popOut moves a page to a window of its own in place: a half-filled form
+// and sessionStorage stay.
 func (s *Service) popOut(sess *session) (Handle, error) {
-	if err := runPage(sess.page.(*webkitPage).PopOut); err != nil {
+	if err := runPage(sess.page.PopOut); err != nil {
 		return Handle{}, s.failed(sess, err)
 	}
 	s.mu.Lock()
@@ -279,33 +239,6 @@ func (s *Service) popOut(sess *session) (Handle, error) {
 	s.emitState(sess, true)
 	s.touch(sess)
 	return s.handleOf(sess), nil
-}
-
-// handOver reads the cookies of sess's browser for the one that replaces it
-// on the same profile, then takes sess out of the maps and closes it: Chrome
-// holds its profile locked while it runs. A close that fails leaves no
-// browser, which the window hears.
-func (s *Service) handOver(sess *session) (launchSpec, error) {
-	var cookies []*network.CookieParam
-	if err := runPage(func(ctx context.Context) error {
-		var err error
-		cookies, err = sess.page.Cookies(ctx)
-		return err
-	}); err != nil {
-		return launchSpec{}, s.failed(sess, err)
-	}
-	s.mu.Lock()
-	s.detachLocked(sess)
-	spec := launchSpec{owner: sess.owner, url: sess.url, headed: sess.headed, byAgent: sess.byAgent, dir: sess.dir, cookies: cookies}
-	s.unlock()
-	if spec.url == "" {
-		spec.url = "about:blank"
-	}
-	if err := sess.page.Close(); err != nil {
-		s.emitState(sess, false)
-		return launchSpec{}, errors.Join(err, removeProfile(sess.dir))
-	}
-	return spec, nil
 }
 
 // List returns this session's browser, or an empty list. Never null: a
@@ -344,7 +277,7 @@ func (s *Service) CloseOwnedBy(owner string) error {
 }
 
 // Cleanup closes every browser this process started. Wired from main so a
-// window-close exit does not leave Chromiums behind.
+// window-close exit does not leave lich-browser behind.
 func (s *Service) Cleanup() error {
 	s.mu.Lock()
 	if !s.stopped {
@@ -368,55 +301,29 @@ func (s *Service) Cleanup() error {
 	return errors.Join(errs...)
 }
 
+// launchFresh opens a page for owner at u, with a folder of its own for the
+// agent's screenshots, and registers it. The caller holds the owner's lock;
+// mu is taken only to register.
 func (s *Service) launchFresh(owner, u string, headed, byAgent bool) (Handle, error) {
 	dir, err := s.mkTmp("", "lich-browser-")
 	if err != nil {
 		return Handle{}, err
 	}
-	return s.start(launchSpec{owner: owner, url: u, headed: headed, byAgent: byAgent, dir: dir})
-}
-
-// launchSpec is one browser start: whose, where it opens, how, on which
-// profile, and what it carries over from the one it replaces: its cookies,
-// and on a relaunch its id, its other tabs, its element counter and the pane
-// that shows it. An empty id is a new one.
-type launchSpec struct {
-	id, owner, url, dir string
-	headed, byAgent     bool
-	cookies             []*network.CookieParam
-	tabs                []api.BrowserTab
-	idxNext             int
-	view                *Viewport
-}
-
-// start launches a browser on spec.dir, loads the cookies and then the URL,
-// and registers it. The caller holds the owner's lock; mu is taken only to
-// register.
-func (s *Service) start(spec launchSpec) (Handle, error) {
 	s.mu.Lock()
-	scale, window := launchScale(s.defaultView.Scale), s.window
+	scale := launchScale(s.defaultView.Scale)
 	s.mu.Unlock()
-	page, err := s.launch(spec.dir, spec.headed, scale)
+	page, err := s.launch(headed, scale)
 	if err != nil {
-		return Handle{}, errors.Join(err, removeProfile(spec.dir))
+		return Handle{}, errors.Join(err, os.RemoveAll(dir))
 	}
 	sess := &session{
-		id: spec.id, owner: spec.owner, dir: spec.dir, url: spec.url, headed: spec.headed,
-		byAgent: spec.byAgent, page: page, lastUsed: s.now(), launched: time.Now(), scale: scale, window: window,
-		isNewTab: s.newTab.Is,
+		id: newID(), owner: owner, dir: dir, url: u, headed: headed,
+		byAgent: byAgent, page: page, lastUsed: s.now(), isNewTab: s.newTab.Is,
 	}
-	if sess.id == "" {
-		sess.id = newID()
-	}
-	if spec.view != nil {
-		sess.watching, sess.view = true, *spec.view
-	}
-	page.SetIndexNext(spec.idxNext)
 	page.OnFileChooser(s.fileSink(sess))
 	page.Listen(s.frameSink(sess), s.infoSink(sess), s.downloadSink(sess), s.consoleSink(sess), s.dialogSink(sess), s.tabsSink(sess))
-	page.OnReload(s.reloadSink(sess))
-	if err := runPage(func(ctx context.Context) error { return s.load(ctx, sess, spec) }); err != nil {
-		return Handle{}, errors.Join(err, page.Close(), removeProfile(spec.dir))
+	if err := runPage(func(ctx context.Context) error { return s.load(ctx, sess) }); err != nil {
+		return Handle{}, errors.Join(err, sess.destroy())
 	}
 	s.mu.Lock()
 	if s.stopped {
@@ -424,7 +331,7 @@ func (s *Service) start(spec launchSpec) (Handle, error) {
 		s.unlock()
 		return Handle{}, errStopped
 	}
-	s.byOwner[spec.owner] = sess
+	s.byOwner[owner] = sess
 	s.byID[sess.id] = sess
 	h := sess.handle()
 	s.unlock()
@@ -432,36 +339,21 @@ func (s *Service) start(spec launchSpec) (Handle, error) {
 	return h, nil
 }
 
-// load lays a just launched page out, gives it the cookies it carries and
-// loads its URL, then its other tabs and the pane's frames on a relaunch.
-func (s *Service) load(ctx context.Context, sess *session, spec launchSpec) error {
+// load lays a just opened page out and loads its URL.
+func (s *Service) load(ctx context.Context, sess *session) error {
 	view := s.unwatchedView()
-	if !spec.headed && view != (Viewport{}) {
+	if !sess.headed && view != (Viewport{}) {
 		if err := sess.page.Resize(ctx, view); err != nil {
 			return err
 		}
 	}
-	if len(spec.cookies) > 0 {
-		if err := sess.page.SetCookies(ctx, spec.cookies); err != nil {
-			return err
-		}
-	}
-	download, err := s.navigate(ctx, sess, spec.url)
+	download, err := s.navigate(ctx, sess, sess.url)
 	if download {
 		s.mu.Lock()
 		sess.url = "about:blank"
 		s.mu.Unlock()
 	}
-	if err != nil {
-		return err
-	}
-	if err := s.reopenTabs(ctx, sess, spec.tabs); err != nil {
-		return err
-	}
-	if spec.view != nil {
-		return sess.page.Screencast(ctx, *spec.view)
-	}
-	return nil
+	return err
 }
 
 func (s *Service) ownerLock(owner string) *sync.Mutex {
@@ -540,15 +432,8 @@ func (s *Service) unlock() {
 	}
 }
 
-// removeProfile deletes a profile Chrome just let go of. On Windows a helper
-// process of Chrome's can hold a file in it (its cache's journal.baj) for a
-// moment after Chrome closed.
-func removeProfile(dir string) error {
-	return winretry.Do(func() error { return os.RemoveAll(dir) })
-}
-
 func (s *session) destroy() error {
-	return errors.Join(s.page.Close(), removeProfile(s.dir))
+	return errors.Join(s.page.Close(), os.RemoveAll(s.dir))
 }
 
 func (s *session) alive() bool {
@@ -574,8 +459,8 @@ func (s *Service) startReaper() {
 	}()
 }
 
-// Reap asks the window, once each, whether to close the headless browsers no
-// pane shows that have sat idle past the idle window. Close or Keep answers.
+// Reap asks the window, once each, whether to close the browsers no window
+// or pane shows that have sat idle past the idle window. Close or Keep answers.
 func (s *Service) Reap() {
 	s.mu.Lock()
 	cutoff := s.now().Add(-s.idle)

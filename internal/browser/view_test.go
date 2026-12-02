@@ -212,7 +212,7 @@ func TestWindowInputThatTimesOutKeepsTheBrowser(t *testing.T) {
 	}
 	launch.pages[0].mouseErr = context.DeadlineExceeded
 	if _, err := s.MouseInput(t.Context(), api.BrowserMouseOptions{ID: "s", Type: "release", Button: "left"}); err == nil {
-		t.Fatal("a mouse event Chrome never answered reported success")
+		t.Fatal("a mouse event the page never answered reported success")
 	}
 	if launch.pages[0].closed {
 		t.Fatal("a page that missed one input event was closed")
@@ -340,7 +340,7 @@ func TestAgentClickAnswersWithThePageItLeft(t *testing.T) {
 func TestAHeadlessBrowserStartsAtTheWindowsSize(t *testing.T) {
 	s, launch, _ := viewService(t)
 	window := Viewport{W: 1920, H: 1080, Scale: 1.25}
-	s.SetDefaultView(window, window.Scale)
+	s.SetDefaultView(window)
 	if _, err := s.Open("s", "https://example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -350,15 +350,15 @@ func TestAHeadlessBrowserStartsAtTheWindowsSize(t *testing.T) {
 	if _, err := s.OpenVisible("s"); err != nil {
 		t.Fatal(err)
 	}
-	if p := launch.pages[len(launch.pages)-1]; len(p.viewports) != 0 {
-		t.Fatalf("a browser in its own window was resized to %v", p.viewports)
+	if p := launch.pages[0]; len(p.viewports) != 1 {
+		t.Fatalf("a browser in its own window was resized to %v", p.viewports[1:])
 	}
 }
 
 func TestDetachLaysThePageOutAtTheWindowsSizeAgain(t *testing.T) {
 	s, launch, _ := viewService(t)
 	window := Viewport{W: 1920, H: 1080, Scale: 1}
-	s.SetDefaultView(window, window.Scale)
+	s.SetDefaultView(window)
 	if _, err := s.Attach("s", Viewport{W: 500, H: 400, Scale: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestDefaultViewResizesOnlyTheUnwatchedPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	window := Viewport{W: 1600, H: 900, Scale: 1}
-	s.SetDefaultView(window, window.Scale)
+	s.SetDefaultView(window)
 	if p := launch.pages[0]; len(p.viewports) != 1 || p.viewports[0] != window {
 		t.Fatalf("unwatched page viewports = %v, want %v", p.viewports, window)
 	}
@@ -392,10 +392,12 @@ func TestDefaultViewResizesOnlyTheUnwatchedPages(t *testing.T) {
 
 func TestAPaneLeavingDoesNotLayOutABrowserInItsOwnWindow(t *testing.T) {
 	s, launch, _ := viewService(t)
-	s.SetDefaultView(Viewport{W: 1920, H: 1080, Scale: 1}, 1)
+	s.SetDefaultView(Viewport{W: 1920, H: 1080, Scale: 1})
 	if _, err := s.Attach("s", Viewport{W: 500, H: 400, Scale: 1}); err != nil {
 		t.Fatal(err)
 	}
+	p := launch.pages[0]
+	before := len(p.viewports)
 	if _, err := s.OpenVisible("s"); err != nil {
 		t.Fatal(err)
 	}
@@ -405,8 +407,8 @@ func TestAPaneLeavingDoesNotLayOutABrowserInItsOwnWindow(t *testing.T) {
 	if err := s.Detach("s"); err != nil {
 		t.Fatal(err)
 	}
-	if p := launch.pages[len(launch.pages)-1]; len(p.viewports) != 0 {
-		t.Fatalf("a browser in its own window was resized to %v and no longer follows its window", p.viewports)
+	if len(p.viewports) != before {
+		t.Fatalf("a browser in its own window was resized to %v and no longer follows its window", p.viewports[before:])
 	}
 }
 
@@ -421,7 +423,7 @@ func TestABrowserDrawsAtTheScaleTheWindowDrawsPagesAt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, launch, _ := viewService(t)
-			s.SetDefaultView(Viewport{W: 1280, H: 720, Scale: tc.window}, tc.window)
+			s.SetDefaultView(Viewport{W: 1280, H: 720, Scale: tc.window})
 			if _, err := s.Open("s", "https://example.com"); err != nil {
 				t.Fatal(err)
 			}
@@ -475,7 +477,7 @@ func TestAFramePastTheWindowsSocketLimitIsNotSent(t *testing.T) {
 }
 
 func TestALoadAtTheSameURLTellsTheWindowToLoadItsPageAgain(t *testing.T) {
-	s, launch, out := viewService(t)
+	s, _, out := viewService(t)
 	if _, err := s.Open("s", "https://example.com/a"); err != nil {
 		t.Fatal(err)
 	}
@@ -488,11 +490,8 @@ func TestALoadAtTheSameURLTellsTheWindowToLoadItsPageAgain(t *testing.T) {
 		run  func() error
 		want int
 	}{
-		{"agent reload", func() error { return s.Reload("s") }, 1},
-		{"toolbar reload", func() error { return s.Nav("s", "reload", "") }, 2},
-		{"script reload", func() error { launch.pages[0].onReload(reloadStarted); return nil }, 3},
-		{"agent opens the same URL", func() error { _, err := s.Open("s", "https://example.com/a"); return err }, 4},
-		{"agent opens another URL", func() error { _, err := s.Open("s", "https://example.com/b"); return err }, 4},
+		{"agent opens the same URL", func() error { _, err := s.Open("s", "https://example.com/a"); return err }, 1},
+		{"agent opens another URL", func() error { _, err := s.Open("s", "https://example.com/b"); return err }, 1},
 	}
 	for _, step := range steps {
 		if err := step.run(); err != nil {
