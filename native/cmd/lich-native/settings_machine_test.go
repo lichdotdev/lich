@@ -10,12 +10,17 @@ import (
 )
 
 // boxSettings is twoBackends with Settings wired as the window wires it and
-// the server "box" saved as devbox and ready.
+// the server "box" saved as devbox and ready, once the window's read of the
+// server is done: the calls it made are drained.
 func boxSettings(t *testing.T) (u *window, local *flakyBackend, box *serverBackend) {
 	t.Helper()
 	u, local, box = twoBackends(t)
 	u.bindSettingsMachines()
 	u.model.remotes.set([]backend.Server{{ID: "box", Name: "devbox", Destination: "me@box", State: api.ServerReady}})
+	waitFor(t, "the server's providers were read", func() bool { return u.model.providersOn("box").snapshot().loaded })
+	for len(box.calls) > 0 {
+		<-box.calls
+	}
 	return u, local, box
 }
 

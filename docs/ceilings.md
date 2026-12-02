@@ -671,8 +671,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   trusted from its own detail. Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI report neither over
   ACP, so /permissions and /hooks go to their agent as typed, as /plugin does there.
 
-- **The Welcome installs a provider with the vendor's own command, and only where that runs as you**
-  (`internal/providers/install_recipes.go`). Each line is the vendor's install page word for word, run with no
+- **The Welcome and Settings › Providers install a provider with the vendor's own command, and only where that
+  runs as you** (`internal/providers/install_recipes.go`). Settings runs it on the scope's machine, a server's
+  through that server's lich, so the gaps below are that machine's OS, and what the installer needs (curl, npm)
+  must be on the server. Each line is the vendor's install page word for word, run with no
   terminal and no stdin, `SUDO_ASKPASS` and the askpass hooks emptied, refused outright when lich runs as root: a
   step that would ask for a password fails on its own last line instead of waiting. Two have no install on
   Windows, so their cell opens the install page: opencode, whose page offers a zip and says Windows package

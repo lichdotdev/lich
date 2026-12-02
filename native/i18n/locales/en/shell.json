@@ -33,7 +33,10 @@
     "newTerminal": "New terminal",
     "newSession": "New session",
     "allInLayoutTitle": "Every session is in a layout",
-    "allInLayout": "Pick one in the sidebar to go to its layout, or open a new session."
+    "allInLayout": "Pick one in the sidebar to go to its layout, or open a new session.",
+    "noAgentOnTitle": "No agent on {server}",
+    "noAgentOn": "Sessions here run an agent installed on {server}.",
+    "installAgentOn": "Install an agent on {server}"
   },
   "footerBar": {
     "attachFile": "Attach file",

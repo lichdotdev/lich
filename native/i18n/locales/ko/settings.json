@@ -184,6 +184,13 @@
   "providerDocsLink": {
     "howToInstall": "설치 방법"
   },
+  "providerInstall": {
+    "install": "설치",
+    "retry": "다시 시도",
+    "installing": "설치 중… {percent}%",
+    "tip": "공식 설치 프로그램으로 설치합니다.",
+    "tipOn": "공식 설치 프로그램으로 {server}에 설치합니다."
+  },
   "providerBinary": {
     "title": "바이너리",
     "searchWords": "경로 실행 파일 명령 binary",

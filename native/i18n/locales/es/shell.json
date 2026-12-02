@@ -33,7 +33,10 @@
     "newTerminal": "Nueva terminal",
     "newSession": "Nueva sesión",
     "allInLayoutTitle": "Todas las sesiones están en un diseño",
-    "allInLayout": "Elige una en la barra lateral para ir a su diseño o abre una sesión nueva."
+    "allInLayout": "Elige una en la barra lateral para ir a su diseño o abre una sesión nueva.",
+    "noAgentOnTitle": "No hay ningún agente en {server}",
+    "noAgentOn": "Las sesiones de aquí usan un agente instalado en {server}.",
+    "installAgentOn": "Instalar un agente en {server}"
   },
   "footerBar": {
     "attachFile": "Adjuntar archivo",

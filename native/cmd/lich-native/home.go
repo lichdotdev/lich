@@ -30,6 +30,16 @@ func allInLayoutView(gtx C, th *ui.Theme, open *ui.Clickable, spot func(C, strin
 	return th.EmptyState(icSquareTerminal, i18n.T("shell.emptySessions.allInLayoutTitle"), i18n.T("shell.emptySessions.allInLayout"), func(gtx C) D { return spot(gtx, tourNewEmpty, button.Layout) }).Layout(gtx)
 }
 
+// noAgentOnView is the empty stage of a project on a server with no provider
+// installed: the way to Settings › Providers in that server's scope.
+func noAgentOnView(gtx C, th *ui.Theme, install *ui.Clickable, server string) D {
+	button := th.Button(install, i18n.T("shell.emptySessions.installAgentOn", i18n.Args{"server": server}))
+	button.Variant = ui.VariantSecondary
+	title := i18n.T("shell.emptySessions.noAgentOnTitle", i18n.Args{"server": server})
+	description := i18n.T("shell.emptySessions.noAgentOn", i18n.Args{"server": server})
+	return th.EmptyState(icSquareTerminal, title, description, button.Layout).Layout(gtx)
+}
+
 func emptySessionsView(gtx C, th *ui.Theme, open *ui.Clickable, noAgent bool, spot func(C, string, layout.Widget) D) D {
 	description, text, icon := i18n.T("shell.emptySessions.description"), i18n.T("shell.emptySessions.newSession"), icPlus
 	if noAgent {

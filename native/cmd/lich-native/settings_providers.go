@@ -386,9 +386,11 @@ func providerTags(kind, projectDefault, skip string) []string {
 
 // providerState is one provider row's widgets.
 type providerState struct {
-	open   ui.Clickable
-	toggle ui.SwitchState
-	docs   ui.Clickable
+	open       ui.Clickable
+	toggle     ui.SwitchState
+	docs       ui.Clickable
+	install    ui.Clickable
+	installTip ui.Tooltip
 }
 
 // providerSettings is the Providers pane's state: the verdicts it has asked

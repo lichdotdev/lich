@@ -17,72 +17,89 @@ type installStep struct {
 	failure string
 }
 
-// installBook is the window's one store of the provider installs, fed by
-// ProviderInstallEvent; the Welcome reads it. Every method is safe from any
-// goroutine.
+// installKey is a provider on one machine: server "" is this computer.
+type installKey struct{ server, id string }
+
+// installBook is the window's one store of the provider installs, by
+// machine, fed by ProviderInstallEvent; the Welcome and Settings › Providers
+// read it. Every method is safe from any goroutine.
 type installBook struct {
 	mu    sync.Mutex
-	steps map[string]installStep
+	steps map[installKey]installStep
 }
 
-func (b *installBook) of(id string) installStep {
+func (b *installBook) of(server, id string) installStep {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.steps[id]
+	return b.steps[installKey{server, id}]
 }
 
-func (b *installBook) set(id string, step installStep) {
+// running reports an install under way on server.
+func (b *installBook) running(server string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for k, step := range b.steps {
+		if k.server == server && step.running {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *installBook) set(server, id string, step installStep) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.steps == nil {
-		b.steps = map[string]installStep{}
+		b.steps = map[installKey]installStep{}
 	}
-	b.steps[id] = step
+	b.steps[installKey{server, id}] = step
 }
 
 // start shows an install running before the backend's first step arrives.
-func (b *installBook) start(id string) { b.set(id, installStep{running: true}) }
+func (b *installBook) start(server, id string) { b.set(server, id, installStep{running: true}) }
 
-// take is one step of an install.
-func (b *installBook) take(ev api.ProviderInstall) {
-	b.set(ev.ID, installStep{running: !ev.Done, progress: ev.Progress, failure: ev.Error})
+// take is one step of an install on server.
+func (b *installBook) take(server string, ev api.ProviderInstall) {
+	b.set(server, ev.ID, installStep{running: !ev.Done, progress: ev.Progress, failure: ev.Error})
 }
 
-// installEvent takes a step of an install. A finished one reaches the store
-// only once the provider book and the provider's profiles were read again,
-// so the screen that shows the install never sees it done with the provider
-// still missing.
-func (m *model) installEvent(ctx context.Context, ev api.ProviderInstall) {
+// installEvent takes a step of an install on server ("" for this computer).
+// A finished one switches the provider on there, so the launch menus list it,
+// and reaches the store only once that machine's provider book and the
+// provider's profiles were read again: the screen that shows the install
+// never sees it done with the provider still missing.
+func (m *model) installEvent(ctx context.Context, server string, ev api.ProviderInstall) {
 	if !ev.Done || ev.Error != "" {
-		m.installs.take(ev)
+		m.installs.take(server, ev)
 		m.invalidate()
 		return
 	}
 	go func() {
-		if err := m.providers.reload(ctx); err != nil {
+		if err := m.clientOf(server).SetSetting(ctx, providerEnabledKey(ev.ID), "", "1"); err != nil {
+			log.Printf("switch %s on after its install: %v", ev.ID, err)
+		}
+		if err := m.providersOn(server).reload(ctx); err != nil {
 			log.Printf("providers after an install: %v", err)
 		}
-		if book := m.profileBook(ev.ID); book != nil {
+		if book := m.profilesOn(server).book(ev.ID); book != nil {
 			if err := book.reload(ctx); err != nil {
 				log.Printf("%s profiles after an install: %v", ev.ID, err)
 			}
 		}
-		if m.providerInstalled != nil {
-			m.providerInstalled(ev.ID)
-		}
-		m.installs.take(ev)
+		m.installs.take(server, ev)
 		m.invalidate()
 	}()
 }
 
-// installProvider starts installing id; a refusal ends the install on the
-// backend's sentence at once.
+// installProvider starts installing id on c's machine; a refusal ends the
+// install on the backend's sentence at once.
 func (m *model) installProvider(ctx context.Context, c *backend.Client, id string) {
-	m.installs.start(id)
+	server := c.Server()
+	m.installs.start(server, id)
 	m.invalidate()
 	go func() {
 		if err := c.InstallProvider(ctx, id); err != nil {
-			m.installs.take(api.ProviderInstall{ID: id, Done: true, Error: backend.ErrorText(err)})
+			m.installs.take(server, api.ProviderInstall{ID: id, Done: true, Error: backend.ErrorText(err)})
 			m.invalidate()
 		}
 	}()

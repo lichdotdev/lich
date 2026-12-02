@@ -188,6 +188,13 @@
   "providerDocsLink": {
     "howToInstall": "How to install"
   },
+  "providerInstall": {
+    "install": "Install",
+    "retry": "Retry",
+    "installing": "Installing… {percent}%",
+    "tip": "Installs it with its official installer.",
+    "tipOn": "Installs it on {server} with its official installer."
+  },
   "providerBinary": {
     "title": "Binary",
     "searchWords": "path executable command",

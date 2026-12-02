@@ -88,10 +88,8 @@ type model struct {
 	// loginProgress takes each step of a profile login on server's lich ("" for
 	// the window's own), of the provider kind names.
 	loginProgress func(server, kind string, step backend.ProfileLogin)
-	// installs is every provider install the window started, and
-	// providerInstalled hears one that finished with the provider on PATH.
-	installs          installBook
-	providerInstalled func(id string)
+	// installs is every provider install the window started.
+	installs installBook
 	// diffTouched hears the checkout of a session that likely changed files,
 	// for the Review tab's diff, which is read apart from the git store.
 	diffTouched func(checkout string)
@@ -512,10 +510,6 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.SessionProfileOfferEvent.Name:
 			if o, err := backend.Decode(ev, api.SessionProfileOfferEvent); err == nil && m.profileOffer != nil {
 				m.profileOffer(o)
-			}
-		case api.ProviderInstallEvent.Name:
-			if step, err := backend.Decode(ev, api.ProviderInstallEvent); err == nil {
-				m.installEvent(ctx, step)
 			}
 		case api.PluginProblemEvent.Name:
 			if p, err := backend.Decode(ev, api.PluginProblemEvent); err == nil && m.pluginProblem != nil {

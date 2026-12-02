@@ -113,7 +113,7 @@ tarball、清除隔离标记，以及从旧的 Homebrew formula 升级，见 [IN
 
 | 功能 | Claude Code | Codex | Antigravity | opencode | oh-my-pi | Crush | Cursor CLI | Kiro CLI |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| 在欢迎页安装 | 是 | 是 | 是 | 是；Windows 不支持 | 是 | 需要 npm，macOS 用 Homebrew | 是 | Linux 和 macOS |
+| 在欢迎页或设置 › 提供商中安装，本机或服务器均可 | 是 | 是 | 是 | 是；Windows 不支持 | 是 | 需要 npm，macOS 用 Homebrew | 是 | Linux 和 macOS |
 | 在欢迎页登录 | 是 | 是 | 否，首次运行时登录 | 在终端中，需打开一个项目 | 在终端中，需打开一个项目 | 否，首次运行时配置 | 在终端中，需打开一个项目；macOS 不支持 | 在终端中，需打开一个项目；仅 Linux |
 | 在 lich 服务器上登录（在设置中选择该服务器的范围） | 是 | 在那里的终端中，使用设备码 | 否，在那里首次运行时登录；未验证 | 在那里的终端中；登录要回到 localhost 的提供方不支持 | 在那里的终端中；登录要回到 localhost 的提供方不支持 | 否，在那里首次运行时配置；未验证 | 在那里的终端中 | 在那里的终端中，使用设备码 |
 | 底栏显示上下文窗口 | 有 | 有 | 无 | 无 | 无 | 无 | 无 | 有 |

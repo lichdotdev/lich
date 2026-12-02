@@ -188,6 +188,13 @@
   "providerDocsLink": {
     "howToInstall": "安装方法"
   },
+  "providerInstall": {
+    "install": "安装",
+    "retry": "重试",
+    "installing": "正在安装… {percent}%",
+    "tip": "使用官方安装程序安装。",
+    "tipOn": "使用官方安装程序安装到 {server}。"
+  },
   "providerBinary": {
     "title": "可执行文件",
     "searchWords": "路径 可执行 命令 binary",

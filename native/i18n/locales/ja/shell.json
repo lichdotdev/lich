@@ -33,7 +33,10 @@
     "newTerminal": "新しいターミナル",
     "newSession": "新しいセッション",
     "allInLayoutTitle": "すべてのセッションがレイアウトにあります",
-    "allInLayout": "サイドバーで選ぶとそのレイアウトに移動します。新しいセッションを開くこともできます。"
+    "allInLayout": "サイドバーで選ぶとそのレイアウトに移動します。新しいセッションを開くこともできます。",
+    "noAgentOnTitle": "{server} にエージェントがありません",
+    "noAgentOn": "ここのセッションは {server} にインストールされたエージェントで動きます。",
+    "installAgentOn": "{server} にエージェントをインストール"
   },
   "footerBar": {
     "attachFile": "ファイルを添付",

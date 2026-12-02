@@ -269,9 +269,16 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 			if mono {
 				sum = sum.Mono()
 			}
-			children = append(children, layout.Flexed(1, sum.Layout))
+			line, install, missing := s.providerInstall(gtx, th, p)
+			if !missing {
+				line = sum.Layout
+			}
+			children = append(children, layout.Flexed(1, line))
 			for _, tag := range tags {
 				children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, tag).Muted().Layout))
+			}
+			if missing {
+				children = append(children, ui.Gap(2), layout.Rigid(install))
 			}
 			children = append(children,
 				ui.Gap(2),
@@ -346,9 +353,9 @@ func (s *settingsScreen) providerAddList(gtx C, th *ui.Theme, off []providerInfo
 }
 
 // providerToggleRow is ProviderToggleRow: what the provider is, whether the
-// machine has it, and the switch. One that is not installed cannot be turned
-// on, but one already on stays togglable, so it is never trapped on by a
-// binary that moved.
+// machine has it, and the switch, or the Install that puts it there. One that
+// is not installed cannot be turned on, but one already on stays togglable, so
+// it is never trapped on by a binary that moved.
 func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, first bool) D {
 	st := s.providers.state(p.id)
 	if st.toggle.Update(gtx) {
@@ -373,6 +380,10 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 				}))
 		}
 	}
+	trailing := sw.Layout
+	if line, install, ok := s.providerInstall(gtx, th, p); ok {
+		sub, trailing = []layout.FlexChild{layout.Flexed(1, line)}, install
+	}
 	row := func(gtx C) D {
 		return layout.Inset{Top: providerAddPadY, Bottom: providerAddPadY}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -383,7 +394,7 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 				ui.Gap(3),
 				layout.Flexed(1, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, sub...) }),
 				ui.Gap(4),
-				layout.Rigid(sw.Layout),
+				layout.Rigid(trailing),
 			)
 		})
 	}

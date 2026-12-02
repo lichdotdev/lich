@@ -32,10 +32,13 @@ import (
 // as "method args". It also answers /ping and holds /events and /ws open, so
 // a window can attach to it and lose it again.
 type gateBackend struct {
-	calls  chan string
-	state  []backend.Project
-	answer map[string]any
-	srv    *httptest.Server
+	calls chan string
+	state []backend.Project
+	// answer is what each method returns; once the window runs, setAnswer
+	// changes it under answerMu.
+	answer   map[string]any
+	answerMu sync.Mutex
+	srv      *httptest.Server
 
 	// refuseEvents and refuseTerminal make that socket's upgrade fail.
 	refuseEvents, refuseTerminal atomic.Bool
@@ -77,11 +80,20 @@ func (b *gateBackend) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"failing"}`, http.StatusInternalServerError)
 		return
 	}
+	b.answerMu.Lock()
 	result := b.answer[method]
+	b.answerMu.Unlock()
 	if method == "store.LoadState" {
 		result = b.state
 	}
 	_ = json.NewEncoder(w).Encode(result)
+}
+
+// setAnswer has method return v from now on.
+func (b *gateBackend) setAnswer(method string, v any) {
+	b.answerMu.Lock()
+	defer b.answerMu.Unlock()
+	b.answer[method] = v
 }
 
 // hold keeps a socket open until the client leaves or drop closes.

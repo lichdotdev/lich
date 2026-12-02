@@ -119,7 +119,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 
 | Recurso | Claude Code | Codex | Antigravity | opencode | oh-my-pi | Crush | Cursor CLI | Kiro CLI |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Instalar pela tela de boas-vindas | sim | sim | sim | sim; não no Windows | sim | com npm, ou Homebrew no macOS | sim | Linux e macOS |
+| Instalar pela tela de boas-vindas, ou por Configurações › Provedores aqui ou num servidor | sim | sim | sim | sim; não no Windows | sim | com npm, ou Homebrew no macOS | sim | Linux e macOS |
 | Entrar pela tela de boas-vindas | sim | sim | não, na primeira execução | num terminal, com um projeto aberto | num terminal, com um projeto aberto | não, na primeira execução | num terminal, com um projeto aberto; não no macOS | num terminal, com um projeto aberto; só Linux |
 | Entrar num servidor lich, pelo escopo dele nas Configurações | sim | num terminal de lá, com um código de dispositivo | não, na primeira execução lá; não verificado | num terminal de lá; não um provedor cujo login volta para localhost | num terminal de lá; não um provedor cujo login volta para localhost | não, na primeira execução lá; não verificado | num terminal de lá | num terminal de lá, com um código de dispositivo |
 | Janela de contexto no rodapé | sim | sim | não | não | não | não | não | sim |

@@ -196,6 +196,13 @@
   "providerDocsLink": {
     "howToInstall": "Как установить"
   },
+  "providerInstall": {
+    "install": "Установить",
+    "retry": "Повторить",
+    "installing": "Установка… {percent}%",
+    "tip": "Устанавливается официальным установщиком.",
+    "tipOn": "Устанавливается на {server} официальным установщиком."
+  },
   "providerBinary": {
     "title": "Исполняемый файл",
     "searchWords": "путь команда бинарник path executable command binary",

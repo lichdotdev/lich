@@ -70,6 +70,10 @@ type settingsScreen struct {
 	servers      func() []settingsServer
 	machines     func(server string) (*providerBook, machineProfiles)
 	openTerminal func(server, command string) bool
+	// installs is the window's provider installs, and install starts one on
+	// c's machine; nil where nothing installs, which keeps the docs link.
+	installs *installBook
+	install  func(c *backend.Client, id string)
 	// shownServer is the server whose books the pages read, "" for this
 	// computer, and bound its client and book for what runs off the frame.
 	shownServer string
