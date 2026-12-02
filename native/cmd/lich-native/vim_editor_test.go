@@ -638,15 +638,22 @@ func TestVimCompletionMenuLaysOutItsWordsInLineWithTheWord(t *testing.T) {
 }
 
 // vimCloseNow ends h's Neovim and waits for it, so it writes nothing more in
-// a test's folders once they are being removed; close does not wait.
+// a test's folders once they are being removed; close does not wait. It runs
+// on the host's goroutine, after the calls the test queued: one left behind
+// would start another Neovim once this one is gone.
 func vimCloseNow(h *vimHost) {
-	h.mu.Lock()
-	v := h.nv
-	h.nv = nil
-	h.mu.Unlock()
-	if v != nil {
-		_ = v.Close()
+	done := make(chan struct{})
+	h.jobs <- func() {
+		defer close(done)
+		h.mu.Lock()
+		v := h.nv
+		h.nv = nil
+		h.mu.Unlock()
+		if v != nil {
+			_ = v.Close()
+		}
 	}
+	<-done
 }
 
 func TestVimTakesACommandTypedAKeyAtATime(t *testing.T) {
