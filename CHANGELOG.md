@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A new session in a project on a server starts the agent set up on that server.** The New session button, its menu and the default agent read that server's agents instead of this computer's, and a server with none installed opens a terminal.
+- **A session whose agent could not start can be started again.** Its card offers Restart, or Resume for a conversation, once the cause is fixed, such as an agent installed on a server after the session was opened; it used to keep an empty terminal that took no typing until lich restarted.
 - **The Welcome only changes this computer's agents.** With Settings showing a server, it could open on its own and switch that server's agents off.
 - **Going to a definition in another file works with Vim on,** and saves the file you leave first: `gd`, `gf` or `:edit` opens the other file in the editor instead of hiding it inside Neovim.
 - **Inline code keeps its padding when it ends a line.** In some widths the code at the end of a line in a chat lost the room after it, and its background stopped at the last letter.

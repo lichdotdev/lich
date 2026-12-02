@@ -399,12 +399,17 @@ func (ts *terminals) show(ctx context.Context, gtx layout.Context, s sessionView
 	if err := ts.attach(ctx, t, cols, rows); err != nil {
 		return nil, err
 	}
-	// A failed start leaves the terminal in place, empty.
+	// A failed start leaves the terminal in place, empty, and marked as a
+	// process gone: its exit toast offers the start again once the cause (a
+	// CLI missing on that machine) is fixed. Nothing else ever starts it.
 	if err := ts.start(ctx, s, resume, cols, rows); err != nil {
 		if backend.ProfileGone(err) && ts.profileGone != nil {
 			ts.profileGone(s)
 			return t, nil
 		}
+		ts.mu.Lock()
+		t.exit = &sessionExit{}
+		ts.mu.Unlock()
 		ts.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("terminal.view.startFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return t, nil
 	}
