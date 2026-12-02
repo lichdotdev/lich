@@ -38,6 +38,9 @@ type model struct {
 	pinnedWriteMu  sync.Mutex
 	projects       []backend.Project // open projects, in the user's order
 	pinnedProjects map[string]bool
+	// closedHere is what closed_here.go keeps closed, by project key.
+	closedHere        map[string]backend.RecentProject
+	closedHereWriteMu sync.Mutex
 	// pendingOrder is a tab drag the backend has not confirmed: the strip
 	// shows it, the store's order does not hold it. projects-reordered
 	// settles it, a refused reorder drops it.
@@ -214,7 +217,7 @@ type sessionCwd = api.SessionCwd
 
 func newModel(client *backend.Client, invalidate func()) *model {
 	quota := newPlanQuota(quotaReader(client), invalidate)
-	return &model{client: client, invalidate: invalidate, status: newStatusStore(), usage: newFooterUsage(), quota: quota, cwd: map[string]sessionCwd{},
+	m := &model{client: client, invalidate: invalidate, status: newStatusStore(), usage: newFooterUsage(), quota: quota, cwd: map[string]sessionCwd{},
 		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, awaiting: map[string][]string{}, git: map[string]backend.DiffStats{},
 		base: map[string]*backend.BaseStatus{}, prs: map[string]prLookup{}, forges: newForgeStore(client, invalidate), folds: map[string]bool{},
 		profiles:      newProfileBook(claudeProfileProvider, client, invalidate, quota),
@@ -227,6 +230,8 @@ func newModel(client *backend.Client, invalidate func()) *model {
 		themeCatalog:  newThemeCatalogStore(client, invalidate),
 		browsers:      newBrowserStore(),
 		pages:         pageViews{}, minimized: pageViews{}}
+	m.closed.here = m.closedHereMatching
+	return m
 }
 
 func (m *model) reload(ctx context.Context) error {
@@ -243,8 +248,12 @@ func (m *model) reload(ctx context.Context) error {
 		}
 	}
 	var pinned map[string]bool
+	var closedHere map[string]backend.RecentProject
 	if first {
 		if pinned, err = loadPinnedProjects(ctx, m.client); err != nil {
+			return err
+		}
+		if closedHere, err = loadClosedHere(ctx, m.client); err != nil {
 			return err
 		}
 	}
@@ -259,7 +268,7 @@ func (m *model) reload(ctx context.Context) error {
 	m.mu.Lock()
 	m.projects = fromServer(m.projects, "", ps, projectKey)
 	if first {
-		m.pinnedProjects = pinned
+		m.pinnedProjects, m.closedHere = pinned, closedHere
 	}
 	fresh := m.providers.noteProjects(m.projects)
 	if !m.restored {
@@ -582,6 +591,7 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 				if out, ok := m.closeProject(gone.ID); ok && m.projectClosed != nil {
 					m.projectClosed(out)
 				}
+				m.closedThere(ctx, gone.ID)
 			}
 		default:
 			live, err := m.applyLive(ev)
