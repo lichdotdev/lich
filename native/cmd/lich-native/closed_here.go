@@ -16,6 +16,8 @@ import (
 // was never sent because the server was away. These stay open there, sessions
 // and all: a close delivered later could end sessions nobody confirmed ending,
 // so the window only stops showing them until they are reopened from Recent.
+// A session card whose close the server did not take is kept the same way, as
+// an entry with no path.
 const closedHereKey = "window.closedHere"
 
 func loadClosedHere(ctx context.Context, c *backend.Client) (map[string]backend.RecentProject, error) {
@@ -79,6 +81,17 @@ func (m *model) closeHere(id string) (closedProject, bool) {
 	return m.closeProject(id)
 }
 
+// closeSessionHere keeps a server's session card closed here after its server
+// did not take the close.
+func (m *model) closeSessionHere(id, label string) {
+	m.mu.Lock()
+	if m.closedHere == nil {
+		m.closedHere = map[string]backend.RecentProject{}
+	}
+	m.closedHere[id] = backend.RecentProject{ID: id, Name: label}
+	m.mu.Unlock()
+}
+
 // reopenHere lets go of a project closed here, reporting whether it was.
 func (m *model) reopenHere(id string) bool {
 	m.mu.Lock()
@@ -101,18 +114,28 @@ func (m *model) closedThere(ctx context.Context, id string) {
 	}()
 }
 
-// withoutClosedHere is server's open projects ps less those closed here. An
-// entry of server's that ps no longer holds was closed on the server itself,
-// whose own Recent lists it now, and is let go: pruned reports that. The
-// caller holds m.mu.
+// withoutClosedHere is server's open projects ps less the projects and the
+// session cards closed here. An entry of server's that ps no longer holds was
+// closed on the server itself, whose own Recent lists it now, and is let go:
+// pruned reports that. The caller holds m.mu.
 func (m *model) withoutClosedHere(server string, ps []backend.Project) (kept []backend.Project, pruned bool) {
-	for id := range m.closedHere {
-		if backend.ServerOf(id) == server && !slices.ContainsFunc(ps, func(p backend.Project) bool { return p.ID == id }) {
+	for id, r := range m.closedHere {
+		if backend.ServerOf(id) == server && !listed(ps, id, r.Path == "") {
 			delete(m.closedHere, id)
 			pruned = true
 		}
 	}
+	for i := range ps {
+		ps[i].Sessions = slices.DeleteFunc(ps[i].Sessions, func(s backend.Session) bool { _, closed := m.closedHere[s.ID]; return closed })
+	}
 	return slices.DeleteFunc(ps, func(p backend.Project) bool { _, closed := m.closedHere[p.ID]; return closed }), pruned
+}
+
+// listed reports whether ps holds the project id, or the session id.
+func listed(ps []backend.Project, id string, session bool) bool {
+	return slices.ContainsFunc(ps, func(p backend.Project) bool {
+		return p.ID == id || session && slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == id })
+	})
 }
 
 // closedHereMatching is what Recent offers of the projects closed here: those
@@ -123,7 +146,7 @@ func (m *model) closedHereMatching(term string) []backend.RecentProject {
 	term = strings.ToLower(term)
 	var rows []backend.RecentProject
 	for id, r := range m.closedHere {
-		if m.servers[backend.ServerOf(id)] == nil {
+		if r.Path == "" || m.servers[backend.ServerOf(id)] == nil {
 			continue
 		}
 		if strings.Contains(strings.ToLower(r.Name), term) || strings.Contains(strings.ToLower(backend.IDOf(r.Path)), term) {

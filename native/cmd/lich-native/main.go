@@ -1475,6 +1475,10 @@ func (u *window) closeSession(id string) {
 		err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
 		parked <- err
 		u.logErr("close session", err)
+		if err != nil && backend.ServerOf(id) != "" {
+			u.model.closeSessionHere(id, closed.Label)
+			u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx))
+		}
 		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}()
 	toast := u.closedToast(projectID, closed, index, parked)

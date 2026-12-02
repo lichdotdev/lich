@@ -2221,6 +2221,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   delivered later would end sessions nobody confirmed ending. The window keeps it closed in the local `window.closedHere` setting through
   reconnects and restarts and offers it first in Recent projects, which reopens it. A lich connected to the same
   server from another computer still shows it, and once the server itself closes the project the entry is let go.
+  A session card on a server follows the same rule: its close the server did not take (away, or refused) leaves
+  the card and keeps it gone in the same setting, and the entry is let go once the server stops listing the session.
 - **A server's project has no profile to pick** (`native/cmd/lich-native/sidebar_account.go`): the sidebar's
   account line of a project on a server reads the plan of the login on that server, for every provider alike,
   and the profiles it would switch between are this machine's, so on a server it offers none.

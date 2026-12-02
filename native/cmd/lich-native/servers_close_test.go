@@ -143,3 +143,32 @@ func awaitClosedHere(t *testing.T, b *gateBackend) string {
 		}
 	}
 }
+
+// A server session's card closed while its server cannot take the close leaves
+// at once and stays gone when the server lists it again; a card the server did
+// close lets go of the entry.
+func TestAServerCardClosedWhileTheServerFailsStaysClosed(t *testing.T) {
+	u, local, box := twoBackends(t)
+	key := backend.Key("box", "s1")
+	box.failing.Store(api.StoreCloseSession.Name, true)
+	u.closeSession(key)
+	box.await(t, api.StoreCloseSession.Name)
+	if got := awaitClosedHere(t, local.gateBackend); !strings.Contains(got, "s1") {
+		t.Errorf("kept the close as %s", got)
+	}
+
+	if err := u.model.reloadServer(t.Context(), u.model.clientOf("box")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := u.model.slotOf(key); ok {
+		t.Fatal("the card came back on its own with its server's state")
+	}
+
+	box.state[0].Sessions = nil
+	if err := u.model.reloadServer(t.Context(), u.model.clientOf("box")); err != nil {
+		t.Fatal(err)
+	}
+	if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "s1") {
+		t.Errorf("a card the server closed is still kept: %s", got)
+	}
+}
