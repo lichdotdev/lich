@@ -79,7 +79,7 @@ func (m *model) statusReport(id, previous string) (statusReport, bool) {
 		label = i18n.T("shell.projectEvents.unlabeledSession")
 	}
 	return statusReport{id: id, projectID: p.ID, status: m.status.status(id), previous: previous, focused: m.focused,
-		onScreen: m.shownProject() == p && m.active == id, label: label, project: p.Name, reason: m.status.reason(id),
+		onScreen: m.shownProject() == p && m.active == id, label: label, project: p.Name, host: m.hostOf(p.ID), reason: m.status.reason(id),
 		kind: s.Kind, branch: m.git[m.shownPath(*p, s)].Branch}, true
 }
 

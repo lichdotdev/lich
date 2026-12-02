@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -29,7 +30,11 @@ func (u *window) closedToast(projectID string, s backend.Session, index int, par
 // any restored card; when another open card already runs that conversation,
 // the store hands that card back instead and the undo only focuses it.
 func (u *window) undoClose(projectID string, s backend.Session, index int, parked <-chan error) {
-	if err := <-parked; err != nil {
+	if backend.ServerOf(s.ID) != "" {
+		if !u.undoServerCard(projectID, s, index) {
+			return
+		}
+	} else if err := <-parked; err != nil {
 		return // closeSession logged it; there is no parked row to bring back
 	}
 	restored, err := u.client.For(s.ID).ReopenSession(u.ctx, s.ID, backend.Key(backend.ServerOf(s.ID), strings.ToLower(rand.Text())))
@@ -79,4 +84,42 @@ func (m *model) restoreSession(projectID string, s backend.Session, index int) (
 	}
 	p.ActiveSessionID = s.ID
 	return sessionIDs(*p), true
+}
+
+// closeServerCard keeps a server's card closed from the click and sends the
+// close to its server unless the window has no way there; the entry stays
+// until the server has it, and the next attach sends it again
+// (deliverClosedCards). The click is the decision: nothing asks.
+func (u *window) closeServerCard(projectID, id, label, active string, parked chan<- error) {
+	u.model.closeSessionHere(id, label, projectID)
+	go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
+	if u.model.awayFrom(id) {
+		parked <- errServerAway
+		return
+	}
+	go func() { parked <- u.sendCardClose(u.client.For(projectID), projectID, id, active) }()
+}
+
+var errServerAway = errors.New("the card's server is away")
+
+// undoServerCard settles an Undo of a server's card and reports whether the
+// server closed the row, which ReopenSession then brings back. A close not sent
+// is dropped, putting the card back as it was; one on its way is waited for,
+// and a refusal leaves it dropped the same way.
+func (u *window) undoServerCard(projectID string, s backend.Session, index int) (reopen bool) {
+	for {
+		dropped, inFlight := u.model.undoPlan(s.ID)
+		switch {
+		case dropped:
+			go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
+			if _, ok := u.model.restoreSession(projectID, s, index); ok {
+				u.model.invalidate()
+			}
+			return false
+		case inFlight != nil:
+			<-inFlight.done
+		default:
+			return true
+		}
+	}
 }

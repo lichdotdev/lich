@@ -1471,12 +1471,16 @@ func (u *window) closeSession(id string) {
 	u.gate.forget(id)
 	u.model.invalidate()
 	parked := make(chan error, 1)
-	go func() {
-		err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
-		parked <- err
-		u.logErr("close session", err)
-		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
-	}()
+	if backend.ServerOf(id) != "" {
+		u.closeServerCard(projectID, id, closed.Label, active, parked)
+	} else {
+		go func() {
+			err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
+			parked <- err
+			u.logErr("close session", err)
+			u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
+		}()
+	}
 	toast := u.closedToast(projectID, closed, index, parked)
 	if worktree != "" {
 		toast.Secondary = &ui.ToastButton{Label: i18n.T("pulls.pulls.removeWorktree"), OnClick: func() {

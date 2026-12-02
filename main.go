@@ -144,7 +144,7 @@ func app() {
 		defer closer.Close()
 	}
 
-	launchEnv, env := resolveEnv()
+	launchEnv, env := resolveEnv(configDir, noWindow)
 
 	db, err := store.New()
 	if err != nil {
@@ -238,12 +238,18 @@ func startWindow(sys *system.Service, noWindow bool) windowStart {
 //
 // The port is pinned rather than only resolved so the restart successor and
 // every spawned session agree on where lich listens (singleton.DefaultPort).
-func resolveEnv() (launchEnv, env []string) {
+func resolveEnv(configDir string, noWindow bool) (launchEnv, env []string) {
 	launchEnv = restart.WithoutMarker(os.Environ())
 	env = terminal.ResolveShellEnv(launchEnv)
 	terminal.PinPath(env)
 	if os.Getenv("LICH_LISTEN_PORT") == "" {
-		if err := os.Setenv("LICH_LISTEN_PORT", strconv.Itoa(singleton.DefaultPort)); err != nil {
+		port := singleton.DefaultPort
+		// A server's lich is started by the window's ssh, and a second user of
+		// the machine must not lose to the first one's pinned port.
+		if noWindow {
+			port = singleton.ServerPort(configDir, port, os.Getenv(restart.WaitEnv) != "", singleton.Ping)
+		}
+		if err := os.Setenv("LICH_LISTEN_PORT", strconv.Itoa(port)); err != nil {
 			slog.Error("set LICH_LISTEN_PORT", "err", err)
 			os.Exit(1)
 		}

@@ -43,7 +43,7 @@ func noteFor(r statusReport, title string) desktopNote {
 	if r.status == statusWaiting {
 		n.body = r.reason
 	}
-	n.meta = joinNonEmpty(" · ", r.project, r.branch)
+	n.meta = joinNonEmpty(" · ", r.project, r.branch, r.host)
 	return n
 }
 

@@ -79,6 +79,8 @@ type statusReport struct {
 	// onScreen is the session being the one the window shows.
 	onScreen       bool
 	label, project string
+	// host is the name of the server the session runs on, "" for a local one.
+	host string
 	// reason is what a waiting session is blocked on, "" when unsaid.
 	reason string
 	// kind is the session's provider, branch the checkout's, "" unknown.

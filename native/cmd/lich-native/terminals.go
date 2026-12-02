@@ -8,6 +8,7 @@ import (
 	"maps"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -277,8 +278,18 @@ func (ts *terminals) onReplay(id string, tail []byte) {
 	}
 }
 
-// openLink opens url in the user's browser, off the frame.
-func (ts *terminals) openLink(url string) {
+// openLink opens url in the user's browser, off the frame. A file:// link in
+// a server's terminal names a path on that server, so it is followed as one,
+// as a printed path:line is, and never opened on this computer.
+func (ts *terminals) openLink(id, url string) {
+	if backend.ServerOf(id) != "" {
+		if ref, ok := serverFileLink(url); ok && ts.followCode != nil {
+			ts.followCode(id, ref)
+		}
+		if strings.HasPrefix(url, "file:") {
+			return
+		}
+	}
 	go func() {
 		if err := ts.client.OpenExternal(context.Background(), url); err != nil {
 			log.Printf("open link %s: %v", url, err)
@@ -758,7 +769,7 @@ func (ts *terminals) input(gtx layout.Context, t *termView, focus bool) {
 			t.track(e)
 			if url, took := t.linkClick(e); took {
 				if url != "" {
-					ts.openLink(url)
+					ts.openLink(t.id, url)
 				}
 				if code := t.takeLinkCode(); code != nil && ts.followCode != nil {
 					ts.followCode(t.id, *code)

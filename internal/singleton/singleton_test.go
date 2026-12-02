@@ -2,6 +2,7 @@ package singleton
 
 import (
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -302,4 +303,67 @@ func serverPort(t *testing.T, srv *httptest.Server) int {
 		t.Fatalf("parse port: %v", err)
 	}
 	return port
+}
+
+// A lich started on a server keeps its pinned port while it is free, falls back
+// to a free one when another user's lich holds it, and follows this user's own
+// lich to whichever port that one runs on.
+func TestServerPortFallsBackWhenTakenByAnotherUser(t *testing.T) {
+	configDir := writeConfig(t)
+	pinned := freePort(t)
+	alive := func(int, string) bool { return true }
+	dead := func(int, string) bool { return false }
+
+	if got := ServerPort(configDir, pinned, false, dead); got != pinned {
+		t.Errorf("a free pinned port became %d", got)
+	}
+
+	held, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(pinned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	if got := ServerPort(configDir, pinned, false, dead); got == pinned || got == 0 {
+		t.Errorf("a port held by another user was kept: %d", got)
+	}
+
+	own := freePort(t)
+	if _, err := Write(configDir, own, "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ServerPort(configDir, pinned, false, alive); got != own {
+		t.Errorf("this user's own lich runs on %d, a duplicate launch got %d", own, got)
+	}
+}
+
+// A successor of a restarting lich takes the port the outgoing one records,
+// whether or not it still answers and whether or not it is the pinned one: the
+// old process still holds it for a moment and the bind retries.
+func TestServerPortOfASuccessorIsTheRecordedOne(t *testing.T) {
+	pinned := freePort(t)
+	held, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(pinned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	dead := func(int, string) bool { return false }
+	for _, recorded := range []int{pinned, freePort(t)} {
+		configDir := writeConfig(t)
+		if _, err := Write(configDir, recorded, "tok"); err != nil {
+			t.Fatal(err)
+		}
+		if got := ServerPort(configDir, pinned, true, dead); got != recorded {
+			t.Errorf("a successor of a lich on %d got %d", recorded, got)
+		}
+	}
+}
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
 }
