@@ -139,7 +139,7 @@ func (c *fakeCodex) serve(m map[string]any) {
 func (c *fakeCodex) turnsPage(id any, cursor string) {
 	if cursor == "" {
 		next := "p2"
-		c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t1", "items": []any{
+		c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t1", "startedAt": 1796225635, "items": []any{
 			map[string]any{"type": "userMessage", "id": "u1", "content": []any{map[string]any{"type": "text", "text": "remember caju"}}},
 			map[string]any{"type": "reasoning", "id": "r1", "summary": []any{"thinking"}},
 			map[string]any{"type": "commandExecution", "id": "e1", "command": "ls", "status": "completed", "aggregatedOutput": "a.txt\n"},
@@ -148,7 +148,7 @@ func (c *fakeCodex) turnsPage(id any, cursor string) {
 		}}}, "nextCursor": next})
 		return
 	}
-	c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t2", "items": []any{
+	c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t2", "startedAt": 1796225700, "items": []any{
 		map[string]any{"type": "userMessage", "id": "u2", "content": []any{map[string]any{"type": "text", "text": "and then?"}}},
 		map[string]any{"type": "agentMessage", "id": "a2", "text": "second"},
 	}}}, "nextCursor": nil})

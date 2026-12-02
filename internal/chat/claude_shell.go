@@ -50,10 +50,10 @@ func (d *claudeDriver) shell(command string) error {
 // reports whether text was one: the command as the person's message, read
 // back only from the transcript, as lich already wrote it live; its output
 // as a call of the shell tool under it, which ends the command's turn live.
-func claudeShellLine(c *chatSession, text string, history bool) bool {
+func claudeShellLine(c *chatSession, text string, at int64, history bool) bool {
 	if m := bashInput.FindStringSubmatch(text); m != nil {
 		if history {
-			c.conv.userMessage(shellMark+html.UnescapeString(m[1]), nil)
+			c.conv.userMessageAt(shellMark+html.UnescapeString(m[1]), nil, at)
 		}
 		return true
 	}

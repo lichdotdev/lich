@@ -84,7 +84,7 @@ func readClaudeBoundary(c *chatSession, line claudeLine, history bool) {
 		return
 	}
 	if meta.Trigger != claudeCompactAuto {
-		c.conv.userMessage(claudeCompactCommand, nil)
+		c.conv.userMessageAt(claudeCompactCommand, nil, stamp(line.Timestamp))
 	}
 	c.conv.compactOpen(fill)
 }

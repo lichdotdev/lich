@@ -61,11 +61,17 @@ func newConversation(emit func(api.ChatItem)) *conversation {
 // userMessage opens a turn with the person's text and the files it attached,
 // and returns that turn.
 func (c *conversation) userMessage(text string, files []string) int {
+	return c.userMessageAt(text, files, 0)
+}
+
+// userMessageAt is userMessage for a message sent at, in milliseconds, which a
+// history read back knows; 0 is now.
+func (c *conversation) userMessageAt(text string, files []string, at int64) int {
 	c.mu.Lock()
 	c.turn++
 	turn := c.turn
 	c.mu.Unlock()
-	c.put(api.ChatItem{ID: "user-" + strconv.Itoa(turn), Kind: api.ItemUser, Text: text, Files: files}, true)
+	c.put(api.ChatItem{ID: "user-" + strconv.Itoa(turn), Kind: api.ItemUser, Text: text, Files: files, At: at}, true)
 	return turn
 }
 

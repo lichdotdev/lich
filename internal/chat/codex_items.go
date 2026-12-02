@@ -213,6 +213,8 @@ func (it codexItem) userText() string {
 type codexTurn struct {
 	ID    string      `json:"id"`
 	Items []codexItem `json:"items"`
+	// StartedAt is the turn's start in seconds, the time of its message.
+	StartedAt int64 `json:"startedAt"`
 }
 
 // codexTurnsPage bounds one thread/turns/list page.
@@ -256,7 +258,7 @@ func (d *codexDriver) replayTurn(turn codexTurn, p codexProducer) {
 	for _, it := range turn.Items {
 		switch it.Type {
 		case "userMessage":
-			d.c.conv.userMessage(it.userText(), nil)
+			d.c.conv.userMessageAt(it.userText(), nil, turn.StartedAt*1000)
 			continue
 		case codexCompactItem:
 			d.replayCompaction(turn)

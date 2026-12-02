@@ -1897,9 +1897,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (measured on 0.144.5); the ACP providers are read by the protocol's `auth_required` code, -32000, which none of
   them was measured sending. Any other wording stays a plain notice. The notice is lich's own, so a backend that
   restarted reads it back only from Claude Code, whose transcript keeps the refusal; a Codex or ACP turn refused
-  before the restart reads back with neither the notice nor its failure mark. Antigravity and Crush have no profiles, so
+  before the restart reads back with neither the notice nor its failure mark: Codex's rollout ends such a turn in a
+  plain `task_complete` with no error recorded (measured on 0.144.5 with a rejected API key), and lich stores
+  no chat items. Antigravity and Crush have no profiles, so
   there is nothing for the button to log in. The button logs in the profile the session runs in, not the one the
   project would start a new session in; a project's Settings row offers that one.
+
+- **A chat read back after a restart shows a past message at the time the agent recorded it, and the ACP providers
+  record none** (`internal/chat`, `userMessageAt`). Claude Code stamps every transcript line and a Codex turn says
+  when it started, so their messages keep their time; an ACP `session/load` replay sends the text alone, and
+  what it replays reads at the time of the restart.
 
 ## Sandbox
 
