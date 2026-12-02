@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,6 +51,27 @@ func Port(getenv func(string) string) int {
 		return port
 	}
 	return DefaultPort
+}
+
+// ServerPort is the port a lich started on a server pins. It is preferred
+// while it is free, or while it is held by this user's own lich, so that bind
+// still tells a duplicate launch; another user's lich holding it sends this
+// one to a free port, which the runtime file records for the window to read.
+func ServerPort(configDir string, preferred int, ping func(port int, token string) bool) int {
+	addr := "127.0.0.1:" + strconv.Itoa(preferred)
+	if l, err := net.Listen("tcp", addr); err == nil {
+		_ = l.Close()
+		return preferred
+	}
+	if running, _ := Detect(configDir, preferred, ping); running != nil {
+		return preferred
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return preferred
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
 }
 
 // path resolves runtime.json. LICH_DEV (set by `task dev`) selects a separate

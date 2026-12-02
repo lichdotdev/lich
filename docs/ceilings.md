@@ -2192,8 +2192,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a server signed into with a password asks it again; a question nobody answers within two minutes fails the
   dial, and only one question per server is open at a time. The question reaches only a backend that started
   that ssh (a key in its environment), not any process holding the token.
-- **The server's lich takes its pinned port** (`singleton.DefaultPort`, 47821, on the server's loopback): a
-  second user on the same server finds the port taken and their lich does not start.
+- **The server's lich takes the pinned port when it is free** (`singleton.DefaultPort`, 47821, on the server's
+  loopback): a lich started with `--no-window` finds the port held by another user's lich and binds a free
+  one instead (`singleton.ServerPort`), which its runtime file records and the window reads. It stays on
+  47821 while it is free or held by the same user's own lich, whose duplicate launch the bind settles. The port
+  is chosen at start, so a port another program takes in between still fails the start.
 - **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
   server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
   lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.

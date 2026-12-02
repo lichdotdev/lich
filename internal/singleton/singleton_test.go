@@ -2,6 +2,7 @@ package singleton
 
 import (
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -302,4 +303,39 @@ func serverPort(t *testing.T, srv *httptest.Server) int {
 		t.Fatalf("parse port: %v", err)
 	}
 	return port
+}
+
+// A lich started on a server keeps its pinned port while it is free, falls back
+// to a free one when another user's lich holds it, and keeps it when the holder
+// is this user's own lich, whose duplicate launch the bind then settles.
+func TestServerPortFallsBackWhenTakenByAnotherUser(t *testing.T) {
+	configDir := writeConfig(t)
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := free.Addr().(*net.TCPAddr).Port
+	free.Close()
+	alive := func(int, string) bool { return true }
+	dead := func(int, string) bool { return false }
+
+	if got := ServerPort(configDir, pinned, dead); got != pinned {
+		t.Errorf("a free pinned port became %d", got)
+	}
+
+	held, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(pinned))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	if got := ServerPort(configDir, pinned, dead); got == pinned || got == 0 {
+		t.Errorf("a port held by another user was kept: %d", got)
+	}
+
+	if _, err := Write(configDir, pinned, "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ServerPort(configDir, pinned, alive); got != pinned {
+		t.Errorf("a port held by this user's own lich became %d", got)
+	}
 }
