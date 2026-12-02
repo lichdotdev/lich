@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -146,6 +147,27 @@ func TestRelayMarkFollowsTheRequest(t *testing.T) {
 		send(m, s.name, s.data)
 		if got := cardOf(t, m).relay; got != s.want {
 			t.Fatalf("step %d (%s %v): relay %+v, want %+v", i, s.name, s.data, got, s.want)
+		}
+	}
+}
+
+func TestAwaitingFollowsTheBlockedTurn(t *testing.T) {
+	m := newTestModel(nil)
+	steps := []struct {
+		name string
+		data any
+		want []string
+	}{
+		{api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1", On: []string{"s2", "s3"}}, []string{"s2", "s3"}},
+		{api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1", On: []string{"s3"}}, []string{"s3"}},
+		{api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1"}, nil},
+		{api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1", On: []string{"s2"}}, []string{"s2"}},
+		{api.SessionStatusEvent.Name, map[string]string{"id": "s1", "state": "idle"}, nil},
+	}
+	for i, s := range steps {
+		send(m, s.name, s.data)
+		if got := cardOf(t, m).awaiting; !slices.Equal(got, s.want) {
+			t.Fatalf("step %d (%s %v): awaiting %v, want %v", i, s.name, s.data, got, s.want)
 		}
 	}
 }
