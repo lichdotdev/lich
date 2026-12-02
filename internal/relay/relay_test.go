@@ -1599,6 +1599,9 @@ func TestAnAnswerNobodyWaitedForIsStashedAndNudged(t *testing.T) {
 	if !awaitWritten(term, "s1", "<lich-notification") {
 		t.Fatalf("the sender was never nudged: %q", term.written("s1"))
 	}
+	// The paste and the Enter are two writes a beat apart (typeIn), so the paste
+	// landing is not yet the whole nudge.
+	awaitWrites(term, "s1", 2)
 	writes := term.writesTo("s1")
 	if len(writes) != 2 {
 		t.Fatalf("got %d writes to the sender, want the paste and the submit: %q", len(writes), writes)
