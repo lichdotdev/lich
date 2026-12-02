@@ -25,7 +25,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   hairline when active, the foreground at 4% with a `Border` hairline on hover, and `Accent` with a `Border`
   hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
   5px apart (`tabGap`); where the pinned tabs end the gap widens by `tabGroupMargin`, space and no rule. Close
-  controls hide while any tab is being dragged.
+  controls hide while any tab is being dragged. A project on a server wears its host in front of the name
+  (see Remote servers), and its width comes on top of `tabWidthMax`, so its name keeps the room a local one's has.
   The footer is two balloons over the stage (see below).
 - **Floating surfaces stand on an elevation; islands stay flat.** What floats over the window (a tooltip, a menu,
   a panel, a toast, a dialog) stands on `ui.ElevationLow`, `ElevationMid` or `ElevationHigh` with the 1px ring
@@ -241,6 +242,10 @@ the current tool reads as a button that can switch tools.
   the right click and a `⋯` that shows in the row's corner under the pointer, and both hold the same
   entries. Opening something in a group (a session in a folder or a checkout) is the menu's first entry,
   never a `+` on the row.
+- **A row that cannot act here stays, dead, with its reason as its note.** A `MenuEntry` that is `Disabled` carries
+  the reason in `Shortcut`, muted at the row's end ("not on a server", `hereOnly`), so a missing action never reads
+  as an oversight and a person is not left guessing why a row did nothing. A button that cannot act is disabled
+  with the reason in its tooltip.
 - A menu's groups stand apart by space: a separator entry is `Space(2)` of nothing (`MenuSeparator`). A menu
   never opens or ends on one, and never shows two in a row.
 - A submenu stands `menuSubGap` (4px) off its parent's edge, level with the row that opens it, and never
@@ -440,7 +445,9 @@ keeps no count of the first and no provider tells it the threshold of the second
 The account row at the sidebar's foot is where the plan's usage lives; the footer has no plan item. It follows the
 active card's provider (the default one for a terminal or no card) and shows while that provider has logins to
 switch between or a plan reading for the account its new sessions spend, so one login, and a provider with no
-profiles at all, keep it (`sidebar_account.go`). The row is the provider's glyph, the profile's avatar and name (the
+profiles at all, keep it (`sidebar_account.go`). On a server's project it follows the tab like the rest of the
+footer: the plan it reads is the login on that server, taken through the server's own backend, there is no profile
+to pick (the profiles are this computer's), and a limit reset is spent there. The row is the provider's glyph, the profile's avatar and name (the
 provider's name with no profiles), the five-hour readout in mono at the right ("5h 28%", "wk Locked" when a locked
 window outranks it) in the readout's tone, and the chevrons. It opens a panel on a click (`DropdownPanel`, rising
 above the row, scrolling when the window is short); hovering it draws nothing. The top of the panel is the usage of
@@ -1143,6 +1150,66 @@ has Escape first.
   `gtx.Now` (a journey from the time its move was seen, the flame and the logo from the clock), never a
   goroutine that sleeps, so a test reaches any frame.
 
+### Remote servers
+
+A project on a server is a tab like any other, and the window says which machine it is on in one mark, used
+wherever the project is named: the Lucide `server` glyph and the server's name in `TextXS` muted mono. Nothing
+else changes: a remote project has no color, badge or border of its own.
+
+- **The tab** (`topbar_tabs.go`) puts the mark before the project's name: the glyph at `tabGlyph`, `tabHostGap`
+  (1.5 steps), then the host. The mark's width comes on top of the `tabWidthMax` ceiling (`tabNatural`). A strip
+  too full for every name drops the host first and keeps the glyph (`hostless`); the name is cut only after. The
+  tooltip's card is the name over `<ssh destination> · <path on the server>` in mono. While the window has no way
+  to the server (reconnecting, or given up) a spinner takes the glyph's place.
+- **The cover.** A project whose server dropped has a stale stage, and a terminal there would type into nothing:
+  its stage shows one centred spinner line, "Reconnecting to <server>…" (`serverCover`), on `Background`. Only
+  that server's tabs get it; local tabs and other servers' are untouched.
+- **The Open project menu** (the `+`) always opens, in this order: Recent (the closed projects of every server the
+  window holds, a server's row with its name in the mark's mono at its end, before the "relocate" note), Open
+  folder…, then a **Servers** group. A saved server is a row with the `server` glyph, its name and at its end a
+  `TonePass` dot once connected or a spinner while it connects, nothing otherwise; a click opens Open folder on
+  it. Add server… closes the group with a plus. Where ssh cannot do it (`serversOff`) the row stays at
+  `rowOffOpacity` with the reason in its tooltip, instead of a connect that fails with a toast.
+- **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
+  has none.
+- **Add server** (`servers_add.go`) is one dialog of two fields. **Host** takes a `~/.ssh/config` host or
+  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, the name at
+  the left and `user@hostname` in muted mono at the right, a click filling the field. A muted `TextXS` hint under
+  the field says the two shapes. **Name** is optional and its placeholder is the host. The description says lich
+  connects over the person's own ssh and installs itself there if it has to: the dialog writes a binary to
+  another machine, so it says so before Add. A refusal is a `Destructive` `TextXS` line under the fields. Cancel
+  (ghost) and "Add and connect", which wears `↵`, is `Busy` while saving and is disabled while Host is empty; it
+  hands over to Open folder on. Edit… is the same dialog on a saved server, titled "Edit <name>", with no
+  description, "Save" in place of the action, and it connects nothing.
+- **ssh's questions** stand over the dialog that asked, which is hidden while one is open (`servers_ask.go`). A host
+  key seen for the first time is "Trust <name>?" with a line saying to check the key with whoever runs the host,
+  the key's type and fingerprint in `TextXS` mono under it, and "Trust and connect" (no key cap: Enter
+  confirms nothing there). A password is "Password for <user@host>" over a masked field with focus; any
+  other secret is "Sign in to <name>" with ssh's own prompt in mono over the field. Both end on "Connect" with
+  `↵`. Cancel is ghost, and an answer is given once.
+- **Open folder on <server>** (`servers_open.go`) is one dialog in two states. While the connection comes up its
+  description is the ssh destination and its body is the steps (`servers_steps.go`), one `TextSM` row each:
+  Signed in over ssh, Installing lich, Starting lich. Each has a mark at the left: a spinner while it runs, a
+  `TonePass` check once done, a blank while still to come, which also mutes its label. Installing is listed only
+  when this connect goes through an install, and carries "received / total MB" in muted mono at its end. A
+  failed step takes a `Destructive` `x` and label, with ssh's error in its tooltip and nowhere else, and the
+  primary button reads Retry in place of Open. A failure before any step can carry it is a toast. Ready, the body
+  is a mono path field over the folders of the directory it names, the field focused and starting at `~/`: up to
+  `folderRows` (6) popover rows, a folder glyph and the name, narrowed as the name is typed (hidden folders once
+  it starts with a dot), the one under the keyboard's cursor drawn lit (`PopoverRowStyle.Lit`) and carrying `↵`.
+  The arrows move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
+  project on that server and puts its tab on screen. Open is `Busy` while it adds; a refusal, or a directory that
+  cannot be read, is a `Destructive` `TextXS` line under the list. Cancel is ghost. A project whose folder is gone
+  opens this same dialog, its description naming the project and where it was, and Open repoints it there.
+- **Outdated** is a confirm that replaces Open folder on when the server runs another lich: "Update lich on
+  <name>?", the version and how many sessions updating ends (or that they could not be counted) as its
+  description, Cancel ghost and Update `Destructive`, since it ends them. Cancel closes both dialogs.
+- **Dead here.** What opens on this computer is dead for a server's project, by the rule in What goes where: the
+  card menu's Open in › Editor and File manager and an artifact's Show in file manager keep their row with "not
+  on a server" as the note, while Open in › Terminal stays, since it opens a shell there. On a binary file Open in
+  default app and Show in folder are disabled `SizeXS` buttons with "Opens on this computer, and this file is on
+  a server" in their tooltips.
+
 ### Toasts
 
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
@@ -1201,12 +1268,24 @@ right end while the field is empty. It is Settings' own key, not a window hotkey
 
 The nav's top is the scope being edited, as one line of two (`settings_scope_menu.go`): the name over a muted
 mono line, then what runs there and the chevrons, on the nav's hover fill while hovered or open, with no border.
-Global's line is "Every project"; a project's is its path, its last parts behind "…" (`shortPath`). What runs is
+Global's line is "Every project", or "This computer" once a server is listed, since without it Global and a
+server would read alike; a project's is its path, its last parts behind "…" (`shortPath`); a server's is its ssh
+destination, in full. What runs is
 the pixel mark of each provider its sessions run, once each and at most four, at the sidebar's 1dp a cell, led
 by the sidebar's souls while one of them is mid-turn. The menu, on `Popover` and as wide as the trigger, holds
-Global, space, then every open project in that same shape, with how many settings it changed as a muted mono
-number after its marks ("· 1") and the check on the scope being edited. A project has no color here or anywhere:
-the pane names the project in scope in a pill of its name alone.
+Global, then each server the window reaches now (a reconnecting one is left out) in that shape, space, a
+"Projects" heading in the nav's label style only when both servers and projects are listed, then every open
+project in that same shape, with how many settings it changed as a muted mono number after its marks ("· 1") and
+the check on the scope being edited. A remote project carries its server's name in mono before its own. A project
+has no color here or anywhere: the pane names the scope in a pill of its name alone (`scopePill`), a server's as
+well.
+
+A server's scope is that machine's own Global, and it draws what a lich holds: Providers (with profiles and
+sign-in), Subagents, Skills, MCP servers, Plugins, Sandbox and Version control. What belongs to this window
+(General, Hotkeys, Appearance, Editor, Chat, Services, Extensions, Servers, Updates and Help) exists only in this
+computer's Global: a server's nav leaves those rows out rather than dim them, and a search result on one opens it
+there (`windowSections`). Where a control would act on this computer (the binary's Browse, a profile's Choose
+image) it is not drawn, and plan usage is not shown, since a plan reading names no machine.
 
 #### Providers in Settings
 
@@ -1265,6 +1344,19 @@ pointer again, every frame, and the cursor flickers with no click landing.
   cannot confine), the sentence in medium and the backend in muted mono.
 - **Help.** Open log folder stands at its row's right, the log's path as the row's detail; Repository is a link
   with the external glyph, as a provider's Documentation.
+- **Servers** (Workspace group, this computer's Global only) is a list of rows, not cards
+  (`servers_settings.go`): the Lucide `server` glyph, the name in `TextSM` medium, the ssh destination in muted
+  `TextXS` mono, and at the end where the connection stands as the glyph says it: a `TonePass` dot once connected,
+  a spinner on its way, "Failed" in `Destructive` with ssh's error in its tooltip, "Outdated" in `ToneWait` with
+  what Update would end in its tooltip, nothing while disconnected. The name's tooltip reads the lich version
+  there and when it was last reached, for a server reached once. Add server is an outline `SizeSM` button with a
+  plus at the title's right, disabled with its reason in the tooltip where ssh cannot do it (`serversOff`). The
+  row's `⋯` shows under the pointer and while its menu is open, its room kept at rest: Connect (opens Open
+  folder on, see Remote servers) while the connection is down or Disconnect while it is held, Edit…, space, then
+  Stop lich on <server> and Remove, both `Destructive`. Stop asks first, in a dialog whose body is the one
+  thing it has to say (how many sessions end, or that every session there does), Cancel ghost and Stop lich
+  `Destructive`; Remove only drops the row and leaves lich running there. Connect and Stop are dead where Add
+  server is.
 - **Services and Extensions** carry no line under their title.
 - The diff layouts are Unified and Split.
 
