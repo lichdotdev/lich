@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -155,4 +156,26 @@ func TestPermissionDefaultNo(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestStopReturnsOnceTheChatIsForgotten pins that stop waits for the service
+// to drop the chat: End returning with the chat still listed failed
+// TestSetViewRefuses on a loaded runner.
+func TestStopReturnsOnceTheChatIsForgotten(t *testing.T) {
+	r := newRig(t, providers.OMP)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	c := r.svc.running("s1")
+	r.svc.mu.Lock() // holds forget, the last step of the chat's exit
+	stopped := make(chan struct{})
+	go func() { c.stop(); close(stopped) }()
+	select {
+	case <-stopped:
+		r.svc.mu.Unlock()
+		t.Fatal("stop returned before the service forgot the chat")
+	case <-time.After(200 * time.Millisecond):
+	}
+	r.svc.mu.Unlock()
+	<-stopped
 }

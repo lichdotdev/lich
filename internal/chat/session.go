@@ -189,8 +189,10 @@ func (c *chatSession) died() {
 	if hadSubagents {
 		c.setSubagents([]api.ChatSubagent{})
 	}
-	close(c.exited)
+	// forgotten before exited closes: stop returns on exited, and End's caller
+	// must find the chat gone
 	c.svc.forget(c)
+	close(c.exited)
 }
 
 // exitNotice is what a chat says when its process died under a turn: the end
