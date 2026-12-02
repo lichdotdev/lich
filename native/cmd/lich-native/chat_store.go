@@ -37,6 +37,10 @@ type chatStore struct {
 	// loading is each session whose history is being read off the event
 	// loop, with the items heard meanwhile, laid on top once it lands.
 	loading map[string][]api.ChatItemUpdate
+	// failed is each session whose last history read failed. The screen asks
+	// for its chat every frame, so only a change to the session asks again
+	// (retry), or a chat whose agent cannot start is read ten times a second.
+	failed map[string]bool
 
 	// serverKinds is each server's kinds, by id, as kinds is the window's own
 	// backend's.
@@ -79,6 +83,11 @@ func (s *chatStore) forgetKinds(server string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.serverKinds, server)
+	for id := range s.failed {
+		if backend.ServerOf(id) == server {
+			delete(s.failed, id)
+		}
+	}
 }
 
 // history takes session id's conversation whole: what was heard before it is
@@ -95,6 +104,7 @@ func (s *chatStore) history(id string, items []backend.ChatItem) {
 		s.put(u)
 	}
 	delete(s.loading, id)
+	delete(s.failed, id)
 	s.forgetSent(id)
 	delete(s.suggestion, id)
 	// The turns' numbers are the conversation's own, and a history read back
@@ -128,11 +138,11 @@ func (s *chatStore) put(u api.ChatItemUpdate) {
 }
 
 // beginLoad claims the read of session id's history, false when the store
-// holds it or a read runs already.
+// holds it, a read runs already, or the last one failed.
 func (s *chatStore) beginLoad(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.items[id]; ok {
+	if _, ok := s.items[id]; ok || s.failed[id] {
 		return false
 	}
 	if _, ok := s.loading[id]; ok {
@@ -145,11 +155,22 @@ func (s *chatStore) beginLoad(id string) bool {
 	return true
 }
 
-// dropLoad gives up session id's read, so the next show asks again.
-func (s *chatStore) dropLoad(id string) {
+// failLoad gives up session id's read until retry.
+func (s *chatStore) failLoad(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.loading, id)
+	if s.failed == nil {
+		s.failed = map[string]bool{}
+	}
+	s.failed[id] = true
+}
+
+// retry lets session id's failed read be asked again.
+func (s *chatStore) retry(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.failed, id)
 }
 
 func (s *chatStore) turn(t api.ChatTurn) {
@@ -343,6 +364,7 @@ func (m *model) chatEvent(ctx context.Context, ev backend.Event) {
 	switch ev.Name {
 	case api.ChatItemEvent.Name:
 		if u, err := backend.Decode(ev, api.ChatItemEvent); err == nil {
+			m.chat.retry(u.SessionID)
 			m.ensureChat(ctx, u.SessionID)
 			m.chat.apply(u)
 			m.steerQueue(ctx, u)
@@ -424,6 +446,7 @@ func (m *model) readChat(ctx context.Context, id string) {
 	p, i := m.sessionAt(id)
 	chat := p != nil && p.Sessions[i].View == api.ViewChat
 	m.mu.Unlock()
+	m.chat.retry(id)
 	if !chat || m.client == nil || !m.chat.beginLoad(id) {
 		return
 	}
@@ -436,7 +459,7 @@ func (m *model) loadChat(ctx context.Context, id string) {
 	}
 	items, err := m.client.For(id).ChatHistory(ctx, id)
 	if err != nil {
-		m.chat.dropLoad(id)
+		m.chat.failLoad(id)
 		log.Printf("chat history of %s: %v", id, err)
 		return
 	}
