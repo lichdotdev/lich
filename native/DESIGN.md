@@ -676,7 +676,7 @@ never makes the Latest pill show.
   conversation. Answered, it is the person's own message at the column's right, the bubble of what they type:
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
   "Not answered" at the right.
-- **A notice** is a muted line; the turn in flight ends the column with a pixel flame (`chat_flame.go`: an 11x14 sprite of 1.5dp pixels, drawn as rectangles, in 16 frames of 100ms; only its 11 bottom rows take the line, the tips and sparks burning over the line above; a window without focus looks in at `StillFrame` instead) and a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
+- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. The turn in flight ends the column with a pixel flame (`chat_flame.go`: an 11x14 sprite of 1.5dp pixels, drawn as rectangles, in 16 frames of 100ms; only its 11 bottom rows take the line, the tips and sparks burning over the line above; a window without focus looks in at `StillFrame` instead) and a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
   The flame's colors are tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
   `Background`, the body `Primary`, the edge
@@ -1324,6 +1324,10 @@ twenty segments taking the rest, the share in mono right-aligned, then when it r
 starts and ends together (`planLine`). A lock takes the reset's place in `Destructive`, a pace that empties the
 window first in `ToneWait`. The resets are one line, "Resets" then the grants joined by " · " (`resetsLine`).
 The account is on the profile's row, never repeated under the bars.
+
+In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
+in has no login, the row offers the list's outline `SizeSM` Log in left of the picker, which logs that profile in
+on the scope's machine. Global offers it on the list's rows alone.
 
 From Global, a profile's row names the model and the effort its new chats start on at the end of its account
 line, in the same muted text; a value left to the provider is not named. They are set from Model and effort…,

@@ -56,7 +56,14 @@ type claudeDriver struct {
 	// follows opens the turn Claude Code starts on its own (claudeWake).
 	bgTasks int
 	wake    bool
+	// loggedOut is a turn Claude Code refused for want of a login, until the
+	// result that ends it.
+	loggedOut bool
 }
+
+// claudeLoggedOut is the error Claude Code marks its own "Not logged in"
+// message with (measured on 2.1.334).
+const claudeLoggedOut = "authentication_failed"
 
 type claudeControl struct {
 	Subtype string          `json:"subtype"`
@@ -101,6 +108,9 @@ type claudeLine struct {
 	// system/init
 	Skills           []string `json:"skills"`
 	TerminalCommands []string `json:"terminal_slash_commands"`
+	// assistant: claudeLoggedOut on the message Claude Code writes itself
+	// when it has no login
+	Error string `json:"error"`
 	// result
 	IsError  bool     `json:"is_error"`
 	Result   string   `json:"result"`
@@ -315,6 +325,14 @@ func (d *claudeDriver) handle(raw []byte) {
 	case "prompt_suggestion":
 		d.c.suggest(d.c.offered(), strings.TrimSpace(line.Suggestion))
 	default:
+		if line.Type == "assistant" && line.Error == claudeLoggedOut {
+			// The result that follows says the same sentence, as the notice
+			// that offers the login.
+			d.mu.Lock()
+			d.loggedOut = true
+			d.mu.Unlock()
+			return
+		}
 		if line.Type == "user" {
 			d.shellResults(line)
 		}
@@ -506,8 +524,8 @@ func blockText(raw json.RawMessage) string {
 // (measured), which is the person's cancel, not a failure.
 func (d *claudeDriver) result(line claudeLine) {
 	d.mu.Lock()
-	interrupted := d.interrupted
-	d.interrupted = false
+	interrupted, loggedOut := d.interrupted, d.loggedOut
+	d.interrupted, d.loggedOut = false, false
 	d.mu.Unlock()
 	text := strings.TrimSpace(strings.Join(append([]string{line.Result}, line.Errors...), "\n"))
 	switch {
@@ -516,6 +534,9 @@ func (d *claudeDriver) result(line claudeLine) {
 		d.c.endTurn(stopEndTurn)
 	case interrupted || line.Terminal == "aborted_streaming":
 		d.c.endTurn(stopCancelled)
+	case loggedOut:
+		d.c.loginFailure(text)
+		d.c.endTurn(stopError)
 	default:
 		if text != "" {
 			d.c.failure(text)

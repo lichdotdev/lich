@@ -335,3 +335,45 @@ func codexPlan(params json.RawMessage) []api.ChatPlanEntry {
 	}
 	return out
 }
+
+// codexUnauthorized is the HTTP status codex app-server's retries carry when
+// the API refuses a request for want of a login; the failed turn that ends
+// them says only "other" (measured on 0.144.5).
+const codexUnauthorized = 401
+
+// turnError reads an error Codex reports during a turn: one refused for want
+// of a login marks the turn, whose failure then offers the login.
+func (d *codexDriver) turnError(params json.RawMessage) {
+	var e struct {
+		Error struct {
+			Info json.RawMessage `json:"codexErrorInfo"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(params, &e) != nil || !codexRefusedLogin(e.Error.Info) {
+		return
+	}
+	d.mu.Lock()
+	d.unauthorized = true
+	d.mu.Unlock()
+}
+
+// codexRefusedLogin reads codexErrorInfo, a variant name or an object of one
+// variant: "unauthorized", or any variant carrying httpStatusCode 401.
+func codexRefusedLogin(info json.RawMessage) bool {
+	var name string
+	if json.Unmarshal(info, &name) == nil {
+		return name == "unauthorized"
+	}
+	var variants map[string]struct {
+		Status int `json:"httpStatusCode"`
+	}
+	if json.Unmarshal(info, &variants) != nil {
+		return false
+	}
+	for _, v := range variants {
+		if v.Status == codexUnauthorized {
+			return true
+		}
+	}
+	return false
+}

@@ -97,7 +97,8 @@ type chatView struct {
 	jumpMotion panelMotion
 	// stamps are the tooltips of the time under each message, by item id.
 	stamps map[string]*ui.Tooltip
-	// notes are the clicks on a notification's row, by item id and place.
+	// notes are the clicks on a notification's row, by item id and place, and
+	// on a notice's Log in.
 	notes map[string]*ui.Clickable
 	// copies are the copy buttons of the messages, by item id.
 	copies map[string]*chatCopy

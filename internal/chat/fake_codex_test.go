@@ -280,6 +280,13 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		}
 	case "fail":
 		return "failed", "The model is not supported"
+	case "noauth":
+		// What codex app-server reports with no login (measured on 0.144.5):
+		// retries refused with 401, then a failed turn whose error says only
+		// "other".
+		c.notify("error", map[string]any{"threadId": c.thread, "willRetry": true, "error": map[string]any{"message": "Reconnecting... 1/5",
+			"codexErrorInfo": map[string]any{"responseStreamDisconnected": map[string]any{"httpStatusCode": 401}}}})
+		return "failed", "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header"
 	case "die":
 		fmt.Fprintln(os.Stderr, "codex boom")
 		os.Exit(3)

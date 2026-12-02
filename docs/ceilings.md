@@ -1890,6 +1890,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   either directory. So a default model chosen under one profile is every profile's. Moving them would take along
   what sits beside the model: opencode's prompt history, interface settings and locks, and Kiro's settings,
   agents, skills and conversations.
+- **A chat offers Log in under a refused turn only where lich can tell the refusal is a missing login, and only
+  for a provider with profiles** (`internal/chat`, `loginFailure`; `native/cmd/lich-native/chat_login.go`). Claude
+  Code says so on the assistant line (`error: "authentication_failed"`, measured on 2.1.334); Codex says only
+  `other` on the failed turn, so the 401 its retries report in an `error` notification marks the turn first
+  (measured on 0.144.5); the ACP providers are read by the protocol's `auth_required` code, -32000, which none of
+  them was measured sending. Any other wording stays a plain notice. Antigravity and Crush have no profiles, so
+  there is nothing for the button to log in. The button logs in the profile the session runs in, not the one the
+  project would start a new session in; a project's Settings row offers that one.
 
 ## Sandbox
 

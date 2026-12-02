@@ -82,7 +82,27 @@ func (s *settingsScreen) profilePickerRow(gtx C, th *ui.Theme, c *profileSetting
 	r.globalValue = c.book.nameOf(m.globals[c.provider.key])
 	shown := s.scopeProfile(c, values, m)
 	r.warning = s.profileBinaryWarning(gtx, c, values, m, p, c.book.nameOf(shown))
-	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D { return s.profilePicker(gtx, th, c, shown) })
+	login, offer := s.scopeLogin(c, shown)
+	if offer && c.pickLogin.Clicked(gtx) {
+		s.startLogin(c, login, nil)
+	}
+	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
+		picker := func(gtx C) D { return s.profilePicker(gtx, th, c, shown) }
+		if !offer {
+			return picker(gtx)
+		}
+		in := th.Button(&c.pickLogin, i18n.T("settings.settingsProfilesView.logIn"))
+		in.Variant, in.Size = ui.VariantOutline, ui.SizeSM
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(in.Layout), ui.Gap(2), layout.Rigid(picker))
+	})
+}
+
+// scopeLogin is the profile a project's Profile row offers to log in: the one
+// its new sessions are born in, when it has no login. Global's list offers
+// each its own.
+func (s *settingsScreen) scopeLogin(c *profileSettings, shown string) (backend.Profile, bool) {
+	p, ok := c.book.find(shown)
+	return p, ok && s.inProject() && !p.LoggedIn
 }
 
 func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, shown string) D {

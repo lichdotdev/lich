@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Log in where an agent says it is not logged in.** A chat turn refused for want of a login has a Log in button under the error, and a project's Settings shows Log in beside Profile when that profile has no login; both log in on the project's machine, a server's included. Not on Antigravity or Crush, which have no profiles.
 - **A new session in a project on a server starts the agent set up on that server.** The New session button, its menu and the default agent read that server's agents instead of this computer's, and a server with none installed opens a terminal.
 - **The Welcome only changes this computer's agents.** With Settings showing a server, it could open on its own and switch that server's agents off.
 - **Going to a definition in another file works with Vim on,** and saves the file you leave first: `gd`, `gf` or `:edit` opens the other file in the editor instead of hiding it inside Neovim.

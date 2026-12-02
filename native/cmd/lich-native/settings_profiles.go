@@ -123,13 +123,15 @@ type profileSettings struct {
 	// this computer) and takes Settings out of the way; the window wires it.
 	openTerminal func(server, command string) bool
 	// asked is whether the book was read again on this visit.
-	asked   bool
-	binary  profileBinaryLinks
-	picker  ui.DropdownPanelState
-	options map[string]*ui.Clickable
-	rows    map[string]*profileRowState
-	add     ui.Clickable
-	flow    profileFlow
+	asked  bool
+	binary profileBinaryLinks
+	picker ui.DropdownPanelState
+	// pickLogin is the Log in a project's Profile row offers beside the picker.
+	pickLogin ui.Clickable
+	options   map[string]*ui.Clickable
+	rows      map[string]*profileRowState
+	add       ui.Clickable
+	flow      profileFlow
 	// prefs are the chat model and effort of each named profile, by
 	// profilePrefKey; Personal's are the machine's global values.
 	prefsMu sync.Mutex
@@ -508,6 +510,23 @@ func (s *settingsScreen) startLogin(c *profileSettings, p backend.Profile, keys 
 		})
 		s.invalidate()
 	}()
+}
+
+// logInSession opens Settings on a session's project, at its provider, and
+// starts the login of the profile the session runs in.
+func (s *settingsScreen) logInSession(projectID string, projects []settingsProject, kind, profile string) {
+	s.show(projectID, projects)
+	c := s.providers.profiles(kind)
+	if c == nil {
+		return
+	}
+	s.openSection(sectionProviders)
+	s.providers.open = kind
+	p, ok := c.book.find(profile)
+	if !ok {
+		p = backend.Profile{Slug: effectiveProfile(profile), Name: c.book.nameOf(profile)}
+	}
+	s.startLogin(c, p, nil)
 }
 
 // startTerminalLogin hands the login of p to a shell card, the only place a
