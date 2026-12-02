@@ -200,8 +200,9 @@ type window struct {
 	// later one replaces it.
 	codeAsk  atomic.Pointer[func()]
 	codeMenu codeMenu
-	// emptyNew is the empty stage's New session button.
-	emptyNew ui.Clickable
+	// emptyNew is the empty stage's New session button, and emptyInstall its
+	// way to the providers of a server that has none.
+	emptyNew, emptyInstall ui.Clickable
 	// exitFocus is the card that had focus last frame, and exitRaised the
 	// cards whose exit toast is up, under exitMu: syncExitToasts reads both.
 	exitFocus  string
@@ -427,7 +428,6 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.bindSettingsMachines()
 	u.settings.vcs.setup.openTerminal = u.openLoginTerminal
 	u.model.loginProgress = u.settings.loginProgress
-	u.bindWelcome()
 	u.model.projectClosed = u.projectClosed
 	u.settings.theme = newThemePicker(ctx, client, u.appearance, &u.toaster, &u.root)
 	u.settings.theme.catalog = u.model.themeCatalog
@@ -674,6 +674,9 @@ func (u *window) connect() error {
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
 	if err := u.serversShot(); err != nil {
+		return err
+	}
+	if err := u.installsShot(); err != nil {
 		return err
 	}
 	u.linkPRShot()
@@ -1018,6 +1021,10 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	if u.emptyNew.Clicked(gtx) {
 		go u.newSession(launchRequest{kind: u.model.newSessionKind()}, "")
 	}
+	agentless := u.model.agentlessServer()
+	if u.emptyInstall.Clicked(gtx) {
+		u.showServerProviders(agentless)
+	}
 	switch {
 	case v.home:
 		homeView(gtx, on, &u.homeOpen)
@@ -1028,6 +1035,9 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		return u.editorIsland(gtx, v)
 	case !v.hasActive && u.model.everySessionInALayout():
 		allInLayoutView(gtx, on, &u.emptyNew, u.spot)
+		return nil
+	case !v.hasActive && agentless != "":
+		noAgentOnView(gtx, on, &u.emptyInstall, u.settings.serverName(agentless))
 		return nil
 	case !v.hasActive:
 		emptySessionsView(gtx, on, &u.emptyNew, u.model.newSessionKind() == "shell", u.spot)

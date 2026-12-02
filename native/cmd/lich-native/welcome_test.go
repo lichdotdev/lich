@@ -170,7 +170,6 @@ func welcomeRig(t *testing.T, detected []backend.DetectedProvider) (*window, *fr
 		t.Fatal(err)
 	}
 	u.topbar = newTopbar(&u.root)
-	u.bindWelcome()
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.root.Layout(gtx, func(gtx C) D {
 			u.layoutWelcome(gtx, th)
@@ -259,11 +258,11 @@ func TestInstallRunsAndThenBindsTheBook(t *testing.T) {
 	if !r.shows(i18n.T("shell.welcome.installing")) {
 		t.Fatalf("no Installing drawn:\n%s", r.drawn())
 	}
-	u.model.installEvent(t.Context(), api.ProviderInstall{ID: "codex", Progress: 0.5})
+	u.model.installEvent(t.Context(), "", api.ProviderInstall{ID: "codex", Progress: 0.5})
 	r.frames(1)
 	setDetected(f, []backend.DetectedProvider{installedClaude[0], {ID: "codex", Name: "Codex", Installed: true, Installable: true}, installedClaude[2]})
-	u.model.installEvent(t.Context(), api.ProviderInstall{ID: "codex", Progress: 1, Done: true})
-	for deadline := time.Now().Add(5 * time.Second); u.model.installs.of("codex").running; time.Sleep(time.Millisecond) {
+	u.model.installEvent(t.Context(), "", api.ProviderInstall{ID: "codex", Progress: 1, Done: true})
+	for deadline := time.Now().Add(5 * time.Second); u.model.installs.of("", "codex").running; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the install never finished in the store")
 		}
@@ -283,7 +282,7 @@ func TestInstallRunsAndThenBindsTheBook(t *testing.T) {
 
 func TestAFailedInstallShowsItsLineAndRetry(t *testing.T) {
 	u, r, _ := welcomeRig(t, installedClaude)
-	u.model.installs.take(api.ProviderInstall{ID: "codex", Done: true, Error: "installing Codex needs npm, which is not on PATH"})
+	u.model.installs.take("", api.ProviderInstall{ID: "codex", Done: true, Error: "installing Codex needs npm, which is not on PATH"})
 	r.frames(3)
 	for _, label := range []string{"installing Codex needs npm, which is not on PATH", i18n.T("shell.welcome.retry")} {
 		if !r.shows(label) {

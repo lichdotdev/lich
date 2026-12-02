@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen), reconnecting, settings (with staging failed, for -settings servers), stop (gpu-box's Stop confirm), footer (a devbox project with its plan) or bell (a devbox session waiting)")
+	flagServersShot   = flag.String("servers-shot", "", "for -shot, over the servers devbox and gpu-box: menu, add, connecting, failed, trust, password, folders, relocate (Open folder repointing a devbox project), outdated, tab (a devbox project on screen), reconnecting, settings (with staging failed, for -settings servers), stop (gpu-box's Stop confirm), footer (a devbox project with its plan), bell (a devbox session waiting) or noagent (a devbox project with no session, every provider read as missing there)")
 	flagServerRuntime = flag.String("server-runtime", "", "for -shot: attach the backend of this runtime file as the server devbox, ready")
 )
 
@@ -88,6 +88,8 @@ func (u *window) serversShot() error {
 		go u.whenServerRead(func() { u.showServerProject("devbox") })
 	case "bell":
 		go u.whenServerRead(u.shotBellItems)
+	case "noagent":
+		go u.showAgentless("devbox")
 	}
 	if shot == "relocate" {
 		tabs, _ := u.model.projectTabs()
@@ -116,6 +118,22 @@ func (u *window) showServerProject(server string) {
 			return
 		}
 	}
+}
+
+// showAgentless shows server's first project once its providers were read,
+// each of them read as missing there.
+func (u *window) showAgentless(server string) {
+	book := u.model.providersOn(server)
+	for i := 0; i < 50 && !book.snapshot().loaded; i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	book.mu.Lock()
+	for i := range book.machine.list {
+		book.machine.list[i].installed = false
+	}
+	book.mu.Unlock()
+	u.showServerProject(server)
+	u.model.invalidate()
 }
 
 // whenServerRead runs then once devbox's projects are in the stores: the

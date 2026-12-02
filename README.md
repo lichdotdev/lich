@@ -117,7 +117,7 @@ what lich can read back out of it, since each CLI records different things.
 
 | What you get | Claude Code | Codex | Antigravity | opencode | oh-my-pi | Crush | Cursor CLI | Kiro CLI |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Install it from the Welcome | yes | yes | yes | yes; not on Windows | yes | with npm, or Homebrew on macOS | yes | Linux and macOS |
+| Install it from the Welcome, or from Settings › Providers here or on a server | yes | yes | yes | yes; not on Windows | yes | with npm, or Homebrew on macOS | yes | Linux and macOS |
 | Sign in from the Welcome | yes | yes | no, on its first run | in a terminal, with a project open | in a terminal, with a project open | no, on its first run | in a terminal, with a project open; not on macOS | in a terminal, with a project open; Linux only |
 | Sign in on a lich server, from its scope in Settings | yes | in a terminal there, with a device code | no, on its first run there; not verified | in a terminal there; not a provider whose sign-in returns to localhost | in a terminal there; not a provider whose sign-in returns to localhost | no, on its first run there; not verified | in a terminal there | in a terminal there, with a device code |
 | Context window in the footer | yes | yes | no | no | no | no | no | yes |

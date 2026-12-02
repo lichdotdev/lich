@@ -52,8 +52,9 @@ func shownIn(id, scope string) bool {
 }
 
 // showMachine follows a scope that moved to another lich: its books in place
-// of the last one's, the verdicts asked again, and a page it has none of left
-// for Providers.
+// of the last one's, its providers and the verdicts asked again, and a page it
+// has none of left for Providers. The providers are read again even when the
+// book holds them: an agent installed by hand on a server since shows.
 func (s *settingsScreen) showMachine(server string) {
 	s.bindMachine(server)
 	if !shownIn(s.section, s.scope) {
@@ -65,9 +66,7 @@ func (s *settingsScreen) showMachine(server string) {
 	s.sandbox.mu.Unlock()
 	s.vcs.revalidate()
 	s.providers.revalidate()
-	if !s.providers.book.snapshot().loaded {
-		s.providersChanged()
-	}
+	s.providersChanged()
 	s.refresh()
 }
 
@@ -100,13 +99,18 @@ func (s *settingsScreen) noTerminal(server string) string {
 	if server == "" {
 		return i18n.T("settings.settingsProfiles.noTerminal")
 	}
-	name := server
+	return i18n.T("settings.settingsProfiles.noTerminalOn", i18n.Args{"server": s.serverName(server)})
+}
+
+// serverName is what the scope selector calls server, its id when the window
+// no longer holds it.
+func (s *settingsScreen) serverName(server string) string {
 	for _, srv := range s.scopeServers() {
 		if srv.id == server {
-			name = srv.name
+			return srv.name
 		}
 	}
-	return i18n.T("settings.settingsProfiles.noTerminalOn", i18n.Args{"server": name})
+	return server
 }
 
 // bindSettingsMachines gives Settings the servers whose lich it edits and the
@@ -117,5 +121,7 @@ func (u *window) bindSettingsMachines() {
 		return u.model.providersOn(server), u.model.profilesOn(server)
 	}
 	u.settings.openTerminal = u.openLoginTerminal
+	u.settings.installs = &u.model.installs
+	u.settings.install = func(c *backend.Client, id string) { u.model.installProvider(u.ctx, c, id) }
 	u.settings.bindMachine("")
 }

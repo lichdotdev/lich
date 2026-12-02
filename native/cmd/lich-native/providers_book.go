@@ -221,6 +221,13 @@ func (b *providerBook) implicitKind(projectID string) string {
 	return implicitSessionKind(b.machine.launchList(), b.machine.globals[providerDefaultKey], b.machine.projectDefaults[projectID])
 }
 
+// noneInstalled reports a book that was read and found no provider installed.
+func (b *providerBook) noneInstalled() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.machine.loaded && !slices.ContainsFunc(b.machine.list, func(p providerInfo) bool { return p.installed })
+}
+
 func (b *providerBook) find(id string) (providerInfo, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

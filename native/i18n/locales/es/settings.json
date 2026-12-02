@@ -188,6 +188,13 @@
   "providerDocsLink": {
     "howToInstall": "Cómo instalarlo"
   },
+  "providerInstall": {
+    "install": "Instalar",
+    "retry": "Reintentar",
+    "installing": "Instalando… {percent}%",
+    "tip": "Se instala con su instalador oficial.",
+    "tipOn": "Se instala en {server} con su instalador oficial."
+  },
   "providerBinary": {
     "title": "Binario",
     "searchWords": "ruta ejecutable comando path executable command binary",

@@ -188,6 +188,13 @@
   "providerDocsLink": {
     "howToInstall": "インストール方法"
   },
+  "providerInstall": {
+    "install": "インストール",
+    "retry": "再試行",
+    "installing": "インストール中… {percent}%",
+    "tip": "公式のインストーラーでインストールします。",
+    "tipOn": "公式のインストーラーで {server} にインストールします。"
+  },
   "providerBinary": {
     "title": "バイナリ",
     "searchWords": "パス 実行ファイル コマンド",

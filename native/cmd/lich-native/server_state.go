@@ -77,6 +77,10 @@ func (m *model) applyWhole(ctx context.Context, server string, ev backend.Event)
 		if c, err := backend.Decode(ev, api.ProfileChangedEvent); err == nil {
 			m.profileChanged(server, c)
 		}
+	case api.ProviderInstallEvent.Name:
+		if step, err := backend.Decode(ev, api.ProviderInstallEvent); err == nil {
+			m.installEvent(ctx, server, step)
+		}
 	case api.ClaudeProfileLoginEvent.Name, api.CodexProfileLoginEvent.Name:
 		var step backend.ProfileLogin
 		if json.Unmarshal(ev.Data, &step) == nil {
@@ -181,6 +185,9 @@ func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
 	}
 	if err := m.chat.loadKinds(ctx, client); err != nil {
 		log.Printf("lich server %s: read the chat providers: %v", client.Server(), err)
+	}
+	if err := m.machineOf(client.Server()).providers.reload(ctx); err != nil {
+		log.Printf("lich server %s: read the providers: %v", client.Server(), err)
 	}
 }
 

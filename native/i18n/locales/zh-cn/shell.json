@@ -33,7 +33,10 @@
     "newTerminal": "新建终端",
     "newSession": "新建会话",
     "allInLayoutTitle": "所有会话都在布局中",
-    "allInLayout": "在侧边栏选择一个会话即可前往其布局，也可以新建会话。"
+    "allInLayout": "在侧边栏选择一个会话即可前往其布局，也可以新建会话。",
+    "noAgentOnTitle": "{server} 上没有智能体",
+    "noAgentOn": "这里的会话使用安装在 {server} 上的智能体。",
+    "installAgentOn": "在 {server} 上安装智能体"
   },
   "footerBar": {
     "attachFile": "附加文件",

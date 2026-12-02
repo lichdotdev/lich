@@ -30,9 +30,10 @@ type serverMachine struct {
 	profiles  machineProfiles
 }
 
-// newServerMachine reads nothing yet: Settings has the books read when it
-// shows the server. A server's profiles quote no plan, since a plan reading's
-// key names no machine and would land on this computer's.
+// newServerMachine reads nothing yet: the providers are read with the server,
+// for the empty stage of its projects, and Settings has the profiles read when
+// it shows the server. A server's profiles quote no plan, since a plan
+// reading's key names no machine and would land on this computer's.
 func newServerMachine(c *backend.Client, invalidate func()) *serverMachine {
 	book := func(p profileProvider) *profileBook {
 		p.quotaPrefix = ""
@@ -46,6 +47,30 @@ func newServerMachine(c *backend.Client, invalidate func()) *serverMachine {
 		providers: newProviderBook(c, invalidate),
 		profiles:  machineProfiles{claude: book(claudeProfileProvider), codex: book(codexProfileProvider), omp: book(ompProfileProvider), xdg: xdg},
 	}
+}
+
+// agentlessServer is the server of the shown project when its lich has read
+// its providers and found none installed: "" for a project on this computer,
+// and until the read lands.
+func (m *model) agentlessServer() string {
+	m.mu.Lock()
+	server := ""
+	if p := m.shownProject(); p != nil {
+		server = backend.ServerOf(p.ID)
+	}
+	m.mu.Unlock()
+	if server == "" || !m.providersOn(server).noneInstalled() {
+		return ""
+	}
+	return server
+}
+
+// showServerProviders opens Settings › Providers in server's scope.
+func (u *window) showServerProviders(server string) {
+	tabs, _ := u.model.projectTabs()
+	u.settings.openSection(sectionProviders)
+	u.settings.providers.open = ""
+	u.settings.show(serverScope(server), settingsProjectsOf(tabs))
 }
 
 // providersOn is the providers of server's lich, the window's own for "".

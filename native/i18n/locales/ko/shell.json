@@ -33,7 +33,10 @@
     "newTerminal": "새 터미널",
     "newSession": "새 세션",
     "allInLayoutTitle": "모든 세션이 레이아웃에 있습니다",
-    "allInLayout": "사이드바에서 세션을 고르면 해당 레이아웃으로 이동합니다. 새 세션을 열 수도 있습니다."
+    "allInLayout": "사이드바에서 세션을 고르면 해당 레이아웃으로 이동합니다. 새 세션을 열 수도 있습니다.",
+    "noAgentOnTitle": "{server}에 에이전트가 없습니다",
+    "noAgentOn": "이곳의 세션은 {server}에 설치된 에이전트로 실행됩니다.",
+    "installAgentOn": "{server}에 에이전트 설치"
   },
   "footerBar": {
     "attachFile": "파일 첨부",

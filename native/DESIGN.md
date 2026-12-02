@@ -1169,6 +1169,11 @@ else changes: a remote project has no color, badge or border of its own.
 - **The cover.** A project whose server dropped has a stale stage, and a terminal there would type into nothing:
   its stage shows one centred spinner line, "Reconnecting to <server>…" (`serverCover`), on `Background`. Only
   that server's tabs get it; local tabs and other servers' are untouched.
+- **No agent there.** The empty stage of a project on a server whose lich found no provider installed reads "No
+  agent on <server>" over "Sessions here run an agent installed on <server>." and one `VariantSecondary` button,
+  "Install an agent on <server>", which opens Settings › Providers in that server's scope (`noAgentOnView`). It
+  stands where "No session open" would, and goes the moment one provider is installed there; a local project
+  never shows it.
 - **The Open project menu** (the `+`) always opens, in this order: Recent (the closed projects of every server the
   window holds, a server's row with its name in the mark's mono at its end, before the "relocate" note), Open
   folder…, then a **Servers** group. A saved server is a row with the `server` glyph, its name and at its end a
@@ -1301,6 +1306,14 @@ picker's row, a select's lead and the plugin rows. A provider with no book keeps
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
 on with its switch alone, "Enabled" in its tooltip.
+
+A provider the scope's machine lacks, and that lich can install there, wears Install (`VariantSecondary`,
+`SizeSM`) at the row's right in place of its disabled switch; on the provider list, where a provider still on
+keeps its switch, Install stands before it. The tooltip says it runs the provider's official installer on that
+machine ("on <server>" in a server's scope). While it runs the button is `Busy`, the row's line is "Installing…
+N%" muted, and every other Install of that machine is disabled. A failure puts the installer's own line on the
+row in `Destructive` and the button reads Retry; a success turns it into an installed provider's row, switched
+on. One lich has no install for on that machine's OS keeps the "How to install" link after "not found".
 
 A provider's screen sorts its blocks under group headings: Accounts (Profile, Profiles, Plan usage), New chats
 (Model, Effort), Sessions (the skip ladder, restored sessions, ultracode, pastes) and Advanced (Binary), each

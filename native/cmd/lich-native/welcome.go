@@ -96,12 +96,6 @@ func (u *window) decideWelcome() {
 	s.setProviderEnabled(preselect, true)
 }
 
-// bindWelcome switches on a provider the Welcome installed, so the launch
-// menus list it.
-func (u *window) bindWelcome() {
-	u.model.providerInstalled = func(id string) { u.settings.setProviderEnabled(id, true) }
-}
-
 // reopenWelcome is the menu's Welcome. The login states are read again: a
 // login finished in a terminal since shows.
 func (u *window) reopenWelcome() {
@@ -147,7 +141,7 @@ func (u *window) chooseMain(id string) {
 
 // welcomeFacts reads one provider's facts off the window's stores.
 func (u *window) welcomeFacts(p providerInfo) tomeFacts {
-	f := tomeFacts{installed: p.installed, install: u.model.installs.of(p.id)}
+	f := tomeFacts{installed: p.installed, install: u.model.installs.of("", p.id)}
 	c := u.settings.providers.profiles(p.id)
 	if c == nil || c.book == nil {
 		return f

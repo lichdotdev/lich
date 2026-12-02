@@ -61,8 +61,8 @@ var serverEvents = map[string]keyNames{
 	api.SubagentVetoEvent.Name:       {"sessionId", "id"},
 	api.LibraryChangedEvent.Name:     nil, api.SubagentCardsChangedEvent.Name: nil,
 	api.ProfileChangedEvent.Name: nil, api.ClaudeProfileLoginEvent.Name: nil,
-	api.CodexProfileLoginEvent.Name: nil,
-	api.BrowserStateEvent.Name:      ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
+	api.CodexProfileLoginEvent.Name: nil, api.ProviderInstallEvent.Name: nil,
+	api.BrowserStateEvent.Name: ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
 	api.BrowserDownloadEvent.Name: ownerKeys,
 }
 
