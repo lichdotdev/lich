@@ -196,7 +196,7 @@ func TestAServerSessionReportNamesItsServer(t *testing.T) {
 }
 
 // A file:// link in a server's terminal names a path on that server: it goes
-// to the code pointer as a path, never to this computer's OpenExternal. A
+// to the code pointer as a path whatever host it names, never to this computer's OpenExternal. A
 // local session's still opens here.
 func TestAFileLinkInAServerTerminalIsAPathThere(t *testing.T) {
 	u, local, box := twoBackends(t)
@@ -204,8 +204,9 @@ func TestAFileLinkInAServerTerminalIsAPathThere(t *testing.T) {
 	ts := &terminals{client: u.client, followCode: func(id string, ref gioterm.CodeRef) { got = append(got, id+" "+ref.Path) }}
 
 	ts.openLink(backend.Key("box", "s1"), "file:///srv/my%20repo/a.go")
-	ts.openLink(backend.Key("box", "s1"), "file://other/srv/a.go")
-	if want := []string{backend.Key("box", "s1") + " /srv/my repo/a.go"}; !slices.Equal(got, want) {
+	ts.openLink(backend.Key("box", "s1"), "file://myserver/srv/a.go")
+	key := backend.Key("box", "s1") + " "
+	if want := []string{key + "/srv/my repo/a.go", key + "/srv/a.go"}; !slices.Equal(got, want) {
 		t.Errorf("followed %q, want %q", got, want)
 	}
 	noCall(t, local.gateBackend, api.SystemOpenExternal.Name)

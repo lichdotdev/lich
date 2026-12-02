@@ -224,11 +224,12 @@ func (d *terminalDrop) at(e app.DropEvent) string {
 	return ""
 }
 
-// serverFileLink is the path a file:// link names, for a server's terminal;
-// false for another host's file or anything else.
+// serverFileLink is the path a file:// link names, for a server's terminal.
+// Tools there print their own hostname in it (ls --hyperlink, rustc, gcc), so
+// whatever host it names, the path is the server's.
 func serverFileLink(link string) (gioterm.CodeRef, bool) {
 	u, err := url.Parse(link)
-	if err != nil || u.Scheme != "file" || (u.Host != "" && u.Host != "localhost") || u.Path == "" {
+	if err != nil || u.Scheme != "file" || u.Path == "" {
 		return gioterm.CodeRef{}, false
 	}
 	return gioterm.CodeRef{Path: u.Path}, true
