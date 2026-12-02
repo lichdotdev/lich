@@ -33,6 +33,8 @@ func (u *window) addServer(server string, rt backend.Runtime) error {
 	if err == nil {
 		if err = u.model.readServer(ctx, client); err != nil {
 			s.cancel()
+		} else {
+			u.deliverClosedCards(client)
 		}
 	}
 	if err != nil {
@@ -72,6 +74,7 @@ func (u *window) serverAttachment(ctx context.Context, client *backend.Client) a
 				return err
 			}
 			u.terms.reseed(ctx, server)
+			u.deliverClosedCards(client)
 			return nil
 		},
 		setReconnecting: func(on bool) { u.model.setServerReconnecting(server, on) },

@@ -215,3 +215,55 @@ func TestAFileLinkInAServerTerminalIsAPathThere(t *testing.T) {
 	ts.openLink("local-s", "file:///home/me/a.go")
 	local.await(t, api.SystemOpenExternal.Name)
 }
+
+// A server card closed while its server is away is recorded at the click and
+// nothing is sent; when the window attaches to the server again it delivers the
+// close and the terminal's, and lets go of the entry.
+func TestAServerCardClosedWhileAwayIsDeliveredOnAttach(t *testing.T) {
+	u, local, box := twoBackends(t)
+	key := backend.Key("box", "s1")
+	u.model.setServerReconnecting("box", true)
+	u.closeSession(key)
+	if _, _, ok := u.model.slotOf(key); ok {
+		t.Fatal("the card stayed")
+	}
+	if got := awaitClosedHere(t, local.gateBackend); !strings.Contains(got, "s1") {
+		t.Fatalf("the click was not recorded: %s", got)
+	}
+	noCall(t, box.gateBackend, api.StoreCloseSession.Name)
+
+	u.model.setServerReconnecting("box", false)
+	client := u.model.clientOf("box")
+	if err := u.serverAttachment(t.Context(), client).catchUp(); err != nil {
+		t.Fatal(err)
+	}
+	box.await(t, api.StoreCloseSession.Name)
+	box.await(t, api.TerminalClose.Name)
+	if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "s1") {
+		t.Errorf("a delivered close is still kept: %s", got)
+	}
+}
+
+// Undo before the close was delivered only drops the entry and puts the card
+// back; the server is never told.
+func TestUndoingAHeldServerCardCloseBringsItBack(t *testing.T) {
+	u, local, box := twoBackends(t)
+	key := backend.Key("box", "s1")
+	card, index, _ := u.model.slotOf(key)
+	u.model.setServerReconnecting("box", true)
+	u.closeSession(key)
+	awaitClosedHere(t, local.gateBackend)
+
+	u.undoClose(backend.Key("box", "p"), card, index, make(chan error, 1))
+	if _, _, ok := u.model.slotOf(key); !ok {
+		t.Fatal("the card did not come back")
+	}
+	if got := awaitClosedHere(t, local.gateBackend); strings.Contains(got, "s1") {
+		t.Errorf("an undone close is still kept: %s", got)
+	}
+	u.model.setServerReconnecting("box", false)
+	if err := u.serverAttachment(t.Context(), u.model.clientOf("box")).catchUp(); err != nil {
+		t.Fatal(err)
+	}
+	noCall(t, box.gateBackend, api.StoreCloseSession.Name)
+}

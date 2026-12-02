@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +30,15 @@ func (u *window) closedToast(projectID string, s backend.Session, index int, par
 // any restored card; when another open card already runs that conversation,
 // the store hands that card back instead and the undo only focuses it.
 func (u *window) undoClose(projectID string, s backend.Session, index int, parked <-chan error) {
+	// A server's close the server does not have yet is only an entry: dropping
+	// it brings the card back with its process, never parked.
+	if u.model.reopenHere(s.ID) {
+		go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
+		if _, ok := u.model.restoreSession(projectID, s, index); ok {
+			u.model.invalidate()
+		}
+		return
+	}
 	if err := <-parked; err != nil {
 		return // closeSession logged it; there is no parked row to bring back
 	}
@@ -80,3 +90,28 @@ func (m *model) restoreSession(projectID string, s backend.Session, index int) (
 	p.ActiveSessionID = s.ID
 	return sessionIDs(*p), true
 }
+
+// closeServerCard keeps a server's card closed from the click and sends the
+// close to its server unless the window has no way there; the entry stays
+// until the server has it, and the next attach sends it again
+// (deliverClosedCards). The click is the decision: nothing asks.
+func (u *window) closeServerCard(projectID, id, label, active string, parked chan<- error) {
+	u.model.closeSessionHere(id, label, projectID)
+	go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
+	if u.model.awayFrom(id) {
+		parked <- errServerAway
+		return
+	}
+	go func() {
+		err := u.client.For(projectID).CloseSession(u.ctx, projectID, id, active)
+		parked <- err
+		if err != nil {
+			u.logErr("close session", err)
+			return
+		}
+		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
+		u.model.closedThere(u.ctx, id)
+	}()
+}
+
+var errServerAway = errors.New("the card's server is away")

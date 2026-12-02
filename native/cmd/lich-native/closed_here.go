@@ -16,9 +16,16 @@ import (
 // was never sent because the server was away. These stay open there, sessions
 // and all: a close delivered later could end sessions nobody confirmed ending,
 // so the window only stops showing them until they are reopened from Recent.
-// A session card whose close the server did not take is kept the same way, as
-// an entry with no path.
+// A session card closed on a server is kept the same way, from the click, as
+// an entry whose path names its project: the window delivers the close once
+// the server is attached, and until then Undo drops the entry.
 const closedHereKey = "window.closedHere"
+
+const sessionEntryPrefix = "session:"
+
+func isSessionEntry(r backend.RecentProject) bool {
+	return strings.HasPrefix(r.Path, sessionEntryPrefix)
+}
 
 func loadClosedHere(ctx context.Context, c *backend.Client) (map[string]backend.RecentProject, error) {
 	raw, err := c.GetSetting(ctx, closedHereKey, "")
@@ -81,14 +88,14 @@ func (m *model) closeHere(id string) (closedProject, bool) {
 	return m.closeProject(id)
 }
 
-// closeSessionHere keeps a server's session card closed here after its server
-// did not take the close.
-func (m *model) closeSessionHere(id, label string) {
+// closeSessionHere keeps a server's session card closed here until its server
+// has the close.
+func (m *model) closeSessionHere(id, label, projectID string) {
 	m.mu.Lock()
 	if m.closedHere == nil {
 		m.closedHere = map[string]backend.RecentProject{}
 	}
-	m.closedHere[id] = backend.RecentProject{ID: id, Name: label}
+	m.closedHere[id] = backend.RecentProject{ID: id, Name: label, Path: sessionEntryPrefix + projectID}
 	m.mu.Unlock()
 }
 
@@ -120,7 +127,7 @@ func (m *model) closedThere(ctx context.Context, id string) {
 // pruned reports that. The caller holds m.mu.
 func (m *model) withoutClosedHere(server string, ps []backend.Project) (kept []backend.Project, pruned bool) {
 	for id, r := range m.closedHere {
-		if backend.ServerOf(id) == server && !listed(ps, id, r.Path == "") {
+		if backend.ServerOf(id) == server && !listed(ps, id, isSessionEntry(r)) {
 			delete(m.closedHere, id)
 			pruned = true
 		}
@@ -146,7 +153,7 @@ func (m *model) closedHereMatching(term string) []backend.RecentProject {
 	term = strings.ToLower(term)
 	var rows []backend.RecentProject
 	for id, r := range m.closedHere {
-		if r.Path == "" || m.servers[backend.ServerOf(id)] == nil {
+		if isSessionEntry(r) || m.servers[backend.ServerOf(id)] == nil {
 			continue
 		}
 		if strings.Contains(strings.ToLower(r.Name), term) || strings.Contains(strings.ToLower(backend.IDOf(r.Path)), term) {
@@ -155,4 +162,55 @@ func (m *model) closedHereMatching(term string) []backend.RecentProject {
 	}
 	slices.SortFunc(rows, func(a, b backend.RecentProject) int { return strings.Compare(a.Name, b.Name) })
 	return rows
+}
+
+// heldCards are server's session closes not delivered yet, by session id with
+// the project each was in.
+func (m *model) heldCards(server string) map[string]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	held := map[string]string{}
+	for id, r := range m.closedHere {
+		if project, ok := strings.CutPrefix(r.Path, sessionEntryPrefix); ok && backend.ServerOf(id) == server {
+			held[id] = project
+		}
+	}
+	return held
+}
+
+// deliverClosedCards tells client's server of the cards closed here while it
+// was away, and lets go of each entry the server has.
+func (u *window) deliverClosedCards(client *backend.Client) {
+	for id, project := range u.model.heldCards(client.Server()) {
+		go u.deliverClosedCard(client, project, id)
+	}
+}
+
+func (u *window) deliverClosedCard(client *backend.Client, project, id string) {
+	if !u.model.stillHeld(id) {
+		return
+	}
+	if err := client.CloseSession(u.ctx, project, id, u.model.activeOf(project)); err != nil {
+		u.logErr("deliver the close of a card", err)
+		return
+	}
+	u.logErr("close terminal", client.CloseTerminal(u.ctx, id))
+	u.model.closedThere(u.ctx, id)
+}
+
+func (m *model) stillHeld(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, held := m.closedHere[id]
+	return held
+}
+
+// activeOf is the session the project shows as its active one, "" for none.
+func (m *model) activeOf(projectID string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if i := slices.IndexFunc(m.projects, func(p backend.Project) bool { return p.ID == projectID }); i >= 0 {
+		return m.projects[i].ActiveSessionID
+	}
+	return ""
 }
