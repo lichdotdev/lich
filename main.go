@@ -247,7 +247,7 @@ func resolveEnv(configDir string, noWindow bool) (launchEnv, env []string) {
 		// A server's lich is started by the window's ssh, and a second user of
 		// the machine must not lose to the first one's pinned port.
 		if noWindow {
-			port = singleton.ServerPort(configDir, port, singleton.Ping)
+			port = singleton.ServerPort(configDir, port, os.Getenv(restart.WaitEnv) != "", singleton.Ping)
 		}
 		if err := os.Setenv("LICH_LISTEN_PORT", strconv.Itoa(port)); err != nil {
 			slog.Error("set LICH_LISTEN_PORT", "err", err)

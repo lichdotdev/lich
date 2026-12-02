@@ -2195,8 +2195,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **The server's lich takes the pinned port when it is free** (`singleton.DefaultPort`, 47821, on the server's
   loopback): a lich started with `--no-window` finds the port held by another user's lich and binds a free
   one instead (`singleton.ServerPort`), which its runtime file records and the window reads. It stays on
-  47821 while it is free or held by the same user's own lich, whose duplicate launch the bind settles. The port
-  is chosen at start, so a port another program takes in between still fails the start.
+  47821 while it is free, and follows the same user's own running lich to the port that one recorded, whose
+  duplicate launch the bind settles. A restart successor takes the recorded port without probing, so it waits
+  for its predecessor on that port instead of drifting. The port is chosen at start, so a port another program
+  takes in between still fails the start.
 - **A dropped connection is redialed until it comes back or is disconnected** (`supervise`): ssh exiting, or the
   server's lich not answering a ping every five seconds, starts a reconnect spaced from one second to thirty; a
   lich that hangs without dying keeps it reconnecting. The local port is kept when it is still free.
@@ -2216,8 +2218,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   exists there. Its files get no language server either: one would run on this computer. Vim mode is left as it
   is: this computer's Neovim edits the text, under a buffer name that is no path here, so a language server
   your Neovim config starts for it finds nothing. A Ctrl+click on a `file://` link in a server's terminal is
-  followed as a path on that server (`serverFileLink`), as a printed path:line is; a link naming another host
-  is ignored. A relocate whose folder is gone asks in
+  followed as a path on that server (`serverFileLink`), as a printed path:line is, whatever host the link
+  names: tools there print the server's own hostname in it. A relocate whose folder is gone asks in
   Open folder on the server (`project.RelocateTo`), the server having no display for a picker.
 - **A tab closed while its server is out of reach only closes here** (`native/cmd/lich-native/closed_here.go`):
   a server's tab leaves on the click, before the server answers, since a call over an ssh forward that died

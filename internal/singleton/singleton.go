@@ -54,17 +54,26 @@ func Port(getenv func(string) string) int {
 }
 
 // ServerPort is the port a lich started on a server pins. It is preferred
-// while it is free, or while it is held by this user's own lich, so that bind
-// still tells a duplicate launch; another user's lich holding it sends this
-// one to a free port, which the runtime file records for the window to read.
-func ServerPort(configDir string, preferred int, ping func(port int, token string) bool) int {
-	addr := "127.0.0.1:" + strconv.Itoa(preferred)
-	if l, err := net.Listen("tcp", addr); err == nil {
+// while it is free; another user's lich holding it sends this one to a free
+// port, which the runtime file records for the window to read. This user's own
+// running lich is followed to the port it records, so the bind tells a
+// duplicate launch. A successor of a restarting lich takes the recorded port
+// whatever its predecessor still answers: it holds the port while it shuts
+// down, and the successor's bind retries.
+func ServerPort(configDir string, preferred int, successor bool, ping func(port int, token string) bool) int {
+	recorded, _ := Read(configDir)
+	if successor {
+		if recorded != nil && recorded.Port > 0 {
+			return recorded.Port
+		}
+		return preferred
+	}
+	if l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(preferred)); err == nil {
 		_ = l.Close()
 		return preferred
 	}
-	if running, _ := Detect(configDir, preferred, ping); running != nil {
-		return preferred
+	if recorded != nil && recorded.Port > 0 && ping(recorded.Port, recorded.Token) {
+		return recorded.Port
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
