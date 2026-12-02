@@ -29,6 +29,8 @@ type chatBackend struct {
 	calls []string
 	// answers is what a method answers, by its name; null for any other.
 	answers map[string]any
+	// fails is each method that answers HTTP 500, by its name.
+	fails map[string]bool
 }
 
 func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
@@ -39,8 +41,12 @@ func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
 		f.mu.Lock()
 		method := strings.TrimPrefix(r.URL.Path, "/rpc/")
 		f.calls = append(f.calls, method+" "+string(body))
-		answer := f.answers[method]
+		answer, fail := f.answers[method], f.fails[method]
 		f.mu.Unlock()
+		if fail {
+			http.Error(w, "exec: \"claude\": executable file not found in $PATH", http.StatusInternalServerError)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(answer)
 	}))
 	t.Cleanup(srv.Close)
