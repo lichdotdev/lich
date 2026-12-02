@@ -62,6 +62,22 @@
     "lspFailed": "{name} 启动失败",
     "lspInstall": "安装",
     "lspInstalling": "正在安装 {name}…",
-    "lspInstallFailed": "{name} 安装失败"
+    "lspInstallFailed": "{name} 安装失败",
+    "locDefinitions": {
+      "one": "{name} 的 {count} 个定义",
+      "other": "{name} 的 {count} 个定义"
+    },
+    "locTypeDefinitions": {
+      "one": "{name} 的 {count} 个类型定义",
+      "other": "{name} 的 {count} 个类型定义"
+    },
+    "locImplementations": {
+      "one": "{name} 的 {count} 个实现",
+      "other": "{name} 的 {count} 个实现"
+    },
+    "locReferences": {
+      "one": "{name} 的 {count} 处引用",
+      "other": "{name} 的 {count} 处引用"
+    }
   }
 }

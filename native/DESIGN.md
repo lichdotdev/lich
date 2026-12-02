@@ -1109,6 +1109,10 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
   neighbour after it (else before it) taking the stage; the last one closed gives the stage back to the session.
   With Vim on, Ctrl+W stays Vim's, and `:q` closes the file. In the rail each file is the glyph in the card's
   32px square, the path and the unsaved state in its tooltip.
+- Several places for one name (a definition with more than one answer, the references) open godemirror's location
+  list under the word, in the completion menu's popup colors: a header in the person's language ("3 definitions of
+  Writer"), then a row per place with its path from the checkout, `:line` and the line's code. With Vim on, a list
+  Neovim would open in its quickfix window opens there instead, and the list keeps its keys from Vim while open.
 
 ### The Welcome
 

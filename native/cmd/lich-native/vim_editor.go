@@ -108,6 +108,12 @@ func (f *fileEditor) syncVim() {
 	if f.ed != nil {
 		// Neovim pairs, indents and takes Tab by the person's own config.
 		f.ed.CloseBrackets, f.ed.IndentWithTab = !f.vimOn(), !f.vimOn()
+		f.ed.LocationRoot, f.ed.LocationsTitle = f.root(), lspLocationsTitle
+		if f.vimOn() {
+			// Vim's lists open in the editor's: a row of this file moves Vim's
+			// cursor, one of another file opens it.
+			f.ed.URI, f.ed.OnDefinition = lspURI(f.absPath()), f.lspGoTo
+		}
 	}
 	if !f.vimOn() {
 		f.vimOff()
@@ -239,6 +245,12 @@ func (f *fileEditor) vimApply(ev vimEvent) {
 				Severity: godemirror.Severity(d.severity), Message: d.message, Source: d.source, Code: d.code})
 		}
 		f.ed.SetDiagnostics(out)
+	case ev.locations != nil:
+		kind := godemirror.DefinitionLocations
+		if ev.locations.kind == "references" {
+			kind = godemirror.ReferenceLocations
+		}
+		f.ed.ShowLocations(lspLocationsTitle(kind, len(ev.locations.places), ev.locations.name), ev.locations.places)
 	case ev.jump != nil:
 		f.lspGoTo(godemirror.Location{URI: lspURI(ev.jump.path), Start: godemirror.LineColumn{Line: ev.jump.row - 1}})
 	case ev.quit:

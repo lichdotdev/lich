@@ -179,6 +179,19 @@ func (f *fileEditor) lspCounts() (errs, warns int) {
 	return errs, warns
 }
 
+// lspLocationKeys name the location list's headers in the catalogs.
+var lspLocationKeys = map[godemirror.LocationKind]string{
+	godemirror.DefinitionLocations:     "dock.editor.locDefinitions",
+	godemirror.TypeDefinitionLocations: "dock.editor.locTypeDefinitions",
+	godemirror.ImplementationLocations: "dock.editor.locImplementations",
+	godemirror.ReferenceLocations:      "dock.editor.locReferences",
+}
+
+// lspLocationsTitle is the location list's header in the person's language.
+func lspLocationsTitle(kind godemirror.LocationKind, count int, name string) string {
+	return i18n.T(lspLocationKeys[kind], i18n.Args{"count": count, "name": name})
+}
+
 var icCircleX = icons.Lucide("circle-x")
 
 // lspStatus is the header's say on the file's server: the errors and the
