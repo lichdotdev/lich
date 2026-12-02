@@ -56,7 +56,14 @@ type claudeDriver struct {
 	// follows opens the turn Claude Code starts on its own (claudeWake).
 	bgTasks int
 	wake    bool
+	// loggedOut is a turn Claude Code refused for want of a login, until the
+	// result that ends it.
+	loggedOut bool
 }
+
+// claudeLoggedOut is the error Claude Code marks its own "Not logged in"
+// message with (measured on 2.1.334).
+const claudeLoggedOut = "authentication_failed"
 
 type claudeControl struct {
 	Subtype string          `json:"subtype"`
@@ -101,6 +108,9 @@ type claudeLine struct {
 	// system/init
 	Skills           []string `json:"skills"`
 	TerminalCommands []string `json:"terminal_slash_commands"`
+	// assistant: claudeLoggedOut on the message Claude Code writes itself
+	// when it has no login
+	Error string `json:"error"`
 	// result
 	IsError  bool     `json:"is_error"`
 	Result   string   `json:"result"`
@@ -339,6 +349,10 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 			// the lines a compaction is read back from have all come
 			c.conv.compactClose(api.CompactionDone)
 		}
+		if line.Error == claudeLoggedOut {
+			readClaudeLoggedOut(c, d, line, history)
+			return
+		}
 		readClaudeAssistant(c, d, line, history)
 	case "user":
 		readClaudeUser(c, line, history)
@@ -347,6 +361,20 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 			readClaudeBoundary(c, line, true)
 		}
 	}
+}
+
+// readClaudeLoggedOut reads the message Claude Code refuses a turn with for
+// want of a login. Live, the result that follows says the same sentence and
+// becomes the notice; read back from the transcript, which keeps no result,
+// the message itself does.
+func readClaudeLoggedOut(c *chatSession, d *claudeDriver, line claudeLine, history bool) {
+	if !history && d != nil {
+		d.mu.Lock()
+		d.loggedOut = true
+		d.mu.Unlock()
+		return
+	}
+	c.loginFailure(blockText(line.Message.Content))
 }
 
 // stream reads a partial message: text and thinking as they arrive.
@@ -506,8 +534,8 @@ func blockText(raw json.RawMessage) string {
 // (measured), which is the person's cancel, not a failure.
 func (d *claudeDriver) result(line claudeLine) {
 	d.mu.Lock()
-	interrupted := d.interrupted
-	d.interrupted = false
+	interrupted, loggedOut := d.interrupted, d.loggedOut
+	d.interrupted, d.loggedOut = false, false
 	d.mu.Unlock()
 	text := strings.TrimSpace(strings.Join(append([]string{line.Result}, line.Errors...), "\n"))
 	switch {
@@ -516,6 +544,9 @@ func (d *claudeDriver) result(line claudeLine) {
 		d.c.endTurn(stopEndTurn)
 	case interrupted || line.Terminal == "aborted_streaming":
 		d.c.endTurn(stopCancelled)
+	case loggedOut:
+		d.c.loginFailure(text)
+		d.c.endTurn(stopError)
 	default:
 		if text != "" {
 			d.c.failure(text)

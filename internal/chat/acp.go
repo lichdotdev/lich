@@ -69,6 +69,16 @@ type acpError struct {
 
 func (e *acpError) Error() string { return e.Message }
 
+// acpAuthRequiredCode is the error ACP answers a request with when the agent
+// needs the client to authenticate first (the protocol's RequestError
+// authRequired).
+const acpAuthRequiredCode = -32000
+
+func acpAuthRequired(err error) bool {
+	var e *acpError
+	return errors.As(err, &e) && e.Code == acpAuthRequiredCode
+}
+
 type acpReply struct {
 	result json.RawMessage
 	err    error
@@ -237,7 +247,11 @@ func (d *acpDriver) prompt(m message) error {
 			return // the chat's death ends the turn, saying why (died)
 		}
 		if err != nil {
-			d.c.failure(err.Error())
+			if acpAuthRequired(err) {
+				d.c.loginFailure(err.Error())
+			} else {
+				d.c.failure(err.Error())
+			}
 			d.c.endTurn(stopError)
 			return
 		}

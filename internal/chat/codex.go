@@ -38,6 +38,9 @@ type codexDriver struct {
 	fork    codexFork
 	// forked is the last turn a suggestion was asked for.
 	forked int
+	// unauthorized is a turn whose requests the API refused for want of a
+	// login, until it completes.
+	unauthorized bool
 }
 
 func newCodexDriver(c *chatSession) *codexDriver {
@@ -345,6 +348,8 @@ func (d *codexDriver) notification(method string, params json.RawMessage) {
 		d.setTurn(e.Turn.ID)
 	case "turn/completed":
 		d.completed(params)
+	case "error":
+		d.turnError(params)
 	case "item/started", "item/completed":
 		var e codexItemEvent
 		if json.Unmarshal(params, &e) == nil {
@@ -377,12 +382,18 @@ func (d *codexDriver) completed(params json.RawMessage) {
 	_ = json.Unmarshal(params, &e)
 	d.mu.Lock()
 	d.turn = ""
+	unauthorized := d.unauthorized
+	d.unauthorized = false
 	d.mu.Unlock()
 	switch e.Turn.Status {
 	case "interrupted":
 		d.c.endTurn(stopCancelled)
 	case "failed":
-		if e.Turn.Error != nil && e.Turn.Error.Message != "" {
+		switch {
+		case e.Turn.Error == nil || e.Turn.Error.Message == "":
+		case unauthorized:
+			d.c.loginFailure(e.Turn.Error.Message)
+		default:
 			d.c.failure(e.Turn.Error.Message)
 		}
 		d.c.endTurn(stopError)

@@ -165,6 +165,9 @@ type ChatItem struct {
 	// back from a transcript, which holds no effort.
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
+	// Login marks a notice saying the provider refused the turn for want of a
+	// login: the window offers to log the session's profile in under it.
+	Login bool `json:"login,omitempty"`
 }
 
 // ChatToolCall is a tool the agent ran. Name is the provider's own (Read,

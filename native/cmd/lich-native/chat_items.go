@@ -86,6 +86,10 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 		return u.chatAgent(gtx, th, p, sv, r)
 	case api.ItemCompaction:
 		return u.chatCompaction(gtx, th, p, it)
+	case api.ItemNotice:
+		if it.Login && u.settings.providers.profiles(sv.Kind) != nil {
+			return u.loginNotice(gtx, th, p, sv, it)
+		}
 	case api.ItemThought:
 		return chatThought(gtx, th, p.fold(it.ID), it, r.live)
 	case api.ItemPermission:

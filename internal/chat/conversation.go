@@ -79,12 +79,18 @@ func (c *conversation) turnText() (int, string) {
 }
 
 // notice adds something lich or the provider says about the session.
-func (c *conversation) notice(text string) {
+func (c *conversation) notice(text string) { c.addNotice(api.ChatItem{Text: text}) }
+
+// loginNotice is a notice that the provider refused the turn for want of a
+// login.
+func (c *conversation) loginNotice(text string) { c.addNotice(api.ChatItem{Text: text, Login: true}) }
+
+func (c *conversation) addNotice(it api.ChatItem) {
 	c.mu.Lock()
 	c.notices++
-	id := "notice-" + strconv.Itoa(c.notices)
+	it.ID, it.Kind = "notice-"+strconv.Itoa(c.notices), api.ItemNotice
 	c.mu.Unlock()
-	c.put(api.ChatItem{ID: id, Kind: api.ItemNotice, Text: text}, true)
+	c.put(it, true)
 }
 
 // get is the item id, false for none.

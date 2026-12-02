@@ -47,6 +47,9 @@ type chatRow struct {
 	turn  int
 	tools []backend.ChatItem
 	took  time.Duration
+	// refused marks a done row whose turn the provider refused for want of
+	// a login: it failed, whether or not the window heard its end.
+	refused bool
 	// run names a work row: its first call's id.
 	run string
 	// Edit rows one after another with nothing between them read as one
@@ -193,7 +196,8 @@ func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time
 	// waiting holds the turn open, whatever a window opened mid-turn heard.
 	if !running && len(items) > 0 && asked[last] && questionWaiting(items) == nil && !compactTurn(items, last) {
 		sp := spans[last]
-		rows = append(rows, chatRow{kind: chatRowDone, turn: last, tools: sp.tools, took: time.Duration(max(sp.end-sp.start, 0)) * time.Millisecond})
+		rows = append(rows, chatRow{kind: chatRowDone, turn: last, tools: sp.tools, took: time.Duration(max(sp.end-sp.start, 0)) * time.Millisecond,
+			refused: slices.ContainsFunc(items, func(it backend.ChatItem) bool { return it.Turn == last && it.Kind == api.ItemNotice && it.Login })})
 	}
 	if running && permissionWaiting(items) == nil && questionWaiting(items) == nil {
 		live := chatRow{kind: chatRowLive, turn: last, movable: movable(items), compacting: compactRunning(items)}

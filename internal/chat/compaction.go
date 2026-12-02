@@ -207,3 +207,10 @@ func (c *chatSession) failure(text string) {
 	}
 	c.conv.notice(text)
 }
+
+// loginFailure is failure for a turn the provider refused for want of a login:
+// a compaction running in it ends failed, and the notice offers the login.
+func (c *chatSession) loginFailure(text string) {
+	c.conv.compactClose(api.CompactionFailed)
+	c.conv.loginNotice(text)
+}

@@ -344,6 +344,12 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.claudeResult(true, "aborted_streaming", "")
 	case "fail":
 		f.claudeResult(true, "", "API Error: 401 key expired")
+	case "noauth":
+		// What Claude Code writes with no login (measured on 2.1.334): its own
+		// message marked authentication_failed, then a result repeating it.
+		f.send(map[string]any{"type": "assistant", "error": "authentication_failed", "parent_tool_use_id": nil,
+			"message": map[string]any{"id": "na1", "model": "<synthetic>", "content": []any{map[string]any{"type": "text", "text": "Not logged in · Please run /login"}}}})
+		f.claudeResult(true, "api_error", "Not logged in · Please run /login")
 	case "ask":
 		f.send(map[string]any{"type": "control_request", "request_id": "r2", "request": map[string]any{"subtype": "hook_callback"}})
 		f.next()
@@ -524,6 +530,9 @@ func (f *fake) acpTurn(id any, text string) {
 		return
 	case "err":
 		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32603, "message": "Model access is disabled"}})
+		return
+	case "noauth":
+		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32000, "message": "Authentication required"}})
 		return
 	case "octool":
 		f.openCodeQuestion()

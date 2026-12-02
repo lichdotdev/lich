@@ -754,6 +754,7 @@ ChatItem {
 	at int64
 	model,omitempty string
 	effort,omitempty string
+	login,omitempty bool
 }
 
 ChatHookActOptions {
