@@ -123,6 +123,7 @@ func newSettingsScreen(ctx context.Context, c *backend.Client, root *ui.Root, in
 	s := &settingsScreen{ctx: ctx, client: c, root: root, invalidate: invalidate, section: defaultSection,
 		resets: map[string]*ui.Clickable{}, scrollTo: -1}
 	s.providers.book = newProviderBook(c, invalidate)
+	s.editor.nvim.invalidate = invalidate
 	s.look.font = fontPicker{find: fonts.MonoFamilies, faces: gioterm.Faces, system: fonts.SystemMono}
 	s.look.editorFont = fontPicker{find: fonts.MonoFamilies, faces: gioterm.Faces, system: fonts.SystemMono}
 	s.look.uiFont = fontPicker{find: uiFamilies, faces: func(family string) ([]font.FontFace, error) {

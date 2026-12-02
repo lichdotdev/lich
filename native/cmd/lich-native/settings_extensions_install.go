@@ -64,6 +64,11 @@ func withErrorLine(gtx C, th *ui.Theme, text string, padX unit.Dp, w layout.Widg
 // each with why it failed under it.
 func (s *settingsScreen) installSources(gtx C, th *ui.Theme) D {
 	p := &s.extensions
+	clearURL := false
+	p.with(func(t *extensionTasks) { clearURL, t.clearURL = t.clearURL, false })
+	if clearURL {
+		p.url.SetText("")
+	}
 	if p.urlEvents(gtx) || p.install.Clicked(gtx) {
 		s.prepareInstall(installFromGit, p.url.Text())
 		// The dialogs were laid out before the panel took the click.

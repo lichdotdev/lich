@@ -117,7 +117,6 @@ func (e *editorSettings) layoutControl(gtx C, th *ui.Theme, s *settingsScreen) D
 
 // vimFound is whether Neovim is on the PATH, false until the check lands.
 func (e *editorSettings) vimFound(s *settingsScreen) (found, checking bool) {
-	e.nvim.invalidate = s.invalidate
 	e.nvim.want("nvim", "nvim", func(context.Context) (string, error) {
 		if err := vimAvailable(); err != nil {
 			return "", err
