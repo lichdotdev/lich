@@ -89,10 +89,15 @@ func (u *window) restartExited(sv sessionView, resume string) {
 }
 
 // syncExitToasts runs each frame with the card that has focus. Focusing an
-// exited card whose toast was dismissed raises it again; a toast whose card
-// runs again, by whatever route, or whose terminal is gone, goes.
+// exited card whose toast was dismissed raises it again, and a focused card
+// whose toast was never raised (its process did not start) raises it; a
+// toast whose card runs again, by whatever route, or whose terminal is gone,
+// goes.
 func (u *window) syncExitToasts(focused string) {
-	if focused != u.exitFocus {
+	u.exitMu.Lock()
+	raised := u.exitRaised[focused]
+	u.exitMu.Unlock()
+	if focused != u.exitFocus || !raised {
 		u.exitFocus = focused
 		if !u.toaster.Live(exitToastID(focused)) {
 			u.raiseExit(focused)
