@@ -143,6 +143,7 @@ func windowOn(ctx context.Context, b *gateBackend) *window {
 	u.model.launched, u.model.projects = true, b.state
 	u.model.setActiveProject("p")
 	u.terms = &terminals{client: client, byID: map[string]*termView{}}
+	u.gate = &spawnGate{probe: routedProbe{client}, invalidate: func() {}}
 	u.settings = newSettingsScreen(u.ctx, client, &u.root, func() {})
 	u.settings.theme = &themePicker{toaster: &u.toaster}
 	return u
