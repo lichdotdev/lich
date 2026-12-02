@@ -232,10 +232,12 @@ func (u *window) closeProject(id string) {
 }
 
 // projectClosed carries out what a project leaving the strip leaves to do:
-// stop its sessions' terminals and move the screen off it.
+// stop its sessions' terminals, forget their spawn decisions (the processes
+// they were made for end with it) and move the screen off it.
 func (u *window) projectClosed(out closedProject) {
 	for _, s := range out.sessions {
 		u.terms.drop(s)
+		u.gate.forget(s)
 	}
 	if out.moved {
 		if out.next == "" || !u.model.setActiveProject(out.next) {

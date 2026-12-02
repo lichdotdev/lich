@@ -465,13 +465,13 @@ func (u *window) showNewSession(projectID, id string) error {
 	return nil
 }
 
-// loadSessions reloads the projects, so session id, just recorded, has its
+// loadSessions reloads the projects of id's backend, so session id, just recorded, has its
 // card, and reads its chat when it is born as one: its process starts now, and
 // its options reach the composer before anyone writes to it. The backend's
 // SessionOpenedEvent does this for a spawn, but a session the window records
 // itself sends none.
 func (u *window) loadSessions(id string) error {
-	if err := u.model.reload(u.ctx); err != nil {
+	if err := u.model.reloadBackend(u.ctx, backend.ServerOf(id)); err != nil {
 		return err
 	}
 	u.logErr("load folds", u.model.loadFolds(u.ctx))

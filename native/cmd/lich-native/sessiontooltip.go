@@ -33,7 +33,7 @@ var (
 // the status has lasted.
 func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	th = th.On(th.Popover)
-	path := sv.shown
+	path := backend.IDOf(sv.shown)
 	if sv.host != "" {
 		path = unknownCwd(sv.host)
 	}
