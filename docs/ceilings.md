@@ -1895,7 +1895,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Code says so on the assistant line (`error: "authentication_failed"`, measured on 2.1.334); Codex says only
   `other` on the failed turn, so the 401 its retries report in an `error` notification marks the turn first
   (measured on 0.144.5); the ACP providers are read by the protocol's `auth_required` code, -32000, which none of
-  them was measured sending. Any other wording stays a plain notice. Antigravity and Crush have no profiles, so
+  them was measured sending. Any other wording stays a plain notice. The notice is lich's own, so a backend that
+  restarted reads it back only from Claude Code, whose transcript keeps the refusal; a Codex or ACP turn refused
+  before the restart reads back with neither the notice nor its failure mark. Antigravity and Crush have no profiles, so
   there is nothing for the button to log in. The button logs in the profile the session runs in, not the one the
   project would start a new session in; a project's Settings row offers that one.
 

@@ -52,3 +52,27 @@ func failPrompt(kind string) string {
 	}
 	return "fail"
 }
+
+// TestAClaudeLoginRefusalReadsBackAsTheNotice: Claude Code keeps the message it
+// refused a turn with in its transcript (measured on 2.1.334), so a chat read
+// back after lich restarts draws it as the login notice, not as an answer.
+func TestAClaudeLoginRefusalReadsBackAsTheNotice(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-1")
+	r.writeClaudeTranscript("conv-1",
+		`{"type":"user","message":{"content":"hi"},"timestamp":"2026-12-02T13:26:20Z"}`,
+		`{"type":"assistant","message":{"id":"m1","model":"<synthetic>","content":[{"type":"text","text":"Not logged in · Please run /login"}]},"apiError":"no_credential","error":"authentication_failed","isApiErrorMessage":true}`,
+	)
+	if _, err := r.term.Start(t.Context(), api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: r.home, Kind: providers.Claude, Resume: "conv-1", Cols: 80, Rows: 24}); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	if it, ok := r.item(api.ItemNotice, "Not logged in"); !ok || !it.Login {
+		t.Errorf("the refusal read back as %+v, want a login notice", it)
+	}
+	if _, ok := r.item(api.ItemAgent, "Not logged in"); ok {
+		t.Error("the refusal read back as an answer")
+	}
+}

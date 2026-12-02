@@ -50,6 +50,9 @@ func chatDoneWord(reason string) string {
 // turns into this one.
 func (u *window) chatDone(gtx C, th *ui.Theme, sv sessionView, r chatRow, shown float32) D {
 	end, _ := u.model.chat.endOf(sv.ID, r.turn)
+	if r.refused {
+		end.StopReason = stopError
+	}
 	ic, ink := chatDoneGlyph(th, end.StopReason)
 	word := func(gtx C) D {
 		return labeledGlyph(gtx, chatDoneWord(end.StopReason), func(gtx C) D { return ic.Layout(gtx, ui.Space(4), ink) })

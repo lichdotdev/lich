@@ -325,14 +325,6 @@ func (d *claudeDriver) handle(raw []byte) {
 	case "prompt_suggestion":
 		d.c.suggest(d.c.offered(), strings.TrimSpace(line.Suggestion))
 	default:
-		if line.Type == "assistant" && line.Error == claudeLoggedOut {
-			// The result that follows says the same sentence, as the notice
-			// that offers the login.
-			d.mu.Lock()
-			d.loggedOut = true
-			d.mu.Unlock()
-			return
-		}
 		if line.Type == "user" {
 			d.shellResults(line)
 		}
@@ -357,6 +349,10 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 			// the lines a compaction is read back from have all come
 			c.conv.compactClose(api.CompactionDone)
 		}
+		if line.Error == claudeLoggedOut {
+			readClaudeLoggedOut(c, d, line, history)
+			return
+		}
 		readClaudeAssistant(c, d, line, history)
 	case "user":
 		readClaudeUser(c, line, history)
@@ -365,6 +361,20 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 			readClaudeBoundary(c, line, true)
 		}
 	}
+}
+
+// readClaudeLoggedOut reads the message Claude Code refuses a turn with for
+// want of a login. Live, the result that follows says the same sentence and
+// becomes the notice; read back from the transcript, which keeps no result,
+// the message itself does.
+func readClaudeLoggedOut(c *chatSession, d *claudeDriver, line claudeLine, history bool) {
+	if !history && d != nil {
+		d.mu.Lock()
+		d.loggedOut = true
+		d.mu.Unlock()
+		return
+	}
+	c.loginFailure(blockText(line.Message.Content))
 }
 
 // stream reads a partial message: text and thinking as they arrive.
