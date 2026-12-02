@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Log in where an agent says it is not logged in.** A chat turn refused for want of a login has a Log in button under the error, and a project's Settings shows Log in beside Profile when that profile has no login; both log in on the project's machine, a server's included. Not on Antigravity or Crush, which have no profiles.
 - **A server's tab you close while the server is out of reach closes, and stays closed when it comes back.** Its sessions keep running on the server; reopen the project from Recent projects in the `+` menu.
+- **The needs-your-input toast and notification name the server a session runs on.** A session on a server shows its name under the project in the toast and after the project in the desktop notification; a local session shows none.
 - **A session card on a server you close while the server is out of reach goes away, and stays away.** The session keeps running on the server, and this window stops showing it.
 - **A new session in a project on a server starts the agent set up on that server.** The New session button, its menu and the default agent read that server's agents instead of this computer's, and a server with none installed opens a terminal.
 - **A new session in a project on a server shows up at once.** Its card and terminal used to stay missing until lich restarted, and the next session took the same name.

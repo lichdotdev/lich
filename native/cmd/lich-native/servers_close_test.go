@@ -172,3 +172,24 @@ func TestAServerCardClosedWhileTheServerFailsStaysClosed(t *testing.T) {
 		t.Errorf("a card the server closed is still kept: %s", got)
 	}
 }
+
+// A server session's report names its server, in the toast and in the
+// desktop notification; a local one names none.
+func TestAServerSessionReportNamesItsServer(t *testing.T) {
+	u, _, _ := twoBackends(t)
+	r, ok := u.model.statusReport(backend.Key("box", "s1"), "")
+	if !ok || r.host != u.model.serverName("box") {
+		t.Fatalf("report host = %q, want the server's name", r.host)
+	}
+	toast := needsInputToast(r, func(string, string) {})
+	if last := toast.Lines[len(toast.Lines)-1]; last.Text != r.host || last.Icon != icServer {
+		t.Errorf("toast lines %v do not end with the server's mark", toast.Lines)
+	}
+	if meta := noteFor(r, "x").meta; !strings.Contains(meta, r.host) {
+		t.Errorf("notification meta %q lacks the server", meta)
+	}
+	local := needsInputToast(statusReport{project: "repo"}, func(string, string) {})
+	if len(local.Lines) != 1 {
+		t.Errorf("a local session's toast has lines %v, want the project only", local.Lines)
+	}
+}

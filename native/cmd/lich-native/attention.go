@@ -28,7 +28,8 @@ func (a attentionToast) report(r statusReport) {
 }
 
 // needsInputToast is the toast's body: the title, what the session is
-// blocked on when the provider said, and the project it lives in.
+// blocked on when the provider said, the project it lives in and, on a
+// server, the server.
 func needsInputToast(r statusReport, open func(projectID, sessionID string)) ui.Toast {
 	t := ui.Toast{Title: i18n.T("shell.projectEvents.needsInput", i18n.Args{"label": r.label}), Icon: icBell, IconColor: waitTone, Duration: attentionToastDuration,
 		Action: &ui.ToastButton{Label: i18n.T("shell.projectEvents.open"), OnClick: func() { open(r.projectID, r.id) }}}
@@ -37,6 +38,9 @@ func needsInputToast(r statusReport, open func(projectID, sessionID string)) ui.
 	}
 	if r.project != "" {
 		t.Lines = append(t.Lines, ui.ToastLine{Icon: icFolder, Text: r.project})
+	}
+	if r.host != "" {
+		t.Lines = append(t.Lines, ui.ToastLine{Icon: icServer, Text: r.host})
 	}
 	return t
 }

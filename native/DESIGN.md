@@ -1181,7 +1181,8 @@ else changes: a remote project has no color, badge or border of its own.
   it. Add server… closes the group with a plus. Where ssh cannot do it (`serversOff`) the row stays at
   `rowOffOpacity` with the reason in its tooltip, instead of a connect that fails with a toast.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
-  has none.
+  has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
+  project's, and a local session's toast has no such line.
 - **Add server** (`servers_add.go`) is one dialog of two fields. **Host** takes a `~/.ssh/config` host or
   `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, the name at
   the left and `user@hostname` in muted mono at the right, a click filling the field. A muted `TextXS` hint under
