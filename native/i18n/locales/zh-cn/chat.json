@@ -11,10 +11,21 @@
     "count": {
       "other": "{count} 个会话"
     },
-    "waiting": {
-      "other": "{count} 个等待中"
+    "ended": "{time}前",
+    "needYou": {
+      "other": "{count} 个需要你处理"
     },
-    "ended": "{time}前"
+    "done": {
+      "other": "{count} 个已完成"
+    },
+    "awaitingOn": "正在等待 {names}",
+    "listSeparator": "、",
+    "needsYou": "{name} 需要你处理",
+    "needsYouFor": "{name} 需要你处理：{reason}",
+    "awaitingMore": {
+      "other": "还在等待另外 {count} 个"
+    },
+    "open": "打开"
   },
   "view": {
     "failed": "聊天请求失败",

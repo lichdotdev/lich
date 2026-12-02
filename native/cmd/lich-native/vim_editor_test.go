@@ -638,15 +638,22 @@ func TestVimCompletionMenuLaysOutItsWordsInLineWithTheWord(t *testing.T) {
 }
 
 // vimCloseNow ends h's Neovim and waits for it, so it writes nothing more in
-// a test's folders once they are being removed; close does not wait.
+// a test's folders once they are being removed; close does not wait. It runs
+// on the host's goroutine, after the calls the test queued: one left behind
+// would start another Neovim once this one is gone.
 func vimCloseNow(h *vimHost) {
-	h.mu.Lock()
-	v := h.nv
-	h.nv = nil
-	h.mu.Unlock()
-	if v != nil {
-		_ = v.Close()
+	done := make(chan struct{})
+	h.jobs <- func() {
+		defer close(done)
+		h.mu.Lock()
+		v := h.nv
+		h.nv = nil
+		h.mu.Unlock()
+		if v != nil {
+			_ = v.Close()
+		}
 	}
+	<-done
 }
 
 func TestVimTakesACommandTypedAKeyAtATime(t *testing.T) {
@@ -710,5 +717,46 @@ func TestAJumpToAnotherFileInVimOpensItInTheEditor(t *testing.T) {
 	})
 	if f.rel != "main.go" {
 		t.Fatalf("main.go's editor now holds %q, want it kept", f.rel)
+	}
+}
+
+func TestVimsQuickfixListOpensInTheEditorsLocationList(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"b.go", "c.go"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("package main\n\nfunc helper() {}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, _ := vimEditorOf(t, dir, "main.go", "package main\n\nfunc main() { helper() }\n")
+	opened := goToInto(f)
+	focused := false
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, _ *ui.Theme) {
+		if !focused {
+			f.ed.Focus(gtx)
+			focused = true
+		}
+		_, _ = f.ed.Layout(gtx)
+	})
+	r.frame()
+	vimCommand(f, `call cursor(3, 17) | call setqflist([], ' ', {'title': 'References', 'items': [{'filename': '`+filepath.Join(dir, "b.go")+`', 'lnum': 3, 'col': 6}, {'filename': '`+filepath.Join(dir, "c.go")+`', 'lnum': 3, 'col': 6}]}) | botright copen`)
+	vimUntil(t, f, "the quickfix list in the editor", func() bool {
+		r.frame()
+		return f.ed.LocationsOpen()
+	})
+	r.router.Queue(key.Event{Name: key.NameDownArrow, State: key.Press})
+	r.router.Queue(key.Event{Name: key.NameReturn, State: key.Press})
+	vimUntil(t, f, "c.go open from the list", func() bool {
+		r.frame()
+		to := *opened
+		return to != nil && to.rel == "c.go" && to.line == 3
+	})
+}
+
+func TestTheLocationListsTitleIsTranslated(t *testing.T) {
+	if got := lspLocationsTitle(godemirror.ReferenceLocations, 2, "Writer"); got != "2 references to Writer" {
+		t.Fatalf("title %q", got)
+	}
+	if got := lspLocationsTitle(godemirror.DefinitionLocations, 1, "Writer"); got != "1 definition of Writer" {
+		t.Fatalf("title %q", got)
 	}
 }

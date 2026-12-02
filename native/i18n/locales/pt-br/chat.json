@@ -12,11 +12,24 @@
       "one": "{count} sessão",
       "other": "{count} sessões"
     },
-    "waiting": {
-      "one": "{count} esperando",
-      "other": "{count} esperando"
+    "ended": "há {time}",
+    "needYou": {
+      "one": "{count} precisa de você",
+      "other": "{count} precisam de você"
     },
-    "ended": "há {time}"
+    "done": {
+      "one": "{count} concluída",
+      "other": "{count} concluídas"
+    },
+    "awaitingOn": "Esperando {names}",
+    "listSeparator": ", ",
+    "needsYou": "{name} precisa de você",
+    "needsYouFor": "{name} precisa de você: {reason}",
+    "awaitingMore": {
+      "one": "esperando mais {count}",
+      "other": "esperando mais {count}"
+    },
+    "open": "Abrir"
   },
   "view": {
     "failed": "O pedido ao chat falhou",

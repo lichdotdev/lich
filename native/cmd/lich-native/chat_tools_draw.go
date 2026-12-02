@@ -58,6 +58,11 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	macro := op.Record(gtx.Ops)
 	d := th.PopoverPanel(g, func(gtx C, th *ui.Theme) D {
 		defer t.motion.fade(gtx)()
+		// The children's list is rows alone: the chip that opened it shuts it,
+		// as Esc and a press outside do.
+		if t.kind == chatChildrenPanel {
+			return u.toolsView(gtx, th, p, sv, working)
+		}
 		return withKeys(gtx, th, t, u.toolsFootAct(th, p, sv), func(gtx C) D {
 			return u.toolsView(gtx, th, p, sv, working)
 		})
@@ -463,12 +468,13 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 		t.list.ScrollTo(max(t.cursor-2, 0))
 		t.moved = false
 	}
-	children := []layout.FlexChild{
-		layout.Rigid(head),
-		layout.Rigid(func(gtx C) D {
-			return th.ThinScrollArea(&t.list).Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
-		}),
+	var children []layout.FlexChild
+	if head != nil {
+		children = append(children, layout.Rigid(head))
 	}
+	children = append(children, layout.Rigid(func(gtx C) D {
+		return th.ThinScrollArea(&t.list).Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
+	}))
 	if foot != nil {
 		children = append(children, layout.Rigid(foot))
 	}

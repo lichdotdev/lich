@@ -49,6 +49,7 @@ type model struct {
 	agent        map[string]string              // session id -> provider CLI live in its PTY
 	sandbox      map[string]sandboxEvent        // session id -> how its spawn was confined
 	relay        map[string]sessionRelay        // session id -> request open with another
+	awaiting     map[string][]string            // session id -> sessions its turn is blocked on
 	git          map[string]backend.DiffStats   // shown path -> its branch and changes
 	base         map[string]*backend.BaseStatus // shown path -> where it stands against its base
 	prs          map[string]prLookup            // shown path -> its open pull request
@@ -216,7 +217,7 @@ type sessionCwd = api.SessionCwd
 func newModel(client *backend.Client, invalidate func()) *model {
 	quota := newPlanQuota(quotaReader(client), invalidate)
 	return &model{client: client, invalidate: invalidate, status: newStatusStore(), usage: newFooterUsage(), quota: quota, cwd: map[string]sessionCwd{},
-		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, git: map[string]backend.DiffStats{},
+		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, awaiting: map[string][]string{}, git: map[string]backend.DiffStats{},
 		base: map[string]*backend.BaseStatus{}, prs: map[string]prLookup{}, forges: newForgeStore(client, invalidate), folds: map[string]bool{},
 		profiles:      newProfileBook(claudeProfileProvider, client, invalidate, quota),
 		codexProfiles: newProfileBook(codexProfileProvider, client, invalidate, quota),
@@ -738,6 +739,7 @@ type sessionView struct {
 	browser   bool         // a browser of this session runs
 	web       webView      // what that browser shows, and where
 	relay     sessionRelay // Direction "" for none
+	awaiting  []string     // the sessions its turn is blocked on, in one of lich's waits
 	tool      sessionTool  // Name "" outside a tool call
 	reason    string       // what a waiting session is blocked on, "" for unsaid
 	git       backend.DiffStats
@@ -787,7 +789,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
 		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
-		relay: m.relay[s.ID], tool: tool, reason: m.status.reason(s.ID), browser: m.browsers.states[s.ID].Open,
+		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], tool: tool, reason: m.status.reason(s.ID), browser: m.browsers.states[s.ID].Open,
 		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
 		split: split, running: usage.Model,
 	}

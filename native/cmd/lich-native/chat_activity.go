@@ -17,6 +17,8 @@ import (
 // sessions it opened, its native subagents and its background shells, stands in one strip over the
 // composer's box, only while something is there: the task running on the
 // left, a pill per kind on the right. Each opens its panel over the strip.
+// A turn blocked on other sessions' answers has the strip say so instead
+// (chat_awaiting.go).
 
 // chatActivityPanels are the panels the strip opens: they stand over it, so
 // the line that opened one stays in view.
@@ -28,6 +30,14 @@ const outsideReach = 1 << 15
 // chatActivity is the strip: the task line, then the sessions', the native
 // subagents' and the shells' pills; nothing while none of them has anything.
 func (u *window) chatActivity(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool) D {
+	p.openOnEnter = nil
+	if kids := u.model.awaitedOf(sv, gtx.Now); working && len(kids) > 0 {
+		if kids[0].status == statusWaiting {
+			p.openOnEnter = &kids[0]
+		}
+		d := u.awaitLine(gtx, th, p, sv, kids)
+		return D{Size: image.Pt(d.Size.X, d.Size.Y+gtx.Dp(ui.Space(1)))}
+	}
 	m := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints.Min = image.Point{}

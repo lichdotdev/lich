@@ -78,6 +78,9 @@ type extensionTasks struct {
 	checking bool
 	// removal is the extension the remove confirmation names.
 	removal *backend.Extension
+	// clearURL is a GitHub install that went through: the URL field empties
+	// on the next frame, since the widget belongs to the UI goroutine.
+	clearURL bool
 }
 
 func (t extensionTasks) errorAt(at string) string {
@@ -255,13 +258,13 @@ func (s *settingsScreen) commitInstall() {
 		_, err := s.client.CommitExtensionInstall(s.ctx, token)
 		p.with(func(t *extensionTasks) {
 			t.installing = ""
-			if err != nil {
+			switch {
+			case err != nil:
 				t.err = extensionError{from, backend.ErrorText(err)}
+			case from == installFromGit:
+				t.clearURL = true
 			}
 		})
-		if err == nil && from == installFromGit {
-			p.url.SetText("")
-		}
 		s.invalidate()
 	}()
 }

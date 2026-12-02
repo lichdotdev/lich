@@ -64,6 +64,30 @@
     "lspFailed": "{name} не запустился",
     "lspInstall": "Установить",
     "lspInstalling": "Устанавливается {name}…",
-    "lspInstallFailed": "Не удалось установить {name}"
+    "lspInstallFailed": "Не удалось установить {name}",
+    "locDefinitions": {
+      "one": "{count} определение {name}",
+      "few": "{count} определения {name}",
+      "many": "{count} определений {name}",
+      "other": "{count} определения {name}"
+    },
+    "locTypeDefinitions": {
+      "one": "{count} определение типа {name}",
+      "few": "{count} определения типа {name}",
+      "many": "{count} определений типа {name}",
+      "other": "{count} определения типа {name}"
+    },
+    "locImplementations": {
+      "one": "{count} реализация {name}",
+      "few": "{count} реализации {name}",
+      "many": "{count} реализаций {name}",
+      "other": "{count} реализации {name}"
+    },
+    "locReferences": {
+      "one": "{count} ссылка на {name}",
+      "few": "{count} ссылки на {name}",
+      "many": "{count} ссылок на {name}",
+      "other": "{count} ссылки на {name}"
+    }
   }
 }

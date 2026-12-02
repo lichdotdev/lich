@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"image"
+	"image/color"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
 
@@ -52,6 +54,10 @@ type frameRig struct {
 	asked atomic.Bool
 	// allowMixed lets a test draw a mixed row on purpose.
 	allowMixed bool
+	// ground is painted under the frame when set. The rig draws no stage, so
+	// without it the frame is transparent, and a headless screenshot of text
+	// edges over nothing reads as fringes in colors the ink never had.
+	ground color.NRGBA
 	// reading is whether the screen still waits on a read it started off the
 	// frame and draws nothing for meanwhile, nil for a screen with none: such
 	// a screen asks for no frame while it waits, so it looks still until the
@@ -69,6 +75,9 @@ func newFrameRig(size image.Point, draw func(C, *ui.Theme)) *frameRig {
 func (r *frameRig) frame() (drawn string, redraw bool) {
 	r.ops.Reset()
 	gtx := layout.Context{Ops: &r.ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size), Source: r.router.Source(), Now: r.now}
+	if r.ground.A != 0 {
+		paint.Fill(gtx.Ops, r.ground)
+	}
 	r.draw(gtx, r.theme)
 	r.router.Frame(&r.ops)
 	// Every screen a test draws answers to native/DESIGN.md › Buttons; the

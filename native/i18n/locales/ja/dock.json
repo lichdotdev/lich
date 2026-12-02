@@ -62,6 +62,22 @@
     "lspFailed": "{name} を起動できませんでした",
     "lspInstall": "インストール",
     "lspInstalling": "{name} をインストール中…",
-    "lspInstallFailed": "{name} のインストールに失敗しました"
+    "lspInstallFailed": "{name} のインストールに失敗しました",
+    "locDefinitions": {
+      "one": "{name} の定義 {count} 件",
+      "other": "{name} の定義 {count} 件"
+    },
+    "locTypeDefinitions": {
+      "one": "{name} の型定義 {count} 件",
+      "other": "{name} の型定義 {count} 件"
+    },
+    "locImplementations": {
+      "one": "{name} の実装 {count} 件",
+      "other": "{name} の実装 {count} 件"
+    },
+    "locReferences": {
+      "one": "{name} への参照 {count} 件",
+      "other": "{name} への参照 {count} 件"
+    }
   }
 }

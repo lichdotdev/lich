@@ -11,10 +11,21 @@
     "count": {
       "other": "{count} セッション"
     },
-    "waiting": {
-      "other": "{count} 件待機中"
+    "ended": "{time}前",
+    "needYou": {
+      "other": "{count} 件が対応待ち"
     },
-    "ended": "{time}前"
+    "done": {
+      "other": "{count} 件完了"
+    },
+    "awaitingOn": "{names} を待機中",
+    "listSeparator": "、",
+    "needsYou": "{name} があなたの対応を待っています",
+    "needsYouFor": "{name} があなたの対応を待っています：{reason}",
+    "awaitingMore": {
+      "other": "ほか {count} 件を待機中"
+    },
+    "open": "開く"
   },
   "view": {
     "failed": "チャットへのリクエストに失敗しました",

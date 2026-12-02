@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,19 +19,20 @@ import (
 const (
 	// chatChildrenPanel is the panel's kind in chatTools.
 	chatChildrenPanel = "children"
-	// chatChildMarks is how many of the children's marks the chip stacks.
-	chatChildMarks = 3
+	// chatChildCorners is how many corners the chip draws before "+N".
+	chatChildCorners = 5
 )
 
 var (
-	chatChildMark    = ui.Space(4.5)
-	chatChildMarkGap = ui.Space(1)
-	// chatChildBadge is the room past the mark the rail's badge overhangs.
-	chatChildBadge = ui.Space(1.5)
+	chatChildMark = ui.Space(4.5)
+	// chatChildCorner is a child's status corner, the rail badge's size, in a
+	// slot of chatChildSlot so rows line up when one has none.
+	chatChildCorner = railBadgeSize
+	chatChildSlot   = ui.Space(4)
 )
 
-// childrenOf are the open sessions session id opened, in every project:
-// those waiting on the person first, then those working, then the rest.
+// childrenOf are the open sessions session id opened, in every project, in
+// childRank's order.
 func (m *model) childrenOf(id string, now time.Time) []sessionView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -46,13 +48,16 @@ func (m *model) childrenOf(id string, now time.Time) []sessionView {
 	return out
 }
 
-// childRank orders a child: waiting on the person, working, then the rest,
-// which the list shows under Ended.
+// childRank orders a child by its corner: waiting on the person, working, a
+// finished turn nobody read, then the rest.
 func childRank(sv sessionView) int {
-	switch sv.status {
-	case statusWaiting:
+	mode, ok := cornerWant(&sv)
+	switch {
+	case !ok:
+		return 3
+	case mode == cornerWait:
 		return 0
-	case statusBusy, statusCompacting:
+	case mode == cornerWork:
 		return 1
 	}
 	return 2
@@ -71,35 +76,78 @@ func childDot(th *ui.Theme, sv sessionView) color.NRGBA {
 	return th.MutedForeground
 }
 
-// childrenChip counts the sessions this chat's session opened, their marks
-// stacked before it, and how many wait on the person; none without children.
+// childCount is how many children each corner holds.
+type childCount struct{ waiting, working, done int }
+
+func countChildren(kids []sessionView) childCount {
+	var c childCount
+	for _, k := range kids {
+		switch childRank(k) {
+		case 0:
+			c.waiting++
+		case 1:
+			c.working++
+		case 2:
+			c.done++
+		}
+	}
+	return c
+}
+
+// tones is the count in its states' tones, " · " between the parts: "1 needs
+// you · 2 running · 1 done".
+func (c childCount) tones(th *ui.Theme) []toned {
+	var out []toned
+	if c.waiting > 0 {
+		out = append(out, toned{text: i18n.T("chat.children.needYou", i18n.Args{"count": c.waiting}), ink: th.ToneWait})
+	}
+	if c.working > 0 {
+		out = append(out, toned{text: i18n.T("chat.tools.running", i18n.Args{"count": c.working}), ink: th.Foreground})
+	}
+	if c.done > 0 {
+		out = append(out, toned{text: i18n.T("chat.children.done", i18n.Args{"count": c.done}), ink: th.TonePass})
+	}
+	return out
+}
+
+// childrenChip is a corner per child that has one, up to chatChildCorners,
+// and the count by state; "N sessions" when none has a corner, nothing
+// without children.
 func (u *window) childrenChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
 	kids := u.model.childrenOf(sv.ID, gtx.Now)
 	if len(kids) == 0 {
 		return D{}
 	}
 	p.childrenChip.pressed = p.tools.kind == chatChildrenPanel
-	waiting := 0
-	for _, k := range kids {
-		if k.status == statusWaiting {
-			waiting++
+	count := countChildren(kids)
+	shown := kids[:count.waiting+count.working+count.done]
+	return footerButton(gtx, th, &u.root, &p.childrenChip, i18n.T("chat.children.title"), true, false, func(gtx C, th *ui.Theme, fg color.NRGBA) D {
+		var row []layout.FlexChild
+		for i := range shown[:min(len(shown), chatChildCorners)] {
+			row = append(row, layout.Rigid(func(gtx C) D { return u.childCorner(gtx, th, &shown[i]) }), ui.Gap(0.75))
 		}
-	}
-	title := i18n.T("chat.children.title")
-	return footerButton(gtx, th, &u.root, &p.childrenChip, title, true, false, func(gtx C, th *ui.Theme, fg color.NRGBA) D {
-		row := []layout.FlexChild{}
-		for i, k := range kids[:min(len(kids), chatChildMarks)] {
-			if i > 0 {
-				row = append(row, ui.Gap(0.5))
-			}
-			row = append(row, layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, childKind(k), footerGlyph, markPixel) }))
+		if extra := len(shown) - chatChildCorners; extra > 0 {
+			row = append(row, layout.Rigid(th.Text(ui.TextXS, "+"+strconv.Itoa(extra)).Mono().Muted().Layout))
 		}
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.children.count", i18n.Args{"count": len(kids)})).In(fg).Layout))
-		if waiting > 0 {
-			row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, "· "+i18n.T("chat.children.waiting", i18n.Args{"count": waiting})).In(th.ToneWait).Layout))
+		parts := count.tones(th)
+		if len(parts) == 0 {
+			parts = []toned{{text: i18n.T("chat.children.count", i18n.Args{"count": len(kids)}), ink: fg}}
 		}
+		row = append(row, ui.Gap(0.75), layout.Rigid(func(gtx C) D { return tonedParts(gtx, th, parts) }))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
+}
+
+// childCorner is k's status corner, the sidebar's own, so it keeps its motion
+// across both; nothing for a status that shows none.
+func (u *window) childCorner(gtx C, th *ui.Theme, k *sessionView) D {
+	c, ok := u.sidebar.cornerAt(gtx, th, k)
+	if !ok {
+		return D{}
+	}
+	side := gtx.Dp(chatChildCorner)
+	drawCells(gtx, side, th.Surface, c.color(th, gtx.Now), c.alphas(gtx.Now))
+	return D{Size: image.Pt(side, side)}
 }
 
 // childKind is the provider a child runs.
@@ -131,66 +179,59 @@ func (u *window) childrenActs(gtx C, p *chatPane, id string) (int, func(int)) {
 	}
 }
 
+// childrenView is the list the chip opens: a row per child, no head.
 func (u *window) childrenView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
 	t := &p.tools
 	kids := u.model.childrenOf(sv.ID, gtx.Now)
 	t.ensureRows(len(kids))
-	running, waiting := 0, 0
-	var lines []layout.Widget
+	if len(t.tips) < len(kids) {
+		t.tips = append(t.tips, make([]ui.Tooltip, len(kids)-len(t.tips))...)
+	}
+	lines := make([]layout.Widget, len(kids))
 	for i, k := range kids {
-		if childRank(k) < 2 {
-			running++
+		lines[i] = func(gtx C) D {
+			return th.Tooltip(&u.root, &t.tips[i], u.childMeta(k)).Layout(gtx, func(gtx C) D {
+				return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return u.childRow(gtx, th, k) })
+			})
 		}
-		if k.status == statusWaiting {
-			waiting++
-		}
-		switch {
-		case i == 0 && childRank(k) < 2:
-			lines = append(lines, toolsGroupLine(th, i18n.T("chat.tools.group.running"), ""))
-		case childRank(k) == 2 && (i == 0 || childRank(kids[i-1]) < 2):
-			lines = append(lines, toolsGroupLine(th, i18n.T("chat.tools.group.ended"), ""))
-		}
-		lines = append(lines, func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return u.childRow(gtx, th, k) })
-		})
 	}
-	var count []toned
-	if running > 0 {
-		count = append(count, toned{text: i18n.T("chat.tools.running", i18n.Args{"count": running})})
-	}
-	if waiting > 0 {
-		count = append(count, toned{text: i18n.T("chat.children.waiting", i18n.Args{"count": waiting}), ink: th.ToneWait})
-	}
-	head := func(gtx C) D { return toolsHeadTones(gtx, th, i18n.T("chat.children.title"), count, nil) }
-	return t.scrolled(gtx, th, head, lines, nil)
+	return t.scrolled(gtx, th, nil, lines, nil)
 }
 
-// childRow is a child on one line: its provider's mark with its status
-// corner, its name, what it waits on in ToneWait or its provider, model and
-// branch muted, and how long it has been in its state. One no longer working
-// reads muted.
+// childRow is a child on one line: its corner, its provider's mark, its
+// name, what it waits on in ToneWait, and how long it has been in its state.
+// One no longer working reads muted.
 func (u *window) childRow(gtx C, th *ui.Theme, k sessionView) D {
 	name := th.Text(ui.TextSM, k.Label).Weight(font.Medium)
-	if childRank(k) == 2 {
+	if childRank(k) >= 2 {
 		name = name.Muted()
 	}
-	about := th.Text(ui.TextXS, u.childMeta(k)).Muted()
+	why := layout.Spacer{}.Layout
 	if k.status == statusWaiting && k.reason != "" {
-		about = th.Text(ui.TextXS, cleanLine(k.reason)).In(th.ToneWait)
+		why = th.Text(ui.TextXS, cleanLine(k.reason)).In(th.ToneWait).Truncated().Layout
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.childMark(gtx, th, k) }),
+		layout.Rigid(func(gtx C) D { return u.childSlot(gtx, th, &k) }),
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, childKind(k), chatChildMark, markPixel) }),
 		ui.Gap(1.5),
 		layout.Rigid(toolsName(name.Truncated().Layout)),
 		ui.Gap(2),
-		layout.Flexed(1, about.Truncated().Layout),
+		layout.Flexed(1, why),
 		ui.Gap(toolsMetaGap),
 		layout.Rigid(th.Text(ui.TextXS, childAge(k)).Mono().Muted().Layout),
 	)
 }
 
+// childSlot is k's corner centred in a slot every row keeps.
+func (u *window) childSlot(gtx C, th *ui.Theme, k *sessionView) D {
+	side := gtx.Dp(chatChildSlot)
+	gtx.Constraints = layout.Exact(image.Pt(side, side))
+	return layout.Center.Layout(gtx, func(gtx C) D { return u.childCorner(gtx, th, k) })
+}
+
 // childMeta is "Codex · GPT-5.6 · fix-412": the provider, the model and the
-// branch.
+// branch, which a name that is the branch already says.
 func (u *window) childMeta(k sessionView) string {
 	kind := childKind(k)
 	parts := []string{kind}
@@ -198,12 +239,22 @@ func (u *window) childMeta(k sessionView) string {
 		parts[0] = info.name
 	}
 	if model := cmp.Or(k.running, k.Model); model != "" {
-		parts = append(parts, model)
+		parts = append(parts, modelName(model))
 	}
-	if k.git.Branch != "" {
-		parts = append(parts, k.git.Branch)
+	if b := k.git.Branch; b != "" && b != k.Label {
+		parts = append(parts, b)
 	}
 	return strings.Join(parts, " · ")
+}
+
+// modelName is a model id as people read it: "claude-opus-5-5" is "Opus 5.5".
+// Other providers' ids pass through.
+func modelName(id string) string {
+	if !strings.HasPrefix(id, "claude-") {
+		return id
+	}
+	s := formatModel(id)
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // childAge is how long k has been in its state: working or waiting, or
@@ -218,12 +269,15 @@ func childAge(k sessionView) string {
 	return ""
 }
 
-// childMark is k's provider mark with the sidebar's status corner
-// (railBadge) on its lower right, so a child reads as it does in the rail.
-func (u *window) childMark(gtx C, th *ui.Theme, k sessionView) D {
-	box := gtx.Dp(chatChildMark + chatChildBadge)
-	gtx.Constraints = layout.Exact(image.Pt(box, box))
-	providerGlyph(gtx, th, childKind(k), chatChildMark, markPixel)
-	u.sidebar.railBadge(gtx, th, &k, th.Surface)
-	return D{Size: image.Pt(box+gtx.Dp(chatChildMarkGap), box)}
+// tonedParts draws parts on one line, each in its tone and " · " muted
+// between them.
+func tonedParts(gtx C, th *ui.Theme, parts []toned) D {
+	var row []layout.FlexChild
+	for i, c := range parts {
+		if i > 0 {
+			row = append(row, layout.Rigid(th.Text(ui.TextXS, " · ").Muted().Layout))
+		}
+		row = append(row, layout.Rigid(th.Text(ui.TextXS, c.text).In(c.ink).Layout))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }

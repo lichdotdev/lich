@@ -411,6 +411,8 @@ type Service struct {
 	// collectors is who is blocked in Collect right now, per sender. A result
 	// stashed while one is registered wakes it instead of arming a nudge.
 	collectors map[string][]chan struct{}
+	// awaiting is who is blocked on whose answer right now (awaiting.go).
+	awaiting awaiting
 	// nudgeTimer is the armed debounce per sender, so a burst of results costs
 	// one nudge rather than one per result.
 	nudgeTimer map[string]*time.Timer

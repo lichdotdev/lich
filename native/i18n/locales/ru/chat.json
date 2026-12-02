@@ -14,13 +14,30 @@
       "many": "{count} сессий",
       "other": "{count} сессии"
     },
-    "waiting": {
-      "one": "{count} ждёт",
-      "few": "{count} ждут",
-      "many": "{count} ждут",
-      "other": "{count} ждут"
+    "ended": "{time} назад",
+    "needYou": {
+      "one": "{count} ждёт вас",
+      "few": "{count} ждут вас",
+      "many": "{count} ждут вас",
+      "other": "{count} ждут вас"
     },
-    "ended": "{time} назад"
+    "done": {
+      "one": "{count} готова",
+      "few": "{count} готовы",
+      "many": "{count} готовы",
+      "other": "{count} готовы"
+    },
+    "awaitingOn": "Ожидание: {names}",
+    "listSeparator": ", ",
+    "needsYou": "{name} ждёт вас",
+    "needsYouFor": "{name} ждёт вас: {reason}",
+    "awaitingMore": {
+      "one": "ещё {count} в ожидании",
+      "few": "ещё {count} в ожидании",
+      "many": "ещё {count} в ожидании",
+      "other": "ещё {count} в ожидании"
+    },
+    "open": "Открыть"
   },
   "view": {
     "failed": "Запрос к чату не выполнен",

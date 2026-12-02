@@ -151,6 +151,13 @@ type chatView struct {
 	// subagentsChip is the activity strip's pill of the native subagents
 	// running.
 	subagentsChip footerWidgets
+	// awaitNames, awaitOpen and awaitStop are the strip's controls while the
+	// turn waits on other sessions (chat_awaiting.go); openOnEnter is the one
+	// waiting on the person that Enter on an empty box opens.
+	awaitNames  map[string]*ui.Clickable
+	awaitOpen   ui.Clickable
+	awaitStop   ui.Clickable
+	openOnEnter *sessionView
 	// stripH is the activity strip's height this frame: its panels stand
 	// over it, never on their anchor.
 	stripH  int
@@ -597,6 +604,8 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 // for a message, landing as the box comes, would allow the tool.
 func (u *window) submitChat(gtx C, p *chatPane, id string, working bool, asking *backend.ChatItem) {
 	switch {
+	case asking == nil && p.openOnEnter != nil && p.editor.Len() == 0 && len(p.attached) == 0:
+		u.openSession(p.openOnEnter.projectID, p.openOnEnter.ID)
 	case asking == nil && u.model.chat.isRunning(id):
 		u.queueChat(p, id)
 		p.toEnd(gtx.Now)

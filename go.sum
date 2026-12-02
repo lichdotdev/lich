@@ -61,6 +61,14 @@ github.com/lichdotdev/godemirror v0.12.0 h1:R9Hk4t029m/9big6oAFAyw2HEqNRandoF233
 github.com/lichdotdev/godemirror v0.12.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
 github.com/lichdotdev/godemirror v0.13.0 h1:1+G5H9IX4InCNCCgrnN1QOHuiFXj+GQ3itaPlhnO89Y=
 github.com/lichdotdev/godemirror v0.13.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
+github.com/lichdotdev/godemirror v0.14.1 h1:KVYD2F5c3IjP3CCM2XKHNJWinjo4x7XhIyqo+Iy1k1Q=
+github.com/lichdotdev/godemirror v0.14.1/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
+github.com/lichdotdev/godemirror v0.14.2-0.20261201174300-37f8b60608a6 h1:UevZBYa/m0Ty0BlOVmdEcibikMk2u0iXhDq09bNHcCg=
+github.com/lichdotdev/godemirror v0.14.2-0.20261201174300-37f8b60608a6/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
+github.com/lichdotdev/godemirror v0.14.2-0.20261201174444-d26f4ac302ce h1:p2rxiEMXdu+KaLsE50x14JdQbF7ca5tmPeStHs6DtAs=
+github.com/lichdotdev/godemirror v0.14.2-0.20261201174444-d26f4ac302ce/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
+github.com/lichdotdev/godemirror v0.15.0 h1:YWf3zPi+Ekkm17UKW6W1OCkPiWBj7N83l8g/wTlUkPU=
+github.com/lichdotdev/godemirror v0.15.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
 github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
 github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
 github.com/ncruces/go-strftime v1.0.0 h1:HMFp8mLCTPp341M/ZnA4qaf7ZlsbTc+miZjCLOFAw7w=

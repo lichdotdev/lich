@@ -206,6 +206,7 @@ func TestInstallInTheConfirmationCommitsTheToken(t *testing.T) {
 	if method, args := b.last(); method != api.ExtensionsCommitInstall.Name || args != `{"token":"tok"}` {
 		t.Errorf("called %s %s, want the token committed", method, args)
 	}
+	newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) { s.installSources(gtx, th) }).frame()
 	if got := p.snapshot().err; got.text != "" || p.url.Text() != "" {
 		t.Errorf("error %+v and field %q after a success, want neither", got, p.url.Text())
 	}

@@ -9,15 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A name with several definitions, or its references, opens a list under it in the editor.** F12, Ctrl+click or Shift+F12 list every place with its line of code; arrows and Enter open one. With Vim on, `gd`, `gr` and anything else that fills Neovim's quickfix list open the same list.
 - **Commit from the Git panel.** The Uncommitted changes row at the top of the Git panel's log lists every changed file: check the ones to commit and write the message, or have the session's agent write it with the sparkle. The sparkle is not on Antigravity, Crush, Cursor CLI or Kiro CLI.
 - **Open projects on another machine over ssh.** Add a server from the `+` after the tabs or from Settings › Servers, which also connects, stops or removes one, and pick it as the scope in Settings to set up its agents and sign them in there; lich installs itself there, the folder you pick opens as a tab marked with the server's name, its sessions are marked the same way in the bell, the sidebar's usage line shows the server's own plan, and those tabs come back when lich starts again. The server must run Linux, Windows cannot connect yet, and files you drop, attach or paste into its sessions are copied there.
 - **Keep several files open in the editor.** Each file you open gets its own row under the session in the sidebar and keeps its unsaved text, cursor and scroll while you look at another; click a row to go back to it. Close one with Ctrl+W in the editor, a middle click on its row, or the row's menu, which also has Close others and Copy path.
 - **See the subagents an agent runs inside the chat.** A chip over the composer counts the ones still running, including the ones that keep going after the turn ends, and opens a list of each one's type, task and running time. Codex and Antigravity do not report them.
 - **Push and pull from the Git panel.** The branch item in the footer counts the commits to push and pull, and the panel's header offers the one the branch needs: Push, Pull, or Publish for a branch with no upstream yet.
+- **A chat waiting on the sessions it asked says which ones, and lets you stop it.** Over the message box, Waiting on names each session still owing an answer, one that needs you first with what it needs, a click opening it; Stop ends the turn. Only on Claude Code.
 
 ### Changed
 
 - **Scroll through a long code block or edit in the chat without opening it.** The wheel scrolls the lines past its fold in place, and keeps scrolling the chat once it reaches the end; Show more lines still opens it all.
+- **The chip of the sessions a chat opened shows how each one is doing.** Each wears the sidebar's status corner, counted as needing you, running or done, and the list it opens names what a session waits on, with its provider, model and branch in the tooltip.
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 
 ### Fixed

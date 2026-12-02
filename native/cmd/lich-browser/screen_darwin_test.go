@@ -11,3 +11,6 @@ func noScreen() string { return "" }
 func offscreen() bool { return false }
 
 func browserEnv() []string { return os.Environ() }
+
+// warmUp has nothing to do: no runtime here starts cold past waitFor.
+func warmUp(string) error { return nil }

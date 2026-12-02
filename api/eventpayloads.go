@@ -156,6 +156,14 @@ type SessionWatchStopped struct {
 	Runs   int    `json:"runs"`
 }
 
+// SessionAwaiting is the payload of SessionAwaitingEvent: a session blocked in
+// one of lich's waits (a send that waits, wait_for_answer) and the sessions
+// whose answers it is blocked on, sorted. On is empty once nothing holds it.
+type SessionAwaiting struct {
+	ID string   `json:"id"`
+	On []string `json:"on"`
+}
+
 // SessionRelay is the payload of SessionRelayEvent: the session whose mark changed,
 // the label at the other end, which way the request runs, and the ticket the
 // two ends share. Peer is empty when the other end is not a session at all —
