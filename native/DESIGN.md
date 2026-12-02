@@ -898,6 +898,11 @@ never makes the Latest pill show.
   while it runs: no key presses it, since a letter typed in the box would stop a shell. While the turn waits on a command Claude Code can
   move, the live line ends in Ctrl+B's key cap and a muted "to the background", and Ctrl+B in the box moves it:
   the box holds that chord ahead of the window hotkey bound to it.
+- **Native subagents** (`chat_subagents.go`): the subagents the agent runs inside its own process, not as lich
+  sessions, get their own chip in the box's foot, "2 subagents" behind the `bot` glyph, while one runs. It
+  stays apart from the sessions' chip because none of them opens. Its panel lists them the shells' way, under
+  Running and Ended, a row being a state glyph, the call's words, the type muted and the running time. A row
+  takes no hover and opens nothing.
 - **The end of plan mode** is a question card (`chat_proposal.go`): the plan in Markdown over it in the
   conversation, the card's header "PLAN" and the question, and the choices as the card's rows, the last a field
   for what to change.

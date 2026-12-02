@@ -77,6 +77,7 @@ chat.Shells(SessionIDOptions) []ChatShell
 chat.Skills(SessionIDOptions) ChatSkillList
 chat.Steer(ChatPromptOptions) None
 chat.StopShell(ChatShellOptions) None
+chat.Subagents(SessionIDOptions) []ChatSubagent
 chat.Workflows(SessionIDOptions) []ChatWorkflow
 claudeprofile.CancelLogin(ProfileSlugOptions) None
 claudeprofile.CreateProfile(CreateProfileOptions) Profile
@@ -391,6 +392,7 @@ event chat-commands ChatCommandsUpdate
 event chat-item ChatItemUpdate
 event chat-options ChatOptionsUpdate
 event chat-shells ChatShellsUpdate
+event chat-subagents ChatSubagentsUpdate
 event chat-suggestion ChatSuggestion
 event chat-turn ChatTurn
 event chat-workflows ChatWorkflowsUpdate
@@ -913,6 +915,15 @@ ChatShell {
 ChatSkillList {
 	reported bool
 	skills,omitempty []ChatSkill
+}
+
+ChatSubagent {
+	id string
+	type,omitempty string
+	description,omitempty string
+	state string
+	started int64
+	ended,omitempty int64
 }
 
 ChatWorkflow {
@@ -2606,6 +2617,11 @@ ChatOptionsUpdate {
 ChatShellsUpdate {
 	sessionId string
 	shells []ChatShell
+}
+
+ChatSubagentsUpdate {
+	sessionId string
+	subagents []ChatSubagent
 }
 
 ChatSuggestion {

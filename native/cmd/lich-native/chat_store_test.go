@@ -295,18 +295,19 @@ func TestEnsureChatReadsOnlyAChatTheStoreDoesNotHold(t *testing.T) {
 	m.ensureChat(context.Background(), "s1")
 	m.ensureChat(context.Background(), "s3")
 	m.ensureChat(context.Background(), "s3")
-	f.waitCall(t, api.ChatWorkflows.Name)
+	f.waitCall(t, api.ChatSubagents.Name)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	// A chat's options, commands, background shells and workflows are read
-	// with its history, since the contract gave a chat all four for the window
-	// to show.
-	if len(f.calls) != 5 || !strings.HasPrefix(f.calls[0], "chat.History ") || !strings.Contains(f.calls[0], `"id":"s3"`) ||
+	// A chat's options, commands, background shells, workflows and native
+	// subagents are read with its history, since the contract gave a chat all
+	// five for the window to show.
+	if len(f.calls) != 6 || !strings.HasPrefix(f.calls[0], "chat.History ") || !strings.Contains(f.calls[0], `"id":"s3"`) ||
 		!strings.HasPrefix(f.calls[1], "chat.Options ") || !strings.Contains(f.calls[1], `"id":"s3"`) ||
 		!strings.HasPrefix(f.calls[2], "chat.Commands ") || !strings.Contains(f.calls[2], `"id":"s3"`) ||
 		!strings.HasPrefix(f.calls[3], "chat.Shells ") || !strings.Contains(f.calls[3], `"id":"s3"`) ||
-		!strings.HasPrefix(f.calls[4], "chat.Workflows ") || !strings.Contains(f.calls[4], `"id":"s3"`) {
-		t.Errorf("calls %v, want s3's history, options, commands, shells and workflows once", f.calls)
+		!strings.HasPrefix(f.calls[4], "chat.Workflows ") || !strings.Contains(f.calls[4], `"id":"s3"`) ||
+		!strings.HasPrefix(f.calls[5], "chat.Subagents ") || !strings.Contains(f.calls[5], `"id":"s3"`) {
+		t.Errorf("calls %v, want s3's history, options, commands, shells, workflows and subagents once", f.calls)
 	}
 }
 

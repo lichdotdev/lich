@@ -111,6 +111,8 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 		return u.shellsView(gtx, th, p, sv)
 	case t.kind == chatChildrenPanel:
 		return u.childrenView(gtx, th, p, sv)
+	case t.kind == chatSubagentsPanel:
+		return u.subagentsView(gtx, th, p, sv)
 	case t.kind == chatWorkflowsPanel:
 		return u.workflowsView(gtx, th, p, sv)
 	case !loaded:

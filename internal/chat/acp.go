@@ -49,6 +49,9 @@ type acpDriver struct {
 	images bool
 	// compactID is the compaction the agent last named (acp_compact.go).
 	compactID string
+	// subagents is the native subagents' calls, in the order they started
+	// (acp_subagents.go).
+	subagents []api.ChatSubagent
 }
 
 type acpMessage struct {
@@ -429,6 +432,7 @@ func (d *acpDriver) update(params json.RawMessage) {
 		}
 	case "tool_call", "tool_call_update":
 		d.tool(u.acpToolCall)
+		d.subagentCall(u.acpToolCall)
 		d.openCodeQuestion(u.acpToolCall)
 	case "plan":
 		d.c.conv.plan(d.plan(p.Update))

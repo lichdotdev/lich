@@ -148,6 +148,9 @@ type chatView struct {
 	// childrenChip is the activity strip's pill of the sessions this one
 	// opened.
 	childrenChip footerWidgets
+	// subagentsChip is the activity strip's pill of the native subagents
+	// running.
+	subagentsChip footerWidgets
 	// awaitNames, awaitOpen and awaitStop are the strip's controls while the
 	// turn waits on other sessions (chat_awaiting.go); openOnEnter is the one
 	// waiting on the person that Enter on an empty box opens.
@@ -548,6 +551,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	if keys {
 		u.shellsChipActs(gtx, p)
 		u.childrenChipActs(gtx, p)
+		u.subagentsChipActs(gtx, p)
 		u.planActs(gtx, p, sv.ID)
 		u.toolsActs(gtx, p, sv.ID)
 	}

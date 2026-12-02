@@ -41,4 +41,5 @@ func Chat(d *rpc.Handler, s *chat.Service) {
 	rpc.Handle(d, api.ChatStopShell, s.StopShell)
 	rpc.Handle(d, api.ChatBackground, s.Background)
 	rpc.Handle(d, api.ChatWorkflows, s.Workflows)
+	rpc.Handle(d, api.ChatSubagents, s.Subagents)
 }

@@ -98,6 +98,7 @@ type chatSession struct {
 	cmds      []api.ChatCommand
 	shells    []api.ChatShell
 	workflows []api.ChatWorkflow
+	subagents []api.ChatSubagent
 	// next are the messages for the turns after this one, oldest first: one a
 	// provider that takes none during a turn is sent once the turn ends, and
 	// those the relay delivered while it ran.
@@ -175,15 +176,18 @@ func (c *chatSession) died() {
 		c.failure(exitNotice(c.proc.Stderr()))
 		c.endTurn(stopError)
 	}
-	// the shells and workflows ran in the process: they are gone with it
+	// the shells, workflows and subagents ran in the process: they are gone with it
 	c.mu.Lock()
-	had, hadWorkflows := len(c.shells) > 0, len(c.workflows) > 0
+	had, hadWorkflows, hadSubagents := len(c.shells) > 0, len(c.workflows) > 0, len(c.subagents) > 0
 	c.mu.Unlock()
 	if had {
 		c.setShells([]api.ChatShell{})
 	}
 	if hadWorkflows {
 		c.setWorkflows([]api.ChatWorkflow{})
+	}
+	if hadSubagents {
+		c.setSubagents([]api.ChatSubagent{})
 	}
 	close(c.exited)
 	c.svc.forget(c)
