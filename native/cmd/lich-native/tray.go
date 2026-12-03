@@ -57,7 +57,7 @@ func (u *window) attachTray() {
 // interface language (the hotkeys' labels, the CJK faces) or hands the
 // backend (the tray's words) is renewed when Settings changed the language
 // since the last frame, and the CJK faces join the interface's shaper on the
-// frame after CJK text first came up.
+// frame after they were read for the first CJK text.
 // Settings only sets the language, so the window notices rather than being
 // told. A send that fails is not retried until the language changes again.
 func (u *window) followLanguage() {

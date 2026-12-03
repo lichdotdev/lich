@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The window no longer stops for a moment at the first Chinese, Japanese or Korean text.** Its fonts are read in the
+  background, and the text takes them a moment later.
 - **A chat reopened after lich restarts shows each of your messages at the time you sent it.** Every message used to read the time of the restart. Claude Code and Codex chats are fixed; an agent that gives no time for a past message, the ones over ACP, still shows the restart's.
 - **Log in where an agent says it is not logged in.** A chat turn refused for want of a login has a Log in button under the error, and a project's Settings shows Log in beside Profile when that profile has no login; both log in on the project's machine, a server's included. Not on Antigravity or Crush, which have no profiles.
 - **A server's tab you close while the server is out of reach closes, and stays closed when it comes back.** Its sessions keep running on the server; reopen the project from Recent projects in the `+` menu.
