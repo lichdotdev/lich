@@ -54,8 +54,8 @@ poll this hook beats.
 Responses:
 
 - `204`: nothing to say (a held touch always).
-- `200` with `{"note": "<lich-notification ...>"}`: one or more edit-overlap
-  envelopes ([notification.md](notification.md)), to be handed to the model the
+- `200` with `{"note": "<lich-notification ...>"}`: one or more
+  merge-conflict and edit-overlap envelopes ([notification.md](notification.md)), to be handed to the model the
   way the provider takes a hook's extra context (Delivery, below).
 - `401` invalid token · `403` the token belongs to another session · `400`
   invalid body (an empty path, or a `collect` with `paths` or `hold`).
@@ -89,6 +89,20 @@ share one.
 - A held overlap waits for A's next `collect`, or for A's next touch that does
   not hold. It is told once, and dropped unsaid when B's edit leaves the window
   first or B stops running.
+
+## Merge conflict
+
+The same answer carries a second note: a pull request merged from another
+checkout of the repository conflicts with the work in this session's.
+
+- A merge is left for every live session outside the merged checkout. The
+  session's next request, of any shape, starts the read, and a later one that
+  can carry a note is answered with it: the read fetches the base, which
+  outlasts a hook's timeout. A client does nothing new.
+- It is one `notice` envelope per merge, `topic="merge-conflict"`, `pr` and
+  `branch` naming the merged one, its `<summary>` naming the base and the
+  conflicting files. Merge conflicts come before edit overlaps, one blank line
+  apart. Each is told once.
 
 ## Event → action mapping
 
@@ -181,6 +195,8 @@ it gets the refresh and never a note.
   and calls `refreshPath` (`native/cmd/lich-native/gitstate.go`), which fetches
   that path now, ahead of the poll tick. A no-op when the session lives in a
   project not on screen, so it costs no git call.
+- **Merge conflict**: `internal/relay/mergenote.go`, and
+  `internal/project/mergecollision.go` for the files.
 - **Edit overlap**: `internal/relay/editnote.go`, `Service.Touched`: who last
   wrote each path, the held overlaps, and the envelope.
 

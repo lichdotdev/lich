@@ -853,6 +853,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not read either, but its `PreInvocation` runs before every model call, so there the note arrives before the next
   step. Crush older than v0.99.0 has no `PostToolUse` and gets no note. Edits made through a shell tool name no
   path and are never seen.
+- **A merge conflict note is read once, at the session's next write, and only for a merge lich saw**
+  (`internal/relay/mergenote.go`, `internal/project/mergecollision.go`). `AnnounceMerge` leaves the merge to every
+  live agent in another checkout, and the session's next touched report has it read against its work, uncommitted
+  work included; the note is the answer to a later report, since the read fetches and the hook gives up after a
+  second. So an idle session costs nothing and hears nothing until it works again, one whose turn ends first hears
+  in its next turn, and a conflict it makes after that one read is not told. The merges are those of the merge
+  notice below (a pull request from no checkout lich follows is never seen), and a restart forgets the ones not yet
+  told. The base is read from `origin`: a fork whose pull requests merge on another remote gets no note, nor does a
+  fetch that fails or a git older than 2.38. Only a conflict counts, not a shared file: of 299 neighbouring merges
+  of this repository 75% shared a file and 30% conflicted, so the same work done in two different files is not
+  caught. It rides the hooks of the edit-overlap note and has its gaps: none on a Crush older than v0.99.0, with
+  the next prompt on Kiro CLI, and none in Cursor CLI's chat, which runs no hooks.
 
 ## Transcripts, cost and plan usage
 

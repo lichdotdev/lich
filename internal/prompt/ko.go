@@ -41,6 +41,7 @@ var ko = Catalog{
 
 	MergeNotice:             "풀 리퀘스트 #%[1]d %[2]q이(가) %[3]s에 병합되었습니다.",
 	MergeNoticeGitLab:       "병합 요청 !%[1]d %[2]q이(가) %[3]s에 병합되었습니다.",
+	MergeConflict:           "이 병합은 다음 파일에서 이 체크아웃의 작업과 충돌합니다: %[1]s. 작업을 이어 가기 전에 `git diff HEAD...origin/%[2]s -- <file>`로 무엇이 바뀌었는지 확인하세요. 하고 있는 일의 일부가 이미 끝났을 수 있습니다. 이 알림만을 이유로 작업 도중에 병합하거나 리베이스하지 마세요.",
 	LateNotice:              "%[1]s에 예약되었고, %[2]s 늦게 전달되었습니다.",
 	LateMinutes:             Plural{One: "%d분", Other: "%d분"},
 	LateHours:               Plural{One: "%d시간", Other: "%d시간"},

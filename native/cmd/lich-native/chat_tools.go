@@ -46,6 +46,9 @@ type chatTools struct {
 	plugins  api.ChatPluginList
 	loaded   bool
 	fetching bool
+	// again is the panel that asked for a read while one was running, which
+	// may be another panel's or older than what asked.
+	again string
 	// gen counts the reads that landed, for what is kept from one.
 	gen  int
 	plug chatPlugins
@@ -143,6 +146,7 @@ func (u *window) fetchTools(p *chatPane, id string) {
 	t.mu.Lock()
 	kind := t.kind
 	if t.fetching || kind == "" {
+		t.again = kind
 		t.mu.Unlock()
 		return
 	}
@@ -176,7 +180,8 @@ func (u *window) fetchTools(p *chatPane, id string) {
 			plugins, err = u.client.For(id).ChatPlugins(u.ctx, id)
 		}
 		t.mu.Lock()
-		t.fetching = false
+		again := t.again != "" && t.again == t.kind
+		t.fetching, t.again = false, ""
 		if err == nil && t.kind == kind {
 			t.mcp, t.skills, t.plugins, t.loaded = mcp, skills, plugins, true
 			t.set.perms, t.set.hooks = perms, hooks
@@ -184,6 +189,9 @@ func (u *window) fetchTools(p *chatPane, id string) {
 			t.gen++
 		}
 		t.mu.Unlock()
+		if again {
+			u.fetchTools(p, id)
+		}
 		u.chatFailed(err)
 		u.model.invalidate()
 	}()

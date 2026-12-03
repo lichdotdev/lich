@@ -49,6 +49,8 @@ func fixtureEnvelopes() map[string]string {
 			fmt.Sprintf(prompt.For(en).LateNotice, "09:00", lateBy(en, 4*time.Minute)), "Rebase on main and run the gate.").String(),
 		"notice: edit overlap": editEnvelope(en, store.Session{ID: "c41f", Label: "Docs sweep"},
 			editGroup{paths: []string{"/src/lich/internal/relay/conn.go"}, newest: time.Unix(0, 0)}, "send_to_session", time.Unix(240, 0)).String(),
+		"notice: merge conflict": mergeConflictEnvelope(en, api.AnnounceMergeOptions{Number: 1210, Title: "fix(relay): handshake race",
+			Branch: "fix-412-handshake", Base: "main"}, []string{"internal/relay/conn.go", "internal/relay/relay.go"}).String(),
 		"escaping: attributes escaped, element text verbatim":              outcomeEnvelope(en, escaped, true, true).String(),
 		"two envelopes in one message, oldest first, one blank line apart": newsMessage(en, []*inboxEntry{fixed, entry(StatusExpired, "")}, []*inboxEntry{fixed}, true),
 	}

@@ -485,6 +485,11 @@ type Service struct {
 	// edits is who last edited each path, for the edit-overlap notice
 	// (editnote.go).
 	edits edits
+	// merges is the merges other checkouts' sessions are still to be told of
+	// (mergenote.go), read through headCommit and mergeCollisions.
+	merges          mergeNotes
+	headCommit      func(path string) string
+	mergeCollisions func(checkout, commit, base string) []string
 }
 
 // Plugins is what the relay needs to know about the companion plugin
@@ -521,6 +526,7 @@ func New(sessions Sessions, term Terminal, events Events) *Service {
 		turnTools:       make(map[string]turnTools),
 		streaks:         make(map[sessionPair]int),
 		edits:           edits{last: make(map[string]edit), held: make(map[string][]overlap)},
+		merges:          mergeNotes{landed: make(map[string][]landing), ready: make(map[string][]string)},
 		sessions:        sessions,
 		term:            term,
 		events:          events,

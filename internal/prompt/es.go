@@ -43,6 +43,7 @@ var es = Catalog{
 
 	MergeNotice:             "El pull request #%[1]d %[2]q se fusionó en %[3]s.",
 	MergeNoticeGitLab:       "El merge request !%[1]d %[2]q se fusionó en %[3]s.",
+	MergeConflict:           "Esa fusión entra en conflicto con el trabajo de este checkout en: %[1]s. Antes de continuar, lee lo que cambió ahí con `git diff HEAD...origin/%[2]s -- <file>`: parte de lo que estás haciendo puede estar ya hecha. No hagas merge ni rebase a mitad de la tarea solo por este aviso.",
 	LateNotice:              "Programado para %[1]s, entregado con %[2]s de retraso.",
 	LateMinutes:             Plural{One: "%d minuto", Other: "%d minutos"},
 	LateHours:               Plural{One: "%d hora", Other: "%d horas"},

@@ -18,7 +18,8 @@ import (
 // waiting on a merge, which a later session reads back as true long after the
 // checkout is gone. The session that opened one of those agents hears it too,
 // wherever it runs: it handed the work out and keeps the same kind of notes on
-// it.
+// it. The agents of other checkouts hear only of a merge their work conflicts
+// with, and not here (mergenote.go).
 //
 // Only provider sessions hear it: a terminal card in the same checkout is a
 // shell, where a typed notice would run as a command. A card with no process
@@ -36,6 +37,7 @@ func (s *Service) AnnounceMerge(ctx context.Context, opts api.AnnounceMergeOptio
 	if !s.firstToldOf(opts.Checkout, opts.Number) {
 		return api.None{}, nil
 	}
+	s.recordLanding(projects, opts)
 	lang := s.lang()
 	message := mergedEnvelope(lang, opts.Forge, opts.Number, opts.Title, opts.Branch, opts.Base).String()
 	for _, sess := range s.mergeAudience(projects, opts.Checkout) {

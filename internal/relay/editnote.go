@@ -47,16 +47,22 @@ type edits struct {
 }
 
 // Touched answers a /session-touched call (docs/hooks/session-touched.md): the
-// edit-overlap notes for its session, "" when there is nothing to say. A held
-// touch records and answers nothing; its note waits for the next answer.
+// merge-conflict and edit-overlap notes for its session, "" when there is
+// nothing to say. A held touch records and answers nothing; its note waits for
+// the next answer.
 func (s *Service) Touched(req api.TouchedRequest) string {
+	s.checkLandings(req.SessionID)
 	if !req.Collect {
 		s.recordEdits(req.SessionID, req.Paths)
 		if req.Hold {
 			return ""
 		}
 	}
-	return s.takeEditNote(req.SessionID)
+	notes := s.takeMergeNotes(req.SessionID)
+	if note := s.takeEditNote(req.SessionID); note != "" {
+		notes = append(notes, note)
+	}
+	return strings.Join(notes, "\n\n")
 }
 
 // recordEdits makes session the last editor of paths, holding an overlap for

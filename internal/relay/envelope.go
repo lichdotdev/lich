@@ -24,16 +24,17 @@ const (
 
 // The topics a notice carries.
 const (
-	TopicChecksFailed = "checks-failed"
-	TopicChecksPassed = "checks-passed"
-	TopicReview       = "review"
-	TopicScheduled    = "scheduled"
-	TopicUsageReset   = "usage-reset"
-	TopicCompacted    = "compacted"
-	TopicUnanswered   = "unanswered"
-	TopicLoop         = "loop"
-	TopicHandoff      = "handoff"
-	TopicEditOverlap  = "edit-overlap"
+	TopicChecksFailed  = "checks-failed"
+	TopicChecksPassed  = "checks-passed"
+	TopicReview        = "review"
+	TopicScheduled     = "scheduled"
+	TopicUsageReset    = "usage-reset"
+	TopicCompacted     = "compacted"
+	TopicUnanswered    = "unanswered"
+	TopicLoop          = "loop"
+	TopicHandoff       = "handoff"
+	TopicEditOverlap   = "edit-overlap"
+	TopicMergeConflict = "merge-conflict"
 )
 
 // How a task's answer is taken.
