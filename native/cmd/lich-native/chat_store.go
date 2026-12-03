@@ -14,9 +14,12 @@ import (
 // events left it, and the providers that can be drawn as a chat. switching is
 // the window's own half: a view switch it asked for and has not heard land.
 type chatStore struct {
-	mu        sync.Mutex
-	kinds     []string
-	items     map[string][]backend.ChatItem
+	mu    sync.Mutex
+	kinds []string
+	items map[string][]backend.ChatItem
+	// lent are the sessions whose items of handed out since they were last
+	// copied.
+	lent      map[string]bool
 	running   map[string]bool
 	ends      map[string]map[int]api.ChatTurn
 	options   map[string][]backend.ChatOption
@@ -130,7 +133,16 @@ func (s *chatStore) apply(u api.ChatItemUpdate) {
 // put replaces the item with the update's id, or appends it. s.mu is held.
 func (s *chatStore) put(u api.ChatItemUpdate) {
 	list := s.items[u.SessionID]
-	if i := slices.IndexFunc(list, func(it backend.ChatItem) bool { return it.ID == u.Item.ID }); i >= 0 {
+	// From the end: what changes is nearly always the item being written.
+	for i := len(list) - 1; i >= 0; i-- {
+		if list[i].ID != u.Item.ID {
+			continue
+		}
+		if s.lent[u.SessionID] {
+			list = slices.Clone(list)
+			s.items[u.SessionID] = list
+			delete(s.lent, u.SessionID)
+		}
 		list[i] = u.Item
 		return
 	}
@@ -311,10 +323,22 @@ func (s *chatStore) holds(id string) bool {
 	return ok
 }
 
+// of is session id's conversation, never written to once handed out: put
+// replaces an item in a copy, so the same slice back is the same content
+// (sameItems), and what is worked out from it can be kept.
 func (s *chatStore) of(id string) []backend.ChatItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.withHeld(id, slices.Clone(s.items[id]))
+	if s.lent == nil {
+		s.lent = map[string]bool{}
+	}
+	s.lent[id] = true
+	return s.withHeld(id, slices.Clip(s.items[id]))
+}
+
+// sameItems is whether a and b are one slice of's answers share.
+func sameItems(a, b []backend.ChatItem) bool {
+	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
 }
 
 // isRunning is whether session id's turn runs, a message waiting to go

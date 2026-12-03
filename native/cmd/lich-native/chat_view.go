@@ -84,6 +84,10 @@ type chatView struct {
 	seen map[string]chatRow
 	// drawn are this frame's rows, which a message's menu copies up to it.
 	drawn []chatRow
+	// folded keeps the rows, and shown the keys enter answered for them, nil
+	// to work them out again.
+	folded chatRowCache
+	shown  []string
 	// keys are the rows of the frame before, swap the live line turning into
 	// the closing line, run the list's way back to its end, and anchored the
 	// message that started the turn, held near the top of the view.
@@ -253,7 +257,19 @@ func (v *chatView) stamp(id string) *ui.Tooltip {
 // and answers the keys to draw, in order: the rows, and those that left a
 // moment ago. Until the conversation has been read the rows are drawn as they
 // are, so a history arriving later does not play as a hundred arrivals.
-func (v *chatView) enter(now time.Time, rows []chatRow, read bool) []string {
+//
+// changed is the first row that may be another than the last call's.
+func (v *chatView) enter(now time.Time, rows []chatRow, read bool, changed int) []string {
+	if read && v.shown != nil && v.keepsKeys(rows, changed) && !v.rows.Moving() {
+		for _, i := range v.folded.ticking {
+			v.seen[v.keys[i]] = rows[i]
+		}
+		for i := changed; i < len(rows); i++ {
+			v.seen[v.keys[i]] = rows[i]
+		}
+		return v.shown
+	}
+	v.shown = nil
 	if v.seen == nil {
 		v.seen = map[string]chatRow{}
 	}
@@ -281,9 +297,24 @@ func (v *chatView) enter(now time.Time, rows []chatRow, read bool) []string {
 	}
 	// The closing line plays no exit: while it fades, the turn that took it
 	// away is drawn under it, and it would stand beside that turn's live line.
-	return slices.DeleteFunc(shown, func(k string) bool {
+	v.shown = slices.DeleteFunc(shown, func(k string) bool {
 		return v.rows.Leaving(k) && (strings.HasPrefix(k, "done:") || k == chatLiveKey && v.swap.playing(now))
 	})
+	return v.shown
+}
+
+// keepsKeys is whether rows, the same up to changed, go by the keys of the
+// last call.
+func (v *chatView) keepsKeys(rows []chatRow, changed int) bool {
+	if len(rows) != len(v.keys) {
+		return false
+	}
+	for i := changed; i < len(rows); i++ {
+		if chatRowKey(rows[i]) != v.keys[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // lastKey is the last of keys, "" for none.
@@ -355,14 +386,14 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	// session reports itself busy while its chat opens, and can stay so.
 	u.backdrops.stirOf(sv.ID).keep(gtx.Now, u.model.chat.isRunning(sv.ID), p.editor.Len(), p.start.empty)
 	u.chatActs(gtx, p, sv, keys, working, permissionWaiting(items), questionWaiting(items))
-	rows := chatRows(items, sv.Kind, working, gtx.Now)
+	rows, changed := p.folded.rowsOf(items, sv.Kind, working, gtx.Now)
 	p.drawn = rows
 	u.terms.readLinkKey(gtx)
 	p.paths = u.chatPaths(p, sv, len(items))
 	th := u.theme.On(u.theme.Background)
 	p.slashRoom = gtx.Constraints.Max.Y
 	list := func(gtx C) D {
-		shown := p.enter(gtx.Now, rows, u.model.chat.holds(sv.ID))
+		shown := p.enter(gtx.Now, rows, u.model.chat.holds(sv.ID), changed)
 		room := p.room(gtx, shown, gtx.Constraints.Max.Y)
 		n := len(shown)
 		if room > 0 {
@@ -539,7 +570,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	if p.tools.opened() && (p.editor.Len() != p.tools.base || p.tools.keyTag(p) != &p.editor && !p.tools.focus && gtx.Focused(&p.editor)) {
 		p.tools.shut()
 	}
-	sent, submit := sentHistory(u.model.chat.of(sv.ID)), false
+	sent, submit := p.folded.sentOf(u.model.chat.of(sv.ID)), false
 	if keys && asking == nil && !p.picker.panel.Opened() && !p.tools.opened() {
 		submit = p.search.acts(gtx, &p.editor, sent)
 	}

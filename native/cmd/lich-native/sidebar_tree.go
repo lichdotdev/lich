@@ -102,9 +102,10 @@ func sessionRows(sessions []sessionView, folded func(id string) bool, editors ma
 	for _, sv := range sessions {
 		in[sv.ID] = true
 	}
-	children := map[string][]sessionView{}
-	var roots []sessionView
-	for _, sv := range sessions {
+	children := map[string][]*sessionView{}
+	roots := make([]*sessionView, 0, len(sessions))
+	for i := range sessions {
+		sv := &sessions[i]
 		if up := sv.OriginSessionID; in[up] && up != sv.ID {
 			children[up] = append(children[up], sv)
 			continue
@@ -120,7 +121,7 @@ func sessionRows(sessions []sessionView, folded func(id string) bool, editors ma
 	for i, root := range roots {
 		grouped := shared[root.path] > 1
 		if grouped && (i == 0 || roots[i-1].path != root.path) {
-			t.rows = append(t.rows, sessionRow{kind: rowCheckout, key: checkoutRowPrefix + root.path, sv: root, path: root.path})
+			t.rows = append(t.rows, sessionRow{kind: rowCheckout, key: checkoutRowPrefix + root.path, sv: *root, path: root.path})
 		}
 		t.walk(root, 0, nil, i == len(roots)-1, grouped, map[string]bool{})
 	}
@@ -131,9 +132,9 @@ const checkoutRowPrefix = "__checkout__:"
 
 // byCheckout is roots with each checkout's sessions brought together where
 // the first of them stands, in stored order otherwise.
-func byCheckout(roots []sessionView) []sessionView {
+func byCheckout(roots []*sessionView) []*sessionView {
 	at := map[string]int{}
-	var groups [][]sessionView
+	var groups [][]*sessionView
 	for _, sv := range roots {
 		i, ok := at[sv.path]
 		if !ok {
@@ -171,15 +172,15 @@ func withoutCarriedBrowser(rows []sessionRow, carried string) []sessionRow {
 
 // tree builds sessionRows' rows depth first.
 type tree struct {
-	children map[string][]sessionView
+	children map[string][]*sessionView
 	folded   func(id string) bool
 	editors  map[string][]editorNode
 	rows     []sessionRow
 }
 
 // descendants is everything under id, its children's children included.
-func (t *tree) descendants(id string, seen map[string]bool) []sessionView {
-	var out []sessionView
+func (t *tree) descendants(id string, seen map[string]bool) []*sessionView {
+	var out []*sessionView
 	for _, kid := range t.children[id] {
 		if seen[kid.ID] {
 			continue
@@ -193,13 +194,13 @@ func (t *tree) descendants(id string, seen map[string]bool) []sessionView {
 // walk adds sv at depth and, unless it is folded, its browser and its group
 // under it. branchSaid is a row above showing sv's branch already. seen
 // guards against an origin cycle.
-func (t *tree) walk(sv sessionView, depth int, lanes []bool, tail, branchSaid bool, seen map[string]bool) {
+func (t *tree) walk(sv *sessionView, depth int, lanes []bool, tail, branchSaid bool, seen map[string]bool) {
 	if seen[sv.ID] {
 		return
 	}
 	seen[sv.ID] = true
 	all := t.descendants(sv.ID, maps.Clone(seen))
-	row := sessionRow{kind: rowCard, key: sv.ID, sv: sv, depth: depth, lanes: lanes, tail: tail, kids: len(all),
+	row := sessionRow{kind: rowCard, key: sv.ID, sv: *sv, depth: depth, lanes: lanes, tail: tail, kids: len(all),
 		folded: len(all) > 0 && t.folded(sv.ID), branchSaid: branchSaid}
 	if row.folded {
 		row.mark = treeMark(all)
@@ -213,7 +214,7 @@ func (t *tree) walk(sv sessionView, depth int, lanes []bool, tail, branchSaid bo
 	row.stub = open || browser || len(files) > 0
 	t.rows = append(t.rows, row)
 	if browser {
-		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: sv, depth: depth + 1, lanes: childLanes(row), tail: !open && len(files) == 0})
+		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: *sv, depth: depth + 1, lanes: childLanes(row), tail: !open && len(files) == 0})
 	}
 	for i, n := range files {
 		t.rows = append(t.rows, sessionRow{kind: rowEditor, key: editorRowPrefix + sv.ID + ":" + n.path, path: sv.path, editor: n,
@@ -234,7 +235,7 @@ func childLanes(r sessionRow) []bool {
 }
 
 // group lays a mother's children out at depth, in stored order.
-func (t *tree) group(mother sessionView, depth int, lanes []bool, seen map[string]bool) {
+func (t *tree) group(mother *sessionView, depth int, lanes []bool, seen map[string]bool) {
 	kids := t.children[mother.ID]
 	for i, sv := range kids {
 		t.walk(sv, depth, lanes, i == len(kids)-1, sv.path == mother.path, seen)
@@ -243,7 +244,7 @@ func (t *tree) group(mother sessionView, depth int, lanes []bool, seen map[strin
 
 // treeMark is what a folded mother says about her hidden children: one
 // waiting on the user outranks a finished turn nobody read.
-func treeMark(kids []sessionView) string {
+func treeMark(kids []*sessionView) string {
 	mark := markNone
 	for _, sv := range kids {
 		if sv.status == statusWaiting {

@@ -156,3 +156,17 @@ func assertSteps(t *testing.T, got, want []string) {
 		}
 	}
 }
+
+// Corners that stepped at different moments ask for one frame between them.
+func TestCornersOutOfStepShareTheirFrames(t *testing.T) {
+	start := time.Unix(1000, 0)
+	for _, left := range []time.Duration{0, time.Millisecond, glideFrame - 1, glideFrame, 7*glideFrame + 1} {
+		at := onFrameGrid(start.Add(left))
+		if at.Before(start.Add(left)) || at.Sub(start.Add(left)) >= glideFrame {
+			t.Errorf("a frame due in %v waits until %v", left, at.Sub(start))
+		}
+		if !at.Equal(at.Truncate(glideFrame)) {
+			t.Errorf("a frame due in %v lands off the grid the others are on", left)
+		}
+	}
+}
