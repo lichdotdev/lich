@@ -19,7 +19,8 @@ func announceLanding(t *testing.T, svc *Service) {
 	}
 }
 
-// awaitNote touches until a note comes back: the merge is read behind the first.
+// awaitNote touches until a note comes back: the merge is read behind the first touch,
+// whose own answer carries the note when the read wins the race.
 func awaitNote(svc *Service, req api.TouchedRequest) string {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
@@ -52,8 +53,10 @@ func TestAMergeThatConflictsIsToldOnTheNextTouchOfEveryProvider(t *testing.T) {
 					return []string{"foo.go"}
 				})
 				announceLanding(t, svc)
-				if note := svc.Touched(api.TouchedRequest{SessionID: "a", Hold: hold}); hold && note != "" {
-					t.Fatalf("a held touch answered %q", note)
+				if hold {
+					if note := svc.Touched(api.TouchedRequest{SessionID: "a", Hold: true}); note != "" {
+						t.Fatalf("a held touch answered %q", note)
+					}
 				}
 				note := awaitNote(svc, api.TouchedRequest{SessionID: "a", Collect: hold})
 				for _, want := range []string{`topic="merge-conflict"`, `pr="42"`, "#42", "foo.go", "origin/main"} {
