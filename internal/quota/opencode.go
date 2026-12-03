@@ -54,7 +54,7 @@ func (s *Service) opencodePlan(a Account) Plan {
 	}
 	path, ok := harnessFile(a, dataHomeVar, filepath.Join(".local", "share"), "opencode", "auth.json")
 	if !ok {
-		return failed(p)
+		return s.failed(p, errNoHome)
 	}
 	key := opencodeGoKey(path)
 	if key == "" {
@@ -66,12 +66,12 @@ func (s *Service) opencodePlan(a Account) Plan {
 		return signedOut(p)
 	}
 	if err != nil {
-		return failed(p)
+		return s.failed(p, err)
 	}
 	p.Plan = "Go"
 	p.Windows = usage.windows()
 	if len(p.Windows) == 0 {
-		return failed(p)
+		return s.failed(p, errNoWindows)
 	}
 	return p
 }

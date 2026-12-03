@@ -35,8 +35,10 @@ package quota
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"os"
@@ -59,7 +61,15 @@ const (
 	// these routes recommend polling no tighter than five minutes — and a quota
 	// gauge is not a number anyone needs to the second.
 	cacheTTL = 5 * time.Minute
+	// retryTTL is how long a provider that could not be reached waits to be
+	// asked again: the window's own polling interval (planQuotaRefresh).
+	retryTTL = time.Minute
 )
+
+// errUnreached marks a reading that failed before the provider answered it: no
+// connection, or a server error. A rate limit is an answer, and waits out
+// cacheTTL.
+var errUnreached = errors.New("provider not reached")
 
 // Window lifetimes. Anthropic names its windows by kind and never reports how
 // long they run, so the two account-wide ones are named here; Codex reports the
@@ -226,15 +236,33 @@ type Service struct {
 	// own at an endpoint that rate-limits.
 	mu    sync.Mutex
 	cache map[string]reading
+	// unreached holds the providers the reading in progress could not reach, put
+	// there by failed and taken by read.
+	unreached sync.Map
 	// reports is the last reading a Claude Code session reported for each
 	// token-login account, keyed like cache and guarded by mu (reported.go).
 	reports map[string]claudeReport
 }
 
-// reading is one cached answer, and when it was taken.
+// The failures that carry no error of their own.
+var (
+	errNoWindows = errors.New("the answer names no usage window")
+	errNoHome    = errors.New("the login's directory cannot be located")
+)
+
+// reading is one cached answer, and when it was taken. The providers in
+// unreached are asked again from retryAt on, while the rest of it still holds.
 type reading struct {
-	plans []Plan
-	at    time.Time
+	plans     []Plan
+	at        time.Time
+	unreached []string
+	retryAt   time.Time
+}
+
+// reader reads one provider's plan for an account.
+type reader struct {
+	provider string
+	read     func(Account) Plan
 }
 
 // New returns a Service pointed at the live endpoints.
@@ -284,40 +312,70 @@ func (s *Service) plans(sessionID string) []Plan {
 	if sessionID != "" && s.sessions != nil {
 		account = s.sessions(sessionID)
 	}
+	return s.cachedPlans(cacheKey(account), account, s.readers())
+}
+
+// readers is every metered provider the user has on, in Registry order.
+func (s *Service) readers() []reader {
+	all := []reader{
+		{providers.Claude, s.claudePlan}, {providers.Codex, s.codexPlan}, {providers.Antigravity, s.antigravityPlan},
+		{providers.OpenCode, s.opencodePlan}, {providers.Cursor, s.cursorPlan},
+	}
+	return slices.DeleteFunc(all, func(r reader) bool { return s.enabled != nil && !s.enabled(r.provider) })
+}
+
+// cachedPlans serves the reading under key, taking it again once it is older
+// than cacheTTL. Inside that, only the providers it could not reach are asked.
+func (s *Service) cachedPlans(key string, account Account, readers []reader) []Plan {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := cacheKey(account)
-	if cached, ok := s.cache[key]; ok && s.now().Sub(cached.at) < cacheTTL {
+	cached, ok := s.cache[key]
+	if !ok || s.now().Sub(cached.at) >= cacheTTL {
+		fresh := s.read(account, readers)
+		s.cache[key] = fresh
+		return fresh.plans
+	}
+	if len(cached.unreached) == 0 || s.now().Before(cached.retryAt) {
 		return cached.plans
 	}
-	plans := s.read(account)
-	at := s.now()
-	pace(plans, at)
-	s.cache[key] = reading{plans: plans, at: at}
+	again := s.read(account, slices.DeleteFunc(readers, func(r reader) bool {
+		return !slices.Contains(cached.unreached, r.provider)
+	}))
+	// A copy, never the cached slice: a reader may still be encoding it.
+	plans := slices.Clone(cached.plans)
+	for i, p := range plans {
+		if at := slices.IndexFunc(again.plans, func(n Plan) bool { return n.Provider == p.Provider }); at >= 0 {
+			plans[i] = again.plans[at]
+		}
+	}
+	cached.plans, cached.unreached, cached.retryAt = plans, again.unreached, again.retryAt
+	s.cache[key] = cached
 	return plans
 }
 
 // read asks every provider at once: the lock is held across the fetch, and
 // agy alone takes seconds to start, so a serial reading would hold every other
 // caller for the sum of them.
-func (s *Service) read(account Account) []Plan {
-	readers := []struct {
-		provider string
-		read     func(Account) Plan
-	}{
-		{"claude", s.claudePlan}, {"codex", s.codexPlan}, {"antigravity", s.antigravityPlan},
-		{"opencode", s.opencodePlan}, {"cursor", s.cursorPlan},
-	}
+func (s *Service) read(account Account, readers []reader) reading {
 	plans := make([]Plan, len(readers))
 	var wg sync.WaitGroup
 	for i, r := range readers {
-		if s.enabled != nil && !s.enabled(r.provider) {
-			continue
-		}
 		wg.Go(func() { plans[i] = r.read(account) })
 	}
 	wg.Wait()
-	return slices.DeleteFunc(plans, func(p Plan) bool { return p.Provider == "" })
+	at := s.now()
+	out := reading{
+		plans:   slices.DeleteFunc(plans, func(p Plan) bool { return p.Provider == "" }),
+		at:      at,
+		retryAt: at.Add(retryTTL),
+	}
+	pace(out.plans, at)
+	for _, r := range readers {
+		if _, ok := s.unreached.LoadAndDelete(r.provider); ok {
+			out.unreached = append(out.unreached, r.provider)
+		}
+	}
+	return out
 }
 
 // noPlan is a reader's answer for an account with no plan to report, which
@@ -362,7 +420,12 @@ func signedOut(p Plan) Plan {
 	return p
 }
 
-func failed(p Plan) Plan {
+// failed also logs why: the window only ever learns that the reading failed.
+func (s *Service) failed(p Plan, err error) Plan {
+	slog.Warn("quota: plan not read", "provider", p.Provider, "err", err)
+	if errors.Is(err, errUnreached) {
+		s.unreached.Store(p.Provider, true)
+	}
 	p.Status = StatusError
 	return p
 }
@@ -415,11 +478,15 @@ func (s *Service) send(method, url, token, body string, headers map[string]strin
 	}
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return nil, true, err
+		return nil, true, fmt.Errorf("%w: %w", errUnreached, err)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		_ = resp.Body.Close()
 		return nil, false, fmt.Errorf("usage endpoint answered %d", resp.StatusCode)
+	}
+	if resp.StatusCode >= http.StatusInternalServerError {
+		_ = resp.Body.Close()
+		return nil, true, fmt.Errorf("%w: usage endpoint answered %d", errUnreached, resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
@@ -435,7 +502,11 @@ func (s *Service) readJSON(url, token string, headers map[string]string, out any
 		return authOK, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return true, fmt.Errorf("%w: %w", errUnreached, err)
+	}
+	if err := json.Unmarshal(body, out); err != nil {
 		return true, fmt.Errorf("decode usage response: %w", err)
 	}
 	return true, nil

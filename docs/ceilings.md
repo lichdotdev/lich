@@ -945,7 +945,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   raising anything, so a new kind of limit is invisible instead of wrong. lich reads those logins and never
   writes them: it does not refresh a token, so an expired one reads as signed out until the provider's own CLI
   rotates it. A reading is cached for five minutes because the endpoints rate-limit hard; the number on screen is
-  up to that old, and nothing on it says so.
+  up to that old, and nothing on it says so. A failed one replaces the numbers: a provider that was not reached (no
+  connection, a 5xx) is asked again after a minute, and any other failure, a rate limit included, waits out the
+  five. Antigravity always waits the five, since asking it starts its CLI. The reason is in `lich.log` alone.
 - **The usage limit notice is a chat's alone, follows only a plan lich reads, and forgets a dismissal on restart**
   (`native/cmd/lich-native/chat_limit.go`): the balloon in the composer's head reads the session's own plan quota,
   so it shows on the providers the plan gauge reads (above) and in no terminal, where the agent's own TUI holds the

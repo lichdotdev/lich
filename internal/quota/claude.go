@@ -279,11 +279,11 @@ func (s *Service) claudePlan(a Account) Plan {
 		return signedOut(p)
 	}
 	if err != nil {
-		return failed(p)
+		return s.failed(p, err)
 	}
 	p.Windows = usage.windows()
 	if len(p.Windows) == 0 {
-		return failed(p)
+		return s.failed(p, errNoWindows)
 	}
 	p.Extra = usage.extra()
 	p.Resets = usage.resets(s.now())
@@ -328,7 +328,7 @@ func (s *Service) claudeProbe(p Plan, token string) Plan {
 		return signedOut(p)
 	}
 	if err != nil {
-		return failed(p)
+		return s.failed(p, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	// The answer is in the headers; draining the body is what lets the
@@ -336,7 +336,7 @@ func (s *Service) claudeProbe(p Plan, token string) Plan {
 	_, _ = io.Copy(io.Discard, resp.Body)
 	p.Windows = probeWindows(resp.Header)
 	if len(p.Windows) == 0 {
-		return failed(p)
+		return s.failed(p, errNoWindows)
 	}
 	p.NoAccount = NoAccountTokenLogin
 	return p

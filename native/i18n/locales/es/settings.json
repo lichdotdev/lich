@@ -234,7 +234,7 @@
     "searchWords": "cuota suscripción límite quota subscription limit",
     "signedOut": "Sin sesión iniciada.",
     "signedOutRun": "Sin sesión iniciada. Ejecuta {command} para leer el uso del plan.",
-    "readFailed": "No se pudo leer el uso del plan. El endpoint de uso del proveedor no está documentado y puede haber cambiado."
+    "readFailed": "No se pudo leer el uso del plan. lich lo volverá a intentar en breve."
   },
   "closeSetting": {
     "title": "Al cerrar la ventana",

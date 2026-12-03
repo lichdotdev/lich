@@ -234,7 +234,7 @@
     "searchWords": "cota assinatura limite",
     "signedOut": "Sem login.",
     "signedOutRun": "Sem login. Execute {command} para ler o uso do plano.",
-    "readFailed": "Não foi possível ler o uso do plano. O endpoint de uso do provedor não é documentado e pode ter mudado."
+    "readFailed": "Não foi possível ler o uso do plano. O lich vai tentar de novo em instantes."
   },
   "closeSetting": {
     "title": "Ao fechar a janela",

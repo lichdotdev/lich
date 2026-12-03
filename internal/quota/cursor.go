@@ -69,7 +69,7 @@ func (s *Service) cursorPlan(a Account) Plan {
 	}
 	home := a.lookup(accountHomeVar)
 	if home == "" {
-		return failed(p)
+		return s.failed(p, errNoHome)
 	}
 	dir := providers.CursorConfigDirIn(a.lookup, home)
 	keychain := ""
@@ -91,7 +91,7 @@ func (s *Service) cursorPlan(a Account) Plan {
 		return signedOut(p)
 	}
 	if err != nil {
-		return failed(p)
+		return s.failed(p, err)
 	}
 	p.Plan = title(usage.MembershipType)
 	var identity cursorIdentity
