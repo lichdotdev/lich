@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"gioui.org/app"
 	"gioui.org/text"
@@ -13,7 +14,7 @@ import (
 
 // An interface in a language that is not CJK leaves the CJK faces, tens of
 // megabytes, out of its shaper until CJK text comes up on screen, and takes
-// them in on the frame after it does.
+// them in on the frame after they were read, which no frame waits for.
 func TestCJKFacesJoinTheInterfaceOnceCJKTextComesUp(t *testing.T) {
 	u := &window{win: new(app.Window), th: material.NewTheme(), theme: &ui.Theme{}}
 	if err := u.setInterfaceFonts(interfaceFonts{mono: fonts.SystemMono}); err != nil {
@@ -30,8 +31,16 @@ func TestCJKFacesJoinTheInterfaceOnceCJKTextComesUp(t *testing.T) {
 		t.Fatal("the CJK faces were loaded with no CJK text on screen")
 	}
 	draw("feat/中文")
+	for deadline := time.Now().Add(30 * time.Second); !u.cjkSeen.Load(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("CJK text came up and the CJK faces were never read")
+		}
+	}
+	if u.uiFonts.han {
+		t.Fatal("the shaper was replaced outside a frame")
+	}
 	u.followLanguage()
 	if !u.uiFonts.han {
-		t.Fatal("CJK text came up and the CJK faces were not loaded on the next frame")
+		t.Fatal("the CJK faces were read and did not join on the next frame")
 	}
 }

@@ -340,6 +340,9 @@ func (u *window) setInterfaceFonts(want interfaceFonts) error {
 	u.th.Shaper, u.theme.Shaper = shaper, shaper
 	u.theme.Sans, u.theme.Mono = sansTypeface, mono[0].Font.Typeface
 	u.uiFonts = &want
+	if want.han {
+		u.cjkFaces.Store(nil)
+	}
 	return nil
 }
 
@@ -347,14 +350,25 @@ func (u *window) setInterfaceFonts(want interfaceFonts) error {
 // shaper meanwhile draws with a system font if one has it. The first Han,
 // kana or Hangul has followLanguage build the shaper again with the CJK
 // faces; it runs inside a layout, which a new shaper must not replace, so it
-// only marks it and asks for a frame.
+// only marks it and asks for a frame. The faces are parsed first, off the
+// frame: read inside it they held the window for over 100 ms. cjkFaces keeps
+// them until the shaper has them.
 func (u *window) noteOutsideFaces(r rune) {
 	if !unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
 		return
 	}
-	if u.cjkSeen.CompareAndSwap(false, true) {
-		u.win.Invalidate()
+	if !u.cjkAsked.CompareAndSwap(false, true) {
+		return
 	}
+	language := i18n.Current()
+	go func() {
+		// setInterfaceFonts reads them again, shared while held here, and
+		// tells the person of an error.
+		faces, _ := hanFaces(language)
+		u.cjkFaces.Store(&faces)
+		u.cjkSeen.Store(true)
+		u.win.Invalidate()
+	}()
 }
 
 func isCJKLanguage(l i18n.Locale) bool {

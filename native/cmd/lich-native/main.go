@@ -258,8 +258,11 @@ type window struct {
 	// fontsLanguage is the language the interface's CJK faces were last
 	// picked for.
 	fontsLanguage i18n.Locale
-	// cjkSeen is set once the interface has had CJK to draw (noteOutsideFaces).
-	cjkSeen atomic.Bool
+	// cjkAsked is set once the interface has had CJK to draw, and cjkSeen once
+	// cjkFaces were read for it (noteOutsideFaces).
+	cjkSeen  atomic.Bool
+	cjkAsked atomic.Bool
+	cjkFaces atomic.Pointer[[]font.FontFace]
 	// trayLanguage is the language the tray's words were last sent in, unset
 	// until the tray is up.
 	trayLanguage atomic.Value
