@@ -1,0 +1,173 @@
+// Every component of the kit, in both themes: what the adapter's test lays out.
+
+fragment Group title="" {
+  Surface ground=card radius=8 padX=16 padY=16 {
+    Flex spacing=12 align=stretch { SectionHeading text=$title Slot }
+  }
+}
+
+fragment Line { Flex axis=horizontal spacing=12 align=center { Slot } }
+
+fragment Controls {
+  Flex axis=horizontal spacing=12 align=start {
+    Flex weight=1 spacing=12 align=stretch {
+      Group title="Buttons" {
+        Line { Button text="Run" icon="play" Button text="Run" variant=outline Button text="Run" variant=secondary Button text="Run" variant=ghost Button text="Delete" variant=destructive }
+        Line { Button text="Reply" size=xs keys="Ctrl+Enter" Button text="Reject" size=xs variant=outline keys="3" alsoKeys="Esc" Button text="Pushing" size=sm busy=true Button text="Off" size=sm disabled=true Button icon="x" size=icon-xs variant=ghost lit=true }
+        Line { IconAction icon="columns-2" IconAction icon="columns-2" on=true CornerButton icon="pin" on=true BarIconButton icon="settings" BarIconButton icon="bell" on=true notify=true BarIconButton icon="plus" disabled=true CardIconButton icon="refresh-cw" CardIconButton icon="refresh-cw" disabled=true }
+        Line { GhostTextButton text="Remove" tone=destructive Link text="Pull requests" Link text="Docs" icon="external-link" Chip text="Waiting" count=3 on=true Chip text="Done" count=12 Chip text="Failed" }
+      }
+      Group title="Fields" {
+        Label text="Branch"
+        Input placeholder="Branch name" icon="git-branch"
+        Input text="not a branch" invalid=true
+        Input placeholder="Filter…" height=28 small=true keys="Ctrl+F"
+        Input text="locked" disabled=true
+        InputGroup prefix="https://" placeholder="Repository URL" button="Copy"
+        InputGroup menu="Open" icon="search" placeholder="Search" suffix="12 hits"
+        Textarea placeholder="Describe what the agent should do…"
+        Select value="origin/main" icon="git-branch"
+      }
+    }
+    Flex weight=1 spacing=12 align=stretch {
+      Group title="Choices" {
+        Line { Checkbox Checkbox checked=true Checkbox checked=true disabled=true Switch Switch on=true Switch on=true size=sm Switch disabled=true }
+        Checkbox checked=true label="Carry my changes" note="Uncommitted work moves to the new checkout."
+        Line { Toggle text="Bold" icon="bold" on=true Toggle text="Wrap" variant=outline ToggleGroup icons="list, layout-grid" selected=1 ToggleGroup items="List, Grid, Board" variant=outline size=sm }
+        Tabs items="Overview, Activity" icons="layout-grid, activity"
+        Tabs items="Files, Diff, Artifacts" variant=ghost selected=1
+        Sized height=64 { Tabs items="One, Two" counts="4, !1" variant=line selected=1 { Text text="first" color="#62a6f6" Text text="The second panel" tone=muted } }
+      }
+      Group title="Rows" {
+        NavRow on=true { Icon name="lobe:claude" Text text="Refactor the billing module" weight=1 StatusDot tone=wait }
+        NavRow { Icon name="lobe:codex" tone=muted Text text="Fix the flaky relay test" weight=1 DiffStat added=12 deleted=3 }
+        PanelRow { StatusDot tone=pass kind=beating Text text="dev server" weight=1 Text text=":5173" size=xs tone=muted mono=true }
+        TwoLines top="feature/toolbar" under="~/code/lich/native"
+        Tray { NavRow { Icon name="folder" tone=muted Text text="Review" weight=1 CountBadge count=2 } }
+        Separator
+        OrRule text="or"
+      }
+      Group title="App" {
+        Line { ProviderMark ProviderMark provider=codex ProviderMark provider=antigravity ProviderMark provider=opencode ProviderMark provider=omp ProviderMark provider=crush ProviderMark provider=cursor ProviderMark provider=kiro SessionStatus state=working SessionStatus state=waiting SessionStatus state=done SessionStatus state=pending SessionStatus ToggleGroup items="GUI, TUI" icons="sparkles, square-terminal" dense=true }
+        Surface ground=accent radius=12 padX=16 padY=12 tail=true { Text text="A message" }
+        Surface ground=sidebar radius=8 padX=14 padY=6 border=true { Text text="A tab" }
+        Composer placeholder="Ask Claude Code about this project" { Button icon="plus" variant=ghost size=icon-xs Spacer weight=1 Button icon="arrow-up" size=icon-sm }
+        Composer text="!git status" shell=true head=1 { Inset left=16 top=14 { Surface ground=accent dashed=true padX=12 padY=12 { Text text="notes.md" size=xs } } Text text="Shell mode" size=xs tone=wait Spacer weight=1 Button keys="↵" size=icon-sm }
+        Composer drag=true { Button icon="plus" variant=ghost size=icon-xs }
+      }
+    }
+  }
+}
+
+fragment Marks {
+  Flex axis=horizontal spacing=12 align=start {
+    Flex weight=1 spacing=12 align=stretch {
+      Group title="Text" {
+        Text text="Screen title" sp=20 font=semibold
+        Text text="Body text, medium" font=medium
+        Text text="git rebase --onto main" mono=true size=xs tone=muted
+        Line { Text text="Thinking…" shimmer=true Icon name="zap" rainbow=true Text text="YOLO" rainbow=true }
+        Text text="Wraps onto as many lines as it needs when lines is zero, as a description under a title in Settings does." size=xs tone=muted lines=0
+        MarkedText text="err := resolve(err)" mark="err"
+        Notice text="Nothing here yet."
+        Footnote text="Showing the 2 branches changed in the last 30 days."
+        PanelNotice text="Could not read the pull request."
+        BodyLine text="Only whitespace changed in this file."
+        SpinnerLine text="Waiting for the browser…"
+      }
+      Group title="Empty" {
+        Sized height=200 { EmptyState icon="folder-open" title="No project open" description="Open a folder to get started." { Button text="Open project" } }
+        EmptyState inline=true title="No preview" description="It is a binary format." { Button text="Open" size=sm variant=outline }
+      }
+    }
+    Flex weight=1 spacing=12 align=stretch {
+      Group title="Marks" {
+        Line { StatusDot tone=pass StatusDot tone=wait StatusDot tone=destructive StatusDot tone=muted kind=hollow StatusDot kind=mark tone=wait StatusDot kind=swatch tone=merged Avatar initial="M" FileIcon path="main.go" FileIcon path="README.md" Icon name="lich" Icon name="brand:github" Icon name="star" filled=true tone=wait Sized height=16 { Separator vertical=true } Icon name="git-merge" tone=merged }
+        Line { MetaGlyph icon="git-branch" text="main" mono=true MetaGlyph icon="check" text="Resolved" tone=pass DiffStat added=41 Tag text="lich" TinyChip text="waiting" AbbrBadge text="GO" color="#00d3f3" AbbrBadge text="PNG" OutlineBadge text="Draft" CountBadge count=12 }
+        Line { Stat icon="circle-check" text="Checks passing" tone=pass Stat busy=true text="Checks running" tone=wait KeyCap keys="Ctrl+Shift+P" KeyCap keys="Esc" label="Close" }
+      }
+      Group title="Gauges" {
+        Progress percent=30
+        GaugeBar percent=70 tone=wait
+        GaugeBar percent=40 segments=20
+        WaveBar
+        GaugeRow label="Session" percent=12 left="4h 10m"
+        GaugeRow label="Week" percent=78 left="2d" tone=wait
+        Line { DonutGauge percent=60 DonutGauge percent=25 size=32 tone=wait Spinner Spinner ring=true tone=wait Skeleton width=160 }
+      }
+      Group title="Wrap" {
+        Sized width=220 { Wrap { Tag text="one" Tag text="two" Tag text="three" Tag text="four" Tag text="five" Tag text="six" } }
+        Sized height=60 { ScrollArea thin=true { Text text="row" Text text="row" Text text="row" Text text="row" Text text="row" } }
+        Sized height=130 { DropHint icon="paperclip" before="Attach to " label="feature/toolbar" detail="Pasted at the prompt" }
+      }
+    }
+  }
+}
+
+fragment Viewers {
+  Flex axis=horizontal spacing=6 align=stretch {
+    Sized width=240 {
+      Island { Inset all=8 {
+        FileTree paths="native/ui/tabs.go, native/ui/pill.go, native/ui/merge.go, README.md, NOTES.md" selected="native/ui/tabs.go" added="native/ui/pill.go" modified="native/ui/tabs.go" conflict="native/ui/merge.go" untracked="NOTES.md"
+      } }
+    }
+    Island weight=1 ground=background padding=12 {
+      Markdown text="## Markdown\n\nWith **bold**, `code` and a [link](https://example.com).\n\n- [x] done\n- [ ] to do\n\n> [!WARNING]\n> The migration drops `legacy_id`.\n\n```go\nfunc Greet(name string) string {\n\treturn \"hello, \" + name\n}\n```"
+    }
+    Flex weight=1 spacing=6 align=stretch {
+      Island weight=1 ground=background padding=12 {
+        Code weight=1 file="demo.go" text="// Package demo greets.\npackage demo\n\nimport \"fmt\"\n\nfunc Greet(name string) string {\n\treturn fmt.Sprintf(\"hello, %s\", name)\n}\n"
+      }
+      Island weight=1 ground=background padding=12 {
+        Diff patch="diff --git a/demo.go b/demo.go\n--- a/demo.go\n+++ b/demo.go\n@@ -1,4 +1,4 @@\n package demo\n \n-// Greet says hello.\n+// Hello says hello.\n func Greet(name string) string {\n"
+      }
+    }
+  }
+}
+
+fragment Overlays {
+  Overlay align=nw {
+    Island ground=background padding=24 {
+      Flex axis=horizontal spacing=40 align=start {
+        Inset top=40 left=60 { Tooltip text="Opens after a short delay" { Button text="Top" variant=outline } }
+        Inset top=40 { Tooltip text="Below" side=bottom { Button text="Bottom" variant=outline } }
+        Inset top=40 { Tooltip text="Beside" side=right { Button text="Right" variant=outline } }
+      }
+    }
+    Inset left=24 top=160 {
+      Popover {
+        MenuHeader text="Session" count="3"
+        MenuItem text="Rename" icon="pencil" shortcut="F2" lit=true
+        MenuItem text="Pin to top" icon="pin" checked=true
+        MenuItem text="Move to" icon="folder" submenu=true
+        MenuItem text="Fork" icon="git-fork" disabled=true
+        MenuSeparator
+        MenuItem text="Close session" icon="trash-2" shortcut="Ctrl+W" destructive=true
+        PopoverRow { TwoLines top="claude" under="opus, high" }
+      }
+    }
+    Toast variant=warning title="lich quit unexpectedly last time" description="Sessions that were running were restored." action="Report" secondary="Open log" cancel="Dismiss"
+    Toast title="Downloading lich 1.4.0" description="30% of 41.0 MB" progress=30 position=bottom-right
+  }
+}
+
+fragment Modal {
+  Overlay {
+    Island ground=background { EmptyState title="Behind the dialog" }
+    Dialog title="Delete this session?" description="Its terminal closes and its worktree is removed. This cannot be undone." {
+      Checkbox label="Keep the branch" checked=true
+      DialogActions { Button text="Cancel" variant=outline Button text="Delete" variant=destructive }
+    }
+  }
+}
+
+screen "Controls" width=1100 height=1070 { Inset all=12 { Controls } }
+screen "Controls – light" width=1100 height=1070 theme=light { Inset all=12 { Controls } }
+screen "Marks" width=1100 height=940 { Inset all=12 { Marks } }
+screen "Marks – light" width=1100 height=940 theme=light { Inset all=12 { Marks } }
+screen "Viewers" width=1100 height=480 { Inset all=6 { Viewers } }
+screen "Viewers – light" width=1100 height=480 theme=light { Inset all=6 { Viewers } }
+screen "Overlays" width=900 height=520 { Inset all=6 { Overlays } }
+screen "Overlays – light" width=900 height=520 theme=light { Inset all=6 { Overlays } }
+screen "Dialog" width=900 height=420 { Modal }
+screen "Dialog – light" width=900 height=420 theme=light { Modal }
