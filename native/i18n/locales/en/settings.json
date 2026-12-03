@@ -234,7 +234,7 @@
     "searchWords": "quota subscription limit",
     "signedOut": "Signed out.",
     "signedOutRun": "Signed out. Run {command} to read plan usage.",
-    "readFailed": "Could not read plan usage. The provider's usage endpoint is undocumented and may have changed."
+    "readFailed": "Could not read plan usage. lich will try again shortly."
   },
   "closeSetting": {
     "title": "When the window closes",

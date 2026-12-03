@@ -61,7 +61,7 @@ func (s *Service) codexPlan(a Account) Plan {
 	}
 	path, ok := harnessFile(a, codexHomeVar, ".codex", "auth.json")
 	if !ok {
-		return failed(p)
+		return s.failed(p, errNoHome)
 	}
 	var creds codexCredentials
 	if !readCredentials(path, &creds) || creds.Tokens.AccessToken == "" {
@@ -76,13 +76,13 @@ func (s *Service) codexPlan(a Account) Plan {
 		return signedOut(p)
 	}
 	if err != nil {
-		return failed(p)
+		return s.failed(p, err)
 	}
 	p.Plan = title(usage.PlanType)
 	p.Account = jwtEmail(creds.Tokens.IDToken, s.now())
 	p.Windows = usage.windows()
 	if len(p.Windows) == 0 {
-		return failed(p)
+		return s.failed(p, errNoWindows)
 	}
 	if usage.ResetCredits != nil {
 		p.ResetCredits = max(usage.ResetCredits.Available, 0)

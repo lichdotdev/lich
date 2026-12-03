@@ -230,7 +230,7 @@
     "searchWords": "할당량 구독 한도 quota",
     "signedOut": "로그아웃됨.",
     "signedOutRun": "로그아웃됨. 플랜 사용량을 읽으려면 {command} 명령을 실행하세요.",
-    "readFailed": "플랜 사용량을 읽을 수 없습니다. 프로바이더의 사용량 엔드포인트는 공개 문서가 없어 바뀌었을 수 있습니다."
+    "readFailed": "플랜 사용량을 읽을 수 없습니다. lich가 잠시 후 다시 시도합니다."
   },
   "closeSetting": {
     "title": "창을 닫을 때",

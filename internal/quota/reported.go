@@ -91,7 +91,8 @@ func (s *Service) ReportClaude(sessionID string, limits []ReportedLimit) {
 			pace(plans[i:i+1], now)
 		}
 	}
-	s.cache[key] = reading{plans: plans, at: cached.at}
+	cached.plans = plans
+	s.cache[key] = cached
 }
 
 // reportedReading is the reading a session reported for the account a, while it

@@ -96,38 +96,43 @@ func (s *Service) antigravityPlan(a Account) Plan {
 		return unknown(p)
 	}
 	if s.agyTurns {
-		return failed(p)
+		return s.failed(p, errAgyTurn)
 	}
 	env := a.environ()
 	version, err := s.runAgy(env, "--version")
 	if errors.Is(err, exec.ErrNotFound) {
 		return noPlan
 	}
-	if err != nil || !versionAtLeast(strings.TrimSpace(string(version)), agyMinUsageVersion) {
-		return failed(p)
+	if err != nil {
+		return s.failed(p, fmt.Errorf("agy --version: %w", err))
+	}
+	if have := strings.TrimSpace(string(version)); !versionAtLeast(have, agyMinUsageVersion) {
+		return s.failed(p, fmt.Errorf("agy %q is older than %s", have, agyMinUsageVersion))
 	}
 	// A non-zero exit still prints the envelope or the error worth classifying.
 	out, err := s.runAgy(env, agyUsageArgs...)
 	if errors.Is(err, context.DeadlineExceeded) {
-		return failed(p)
+		return s.failed(p, fmt.Errorf("agy usage: %w", err))
 	}
 	reply, ok := agyUsage(string(out))
 	switch {
 	case ok:
 		p.Windows = reply.windows()
 		if len(p.Windows) == 0 {
-			return failed(p)
+			return s.failed(p, errNoWindows)
 		}
 		return p
 	case reply.NumTurns > 0 || reply.ConversationID != "":
 		s.agyTurns = true
-		return failed(p)
+		return s.failed(p, errAgyTurn)
 	case agyLoggedOut(string(out)):
 		return signedOut(p)
 	default:
-		return failed(p)
+		return s.failed(p, fmt.Errorf("agy printed no usage reply (exit: %v)", err))
 	}
 }
+
+var errAgyTurn = errors.New("agy answered the usage command with a model turn, so it is not asked again")
 
 // agyUsage finds the usage reply among agy's output lines, which may carry log
 // noise. The bool is false when no line is a successful usage reply, and the

@@ -19,8 +19,9 @@ import (
 // English until the native window has i18n.
 
 // planQuotaRefresh is how often a watched reading is re-read. The backend
-// serves a five-minute cache, so this only decides how quickly a fresh reading
-// reaches the screen, never how often a provider is asked.
+// caches each reading (internal/quota, cacheTTL and retryTTL), so this only
+// decides how quickly a fresh one reaches the screen, never how often a provider
+// is asked.
 const planQuotaRefresh = time.Minute
 
 // planQuota shares one poll loop per key across its watchers and is the

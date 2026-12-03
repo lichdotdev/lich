@@ -61,17 +61,7 @@ func (s *Service) machinePlan(provider string) (Plan, error) {
 // accountPlan reads one provider's plan under an account, cached like a
 // session's reading under the account it reads.
 func (s *Service) accountPlan(provider string, account Account, read func(Account) Plan) Plan {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key := provider + "\x00" + cacheKey(account)
-	if cached, ok := s.cache[key]; ok && s.now().Sub(cached.at) < cacheTTL {
-		return cached.plans[0]
-	}
-	plans := []Plan{read(account)}
-	at := s.now()
-	pace(plans, at)
-	s.cache[key] = reading{plans: plans, at: at}
-	return plans[0]
+	return s.cachedPlans(provider+"\x00"+cacheKey(account), account, []reader{{provider, read}})[0]
 }
 
 func envMap(env []string) map[string]string {

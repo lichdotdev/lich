@@ -234,7 +234,7 @@
     "searchWords": "配额 订阅 上限 用量",
     "signedOut": "已登出。",
     "signedOutRun": "已登出。运行 {command} 以读取套餐用量。",
-    "readFailed": "无法读取套餐用量。提供商的用量接口没有公开文档，可能已经变了。"
+    "readFailed": "无法读取套餐用量。lich 稍后会自动重试。"
   },
   "closeSetting": {
     "title": "关闭窗口时",
