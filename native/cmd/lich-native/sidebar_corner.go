@@ -359,10 +359,21 @@ var (
 )
 
 // nextFrame asks for the frame after left, or a still window's slower look.
+// Every corner and glyph steps on a clock of its own, so each frame waits for
+// the next one of a grid they share: five agents at work drew the window at
+// the display's rate, each ring a few milliseconds after the last.
 func nextFrame(gtx C, th *ui.Theme, left time.Duration) {
-	at := gtx.Now.Add(left)
+	at := onFrameGrid(gtx.Now.Add(left))
 	if th.Still {
 		at = gtx.Now.Add(ui.StillFrame)
 	}
 	gtx.Execute(op.InvalidateCmd{At: at})
+}
+
+// onFrameGrid is the first moment from at on that is a whole glideFrame.
+func onFrameGrid(at time.Time) time.Time {
+	if on := at.Truncate(glideFrame); on.Before(at) {
+		return on.Add(glideFrame)
+	}
+	return at
 }

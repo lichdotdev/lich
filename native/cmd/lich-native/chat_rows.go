@@ -47,6 +47,8 @@ type chatRow struct {
 	turn  int
 	tools []backend.ChatItem
 	took  time.Duration
+	// since is when a row whose took still runs began, unix ms.
+	since int64
 	// refused marks a done row whose turn the provider refused for want of
 	// a login: it failed, whether or not the window heard its end.
 	refused bool
@@ -86,6 +88,13 @@ type chatTurnSpan struct {
 // right after their "!" message is that command's: a row of its own, kept out
 // of the turn's work row, whose agent answers after it.
 func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time) []chatRow {
+	rows, _ := chatRowsAfter(time.Time{}, items, kind, running, now)
+	return rows
+}
+
+// chatRowsAfter is chatRows of the turns that follow one begun on turnDay,
+// zero for none, and the day the last of them began.
+func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, running bool, now time.Time) ([]chatRow, time.Time) {
 	if slices.ContainsFunc(items, isPlan) {
 		items = slices.DeleteFunc(slices.Clone(items), isPlan)
 	}
@@ -130,9 +139,8 @@ func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time
 		asked[it.Turn] = asked[it.Turn] || it.Kind == api.ItemUser
 		last = max(last, it.Turn)
 	}
-	var rows []chatRow
+	rows := make([]chatRow, 0, len(items)+2)
 	folded := map[string]bool{}
-	var turnDay time.Time
 	// The item being produced is the conversation's last, while it runs.
 	liveID := ""
 	if running && len(items) > 0 {
@@ -185,7 +193,7 @@ func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time
 		if live {
 			end = now.UnixMilli()
 		}
-		work := chatRow{kind: chatRowWork, turn: it.Turn, run: id, tools: run.tools, ended: run.end, live: live,
+		work := chatRow{kind: chatRowWork, turn: it.Turn, run: id, tools: run.tools, ended: run.end, live: live, since: run.start,
 			took: time.Duration(max(end-run.start, 0)) * time.Millisecond}
 		rows = append(rows, work)
 		rows = append(rows, fileRows(it)...)
@@ -202,13 +210,19 @@ func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time
 	if running && permissionWaiting(items) == nil && questionWaiting(items) == nil {
 		live := chatRow{kind: chatRowLive, turn: last, movable: movable(items), compacting: compactRunning(items)}
 		if sp := spans[last]; sp != nil && sp.start > 0 && !now.IsZero() {
-			live.took = time.Duration(max(now.UnixMilli()-sp.start, 0)) * time.Millisecond
+			live.since = sp.start
+			live.tick(now)
 		}
 		rows = append(rows, live)
 	}
 	markAnswerRuns(rows)
 	markEditRuns(rows)
-	return rows
+	return rows, turnDay
+}
+
+// tick is r's time run at now.
+func (r *chatRow) tick(now time.Time) {
+	r.took = time.Duration(max(now.UnixMilli()-r.since, 0)) * time.Millisecond
 }
 
 // markEditRuns sets edits, editAbove and editBelow on each run of edit rows
@@ -339,9 +353,9 @@ func sameDay(a, b time.Time) bool {
 // permissionWaiting is the permission item still unanswered, the last one,
 // nil for none.
 func permissionWaiting(items []backend.ChatItem) *backend.ChatItem {
-	for _, it := range slices.Backward(items) {
-		if it.Kind == api.ItemPermission && it.Permission != nil && it.Permission.Chosen == "" {
-			return &it
+	for i := len(items) - 1; i >= 0; i-- {
+		if it := &items[i]; it.Kind == api.ItemPermission && it.Permission != nil && it.Permission.Chosen == "" {
+			return it
 		}
 	}
 	return nil

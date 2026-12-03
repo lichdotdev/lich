@@ -119,9 +119,9 @@ func askParts(text string) (lead, question string) {
 // questionWaiting is the question item still unanswered, the last one, nil
 // for none.
 func questionWaiting(items []backend.ChatItem) *backend.ChatItem {
-	for _, it := range slices.Backward(items) {
-		if it.Kind == api.ItemQuestion && it.Question != nil && it.Question.Reply == nil {
-			return &it
+	for i := len(items) - 1; i >= 0; i-- {
+		if it := &items[i]; it.Kind == api.ItemQuestion && it.Question != nil && it.Question.Reply == nil {
+			return it
 		}
 	}
 	return nil

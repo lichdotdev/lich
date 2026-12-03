@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Long conversations no longer slow the window down.** Scrolling, typing and watching an answer come in cost about the
+  same in a chat of thousands of messages as in a new one, and several agents working at once take about a third of the
+  processor they took. Answers also come in more smoothly, about thirty updates a second instead of twenty.
 - **Scroll through a long code block or edit in the chat without opening it.** The wheel scrolls the lines past its fold in place, and keeps scrolling the chat once it reaches the end; Show more lines still opens it all.
 - **The chip of the sessions a chat opened shows how each one is doing.** Each wears the sidebar's status corner, counted as needing you, running or done, and the list it opens names what a session waits on, with its provider, model and branch in the tooltip.
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.

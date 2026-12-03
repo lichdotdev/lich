@@ -185,7 +185,7 @@ func (c *chatScreens) viewFade(gtx C, id string) float32 {
 // reopen forgets the rows the view brought in, and the calls of each fold, so
 // the conversation drawn again lands as it is.
 func (v *chatView) reopen() {
-	v.rows = ui.Presence{}
+	v.rows, v.shown = ui.Presence{}, nil
 	for _, f := range v.folds {
 		f.enter = ui.Presence{}
 	}
