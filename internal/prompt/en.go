@@ -48,6 +48,7 @@ var en = Catalog{
 
 	MergeNotice:             "Pull request #%[1]d %[2]q was merged into %[3]s.",
 	MergeNoticeGitLab:       "Merge request !%[1]d %[2]q was merged into %[3]s.",
+	MergeConflict:           "That merge conflicts with the work in this checkout in: %[1]s. Before going on, read what it changed there with `git diff HEAD...origin/%[2]s -- <file>`: part of what you are doing may already be done. Do not merge or rebase in the middle of your task because of this notice alone.",
 	LateNotice:              "Scheduled for %[1]s, delivered %[2]s late.",
 	LateMinutes:             Plural{One: "%d minute", Other: "%d minutes"},
 	LateHours:               Plural{One: "%d hour", Other: "%d hours"},

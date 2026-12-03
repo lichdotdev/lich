@@ -60,6 +60,9 @@ type Catalog struct {
 	// GitLab numbers !N.
 	MergeNotice       string
 	MergeNoticeGitLab string
+	// MergeConflict follows either merge notice, on its own line, for an agent
+	// whose work that merge conflicts with: %[1]s is the files, %[2]s the base.
+	MergeConflict string
 	// LateNotice and OnTimeNotice sum up a scheduled prompt come due: %[1]s is
 	// when it was parked for, %[2]s how late it is.
 	LateNotice   string

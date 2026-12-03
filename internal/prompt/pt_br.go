@@ -43,6 +43,7 @@ var ptBR = Catalog{
 
 	MergeNotice:             "O pull request #%[1]d %[2]q foi mergeado em %[3]s.",
 	MergeNoticeGitLab:       "O merge request !%[1]d %[2]q foi mergeado em %[3]s.",
+	MergeConflict:           "Esse merge conflita com o trabalho deste checkout em: %[1]s. Antes de continuar, leia o que ele mudou ali com `git diff HEAD...origin/%[2]s -- <file>`: parte do que você está fazendo pode já estar pronta. Não faça merge nem rebase no meio da tarefa só por causa deste aviso.",
 	LateNotice:              "Agendado para %[1]s, entregue com %[2]s de atraso.",
 	LateMinutes:             Plural{One: "%d minuto", Other: "%d minutos"},
 	LateHours:               Plural{One: "%d hora", Other: "%d horas"},

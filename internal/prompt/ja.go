@@ -43,6 +43,7 @@ var ja = Catalog{
 
 	MergeNotice:             "プルリクエスト #%[1]d %[2]q が %[3]s にマージされました。",
 	MergeNoticeGitLab:       "マージリクエスト !%[1]d %[2]q が %[3]s にマージされました。",
+	MergeConflict:           "このマージは、このチェックアウトでの作業と次のファイルで競合します: %[1]s。作業を続ける前に `git diff HEAD...origin/%[2]s -- <file>` で変更内容を確認してください。進めている作業の一部がすでに済んでいるかもしれません。この通知だけを理由に、タスクの途中でマージやリベースをしないでください。",
 	LateNotice:              "%[1]s に予定されていたものが、%[2]s 遅れて届きました。",
 	LateMinutes:             Plural{One: "%d 分", Other: "%d 分"},
 	LateHours:               Plural{One: "%d 時間", Other: "%d 時間"},

@@ -629,6 +629,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// of its own.
 	proj.SetAgentCheckouts(rl.AgentCheckouts)
 	proj.SetAnnounceMerge(rl.AnnounceMerge)
+	rl.SetMergeCollisions(proj.HeadCommit, proj.MergeCollisions)
 	proj.SetPullRequestWatch(rl.WatchesCheckout, rl.ReadPullRequest)
 	go proj.RunBranchPRWatch()
 	// A turn a usage limit ended is picked up again once it resets, through

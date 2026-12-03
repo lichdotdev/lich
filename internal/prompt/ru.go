@@ -52,6 +52,7 @@ var ru = Catalog{
 
 	MergeNotice:             "Pull request #%[1]d %[2]q слит в %[3]s.",
 	MergeNoticeGitLab:       "Merge request !%[1]d %[2]q слит в %[3]s.",
+	MergeConflict:           "Это слияние конфликтует с работой в этой рабочей копии в файлах: %[1]s. Прежде чем продолжать, посмотрите, что там изменилось, командой `git diff HEAD...origin/%[2]s -- <file>`: часть того, что вы делаете, может быть уже готова. Не выполняйте merge или rebase посреди задачи только из-за этого уведомления.",
 	LateNotice:              "Запланировано на %[1]s, доставлено с опозданием на %[2]s.",
 	LateMinutes:             Plural{One: "%d минуту", Few: "%d минуты", Many: "%d минут", Other: "%d минуты"},
 	LateHours:               Plural{One: "%d час", Few: "%d часа", Many: "%d часов", Other: "%d часа"},

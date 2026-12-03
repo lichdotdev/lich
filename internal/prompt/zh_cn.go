@@ -39,6 +39,7 @@ var zhCN = Catalog{
 
 	MergeNotice:             "拉取请求 #%[1]d %[2]q 已合并到 %[3]s。",
 	MergeNoticeGitLab:       "合并请求 !%[1]d %[2]q 已合并到 %[3]s。",
+	MergeConflict:           "这次合并与此 checkout 中的工作在以下文件上有冲突：%[1]s。继续之前，请用 `git diff HEAD...origin/%[2]s -- <file>` 查看那里改动了什么：你正在做的事情可能有一部分已经完成。不要仅因为这条通知就在任务中途合并或变基。",
 	LateNotice:              "原定于 %[1]s 发送，延迟 %[2]s 送达。",
 	LateMinutes:             Plural{One: "%d 分钟", Other: "%d 分钟"},
 	LateHours:               Plural{One: "%d 小时", Other: "%d 小时"},
