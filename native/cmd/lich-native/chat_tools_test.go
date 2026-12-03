@@ -39,6 +39,11 @@ func toolsFrames(t *testing.T, command string) (*window, *frameRig, *chatBackend
 	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 	r.settle(t)
 	p := u.chats.pane("s1")
+	r.reading = func() bool {
+		p.tools.mu.Lock()
+		defer p.tools.mu.Unlock()
+		return p.tools.fetching
+	}
 	typeIn(r, p, command)
 	// the first Enter completes the command in the slash list, the second sends it
 	r.press(key.NameReturn)
@@ -47,9 +52,13 @@ func toolsFrames(t *testing.T, command string) (*window, *frameRig, *chatBackend
 	return u, r, f, p
 }
 
-// toolsSettle lets the read land and the frames draw it.
+// toolsSettle lets an action start its read, waits for the read to land however
+// slow the machine is, and lets the frames draw it.
 func toolsSettle(r *frameRig) {
 	time.Sleep(50 * time.Millisecond)
+	for deadline := time.Now().Add(settleTimeout); r.reading != nil && r.reading() && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
 	r.frames(3)
 }
 
@@ -67,6 +76,20 @@ func TestMCPOpensTheServersInsteadOfSending(t *testing.T) {
 	if p.editor.Len() != 0 {
 		t.Errorf("the box kept %q", p.editor.Text())
 	}
+}
+
+// A panel opened while another's read is still running reads its own once that
+// one lands, instead of staying on Loading.
+func TestAPanelOpenedDuringAnothersReadStillLoads(t *testing.T) {
+	u, r, f, p := toolsFrames(t, "/mcp")
+	f.mu.Lock()
+	f.answers[api.ChatPermissions.Name] = toolsRules
+	p.tools.open(chatMCPCommand)
+	u.fetchTools(p, "s1")
+	p.tools.open(chatPermissionsCommand)
+	u.fetchTools(p, "s1")
+	f.mu.Unlock()
+	r.waitFor(t, "Bash(npm run *)")
 }
 
 // A server opens on a click with what can be done to it; Escape goes back to
