@@ -12,9 +12,9 @@ import (
 
 // itemGap is the shortest time between two ChatItemEvents of one item: a
 // provider streams a reply a few characters per message, and the window
-// redraws the whole item each time, so twenty a second is as smooth as the eye
-// reads and a fraction of the traffic.
-const itemGap = 50 * time.Millisecond
+// takes the whole item each time. At twenty a second the text came in visible
+// steps; about thirty reads as writing, still well under the display's rate.
+const itemGap = 30 * time.Millisecond
 
 // conversation is one chat's items in the order they began, and the window's
 // copy of them: every change to an item reaches the window whole, no more often
