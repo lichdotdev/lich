@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	writeBoxPadX = ui.Space(3.5)
+	writeBoxPadX = cardPad
 	writeBoxPadY = ui.Space(3)
 	// writeBoxMax is how tall the text grows before it scrolls.
 	writeBoxMax = unit.Dp(320)
@@ -32,20 +32,30 @@ type writeBox struct {
 	keys         string // the action's key, Ctrl+Enter when ""
 	// resting is the box before it is written in: one line and no buttons.
 	resting bool
+	// plain is a box that is all its card holds: the card is its fill.
+	plain bool
 }
 
 func (b writeBox) layout(gtx C, th *ui.Theme) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	on := th.On(th.Sidebar)
+	ground := th.Sidebar
+	if th.Surface == th.Sidebar && !b.plain {
+		ground = th.Background
+	}
+	on := th.On(ground)
 	ta := on.Textarea(b.editor, b.placeholder)
 	ta.Bare, ta.Disabled = true, b.busy
 	ta.PadX, ta.PadY, ta.MaxHeight = writeBoxPadX, writeBoxPadY, writeBoxMax
+	radius := ui.RadiusLG
+	if ground == th.Background {
+		radius = ui.RadiusMD
+	}
 	children := []layout.FlexChild{layout.Rigid(ta.Layout)}
 	if !b.resting {
 		children = append(children, layout.Rigid(func(gtx C) D { return b.buttons(gtx, on) }))
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
+		func(gtx C) D { return ui.Fill(gtx, on.Surface, radius) },
 		func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...) },
 	)
 }

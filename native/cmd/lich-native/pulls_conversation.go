@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -141,14 +140,19 @@ func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backe
 			target := commentTarget{kind: prComment, id: c.ID, body: c.Body, canEdit: c.CanEdit, canDelete: c.CanDelete}
 			rows = append(rows, v.talkEntry(th, p, "comment:"+c.Date+c.Author, author{c.Author, c.Avatar}, "", target, c.Date, now, act))
 		default:
-			rows = append(rows, v.threadRow(th, p, d, *it.thread, act, now, 0))
+			row := v.threadRow(th, p, d, *it.thread, act, now)
+			if len(rows) == 0 {
+				card := row
+				row = func(gtx C) D { return layout.Inset{Top: talkGap}.Layout(gtx, card) }
+			}
+			rows = append(rows, row)
 		}
 	}
 	if len(resolved) > 0 {
 		rows = append(rows, func(gtx C) D { return v.resolvedToggle(gtx, th, len(resolved)) })
 		if v.talk.showResolved.Value {
 			for _, t := range resolved {
-				rows = append(rows, v.threadRow(th, p, d, t, act, now, pullsTextX-pullsPadX))
+				rows = append(rows, v.threadRow(th, p, d, t, act, now))
 			}
 		}
 	}
@@ -208,17 +212,19 @@ func byline(gtx C, th *ui.Theme, author, verdict, date string, now time.Time) D 
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
 }
 
-// resolvedToggle is the line that folds the resolved threads.
+// resolvedToggle is the line that folds the resolved threads, over their cards.
 func (v *pullView) resolvedToggle(gtx C, th *ui.Theme, n int) D {
 	s := &v.talk
 	label := i18n.T("pulls.pullsConversation.resolved", i18n.Args{"count": n})
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return pullsLine(gtx, th, &s.resolvedTap, false, func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(inNodeColumn(func(gtx C) D { return foldIcon(s.showResolved.Value).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-			layout.Rigid(th.Text(ui.TextSM, label).Muted().Layout),
-		)
+	return layout.Inset{Left: pullsTextX, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
+		return th.NavRow(gtx, &s.resolvedTap, false, pullsLineHeight, cardPad, func(gtx C, th *ui.Theme) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(inNodeColumn(func(gtx C) D { return foldIcon(s.showResolved.Value).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
+				layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
+				layout.Rigid(th.Text(ui.TextSM, label).Muted().Layout),
+			)
+		})
 	})
 }
 
@@ -236,81 +242,77 @@ func (v *pullView) commentBox(gtx C, th *ui.Theme, act *pullsAction) D {
 	}
 	box := writeBox{editor: &s.comment, placeholder: i18n.T("pulls.pullsConversation.commentOn"), action: i18n.T("pulls.pullsConversation.comment"),
 		send: &s.commentSend, cancel: &s.commentDrop, busy: v.busyNow() == "comment",
-		resting: s.comment.Len() == 0 && !gtx.Focused(&s.comment)}
+		plain: true, resting: s.comment.Len() == 0 && !gtx.Focused(&s.comment)}
 	if box.busy {
 		box.action = i18n.T("pulls.commentBox.sending")
 	}
-	return talkColumn(gtx, func(gtx C) D {
-		return layout.Inset{Top: talkGap, Bottom: talkGap}.Layout(gtx, func(gtx C) D { return box.layout(gtx, th) })
-	})
+	return layout.Inset{Top: talkGap, Bottom: 2 * talkGap}.Layout(gtx, func(gtx C) D { return talkCardRow(gtx, th, box.layout) })
 }
 
-// pendingRows is the review being written: each line comment as an entry of
-// the viewer's own, until the review is submitted.
+// pendingRows is the review being written: each line comment as a card of the
+// viewer's own, until the review is submitted.
 func (v *pullView) pendingRows(th *ui.Theme, p *pullsScreen, r *pendingReview) []layout.Widget {
 	comments := r.snapshot()
 	rows := make([]layout.Widget, len(comments))
 	for i, c := range comments {
 		rows[i] = func(gtx C) D {
-			return talkColumn(gtx, func(gtx C) D { return v.pendingEntry(gtx, th, p, i, c) })
+			return talkCardRow(gtx, th, func(gtx C, th *ui.Theme) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return pendingHead(gtx, th, c) }),
+					layout.Rigid(func(gtx C) D {
+						return layout.Inset{Left: cardPad, Right: cardPad, Bottom: cardPad}.Layout(gtx, func(gtx C) D { return v.pendingEntry(gtx, th, p, i, c) })
+					}),
+				)
+			})
 		}
 	}
 	return rows
 }
 
-// pendingEntry is one line comment of the review being written, with Edit and
-// Discard beside the line it is on, or the box rewording it.
-func (v *pullView) pendingEntry(gtx C, th *ui.Theme, p *pullsScreen, i int, c backend.ReviewComment) D {
-	you := author{login: i18n.T("pulls.pullsConversation.you")}
-	return p.withAvatar(gtx, th, you, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(authorAvatarSize)
-				return layout.W.Layout(gtx, func(gtx C) D {
-					return byline(gtx, th, you.login, i18n.T("pulls.pullsConversation.pendingNote"), "", gtx.Now)
-				})
-			}),
-			ui.VGap(0.5),
-			layout.Rigid(func(gtx C) D {
-				return v.pendingBody(gtx, th, i, c, func(gtx C) D { return fileAnchor(gtx, th, c.Path, lineAnchor(c.StartLine, c.Line)) })
-			}),
-		)
+// pendingHead is where a pending comment is, as a thread's card names it.
+func pendingHead(gtx C, th *ui.Theme, c backend.ReviewComment) D {
+	gtx.Constraints.Min.Y = gtx.Dp(cardHeadHeight)
+	return layout.Inset{Left: cardPad, Right: cardPad}.Layout(gtx, func(gtx C) D {
+		return layout.W.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(cardFile(th, c.Path),
+				layout.Rigid(th.Text(ui.TextXS, lineAnchor(c.StartLine, c.Line)).Mono().Layout))...)
+		})
 	})
 }
 
-// pendingBody is a pending comment's text over where, what says where it
-// stands, and its Edit and Discard; or the box rewording it.
-func (v *pullView) pendingBody(gtx C, th *ui.Theme, i int, c backend.ReviewComment, where layout.Widget) D {
+// pendingEntry is one line comment of the review being written, with Edit and
+// Discard, or the box rewording it.
+func (v *pullView) pendingEntry(gtx C, th *ui.Theme, p *pullsScreen, i int, c backend.ReviewComment) D {
 	s := &v.talk
-	if e := &s.pendingEdit; e.open && e.index == i {
-		return writeBox{editor: &e.editor, action: i18n.T("pulls.pullsConversation.save"), send: &e.save, cancel: &e.cancel}.layout(gtx, th)
+	e := &s.pendingEdit
+	editing := e.open && e.index == i
+	you := author{login: i18n.T("pulls.pullsConversation.you")}
+	who := func(gtx C) D {
+		return byline(gtx, th, you.login, i18n.T("pulls.pullsConversation.pendingNote"), "", gtx.Now)
 	}
-	edit := th.Button(clickableAt(s.edits, i), i18n.T("pulls.pullsConversation.edit"))
-	edit.Size, edit.Variant = ui.SizeXS, ui.VariantGhost
-	discard := th.Button(clickableAt(s.discards, i), i18n.T("pulls.pullsConversation.discard"))
-	discard.Size, discard.Variant = ui.SizeXS, ui.VariantGhost
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(th.Text(ui.TextSM, c.Body).Wrapped().Layout),
-		ui.VGap(1),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, ui.Spanning(where)),
-				ui.Gap(2), layout.Rigid(edit.Layout),
-				ui.Gap(1), layout.Rigid(discard.Layout),
-			)
-		}),
-	)
-}
-
-// fileAnchor is a file's icon and name with the lines a comment is on.
-func fileAnchor(gtx C, th *ui.Theme, path, lines string) D {
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.FileIcon(path, ui.Space(3.5)).Layout),
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, filepath.Base(path)).Weight(font.Medium).Layout),
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, lines).Mono().Muted().Layout),
-	)
+	actions := func(gtx C) D {
+		if editing {
+			return D{}
+		}
+		edit := th.Button(clickableAt(s.edits, i), i18n.T("pulls.pullsConversation.edit"))
+		edit.Size, edit.Variant = ui.SizeXS, ui.VariantGhost
+		discard := th.Button(clickableAt(s.discards, i), i18n.T("pulls.pullsConversation.discard"))
+		discard.Size, discard.Variant = ui.SizeXS, ui.VariantGhost
+		return layout.Flex{}.Layout(gtx, layout.Rigid(edit.Layout), ui.Gap(1), layout.Rigid(discard.Layout))
+	}
+	body := th.Text(ui.TextSM, c.Body).Wrapped().Layout
+	if editing {
+		body = func(gtx C) D {
+			return writeBox{editor: &e.editor, action: i18n.T("pulls.pullsConversation.save"), send: &e.save, cancel: &e.cancel}.layout(gtx, th)
+		}
+	}
+	return p.withAvatar(gtx, th, you, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return entryHead(gtx, who, actions) }),
+			ui.VGap(0.5),
+			layout.Rigid(body),
+		)
+	})
 }
 
 func (v *pullView) pendingOf(url string) *pendingReview {
