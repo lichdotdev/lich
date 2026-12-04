@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	gioui.org v0.10.3
 	github.com/lichdotdev/gockup v0.1.0
-	github.com/lichdotdev/godemirror v0.15.0
+	github.com/lichdotdev/godemirror v0.16.0
 	github.com/lichdotdev/lich/native v0.0.0
 )
 

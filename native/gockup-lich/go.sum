@@ -37,8 +37,8 @@ github.com/lichdotdev/gio v0.0.0-20261127143756-265ddb097d37 h1:0pCJYQW0lFw0TcpV
 github.com/lichdotdev/gio v0.0.0-20261127143756-265ddb097d37/go.mod h1:x8MAOooc/v4UUaB5o6BS/FpYdxnzh3LBvZlTBmYpnlQ=
 github.com/lichdotdev/gockup v0.1.0 h1:1tFSI1/NjG0wlJqOJmHm2HHXbY/krGXDtQ68bMXJ638=
 github.com/lichdotdev/gockup v0.1.0/go.mod h1:cx+8lod9xSPMdsv3OnLagGcE69fptoORFZu52tb2LY4=
-github.com/lichdotdev/godemirror v0.15.0 h1:YWf3zPi+Ekkm17UKW6W1OCkPiWBj7N83l8g/wTlUkPU=
-github.com/lichdotdev/godemirror v0.15.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
+github.com/lichdotdev/godemirror v0.16.0 h1:awwnXHxQlx5mGkQIQKWc6rfNxn2xv4Eof/1mHIBw7LI=
+github.com/lichdotdev/godemirror v0.16.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
 github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL47Hk=
