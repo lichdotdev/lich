@@ -37,6 +37,7 @@ func (k kit) viewers() {
 	k.add("Code", "the code view, filling the space given", func(c *gockup.Ctx, th *ui.Theme) D {
 		s := gockup.State(c, func(s *codeState) {
 			if s.view, s.err = codeview.New(fonts.SystemMono, codeSize); s.err == nil {
+				s.view.Scaled = true
 				s.view.SetSource(codeview.Source{Filename: c.String("file"), Text: c.String("text")})
 			}
 		})
@@ -112,7 +113,11 @@ func (s *diffState) open(patch string) error {
 		Expand: func(count int) string { return fmt.Sprintf("Expand %d lines", count) },
 		Revert: func() string { return "Revert" },
 	})})
-	return err
+	if err != nil {
+		return err
+	}
+	s.view.Scaled = true
+	return nil
 }
 
 func (s *diffState) layout(gtx C, th *ui.Theme, split bool) (D, error) {
