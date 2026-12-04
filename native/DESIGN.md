@@ -95,7 +95,7 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | --- | --- |
 | `Canvas` | the ground the islands float on |
 | `Background` | full screens inside the stage (Settings, Pulls) and code blocks set inside a raised surface |
-| `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and the box being written in on Pulls, menus, dialogs |
+| `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and a thread's card on Pulls, menus, dialogs |
 | `Accent` | hover and selection fill |
 | `MutedForeground` | secondary text, icons at rest, paths, meta, the tree's links and neutral rings |
 | `Border` | input edges and the island hairline |
@@ -1070,12 +1070,18 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
   (`factLine`): branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here.
   A fact it does not have is left out, never "none". A narrow island puts the facts on top. Editing swaps the
   description for its box with the text where the prose was, and the facts stay still.
-- **Conversation** has no boxes around what was said: an avatar, the name and age, the text under them. A thread is
-  a folding line with its file over its code, the lines it is about in an edged `Sidebar` island, then its talk. A
-  comment's own actions are in a `⋯` under the pointer. Only the box being written in is filled (`writeBox`),
-  with `Textarea.Bare` inside it, so the one surface on the page is where the keyboard is.
-- **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it, where
-  its threads sit between the lines. The dock's Review keeps the header inside the card.
+- **Conversation** has no box around what is said to everyone: an avatar, the name and age, the text under them. What
+  is said about a file's lines is a card where that text starts (`talkCard`): edged, on `Sidebar`, its head the
+  file, the lines, the folder and the fold (folded, what the thread opens with), then the code from edge to edge and
+  the talk at `Space(3)`. A reply stands in by an avatar, on a line from the first comment's that turns into each one
+  (`replyTree`, in the sidebar tree's stroke) and ends at the last. Reply is a field at rest under the talk, not a
+  node of that line, with Send to session and Resolve at its right. The comments of a review not sent yet are cards
+  of the same shape, and so is the box for a comment on the pull request. An entry's own actions are in a `⋯` under
+  the pointer. A box being written in (`writeBox`) has no field in it, `Textarea.Bare`, and is filled with what it
+  does not stand on: `Sidebar` on the screen, `Background` in a card.
+- **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it. Its
+  threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
+  in their head. The dock's Review keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
   the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
@@ -1100,7 +1106,7 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
   says nothing. A draft is muted, on a list row and in the head alike, since amber on a row is the verdict waiting on its reviewer.
 - **Actions** stand at the right. In a comment, reply or edit box, Cancel then the action, which wears
   Ctrl+Enter's cap (`ctrlEnterCap`, Cmd+Enter on macOS) or `↵`'s where Enter sends. A thread's are ghost `SizeXS`
-  after its talk: Send to session, then Resolve, which folds it away. A pending comment's Edit and Discard are the
+  beside its reply field: Send to session, then Resolve, which folds it away. A pending comment's Edit and Discard are the
   same small neutral ghosts: what Discard drops was never sent.
 - **A pull request linked by hand** (`linkpr_panel.go`): the session's card menu has Link pull request…, a
   `DropdownPanel` (`Space(75)` wide) with one field for `#N` or a GitHub or GitLab URL, Cancel (ghost) and a
@@ -1509,8 +1515,9 @@ space, never a rule.
 
 ### Boxes inside a screen
 
-A thread, a pending comment or a composer is a box on `Sidebar` with `RadiusMD` and `Space(3)` padding. Its
-children draw on `th.On(th.Sidebar)`.
+A pending comment or a composer is a box on `Sidebar` with `RadiusMD` and `Space(3)` padding. Its children draw on
+`th.On(th.Sidebar)`. On Pulls they and the threads are its cards (see Pulls › Conversation), where the lines a thread
+is about are a diff from edge to edge and its comments stand `Space(4)` apart.
 
 A notice about the box's own session (the usage limit's) is a balloon in the composer's head, over the text:
 `Space(2)` from the box's edge, `RadiusMD` inside the box's `RadiusLG`, filled with the box's own fill mixed toward

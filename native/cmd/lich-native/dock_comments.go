@@ -267,7 +267,7 @@ func (c *commentComposer) write(gtx C, th *ui.Theme, store *commentStore, target
 		return D{}
 	}
 	action, prompt, keys := c.words()
-	return writeBox{editor: &c.editor, placeholder: prompt, action: action, keys: keys, send: &c.add, cancel: &c.cancel}.layout(gtx, th)
+	return inlineCard(gtx, th, writeBox{editor: &c.editor, placeholder: prompt, action: action, keys: keys, send: &c.add, cancel: &c.cancel, plain: true}.layout)
 }
 
 // layout draws the box while open; it is zero-sized when closed.

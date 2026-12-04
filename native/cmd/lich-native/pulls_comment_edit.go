@@ -99,11 +99,7 @@ func (v *pullView) comment(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget,
 	over.read(gtx)
 	dims := p.withAvatar(gtx, th, who, func(gtx C) D {
 		children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Min.Y = gtx.Dp(authorAvatarSize)
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, ui.Spanning(head)),
-				layout.Rigid(func(gtx C) D { return v.commentMore(gtx, th, p, t, over.over) }),
-			)
+			return entryHead(gtx, head, func(gtx C) D { return v.commentMore(gtx, th, p, t, over.over) })
 		})}
 		if content != nil {
 			children = append(children, ui.VGap(0.5), layout.Rigid(content))
@@ -133,10 +129,7 @@ func (v *pullView) commentMore(gtx C, th *ui.Theme, p *pullsScreen, t commentTar
 	return th.DropdownMenu(p.root, menu, entries).Layout(gtx, func(gtx C) D {
 		b := th.Button(clickableOf(s.moreClicks, t.key()), "")
 		b.Icon, b.Variant, b.Size = icPullMore, ui.VariantGhost, ui.SizeIconXS
-		// No taller than the name's line, which it must not move.
-		dims := v.withTip(gtx, th, p, "more:"+t.key(), i18n.T("pulls.reviewThread.more"), b.Layout)
-		dims.Size.Y = min(dims.Size.Y, gtx.Dp(authorAvatarSize))
-		return dims
+		return v.withTip(gtx, th, p, "more:"+t.key(), i18n.T("pulls.reviewThread.more"), b.Layout)
 	})
 }
 

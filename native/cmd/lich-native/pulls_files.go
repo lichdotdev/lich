@@ -395,22 +395,27 @@ func (v *pullView) inlineThread(gtx C, id string) D {
 		if len(t.Comments) > 0 {
 			t.Comments[0].DiffHunk = ""
 		}
-		return threadSlot.Layout(gtx, func(gtx C) D { return v.threadInline(gtx, f.th.On(f.th.Sidebar), t) })
+		return inlineCard(gtx, f.th, func(gtx C, th *ui.Theme) D { return v.threadInline(gtx, th, t) })
 	}
 	return D{}
 }
 
-// threadSlot is the room a thread or a pending comment keeps in the diff.
-var threadSlot = layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}
+// inlineCard is a card between the diff's lines, at the conversation's width.
+func inlineCard(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
+	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth))
+		return talkCard(gtx, th, w)
+	})
+}
 
-// threadInline is a thread on the code's own surface: what was said, under the
-// line that folds it once it is resolved or folded.
+// threadInline is a thread's card in the diff: what was said, under the line
+// that folds it once it is resolved or folded.
 func (v *pullView) threadInline(gtx C, th *ui.Theme, t backend.PRReviewThread) D {
 	f := v.inline
 	open := v.threadOpen(gtx, t)
 	talk := func(gtx C) D { return v.threadTalk(gtx, th, f.p, f.d, t, f.act, f.now) }
 	if open && !t.IsResolved {
-		return talk(gtx)
+		return cardInset.Layout(gtx, talk)
 	}
 	fact := threadFact(f.p, t, open)
 	if t.IsResolved {
@@ -418,15 +423,15 @@ func (v *pullView) threadInline(gtx C, th *ui.Theme, t backend.PRReviewThread) D
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, pullsLineHeight, 0, func(gtx C, th *ui.Theme) D {
-				return threadLine(gtx, th, t, open, fact, false)
+			return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, cardHeadHeight, cardPad, func(gtx C, th *ui.Theme) D {
+				return threadHead(gtx, th, t, open, fact, false)
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
 			if !open {
 				return D{}
 			}
-			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, talk)
+			return layout.Inset{Left: cardPad, Right: cardPad, Bottom: cardPad}.Layout(gtx, talk)
 		}),
 	)
 }
@@ -434,7 +439,7 @@ func (v *pullView) threadInline(gtx C, th *ui.Theme, t backend.PRReviewThread) D
 // inlinePending is a comment waiting for the review to be submitted, with
 // the Conversation tab's Edit and Discard: talkClicks carries them out.
 func (v *pullView) inlinePending(gtx C, i int, c backend.ReviewComment) D {
-	th := v.inline.th.On(v.inline.th.Sidebar)
-	note := th.Text(ui.TextXS, i18n.T("pulls.pullsConversation.pendingNote")).In(th.ToneWait).Layout
-	return threadSlot.Layout(gtx, func(gtx C) D { return v.pendingBody(gtx, th, i, c, note) })
+	return inlineCard(gtx, v.inline.th, func(gtx C, th *ui.Theme) D {
+		return cardInset.Layout(gtx, func(gtx C) D { return v.pendingEntry(gtx, th, v.inline.p, i, c) })
+	})
 }

@@ -8,9 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -18,30 +16,28 @@ import (
 	"github.com/lichdotdev/lich/native/ui/codeview"
 )
 
-// threadRow is a thread in the conversation, indent in from its column: the
-// line that folds it, then its code and what was said, both where the line's
-// text starts.
-func (v *pullView) threadRow(th *ui.Theme, p *pullsScreen, d backend.PRDetail, t backend.PRReviewThread, act *pullsAction, now time.Time, indent unit.Dp) layout.Widget {
+// threadRow is a thread in the conversation: a card where the entries' text
+// starts, its head over its code and what was said.
+func (v *pullView) threadRow(th *ui.Theme, p *pullsScreen, d backend.PRDetail, t backend.PRReviewThread, act *pullsAction, now time.Time) layout.Widget {
 	return func(gtx C) D {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
 		open := v.threadOpen(gtx, t)
-		return layout.Inset{Left: indent}.Layout(gtx, func(gtx C) D {
+		return talkCardRow(gtx, th, func(gtx C, th *ui.Theme) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					return pullsLine(gtx, th, v.talk.foldClicks[t.ID], false, func(gtx C, th *ui.Theme) D {
-						return threadLine(gtx, th, t, open, threadFact(p, t, open), true)
+					return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, cardHeadHeight, cardPad, func(gtx C, th *ui.Theme) D {
+						return threadHead(gtx, th, t, open, threadFact(p, t, open), true)
 					})
 				}),
 				layout.Rigid(func(gtx C) D {
 					if !open {
 						return D{}
 					}
-					return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(1), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx C) D { return v.threadCode(gtx, th, p, t) }),
-							layout.Rigid(func(gtx C) D { return v.threadTalk(gtx, th, p, d, t, act, now) }),
-						)
-					})
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return v.threadCode(gtx, th, p, t) }),
+						layout.Rigid(func(gtx C) D {
+							return cardInset.Layout(gtx, func(gtx C) D { return v.threadTalk(gtx, th, p, d, t, act, now) })
+						}),
+					)
 				}),
 			)
 		})
@@ -77,25 +73,13 @@ func threadFact(p *pullsScreen, t backend.PRReviewThread, open bool) string {
 	return ""
 }
 
-// threadLine is where a thread is: its file, named where the diff around it
+// threadHead is where a thread is: its file, named where the diff around it
 // does not already, and its lines; then the folder, or folded what the thread
-// opens with.
-func threadLine(gtx C, th *ui.Theme, t backend.PRReviewThread, open bool, fact string, file bool) D {
+// opens with; the fold at the end.
+func threadHead(gtx C, th *ui.Theme, t backend.PRReviewThread, open bool, fact string, file bool) D {
 	start := t.StartLine
 	if start == t.Line {
 		start = 0
-	}
-	children := []layout.FlexChild{
-		layout.Rigid(inNodeColumn(func(gtx C) D { return foldIcon(open).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-		layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-	}
-	if file {
-		children = append(children,
-			layout.Rigid(th.FileIcon(t.Path, ui.Space(3.5)).Layout),
-			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextSM, path.Base(t.Path)).Weight(font.Medium).Layout),
-			ui.Gap(1.5),
-		)
 	}
 	rest := layout.Widget(layout.Spacer{}.Layout)
 	switch dir := path.Dir(t.Path); {
@@ -104,32 +88,35 @@ func threadLine(gtx C, th *ui.Theme, t backend.PRReviewThread, open bool, fact s
 	case open && file && dir != ".":
 		rest = th.Text(ui.TextXS, dir).Mono().Muted().Layout
 	}
+	var children []layout.FlexChild
+	if file {
+		children = cardFile(th, t.Path)
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(children,
 		layout.Rigid(th.Text(ui.TextXS, lineAnchor(start, t.Line)).Mono().Layout),
 		ui.Gap(2),
 		layout.Flexed(1, ui.Spanning(rest)),
 		ui.Gap(2),
 		layout.Rigid(th.Text(ui.TextXS, fact).Muted().Layout),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return foldIcon(open).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 	)...)
 }
 
-// threadTalk is what was said in the thread, then Reply, Send to session and
-// Resolve, gone while one of its comments is edited.
+// threadTalk is what was said in the thread, the replies on the line from the
+// comment that opens it, then Reply, Send to session and Resolve, gone while
+// one of its comments is edited.
 func (v *pullView) threadTalk(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, t backend.PRReviewThread, act *pullsAction, now time.Time) D {
-	var rows []layout.FlexChild
 	editing := false
-	for _, c := range t.Comments {
+	entries := make([]layout.Widget, len(t.Comments))
+	for i, c := range t.Comments {
 		target := threadTarget(t, c)
 		editing = v.talk.isEditing(gtx, target) || editing
-		if len(rows) > 0 {
-			rows = append(rows, ui.VGap(3))
-		}
-		rows = append(rows, layout.Rigid(func(gtx C) D { return v.threadComment(gtx, th, p, target, c, act, now) }))
+		entries[i] = func(gtx C) D { return v.threadComment(gtx, th, p, target, c, act, now) }
 	}
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D { return replyTree(gtx, th, entries) })}
 	if !editing {
-		rows = append(rows, ui.VGap(2), layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: authorAvatarSize + authorAvatarGap}.Layout(gtx, func(gtx C) D { return v.threadActions(gtx, th, p, d, t, act) })
-		}))
+		rows = append(rows, ui.VGap(4), layout.Rigid(func(gtx C) D { return v.threadActions(gtx, th, p, d, t, act) }))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
@@ -184,8 +171,8 @@ func threadPatch(file, hunk string) string {
 	return fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -%d,%d +%d,%d @@\n%s\n", file, file, from, old, to, new, strings.Join(lines[cut:], "\n"))
 }
 
-// threadCode is the lines the thread is about, as the Files tab draws them, on
-// an island of their own.
+// threadCode is the lines the thread is about, as the Files tab draws them,
+// from edge to edge of the thread's card.
 func (v *pullView) threadCode(gtx C, th *ui.Theme, p *pullsScreen, t backend.PRReviewThread) D {
 	if len(t.Comments) == 0 || t.Comments[0].DiffHunk == "" || v.files == nil {
 		return D{}
@@ -205,20 +192,13 @@ func (v *pullView) threadCode(gtx C, th *ui.Theme, p *pullsScreen, t backend.PRR
 		log.Printf("thread code: %v", err)
 		return D{}
 	}
-	pad, height := gtx.Dp(ui.Space(1)), code.files[0].rows*cell
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height+2*pad))
-	dims := pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		return layout.Inset{Top: ui.Space(1), Left: 1, Right: 1}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min = image.Point{}
-			return code.files[0].layout(gtx, th, codeview.OnSurface(th, p.files.code), height)
-		})
-	})
-	dims.Size.Y += gtx.Dp(ui.Space(3.5))
-	return dims
+	height := code.files[0].rows * cell
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
+	return code.files[0].layout(gtx, th, codeview.OnSurface(th, p.files.code), height)
 }
 
-// threadActions is Reply at the start and, at the end, Send to session and
-// Resolve; or the box while a reply is written.
+// threadActions is the reply's field at rest and, at the end, Send to session
+// and Resolve; or the box while a reply is written.
 func (v *pullView) threadActions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, t backend.PRReviewThread, act *pullsAction) D {
 	s := &v.talk
 	reply, resolve := clickableOf(s.replyClicks, t.ID), clickableOf(s.resolveClick, t.ID)
@@ -244,19 +224,29 @@ func (v *pullView) threadActions(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 	}
 	resolveB.Variant, resolveB.Size, resolveB.Disabled = ui.VariantGhost, ui.SizeXS, v.busyNow() == "resolve:"+t.ID
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return reply.Layout(gtx, func(gtx C) D {
-				label := th.Text(ui.TextSM, i18n.T("pulls.reviewThread.reply")).Muted()
-				if reply.Hovered() {
-					label = label.In(th.Foreground)
-				}
-				return label.Layout(gtx)
-			})
-		}),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+		layout.Flexed(1, func(gtx C) D { return replyField(gtx, th, reply) }),
+		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return v.toSessionButton(gtx, th, p, d, t, act) }),
 		ui.Gap(1),
 		layout.Rigid(resolveB.Layout))
+}
+
+// replyField is the box a reply is written in before it is: one line, as wide
+// as the actions leave it.
+func replyField(gtx C, th *ui.Theme, click *ui.Clickable) D {
+	return click.Layout(gtx, func(gtx C) D {
+		on := th.On(th.Background)
+		label := on.Text(ui.TextSM, i18n.T("pulls.reviewThread.reply")).Muted()
+		if click.Hovered() {
+			label = label.In(on.Foreground)
+		}
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+			func(gtx C) D {
+				return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, ui.Spanning(label.Layout))
+			},
+		)
+	})
 }
 
 // toSessionButton is Send to session, Open in Session while the branch's
