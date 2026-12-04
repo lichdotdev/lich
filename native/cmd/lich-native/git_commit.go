@@ -4,12 +4,11 @@ import (
 	"context"
 	"image"
 	"image/color"
-	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -22,22 +21,21 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// gitWorkTree is what g.selected holds while the Uncommitted changes row is
-// chosen; no commit hash can spell it.
-const gitWorkTree = "\x00worktree"
-
 var (
 	icGitWrite = icons.Lucide("sparkles")
 
-	gitCommitActions = ui.Space(10) // the row under the message: a SizeSM button and its gap
-	gitStateWidth    = ui.Space(2)  // the state letter's column, as the Code tab's tree
-	gitWriteSide     = ui.Space(6)  // IconAction's box
+	gitStateWidth   = ui.Space(2)  // the state letter's column, as the Code tab's tree
+	gitWriteSide    = ui.Space(6)  // IconAction's box
+	gitMessageLines = ui.Space(16) // the message at rest: two lines and their padding
 )
 
-// gitCommitForm is the Uncommitted changes row's detail: the files, each
-// checked while the index holds it, over the message and Commit.
+// gitCommitForm is the Changes tab: the files, each checked while the index
+// holds it, over the message and Commit, beside the diff of one of them.
 type gitCommitForm struct {
-	list         widget.List
+	list widget.List
+	// open is the file whose diff is shown, the first one until another is
+	// picked or it is no longer changed.
+	open         string
 	all          ui.Bool
 	boxes        map[string]*ui.Bool
 	files        map[string]*ui.Clickable
@@ -49,6 +47,7 @@ type gitCommitForm struct {
 	commit  ui.Clickable
 	tip     ui.Tooltip
 	errTip  ui.Tooltip
+	allTip  ui.Tooltip
 
 	mu         sync.Mutex
 	staging    bool
@@ -111,17 +110,29 @@ func gitStagedFiles(files []backend.GitChange) int {
 	return n
 }
 
-// gitChangesTotal sums the lines of every uncommitted file.
-func gitChangesTotal(files []backend.GitChange) (added, deleted int) {
+// gitStageable is every file whose box can be checked: staging a conflicted
+// one would mark it resolved.
+func gitStageable(files []backend.GitChange) []string {
+	var paths []string
 	for _, c := range files {
-		added += c.Added
-		deleted += c.Deleted
+		if c.State != api.FileConflict {
+			paths = append(paths, c.Path)
+		}
 	}
-	return added, deleted
+	return paths
 }
 
-// commitForm is the detail column while Uncommitted changes is selected.
-func (g *gitPanel) commitForm(gtx C, th *ui.Theme, in gitPanelInput) D {
+// openFile is the file of files the diff is of.
+func (f *gitCommitForm) openFile(files []backend.GitChange) backend.GitChange {
+	if i := slices.IndexFunc(files, func(c backend.GitChange) bool { return c.Path == f.open }); i >= 0 {
+		return files[i]
+	}
+	return files[0]
+}
+
+// changesTab is what can be committed: the files and the message at the left,
+// the diff of one file at the right.
+func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
 	f := &g.form
 	f.settle(gtx)
 	read := g.store.changesOf(in.path, in.cur)
@@ -130,82 +141,34 @@ func (g *gitPanel) commitForm(gtx C, th *ui.Theme, in gitPanelInput) D {
 		return layout.UniformInset(ui.Space(3)).Layout(gtx, th.SkeletonText(ui.TextSM, unit.Dp(180)).Layout)
 	case read.err != "":
 		return gitNotice(gtx, th, i18n.T("git.commit.readFailed", i18n.Args{"error": read.err}))
+	case len(read.val.Files) == 0:
+		return gitNotice(gtx, th, i18n.T("git.commit.none"))
 	}
 	files, st := read.val.Files, f.state()
-	size := gtx.Constraints.Max
-	spare := gtx.Metric.PxToDp(size.Y) - unit.Dp(gitFilesFloorRem*remDp)
-	formHeight, released := g.messageCol.width(gtx, spare)
-	if released {
-		g.saveColumn(g.messageCol)
-	}
-	seam := gtx.Dp(1)
-	filesHeight := max(size.Y-formHeight-seam, 0)
-	pane := func(height int, w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(size.X, height))
-			return w(gtx)
+	return g.columns(gtx, &g.changesCol,
+		func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					list := gitScroll(th, &f.list)
+					return list.Layout(gtx, len(files), func(gtx C, i int) D { return g.changeFile(gtx, th, in.path, files, i, st) })
+				}),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-gtx.Dp(unit.Dp(gitFilesFloorRem*remDp)), 0)
+					return layout.Inset{Left: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+						return g.messageBox(gtx, th, in, files, st)
+					})
+				}),
+			)
+		},
+		func(gtx C) D {
+			c := f.openFile(files)
+			return g.diffPane(gtx, th, in, gitDiffKey{file: c.Path, oldFile: c.OldPath})
 		})
-	}
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		pane(filesHeight, func(gtx C) D { return g.changeFiles(gtx, th, in.path, files, st) }),
-		layout.Rigid(func(gtx C) D { return D{Size: image.Pt(0, seam)} }),
-		pane(formHeight, func(gtx C) D { return g.messageForm(gtx, th, in, files, st) }),
-	)
-	defer op.Offset(image.Pt(0, filesHeight+seam)).Push(gtx.Ops).Pop()
-	handle := gtx
-	handle.Constraints = layout.Exact(image.Pt(size.X, formHeight))
-	g.messageCol.resize.Layout(handle, th)
-	return D{Size: size}
-}
-
-func (g *gitPanel) changeFiles(gtx C, th *ui.Theme, repo string, files []backend.GitChange, st gitFormState) D {
-	f := &g.form
-	staged := gitStagedFiles(files)
-	f.all.Value = len(files) > 0 && staged == len(files)
-	if f.all.Update(gtx) && !st.staging {
-		paths := make([]string, len(files))
-		for i, c := range files {
-			paths[i] = c.Path
-		}
-		g.stage(repo, paths, f.all.Value)
-	}
-	added, deleted := gitChangesTotal(files)
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(7))))
-			return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						box := th.Checkbox(&f.all)
-						box.Disabled = st.staging || st.committing
-						return box.Layout(gtx)
-					}),
-					ui.Gap(2),
-					layout.Rigid(func(gtx C) D {
-						gtx.Constraints.Min = image.Point{}
-						return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-							layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(i18n.T("git.commit.changes"))).Muted().Weight(font.SemiBold).Layout),
-							ui.Gap(1.5),
-							layout.Rigid(th.Text(ui.TextXS, i18n.T("git.commit.checked", i18n.Args{"checked": staged, "count": len(files)})).Mono().Muted().Layout),
-						)
-					}),
-					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-					layout.Rigid(func(gtx C) D {
-						gtx.Constraints.Min = image.Point{}
-						return th.DiffStat(added, deleted).Layout(gtx)
-					}),
-				)
-			})
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			list := gitScroll(th, &f.list)
-			return list.Layout(gtx, len(files), func(gtx C, i int) D { return g.changeFile(gtx, th, repo, files[i], st) })
-		}),
-	)
 }
 
 // gitChangeLook is a file's state as the Code tab's tree draws it: its letter
-// and the tone its name and letter take. A deleted file, which the tree never
+// and the tone it takes. A deleted file, which the tree never
 // lists, reads git's D in the removed lines' tone.
 func gitChangeLook(th *ui.Theme, state string) (letter string, tone color.NRGBA) {
 	switch state {
@@ -224,9 +187,9 @@ func gitChangeLook(th *ui.Theme, state string) (letter string, tone color.NRGBA)
 }
 
 // changeFile is one uncommitted file: its box puts it in the index or takes
-// it out, the rest of the row opens its diff in the log's place.
-func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, c backend.GitChange, st gitFormState) D {
-	f := &g.form
+// it out, the rest of the row shows its diff.
+func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, files []backend.GitChange, i int, st gitFormState) D {
+	f, c := &g.form, files[i]
 	box := mapItem(f.boxes, c.Path)
 	box.Value = c.Staged != ""
 	if box.Update(gtx) && !st.staging {
@@ -234,15 +197,14 @@ func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, c backend.GitCha
 	}
 	click := mapItem(f.files, c.Path)
 	for click.Clicked(gtx) {
-		g.detail.open = &gitDiffKey{file: c.Path, oldFile: c.OldPath}
+		f.open = c.Path
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	conflict := c.State == api.FileConflict
-	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
-		gtx.Constraints = layout.Exact(size)
-		open := g.detail.open != nil && g.detail.open.hash == "" && g.detail.open.file == c.Path
-		rowFill(gtx, th, open, click.Hovered())
-		return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
+		rowFill(gtx, th, f.openFile(files).Path == c.Path, click.Hovered())
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					cb := th.Checkbox(box)
@@ -264,36 +226,24 @@ func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, c backend.GitCha
 	})
 }
 
-// gitChangeLine is a file's name in its state's tone, its folder, its lines
-// and git's letter for its state.
+// gitChangeLine is a file's name, its folder and git's letter for its state,
+// the one word of the row in a tone.
 func gitChangeLine(gtx C, th *ui.Theme, c backend.GitChange) D {
 	letter, tone := gitChangeLook(th, c.State)
-	dir, name := path.Split(c.Path)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.Text(ui.TextXS, gitCleanLine(name)).Mono().In(tone).Layout),
-		ui.Gap(1.5),
-		layout.Flexed(1, func(gtx C) D {
-			return th.Text(ui.TextXS, gitCleanLine(strings.TrimSuffix(dir, "/"))).Muted().Truncated().Layout(gtx)
-		}),
-		ui.Gap(1.5),
-		layout.Rigid(func(gtx C) D {
-			if c.Binary {
-				return D{}
-			}
-			gtx.Constraints.Min = image.Point{}
-			return th.DiffStat(c.Added, c.Deleted).Layout(gtx)
-		}),
+		layout.Flexed(1, func(gtx C) D { return gitFileName(gtx, th, c.Path) }),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Dp(gitStateWidth)
-			return layout.E.Layout(gtx, th.Text(ui.TextXS, letter).Mono().Weight(font.SemiBold).In(tone).Layout)
+			return layout.E.Layout(gtx, th.Text(ui.TextXS, letter).Mono().In(tone).Layout)
 		}),
 	)
 }
 
-// messageForm is the message, the sparkle that has an agent write it, and
-// Commit, which stands last and filled.
-func (g *gitPanel) messageForm(gtx C, th *ui.Theme, in gitPanelInput, files []backend.GitChange, st gitFormState) D {
+// messageBox is the message on a filled box with no field in it, as a comment
+// is written on Pulls: it grows with the text, the sparkle that has an agent
+// write it in its corner, and Commit stands last, inside.
+func (g *gitPanel) messageBox(gtx C, th *ui.Theme, in gitPanelInput, files []backend.GitChange, st gitFormState) D {
 	f := &g.form
 	text := strings.TrimSpace(f.message.Text())
 	staged := gitStagedFiles(files)
@@ -313,15 +263,29 @@ func (g *gitPanel) messageForm(gtx C, th *ui.Theme, in gitPanelInput, files []ba
 			g.writeMessage(in, st.writing)
 		}
 	}
-	return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return g.messageField(gtx, th, st, staged > 0) }),
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(gitCommitActions)
-				return layout.S.Layout(gtx, func(gtx C) D { return g.commitRow(gtx, th, st, why, ready) })
-			}),
-		)
-	})
+	free := gitStageable(files)
+	f.all.Value = len(free) > 0 && gitStagedFiles(files) >= len(free)
+	if f.all.Update(gtx) && !st.staging {
+		g.stage(in.path, free, f.all.Value)
+	}
+	on := th.On(th.Background)
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+		func(gtx C) D {
+			foot := op.Record(gtx.Ops)
+			fgtx := gtx
+			fgtx.Constraints.Min.Y = 0
+			fd := layout.Inset{Left: writeBoxPadX, Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(fgtx, func(gtx C) D {
+				return g.commitRow(gtx, on, st, gitCommitAsk{why: why, ready: ready, staged: staged, free: len(free)})
+			})
+			footCall := foot.Stop()
+			gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-fd.Size.Y, gtx.Dp(gitMessageLines))
+			md := g.messageField(gtx, on, st, staged > 0)
+			defer op.Offset(image.Pt(0, md.Size.Y)).Push(gtx.Ops).Pop()
+			footCall.Add(gtx.Ops)
+			return D{Size: image.Pt(gtx.Constraints.Max.X, md.Size.Y+fd.Size.Y)}
+		},
+	)
 }
 
 // messageField is the textarea with the sparkle in its top right corner, the
@@ -329,16 +293,16 @@ func (g *gitPanel) messageForm(gtx C, th *ui.Theme, in gitPanelInput, files []ba
 // and the sparkle is the spinner that cancels it.
 func (g *gitPanel) messageField(gtx C, th *ui.Theme, st gitFormState, staged bool) D {
 	f := &g.form
-	gtx.Constraints.Min = gtx.Constraints.Max
+	gtx.Constraints.Min.Y = 0
 	placeholder := i18n.T("git.commit.placeholder")
 	if st.writing {
 		placeholder = i18n.T("git.commit.writing")
 	}
 	ta := th.Textarea(&f.message, placeholder)
 	ta.History, ta.Disabled = &f.history, st.writing || st.committing
-	ta.MinHeight = gtx.Metric.PxToDp(gtx.Constraints.Max.Y)
-	ta.PadX = ui.Space(2.5)
-	inset := ui.Space(1)
+	ta.Bare, ta.MinHeight = true, gitMessageLines
+	ta.PadX, ta.PadY = writeBoxPadX, writeBoxPadY
+	inset := ui.Space(2)
 	ta.PadRight = gitWriteSide + 2*inset
 	d := ta.Layout(gtx)
 	full := image.Pt(gtx.Constraints.Max.X, d.Size.Y)
@@ -372,13 +336,35 @@ func (g *gitPanel) messageField(gtx C, th *ui.Theme, st gitFormState, staged boo
 	return D{Size: full}
 }
 
-// commitRow is the last failure's first line or what the agent was not shown,
-// then Commit.
-func (g *gitPanel) commitRow(gtx C, th *ui.Theme, st gitFormState, why string, ready bool) D {
+// gitCommitAsk is what Commit stands on: how many files it would take, and why
+// it cannot run, "" when it can.
+type gitCommitAsk struct {
+	why          string
+	ready        bool
+	staged, free int // free is the files whose boxes can be checked
+}
+
+// commitRow is the box of every file, the last failure's first line or what
+// the agent was not shown, then Commit, which counts its files.
+func (g *gitPanel) commitRow(gtx C, th *ui.Theme, st gitFormState, ask gitCommitAsk) D {
 	f := &g.form
-	commit := th.Button(&f.commit, i18n.T("git.commit.commit"))
-	commit.Keys, commit.Disabled, commit.Busy = ctrlEnterCap(), !ready && !st.committing, st.committing
+	label := i18n.T("git.commit.commit")
+	if ask.staged > 0 {
+		label = i18n.T("git.commit.commitFiles", i18n.Args{"count": ask.staged})
+	}
+	commit := th.Button(&f.commit, label)
+	commit.Size, commit.Keys, commit.Disabled, commit.Busy = ui.SizeXS, ctrlEnterCap(), !ask.ready && !st.committing, st.committing
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			if ask.free < 2 {
+				return D{}
+			}
+			box := th.Checkbox(&f.all)
+			box.Disabled = st.staging || st.committing
+			return layout.Inset{Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+				return th.Tooltip(g.root, &f.allTip, i18n.T("git.commit.allFiles")).Layout(gtx, box.Layout)
+			})
+		}),
 		layout.Flexed(1, func(gtx C) D {
 			switch {
 			case st.err != "":
@@ -387,15 +373,17 @@ func (g *gitPanel) commitRow(gtx C, th *ui.Theme, st gitFormState, why string, r
 				return th.Tooltip(g.root, &f.errTip, st.err).Layout(gtx, l.Layout)
 			case st.read.Read < st.read.Total:
 				return th.Text(ui.TextXS, i18n.T("git.commit.readPart", i18n.Args{"read": strconv.Itoa(st.read.Read), "total": strconv.Itoa(st.read.Total)})).Muted().Truncated().Layout(gtx)
+			case ask.free > 1:
+				return th.Text(ui.TextXS, i18n.T("git.commit.all")).Muted().Layout(gtx)
 			}
 			return D{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 		}),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
-			if why == "" || st.committing {
+			if ask.why == "" || st.committing {
 				return commit.Layout(gtx)
 			}
-			return th.Tooltip(g.root, &f.tip, why).Layout(gtx, commit.Layout)
+			return th.Tooltip(g.root, &f.tip, ask.why).Layout(gtx, commit.Layout)
 		}),
 	)
 }

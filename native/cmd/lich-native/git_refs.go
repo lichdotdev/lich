@@ -1,301 +1,353 @@
 package main
 
+// The branches, opened from the branch in the Git panel's header: the one HEAD
+// is on first, the other local ones, then the remote ones and the tags, each
+// behind a row that unfolds them.
+
 import (
-	"cmp"
+	"context"
 	"image"
 	"slices"
 	"strconv"
 	"strings"
 
-	"gioui.org/font"
+	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icGitTag = icons.Lucide("tag")
+var (
+	icGitTag = icons.Lucide("tag")
 
-// gitFolderIndent sets a folder's branches in under its name, past its
-// chevron and the gap after it.
-var gitFolderIndent = ui.Space(4.5)
+	gitPickerWidth  = unit.Dp(340)
+	gitPickerHeight = unit.Dp(440)
+	gitPickerSlot   = ui.Space(4) // a row's end: its check, its ⋯ or its chevron
+)
 
-// gitTreeRow is one line of the branch tree: a group's label, or a ref. ref is
-// the full name the log is narrowed by, so a tag and a branch of one name are
-// two rows; branch is the local branch a session could be on.
-// name is git's short name for the ref, origin/x for a remote branch, and
-// worktree where a local branch is checked out.
-// folder is set on a folder row, the prefix its branches share, with count
-// the branches in it; parent is the folder a branch row sits in.
-type gitTreeRow struct {
-	label, ref, branch, name, worktree string
-	folder, parent                     string
-	count                              int
-	group, tag, head, remote           bool
+const shortHashLen = 8
+
+// The groups a row of the branches unfolds.
+const (
+	gitGroupRemote = "remote"
+	gitGroupTags   = "tags"
+)
+
+// gitRefRow is one line of the branches: a ref, or the group that unfolds
+// more of them. ref is the full name the log is narrowed by, so a tag and a
+// branch of one name are two rows; branch is the local branch a session could
+// be on. name is git's short name for the ref, origin/x for a remote branch,
+// and worktree where a local branch is checked out. On a group, count is the
+// refs it holds.
+type gitRefRow struct {
+	ref, branch, name, worktree string
+	group                       string
+	count                       int
+	tag, head, remote           bool
 }
 
-// gitTreeRows lays the refs out under Local, each remote and Tags, keeping the
-// ones whose name holds filter. A group nothing matched is left out.
-func gitTreeRows(refs []backend.GitRef, filter string) []gitTreeRow {
+// gitRefRows are the rows holding filter, with the refs of the groups open
+// says are unfolded. A group nothing matched is left out.
+func gitRefRows(refs []backend.GitRef, filter string, open func(group string) bool) []gitRefRow {
 	filter = strings.ToLower(filter)
-	keep := slices.DeleteFunc(slices.Clone(refs), func(r backend.GitRef) bool {
-		return !strings.Contains(strings.ToLower(r.Name), filter)
-	})
-	var local, tags []gitTreeRow
-	remotes := map[string][]gitTreeRow{}
-	for _, r := range keep {
+	var local, remotes, tags []gitRefRow
+	for _, r := range refs {
+		if !strings.Contains(strings.ToLower(r.Name), filter) {
+			continue
+		}
 		switch r.Kind {
 		case backend.GitRefLocal:
-			local = append(local, gitTreeRow{label: r.Name, ref: "refs/heads/" + r.Name, branch: r.Name, name: r.Name, head: r.Head, worktree: r.Worktree})
+			row := gitRefRow{ref: "refs/heads/" + r.Name, branch: r.Name, name: r.Name, head: r.Head, worktree: r.Worktree}
+			if r.Head {
+				local = slices.Insert(local, 0, row)
+				continue
+			}
+			local = append(local, row)
 		case backend.GitRefTag:
-			tags = append(tags, gitTreeRow{label: r.Name, ref: "refs/tags/" + r.Name, name: r.Name, tag: true})
+			tags = append(tags, gitRefRow{ref: "refs/tags/" + r.Name, name: r.Name, tag: true})
 		default:
-			remote, name, _ := strings.Cut(r.Name, "/")
-			remotes[remote] = append(remotes[remote], gitTreeRow{label: name, ref: "refs/remotes/" + r.Name, name: r.Name, remote: true})
+			remotes = append(remotes, gitRefRow{ref: "refs/remotes/" + r.Name, name: r.Name, remote: true})
 		}
 	}
-	var rows []gitTreeRow
-	add := func(group string, items []gitTreeRow) {
-		if len(items) > 0 {
-			rows = append(append(rows, gitTreeRow{label: group, group: true}), items...)
+	rows := local
+	add := func(group string, items []gitRefRow) {
+		if len(items) == 0 {
+			return
+		}
+		rows = append(rows, gitRefRow{group: group, count: len(items)})
+		if open(group) {
+			rows = append(rows, items...)
 		}
 	}
-	add(i18n.T("git.panel.local"), gitFolders(local))
-	names := make([]string, 0, len(remotes))
-	for name := range remotes {
-		names = append(names, name)
-	}
-	slices.SortFunc(names, cmp.Compare[string])
-	for _, name := range names {
-		add(name, remotes[name])
-	}
-	add(i18n.T("git.panel.tags"), tags)
+	add(gitGroupRemote, remotes)
+	add(gitGroupTags, tags)
 	return rows
 }
 
-// gitFolders puts the local branches that share a prefix before their first
-// slash (feat/, fix/) in a folder row of their own, folders first, and leaves
-// the rest loose after them, as IntelliJ's tree does.
-func gitFolders(local []gitTreeRow) []gitTreeRow {
-	byFolder := map[string][]gitTreeRow{}
-	var folders []string
-	var loose []gitTreeRow
-	for _, r := range local {
-		folder, name, ok := strings.Cut(r.name, "/")
-		if !ok {
-			loose = append(loose, r)
-			continue
-		}
-		if _, seen := byFolder[folder]; !seen {
-			folders = append(folders, folder)
-		}
-		r.label, r.parent = name, folder
-		byFolder[folder] = append(byFolder[folder], r)
-	}
-	slices.Sort(folders)
-	var rows []gitTreeRow
-	for _, f := range folders {
-		kids := byFolder[f]
-		rows = append(append(rows, gitTreeRow{label: f + "/", folder: f, count: len(kids)}), kids...)
-	}
-	return append(rows, loose...)
+// gitPicker is the branches' panel and what is typed in it.
+type gitPicker struct {
+	button ui.Clickable
+	panel  ui.DropdownPanelState
+	field  widget.Editor
+	list   widget.List
+	rows   map[string]*gitRowState
+	groups map[string]bool
+	create ui.Clickable
+	// opened is whether the panel was up last frame: it opens with nothing
+	// typed in it.
+	opened bool
 }
 
-// gitShownRows leaves out the branches of the folders open says are shut.
-func gitShownRows(rows []gitTreeRow, open func(folder string) bool) []gitTreeRow {
-	return slices.DeleteFunc(slices.Clone(rows), func(r gitTreeRow) bool { return r.parent != "" && !open(r.parent) })
+func (k *gitPicker) init() {
+	k.list.Axis = layout.Vertical
+	k.field.SingleLine, k.field.Submit = true, true
+	k.rows, k.groups = map[string]*gitRowState{}, map[string]bool{}
 }
 
-// folderOpen is whether folder shows its branches: as the person left it,
-// else open while a filter is typed or while it holds the branch HEAD is on.
-func (g *gitPanel) folderOpen(rows []gitTreeRow, filter string) func(string) bool {
-	return func(folder string) bool {
-		if open, set := g.folders[folder]; set {
-			return open
-		}
-		return filter != "" || slices.ContainsFunc(rows, func(r gitTreeRow) bool { return r.parent == folder && r.head })
+// gitHeadName is the branch HEAD is on, or its short hash on a detached one.
+func gitHeadName(view gitLogView, cur backend.DiffStats) string {
+	if cur.Branch != "" {
+		return cur.Branch
 	}
+	if i := slices.IndexFunc(view.refs.Refs, func(r backend.GitRef) bool { return r.Head }); i >= 0 {
+		return view.refs.Refs[i].Name
+	}
+	return view.refs.Head[:min(len(view.refs.Head), shortHashLen)]
 }
 
-func (g *gitPanel) treeColumn(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
+// branchButton is the branch in the header; a press opens the branches.
+func (g *gitPanel) branchButton(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
+	k := &g.picker
+	if k.panel.Opened() != k.opened {
+		k.opened = k.panel.Opened()
+		k.field.SetText("")
+		g.editing = nil
+	}
+	if !k.opened {
+		g.menuOpen = false
+	}
+	name := gitHeadName(view, in.cur)
+	if name == "" {
+		return D{}
+	}
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitBranchMax))
+	b := th.Button(&k.button, gitCleanLine(name))
+	b.Variant, b.Icon = ui.VariantGhost, icBranch
+	pop := th.DropdownPanel(g.root, &k.panel, gitPickerWidth, func(gtx C, th *ui.Theme) D { return g.branchList(gtx, th, view, in) })
+	pop.AlignEnd, pop.MaxHeight = true, gitPickerHeight
+	return pop.Layout(gtx, b.Layout)
+}
+
+// branchList is the field that finds or names a branch, over the rows.
+func (g *gitPanel) branchList(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
+	k := &g.picker
+	typing := g.editing == nil && !g.menuOpen
 	g.menuOpen = false
-	filter := strings.TrimSpace(g.treeField.Text())
-	all := gitTreeRows(view.refs.Refs, filter)
-	open := g.folderOpen(all, filter)
-	rows := gitShownRows(all, open)
+	submit := k.fieldEvents(gtx)
+	typed := strings.TrimSpace(k.field.Text())
+	rows := gitRefRows(view.refs.Refs, typed, func(group string) bool { return typed != "" || k.groups[group] })
+	create := typed != "" && !slices.ContainsFunc(view.refs.Refs, func(r backend.GitRef) bool {
+		return r.Kind == backend.GitRefLocal && r.Name == typed
+	})
+	// Enter takes the first ref the text finds, else makes the branch it names.
+	first := slices.IndexFunc(rows, func(r gitRefRow) bool { return r.group == "" })
+	if submit && typed != "" {
+		if first >= 0 {
+			g.pickRef(rows[first], in)
+		} else if create {
+			g.createHere(typed, in)
+		}
+	}
+	for k.create.Clicked(gtx) {
+		g.createHere(typed, in)
+	}
+	if typing && !gtx.Focused(&k.field) {
+		gtx.Execute(key.FocusCmd{Tag: &k.field})
+	}
+	count := len(rows)
+	if create {
+		count++
+	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				field := th.Input(&g.treeField, i18n.T("git.panel.branchPlaceholder"))
-				field.Height, field.TextSize = gitFieldHeight, ui.TextXS
-				return field.Layout(gtx)
-			})
+			field := th.Input(&k.field, i18n.T("git.panel.branchPlaceholder"))
+			field.Bare, field.Height, field.Leading, field.LeadingSize = true, ui.Space(8), icPullSearch, ui.Space(3.5)
+			return field.Layout(gtx)
 		}),
+		ui.VGap(1),
 		layout.Flexed(1, func(gtx C) D {
-			list := gitScroll(th, &g.tree)
-			return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				return list.Layout(gtx, len(rows)+1, func(gtx C, i int) D {
-					if i == 0 {
-						return g.headRow(gtx, th, view)
-					}
-					row := rows[i-1]
-					return g.treeRow(gtx, th, row, row.folder != "" && open(row.folder), in)
-				})
+			gtx.Constraints.Min.Y = 0
+			return gitScroll(th, &k.list).Layout(gtx, count, func(gtx C, i int) D {
+				if i == len(rows) {
+					return th.PopoverRow(&k.create, func(gtx C, on *ui.Theme) D {
+						return on.Text(ui.TextSM, i18n.T("git.branch.create", i18n.Args{"name": typed})).Truncated().Layout(gtx)
+					}).Layout(gtx)
+				}
+				return g.pickerRow(gtx, th, rows[i], typed != "" && i == first, in)
 			})
 		}),
 	)
 }
 
-// headRow narrows the log to what HEAD reaches, and names where HEAD is.
-func (g *gitPanel) headRow(gtx C, th *ui.Theme, view gitLogView) D {
-	name := ""
-	if i := slices.IndexFunc(view.refs.Refs, func(r backend.GitRef) bool { return r.Head }); i >= 0 {
-		name = view.refs.Refs[i].Name
-	} else if head := view.refs.Head; len(head) >= shortHashLen {
-		name = head[:shortHashLen]
+// fieldEvents closes the panel on Escape and reports Enter.
+func (k *gitPicker) fieldEvents(gtx C) (submit bool) {
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: &k.field, Name: key.NameEscape})
+		if !ok {
+			break
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			k.panel.Close()
+		}
 	}
-	return g.refRow(gtx, th, gitRow(g.treeRows, "HEAD"), gitTreeRow{label: name, ref: "HEAD", head: true}, nil, nil)
+	for {
+		ev, ok := k.field.Update(gtx)
+		if !ok {
+			return submit
+		}
+		if _, ok := ev.(widget.SubmitEvent); ok {
+			submit = true
+		}
+	}
 }
 
-func (g *gitPanel) treeRow(gtx C, th *ui.Theme, row gitTreeRow, open bool, in gitPanelInput) D {
-	if row.folder != "" {
-		return g.folderRow(gtx, th, row, open)
+// pickRef goes to a ref: its checkout here, the session on it, or a tag's
+// history. A branch another worktree holds with no session on it has nowhere
+// to go.
+func (g *gitPanel) pickRef(row gitRefRow, in gitPanelInput) {
+	sv, hasSession := in.sessions[row.branch]
+	hasSession = hasSession && row.branch != ""
+	switch act := gitBranchMenu(row, hasSession)[0].act; {
+	case act == gitActCheckout, act == gitActCheckoutRemote, act == gitActOpenSession, act == gitActHistory:
+		g.doBranch(act, row, sv, in)
+	case row.head:
+		g.picker.panel.Close()
 	}
-	if row.group {
-		return layout.Inset{Left: ui.Space(2.5), Top: ui.Space(2), Bottom: ui.Space(0.5)}.Layout(gtx,
-			th.Text(ui.Text2XS, strings.ToUpper(row.label)).Muted().Weight(font.SemiBold).Layout)
+}
+
+// createHere starts a branch at HEAD and goes to it, asking first when a
+// session works in the checkout.
+func (g *gitPanel) createHere(name string, in gitPanelInput) {
+	g.picker.panel.Close()
+	row := gitRefRow{ref: "refs/heads/" + name, branch: name, name: name}
+	g.runBranchOp(i18n.T("git.branch.createFailed", i18n.Args{"name": name}), func(ctx context.Context, c *backend.Client, path string) error {
+		return c.For(path).GitCreateBranch(ctx, path, name, "HEAD", api.GitUpstream{})
+	}, func() {
+		if in.here == nil {
+			g.checkout(row)
+			return
+		}
+		g.mu.Lock()
+		g.asked = &gitConfirm{row: row, session: in.here.Label}
+		g.mu.Unlock()
+		g.invalidate()
+	})
+}
+
+// pickerRow is a ref, or the group that unfolds more of them; lit is the one
+// Enter takes.
+func (g *gitPanel) pickerRow(gtx C, th *ui.Theme, row gitRefRow, lit bool, in gitPanelInput) D {
+	if row.group != "" {
+		return g.groupRow(gtx, th, row)
 	}
-	var session *sessionView
-	if sv, ok := in.sessions[row.branch]; ok && row.branch != "" {
-		session = &sv
-	}
-	r := gitRow(g.treeRows, row.ref)
+	r := gitRow(g.picker.rows, row.ref)
 	entries := func() []ui.MenuEntry { return g.branchEntries(row, in) }
+	menu := r.menu.Opened() || r.context.Opened()
+	g.menuOpen = g.menuOpen || menu
+	renaming := g.editing != nil && !g.editing.create && g.editing.from.ref == row.ref
+	for r.click.Clicked(gtx) {
+		// The ⋯ sits inside the row, so its click reaches the row too.
+		if !renaming && !r.more.Hovered() {
+			g.pickRef(row, in)
+		}
+	}
+	pr := th.PopoverRow(&r.click, func(gtx C, on *ui.Theme) D {
+		return g.refLine(gtx, on, r, row, renaming, in, func(gtx C) D {
+			return on.DropdownMenu(g.root, &r.menu, entries()).Layout(gtx, func(gtx C) D {
+				return on.Tooltip(g.root, &r.moreTip, i18n.T("git.branch.options", i18n.Args{"name": row.name})).Layout(gtx, func(gtx C) D {
+					return on.CornerButton(&r.more, icGroupMore, r.menu.Opened()).Layout(gtx)
+				})
+			})
+		})
+	})
+	pr.Lit = lit || menu
+	line := func(gtx C) D { return th.ContextMenuLazy(g.root, &r.context, entries).Layout(gtx, pr.Layout) }
 	if e := g.editing; e == nil || !e.create || e.from.ref != row.ref {
-		return g.refRow(gtx, th, r, row, session, entries)
+		return line(gtx)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return g.refRow(gtx, th, r, row, session, entries) }),
+		layout.Rigid(line),
 		layout.Rigid(func(gtx C) D { return g.newBranchRow(gtx, th) }),
 	)
 }
 
-// folderRow is a folder of branches, its chevron and how many it holds; a
-// click opens or shuts it.
-func (g *gitPanel) folderRow(gtx C, th *ui.Theme, row gitTreeRow, open bool) D {
-	r := gitRow(g.treeRows, "folder:"+row.folder)
-	for r.click.Clicked(gtx) {
-		g.folders[row.folder] = !open
+// refLine is a row's name, or the field renaming it, what holds the branch
+// elsewhere, and the check of the one HEAD is on, which gives way to more
+// under the pointer.
+func (g *gitPanel) refLine(gtx C, th *ui.Theme, r *gitRowState, row gitRefRow, renaming bool, in gitPanelInput, more layout.Widget) D {
+	note := ""
+	if sv, ok := in.sessions[row.branch]; ok && row.branch != "" && !row.head {
+		note = sv.Label
+	} else if row.worktree != "" && !row.head {
+		note = i18n.T("git.branch.inWorktree")
 	}
-	ic := icChevronRight
-	if open {
-		ic = icChevronDown
-	}
-	return r.click.Layout(gtx, func(gtx C) D {
-		gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
-		rowFill(gtx, th, false, r.click.Hovered())
-		return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), th.MutedForeground) }),
-				ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.TextXS, gitCleanLine(row.label)).Muted().Layout),
-				ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(row.count)).Mono().Muted().Layout),
-			)
-		})
-	})
-}
-
-const shortHashLen = 8
-
-// refRow is a selectable ref: choosing it narrows the log, and choosing it
-// again goes back to every branch.
-func (g *gitPanel) refRow(gtx C, th *ui.Theme, r *gitRowState, row gitTreeRow, session *sessionView, entries func() []ui.MenuEntry) D {
-	if entries == nil {
-		return g.refRowBody(gtx, th, r, row, session, nil)
-	}
-	more := func(gtx C) D {
-		return th.DropdownMenu(g.root, &r.menu, entries()).Layout(gtx, func(gtx C) D {
-			return th.Tooltip(g.root, &r.moreTip, i18n.T("git.branch.options", i18n.Args{"name": row.name})).Layout(gtx, func(gtx C) D {
-				return th.CornerButton(&r.more, icGroupMore, r.menu.Opened()).Layout(gtx)
-			})
-		})
-	}
-	if r.menu.Opened() || r.context.Opened() {
-		g.menuOpen = true
-	}
-	return th.ContextMenuLazy(g.root, &r.context, entries).Layout(gtx, func(gtx C) D {
-		return g.refRowBody(gtx, th, r, row, session, more)
-	})
-}
-
-// narrowTo takes the row's clicks: the log narrows to its ref, or back to
-// every branch when it already was.
-func (g *gitPanel) narrowTo(gtx C, r *gitRowState, row gitTreeRow, renaming bool) {
-	for r.click.Clicked(gtx) {
-		// The ⋯ sits inside the row, so its click reaches the row too.
-		if renaming || r.more.Hovered() {
-			continue
-		}
-		if g.filter.ref == row.ref {
-			g.filter.ref = ""
-		} else {
-			g.filter.ref = row.ref
-		}
-	}
-}
-
-// refRowBody is the row itself: its glyph, its name or the field renaming it,
-// the ring of a session on it and, under the pointer, the ⋯ of its menu.
-func (g *gitPanel) refRowBody(gtx C, th *ui.Theme, r *gitRowState, row gitTreeRow, session *sessionView, more layout.Widget) D {
-	renaming := g.editing != nil && !g.editing.create && g.editing.from.ref == row.ref
-	g.narrowTo(gtx, r, row, renaming)
-	return r.click.Layout(gtx, func(gtx C) D {
-		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
-		gtx.Constraints = layout.Exact(size)
-		hovered := r.click.Hovered() || r.menu.Opened() || r.context.Opened()
-		rowFill(gtx, th, g.filter.ref == row.ref, hovered)
-		ic := icBranch
-		if row.tag {
-			ic = icGitTag
-		}
-		tone := th.MutedForeground
-		l := th.Text(ui.TextXS, gitCleanLine(row.label))
-		if row.head {
-			tone = th.Foreground
-			l = l.Weight(font.Medium)
-		}
-		left := ui.Space(1.5)
-		if row.parent != "" {
-			left += gitFolderIndent
-		}
-		return layout.Inset{Left: left, Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), tone) }),
-				ui.Gap(1.5),
-				layout.Flexed(1, func(gtx C) D {
-					if renaming {
-						return g.renameField(gtx, th)
-					}
-					return l.Truncated().Layout(gtx)
-				}),
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D {
+			if renaming {
+				return g.renameField(gtx, th)
+			}
+			return layout.Flex{Alignment: layout.Middle, Spacing: layout.SpaceBetween}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextSM, gitCleanLine(row.name)).Truncated().Layout),
 				layout.Rigid(func(gtx C) D {
-					if session == nil {
+					if note == "" {
 						return D{}
 					}
-					return g.sessionMark(gtx, th, r, *session)
-				}),
-				layout.Rigid(func(gtx C) D {
-					size := gtx.Dp(cardSlotSize)
-					if more == nil || !hovered {
-						return D{Size: image.Pt(0, size)}
-					}
-					gtx.Constraints = layout.Exact(image.Pt(size, size))
-					return layout.Inset{Left: ui.Space(1)}.Layout(gtx, more)
+					return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, gitCleanLine(note)).Muted().Truncated().Layout)
 				}),
 			)
-		})
-	})
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			side := gtx.Dp(gitPickerSlot)
+			gtx.Constraints = layout.Exact(image.Pt(side, side))
+			switch {
+			case r.click.Hovered() || r.menu.Opened() || r.context.Opened():
+				return more(gtx)
+			case row.head:
+				return icCheck.Layout(gtx, gitPickerSlot, th.Foreground)
+			}
+			return D{Size: image.Pt(side, side)}
+		}),
+	)
+}
+
+func (g *gitPanel) groupRow(gtx C, th *ui.Theme, row gitRefRow) D {
+	k := &g.picker
+	r := gitRow(k.rows, "group:"+row.group)
+	for r.click.Clicked(gtx) {
+		k.groups[row.group] = !k.groups[row.group]
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	label, ic := i18n.T("git.panel.remoteBranches"), icChevronRight
+	if row.group == gitGroupTags {
+		label = i18n.T("git.panel.tags")
+	}
+	if k.groups[row.group] || k.field.Len() > 0 {
+		ic = icChevronDown
+	}
+	return layout.Inset{Top: ui.Space(2)}.Layout(gtx, th.PopoverRow(&r.click, func(gtx C, on *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(on.Text(ui.TextSM, label).Muted().Layout),
+			ui.Gap(1.5),
+			layout.Flexed(1, on.Text(ui.TextXS, strconv.Itoa(row.count)).Muted().Layout),
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, gitPickerSlot, on.MutedForeground) }),
+		)
+	}).Layout)
 }

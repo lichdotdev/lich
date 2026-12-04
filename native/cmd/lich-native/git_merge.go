@@ -21,7 +21,7 @@ type mergePreview struct {
 
 // gitMergeItem is the Merge entry a row offers into the checkout cur, false
 // for a row that has none: a tag, and the branch HEAD is on.
-func gitMergeItem(row gitTreeRow, cur backend.DiffStats, p mergePreview) (gitMenuItem, bool) {
+func gitMergeItem(row gitRefRow, cur backend.DiffStats, p mergePreview) (gitMenuItem, bool) {
 	if row.tag || row.head {
 		return gitMenuItem{}, false
 	}
@@ -39,14 +39,14 @@ func gitMergeItem(row gitTreeRow, cur backend.DiffStats, p mergePreview) (gitMen
 
 // mergeEntry dresses the item: the branch it merges into, why it cannot run,
 // or what the preview found.
-func (g *gitPanel) mergeEntry(row gitTreeRow, in gitPanelInput) (ui.MenuEntry, bool) {
+func (g *gitPanel) mergeEntry(row gitRefRow, in gitPanelInput) (ui.MenuEntry, bool) {
 	p := g.preview(row, in.cur)
 	it, ok := gitMergeItem(row, in.cur, p)
 	if !ok {
 		return ui.MenuEntry{}, false
 	}
 	e := ui.MenuEntry{Label: i18n.T("git.merge.into", i18n.Args{"branch": branchOrHead(in.cur.Branch)}),
-		OnClick: func() { g.merge(row, in) }}
+		OnClick: func() { g.picker.panel.Close(); g.merge(row, in) }}
 	switch {
 	case it.blocked != gitFree:
 		e.Disabled, e.Shortcut = true, gitBlockedText(it.blocked)
@@ -68,7 +68,7 @@ func branchOrHead(branch string) string {
 
 // preview answers what merging row would bring, asking the backend the first
 // time a menu shows it for this HEAD.
-func (g *gitPanel) preview(row gitTreeRow, cur backend.DiffStats) mergePreview {
+func (g *gitPanel) preview(row gitRefRow, cur backend.DiffStats) mergePreview {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.previewHead != cur.Head || g.previews == nil {
@@ -94,7 +94,7 @@ func (g *gitPanel) preview(row gitTreeRow, cur backend.DiffStats) mergePreview {
 
 // merge runs it off the UI goroutine. A clean merge toasts the command with an
 // Undo; one that stops says so and points at the Review, where it ends.
-func (g *gitPanel) merge(row gitTreeRow, in gitPanelInput) {
+func (g *gitPanel) merge(row gitRefRow, in gitPanelInput) {
 	path, into := g.path, branchOrHead(in.cur.Branch)
 	behind := 0
 	if st, ok := in.status(row.worktree); ok && row.worktree != "" {

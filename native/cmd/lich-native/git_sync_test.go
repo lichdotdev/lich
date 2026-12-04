@@ -55,9 +55,7 @@ func gitSyncRig(t *testing.T, b *gitWorkBackend, cur backend.DiffStats, here *se
 			return D{Size: gtx.Constraints.Max}
 		})
 	}
-	// The panel opens on HEAD, whose detail it reads only once the log is in:
-	// the screen is still only once that answer is drawn, not the log.
-	r.waitFor(t, gitHeadMessage)
+	r.waitFor(t, "first") // the one commit of the log it opens on
 	return r, g
 }
 
@@ -121,4 +119,42 @@ func TestPublishOffersItselfWithNoUpstream(t *testing.T) {
 	r.frame()
 	var got struct{ Path string }
 	b.asked(t, "project.GitPublish", &got)
+}
+
+func TestACommitOpensBesideTheLogAndItsFileOverIt(t *testing.T) {
+	r, g := gitSyncRig(t, &gitWorkBackend{}, backend.DiffStats{Branch: "main"}, nil)
+	if r.shows(gitHeadMessage) {
+		t.Fatal("a commit is open that nobody clicked")
+	}
+	r.pressLabel(t, "first")
+	r.waitFor(t, gitHeadMessage)
+	r.pressLabel(t, "c.go")
+	r.settle(t)
+	if r.shows(gitHeadMessage) || !r.shows("first") {
+		t.Fatalf("want the file's diff in the commit's place, the log still there:\n%s", r.drawn())
+	}
+	g.detail.closeFile()
+	r.waitFor(t, gitHeadMessage)
+	r.pressLabel(t, "first")
+	r.settle(t)
+	if r.shows(gitHeadMessage) {
+		t.Fatal("a second click on the commit left it open")
+	}
+}
+
+func TestClearingTheFiltersDropsAllOfThem(t *testing.T) {
+	r, g := gitSyncRig(t, &gitWorkBackend{}, backend.DiffStats{Branch: "main"}, nil)
+	if r.shows("Author") {
+		t.Fatal("the filters show before they were asked for")
+	}
+	g.filter.ref, g.filterRef, g.filter.author = "refs/heads/main", "main", "me"
+	g.sinceDays, g.filter.since = 7, 1
+	g.file.SetText("pkg/")
+	if !g.filtersSet() {
+		t.Fatal("filters set and not told")
+	}
+	g.clearFilters()
+	if g.filtersSet() || g.filter.narrowed() || g.filter.ref != "" {
+		t.Fatalf("left %+v", g.filter)
+	}
 }

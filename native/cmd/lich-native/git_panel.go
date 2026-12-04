@@ -1,8 +1,9 @@
 package main
 
 // The Git panel: the region at the stage's foot, opened from the branch's
-// balloon, that reads the repository of the active session. Log, the only tab
-// for now, is the branch tree, the history and the selected commit's detail.
+// balloon, on the repository of the active session. It shows one job at a
+// time: Changes, what to commit, or History, what was. The branch in its
+// header opens the branches.
 
 import (
 	"context"
@@ -14,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"gioui.org/f32"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -34,21 +34,31 @@ const (
 	gitHeightKey     = "lich.git.height"
 	gitMinRem        = 12
 	gitMaxRem        = 60
-	gitDefaultRem    = 19
+	gitDefaultRem    = 20.5
 	gitStageFloorRem = 10
 
-	gitTreeWidthKey   = "lich.git.tree.width"
-	gitDetailWidthKey = "lich.git.detail.width"
-	gitMessageKey     = "lich.git.detail.message"
-	// gitFilesFloorRem is what dragging the message up leaves the file list.
+	gitChangesWidthKey = "lich.git.changes.width"
+	gitLogWidthKey     = "lich.git.log.width"
+	// gitFilesFloorRem is what a message growing leaves the files over it.
 	gitFilesFloorRem = 5
-	// gitLogFloorRem is what dragging either side column leaves the log.
-	gitLogFloorRem = 18
+	// gitDiffFloorRem is what dragging the left column leaves the diff.
+	gitDiffFloorRem = 18
 )
 
-// gitColumnGap is the space between the tree, the log and the detail, the
-// window's gutter between islands.
+// gitColumnGap is the space between the panel's two columns, the window's
+// gutter between islands.
 const gitColumnGap = gutter
+
+// gitBranchMax is how much of the branch's name the header shows.
+var gitBranchMax = unit.Dp(280)
+
+// gitTab is the panel's tab, the index the strip keeps.
+type gitTab int
+
+const (
+	gitTabChanges gitTab = iota
+	gitTabHistory
+)
 
 // gitColumn is a side column whose width is dragged and kept.
 type gitColumn struct {
@@ -85,10 +95,10 @@ type gitPanelInput struct {
 	newKind string
 }
 
-// gitRowState is a list row's clickable and its tooltip.
+// gitRowState is a list row's clickable and its menus.
 type gitRowState struct {
 	click         ui.Clickable
-	tip, moreTip  ui.Tooltip
+	moreTip       ui.Tooltip
 	more          ui.Clickable
 	menu, context ui.MenuState
 }
@@ -112,39 +122,36 @@ type gitPanel struct {
 	covers    bool
 	pendingPx int
 	path      string
-	treeCol   gitColumn
-	detailCol gitColumn
-	// messageCol is the commit message's height under the file list.
-	messageCol gitColumn
+	// changesCol is the files of Changes; logCol the log once a commit is open
+	// beside it.
+	changesCol, logCol gitColumn
 
+	tabs                  ui.TabsState
 	filter                gitLogFilter
+	filterRef             string // the name of filter.ref
 	query, file           widget.Editor
 	typedQuery, typedFile string
 	typedAt               time.Time
 	sinceDays             int
-	authorMenu, dateMenu  ui.MenuState
-	author, date          ui.Clickable
+	// filtering is whether the filters' line was asked for; it also shows while
+	// one of them is set.
+	filtering            bool
+	filters              ui.IconActionState
+	dropRef              ui.Clickable
+	authorMenu, dateMenu ui.MenuState
+	author, date         ui.Clickable
 
-	treeField widget.Editor
-	tree      widget.List
-	treeRows  map[string]*gitRowState
-	// folders is whether each folder of branches the person opened or shut
-	// shows them; one they never touched follows folderOpen.
-	folders map[string]bool
-
-	log      widget.List
-	rows     map[string]*gitRowState
+	log  widget.List
+	rows map[string]*gitRowState
+	// selected is the commit open beside the log, "" for none.
 	selected string
 
 	detail gitDetailPane
 	form   gitCommitForm
-	// shown is whether the panel was on screen last frame: opening it with
-	// uncommitted changes selects them.
+	picker gitPicker
+	// shown is whether the panel was on screen last frame: opening it picks
+	// the tab.
 	shown bool
-	work  gitRowState
-	// workShown is whether this frame's log heads its rows with the
-	// uncommitted changes.
-	workShown bool
 	branchOps
 }
 
@@ -152,15 +159,15 @@ func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, inv
 	g := &gitPanel{root: root, family: family, size: size, heightRem: gitDefaultRem,
 		notify: notify, invalidate: invalidate,
 		resize:     ui.ResizeHandle{Edge: ui.PanelEdgeTop},
-		treeCol:    gitColumn{key: gitTreeWidthKey, rem: 12.5, minRem: 9, maxRem: 32, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
-		detailCol:  gitColumn{key: gitDetailWidthKey, rem: 16.25, minRem: 12, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeLeft}},
-		messageCol: gitColumn{key: gitMessageKey, rem: 7.5, minRem: 4, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeTop}},
+		changesCol: gitColumn{key: gitChangesWidthKey, rem: 21.25, minRem: 14, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
+		logCol:     gitColumn{key: gitLogWidthKey, rem: 31.25, minRem: 16, maxRem: 60, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
 		store:      &gitStore{ctx: ctx, client: client, invalidate: invalidate},
-		treeRows:   map[string]*gitRowState{}, rows: map[string]*gitRowState{}, folders: map[string]bool{},
+		rows:       map[string]*gitRowState{},
 	}
-	g.tree.Axis, g.log.Axis = layout.Vertical, layout.Vertical
+	g.log.Axis = layout.Vertical
 	g.detail.init()
 	g.form.init()
+	g.picker.init()
 	return g
 }
 
@@ -188,8 +195,8 @@ func (g *gitPanel) holdsKeys(gtx C) bool {
 	if !g.open {
 		return false
 	}
-	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.treeField) || gtx.Focused(&g.form.message) ||
-		g.authorMenu.Opened() || g.dateMenu.Opened() ||
+	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.form.message) ||
+		g.picker.panel.Opened() || g.authorMenu.Opened() || g.dateMenu.Opened() ||
 		g.editing != nil || g.menuOpen
 }
 
@@ -219,13 +226,13 @@ func (g *gitPanel) act(gtx C) {
 func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	if in.path != g.path {
 		g.path, g.selected = in.path, ""
-		g.filter.ref = ""
+		g.filter.ref, g.filterRef = "", ""
 		g.detail.closeFile()
 	}
 	g.applyTyped(gtx)
 	g.store.follow(in.path, g.filter)
 	view := g.store.snapshot()
-	g.followWork(in, view)
+	g.openOnWork(in)
 
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
@@ -233,130 +240,101 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
 	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
-	cols := g.columns(gtx)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in, cols) }),
-		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in, cols) }),
+		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
+		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
 	)
 	if !g.expanded {
 		g.resize.Layout(gtx, on)
 	}
 }
 
-// followWork selects the uncommitted changes when the panel opens on some,
-// and HEAD when it opens on none or once they are all committed, so the
-// detail never opens empty.
-func (g *gitPanel) followWork(in gitPanelInput, view gitLogView) {
-	if !g.shown {
-		g.shown = true
-		if in.cur.Files > 0 {
-			g.selected = gitWorkTree
-			g.detail.closeFile()
-		}
+// openOnWork picks the tab as the panel opens: Changes when there is something
+// to commit, else History.
+func (g *gitPanel) openOnWork(in gitPanelInput) {
+	if g.shown {
+		return
 	}
-	if (g.selected == "" || g.selected == gitWorkTree && in.cur.Files == 0) && view.loaded {
-		g.selected = view.refs.Head
-		g.detail.closeFile()
+	g.shown = true
+	g.show(gitTabHistory)
+	if in.cur.Files > 0 {
+		g.show(gitTabChanges)
 	}
 }
 
-// header is the panel's one line: its name over the tree, the log's filters
-// over the log, the push or pull the branch calls for, and the panel's
-// actions at the right.
-func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput, cols gitColumns) D {
+func (g *gitPanel) tab() gitTab { return gitTab(g.tabs.Selected) }
+
+func (g *gitPanel) show(t gitTab) { g.tabs.Selected = int(t) }
+
+// header is the panel's one line: its tabs, then the branch, the push or pull
+// it calls for and the panel's own actions at the right.
+func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(cols.tree, gtx.Constraints.Max.Y))
-			return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-				return layout.W.Layout(gtx, th.Text(ui.TextSM, i18n.T("git.panel.title")).Layout)
-			})
-		}),
-		layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(gitColumnGap), 0)} }),
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min.X = 0
-			return g.filterBar(gtx, th, view)
-		}),
-		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						ic, label := icDockMaximize, i18n.T("dock.rightDock.fullScreen")
-						if g.expanded {
-							ic, label = icDockMinimize, i18n.T("dock.rightDock.exitFullScreen")
-						}
-						return th.IconAction(g.root, &g.full, ic, label, false).Layout(gtx)
-					}),
-					ui.Gap(1),
-					layout.Rigid(func(gtx C) D {
-						return th.IconAction(g.root, &g.close, icDockClose, i18n.T("git.panel.close"), false).Layout(gtx)
-					}),
-				)
-			})
-		}),
-	)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
+			layout.Flexed(1, func(gtx C) D {
+				return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
+			}),
+			layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D {
+				ic, label := icDockMaximize, i18n.T("dock.rightDock.fullScreen")
+				if g.expanded {
+					ic, label = icDockMinimize, i18n.T("dock.rightDock.exitFullScreen")
+				}
+				return th.IconAction(g.root, &g.full, ic, label, false).Layout(gtx)
+			}),
+			ui.Gap(1),
+			layout.Rigid(func(gtx C) D {
+				return th.IconAction(g.root, &g.close, icDockClose, i18n.T("git.panel.close"), false).Layout(gtx)
+			}),
+		)
+	})
 }
 
-// gitColumns is one frame's widths of the tree and the detail, in px.
-type gitColumns struct{ tree, detail int }
-
-// columns reads the frame's drags of the two side columns, once, for the
-// header and the body to lay out on.
-func (g *gitPanel) columns(gtx C) gitColumns {
-	spare := gtx.Metric.PxToDp(gtx.Constraints.Max.X) - unit.Dp(gitLogFloorRem*remDp)
-	tree, treeDone := g.treeCol.width(gtx, spare-unit.Dp(g.detailCol.rem*remDp))
-	detail, detailDone := g.detailCol.width(gtx, spare-unit.Dp(g.treeCol.rem*remDp))
-	if treeDone {
-		g.saveColumn(g.treeCol)
+func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
+	gtx.Constraints.Min = image.Point{}
+	changes := ui.TabsTrigger{Text: i18n.T("git.commit.changes")}
+	if n := in.cur.Files; n > 0 {
+		changes.Trailing = th.Text(ui.TextXS, strconv.Itoa(n)).Muted().Layout
 	}
-	if detailDone {
-		g.saveColumn(g.detailCol)
-	}
-	return gitColumns{tree: tree, detail: detail}
+	tabs := th.Tabs(&g.tabs, changes, ui.TabsTrigger{Text: i18n.T("git.panel.history")})
+	tabs.Variant = ui.TabsVariantGhost
+	return tabs.Layout(gtx)
 }
 
-func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput, cols gitColumns) D {
+func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
-	treeWidth, detailWidth := cols.tree, cols.detail
-	column := func(width int, w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(width, gtx.Constraints.Max.Y))
-			return w(gtx)
-		})
+	switch {
+	case g.tab() == gitTabChanges:
+		return g.changesTab(gtx, th, in)
+	case g.selected == "":
+		return g.history(gtx, th, view, true)
 	}
-	// Columns stand apart by space, never a rule; their handles take the gap.
-	gap := layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(gitColumnGap), 0)} })
-	dims := layout.Flex{}.Layout(gtx,
-		column(treeWidth, func(gtx C) D { return g.treeColumn(gtx, th, view, in) }),
-		gap,
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min = gtx.Constraints.Max
-			if g.detail.diffOpen() {
-				return g.detail.layoutDiff(gtx, th, g, in)
-			}
-			return g.logBody(gtx, th, view, in)
-		}),
-		gap,
-		column(detailWidth, func(gtx C) D { return g.detailColumn(gtx, th, in) }),
-	)
-	g.columnHandles(gtx, treeWidth, detailWidth)
-	return dims
+	return g.columns(gtx, &g.logCol,
+		func(gtx C) D { return g.history(gtx, th, view, false) },
+		func(gtx C) D { return g.commitPane(gtx, th, in) })
 }
 
-// columnHandles lays the two handles out in the gaps between the columns,
-// as the sidebar's and the dock's are: they draw nothing over a column, so
-// neither covers the tree's scrollbar.
-func (g *gitPanel) columnHandles(gtx C, treeWidth, detailWidth int) {
+// columns lays left, as wide as it was dragged, and right, a gap apart with
+// no rule; the handle takes the gap.
+func (g *gitPanel) columns(gtx C, c *gitColumn, left, right layout.Widget) D {
 	size := gtx.Constraints.Max
+	width, released := c.width(gtx, gtx.Metric.PxToDp(size.X)-unit.Dp(gitDiffFloorRem*remDp))
+	if released {
+		g.saveColumn(*c)
+	}
 	gap := gtx.Dp(gitColumnGap)
-	tree := gtx
-	tree.Constraints = layout.Exact(image.Pt(treeWidth, size.Y))
-	g.treeCol.resize.LayoutGap(tree, gap)
-	defer op.Offset(image.Pt(size.X-detailWidth, 0)).Push(gtx.Ops).Pop()
-	detail := gtx
-	detail.Constraints = layout.Exact(image.Pt(detailWidth, size.Y))
-	g.detailCol.resize.LayoutGap(detail, gap)
+	pane := gtx
+	pane.Constraints = layout.Exact(image.Pt(width, size.Y))
+	left(pane)
+	c.resize.LayoutGap(pane, gap)
+	defer op.Offset(image.Pt(width+gap, 0)).Push(gtx.Ops).Pop()
+	pane.Constraints = layout.Exact(image.Pt(max(size.X-width-gap, 0), size.Y))
+	defer clip.Rect{Max: pane.Constraints.Max}.Push(gtx.Ops).Pop()
+	right(pane)
+	return D{Size: size}
 }
 
 func (g *gitPanel) saveColumn(c gitColumn) {
@@ -371,7 +349,7 @@ func (g *gitPanel) saveColumn(c gitColumn) {
 // loadColumns reads the stored widths; an unset or unreadable one keeps the
 // default.
 func (g *gitPanel) loadColumns(ctx context.Context, c *backend.Client) error {
-	for _, col := range []*gitColumn{&g.treeCol, &g.detailCol, &g.messageCol} {
+	for _, col := range []*gitColumn{&g.changesCol, &g.logCol} {
 		raw, err := c.GetSetting(ctx, col.key, "")
 		if err != nil {
 			return err
@@ -426,28 +404,6 @@ func gitRow(rows map[string]*gitRowState, key string) *gitRowState {
 // glyph for a tab, and a stray newline would grow the row.
 func gitCleanLine(s string) string {
 	return strings.NewReplacer("\t", "    ", "\n", " ", "\r", "").Replace(s)
-}
-
-// gitSessionRing marks a branch a session is on, colored by what it is doing.
-func gitSessionRing(gtx C, th *ui.Theme, status string) D {
-	size := gtx.Dp(ui.Space(3))
-	stroke := float32(gtx.Dp(sessionTreeStroke))
-	tone := th.MutedForeground
-	switch status {
-	case "waiting":
-		tone = th.ToneWait
-	case "done":
-		tone = th.TonePass
-	}
-	center := float32(size) / 2
-	ui.StrokeArc(gtx, f32.Pt(center, center), center-stroke/2, stroke, 0, 2*math.Pi, tone)
-	return D{Size: image.Pt(size, size)}
-}
-
-// sessionMark is the session's ring with its name in a tooltip.
-func (g *gitPanel) sessionMark(gtx C, th *ui.Theme, r *gitRowState, sv sessionView) D {
-	tip := th.Tooltip(g.root, &r.tip, sv.Label)
-	return tip.Layout(gtx, func(gtx C) D { return gitSessionRing(gtx, th, sv.status) })
 }
 
 func parseGitHeight(raw string) float64 {

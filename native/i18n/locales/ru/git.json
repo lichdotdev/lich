@@ -36,11 +36,10 @@
     "revert": "Откатить"
   },
   "panel": {
-    "title": "Git",
     "close": "Закрыть панель Git",
-    "searchPlaceholder": "Текст или хеш",
+    "searchPlaceholder": "Поиск коммитов",
     "pathPlaceholder": "Путь",
-    "branchPlaceholder": "Ветка или тег",
+    "branchPlaceholder": "Найти или создать ветку",
     "author": "Автор",
     "authorAny": "Все авторы",
     "date": "Дата",
@@ -48,17 +47,18 @@
     "dateDay": "За 24 часа",
     "dateWeek": "За 7 дней",
     "dateMonth": "За 30 дней",
-    "local": "Локальные",
     "tags": "Теги",
-    "selectCommit": "Выберите коммит, чтобы увидеть его файлы.",
     "noCommits": "Подходящих коммитов нет.",
     "loadFailed": "Не удалось прочитать историю: {error}",
     "commitFailed": "Не удалось прочитать этот коммит: {error}",
     "diffFailed": "Не удалось прочитать этот diff: {error}",
     "binary": "Это двоичный файл.",
     "noDiff": "В этом файле нет изменений.",
-    "back": "Назад к журналу",
-    "files": "Файлы"
+    "back": "Назад к коммиту",
+    "history": "История",
+    "filter": "Фильтр",
+    "clearFilters": "Сбросить фильтры",
+    "remoteBranches": "Удалённые ветки"
   },
   "branch": {
     "checkout": "Переключиться",
@@ -92,7 +92,9 @@
     "createFailed": "Не удалось создать {name}",
     "renameFailed": "Не удалось переименовать {name}",
     "deleteFailed": "Не удалось удалить {name}",
-    "undoFailed": "Не удалось вернуть {name}"
+    "undoFailed": "Не удалось вернуть {name}",
+    "create": "Создать {name}",
+    "history": "Показать историю"
   },
   "merge": {
     "merging": "Слияние {source} в {branch}",
@@ -168,9 +170,7 @@
     }
   },
   "commit": {
-    "uncommitted": "Незакоммиченные изменения",
     "changes": "Изменения",
-    "checked": "{checked} из {count}",
     "resolveFirst": "Сначала разрешите конфликт",
     "checkFile": "Отметьте файл для коммита",
     "writeMessage": "Напишите сообщение коммита",
@@ -182,7 +182,16 @@
     "commit": "Коммит",
     "readPart": "Прочитаны первые {read} строк из {total}",
     "writeFailed": "Не удалось написать сообщение: {error}",
-    "readFailed": "Не удалось прочитать изменения: {error}"
+    "readFailed": "Не удалось прочитать изменения: {error}",
+    "none": "Незакоммиченных изменений нет.",
+    "all": "Все",
+    "allFiles": "Отметить все файлы",
+    "commitFiles": {
+      "one": "Закоммитить {count} файл",
+      "few": "Закоммитить {count} файла",
+      "many": "Закоммитить {count} файлов",
+      "other": "Закоммитить {count} файла"
+    }
   },
   "sync": {
     "publish": "Опубликовать",

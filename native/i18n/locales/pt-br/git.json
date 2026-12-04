@@ -28,11 +28,10 @@
     "revert": "Reverter"
   },
   "panel": {
-    "title": "Git",
     "close": "Fechar o painel Git",
-    "searchPlaceholder": "Texto ou hash",
+    "searchPlaceholder": "Buscar commits",
     "pathPlaceholder": "Caminho",
-    "branchPlaceholder": "Branch ou tag",
+    "branchPlaceholder": "Buscar ou criar uma branch",
     "author": "Autor",
     "authorAny": "Todos os autores",
     "date": "Data",
@@ -40,17 +39,18 @@
     "dateDay": "Últimas 24 horas",
     "dateWeek": "Últimos 7 dias",
     "dateMonth": "Últimos 30 dias",
-    "local": "Locais",
     "tags": "Tags",
-    "selectCommit": "Selecione um commit para ver os arquivos.",
     "noCommits": "Nenhum commit encontrado.",
     "loadFailed": "Não foi possível ler o histórico: {error}",
     "commitFailed": "Não foi possível ler este commit: {error}",
     "diffFailed": "Não foi possível ler este diff: {error}",
     "binary": "Este arquivo é binário.",
     "noDiff": "Nada mudou neste arquivo.",
-    "back": "Voltar ao log",
-    "files": "Arquivos"
+    "back": "Voltar ao commit",
+    "history": "Histórico",
+    "filter": "Filtrar",
+    "clearFilters": "Limpar os filtros",
+    "remoteBranches": "Branches remotas"
   },
   "branch": {
     "checkout": "Checkout",
@@ -80,7 +80,9 @@
     "createFailed": "Não foi possível criar {name}",
     "renameFailed": "Não foi possível renomear {name}",
     "deleteFailed": "Não foi possível excluir {name}",
-    "undoFailed": "Não foi possível trazer {name} de volta"
+    "undoFailed": "Não foi possível trazer {name} de volta",
+    "create": "Criar {name}",
+    "history": "Ver o histórico dela"
   },
   "merge": {
     "merging": "Fazendo merge de {source} em {branch}",
@@ -144,9 +146,7 @@
     }
   },
   "commit": {
-    "uncommitted": "Mudanças sem commit",
     "changes": "Mudanças",
-    "checked": "{checked} de {count}",
     "resolveFirst": "Resolva o conflito primeiro",
     "checkFile": "Marque um arquivo para fazer o commit",
     "writeMessage": "Escreva a mensagem do commit",
@@ -158,7 +158,14 @@
     "commit": "Commit",
     "readPart": "Leu as primeiras {read} linhas de {total}",
     "writeFailed": "Não foi possível escrever a mensagem: {error}",
-    "readFailed": "Não foi possível ler as mudanças: {error}"
+    "readFailed": "Não foi possível ler as mudanças: {error}",
+    "none": "Nenhuma mudança sem commit.",
+    "all": "Todos",
+    "allFiles": "Marcar todos os arquivos",
+    "commitFiles": {
+      "one": "Commitar {count} arquivo",
+      "other": "Commitar {count} arquivos"
+    }
   },
   "sync": {
     "publish": "Publicar",

@@ -1,6 +1,6 @@
 package main
 
-// The branch tree's actions: the menu of each ref row, the in-row fields that
+// The branches' actions: the menu of each ref row, the in-row fields that
 // rename a branch or start one, and the two confirmations, a checkout under a
 // session's agent and a delete that leaves commits without a branch.
 
@@ -27,6 +27,7 @@ const (
 	gitActRename
 	gitActDelete
 	gitActMerge
+	gitActHistory
 )
 
 // gitBlocked is why a menu entry is there but cannot be chosen.
@@ -50,12 +51,12 @@ type gitMenuItem struct {
 // worktree cannot be checked out here, so its first entry opens the session on
 // it when there is one; a remote branch is checked out as the local one that
 // tracks it.
-func gitBranchMenu(row gitTreeRow, hasSession bool) []gitMenuItem {
+func gitBranchMenu(row gitRefRow, hasSession bool) []gitMenuItem {
 	switch {
 	case row.remote:
-		return []gitMenuItem{{act: gitActCheckoutRemote}, {act: gitActNewBranch}}
+		return []gitMenuItem{{act: gitActCheckoutRemote}, {act: gitActNewBranch}, {act: gitActHistory}}
 	case row.tag:
-		return []gitMenuItem{{act: gitActNewBranch}}
+		return []gitMenuItem{{act: gitActHistory}, {act: gitActNewBranch}}
 	}
 	held := row.worktree != "" && !row.head
 	var items []gitMenuItem
@@ -65,7 +66,7 @@ func gitBranchMenu(row gitTreeRow, hasSession bool) []gitMenuItem {
 	case !held && !row.head:
 		items = append(items, gitMenuItem{act: gitActCheckout})
 	}
-	items = append(items, gitMenuItem{act: gitActNewBranch}, gitMenuItem{act: gitActRename})
+	items = append(items, gitMenuItem{act: gitActNewBranch}, gitMenuItem{act: gitActRename}, gitMenuItem{act: gitActHistory})
 	del := gitMenuItem{act: gitActDelete}
 	switch {
 	case row.head:
@@ -78,7 +79,7 @@ func gitBranchMenu(row gitTreeRow, hasSession bool) []gitMenuItem {
 
 // gitEdit is the in-row field renaming from, or starting a branch at it.
 type gitEdit struct {
-	from   gitTreeRow
+	from   gitRefRow
 	create bool
 	field  ui.InlineEdit
 }
@@ -88,7 +89,7 @@ type gitEdit struct {
 type gitConfirm struct {
 	remove  bool
 	pull    bool
-	row     gitTreeRow
+	row     gitRefRow
 	session string
 	only    int
 }
@@ -134,6 +135,8 @@ func gitActLabel(act gitBranchAct, session string) string {
 		return i18n.T("git.branch.newBranch")
 	case gitActRename:
 		return i18n.T("git.branch.rename")
+	case gitActHistory:
+		return i18n.T("git.branch.history")
 	}
 	return i18n.T("git.branch.delete")
 }
@@ -152,7 +155,7 @@ func gitBlockedText(b gitBlocked) string {
 	return i18n.T("git.branch.inWorktree")
 }
 
-func (g *gitPanel) branchEntries(row gitTreeRow, in gitPanelInput) []ui.MenuEntry {
+func (g *gitPanel) branchEntries(row gitRefRow, in gitPanelInput) []ui.MenuEntry {
 	sv, hasSession := in.sessions[row.branch]
 	hasSession = hasSession && row.branch != ""
 	var out []ui.MenuEntry
@@ -183,7 +186,12 @@ func (g *gitPanel) branchEntries(row gitTreeRow, in gitPanelInput) []ui.MenuEntr
 	return out
 }
 
-func (g *gitPanel) doBranch(act gitBranchAct, row gitTreeRow, sv sessionView, in gitPanelInput) {
+// doBranch runs a ref's action. The ones that type in the row keep the
+// branches open; the rest are done with them.
+func (g *gitPanel) doBranch(act gitBranchAct, row gitRefRow, sv sessionView, in gitPanelInput) {
+	if act != gitActNewBranch && act != gitActRename {
+		g.picker.panel.Close()
+	}
 	switch act {
 	case gitActCheckout, gitActCheckoutRemote:
 		if in.here != nil {
@@ -191,6 +199,9 @@ func (g *gitPanel) doBranch(act gitBranchAct, row gitTreeRow, sv sessionView, in
 			return
 		}
 		g.checkout(row)
+	case gitActHistory:
+		g.filter.ref, g.filterRef, g.selected = row.ref, row.name, ""
+		g.show(gitTabHistory)
 	case gitActOpenSession:
 		g.openSession(sv.projectID, sv.ID)
 	case gitActNewBranch, gitActRename:
@@ -222,7 +233,7 @@ func (g *gitPanel) runBranchOp(fail string, op func(context.Context, *backend.Cl
 	}()
 }
 
-func (g *gitPanel) checkout(row gitTreeRow) {
+func (g *gitPanel) checkout(row gitRefRow) {
 	g.runBranchOp(i18n.T("git.branch.checkoutFailed", i18n.Args{"name": row.name}), func(ctx context.Context, c *backend.Client, path string) error {
 		return c.For(path).GitCheckout(ctx, path, row.name, row.remote)
 	}, nil)
@@ -230,7 +241,7 @@ func (g *gitPanel) checkout(row gitTreeRow) {
 
 // askDelete counts what only the branch holds: nothing, and it goes at once
 // with an Undo; something, and the dialog asks first.
-func (g *gitPanel) askDelete(row gitTreeRow) {
+func (g *gitPanel) askDelete(row gitRefRow) {
 	path, fail := g.path, i18n.T("git.branch.deleteFailed", i18n.Args{"name": row.name})
 	go func() {
 		only, err := g.store.client.For(path).GitBranchOnly(g.store.ctx, path, row.name)
@@ -292,7 +303,7 @@ func (g *gitPanel) newBranchRow(gtx C, th *ui.Theme) D {
 	e := g.editing
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
 	gtx.Constraints = layout.Exact(size)
-	return layout.Inset{Left: ui.Space(5.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return icBranch.Layout(gtx, ui.Space(3), th.MutedForeground) }),
 			ui.Gap(1.5),

@@ -3,8 +3,8 @@ package main
 import (
 	"image"
 	"log"
+	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -24,20 +24,19 @@ import (
 
 var icGitBack = icons.Lucide("arrow-left")
 
-// gitDetailPane is the selected commit's detail, and the one file of it whose
-// diff is standing in for the log.
+// gitDetailPane is the commit open beside the log, the one file of it whose
+// diff stands in its place, and the diff view both tabs draw with.
 type gitDetailPane struct {
-	list    widget.List
-	message widget.List
-	files   map[string]*ui.Clickable
+	list  widget.List
+	files map[string]*ui.Clickable
 
 	open     *gitDiffKey
-	back     ui.Clickable
+	back     ui.IconActionState
 	split    bool
 	splitBtn ui.IconActionState
 	view     *godemirror.DiffView
 	viewFail bool
-	// patchFor is the answer patch was parsed from.
+	// patchFor is the answer patch was parsed from, and the file of it.
 	patchFor string
 	patch    godemirror.FilePatch
 	binary   bool
@@ -45,19 +44,20 @@ type gitDetailPane struct {
 }
 
 func (d *gitDetailPane) init() {
-	d.list.Axis, d.message.Axis = layout.Vertical, layout.Vertical
+	d.list.Axis = layout.Vertical
 	d.files = map[string]*ui.Clickable{}
 }
 
-func (d *gitDetailPane) diffOpen() bool { return d.open != nil }
-func (d *gitDetailPane) closeFile()     { d.open = nil }
+func (d *gitDetailPane) closeFile() { d.open = nil }
 
-func (g *gitPanel) detailColumn(gtx C, th *ui.Theme, in gitPanelInput) D {
-	if g.selected == gitWorkTree {
-		return g.commitForm(gtx, th, in)
+// commitPane is the commit open beside the log, or the one file of it that was
+// clicked.
+func (g *gitPanel) commitPane(gtx C, th *ui.Theme, in gitPanelInput) D {
+	for g.detail.back.Click.Clicked(gtx) {
+		g.detail.closeFile()
 	}
-	if g.selected == "" {
-		return gitNotice(gtx, th, i18n.T("git.panel.selectCommit"))
+	if key := g.detail.open; key != nil {
+		return g.diffPane(gtx, th, in, *key)
 	}
 	read := g.store.commit(in.path, g.selected)
 	switch {
@@ -66,134 +66,58 @@ func (g *gitPanel) detailColumn(gtx C, th *ui.Theme, in gitPanelInput) D {
 	case read.err != "":
 		return gitNotice(gtx, th, i18n.T("git.panel.commitFailed", i18n.Args{"error": read.err}))
 	}
-	return g.detailSplit(gtx, th, read.val)
+	c := read.val
+	list := gitScroll(th, &g.detail.list)
+	return list.Layout(gtx, len(c.Files)+1, func(gtx C, i int) D {
+		if i == 0 {
+			return gitCommitHead(gtx, th, c)
+		}
+		return g.detailFile(gtx, th, c.Hash, c.Files[i-1])
+	})
 }
 
-// detailSplit is the commit's files over its message, as IntelliJ stacks them,
-// each scrolling alone, the seam between them dragged.
-func (g *gitPanel) detailSplit(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
-	size := gtx.Constraints.Max
-	spare := gtx.Metric.PxToDp(size.Y) - unit.Dp(gitFilesFloorRem*remDp)
-	messageHeight, released := g.messageCol.width(gtx, spare)
-	if released {
-		g.saveColumn(g.messageCol)
-	}
-	seam := gtx.Dp(1)
-	filesHeight := max(size.Y-messageHeight-seam, 0)
-	pane := func(height int, w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(size.X, height))
-			return w(gtx)
-		})
-	}
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		pane(filesHeight, func(gtx C) D { return g.detailFiles(gtx, th, c) }),
-		layout.Rigid(func(gtx C) D { return D{Size: image.Pt(0, gtx.Dp(1))} }), // the resize handle's room, drawn as nothing
-		pane(messageHeight, func(gtx C) D {
-			list := gitScroll(th, &g.detail.message)
-			return list.Layout(gtx, 1, func(gtx C, _ int) D { return gitCommitHead(gtx, th, c) })
-		}),
-	)
-	defer op.Offset(image.Pt(0, filesHeight+seam)).Push(gtx.Ops).Pop()
-	handle := gtx
-	handle.Constraints = layout.Exact(image.Pt(size.X, messageHeight))
-	g.messageCol.resize.Layout(handle, th)
-	return D{Size: size}
-}
-
-// gitFilesTotal sums what a commit changed, the figure over its file list.
-func gitFilesTotal(files []backend.GitCommitFile) (added, deleted int) {
-	for _, f := range files {
-		added += f.Added
-		deleted += f.Deleted
-	}
-	return added, deleted
-}
-
-func (g *gitPanel) detailFiles(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
-	added, deleted := gitFilesTotal(c.Files)
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(7))))
-			return layout.Inset{Left: ui.Space(3.5), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						// Two sizes on one line: under the row's Exact height they would not share a baseline.
-						gtx.Constraints.Min = image.Point{}
-						return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-							layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(i18n.T("git.panel.files"))).Muted().Weight(font.SemiBold).Layout),
-							ui.Gap(1.5),
-							layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(len(c.Files))).Mono().Muted().Layout),
-						)
-					}),
-					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-					layout.Rigid(func(gtx C) D {
-						gtx.Constraints.Min = image.Point{}
-						return th.DiffStat(added, deleted).Layout(gtx)
-					}),
-				)
-			})
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			list := gitScroll(th, &g.detail.list)
-			return list.Layout(gtx, len(c.Files), func(gtx C, i int) D { return g.detailFile(gtx, th, c.Hash, c.Files[i]) })
-		}),
-	)
-}
-
-// gitCommitHead is the commit's subject, who and when, every ref it carries
-// and the rest of its message.
+// gitCommitHead is the commit's subject, then who, when, its hash and every ref
+// it carries on one line, then the rest of its message.
 func gitCommitHead(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
 	subject, body, _ := strings.Cut(c.Message, "\n")
 	multi := func(l ui.LabelStyle) layout.Widget {
 		l.MaxLines = 0
 		return l.Layout
 	}
-	short := c.Hash[:min(len(c.Hash), shortHashLen)]
 	when := time.Unix(c.When, 0).In(gtx.Now.Location()).Format("Jan 2, 2006 15:04")
+	facts := []string{gitCleanLine(c.Author), when, c.Hash[:min(len(c.Hash), shortHashLen)]}
+	for _, r := range c.Refs {
+		facts = append(facts, r.Name)
+	}
 	kids := []layout.FlexChild{
 		layout.Rigid(multi(th.Text(ui.TextSM, gitCleanLine(subject)).Weight(font.Medium))),
-		ui.VGap(1.5),
-		layout.Rigid(multi(th.Text(ui.TextXS, short+"  "+gitCleanLine(c.Author)).Mono().Muted())),
-		layout.Rigid(multi(th.Text(ui.TextXS, when).Mono().Muted())),
-	}
-	if len(c.Refs) > 0 {
-		names := make([]string, len(c.Refs))
-		for i, r := range c.Refs {
-			names[i] = r.Name
-		}
-		kids = append(kids, ui.VGap(1.5), layout.Rigid(multi(th.Text(ui.TextXS, strings.Join(names, "  ")).Mono().Muted())))
+		ui.VGap(1),
+		layout.Rigid(multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
 	}
 	if body = strings.TrimSpace(body); body != "" {
-		kids = append(kids, ui.VGap(2), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
+		kids = append(kids, ui.VGap(2.5), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
 	}
-	return layout.Inset{Left: ui.Space(3.5), Right: ui.Space(2), Top: ui.Space(2.5), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
 }
 
-// detailFile is one changed file; choosing it opens its diff in the log's
-// place.
+// detailFile is one file the commit changed; a click opens its diff.
 func (g *gitPanel) detailFile(gtx C, th *ui.Theme, hash string, f backend.GitCommitFile) D {
-	click, ok := g.detail.files[f.Path]
-	if !ok {
-		click = new(ui.Clickable)
-		g.detail.files[f.Path] = click
-	}
+	click := mapItem(g.detail.files, f.Path)
 	for click.Clicked(gtx) {
 		g.detail.open = &gitDiffKey{hash: hash, file: f.Path, oldFile: f.OldPath}
+		// The pane chose what to draw before this row: draw it again.
+		gtx.Execute(op.InvalidateCmd{})
 	}
-	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return click.Layout(gtx, func(gtx C) D {
-			size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
-			gtx.Constraints = layout.Exact(size)
-			open := g.detail.open != nil && g.detail.open.hash == hash && g.detail.open.file == f.Path
-			rowFill(gtx, th, open, click.Hovered())
-			return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
+			rowFill(gtx, th, false, click.Hovered())
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					// From its end: the file's name is what tells two rows apart.
-					layout.Flexed(1, ui.Spanning(func(gtx C) D { return th.Text(ui.TextXS, gitCleanLine(f.Path)).Mono().LayoutTail(gtx) })),
-					ui.Gap(1.5),
+					layout.Flexed(1, func(gtx C) D { return gitFileName(gtx, th, f.Path) }),
+					ui.Gap(2),
 					layout.Rigid(func(gtx C) D {
 						if f.Binary {
 							return D{}
@@ -208,13 +132,21 @@ func (g *gitPanel) detailFile(gtx C, th *ui.Theme, hash string, f backend.GitCom
 	})
 }
 
-// layoutDiff stands in for the log: a strip with the way back over one file's
-// patch.
-func (d *gitDetailPane) layoutDiff(gtx C, th *ui.Theme, g *gitPanel, in gitPanelInput) D {
-	for d.back.Clicked(gtx) {
-		d.closeFile()
-		return D{Size: gtx.Constraints.Max}
-	}
+// gitFileName is a file's name and, muted after it, its folder, which is what
+// gives way in a narrow row.
+func gitFileName(gtx C, th *ui.Theme, file string) D {
+	dir, name := path.Split(file)
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(ui.TextXS, gitCleanLine(name)).Truncated().Layout),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, gitCleanLine(strings.TrimSuffix(dir, "/"))).Muted().Truncated().Layout),
+	)
+}
+
+// diffPane is one file's patch under its name, led by the way back to the
+// commit it is of.
+func (g *gitPanel) diffPane(gtx C, th *ui.Theme, in gitPanelInput, key gitDiffKey) D {
+	d := &g.detail
 	for d.splitBtn.Click.Clicked(gtx) {
 		d.split = !d.split
 	}
@@ -222,27 +154,27 @@ func (d *gitDetailPane) layoutDiff(gtx C, th *ui.Theme, g *gitPanel, in gitPanel
 	if d.split {
 		splitLabel = i18n.T("diff.dockReviewBody.unified")
 	}
-	key := *d.open
+	left := ui.Space(2.5)
+	var kids []layout.FlexChild
+	if key.hash != "" {
+		left = ui.Space(1)
+		kids = append(kids, layout.Rigid(th.IconAction(g.root, &d.back, icGitBack, i18n.T("git.panel.back"), false).Layout), ui.Gap(1))
+	}
+	kids = append(kids,
+		layout.Flexed(1, func(gtx C) D { return gitFileName(gtx, th, key.file) }),
+		ui.Gap(2),
+		layout.Rigid(th.IconAction(g.root, &d.splitBtn, icSplit, splitLabel, d.split).Layout),
+	)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitFilterHeight)))
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				b := th.Button(&d.back, i18n.T("git.panel.back"))
-				b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icGitBack
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(b.Layout),
-					ui.Gap(2),
-					layout.Flexed(1, func(gtx C) D {
-						return th.Text(ui.TextXS, gitCleanLine(key.file)).Mono().Muted().Truncated().Layout(gtx)
-					}),
-					ui.Gap(2),
-					layout.Rigid(func(gtx C) D { return th.IconAction(g.root, &d.splitBtn, icSplit, splitLabel, d.split).Layout(gtx) }),
-				)
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
+			return layout.Inset{Left: left, Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 			})
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return d.diffBody(gtx, th, g, in, key)
+			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return d.diffBody(gtx, th, g, in, key) })
 		}),
 	)
 }
@@ -293,10 +225,11 @@ func (d *gitDetailPane) diffBody(gtx C, th *ui.Theme, g *gitPanel, in gitPanelIn
 // takeDiff parses an answer once. A commit's answer is the one file asked
 // for; the work tree's holds every file, and file picks one.
 func (d *gitDetailPane) takeDiff(read gitLoaded[string], file string) {
-	if d.patchFor == read.key {
+	key := read.key + "\x00" + file
+	if d.patchFor == key {
 		return
 	}
-	d.patchFor, d.binary, d.empty = read.key, false, false
+	d.patchFor, d.binary, d.empty = key, false, false
 	files, err := parsePatchFiles(read.val)
 	if err != nil {
 		log.Printf("git diff: %v", err)

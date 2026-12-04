@@ -1008,46 +1008,48 @@ to the chrome takes the same gap rather than a number of its own.
 
 ### The Git panel
 
-The panel that rises from the stage's foot (`git_panel.go`) is three columns, the branch tree, the log and the
-detail, a `gutter` apart with no rule between them; their resize handles take the gaps, as the sidebar's and the
-dock's do.
+The panel that rises from the stage's foot (`git_panel.go`) does one job at a time: **Changes**, what to commit, or
+**History**, what was. It opens on Changes when there is something to commit and on History when there is not. Two
+columns at most stand in it, a `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
-- **One header line.** "Git" stands over the tree, the log's filters (text or hash, Author, Date, Path) over the
-  log, and full screen and close at the right. The tree's own field is its first row, not a band of its own.
-- **Push and pull** (`git_sync.go`) stand in the header left of full screen, and only the action the branch's
+- **One header line.** The tabs (ghost, as Pulls') at the left; the branch, the push or pull it calls for, full screen
+  and close at the right. Nothing in it belongs to one tab alone.
+- **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
-  with its upstream, or on a detached HEAD, the header has none. The one that resolves the state is filled and
-  stands last. Diverged, Pull is filled and Push is a ghost, disabled, saying why in its tooltip ("Pull first:
-  origin/x has 1 commit this branch doesn't"). While one runs it is `Busy` and the other is disabled. A pull
+  with its upstream, or on a detached HEAD, the header has none. The one that resolves the state stands last, filled,
+  or outline while there are uncommitted changes, since Commit is then the view's filled button. Diverged, Pull
+  resolves and Push is a ghost, disabled, saying why in its tooltip ("Pull first: origin/x has 1 commit this branch
+  doesn't"). While one runs it is `Busy` and the other is disabled. A pull
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
-- **The tree.** Its first row is the branch HEAD is on, by name, in `Foreground` and medium, with no "HEAD" before
-  it. Local branches that share a prefix before their first slash (`feat/`, `fix/`) sit in a folder row: a chevron,
-  the prefix and the count in mono, all muted; a click opens or shuts it, the folder holding HEAD's branch opens by
-  itself and a typed filter opens them all. Its branches stand `gitFolderIndent` in; branches with no prefix stay
-  loose after the folders.
+- **Changes** (`git_commit.go`) is the files over the message, and the diff of one file at the right, the first until
+  another is clicked. A file's box is the index itself (checked while it holds the file), a conflicted file's box is
+  disabled with why in its tooltip; its name is ink, its folder muted, and git's letter is the one word in a tone, a
+  deleted file `D` in `Destructive`. The message is `writeBox`'s shape: a box filled with `Background`, no field in it,
+  growing with the text, a ghost `IconAction` sparkle (Lucide `sparkles`) in its top right corner, the text wrapping
+  short of it (`PadRight`); while the agent writes, the field is read only and the sparkle is the kit's spinner,
+  which cancels. Commit stands last inside it, filled, counting its files, with its keys after the text; disabled, it
+  says why in its tooltip. The box of every file but the conflicted ones is at the foot's left. A failure is git's
+  first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the message stays.
+- **History** (`git_log.go`) is the log on the panel's whole width, under a search with no box. Author, Date and Path are a line of
+  their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a click clears
+  them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's column; a click on
+  the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line, the
+  message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
-  and the name in mono, in its lane's tone), and who and when in fixed columns at the right. The ref is laid out
+  and the name, muted: the graph has the color), and who and when in fixed columns at the right. The ref is laid out
   first, so a long subject is cut short of it.
 - **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
   on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
   hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes
   state" (see Semantic color).
-- **Uncommitted changes** is the log's first row while the checkout has any and no filter narrows the log: a
-  hollow ring in HEAD's lane and tone, tied to HEAD's node by a dashed line when HEAD heads the page, and the
-  lines it changes as `+a -d`. The panel opens on it when there are changes and on HEAD when there are none, so
-  the detail never opens empty.
-- **The commit form** is that row's detail, in the shape a commit's has: the files over the message, the seam
-  between them dragged. A file's box is the index itself (checked while it holds the file), a conflicted file's
-  box is disabled with why in its tooltip, and the rest of the row opens its diff in the log's place; the file's
-  name and git's letter take the Code tab's tree's tones, a deleted file `D` in `Destructive`. The message is a
-  `Textarea` with a ghost `IconAction` sparkle (Lucide `sparkles`) in its top right corner, the text wrapping
-  short of it (`PadRight`); while the agent writes, the field is read only and the sparkle is the kit's spinner,
-  which cancels. Commit stands last, filled, with its keys after the text; disabled, it says why in its tooltip.
-  A failure is git's first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the
-  message stays.
+- **The branches** (`git_refs.go`) open from the branch in the header: a field that finds one or names a new one, the
+  branch HEAD is on first with its check, the other local ones by their whole name, then Remote branches and Tags, shut
+  until clicked or until something typed is in them. A click goes there: a checkout, or the session on the branch, whose
+  name stands at the row's end; a tag shows its history. Everything else a ref offers (Merge, New branch from here,
+  Rename, Show its history, Delete) is in the row's `⋯` and right click.
 
 ### Pulls
 

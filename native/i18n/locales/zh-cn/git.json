@@ -28,11 +28,10 @@
     "revert": "还原"
   },
   "panel": {
-    "title": "Git",
     "close": "关闭 Git 面板",
-    "searchPlaceholder": "文本或哈希",
+    "searchPlaceholder": "搜索提交",
     "pathPlaceholder": "路径",
-    "branchPlaceholder": "分支或标签",
+    "branchPlaceholder": "查找或新建分支",
     "author": "作者",
     "authorAny": "所有作者",
     "date": "日期",
@@ -40,17 +39,18 @@
     "dateDay": "最近 24 小时",
     "dateWeek": "最近 7 天",
     "dateMonth": "最近 30 天",
-    "local": "本地",
     "tags": "标签",
-    "selectCommit": "选择一个提交以查看其文件。",
     "noCommits": "没有匹配的提交。",
     "loadFailed": "无法读取历史记录：{error}",
     "commitFailed": "无法读取此提交：{error}",
     "diffFailed": "无法读取此差异：{error}",
     "binary": "此文件是二进制文件。",
     "noDiff": "此文件没有更改。",
-    "back": "返回日志",
-    "files": "文件"
+    "back": "返回提交",
+    "history": "历史",
+    "filter": "筛选",
+    "clearFilters": "清除筛选",
+    "remoteBranches": "远程分支"
   },
   "branch": {
     "checkout": "检出",
@@ -80,7 +80,9 @@
     "createFailed": "无法创建 {name}",
     "renameFailed": "无法重命名 {name}",
     "deleteFailed": "无法删除 {name}",
-    "undoFailed": "无法恢复 {name}"
+    "undoFailed": "无法恢复 {name}",
+    "create": "新建 {name}",
+    "history": "查看其历史"
   },
   "merge": {
     "merging": "正在将 {source} 合并到 {branch}",
@@ -144,9 +146,7 @@
     }
   },
   "commit": {
-    "uncommitted": "未提交的更改",
     "changes": "更改",
-    "checked": "{checked}/{count}",
     "resolveFirst": "请先解决冲突",
     "checkFile": "勾选要提交的文件",
     "writeMessage": "请填写提交信息",
@@ -158,7 +158,14 @@
     "commit": "提交",
     "readPart": "已读取 {total} 行中的前 {read} 行",
     "writeFailed": "无法撰写提交信息：{error}",
-    "readFailed": "无法读取更改：{error}"
+    "readFailed": "无法读取更改：{error}",
+    "none": "没有未提交的更改。",
+    "all": "全部",
+    "allFiles": "勾选所有文件",
+    "commitFiles": {
+      "one": "提交 {count} 个文件",
+      "other": "提交 {count} 个文件"
+    }
   },
   "sync": {
     "publish": "发布",

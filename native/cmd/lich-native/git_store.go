@@ -276,7 +276,12 @@ func (s *gitStore) authorsOf(view gitLogView) []string {
 	return gitTopAuthors(read.val)
 }
 
+// fileDiff is the diff k is in: a commit's holds the one file, the work tree's
+// every file, so choosing another of them reads nothing.
 func (s *gitStore) fileDiff(path string, k gitDiffKey) gitLoaded[string] {
+	if k.hash == "" {
+		k.file, k.oldFile = "", ""
+	}
 	return gitFetch(s, &s.diff, path+"\x00"+k.hash+"\x00"+k.file+"\x00"+k.oldFile+"\x00"+k.stamp, func(ctx context.Context) (string, error) {
 		if k.hash == "" {
 			return s.client.For(path).DiffText(ctx, path)

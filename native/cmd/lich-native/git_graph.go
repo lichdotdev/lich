@@ -18,7 +18,7 @@ import (
 )
 
 var (
-	gitRowHeight  = ui.Space(6.5)
+	gitRowHeight  = ui.Space(7)
 	gitLaneWidth  = unit.Dp(12)
 	gitGraphInset = ui.Space(3)
 	gitNodeRadius = unit.Dp(4)
@@ -32,16 +32,13 @@ var (
 	gitRingStroke = unit.Dp(1.5)
 	// gitHeadGap is how far HEAD's outer ring stands off its node.
 	gitHeadGap = unit.Dp(3)
-	// gitDash is a dash of the tie to HEAD, and the gap after it.
-	gitDash = unit.Dp(3)
 )
 
 // gitNode is how a row's node reads: on what ground, and whether it is a
 // merge (hollow) or HEAD (ringed).
-// workAbove ties the node up to the uncommitted changes' row over it.
 type gitNode struct {
-	ground                 color.NRGBA
-	merge, head, workAbove bool
+	ground      color.NRGBA
+	merge, head bool
 }
 
 // gitMaxLanes is how many lanes the graph column grows to: past it the
@@ -142,9 +139,6 @@ func drawGitRow(gtx C, th *ui.Theme, r gitGraphRow, size image.Point, n gitNode)
 	for _, l := range r.down {
 		strokeGitLink(gtx, tone(l.color), node, f32.Pt(x(l.lane), h), width)
 	}
-	if n.workAbove {
-		strokeGitDash(gtx, tone(r.color), node.X, 0, node.Y, width)
-	}
 	drawGitNode(gtx, node, tone(r.color), n)
 }
 
@@ -178,13 +172,10 @@ func strokeGitLink(gtx C, c color.NRGBA, from, to f32.Point, width float32) {
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: width}.Op())
 }
 
-// gitRefLabel is the one ref a row names, how many more the commit carries,
-// and the local branch a session could be on.
+// gitRefLabel is the one ref a row names and how many more the commit carries.
 type gitRefLabel struct {
-	text, branch string
-	kind         string
-	head         bool
-	extra        int
+	text, kind string
+	extra      int
 }
 
 // gitRefLabelOf picks what a row says of a commit's refs: the branch HEAD is
@@ -211,11 +202,10 @@ func gitRefLabelOf(refs []backend.GitRef) (gitRefLabel, bool) {
 			best = r
 		}
 	}
-	label := gitRefLabel{text: best.Name, kind: best.Kind, head: best.Head, extra: len(refs) - 1}
+	label := gitRefLabel{text: best.Name, kind: best.Kind, extra: len(refs) - 1}
 	if best.Kind != backend.GitRefLocal {
 		return label, true
 	}
-	label.branch = best.Name
 	for _, r := range refs {
 		if remote, ok := strings.CutSuffix(r.Name, "/"+best.Name); ok && r.Kind == backend.GitRefRemote {
 			label.text, label.extra = best.Name+" & "+remote, label.extra-1
@@ -235,45 +225,4 @@ func gitWhen(unix int64, now time.Time) string {
 		return t.Format("Jan 2")
 	}
 	return t.Format("15:04")
-}
-
-// gitHeadNode is the row of the commit HEAD is at, and whether that commit
-// heads the page, where the uncommitted changes can be tied to it; ok is
-// false when it is not on the page or no graph is drawn.
-func gitHeadNode(view gitLogView) (row gitGraphRow, first, ok bool) {
-	for i, c := range view.commits {
-		if c.Head && i < len(view.rows) {
-			return view.rows[i], i == 0, true
-		}
-	}
-	return gitGraphRow{}, false, false
-}
-
-// drawGitWorkNode is the uncommitted changes' hollow ring in HEAD's lane and
-// tone, tied to HEAD below by a dashed line when HEAD heads the page: work on
-// top of HEAD that no commit holds yet.
-func drawGitWorkNode(gtx C, th *ui.Theme, view gitLogView, height int, ground color.NRGBA) {
-	head, first, ok := gitHeadNode(view)
-	tone := th.MutedForeground
-	if ok {
-		tone = th.GraphLanes[head.color%len(th.GraphLanes)]
-	}
-	x := float32(gtx.Dp(gitGraphInset)) + float32(head.lane)*float32(gtx.Dp(gitLaneWidth))
-	at := f32.Pt(x, float32(height)/2)
-	width := float32(gtx.Dp(gitGraphStroke))
-	if first {
-		strokeGitDash(gtx, tone, x, at.Y, float32(height), width)
-	}
-	radius, halo := float32(gtx.Dp(gitNodeRadius)), float32(gtx.Dp(gitNodeHalo))
-	ui.StrokeArc(gtx, at, (radius+halo)/2, radius+halo, 0, 2*math.Pi, ground)
-	ui.StrokeArc(gtx, at, radius-width/2, width, 0, 2*math.Pi, tone)
-}
-
-// strokeGitDash is a dashed vertical line at x from y0 to y1, the tie
-// between the uncommitted changes and HEAD.
-func strokeGitDash(gtx C, c color.NRGBA, x, y0, y1, width float32) {
-	dash := float32(gtx.Dp(gitDash))
-	for y := y0; y < y1; y += 2 * dash {
-		strokeGitLink(gtx, c, f32.Pt(x, y), f32.Pt(x, min(y+dash, y1)), width)
-	}
 }

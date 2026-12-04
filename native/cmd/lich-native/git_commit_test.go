@@ -28,7 +28,7 @@ type gitWorkBackend struct {
 }
 
 // gitHeadMessage is the message of the HEAD commit the fake answers with,
-// which the panel's detail shows once it has read it.
+// which the panel shows once the commit is opened.
 const gitHeadMessage = "the head commit"
 
 func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
@@ -43,7 +43,8 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 		var out any
 		switch method {
 		case "project.GitRefs":
-			out = backend.GitRefs{Head: "aaaaaaaaaaaa", Stamp: "1", Refs: []backend.GitRef{{Name: "main", Kind: backend.GitRefLocal, Head: true}}}
+			out = backend.GitRefs{Head: "aaaaaaaaaaaa", Stamp: "1", Refs: []backend.GitRef{
+				{Name: "main", Kind: backend.GitRefLocal, Head: true}, {Name: "feature", Kind: backend.GitRefLocal}}}
 		case "project.GitLog":
 			out = backend.GitLogPage{Commits: []backend.GitCommit{{Hash: "aaaaaaaaaaaa", Author: "me", Subject: "first", Head: true}}}
 		case "project.GitChanges":
@@ -54,9 +55,11 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 		case "project.GitWriteMessage":
 			out = backend.GitWrittenMessage{Message: "feat: write the message", Read: 10, Total: 10}
 		case "project.GitCommit":
-			out = backend.GitCommitDetail{Hash: "aaaaaaaaaaaa", Author: "me", Message: gitHeadMessage}
+			out = backend.GitCommitDetail{Hash: "aaaaaaaaaaaa", Author: "me", Message: gitHeadMessage, Files: []backend.GitCommitFile{{Path: "pkg/c.go", Added: 1}}}
 		case "project.GitCreateCommit":
 			out = "bbbbbbbbbbbb"
+		case "project.DiffText":
+			out = "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n"
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))
@@ -119,18 +122,31 @@ func gitWorkRig(t *testing.T, b *gitWorkBackend, here *sessionView) (*frameRig, 
 
 func TestGitPanelOpensOnUncommittedChanges(t *testing.T) {
 	r, g := gitWorkRig(t, &gitWorkBackend{}, nil)
-	if g.selected != gitWorkTree {
-		t.Fatalf("selected %q, want the uncommitted changes", g.selected)
+	if g.tab() != gitTabChanges {
+		t.Fatalf("opened on tab %v, want Changes", g.tab())
 	}
-	if !r.shows("Uncommitted changes") || !r.shows("b.go") {
-		t.Fatalf("the form is not on screen:\n%s", r.drawn())
+	if !r.shows("b.go") || r.shows("first") {
+		t.Fatalf("want the files and no history:\n%s", r.drawn())
 	}
+}
+
+// gitLeftGlyph is the first glyph of name in the left column: the diff at the
+// right names its file too.
+func gitLeftGlyph(t *testing.T, r *frameRig, name string) f32.Point {
+	t.Helper()
+	for _, n := range r.nodes() {
+		if at := n.Desc.Bounds.Min; n.Desc.Label == name && at.X < r.size.X/4 {
+			return f32.Pt(float32(at.X)+2, float32(at.Y)+2)
+		}
+	}
+	t.Fatalf("no %q in the left column:\n%s", name, r.drawn())
+	return f32.Point{}
 }
 
 // The box left of a file's name.
 func gitBoxOf(t *testing.T, r *frameRig, name string) f32.Point {
 	t.Helper()
-	p := r.glyphAt(t, name)
+	p := gitLeftGlyph(t, r, name)
 	b, ok := r.smallestClickAt(image.Pt(int(p.X)-int(ui.Space(4)), int(p.Y)+4))
 	if !ok {
 		t.Fatalf("no box beside %q:\n%s", name, r.drawn())
@@ -162,14 +178,14 @@ func TestUncheckingAFileTakesItOutOfTheIndex(t *testing.T) {
 	}
 }
 
-// gitSparkle is the icon button in the message field's corner, the one
-// square clickable under the file list in the detail column.
+// gitSparkle is the icon button in the message box's corner, the one square
+// clickable under the file list in the left column.
 func gitSparkle(t *testing.T, r *frameRig) f32.Point {
 	t.Helper()
 	side := int(gitWriteSide)
 	for _, n := range r.nodes() {
 		b := n.Desc.Bounds
-		if b.Dx() == side && b.Dy() == side && b.Min.X > r.size.X/2 && b.Min.Y > int(dockHeaderHeight)+int(gitRowHeight)*3 {
+		if b.Dx() == side && b.Dy() == side && b.Min.X < r.size.X/2 && b.Min.Y > int(dockHeaderHeight)+int(gitRowHeight)*3 {
 			return centre(b)
 		}
 	}
@@ -180,7 +196,7 @@ func gitSparkle(t *testing.T, r *frameRig) f32.Point {
 func TestCommitWaitsForAMessageThenCommitsIt(t *testing.T) {
 	b := &gitWorkBackend{}
 	r, g := gitWorkRig(t, b, nil)
-	r.queueClick(r.glyphAt(t, "Commit"))
+	r.queueClick(r.glyphAt(t, "Commit 1 file"))
 	r.settle(t)
 	b.mu.Lock()
 	early := len(b.calls["project.GitCreateCommit"])
@@ -190,7 +206,7 @@ func TestCommitWaitsForAMessageThenCommitsIt(t *testing.T) {
 	}
 	g.form.message.SetText("fix: the thing")
 	r.settle(t)
-	r.queueClick(r.at(t, "Commit"))
+	r.queueClick(r.at(t, "Commit 1 file"))
 	r.frame()
 	var got api.GitCreateCommitOptions
 	b.asked(t, "project.GitCreateCommit", &got)
@@ -222,5 +238,40 @@ func TestTheSparkleAsksTheSessionsAgentForTheMessage(t *testing.T) {
 			t.Fatalf("the written message never reached the field: %q", g.form.message.Text())
 		}
 		r.frame()
+	}
+}
+
+func TestCheckingEveryFileLeavesConflictsOut(t *testing.T) {
+	got := gitStageable([]backend.GitChange{{Path: "a", State: api.FileModified}, {Path: "b", State: api.FileConflict}})
+	if len(got) != 1 || got[0] != "a" {
+		t.Fatalf("got %v, want only the file with no conflict", got)
+	}
+}
+
+func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
+	b := &gitWorkBackend{}
+	r, _ := gitWorkRig(t, b, nil)
+	r.queueClick(gitBoxOf(t, r, "All"))
+	r.frame()
+	var got api.GitFilesOptions
+	b.asked(t, "project.GitStage", &got)
+	if len(got.Files) != 2 {
+		t.Fatalf("staged %v, want both files", got.Files)
+	}
+}
+
+// Another file of the same work tree is already in the answer on hand.
+func TestPickingAnotherChangedFileReadsNoDiffAgain(t *testing.T) {
+	b := &gitWorkBackend{}
+	r, g := gitWorkRig(t, b, nil)
+	r.settle(t)
+	before := b.called("project.DiffText")
+	r.click(t, gitLeftGlyph(t, r, "b.go"))
+	r.settle(t)
+	if g.form.open != "pkg/b.go" {
+		t.Fatalf("open %q, want the file clicked", g.form.open)
+	}
+	if n := b.called("project.DiffText"); before == 0 || n != before {
+		t.Fatalf("read the work tree's diff %d times, want the %d of before the click", n, before)
 	}
 }
