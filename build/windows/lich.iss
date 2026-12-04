@@ -52,7 +52,7 @@ Source: "..\..\bin\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 ; The AppUserModelID is the one the native window's toasts are sent under
 ; (native/cmd/lich-native/desktop_notes_toast.go).
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "omartelo.lich"
+Name: "{autoprograms}\Lich"; Filename: "{app}\{#AppExe}"; AppUserModelID: "omartelo.lich"
 
 [Registry]
 ; The native window writes these at every start (its toasts' name and the

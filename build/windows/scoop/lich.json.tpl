@@ -22,7 +22,7 @@
     "shortcuts": [
         [
             "lich.exe",
-            "lich"
+            "Lich"
         ]
     ],
     "notes": [
