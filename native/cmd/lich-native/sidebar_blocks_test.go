@@ -197,3 +197,22 @@ func TestBlockViewsCarryTheCardsLiveState(t *testing.T) {
 		t.Fatalf("card view = %+v", sv)
 	}
 }
+
+// A child sits in her mother's folder without being filed there, so filing
+// the mother, or an agent opening a child under her, took the folder's color
+// off and left the child without it.
+func TestAChildWearsTheColorOfItsMothersFolder(t *testing.T) {
+	m, _ := sidebarModel(t, []backend.Session{
+		{ID: "a", Folder: "Apps", Color: "teal"}, {ID: "mother", Folder: "Apps", Color: "teal"},
+		{ID: "child", OriginSessionID: "mother"}, {ID: "own", OriginSessionID: "mother", Color: "red"},
+	})
+	b := m.sidebarBlocks(sidebarFilter{}).blocks[0]
+	if b.color != "teal" {
+		t.Fatalf("the folder wears %q, want teal", b.color)
+	}
+	for _, sv := range b.sessions {
+		if want := map[string]string{"own": "red"}[sv.ID]; want == "" && sv.Color != "teal" || want != "" && sv.Color != want {
+			t.Errorf("%s wears %q", sv.ID, sv.Color)
+		}
+	}
+}

@@ -285,12 +285,13 @@ func refile(sessions []backend.Session, picked func(backend.Session) bool, folde
 // folderTint is the color a folder wears (its cards' shared one) and the
 // sessions of ids filed into it that must take it, so it keeps wearing it:
 // a folder's color is its cards', and one card without it would take it off.
+// A pinned card is drawn out of the folder, so it has no say.
 func folderTint(sessions []backend.Session, ids []string, folder string) (string, []string) {
 	if folder == "" {
 		return "", nil
 	}
 	members := slices.DeleteFunc(slices.Clone(sessions), func(s backend.Session) bool {
-		return s.Folder != folder || slices.Contains(ids, s.ID)
+		return s.Folder != folder || s.Pinned || slices.Contains(ids, s.ID)
 	})
 	tint := sharedColor(members)
 	if tint == "" {

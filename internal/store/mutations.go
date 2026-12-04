@@ -24,6 +24,12 @@ var now = time.Now
 // order can never be decided against a stale count.
 const nextSessionPosition = `(SELECT COALESCE(MAX(position), -1) + 1 FROM sessions WHERE project_id = ?)`
 
+// folderColor is the color the cards a folder draws share, "" when they differ:
+// a folder has no color of its own, so a session born in one without it would
+// take it off the folder.
+const folderColor = `(SELECT CASE WHEN COUNT(DISTINCT color) = 1 THEN MAX(color) ELSE '' END FROM sessions
+	WHERE project_id = ? AND folder = ? AND folder <> '' AND is_open = 1 AND pinned = 0)`
+
 // setActiveSessionSQL is shared by the transactional helper below and the
 // standalone SetActiveSession, so the two can never drift apart.
 const setActiveSessionSQL = `UPDATE projects SET active_session_id = ? WHERE id = ?`
@@ -176,9 +182,9 @@ func (s *Service) addSession(
 	}
 	return s.tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(
-			`INSERT INTO sessions (id, project_id, label, kind, path, origin_session_id, origin_label, sandbox, folder, profile, model, effort, view, position)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+nextSessionPosition+`)`,
-			sessionID, projectID, label, kind, path, originID, originLabel, sandbox, folder, profile, model, effort, view, projectID,
+			`INSERT INTO sessions (id, project_id, label, kind, path, origin_session_id, origin_label, sandbox, folder, profile, model, effort, view, color, position)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+folderColor+`, `+nextSessionPosition+`)`,
+			sessionID, projectID, label, kind, path, originID, originLabel, sandbox, folder, profile, model, effort, view, projectID, folder, projectID,
 		); err != nil {
 			return fmt.Errorf("insert session %q: %w", sessionID, err)
 		}

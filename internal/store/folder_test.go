@@ -237,3 +237,44 @@ func TestAddSessionFilesTheRowItInserts(t *testing.T) {
 		}
 	}
 }
+
+// A folder wears the color its cards share, so a session born in one without
+// it would take the color off the whole folder.
+func TestASessionBornInAColoredFolderWearsItsColor(t *testing.T) {
+	colorOf := func(svc *Service, id string) string {
+		sessions, err := svc.sessionsOf("p1")
+		if err != nil {
+			t.Fatalf("sessionsOf: %v", err)
+		}
+		i := slices.IndexFunc(sessions, func(s Session) bool { return s.ID == id })
+		return sessions[i].Color
+	}
+	svc := newTestStore(t)
+	_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: "p1", Name: "alpha", Path: "/tmp/alpha"})
+	for _, s := range []struct{ id, folder, color string }{
+		{"s1", "Apps", "teal"}, {"s2", "Apps", "teal"}, {"s3", "Mixed", "red"}, {"s4", "Mixed", "blue"}, {"s5", "", "pink"},
+	} {
+		_, _ = svc.AddSessionInFolder(t.Context(), api.AddSessionInFolderOptions{ProjectID: "p1", SessionID: s.id, Label: s.id, Folder: s.folder})
+		_, _ = svc.SetSessionColor(t.Context(), api.SessionColorOptions{SessionID: s.id, Color: s.color})
+	}
+	// A pinned card is drawn out of its folder, so its color is not the folder's.
+	_, _ = svc.AddSessionInFolder(t.Context(), api.AddSessionInFolderOptions{ProjectID: "p1", SessionID: "pin", Label: "pin", Folder: "Apps"})
+	_, _ = svc.SetSessionColor(t.Context(), api.SessionColorOptions{SessionID: "pin", Color: "red"})
+	_, _ = svc.SetSessionPinned(t.Context(), api.SessionPinnedOptions{SessionID: "pin", Pinned: true})
+
+	for folder, want := range map[string]string{"Apps": "teal", "Mixed": "", "New": "", "": ""} {
+		id := "born-" + folder
+		if _, err := svc.AddSessionInFolder(t.Context(), api.AddSessionInFolderOptions{ProjectID: "p1", SessionID: id, Label: id, Folder: folder}); err != nil {
+			t.Fatalf("AddSessionInFolder: %v", err)
+		}
+		if got := colorOf(svc, id); got != want {
+			t.Errorf("born in %q: color %q, want %q", folder, got, want)
+		}
+	}
+	if _, err := svc.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "fork", Label: "fork", OriginID: "s1", Folder: "Apps"}); err != nil {
+		t.Fatalf("AddSessionFrom: %v", err)
+	}
+	if got := colorOf(svc, "fork"); got != "teal" {
+		t.Errorf("a fork born in Apps: color %q, want teal", got)
+	}
+}
