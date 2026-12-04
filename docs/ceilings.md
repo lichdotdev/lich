@@ -417,6 +417,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   one-time allow and every digit answers. Crush has no chat. On every provider Enter answers nothing and an
   "always" option is never the suggestion; a digit typed on an empty composer the instant the box comes still
   answers, since nothing holds the keys for a moment after it shows.
+- **A chat permission finds its call by name and target, not by id** (`native/cmd/lich-native/chat_rows.go`,
+  `asksAbout`). A permission item carries a copy of the call and no id of it, so the window hides the call while it
+  waits, and once denied, by the nearest one before it in the turn with the same name and title that did not go
+  well. A provider whose ask words the call otherwise than the call itself shows both: the call's line, and the box
+  or its Denied line. It never hides a call that went well.
 - **A chat turn's count of changes is a difference of two numstat readings, not a record of what the agent did**
   (`internal/chat/changes.go`, `internal/project/lines.go`): lich reads `git diff --numstat HEAD` and the untracked
   files before the message goes out and again when the turn ends, and counts the files whose numbers differ. It

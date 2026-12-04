@@ -48,7 +48,6 @@
       "other": "Mostrar mais {count} linhas"
     },
     "shellLess": "Mostrar menos",
-    "answered": "{tool} · {choice}",
     "verbs": "Conjurando|Invocando|Canalizando|Destilando|Vislumbrando|Inscrevendo|Tecendo|Erguendo",
     "thinking": "Pensando",
     "toolCalls": {
@@ -168,7 +167,15 @@
   "permit": {
     "allowOnce": "Permitir",
     "allowAlways": "Sempre permitir",
-    "rejectOnce": "Negar"
+    "rejectOnce": "Negar",
+    "run": "{provider} pede para executar um comando",
+    "edit": {
+      "one": "{provider} pede para editar um arquivo",
+      "other": "{provider} pede para editar {count} arquivos"
+    },
+    "use": "{provider} pede para usar {tool}",
+    "more": "{provider} pede mais acesso",
+    "denied": "Negado"
   },
   "choice": {
     "manual": "Manual",

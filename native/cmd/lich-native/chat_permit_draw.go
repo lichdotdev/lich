@@ -1,0 +1,220 @@
+package main
+
+import (
+	"image"
+	"strconv"
+	"strings"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
+)
+
+// chatPermitShare is how much of the pane's height what a permission asks
+// about may take before it scrolls, so its answers stay in view.
+const chatPermitShare = 0.4
+
+// codexPermissionsTool names Codex's request to reach past its sandbox, which
+// is no tool (internal/chat/codex_question.go).
+const codexPermissionsTool = "request_permissions"
+
+// chatPermitPad is the box's inner room, the composer's, so its text starts
+// where the conversation's and the composer's do.
+var chatPermitPad = chatComposerPadX
+
+// chatPermitBar is how far into the box's padding its scrollbar stands.
+var chatPermitBar = ui.Space(3)
+
+var icPermitDenied = icons.Lucide("ban")
+
+// chatPermitting is the waiting permission's box, over the composer, a gap
+// under it; nothing while none waits or a question does.
+func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
+	items := u.model.chat.of(sv.ID)
+	it := permissionWaiting(items)
+	if it == nil || questionWaiting(items) != nil {
+		p.permit.motion.track(gtx.Now, false, "")
+		return D{}
+	}
+	p.permit.motion.track(gtx.Now, true, "")
+	m := op.Record(gtx.Ops)
+	d := layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return u.chatPermission(gtx, th, p, sv, *it) })
+	call := m.Stop()
+	defer p.permit.motion.push(gtx, d.Size, 0)()
+	call.Add(gtx.Ops)
+	return d
+}
+
+// chatPermission is the box: who asks for what, what it would run or change,
+// whole, and the answers under it.
+func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem) D {
+	box := th.On(th.Sidebar)
+	files := permitFiles(&it.Permission.Tool)
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusLG) },
+		func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+			return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, box.ToneWait) }),
+							ui.Gap(1),
+							layout.Flexed(1, box.Text(ui.TextXS, permitAsks(u.providerName(sv), &it.Permission.Tool, len(files))).Muted().Layout),
+						)
+					}),
+					ui.VGap(2),
+					layout.Rigid(func(gtx C) D { return u.chatPermitBody(gtx, box, p, sv, it, files) }),
+					ui.VGap(3),
+					layout.Rigid(func(gtx C) D { return chatPermitAnswers(gtx, box, p, it) }),
+				)
+			})
+		})
+}
+
+// chatPermitBody is the files' diffs, or the command or target as it came,
+// every line of it, behind a scroll past chatPermitShare of the pane.
+func (u *window) chatPermitBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem, files []string) D {
+	if p.permit.scrolled != it.ID {
+		p.permit.scrolled = it.ID
+		p.permit.list.ScrollTo(0)
+	}
+	gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, int(float32(p.slashRoom)*chatPermitShare))
+	gtx.Constraints.Min.Y = 0
+	// The bar stands in the box's padding, clear of the counts at the right.
+	gtx.Constraints.Max.X += gtx.Dp(chatPermitBar)
+	p.permit.list.Axis = layout.Vertical
+	return th.ThinScrollArea(&p.permit.list).Layout(gtx, max(len(files), 1), func(gtx C, i int) D {
+		return layout.Inset{Right: chatPermitBar}.Layout(gtx, func(gtx C) D {
+			if len(files) == 0 {
+				return th.Text(ui.TextSM, expandTabs(strings.TrimSpace(it.Permission.Tool.Title))).Mono().Wrapped().Layout(gtx)
+			}
+			return u.chatPermitFile(gtx, th, p, sv, p.fold("permit:"+it.ID+"#"+strconv.Itoa(i)), files[i])
+		})
+	})
+}
+
+// chatPermitFile is one file of the ask, an edit's line over its whole diff.
+func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView, f *chatFold, diff string) D {
+	if f.diff == nil {
+		f.diff = &chatEditDiff{whole: true}
+	}
+	_, added, deleted, body := splitDiff(diff)
+	t := &backend.ChatToolCall{Diff: diff}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Top: chatEditPadY, Bottom: chatEditPadY}.Layout(gtx, func(gtx C) D {
+				return chatEditLine(gtx, th, f, t, editPath(t, sv.path), false, added, deleted, false)
+			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			if len(body) == 0 {
+				return D{}
+			}
+			return u.chatEditDiff(gtx, th, p, f, diff, body)
+		}),
+	)
+}
+
+// chatPermitAnswers are a button per answer the provider offers at the row's
+// right, in the provider's order, each with the digit that takes it, the
+// suggested one filled, and Esc in the one-time reject it takes.
+func chatPermitAnswers(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem) D {
+	perm := it.Permission
+	primary := permitSuggested(perm)
+	reject := permitOption(perm, api.PermitRejectOnce)
+	buttons := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} })}
+	for i, o := range perm.Options {
+		if i > 0 {
+			buttons = append(buttons, ui.Gap(1.5))
+		}
+		b := th.Button(p.answer(it.ID, o.ID), permitLabel(o))
+		if o.ID == reject {
+			b.AlsoKeys = "Esc"
+		}
+		b.Size, b.Variant = ui.SizeSM, ui.VariantOutline
+		if i < permitDigits(perm) {
+			b.Keys = strconv.Itoa(i + 1)
+		}
+		if o.ID == primary {
+			b.Variant = ui.VariantDefault
+		}
+		buttons = append(buttons, layout.Rigid(b.Layout))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...)
+}
+
+// permitLabel is the provider's words for a permission's answer, or, for one
+// it sends by kind alone (Claude Code, Codex), lich's.
+func permitLabel(o api.ChatPermitOption) string {
+	if o.Label != "" {
+		return o.Label
+	}
+	switch o.Kind {
+	case api.PermitAllowOnce:
+		return i18n.T("chat.permit.allowOnce")
+	case api.PermitAllowAlways:
+		return i18n.T("chat.permit.allowAlways")
+	case api.PermitRejectOnce:
+		return i18n.T("chat.permit.rejectOnce")
+	}
+	return o.ID
+}
+
+// permitAsks is the box's head: provider and what it asks to do with t, which
+// changes files files.
+func permitAsks(provider string, t *backend.ChatToolCall, files int) string {
+	switch {
+	case files > 0 || kindOf(t.Name) == callEdited:
+		return i18n.T("chat.permit.edit", i18n.Args{"provider": provider, "count": max(files, 1)})
+	case kindOf(t.Name) == callRan:
+		return i18n.T("chat.permit.run", i18n.Args{"provider": provider})
+	case t.Name == codexPermissionsTool:
+		return i18n.T("chat.permit.more", i18n.Args{"provider": provider})
+	}
+	return i18n.T("chat.permit.use", i18n.Args{"provider": provider, "tool": t.Name})
+}
+
+// permitFiles is t's diff cut where each file starts: Codex asks about all the
+// files of a patch at once.
+func permitFiles(t *backend.ChatToolCall) []string {
+	if t.Diff == "" {
+		return nil
+	}
+	const head = "diff --git "
+	parts := strings.Split("\n"+gitPatch(t.Diff), "\n"+head)
+	files := make([]string, 0, len(parts))
+	for _, part := range parts[1:] {
+		files = append(files, head+strings.TrimSuffix(part, "\n")+"\n")
+	}
+	if len(files) == 0 {
+		return []string{t.Diff}
+	}
+	return files
+}
+
+// chatDenied is a call the person did not allow, in a call's line.
+func chatDenied(gtx C, th *ui.Theme, t *backend.ChatToolCall, checkout string) D {
+	target := cleanLine(t.Title)
+	if t.Diff != "" {
+		target = editPath(t, checkout)
+	}
+	if target == "" {
+		target = t.Name
+	}
+	h := gtx.Dp(chatToolRow)
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return icPermitDenied.Layout(gtx, unit.Dp(14), th.MutedForeground) }),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.permit.denied")).Muted().Layout),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, target).Mono().Layout),
+	)
+}

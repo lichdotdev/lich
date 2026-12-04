@@ -48,7 +48,6 @@
       "other": "Show {count} more lines"
     },
     "shellLess": "Show less",
-    "answered": "{tool} · {choice}",
     "verbs": "Conjuring|Summoning|Channeling|Brewing|Scrying|Inscribing|Weaving|Raising",
     "thinking": "Thinking",
     "toolCalls": {
@@ -168,7 +167,15 @@
   "permit": {
     "allowOnce": "Allow",
     "allowAlways": "Always allow",
-    "rejectOnce": "Deny"
+    "rejectOnce": "Deny",
+    "run": "{provider} asks to run a command",
+    "edit": {
+      "one": "{provider} asks to edit a file",
+      "other": "{provider} asks to edit {count} files"
+    },
+    "use": "{provider} asks to use {tool}",
+    "more": "{provider} asks for more access",
+    "denied": "Denied"
   },
   "choice": {
     "manual": "Manual",

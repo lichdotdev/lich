@@ -103,8 +103,8 @@ func TestAChatRowEntersByHeightAndOpacityWithoutScale(t *testing.T) {
 
 // The live line leaving for a permission plays the entry backwards: it keeps
 // its place and size, its row shrinking and its verb dimming. The live line
-// keeps its slot over the permission while it goes, so the permission's
-// distance from the message above is the live row's height.
+// keeps its slot under the message while it goes, so the distance from the
+// message to the permission's box, over the composer, is the live row's height.
 func TestAChatRowLeavesByHeightAndOpacityWithoutScale(t *testing.T) {
 	items := []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 59), Text: "go"}}
 	u, r := lifeFrames(t, items, true)
@@ -122,7 +122,7 @@ func TestAChatRowLeavesByHeightAndOpacityWithoutScale(t *testing.T) {
 		Options: []api.ChatPermitOption{{ID: "yes", Label: "Allow", Kind: api.PermitAllowOnce}},
 	}}})
 	r.frame()
-	gap := func() int { return labelTop(t, r, "Edit") - labelTop(t, r, "go") }
+	gap := func() int { return int(r.at(t, "claude asks to edit a file").Y - r.at(t, "go").Y) }
 	r.play(1)
 	start := gap()
 	r.now = r.now.Add(into - frameStep)

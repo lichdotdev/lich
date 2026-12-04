@@ -5,15 +5,19 @@ import (
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 )
 
 // chatPermit is the keys' target while a permission waits; shown is the last
-// one they were handed to.
+// one they were handed to, scrolled the one list holds the scroll of.
 type chatPermit struct {
-	shown string
+	shown    string
+	scrolled string
+	list     widget.List
+	motion   panelMotion
 }
 
 // focusPermit hands the keys to a waiting permission when it comes, unless a

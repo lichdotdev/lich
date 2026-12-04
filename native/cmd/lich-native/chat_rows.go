@@ -108,6 +108,13 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 	if slices.ContainsFunc(items, isPlan) {
 		items = slices.DeleteFunc(slices.Clone(items), isPlan)
 	}
+	// The item being produced is the conversation's last, while it runs.
+	liveID := ""
+	if running && len(items) > 0 {
+		liveID = items[len(items)-1].ID
+	}
+	waiting := permissionWaiting(items) != nil || questionWaiting(items) != nil
+	items = withoutAsks(items)
 	spans := map[int]*chatTurnSpan{}
 	shell := map[string]bool{}
 	runsShell := slices.Contains(chatRunShellKinds, kind)
@@ -148,11 +155,6 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 	}
 	rows := make([]chatRow, 0, len(items)+2)
 	folded := map[string]bool{}
-	// The item being produced is the conversation's last, while it runs.
-	liveID := ""
-	if running && len(items) > 0 {
-		liveID = items[len(items)-1].ID
-	}
 	for _, it := range items {
 		if began := spans[it.Turn].began; it.Kind == api.ItemUser && began > 0 {
 			day := time.UnixMilli(began).In(now.Location())
@@ -205,7 +207,7 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 		rows = append(rows, work)
 		rows = append(rows, fileRows(it)...)
 	}
-	if running && permissionWaiting(items) == nil && questionWaiting(items) == nil {
+	if running && !waiting {
 		live := chatRow{kind: chatRowLive, turn: last, movable: movable(items), compacting: compactRunning(items)}
 		if sp := spans[last]; sp != nil && sp.start > 0 && !now.IsZero() {
 			live.since = sp.start
@@ -340,15 +342,70 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// permissionWaiting is the permission item still unanswered, the last one,
-// nil for none.
+// permissionWaiting is the first permission item still unanswered, nil for
+// none: one that comes while another waits never takes its place under the
+// pointer. One the provider withdrew, or a stop dismissed, waits no more.
 func permissionWaiting(items []backend.ChatItem) *backend.ChatItem {
-	for i := len(items) - 1; i >= 0; i-- {
-		if it := &items[i]; it.Kind == api.ItemPermission && it.Permission != nil && it.Permission.Chosen == "" {
+	for i := range items {
+		if it := &items[i]; it.Kind == api.ItemPermission && permitWaits(it.Permission) {
 			return it
 		}
 	}
 	return nil
+}
+
+func permitWaits(p *backend.ChatPermission) bool {
+	return p != nil && p.Chosen == "" && p.Tool.State != api.ToolFailed
+}
+
+// permitDenied is whether the person answered p with a reject, once or always.
+func permitDenied(p *backend.ChatPermission) bool {
+	return p != nil && p.Chosen != "" && slices.ContainsFunc(p.Options, func(o api.ChatPermitOption) bool {
+		return o.ID == p.Chosen && strings.HasPrefix(o.Kind, permitRejects)
+	})
+}
+
+// permitRejects starts the kinds of option that reject: ACP has reject_once
+// and reject_always.
+const permitRejects = "reject_"
+
+// withoutAsks is items as the conversation draws its permissions: only a denied
+// one, in place of the call it was about, which never ran. A waiting one and
+// its call are in the box over the composer, and an allowed one's call says it.
+func withoutAsks(items []backend.ChatItem) []backend.ChatItem {
+	hidden := map[int]bool{}
+	for i, it := range items {
+		if it.Kind != api.ItemPermission {
+			continue
+		}
+		denied := permitDenied(it.Permission)
+		hidden[i] = !denied
+		if !denied && !permitWaits(it.Permission) {
+			continue
+		}
+		for j := i - 1; j >= 0 && items[j].Turn == it.Turn; j-- {
+			if !hidden[j] && asksAbout(it.Permission, items[j]) {
+				hidden[j] = true
+				break
+			}
+		}
+	}
+	if len(hidden) == 0 {
+		return items
+	}
+	out := make([]backend.ChatItem, 0, len(items))
+	for i, it := range items {
+		if !hidden[i] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// asksAbout is whether p asks about the call it: the ask carries the call's
+// name and target, not its id, and a call that went well was another one.
+func asksAbout(p *backend.ChatPermission, it backend.ChatItem) bool {
+	return it.Tool != nil && it.Tool.State != api.ToolDone && it.Tool.Name == p.Tool.Name && it.Tool.Title == p.Tool.Title
 }
 
 // permitOption is p's option of the first of kinds it offers, "" for none.

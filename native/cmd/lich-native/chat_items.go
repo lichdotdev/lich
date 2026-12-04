@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -102,7 +101,7 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 		if it.Permission == nil {
 			return D{}
 		}
-		return chatPermission(gtx, th, p, it)
+		return chatDenied(gtx, th, &it.Permission.Tool, sv.path)
 	case api.ItemQuestion:
 		if it.Question == nil {
 			return D{}
@@ -702,86 +701,6 @@ func splitDiff(diff string) (name string, added, deleted int, body []string) {
 		}
 	}
 	return name, added, deleted, body
-}
-
-// permitLabel is the provider's words for a permission's answer, or, for one
-// it sends by kind alone (Claude Code, Codex), lich's.
-func permitLabel(o api.ChatPermitOption) string {
-	if o.Label != "" {
-		return o.Label
-	}
-	switch o.Kind {
-	case api.PermitAllowOnce:
-		return i18n.T("chat.permit.allowOnce")
-	case api.PermitAllowAlways:
-		return i18n.T("chat.permit.allowAlways")
-	case api.PermitRejectOnce:
-		return i18n.T("chat.permit.rejectOnce")
-	}
-	return o.ID
-}
-
-// chatPermission is the agent asking before a tool runs: a box with the
-// tool, its diff and a button per answer the provider offers at the row's
-// right, in the provider's order, each with the digit that takes it, the
-// suggested one filled, and Esc in the one-time reject it takes. Answered, it
-// is a muted line with the answer.
-func chatPermission(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem) D {
-	perm := it.Permission
-	tool := strings.TrimSpace(perm.Tool.Name + " " + cleanLine(perm.Tool.Title))
-	if perm.Chosen != "" {
-		choice := perm.Chosen
-		for _, o := range perm.Options {
-			if o.ID == perm.Chosen {
-				choice = permitLabel(o)
-			}
-		}
-		return th.Text(ui.TextXS, i18n.T("chat.view.answered", i18n.Args{"tool": tool, "choice": choice})).Muted().Layout(gtx)
-	}
-	box := th.On(th.Sidebar)
-	primary := permitSuggested(perm)
-	reject := permitOption(perm, api.PermitRejectOnce)
-	buttons := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} })}
-	for i, o := range perm.Options {
-		if i > 0 {
-			buttons = append(buttons, ui.Gap(1.5))
-		}
-		b := box.Button(p.answer(it.ID, o.ID), permitLabel(o))
-		if o.ID == reject {
-			b.AlsoKeys = "Esc"
-		}
-		b.Size, b.Variant = ui.SizeSM, ui.VariantOutline
-		if i < permitDigits(perm) {
-			b.Keys = strconv.Itoa(i + 1)
-		}
-		if o.ID == primary {
-			b.Variant = ui.VariantDefault
-		}
-		buttons = append(buttons, layout.Rigid(b.Layout))
-	}
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusMD) },
-		func(gtx C) D {
-			return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-							layout.Rigid(box.Text(ui.TextSM, perm.Tool.Name).Weight(font.Medium).Layout),
-							ui.Gap(2),
-							layout.Flexed(1, box.Text(ui.TextXS, cleanLine(perm.Tool.Title)).Mono().Muted().Layout),
-						)
-					}),
-					layout.Rigid(func(gtx C) D {
-						if perm.Tool.Diff == "" {
-							return D{}
-						}
-						return layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D { return chatDiff(gtx, box, perm.Tool.Diff) })
-					}),
-					ui.VGap(2.5),
-					layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...) }),
-				)
-			})
-		})
 }
 
 // chatVerbSep splits the catalog's list of verbs, which each language writes
