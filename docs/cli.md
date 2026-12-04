@@ -776,7 +776,7 @@ session on /home/you/src/revu again reopens the project with them.
 
 ### `lich service [--project <name-or-path>] [--name <name>] [--command <command>] [--start-with-lich[=false]] [--json] <verb> [args]`
 
-Manages a project's services, the commands the window's Services footer runs
+Manages a project's services, the commands the window's services panel runs
 on a console of their own. The project defaults to the caller's own; a service
 is named by its name in the project, matched without regard to case. Flags go
 before the verb.

@@ -2523,7 +2523,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   when every session is in one, which is also what a session closed there or a window reopened lands on, so
   the tab does not come back on the session it last showed. A layout's tab has a sidebar of its own, its
   sessions under their projects' names in the project sidebar's tree. That list is not the project's: it has
-  no New Session, filter or services, a card there offers no folder and is not dragged, a mother's children
+  no New or filter, a card there offers no folder and is not dragged, a mother's children
   cannot be folded, a checkout row has no menu, a folder is not drawn, and no card is lit, the panes showing
   which session has the focus. The collapsed sidebar still lists the focused pane's project. A split
   is refused, with a toast, when a pane would drop under 480dp (51 columns at the default 13sp, measured with

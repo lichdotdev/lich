@@ -97,8 +97,9 @@ func TestTheTooltipDrawsEachPRState(t *testing.T) {
 
 const longBranch = "feat/sidebar-pull-request-badge-closed-state-and-then-some-more-words-past-the-edge"
 
-// A branch longer than the tooltip is wide wraps on a line of its own, and
-// the pull request and the changes stand whole on the line under it.
+// A branch longer than the tooltip is wide wraps rather than being cut, with
+// the changes whole at its line's end and the pull request on the line under it
+// (contract changed: the changes were on the pull request's line).
 func TestTheTooltipKeepsTheBranchWholeOnItsLine(t *testing.T) {
 	width := 240
 	// drop is how far under the branch's first line the pull request stands
@@ -108,8 +109,8 @@ func TestTheTooltipKeepsTheBranchWholeOnItsLine(t *testing.T) {
 		r := newFrameRig(image.Pt(width, 300), func(gtx C, th *ui.Theme) { sessionTooltip(th, &sv)(gtx) })
 		r.frame()
 		number, added := labelBox(t, r, "#1199"), labelBox(t, r, "+10")
-		if added.Min.Y != number.Min.Y || added.Min.X <= number.Min.X {
-			t.Errorf("%s: +10 at %v, want the changes after #1199 (%v) on its line", branch, added, number)
+		if name := labelBox(t, r, branch); added.Min.X <= name.Min.X || added.Min.Y >= number.Min.Y {
+			t.Errorf("%s: +10 at %v, want the changes after the branch (%v), over #1199 (%v)", branch, added, name, number)
 		}
 		if number.Min.X > width/2 {
 			t.Errorf("%s: #1199 at %v, want it at the start of its line", branch, number)

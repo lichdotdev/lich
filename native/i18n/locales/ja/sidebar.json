@@ -66,7 +66,7 @@
   },
   "sessionSidebar": {
     "newSession": "新しいセッション",
-    "newSessionButton": "新規セッション",
+    "newSessionButton": "新規",
     "filter": "セッションを絞り込む",
     "collapse": "サイドバーを折りたたむ"
   },
@@ -140,6 +140,9 @@
     "runConfined": "隔離して実行"
   },
   "sessionTooltip": {
+    "working": "作業中",
+    "done": "完了",
+    "idle": "アイドル",
     "notMounted": "マウントされていません（シンボリックリンク）: {paths}",
     "morePaths": "ほか {count} 件",
     "modelChanged": "{requested} で開始、{running} で実行中",
@@ -211,7 +214,6 @@
   },
   "services": {
     "title": "サービス",
-    "add": "追加",
     "startAll": "すべて開始",
     "stopAll": "すべて停止",
     "stopping": "停止中…",
@@ -235,15 +237,6 @@
       "failedCode": "失敗 · 終了コード {code}",
       "never": "まだ開始していません",
       "stoppedAt": "停止 · {time}"
-    },
-    "runningCount": {
-      "other": "{count} 件実行中"
-    },
-    "failedCount": {
-      "other": "{count} 件失敗"
-    },
-    "stoppedCount": {
-      "other": "{count} 件停止"
     }
   },
   "checkoutRow": {

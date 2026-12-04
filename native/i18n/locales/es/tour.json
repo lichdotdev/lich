@@ -29,7 +29,7 @@
     },
     "worktree": {
       "title": "Una tarea, una worktree",
-      "body": "Para trabajar en dos cosas a la vez, abre Nueva sesión y elige Worktree. Cada una tiene su propio checkout, así que dos agentes nunca tocan los mismos archivos."
+      "body": "Para trabajar en dos cosas a la vez, abre Nueva y elige Worktree. Cada una tiene su propio checkout, así que dos agentes nunca tocan los mismos archivos."
     },
     "menu": {
       "title": "Vuelve cuando quieras",

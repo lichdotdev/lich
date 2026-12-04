@@ -29,7 +29,7 @@
     },
     "worktree": {
       "title": "One task, one worktree",
-      "body": "To work on two things at once, open New Session and pick Worktree. Each one gets its own checkout, so two agents never touch the same files."
+      "body": "To work on two things at once, open New and pick Worktree. Each one gets its own checkout, so two agents never touch the same files."
     },
     "menu": {
       "title": "Come back any time",

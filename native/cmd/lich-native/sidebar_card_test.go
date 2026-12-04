@@ -26,7 +26,7 @@ func TestCardIsOneLineInEveryState(t *testing.T) {
 	idle := sessionView{ID: "s1", Label: "Docs", shown: "/home/me/repo", git: backend.DiffStats{Branch: "main"}}
 	rest := cardBodyHeight(idle, false)
 	busy := idle
-	busy.status, busy.tool = statusBusy, sessionTool{Name: "Bash", Detail: "go test ./..."}
+	busy.status = statusBusy
 	waiting := idle
 	waiting.status = statusWaiting
 	pinned := idle
@@ -38,7 +38,7 @@ func TestCardIsOneLineInEveryState(t *testing.T) {
 		sv      sessionView
 		hovered bool
 	}{
-		"tool": {busy, false}, "waiting": {waiting, false}, "pinned": {pinned, true}, "hovered": {idle, true}, "pr and diff": {git, false},
+		"busy": {busy, false}, "waiting": {waiting, false}, "pinned": {pinned, true}, "hovered": {idle, true}, "pr and diff": {git, false},
 	}
 	for name, c := range cases {
 		if got := cardBodyHeight(c.sv, c.hovered); got != rest {

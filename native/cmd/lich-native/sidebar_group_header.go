@@ -9,6 +9,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -18,11 +19,10 @@ import (
 // ui.Text2XS sets no line height, so a 16px line is taken for the row.
 const text2XSLeading unit.Sp = 16
 
-// The header's tints: the title's opacity, a folder's name's, the count's,
-// the drop target's fill and a refusing header's opacity.
+// The header's tints: its glyph's opacity, its name's, the drop target's fill
+// and a refusing header's opacity.
 const (
 	headerTitleOpacity  = 0.7
-	headerCountOpacity  = 0.6
 	folderTitleOpacity  = 0.85
 	headerDropFill      = 0.15
 	headerRefuseOpacity = 0.45
@@ -44,9 +44,18 @@ func aroundValue(key, placeholder string, rest ...i18n.Args) (before, after stri
 }
 
 var (
-	icGroupFolder = icons.Lucide("folder")
-	icGroupMore   = icons.Lucide("ellipsis")
+	icGroupFolder     = icons.Lucide("folder")
+	icGroupFolderOpen = icons.Lucide("folder-open")
+	icGroupMore       = icons.Lucide("ellipsis")
 )
+
+// folderGlyph is a folder's glyph, open over its rows and closed without them.
+func folderGlyph(b blockView) *icons.Icon {
+	if b.collapsed {
+		return icGroupFolder
+	}
+	return icGroupFolderOpen
+}
 
 // groupHeader is a block's header: the title (or the folder's rename field) and the …,
 // and under them the note a rename onto another folder earns. While a card is
@@ -89,20 +98,21 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 		return s.sort.Item(gtx, b.key, w, nil)
 	}
 	// The line is a row's height, so its hover lights as a row's does.
-	rowHeight := gtx.Dp(2*sessionTreeRingR) + 2*gtx.Dp(ui.Space(1.5))
+	rowHeight := gtx.Dp(railRow)
 	children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
 		gtx.Constraints.Min.Y = rowHeight
 		return title(gtx)
 	})}
 	hooks := blockMenuHooks{rename: func() { st.rename.Start(b.folder) }, newFolder: s.askFolderName}
 	entries := headerEntries(b, f, s.launchProviders, hooks)
+	// The whole line lights under the pointer, as a row does, the … included.
+	lit := st.toggle.Hovered() || st.more.Hovered() || st.options.Opened() || st.context.Opened()
 	if entries != nil {
 		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
-			return s.headerMenu(gtx, th, &st.options, &st.more, icGroupMore, i18n.T("sidebar.sessionGroupHeader.optionsFor", i18n.Args{"name": b.title}), entries)
+			return s.headerMenu(gtx, th, st, i18n.T("sidebar.sessionGroupHeader.optionsFor", i18n.Args{"name": b.title}), entries, lit)
 		}))
 	}
-	// The whole line lights under the pointer, as a row does, the … included.
-	fill := cardLayer(th, "", false, st.toggle.Hovered() || st.more.Hovered() || st.options.Opened() || st.context.Opened())
+	fill := cardLayer(th, "", false, lit)
 	if s.carry.Over() == b.key {
 		// The card in the air lights the whole line it would drop on.
 		fill = th.Over(ui.Alpha(th.TonePass, headerDropFill))
@@ -137,20 +147,25 @@ func headerEntries(b blockView, f blockFrame, providers []launchProvider, hooks 
 	return append(entries, blockOptions(b, f.view.folders, f.filtering, f.act, hooks)...)
 }
 
-// headerMenu is a ghost icon-xs trigger under its Hint, opening entries.
-func (s *sidebar) headerMenu(gtx C, th *ui.Theme, state *ui.MenuState, click *ui.Clickable, ic *icons.Icon, hint string, entries []ui.MenuEntry) D {
-	return th.DropdownMenu(s.root, state, entries).Layout(gtx, func(gtx C) D {
-		return th.Tooltip(s.root, s.hint(hint), hint).Layout(gtx, func(gtx C) D {
-			btn := th.Button(click, "")
-			btn.Icon, btn.Variant, btn.Size = ic, ui.VariantGhost, ui.SizeIconXS
-			return btn.Layout(gtx)
+// headerMenu is the line's corner slot, as a card's: the … that opens entries,
+// seen while the line is lit. It stays laid out unseen, so the pointer coming
+// straight onto it lights the line.
+func (s *sidebar) headerMenu(gtx C, th *ui.Theme, st *blockState, hint string, entries []ui.MenuEntry, lit bool) D {
+	size := gtx.Dp(cardSlotSize)
+	gtx.Constraints = layout.Exact(image.Pt(size, size))
+	if !lit {
+		defer paint.PushOpacity(gtx.Ops, 0).Pop()
+	}
+	return layout.Center.Layout(gtx, func(gtx C) D {
+		return th.DropdownMenu(s.root, &st.options, entries).Layout(gtx, func(gtx C) D {
+			return th.Tooltip(s.root, s.hint(hint), hint).Layout(gtx, th.CornerButton(&st.more, icGroupMore, st.options.Opened()).Layout)
 		})
 	})
 }
 
-// titleButton is the header's title button: the chevron, a folder's glyph,
-// name and count, the folded block's mark, then, past the pinned block's
-// title, the rule to the row's end.
+// titleButton is the header's title button: the block's glyph, which is the
+// fold's chevron under the pointer, its name and count and the folded block's
+// mark.
 func (s *sidebar) titleButton(gtx C, th *ui.Theme, b blockView, st *blockState, refuses bool) D {
 	hint := i18n.T("sidebar.sessionGroupHeader.collapse", i18n.Args{"name": b.title})
 	if b.collapsed {
@@ -179,7 +194,7 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 	// under the pointer, as a tree node does.
 	glyph, tint := icMenuPin, ""
 	if b.kind == blockFolder {
-		glyph, tint = icGroupFolder, b.color
+		glyph, tint = folderGlyph(b), b.color
 	}
 	glyphColor := fade(headGlyphTone(th, tint))
 	if hovered {
@@ -200,29 +215,24 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 			})
 		})
 	}), ui.Gap(1.5)}
-	kids = append(kids, headerWords(th, b, hovered, fg, fade)...)
+	kids = append(kids, headerWords(th, b, hovered, fade)...)
 	// The line is a row's height already (headerLine); the content centres in it.
 	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 }
 
-// headerWords follow the header's glyph: a folder's name as typed and its
-// count, or the pinned block's title in capitals, then the folded block's
-// mark. A folder's tray already marks where it runs, so only the pinned
-// block's title draws a rule after it.
-func headerWords(th *ui.Theme, b blockView, hovered bool, fg color.NRGBA, fade func(color.NRGBA, float32) color.NRGBA) []layout.FlexChild {
-	var words []layout.FlexChild
-	if b.kind == blockFolder {
-		name := fade(th.Foreground, folderTitleOpacity)
-		if hovered {
-			name = fade(th.Foreground, 1)
-		}
-		words = append(words, layout.Rigid(th.Text(ui.TextXS, b.title).In(name).Weight(font.Medium).Layout))
-		count := th.Text(ui.Text2XS, strconv.Itoa(rootCount(b.sessions))).Leading(text2XSLeading).In(fade(th.MutedForeground, headerCountOpacity)).Weight(font.Medium)
-		words = append(words, ui.Gap(1.5), layout.Rigid(count.Layout))
-	} else {
-		words = append(words, layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(b.title)).Leading(text2XSLeading).In(fg).Weight(font.SemiBold).Layout))
+// headerWords follow the header's glyph: the folder's name as typed, or
+// Pinned, its count, then the folded block's mark.
+func headerWords(th *ui.Theme, b blockView, hovered bool, fade func(color.NRGBA, float32) color.NRGBA) []layout.FlexChild {
+	name := fade(th.Foreground, folderTitleOpacity)
+	if hovered {
+		name = fade(th.Foreground, 1)
+	}
+	words := []layout.FlexChild{
+		layout.Rigid(th.Text(ui.TextXS, b.title).In(name).Weight(font.Medium).Layout),
+		ui.Gap(1.5),
+		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(rootCount(b.sessions))).In(fade(th.MutedForeground, 1)).Layout),
 	}
 	if dot, ok := markColor(th, b); ok {
 		words = append(words, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ui.MarkDot(gtx, fade(dot, 1)) }))
@@ -250,7 +260,7 @@ func markColor(th *ui.Theme, b blockView) (color.NRGBA, bool) {
 func (s *sidebar) folderRenameField(gtx C, th *ui.Theme, b blockView, st *blockState, act *sidebarAction) D {
 	return layout.Inset{Left: -ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-			d, res := th.InlineEdit(&st.rename, ui.Text2XS).Weight(font.SemiBold).Layout(gtx)
+			d, res := th.InlineEdit(&st.rename, ui.TextXS).Weight(font.Medium).Layout(gtx)
 			if res.Outcome == ui.InlineEditCommitted {
 				act.folder = folderRename{from: b.folder, to: res.Value}
 			}

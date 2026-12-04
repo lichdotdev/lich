@@ -26,40 +26,100 @@ var (
 	icBranch    = icons.Lucide("git-branch")
 )
 
-// sessionTooltip is what the card's one line has no room for: the full label,
-// what the turn is doing, the full path, the shield's symlinks left out, what
-// a subagent card brought, the branch and its standing against the base when
-// no checkout row above says them, and last the model the provider says it is running beside how long
-// the status has lasted.
+// tipWidth is the tooltip's content, the same for every session, so moving
+// down the list never resizes it.
+var tipWidth = ui.Space(64)
+
+// sessionTooltip is what the card's one line has no room for: the whole name
+// with what the session is doing and for how long, then where it works (its
+// branch and changes, its worktree's folder, its pull request and its standing
+// against the base), what is out of the ordinary, and last its model.
 func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	th = th.On(th.Popover)
-	path := backend.IDOf(sv.shown)
-	if sv.host != "" {
-		path = unknownCwd(sv.host)
-	}
-	sections := []layout.Widget{th.Text(ui.TextXS, sv.Label).Weight(font.Medium).Layout}
+	head := []layout.Widget{tipTitle(th, sv)}
 	if rung, ok := statusRung(th, sv); ok {
-		sections = append(sections, rung)
+		head = append(head, rung)
 	}
-	sections = append(sections, para(th.Text(ui.TextXS, path).Muted().Mono()).Layout)
-	if len(sv.sandbox.SkippedLinks) > 0 {
-		sections = append(sections, sandboxSection(th, sv.sandbox))
-	}
-	if len(sv.Brought) > 0 {
-		sections = append(sections, para(th.Text(ui.TextXS, broughtLine(sv.Brought)).Muted()).Layout)
-	}
-	if sv.git.Branch != "" {
-		sections = append(sections, branchSection(th, sv))
-		if line, ok := prChangesSection(th, sv); ok {
-			sections = append(sections, line)
+	groups := []layout.Widget{ui.Stack(1, head...)}
+	add := func(widgets ...layout.Widget) {
+		if len(widgets) > 0 {
+			groups = append(groups, ui.Stack(1, widgets...))
 		}
 	}
-	sections = append(sections, baseSections(th, sv.base)...)
-	sections = append(sections, scheduleTipSections(th, sv, time.Now())...)
-	if sv.running != "" || sv.aged {
-		sections = append(sections, footLine(th, sv))
+	add(placeSections(th, sv)...)
+	add(conflictSections(th, sv.base)...)
+	var notes []layout.Widget
+	if len(sv.sandbox.SkippedLinks) > 0 {
+		notes = append(notes, sandboxSection(th, sv.sandbox))
 	}
-	return func(gtx C) D { return ui.Stack(1.5, sections...)(gtx) }
+	if len(sv.Brought) > 0 {
+		notes = append(notes, para(th.Text(ui.TextXS, broughtLine(sv.Brought)).Muted()).Layout)
+	}
+	add(append(notes, scheduleTipSections(th, sv, time.Now())...)...)
+	if sv.running != "" {
+		add(modelSection(th, sv.Model, sv.running))
+	}
+	return func(gtx C) D {
+		width := min(gtx.Dp(tipWidth), gtx.Constraints.Max.X)
+		gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
+		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, ui.Stack(2, groups...))
+	}
+}
+
+// tipTitle is the tooltip's first line: the name, wrapped rather than cut, and
+// the status in the corner. The tooltip is redrawn when its age changes.
+func tipTitle(th *ui.Theme, sv *sessionView) layout.Widget {
+	return func(gtx C) D {
+		children := []layout.FlexChild{layout.Flexed(1, para(th.Text(ui.TextSM, sv.Label).Weight(font.Medium)).Layout)}
+		word, ink, age, aged := statusWord(th, sv)
+		if word != "" {
+			children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, word).In(ink).Layout))
+		}
+		if word != "" && aged {
+			children = append(children, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, formatAge(age)).Muted().Mono().Layout))
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(age))})
+		}
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
+	}
+}
+
+// placeSections are the lines of where the session works.
+func placeSections(th *ui.Theme, sv *sessionView) []layout.Widget {
+	var out []layout.Widget
+	if sv.git.Branch != "" {
+		out = append(out, branchSection(th, sv))
+	}
+	if folder := tipFolder(sv); folder != "" {
+		line := para(th.Text(ui.TextXS, folder).Muted().Mono())
+		out = append(out, func(gtx C) D {
+			return ui.IconLine(gtx, icGroupFolder, th.MutedForeground, layout.Flexed(1, line.Layout))
+		})
+	}
+	if line, ok := prBaseSection(th, sv); ok {
+		out = append(out, line)
+	}
+	return out
+}
+
+// tipFolder is the folder to name: the worktree's own, the subfolder the
+// session went into, or the whole path once it left its checkout. "" for a
+// session at the root of the project, which the tab already names.
+func tipFolder(sv *sessionView) string {
+	root := ""
+	if sv.Path != "" {
+		root = baseName(sv.path)
+	}
+	switch {
+	case sv.host != "":
+		return unknownCwd(sv.host)
+	case sv.shown == "" || sv.shown == sv.path:
+		return root
+	}
+	sub, inside := strings.CutPrefix(sv.shown, sv.path)
+	if !inside || sv.path == "" || !strings.ContainsAny(sub[:1], `/\`) {
+		return backend.IDOf(sv.shown)
+	}
+	return strings.TrimLeft(root+sub, `/\`)
 }
 
 // broughtLine names what a subagent card brought of the user's setup, by
@@ -86,24 +146,6 @@ func para(l ui.LabelStyle) ui.LabelStyle {
 	return l
 }
 
-// footLine is the tooltip's last line: the model the provider runs and, in
-// the corner, how long the status has lasted while it has a clock. The
-// tooltip is redrawn when that reading changes.
-func footLine(th *ui.Theme, sv *sessionView) layout.Widget {
-	return func(gtx C) D {
-		model := func(gtx C) D { return D{Size: gtx.Constraints.Min} }
-		if sv.running != "" {
-			model = modelSection(th, sv.Model, sv.running)
-		}
-		children := []layout.FlexChild{layout.Flexed(1, model)}
-		if sv.aged {
-			children = append(children, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, formatAge(sv.age)).Muted().Layout))
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(sv.age))})
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
-}
-
 // sandboxSection names what a confined session's sandbox left out of its home
 // for being a symlink.
 func sandboxSection(th *ui.Theme, s sandboxEvent) layout.Widget {
@@ -111,24 +153,31 @@ func sandboxSection(th *ui.Theme, s sandboxEvent) layout.Widget {
 	return func(gtx C) D { return ui.IconLine(gtx, icSandboxed, line.Color, layout.Flexed(1, para(line).Layout)) }
 }
 
-// branchSection is the branch alone on its line, wrapped rather than cut.
+// branchSection is the branch, wrapped rather than cut, and the checkout's
+// changes at its line's end.
 func branchSection(th *ui.Theme, sv *sessionView) layout.Widget {
-	muted := para(th.Text(ui.TextXS, sv.git.Branch).Muted())
-	return func(gtx C) D { return ui.IconLine(gtx, icBranch, muted.Color, layout.Rigid(muted.Layout)) }
+	children := []layout.FlexChild{layout.Flexed(1, para(th.Text(ui.TextXS, sv.git.Branch).Mono()).Layout)}
+	if sv.git.Files > 0 {
+		children = append(children, ui.Gap(2), layout.Rigid(th.DiffStat(sv.git.Added, sv.git.Deleted).Layout))
+	}
+	return func(gtx C) D { return ui.IconLine(gtx, icBranch, th.MutedForeground, children...) }
 }
 
-// prChangesSection is the line under the branch: its pull request, then the
-// checkout's changes. ok is false when there is neither.
-func prChangesSection(th *ui.Theme, sv *sessionView) (layout.Widget, bool) {
+// prBaseSection is the session's pull request, then how far its branch is
+// behind the base. ok is false when there is neither.
+func prBaseSection(th *ui.Theme, sv *sessionView) (layout.Widget, bool) {
 	var children []layout.FlexChild
-	if sv.pr != nil && sv.prForge() != "" {
-		children = append(children, layout.Rigid(func(gtx C) D { return prBadge(gtx, th, sv, th.MutedForeground, ui.TextXS) }))
+	if sv.git.Branch != "" && sv.pr != nil && sv.prForge() != "" {
+		l := prLookOf(th, sv.pr, sv.prForge())
+		children = append(children, layout.Rigid(func(gtx C) D { return l.glyph.Layout(gtx, 12, l.tone) }), ui.Gap(1.5),
+			layout.Rigid(th.Text(ui.TextXS, l.number).In(l.tone).Layout))
 	}
-	if sv.git.Files > 0 {
+	if b := sv.base; b != nil && b.Behind > 0 {
 		if len(children) > 0 {
 			children = append(children, ui.Gap(2))
 		}
-		children = append(children, layout.Rigid(func(gtx C) D { return th.DiffStat(sv.git.Added, sv.git.Deleted).Layout(gtx) }))
+		behind := para(th.Text(ui.TextXS, i18n.T("git.baseStatus.behind", i18n.Args{"count": b.Behind, "base": b.Base})).Muted())
+		children = append(children, layout.Flexed(1, behind.Layout))
 	}
 	if len(children) == 0 {
 		return nil, false
@@ -136,24 +185,17 @@ func prChangesSection(th *ui.Theme, sv *sessionView) (layout.Widget, bool) {
 	return func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) }, true
 }
 
-// baseSections spell out the base readout: commits behind the
-// named base, then the conflict, then the first files it is in.
-func baseSections(th *ui.Theme, b *backend.BaseStatus) []layout.Widget {
-	if b == nil {
+// conflictSections are the files a merge of the base would collide on now: how
+// many, then the first of them.
+func conflictSections(th *ui.Theme, b *backend.BaseStatus) []layout.Widget {
+	if b == nil || len(b.Conflicts) == 0 {
 		return nil
 	}
-	var out []layout.Widget
-	if b.Behind > 0 {
-		out = append(out, para(th.Text(ui.TextXS, i18n.T("git.baseStatus.behind", i18n.Args{"count": b.Behind, "base": b.Base})).Muted()).Layout)
+	line := th.Text(ui.TextXS, i18n.T("git.baseStatus.conflict", i18n.Args{"count": len(b.Conflicts)})).In(th.ToneWait)
+	return []layout.Widget{
+		func(gtx C) D { return ui.IconLine(gtx, icConflict, line.Color, layout.Flexed(1, line.Layout)) },
+		conflictPaths(th, b.Conflicts),
 	}
-	if n := len(b.Conflicts); n > 0 {
-		line := th.Text(ui.TextXS, i18n.T("git.baseStatus.conflict", i18n.Args{"count": n})).In(th.ToneWait)
-		out = append(out,
-			func(gtx C) D { return ui.IconLine(gtx, icConflict, line.Color, layout.Flexed(1, line.Layout)) },
-			conflictPaths(th, b.Conflicts),
-		)
-	}
-	return out
 }
 
 // modelRun is a stretch of the model line; name marks a model name set inside
@@ -222,7 +264,7 @@ func conflictPaths(th *ui.Theme, paths []string) layout.Widget {
 		rows = append(rows, th.Text(ui.TextXS, i18n.T("sidebar.sessionTooltip.morePaths", i18n.Args{"count": more})).Muted().Layout)
 	}
 	return func(gtx C) D {
-		return layout.Inset{Left: ui.Space(4)}.Layout(gtx, func(gtx C) D { return ui.Stack(0.5, rows...)(gtx) })
+		return layout.Inset{Left: ui.Space(4.5)}.Layout(gtx, ui.Stack(0.5, rows...))
 	}
 }
 

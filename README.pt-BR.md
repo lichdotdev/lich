@@ -102,7 +102,7 @@ estão no [INSTALL.md](INSTALL.md).
 2. **Escolha o seu agente.** Na primeira execução, o lich lista os agentes que
    encontrou na máquina. Em Configurações › Provedores você define o padrão e o
    caminho de cada binário.
-3. **Inicie uma sessão.** *Nova sessão* abre o seu agente no projeto como chat,
+3. **Inicie uma sessão.** *Nova* abre o seu agente no projeto como chat,
    ou no terminal se Configurações › Provedores pedir. O `+` no cabeçalho de um
    checkout abre qualquer agente, ou um terminal comum, naquele checkout.
 4. **Dê uma worktree para ela** *(opcional)*. Crie uma a partir de qualquer

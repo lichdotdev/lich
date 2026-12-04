@@ -4,7 +4,7 @@
   "open": {
     "title": "Comece uma tarefa numa worktree",
     "body": "Uma worktree dá à tarefa o próprio checkout e a própria branch, então o agente nunca mexe nos arquivos do seu checkout principal.",
-    "hint": "Abra Nova sessão para continuar"
+    "hint": "Abra Nova para continuar"
   },
   "pick": {
     "title": "Escolha Worktree",
@@ -26,7 +26,7 @@
   },
   "card": {
     "title": "Um checkout só dela",
-    "body": "A nova sessão fica no próprio bloco de checkout, com a branch no cabeçalho. O agente dela trabalha ali sem mexer nos arquivos do seu checkout principal."
+    "body": "A marca de branch na linha diz que ela trabalha num checkout próprio; pare o mouse nela para ver qual. O agente nunca mexe nos arquivos do seu checkout principal."
   },
   "branch": {
     "title": "A branch na tela",

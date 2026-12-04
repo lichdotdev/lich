@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
 
@@ -159,10 +160,10 @@ func (m *model) footerEntries(th *ui.Theme, f profileFocus, act *sidebarAction) 
 		ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sidebarProfile.otherProviders"), Sub: sub})
 }
 
-// layout is the account row: the provider's glyph, the profile's avatar and
-// name (the provider's name with no profiles), its five-hour usage, and the
-// chevrons of the panel.
-func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a sidebarAccount, act *sidebarAction) D {
+// layout is the account row: the provider's mark in the rows' node column, the
+// profile's name (the provider's with no profiles), its five-hour usage, and
+// the chevrons of the panel, width wide.
+func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a sidebarAccount, act *sidebarAction, width unit.Dp) D {
 	f := a.profile
 	name := a.plan.Name
 	if f.book != nil {
@@ -181,30 +182,22 @@ func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a 
 			}
 			on := th.On(bg)
 			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return providerIcon(a.kind).Layout(gtx, 14, on.MutedForeground) }),
-				ui.Gap(2),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, a.kind, 2*sessionTreeRingR, markPixel) }),
+				ui.Gap(1.5),
+				layout.Flexed(1, on.Text(ui.TextSM, name).Weight(font.Medium).Truncated().Layout),
 			}
-			if f.book != nil {
-				children = append(children,
-					layout.Rigid(func(gtx C) D { return profileAvatar(gtx, on, f.book.look(f.choice.shown), ui.Space(4)) }),
-					ui.Gap(2))
-			}
-			children = append(children, layout.Flexed(1, on.Text(ui.TextSM, name).Truncated().Layout))
 			if a.loaded && hasUsage {
 				t := on.Text(ui.TextXS, usage.Text).Mono().In(toneColor(on, usage.Tone))
 				children = append(children, ui.Gap(2), layout.Rigid(t.Layout))
 			}
 			children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D { return icProfileFooter.Layout(gtx, 14, on.MutedForeground) }))
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 			})
 		})
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		ui.VGap(2),
-		layout.Rigid(func(gtx C) D { return pf.dropdown(th, root, m, a, act, 0).Above().Spanning().Layout(gtx, row) }),
-	)
+	return pf.dropdown(th, root, m, a, act, width).Above().Layout(gtx, row)
 }
 
 // dropdown is the account's panel, width wide: the row's, or the rail's

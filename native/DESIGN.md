@@ -37,8 +37,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   island's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
   rule is the one line inside a view (see The editor).
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
-  muted (SERVICES, a panel's RUNNING); what it counts follows it, each part in its state's tone and
-  " · " between them (the services' "2 running · 1 failed", the bell's "1 waiting · 3 done", a zoomed pane's
+  muted (a panel's RUNNING); what it counts follows it, each part in its state's tone and
+  " · " between them (the bell's "1 waiting · 3 done", a zoomed pane's
   "· 1 waiting"), muted when no part carries a state.
 - **State is the glyph.** A check, a dot, a switch, a spinner or a lock says it; a word joins the glyph only
   where it adds something the glyph cannot (an error, an exit code, a custom path, restarting). The word stays
@@ -283,7 +283,7 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 Every island keeps its content `Space(2)` (8px) from its rounded edge, on all four sides: the sidebar
 (`sidebar.go`, `UniformInset(Space(2))`), the Settings nav (`settings_nav.go`) and the Pulls header strip
-(`pullsToolbarPad`). Controls and rows sit flush on that edge, box first: the sidebar's New session button,
+(`pullsToolbarPad`). Controls and rows sit flush on that edge, box first: the sidebar's New button,
 the Settings search field, a nav row, the Pulls back button and tree toggle all start at 8px, and their
 hover fill spans the 8px edge to edge.
 
@@ -1577,16 +1577,22 @@ in and whatever their status: a row never moves because its session changed phas
 
 ### A row
 
-Every row is one line, 34dp tall: `Space(1.5)` above and below a 22px node. Rows stand flush, no gap
-(`cardGap` is 0).
+Every row is one line, 28dp tall (`railRow`): `treeRowPad`, 3dp, above and below a 22px node. Rows stand flush,
+no gap (`cardGap` is 0).
 
-- **A session row**: the provider's mark, the shield and fork glyphs it earns, its name, its branch in
-  `TextXS` mono `MutedForeground` (at most `branchShare`, 35%, of the line, so the name keeps the room), and
-  the corner slot. Neither the checkout's changes nor its pull request is on the line: the row's width belongs
-  to the name.
-- **A row's tooltip** keeps the branch on a line of its own, whole (it wraps, never cut), and under it the
-  pull request and then the changes.
-- **A pull request** (`prBadge`, in a row's tooltip and on the chat composer's line): the forge's logo at 12px in
+- **A session row**: the provider's mark, the shield and fork glyphs it earns, its name, the `git-branch` glyph
+  at 12px in `MutedForeground` when it works off the project's base branch (`offBase`: a worktree of its own, or
+  another branch), and the corner slot. The branch's name, the checkout's changes and its pull request are never
+  on the line: the row's width belongs to the name.
+- **A row's tooltip** (`sessiontooltip.go`) is `tipWidth` wide for every session, in groups `Space(2)` apart. The
+  name in `TextSM` medium, with the status in a word and its age at the end of the line (Working 42s; Waiting on
+  you in `ToneWait`; Done in `TonePass`). Where it works: the branch in mono `Foreground`, wrapped and never cut,
+  with the changes at its line's end; the folder, only away from the project's own (the worktree's name, the
+  subfolder it went into, or the whole path outside its checkout); the pull request's glyph and number in its
+  tone, then how far behind the base. Then the files a merge would conflict on, the rare notes (a path the
+  sandbox left out, what a subagent brought, a scheduled prompt) and last the model, muted. It names no running
+  tool, and draws no line for what there is nothing to say about.
+- **A pull request** (`prBadge`, on the chat composer's line): the forge's logo at 12px in
   `MutedForeground` (`Foreground` on hover where it is a link), then the state's glyph at 12px and the number in
   the line's text size, both in the state's tone: open `git-pull-request` in `TonePass`, draft `git-pull-request-draft` muted, merged `git-merge` in
   `ToneMerged`, closed `git-pull-request-closed` in `Destructive`. A merged or closed one stays while the
@@ -1599,18 +1605,23 @@ Every row is one line, 34dp tall: `Space(1.5)` above and below a 22px node. Rows
   while it has none), the corner slot. The name is `MutedForeground` while the page is off the stage. A
   folded mother shows a globe on her own row instead.
 - **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
-  that checkout (the active one, else the first drawn), after its browser row.
+  that checkout (the active one, else the first drawn), after its browser row. Its name is `MutedForeground`
+  until it is the one on the stage.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.
-- **A layout's sidebar**: the layout's name where New Session stands, then its sessions under each
+- **A layout's sidebar**: the layout's name where New stands, then its sessions under each
   project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. No
   card there wears the active fill: the focused pane's header says which session has the keys, its name in
   `Foreground` and the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.
-- **A group header** (a folder, the pinned block) is a row too, the same 34dp, so its hover lights as a
-  row's does: the glyph in the node's column, the uppercase label, its count, and space to the `⋯`.
+- **A group header** (a folder, the pinned block) is a row too, the same 28dp, so its hover lights as a
+  row's does: the glyph in the node's column (`folder-open` over its rows, `folder` closed, the pin), the name as
+  typed in `TextXS` medium, its count muted, and the `⋯` in the corner slot, under the pointer as a row's is.
+
+The header is one row of `railHeaderRow` (32): New, its `+` in the node column and its label on the rows' names,
+then the filter and collapse, each a 28px square.
 
 The corner slot (`cardSlotSize`, 22px, the mark's box) is always reserved, so nothing on the line moves when
 it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else a pin on a
@@ -1638,20 +1649,22 @@ folder's color at `tintRest`; a card painted the folder's color paints nothing a
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
 alone, no tray.
 
-### The Services footer
+### The foot and the services
 
-The project's services sit at the sidebar's foot, above the profile, in a place of their own: the sessions
-scroll over them and they never move when a session opens (`sidebar_services.go`). Space parts them from the
-list, then a header drawn as a folder's is (the services glyph in the node's column, turning to the fold's
-chevron under the pointer, the SERVICES group label and its count in the tones, "2 running" in `TonePass` and
-"1 failed" in `Destructive`, "3 stopped" muted when none does either, and space to the `⋯`), which opens
-and closes the rows under it. Its `⋯` and right click hold Start all, Stop all and New service. A service is a
+The sidebar's foot is one line (`sidebar.foot`): the account's row, drawn on the rows' grid (the provider's mark,
+the profile's name, its five-hour usage, the chevrons), and at its end the services' glyph, `server` in a 28px
+square. With no account to show, the glyph keeps its place alone. A layout's sidebar has the same foot.
+
+The glyph's ink is the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs,
+`MutedForeground` with none up; its tooltip counts them. A click opens them in a panel over the foot, as wide as
+the line (`sidebar_services.go`): a row a service, then New service with Start all and Stop all at its end, each
+there while it has something to do. A service is a
 row as a session is: its glyph where the mark sits, in its state's tone (`TonePass` while it is up, `Destructive`
 once it failed, `MutedForeground` while it is down), the name (`MutedForeground` while it is down), how long it
 has run at the end or its exit code in `Destructive`, and the corner slot, the `⋯` under the pointer and the
 souls spinner alone while it stops, with no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
-console. The open list scrolls past `serviceRowsShown` rows. Adding a service and editing one happen in a dialog over the screen
-(`settings_service_dialog.go`), from the footer's New service, a row's Edit or Settings › Services alike,
+console. The list scrolls past `serviceRowsShown` rows. Adding a service and editing one happen in a dialog over the screen
+(`settings_service_dialog.go`), from the panel's New service, a row's Edit or Settings › Services alike,
 whose rows open it on a click: the name in a narrow field beside the command, one line on how a command runs
 with the rest in a help glyph's tooltip, Start with lich as a switch, then Delete for a saved service that is
 down, Cancel and Save.
@@ -1659,16 +1672,15 @@ down, Cancel and Save.
 ### The rail
 
 The collapsed sidebar is an island like the open one (`sidebar_rail.go`): `Sidebar`, `RadiusLG`, the same `Border` hairline, its content
-on the 8px edge around a column as wide as a row is tall (34), so it is 50px wide and every node centres
+on the 8px edge around a 34px column, so it is 50px wide and every node centres
 where it does in the open sidebar. Expand sits in a row of the open header's height
-(36), where collapse sits in the open sidebar; new session, Services and the profile sit in its footer, so
+(32), where collapse sits in the open sidebar; New, the filter, the services' glyph and the account sit in its footer, so
 the list starts where the open sidebar's does; blocks stand `Space(1.5)` apart as the open ones do, and every
 node keeps its place across the morph. The list is
-the open one in one column: rows of the same 34dp, a folder or the pinned block led by its glyph, named in a
+the open one in one column: rows of the same 28dp, a folder or the pinned block led by its glyph, named in a
 tooltip, a child's mark drawn smaller, and a folder on its tray, with no line between the nodes. A folded
-block or mother keeps only its node. A session's mark is lit by a 32px square, `Accent` while active. A card drags in the rail as
-in the open sidebar, and the filter is the open one's field and chips in a panel off the search button in
-the footer; it outlives the panel, and the button stays lit with a dot while it narrows the tree.
+block or mother keeps only its node. A session's row is lit whole, `Accent` while active. The filter's
+button opens the sidebar with the keyboard in its field.
 
 ### The peek
 
@@ -1743,4 +1755,5 @@ at once, whatever its row is still doing.
   only.
 - **Semantic color**: it carries meaning.
 - **Buttons do not move when pressed**; only their color changes.
-- **A sidebar row is one line.** Pull request and changes stay on it; a name too long is cut, not wrapped.
+- **A sidebar row is one line.** Its branch, pull request and changes are in its tooltip; a name too long is cut,
+  not wrapped.

@@ -342,20 +342,33 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 			}
 			return s.blockList(gtx, on, view, active, &act)
 		}))
-		if p, ok := m.project(); ok && !split {
-			list, console := m.services.of(p.ID), m.consoleShown()
-			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D {
-				return s.services.layout(gtx, on, s.root, p.ID, list, console, &act)
-			}))
-		}
-		if a, ok := s.profile.account(m); ok {
-			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.profile.layout(gtx, on, s.root, m, a, &act) }))
+		if p, ok := m.project(); ok {
+			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.foot(gtx, on, m, p.ID, &act) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 	s.resizeHandle(gtx, size)
 	watchPresses(gtx, &s.header.panelPress, size)
 	return D{Size: size}, act
+}
+
+// foot is the panel's last line: the account's row and, at its end, the
+// services' glyph, each with a panel as wide as the line.
+func (s *sidebar) foot(gtx C, th *ui.Theme, m *model, projectID string, act *sidebarAction) D {
+	width := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
+	over := func(p ui.DropdownPanelStyle) ui.DropdownPanelStyle {
+		p.AlignEnd = true
+		return p.Above()
+	}
+	account := func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }
+	if a, ok := s.profile.account(m); ok {
+		account = func(gtx C) D { return s.profile.layout(gtx, th, s.root, m, a, act, width) }
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, account),
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D { return s.services.button(gtx, th, s, m, projectID, ui.SideTop, width, over, act) }),
+	)
 }
 
 // resizeHandle lays the resize strip out in the gap between the panel and

@@ -66,7 +66,7 @@
   },
   "sessionSidebar": {
     "newSession": "New session",
-    "newSessionButton": "New Session",
+    "newSessionButton": "New",
     "filter": "Filter sessions",
     "collapse": "Collapse sidebar"
   },
@@ -140,6 +140,9 @@
     "runConfined": "Run confined"
   },
   "sessionTooltip": {
+    "working": "Working",
+    "done": "Done",
+    "idle": "Idle",
     "notMounted": "Not mounted (symlinks): {paths}",
     "morePaths": "+{count} more",
     "modelChanged": "Opened on {requested}, running {running}",
@@ -211,7 +214,6 @@
   },
   "services": {
     "title": "Services",
-    "add": "Add",
     "startAll": "Start all",
     "stopAll": "Stop all",
     "stopping": "stopping…",
@@ -235,18 +237,6 @@
       "failedCode": "Failed · exit {code}",
       "never": "Not started yet",
       "stoppedAt": "Stopped · {time}"
-    },
-    "runningCount": {
-      "one": "{count} running",
-      "other": "{count} running"
-    },
-    "failedCount": {
-      "one": "{count} failed",
-      "other": "{count} failed"
-    },
-    "stoppedCount": {
-      "one": "{count} stopped",
-      "other": "{count} stopped"
     }
   },
   "checkoutRow": {

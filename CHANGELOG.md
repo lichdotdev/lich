@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A finished turn in the chat is your message, the answer and the files it changed.** The calls, thoughts and texts on the way fold under one line with the time they took, like Worked for 4m 6s; click it to read them in order. Each changed file is listed once under the answer, and a click opens all its edits.
 - **A permission the agent asks for in the chat now waits over the message box.** It says what the agent wants to do and shows the whole command, or each file with its diff, with the answers always in view. Once you answer, only the call is left in the conversation, or a Denied line.
 - **A command you run with `!` in the chat is one message with its output.** The command and what it printed stand together on your side of the conversation, with the time it took when it is a second or more, and in red when it fails. On Claude Code, Codex and opencode, the agents whose chat runs commands.
+- **The sidebar fits more sessions, and its tooltip tells you where each one works.** Rows are shorter, a branch glyph marks a session off the main branch, and resting the pointer on a row shows its branch, worktree, changes, pull request and conflicts. Services moved to the glyph at the end of the foot, green while one runs and red when one failed; click it for the list.
 - **Review threads in Pulls show who answers whom.** Each thread is a card with its file and code, and its replies hang from a line under the comment they answer, in Conversation and between the lines in Files.
 - **Long conversations no longer slow the window down.** Scrolling, typing and watching an answer come in cost about the
   same in a chat of thousands of messages as in a new one, and several agents working at once take about a third of the
@@ -43,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A session you open in a colored folder takes the folder's color.** It used to stay without one and take the color off the whole folder, and so did the sessions an agent opened under one filed there.
 - **The window no longer stops for a moment at the first Chinese, Japanese or Korean text.** Its fonts are read in the
   background, and the text takes them a moment later.
 - **A chat reopened after lich restarts shows each of your messages at the time you sent it.** Every message used to read the time of the restart. Claude Code and Codex chats are fixed; an agent that gives no time for a past message, the ones over ACP, still shows the restart's.

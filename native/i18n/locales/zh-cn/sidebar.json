@@ -66,7 +66,7 @@
   },
   "sessionSidebar": {
     "newSession": "新建会话",
-    "newSessionButton": "新建会话",
+    "newSessionButton": "新建",
     "filter": "筛选会话",
     "collapse": "折叠侧边栏"
   },
@@ -140,6 +140,9 @@
     "runConfined": "受限运行"
   },
   "sessionTooltip": {
+    "working": "工作中",
+    "done": "已完成",
+    "idle": "空闲",
     "notMounted": "未挂载（符号链接）：{paths}",
     "morePaths": "另外 {count} 项",
     "modelChanged": "启动时为 {requested}，当前运行 {running}",
@@ -211,7 +214,6 @@
   },
   "services": {
     "title": "服务",
-    "add": "添加",
     "startAll": "全部启动",
     "stopAll": "全部停止",
     "stopping": "正在停止…",
@@ -235,15 +237,6 @@
       "failedCode": "失败 · 退出码 {code}",
       "never": "尚未启动",
       "stoppedAt": "已停止 · {time}"
-    },
-    "runningCount": {
-      "other": "{count} 个运行中"
-    },
-    "failedCount": {
-      "other": "{count} 个失败"
-    },
-    "stoppedCount": {
-      "other": "{count} 个已停止"
     }
   },
   "checkoutRow": {

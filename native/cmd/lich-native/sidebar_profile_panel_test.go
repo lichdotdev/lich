@@ -29,7 +29,7 @@ func TestTheAccountPanelIsAsWideAsTheSidebarsRow(t *testing.T) {
 			root.Layout(gtx, func(gtx C) D {
 				defer op.Offset(image.Pt(inset, 0)).Push(gtx.Ops).Pop()
 				gtx.Constraints.Max.X = row
-				pf.layout(gtx, th, &root, m, a, &act)
+				pf.layout(gtx, th, &root, m, a, &act, gtx.Metric.PxToDp(row))
 				return D{Size: gtx.Constraints.Max}
 			})
 		}
