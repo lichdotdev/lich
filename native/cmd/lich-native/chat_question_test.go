@@ -243,14 +243,14 @@ func TestTheComposerSendsPastAWaitingQuestion(t *testing.T) {
 }
 
 // A waiting question stands in for the live row, and a window that opened
-// mid-turn, which heard no turn start, draws no closing line under it.
+// mid-turn, which heard no turn start, does not fold it.
 func TestNoLiveOrDoneRowWhileAQuestionWaits(t *testing.T) {
 	items := []backend.ChatItem{
 		{ID: "u1", Kind: api.ItemUser, Turn: 1},
 		{ID: "q1", Kind: api.ItemQuestion, Turn: 1, Question: &backend.ChatQuestion{Questions: []api.ChatAsk{askFruit}}},
 	}
 	for _, running := range []bool{true, false} {
-		for _, r := range chatRows(items, claudeKind, running, time.Now()) {
+		for _, r := range endedRows(items, running, stopCancelled) {
 			if r.kind == chatRowLive || r.kind == chatRowDone {
 				t.Errorf("running=%v: a row of kind %d under a waiting question", running, r.kind)
 			}

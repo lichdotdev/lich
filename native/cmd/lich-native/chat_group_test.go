@@ -102,6 +102,7 @@ func TestAnOpenGroupShowsItsLastCallsFirst(t *testing.T) {
 			Tool: &backend.ChatToolCall{Name: "Grep", Title: "call-" + strconv.Itoa(i), State: api.ToolDone}})
 	}
 	u, r := lifeFrames(t, items, false)
+	u.chats.pane("s1").fold("done:1").open = true
 	r.play(15)
 	u.chats.pane("s1").fold("work:c0").open = true
 	r.play(15)
@@ -125,7 +126,7 @@ func TestAnOpenGroupShowsItsLastCallsFirst(t *testing.T) {
 }
 
 // A turn's calls fold into one line per run, a run ending where the agent
-// speaks, each line where its run began; the turn's end counts them all.
+// speaks, each line where its run began.
 func TestATurnFoldsEachRunOfCallsWhereItRan(t *testing.T) {
 	call := func(id string) backend.ChatItem {
 		return backend.ChatItem{ID: id, Kind: api.ItemTool, Turn: 1, Tool: &backend.ChatToolCall{Name: "Grep", State: api.ToolDone}}
@@ -139,19 +140,16 @@ func TestATurnFoldsEachRunOfCallsWhereItRan(t *testing.T) {
 		{ID: "a2", Kind: api.ItemAgent, Turn: 1, Text: "done"},
 	}
 	var got []string
-	done := 0
 	for _, r := range chatRows(items, claudeKind, false, time.Time{}) {
 		switch r.kind {
 		case chatRowWork:
 			got = append(got, chatRowKey(r)+"="+strconv.Itoa(len(r.tools)))
 		case chatRowItem:
 			got = append(got, r.item.ID)
-		case chatRowDone:
-			done = len(r.tools)
 		}
 	}
 	want := []string{"u", "work:k1=2", "a1", "th", "work:k3=1", "a2"}
-	if !slices.Equal(got, want) || done != 3 {
-		t.Errorf("rows %v and %d calls at the end, want %v and 3", got, done, want)
+	if !slices.Equal(got, want) {
+		t.Errorf("rows %v, want %v", got, want)
 	}
 }

@@ -152,45 +152,6 @@ func TestAnEmptyConversationDraws(t *testing.T) {
 	r.settle(t)
 }
 
-// The turn ending turns the live line into the closing line in its slot:
-// Done stands where the live line's verb was in every frame of the change,
-// never under it, and the slot only eases from one line's height to the
-// other's (at 1x the flame's 11 rows of 2px are 22px, the word's line less).
-func TestTheLiveLineTurnsIntoDoneInItsSlot(t *testing.T) {
-	items := []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 59), Text: "go"}}
-	u, r := lifeFrames(t, items, true)
-	r.frames(3)
-	verb, done := chatVerb("", "s1", 1), i18n.T("chat.done.done")
-	// the verb is text, whose label runs on past its line: its centre is its
-	// line's; Done is a glyph whose label is its own box (contract changed:
-	// the closing line says how the turn ended with a glyph)
-	centre := func(label string) int { b := labelBox(t, r, label); return (b.Min.Y + b.Max.Y) / 2 }
-	lineCentre := func(label string) int { return labelBox(t, r, label).Min.Y + int(chatRowLine)/2 }
-	top, verbAt := labelTop(t, r, "go"), lineCentre(verb)
-	u.model.chat.turn(api.ChatTurn{SessionID: "s1"})
-	last := top
-	var tops []int
-	for i := range 30 {
-		r.frame()
-		got := labelTop(t, r, "go")
-		tops = append(tops, got)
-		if (got-last)*(got-top) < 0 || i > 0 && chatSwapHeight <= time.Duration(i-1)*frameStep && got != last {
-			t.Errorf("the message above went %v: want it easing one way, within %v", tops, chatSwapHeight)
-		}
-		if at := centre(done); abs(at-verbAt-(got-top)) > 2 {
-			t.Errorf("frame %d: Done centred at y=%d, the verb was at %d and the slot moved by %d: it is not in the verb's place", i, at, verbAt, got-top)
-		}
-		if i == 3 && !r.shows(verb) {
-			t.Errorf("48ms into the change the verb is gone: it does not fade")
-		}
-		last = got
-		r.now = r.now.Add(frameStep)
-	}
-	if r.shows(verb) {
-		t.Error("the verb is still drawn after the change")
-	}
-}
-
 func abs(n int) int { return max(n, -n) }
 
 // A message sent while the list is scrolled up takes the list back to its
@@ -253,6 +214,7 @@ func TestAThoughtFoldOpensOverItsCollapse(t *testing.T) {
 		{ID: "t1", Kind: api.ItemThought, Turn: 1, At: novDay(18, 17, 58), Text: "pondering"},
 		{ID: "a1", Kind: api.ItemAgent, Turn: 1, At: novDay(18, 17, 59), Text: "answer"},
 	}, false)
+	u.chats.pane("s1").fold("done:1").open = true
 	r.settle(t)
 	shut := labelTop(t, r, "go")
 	r.clickLabel(t, i18n.T("chat.view.thought"))

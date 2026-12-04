@@ -97,7 +97,7 @@ func TestALoginNoticeLogsTheSessionsProfileIn(t *testing.T) {
 }
 
 // TestATurnRefusedForALoginEndsFailed: the turn a login notice closes ends on
-// the failure mark, live and read back with the history once the window
+// Failed, live and read back with the history once the window
 // reopened, which heard no end.
 func TestATurnRefusedForALoginEndsFailed(t *testing.T) {
 	refused := []backend.ChatItem{
@@ -113,7 +113,7 @@ func TestATurnRefusedForALoginEndsFailed(t *testing.T) {
 			u.model.chat.turn(api.ChatTurn{SessionID: "s1", StopReason: stopError})
 		}
 		r.settle(t)
-		if !r.shows(i18n.T("chat.done.failed")) || r.shows(i18n.T("chat.done.done")) {
+		if !r.shows(i18n.T("chat.done.failed")) {
 			t.Errorf("live %v: the refused turn does not end failed:\n%s", live, r.drawn())
 		}
 	}

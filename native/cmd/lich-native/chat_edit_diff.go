@@ -179,7 +179,7 @@ func chatDiffMore(gtx C, th *ui.Theme, c *ui.Clickable, hidden int) D {
 		if c.Hovered() {
 			fg = th.Foreground
 		}
-		return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5)}.Layout(gtx,
+		return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx,
 			th.Text(ui.TextXS, i18n.T("chat.view.moreLines", i18n.Args{"count": hidden})).In(fg).Layout)
 	})
 }

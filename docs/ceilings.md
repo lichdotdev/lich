@@ -424,8 +424,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that leaves a file's added and removed counts as they were (a line rewritten in a file already changed by as many
   lines), and a binary file that stays binary. A turn that moved HEAD (the agent committed) has no count, since the
   two readings are against different commits; so does a checkout that is not a repository, or whose reading takes
-  more than five seconds. The window then shows the turn's end without a count. The count is not kept: a chat
-  read back from the provider's history shows its turns as done with none. A session opened in a subdirectory
+  more than five seconds. The window draws the files the turn's own edits changed and not this
+  count, which the turn's end event carries. The count is not kept: a chat read back from the provider's history
+  has none. A session opened in a subdirectory
   counts only that subdirectory. Every provider with a chat reads it the same way.
 - **The files a shell command or any call with no diff of its own changed are the same numstat reading, taken when
   each call ends** (`internal/chat/files.go`, `ChatToolCall.Files`): every call that ends reads the checkout once and

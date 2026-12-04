@@ -136,7 +136,6 @@
     },
     "latest": "К последнему",
     "newActivity": "Новые события",
-    "edited": "Изменено",
     "lich": {
       "openedSession": "Открытие сессии",
       "openingSession": "Открывается сессия",
@@ -172,7 +171,22 @@
     "done": "Готово",
     "stopped": "Остановлено",
     "failed": "Сбой",
-    "noChanges": "без изменений"
+    "workedFor": "Работа заняла {time}",
+    "worked": "Ход работы",
+    "stoppedAfter": "Остановлено через {time}",
+    "failedAfter": "Сбой через {time}",
+    "changed": {
+      "one": "Изменён {count} файл",
+      "few": "Изменено {count} файла",
+      "many": "Изменено {count} файлов",
+      "other": "Изменено {count} файла"
+    },
+    "moreFiles": {
+      "one": "Показать ещё {count} файл",
+      "few": "Показать ещё {count} файла",
+      "many": "Показать ещё {count} файлов",
+      "other": "Показать ещё {count} файла"
+    }
   },
   "composer": {
     "placeholder": "Спросите {provider} об этом проекте",
@@ -259,7 +273,12 @@
   },
   "queue": {
     "sendNow": "Отправить сейчас",
-    "count": {"one": "{count} в очереди", "few": "{count} в очереди", "many": "{count} в очереди", "other": "{count} в очереди"},
+    "count": {
+      "one": "{count} в очереди",
+      "few": "{count} в очереди",
+      "many": "{count} в очереди",
+      "other": "{count} в очереди"
+    },
     "drop": "Убрать из очереди",
     "edit": "правка"
   },

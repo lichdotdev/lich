@@ -16,6 +16,7 @@ type chatRowCache struct {
 	items   []backend.ChatItem
 	kind    string
 	running bool
+	fold    turnFold
 	rows    []chatRow
 	// ticking are the rows whose took still runs.
 	ticking []int
@@ -28,26 +29,25 @@ type chatRowCache struct {
 	sent   []string
 }
 
-// rowsOf is chatRows, good until the next call, and the first row that may be
+// rowsOf is fold's rows, good until the next call, and the first row that may be
 // another than the last call's, their times aside: len(rows) for none.
-func (c *chatRowCache) rowsOf(items []backend.ChatItem, kind string, running bool, now time.Time) (rows []chatRow, changed int) {
-	if c.rows != nil && c.kind == kind && c.running == running && sameItems(c.items, items) {
+func (c *chatRowCache) rowsOf(items []backend.ChatItem, kind string, running bool, now time.Time, fold turnFold) (rows []chatRow, changed int) {
+	moved := c.fold.checkout != fold.checkout
+	c.fold = fold
+	if c.rows != nil && !moved && c.kind == kind && c.running == running && sameItems(c.items, items) {
 		for _, i := range c.ticking {
 			c.rows[i].tick(now)
 		}
 		return c.rows, len(c.rows)
 	}
 	head := lastTurnStart(items)
-	if c.kind != kind || c.headItems != head || len(c.items) < head || !slices.EqualFunc(c.items[:head], items[:head], sameItem) {
-		c.rows, c.headDay = chatRowsAfter(time.Time{}, items[:head], kind, false, now)
-		if n := len(c.rows); n > 0 && c.rows[n-1].kind == chatRowDone {
-			c.rows = c.rows[:n-1]
-		}
+	if moved || c.kind != kind || c.headItems != head || len(c.items) < head || !slices.EqualFunc(c.items[:head], items[:head], sameItem) {
+		c.rows, c.headDay = fold.rows(time.Time{}, items[:head], kind, false, now)
 		c.headItems, c.headRows = head, len(c.rows)
 	} else {
 		changed = c.headRows
 	}
-	tail, _ := chatRowsAfter(c.headDay, items[head:], kind, running, now)
+	tail, _ := fold.rows(c.headDay, items[head:], kind, running, now)
 	c.rows = append(c.rows[:c.headRows], tail...)
 	c.items, c.kind, c.running = items, kind, running
 	c.ticking = c.ticking[:0]
@@ -70,7 +70,7 @@ func (c *chatRowCache) sentOf(items []backend.ChatItem) []string {
 // lastTurnStart is where the conversation's last turn begins when the turns
 // before it can be folded without it: 0 when turns are out of order, when it
 // opens with a call, whose row may join the one above, or when one before it
-// still waits on the person, which the last turn's closing line looks at.
+// still waits on the person, which keeps the last turn from folding.
 func lastTurnStart(items []backend.ChatItem) int {
 	at := len(items)
 	for at > 0 && items[at-1].Turn == items[len(items)-1].Turn {

@@ -62,8 +62,8 @@ func TestChatRowCacheFollowsTheConversation(t *testing.T) {
 		step.do()
 		now := time.UnixMilli(at).Add(time.Duration(i) * time.Minute)
 		items := s.of("s1")
-		rows, changed := c.rowsOf(items, claudeKind, running, now)
-		want := chatRows(items, claudeKind, running, now)
+		rows, changed := c.rowsOf(items, claudeKind, running, now, turnFold{})
+		want, _ := turnFold{}.rows(time.Time{}, items, claudeKind, running, now)
 		if !reflect.DeepEqual(rows, want) {
 			t.Fatalf("%s: the rows kept are not the ones the conversation folds to:\n got %+v\nwant %+v", step.name, rows, want)
 		}

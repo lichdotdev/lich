@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"path"
 	"path/filepath"
 	"strings"
@@ -18,11 +19,18 @@ import (
 // diffNoFile is the side of a unified diff a file created or deleted lacks.
 const diffNoFile = "/dev/null"
 
-// chatEdit is a call that changed a file: one line with the file's type, its
-// path and its counts, the diff under it once clicked; a Ctrl+click opens the
-// file instead. While the call runs its path shimmers; failed, it says so.
-// Edits one after another are one group under a label, the first of them
-// heading it; the group stands on the conversation, with no ground.
+// chatEditPadY is the room over and under an edit's line, and chatEditBleed how
+// far its hover fill runs past it, which starts and ends with the text.
+var (
+	chatEditPadY  = ui.Space(1.5)
+	chatEditBleed = ui.Space(2)
+)
+
+// chatEdit is a call that changed a file, or a file a finished turn changed
+// with all its edits: one line with the file's type, its path and its counts,
+// the diff under it once clicked; a Ctrl+click opens the file instead. While
+// the call runs its path shimmers; failed, it says so. It stands on the
+// conversation, with no ground.
 func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
 	t := r.item.Tool
 	if t == nil {
@@ -30,7 +38,16 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 	}
 	f := p.fold("edit:" + r.item.ID)
 	file := editPath(t, sv.path)
-	_, added, deleted, body := splitDiff(t.Diff)
+	diff, body, added, deleted := t.Diff, []string(nil), 0, 0
+	if len(r.edits) > 0 {
+		diff = joinDiffs(r.edits)
+		for _, it := range r.edits {
+			_, a, d, lines := splitDiff(it.Tool.Diff)
+			added, deleted, body = added+a, deleted+d, append(body, lines...)
+		}
+	} else {
+		_, added, deleted, body = splitDiff(diff)
+	}
 	if f.click.Clicked(gtx) {
 		if p.paths != nil && p.paths.Held && p.paths.Link(file) {
 			p.paths.Open(file)
@@ -39,32 +56,12 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 		}
 	}
 	running := r.live && callRunning(r.item)
-	pad := layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}
-	if r.editAbove || len(r.edits) > 0 {
-		pad.Top = ui.Space(1.5)
-	}
-	if r.editBelow {
-		pad.Bottom = ui.Space(1.5)
-	}
-	head := func(gtx C) D {
-		return f.click.Layout(gtx, func(gtx C) D {
-			return layout.Background{}.Layout(gtx, chatEditHoverFill(th, &f.click), func(gtx C) D {
-				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return pad.Layout(gtx, func(gtx C) D {
-					return chatEditLine(gtx, th, f, t, file, running, added, deleted, len(body) > 0)
-				})
-			})
-		})
-	}
-	m := op.Record(gtx.Ops)
-	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			if len(r.edits) == 0 {
-				return D{}
-			}
-			return u.chatEditsHead(gtx, th, p, sv, r)
+			return chatBleedLine(gtx, th, &f.click, func(gtx C) D {
+				return chatEditLine(gtx, th, f, t, file, running, added, deleted, len(body) > 0)
+			})
 		}),
-		layout.Rigid(head),
 		layout.Rigid(func(gtx C) D {
 			if f.shut(gtx.Now) {
 				return f.body.Layout(gtx, false, chatNothing)
@@ -72,55 +69,88 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					ui.VGap(1),
-					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, t.Diff, body) }),
+					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body) }),
 				)
 			})
 		}),
 	)
-	call := m.Stop()
-	call.Add(gtx.Ops)
-	return d
 }
 
-// chatEditsHead heads a group of edits, a group's label: EDITED, how many
-// files muted and all their lines in the tones; a click opens Review, as the
-// footer's changes item does.
-func (u *window) chatEditsHead(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
-	f := p.fold("edits:" + r.item.ID)
+// joinDiffs is the diffs of a file's edits one after the other, each with git's
+// line, which tells where the next one starts.
+func joinDiffs(edits []backend.ChatItem) string {
+	if len(edits) == 1 {
+		return edits[0].Tool.Diff
+	}
+	var b strings.Builder
+	for _, it := range edits {
+		b.WriteString(strings.TrimRight(gitPatch(it.Tool.Diff), "\n") + "\n")
+	}
+	return b.String()
+}
+
+// chatBleedLine is a line of the turn's files, w in the text's column and the
+// fill under the pointer chatEditBleed past it each side.
+func chatBleedLine(gtx C, th *ui.Theme, click *ui.Clickable, w layout.Widget) D {
+	bleed := gtx.Dp(chatEditBleed)
+	width := gtx.Constraints.Max.X
+	gtx.Constraints.Max.X += 2 * bleed
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	defer op.Offset(image.Pt(-bleed, 0)).Push(gtx.Ops).Pop()
+	d := click.Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx, chatEditHoverFill(th, click), func(gtx C) D {
+			return layout.Inset{Left: chatEditBleed, Right: chatEditBleed, Top: chatEditPadY, Bottom: chatEditPadY}.Layout(gtx, w)
+		})
+	})
+	return D{Size: image.Pt(width, d.Size.Y)}
+}
+
+// chatFilesHead heads the files a finished turn changed: how many, and all
+// their lines in the tones; a click opens Review, as the footer's changes item
+// does.
+func (u *window) chatFilesHead(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
+	f := p.fold(chatRowKey(r))
 	if f.click.Clicked(gtx) {
 		u.dock.show(dockReview)
 	}
-	files := map[string]bool{}
 	added, deleted := 0, 0
 	for _, it := range r.edits {
-		files[editPath(it.Tool, sv.path)] = true
-		if it.Tool.State == api.ToolFailed || callRunning(it) {
-			continue
-		}
 		_, a, d, _ := splitDiff(it.Tool.Diff)
 		added, deleted = added+a, deleted+d
 	}
-	return f.click.Layout(gtx, func(gtx C) D {
-		return layout.Background{}.Layout(gtx, chatEditHoverFill(th, &f.click), func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(i18n.T("chat.view.edited"))).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout),
-					ui.Gap(1.5),
-					layout.Flexed(1, th.Text(ui.TextXS, chatEditsCount(len(files))).Muted().Layout),
-					ui.Gap(2),
-					layout.Rigid(th.DiffStat(added, deleted).Layout),
-					ui.Gap(2),
-					layout.Rigid(layout.Spacer{Width: ui.Space(4)}.Layout),
-				)
-			})
-		})
+	return chatBleedLine(gtx, th, &f.click, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, ui.Spanning(th.Text(ui.TextSM, chatFilesCount(r.count)).Muted().Layout)),
+			ui.Gap(2),
+			layout.Rigid(th.DiffStat(added, deleted).Layout),
+		)
 	})
 }
 
-// chatEditsCount is how many files a group of edits changed, beside its label.
-func chatEditsCount(files int) string {
-	return i18n.T("common.count.file", i18n.Args{"count": files})
+// chatFilesCount is how many files a finished turn changed.
+func chatFilesCount(files int) string {
+	return i18n.T("chat.done.changed", i18n.Args{"count": files})
+}
+
+// chatFilesRest shows the files past chatFilesShown, or hides them again.
+func chatFilesRest(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
+	f := p.fold(r.run)
+	if f.click.Clicked(gtx) {
+		p.turnFold(gtx, f)
+	}
+	text := i18n.T("chat.done.moreFiles", i18n.Args{"count": r.count})
+	if f.open {
+		text = i18n.T("chat.view.shellLess")
+	}
+	return layout.Inset{Top: chatEditPadY, Bottom: chatEditPadY}.Layout(gtx, func(gtx C) D {
+		return f.click.Layout(gtx, func(gtx C) D {
+			fg := th.MutedForeground
+			if f.click.Hovered() {
+				fg = th.Foreground
+			}
+			return th.Text(ui.TextXS, text).In(fg).Layout(gtx)
+		})
+	})
 }
 
 // chatEditHover is how much of Accent the line takes under the pointer, the
@@ -156,9 +186,9 @@ func chatEditFailure(gtx C, th *ui.Theme, t *backend.ChatToolCall) D {
 const chatEditWhyShare = 0.5
 
 // chatEditLine is the edit's line: the file's type, its name, its folder
-// muted and cut first when the line is short, the counts once done or why it
-// failed, and the chevron while there is a diff to show and the pointer is on
-// it or it is open.
+// muted and cut first when the line is short, the chevron while there is a diff
+// to show and the pointer is on it or it is open, and at the right the counts
+// once done or why it failed.
 func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, file string, running bool, added, deleted int, diff bool) D {
 	dir, name := path.Split(file)
 	base, folder := th.Text(ui.TextSM, name).Mono().Weight(font.Medium), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Mono().Muted()
@@ -171,8 +201,23 @@ func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, fil
 		layout.Rigid(base.Layout),
 		ui.Gap(2),
 		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			full, chevron := gtx.Constraints.Max.X, gtx.Dp(ui.Space(3.5))
+			gtx.Constraints.Max.X = max(full-chevron-gtx.Dp(ui.Space(1.5)), 0)
 			d := folder.Layout(gtx)
-			d.Size.X = gtx.Constraints.Max.X
+			if diff && (f.open || f.click.Hovered()) {
+				ic, at := icChatClosed, 0
+				if f.open {
+					ic = icChatOpen
+				}
+				if d.Size.X > 0 {
+					at = d.Size.X + gtx.Dp(ui.Space(1.5))
+				}
+				off := op.Offset(image.Pt(at, (d.Size.Y-chevron)/2)).Push(gtx.Ops)
+				ic.Layout(gtx, ui.Space(3.5), th.MutedForeground)
+				off.Pop()
+			}
+			d.Size.X = full
 			return d
 		}),
 		ui.Gap(2),
@@ -184,17 +229,6 @@ func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, fil
 				return chatEditFailure(gtx, th, t)
 			}
 			return th.DiffStat(added, deleted).Layout(gtx)
-		}),
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D {
-			if !diff || !f.open && !f.click.Hovered() {
-				return layout.Spacer{Width: ui.Space(4)}.Layout(gtx)
-			}
-			ic := icChatClosed
-			if f.open {
-				ic = icChatOpen
-			}
-			return ic.Layout(gtx, ui.Space(4), th.MutedForeground)
 		}),
 	)
 }

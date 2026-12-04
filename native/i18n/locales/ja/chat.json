@@ -88,7 +88,6 @@
     },
     "latest": "最新へ",
     "newActivity": "新しい動き",
-    "edited": "編集",
     "lich": {
       "openedSession": "セッション作成",
       "openingSession": "セッション作成中",
@@ -124,7 +123,16 @@
     "done": "完了",
     "stopped": "停止",
     "failed": "失敗",
-    "noChanges": "変更なし"
+    "workedFor": "作業時間 {time}",
+    "worked": "作業内容",
+    "stoppedAfter": "{time}で停止",
+    "failedAfter": "{time}で失敗",
+    "changed": {
+      "other": "{count}件のファイルを変更"
+    },
+    "moreFiles": {
+      "other": "残り{count}件のファイルを表示"
+    }
   },
   "composer": {
     "placeholder": "このプロジェクトについて{provider}に質問",
@@ -208,7 +216,9 @@
   },
   "queue": {
     "sendNow": "今すぐ送信",
-    "count": {"other": "{count}件待機中"},
+    "count": {
+      "other": "{count}件待機中"
+    },
     "drop": "キューから外す",
     "edit": "編集"
   },

@@ -119,6 +119,8 @@ func TestLichCallShots(t *testing.T) {
 		scheme := map[bool]string{false: "dark", true: "light"}[light]
 		writeShot(t, compactShot(t, rows, false, light), "lich-rows-"+scheme+".png")
 		r := compactShot(t, group, false, light)
+		r.click(t, r.at(t, chatDoneLabel("", 0)))
+		r.frames(maxSettleFrames)
 		r.click(t, r.at(t, callSummaryLabel(group)))
 		r.frames(maxSettleFrames)
 		writeShot(t, r, "lich-group-"+scheme+".png")

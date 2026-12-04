@@ -37,7 +37,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   island's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
   rule is the one line inside a view (see The editor).
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
-  muted (SERVICES, EDITED, a panel's RUNNING); what it counts follows it, each part in its state's tone and
+  muted (SERVICES, a panel's RUNNING); what it counts follows it, each part in its state's tone and
   " · " between them (the services' "2 running · 1 failed", the bell's "1 waiting · 3 done", a zoomed pane's
   "· 1 waiting"), muted when no part carries a state.
 - **State is the glyph.** A check, a dot, a switch, a spinner or a lock says it; a word joins the glyph only
@@ -494,7 +494,8 @@ The answer starts max(32, 1.8×B) under the person's message and its time (`chat
 `chatAnswerGapLines`), and the next turn max(48, 2.8×B) under the last row (`chatTurnGapMin`,
 `chatTurnGapLines`), in the person's message or the day line over it, B the prose size: at the default size 32
 and 48, and both grow with the text. Each gap belongs to one row, so two never stack. Rounds are told apart by
-that space alone, never by a rule.
+that space alone, never by a rule. Every row starts on the column's left edge, with the text: a fold's chevron comes
+after its words, and a row that leads with a glyph puts the glyph there.
 A conversation shorter than the view rests on the composer, its newest message at the bottom and the older
 ones above, and a new one comes in under them and pushes them up, as in a messaging app; one taller than the
 view stays pinned to its end while items arrive, until the person scrolls up. The list ends `Space(6)`
@@ -520,8 +521,29 @@ never makes the Latest pill show.
   is underlined in its color and takes the hand, and a click with it opens a file in the stage editor
   (`followCodeRef`) and a folder in the dock's Code tab, unfolded down to it (`chat_paths.go`). A path it does not
   hold stays text. Anything else in code is plain. An answer has no header: who wrote it is the
-  foot's (see A message's time); the provider's avatar marks no row of the chat: no answer, call, notice of lich's or closing line. Two kinds of row are excepted: the harness's own notes about its background work (see A harness's background note) and what another session sent this one (see A message from another session). A thought is a muted fold, closed, with the
+  foot's (see A message's time); the provider's avatar marks no row of the chat: no answer, call or notice of lich's. Two kinds of row are excepted: the harness's own notes about its background work (see A harness's background note) and what another session sent this one (see A message from another session). A thought is a muted fold, closed, with the
   sparkles before its label.
+- **A finished turn** (`chat_turn_fold.go`) is what the person said, its answer and the files it changed: the way
+  there folds, when the turn ends, under one muted `TextSM` line over the answer, "Worked for 4m 6s", from their
+  message to the last thing the turn did, "Worked" where nobody reported times or under a second. In a long turn
+  the texts on the way ("now the tests") weighed as much as the conclusion, which had to be hunted for. The
+  answer is the last run of the agent's texts; what folds is every other text, thought, run of calls, failed
+  edit and answered permission. Never folded: a message or a steer, an answer to a question, a plan, a `!`
+  command, a compaction and a notice; what stands between two of the first five is a stretch with its own line
+  and answer. A turn with nothing to fold has no line, unless it was stopped, "Stopped after 41s", or failed,
+  "Failed after 12s" in `Destructive`, which say so with nothing under them too. There is no closing line and no
+  check: the work folding and the live line leaving are the end. A click on the line shows the rows in the
+  order they went, the texts in `MutedForeground` so the answer still leads, `chatPartGap` (20px) over the
+  answer; the line stays where it was clicked and the rows open under it, though the list was at its end. Every
+  finished turn folds, a history read back too; a turn that ends while the person is scrolled up in it stays
+  open, so nothing folds under their eyes. The rows go and come as any row does, up to `chatMoved` (40) at once;
+  more land dry.
+- **The files a finished turn changed** stand once each under its answer, with all the edits the turn made to
+  them, and no longer where each edit ran: "Changed 4 files" in muted `TextSM` with the summed `+a -d` at the
+  right, whose click opens Review as the footer's changes item does, then an edit's line per file (see An edit),
+  whose diff is the file's edits one after the other. One file has no head. Past 6, the first 5 show
+  (`chatFilesShown`) over a muted `TextXS` "Show 8 more files", which turns into "Show less": a long list would
+  push the answer out of view.
 - **A turn's tool calls** fold by run: the calls between two of the agent's texts (or the person's message and
   the first text) fold into one muted line where the first of them came. One line for the whole turn stood where
   the turn began while the agent went on working minutes below it; a run's line stands where its calls ran. A
@@ -529,11 +551,10 @@ never makes the Latest pill show.
   Codex and Claude Code desktop) leaves the agent's mark off its calls. A run of one call is no fold: it is that
   call's row, its target in view, the complaint most heard of the apps that fold it. Several read as what they
   did, a clause per kind in one sentence ("Ran 4 commands, read 2 files", `chat_calls.go`: edited, ran, read,
-  searched, fetched, "made N lich calls", then "used N other tools"), then, muted, how long the run took, from its first call to its
-  last call's end, and "· 1 failed" in `Destructive` when one did (a call lich opened as a card is not a
-  failure); the turn's total is on its closing line. While a call runs the line is that call instead, its
+  searched, fetched, "made N lich calls", then "used N other tools"), then "1 failed" in `Destructive` when one did (a call lich opened as a card is
+  not a failure); the turn's line has the time. While a call runs the line is that call instead, its
   running verb and target shimmering ("Running go test ./…", cut at 60 characters), the run's time counting,
-  and "· 3 tool calls" muted. Open, each call is a 28px row under the line, indented past its chevron, with no
+  and "· 3 tool calls" muted. Open, each call is a 28px row under the line, on its edge, with no
   connector. The line starts shut, whether the turn is in flight or ended, and only a click opens it, which
   holds as the person left it. Open, it shows only its last 5 calls (`chatCallsShown`): a turn can run fifty,
   which would push the view past its height. The rest wait behind a first row, muted `TextXS`
@@ -552,24 +573,11 @@ never makes the Latest pill show.
   target is an open session (`chat_lich.go`: send, close, rename, control, file) draws the same badge in place
   of its target, its name in mono `Foreground` as the other targets read and its dot and arrow muted, pulled
   left by its own inset so the name starts on the targets' column; the time stays. A failed one keeps its plain
-  row, which says why. A time that stands still reads in milliseconds under a second ("476ms"), the line's
-  own time too; a call whose end nobody reported (most histories) shows no time. A call that changed a file is
+  row, which says why. A call that took under a second shows no time, nor does one whose end nobody reported
+  (most histories). A call that changed a file is
   not in the fold: it is an edit, a line of its own (see An edit). The group never opens on its own. Only
   the turn in flight is alive: a call an ended turn left running (interrupted) stops with it, its time up to the
   turn's end, or none where nobody saw it.
-- **A turn's closing line** stands once, after the last item of the conversation's last turn, when that turn
-  has ended: a glyph that says how it ended, with no avatar, then, when it ran any, muted "34 tool calls · 6m 4s",
-  all its runs' calls and how long the turn took, then muted "· no changes" when the turn changed nothing. The
-  glyph is a check in `TonePass` for a turn that finished, the stop square muted for one the person cancelled, and
-  the failed cross in `Destructive` for one that ended in an error; "Done", "Stopped" and "Failed" are its
-  semantic label (`chatDoneGlyph`). The line keeps a line of text's height with the glyph alone, so the live line
-  turns into it in its slot. No files, no lines and no rule: the turn's edits already say them, in their group
-  (see An edit), whose head opens Review. The line leaves when the person's next message begins a turn, and
-  none stands while a turn runs, where the live line is; older turns have none, in a history read back too. A
-  turn whose checkout lich could not read (not a repository, or a commit made during the turn) shows its glyph
-  alone, and so does one read back with the history, whose end nobody reported to the window: the line never
-  invents a count. The theme preview in
-  Settings › Appearance closes its turn the same way (`previewDone`).
 - **A compaction** (`chat_compaction.go`). While the turn compacts, the live line says "Compacting the
   conversation" in place of the verb, shimmering with its clock, and the `fold-vertical` glyph stands in the
   flame's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `WaveBar` of
@@ -578,7 +586,7 @@ never makes the Latest pill show.
   and set apart by the turn's space: the glyph, the title in `TextSM` medium `Foreground` ("Conversation compacted", "Conversation
   compacted automatically" for one the provider ran on its own), then muted "· 182K → 9K tokens" when both
   counts are known. A failure reads "Couldn't compact" in `Destructive` with the provider's reason muted. The
-  person's /compact ends its turn in the marker, with no closing line and none of the command's output; an
+  person's /compact ends its turn in the marker, with no line of its own and none of the command's output; an
   automatic one leaves its turn to carry on and close as any other. What the compaction's hooks printed is the
   marker's tooltip, and its summary opens under it on a click, a chevron at the marker's end saying so. A cancelled
   compaction draws nothing.
@@ -594,10 +602,8 @@ never makes the Latest pill show.
   ease-in), so its text and the flame never draw at a fractional size; the conversation read when the pane
   opens, or after it, or drawn again after the TUI, does not play as arrivals. A list at its end stays at its
   end while rows grow in.
-- **A row that becomes another changes in its slot** (`chat_motion.go`). A turn ending turns the live line into
-  the closing line where it stood: the flame, verb and clock fade out in 120ms ease-in, then the glyph
-  and count fade in by 280ms, ease-out; the slot eases to the closing line's height in 160ms, since the two differ by a few pixels. Neither row
-  plays its own entry or exit. A question answered leaves the composer at once, and its answer enters the
+- **What changes, changes in its place** (`chat_motion.go`). A turn ending folds its work and its live line away as
+  rows leave, while its line and its files come in (see A finished turn). A question answered leaves the composer at once, and its answer enters the
   conversation as a new row does. A fold, a thought's text, a group's calls or an edit's diff, opens and shuts with `ui.Collapse`, 200ms, its first draw landing where it
   stands, and a group opens and shuts that way at the edges of its run of calls; a call that comes into an open
   group enters as a row does. Sending a message while the list is scrolled up, queued or steered
@@ -625,18 +631,15 @@ never makes the Latest pill show.
   is each file a call with no diff of its own changed (a shell command's `sed`, a script), right after that
   call (`ChatToolCall.Files`, `fileRows`). Edit lines that follow one another with nothing between them are one
   group standing on the conversation, with no ground, no hairline and no box per file, because the turn's
-  evidence must never weigh more than the answer around it. A group of two files or more opens with a head row,
-  its group label "EDITED", the file count muted beside it ("3 files", distinct paths) and the summed `+a -d` in
-  the tones at its right, leaving out running and failed edits; a click on the head opens Review as the footer's
-  changes item does. A lone edit is the same line with no head. A line is the
+  evidence must never weigh more than the answer around it. It has no head while the turn runs; once the turn ends its edits
+  leave for the files under its answer, whose lines are these (see The files a finished turn changed). A line is the
   file's icon (`th.FileIcon`), its name in mono `TextSM` medium, then its folder in mono `TextXS` muted without
-  its slash, the part cut first, with a `Space(4)` icon in a `Space(3)`×`Space(2)` inset, the path relative to
-  the checkout, then `+a -d` (`th.DiffStat`) at the right, room for the hover chevron always kept so the counts
-  never move. The name leads because it is what the eye looks for. No tool name, glyph or time: the line is
+  its slash, the part cut first, with a `Space(4)` icon, `Space(1.5)` over and under, the path relative to
+  the checkout, then `+a -d` (`th.DiffStat`) at the column's right edge. The name leads because it is what the eye looks for. No tool name, glyph or time: the line is
   the file. While the call runs its path shimmers and no counts show; failed, the failed glyph and the first
   line of what the tool answered, why it failed, stand in their place in `Destructive` mono, cut at half the line
-  (`chatEditWhyShare`) so the name stays in view. Hover fills it with the kit's hover; a chevron at its right
-  shows on hover and while open. A click unfolds the diff under it, set apart by space, and a second folds it;
+  (`chatEditWhyShare`) so the name stays in view. Hover fills it with the kit's hover, `Space(2)` past the column each side so the line itself
+  keeps its edges; a chevron after its folder shows on hover and while open. A click unfolds the diff under it, set apart by space, and a second folds it;
   a Ctrl+click opens the file in the editor instead. The open diff is the Review panel's code view
   (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font on `Background`: line numbers, the
   code's colors, the words that changed, a bare separator between hunks, never git's header lines. It shows
@@ -676,7 +679,7 @@ never makes the Latest pill show.
   conversation. Answered, it is the person's own message at the column's right, the bubble of what they type:
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
   "Not answered" at the right.
-- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn closes on the failure mark whether or not the window heard the turn end (`chatRow.refused`). The turn in flight ends the column with a pixel flame (`chat_flame.go`: an 11x14 sprite of 1.5dp pixels, drawn as rectangles, in 16 frames of 100ms; only its 11 bottom rows take the line, the tips and sparks burning over the line above; a window without focus looks in at `StillFrame` instead) and a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
+- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with a pixel flame (`chat_flame.go`: an 11x14 sprite of 1.5dp pixels, drawn as rectangles, in 16 frames of 100ms; only its 11 bottom rows take the line, the tips and sparks burning over the line above; a window without focus looks in at `StillFrame` instead) and a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
   The flame's colors are tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
   `Background`, the body `Primary`, the edge
@@ -916,11 +919,13 @@ never makes the Latest pill show.
   without (`chatCopySlot`), so it pushes nothing; the button is a little larger than the line and reaches past it. Texts the
   agent writes one after another in a turn, nothing between them, read as one answer: only the last keeps the
   time and copy line, and its copy takes the whole run, so the texts stand a row gap apart, not a line apart.
+  The texts on the way to the answer, and every text while the turn runs, have neither: the line, empty at rest,
+  set them twice as far from the row under them as from the one above. Their right click still copies.
   A right click on a message, the person's or an answer, opens its menu (`chat_copy_menu.go`, opened through
   `MenuState.OpenFrom` from the message's hover area, since a `ContextMenu` trigger clips its content and would cut
   the floating Quote): Copy, what the hover button takes; Copy conversation up to here; and, under a separator,
-  Quote while text in that message is selected. The conversation is Markdown built from the rows the chat
-  draws, never past the clicked message: each message under "## You" or "## <Provider> (<model>)", a run of
+  Quote while text in that message is selected. The conversation is Markdown built from its rows in the
+  order they went, folded or not, never past the clicked message: each message under "## You" or "## <Provider> (<model>)", a run of
   calls as its fold's sentence, an edit as its path and lines, files by name with a line saying their bytes
   were not copied, a compaction as one line, and "(incomplete)" closing a turn still running. Thoughts,
   notices, questions and permissions stay out. Its words are the interface language's: lich types none of it
@@ -1488,12 +1493,12 @@ repository URL, a file, the template).
 
 - **A cover is drawn, never a picture.** The catalog carries every theme in full, so a card's 16:10 cover is a
   small lich window in the pack's first dark theme: a sidebar, a person's message on the theme's accent, a code
-  block in its syntax colors, the Done line in its tones and a strip of its terminal colors
+  block in its syntax colors, a check and two counts in its tones and a strip of its terminal colors
   (`settings_themes_cover.go`). Under it, the name with a check at its right, bright for In use and muted for
   Installed, the word its semantic label, the publisher in mono, a dot per
   variant in its background, the count of variants and their schemes, and the stars.
 - **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, a
-  sidebar of sessions, a chat with its code block, the closing line, a terminal with all sixteen colors and the
+  sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
   composer. The variants are a segmented control over the description; the one Primary is Install, or Use once
   installed. A pack written for a newer lich keeps Install disabled, the version it needs in the tooltip.
 - **Try** paints the window in the variant and stores nothing: a bar on `Popover` at the window's foot, on

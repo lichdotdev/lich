@@ -58,15 +58,15 @@ func TestACompactionIsTheLiveLineThenTheMarkerThatClosesItsTurn(t *testing.T) {
 		t.Errorf("a compaction running draws %q, want %q", got, want)
 	}
 	done := typedCompact(api.ChatCompaction{State: api.CompactionDone, Before: 182000, After: 9000})
-	if got, want := rowKinds(chatRows(done, claudeKind, false, now)), []string{"user", "agent", "user", "compaction"}; !slices.Equal(got, want) {
+	if got, want := rowKinds(endedRows(done, false, "end_turn")), []string{"user", "agent", "user", "compaction"}; !slices.Equal(got, want) {
 		t.Errorf("a compaction done draws %q, want %q", got, want)
 	}
 	failed := typedCompact(api.ChatCompaction{State: api.CompactionFailed, Error: "Not enough messages to compact."})
-	if got, want := rowKinds(chatRows(failed, claudeKind, false, now)), []string{"user", "agent", "user", "compaction"}; !slices.Equal(got, want) {
+	if got, want := rowKinds(endedRows(failed, false, stopError)), []string{"user", "agent", "user", "compaction"}; !slices.Equal(got, want) {
 		t.Errorf("a compaction failed draws %q, want %q", got, want)
 	}
 	cancelled := typedCompact(api.ChatCompaction{State: api.CompactionCancelled})
-	if got, want := rowKinds(chatRows(cancelled, claudeKind, false, now)), []string{"user", "agent", "user", "done"}; !slices.Equal(got, want) {
+	if got, want := rowKinds(endedRows(cancelled, false, stopCancelled)), []string{"user", "agent", "user", "done"}; !slices.Equal(got, want) {
 		t.Errorf("a compaction cancelled draws %q, want %q", got, want)
 	}
 }
@@ -87,7 +87,7 @@ func TestAnAutomaticCompactionStandsWhereItHappened(t *testing.T) {
 	if got := rowKinds(chatRows(items, claudeKind, true, time.UnixMilli(9000))); !slices.Equal(got, []string{"user", "agent", "compaction", "agent", "live"}) {
 		t.Errorf("after it the turn draws %q", got)
 	}
-	if got := rowKinds(chatRows(items, claudeKind, false, time.UnixMilli(9000))); !slices.Equal(got, []string{"user", "agent", "compaction", "agent", "done"}) {
+	if got := rowKinds(endedRows(items, false, "end_turn")); !slices.Equal(got, []string{"user", "agent", "compaction", "agent"}) {
 		t.Errorf("once over the turn draws %q", got)
 	}
 }

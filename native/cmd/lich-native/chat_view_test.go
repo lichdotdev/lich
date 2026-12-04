@@ -178,6 +178,7 @@ func TestAToolFoldOpensInTheFrameThatTookTheClick(t *testing.T) {
 		{ID: "t0", Kind: api.ItemTool, Turn: 1, At: 2000, Tool: &backend.ChatToolCall{Name: "Read", Title: "tax.go", State: api.ToolDone}},
 		{ID: "t1", Kind: api.ItemTool, Turn: 1, At: 3000, Tool: &backend.ChatToolCall{Name: "Grep", Title: "roundTax", State: api.ToolDone, Output: "4 results"}},
 	})
+	u.chats.pane("s1").fold("done:1").open = true
 	r.clickLabel(t, "Read 1 file, searched 1 time")
 	// The fold opens over ui.Collapse's 200ms, from the frame that took the
 	// click: half way through, its call is already drawn.

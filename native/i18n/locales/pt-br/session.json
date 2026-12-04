@@ -39,7 +39,6 @@
   },
   "age": {
     "second": "{count} s",
-    "millisecond": "{count} ms",
     "minute": "{count} min",
     "hour": "{count} h",
     "day": "{count} d",

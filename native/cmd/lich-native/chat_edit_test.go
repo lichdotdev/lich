@@ -63,7 +63,7 @@ func TestAnEditIsALineThatOpensItsDiff(t *testing.T) {
 			t.Errorf("the edit line lacks %q:\n%s", s, r.drawn())
 		}
 	}
-	if r.shows("Edit") || r.shows("EDITED") {
+	if r.shows("Edit") || r.shows(chatFilesCount(1)) {
 		t.Fatalf("the edit shows its tool's name or a group's head:\n%s", r.drawn())
 	}
 	if name, folder := labelBox(t, r, "page.tsx").Min, labelBox(t, r, "app").Min; folder.X <= name.X || abs(folder.Y-name.Y) > 4 {
@@ -72,7 +72,7 @@ func TestAnEditIsALineThatOpensItsDiff(t *testing.T) {
 	r.click(t, r.at(t, "page.tsx"))
 	r.settle(t)
 	writeShot(t, r, "edit-open.png")
-	f := u.chats.pane("s1").fold("edit:e1")
+	f := u.chats.pane("s1").fold("edit:changed:1#app/page.tsx")
 	if !f.open || f.diff == nil || f.diff.fail || len(f.diff.files) != 1 || f.diff.files[0].rows != 4 {
 		t.Fatalf("the open edit's diff = %+v, want one file of 4 rows in the code view", f.diff)
 	}
@@ -108,7 +108,7 @@ func TestALongEditShowsItsFirstRowsAndTheWayToTheRest(t *testing.T) {
 	}
 	r.click(t, r.at(t, "Show 30 more lines"))
 	r.settle(t)
-	if r.shows("Show 30 more lines") || !u.chats.pane("s1").fold("edit:e1").diff.whole {
+	if r.shows("Show 30 more lines") || !u.chats.pane("s1").fold("edit:changed:1#a.go").diff.whole {
 		t.Errorf("the edit still holds rows back after the click:\n%s", r.drawn())
 	}
 }
@@ -130,7 +130,7 @@ func TestAFoldedEditScrollsItsHiddenRows(t *testing.T) {
 	r.settle(t)
 	r.click(t, r.at(t, "a.go"))
 	r.settle(t)
-	diff := u.chats.pane("s1").fold("edit:e1").diff
+	diff := u.chats.pane("s1").fold("edit:changed:1#a.go").diff
 	over := r.at(t, "Show 30 more lines").Sub(f32.Pt(0, 60))
 	wheel := func(dy float32) {
 		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: over, Scroll: f32.Pt(0, dy)})
@@ -248,27 +248,23 @@ func TestEditsOneAfterAnotherShareAGroup(t *testing.T) {
 		if r.kind != chatRowEdit {
 			continue
 		}
-		var ids []string
-		for _, it := range r.edits {
-			ids = append(ids, it.ID)
-		}
-		got = append(got, fmt.Sprintf("%s above=%v below=%v head=%v", r.item.ID, r.editAbove, r.editBelow, ids))
+		got = append(got, fmt.Sprintf("%s above=%v", r.item.ID, r.editAbove))
 	}
 	want := []string{
-		"e1 above=false below=true head=[e1 e2]",
-		"e2 above=true below=false head=[]",
-		"e3 above=false below=false head=[]",
-		"b#x.go above=false below=true head=[b#x.go b#y.go]",
-		"b#y.go above=true below=false head=[]",
+		"e1 above=false",
+		"e2 above=true",
+		"e3 above=false",
+		"b#x.go above=false",
+		"b#y.go above=true",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("edit rows\n%v\nwant\n%v", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
-// A group of edits heads its rows with how many files they changed and all
-// their lines, and the head opens Review; each row still opens its own diff.
-func TestAGroupOfEditsHeadsItsFilesAndOpensReview(t *testing.T) {
+// A finished turn heads its files with how many they are and all their lines,
+// and the head opens Review; each row still opens its own diff.
+func TestTheFilesATurnChangedAreHeadedAndOpenReview(t *testing.T) {
 	u, r, _ := chatFrames(t, api.ViewChat)
 	u.dock = new(dock)
 	r.theme.Code = godemirror.DarkTheme
@@ -295,18 +291,18 @@ func TestAGroupOfEditsHeadsItsFilesAndOpensReview(t *testing.T) {
 	})
 	r.settle(t)
 	writeShot(t, r, "edit-group.png")
-	for _, s := range []string{"EDITED", chatEditsCount(3), "+40", "-12", "downloads.go", "internal/browser", "+18", "ceilings.md", "docs"} {
+	for _, s := range []string{chatFilesCount(3), "+40", "-12", "downloads.go", "internal/browser", "+18", "ceilings.md", "docs"} {
 		if !r.shows(s) {
 			t.Errorf("the group lacks %q:\n%s", s, r.drawn())
 		}
 	}
-	r.clickLabel(t, chatEditsCount(3))
+	r.clickLabel(t, chatFilesCount(3))
 	if u.dock.tab != dockReview {
 		t.Errorf("the group's head opened tab %v, want Review", u.dock.tab)
 	}
 	r.clickLabel(t, "ceilings.md")
 	r.settle(t)
-	if f := u.chats.pane("s1").fold("edit:e3"); !f.open {
+	if f := u.chats.pane("s1").fold("edit:changed:1#docs/ceilings.md"); !f.open {
 		t.Error("a click on a row of the group left its diff shut")
 	}
 }

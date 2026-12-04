@@ -13,13 +13,15 @@ import (
 type chatRowKind uint8
 
 const (
-	chatRowItem  chatRowKind = iota // one item as it is
-	chatRowWork                     // a run of tool calls between the agent's words, folded into one line
-	chatRowShell                    // the call of the person's shell command, its output under it
-	chatRowEdit                     // a call that changed a file, its diff under it, out of the turn's fold
-	chatRowLive                     // the turn in flight, unless a permission or a question says it waits
-	chatRowDay                      // the day a turn starts on, when it is not the day of the turn before
-	chatRowDone                     // the line that closes a finished turn
+	chatRowItem      chatRowKind = iota // one item as it is
+	chatRowWork                         // a run of tool calls between the agent's words, folded into one line
+	chatRowShell                        // the call of the person's shell command, its output under it
+	chatRowEdit                         // a call that changed a file, its diff under it, out of the turn's fold
+	chatRowLive                         // the turn in flight, unless a permission or a question says it waits
+	chatRowDay                          // the day a turn starts on, when it is not the day of the turn before
+	chatRowDone                         // the line a finished turn's work is folded under
+	chatRowFiles                        // the head of the files a finished turn changed
+	chatRowFilesRest                    // the line that shows the rest of them
 )
 
 // chatRow is one line of the chat view.
@@ -43,23 +45,32 @@ type chatRow struct {
 	ended int64
 	// turn, tools and took are a work row's: its tool calls and how long they
 	// ran; a live row has the turn and how long it has run, and a done row the
-	// turn's calls and how long the turn took.
+	// turn and how long its work took.
 	turn  int
 	tools []backend.ChatItem
 	took  time.Duration
 	// since is when a row whose took still runs began, unix ms.
 	since int64
-	// refused marks a done row whose turn the provider refused for want of
-	// a login: it failed, whether or not the window heard its end.
-	refused bool
-	// run names a work row: its first call's id.
+	// reason is why a done row's turn stopped, and folds whether it has work
+	// folded under it.
+	reason string
+	folds  bool
+	// tucked is the fold a row is drawn in only while open, "" for none.
+	tucked string
+	// foot marks the answer of a finished turn, whose time, model and copy
+	// stand under it.
+	foot bool
+	// count is how many files a files row stands for.
+	count int
+	// run names a work row by its first call's id, and is the key of the fold
+	// a done row and a files rest row open.
 	run string
-	// Edit rows one after another with nothing between them read as one
-	// group: edits holds the group's calls on its first row, when there are
-	// two or more, and editAbove and editBelow mark a row that has another
-	// edit right above or under it.
-	edits                []backend.ChatItem
-	editAbove, editBelow bool
+	// edits are the calls a files row, or the row of a file a finished turn
+	// changed, stands for.
+	edits []backend.ChatItem
+	// editAbove marks an edit row with another right above it, with nothing
+	// between them: they read as one group.
+	editAbove bool
 }
 
 // chatRun is one run of a turn's tool calls, from one of the agent's texts to
@@ -71,7 +82,6 @@ type chatRun struct {
 
 type chatTurnSpan struct {
 	start, end int64
-	tools      []backend.ChatItem
 	// began is the first time any item of the turn carries, 0 for none: a
 	// conversation read back from the provider may leave the person's message
 	// without one, and its answer still tells the day.
@@ -99,7 +109,6 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 		items = slices.DeleteFunc(slices.Clone(items), isPlan)
 	}
 	spans := map[int]*chatTurnSpan{}
-	asked := map[int]bool{}
 	shell := map[string]bool{}
 	runsShell := slices.Contains(chatRunShellKinds, kind)
 	var prev backend.ChatItem
@@ -126,7 +135,6 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 		}
 		if it.Kind == api.ItemTool && !shell[it.ID] {
 			if !isEdit(it) {
-				sp.tools = append(sp.tools, it)
 				joinRun(runs, runOf, open, it)
 			}
 			if it.Tool != nil {
@@ -136,7 +144,6 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 		if it.Kind == api.ItemAgent || it.Kind == api.ItemUser {
 			delete(open, it.Turn)
 		}
-		asked[it.Turn] = asked[it.Turn] || it.Kind == api.ItemUser
 		last = max(last, it.Turn)
 	}
 	rows := make([]chatRow, 0, len(items)+2)
@@ -198,15 +205,6 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 		rows = append(rows, work)
 		rows = append(rows, fileRows(it)...)
 	}
-	// The conversation's last turn, once it has ended, closes with a line of
-	// its own, unless it was the person's compaction, whose marker closes it;
-	// the person's next message takes it away. A question still
-	// waiting holds the turn open, whatever a window opened mid-turn heard.
-	if !running && len(items) > 0 && asked[last] && questionWaiting(items) == nil && !compactTurn(items, last) {
-		sp := spans[last]
-		rows = append(rows, chatRow{kind: chatRowDone, turn: last, tools: sp.tools, took: time.Duration(max(sp.end-sp.start, 0)) * time.Millisecond,
-			refused: slices.ContainsFunc(items, func(it backend.ChatItem) bool { return it.Turn == last && it.Kind == api.ItemNotice && it.Login })})
-	}
 	if running && permissionWaiting(items) == nil && questionWaiting(items) == nil {
 		live := chatRow{kind: chatRowLive, turn: last, movable: movable(items), compacting: compactRunning(items)}
 		if sp := spans[last]; sp != nil && sp.start > 0 && !now.IsZero() {
@@ -225,22 +223,10 @@ func (r *chatRow) tick(now time.Time) {
 	r.took = time.Duration(max(now.UnixMilli()-r.since, 0)) * time.Millisecond
 }
 
-// markEditRuns sets edits, editAbove and editBelow on each run of edit rows
-// that follow one another.
+// markEditRuns sets editAbove on each edit row that follows another.
 func markEditRuns(rows []chatRow) {
-	for i := 0; i < len(rows); {
-		j := i
-		for rows[j].kind == chatRowEdit && j+1 < len(rows) && rows[j+1].kind == chatRowEdit {
-			rows[j].editBelow, rows[j+1].editAbove = true, true
-			j++
-		}
-		if j > i {
-			rows[i].edits = make([]backend.ChatItem, 0, j-i+1)
-			for k := i; k <= j; k++ {
-				rows[i].edits = append(rows[i].edits, rows[k].item)
-			}
-		}
-		i = j + 1
+	for i := 1; i < len(rows); i++ {
+		rows[i].editAbove = rows[i].kind == chatRowEdit && rows[i-1].kind == chatRowEdit
 	}
 }
 
@@ -337,7 +323,11 @@ func chatRowKey(r chatRow) string {
 	case chatRowDay:
 		return "day:" + strconv.Itoa(r.turn)
 	case chatRowDone:
-		return "done:" + strconv.Itoa(r.turn)
+		return r.run
+	case chatRowFiles:
+		return "files:" + strconv.Itoa(r.turn)
+	case chatRowFilesRest:
+		return r.run
 	case chatRowLive:
 		return chatLiveKey
 	}

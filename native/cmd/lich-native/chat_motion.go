@@ -1,27 +1,18 @@
 package main
 
 import (
-	"image"
+	"slices"
 	"time"
 
-	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
 // The chat's own motions, past its rows coming and going (native/DESIGN.md ›
-// The chat view): a row that becomes another plays the change in its slot.
+// The chat view).
 const (
-	// The live line turning into the closing line: the flame, verb and clock
-	// go by chatSwapOut, the word and count come in up to chatSwapIn, and the
-	// slot takes the closing line's height over chatSwapHeight.
-	chatSwapOut    = 120 * time.Millisecond
-	chatSwapIn     = 280 * time.Millisecond
-	chatSwapHeight = 160 * time.Millisecond
 	// chatToEndRun is the list's run back to its end when a message is sent
 	// from above it.
 	chatToEndRun = 220 * time.Millisecond
@@ -45,65 +36,66 @@ func chatPhase(gtx C, start time.Time, from, to time.Duration, curve func(float3
 	return curve(float32(e-from) / float32(to-from))
 }
 
-// chatSwap is the live line turning into the closing line key in its slot,
-// from at; live is the line as it last stood.
-type chatSwap struct {
-	key  string
-	at   time.Time
-	live chatRow
+// chatMoved is how many rows may come or go at once and play it: past it they
+// land as they are, or a long turn folding would lay out every row it holds in
+// its last frames.
+const chatMoved = 40
+
+// turnFold opens or shuts f, a fold whose rows are the list's own.
+func (v *chatView) turnFold(gtx C, f *chatFold) {
+	f.open, f.turned, v.refold = !f.open, gtx.Now, true
+	v.held = f.open
+	gtx.Execute(op.InvalidateCmd{})
 }
 
-// playing is whether the swap plays at now.
-func (s chatSwap) playing(now time.Time) bool { return s.key != "" && now.Sub(s.at) < chatSwapIn }
-
-// chatSwapLine is the closing line r while the live line turns into it.
-func (u *window) chatSwapLine(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
-	s := p.swap
-	out := 1 - chatPhase(gtx, s.at, 0, chatSwapOut, paneEaseIn)
-	in := chatPhase(gtx, s.at, chatSwapOut, chatSwapIn, paneEaseOut)
-	height := chatPhase(gtx, s.at, 0, chatSwapHeight, paneEaseOut)
-	return chatCrossfade(gtx, layout.W, height, out, 1,
-		func(gtx C) D { return chatLive(gtx, th, u.chatVerbs, sv.ID, s.live) },
-		func(gtx C) D { return u.chatDone(gtx, th, sv, r, in) })
-}
-
-// chatCrossfade draws out leaving and in arriving in one slot, each placed in
-// it by at: out at opacity outA and taking no input, in at inA, and the slot's
-// height run from out's to in's by height. Out is no longer drawn once it is
-// gone and its height no longer counts.
-func chatCrossfade(gtx C, at layout.Direction, height, outA, inA float32, out, in layout.Widget) D {
-	gtx.Constraints.Min.Y = 0
-	m := op.Record(gtx.Ops)
-	di := in(gtx)
-	ci := m.Stop()
-	var do D
-	var co op.CallOp
-	if outA > 0 || height < 1 {
-		m = op.Record(gtx.Ops)
-		do = out(gtx.Disabled())
-		co = m.Stop()
+// keepPlace holds the list where it stands while the rows under it change from
+// was to shown: on the row at its top, or on the next one still there, when it
+// is scrolled up; and on the line just clicked, whose rows open under it
+// instead of pushing it up, when it is at its end.
+func (v *chatView) keepPlace(was, shown []string) {
+	pos := &v.list.Position
+	if v.held {
+		pos.BeforeEnd = true
 	}
-	h := di.Size.Y
-	if height < 1 {
-		h = do.Size.Y + int(float32(di.Size.Y-do.Size.Y)*height+0.5)
+	if !v.list.ScrollToEnd || !pos.BeforeEnd {
+		return
 	}
-	size := image.Pt(max(do.Size.X, di.Size.X), h)
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	for _, l := range []struct {
-		d    D
-		call op.CallOp
-		a    float32
-	}{{do, co, outA}, {di, ci, inA}} {
-		if l.a <= 0 {
-			continue
+	for i := pos.First; i < len(was); i++ {
+		if j := slices.Index(shown, was[i]); j >= 0 {
+			if i != pos.First {
+				pos.Offset = 0
+			}
+			pos.First = j
+			return
 		}
-		off := op.Offset(at.Position(l.d.Size, size)).Push(gtx.Ops)
-		fade := paint.PushOpacity(gtx.Ops, l.a)
-		l.call.Add(gtx.Ops)
-		fade.Pop()
-		off.Pop()
 	}
-	return D{Size: size}
+}
+
+// dry puts the rows of shown that come in, more than chatMoved of them, at
+// rest, and takes out those that leave, when they are.
+func (v *chatView) dry(was, shown []string) []string {
+	old := make(map[string]bool, len(was))
+	for _, k := range was {
+		old[k] = true
+	}
+	var in []string
+	out := 0
+	for _, k := range shown {
+		if v.rows.Leaving(k) {
+			out++
+		} else if !old[k] {
+			in = append(in, k)
+		}
+	}
+	if len(in) > chatMoved {
+		for _, k := range in {
+			v.rows.Settle(k)
+		}
+	}
+	if out > chatMoved {
+		shown = slices.DeleteFunc(shown, v.rows.Leaving)
+	}
+	return shown
 }
 
 // chatToEnd is the list's run back to its end after a message was sent from

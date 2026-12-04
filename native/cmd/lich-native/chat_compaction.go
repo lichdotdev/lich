@@ -44,14 +44,6 @@ func compactRunning(items []backend.ChatItem) bool {
 	})
 }
 
-// compactTurn is whether turn was the person's compaction: its marker closes it,
-// with no line of its own.
-func compactTurn(items []backend.ChatItem, turn int) bool {
-	return slices.ContainsFunc(items, func(it backend.ChatItem) bool {
-		return it.Turn == turn && it.Compaction != nil && !it.Compaction.Auto && it.Compaction.State != api.CompactionCancelled
-	})
-}
-
 // drawnCompaction is whether a compaction item has a marker: one running is
 // the live line's, and a cancelled one did nothing.
 func drawnCompaction(it backend.ChatItem) bool {
