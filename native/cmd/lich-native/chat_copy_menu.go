@@ -31,7 +31,6 @@ const (
 	speakerYou   chatSpeaker = iota // the person's message, under its own heading
 	speakerAgent                    // the agent's text, calls and edits, under the agent's heading
 	speakerAside                    // a compaction: no heading, and the next row starts a section
-	speakerSame                     // the person's shell command: in the section it follows
 )
 
 // messageMenu lays out message w under its right-click menu: Copy takes text,
@@ -139,9 +138,6 @@ func chatRowMarkdown(r chatRow, checkout string) (string, chatSpeaker) {
 	case chatRowWork:
 		label, _ := callSummary(r.tools, noVeto)
 		return label, speakerAgent
-	case chatRowShell:
-		label, _ := callSummary([]backend.ChatItem{r.item}, noVeto)
-		return label, speakerSame
 	case chatRowEdit:
 		t := r.item.Tool
 		if t == nil || t.State == api.ToolFailed {
@@ -152,7 +148,12 @@ func chatRowMarkdown(r chatRow, checkout string) (string, chatSpeaker) {
 	case chatRowItem:
 		switch it := r.item; it.Kind {
 		case api.ItemUser:
-			return userMessageMarkdown(it), speakerYou
+			said := userMessageMarkdown(it)
+			if r.call != nil {
+				label, _ := callSummary([]backend.ChatItem{{Kind: api.ItemTool, Tool: r.call}}, noVeto)
+				said += "\n\n" + label
+			}
+			return said, speakerYou
 		case api.ItemAgent:
 			return it.Text, speakerAgent
 		case api.ItemCompaction:

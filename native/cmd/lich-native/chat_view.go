@@ -13,7 +13,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -832,24 +831,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 // chatUser is the person's message, in an Accent balloon against the column's
 // right edge, its corner by that edge tighter than the others, its text Markdown as the answers' is; key names it in p's cache.
 func (u *window) chatUser(gtx C, th *ui.Theme, p *chatPane, key, text string) D {
-	maxW := int(float32(gtx.Constraints.Max.X) * chatUserShare)
-	on := th.On(th.Accent)
-	return layout.E.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min = image.Point{}
-		gtx.Constraints.Max.X = maxW
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D {
-				r, tip := gtx.Dp(ui.RadiusXL), gtx.Dp(ui.RadiusSM)
-				box := clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, NW: r, NE: r, SW: r, SE: tip}
-				paint.FillShape(gtx.Ops, th.Accent, box.Op(gtx.Ops))
-				return D{Size: gtx.Constraints.Min}
-			},
-			func(gtx C) D {
-				return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: ui.Space(4), Right: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-					return u.userMarkdown(gtx, on, p, key, text)
-				})
-			})
-	})
+	return chatBalloon(gtx, th, func(gtx C) D { return u.userMarkdown(gtx, th.On(th.Accent), p, key, text) })
 }
 
 // userMarkdown is the person's text as Markdown at the box's TextSM: the
