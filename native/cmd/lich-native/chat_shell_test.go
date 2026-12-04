@@ -173,12 +173,13 @@ func TestBangLineIsTextWhereTheProviderHasNoShell(t *testing.T) {
 	}
 }
 
-// The call right after the person's "!" message is their command's, a row of
-// its own out of the turn's work row, where the provider runs it; the
+// The call right after the person's "!" message is their command's, drawn in
+// that message and out of the turn's work row, where the provider runs it (the
+// contract changed: it was a row of its own under the message); the
 // agent's answer and calls after it keep the usual fold. The contract changed:
 // on Claude Code the agent now answers a command, and its answer used to fold
 // the command's output away.
-func TestAShellCommandsCallIsARowOfItsOwn(t *testing.T) {
+func TestAShellCommandsCallIsInItsMessage(t *testing.T) {
 	user := backend.ChatItem{ID: "u", Kind: api.ItemUser, Text: "!ls", Turn: 1}
 	call := backend.ChatItem{ID: "c", Kind: api.ItemTool, Turn: 1, Tool: &api.ChatToolCall{Name: "Bash", State: api.ToolDone}}
 	answer := backend.ChatItem{ID: "a", Kind: api.ItemAgent, Text: "ok", Turn: 1}
@@ -198,15 +199,15 @@ func TestAShellCommandsCallIsARowOfItsOwn(t *testing.T) {
 	} {
 		shell, work := "", 0
 		for _, r := range chatRows(c.items, c.kind, false, time.Time{}) {
-			switch r.kind {
-			case chatRowShell:
-				shell = r.item.ID
-			case chatRowWork:
-				work += len(r.tools)
+			for _, it := range c.items {
+				if r.call != nil && it.Tool == r.call {
+					shell = it.ID
+				}
 			}
+			work += len(r.tools)
 		}
 		if shell != c.shell || work != c.work {
-			t.Errorf("%s: shell row %q and %d folded calls, want %q and %d", name, shell, work, c.shell, c.work)
+			t.Errorf("%s: command %q and %d folded calls, want %q and %d", name, shell, work, c.shell, c.work)
 		}
 	}
 }
@@ -245,10 +246,55 @@ func TestAShellCommandsOutputIsShownWhole(t *testing.T) {
 	}
 }
 
+// The person's command says how it stands in their own message: running with
+// no call told yet (Claude Code tells of it once it ended), how long it took
+// past a second, and a failure's output in the failure's ink.
+func TestAShellCommandSaysHowItStands(t *testing.T) {
+	at := time.Date(2026, 12, 4, 14, 41, 0, 0, time.Local)
+	ended := func(state, out string, took time.Duration) *api.ChatToolCall {
+		return &api.ChatToolCall{Name: "Bash", Title: "git pull", State: state, Output: out, Ended: at.Add(took).UnixMilli()}
+	}
+	for _, c := range []struct {
+		name    string
+		call    *api.ChatToolCall
+		running bool
+		shows   []string
+		took    string
+	}{
+		{"running", nil, true, nil, "3s · "},
+		{"quick", ended(api.ToolDone, "Already up to date.", 40*time.Millisecond), false, []string{"Already up to date."}, ""},
+		{"slow", ended(api.ToolDone, "Fast-forward", 2*time.Second), false, []string{"Fast-forward"}, "2s · "},
+		{"silent", ended(api.ToolDone, "", 0), false, nil, ""},
+		{"failed", ended(api.ToolFailed, "fatal: no upstream branch", time.Second), false, []string{"fatal: no upstream branch"}, "1s · "},
+		{"failed-silent", ended(api.ToolFailed, "", 0), false, []string{i18n.T("chat.view.toolFailed")}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, r, _, _ := shellFrames(t, claudeKind)
+			items := []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Text: "!git pull", Turn: 1, At: at.UnixMilli()}}
+			if c.call != nil {
+				items = append(items, backend.ChatItem{ID: "shell-1", Kind: api.ItemTool, Turn: 1, At: at.UnixMilli(), Tool: c.call})
+			}
+			r.now = at.Add(2 * time.Second)
+			u.model.chat.history("s1", items)
+			u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: c.running})
+			r.frames(2)
+			r.now = at.Add(3 * time.Second)
+			r.frame()
+			writeShot(t, r, "chat-command-"+c.name+".png")
+			if !r.showsAll(append(c.shows, "git pull")...) || r.shows("!git pull") {
+				t.Errorf("the command and its output are not shown:\n%s", r.drawn())
+			}
+			if c.took != "" && !r.shows(c.took) || c.took == "" && strings.Contains(r.drawn(), "s · ") {
+				t.Errorf("want the time %q:\n%s", c.took, r.drawn())
+			}
+		})
+	}
+}
+
 // Long output shows its head and a line that opens the rest.
 func TestALongShellOutputOpensTheRest(t *testing.T) {
 	u, r, _, _ := shellFrames(t, claudeKind)
-	n := chatShellLines + 5
+	n := chatCommandLines + 5
 	u.model.chat.history("s1", []backend.ChatItem{
 		{ID: "user-1", Kind: api.ItemUser, Text: "!ls", Turn: 1},
 		{ID: "shell-1", Kind: api.ItemTool, Turn: 1, Tool: &api.ChatToolCall{Name: "Bash", Title: "ls", Output: shellListing(n), State: api.ToolDone}},
@@ -256,7 +302,7 @@ func TestALongShellOutputOpensTheRest(t *testing.T) {
 	r.now = r.now.Add(time.Second)
 	r.frames(3)
 	last, more := fmt.Sprintf("file-%02d.go", n), i18n.T("chat.view.shellMore", i18n.Args{"count": 5})
-	if !r.shows(fmt.Sprintf("file-%02d.go", chatShellLines)) || r.shows(last) || !r.shows(more) {
+	if !r.shows(fmt.Sprintf("file-%02d.go", chatCommandLines)) || r.shows(last) || !r.shows(more) {
 		t.Fatalf("the head and its way to the rest are not shown:\n%s", r.drawn())
 	}
 	r.clickLabel(t, more)

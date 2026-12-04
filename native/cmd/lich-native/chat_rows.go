@@ -15,7 +15,6 @@ type chatRowKind uint8
 const (
 	chatRowItem      chatRowKind = iota // one item as it is
 	chatRowWork                         // a run of tool calls between the agent's words, folded into one line
-	chatRowShell                        // the call of the person's shell command, its output under it
 	chatRowEdit                         // a call that changed a file, its diff under it, out of the turn's fold
 	chatRowLive                         // the turn in flight, unless a permission or a question says it waits
 	chatRowDay                          // the day a turn starts on, when it is not the day of the turn before
@@ -27,7 +26,7 @@ const (
 // chatRow is one line of the chat view.
 type chatRow struct {
 	kind chatRowKind
-	item backend.ChatItem // chatRowItem, chatRowShell, chatRowEdit
+	item backend.ChatItem // chatRowItem, chatRowEdit
 	// day is a day row's moment, unix ms: when the turn it starts began.
 	day int64
 	// more marks an answer's text another follows in the turn, with nothing
@@ -57,6 +56,10 @@ type chatRow struct {
 	folds  bool
 	// tucked is the fold a row is drawn in only while open, "" for none.
 	tucked string
+	// command marks the person's message that ran a shell command, and call is
+	// the command's call, nil until the provider tells of it.
+	command bool
+	call    *backend.ChatToolCall
 	// foot marks the answer of a finished turn, whose time, model and copy
 	// stand under it.
 	foot bool
@@ -95,8 +98,8 @@ type chatTurnSpan struct {
 // carry no durations.
 //
 // In a chat of kind whose provider runs the person's shell command, the call
-// right after their "!" message is that command's: a row of its own, kept out
-// of the turn's work row, whose agent answers after it.
+// right after their "!" message is that command's: it is drawn in the message,
+// kept out of the turn's work row, whose agent answers after it.
 func chatRows(items []backend.ChatItem, kind string, running bool, now time.Time) []chatRow {
 	rows, _ := chatRowsAfter(time.Time{}, items, kind, running, now)
 	return rows
@@ -127,7 +130,7 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 	runOf := map[string]string{}
 	open := map[int]string{}
 	for _, it := range items {
-		if runsShell && it.Kind == api.ItemTool && prev.Kind == api.ItemUser && prev.Turn == it.Turn && strings.HasPrefix(prev.Text, chatShellMark) {
+		if it.Kind == api.ItemTool && prev.Turn == it.Turn && isCommand(prev, runsShell) {
 			shell[it.ID] = true
 		}
 		prev = it
@@ -167,7 +170,8 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 			continue
 		}
 		if it.Kind != api.ItemTool {
-			r := chatRow{kind: chatRowItem, item: it, live: it.ID == liveID && (it.Kind == api.ItemAgent || it.Kind == api.ItemThought)}
+			r := chatRow{kind: chatRowItem, item: it, command: isCommand(it, runsShell)}
+			r.live = it.ID == liveID && (it.Kind == api.ItemAgent || it.Kind == api.ItemThought || r.command)
 			// Thoughts back to back read as one: the first keeps its id, so
 			// its fold stays put while the rest streams into its text.
 			if it.Kind == api.ItemThought && len(rows) > 0 {
@@ -182,7 +186,8 @@ func chatRowsAfter(turnDay time.Time, items []backend.ChatItem, kind string, run
 			continue
 		}
 		if shell[it.ID] {
-			rows = append(rows, chatRow{kind: chatRowShell, item: it, turn: it.Turn, live: running && it.Turn == last && callRunning(it)})
+			said := &rows[len(rows)-1]
+			said.call, said.live = it.Tool, running && it.Turn == last && callRunning(it)
 			rows = append(rows, fileRows(it)...)
 			continue
 		}

@@ -81,7 +81,7 @@ func (f turnFold) turn(rows []chatRow, turn int) []chatRow {
 		if j == len(rows) {
 			head.reason = reason
 		}
-		if i > 0 && isItemOf(rows[i-1], api.ItemUser) {
+		if i > 0 && isItemOf(rows[i-1], api.ItemUser) && !rows[i-1].command {
 			head.since = rows[i-1].item.At
 		}
 		at := len(out)
@@ -157,7 +157,7 @@ func isItemOf(r chatRow, kind string) bool { return r.kind == chatRowItem && r.i
 // ends a stretch of work: a message, an answer to a question, their command, a
 // day or a compaction.
 func standsAlone(r chatRow) bool {
-	return r.kind == chatRowDay || r.kind == chatRowShell ||
+	return r.kind == chatRowDay ||
 		isItemOf(r, api.ItemUser) || isItemOf(r, api.ItemQuestion) || isItemOf(r, api.ItemCompaction)
 }
 

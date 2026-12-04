@@ -12,8 +12,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
@@ -34,17 +32,6 @@ var (
 	chatToolRow = ui.Space(7)
 )
 
-// chatShellLines is how much of a shell command's output shows before the
-// rest opens on a click.
-const chatShellLines = 20
-
-var (
-	// chatBranchGutter is the room a shell command's call gives its connector,
-	// and chatBranchX where the connector runs.
-	chatBranchGutter = ui.Space(6)
-	chatBranchX      = ui.Space(1.75)
-)
-
 // chatClock is the short time under a message, the 24-hour layout the window's
 // other clocks (the Git graph, a stopped console) use.
 const chatClock = "15:04"
@@ -53,8 +40,6 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 	switch r.kind {
 	case chatRowWork:
 		return u.chatWork(gtx, th, p, p.fold("work:"+r.run), sv, r)
-	case chatRowShell:
-		return chatBranch(gtx, th, true, func(gtx C) D { return chatShellCall(gtx, th, p.fold("out:"+r.item.ID), r.item, r.live) })
 	case chatRowEdit:
 		return u.chatEdit(gtx, th, p, sv, r)
 	case chatRowLive:
@@ -81,6 +66,9 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 			return u.chatTaskNotes(gtx, th, p, sv.Kind, it, notes)
 		}
 		c := p.copyOf(it.ID)
+		if r.command {
+			return u.messageMenu(gtx, th, p, sv, c, it.ID, "user:"+it.ID, commandText(it), func(gtx C) D { return u.chatCommand(gtx, th, p, c, r) })
+		}
 		return u.messageMenu(gtx, th, p, sv, c, it.ID, "user:"+it.ID, it.Text, func(gtx C) D { return u.chatUserRow(gtx, th, p, c, it) })
 	case api.ItemAgent:
 		if r.tucked != "" {
@@ -295,7 +283,7 @@ func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live boo
 func (u *window) chatWork(gtx C, th *ui.Theme, p *chatPane, f *chatFold, sv sessionView, r chatRow) D {
 	outcome, vetoed := u.chatOutcome(p, sv)
 	if len(r.tools) == 1 {
-		return chatToolWith(gtx, th, r.tools[0], r.live, outcome(r.tools[0]), 0)
+		return chatTool(gtx, th, r.tools[0], r.live, outcome(r.tools[0]), 0)
 	}
 	f.update(gtx)
 	label := func(gtx C, fg color.NRGBA) D { return chatWorkLabel(gtx, th, r, vetoed, fg) }
@@ -382,71 +370,12 @@ func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome fun
 					if i == 0 && hidden == 0 {
 						top = ui.Space(1)
 					}
-					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return chatToolWith(gtx, th, it, r.live, outcome(it), verbW) })
+					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return chatTool(gtx, th, it, r.live, outcome(it), verbW) })
 				})
 			})
 		}))
 	}
 	return children
-}
-
-// chatShellCall is a shell command's call with its output under it, as
-// Claude Code prints it, on a branch from the person's command: the row keeps
-// the mark, neither the command the message over it already shows nor the
-// output's first line, and output past chatShellLines opens on a click of the
-// line under it.
-func chatShellCall(gtx C, th *ui.Theme, more *chatFold, it backend.ChatItem, live bool) D {
-	tool := *it.Tool
-	out := strings.Trim(tool.Output, "\n")
-	tool.Output, tool.Title = "", ""
-	row := it
-	row.Tool = &tool
-	if out == "" {
-		return chatTool(gtx, th, row, live)
-	}
-	more.update(gtx)
-	lines := strings.Split(out, "\n")
-	hidden := len(lines) - chatShellLines
-	if hidden > 0 && !more.open {
-		lines = lines[:chatShellLines]
-	}
-	children := make([]layout.FlexChild, 0, len(lines)+1)
-	for _, l := range lines {
-		children = append(children, layout.Rigid(shellLine(th, l)))
-	}
-	if hidden > 0 {
-		children = append(children, layout.Rigid(func(gtx C) D { return chatShellMore(gtx, th, more, hidden) }))
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return chatTool(gtx, th, row, live) }),
-		layout.Rigid(func(gtx C) D {
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, th.Background, ui.RadiusSM) },
-				func(gtx C) D {
-					return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-					})
-				})
-		}),
-	)
-}
-
-// chatShellMore opens the lines of a shell command's output past the head,
-// or shuts them again.
-func chatShellMore(gtx C, th *ui.Theme, more *chatFold, hidden int) D {
-	text := i18n.T("chat.view.shellMore", i18n.Args{"count": hidden})
-	if more.open {
-		text = i18n.T("chat.view.shellLess")
-	}
-	return layout.Inset{Top: ui.Space(1), Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return more.click.Layout(gtx, func(gtx C) D {
-			fg := th.MutedForeground
-			if more.click.Hovered() {
-				fg = th.Foreground
-			}
-			return th.Text(ui.TextXS, text).In(fg).Layout(gtx)
-		})
-	})
 }
 
 // chatEarlierCalls shows a group's calls before its last chatCallsShown, or
@@ -466,29 +395,6 @@ func chatEarlierCalls(gtx C, th *ui.Theme, earlier *chatFold, hidden int) D {
 	})
 }
 
-// chatBranch lays w to the right of a connector from the fold's line: a thin
-// vertical line in Border under the fold's chevron, with a stub into the row,
-// and ending there on the last row, as the sidebar's tree links its children.
-func chatBranch(gtx C, th *ui.Theme, last bool, w layout.Widget) D {
-	gutter := gtx.Dp(chatBranchGutter)
-	macro := op.Record(gtx.Ops)
-	gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gutter, 0)
-	gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
-	d := w(gtx)
-	call := macro.Stop()
-	line := th.Over(th.Border)
-	x, mid := gtx.Dp(chatBranchX), gtx.Dp(chatToolRow)/2
-	bottom := d.Size.Y
-	if last {
-		bottom = mid + 1
-	}
-	paint.FillShape(gtx.Ops, line, clip.Rect{Min: image.Pt(x, 0), Max: image.Pt(x+1, bottom)}.Op())
-	paint.FillShape(gtx.Ops, line, clip.Rect{Min: image.Pt(x, mid), Max: image.Pt(gutter-gtx.Dp(ui.Space(1)), mid+1)}.Op())
-	defer op.Offset(image.Pt(gutter, 0)).Push(gtx.Ops).Pop()
-	call.Add(gtx.Ops)
-	return D{Size: image.Pt(d.Size.X+gutter, d.Size.Y)}
-}
-
 // chatNothing stands in for what a shut fold hides.
 func chatNothing(C) D { return D{} }
 
@@ -496,14 +402,10 @@ func chatNothing(C) D { return D{} }
 // the time it has run, and why it failed when it did; a call that went well
 // says nothing more. The diff it made, if any, is under it. While it runs in a
 // live turn its verb and target shimmer and its time counts; once it ends the
-// time stands still, and a call whose end nobody reported shows none.
-func chatTool(gtx C, th *ui.Theme, it backend.ChatItem, live bool) D {
-	return chatToolWith(gtx, th, it, live, nil, 0)
-}
-
-// chatToolWith is chatTool drawn as the card it was opened as when opened is
-// not nil, and its verb at least verbW wide, so a group's targets line up.
-func chatToolWith(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
+// time stands still, and a call whose end nobody reported shows none. It is
+// drawn as the card it was opened as when opened is not nil, and its verb at
+// least verbW wide, so a group's targets line up.
+func chatTool(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
 	t := it.Tool
 	if t == nil {
 		return D{}

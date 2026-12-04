@@ -898,9 +898,11 @@ never makes the Latest pill show.
   time takes it back.
 - **Shell mode**: a line that starts with `!` turns the box's edge and fill toward `ToneWait`, the tone of a mode
   that runs unchecked, and the box's foot shows "Shell mode" in that tone in the chips' place, which do not apply
-  to a command; Send stays at the right, wearing Enter's cap in place of its arrow. The command's call is a row of its own under
-  the person's message, hung by the connector, its output whole in mono under it, 20 lines and "Show N more
-  lines". Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
+  to a command; Send stays at the right, wearing Enter's cap in place of its arrow. The command is the
+  person's, so it and all it printed are one balloon on their side (`chat_command.go`), never a call on the agent's:
+  the terminal glyph in the mark's place and the command in mono `TextSM` medium, the output under it in muted mono
+  `TextXS`, 20 lines and "Show N more lines". It shimmers while it runs; failed, the glyph and the output are
+  `Destructive`. How long it took stands before the message's time, "2s · 14:41", and not under a second. Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
 - **Background shells** (`chat_shells*.go`): while one runs, a chip in the box's foot says "2 shells · 1 monitor";
   it and `/tasks` open a panel of them in the panel's place, "N running" beside the title, the running ones
   under a Running group label and the ended ones under Ended. A row is a state glyph, the command in mono and its
