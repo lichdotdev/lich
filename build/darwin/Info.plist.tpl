@@ -21,9 +21,9 @@
   <key>CFBundleIdentifier</key>
   <string>com.github.omartelo.lich</string>
   <key>CFBundleName</key>
-  <string>lich</string>
+  <string>Lich</string>
   <key>CFBundleDisplayName</key>
-  <string>lich</string>
+  <string>Lich</string>
   <key>CFBundleIconFile</key>
   <string>lich</string>
   <key>CFBundlePackageType</key>
