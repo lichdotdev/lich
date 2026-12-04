@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "No se informó ninguna comprobación.",
-    "required": "Obligatorio"
+    "required": "Obligatorio",
+    "group": {
+      "failed": "Fallidas",
+      "running": "En curso",
+      "passed": "Superadas"
+    },
+    "all": "Todas las comprobaciones",
+    "search": "Buscar en el log",
+    "copyLog": "Copiar el log",
+    "logFailed": "No se pudo leer el log: {error}",
+    "failedIn": "Falló en {duration}, {ago}",
+    "passedIn": "Superada en {duration}, {ago}"
   },
   "pullsCommits": {
     "none": "No hay commits.",
@@ -65,11 +76,7 @@
   "pullsConflicts": {
     "loading": "Averiguando qué archivos están en conflicto…",
     "failed": "No se pudo averiguar qué archivos están en conflicto: {error}",
-    "stale": "Ahora mismo no hay archivos en conflicto. Puede que GitHub aún no se haya actualizado.",
-    "count": {
-      "one": "{count} archivo en conflicto",
-      "other": "{count} archivos en conflicto"
-    }
+    "stale": "Ahora mismo no hay archivos en conflicto. Puede que GitHub aún no se haya actualizado."
   },
   "pullsEmptyState": {
     "openFailed": "No se pudo abrir un pull request: {error}",
@@ -105,41 +112,41 @@
   },
   "pullsConversation": {
     "commentFailed": "No se pudo comentar: {error}",
-    "loading": "Leyendo la conversación…",
     "resolved": {
       "one": "{count} hilo resuelto",
       "other": "{count} hilos resueltos"
     },
     "commentOn": "Comentar en el pull request",
     "comment": "Comentar",
-    "commentPlaceholder": "Algo sobre el pull request en su conjunto",
     "readFailed": "No se pudo leer la conversación: {error}",
-    "nothingYet": "Aún no hay comentarios.",
     "line": "línea {line}",
     "lines": "líneas {start}-{end}",
-    "outdated": "desactualizado",
-    "pendingHead": "Revisión pendiente",
-    "pendingNote": "Se publicará al enviar la revisión.",
+    "outdated": "Desactualizado",
+    "pendingNote": "Se publicará al enviar la revisión",
     "discard": "Descartar",
     "edit": "Editar",
-    "save": "Guardar"
+    "save": "Guardar",
+    "comments": {
+      "one": "{count} comentario",
+      "other": "{count} comentarios"
+    },
+    "you": "Tú"
   },
   "pullsOverview": {
     "openedBy": "Abierto por {author}",
-    "description": "Descripción",
     "noDescription": "Sin descripción.",
-    "reviewers": "Revisores",
-    "nobodyYet": "Nadie todavía",
     "copyLink": "Copiar enlace",
     "copyMarkdown": "Copiar Markdown",
     "save": "Guardar",
     "saving": "Guardando…",
     "descriptionPlaceholder": "Describe el cambio. Admite Markdown.",
-    "editFailed": "No se pudo actualizar la descripción: {error}"
+    "editFailed": "No se pudo actualizar la descripción: {error}",
+    "threadsOpen": "{open} de {total} hilos abiertos",
+    "threadsResolved": "todos los hilos resueltos"
   },
   "pullsStats": {
     "checksFailing": "{failed} de {total} comprobaciones fallan",
-    "checksRunning": "{pending} de {total} comprobaciones en curso",
+    "checksRunning": "{done} de {total} comprobaciones",
     "checksPassed": {
       "one": "{count} comprobación superada",
       "other": "{count} comprobaciones superadas"
@@ -151,43 +158,41 @@
     "approved": "Aprobado",
     "changesRequested": "Cambios solicitados",
     "reviewRequired": "Revisión requerida",
-    "threadsUnresolved": "Cambios solicitados · {open} de {total} hilos sin resolver",
-    "threadsResolved": "Cambios solicitados · todos los hilos resueltos",
     "conflictsWith": "Conflictos con {base}",
     "conflictFiles": {
-      "one": "· {count} archivo",
-      "other": "· {count} archivos"
+      "one": "{count} archivo",
+      "other": "{count} archivos"
     },
     "mergeable": "Se puede fusionar",
     "checkingMergeability": "Comprobando si se puede fusionar…"
   },
   "pullsList": {
-    "filter": {
-      "all": "Todos",
-      "ready": "Listos",
-      "drafts": "Borradores",
-      "failing": "Con fallos"
+    "group": {
+      "ready": "Listos para fusionar",
+      "work": "Necesitan cambios",
+      "review": "En revisión",
+      "drafts": "Borradores"
     },
     "none": {
       "open": "No hay pull requests abiertos.",
       "closed": "No hay pull requests cerrados.",
-      "merged": "No hay pull requests fusionados.",
-      "approved": "No hay pull requests aprobados."
+      "merged": "No hay pull requests fusionados."
     },
     "noneGitLab": {
       "open": "No hay merge requests abiertos.",
       "closed": "No hay merge requests cerrados.",
-      "merged": "No hay merge requests fusionados.",
-      "approved": "No hay merge requests aprobados."
+      "merged": "No hay merge requests fusionados."
     },
     "noMatch": "Nada coincide con ese filtro.",
-    "draft": "Borrador",
-    "fork": "fork",
-    "searchHint": "Número, título, autor o rama",
+    "fork": "De un fork",
+    "searchHint": "Filtrar pull requests",
+    "searchHintGitLab": "Filtrar merge requests",
     "checksFailed": {
       "one": "{count} fallida",
       "other": "{count} fallidas"
-    }
+    },
+    "threadsResolved": "Hilos resueltos",
+    "checkedOutIn": "Checkout en {name}"
   },
   "pullsFiles": {
     "loadFailed": "No se pudo cargar el diff: {error}",
@@ -204,7 +209,7 @@
       "one": "{count} commit",
       "other": "{count} commits"
     },
-    "rangeNote": "Viendo {range} · sin comentarios ni Visto",
+    "rangeNote": "Los comentarios y Visto están desactivados",
     "rangeKey": "rango"
   },
   "reviewThread": {
@@ -232,8 +237,8 @@
     "send": "Enviar a la sesión",
     "sendTip": "Envía este hilo a {name}",
     "sendAll": {
-      "one": "Enviar {count} hilo abierto a la sesión",
-      "other": "Enviar {count} hilos abiertos a la sesión"
+      "one": "Enviar {count} hilo abierto",
+      "other": "Enviar {count} hilos abiertos"
     },
     "waiting": "Corregido · esperando un push",
     "handed": "Enviado a la sesión",
@@ -317,9 +322,6 @@
     "durationMinutes": "{value} min",
     "durationHours": "{value} h"
   },
-  "pullsPanels": {
-    "mergeFailing": "Fusionar · {count} fallan"
-  },
   "pullsSubmit": {
     "review": "Enviar revisión {count}",
     "withComments": {
@@ -337,12 +339,8 @@
     "next": "Siguiente pull request",
     "nextGitLab": "Siguiente merge request",
     "position": "{index} de {total}",
-    "switch": "Ir a otro pull request",
-    "switchGitLab": "Ir a otro merge request",
     "more": "Más acciones",
     "create": "Nuevo pull request",
-    "createGitLab": "Nuevo merge request",
-    "checkout": "Checkout",
-    "notCheckedOut": "Sin checkout"
+    "createGitLab": "Nuevo merge request"
   }
 }

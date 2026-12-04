@@ -238,19 +238,42 @@ func (c *commentComposer) commit(store *commentStore, target string) {
 	c.close()
 }
 
-// layout draws the box while open; it is zero-sized when closed.
-func (c *commentComposer) layout(gtx C, th *ui.Theme, store *commentStore, target string) D {
+// ready takes the frame's input and answers whether the box is still open.
+func (c *commentComposer) ready(gtx C, store *commentStore, target string) bool {
 	if !c.shown {
-		return D{}
+		return false
 	}
 	c.editor.Submit = !c.review
 	c.filed(gtx, store, target)
-	if !c.shown {
-		return D{}
-	}
-	if c.focus {
+	if c.shown && c.focus {
 		gtx.Execute(key.FocusCmd{Tag: &c.editor})
 		c.focus = false
+	}
+	return c.shown
+}
+
+// words are what the box adds to and asks for; only one of the two reaches
+// GitHub.
+func (c *commentComposer) words() (action, prompt, keys string) {
+	if c.review {
+		return i18n.T("diff.reviewSlots.addToReview"), i18n.T("diff.reviewSlots.reviewPlaceholder"), ctrlEnterCap()
+	}
+	return i18n.T("diff.reviewSlots.addToBatch"), i18n.T("diff.reviewSlots.sessionPlaceholder"), "↵"
+}
+
+// write draws the box as everything on the Pulls screen is written in.
+func (c *commentComposer) write(gtx C, th *ui.Theme, store *commentStore, target string) D {
+	if !c.ready(gtx, store, target) {
+		return D{}
+	}
+	action, prompt, keys := c.words()
+	return writeBox{editor: &c.editor, placeholder: prompt, action: action, keys: keys, send: &c.add, cancel: &c.cancel}.layout(gtx, th)
+}
+
+// layout draws the box while open; it is zero-sized when closed.
+func (c *commentComposer) layout(gtx C, th *ui.Theme, store *commentStore, target string) D {
+	if !c.ready(gtx, store, target) {
+		return D{}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	on := th.On(th.Sidebar)
@@ -280,15 +303,9 @@ func (c *commentComposer) heading() string {
 // box is CommentBox: the field (max-h-64), then Add and Cancel.
 func (c *commentComposer) box(th *ui.Theme) layout.Widget {
 	return func(gtx C) D {
-		label, prompt := i18n.T("diff.reviewSlots.addToBatch"), i18n.T("diff.reviewSlots.sessionPlaceholder")
-		if c.review {
-			label, prompt = i18n.T("diff.reviewSlots.addToReview"), i18n.T("diff.reviewSlots.reviewPlaceholder")
-		}
+		label, prompt, keys := c.words()
 		add := th.Button(&c.add, label)
-		add.Size, add.Disabled, add.Keys = ui.SizeSM, strings.TrimSpace(c.editor.Text()) == "", "↵"
-		if c.review {
-			add.Keys = ctrlEnterCap()
-		}
+		add.Size, add.Disabled, add.Keys = ui.SizeSM, strings.TrimSpace(c.editor.Text()) == "", keys
 		cancel := th.Button(&c.cancel, i18n.T("common.action.cancel"))
 		cancel.Size, cancel.Variant = ui.SizeSM, ui.VariantGhost
 		buttons := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(add.Layout)}

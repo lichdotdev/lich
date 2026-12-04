@@ -11,7 +11,8 @@ import (
 
 // keys carries out the screen's keys: on the index, j/k or the arrows move
 // the cursor, Enter opens its pull request and / goes to the field; on a pull
-// request, Escape goes back to the index and Alt with an arrow steps along it.
+// request, Escape closes the log in view, then goes back to the index, and Alt
+// with an arrow steps along it.
 // They are read only while nothing holds the keyboard and no dialog is up, so
 // a field, a menu or a dialog keeps its own keys.
 func (p *pullsScreen) keys(gtx C, rows []backend.PRSummary) {
@@ -46,6 +47,10 @@ func (p *pullsScreen) key(gtx C, name key.Name, rows []backend.PRSummary) {
 	if p.selected != 0 {
 		switch name {
 		case key.NameEscape:
+			if p.view.log.url != "" {
+				p.view.log.close()
+				return
+			}
 			p.backToIndex()
 		case key.NameUpArrow:
 			p.stepPR(rows, -1)
@@ -71,7 +76,8 @@ func (p *pullsScreen) key(gtx C, name key.Name, rows []backend.PRSummary) {
 // moveCursor moves the index's cursor delta rows and keeps its row in view.
 func (p *pullsScreen) moveCursor(rows []backend.PRSummary, delta int) {
 	p.cursor, p.keyed = stepAlong(rows, p.cursor, delta), true
-	i := p.cursorAt(rows)
+	at := p.cursorAt(rows)
+	i := slices.IndexFunc(indexItems(rows, p.state), func(it indexItem) bool { return it.count == 0 && it.row == at })
 	if pos := p.rows.Position; i >= 0 && (i <= pos.First || i >= pos.First+pos.Count-1) {
 		p.rows.ScrollTo(max(i-delta, 0))
 	}

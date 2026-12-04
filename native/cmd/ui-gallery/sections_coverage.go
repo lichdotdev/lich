@@ -27,7 +27,7 @@ type coverageState struct {
 
 	fields   [6]widget.Editor
 	clear    ui.Clickable
-	areas    [4]widget.Editor
+	areas    [5]widget.Editor
 	groups   [5]widget.Editor
 	groupBtn ui.Clickable
 
@@ -237,13 +237,15 @@ func (g *gallery) fieldVariantsSection(gtx C, th *ui.Theme) D {
 	invalid.Invalid = true
 	narrowArea := th.Textarea(&c.areas[3], "Width 240")
 	narrowArea.Width = 240
+	bareArea := th.Textarea(&c.areas[4], "Bare: no box and one line tall")
+	bareArea.Bare = true
 	return ui.Stack(4,
 		ui.Columns(4, labeled(th, "Input, Mono", mono.Layout), labeled(th, "Borderless", borderless.Layout)),
 		ui.Columns(4, labeled(th, "Bare", bare.Layout), labeled(th, "Clear (X while it has text)", clearable.Layout)),
 		ui.Columns(4, labeled(th, "Width", narrow.Layout), labeled(th, "LeadingSize", leading.Layout)),
 		labeled(th, "Textarea, Resize nil", resizeNone.Layout),
 		ui.Columns(4, labeled(th, "Textarea, Disabled", disabled.Layout), labeled(th, "Textarea, Invalid", invalid.Layout)),
-		labeled(th, "Textarea, Width", narrowArea.Layout),
+		ui.Columns(4, labeled(th, "Textarea, Width", narrowArea.Layout), labeled(th, "Textarea, Bare", bareArea.Layout)),
 	)(gtx)
 }
 

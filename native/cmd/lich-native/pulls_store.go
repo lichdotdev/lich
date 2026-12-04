@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sync"
 	"time"
 
@@ -53,6 +52,7 @@ type pullsStore struct {
 	// avatars is by address, and never stale: GitHub's address changes with
 	// the picture.
 	avatars map[string]*pullsRead[*ui.AvatarImage]
+	logs    map[string]*pullsRead[backend.JobLog] // by the job's address
 }
 
 func newPullsStore(ctx context.Context, c *backend.Client, forges *forgeStore, invalidate func()) *pullsStore {
@@ -68,6 +68,7 @@ func newPullsStore(ctx context.Context, c *backend.Client, forges *forgeStore, i
 		talks:     map[string]*pullsRead[*backend.PRConversation]{},
 		accounts:  map[string]*pullsRead[backend.GitHubAccountState]{},
 		avatars:   map[string]*pullsRead[*ui.AvatarImage]{},
+		logs:      map[string]*pullsRead[backend.JobLog]{},
 	}
 }
 
@@ -123,27 +124,18 @@ func (s *pullsStore) stale() {
 	staleAll(s.diffs)
 	staleAll(s.talks)
 	staleAll(s.accounts)
+	// A finished job's log never changes: only one that failed is read again.
+	for _, log := range s.logs {
+		log.stale = log.stale || log.err != ""
+	}
 	s.mu.Unlock()
 	s.invalidate()
 }
 
 func (s *pullsStore) list(path string, state pullsState) pullsRead[[]backend.PRSummary] {
-	if state == pullsApproved {
-		return approvedOnly(s.list(path, pullsOpen))
-	}
 	return read(s, s.lists, path+"\x00"+string(state), func() ([]backend.PRSummary, error) {
 		return s.client.For(path).ListPullRequests(s.ctx, path, string(state))
 	})
-}
-
-// approvedOnly narrows the open read, since gh's --state has no word for it.
-// shortcut: sees only the 50 most recently updated open pull requests, ask gh
-// with --search review:approved if a repository outgrows that.
-func approvedOnly(open pullsRead[[]backend.PRSummary]) pullsRead[[]backend.PRSummary] {
-	open.val = slices.DeleteFunc(slices.Clone(open.val), func(pr backend.PRSummary) bool {
-		return pr.ReviewDecision != "APPROVED"
-	})
-	return open
 }
 
 // detail reads pull request number, again every pendingRecheck while it is
@@ -200,6 +192,12 @@ func (s *pullsStore) diff(path string, number int) pullsRead[string] {
 func (s *pullsStore) commitRange(path, first, last string) pullsRead[backend.CommitRangeDiff] {
 	return read(s, s.ranges, path+"\x00"+first+".."+last, func() (backend.CommitRangeDiff, error) {
 		return s.client.For(path).CommitRangeDiff(s.ctx, path, first, last)
+	})
+}
+
+func (s *pullsStore) jobLog(path, url string) pullsRead[backend.JobLog] {
+	return read(s, s.logs, url, func() (backend.JobLog, error) {
+		return s.client.For(path).JobLog(s.ctx, path, url)
 	})
 }
 

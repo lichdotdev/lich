@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "Проверок нет.",
-    "required": "Обязательный"
+    "required": "Обязательный",
+    "group": {
+      "failed": "С ошибкой",
+      "running": "Выполняются",
+      "passed": "Пройдены"
+    },
+    "all": "Все проверки",
+    "search": "Поиск в журнале",
+    "copyLog": "Скопировать журнал",
+    "logFailed": "Не удалось прочитать журнал: {error}",
+    "failedIn": "Ошибка через {duration}, {ago}",
+    "passedIn": "Пройдена за {duration}, {ago}"
   },
   "pullsCommits": {
     "none": "Коммитов нет.",
@@ -65,13 +76,7 @@
   "pullsConflicts": {
     "loading": "Выясняем, в каких файлах конфликты…",
     "failed": "Не удалось выяснить, в каких файлах конфликты: {error}",
-    "stale": "Сейчас конфликтующих файлов нет. Возможно, GitHub ещё не обновил данные.",
-    "count": {
-      "one": "{count} конфликтующий файл",
-      "few": "{count} конфликтующих файла",
-      "many": "{count} конфликтующих файлов",
-      "other": "{count} конфликтующего файла"
-    }
+    "stale": "Сейчас конфликтующих файлов нет. Возможно, GitHub ещё не обновил данные."
   },
   "pullsEmptyState": {
     "openFailed": "Не удалось открыть pull request: {error}",
@@ -107,7 +112,6 @@
   },
   "pullsConversation": {
     "commentFailed": "Не удалось отправить комментарий: {error}",
-    "loading": "Чтение обсуждения…",
     "resolved": {
       "one": "{count} решённое обсуждение",
       "few": "{count} решённых обсуждения",
@@ -116,34 +120,37 @@
     },
     "commentOn": "Комментарий к pull request",
     "comment": "Комментировать",
-    "commentPlaceholder": "Комментарий ко всему pull request",
     "readFailed": "Не удалось прочитать обсуждение: {error}",
-    "nothingYet": "Пока ничего не написано.",
     "line": "строка {line}",
     "lines": "строки {start}-{end}",
-    "outdated": "устарело",
-    "pendingHead": "Черновик ревью",
-    "pendingNote": "Отправится вместе с ревью.",
+    "outdated": "Устарело",
+    "pendingNote": "Отправится вместе с ревью",
     "discard": "Отбросить",
     "edit": "Изменить",
-    "save": "Сохранить"
+    "save": "Сохранить",
+    "comments": {
+      "one": "{count} комментарий",
+      "few": "{count} комментария",
+      "many": "{count} комментариев",
+      "other": "{count} комментария"
+    },
+    "you": "Вы"
   },
   "pullsOverview": {
     "openedBy": "Открыл(а) {author}",
-    "description": "Описание",
     "noDescription": "Описания нет.",
-    "reviewers": "Ревьюеры",
-    "nobodyYet": "Пока никого",
     "copyLink": "Копировать ссылку",
     "copyMarkdown": "Копировать Markdown",
     "save": "Сохранить",
     "saving": "Сохранение…",
     "descriptionPlaceholder": "Опишите изменение. Поддерживается Markdown.",
-    "editFailed": "Не удалось обновить описание: {error}"
+    "editFailed": "Не удалось обновить описание: {error}",
+    "threadsOpen": "открытых обсуждений: {open} из {total}",
+    "threadsResolved": "все обсуждения решены"
   },
   "pullsStats": {
     "checksFailing": "Не пройдено проверок: {failed} из {total}",
-    "checksRunning": "Выполняется проверок: {pending} из {total}",
+    "checksRunning": "Проверок завершено: {done} из {total}",
     "checksPassed": {
       "one": "{count} проверка пройдена",
       "few": "{count} проверки пройдены",
@@ -157,47 +164,45 @@
     "approved": "Одобрен",
     "changesRequested": "Запрошены изменения",
     "reviewRequired": "Нужно ревью",
-    "threadsUnresolved": "Запрошены изменения · нерешённых обсуждений: {open} из {total}",
-    "threadsResolved": "Запрошены изменения · все обсуждения решены",
     "conflictsWith": "Конфликты с {base}",
     "conflictFiles": {
-      "one": "· {count} файл",
-      "few": "· {count} файла",
-      "many": "· {count} файлов",
-      "other": "· {count} файла"
+      "one": "{count} файл",
+      "few": "{count} файла",
+      "many": "{count} файлов",
+      "other": "{count} файла"
     },
     "mergeable": "Можно слить",
     "checkingMergeability": "Проверка возможности слияния…"
   },
   "pullsList": {
-    "filter": {
-      "all": "Все",
-      "ready": "Готовые",
-      "drafts": "Черновики",
-      "failing": "С ошибками"
+    "group": {
+      "ready": "Можно сливать",
+      "work": "Нужна доработка",
+      "review": "На ревью",
+      "drafts": "Черновики"
     },
     "none": {
       "open": "Нет открытых pull request.",
       "closed": "Нет закрытых pull request.",
-      "merged": "Нет слитых pull request.",
-      "approved": "Нет одобренных pull request."
+      "merged": "Нет слитых pull request."
     },
     "noneGitLab": {
       "open": "Нет открытых merge request.",
       "closed": "Нет закрытых merge request.",
-      "merged": "Нет слитых merge request.",
-      "approved": "Нет одобренных merge request."
+      "merged": "Нет слитых merge request."
     },
     "noMatch": "Под этот фильтр ничего не подходит.",
-    "draft": "Черновик",
-    "fork": "форк",
-    "searchHint": "Фильтр по номеру, названию, автору или ветке",
+    "fork": "Из форка",
+    "searchHint": "Фильтр pull request",
+    "searchHintGitLab": "Фильтр merge request",
     "checksFailed": {
       "one": "{count} с ошибкой",
       "few": "{count} с ошибкой",
       "many": "{count} с ошибкой",
       "other": "{count} с ошибкой"
-    }
+    },
+    "threadsResolved": "Обсуждения решены",
+    "checkedOutIn": "Открыт в {name}"
   },
   "pullsFiles": {
     "loadFailed": "Не удалось загрузить изменения: {error}",
@@ -218,7 +223,7 @@
       "many": "{count} коммитов",
       "other": "{count} коммита"
     },
-    "rangeNote": "Показано {range} · комментарии и «Просмотрено» отключены",
+    "rangeNote": "Комментарии и «Просмотрено» отключены",
     "rangeKey": "диапазон"
   },
   "reviewThread": {
@@ -246,10 +251,10 @@
     "send": "Отправить в сессию",
     "sendTip": "Отправляет это обсуждение в «{name}»",
     "sendAll": {
-      "one": "Отправить {count} открытое обсуждение в сессию",
-      "few": "Отправить {count} открытых обсуждения в сессию",
-      "many": "Отправить {count} открытых обсуждений в сессию",
-      "other": "Отправить {count} открытого обсуждения в сессию"
+      "one": "Отправить {count} открытое обсуждение",
+      "few": "Отправить {count} открытых обсуждения",
+      "many": "Отправить {count} открытых обсуждений",
+      "other": "Отправить {count} открытого обсуждения"
     },
     "waiting": "Исправлено · ждёт push",
     "handed": "Отправлено в сессию",
@@ -343,9 +348,6 @@
     "durationMinutes": "{value} мин",
     "durationHours": "{value} ч"
   },
-  "pullsPanels": {
-    "mergeFailing": "Слияние · не пройдено: {count}"
-  },
   "pullsSubmit": {
     "review": "Отправить ревью {count}",
     "withComments": {
@@ -365,12 +367,8 @@
     "next": "Следующий pull request",
     "nextGitLab": "Следующий merge request",
     "position": "{index} из {total}",
-    "switch": "Перейти к другому pull request",
-    "switchGitLab": "Перейти к другому merge request",
     "more": "Другие действия",
     "create": "Новый pull request",
-    "createGitLab": "Новый merge request",
-    "checkout": "Рабочая копия",
-    "notCheckedOut": "Нет рабочей копии"
+    "createGitLab": "Новый merge request"
   }
 }

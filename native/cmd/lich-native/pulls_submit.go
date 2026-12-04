@@ -79,7 +79,7 @@ func (v *pullView) reviewButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 		ui.MenuEntry{Label: discard, OnClick: func() { v.pendingOf(url).clear() }},
 	)
 	b := th.Button(&s.click, i18n.T("pulls.pullsSubmit.review", i18n.Args{"count": pending}))
-	b.Icon, b.Variant, b.Size, b.Disabled = icPullTalk, ui.VariantGhost, ui.SizeSM, blocked != ""
+	b.Icon, b.Variant, b.Size, b.Disabled = icPullTalk, ui.VariantOutline, ui.SizeSM, blocked != ""
 	if b.Disabled {
 		return v.withTip(gtx, th, p, "approve", blocked, b.Layout)
 	}

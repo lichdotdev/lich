@@ -58,6 +58,9 @@ type TextareaStyle struct {
 	Mono        bool
 	Disabled    bool
 	Invalid     bool
+	// Bare draws no box at all and gives up the floor of min-h-16: the text
+	// field of a box the caller draws, one line tall until it is written in.
+	Bare bool
 	// Steady draws the frame the same focused and not, with no ring and the
 	// resting border: the blinking caret is what says the keyboard is there.
 	Steady bool
@@ -87,6 +90,9 @@ func (s TextareaStyle) Layout(gtx C) D {
 	field := inputText{theme: s.theme, editor: s.Editor, placeholder: s.Placeholder, size: TextSM, leading: s.Leading,
 		font: font.Font{Typeface: s.theme.Sans}, padLeft: inputPadX, padRight: inputPadX, padY: textareaPadY,
 		minHeight: max(textareaMinHeight, min(s.MinHeight, gtx.Metric.PxToDp(gtx.Constraints.Max.Y)))}
+	if s.Bare {
+		field.minHeight = s.MinHeight
+	}
 	if s.Mono {
 		field.font.Typeface = s.theme.Mono
 	}
@@ -108,7 +114,7 @@ func (s TextareaStyle) Layout(gtx C) D {
 			field.minHeight = unit.Dp(float32(h) / gtx.Metric.PxPerDp)
 		}
 	}
-	st := inputState{invalid: s.Invalid, disabled: s.Disabled, radius: s.Radius, steady: s.Steady}
+	st := inputState{invalid: s.Invalid, disabled: s.Disabled, radius: s.Radius, steady: s.Steady, bare: s.Bare}
 	d := inputFrame(gtx, s.theme, s.Editor, st, false, func(gtx C) D { return s.body(gtx, field) })
 	if s.History != nil {
 		s.History.observe(gtx.Now, s.Editor)

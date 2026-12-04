@@ -648,7 +648,7 @@ func expandTabs(s string) string { return strings.ReplaceAll(s, "\t", hunkTab) }
 
 // chatDiff is a tool's diff as a small window on the window's background: the
 // file's name and its +added -deleted, then the hunks, each
-// added or removed line in its tone, as a thread's hunk is (hunkTail).
+// added or removed line in its tone.
 func chatDiff(gtx C, th *ui.Theme, diff string) D {
 	name, added, deleted, body := splitDiff(diff)
 	children := make([]layout.FlexChild, 0, len(body)+2)
@@ -915,4 +915,27 @@ func chatTook(d time.Duration) string {
 func chatTick(gtx C, since time.Time) {
 	elapsed := max(gtx.Now.Sub(since), 0)
 	gtx.Execute(op.InvalidateCmd{At: since.Add(elapsed.Truncate(time.Second) + time.Second)})
+}
+
+// hunkTint is how strongly an added or removed line tints its row, and
+// hunkTab what a tab expands to: the mono font has no glyph for one.
+const (
+	hunkTint = 0.12
+	hunkTab  = "    "
+)
+
+func hunkLine(gtx C, th *ui.Theme, line string) D {
+	fg, tint := th.MutedForeground, th.Background
+	switch {
+	case strings.HasPrefix(line, "+"):
+		fg, tint = th.TonePass, ui.MixOKLab(th.Background, th.TonePass, hunkTint)
+	case strings.HasPrefix(line, "-"):
+		fg, tint = th.Destructive, ui.MixOKLab(th.Background, th.Destructive, hunkTint)
+	}
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, tint, 0) },
+		func(gtx C) D {
+			return th.Text(ui.TextXS, strings.ReplaceAll(line, "\t", hunkTab)).Mono().In(fg).Truncated().Layout(gtx)
+		})
 }

@@ -41,6 +41,8 @@
     "millisecond": "{count}밀리초",
     "minute": "{count}분",
     "hour": "{count}시간",
+    "day": "{count}일",
+    "week": "{count}주",
     "ago": {
       "minute": "{count}분 전",
       "hour": "{count}시간 전",

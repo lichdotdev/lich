@@ -44,6 +44,8 @@
     "millisecond": "{count} мс",
     "minute": "{count} мин",
     "hour": "{count} ч",
+    "day": "{count} дн.",
+    "week": "{count} нед.",
     "ago": {
       "minute": "{count} мин назад",
       "hour": "{count} ч назад",

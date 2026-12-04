@@ -8,7 +8,7 @@
   },
   "filter": {
     "title": "Find the one you need",
-    "body": "All, Ready, Drafts and Failing narrow the list, and the field above filters by number, title, author or branch. The menu next to it switches between open, closed and merged."
+    "body": "Open pull requests are grouped by what each one needs. Type here to filter them by number, title, author or branch; the menu beside it switches to closed and merged."
   },
   "pick": {
     "title": "Open a pull request",

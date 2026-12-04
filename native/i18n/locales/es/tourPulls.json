@@ -8,7 +8,7 @@
   },
   "filter": {
     "title": "Encuentra el que buscas",
-    "body": "Todos, Listos, Borradores y Con fallos acotan la lista, y el campo de arriba filtra por número, título, autor o rama. El menú de al lado cambia entre abiertos, cerrados y fusionados."
+    "body": "Los pull requests abiertos se agrupan según lo que necesita cada uno. Escribe aquí para filtrarlos por número, título, autor o rama; el menú de al lado muestra los cerrados y los fusionados."
   },
   "pick": {
     "title": "Abre un pull request",
