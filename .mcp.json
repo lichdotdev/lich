@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "gockup": {
+      "type": "stdio",
+      "command": "gockup",
+      "args": [
+        "mcp"
+      ],
+      "env": {}
+    }
+  }
+}
