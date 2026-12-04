@@ -9,7 +9,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -61,6 +60,7 @@ type fileCard struct {
 
 	toggle          ui.Clickable
 	attach, discard ui.IconActionState
+	over            hoverArea
 	resolve         ui.Clickable
 	preview         ui.IconActionState
 	menu            ui.MenuState
@@ -180,6 +180,7 @@ func (c *fileCard) header(gtx C, p *reviewPanel) D {
 	if p.pr != nil {
 		on = p.th.On(p.th.Background)
 	}
+	c.over.read(gtx)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	dims := layout.Background{}.Layout(gtx,
 		func(gtx C) D { return ui.Fill(gtx, on.Surface, 0) },
@@ -189,17 +190,22 @@ func (c *fileCard) header(gtx C, p *reviewPanel) D {
 			})
 		},
 	)
+	c.over.watch(gtx, image.Rectangle{Max: dims.Size})
 	c.headerHeight = dims.Size.Y
 	return dims
 }
 
 func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 	children := []layout.FlexChild{
+		layout.Rigid(layout.Spacer{Height: ui.IconActionSize}.Layout),
 		layout.Flexed(1, func(gtx C) D {
-			return c.toggle.Layout(gtx, func(gtx C) D { return c.title(gtx, th, p.light, p.pr != nil && p.pr.changedSinceReview(c)) })
+			return c.toggle.Layout(gtx, func(gtx C) D { return c.title(gtx, th, p.pr != nil && p.pr.changedSinceReview(c)) })
 		}),
 	}
 	conflicted := p.conflicted(c.git.path)
+	if p.pr == nil && c.over.over {
+		children = append(children, c.hoverActions(th, p, conflicted)...)
+	}
 	if !c.git.binary && !conflicted {
 		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
 			if c.onlyWhitespace() {
@@ -208,33 +214,43 @@ func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 			return th.DiffStat(c.patch.Added, c.patch.Deleted).Layout(gtx)
 		}))
 	}
-	attachGap := ui.Gap(2)
 	if c.previewsMarkdown() {
 		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return c.previewToggle(gtx, th, p) }))
-		attachGap = ui.Gap(1)
 	}
-	children = append(children,
-		attachGap, layout.Rigid(func(gtx C) D {
-			return th.IconAction(p.root, &c.attach, icAttach, i18n.T("diff.fileDiff.addAsContext"), false).Layout(gtx)
-		}))
 	switch {
 	case p.pr != nil:
+		attachGap := ui.Gap(2)
+		if c.previewsMarkdown() {
+			attachGap = ui.Gap(1)
+		}
+		children = append(children, attachGap, c.attachAction(th, p))
 		if p.pr.base == "" {
 			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return c.viewedTick(gtx, th, p) }))
 		}
 	case conflicted:
 		children = append(children, c.conflictActions(th, p)...)
-	case p.reverts(c.git.path):
-		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
-			return th.IconAction(p.root, &c.discard, icDiscard, i18n.T("diff.fileDiff.discard"), false).Layout(gtx)
-		}))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-// title is the toggle's face: chevron, language badge, name, directory, and
+func (c *fileCard) attachAction(th *ui.Theme, p *reviewPanel) layout.FlexChild {
+	return layout.Rigid(th.IconAction(p.root, &c.attach, icAttach, i18n.T("diff.fileDiff.addAsContext"), false).Layout)
+}
+
+// hoverActions stand before the line counts, so what is there at rest does not
+// move as they come and go.
+func (c *fileCard) hoverActions(th *ui.Theme, p *reviewPanel, conflicted bool) []layout.FlexChild {
+	actions := []layout.FlexChild{ui.Gap(2), c.attachAction(th, p)}
+	if !conflicted && p.reverts(c.git.path) {
+		actions = append(actions, ui.Gap(1),
+			layout.Rigid(th.IconAction(p.root, &c.discard, icDiscard, i18n.T("diff.fileDiff.discard"), false).Layout))
+	}
+	return actions
+}
+
+// title is the toggle's face: chevron, file icon, name, directory, and
 // in a pull request whether the file changed since the review.
-func (c *fileCard) title(gtx C, th *ui.Theme, light, changed bool) D {
+func (c *fileCard) title(gtx C, th *ui.Theme, changed bool) D {
 	chevron := icChevronRight
 	if c.open {
 		chevron = icChevronDown
@@ -247,11 +263,7 @@ func (c *fileCard) title(gtx C, th *ui.Theme, light, changed bool) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 			ui.Gap(2),
-			layout.Rigid(func(gtx C) D {
-				b := languageAbbr(c.git.path)
-				bg, fg := b.colors(th, light)
-				return th.AbbrBadge(b.abbr, bg, fg).Layout(gtx)
-			}),
+			layout.Rigid(th.FileIcon(c.git.path, reviewFileIcon).Layout),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.Medium).Truncated().Layout(gtx) }),
 			ui.Gap(2),
@@ -271,11 +283,8 @@ func (c *fileCard) title(gtx C, th *ui.Theme, light, changed bool) D {
 	})
 }
 
-// badgeSize and badgeText are the badge's size-5 and text-[0.5625rem].
-const (
-	badgeSize = unit.Dp(20)
-	badgeText = unit.Sp(9)
-)
+// reviewFileIcon is the icon's side in a file's header.
+var reviewFileIcon = ui.Space(4)
 
 // body is what opening the file reveals: the binary line, the Markdown
 // preview, the whitespace line, or the diff with its right-click menu.

@@ -62,7 +62,7 @@ Elements are defined by space, hover and islands, not by enclosure.
 
 Inside an island, a change that adds a border, a rule, a pill, a second line or a nested surface is probably wrong. Reach for spacing,
 a hover state or the tooltip first. The folder tray is the one nested surface, and the reason is written
-under it; the dock's tab pill reuses its fill, for the same reason. The footer's balloons are the pills on `Sidebar`:
+under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The footer's balloons are the pills on `Sidebar`:
 they float over the terminal and need a ground of their own to read on it, standing on `ui.ElevationLow`. The extension and theme
 catalogs, their Installed tabs included, are the screens of cards, and the reason is written under them.
 
@@ -353,14 +353,27 @@ Space closes the header off from the body, never a rule.
 
 ### The dock's tabs
 
-The dock's tabs (Code, Review, Artifacts and an extension's surfaces) are a pill of icon-only `BarIconButton`s
-floating at its foot, centred, with the tab's name in a tooltip. The pill is `RadiusLG` on a faint `Accent` tray
-(`folderTrayAlpha`; a `Sidebar` pill would vanish on the dock, which is `Sidebar` itself), `Space(1)` of padding, `Space(2)` off the dock's edges; the tab on screen is the
-`Accent` fill, the others light on hover. The body stops above the strip, so nothing is covered. The header keeps
-only actions at its right (Review's, collapse, full screen). A tab that holds something (Review with
-changes, Artifacts with files) wears a 5px dot on its icon, never a count or a pill: `Foreground`, or `ToneWait`
-on Review over a checkout with conflicts. The dock is never narrower
-than the pill.
+The dock's tabs (Code, Review, Artifacts and an extension's surfaces) stand at the left of its header, on the line
+of its actions. The tab on screen is spelled out on an `Accent` fill at `RadiusMD`, 28px tall: its icon, its name in
+medium, and what it holds, the count muted in `TextXS` and, on Review, the `DiffStat`. The others are icon-only
+`BarIconButton`s with their name in a tooltip, and one that holds something (Review with changes, Artifacts with
+files) wears a 5px dot on its icon, never a count: `Foreground`, or `ToneWait` on Review over a checkout with
+conflicts. In a narrow dock the `DiffStat` goes first, then the count, and then the name is cut; the dock is never
+narrower than its actions, the icons and 96px of the open tab. No line under the header repeats what the tab says.
+
+A tab with nothing to show says why in the middle of its body, muted in `TextSM` under a muted 20px glyph
+(`dockEmpty`). Loading and a search with no match stay a `Notice` at the top, where the rows will be.
+
+### Review's file header and the comments to send
+
+A file's header is its chevron, its file icon, its name, its folder muted and its `DiffStat`. The paperclip and
+discard show only while the pointer is on the header, before the `DiffStat`, so nothing there at rest moves. What the
+state asks for stays: a conflict's actions, a Markdown file's preview. On the Pulls screen the paperclip stays too.
+
+The comments waiting to go to the session are one bar at the panel's foot (`commentBatch`), on `Accent` at
+`RadiusLG`, `Space(2)` off the edges: a chevron and the count, then Clear and Send, the panel's `Primary`. A click on
+the count unfolds the comments and the note about the whole change over the bar (`ui.Collapse`), so Send never moves.
+A comment is one line, its pencil and × only under the pointer.
 
 ### The Code tab's tree
 
@@ -1728,6 +1741,6 @@ at once, whatever its row is still doing.
 - **Pinned project tabs** stay at the left of the top strip, grouped before unpinned tabs with a wider gap
   between the groups (`tabGroupMargin`), never a rule; they carry a pin glyph and close from their context menu
   only.
-- **Semantic color and the diff language badges**: they carry meaning.
+- **Semantic color**: it carries meaning.
 - **Buttons do not move when pressed**; only their color changes.
 - **A sidebar row is one line.** Pull request and changes stay on it; a name too long is cut, not wrapped.

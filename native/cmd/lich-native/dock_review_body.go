@@ -15,6 +15,9 @@ var (
 	icCollapseAll = icons.Lucide("chevrons-down-up")
 	icExpandAll   = icons.Lucide("chevrons-up-down")
 	icSplit       = icons.Lucide("columns-2")
+	// The glyphs over a Review with nothing to show.
+	icNoChanges    = icons.Lucide("check")
+	icNoRepository = icons.Lucide("git-branch")
 )
 
 func loadHideWhitespace(ctx context.Context, c *backend.Client) (bool, error) {
@@ -82,9 +85,9 @@ func (p *reviewPanel) panelBody(gtx C, th *ui.Theme) {
 	case r == nil:
 		th.Notice(i18n.T("diff.reviewPanel.loading")).Layout(gtx)
 	case r.failed:
-		th.Notice(i18n.T("diff.reviewPanel.notRepository")).Layout(gtx)
+		dockEmpty(gtx, th, icNoRepository, i18n.T("diff.reviewPanel.notRepository"))
 	case len(p.order) == 0:
-		th.Notice(i18n.T("diff.reviewPanel.noChanges")).Layout(gtx)
+		dockEmpty(gtx, th, icNoChanges, i18n.T("diff.reviewPanel.noChanges"))
 	default:
 		p.fileList(gtx, th)
 	}

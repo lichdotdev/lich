@@ -8,7 +8,7 @@ package main
 //
 //	comments := new(commentStore)                 // one per window
 //	comments.add(target, path, lines, text)       // target is the checkout path
-//	comments.list(target)                         // what the strip shows
+//	comments.list(target)                         // what the bar holds
 //	comments.beginEdit(target, id)                // a row's pencil; the window's commentEditDialog opens on it
 //
 //	var c commentComposer                         // one per surface
@@ -17,7 +17,7 @@ package main
 //	c.holdsKeys(gtx)                              // keep the terminal off it; ask before layout
 //	c.layout(gtx, th, comments, target)           // the box; files into comments on Add, closes itself
 //
-//	var b commentBatch                            // the strip at a panel's foot
+//	var b commentBatch                            // the bar at a panel's foot
 //	b.layout(gtx, th, comments, target, submit, notify)
 //	                                              // nothing at all while the batch is empty
 //
@@ -47,6 +47,7 @@ var (
 	icBatchRemove = icons.Lucide("x")
 	icBatchEdit   = icons.Lucide("pencil")
 	icBatchSend   = icons.Lucide("send")
+	icBatchOpen   = icons.Lucide("chevron-up")
 )
 
 // reviewComment is a place plus what should change there. path and lines are
@@ -322,14 +323,18 @@ func (c *commentComposer) box(th *ui.Theme) layout.Widget {
 	}
 }
 
-// commentBatch is the strip at the foot of a review panel: the comments so
-// far, a note about the whole change, and the one action that hands them all
-// to the session as one prompt. A comment's pencil opens the window's
-// commentEditDialog on it.
+// commentBatch is the bar at the foot of a review panel: how many comments
+// wait, and the one action that hands them all to the session as one prompt.
+// A click on the count unfolds them over it, with a note about the whole
+// change. A comment's pencil opens the window's commentEditDialog on it.
 type commentBatch struct {
+	open        bool
+	toggle      ui.Clickable
+	fold        ui.Collapse
 	list        widget.List
 	removes     map[int]*ui.Clickable
 	edits       map[int]*ui.Clickable
+	over        map[int]*hoverArea
 	note        widget.Editor
 	clear, send ui.Clickable
 	// sending is the batch on its way to the session, still in the store:
@@ -351,7 +356,17 @@ const batchListMax = unit.Dp(160)
 // batchNoteMax is the note's max-h-32; a longer note scrolls inside it.
 const batchNoteMax = unit.Dp(128)
 
-// layout draws the strip for target's batch, or nothing while it is empty.
+// batchHoverInk is how much of the foreground stands in for Muted on the bar.
+const batchHoverInk = 0.2
+
+// The bar's inset from the panel's edges and its own padding.
+var (
+	batchInset = ui.Space(2)
+	batchPadX  = ui.Space(2)
+	batchPadY  = ui.Space(1.5)
+)
+
+// layout draws the bar for target's batch, or nothing while it is empty.
 // submit sends the batch as the session's prompt and reports whether one took
 // it; the comments are the one thing here the user typed, so they stay until
 // the session has taken them.
@@ -359,28 +374,52 @@ func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target s
 	b.update(gtx, store, target, submit, notify)
 	comments := store.list(target)
 	if len(comments) == 0 {
+		b.open = false
 		return D{}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	ground := th.Over(th.Accent)
+	on := th.On(ground)
+	// The theme's Muted, a ghost button's hover, can be Accent itself.
+	on.Muted = th.Over(ui.Alpha(th.Foreground, batchHoverInk))
+	return layout.Inset{Left: batchInset, Right: batchInset, Bottom: batchInset}.Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
+			func(gtx C) D {
+				return layout.Inset{Left: batchPadX, Right: batchPadX, Top: batchPadY, Bottom: batchPadY}.Layout(gtx, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							return b.fold.Layout(gtx, b.open, func(gtx C) D { return b.comments(gtx, on, comments) })
+						}),
+						layout.Rigid(func(gtx C) D { return b.bar(gtx, on, len(comments)) }),
+					)
+				})
+			},
+		)
+	})
+}
+
+// comments is what the bar unfolds over it: the comments and the note.
+func (b *commentBatch) comments(gtx C, th *ui.Theme, comments []reviewComment) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.Y = gtx.Dp(batchListMax)
-			return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D { return b.rows(gtx, th, comments) })
+			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(batchListMax))
+			return b.rows(gtx, th, comments)
 		}),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1)}.Layout(gtx, b.noteField(th))
-		}),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, b.footer(th, len(comments)))
-		}),
+		ui.VGap(1),
+		layout.Rigid(b.noteField(th)),
+		ui.VGap(1.5),
 	)
 }
 
-// update runs the strip's clicks against the store before it is drawn.
+// update runs the bar's clicks against the store before it is drawn.
 func (b *commentBatch) update(gtx C, store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) {
 	b.note.Submit = true
 	if b.removes == nil {
-		b.removes, b.edits = map[int]*ui.Clickable{}, map[int]*ui.Clickable{}
+		b.removes, b.edits, b.over = map[int]*ui.Clickable{}, map[int]*ui.Clickable{}, map[int]*hoverArea{}
+	}
+	if b.toggle.Clicked(gtx) {
+		b.open = !b.open
 	}
 	for {
 		ev, ok := b.note.Update(gtx)
@@ -397,6 +436,7 @@ func (b *commentBatch) update(gtx C, store *commentStore, target string, submit 
 			store.remove(target, id)
 			delete(b.removes, id)
 			delete(b.edits, id)
+			delete(b.over, id)
 		}
 	}
 	for id, c := range b.edits {
@@ -465,73 +505,85 @@ func (b *commentBatch) rows(gtx C, th *ui.Theme, comments []reviewComment) D {
 	})
 }
 
-// row is one comment: where (mono, muted), what (truncated), its pencil and
-// its ×.
+// row is one comment: where (mono, muted), what (truncated), and its pencil
+// and × only while the pointer is on it.
 func (b *commentBatch) row(gtx C, th *ui.Theme, c reviewComment) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	edit := th.Button(clickableAt(b.edits, c.id), "")
-	edit.Icon, edit.Variant, edit.Size = icBatchEdit, ui.VariantGhost, ui.SizeIconXS
-	remove := th.Button(clickableAt(b.removes, c.id), "")
-	remove.Icon, remove.Variant, remove.Size = icBatchRemove, ui.VariantGhost, ui.SizeIconXS
-	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				if c.path == "" {
-					return D{}
-				}
-				return layout.Inset{Right: ui.Space(2)}.Layout(gtx,
-					th.Text(ui.TextXS, path.Base(c.path)+":"+c.lines).Mono().Muted().Layout)
-			}),
-			layout.Flexed(1, func(gtx C) D {
-				l := th.Text(ui.TextXS, strings.ReplaceAll(c.txt, "\n", " "))
-				l.MaxLines = 1
-				return l.Layout(gtx)
-			}),
-			ui.Gap(2),
-			layout.Rigid(edit.Layout),
-			layout.Rigid(remove.Layout),
-		)
-	})
+	over, ok := b.over[c.id]
+	if !ok {
+		over = new(hoverArea)
+		b.over[c.id] = over
+	}
+	over.read(gtx)
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+	children := []layout.FlexChild{
+		layout.Rigid(layout.Spacer{Height: ui.IconActionSize}.Layout),
+		layout.Rigid(func(gtx C) D {
+			if c.path == "" {
+				return D{}
+			}
+			return layout.Inset{Right: ui.Space(2)}.Layout(gtx,
+				th.Text(ui.TextXS, path.Base(c.path)+":"+c.lines).Mono().Muted().Layout)
+		}),
+		layout.Flexed(1, func(gtx C) D {
+			l := th.Text(ui.TextXS, strings.ReplaceAll(c.txt, "\n", " "))
+			l.MaxLines = 1
+			return l.Layout(gtx)
+		}),
+	}
+	if over.over {
+		edit := th.Button(clickableAt(b.edits, c.id), "")
+		edit.Icon, edit.Variant, edit.Size = icBatchEdit, ui.VariantGhost, ui.SizeIconXS
+		remove := th.Button(clickableAt(b.removes, c.id), "")
+		remove.Icon, remove.Variant, remove.Size = icBatchRemove, ui.VariantGhost, ui.SizeIconXS
+		children = append(children, ui.Gap(2), layout.Rigid(edit.Layout), layout.Rigid(remove.Layout))
+	}
+	dims := layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	over.watch(gtx, image.Rectangle{Max: dims.Size})
+	return dims
 }
 
-// noteField is the note box; Enter adds the note to the batch, Shift+Enter
-// is a new line.
+// noteField is the note box, a line tall until it is written in; Enter adds
+// the note to the batch, Shift+Enter is a new line.
 func (b *commentBatch) noteField(th *ui.Theme) layout.Widget {
+	on := th.On(th.Sidebar)
 	return func(gtx C) D {
-		ta := th.Textarea(&b.note, i18n.T("diff.commentBatch.notePlaceholder"))
-		ta.MaxHeight = batchNoteMax
-		return ta.Layout(gtx)
-	}
-}
-
-// footer is the count, then Clear and Send.
-func (b *commentBatch) footer(th *ui.Theme, count int) layout.Widget {
-	return func(gtx C) D {
-		clear := th.Button(&b.clear, i18n.T("diff.commentBatch.clear"))
-		clear.Variant, clear.Size = ui.VariantGhost, ui.SizeSM
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("diff.commentBatch.count", i18n.Args{"count": count})).Muted().Layout),
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-			layout.Rigid(clear.Layout),
-			ui.Gap(1),
-			layout.Rigid(func(gtx C) D { return b.sendButton(gtx, th) }),
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+			func(gtx C) D {
+				ta := on.Textarea(&b.note, i18n.T("diff.commentBatch.notePlaceholder"))
+				ta.Bare, ta.MaxHeight = true, batchNoteMax
+				ta.Size, ta.PadX, ta.PadY = ui.TextXS, ui.Space(2), ui.Space(1.5)
+				return ta.Layout(gtx)
+			},
 		)
 	}
 }
 
-// sendButtonFill is the accent's alpha on the Send button at rest.
-const sendButtonFill = 0.55
-
-func (b *commentBatch) sendButton(gtx C, th *ui.Theme) D {
-	send := th.Button(&b.send, i18n.T("diff.commentBatch.send"))
-	send.Icon, send.Variant, send.Size = icBatchSend, ui.VariantGhost, ui.SizeSM
-	if b.send.Hovered() {
-		return send.Layout(gtx)
+// bar is the count, which opens and shuts the comments, then Clear and Send.
+func (b *commentBatch) bar(gtx C, th *ui.Theme, count int) D {
+	chevron := icBatchOpen
+	if b.open {
+		chevron = icChevronDown
 	}
-	fill := th.Over(ui.Alpha(th.Accent, sendButtonFill))
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusMD) },
-		send.Layout,
+	clear := th.Button(&b.clear, i18n.T("diff.commentBatch.clear"))
+	clear.Variant, clear.Size = ui.VariantGhost, ui.SizeXS
+	send := th.Button(&b.send, i18n.T("diff.commentBatch.send"))
+	send.Icon, send.Size = icBatchSend, ui.SizeXS
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D {
+			return b.toggle.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(layout.Spacer{Height: ui.IconActionSize}.Layout),
+					layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+					ui.Gap(2),
+					layout.Rigid(th.Text(ui.TextXS, i18n.T("diff.commentBatch.count", i18n.Args{"count": count})).Truncated().Layout),
+				)
+			})
+		}),
+		ui.Gap(2),
+		layout.Rigid(clear.Layout),
+		ui.Gap(1),
+		layout.Rigid(send.Layout),
 	)
 }
 

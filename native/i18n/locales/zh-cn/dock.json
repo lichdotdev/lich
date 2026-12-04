@@ -24,7 +24,7 @@
     "showSource": "显示源码"
   },
   "artifacts": {
-    "empty": "此会话的智能体生成给你看的页面和文件会显示在这里，项目中其他已打开会话生成的也会一并列出。",
+    "empty": "智能体生成的页面和文件会显示在这里",
     "thisSession": "此会话",
     "otherSessions": "其他会话",
     "options": "{name} 的选项",

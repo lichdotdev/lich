@@ -76,7 +76,6 @@ type reviewPanel struct {
 	// the comment batch, a pull request's page when its branch has no
 	// checkout; checkout is always a clone the files are read from.
 	th     *ui.Theme
-	light  bool
 	code   godemirror.Theme
 	target string
 	// resolveNext is a conflicted file to open in the resolver on the next
@@ -245,7 +244,7 @@ func (p *reviewPanel) composing() bool {
 // layoutBody is the panel under the dock's header: the checkout's
 // working-tree diff, and the comment batch at its foot.
 func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
-	p.th, p.light, p.code, p.target, p.checkout = th, in.light, in.code, in.checkout, in.checkout
+	p.th, p.code, p.target, p.checkout = th, in.code, in.checkout, in.checkout
 	p.git = in.git
 	p.takeResolvers()
 	if rel := p.resolveNext; rel != "" {
@@ -274,7 +273,6 @@ type reviewLook struct {
 	version                   uint64
 	checkout, branch, merging string
 	conflicted                string
-	light                     bool
 	code                      godemirror.Theme
 }
 
@@ -283,7 +281,7 @@ var reviewLookSeed = maphash.MakeSeed()
 func (p *reviewPanel) memoVersion(in dockInput) uint64 {
 	return maphash.Comparable(reviewLookSeed, reviewLook{
 		version: p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
-		conflicted: strings.Join(in.git.Conflicted, "\x00"), light: in.light, code: in.code,
+		conflicted: strings.Join(in.git.Conflicted, "\x00"), code: in.code,
 	})
 }
 

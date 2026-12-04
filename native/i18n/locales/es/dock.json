@@ -24,7 +24,7 @@
     "showSource": "Mostrar código fuente"
   },
   "artifacts": {
-    "empty": "Aquí aparecen las páginas y los archivos que el agente de esta sesión crea para mostrarte, junto con los de las otras sesiones abiertas del proyecto.",
+    "empty": "Aquí aparecen las páginas y los archivos que crean los agentes",
     "thisSession": "Esta sesión",
     "otherSessions": "Otras sesiones",
     "options": "Opciones de {name}",

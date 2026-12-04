@@ -70,7 +70,6 @@ type filesInput struct {
 	activeID  string
 	injector  func(id string) func(string) bool
 	submitter func(id string) func(api.RequestOptions, func(error)) bool
-	light     bool
 	code      godemirror.Theme
 }
 
@@ -147,7 +146,7 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if target != d.URL {
 		files.comments.move(d.URL, target)
 	}
-	files.th, files.light, files.code, files.target, files.checkout = th.On(th.Sidebar), in.light, in.code, target, p.prCheckout(d)
+	files.th, files.code, files.target, files.checkout = th.On(th.Sidebar), in.code, target, p.prCheckout(d)
 	files.inject, files.submit = in.injector(session), in.submitter(session)
 	switch {
 	// The cards fold by their ticks when first read, so they wait for them.
