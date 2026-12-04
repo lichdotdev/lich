@@ -198,6 +198,7 @@ project.GitWriteMessage(GitWriteMessageOptions) GitWrittenMessage
 project.GlobalCommitIdentity(None) CommitIdentity
 project.Home(None) *OpenedProject
 project.Issue(NumberOptions) Issue
+project.JobLog(JobLogOptions) JobLog
 project.LinkPullRequest(LinkPullRequestOptions) None
 project.ListBranches(PathOptions) Branches
 project.ListCheckouts(PathOptions) []Worktree
@@ -1428,6 +1429,15 @@ Issue {
 	title string
 	body string
 	url string
+}
+
+JobLogOptions {
+	path string
+	url string
+}
+
+JobLog {
+	steps []JobStep
 }
 
 LinkPullRequestOptions {
@@ -3241,6 +3251,14 @@ GitCommit {
 	head,omitempty bool
 }
 
+JobStep {
+	name string
+	state string
+	startedAt string
+	completedAt string
+	lines []string
+}
+
 ChecksRollup {
 	passed int
 	failed int
@@ -3299,6 +3317,7 @@ CheckItem {
 	startedAt string
 	completedAt string
 	required bool
+	hasLog bool
 }
 
 PRCommit {

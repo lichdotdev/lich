@@ -43,3 +43,31 @@ type StepLog struct {
 	Lines []string `json:"lines"`
 	Cut   int      `json:"cut,omitempty"`
 }
+
+// ProjectJobLog reads the whole log of one finished job of a pull request, the
+// check of a CheckItem with HasLog.
+var ProjectJobLog = define[JobLogOptions, JobLog]("project.JobLog")
+
+// JobLogOptions names the job by its check's URL, read with the account of the
+// checkout at Path.
+type JobLogOptions struct {
+	Path string `json:"path"`
+	URL  string `json:"url"`
+}
+
+// JobLog is a job's log by step, in the order they ran, a skipped one left
+// out. A GitLab job's is one step with no name.
+type JobLog struct {
+	Steps []JobStep `json:"steps"`
+}
+
+// JobStep is one step of a job and what it printed, without timestamps or
+// terminal escapes; the runner's own markers ("##[error]", "##[group]") stay.
+// State is passed or failed, "" for a step with no name.
+type JobStep struct {
+	Name        string   `json:"name"`
+	State       string   `json:"state"`
+	StartedAt   string   `json:"startedAt"`
+	CompletedAt string   `json:"completedAt"`
+	Lines       []string `json:"lines"`
+}

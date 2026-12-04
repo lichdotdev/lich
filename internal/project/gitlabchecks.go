@@ -94,7 +94,8 @@ func jobChecks(jobs []glabJob) (ChecksRollup, []CheckItem) {
 			r.Pending++
 		}
 		items = append(items, CheckItem{Name: j.Name, State: state, Description: j.Stage, URL: j.WebURL,
-			StartedAt: j.StartedAt, CompletedAt: j.FinishedAt, Required: !j.AllowFailure})
+			StartedAt: j.StartedAt, CompletedAt: j.FinishedAt, Required: !j.AllowFailure,
+			HasLog: state != checkPending && j.StartedAt != "" && gitlabJobPage.MatchString(j.WebURL)})
 	}
 	sort.SliceStable(items, func(i, k int) bool { return checkOrder[items[i].State] < checkOrder[items[k].State] })
 	return r, items
@@ -155,6 +156,14 @@ var (
 	traceSection = regexp.MustCompile(`section_(start|end):\d+:([^\[\r\s]+)(?:\[[^\]]*\])?\r?(?:\x1b\[0K)?`)
 )
 
+// traceLine is a trace's line as the job printed it, and whether it carried a
+// section marker of the runner's.
+func traceLine(line string) (text string, marked bool) {
+	line = traceStamp.ReplaceAllString(line, "")
+	text = traceSection.ReplaceAllString(line, "")
+	return strings.TrimRight(terminalCode.ReplaceAllString(text, ""), "\r"), text != line
+}
+
 // traceSteps keeps the tail of the job's script section, or of the whole trace
 // when it has none (a job that failed setting up).
 func traceSteps(raw []byte, lines int) []api.StepLog {
@@ -173,8 +182,7 @@ func traceSteps(raw []byte, lines int) []api.StepLog {
 				sawScript = sawScript || inScript
 			}
 		}
-		line = traceSection.ReplaceAllString(line, "")
-		line = strings.TrimRight(terminalCode.ReplaceAllString(line, ""), "\r")
+		line, _ = traceLine(line)
 		if line == "" && markers != nil {
 			continue
 		}

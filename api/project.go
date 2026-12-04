@@ -766,6 +766,9 @@ type CheckItem struct {
 	// Required is GitHub's own answer to "does this check gate the merge", the
 	// same verdict its checks list labels Required.
 	Required bool `json:"required"`
+	// HasLog is a finished job whose log ProjectJobLog reads; any other check
+	// is read at URL alone.
+	HasLog bool `json:"hasLog"`
 }
 
 // ReviewComment is one line comment of a review being submitted. Line is the

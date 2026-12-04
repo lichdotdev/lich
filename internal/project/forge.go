@@ -36,6 +36,8 @@ type forge interface {
 	// wtPath; accountDir names whose account the call runs as.
 	checkoutPullRequest(accountDir, wtPath string, number int) error
 	checkLog(dir string, lines int) (api.CheckLog, error)
+	// jobLog is the whole log of the job whose page a check's URL names.
+	jobLog(path, page string) (api.JobLog, error)
 }
 
 // Forge answers which forge opts.Path's remote points at.
