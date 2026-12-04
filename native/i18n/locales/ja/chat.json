@@ -41,7 +41,6 @@
       "other": "さらに {count} 行を表示"
     },
     "shellLess": "折りたたむ",
-    "answered": "{tool} · {choice}",
     "verbs": "詠唱中|召喚中|魔力を注ぎ中|調合中|占い中|刻印中|紡ぎ中|蘇らせ中",
     "thinking": "思考中",
     "toolCalls": {
@@ -150,7 +149,14 @@
   "permit": {
     "allowOnce": "許可",
     "allowAlways": "常に許可",
-    "rejectOnce": "拒否"
+    "rejectOnce": "拒否",
+    "run": "{provider} がコマンドの実行許可を求めています",
+    "edit": {
+      "other": "{provider} が {count} 個のファイルの編集許可を求めています"
+    },
+    "use": "{provider} が {tool} の使用許可を求めています",
+    "more": "{provider} が追加のアクセス権を求めています",
+    "denied": "拒否"
   },
   "choice": {
     "manual": "手動",

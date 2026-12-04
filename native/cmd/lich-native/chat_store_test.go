@@ -183,7 +183,10 @@ func TestChatRowsLiveRowGivesWayToAWaitingPermission(t *testing.T) {
 	perm := func(chosen string) backend.ChatItem {
 		return backend.ChatItem{ID: "p", Kind: api.ItemPermission, Permission: &backend.ChatPermission{Chosen: chosen}}
 	}
+	// The message opens the turn: a permission waiting or allowed draws no row
+	// of its own (contract changed: its box stands over the composer).
 	last := func(items []backend.ChatItem, running bool) chatRowKind {
+		items = append([]backend.ChatItem{{ID: "u", Kind: api.ItemUser}}, items...)
 		rows := chatRows(items, claudeKind, running, time.Time{})
 		return rows[len(rows)-1].kind
 	}

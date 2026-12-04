@@ -41,7 +41,6 @@
       "other": "再显示 {count} 行"
     },
     "shellLess": "收起",
-    "answered": "{tool} · {choice}",
     "verbs": "施法中|召唤中|引导魔力中|熬制中|占卜中|铭刻中|编织中|唤醒中",
     "thinking": "思考中",
     "toolCalls": {
@@ -150,7 +149,14 @@
   "permit": {
     "allowOnce": "允许",
     "allowAlways": "始终允许",
-    "rejectOnce": "拒绝"
+    "rejectOnce": "拒绝",
+    "run": "{provider} 请求运行命令",
+    "edit": {
+      "other": "{provider} 请求编辑 {count} 个文件"
+    },
+    "use": "{provider} 请求使用 {tool}",
+    "more": "{provider} 请求更多访问权限",
+    "denied": "已拒绝"
   },
   "choice": {
     "manual": "手动",

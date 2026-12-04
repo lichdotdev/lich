@@ -62,7 +62,6 @@
       "other": "Показать ещё {count} строки"
     },
     "shellLess": "Свернуть",
-    "answered": "{tool} · {choice}",
     "verbs": "Колдует|Призывает|Направляет силу|Варит зелье|Гадает|Чертит руны|Плетёт чары|Воскрешает",
     "thinking": "Думает",
     "toolCalls": {
@@ -204,7 +203,17 @@
   "permit": {
     "allowOnce": "Разрешить",
     "allowAlways": "Всегда разрешать",
-    "rejectOnce": "Запретить"
+    "rejectOnce": "Запретить",
+    "run": "{provider} просит выполнить команду",
+    "edit": {
+      "one": "{provider} просит изменить {count} файл",
+      "few": "{provider} просит изменить {count} файла",
+      "many": "{provider} просит изменить {count} файлов",
+      "other": "{provider} просит изменить {count} файла"
+    },
+    "use": "{provider} просит использовать {tool}",
+    "more": "{provider} просит расширить доступ",
+    "denied": "Запрещено"
   },
   "choice": {
     "manual": "Ручной",

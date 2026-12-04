@@ -116,12 +116,13 @@ func TestAFinishedTurnFoldsToItsAnswerAndItsFiles(t *testing.T) {
 	}
 }
 
-// A waiting permission or question holds its turn open.
+// A waiting permission or question holds its turn open (contract changed: the
+// permission's box stands over the composer, not in a row).
 func TestATurnThatWaitsOnThePersonDoesNotFold(t *testing.T) {
 	ask := turnItem(1, "p", api.ItemPermission, 12)
 	ask.Permission = &backend.ChatPermission{}
 	items := []backend.ChatItem{turnItem(1, "u", api.ItemUser, 10), turnCall(1, "k", api.ToolDone, 11), ask}
-	if got, want := drawRows(endedRows(items, false, "")), []string{"u", "work:k", "p"}; !slices.Equal(got, want) {
+	if got, want := drawRows(endedRows(items, false, "")), []string{"u", "work:k"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

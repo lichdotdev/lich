@@ -41,7 +41,6 @@
       "other": "{count}줄 더 보기"
     },
     "shellLess": "접기",
-    "answered": "{tool} · {choice}",
     "verbs": "주문 외우는 중|소환하는 중|마력을 모으는 중|달이는 중|들여다보는 중|새기는 중|엮는 중|일으키는 중",
     "thinking": "생각 중",
     "toolCalls": {
@@ -150,7 +149,14 @@
   "permit": {
     "allowOnce": "허용",
     "allowAlways": "항상 허용",
-    "rejectOnce": "거부"
+    "rejectOnce": "거부",
+    "run": "{provider}에서 명령 실행 권한을 요청합니다",
+    "edit": {
+      "other": "{provider}에서 파일 {count}개의 편집 권한을 요청합니다"
+    },
+    "use": "{provider}에서 {tool} 사용 권한을 요청합니다",
+    "more": "{provider}에서 추가 접근 권한을 요청합니다",
+    "denied": "거부됨"
   },
   "choice": {
     "manual": "수동",

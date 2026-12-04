@@ -528,7 +528,7 @@ never makes the Latest pill show.
   message to the last thing the turn did, "Worked" where nobody reported times or under a second. In a long turn
   the texts on the way ("now the tests") weighed as much as the conclusion, which had to be hunted for. The
   answer is the last run of the agent's texts; what folds is every other text, thought, run of calls, failed
-  edit and answered permission. Never folded: a message or a steer, an answer to a question, a plan, a `!`
+  edit and denied permission. Never folded: a message or a steer, an answer to a question, a plan, a `!`
   command, a compaction and a notice; what stands between two of the first five is a stretch with its own line
   and answer. A turn with nothing to fold has no line, unless it was stopped, "Stopped after 41s", or failed,
   "Failed after 12s" in `Destructive`, which say so with nothing under them too. There is no closing line and no
@@ -616,17 +616,25 @@ never makes the Latest pill show.
   from the background in 150ms ease-out, from the first frame that draws it; the one that leaves goes at once.
   The chevrons, the option highlight, the Send and Stop swap, the composer's height, a tool's state, the copy
   check and the footer's changes stay dry.
-- **A permission** is a box on `Sidebar`, `RadiusMD`, `Space(3)` padding (see Boxes inside a screen): the tool,
-  its diff, and a `SizeSM` button per answer the provider offers, on one line at the right in the provider's
-  order (1, 2, 3), each with its digit's key cap leading it (`ButtonStyle.Keys`); the first one-time reject also
-  wears Esc's cap after its text (`ButtonStyle.AlsoKeys`, `chat_permit.go`). **Enter never answers it**, on the box or on an empty composer under it: an Enter meant
+- **A permission** (`chat_permit.go`, `chat_permit_draw.go`) waits over the composer, where a question does and
+  for its reason: a box on `Sidebar`, `RadiusLG`, `Space(2)` over the composer, coming in as the question does, its
+  text starting where the conversation's and the composer's do (`chatComposerPadX`). Its head is a `ToneWait` dot
+  and who asks for what, "Claude Code asks to run a command", "to edit a file", "to use WebFetch", muted `TextXS`.
+  Under it is what is being approved, whole, never its first line: the command or target in mono `TextSM`, or an
+  edit's line over its diff per file (see An edit), with no chevron and no "Show more". Past `chatPermitShare` (0.4)
+  of the pane it scrolls, the bar in the box's padding, so the answers never leave the window. They are a `SizeSM`
+  button per answer the provider offers, on one line at the right in the provider's
+  order (1, 2, 3), each with its digit's key cap (`ButtonStyle.Keys`); the first one-time reject also
+  wears Esc's cap after its text (`ButtonStyle.AlsoKeys`). **Enter never answers it**, on the box or on an empty composer under it: an Enter meant
   for a message could land as the box comes. Digits 1..9 answer the nth option and Esc takes the first one-time
   reject (nothing when there is none). The filled button is the suggestion, wherever it falls in the provider's
   order: the first one-time allow, never an "always"; on an ask the provider marks default-no (Claude Code's `default_to_no`) it is the first one-time
-  reject, no digit answers and the buttons carry no key caps, as Claude Code's own prompt takes none
+  reject, no digit answers and the buttons carry no digit, as Claude Code's own prompt takes none
   (`docs/ceilings.md`). The keys go where the question card's do: to the box when it comes on an empty
   composer, to the composer while a message is being typed, and back to the composer on a click in it.
-  Answered, it shrinks to a muted line naming the answer.
+  Several waiting are answered in the order they came, so a new one never lands under the pointer; a question goes
+  before them. The call it is about stays out of the conversation while it waits. Allowed, the call's own line is
+  all that tells it; denied, a call's line with a muted `ban` glyph and "Denied" stands in the call's place.
 - **An edit** (`chat_edit.go`), a call that changed a file, is a line of its own out of the turn's fold, and so
   is each file a call with no diff of its own changed (a shell command's `sed`, a script), right after that
   call (`ChatToolCall.Files`, `fileRows`). Edit lines that follow one another with nothing between them are one
