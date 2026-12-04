@@ -129,8 +129,7 @@ func coverCode(t themeLook) [][]inkSpan {
 	}
 }
 
-// doneLine is a turn's end as the chat draws it: the check, then the lines it
-// added and removed in the theme's tones.
+// doneLine shows the theme's tones: a check, then lines added and removed.
 func doneLine(gtx C, th *ui.Theme, p ui.Palette, size, leading unit.Sp) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {

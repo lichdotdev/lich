@@ -20,8 +20,10 @@ func TestAVetoedCallIsDrawnAsOpened(t *testing.T) {
 	}
 	u, r := envelopeRig(t, items)
 	u.model.vetoes.add(api.SubagentVeto{SessionID: "s1", ToolUseID: "toolu_1", Sessions: []api.SubagentOpened{{ID: "s2", Label: "Fix #412", Ticket: "4b9bc94e"}}})
-	r.frame()
-	if r.shows("· 2 failed") || !r.shows("· 1 failed") {
+	p := u.chats.pane("s1")
+	p.fold("done:1").open, p.refold = true, true
+	r.frames(3)
+	if r.shows("2 failed") || !r.shows("1 failed") {
 		t.Errorf("the group counts the vetoed call as failed:\n%s", r.drawn())
 	}
 	r.clickLabel(t, "Read 1 file, used 1 other tool")

@@ -164,8 +164,8 @@ func TestAThoughtBeingThoughtShimmersAndCountsItsTime(t *testing.T) {
 }
 
 // A group names the call running while it runs, beside how many calls it
-// holds; once over it says what its calls did and how long they ran.
-func TestARunningGroupCountsItsCallsAndAFinishedOneSaysHowLongTheyRan(t *testing.T) {
+// holds; once over it says what its calls did.
+func TestARunningGroupCountsItsCallsAndAFinishedOneSaysWhatTheyDid(t *testing.T) {
 	calls := func(state string) []backend.ChatItem {
 		return []backend.ChatItem{
 			{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 59), Text: "go"},
@@ -180,12 +180,11 @@ func TestARunningGroupCountsItsCallsAndAFinishedOneSaysHowLongTheyRan(t *testing
 			t.Errorf("no %q on the live group's line:\n%s", s, r.drawn())
 		}
 	}
-	_, r = lifeFrames(t, calls(api.ToolDone), false)
-	r.frame()
-	for _, s := range []string{"Ran 1 command, read 1 file", chatTook(0)} {
-		if !r.shows(s) {
-			t.Errorf("no %q:\n%s", s, r.drawn())
-		}
+	u, done := lifeFrames(t, calls(api.ToolDone), false)
+	u.chats.pane("s1").fold("done:1").open = true
+	done.frame()
+	if s := "Ran 1 command, read 1 file"; !done.shows(s) {
+		t.Errorf("no %q:\n%s", s, done.drawn())
 	}
 }
 
@@ -197,6 +196,7 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 		{ID: "k1", Kind: api.ItemTool, Turn: 1, At: novDay(18, 17, 58), Tool: &backend.ChatToolCall{Name: "Read", Title: "a.go", State: api.ToolDone, Output: "84 lines"}},
 		{ID: "k2", Kind: api.ItemTool, Turn: 1, At: novDay(18, 17, 59), Tool: &backend.ChatToolCall{Name: "Bash", Title: "go test", State: api.ToolFailed}},
 	}, false)
+	u.chats.pane("s1").fold("done:1").open = true
 	u.chats.pane("s1").fold("work:k1").open = true
 	r.settle(t)
 	for _, label := range []string{"Read", "a.go", "Ran", "go test", i18n.T("chat.view.toolFailed")} {
@@ -260,7 +260,7 @@ func TestARunningCallShimmersAndCountsAndAnEndedOneStandsStill(t *testing.T) {
 	done.Tool = &backend.ChatToolCall{Name: "Bash", Title: "go test", State: api.ToolDone}
 	r = newFrameRig(image.Pt(400, 40), draw(done, false))
 	r.frame()
-	if r.shows(chatElapsed(0)) || r.shows(chatTook(0)) {
+	if r.shows(chatElapsed(0)) {
 		t.Errorf("a call with no end shows a time:\n%s", r.drawn())
 	}
 }
@@ -370,7 +370,7 @@ func TestACallOfAnEndedTurnStandsStill(t *testing.T) {
 	for _, tc := range []struct {
 		ended int64
 		want  string
-	}{{start.Add(3 * time.Second).UnixMilli(), chatTook(3 * time.Second)}, {0, ""}} {
+	}{{start.Add(3 * time.Second).UnixMilli(), chatElapsed(3 * time.Second)}, {0, ""}} {
 		it := call(tc.ended)
 		var row chatRow
 		for _, r := range chatRows(items(it), claudeKind, false, start.Add(time.Minute)) {
@@ -393,12 +393,15 @@ func TestACallOfAnEndedTurnStandsStill(t *testing.T) {
 	}
 }
 
-// A time that stands still under a second reads in milliseconds.
-func TestAStillTimeUnderASecondReadsInMilliseconds(t *testing.T) {
-	for d, want := range map[time.Duration]string{476 * time.Millisecond: "476ms", 0: "0ms", 2 * time.Second: chatElapsed(2 * time.Second)} {
-		if got := chatTook(d); got != want {
-			t.Errorf("chatTook(%v) = %q, want %q", d, got, want)
-		}
+// A call that took under a second shows no time: it says nothing.
+func TestACallUnderASecondShowsNoTime(t *testing.T) {
+	start := time.Unix(1000, 0)
+	it := backend.ChatItem{ID: "k1", Kind: api.ItemTool, At: start.UnixMilli(),
+		Tool: &backend.ChatToolCall{Name: "Bash", Title: "ls", State: api.ToolDone, Ended: start.Add(476 * time.Millisecond).UnixMilli()}}
+	r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, false) })
+	r.frame()
+	if r.shows(chatElapsed(0)) || !r.shows("ls") {
+		t.Errorf("want the call with no time:\n%s", r.drawn())
 	}
 }
 
@@ -406,8 +409,8 @@ func TestEachAnswerNamesItsModelInItsFootAndNoHeaderNamesTheProvider(t *testing.
 	u, r := lifeFrames(t, []backend.ChatItem{
 		{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 58), Text: "go"},
 		{ID: "a1", Kind: api.ItemAgent, Turn: 1, At: novDay(18, 17, 58), Text: "one", Model: "Haiku 5.5", Effort: "Medium"},
-		{ID: "k1", Kind: api.ItemTool, Turn: 1, At: novDay(18, 17, 58), Tool: &backend.ChatToolCall{Name: "Read", State: api.ToolDone}},
-		{ID: "a2", Kind: api.ItemAgent, Turn: 1, At: novDay(18, 17, 59), Text: "two"},
+		{ID: "u2", Kind: api.ItemUser, Turn: 2, At: novDay(18, 17, 59), Text: "and"},
+		{ID: "a2", Kind: api.ItemAgent, Turn: 2, At: novDay(18, 17, 59), Text: "two"},
 	}, false)
 	u.model.chat.setOptions("s1", chatOptions())
 	r.settle(t)

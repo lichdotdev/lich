@@ -66,9 +66,10 @@ func TestACallAloneShowsItsTargetAndAGroupSaysWhatItDid(t *testing.T) {
 		toolItem("k3", "Read", "smoke/shot.png", api.ToolDone),
 		toolItem("k4", "Bash", "gh release create", api.ToolFailed),
 	})
+	u.chats.pane("s1").fold("done:1").open = true
 	r.settle(t)
 	writeShot(t, r, "calls-settled.png")
-	for _, s := range []string{"Ran", "git fetch -q origin", "Ran 2 commands, read 1 file", "· 1 failed"} {
+	for _, s := range []string{"Ran", "git fetch -q origin", "Ran 2 commands, read 1 file", "1 failed"} {
 		if !r.shows(s) {
 			t.Errorf("the chat lacks %q:\n%s", s, r.drawn())
 		}

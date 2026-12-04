@@ -151,8 +151,8 @@ func previewRow(gtx C, bg color.NRGBA, w layout.Widget) D {
 	return D{Size: size}
 }
 
-// previewStage is a session's chat: the person's bubble, the agent's answer
-// with its code, the Done line, the terminal's colors and the composer.
+// previewStage is a session's chat: the person's bubble, the line of the turn's
+// work, the agent's answer with its code, the terminal's colors and the composer.
 func previewStage(gtx C, th *ui.Theme, t themeLook) D {
 	p := t.palette
 	gap := layout.Rigid(layout.Spacer{Height: previewStageGap}.Layout)
@@ -169,6 +169,8 @@ func previewStage(gtx C, th *ui.Theme, t themeLook) D {
 			gap,
 			layout.Rigid(func(gtx C) D { return previewAgentLine(gtx, th, p) }),
 			gap,
+			layout.Rigid(th.Text(previewText, chatDoneLabel("", previewTook)).In(p.MutedForeground).Layout),
+			gap,
 			layout.Rigid(text(i18n.T("settings.themesPage.preview.reply")).Wrapped().Layout),
 			gap,
 			layout.Rigid(func(gtx C) D {
@@ -177,8 +179,6 @@ func previewStage(gtx C, th *ui.Theme, t themeLook) D {
 					return codeLines(gtx, th, previewCode(t), previewSmall, previewCodeLeading)
 				})
 			}),
-			gap,
-			layout.Rigid(func(gtx C) D { return previewDone(gtx, th, p) }),
 			gap,
 			layout.Rigid(func(gtx C) D { return previewTerminal(gtx, th, t) }),
 			layout.Flexed(1, func(gtx C) D {
@@ -211,22 +211,8 @@ func previewCode(t themeLook) [][]inkSpan {
 	}
 }
 
-// The preview turn's calls and how long it took.
-const (
-	previewCalls = 14
-	previewTook  = 6*time.Minute + 4*time.Second
-)
-
-// previewDone is the turn's end as the chat closes it: Done, then its calls
-// and time muted.
-func previewDone(gtx C, th *ui.Theme, p ui.Palette) D {
-	work := i18n.T("chat.view.toolCalls", i18n.Args{"count": previewCalls}) + " · " + chatTook(previewTook)
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.Text(previewText, i18n.T("chat.done.done")).In(p.Foreground).Weight(font.Medium).Layout),
-		ui.Gap(2),
-		layout.Rigid(th.Text(previewText, "· "+work).In(p.MutedForeground).Layout),
-	)
-}
+// previewTook is how long the preview's turn worked.
+const previewTook = 6*time.Minute + 4*time.Second
 
 // previewTerminal is a test run in the terminal's colors over a swatch of all
 // sixteen.

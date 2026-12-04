@@ -104,7 +104,6 @@
     },
     "latest": "Mais recente",
     "newActivity": "Novidades",
-    "edited": "Editados",
     "lich": {
       "openedSession": "Abriu sessão",
       "openingSession": "Abrindo sessão",
@@ -140,7 +139,18 @@
     "done": "Concluído",
     "stopped": "Interrompido",
     "failed": "Falhou",
-    "noChanges": "sem alterações"
+    "workedFor": "Trabalhou por {time}",
+    "worked": "Trabalho",
+    "stoppedAfter": "Interrompido após {time}",
+    "failedAfter": "Falhou após {time}",
+    "changed": {
+      "one": "Alterou {count} arquivo",
+      "other": "Alterou {count} arquivos"
+    },
+    "moreFiles": {
+      "one": "Mostrar mais {count} arquivo",
+      "other": "Mostrar mais {count} arquivos"
+    }
   },
   "composer": {
     "placeholder": "Pergunte ao {provider} sobre este projeto",
@@ -225,7 +235,10 @@
   },
   "queue": {
     "sendNow": "Enviar agora",
-    "count": {"one": "{count} na fila", "other": "{count} na fila"},
+    "count": {
+      "one": "{count} na fila",
+      "other": "{count} na fila"
+    },
     "drop": "Tirar da fila",
     "edit": "editar"
   },

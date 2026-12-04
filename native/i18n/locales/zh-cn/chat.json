@@ -88,7 +88,6 @@
     },
     "latest": "最新",
     "newActivity": "新动态",
-    "edited": "已编辑",
     "lich": {
       "openedSession": "打开会话",
       "openingSession": "正在打开会话",
@@ -124,7 +123,16 @@
     "done": "完成",
     "stopped": "已停止",
     "failed": "失败",
-    "noChanges": "没有更改"
+    "workedFor": "工作了 {time}",
+    "worked": "工作过程",
+    "stoppedAfter": "{time}后停止",
+    "failedAfter": "{time}后失败",
+    "changed": {
+      "other": "更改了 {count} 个文件"
+    },
+    "moreFiles": {
+      "other": "再显示 {count} 个文件"
+    }
   },
   "composer": {
     "placeholder": "向 {provider} 询问有关此项目的问题",
@@ -208,7 +216,9 @@
   },
   "queue": {
     "sendNow": "立即发送",
-    "count": {"other": "{count} 条排队中"},
+    "count": {
+      "other": "{count} 条排队中"
+    },
     "drop": "移出队列",
     "edit": "编辑"
   },

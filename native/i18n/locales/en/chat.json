@@ -104,7 +104,6 @@
     },
     "latest": "Latest",
     "newActivity": "New activity",
-    "edited": "Edited",
     "lich": {
       "openedSession": "Opened session",
       "openingSession": "Opening session",
@@ -140,7 +139,18 @@
     "done": "Done",
     "stopped": "Stopped",
     "failed": "Failed",
-    "noChanges": "no changes"
+    "workedFor": "Worked for {time}",
+    "worked": "Worked",
+    "stoppedAfter": "Stopped after {time}",
+    "failedAfter": "Failed after {time}",
+    "changed": {
+      "one": "Changed {count} file",
+      "other": "Changed {count} files"
+    },
+    "moreFiles": {
+      "one": "Show {count} more file",
+      "other": "Show {count} more files"
+    }
   },
   "composer": {
     "placeholder": "Ask {provider} about this project",
@@ -225,7 +235,10 @@
   },
   "queue": {
     "sendNow": "Send now",
-    "count": {"one": "{count} queued", "other": "{count} queued"},
+    "count": {
+      "one": "{count} queued",
+      "other": "{count} queued"
+    },
     "drop": "Remove from the queue",
     "edit": "edit"
   },

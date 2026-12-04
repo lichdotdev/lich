@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"gioui.org/io/clipboard"
 	"gioui.org/io/key"
@@ -48,7 +49,7 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, sv sessionView, c
 		}
 		e := []ui.MenuEntry{
 			{Label: i18n.T("chat.copy.menu.copy"), OnClick: func() { copying = text }},
-			{Label: i18n.T("chat.copy.menu.upToHere"), OnClick: func() { copying = u.conversationUpTo(p, sv, rowKey) }},
+			{Label: i18n.T("chat.copy.menu.upToHere"), OnClick: func() { copying = u.conversationUpTo(sv, rowKey) }},
 		}
 		if c.quoted != "" {
 			quoted := c.quoted
@@ -82,17 +83,20 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, sv sessionView, c
 }
 
 // conversationUpTo is sv's conversation as Markdown, from its start to row
-// key and nothing after it; "" when the row is no longer in it.
-func (u *window) conversationUpTo(p *chatPane, sv sessionView, key string) string {
-	i := slices.IndexFunc(p.drawn, func(r chatRow) bool { return chatRowKey(r) == key })
+// key and nothing after it, in the order it went, a finished turn's folded
+// work included; "" when the row is no longer in it.
+func (u *window) conversationUpTo(sv sessionView, key string) string {
+	items, running := u.model.chat.of(sv.ID), u.model.chat.isRunning(sv.ID)
+	rows := chatRows(items, sv.Kind, running, time.Now())
+	i := slices.IndexFunc(rows, func(r chatRow) bool { return chatRowKey(r) == key })
 	if i < 0 {
 		return ""
 	}
 	live := -1
-	if items := u.model.chat.of(sv.ID); u.model.chat.isRunning(sv.ID) && len(items) > 0 {
+	if running && len(items) > 0 {
 		live = items[len(items)-1].Turn
 	}
-	return chatMarkdown(p.drawn[:i+1], u.providerName(sv), sv.path, live)
+	return chatMarkdown(rows[:i+1], u.providerName(sv), sv.path, live)
 }
 
 // chatMarkdown is rows as Markdown: each message under a heading, "You" or
@@ -128,7 +132,7 @@ func chatMarkdown(rows []chatRow, provider, checkout string, live int) string {
 
 // chatRowMarkdown is row r's Markdown and whose section it goes in; "" for a
 // row the copy leaves out: a thought, a notice, a question, a day or a turn's
-// live or closing line.
+// live line.
 func chatRowMarkdown(r chatRow, checkout string) (string, chatSpeaker) {
 	noVeto := func(backend.ChatItem) bool { return false }
 	switch r.kind {

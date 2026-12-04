@@ -233,6 +233,7 @@ func TestAShellCommandsOutputIsShownWhole(t *testing.T) {
 		{ID: "tool-2", Kind: api.ItemTool, Turn: 2, Tool: &api.ChatToolCall{Name: "Bash", Title: "git status", Output: "On branch main\nnothing to commit", State: api.ToolDone}},
 		{ID: "agent-2", Kind: api.ItemAgent, Text: "Clean.", Turn: 2},
 	})
+	u.chats.pane("s1").fold("done:2").open = true
 	r.now = r.now.Add(time.Second)
 	r.frames(3)
 	if !r.showsAll("AGENTS.md", "CLAUDE.md", "  README.md") {

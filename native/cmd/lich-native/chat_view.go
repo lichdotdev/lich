@@ -35,6 +35,9 @@ var (
 	// edges, so its text lines up inside the box rather than with its border.
 	chatTextInset = ui.Space(4)
 	chatRowGap    = ui.Space(3.5)
+	// chatPartGap is the room over a finished turn's answer when its work is
+	// open above it, and over the files it changed.
+	chatPartGap = ui.Space(5)
 	// The room before an answer's first row, under the person's message, and
 	// before a turn starts, in the person's message or the day line over it:
 	// the turn's rhythm approved in review (2026-11), max(32, 1.8×B) and
@@ -82,17 +85,17 @@ type chatView struct {
 	// last was, for one that is playing its exit.
 	rows ui.Presence
 	seen map[string]chatRow
-	// drawn are this frame's rows, which a message's menu copies up to it.
-	drawn []chatRow
 	// folded keeps the rows, and shown the keys enter answered for them, nil
 	// to work them out again.
 	folded chatRowCache
 	shown  []string
-	// keys are the rows of the frame before, swap the live line turning into
-	// the closing line, run the list's way back to its end, and anchored the
-	// message that started the turn, held near the top of the view.
+	// refold says a fold of the list's own rows was turned, and held that the
+	// list stays on the line that opened one while its rows come in.
+	refold, held bool
+	// keys are the rows of the frame before, run the list's way back to its
+	// end, and anchored the message that started the turn, held near the top
+	// of the view.
 	keys     []string
-	swap     chatSwap
 	run      chatToEnd
 	anchored chatAnchor
 	// jump is the pill that runs the list back to its end.
@@ -260,7 +263,7 @@ func (v *chatView) stamp(id string) *ui.Tooltip {
 //
 // changed is the first row that may be another than the last call's.
 func (v *chatView) enter(now time.Time, rows []chatRow, read bool, changed int) []string {
-	if read && v.shown != nil && v.keepsKeys(rows, changed) && !v.rows.Moving() {
+	if read && v.shown != nil && !v.refold && v.keepsKeys(rows, changed) && !v.rows.Moving() {
 		for _, i := range v.folded.ticking {
 			v.seen[v.keys[i]] = rows[i]
 		}
@@ -269,7 +272,8 @@ func (v *chatView) enter(now time.Time, rows []chatRow, read bool, changed int) 
 		}
 		return v.shown
 	}
-	v.shown = nil
+	was := v.shown
+	v.shown, v.refold = nil, false
 	if v.seen == nil {
 		v.seen = map[string]chatRow{}
 	}
@@ -280,27 +284,36 @@ func (v *chatView) enter(now time.Time, rows []chatRow, read bool, changed int) 
 	}
 	before := v.keys
 	v.keys = keys
+	if slices.Contains(before, chatLiveKey) && v.list.ScrollToEnd && v.list.Position.BeforeEnd {
+		v.leaveOpen(rows, before)
+	}
+	drawn := make([]string, 0, len(keys))
+	for i, r := range rows {
+		if r.tucked == "" || v.fold(r.tucked).open {
+			drawn = append(drawn, keys[i])
+		}
+	}
 	if !read {
-		return keys
+		return drawn
 	}
 	// A conversation replaced whole, by /new or a history read again on
 	// another, lands as it is rather than playing every old row out.
 	if len(before) > 0 && !slices.ContainsFunc(keys, func(k string) bool { return slices.Contains(before, k) }) {
 		v.rows = ui.Presence{}
 	}
-	shown := v.rows.Update(now, keys)
-	// The turn ending turns the live line into the closing line in its slot:
-	// neither plays its own motion.
-	if done := lastKey(keys); strings.HasPrefix(done, "done:") && slices.Contains(before, chatLiveKey) && !slices.Contains(before, done) {
-		v.rows.Settle(done)
-		v.swap = chatSwap{key: done, at: now, live: v.seen[chatLiveKey]}
-	}
-	// The closing line plays no exit: while it fades, the turn that took it
-	// away is drawn under it, and it would stand beside that turn's live line.
-	v.shown = slices.DeleteFunc(shown, func(k string) bool {
-		return v.rows.Leaving(k) && (strings.HasPrefix(k, "done:") || k == chatLiveKey && v.swap.playing(now))
-	})
+	v.shown = v.dry(was, v.rows.Update(now, drawn))
+	v.keepPlace(was, v.shown)
 	return v.shown
+}
+
+// leaveOpen opens the folds of the turn that just ended, the ones not among
+// before: the person is up reading it, and it would fold under their eyes.
+func (v *chatView) leaveOpen(rows []chatRow, before []string) {
+	for _, r := range rows {
+		if r.kind == chatRowDone && !slices.Contains(before, r.run) {
+			v.fold(r.run).open = true
+		}
+	}
 }
 
 // keepsKeys is whether rows, the same up to changed, go by the keys of the
@@ -315,14 +328,6 @@ func (v *chatView) keepsKeys(rows []chatRow, changed int) bool {
 		}
 	}
 	return true
-}
-
-// lastKey is the last of keys, "" for none.
-func lastKey(keys []string) string {
-	if len(keys) == 0 {
-		return ""
-	}
-	return keys[len(keys)-1]
 }
 
 // rowTop is where row i of shown sits in the viewport, from the list's
@@ -386,8 +391,10 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	// session reports itself busy while its chat opens, and can stay so.
 	u.backdrops.stirOf(sv.ID).keep(gtx.Now, u.model.chat.isRunning(sv.ID), p.editor.Len(), p.start.empty)
 	u.chatActs(gtx, p, sv, keys, working, permissionWaiting(items), questionWaiting(items))
-	rows, changed := p.folded.rowsOf(items, sv.Kind, working, gtx.Now)
-	p.drawn = rows
+	rows, changed := p.folded.rowsOf(items, sv.Kind, working, gtx.Now, turnFold{checkout: sv.path, stop: func(turn int) string {
+		end, _ := u.model.chat.endOf(sv.ID, turn)
+		return end.StopReason
+	}})
 	u.terms.readLinkKey(gtx)
 	p.paths = u.chatPaths(p, sv, len(items))
 	th := u.theme.On(u.theme.Background)
@@ -472,9 +479,10 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		// Once the conversation outgrows the view, where nobody could have
 		// scrolled it, it goes to its end and stays there until scrolled up.
 		if over := p.list.Position.Length-lead > gtx.Constraints.Max.Y; over != p.list.ScrollToEnd {
-			p.list.ScrollToEnd, p.list.Position.BeforeEnd = over, false
+			p.list.ScrollToEnd, p.list.Position.BeforeEnd = over, over && p.held
 			gtx.Execute(op.InvalidateCmd{})
 		}
+		p.held = p.held && (p.refold || p.rows.Moving())
 		return d
 	}
 	composer := func(gtx C) D {
@@ -890,8 +898,11 @@ func chatRowTop(gtx C, r, prev chatRow) unit.Dp {
 	switch {
 	case startsTurn(r, prev):
 		return max(chatTurnGapMin, chatTurnGapLines*body)
-	case r.editAbove:
+	// The answer's foot, empty at rest, is already the room over the files.
+	case r.editAbove, prev.foot && (r.kind == chatRowFiles || r.kind == chatRowEdit):
 		return 0
+	case r.kind == chatRowFiles, prev.tucked != "" && r.tucked == "":
+		return chatPartGap
 	case prev.kind == chatRowItem && prev.item.Kind == api.ItemUser && (r.kind != chatRowItem || r.item.Kind != api.ItemUser):
 		return max(chatAnswerGapMin, chatAnswerGapLines*body)
 	}

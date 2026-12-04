@@ -40,8 +40,8 @@ var (
 const chatShellLines = 20
 
 var (
-	// chatBranchGutter is the room a tool row gives its connector, and
-	// chatBranchX where the connector runs: under the fold's chevron.
+	// chatBranchGutter is the room a shell command's call gives its connector,
+	// and chatBranchX where the connector runs.
 	chatBranchGutter = ui.Space(6)
 	chatBranchX      = ui.Space(1.75)
 )
@@ -64,10 +64,11 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 		}
 		return chatLive(gtx, th, u.chatVerbs, sv.ID, r)
 	case chatRowDone:
-		if p.swap.key == chatRowKey(r) && p.swap.playing(gtx.Now) {
-			return u.chatSwapLine(gtx, th, p, sv, r)
-		}
-		return u.chatDone(gtx, th, sv, r, 1)
+		return u.chatDone(gtx, th, p, r)
+	case chatRowFiles:
+		return u.chatFilesHead(gtx, th, p, r)
+	case chatRowFilesRest:
+		return chatFilesRest(gtx, th, p, r)
 	case chatRowDay:
 		return layout.Center.Layout(gtx, th.Text(ui.TextXS, dayLabel(time.UnixMilli(r.day).In(gtx.Now.Location()), gtx.Now)).Muted().Layout)
 	}
@@ -83,6 +84,11 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 		c := p.copyOf(it.ID)
 		return u.messageMenu(gtx, th, p, sv, c, it.ID, "user:"+it.ID, it.Text, func(gtx C) D { return u.chatUserRow(gtx, th, p, c, it) })
 	case api.ItemAgent:
+		if r.tucked != "" {
+			dim := *th
+			dim.Palette.Foreground = th.MutedForeground
+			th = &dim
+		}
 		return u.chatAgent(gtx, th, p, sv, r)
 	case api.ItemCompaction:
 		return u.chatCompaction(gtx, th, p, it)
@@ -224,8 +230,9 @@ func (f *chatFold) update(gtx C) {
 	}
 }
 
-// chatFoldLine is a fold's line: its chevron, a glyph of the step when it has
-// one and the label, muted, lit on hover.
+// chatFoldLine is a fold's line: a glyph of the step when it has one, the label
+// and its chevron, muted, lit on hover. The chevron comes last, so the words
+// start where the conversation's text does.
 func chatFoldLine(gtx C, th *ui.Theme, f *chatFold, lead icons.Glyph, label func(gtx C, fg color.NRGBA) D) D {
 	ic := icChatClosed
 	if f.open {
@@ -236,14 +243,12 @@ func chatFoldLine(gtx C, th *ui.Theme, f *chatFold, lead icons.Glyph, label func
 		if f.click.Hovered() {
 			fg = th.Foreground
 		}
-		row := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), fg) }),
-			ui.Gap(1.5),
-		}
+		var row []layout.FlexChild
 		if lead != nil {
 			row = append(row, layout.Rigid(func(gtx C) D { return lead.Layout(gtx, ui.Space(3.5), fg) }), ui.Gap(1.5))
 		}
-		row = append(row, layout.Rigid(func(gtx C) D { return label(gtx, fg) }))
+		row = append(row, layout.Rigid(func(gtx C) D { return label(gtx, fg) }),
+			ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), fg) }))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -278,7 +283,7 @@ func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live boo
 				return f.body.Layout(gtx, false, chatNothing)
 			}
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(1.5), Left: ui.Space(5)}.Layout(gtx, th.Text(ui.TextSM, expandTabs(it.Text)).Muted().Wrapped().Layout)
+				return layout.Inset{Top: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextSM, expandTabs(it.Text)).Muted().Wrapped().Layout)
 			})
 		}),
 	)
@@ -286,7 +291,7 @@ func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live boo
 
 // chatWork is a run of tool calls between the agent's texts: one call alone
 // is its own row; several fold into a line saying what they did, a clause per
-// kind with the time they took and how many failed, opening on a row per call.
+// kind and how many failed, opening on a row per call.
 // While a call runs the line is that call, shimmering, beside the count.
 func (u *window) chatWork(gtx C, th *ui.Theme, p *chatPane, f *chatFold, sv sessionView, r chatRow) D {
 	outcome, vetoed := u.chatOutcome(p, sv)
@@ -316,13 +321,9 @@ func chatWorkLabel(gtx C, th *ui.Theme, r chatRow, vetoed func(backend.ChatItem)
 		)
 	}
 	label, failed := callSummary(r.tools, vetoed)
-	row := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.TextSM, label).In(fg).Layout),
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextSM, chatTook(r.took)).Muted().Layout),
-	}
+	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, label).In(fg).Layout)}
 	if failed != "" {
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, "· "+failed).In(th.Destructive).Layout))
+		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, failed).In(th.Destructive).Layout))
 	}
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
 }
@@ -343,9 +344,8 @@ func chatShort(s string) string {
 // turn of fifty calls would run past the view; the rest are a click away.
 const chatCallsShown = 5
 
-// chatCalls are a group's calls, under the line and indented past its
-// chevron, each in a fold of its own that opens and
-// shuts with the group: its last chatCallsShown, under a line that shows the
+// chatCalls are a group's calls, under the line, each in a fold of its own that
+// opens and shuts with the group: its last chatCallsShown, under a line that shows the
 // earlier ones until earlier is opened. A call that comes once the group is
 // drawn enters as a row does.
 func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome func(backend.ChatItem) *chatOpened) []layout.FlexChild {
@@ -364,9 +364,7 @@ func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome fun
 				return fold.Layout(gtx, false, chatNothing)
 			}
 			return fold.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-					return layout.Inset{Left: chatBranchGutter}.Layout(gtx, func(gtx C) D { return chatEarlierCalls(gtx, th, earlier, hidden) })
-				})
+				return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return chatEarlierCalls(gtx, th, earlier, hidden) })
 			})
 		}))
 	}
@@ -385,9 +383,7 @@ func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome fun
 					if i == 0 && hidden == 0 {
 						top = ui.Space(1)
 					}
-					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D {
-						return layout.Inset{Left: chatBranchGutter}.Layout(gtx, func(gtx C) D { return chatToolWith(gtx, th, it, r.live, outcome(it), verbW) })
-					})
+					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return chatToolWith(gtx, th, it, r.live, outcome(it), verbW) })
 				})
 			})
 		}))
@@ -455,7 +451,7 @@ func chatShellMore(gtx C, th *ui.Theme, more *chatFold, hidden int) D {
 }
 
 // chatEarlierCalls shows a group's calls before its last chatCallsShown, or
-// hides them again, a row on the group's branch.
+// hides them again.
 func chatEarlierCalls(gtx C, th *ui.Theme, earlier *chatFold, hidden int) D {
 	text := i18n.T("chat.view.earlierCalls", i18n.Args{"count": hidden})
 	if earlier.open {
@@ -467,9 +463,7 @@ func chatEarlierCalls(gtx C, th *ui.Theme, earlier *chatFold, hidden int) D {
 		if earlier.click.Hovered() {
 			fg = th.Foreground
 		}
-		return layout.W.Layout(gtx, func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, text).In(fg).Layout)
-		})
+		return layout.W.Layout(gtx, th.Text(ui.TextXS, text).In(fg).Layout)
 	})
 }
 
@@ -519,58 +513,56 @@ func chatToolWith(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *c
 	line := func(gtx C) D {
 		h := gtx.Dp(chatToolRow)
 		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-		return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-			ink := th.MutedForeground
-			if t.State == api.ToolFailed {
-				ink = th.Destructive
-			}
-			verb := th.Text(ui.TextXS, callVerb(t, running)).In(ink).Truncated()
-			target := th.Text(ui.TextXS, cleanLine(t.Title)).Mono()
-			if running {
-				// The band lights toward Foreground, so the target runs muted to show it.
-				verb, target = verb.Shimmer(), target.Muted().Shimmer()
-			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					if opened != nil && opened.mark != nil {
-						return opened.mark(gtx)
-					}
-					return toolIcon(t.Name).Layout(gtx, ui.Space(3.5), ink)
-				}),
-				ui.Gap(2),
-				layout.Rigid(func(gtx C) D {
-					if verbW > 0 {
-						gtx.Constraints.Max.X = verbW
-					}
-					d := verb.Layout(gtx)
-					d.Size.X = max(d.Size.X, verbW)
-					return d
-				}),
-				ui.Gap(2),
-				layout.Flexed(1, func(gtx C) D {
-					if opened != nil && opened.target != nil {
-						gtx.Constraints.Min.X = 0
-						d := opened.target(gtx)
-						d.Size.X = gtx.Constraints.Max.X
-						return d
-					}
-					// The text's own width, not the room's: the band sweeps the words.
+		ink := th.MutedForeground
+		if t.State == api.ToolFailed {
+			ink = th.Destructive
+		}
+		verb := th.Text(ui.TextXS, callVerb(t, running)).In(ink).Truncated()
+		target := th.Text(ui.TextXS, cleanLine(t.Title)).Mono()
+		if running {
+			// The band lights toward Foreground, so the target runs muted to show it.
+			verb, target = verb.Shimmer(), target.Muted().Shimmer()
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				if opened != nil && opened.mark != nil {
+					return opened.mark(gtx)
+				}
+				return toolIcon(t.Name).Layout(gtx, ui.Space(3.5), ink)
+			}),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D {
+				if verbW > 0 {
+					gtx.Constraints.Max.X = verbW
+				}
+				d := verb.Layout(gtx)
+				d.Size.X = max(d.Size.X, verbW)
+				return d
+			}),
+			ui.Gap(2),
+			layout.Flexed(1, func(gtx C) D {
+				if opened != nil && opened.target != nil {
 					gtx.Constraints.Min.X = 0
-					d := target.Layout(gtx)
+					d := opened.target(gtx)
 					d.Size.X = gtx.Constraints.Max.X
 					return d
-				}),
-				layout.Rigid(func(gtx C) D {
-					if opened != nil && opened.links != nil {
-						return opened.links(gtx)
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return chatToolTime(gtx, th, it, running) }),
-						layout.Rigid(func(gtx C) D { return chatToolOutcome(gtx, th, t) }),
-					)
-				}),
-			)
-		})
+				}
+				// The text's own width, not the room's: the band sweeps the words.
+				gtx.Constraints.Min.X = 0
+				d := target.Layout(gtx)
+				d.Size.X = gtx.Constraints.Max.X
+				return d
+			}),
+			layout.Rigid(func(gtx C) D {
+				if opened != nil && opened.links != nil {
+					return opened.links(gtx)
+				}
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return chatToolTime(gtx, th, it, running) }),
+					layout.Rigid(func(gtx C) D { return chatToolOutcome(gtx, th, t) }),
+				)
+			}),
+		)
 	}
 	if t.Diff == "" {
 		return line(gtx)
@@ -601,7 +593,8 @@ func chatVerbWidth(gtx C, th *ui.Theme, tools []backend.ChatItem, live bool) int
 }
 
 // chatToolTime is the time a call has run, counting while running, standing
-// still once it ended, and nothing where its start or end is unknown.
+// still once it ended, and nothing where its start or end is unknown or it took
+// under a second.
 func chatToolTime(gtx C, th *ui.Theme, it backend.ChatItem, running bool) D {
 	if it.At <= 0 {
 		return D{}
@@ -617,11 +610,10 @@ func chatToolTime(gtx C, th *ui.Theme, it backend.ChatItem, running bool) D {
 	default:
 		return D{}
 	}
-	text := chatTook(took)
-	if running {
-		text = chatElapsed(took)
+	if !running && took < time.Second {
+		return D{}
 	}
-	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, th.Text(ui.TextXS, text).Mono().Muted().Layout)
+	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, th.Text(ui.TextXS, chatElapsed(took)).Mono().Muted().Layout)
 }
 
 // chatToolOutcome is why a call failed, the first line of its output in
@@ -858,7 +850,7 @@ func (u *window) chatAgent(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r c
 	return u.messageMenu(gtx, th, p, sv, c, it.ID, it.ID, text, func(gtx C) D { return u.chatAnswer(gtx, th, p, sv, r, c) })
 }
 
-// chatAnswer is chatAgent's text and, on the run's last text, its foot.
+// chatAnswer is chatAgent's text and, under a finished turn's answer, its foot.
 func (u *window) chatAnswer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow, c *chatCopy) D {
 	it := r.item
 	src := it.Text
@@ -870,9 +862,9 @@ func (u *window) chatAnswer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r 
 				return p.md.LayoutLinksWindow(gtx, th, it.ID, src, links, p.window)
 			}),
 		}
-		// a text another follows reads on into it: the run's last one keeps
-		// the time and the copy, which takes the whole run
-		if !r.more {
+		// the foot is the answer's alone: under the texts on the way to it the
+		// line would only set the rows apart
+		if r.foot {
 			stamped := it
 			if r.runText != "" {
 				stamped.Text = r.runText
@@ -899,15 +891,6 @@ func chatElapsed(d time.Duration) string {
 		return unit("session.age.minute", int(d/time.Minute)) + " " + unit("session.age.second", int(d%time.Minute/time.Second))
 	}
 	return unit("session.age.hour", int(d/time.Hour)) + " " + unit("session.age.minute", int(d%time.Hour/time.Minute))
-}
-
-// chatTook is a time that stands still: chatElapsed's, in milliseconds under a
-// second, where a counter would read 0s.
-func chatTook(d time.Duration) string {
-	if d < time.Second {
-		return i18n.T("session.age.millisecond", i18n.Args{"count": int(max(d, 0) / time.Millisecond)})
-	}
-	return chatElapsed(d)
 }
 
 // chatTick asks for the frame at which the time since start reads differently,

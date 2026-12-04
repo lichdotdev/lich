@@ -280,8 +280,7 @@ func (u *window) chatWorkerNote(gtx C, th *ui.Theme, p *chatPane, key string, en
 // plain text, and code spans and bold read as their marks there.
 var markdownMarks = strings.NewReplacer("`", "", "**", "")
 
-// workerNoteGlyph is the glyph of how a worker's task ended, in the tone the
-// turn's closing line gives the same end.
+// workerNoteGlyph is the glyph of how a worker's task ended, in its tone.
 func workerNoteGlyph(th *ui.Theme, kind string) (*icons.Icon, color.NRGBA) {
 	switch kind {
 	case "worker-finished":

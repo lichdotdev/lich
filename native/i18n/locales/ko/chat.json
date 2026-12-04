@@ -88,7 +88,6 @@
     },
     "latest": "최신으로",
     "newActivity": "새 활동",
-    "edited": "편집함",
     "lich": {
       "openedSession": "세션 열기",
       "openingSession": "세션 여는 중",
@@ -124,7 +123,16 @@
     "done": "완료",
     "stopped": "중지됨",
     "failed": "실패",
-    "noChanges": "변경 사항 없음"
+    "workedFor": "{time} 동안 작업함",
+    "worked": "작업함",
+    "stoppedAfter": "{time} 후 중지됨",
+    "failedAfter": "{time} 후 실패",
+    "changed": {
+      "other": "파일 {count}개 변경함"
+    },
+    "moreFiles": {
+      "other": "파일 {count}개 더 보기"
+    }
   },
   "composer": {
     "placeholder": "이 프로젝트에 대해 {provider}에게 물어보세요",
@@ -208,7 +216,9 @@
   },
   "queue": {
     "sendNow": "지금 보내기",
-    "count": {"other": "대기 중 {count}개"},
+    "count": {
+      "other": "대기 중 {count}개"
+    },
     "drop": "대기열에서 빼기",
     "edit": "편집"
   },
