@@ -114,7 +114,7 @@ func (t *artifactsTab) motion(owner string) *ui.Presence {
 func (t *artifactsTab) layout(gtx C, th *ui.Theme, root *ui.Root, active string) D {
 	own, others := t.groups(active)
 	if len(own) == 0 && len(others) == 0 {
-		return th.Notice(i18n.T("dock.artifacts.empty")).Layout(gtx)
+		return dockEmpty(gtx, th, icDockArtifacts, i18n.T("dock.artifacts.empty"))
 	}
 	var items []layout.Widget
 	add := func(w layout.Widget) { items = append(items, w) }

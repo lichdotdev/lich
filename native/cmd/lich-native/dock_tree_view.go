@@ -29,7 +29,7 @@ func (c *codeTab) treeBody(gtx C, th *ui.Theme) D {
 	data, loading, err := c.tree.get()
 	switch {
 	case err != nil:
-		return th.Notice(i18n.T("dock.filesPanel.readFailed")).Layout(gtx)
+		return dockEmpty(gtx, th, icFolder, i18n.T("dock.filesPanel.readFailed"))
 	case loading || data == nil:
 		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx)
 	}
@@ -41,7 +41,7 @@ func (c *codeTab) treeBody(gtx C, th *ui.Theme) D {
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			if len(rows) == 0 {
-				return th.Notice(i18n.T("dock.filesPanel.empty")).Layout(gtx)
+				return dockEmpty(gtx, th, icFolder, i18n.T("dock.filesPanel.empty"))
 			}
 			return c.treeList(gtx, th, rows)
 		}),

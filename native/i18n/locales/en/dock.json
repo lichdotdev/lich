@@ -24,7 +24,7 @@
     "showSource": "Show source"
   },
   "artifacts": {
-    "empty": "Pages and files this session's agent makes to show you appear here, with those of the project's other open sessions.",
+    "empty": "Pages and files the agents make appear here",
     "thisSession": "This session",
     "otherSessions": "Other sessions",
     "options": "Options for {name}",

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -143,4 +144,15 @@ func (u *window) openChatLink(session string, notify func(ui.Toast), url string)
 		})
 		u.openBrowser(session)
 	}, func(url string) { openLink(u.client, notify, url) })
+}
+
+// extname is a path's lowercased extension without the dot, "" for none or
+// a dotfile.
+func extname(p string) string {
+	base := path.Base(p)
+	dot := strings.LastIndexByte(base, '.')
+	if dot <= 0 {
+		return ""
+	}
+	return strings.ToLower(base[dot+1:])
 }

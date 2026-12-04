@@ -35,7 +35,7 @@ func (a IconActionStyle) Layout(gtx C) D {
 	tip := th.Tooltip(a.Root, &s.Tip, a.Label)
 	return tip.Layout(gtx, func(gtx C) D {
 		return s.Click.Layout(gtx, func(gtx C) D {
-			side := gtx.Dp(Space(6))
+			side := gtx.Dp(IconActionSize)
 			gtx.Constraints = layout.Exact(image.Pt(side, side))
 			fg := th.MutedForeground
 			if a.Pressed || s.Click.Hovered() {
@@ -82,6 +82,9 @@ func (b CornerButtonStyle) Layout(gtx C) D {
 		)
 	})
 }
+
+// IconActionSize is the side of IconAction.
+var IconActionSize = Space(6)
 
 // BarButtonSize is the side of BarIconButton, the size-7 icon buttons of the
 // top strip.

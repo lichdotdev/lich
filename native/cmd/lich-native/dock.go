@@ -4,8 +4,8 @@ package main
 // or its Artifacts tab, and the tab it was last on when the window opens. It
 // never closes: it stands beside the terminal or, collapsed, comes out from
 // the window's edge. It owns the chrome around the bodies: the drag-resizable
-// width (one, persisted, for every tab), full screen, collapse and the pill of
-// icon tabs at its foot.
+// width (one, persisted, for every tab) and the header: the tabs at its left,
+// collapse and full screen at its right.
 //
 // The Review tab is a body the dock hands the frame to, through reviewTab:
 //
@@ -68,7 +68,7 @@ const (
 	dockMinRem     = 20
 	dockMaxRem     = 60
 	dockDefaultRem = 28
-	// dockHeaderHeight is the strip the actions sit in, 8dp from the top and
+	// dockHeaderHeight is the strip the tabs and the actions sit in, 8dp from the top and
 	// from the Separator under it, the inset the sidebar's header keeps.
 	dockHeaderHeight = unit.Dp(44)
 )
@@ -89,14 +89,20 @@ const (
 // dockBuiltinTabs is how many tabs lich's own are, before the extensions'.
 const dockBuiltinTabs = int(dockArtifacts)
 
-// dockHeaderSpare is what the header needs past its actions: its two insets
-// and gaps, and a gap's room to their left.
+// dockHeaderSpare is what the header needs past its tabs and actions: its two
+// insets and gaps, and a gap's room between the two.
 var dockHeaderSpare = ui.Space(8)
+
+// dockEmptyIcon is an empty tab's glyph, dockEmptyPad what keeps its line off
+// the dock's edges.
+var (
+	dockEmptyIcon = ui.Space(5)
+	dockEmptyPad  = ui.Space(8)
+)
 
 // dockInput is what the dock reads of the active session each frame. checkout
 // is where the session works now (useActiveSession's path), which is what both
 // tabs browse and review; git is its status, isGit false outside a repository.
-// light is the palette on screen, for what draws with its own theme.
 type dockInput struct {
 	sessionID string
 	inject    func(string) bool
@@ -104,7 +110,6 @@ type dockInput struct {
 	checkout  string
 	git       backend.DiffStats
 	isGit     bool
-	light     bool
 	code      godemirror.Theme
 	// placed is the extensions' dock surfaces, a tab each after lich's.
 	placed []placedSurface
@@ -147,15 +152,12 @@ type dock struct {
 	ext        extensionKey
 	extensions *extensionScreen
 	extAct     extensionAction
-	// tabButtons are the pill's buttons, one per tab; placed the extension
+	// tabButtons are the tabs' buttons, one per tab; placed the extension
 	// tabs they were drawn for, which actTabs picks from.
 	tabButtons []*dockTabButton
 	placed     []placedSurface
-	// actionsWidth and tabBarWidth are the header's actions and the pill with
-	// its insets, which fitTabs reads once both are laid out.
-	actionsWidth, tabBarWidth int
-	// minRem is the width the header's actions and the pill need, measured on
-	// the last frame: the dock is never narrower, so every tab stays in reach.
+	// minRem is the width the header's tabs and actions need, as of the last
+	// frame: the dock is never narrower, so every tab stays in reach.
 	minRem float64
 }
 
@@ -248,9 +250,8 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 				return D{Size: gtx.Constraints.Max}
 			})
 		}),
-		layout.Rigid(func(gtx C) D { return d.tabBar(gtx, on, root, in) }),
 	)
-	d.fitTabs(gtx, max(d.actionsWidth+gtx.Dp(dockHeaderSpare), d.tabBarWidth))
+	d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
 	return saveWidth, err
 }
 
@@ -269,35 +270,47 @@ func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
 	return nil
 }
 
-// header is the h-10 strip: at its right the Review tab's actions or the Code
-// tab's search, collapse and full screen. The tabs are the pill at the dock's foot.
+// dockEmpty is a tab with nothing to show: why, under a quiet glyph, in the
+// middle of the body.
+func dockEmpty(gtx C, th *ui.Theme, glyph *icons.Icon, why string) D {
+	return layout.Center.Layout(gtx, func(gtx C) D {
+		return layout.UniformInset(dockEmptyPad).Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, dockEmptyIcon, th.MutedForeground) }),
+				ui.VGap(2.5),
+				layout.Rigid(th.Text(ui.TextSM, why).Muted().Wrapped().Centered().Layout),
+			)
+		})
+	})
+}
+
+// header is the strip over the body: the tabs at its left, and at its right
+// the Review tab's actions or the Code tab's search, collapse and full screen.
 func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 	changed := in.isGit && in.git.Files > 0
-	actions := 0
 	fullIcon, fullLabel := icDockMaximize, i18n.T("dock.rightDock.fullScreen")
 	if d.fullscreen {
 		fullIcon, fullLabel = icDockMinimize, i18n.T("dock.rightDock.exitFullScreen")
 	}
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
-	dims := layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+			layout.Flexed(1, func(gtx C) D {
+				width := gtx.Constraints.Max.X
+				return D{Size: image.Pt(width, d.tabs(gtx, th, root, in).Size.Y)}
+			}),
 			layout.Rigid(func(gtx C) D {
 				if d.tab != dockReview || !changed {
 					return D{}
 				}
-				dims := d.review.layoutActions(gtx, th)
-				actions += dims.Size.X
-				return dims
+				return d.review.layoutActions(gtx, th)
 			}),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if d.tab != dockCode {
 					return D{}
 				}
-				dims := th.IconAction(root, &d.search, icSearch, i18n.T("dock.filesPanel.search"), d.code.searching).Layout(gtx)
-				actions += dims.Size.X
-				return dims
+				return th.IconAction(root, &d.search, icSearch, i18n.T("dock.filesPanel.search"), d.code.searching).Layout(gtx)
 			}),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
@@ -308,24 +321,18 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 				if d.collapsed {
 					icon, label = icDockExpand, i18n.T("dock.rightDock.expandPanel")
 				}
-				dims := th.IconAction(root, &d.collapse, icon, label, false).Layout(gtx)
-				actions += dims.Size.X
-				return dims
+				return th.IconAction(root, &d.collapse, icon, label, false).Layout(gtx)
 			}),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
-				dims := th.IconAction(root, &d.full, fullIcon, fullLabel, false).Layout(gtx)
-				actions += dims.Size.X
-				return dims
+				return th.IconAction(root, &d.full, fullIcon, fullLabel, false).Layout(gtx)
 			}),
 		)
 	})
-	d.actionsWidth = actions
-	return dims
 }
 
-// fitTabs keeps the dock at least as wide as its header's actions and the
-// pill of tabs need, px wide, and redraws when that changes.
+// fitTabs keeps the dock at least as wide as its header needs, px, and redraws
+// when that changes.
 func (d *dock) fitTabs(gtx C, px int) {
 	need := max(dockMinRem, float64(gtx.Metric.PxToDp(px))/remDp)
 	if need != d.minRem {
@@ -359,8 +366,8 @@ func (d *dock) pickTab(index int, placed []placedSurface) {
 	}
 }
 
-// act runs the header's and the pill's clicks before the stage row reads whether the dock
-// is open and how wide, so the frame shows their outcome.
+// act runs the header's clicks before the stage row reads whether the dock is
+// open and how wide, so the frame shows their outcome.
 func (d *dock) act(gtx C) {
 	d.actTabs(gtx)
 	for d.search.Click.Clicked(gtx) {
