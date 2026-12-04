@@ -13,22 +13,22 @@ func TestGitMergeItem(t *testing.T) {
 	none := mergePreview{done: true}
 	cases := []struct {
 		name    string
-		row     gitTreeRow
+		row     gitRefRow
 		cur     backend.DiffStats
 		preview mergePreview
 		offered bool
 		blocked gitBlocked
 	}{
-		{"a local branch", gitTreeRow{}, clean, ready, true, gitFree},
-		{"a remote branch", gitTreeRow{remote: true}, clean, ready, true, gitFree},
-		{"a branch held by another worktree", gitTreeRow{worktree: "/wt"}, clean, ready, true, gitFree},
-		{"still reading the preview", gitTreeRow{}, clean, mergePreview{}, true, gitFree},
-		{"a preview that failed", gitTreeRow{}, clean, mergePreview{done: true, failed: true}, true, gitFree},
-		{"nothing to bring", gitTreeRow{}, clean, none, true, gitMerged},
-		{"uncommitted changes here", gitTreeRow{}, backend.DiffStats{Files: 1}, ready, true, gitDirtyHere},
-		{"a merge already running", gitTreeRow{}, backend.DiffStats{Files: 1, Merging: "x"}, ready, true, gitMergeRunning},
-		{"the branch HEAD is on", gitTreeRow{head: true}, clean, ready, false, gitFree},
-		{"a tag", gitTreeRow{tag: true}, clean, ready, false, gitFree},
+		{"a local branch", gitRefRow{}, clean, ready, true, gitFree},
+		{"a remote branch", gitRefRow{remote: true}, clean, ready, true, gitFree},
+		{"a branch held by another worktree", gitRefRow{worktree: "/wt"}, clean, ready, true, gitFree},
+		{"still reading the preview", gitRefRow{}, clean, mergePreview{}, true, gitFree},
+		{"a preview that failed", gitRefRow{}, clean, mergePreview{done: true, failed: true}, true, gitFree},
+		{"nothing to bring", gitRefRow{}, clean, none, true, gitMerged},
+		{"uncommitted changes here", gitRefRow{}, backend.DiffStats{Files: 1}, ready, true, gitDirtyHere},
+		{"a merge already running", gitRefRow{}, backend.DiffStats{Files: 1, Merging: "x"}, ready, true, gitMergeRunning},
+		{"the branch HEAD is on", gitRefRow{head: true}, clean, ready, false, gitFree},
+		{"a tag", gitRefRow{tag: true}, clean, ready, false, gitFree},
 	}
 	for _, c := range cases {
 		it, ok := gitMergeItem(c.row, c.cur, c.preview)

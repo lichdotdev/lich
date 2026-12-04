@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -96,11 +98,11 @@ func TestGitRefLabelOf(t *testing.T) {
 		refs []backend.GitRef
 		want gitRefLabel
 	}{
-		{"head wins", []backend.GitRef{local("a", false), local("b", true)}, gitRefLabel{text: "b", branch: "b", kind: backend.GitRefLocal, head: true, extra: 1}},
-		{"local and its remote read as one", []backend.GitRef{remote("origin/main"), local("main", false)}, gitRefLabel{text: "main & origin", branch: "main", kind: backend.GitRefLocal}},
+		{"head wins", []backend.GitRef{local("a", false), local("b", true)}, gitRefLabel{text: "b", kind: backend.GitRefLocal, extra: 1}},
+		{"local and its remote read as one", []backend.GitRef{remote("origin/main"), local("main", false)}, gitRefLabel{text: "main & origin", kind: backend.GitRefLocal}},
 		{"remote before tag", []backend.GitRef{tag, remote("origin/x")}, gitRefLabel{text: "origin/x", kind: backend.GitRefRemote, extra: 1}},
 		{"tag alone", []backend.GitRef{tag}, gitRefLabel{text: "v1", kind: backend.GitRefTag}},
-		{"a remote of another name is not merged", []backend.GitRef{local("a", false), remote("origin/b")}, gitRefLabel{text: "a", branch: "a", kind: backend.GitRefLocal, extra: 1}},
+		{"a remote of another name is not merged", []backend.GitRef{local("a", false), remote("origin/b")}, gitRefLabel{text: "a", kind: backend.GitRefLocal, extra: 1}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -128,61 +130,33 @@ func TestGitWhen(t *testing.T) {
 	}
 }
 
-func TestGitTreeRowsGroupsAndFilters(t *testing.T) {
+func TestGitRefRowsPutHeadFirstAndFoldWhatIsNotLocal(t *testing.T) {
 	refs := []backend.GitRef{
+		{Name: "amber", Kind: backend.GitRefLocal},
 		{Name: "feat/x", Kind: backend.GitRefLocal, Head: true},
 		{Name: "origin/feat/x", Kind: backend.GitRefRemote},
 		{Name: "upstream/main", Kind: backend.GitRefRemote},
 		{Name: "v1", Kind: backend.GitRefTag},
 	}
-	rows := gitTreeRows(refs, "")
-	labels := make([]string, len(rows))
-	for i, r := range rows {
-		labels[i] = r.label
+	names := func(filter string, open ...string) []string {
+		var out []string
+		for _, r := range gitRefRows(refs, filter, func(g string) bool { return slices.Contains(open, g) }) {
+			out = append(out, cmp.Or(r.group, r.ref))
+		}
+		return out
 	}
-	want := []string{"Local", "feat/", "x", "origin", "feat/x", "upstream", "main", "Tags", "v1"}
-	if !reflect.DeepEqual(labels, want) {
-		t.Fatalf("labels = %v", labels)
-	}
-	if rows[1].folder != "feat" || rows[1].count != 1 || rows[2].parent != "feat" {
-		t.Errorf("a local branch's prefix is its folder: %+v", rows[1:3])
-	}
-	if rows[4].ref != "refs/remotes/origin/feat/x" || rows[2].branch != "feat/x" || rows[4].branch != "" {
-		t.Errorf("rows = %+v", rows)
-	}
-	if got := gitTreeRows(refs, "V1"); len(got) != 2 || !got[0].group || !got[1].tag {
-		t.Errorf("filtered = %+v, a group nothing matched is left out", got)
-	}
-}
-
-func TestGitFoldersGoFirstAndShutFoldersHideTheirBranches(t *testing.T) {
-	refs := []backend.GitRef{
-		{Name: "amber-comet", Kind: backend.GitRefLocal},
-		{Name: "fix/b", Kind: backend.GitRefLocal},
-		{Name: "feat/a", Kind: backend.GitRefLocal, Head: true},
-		{Name: "feat/c", Kind: backend.GitRefLocal},
-	}
-	rows := gitTreeRows(refs, "")
-	shown := gitShownRows(rows, func(folder string) bool { return folder == "feat" })
-	labels := make([]string, len(shown))
-	for i, r := range shown {
-		labels[i] = r.label
-	}
-	want := []string{"Local", "feat/", "a", "c", "fix/", "amber-comet"}
-	if !reflect.DeepEqual(labels, want) {
-		t.Fatalf("labels = %v, want %v", labels, want)
-	}
-	g := &gitPanel{folders: map[string]bool{}}
-	open := g.folderOpen(rows, "")
-	if !open("feat") || open("fix") {
-		t.Error("only the folder holding HEAD's branch opens by itself")
-	}
-	g.folders["feat"] = false
-	if open("feat") {
-		t.Error("a folder the person shut stays shut")
-	}
-	if !g.folderOpen(rows, "b")("fix") {
-		t.Error("a typed filter opens every folder")
+	for _, c := range []struct {
+		name, filter string
+		open         []string
+		want         []string
+	}{
+		{"shut", "", nil, []string{"refs/heads/feat/x", "refs/heads/amber", "remote", "tags"}},
+		{"remotes unfolded", "", []string{"remote"}, []string{"refs/heads/feat/x", "refs/heads/amber", "remote", "refs/remotes/origin/feat/x", "refs/remotes/upstream/main", "tags"}},
+		{"a group nothing matched is left out", "V1", []string{"remote", "tags"}, []string{"tags", "refs/tags/v1"}},
+	} {
+		if got := names(c.filter, c.open...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 
@@ -245,13 +219,6 @@ func TestParseGitRemKeepsTheFallbackForGarbage(t *testing.T) {
 	}
 }
 
-func TestGitFilesTotal(t *testing.T) {
-	a, d := gitFilesTotal([]backend.GitCommitFile{{Added: 3, Deleted: 1}, {Binary: true}, {Added: 2}})
-	if a != 5 || d != 1 {
-		t.Errorf("got +%d -%d", a, d)
-	}
-}
-
 func TestGitBranchMenu(t *testing.T) {
 	acts := func(items []gitMenuItem) []gitBranchAct {
 		out := make([]gitBranchAct, len(items))
@@ -262,17 +229,17 @@ func TestGitBranchMenu(t *testing.T) {
 	}
 	cases := []struct {
 		name    string
-		row     gitTreeRow
+		row     gitRefRow
 		session bool
 		want    []gitBranchAct
 		blocked gitBlocked
 	}{
-		{"a local branch", gitTreeRow{}, false, []gitBranchAct{gitActCheckout, gitActNewBranch, gitActRename, gitActDelete}, gitFree},
-		{"the branch you are on", gitTreeRow{head: true, worktree: "/here"}, false, []gitBranchAct{gitActNewBranch, gitActRename, gitActDelete}, gitOnBranch},
-		{"held by a worktree with a session", gitTreeRow{worktree: "/wt"}, true, []gitBranchAct{gitActOpenSession, gitActNewBranch, gitActRename, gitActDelete}, gitInWorktree},
-		{"held by a worktree without one", gitTreeRow{worktree: "/wt"}, false, []gitBranchAct{gitActNewBranch, gitActRename, gitActDelete}, gitInWorktree},
-		{"a remote branch", gitTreeRow{remote: true}, false, []gitBranchAct{gitActCheckoutRemote, gitActNewBranch}, gitFree},
-		{"a tag", gitTreeRow{tag: true}, false, []gitBranchAct{gitActNewBranch}, gitFree},
+		{"a local branch", gitRefRow{}, false, []gitBranchAct{gitActCheckout, gitActNewBranch, gitActRename, gitActHistory, gitActDelete}, gitFree},
+		{"the branch you are on", gitRefRow{head: true, worktree: "/here"}, false, []gitBranchAct{gitActNewBranch, gitActRename, gitActHistory, gitActDelete}, gitOnBranch},
+		{"held by a worktree with a session", gitRefRow{worktree: "/wt"}, true, []gitBranchAct{gitActOpenSession, gitActNewBranch, gitActRename, gitActHistory, gitActDelete}, gitInWorktree},
+		{"held by a worktree without one", gitRefRow{worktree: "/wt"}, false, []gitBranchAct{gitActNewBranch, gitActRename, gitActHistory, gitActDelete}, gitInWorktree},
+		{"a remote branch", gitRefRow{remote: true}, false, []gitBranchAct{gitActCheckoutRemote, gitActNewBranch, gitActHistory}, gitFree},
+		{"a tag", gitRefRow{tag: true}, false, []gitBranchAct{gitActHistory, gitActNewBranch}, gitFree},
 	}
 	for _, c := range cases {
 		items := gitBranchMenu(c.row, c.session)
@@ -282,21 +249,5 @@ func TestGitBranchMenu(t *testing.T) {
 		if last := items[len(items)-1]; last.act == gitActDelete && last.blocked != c.blocked {
 			t.Errorf("%s: delete blocked %v, want %v", c.name, last.blocked, c.blocked)
 		}
-	}
-}
-
-func TestGitHeadNodeTiesTheChangesOnlyWhenHeadHeadsThePage(t *testing.T) {
-	commits := []backend.GitCommit{{Hash: "a", Parents: []string{"b"}}, {Hash: "b", Head: true}}
-	rows, lanes := layoutGitGraph(commits)
-	view := gitLogView{commits: commits, rows: rows, lanes: lanes}
-	if _, first, ok := gitHeadNode(view); !ok || first {
-		t.Errorf("HEAD under a newer commit: ok=%v first=%v, want found and not first", ok, first)
-	}
-	view.commits[0].Head, view.commits[1].Head = true, false
-	if _, first, ok := gitHeadNode(view); !ok || !first {
-		t.Errorf("HEAD heading the page: ok=%v first=%v", ok, first)
-	}
-	if _, _, ok := gitHeadNode(gitLogView{commits: commits}); ok {
-		t.Error("a page with no graph has no node to tie to")
 	}
 }

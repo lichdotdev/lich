@@ -28,11 +28,10 @@
     "revert": "Revert"
   },
   "panel": {
-    "title": "Git",
     "close": "Close the Git panel",
-    "searchPlaceholder": "Text or hash",
+    "searchPlaceholder": "Search commits",
     "pathPlaceholder": "Path",
-    "branchPlaceholder": "Branch or tag",
+    "branchPlaceholder": "Find or create a branch",
     "author": "Author",
     "authorAny": "All authors",
     "date": "Date",
@@ -40,17 +39,18 @@
     "dateDay": "Last 24 hours",
     "dateWeek": "Last 7 days",
     "dateMonth": "Last 30 days",
-    "local": "Local",
     "tags": "Tags",
-    "selectCommit": "Select a commit to see its files.",
     "noCommits": "No commits match.",
     "loadFailed": "Could not read the history: {error}",
     "commitFailed": "Could not read this commit: {error}",
     "diffFailed": "Could not read this diff: {error}",
     "binary": "This file is binary.",
     "noDiff": "Nothing changed in this file.",
-    "back": "Back to the log",
-    "files": "Files"
+    "back": "Back to the commit",
+    "history": "History",
+    "filter": "Filter",
+    "clearFilters": "Clear the filters",
+    "remoteBranches": "Remote branches"
   },
   "branch": {
     "checkout": "Checkout",
@@ -80,7 +80,9 @@
     "createFailed": "Could not create {name}",
     "renameFailed": "Could not rename {name}",
     "deleteFailed": "Could not delete {name}",
-    "undoFailed": "Could not bring back {name}"
+    "undoFailed": "Could not bring back {name}",
+    "create": "Create {name}",
+    "history": "Show its history"
   },
   "merge": {
     "merging": "Merging {source} into {branch}",
@@ -144,9 +146,7 @@
     }
   },
   "commit": {
-    "uncommitted": "Uncommitted changes",
     "changes": "Changes",
-    "checked": "{checked} of {count}",
     "resolveFirst": "Resolve the conflict first",
     "checkFile": "Check a file to commit",
     "writeMessage": "Write a commit message",
@@ -158,7 +158,14 @@
     "commit": "Commit",
     "readPart": "Read the first {read} lines of {total}",
     "writeFailed": "Couldn't write the message: {error}",
-    "readFailed": "Couldn't read the changes: {error}"
+    "readFailed": "Couldn't read the changes: {error}",
+    "none": "No uncommitted changes.",
+    "all": "All",
+    "allFiles": "Check every file",
+    "commitFiles": {
+      "one": "Commit {count} file",
+      "other": "Commit {count} files"
+    }
   },
   "sync": {
     "publish": "Publish",

@@ -2,22 +2,20 @@ package main
 
 import (
 	"image"
-	"image/color"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
 	"gioui.org/unit"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 const (
@@ -30,13 +28,13 @@ const (
 )
 
 var (
-	gitFilterHeight = ui.Space(12)
-	gitFieldHeight  = ui.Space(8)
-	gitSearchWidth  = unit.Dp(200)
-	gitPathWidth    = unit.Dp(150)
-	gitRefMaxWidth  = unit.Dp(170)
-	gitAuthorWidth  = unit.Dp(96)
-	gitWhenWidth    = unit.Dp(60)
+	gitStripHeight = ui.Space(8) // the search's line, and the filters'
+	gitPathWidth   = unit.Dp(150)
+	gitRefMaxWidth = unit.Dp(170)
+	gitAuthorWidth = unit.Dp(96)
+	gitWhenWidth   = unit.Dp(84)
+
+	icGitFilter = icons.Lucide("list-filter")
 )
 
 // applyTyped takes what was typed in the filter fields once typing stops.
@@ -55,24 +53,87 @@ func (g *gitPanel) applyTyped(gtx C) {
 	g.filter.query, g.filter.file = q, f
 }
 
-func (g *gitPanel) filterBar(gtx C, th *ui.Theme, view gitLogView) D {
-	field := func(editor *widget.Editor, placeholder string, width unit.Dp) layout.FlexChild {
+// filtersSet is whether anything but the search narrows the log.
+func (g *gitPanel) filtersSet() bool {
+	return g.filter.ref != "" || g.filter.author != "" || g.sinceDays != 0 || g.file.Len() > 0
+}
+
+func (g *gitPanel) clearFilters() {
+	g.filter.ref, g.filterRef, g.filter.author = "", "", ""
+	g.sinceDays, g.filter.since = 0, 0
+	g.file.SetText("")
+}
+
+// history is the search over the log, with the filters' line between them
+// once asked for.
+func (g *gitPanel) history(gtx C, th *ui.Theme, view gitLogView, wide bool) D {
+	for g.filters.Click.Clicked(gtx) {
+		if g.filtersSet() {
+			g.clearFilters()
+			g.filtering = false
+		} else {
+			g.filtering = !g.filtering
+		}
+	}
+	for g.dropRef.Clicked(gtx) {
+		g.filter.ref, g.filterRef = "", ""
+	}
+	strip := func(w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
-			in := th.Input(editor, placeholder)
-			in.Height, in.Width, in.TextSize = gitFieldHeight, width, ui.TextXS
-			return in.Layout(gtx)
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitStripHeight)))
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, w)
 		})
 	}
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			field(&g.query, i18n.T("git.panel.searchPlaceholder"), gitSearchWidth),
-			ui.Gap(1),
-			layout.Rigid(func(gtx C) D { return g.authorFilter(gtx, th, view) }),
-			layout.Rigid(func(gtx C) D { return g.dateFilter(gtx, th) }),
-			ui.Gap(1),
-			field(&g.file, i18n.T("git.panel.pathPlaceholder"), gitPathWidth),
-		)
-	})
+	kids := []layout.FlexChild{strip(func(gtx C) D { return g.searchLine(gtx, th) })}
+	if g.filtering || g.filtersSet() {
+		kids = append(kids, strip(func(gtx C) D { return g.filterLine(gtx, th, view) }))
+	}
+	kids = append(kids, layout.Flexed(1, func(gtx C) D { return g.logBody(gtx, th, view, wide) }))
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+}
+
+// searchLine is the search with no box, the head of the list under it.
+func (g *gitPanel) searchLine(gtx C, th *ui.Theme) D {
+	label := i18n.T("git.panel.filter")
+	if g.filtersSet() {
+		label = i18n.T("git.panel.clearFilters")
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D {
+			field := th.Input(&g.query, i18n.T("git.panel.searchPlaceholder"))
+			field.Bare, field.Height, field.TextSize = true, gitStripHeight, ui.TextXS
+			field.Leading, field.LeadingSize = icPullSearch, ui.Space(3.5)
+			return field.Layout(gtx)
+		}),
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D {
+			return th.IconAction(g.root, &g.filters, icGitFilter, label, g.filtering || g.filtersSet()).Layout(gtx)
+		}),
+	)
+}
+
+// filterLine is the ref the log is narrowed to, when it is, then who, when
+// and which path.
+func (g *gitPanel) filterLine(gtx C, th *ui.Theme, view gitLogView) D {
+	var kids []layout.FlexChild
+	if g.filter.ref != "" {
+		kids = append(kids, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitRefMaxWidth))
+			b := th.Button(&g.dropRef, gitCleanLine(g.filterRef))
+			b.Variant, b.Size, b.Icon = ui.VariantSecondary, ui.SizeXS, icPullX
+			return b.Layout(gtx)
+		}), ui.Gap(1))
+	}
+	kids = append(kids,
+		layout.Rigid(func(gtx C) D { return g.authorFilter(gtx, th, view) }),
+		layout.Rigid(func(gtx C) D { return g.dateFilter(gtx, th) }),
+		layout.Rigid(func(gtx C) D {
+			field := th.Input(&g.file, i18n.T("git.panel.pathPlaceholder"))
+			field.Bare, field.Height, field.Width, field.TextSize = true, gitStripHeight, gitPathWidth, ui.TextXS
+			return field.Layout(gtx)
+		}),
+	)
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 }
 
 // gitAuthors are the authors of the commits loaded, newest first.
@@ -106,7 +167,7 @@ func (g *gitPanel) authorFilter(gtx C, th *ui.Theme, view gitLogView) D {
 		label = g.filter.author
 	}
 	b := th.Button(&g.author, gitCleanLine(label))
-	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icPullDown
+	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeXS, icPullDown
 	return th.DropdownMenu(g.root, &g.authorMenu, entries).Layout(gtx, b.Layout)
 }
 
@@ -139,63 +200,24 @@ func (g *gitPanel) dateFilter(gtx C, th *ui.Theme) D {
 		label = gitDateLabel(g.sinceDays)
 	}
 	b := th.Button(&g.date, label)
-	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icPullDown
+	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeXS, icPullDown
 	return th.DropdownMenu(g.root, &g.dateMenu, entries).Layout(gtx, b.Layout)
 }
 
-func (g *gitPanel) logBody(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
+// logBody is the commits; wide has the room to say who wrote each.
+func (g *gitPanel) logBody(gtx C, th *ui.Theme, view gitLogView, wide bool) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
 	switch {
 	case !view.loaded:
 		return gitLogSkeleton(gtx, th)
 	case view.err != "":
 		return gitNotice(gtx, th, i18n.T("git.panel.loadFailed", i18n.Args{"error": view.err}))
-	}
-	wip := in.cur.Files > 0 && g.filter.ref == "" && !g.filter.narrowed()
-	g.workShown = wip
-	if len(view.commits) == 0 && !wip {
+	case len(view.commits) == 0:
 		return gitNotice(gtx, th, i18n.T("git.panel.noCommits"))
 	}
-	first := 0
-	if wip {
-		first = 1
-	}
 	list := gitScroll(th, &g.log)
-	return list.Layout(gtx, len(view.commits)+first, func(gtx C, i int) D {
-		if i < first {
-			return g.workRow(gtx, th, view, in)
-		}
-		return g.logRow(gtx, th, view, i-first, in)
-	})
-}
-
-// workRow is Uncommitted changes, over the history: a hollow ring tied to
-// HEAD, and the lines it changes.
-func (g *gitPanel) workRow(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
-	r := &g.work
-	for r.click.Clicked(gtx) {
-		g.selected = gitWorkTree
-		g.detail.closeFile()
-	}
-	return r.click.Layout(gtx, func(gtx C) D {
-		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight))
-		gtx.Constraints = layout.Exact(size)
-		selected, hovered := g.selected == gitWorkTree, r.click.Hovered()
-		rowFill(gtx, th, selected, hovered)
-		graph := gitGraphWidth(gtx, view.lanes)
-		drawGitWorkNode(gtx, th, view, size.Y, rowGround(th, selected, hovered))
-		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))
-		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("git.commit.uncommitted")).Truncated().Layout),
-				ui.Gap(2),
-				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Min = image.Point{}
-					return th.DiffStat(in.cur.Added, in.cur.Deleted).Layout(gtx)
-				}),
-				layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(gitAuthorWidth+gitWhenWidth), 0)} }),
-			)
-		})
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return list.Layout(gtx, len(view.commits), func(gtx C, i int) D { return g.logRow(gtx, th, view, i, wide) })
 	})
 }
 
@@ -214,12 +236,15 @@ func gitLogSkeleton(gtx C, th *ui.Theme) D {
 	return D{Size: gtx.Constraints.Max}
 }
 
-func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, in gitPanelInput) D {
+// logRow is one commit. A click opens it beside the log, and shuts it when it
+// was the one open.
+func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, wide bool) D {
 	c := view.commits[i]
 	r := gitRow(g.rows, c.Hash)
 	for r.click.Clicked(gtx) {
-		g.selected = c.Hash
-		g.detail.closeFile()
+		g.openCommit(c.Hash)
+		// The body took its columns before this row: draw it again.
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	if i >= len(view.commits)-gitLoadAhead {
 		g.store.more()
@@ -231,63 +256,72 @@ func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, in gitPan
 		rowFill(gtx, th, selected, hovered)
 		graph := gitGraphWidth(gtx, view.lanes)
 		if view.rows != nil {
-			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head, workAbove: c.Head && i == 0 && g.workShown}
+			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head}
 			drawGitRow(gtx, th, view.rows[i], image.Pt(graph, size.Y), n)
 		}
-		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(3.5)))
-		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-			tone := th.Foreground
-			if view.rows != nil {
-				tone = th.GraphLanes[view.rows[i].color%len(th.GraphLanes)]
-			}
-			return g.logRowText(gtx, th, c, r, in, tone)
+		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(2.5)))
+		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+			return logRowText(gtx, th, c, wide)
 		})
 	})
 }
 
-// logRowText is the subject with the commit's ref right after it, in its
-// lane's tone, then who and when in their columns at the right.
-func (g *gitPanel) logRowText(gtx C, th *ui.Theme, c backend.GitCommit, r *gitRowState, in gitPanelInput, tone color.NRGBA) D {
+func (g *gitPanel) openCommit(hash string) {
+	if g.selected == hash {
+		hash = ""
+	}
+	g.selected = hash
+	g.detail.closeFile()
+}
+
+// logRowText is the subject with the commit's ref right after it, then who
+// and when in their columns at the right.
+func logRowText(gtx C, th *ui.Theme, c backend.GitCommit, wide bool) D {
 	fixed := func(width unit.Dp, w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(width), gtx.Constraints.Max.Y))
 			return layout.W.Layout(gtx, w)
 		})
 	}
-	when := th.Text(ui.TextXS, gitWhen(c.When, gtx.Now)).Mono().Muted()
+	when := th.Text(ui.TextXS, gitWhen(c.When, gtx.Now)).Muted()
 	when.Align = text.End
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return g.subjectAndRef(gtx, th, c, r, in, tone) }),
-		ui.Gap(2),
-		fixed(gitAuthorWidth, func(gtx C) D { return th.Text(ui.TextXS, gitCleanLine(c.Author)).Muted().Truncated().Layout(gtx) }),
-		fixed(gitWhenWidth, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return when.Layout(gtx)
-		}),
-	)
+	kids := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return subjectAndRef(gtx, th, c) }), ui.Gap(2)}
+	if wide {
+		kids = append(kids, fixed(gitAuthorWidth, func(gtx C) D { return th.Text(ui.TextXS, gitCleanLine(c.Author)).Muted().Truncated().Layout(gtx) }))
+	}
+	kids = append(kids, fixed(gitWhenWidth, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return when.Layout(gtx)
+	}))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 }
 
 // subjectAndRef lays the ref out first, so a long subject is cut short of it
 // rather than pushing it off the row.
-func (g *gitPanel) subjectAndRef(gtx C, th *ui.Theme, c backend.GitCommit, r *gitRowState, in gitPanelInput, tone color.NRGBA) D {
+func subjectAndRef(gtx C, th *ui.Theme, c backend.GitCommit) D {
 	ref := op.Record(gtx.Ops)
 	cgtx := gtx
 	cgtx.Constraints.Min = image.Point{}
-	rd := g.refCell(cgtx, th, c, r, in, tone)
+	rd := refCell(cgtx, th, c)
 	refCall := ref.Stop()
 	subject := gtx
-	subject.Constraints.Min.X = 0
+	subject.Constraints.Min = image.Point{}
 	subject.Constraints.Max.X = max(gtx.Constraints.Max.X-rd.Size.X, 0)
+	line := op.Record(gtx.Ops)
 	sd := th.Text(ui.TextSM, gitCleanLine(c.Subject)).Truncated().Layout(subject)
-	off := op.Offset(image.Pt(sd.Size.X, (gtx.Constraints.Max.Y-rd.Size.Y)/2)).Push(gtx.Ops)
+	lineCall := line.Stop()
+	off := op.Offset(image.Pt(0, (gtx.Constraints.Max.Y-sd.Size.Y)/2)).Push(gtx.Ops)
+	lineCall.Add(gtx.Ops)
+	off.Pop()
+	off = op.Offset(image.Pt(sd.Size.X, (gtx.Constraints.Max.Y-rd.Size.Y)/2)).Push(gtx.Ops)
 	refCall.Add(gtx.Ops)
 	off.Pop()
 	return D{Size: image.Pt(gtx.Constraints.Max.X, gtx.Constraints.Max.Y)}
 }
 
-// refCell is the row's one ref, its glyph and name in its lane's tone, led by
-// the ring of a session on that branch.
-func (g *gitPanel) refCell(gtx C, th *ui.Theme, c backend.GitCommit, r *gitRowState, in gitPanelInput, tone color.NRGBA) D {
+// refCell is the row's one ref, its glyph and name muted: the graph already
+// has the lane's color.
+func refCell(gtx C, th *ui.Theme, c backend.GitCommit) D {
 	label, ok := gitRefLabelOf(c.Refs)
 	if !ok {
 		return D{}
@@ -296,28 +330,17 @@ func (g *gitPanel) refCell(gtx C, th *ui.Theme, c backend.GitCommit, r *gitRowSt
 	if label.extra > 0 {
 		text += " +" + strconv.Itoa(label.extra)
 	}
-	l := th.Text(ui.TextXS, text).Mono().In(tone)
-	if label.head {
-		l = l.Weight(font.Medium)
-	}
 	ic := icBranch
 	if label.kind == backend.GitRefTag {
 		ic = icGitTag
 	}
-	sv, onBranch := in.sessions[label.branch]
-	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				if !onBranch {
-					return D{}
-				}
-				return layout.Inset{Right: ui.Space(1)}.Layout(gtx, func(gtx C) D { return g.sessionMark(gtx, th, r, sv) })
-			}),
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), tone) }),
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), th.MutedForeground) }),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitRefMaxWidth))
-				return l.Truncated().Layout(gtx)
+				return th.Text(ui.TextXS, text).Muted().Truncated().Layout(gtx)
 			}),
 		)
 	})

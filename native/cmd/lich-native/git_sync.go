@@ -65,8 +65,12 @@ func (g *gitPanel) syncActions(gtx C, th *ui.Theme, in gitPanelInput) D {
 	button := func(click *ui.Clickable, ic *icons.Icon, text string, op gitSyncOp, lead bool) ui.ButtonStyle {
 		b := th.Button(click, text)
 		b.Icon, b.Busy, b.Disabled = ic, running == op, !idle && running != op
-		if !lead {
+		switch {
+		case !lead:
 			b.Variant = ui.VariantGhost
+		case in.cur.Files > 0:
+			// Commit is the view's filled button while there is something to commit.
+			b.Variant = ui.VariantOutline
 		}
 		return b
 	}
@@ -123,7 +127,7 @@ func (g *gitPanel) takeSyncClicks(gtx C, in gitPanelInput, idle, diverged bool) 
 // changes files under its agent.
 func (g *gitPanel) askPull(in gitPanelInput) {
 	if in.here != nil {
-		g.confirm = &gitConfirm{pull: true, row: gitTreeRow{name: in.cur.Branch}, session: in.here.Label}
+		g.confirm = &gitConfirm{pull: true, row: gitRefRow{name: in.cur.Branch}, session: in.here.Label}
 		return
 	}
 	g.runSync(gitSyncPull, in.cur.Branch)

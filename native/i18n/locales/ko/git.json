@@ -24,11 +24,10 @@
     "revert": "되돌리기"
   },
   "panel": {
-    "title": "Git",
     "close": "Git 패널 닫기",
-    "searchPlaceholder": "텍스트 또는 해시",
+    "searchPlaceholder": "커밋 검색",
     "pathPlaceholder": "경로",
-    "branchPlaceholder": "브랜치 또는 태그",
+    "branchPlaceholder": "브랜치 찾기 또는 만들기",
     "author": "작성자",
     "authorAny": "모든 작성자",
     "date": "날짜",
@@ -36,17 +35,18 @@
     "dateDay": "최근 24시간",
     "dateWeek": "최근 7일",
     "dateMonth": "최근 30일",
-    "local": "로컬",
     "tags": "태그",
-    "selectCommit": "커밋을 선택하면 파일이 표시됩니다.",
     "noCommits": "일치하는 커밋이 없습니다.",
     "loadFailed": "기록을 읽을 수 없습니다: {error}",
     "commitFailed": "이 커밋을 읽을 수 없습니다: {error}",
     "diffFailed": "이 diff를 읽을 수 없습니다: {error}",
     "binary": "이 파일은 바이너리입니다.",
     "noDiff": "이 파일에는 변경 사항이 없습니다.",
-    "back": "로그로 돌아가기",
-    "files": "파일"
+    "back": "커밋으로 돌아가기",
+    "history": "기록",
+    "filter": "필터",
+    "clearFilters": "필터 지우기",
+    "remoteBranches": "원격 브랜치"
   },
   "branch": {
     "checkout": "체크아웃",
@@ -76,7 +76,9 @@
     "createFailed": "{name} 브랜치를 만들지 못했습니다",
     "renameFailed": "{name} 브랜치 이름을 바꾸지 못했습니다",
     "deleteFailed": "{name} 브랜치를 삭제하지 못했습니다",
-    "undoFailed": "{name} 브랜치를 되살리지 못했습니다"
+    "undoFailed": "{name} 브랜치를 되살리지 못했습니다",
+    "create": "{name} 만들기",
+    "history": "기록 보기"
   },
   "merge": {
     "merging": "{source}을(를) {branch}에 병합 중",
@@ -140,9 +142,7 @@
     }
   },
   "commit": {
-    "uncommitted": "커밋하지 않은 변경",
     "changes": "변경",
-    "checked": "{count}개 중 {checked}개",
     "resolveFirst": "먼저 충돌을 해결하세요",
     "checkFile": "커밋할 파일을 선택하세요",
     "writeMessage": "커밋 메시지를 입력하세요",
@@ -154,7 +154,13 @@
     "commit": "커밋",
     "readPart": "{total}줄 중 처음 {read}줄을 읽었습니다",
     "writeFailed": "메시지를 작성할 수 없습니다: {error}",
-    "readFailed": "변경을 읽을 수 없습니다: {error}"
+    "readFailed": "변경을 읽을 수 없습니다: {error}",
+    "none": "커밋하지 않은 변경 사항이 없습니다.",
+    "all": "모두",
+    "allFiles": "모든 파일 선택",
+    "commitFiles": {
+      "other": "파일 {count}개 커밋"
+    }
   },
   "sync": {
     "publish": "게시",

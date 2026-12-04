@@ -28,11 +28,10 @@
     "revert": "元に戻す"
   },
   "panel": {
-    "title": "Git",
     "close": "Git パネルを閉じる",
-    "searchPlaceholder": "テキストまたはハッシュ",
+    "searchPlaceholder": "コミットを検索",
     "pathPlaceholder": "パス",
-    "branchPlaceholder": "ブランチまたはタグ",
+    "branchPlaceholder": "ブランチを検索または作成",
     "author": "作成者",
     "authorAny": "すべての作成者",
     "date": "日付",
@@ -40,17 +39,18 @@
     "dateDay": "過去 24 時間",
     "dateWeek": "過去 7 日間",
     "dateMonth": "過去 30 日間",
-    "local": "ローカル",
     "tags": "タグ",
-    "selectCommit": "コミットを選択するとファイルが表示されます。",
     "noCommits": "一致するコミットはありません。",
     "loadFailed": "履歴を読み取れませんでした: {error}",
     "commitFailed": "このコミットを読み取れませんでした: {error}",
     "diffFailed": "この差分を読み取れませんでした: {error}",
     "binary": "このファイルはバイナリです。",
     "noDiff": "このファイルに変更はありません。",
-    "back": "ログに戻る",
-    "files": "ファイル"
+    "back": "コミットに戻る",
+    "history": "履歴",
+    "filter": "絞り込み",
+    "clearFilters": "絞り込みを解除",
+    "remoteBranches": "リモートブランチ"
   },
   "branch": {
     "checkout": "チェックアウト",
@@ -80,7 +80,9 @@
     "createFailed": "{name} を作成できませんでした",
     "renameFailed": "{name} の名前を変更できませんでした",
     "deleteFailed": "{name} を削除できませんでした",
-    "undoFailed": "{name} を復元できませんでした"
+    "undoFailed": "{name} を復元できませんでした",
+    "create": "{name} を作成",
+    "history": "履歴を表示"
   },
   "merge": {
     "merging": "{source} を {branch} にマージ中",
@@ -144,9 +146,7 @@
     }
   },
   "commit": {
-    "uncommitted": "未コミットの変更",
     "changes": "変更",
-    "checked": "{count} 件中 {checked} 件",
     "resolveFirst": "先にコンフリクトを解消してください",
     "checkFile": "コミットするファイルにチェックを入れてください",
     "writeMessage": "コミットメッセージを入力してください",
@@ -158,7 +158,14 @@
     "commit": "コミット",
     "readPart": "{total} 行のうち最初の {read} 行を読みました",
     "writeFailed": "メッセージを作成できませんでした: {error}",
-    "readFailed": "変更を読み取れませんでした: {error}"
+    "readFailed": "変更を読み取れませんでした: {error}",
+    "none": "未コミットの変更はありません。",
+    "all": "すべて",
+    "allFiles": "すべてのファイルを選択",
+    "commitFiles": {
+      "one": "{count} 個のファイルをコミット",
+      "other": "{count} 個のファイルをコミット"
+    }
   },
   "sync": {
     "publish": "公開",
