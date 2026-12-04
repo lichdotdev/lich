@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "Nenhum check reportado.",
-    "required": "Obrigatório"
+    "required": "Obrigatório",
+    "group": {
+      "failed": "Falharam",
+      "running": "Em execução",
+      "passed": "Passaram"
+    },
+    "all": "Todos os checks",
+    "search": "Buscar no log",
+    "copyLog": "Copiar o log",
+    "logFailed": "Não foi possível ler o log: {error}",
+    "failedIn": "Falhou em {duration}, {ago}",
+    "passedIn": "Passou em {duration}, {ago}"
   },
   "pullsCommits": {
     "none": "Nenhum commit.",
@@ -65,11 +76,7 @@
   "pullsConflicts": {
     "loading": "Descobrindo quais arquivos conflitam…",
     "failed": "Não foi possível descobrir quais arquivos conflitam: {error}",
-    "stale": "Nenhum arquivo em conflito agora. O GitHub pode ainda não ter atualizado.",
-    "count": {
-      "one": "{count} arquivo em conflito",
-      "other": "{count} arquivos em conflito"
-    }
+    "stale": "Nenhum arquivo em conflito agora. O GitHub pode ainda não ter atualizado."
   },
   "pullsEmptyState": {
     "openFailed": "Não foi possível abrir um pull request: {error}",
@@ -105,41 +112,41 @@
   },
   "pullsConversation": {
     "commentFailed": "Falha ao comentar: {error}",
-    "loading": "Lendo a conversa…",
     "resolved": {
       "one": "{count} thread resolvida",
       "other": "{count} threads resolvidas"
     },
     "commentOn": "Comentar no pull request",
     "comment": "Comentar",
-    "commentPlaceholder": "Algo sobre o pull request como um todo",
     "readFailed": "Não foi possível ler a conversa: {error}",
-    "nothingYet": "Ainda não há comentários.",
     "line": "linha {line}",
     "lines": "linhas {start}-{end}",
-    "outdated": "desatualizada",
-    "pendingHead": "Revisão pendente",
-    "pendingNote": "Vai junto quando você enviar a revisão.",
+    "outdated": "Desatualizada",
+    "pendingNote": "Vai junto quando você enviar a revisão",
     "discard": "Descartar",
     "edit": "Editar",
-    "save": "Salvar"
+    "save": "Salvar",
+    "comments": {
+      "one": "{count} comentário",
+      "other": "{count} comentários"
+    },
+    "you": "Você"
   },
   "pullsOverview": {
     "openedBy": "Aberto por {author}",
-    "description": "Descrição",
     "noDescription": "Sem descrição.",
-    "reviewers": "Revisores",
-    "nobodyYet": "Ninguém ainda",
     "copyLink": "Copiar link",
     "copyMarkdown": "Copiar Markdown",
     "save": "Salvar",
     "saving": "Salvando…",
     "descriptionPlaceholder": "Descreva a mudança. Aceita Markdown.",
-    "editFailed": "Não foi possível atualizar a descrição: {error}"
+    "editFailed": "Não foi possível atualizar a descrição: {error}",
+    "threadsOpen": "{open} de {total} threads abertas",
+    "threadsResolved": "todas as threads resolvidas"
   },
   "pullsStats": {
     "checksFailing": "{failed} de {total} checks falhando",
-    "checksRunning": "{pending} de {total} checks em execução",
+    "checksRunning": "{done} de {total} checks",
     "checksPassed": {
       "one": "{count} check passou",
       "other": "{count} checks passaram"
@@ -151,43 +158,41 @@
     "approved": "Aprovado",
     "changesRequested": "Alterações solicitadas",
     "reviewRequired": "Revisão necessária",
-    "threadsUnresolved": "Alterações solicitadas · {open} de {total} threads sem resolver",
-    "threadsResolved": "Alterações solicitadas · todas as threads resolvidas",
     "conflictsWith": "Conflita com {base}",
     "conflictFiles": {
-      "one": "· {count} arquivo",
-      "other": "· {count} arquivos"
+      "one": "{count} arquivo",
+      "other": "{count} arquivos"
     },
     "mergeable": "Pronto para merge",
     "checkingMergeability": "Verificando se pode ser mergeado…"
   },
   "pullsList": {
-    "filter": {
-      "all": "Todos",
-      "ready": "Prontos",
-      "drafts": "Rascunhos",
-      "failing": "Falhando"
+    "group": {
+      "ready": "Prontos para merge",
+      "work": "Precisam de ajustes",
+      "review": "Em revisão",
+      "drafts": "Rascunhos"
     },
     "none": {
       "open": "Nenhum pull request aberto.",
       "closed": "Nenhum pull request fechado.",
-      "merged": "Nenhum pull request mergeado.",
-      "approved": "Nenhum pull request aprovado."
+      "merged": "Nenhum pull request mergeado."
     },
     "noneGitLab": {
       "open": "Nenhum merge request aberto.",
       "closed": "Nenhum merge request fechado.",
-      "merged": "Nenhum merge request mergeado.",
-      "approved": "Nenhum merge request aprovado."
+      "merged": "Nenhum merge request mergeado."
     },
     "noMatch": "Nada corresponde a esse filtro.",
-    "draft": "Rascunho",
-    "fork": "fork",
-    "searchHint": "Número, título, autor ou branch",
+    "fork": "De um fork",
+    "searchHint": "Filtrar pull requests",
+    "searchHintGitLab": "Filtrar merge requests",
     "checksFailed": {
       "one": "{count} falhou",
       "other": "{count} falharam"
-    }
+    },
+    "threadsResolved": "Threads resolvidas",
+    "checkedOutIn": "Checkout em {name}"
   },
   "pullsFiles": {
     "loadFailed": "Não foi possível carregar o diff: {error}",
@@ -204,7 +209,7 @@
       "one": "{count} commit",
       "other": "{count} commits"
     },
-    "rangeNote": "Vendo {range} · sem comentários nem Visto",
+    "rangeNote": "Comentários e Visto estão desligados",
     "rangeKey": "intervalo"
   },
   "reviewThread": {
@@ -232,8 +237,8 @@
     "send": "Enviar para a sessão",
     "sendTip": "Envia esta thread para {name}",
     "sendAll": {
-      "one": "Enviar {count} thread aberta para a sessão",
-      "other": "Enviar {count} threads abertas para a sessão"
+      "one": "Enviar {count} thread aberta",
+      "other": "Enviar {count} threads abertas"
     },
     "waiting": "Corrigida · aguardando um push",
     "handed": "Enviada à sessão",
@@ -317,9 +322,6 @@
     "durationMinutes": "{value}min",
     "durationHours": "{value}h"
   },
-  "pullsPanels": {
-    "mergeFailing": "Merge · {count} falhando"
-  },
   "pullsSubmit": {
     "review": "Enviar revisão {count}",
     "withComments": {
@@ -337,12 +339,8 @@
     "next": "Próximo pull request",
     "nextGitLab": "Próximo merge request",
     "position": "{index} de {total}",
-    "switch": "Ir para outro pull request",
-    "switchGitLab": "Ir para outro merge request",
     "more": "Mais ações",
     "create": "Novo pull request",
-    "createGitLab": "Novo merge request",
-    "checkout": "Checkout",
-    "notCheckedOut": "Sem checkout"
+    "createGitLab": "Novo merge request"
   }
 }

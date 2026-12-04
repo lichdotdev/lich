@@ -26,37 +26,28 @@ func numbers(rows []backend.PRSummary) []int {
 	return out
 }
 
-func TestFilterPullsKeepsWhatTheFilterAndTextAgreeOnNewestFirst(t *testing.T) {
+func TestFilterPullsKeepsWhatTheTextMatchesNewestFirst(t *testing.T) {
 	list := []backend.PRSummary{
 		summary(1, "old", false, 0, "2026-01-01T00:00:00Z"),
 		summary(2, "draft", true, 0, "2026-03-01T00:00:00Z"),
 		summary(3, "red", false, 2, "2026-02-01T00:00:00Z"),
 	}
 	cases := []struct {
-		filter pullsFilter
-		text   string
-		want   []int
+		text string
+		want []int
 	}{
-		{filterAll, "", []int{2, 3, 1}},
-		{filterReady, "", []int{3, 1}},
-		{filterDrafts, "", []int{2}},
-		{filterFailing, "", []int{3}},
-		{filterAll, "#3", []int{3}},
-		{filterAll, "1", []int{1}},
-		{filterAll, "feat/dr", []int{2}},
-		{filterAll, "OCTO", []int{2, 3, 1}},
-		{filterReady, "draft", nil},
+		{"", []int{2, 3, 1}},
+		{"#3", []int{3}},
+		{"1", []int{1}},
+		{"feat/dr", []int{2}},
+		{"OCTO", []int{2, 3, 1}},
+		{"nothing", nil},
 	}
 	for _, c := range cases {
-		if got := numbers(filterPulls(list, c.filter, c.text)); !slices.Equal(got, c.want) {
-			t.Errorf("filterPulls(%v, %q) = %v, want %v", c.filter, c.text, got, c.want)
+		// A state that is over has no groups, so the date alone orders it.
+		if got := numbers(filterPulls(list, pullsMerged, c.text)); !slices.Equal(got, c.want) {
+			t.Errorf("filterPulls(%q) = %v, want %v", c.text, got, c.want)
 		}
-	}
-	if got := filterCounts(list, ""); got != [4]int{3, 2, 1, 1} {
-		t.Errorf("filterCounts = %v, want [3 2 1 1]", got)
-	}
-	if got := filterCounts(list, "red"); got != [4]int{1, 1, 0, 1} {
-		t.Errorf("filterCounts(red) = %v, want [1 1 0 1]", got)
 	}
 }
 

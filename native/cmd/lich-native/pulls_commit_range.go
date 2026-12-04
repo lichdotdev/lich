@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-	"image/color"
 	"slices"
 	"strconv"
 	"time"
@@ -26,9 +25,10 @@ var commitPickWidth = unit.Dp(360)
 type commitPick struct {
 	url, first, last, anchor string
 
-	panel ui.DropdownPanelState
-	all   ui.Clickable
-	rows  map[string]*ui.Clickable
+	panel      ui.DropdownPanelState
+	face, drop ui.Clickable
+	all        ui.Clickable
+	rows       map[string]*ui.Clickable
 	// views are the Commits tab's View changes, by oid.
 	views map[string]*ui.Clickable
 }
@@ -59,30 +59,57 @@ func (k *commitPick) pick(url string, commits []backend.PRCommit, i int, extend 
 
 func (k *commitPick) clear() { k.first, k.last, k.anchor = "", "", "" }
 
-// commitPicker is the Files tab's chip naming the commits shown, and the
-// panel that picks them.
+// commitChipWidth is how much of a commit's headline the chip shows.
+var commitChipWidth = unit.Dp(320)
+
+// commitPicker is what the Files tab shows and the panel that picks it: All
+// commits, or the picked ones filled, with their hash and the × that goes
+// back to all.
 func (v *pullView) commitPicker(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	k := &v.pick
-	label := i18n.T("pulls.pullsFiles.allCommits")
-	if from, to, ok := k.span(d.URL, d.Commits); ok {
+	if k.drop.Clicked(gtx) {
+		k.clear()
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	label, run := i18n.T("pulls.pullsFiles.allCommits"), ""
+	from, to, picked := k.span(d.URL, d.Commits)
+	switch {
+	case picked && from == to:
+		label, run = d.Commits[from].Headline, shortOID(d.Commits[from].OID)
+	case picked:
 		label = i18n.T("pulls.pullsFiles.commits", i18n.Args{"count": to - from + 1})
+		run = shortOID(d.Commits[from].OID) + ".." + shortOID(d.Commits[to].OID)
 	}
 	pop := th.DropdownPanel(p.root, &k.panel, commitPickWidth, func(gtx C, th *ui.Theme) D {
 		return v.commitPickList(gtx, th, d)
 	})
-	return pop.Layout(gtx, func(gtx C) D {
-		return buttonFace(gtx, th, true, k.panel.Opened(), false, func(gtx C, th *ui.Theme, fg color.NRGBA) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextXS, label).In(fg).Layout),
-				ui.Gap(1),
-				layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, fg) }),
-			)
-		})
-	})
+	chip := func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(commitChipWidth))
+		b := th.Button(&k.face, label)
+		b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeXS
+		if picked {
+			b.Variant = ui.VariantSecondary
+		}
+		return pop.Layout(gtx, b.Layout)
+	}
+	if !picked {
+		return chip(gtx)
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(chip),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, run).Mono().Muted().Layout),
+		ui.Gap(0.5),
+		layout.Rigid(func(gtx C) D {
+			b := th.Button(&k.drop, "")
+			b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconXS
+			return v.withTip(gtx, th, p, "allCommits", i18n.T("pulls.pullsFiles.allCommits"), b.Layout)
+		}),
+	)
 }
 
 // commitPickList is the panel: All commits with the count, each commit
-// oldest first, then the Shift+click hint.
+// oldest first.
 func (v *pullView) commitPickList(gtx C, th *ui.Theme, d backend.PRDetail) D {
 	k := &v.pick
 	from, to, ranged := k.span(d.URL, d.Commits)

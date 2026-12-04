@@ -219,11 +219,11 @@ func TestPullsScreenOnGitLabWaitsForTheForgeAndNeverAsksGitHub(t *testing.T) {
 	}
 	release.Do(func() { close(hold) })
 	r.waitFor(t, "!7")
+	if !r.shows("Filter merge requests") || !r.shows("New merge request") {
+		t.Errorf("the index does not say merge requests:\n%s", r.drawn())
+	}
 	r.clickLabel(t, "Fix the thing")
-	// The skeleton already says Merge requests, and its shimmer never goes
-	// still: wait for what only the detail draws.
 	r.waitFor(t, "fix → main")
-	r.waitFor(t, "Merge requests")
 	if r.shows(i18n.T("pulls.pullRequestView.tab.conversation")) {
 		t.Error("a merge request shows Conversation")
 	}

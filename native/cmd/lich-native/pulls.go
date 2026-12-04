@@ -69,7 +69,6 @@ type pullsScreen struct {
 	branchPR int
 	branch   string // the checkout's branch, which the index's New names
 	state    pullsState
-	filter   ui.TabsState
 	// cursor is the index row the keyboard is on, by number; it is drawn
 	// only once the keyboard moved it, so a mouse user sees no selection.
 	cursor int
@@ -227,13 +226,13 @@ func (p *pullsScreen) awaitAccount(gtx C, th *ui.Theme, act *pullsAction) D {
 	if p.selected == 0 {
 		return p.indexLayout(gtx, th, pullsRead[[]backend.PRSummary]{}, act)
 	}
-	return p.view.withToolbar(gtx, th, p, func(gtx C) D { return skeletonHeading(gtx, th) }, p.view.detailSkeleton(th))
+	return p.view.loadingLayout(gtx, th, p)
 }
 
-// visible is the index's rows under its filter and query, the order the
+// visible is the index's rows under its query, the order the
 // detail's previous and next walk.
 func (p *pullsScreen) visible(rows []backend.PRSummary) []backend.PRSummary {
-	return filterPulls(rows, pullsFilter(p.filter.Selected), p.query.Text())
+	return filterPulls(rows, p.state, p.query.Text())
 }
 
 // openPR shows pull request n, the index's cursor following it. Both it and
@@ -243,13 +242,14 @@ func (p *pullsScreen) openPR(n int) {
 	p.store.invalidate()
 }
 
-// backToIndex leaves the pull request for the index, its filter, query and
+// backToIndex leaves the pull request for the index, its query and
 // cursor as they were.
 func (p *pullsScreen) backToIndex() {
 	if p.selected != 0 {
 		p.cursor = p.selected
 	}
 	p.selected = 0
+	p.view.log.close()
 	p.store.invalidate()
 }
 

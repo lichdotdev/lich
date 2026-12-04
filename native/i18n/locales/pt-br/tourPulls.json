@@ -8,7 +8,7 @@
   },
   "filter": {
     "title": "Ache o que você procura",
-    "body": "Todos, Prontos, Rascunhos e Falhando filtram a lista, e o campo acima busca por número, título, autor ou branch. O menu ao lado alterna entre abertos, fechados e mergeados."
+    "body": "Os pull requests abertos ficam agrupados pelo que cada um precisa. Digite aqui para filtrar por número, título, autor ou branch; o menu ao lado mostra os fechados e os mergeados."
   },
   "pick": {
     "title": "Abra um pull request",

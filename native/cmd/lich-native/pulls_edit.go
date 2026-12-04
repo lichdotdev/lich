@@ -1,17 +1,12 @@
 package main
 
 import (
-	"io"
 	"strings"
 	"time"
 
-	"gioui.org/font"
-	"gioui.org/io/clipboard"
 	"gioui.org/io/key"
-	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -38,8 +33,6 @@ type editState struct {
 	preview ui.IconActionState
 	save    ui.Clickable
 	cancel  ui.Clickable
-	more    ui.Clickable
-	menu    ui.MenuState
 
 	// heldTitle and heldBody are what was sent, shown until a read caught up.
 	heldTitle, heldBody heldEdit
@@ -148,36 +141,6 @@ func (v *pullView) editClicks(gtx C, d backend.PRDetail, act *pullsAction) {
 	}
 }
 
-// pullTitle is the title with the pencil that opens the edit right after its
-// last word (none on a GitLab merge request), or the field editing it.
-func (v *pullView) pullTitle(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
-	s := &v.edit
-	return layout.Flex{}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D {
-			if s.editing(d) {
-				return v.titleField(gtx, th, d, act)
-			}
-			if v.forge == api.ForgeGitLab {
-				l := th.Text(pullsTitleSize, d.Title).Weight(font.SemiBold)
-				l.MaxLines = 0
-				return l.Layout(gtx)
-			}
-			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(ui.Space(7)), 0)
-					l := th.Text(pullsTitleSize, d.Title).Weight(font.SemiBold)
-					l.MaxLines = 0
-					return l.Layout(gtx)
-				}),
-				ui.Gap(1),
-				layout.Rigid(func(gtx C) D {
-					return th.IconAction(p.root, &s.open, icPullEdit, i18n.T("pulls.pullRequestView.edit"), false).Layout(gtx)
-				}),
-			)
-		}),
-	)
-}
-
 // titleField is the title being edited. Enter and Tab go on to the
 // description, Ctrl+Enter saves; Escape does nothing, so a stray one never
 // throws a long description away.
@@ -208,7 +171,7 @@ func (v *pullView) titleField(gtx C, th *ui.Theme, d backend.PRDetail, act *pull
 		gtx.Execute(keyFocus(&s.body))
 	}
 	in := th.Input(&s.title, "")
-	in.TextSize, in.Disabled = pullsTitleSize, busy
+	in.Height, in.Disabled = ui.Space(8), busy
 	return in.Layout(gtx)
 }
 
@@ -219,47 +182,15 @@ func (v *pullView) editActions(gtx C, th *ui.Theme) D {
 	s := &v.edit
 	busy := v.busyNow() == editBusy
 	cancel := th.Button(&s.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant, cancel.Size, cancel.Disabled = ui.VariantOutline, ui.SizeSM, busy
+	cancel.Variant, cancel.Size, cancel.Disabled = ui.VariantGhost, ui.SizeSM, busy
 	label := i18n.T("pulls.pullsOverview.save")
 	if busy {
 		label = i18n.T("pulls.pullsOverview.saving")
 	}
 	save := th.Button(&s.save, label)
-	save.Size, save.Disabled = ui.SizeSM, busy
+	save.Size, save.Disabled, save.Keys = ui.SizeSM, busy, ctrlEnterCap()
 	return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx,
 		ui.WrapItem(cancel.Layout), ui.WrapItem(save.Layout))
-}
-
-// descriptionHeading is the Description heading, with the ⋯ that copies the
-// description, or while it is edited the toggle that previews it.
-func (v *pullView) descriptionHeading(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
-	s := &v.edit
-	heading := th.SectionHeading(i18n.T("pulls.pullsOverview.description")).Layout
-	if s.editing(d) {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, heading),
-			layout.Rigid(func(gtx C) D { return v.previewToggle(gtx, th, p) }),
-		)
-	}
-	var copied string
-	entries := []ui.MenuEntry{
-		{Label: i18n.T("pulls.pullsOverview.copyLink"), OnClick: func() { copied = d.URL }},
-		{Label: i18n.T("pulls.pullsOverview.copyMarkdown"), Disabled: strings.TrimSpace(d.Body) == "", OnClick: func() { copied = d.Body }},
-	}
-	b := th.Button(&s.more, "")
-	b.Icon, b.Variant, b.Size = icPullMore, ui.VariantGhost, ui.SizeIconXS
-	dims := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, heading),
-		layout.Rigid(func(gtx C) D {
-			return v.withTip(gtx, th, p, "description", i18n.T("pulls.reviewThread.more"), func(gtx C) D {
-				return th.DropdownMenu(p.root, &s.menu, entries).Layout(gtx, b.Layout)
-			})
-		}),
-	)
-	if copied != "" {
-		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(copied))})
-	}
-	return dims
 }
 
 // previewToggle swaps the description's editor for its Markdown rendered and
@@ -293,6 +224,7 @@ func (v *pullView) descriptionEditor(gtx C, th *ui.Theme, d backend.PRDetail, ac
 	ta := th.Textarea(&s.body, i18n.T("pulls.pullsOverview.descriptionPlaceholder"))
 	ta.Mono, ta.Disabled, ta.Scrollbar = true, busy, &s.bodyBar
 	ta.MinHeight, ta.MaxHeight = h, h
+	ta.PadRight = previewInset + ui.Space(6) + previewInset
 	return ta.Layout(gtx)
 }
 

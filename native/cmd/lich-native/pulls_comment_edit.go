@@ -86,49 +86,67 @@ func (s *talkState) startEdit(t commentTarget) {
 	s.focusEdit = t.key()
 }
 
-// commentHead is an entry's byline with the ⋯ beside it, which is gone while
-// the entry is being edited.
-func (v *pullView) commentHead(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget, byline layout.Widget) D {
+// comment is an entry beside its author's avatar: head over content, with the
+// ⋯ at the line's end only while the pointer is on the entry or its menu is
+// open. content nil is an entry that says nothing more.
+func (v *pullView) comment(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget, who author, head, content layout.Widget) D {
+	s := &v.talk
+	over, ok := s.over[t.key()]
+	if !ok {
+		over = new(hoverArea)
+		s.over[t.key()] = over
+	}
+	over.read(gtx)
+	dims := p.withAvatar(gtx, th, who, func(gtx C) D {
+		children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(authorAvatarSize)
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, ui.Spanning(head)),
+				layout.Rigid(func(gtx C) D { return v.commentMore(gtx, th, p, t, over.over) }),
+			)
+		})}
+		if content != nil {
+			children = append(children, ui.VGap(0.5), layout.Rigid(content))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	})
+	over.watch(gtx, image.Rectangle{Max: dims.Size})
+	return dims
+}
+
+// commentMore is an entry's ⋯, drawing nothing while it has no say: nothing
+// to offer, the entry being edited, or the pointer elsewhere.
+func (v *pullView) commentMore(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget, over bool) D {
 	s := &v.talk
 	entries := s.commentEntries(t)
 	if len(entries) == 0 || s.editing[t.key()] {
-		return byline(gtx)
-	}
-	more := func(gtx C) D {
-		b := th.Button(clickableOf(s.moreClicks, t.key()), "")
-		b.Icon, b.Variant, b.Size = icPullMore, ui.VariantGhost, ui.SizeIconXS
-		return v.withTip(gtx, th, p, "more:"+t.key(), i18n.T("pulls.reviewThread.more"), b.Layout)
+		return D{}
 	}
 	menu, ok := s.menus[t.key()]
 	if !ok {
 		menu = new(ui.MenuState)
 		s.menus[t.key()] = menu
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, byline),
-		layout.Rigid(func(gtx C) D { return th.DropdownMenu(p.root, menu, entries).Layout(gtx, more) }),
-	)
+	if !over && !menu.Opened() {
+		return D{}
+	}
+	return th.DropdownMenu(p.root, menu, entries).Layout(gtx, func(gtx C) D {
+		b := th.Button(clickableOf(s.moreClicks, t.key()), "")
+		b.Icon, b.Variant, b.Size = icPullMore, ui.VariantGhost, ui.SizeIconXS
+		// No taller than the name's line, which it must not move.
+		dims := v.withTip(gtx, th, p, "more:"+t.key(), i18n.T("pulls.reviewThread.more"), b.Layout)
+		dims.Size.Y = min(dims.Size.Y, gtx.Dp(authorAvatarSize))
+		return dims
+	})
 }
 
-// threadComment is one comment of a thread beside its author's avatar: its
-// byline over its body, or over the box editing it.
+// threadComment is one comment of a thread, or the box editing it.
 func (v *pullView) threadComment(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget, c backend.PRThreadComment, act *pullsAction, now time.Time) D {
-	editing := v.talk.editing[t.key()]
-	return p.withAvatar(gtx, th, author{c.Author, c.Avatar}, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return v.commentHead(gtx, th, p, t, func(gtx C) D { return byline(gtx, th, c.Author, "", c.Date, now) })
-			}),
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-					if editing {
-						return v.editBox(gtx, th, t, act)
-					}
-					return th.Text(ui.TextSM, c.Body).Wrapped().Layout(gtx)
-				})
-			}),
-		)
-	})
+	content := th.Text(ui.TextSM, c.Body).Wrapped().Layout
+	if v.talk.editing[t.key()] {
+		content = func(gtx C) D { return v.editBox(gtx, th, t, act) }
+	}
+	return v.comment(gtx, th, p, t, author{c.Author, c.Avatar}, func(gtx C) D { return byline(gtx, th, c.Author, "", c.Date, now) }, content)
 }
 
 // editBox rewrites an entry in place; Save sends it as it stands. A review's
@@ -141,34 +159,19 @@ func (v *pullView) editBox(gtx C, th *ui.Theme, t commentTarget, act *pullsActio
 		gtx.Execute(keyFocus(ed))
 		s.focusEdit = ""
 	}
-	save, cancel := clickableOf(s.sendClicks, key), clickableOf(s.cancelClicks, key)
+	save := clickableOf(s.sendClicks, key)
 	body := strings.TrimSpace(ed.Text())
 	if (save.Clicked(gtx) || ctrlEnter(gtx, ed)) && body != "" {
 		act.edit = &commentEdit{target: t, body: body}
 	}
-	busy := v.busyNow() == "edit:"+key
-	label := i18n.T("pulls.reviewThread.save")
-	if busy {
-		label = i18n.T("pulls.reviewThread.saving")
+	box := writeBox{editor: ed, action: i18n.T("pulls.reviewThread.save"), send: save, cancel: clickableOf(s.cancelClicks, key), busy: v.busyNow() == "edit:"+key}
+	if box.busy {
+		box.action = i18n.T("pulls.reviewThread.saving")
 	}
-	saveB := th.Button(save, label)
-	saveB.Size, saveB.Disabled, saveB.Keys = ui.SizeSM, body == "" || busy, ctrlEnterCap()
-	cancelB := th.Button(cancel, i18n.T("common.action.cancel"))
-	cancelB.Size, cancelB.Variant = ui.SizeSM, ui.VariantGhost
-	var buttons []layout.FlexChild
 	if t.kind == reviewSummary {
-		buttons = append(buttons, layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.reviewThread.verdictStays")).Muted().Layout))
+		box.note = i18n.T("pulls.reviewThread.verdictStays")
 	}
-	buttons = append(buttons, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(cancelB.Layout), ui.Gap(2), layout.Rigid(saveB.Layout))
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			ta := th.Textarea(ed, "")
-			ta.Resize = &s.fieldOf(key).resize
-			return ta.Layout(gtx)
-		}),
-		ui.VGap(2),
-		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...) }),
-	)
+	return box.layout(gtx, th)
 }
 
 // editComment sends an edit to the address its kind lives at; the re-read

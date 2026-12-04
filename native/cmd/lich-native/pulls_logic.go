@@ -1,12 +1,13 @@
 package main
 
 import (
-	"github.com/lichdotdev/lich/api"
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 )
@@ -15,35 +16,106 @@ import (
 type pullsState string
 
 const (
-	pullsOpen     pullsState = "open"
-	pullsApproved pullsState = "approved"
-	pullsClosed   pullsState = "closed"
-	pullsMerged   pullsState = "merged"
+	pullsOpen   pullsState = "open"
+	pullsClosed pullsState = "closed"
+	pullsMerged pullsState = "merged"
 )
 
-var pullsStates = []pullsState{pullsOpen, pullsApproved, pullsClosed, pullsMerged}
+var pullsStates = []pullsState{pullsOpen, pullsClosed, pullsMerged}
 
-// pullsFilter is a quick filter over the rows gh answered.
-type pullsFilter int
+// pullNeed is what an open pull request waits on, the one thing its row says;
+// needNothing is one that can merge.
+type pullNeed int
 
 const (
-	filterAll pullsFilter = iota
-	filterReady
-	filterDrafts
-	filterFailing
-	pullsFilterCount
+	needNothing pullNeed = iota
+	needFix
+	needChanges
+	needChecks
+	needReviewer
+	needReview
+	needReady
 )
 
-func (f pullsFilter) label() string {
-	switch f {
-	case filterReady:
-		return i18n.T("pulls.pullsList.filter.ready")
-	case filterDrafts:
-		return i18n.T("pulls.pullsList.filter.drafts")
-	case filterFailing:
-		return i18n.T("pulls.pullsList.filter.failing")
+// needOf is pr's need, what blocks it soonest first. A draft needs to be
+// marked ready whatever its checks say.
+func needOf(pr backend.PRSummary) pullNeed {
+	checks := verdictOf(pr.Checks)
+	switch {
+	case pr.IsDraft:
+		return needReady
+	case checks == verdictFailed:
+		return needFix
+	case waitsOnReviewer(pr):
+		return needReviewer
+	case pr.ReviewDecision == "CHANGES_REQUESTED":
+		return needChanges
+	case checks == verdictPending:
+		return needChecks
+	case pr.ReviewDecision == "REVIEW_REQUIRED":
+		return needReview
 	}
-	return i18n.T("pulls.pullsList.filter.all")
+	return needNothing
+}
+
+// pullsGroup is a section of the open index, in the order it lists them.
+type pullsGroup int
+
+const (
+	groupReady pullsGroup = iota
+	groupWork
+	groupReview
+	groupDrafts
+)
+
+func (n pullNeed) group() pullsGroup {
+	switch n {
+	case needNothing:
+		return groupReady
+	case needFix, needChanges:
+		return groupWork
+	case needReady:
+		return groupDrafts
+	}
+	return groupReview
+}
+
+func (g pullsGroup) label() string {
+	switch g {
+	case groupReady:
+		return i18n.T("pulls.pullsList.group.ready")
+	case groupWork:
+		return i18n.T("pulls.pullsList.group.work")
+	case groupReview:
+		return i18n.T("pulls.pullsList.group.review")
+	}
+	return i18n.T("pulls.pullsList.group.drafts")
+}
+
+// indexItem is one line of the index: a pull request of its rows, or the
+// heading of the count that follow it.
+type indexItem struct {
+	row   int
+	group pullsGroup
+	count int // 0 for a pull request
+}
+
+// indexItems is rows with a heading over each group; a state that is over has
+// none.
+func indexItems(rows []backend.PRSummary, state pullsState) []indexItem {
+	var items []indexItem
+	heading := -1
+	for i, pr := range rows {
+		if g := needOf(pr).group(); state == pullsOpen && (heading < 0 || items[heading].group != g) {
+			heading = len(items)
+			items = append(items, indexItem{group: g})
+		}
+		if heading >= 0 {
+			items[heading].count++
+		}
+		items = append(items, indexItem{row: i})
+	}
+	return items
 }
 
 type checkVerdict int
@@ -67,18 +139,6 @@ func verdictOf(c backend.ChecksRollup) checkVerdict {
 	return verdictPassed
 }
 
-func (f pullsFilter) matches(pr backend.PRSummary) bool {
-	switch f {
-	case filterReady:
-		return !pr.IsDraft
-	case filterDrafts:
-		return pr.IsDraft
-	case filterFailing:
-		return verdictOf(pr.Checks) == verdictFailed
-	}
-	return true
-}
-
 // matchesText matches text against the number with or without its "#", the
 // title, the author and the branch.
 func matchesText(pr backend.PRSummary, text string) bool {
@@ -95,41 +155,42 @@ func matchesText(pr backend.PRSummary, text string) bool {
 	return false
 }
 
-// filterPulls is the rows the filter and the text keep, newest update first.
-func filterPulls(list []backend.PRSummary, f pullsFilter, text string) []backend.PRSummary {
+// filterPulls is the rows the text keeps in the index's order: by group while
+// the pull requests are open, the newest update first.
+func filterPulls(list []backend.PRSummary, state pullsState, text string) []backend.PRSummary {
 	var rows []backend.PRSummary
 	for _, pr := range list {
-		if f.matches(pr) && matchesText(pr, text) {
+		if matchesText(pr, text) {
 			rows = append(rows, pr)
 		}
 	}
-	slices.SortStableFunc(rows, func(a, b backend.PRSummary) int { return strings.Compare(b.UpdatedAt, a.UpdatedAt) })
+	slices.SortStableFunc(rows, func(a, b backend.PRSummary) int {
+		if state == pullsOpen {
+			if c := cmp.Compare(needOf(a).group(), needOf(b).group()); c != 0 {
+				return c
+			}
+		}
+		return strings.Compare(b.UpdatedAt, a.UpdatedAt)
+	})
 	return rows
 }
 
-// filterCounts is how many rows each quick filter would keep under text.
-func filterCounts(list []backend.PRSummary, text string) [pullsFilterCount]int {
-	var counts [pullsFilterCount]int
-	for _, pr := range list {
-		if !matchesText(pr, text) {
-			continue
-		}
-		for f := range counts {
-			if pullsFilter(f).matches(pr) {
-				counts[f]++
-			}
-		}
-	}
-	return counts
-}
-
-// updatedAgo is the row's age; "" for a timestamp gh did not give.
-func updatedAgo(iso string, now time.Time) string {
+// shortAge is how long ago iso was in one unit, for a narrow column; "" for a
+// timestamp gh did not give.
+func shortAge(iso string, now time.Time) string {
 	at, err := time.Parse(time.RFC3339, iso)
 	if err != nil {
 		return ""
 	}
-	return agoLabel(at.Unix(), now)
+	hours := int(max(now.Sub(at), 0) / time.Hour)
+	days := hours / agoHoursPerDay
+	switch {
+	case hours < agoHoursPerDay:
+		return formatAge(max(now.Sub(at), time.Minute))
+	case days < agoDaysPerWeek:
+		return i18n.T("session.age.day", i18n.Args{"count": days})
+	}
+	return i18n.T("session.age.week", i18n.Args{"count": days / agoDaysPerWeek})
 }
 
 var everyMergeMethod = []string{"squash", "merge", "rebase"}
@@ -335,20 +396,4 @@ func durationUnit(unit string, value int) string {
 		return i18n.T("pulls.pullsLogic.durationMinutes", args)
 	}
 	return i18n.T("pulls.pullsLogic.durationHours", args)
-}
-
-// commitMeta is the commit's second line: who and when.
-func commitMeta(c backend.PRCommit, now time.Time) string {
-	who := c.Login
-	if who == "" {
-		who = c.Name
-	}
-	at, err := time.Parse(time.RFC3339, c.Date)
-	if err != nil {
-		return who
-	}
-	if who == "" {
-		return agoLabel(at.Unix(), now)
-	}
-	return who + " · " + agoLabel(at.Unix(), now)
 }

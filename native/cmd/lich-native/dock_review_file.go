@@ -1,10 +1,14 @@
 package main
 
 import (
+	"image"
 	"log"
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
@@ -144,22 +148,41 @@ func (c *fileCard) layout(gtx C, p *reviewPanel) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return c.header(gtx, p) }),
 		layout.Rigid(func(gtx C) D {
-			if !c.open {
+			switch {
+			case !c.open:
 				return D{}
+			case p.pr != nil:
+				return codeIsland(gtx, p.th, func(gtx C) D { return c.body(gtx, p) })
 			}
 			return c.body(gtx, p)
 		}),
 	)
 }
 
-// header is the sticky row (bg-sidebar px-2 py-1 text-xs gap-2), ruled
-// underneath while the file is open.
+// codeIsland is w on th's surface with rounded corners and a hairline, as tall
+// as w.
+func codeIsland(gtx C, th *ui.Theme, w layout.Widget) D {
+	macro := op.Record(gtx.Ops)
+	dims := layout.Inset{Left: 1, Right: 1}.Layout(gtx, w)
+	call := macro.Stop()
+	r := gtx.Dp(ui.RadiusLG)
+	defer clip.UniformRRect(image.Rectangle{Max: dims.Size}, r).Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, th.Surface)
+	call.Add(gtx.Ops)
+	ui.IslandBorder(gtx, dims.Size, r, th.Over(th.Border))
+	return dims
+}
+
+// header is the sticky row (bg-sidebar px-2 py-1 text-xs gap-2); on the Pulls
+// screen it is on the screen's own surface, over the island of its code.
 func (c *fileCard) header(gtx C, p *reviewPanel) D {
-	th := p.th
-	on := th.On(th.Sidebar)
+	on := p.th.On(p.th.Sidebar)
+	if p.pr != nil {
+		on = p.th.On(p.th.Background)
+	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	dims := layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, 0) },
+		func(gtx C) D { return ui.Fill(gtx, on.Surface, 0) },
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				return c.headerRow(gtx, on, p)
@@ -373,6 +396,9 @@ func (c *fileCard) composerBlock(gtx C) D {
 		c.composer.toReview = p.pr.toReview
 	}
 	return p.spot(gtx, tourReviewComposer, func(gtx C) D {
+		if p.pr != nil {
+			return c.composer.write(gtx, p.th, p.comments, p.target)
+		}
 		return composerSlot.Layout(gtx, func(gtx C) D { return c.composer.layout(gtx, p.th, p.comments, p.target) })
 	})
 }

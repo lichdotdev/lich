@@ -5,10 +5,10 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"image"
 	"net/http"
-	"strings"
 	"sync"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -85,7 +85,7 @@ func pullsDetailShown(t *testing.T) (*window, *frameRig) {
 	u, r := pullsFrames(t)
 	r.waitFor(t, "Fix the thing")
 	r.clickLabel(t, "Fix the thing")
-	r.waitFor(t, i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": ""}))
+	r.waitFor(t, "fix → main")
 	return u, r
 }
 
@@ -104,15 +104,6 @@ func TestPullsMergeCancelClosesInTheFrameAfterTheClick(t *testing.T) {
 	r.clickLabel(t, i18n.T("common.action.cancel"))
 	if u.pulls.view.mergeEdit.open {
 		t.Fatal("the click missed Cancel")
-	}
-}
-
-func TestPullsFilterTabsFilterInTheFrameThatTookTheClick(t *testing.T) {
-	u, r := pullsFrames(t)
-	r.waitFor(t, "Fix the thing")
-	r.clickLabel(t, pullsFilter(2).label())
-	if u.pulls.filter.Selected != 2 {
-		t.Fatal("the click missed Drafts")
 	}
 }
 
@@ -271,14 +262,6 @@ func TestPullsEditEnterGoesToTheDescriptionAndEscapeStays(t *testing.T) {
 	}
 }
 
-func TestPullsDescriptionMenuSitsAtTheColumnsEdge(t *testing.T) {
-	_, r := pullsDetailShown(t)
-	more := r.controlOf(t, strings.ToUpper(i18n.T("pulls.pullsOverview.description")))
-	if prose := float32(overviewProseWidth + 2*pullsPadX); more.X <= prose {
-		t.Errorf("⋯ at x=%v sits inside the %vdp prose width, not at the column's edge", more.X, prose)
-	}
-}
-
 // The skeleton's title row and tab strip take the loaded ones' height, so
 // the tabs do not move down when the pull request arrives.
 func TestPullsDetailSkeletonKeepsTheTabsWhereTheyLand(t *testing.T) {
@@ -298,7 +281,7 @@ func TestPullsDetailSkeletonKeepsTheTabsWhereTheyLand(t *testing.T) {
 	}
 	skeleton := r.at(t, overview)
 	release()
-	r.waitFor(t, i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": ""}))
+	r.waitFor(t, "fix → main")
 	// Only the height: the tabs' widths follow counts the skeleton cannot know.
 	if loaded := r.at(t, overview); loaded.Y != skeleton.Y {
 		t.Errorf("the Overview tab sits at y=%v in the skeleton and y=%v loaded", skeleton.Y, loaded.Y)
@@ -322,14 +305,14 @@ func TestPullsViewedTickCountsInTheFrameThatTookTheClick(t *testing.T) {
 	}
 }
 
-// The index opens on the screen, a row opens its pull request, and the
-// crumb's back button returns to the index with the cursor on that row.
+// The index opens on the screen, a row opens its pull request, and the head's
+// back button returns to the index with the cursor on that row.
 func TestPullsBackReturnsToTheIndexOnTheRowItLeft(t *testing.T) {
 	u, r := pullsDetailShown(t)
 	if u.pulls.selected != 7 {
 		t.Fatalf("the click on the row opened #%d", u.pulls.selected)
 	}
-	r.clickLabel(t, i18n.T("tabs.projectTabs.pullRequests"))
+	r.click(t, f32.Pt(24, 24)) // an icon alone, at the island's corner
 	if u.pulls.selected != 0 || u.pulls.cursor != 7 {
 		t.Fatalf("back left #%d open, cursor on #%d", u.pulls.selected, u.pulls.cursor)
 	}
@@ -353,7 +336,7 @@ func TestPullsKeysWalkTheIndexAndEscapeGoesBack(t *testing.T) {
 		t.Fatalf("j left the cursor on #%d, keyed %v", u.pulls.cursor, u.pulls.keyed)
 	}
 	r.router.Queue(key.Event{Name: key.NameReturn, State: key.Press})
-	r.waitFor(t, i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": ""}))
+	r.waitFor(t, "fix → main")
 	if u.pulls.selected != 8 {
 		t.Fatalf("Enter opened #%d", u.pulls.selected)
 	}

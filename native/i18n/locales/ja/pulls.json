@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "報告されたチェックはありません。",
-    "required": "必須"
+    "required": "必須",
+    "group": {
+      "failed": "失敗",
+      "running": "実行中",
+      "passed": "成功"
+    },
+    "all": "すべてのチェック",
+    "search": "ログを検索",
+    "copyLog": "ログをコピー",
+    "logFailed": "ログを読み込めませんでした: {error}",
+    "failedIn": "{duration}で失敗、{ago}",
+    "passedIn": "{duration}で成功、{ago}"
   },
   "pullsCommits": {
     "none": "コミットはありません。",
@@ -65,11 +76,7 @@
   "pullsConflicts": {
     "loading": "コンフリクトしているファイルを調べています…",
     "failed": "コンフリクトしているファイルを特定できませんでした: {error}",
-    "stale": "現在コンフリクトしているファイルはありません。GitHub の情報がまだ更新されていない可能性があります。",
-    "count": {
-      "one": "コンフリクトしているファイル {count} 件",
-      "other": "コンフリクトしているファイル {count} 件"
-    }
+    "stale": "現在コンフリクトしているファイルはありません。GitHub の情報がまだ更新されていない可能性があります。"
   },
   "pullsEmptyState": {
     "openFailed": "プルリクエストを作成できませんでした: {error}",
@@ -105,41 +112,40 @@
   },
   "pullsConversation": {
     "commentFailed": "コメントに失敗しました: {error}",
-    "loading": "会話を読み込んでいます…",
     "resolved": {
       "one": "解決済みのスレッド {count} 件",
       "other": "解決済みのスレッド {count} 件"
     },
     "commentOn": "プルリクエストにコメント",
     "comment": "コメント",
-    "commentPlaceholder": "プルリクエスト全体へのコメント",
     "readFailed": "会話を読み込めませんでした: {error}",
-    "nothingYet": "まだコメントはありません。",
     "line": "{line} 行目",
     "lines": "{start}-{end} 行目",
     "outdated": "古い",
-    "pendingHead": "保留中のレビュー",
-    "pendingNote": "レビューを送信すると送られます。",
+    "pendingNote": "レビューを送信すると送られます",
     "discard": "破棄",
     "edit": "編集",
-    "save": "保存"
+    "save": "保存",
+    "comments": {
+      "other": "コメント {count} 件"
+    },
+    "you": "あなた"
   },
   "pullsOverview": {
     "openedBy": "{author} が作成",
-    "description": "説明",
     "noDescription": "説明はありません。",
-    "reviewers": "レビュアー",
-    "nobodyYet": "まだいません",
     "copyLink": "リンクをコピー",
     "copyMarkdown": "Markdown をコピー",
     "save": "保存",
     "saving": "保存中…",
     "descriptionPlaceholder": "変更内容を説明してください。Markdown が使えます。",
-    "editFailed": "説明を更新できませんでした: {error}"
+    "editFailed": "説明を更新できませんでした: {error}",
+    "threadsOpen": "{total} 件中 {open} 件のスレッドが未解決",
+    "threadsResolved": "すべてのスレッドが解決済み"
   },
   "pullsStats": {
     "checksFailing": "{total} 件中 {failed} 件のチェックが失敗",
-    "checksRunning": "{total} 件中 {pending} 件のチェックが実行中",
+    "checksRunning": "チェック {done}/{total} 件完了",
     "checksPassed": {
       "one": "{count} 件のチェックが成功",
       "other": "{count} 件のチェックが成功"
@@ -151,42 +157,40 @@
     "approved": "承認済み",
     "changesRequested": "変更をリクエスト済み",
     "reviewRequired": "レビューが必要",
-    "threadsUnresolved": "変更をリクエスト済み · {total} 件中 {open} 件のスレッドが未解決",
-    "threadsResolved": "変更をリクエスト済み · すべてのスレッドが解決済み",
     "conflictsWith": "{base} とコンフリクト",
     "conflictFiles": {
-      "one": "· {count} 件",
-      "other": "· {count} 件"
+      "one": "{count} 件",
+      "other": "{count} 件"
     },
     "mergeable": "マージ可能",
     "checkingMergeability": "マージ可能か確認中…"
   },
   "pullsList": {
-    "filter": {
-      "all": "すべて",
-      "ready": "準備完了",
-      "drafts": "ドラフト",
-      "failing": "失敗"
+    "group": {
+      "ready": "マージ可能",
+      "work": "対応が必要",
+      "review": "レビュー中",
+      "drafts": "ドラフト"
     },
     "none": {
       "open": "オープンなプルリクエストはありません。",
       "closed": "クローズ済みのプルリクエストはありません。",
-      "merged": "マージ済みのプルリクエストはありません。",
-      "approved": "承認済みのプルリクエストはありません。"
+      "merged": "マージ済みのプルリクエストはありません。"
     },
     "noneGitLab": {
       "open": "オープンなマージリクエストはありません。",
       "closed": "クローズ済みのマージリクエストはありません。",
-      "merged": "マージ済みのマージリクエストはありません。",
-      "approved": "承認済みのマージリクエストはありません。"
+      "merged": "マージ済みのマージリクエストはありません。"
     },
     "noMatch": "このフィルターに一致するものはありません。",
-    "draft": "ドラフト",
-    "fork": "フォーク",
-    "searchHint": "番号、タイトル、作成者、ブランチで絞り込む",
+    "fork": "フォークから",
+    "searchHint": "プルリクエストを絞り込む",
+    "searchHintGitLab": "マージリクエストを絞り込む",
     "checksFailed": {
       "other": "{count} 件失敗"
-    }
+    },
+    "threadsResolved": "スレッド解決済み",
+    "checkedOutIn": "{name} でチェックアウト中"
   },
   "pullsFiles": {
     "loadFailed": "差分を読み込めませんでした: {error}",
@@ -201,7 +205,7 @@
     "commits": {
       "other": "{count} 件のコミット"
     },
-    "rangeNote": "{range} を表示中 · コメントと確認済みは使えません",
+    "rangeNote": "コメントと確認済みは使えません",
     "rangeKey": "範囲"
   },
   "reviewThread": {
@@ -229,8 +233,7 @@
     "send": "セッションに送る",
     "sendTip": "このスレッドを {name} に送ります",
     "sendAll": {
-      "one": "未解決のスレッド {count} 件をセッションに送る",
-      "other": "未解決のスレッド {count} 件をセッションに送る"
+      "other": "未解決のスレッド {count} 件を送る"
     },
     "waiting": "修正済み · push 待ち",
     "handed": "セッションに送信済み",
@@ -314,9 +317,6 @@
     "durationMinutes": "{value}分",
     "durationHours": "{value}時間"
   },
-  "pullsPanels": {
-    "mergeFailing": "マージ · {count} 件失敗"
-  },
   "pullsSubmit": {
     "review": "レビューを送信 {count}",
     "withComments": {
@@ -334,12 +334,8 @@
     "next": "次のプルリクエスト",
     "nextGitLab": "次のマージリクエスト",
     "position": "{index} / {total}",
-    "switch": "別のプルリクエストへ移動",
-    "switchGitLab": "別のマージリクエストへ移動",
     "more": "その他の操作",
     "create": "新しいプルリクエスト",
-    "createGitLab": "新しいマージリクエスト",
-    "checkout": "チェックアウト",
-    "notCheckedOut": "未チェックアウト"
+    "createGitLab": "新しいマージリクエスト"
   }
 }

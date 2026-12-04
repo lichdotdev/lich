@@ -11,6 +11,7 @@ import (
 func Project(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectShowCode, s.ShowCode)
 	rpc.Handle(d, api.ProjectCheckLog, s.CheckLog)
+	rpc.Handle(d, api.ProjectJobLog, s.JobLog)
 	projectFiles(d, s)
 	projectChanges(d, s)
 	projectCommits(d, s)

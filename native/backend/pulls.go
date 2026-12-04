@@ -139,10 +139,18 @@ func (c *Client) PullRequestDiff(ctx context.Context, path string, number int) (
 
 type CommitRangeDiff = api.CommitRangeDiff
 
+// JobLog is a finished job's log, by step.
+type JobLog = api.JobLog
+
 // CommitRangeDiff is the diff of a pull request's commits first to last
 // alone, from first's parent.
 func (c *Client) CommitRangeDiff(ctx context.Context, path, first, last string) (CommitRangeDiff, error) {
 	return callMethod(ctx, c, api.ProjectCommitRangeDiff, api.CommitRangeOptions{Path: path, First: first, Last: last})
+}
+
+// JobLog is the whole log of the finished job at a check's url.
+func (c *Client) JobLog(ctx context.Context, path, url string) (JobLog, error) {
+	return callMethod(ctx, c, api.ProjectJobLog, api.JobLogOptions{Path: path, URL: url})
 }
 
 // PullRequestMergeBase is the commit pull request number's diff is taken

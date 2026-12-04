@@ -95,7 +95,7 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | --- | --- |
 | `Canvas` | the ground the islands float on |
 | `Background` | full screens inside the stage (Settings, Pulls) and code blocks set inside a raised surface |
-| `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a thread or comment box, menus, dialogs |
+| `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and the box being written in on Pulls, menus, dialogs |
 | `Accent` | hover and selection fill |
 | `MutedForeground` | secondary text, icons at rest, paths, meta, the tree's links and neutral rings |
 | `Border` | input edges and the island hairline |
@@ -291,10 +291,10 @@ Every list row is padded `Space(1.5)` (6px, `rowInset`; `navRowPadX` and `pullsR
 the window's lists read on one grid, the sidebar's tree's:
 
 - **The node column** starts at 14px from the island's edge and is 22px wide: a tree row's ring sits in it,
-  and so does a list row's leading icon, centred in a box of the ring's width (`inNodeColumn`), its centre at
-  25px with the ring's.
+  and so does a list row's leading icon, a Pulls row's state included, centred in a box of the ring's width
+  (`inNodeColumn`), its centre at 25px with the ring's.
 - **The label** follows the column `Space(1.5)` after it, at 42px, in a tree row and an icon row alike.
-- **A row with no icon** (a Pulls row, a search hit) starts its text in the node column, at 14px.
+- **A row with no icon** (a search hit) starts its text in the node column, at 14px.
 
 A screen body follows its rows: the Pulls body sits at 14px (`pullsPadX`), where its rows start.
 
@@ -1049,8 +1049,38 @@ dock's do.
   A failure is git's first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the
   message stays.
 
-### Pulls: Files and Commits
+### Pulls
 
+Every tab is one list on the screen's own `Background`, a line a row (`pullsLine`, 34dp): the state's glyph in the
+node column, the text at 42px (`pullsTextX`), the facts after it in muted `TextXS`, who and when in columns at the
+right. No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count
+(`pullsHeading`) and the space over it. A line out of room drops its last facts first and cuts the title last
+(`lineText`).
+
+- **The list is sorted by what each one needs** (`needOf`): Ready to merge, Needs work, In review, Drafts; a group
+  with nothing in it is left out, and Closed and Merged have no groups. A row says its one reason (a failed count,
+  Changes requested, checks done of all) and nothing when it is ready. The filter is a `Bare` input on the node
+  column, with no box: it is the head of the list, not a field of a form.
+- **The head** is two strips: back, the title with its pencil, number and diff size, and the actions at the right;
+  under it the tabs, ghost, and the stepper through the list. The actions are what the state calls for (Fix, Send
+  open threads, Submit review, outline), then Go to session (ghost), Merge (filled) and `⋯` last. In a narrow
+  island they wrap under the title. A pull request that is over keeps a disabled ghost naming how it ended in
+  Merge's place.
+- **Overview** is the description at a reading width and the facts in a column at its right, a line each
+  (`factLine`): branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here.
+  A fact it does not have is left out, never "none". A narrow island puts the facts on top. Editing swaps the
+  description for its box with the text where the prose was, and the facts stay still.
+- **Conversation** has no boxes around what was said: an avatar, the name and age, the text under them. A thread is
+  a folding line with its file over its code, the lines it is about in an edged `Sidebar` island, then its talk. A
+  comment's own actions are in a `⋯` under the pointer. Only the box being written in is filled (`writeBox`),
+  with `Textarea.Bare` inside it, so the one surface on the page is where the keyboard is.
+- **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it, where
+  its threads sit between the lines. The dock's Review keeps the header inside the card.
+- **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
+  the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
+  its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
+  `TextXS`; only what the runner marked an error or a warning takes a tone. A narrow island shows the log alone
+  with a back button. A check with no log to read here opens its page.
 - **Viewed is kept** (`pulls_viewed.go`): a file ticked comes back ticked and folded after a restart while its diff
   is the same. One whose diff moved comes back unticked and open, "changed since your review" in `TextXS`
   `ToneWait` after its path, and the Files bar's left says "2 files changed since your review on Nov 24", muted
@@ -1061,17 +1091,17 @@ dock's do.
   oldest first, a check in a `Space(4)` column, the short oid in mono muted, the title and its age at the right;
   the row under the pointer ends in Shift's key cap (`⇧`) with "range", where the key acts, and no line under the
   list spells it out. A click picks one commit and shuts the panel, Shift+click stretches a contiguous run and
-  keeps it open. While a run is shown the bar says, muted, which run and that
-  comments and Viewed are off, and the line menu offers only adding the file to a session: the run's lines are
+  keeps it open. While a run is shown the chip names it, with an ✕ back to all
+  of them, and the bar says, muted, that comments and Viewed are off, and the line menu offers only adding the file to a session: the run's lines are
   not the pull request's. On a Commits row, a ghost "View changes" shows under the pointer and opens Files on
   that commit alone; the row's click still opens its body.
-- **States are glyphs** (`pullState`): Open, Merged, Closed, Draft, Approved, Changes requested and Resolved are
+- **States are glyphs** (`pullState`): Open, Merged, Closed, Draft, Approved and Changes requested are
   a glyph in the state's tone, each word the glyph's semantic label; a branch with nothing in the way of a merge
   says nothing. A draft is muted, on a list row and in the head alike, since amber on a row is the verdict waiting on its reviewer.
 - **Actions** stand at the right. In a comment, reply or edit box, Cancel then the action, which wears
-  Ctrl+Enter's cap (`ctrlEnterCap`, Cmd+Enter on macOS) or `↵`'s where Enter sends; Resolve is filled at its
-  thread line's end (outline once resolved); Merge ends the header's actions and Commit ends the merge strip; a
-  pending comment's Discard is destructive.
+  Ctrl+Enter's cap (`ctrlEnterCap`, Cmd+Enter on macOS) or `↵`'s where Enter sends. A thread's are ghost `SizeXS`
+  after its talk: Send to session, then Resolve, which folds it away. A pending comment's Edit and Discard are the
+  same small neutral ghosts: what Discard drops was never sent.
 - **A pull request linked by hand** (`linkpr_panel.go`): the session's card menu has Link pull request…, a
   `DropdownPanel` (`Space(75)` wide) with one field for `#N` or a GitHub or GitLab URL, Cancel (ghost) and a
   primary Link disabled while the field is empty, not a dialog. The linked pull request wears the `link` glyph

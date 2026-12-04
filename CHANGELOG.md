@@ -18,9 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Install an agent from Settings, on this computer or on a server.** In Settings › Providers a provider that is not installed has an Install button that runs its official installer on the scope's machine; a project on a server with no agent installed offers the same from its empty screen.
 - **A chat waiting on the sessions it asked says which ones, and lets you stop it.** Over the message box, Waiting on names each session still owing an answer, one that needs you first with what it needs, a click opening it; Stop ends the turn. Only on Claude Code.
 - **An agent is told when a merged pull request conflicts with what it is working on.** When the pull request of another session's checkout merges, the agents in the repository's other checkouts whose work conflicts with it get a note naming the files, at their next edit or command. An idle session is not woken for it; not in Cursor CLI's chat.
+- **Read a check's log without leaving lich.** On a pull request's Checks tab, click a finished GitHub Actions or GitLab job: its steps open beside the list of checks, with the failed one unfolded at its first error. The log can be searched and copied; a running job and other services' checks still open in the browser.
 
 ### Changed
 
+- **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the description, and Copy link and Copy Markdown are in the `⋯` menu.
 - **Long conversations no longer slow the window down.** Scrolling, typing and watching an answer come in cost about the
   same in a chat of thousands of messages as in a new one, and several agents working at once take about a third of the
   processor they took. Answers also come in more smoothly, about thirty updates a second instead of twenty.

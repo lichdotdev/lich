@@ -1383,6 +1383,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   without comparing them — noreply forms, vanity domains and org aliases make a string comparison a
   false-positive farm. The Commits tab of the Pulls screen lists each commit's author and compares it with
   nothing either, so a branch built under the wrong identity says so nowhere in lich.
+- **A check's log opens in the window only once its job is over, and only for GitHub Actions and GitLab jobs**
+  (`internal/project/joblog.go`): neither forge serves a running job's log whole, and another service's check is
+  a link. Such a check opens its page in the browser. GitHub's log is one text with no step in it, so it is cut
+  at the steps' own start times, which are whole seconds: a line printed in the second a step changed can stand
+  under its neighbour. A GitLab trace names its sections only by the runner's own words for them, so it opens as
+  one log with no steps.
+- **Ready to merge on the Pulls list is what a list row says** (`needOf`, `native/cmd/lich-native/pulls_logic.go`):
+  no draft, no failing or running check, and no review asked for or refused. A row does not carry whether the
+  branch conflicts with its base, and a GitLab row carries no checks, so one that cannot merge can stand there;
+  opening it says so.
 - **A checkout is GitLab only when its remote says so, and glab is the judge of a self-hosted one**
   (`internal/project/forge.go` `forgeOf`): the remote is origin, else the first one git lists. github.com is
   GitHub, gitlab.com is GitLab, and any other host is GitLab only when `glab config get token --host <host>`

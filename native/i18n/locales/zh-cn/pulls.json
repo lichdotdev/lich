@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "没有检查结果。",
-    "required": "必需"
+    "required": "必需",
+    "group": {
+      "failed": "失败",
+      "running": "运行中",
+      "passed": "通过"
+    },
+    "all": "所有检查",
+    "search": "搜索日志",
+    "copyLog": "复制日志",
+    "logFailed": "无法读取日志：{error}",
+    "failedIn": "{duration}后失败，{ago}",
+    "passedIn": "{duration}后通过，{ago}"
   },
   "pullsCommits": {
     "none": "没有提交。",
@@ -65,11 +76,7 @@
   "pullsConflicts": {
     "loading": "正在判断哪些文件存在冲突…",
     "failed": "无法判断哪些文件存在冲突：{error}",
-    "stale": "目前没有文件冲突，GitHub 可能尚未同步。",
-    "count": {
-      "one": "{count} 个冲突文件",
-      "other": "{count} 个冲突文件"
-    }
+    "stale": "目前没有文件冲突，GitHub 可能尚未同步。"
   },
   "pullsEmptyState": {
     "openFailed": "无法打开拉取请求：{error}",
@@ -105,41 +112,40 @@
   },
   "pullsConversation": {
     "commentFailed": "评论失败：{error}",
-    "loading": "正在读取对话…",
     "resolved": {
       "one": "{count} 个已解决的讨论串",
       "other": "{count} 个已解决的讨论串"
     },
     "commentOn": "评论此拉取请求",
     "comment": "评论",
-    "commentPlaceholder": "针对整个拉取请求发表评论",
     "readFailed": "无法读取对话：{error}",
-    "nothingYet": "还没有评论。",
     "line": "第 {line} 行",
     "lines": "第 {start}-{end} 行",
     "outdated": "已过时",
-    "pendingHead": "待提交的评审",
-    "pendingNote": "提交评审时发送。",
+    "pendingNote": "提交评审时发送",
     "discard": "丢弃",
     "edit": "编辑",
-    "save": "保存"
+    "save": "保存",
+    "comments": {
+      "other": "{count} 条评论"
+    },
+    "you": "你"
   },
   "pullsOverview": {
     "openedBy": "由 {author} 打开",
-    "description": "描述",
     "noDescription": "没有描述。",
-    "reviewers": "评审者",
-    "nobodyYet": "暂无",
     "copyLink": "复制链接",
     "copyMarkdown": "复制 Markdown",
     "save": "保存",
     "saving": "正在保存…",
     "descriptionPlaceholder": "描述这项更改，支持 Markdown。",
-    "editFailed": "无法更新描述：{error}"
+    "editFailed": "无法更新描述：{error}",
+    "threadsOpen": "{total} 个讨论串中有 {open} 个未解决",
+    "threadsResolved": "所有讨论串均已解决"
   },
   "pullsStats": {
     "checksFailing": "{total} 项检查中有 {failed} 项失败",
-    "checksRunning": "{total} 项检查中有 {pending} 项正在运行",
+    "checksRunning": "{total} 项检查已完成 {done} 项",
     "checksPassed": {
       "one": "{count} 项检查通过",
       "other": "{count} 项检查通过"
@@ -151,42 +157,40 @@
     "approved": "已批准",
     "changesRequested": "已请求更改",
     "reviewRequired": "需要评审",
-    "threadsUnresolved": "已请求更改 · {total} 个讨论串中有 {open} 个未解决",
-    "threadsResolved": "已请求更改 · 所有讨论串均已解决",
     "conflictsWith": "与 {base} 存在冲突",
     "conflictFiles": {
-      "one": "· {count} 个文件",
-      "other": "· {count} 个文件"
+      "one": "{count} 个文件",
+      "other": "{count} 个文件"
     },
     "mergeable": "可合并",
     "checkingMergeability": "正在检查是否可合并…"
   },
   "pullsList": {
-    "filter": {
-      "all": "全部",
-      "ready": "就绪",
-      "drafts": "草稿",
-      "failing": "失败"
+    "group": {
+      "ready": "可以合并",
+      "work": "需要处理",
+      "review": "评审中",
+      "drafts": "草稿"
     },
     "none": {
       "open": "没有打开的拉取请求。",
       "closed": "没有已关闭的拉取请求。",
-      "merged": "没有已合并的拉取请求。",
-      "approved": "没有已批准的拉取请求。"
+      "merged": "没有已合并的拉取请求。"
     },
     "noneGitLab": {
       "open": "没有打开的合并请求。",
       "closed": "没有已关闭的合并请求。",
-      "merged": "没有已合并的合并请求。",
-      "approved": "没有已批准的合并请求。"
+      "merged": "没有已合并的合并请求。"
     },
     "noMatch": "没有符合该筛选条件的内容。",
-    "draft": "草稿",
-    "fork": "分叉",
-    "searchHint": "按编号、标题、作者或分支筛选",
+    "fork": "来自分叉",
+    "searchHint": "筛选拉取请求",
+    "searchHintGitLab": "筛选合并请求",
     "checksFailed": {
       "other": "{count} 项失败"
-    }
+    },
+    "threadsResolved": "讨论串已解决",
+    "checkedOutIn": "已检出到 {name}"
   },
   "pullsFiles": {
     "loadFailed": "无法加载差异：{error}",
@@ -201,7 +205,7 @@
     "commits": {
       "other": "{count} 个提交"
     },
-    "rangeNote": "正在查看 {range} · 评论和已查看不可用",
+    "rangeNote": "评论和已查看不可用",
     "rangeKey": "范围"
   },
   "reviewThread": {
@@ -229,8 +233,7 @@
     "send": "发送到会话",
     "sendTip": "将此讨论串发送给 {name}",
     "sendAll": {
-      "one": "将 {count} 个未解决的讨论串发送到会话",
-      "other": "将 {count} 个未解决的讨论串发送到会话"
+      "other": "发送 {count} 个未解决的讨论串"
     },
     "waiting": "已修复 · 等待 push",
     "handed": "已发送到会话",
@@ -314,9 +317,6 @@
     "durationMinutes": "{value}分钟",
     "durationHours": "{value}小时"
   },
-  "pullsPanels": {
-    "mergeFailing": "合并 · {count} 项失败"
-  },
   "pullsSubmit": {
     "review": "提交评审 {count}",
     "withComments": {
@@ -334,12 +334,8 @@
     "next": "下一个拉取请求",
     "nextGitLab": "下一个合并请求",
     "position": "{index} / {total}",
-    "switch": "前往其他拉取请求",
-    "switchGitLab": "前往其他合并请求",
     "more": "更多操作",
     "create": "新建拉取请求",
-    "createGitLab": "新建合并请求",
-    "checkout": "检出",
-    "notCheckedOut": "未检出"
+    "createGitLab": "新建合并请求"
   }
 }

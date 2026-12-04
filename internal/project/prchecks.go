@@ -102,13 +102,15 @@ func toCheckItems(items []checkItem) []CheckItem {
 	}
 	out := make([]CheckItem, 0, len(items))
 	for _, it := range items {
+		state, page := checkState(it), firstNonEmpty(it.DetailsURL, it.TargetURL)
 		out = append(out, CheckItem{
 			Name:        firstNonEmpty(it.Name, it.Context),
-			State:       checkState(it),
+			State:       state,
 			Description: firstNonEmpty(it.WorkflowName, it.Description),
-			URL:         firstNonEmpty(it.DetailsURL, it.TargetURL),
+			URL:         page,
 			StartedAt:   it.StartedAt,
 			CompletedAt: it.CompletedAt,
+			HasLog:      state != checkPending && it.Conclusion != "SKIPPED" && githubJobPage.MatchString(page),
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {

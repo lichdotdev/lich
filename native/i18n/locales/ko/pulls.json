@@ -56,7 +56,18 @@
   },
   "pullsChecks": {
     "none": "보고된 체크가 없습니다.",
-    "required": "필수"
+    "required": "필수",
+    "group": {
+      "failed": "실패",
+      "running": "실행 중",
+      "passed": "통과"
+    },
+    "all": "모든 체크",
+    "search": "로그 검색",
+    "copyLog": "로그 복사",
+    "logFailed": "로그를 읽지 못했습니다: {error}",
+    "failedIn": "{duration} 만에 실패, {ago}",
+    "passedIn": "{duration} 만에 통과, {ago}"
   },
   "pullsCommits": {
     "none": "커밋이 없습니다.",
@@ -65,10 +76,7 @@
   "pullsConflicts": {
     "loading": "충돌하는 파일을 확인하는 중…",
     "failed": "충돌하는 파일을 확인하지 못했습니다: {error}",
-    "stale": "지금은 충돌하는 파일이 없습니다. GitHub에 아직 반영되지 않았을 수 있습니다.",
-    "count": {
-      "other": "충돌하는 파일 {count}개"
-    }
+    "stale": "지금은 충돌하는 파일이 없습니다. GitHub에 아직 반영되지 않았을 수 있습니다."
   },
   "pullsEmptyState": {
     "openFailed": "풀 리퀘스트를 열지 못했습니다: {error}",
@@ -104,40 +112,39 @@
   },
   "pullsConversation": {
     "commentFailed": "코멘트 실패: {error}",
-    "loading": "대화를 읽는 중…",
     "resolved": {
       "other": "해결된 스레드 {count}개"
     },
     "commentOn": "풀 리퀘스트에 코멘트",
     "comment": "코멘트",
-    "commentPlaceholder": "풀 리퀘스트 전체에 대한 의견",
     "readFailed": "대화를 읽지 못했습니다: {error}",
-    "nothingYet": "아직 대화가 없습니다.",
     "line": "{line}번 줄",
     "lines": "{start}-{end}번 줄",
     "outdated": "오래됨",
-    "pendingHead": "대기 중인 리뷰",
-    "pendingNote": "리뷰를 제출할 때 함께 보냅니다.",
+    "pendingNote": "리뷰를 제출할 때 함께 보냅니다",
     "discard": "버리기",
     "edit": "편집",
-    "save": "저장"
+    "save": "저장",
+    "comments": {
+      "other": "코멘트 {count}개"
+    },
+    "you": "나"
   },
   "pullsOverview": {
     "openedBy": "작성자: {author}",
-    "description": "설명",
     "noDescription": "설명이 없습니다.",
-    "reviewers": "리뷰어",
-    "nobodyYet": "아직 없음",
     "copyLink": "링크 복사",
     "copyMarkdown": "Markdown 복사",
     "save": "저장",
     "saving": "저장 중…",
     "descriptionPlaceholder": "변경 사항을 설명하세요. Markdown을 사용할 수 있습니다.",
-    "editFailed": "설명을 업데이트하지 못했습니다: {error}"
+    "editFailed": "설명을 업데이트하지 못했습니다: {error}",
+    "threadsOpen": "스레드 {total}개 중 {open}개 미해결",
+    "threadsResolved": "모든 스레드 해결됨"
   },
   "pullsStats": {
     "checksFailing": "체크 {total}개 중 {failed}개 실패",
-    "checksRunning": "체크 {total}개 중 {pending}개 실행 중",
+    "checksRunning": "체크 {total}개 중 {done}개 완료",
     "checksPassed": {
       "other": "체크 {count}개 통과"
     },
@@ -148,41 +155,39 @@
     "approved": "승인됨",
     "changesRequested": "변경 요청됨",
     "reviewRequired": "리뷰 필요",
-    "threadsUnresolved": "변경 요청됨 · 스레드 {total}개 중 {open}개 미해결",
-    "threadsResolved": "변경 요청됨 · 모든 스레드 해결됨",
     "conflictsWith": "{base} 브랜치와 충돌",
     "conflictFiles": {
-      "other": "· 파일 {count}개"
+      "other": "파일 {count}개"
     },
     "mergeable": "병합 가능",
     "checkingMergeability": "병합 가능 여부 확인 중…"
   },
   "pullsList": {
-    "filter": {
-      "all": "전체",
-      "ready": "준비됨",
-      "drafts": "초안",
-      "failing": "실패"
+    "group": {
+      "ready": "병합 준비됨",
+      "work": "수정 필요",
+      "review": "리뷰 중",
+      "drafts": "초안"
     },
     "none": {
       "open": "열린 풀 리퀘스트가 없습니다.",
       "closed": "닫힌 풀 리퀘스트가 없습니다.",
-      "merged": "병합된 풀 리퀘스트가 없습니다.",
-      "approved": "승인된 풀 리퀘스트가 없습니다."
+      "merged": "병합된 풀 리퀘스트가 없습니다."
     },
     "noneGitLab": {
       "open": "열린 병합 요청이 없습니다.",
       "closed": "닫힌 병합 요청이 없습니다.",
-      "merged": "병합된 병합 요청이 없습니다.",
-      "approved": "승인된 병합 요청이 없습니다."
+      "merged": "병합된 병합 요청이 없습니다."
     },
     "noMatch": "그 필터와 일치하는 항목이 없습니다.",
-    "draft": "초안",
-    "fork": "포크",
-    "searchHint": "번호, 제목, 작성자, 브랜치로 필터",
+    "fork": "포크에서 옴",
+    "searchHint": "풀 리퀘스트 필터",
+    "searchHintGitLab": "병합 요청 필터",
     "checksFailed": {
       "other": "{count}개 실패"
-    }
+    },
+    "threadsResolved": "스레드 해결됨",
+    "checkedOutIn": "{name}에 체크아웃됨"
   },
   "pullsFiles": {
     "loadFailed": "diff를 불러오지 못했습니다: {error}",
@@ -197,7 +202,7 @@
     "commits": {
       "other": "커밋 {count}개"
     },
-    "rangeNote": "{range} 보는 중 · 댓글과 확인함은 쓸 수 없음",
+    "rangeNote": "코멘트와 확인함은 쓸 수 없음",
     "rangeKey": "범위"
   },
   "reviewThread": {
@@ -225,8 +230,7 @@
     "send": "세션으로 보내기",
     "sendTip": "이 스레드를 {name} 세션에 보냅니다",
     "sendAll": {
-      "one": "열린 스레드 {count}개를 세션으로 보내기",
-      "other": "열린 스레드 {count}개를 세션으로 보내기"
+      "other": "열린 스레드 {count}개 보내기"
     },
     "waiting": "수정됨 · 푸시 대기 중",
     "handed": "세션에 보냄",
@@ -306,9 +310,6 @@
     "durationMinutes": "{value}분",
     "durationHours": "{value}시간"
   },
-  "pullsPanels": {
-    "mergeFailing": "병합 · {count}개 실패"
-  },
   "pullsSubmit": {
     "review": "리뷰 제출 {count}",
     "withComments": {
@@ -325,12 +326,8 @@
     "next": "다음 풀 리퀘스트",
     "nextGitLab": "다음 병합 요청",
     "position": "{index} / {total}",
-    "switch": "다른 풀 리퀘스트로 이동",
-    "switchGitLab": "다른 병합 요청으로 이동",
     "more": "추가 작업",
     "create": "새 풀 리퀘스트",
-    "createGitLab": "새 병합 요청",
-    "checkout": "체크아웃",
-    "notCheckedOut": "체크아웃 안 됨"
+    "createGitLab": "새 병합 요청"
   }
 }

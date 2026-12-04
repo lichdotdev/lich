@@ -42,6 +42,8 @@
     "millisecond": "{count}ミリ秒",
     "minute": "{count}分",
     "hour": "{count}時間",
+    "day": "{count}日",
+    "week": "{count}週間",
     "ago": {
       "minute": "{count}分前",
       "hour": "{count}時間前",

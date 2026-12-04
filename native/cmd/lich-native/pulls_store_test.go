@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"testing"
 	"time"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -30,21 +30,29 @@ func TestPullsStoreReadsOnceUntilAChangeIsAnnounced(t *testing.T) {
 	waitFor(t, "the read the change owes", func() bool { return stub.calls("project.ListPullRequests") == 2 })
 }
 
-func TestPullsStoreApprovedNarrowsTheOpenRead(t *testing.T) {
+// A finished job's log never changes, so only one that failed to read is asked
+// for again.
+func TestPullsStoreReadsAJobsLogOnceUnlessItFailed(t *testing.T) {
+	broken := true
 	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) {
-		return []backend.PRSummary{{Number: 7, ReviewDecision: "APPROVED"}, {Number: 8, ReviewDecision: "REVIEW_REQUIRED"}, {Number: 9}}, http.StatusOK
+		if broken {
+			return failing("HTTP 502")
+		}
+		return backend.JobLog{Steps: []api.JobStep{{Name: "Test", Lines: []string{"ok"}}}}, http.StatusOK
 	}}
 	s := newPullsStore(context.Background(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {})
-	s.list("/repo", pullsApproved)
-	waitFor(t, "the first read", func() bool { return s.list("/repo", pullsApproved).loaded })
-	if got := numbers(s.list("/repo", pullsApproved).val); !slices.Equal(got, []int{7}) {
-		t.Errorf("approved = %v, want [7]", got)
+	log := func() pullsRead[backend.JobLog] {
+		return s.jobLog("/repo", "https://github.com/o/r/actions/runs/1/job/2")
 	}
-	if got := numbers(s.list("/repo", pullsOpen).val); !slices.Equal(got, []int{7, 8, 9}) {
-		t.Errorf("open after approved = %v, want [7 8 9]", got)
-	}
-	if got := stub.calls("project.ListPullRequests"); got != 1 {
-		t.Errorf("calls = %d, want the one open read", got)
+	log()
+	waitFor(t, "the refusal", func() bool { return log().err != "" })
+	broken = false
+	s.stale()
+	waitFor(t, "the log", func() bool { return len(log().val.Steps) == 1 })
+	s.stale()
+	log()
+	if got := stub.calls("project.JobLog"); got != 2 {
+		t.Errorf("calls = %d, want the refused one and the one that read it", got)
 	}
 }
 

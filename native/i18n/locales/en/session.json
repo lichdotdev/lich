@@ -42,6 +42,8 @@
     "millisecond": "{count}ms",
     "minute": "{count}m",
     "hour": "{count}h",
+    "day": "{count}d",
+    "week": "{count}w",
     "ago": {
       "minute": "{count}m ago",
       "hour": "{count}h ago",

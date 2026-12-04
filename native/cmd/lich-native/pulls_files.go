@@ -147,14 +147,16 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if target != d.URL {
 		files.comments.move(d.URL, target)
 	}
-	files.th, files.light, files.code, files.target, files.checkout = th, in.light, in.code, target, p.prCheckout(d)
+	files.th, files.light, files.code, files.target, files.checkout = th.On(th.Sidebar), in.light, in.code, target, p.prCheckout(d)
 	files.inject, files.submit = in.injector(session), in.submitter(session)
 	switch {
 	// The cards fold by their ticks when first read, so they wait for them.
 	case !read.loaded, !viewed.loaded:
 		return v.skeletonFiles(gtx, th)
 	case read.err != "":
-		notice := th.PanelNotice(i18n.T("pulls.pullsFiles.loadFailed", i18n.Args{"error": read.err}), pullsPadX).Layout
+		notice := func(gtx C) D {
+			return pullsNote(gtx, th, i18n.T("pulls.pullsFiles.loadFailed", i18n.Args{"error": read.err}))
+		}
 		if key == d.URL {
 			return notice(gtx)
 		}
@@ -214,7 +216,8 @@ func (v *pullView) filesBody(gtx C, th *ui.Theme) D {
 			if v.tree.hidden {
 				return D{}
 			}
-			return th.VerticalRule(gtx)
+			// The room treeHandle starts after.
+			return D{Size: image.Pt(gtx.Dp(1), gtx.Constraints.Max.Y)}
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
@@ -230,7 +233,7 @@ func (v *pullView) filesBody(gtx C, th *ui.Theme) D {
 	return dims
 }
 
-// treeHandle lays the tree's resize handle out past the rule, over the
+// treeHandle lays the tree's resize handle out past the tree, over the
 // cards' margin: on the tree's own edge its lit strip would cover the
 // tree's scrollbar. Its box starts at the tree's left edge, which a drag
 // leaves in place, so the handle reads the drag as a right-edge panel's.
@@ -289,7 +292,7 @@ func (v *pullView) treeLayout(gtx C, th *ui.Theme) D {
 // filesToolbar is the tree's toggle, the commit picker, the files changed
 // since the review and "N of M viewed" (or, for picked commits, which ones
 // and that they take no comment or tick), and the dock's split and
-// collapse-all toggles; the diff's size sits on the tab strip.
+// collapse-all toggles.
 func (v *pullView) filesToolbar(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	files := v.files
 	if v.tree.toggle.Click.Clicked(gtx) {
@@ -299,26 +302,28 @@ func (v *pullView) filesToolbar(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 	if v.tree.hidden {
 		treeIcon, treeLabel = icPullShow, i18n.T("pulls.pullsFiles.showTree")
 	}
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return th.IconAction(v.root, &v.tree.toggle, treeIcon, treeLabel, false).Layout(gtx) }),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return v.commitPicker(gtx, th, p, d) }),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return v.filesProgress(gtx, th) }),
-			layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
+			ui.Gap(3),
+			layout.Flexed(1, ui.Spanning(func(gtx C) D { return v.filesProgress(gtx, th) })),
 			layout.Rigid(func(gtx C) D { return files.layoutActions(gtx, th) }),
 		)
 	})
 }
 
-// filesProgress is the files changed since the review and "N of M viewed",
-// or for picked commits the run and that it takes no comment or tick.
+// filesProgress is "N of M viewed", the files changed since the review once
+// any did, or for picked commits that they take no comment or tick.
 func (v *pullView) filesProgress(gtx C, th *ui.Theme) D {
 	files := v.files
-	if base := files.pr.base; base != "" {
-		run := shortOID(base) + ".." + shortOID(files.pr.head)
-		return th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.rangeNote", i18n.Args{"range": run})).Muted().Layout(gtx)
+	note := func(text string) D { return th.Text(ui.TextXS, text).Muted().Layout(gtx) }
+	if files.pr.base != "" {
+		return note(i18n.T("pulls.pullsFiles.rangeNote"))
+	}
+	if n, at := files.pr.viewed.changedSince(files.order, func(path string) string { return files.cards[path].gitHash }); n > 0 {
+		return note(i18n.T("pulls.pullsFiles.filesChangedSinceReview", i18n.Args{"count": n, "date": reviewDay(at, gtx.Now)}))
 	}
 	viewed := 0
 	for _, path := range files.order {
@@ -326,22 +331,7 @@ func (v *pullView) filesProgress(gtx C, th *ui.Theme) D {
 			viewed++
 		}
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return v.changedSinceReview(gtx, th) }),
-		layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.viewed", i18n.Args{"viewed": viewed, "total": len(files.order)})).Muted().Layout),
-	)
-}
-
-// changedSinceReview is how many files moved since they were ticked and the
-// day of the last tick, nothing while none did.
-func (v *pullView) changedSinceReview(gtx C, th *ui.Theme) D {
-	files := v.files
-	n, at := files.pr.viewed.changedSince(files.order, func(path string) string { return files.cards[path].gitHash })
-	if n == 0 {
-		return D{}
-	}
-	text := i18n.T("pulls.pullsFiles.filesChangedSinceReview", i18n.Args{"count": n, "date": reviewDay(at, gtx.Now)})
-	return layout.Inset{Right: ui.Space(3)}.Layout(gtx, th.Text(ui.TextXS, text).Muted().Layout)
+	return note(i18n.T("pulls.pullsFiles.viewed", i18n.Args{"viewed": viewed, "total": len(files.order)}))
 }
 
 // inlineFrame is what the threads hung in the diff are drawn with this
@@ -405,47 +395,46 @@ func (v *pullView) inlineThread(gtx C, id string) D {
 		if len(t.Comments) > 0 {
 			t.Comments[0].DiffHunk = ""
 		}
-		return composerSlot.Layout(gtx, func(gtx C) D { return v.threadBox(gtx, f.th, f.p, f.d, t, f.act, f.now) })
+		return threadSlot.Layout(gtx, func(gtx C) D { return v.threadInline(gtx, f.th.On(f.th.Sidebar), t) })
 	}
 	return D{}
+}
+
+// threadSlot is the room a thread or a pending comment keeps in the diff.
+var threadSlot = layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}
+
+// threadInline is a thread on the code's own surface: what was said, under the
+// line that folds it once it is resolved or folded.
+func (v *pullView) threadInline(gtx C, th *ui.Theme, t backend.PRReviewThread) D {
+	f := v.inline
+	open := v.threadOpen(gtx, t)
+	talk := func(gtx C) D { return v.threadTalk(gtx, th, f.p, f.d, t, f.act, f.now) }
+	if open && !t.IsResolved {
+		return talk(gtx)
+	}
+	fact := threadFact(f.p, t, open)
+	if t.IsResolved {
+		fact = i18n.T("pulls.reviewThread.resolved")
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, pullsLineHeight, 0, func(gtx C, th *ui.Theme) D {
+				return threadLine(gtx, th, t, open, fact, false)
+			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			if !open {
+				return D{}
+			}
+			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, talk)
+		}),
+	)
 }
 
 // inlinePending is a comment waiting for the review to be submitted, with
 // the Conversation tab's Edit and Discard: talkClicks carries them out.
 func (v *pullView) inlinePending(gtx C, i int, c backend.ReviewComment) D {
-	th := v.inline.th
-	s := &v.talk
-	editing := s.pendingEdit.open && s.pendingEdit.index == i
-	return composerSlot.Layout(gtx, func(gtx C) D {
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusMD) },
-			func(gtx C) D {
-				on := th.On(th.Sidebar)
-				return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
-					body := func(gtx C) D { return on.Text(ui.TextSM, c.Body).Wrapped().Layout(gtx) }
-					if editing {
-						body = func(gtx C) D { return v.pendingEditBox(gtx, on) }
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, on.Text(ui.TextXS, i18n.T("pulls.pullsConversation.pendingNote")).In(on.ToneWait).Layout),
-								layout.Rigid(func(gtx C) D {
-									if editing {
-										return D{}
-									}
-									editB := on.Button(clickableAt(s.edits, i), i18n.T("pulls.pullsConversation.edit"))
-									editB.Size, editB.Variant = ui.SizeSM, ui.VariantGhost
-									discardB := on.Button(clickableAt(s.discards, i), i18n.T("pulls.pullsConversation.discard"))
-									discardB.Size, discardB.Variant = ui.SizeSM, ui.VariantDestructive
-									return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(editB.Layout), ui.Gap(1), layout.Rigid(discardB.Layout))
-								}),
-							)
-						}),
-						ui.VGap(1),
-						layout.Rigid(body),
-					)
-				})
-			})
-	})
+	th := v.inline.th.On(v.inline.th.Sidebar)
+	note := th.Text(ui.TextXS, i18n.T("pulls.pullsConversation.pendingNote")).In(th.ToneWait).Layout
+	return threadSlot.Layout(gtx, func(gtx C) D { return v.pendingBody(gtx, th, i, c, note) })
 }

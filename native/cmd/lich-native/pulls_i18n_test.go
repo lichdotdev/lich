@@ -168,19 +168,19 @@ func TestRunningRemovalNamesTheWorktreeAndCountsTheSessions(t *testing.T) {
 	}
 }
 
-func TestPullsStateAndFilterLabelsFollowTheInterfaceLanguage(t *testing.T) {
+func TestPullsStateAndGroupLabelsFollowTheInterfaceLanguage(t *testing.T) {
 	if got := pullsMerged.label(); got != "Merged" {
 		t.Errorf("state = %q", got)
 	}
-	if got := filterFailing.label(); got != "Failing" {
-		t.Errorf("filter = %q", got)
+	if got := groupWork.label(); got != "Needs work" {
+		t.Errorf("group = %q", got)
 	}
 	i18n.SetCurrent(i18n.PtBR)
 	defer i18n.SetCurrent(i18n.EN)
 	if got := pullsClosed.none(); got != "Nenhum pull request fechado." {
 		t.Errorf("pt-BR none = %q", got)
 	}
-	if got := filterDrafts.label(); got != "Rascunhos" {
-		t.Errorf("pt-BR filter = %q", got)
+	if got := groupDrafts.label(); got != "Rascunhos" {
+		t.Errorf("pt-BR group = %q", got)
 	}
 }
