@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"gioui.org/io/key"
-	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // shellsFrames is session s1 drawn as a Claude Code chat with two shells
@@ -28,133 +28,148 @@ func shellsFrames(t *testing.T) (*window, *frameRig, *chatBackend, *chatPane) {
 		{ID: "b2", Command: "go test ./...", State: api.ShellFailed, Started: start, Ended: start + 4000},
 		{ID: "b3", Command: "tail -f log.txt", State: api.ShellRunning, Started: start},
 	})
-	r.settle(t)
+	// a running shell's state shimmers, so the screen never goes still
+	r.frames(3)
 	return u, r, f, u.chats.pane("s1")
 }
 
-// The chip counts the shells running and opens them, each with its state and
-// running time; one opens on a click with its output, and Stop stops it.
-func TestShellsChipOpensTheShellsAndStopStopsOne(t *testing.T) {
+// waitShellReads waits for the output reads in flight to land, and draws
+// what they brought.
+func waitShellReads(t *testing.T, r *frameRig, p *chatPane) {
+	t.Helper()
+	reading := func() bool {
+		p.shells.mu.Lock()
+		defer p.shells.mu.Unlock()
+		for _, o := range p.shells.out {
+			if o.fetching || !o.read {
+				return true
+			}
+		}
+		return false
+	}
+	for deadline := time.Now().Add(5 * time.Second); reading(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the shells' output was not read")
+		}
+		r.frame()
+	}
+	r.frame()
+	r.frame()
+}
+
+// The shells stand in the composer's box, a line each (contract changed: a
+// chip and its panel listed them): what the agent said one is for, or its
+// command, the last line of its output and its state. A click opens its
+// output under it, and Stop stops it.
+func TestShellsStandInTheComposerAndOpenTheirOutput(t *testing.T) {
 	_, r, f, p := shellsFrames(t)
-	writeShot(t, r, "shells-chip.png")
-	r.click(t, r.at(t, "2 shells"))
-	writeShot(t, r, "shells-list.png")
-	if !r.showsAll("Background shells", "npm run dev", "tail -f log.txt", "go test ./...", "failed", " · 4s") || !strings.Contains(r.drawn(), `"1m `) {
-		t.Fatalf("the shells are not drawn:\n%s", r.drawn())
+	waitShellReads(t, r, p)
+	writeShot(t, r, "shells-composer.png")
+	if !r.showsAll("Start the dev server", "tail -f log.txt", "watching for changes", "failed") || !strings.Contains(r.drawn(), `"running · 1m`) {
+		t.Fatalf("the shells are not drawn in the box:\n%s", r.drawn())
 	}
-	r.click(t, r.at(t, "npm run dev"))
-	toolsSettle(r)
-	if !r.showsAll("Start the dev server", "ready on :5173", "watching for changes", "Stop") {
-		t.Fatalf("the shell's detail is not drawn:\n%s", r.drawn())
+	if r.shows("Background shells") || r.shows("2 shells") {
+		t.Errorf("the chip or its panel is still drawn:\n%s", r.drawn())
 	}
-	writeShot(t, r, "shells-detail.png")
-	if body := f.waitCall(t, api.ChatShellOutput.Name); !strings.Contains(body, `"shell":"b1"`) {
-		t.Errorf("read the output of %s", body)
+	r.click(t, r.at(t, "Start the dev server"))
+	waitShellReads(t, r, p)
+	writeShot(t, r, "shells-composer-open.png")
+	if !r.showsAll("ready on :5173", "watching for changes", "Stop") {
+		t.Fatalf("the open shell's output is not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "Stop"))
 	if body := f.waitCall(t, api.ChatStopShell.Name); !strings.Contains(body, `"shell":"b1"`) {
 		t.Errorf("Stop asked %s", body)
 	}
-	r.press(key.NameEscape)
-	if !r.shows("Background shells") {
-		t.Errorf("Escape did not go back to the list:\n%s", r.drawn())
-	}
-	r.press(key.NameEscape)
-	if p.tools.opened() {
-		t.Errorf("a second Escape left the panel open:\n%s", r.drawn())
+	r.click(t, r.at(t, "Start the dev server"))
+	r.frames(2)
+	if r.shows("Stop") {
+		t.Errorf("a second click left the output open:\n%s", r.drawn())
 	}
 }
 
-// The list groups the shells that run apart from those that ended, a failure
-// names its exit code where the provider gave one, and the × shuts the panel.
-func TestShellsGroupNameAnExitCodeAndClose(t *testing.T) {
+// A failed shell names its exit code where the provider gave one, offers no
+// Stop, and its × dismisses it; one that completed leaves the box on its own.
+func TestAFailedShellStaysUntilDismissedAndACompletedOneLeaves(t *testing.T) {
 	u, r, _, p := shellsFrames(t)
 	code := 3
 	shells := u.model.chat.shellsOf("s1")
 	shells[1].ExitCode = &code
 	u.model.chat.setShells("s1", shells)
 	r.frames(2)
-	r.click(t, r.at(t, "2 shells"))
-	if !r.showsAll("RUNNING", "ENDED", "2 running", "exit 3", "close") || r.shows("failed") {
-		t.Fatalf("the groups or the exit code are not drawn:\n%s", r.drawn())
+	if !r.shows("failed · exit 3") {
+		t.Fatalf("the exit code is not drawn:\n%s", r.drawn())
 	}
-	// the panel grows in before its × takes a click (contract changed: it opens
-	// with a motion)
-	r.frames(1)
-	r.click(t, r.controlOf(t, "2 running"))
-	if p.tools.opened() {
-		t.Errorf("the × left the panel open:\n%s", r.drawn())
+	r.click(t, r.at(t, "go test ./..."))
+	waitShellReads(t, r, p)
+	if r.shows("Stop") {
+		t.Errorf("a failed shell offers Stop:\n%s", r.drawn())
+	}
+	r.click(t, r.controlOf(t, "failed · exit 3"))
+	r.frames(2)
+	if r.shows("go test ./...") {
+		t.Errorf("the × left the failed shell in the box:\n%s", r.drawn())
+	}
+	shells[0].State, shells[0].Ended = api.ShellCompleted, shells[0].Started+2000
+	u.model.chat.setShells("s1", shells)
+	r.frames(2)
+	if r.shows("Start the dev server") || !r.shows("tail -f log.txt") {
+		t.Errorf("a completed shell stayed, or a running one left:\n%s", r.drawn())
 	}
 }
 
-// A Monitor's watch is counted apart from the shells, as Claude Code's TUI
-// counts it, and named a monitor in the list.
-func TestMonitorsAreCountedApartAndNamed(t *testing.T) {
+// A Monitor's watch is named a monitor where a shell says it runs.
+func TestAMonitorIsNamedOne(t *testing.T) {
 	u, r, _, _ := shellsFrames(t)
 	start := r.now.Add(-5 * time.Second).UnixMilli()
-	u.model.chat.setShells("s1", append(u.model.chat.shellsOf("s1"),
-		backend.ChatShell{ID: "m1", Command: "tail -f build.log", State: api.ShellRunning, Started: start, Monitor: true}))
-	r.frames(2)
-	r.click(t, r.at(t, "2 shells · 1 monitor"))
-	if !r.shows("tail -f build.log") || !strings.Contains(r.drawn(), `"monitor · `) {
-		t.Fatalf("the monitor is not named in the list:\n%s", r.drawn())
-	}
 	u.model.chat.setShells("s1", []backend.ChatShell{{ID: "m1", Command: "tail -f build.log", State: api.ShellRunning, Started: start, Monitor: true}})
-	r.press(key.NameEscape)
 	r.frames(2)
-	if !r.shows("1 monitor") || r.shows("shell") {
-		t.Errorf("a monitor alone is not counted as one:\n%s", r.drawn())
+	if !r.shows("tail -f build.log") || !strings.Contains(r.drawn(), `"monitor · `) {
+		t.Errorf("the monitor is not named:\n%s", r.drawn())
 	}
 }
 
-// A shell that ended offers no Stop, and with none running there is no chip.
-func TestEndedShellsHaveNoStopAndNoChip(t *testing.T) {
-	u, r, _, _ := shellsFrames(t)
-	r.click(t, r.at(t, "2 shells"))
-	r.click(t, r.at(t, "go test ./..."))
-	toolsSettle(r)
-	if r.shows("Stop") {
-		t.Errorf("an ended shell offers Stop:\n%s", r.drawn())
+// A shut shell's output is read at its line's pace, an open one's every
+// second.
+func TestAShutShellIsReadLessOftenThanAnOpenOne(t *testing.T) {
+	u, r, f, p := shellsFrames(t)
+	u.model.chat.setShells("s1", u.model.chat.shellsOf("s1")[:1])
+	waitShellReads(t, r, p)
+	readsOver := func(span time.Duration) int {
+		from := f.callsOf(api.ChatShellOutput.Name)
+		for end := r.now.Add(span); r.now.Before(end); {
+			r.now = r.now.Add(chatShellPoll / 2)
+			r.frame()
+			waitShellReads(t, r, p)
+		}
+		return f.callsOf(api.ChatShellOutput.Name) - from
 	}
-	u.model.chat.setShells("s1", []backend.ChatShell{{ID: "b2", Command: "go test ./...", State: api.ShellFailed, Started: 1, Ended: 2}})
-	r.press(key.NameEscape)
-	r.press(key.NameEscape)
-	r.frames(2)
-	if r.shows("shell") {
-		t.Errorf("a chip counts no shell running:\n%s", r.drawn())
+	span := 2 * chatShellTailPoll
+	if n := readsOver(span); n != 2 {
+		t.Errorf("a shut shell was read %d times in %v", n, span)
+	}
+	r.click(t, r.at(t, "Start the dev server"))
+	waitShellReads(t, r, p)
+	if n, want := readsOver(span), int(span/chatShellPoll); n != want {
+		t.Errorf("an open shell was read %d times in %v, want %d", n, span, want)
 	}
 }
 
-// /tasks, typed as in Claude Code, opens the shells instead of reaching the
-// agent.
-func TestTasksCommandOpensTheShells(t *testing.T) {
+// /tasks, typed as in Claude Code, opens the first shell's output instead of
+// reaching the agent (contract changed: it opened the shells' panel).
+func TestTasksCommandOpensTheFirstShell(t *testing.T) {
 	u, r, f, p := shellsFrames(t)
 	typeIn(r, p, "/tasks")
 	r.press(key.NameReturn)
-	toolsSettle(r)
-	if !r.shows("Background shells") || u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 {
-		t.Errorf("/tasks did not open the shells:\n%s", r.drawn())
+	waitShellReads(t, r, p)
+	if p.shells.open != "b1" || !r.shows("ready on :5173") || u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 {
+		t.Errorf("/tasks did not open the first shell:\n%s", r.drawn())
 	}
 }
 
-// Opened from the chip, the panel leaves what was typed in the box, and typing
-// more shuts it.
-func TestTypingShutsTheShells(t *testing.T) {
-	_, r, _, p := shellsFrames(t)
-	typeIn(r, p, "draft")
-	r.click(t, r.at(t, "2 shells"))
-	if !p.tools.opened() || p.editor.Text() != "draft" {
-		t.Fatalf("the chip did not open the panel over the draft %q", p.editor.Text())
-	}
-	typeIn(r, p, "!")
-	if p.tools.opened() {
-		t.Error("typing left the panel open")
-	}
-}
-
-// A shell the agent leaves running after its turn ends reaches the chip
+// A shell the agent leaves running after its turn ends reaches the box
 // through /events, the way the backend sends it.
-func TestShellsEventThroughTheStreamShowsTheChip(t *testing.T) {
+func TestShellsEventThroughTheStreamShowsTheShell(t *testing.T) {
 	u, r, _ := chatFrames(t, api.ViewChat)
 	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 	events := make(chan backend.Event, 1)
@@ -164,8 +179,8 @@ func TestShellsEventThroughTheStreamShowsTheChip(t *testing.T) {
 	close(events)
 	u.model.follow(t.Context(), events)
 	r.frames(2)
-	if !r.shows("1 shell") {
-		t.Errorf("no chip for the shell the event brought:\n%s", r.drawn())
+	if !r.shows("sleep 300") {
+		t.Errorf("no line for the shell the event brought:\n%s", r.drawn())
 	}
 }
 
@@ -174,8 +189,8 @@ func TestShellsEventReachesTheStore(t *testing.T) {
 	u, r, _, _ := shellsFrames(t)
 	u.model.chatEvent(t.Context(), chatEventOf(t, api.ChatShellsEvent, api.ChatShellsUpdate{SessionID: "s1", Shells: []backend.ChatShell{}}))
 	r.frames(2)
-	if len(u.model.chat.shellsOf("s1")) != 0 || r.shows("2 shells") {
-		t.Errorf("the event left %v and the chip:\n%s", u.model.chat.shellsOf("s1"), r.drawn())
+	if len(u.model.chat.shellsOf("s1")) != 0 || r.shows("Start the dev server") {
+		t.Errorf("the event left %v and its line:\n%s", u.model.chat.shellsOf("s1"), r.drawn())
 	}
 }
 
@@ -243,41 +258,30 @@ func TestCtrlBInTheComposerIsNotNewWorktree(t *testing.T) {
 	}
 }
 
-// A read of a running shell's output that brings nothing new leaves the list
-// where the person scrolled it; only output that grew brings it to its end.
-func TestAShellReadWithNothingNewKeepsTheScroll(t *testing.T) {
-	_, r, f, p := shellsFrames(t)
-	f.mu.Lock()
-	f.answers[api.ChatShellOutput.Name] = strings.Repeat("a line of output\n", 80)
-	f.mu.Unlock()
-	r.click(t, r.at(t, "2 shells"))
-	r.click(t, r.at(t, "npm run dev"))
-	toolsSettle(r)
-	fetching := func() bool {
-		p.tools.mu.Lock()
-		defer p.tools.mu.Unlock()
-		return p.tools.shell.fetching
-	}
-	// the first read in flight would swallow the frame that asks for the next
-	// one, and land after the scroll was reset
-	for deadline := time.Now().Add(5 * time.Second); fetching(); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the first read of the shell's output did not finish")
+// The program a shell runs is read past what sets it up, and the programs
+// with an icon each name a file the icon set knows.
+func TestAShellsProgramPicksItsIcon(t *testing.T) {
+	for _, c := range []struct{ command, program string }{
+		{"go test ./...", "go"},
+		{"cd native && go vet ./...", "go"},
+		{"CGO_ENABLED=0 go build .", "go"},
+		{"sudo docker compose up", "docker"},
+		{"timeout 30 pnpm dev", "pnpm"},
+		{"/usr/bin/python3 -m http.server", "python3"},
+		{"export A=1; npm run dev", "npm"},
+		{"tail -f log.txt | grep err", "tail"},
+		{"", ""},
+	} {
+		if got := shellProgram(c.command); got != c.program {
+			t.Errorf("shellProgram(%q) = %q, want %q", c.command, got, c.program)
 		}
 	}
-	r.frame()
-	p.tools.list.Position = layout.Position{}
-	r.frame()
-	reads := f.callsOf(api.ChatShellOutput.Name)
-	r.now = r.now.Add(chatShellPoll)
-	r.frame()
-	for deadline := time.Now().Add(5 * time.Second); f.callsOf(api.ChatShellOutput.Name) == reads || fetching(); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the running shell's output was not read again")
-		}
+	if shellIconFile("tail -f log.txt") != "" {
+		t.Error("a program with no icon was given one")
 	}
-	r.frame()
-	if first := p.tools.list.Position.First; first != 0 {
-		t.Errorf("a read with nothing new scrolled the output to line %d", first)
+	for program, file := range shellProgramIcons {
+		if icons.DarkFileIcons.For(file) == nil {
+			t.Errorf("%s's icon file %q has no icon", program, file)
+		}
 	}
 }

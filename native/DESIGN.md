@@ -756,8 +756,8 @@ never makes the Latest pill show.
   After them the footer's context ring with its percentage, the same readout as the terminal's balloon, when the
   session reports a window. Last, while the session has open sessions it opened (`OriginSessionID`, the sidebar
   tree's), a wide ghost chip of them (`chat_children.go`, Paseo's "subagents" chip, made to say more): up to three
-  of their providers' pixel marks, "3 sessions" and, in `ToneWait`, "· 1 waiting". It opens a panel the shells'
-  way, its head counting "2 running" muted and "1 waiting" in `ToneWait`: a row per child, its mark with a dot of
+  of their providers' pixel marks, "3 sessions" and, in `ToneWait`, "· 1 waiting". It opens a panel the native
+  subagents' way, its head counting "2 running" muted and "1 waiting" in `ToneWait`: a row per child, its mark with a dot of
   its state on the corner (`ToneWait` waiting, `Primary` working, `TonePass` done), its name, "provider · model ·
   branch · 4m" muted and, while it waits, what on in `ToneWait`; those waiting first, then those working, under a
   RUNNING group label, then the rest, muted, under ENDED. A row opens its session.
@@ -919,17 +919,21 @@ never makes the Latest pill show.
   the terminal glyph in the mark's place and the command in mono `TextSM` medium, the output under it in muted mono
   `TextXS`, 20 lines and "Show N more lines". It shimmers while it runs; failed, the glyph and the output are
   `Destructive`. How long it took stands before the message's time, "2s · 14:41", and not under a second. Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
-- **Background shells** (`chat_shells*.go`): while one runs, a chip in the box's foot says "2 shells · 1 monitor";
-  it and `/tasks` open a panel of them in the panel's place, "N running" beside the title, the running ones
-  under a Running group label and the ended ones under Ended. A row is a state glyph, the command in mono and its
-  running time; a completed one says no word, the glyph says it, and a failed one says "exit 3" in `Destructive`
-  ("failed" where the provider named no code). The detail is its output tail in mono, and Stop on the foot's line
-  while it runs: no key presses it, since a letter typed in the box would stop a shell. While the turn waits on a command Claude Code can
+- **Background shells** (`chat_shells*.go`): they stand in the box over its text, above the files and the quotes,
+  a 28dp line each in the order they started, while one runs and after one fails until its × dismisses it; one
+  that completed or was stopped leaves, and no chip or panel lists them. A line is the program's file icon where
+  lich knows the program (`go`, `npm`, `docker`…), the terminal glyph otherwise, muted and `Destructive` once it
+  failed; what the agent said it is for in medium `TextSM`, the command in mono where it said nothing; the last
+  line of its output in muted mono `TextXS`, taking the room left; and its state at the end, "running · 4m"
+  shimmering, "monitor · 2m" for a Monitor's watch, "failed · exit 3" in `Destructive`. It lights on `Accent`
+  under the pointer, and a click opens the last 8 lines of its output under it, the tail leaving the line, with a
+  ghost Stop at the right while it runs: no key presses it, since a letter typed in the box would stop a shell.
+  `/tasks` opens the first one. While the turn waits on a command Claude Code can
   move, the live line ends in Ctrl+B's key cap and a muted "to the background", and Ctrl+B in the box moves it:
   the box holds that chord ahead of the window hotkey bound to it.
 - **Native subagents** (`chat_subagents.go`): the subagents the agent runs inside its own process, not as lich
   sessions, get their own chip in the box's foot, "2 subagents" behind the `bot` glyph, while one runs. It
-  stays apart from the sessions' chip because none of them opens. Its panel lists them the shells' way, under
+  stays apart from the sessions' chip because none of them opens. Its panel lists them under
   Running and Ended, a row being a state glyph, the call's words, the type muted and the running time. A row
   takes no hover and opens nothing.
 - **The end of plan mode** is a question card (`chat_proposal.go`): the plan in Markdown over it in the

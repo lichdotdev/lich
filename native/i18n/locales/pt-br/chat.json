@@ -361,25 +361,17 @@
   },
   "shells": {
     "move": "para o segundo plano",
-    "count": {
-      "one": "{count} shell",
-      "other": "{count} shells"
-    },
-    "monitors": {
-      "one": "{count} monitor",
-      "other": "{count} monitores"
-    },
     "monitor": "monitor",
-    "title": "Shells em segundo plano",
-    "back": "Shells",
     "none": "Nenhum shell rodando em segundo plano",
     "noOutput": "Ainda sem saída",
     "stop": "Parar",
     "state": {
+      "running": "rodando",
       "failed": "falhou",
       "stopped": "parado"
     },
-    "exit": "saída {code}"
+    "exit": "saída {code}",
+    "dismiss": "Dispensar"
   },
   "subagents": {
     "title": "Subagentes neste chat",

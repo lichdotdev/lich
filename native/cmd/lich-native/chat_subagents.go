@@ -45,6 +45,13 @@ func subagentsOrdered(subagents []backend.ChatSubagent) []backend.ChatSubagent {
 	return out
 }
 
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 // subagentsChipActs opens or shuts the panel on a click of the chip.
 func (u *window) subagentsChipActs(gtx C, p *chatPane) {
 	if !p.subagentsChip.click.Clicked(gtx) {

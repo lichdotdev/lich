@@ -54,8 +54,6 @@ type chatTools struct {
 	plug chatPlugins
 	set  chatSettings
 	mem  chatMemory
-	// shell is the output of the shell the shells' panel shows.
-	shell chatShellOut
 	// base is the box's length when the panel opened: typing past it shuts
 	// the panel.
 	base int
@@ -89,11 +87,21 @@ func (t *chatTools) open(kind string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.kind, t.loaded, t.detail, t.showTools, t.cursor, t.moved, t.next, t.focus = kind, false, "", false, 0, true, time.Time{}, true
-	t.base, t.shell.id = 0, ""
+	t.base = 0
 	t.query.SetText("")
 	t.plug.reset()
 	t.set.reset()
 	t.mem.reset()
+}
+
+// openPanel opens a panel lich reads itself, with nothing to fetch. The box
+// keeps what was typed: typing more shuts it.
+func (p *chatPane) openPanel(kind string) {
+	t := &p.tools
+	t.open(kind)
+	t.mu.Lock()
+	t.loaded, t.base = true, p.editor.Len()
+	t.mu.Unlock()
 }
 
 func (t *chatTools) shut() { t.kind, t.detail = "", "" }
@@ -120,8 +128,8 @@ func (u *window) openTools(p *chatPane, id, text string) bool {
 	switch text {
 	case chatMCPCommand, chatSkillsCommand, chatPluginCommand, chatPermissionsCommand, chatHooksCommand:
 		kind = text
-	case chatShellsPanel, chatBashesCommand:
-		kind, kinds = chatShellsPanel, chatShellKinds
+	case chatTasksCommand, chatBashesCommand:
+		kind, kinds = chatTasksCommand, chatShellKinds
 	case chatMemoryCommand, chatAgentsCommand:
 		kind, kinds = text, chatMemoryKinds
 	}
@@ -131,8 +139,8 @@ func (u *window) openTools(p *chatPane, id, text string) bool {
 	}
 	p.editor.SetText("")
 	p.undo.Reset()
-	if kind == chatShellsPanel {
-		p.openPanel(chatShellsPanel)
+	if kind == chatTasksCommand {
+		u.openFirstShell(p, id)
 		return true
 	}
 	p.tools.open(kind)
@@ -285,8 +293,6 @@ func (u *window) toolsActs(gtx C, p *chatPane, id string) {
 		rows, enter = u.memoryActs(p, sv, memory)
 	case t.kind == chatAgentsCommand:
 		rows, enter = u.agentsActs(gtx, p, sv, agents)
-	case t.kind == chatShellsPanel:
-		rows, enter = u.shellActs(gtx, p, id)
 	case t.kind == chatChildrenPanel:
 		rows, enter = u.childrenActs(gtx, p, id)
 	case t.kind == chatWorkflowsPanel:

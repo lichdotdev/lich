@@ -78,15 +78,13 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 }
 
 // toolsFootAct is what the open view puts at the end of the keys' line: a
-// detail's actions, a running shell's Stop, the skills' note.
+// detail's actions, the skills' note.
 func (u *window) toolsFootAct(th *ui.Theme, p *chatPane, sv sessionView) layout.Widget {
 	t := &p.tools
 	t.mu.Lock()
 	mcp, skills, plugins := t.mcp, t.skills, t.plugins
 	t.mu.Unlock()
 	switch t.kind {
-	case chatShellsPanel:
-		return u.shellStopAct(th, p, sv.ID)
 	case chatPluginCommand:
 		return t.pluginFoot(th, plugins)
 	case chatMCPCommand:
@@ -107,8 +105,6 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	switch {
 	case t.kind == chatPlanPanel:
 		return u.planView(gtx, th, p, sv.ID, working)
-	case t.kind == chatShellsPanel:
-		return u.shellsView(gtx, th, p, sv)
 	case t.kind == chatChildrenPanel:
 		return u.childrenView(gtx, th, p, sv)
 	case t.kind == chatSubagentsPanel:
