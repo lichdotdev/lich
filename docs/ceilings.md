@@ -542,7 +542,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   unconfined as the file manager runs it, and shows its name and type when there is none. Linux runs the
   `.thumbnailer` files under the XDG data dirs, which GNOME's apps and ffmpegthumbnailer install and KDE's do not;
   a PDF alone falls back to poppler's `pdftocairo`. `gsf-office-thumbnailer` only takes out the preview an Office
-  file was saved with, so one saved without it has none. macOS runs `qlmanage`. Windows draws a PDF with
+  file was saved with, so one saved without it has none. macOS asks Quick Look (`QLThumbnailGenerator`). Windows draws a PDF with
   `Windows.Data.Pdf` and asks the shell for the rest, through PowerShell. No Mac or Windows machine here, so neither
   was seen in a window: `TestTheOSPicturesAPDF` runs a PDF through them on CI, and the other types there are not
   measured. Text files are never pictured. A file on a server is not on the window's machine, so it has no picture.
