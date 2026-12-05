@@ -1,6 +1,7 @@
 package main
 
 /*
+#include <stdlib.h>
 #include "browser.h"
 */
 import "C"
@@ -8,6 +9,8 @@ import "C"
 import (
 	"encoding/json"
 	"log"
+	"net/http"
+	"unsafe"
 
 	"github.com/lichdotdev/lich/browserwire"
 )
@@ -40,6 +43,10 @@ type cdpEvent struct {
 	Redirect      json.RawMessage `json:"redirectResponse"`
 	Mode          string          `json:"mode"`
 	BackendNodeID int64           `json:"backendNodeId"`
+	Response      struct {
+		URL    string `json:"url"`
+		Status int    `json:"status"`
+	} `json:"response"`
 }
 
 //export lichCDPEvent
@@ -56,6 +63,12 @@ func lichCDPEvent(key C.uintptr_t, name, raw *C.char) {
 	switch C.GoString(name) {
 	case "Network.requestWillBeSent":
 		the.cdpRequestStarted(t, e)
+	case "Network.responseReceived":
+		if e.Type == "Document" && hasBody(e.Response.Status) {
+			url := C.CString(e.Response.URL)
+			C.lich_tab_responded(t.c, url)
+			C.free(unsafe.Pointer(url))
+		}
 	case "Network.loadingFinished", "Network.loadingFailed":
 		if id, ok := t.requests[e.RequestID]; ok {
 			delete(t.requests, e.RequestID)
@@ -85,4 +98,11 @@ func (b *browser) chooserOpened(t *tab, e cdpEvent) {
 	}
 	p.chooser, p.chooserTab = e.BackendNodeID, t
 	b.wire.event(browserwire.EventFiles, browserwire.FilesEvent{Page: p.id, Multiple: e.Mode == "selectMultiple"})
+}
+
+// hasBody is whether a navigation answered with status shows a document: one
+// that does yet aborts became a download.
+func hasBody(status int) bool {
+	return status >= http.StatusOK && status < http.StatusMultipleChoices &&
+		status != http.StatusNoContent && status != http.StatusResetContent
 }

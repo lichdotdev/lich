@@ -46,6 +46,9 @@ const char *lich_tab_uri(LichTab *tab);
 const char *lich_tab_title(LichTab *tab);
 int lich_tab_loading(LichTab *tab);
 unsigned char *lich_tab_icon(LichTab *tab, int *length);
+// lich_tab_responded tells the tab a document's response with a body came
+// for url: an abort of its navigation is then its download's.
+void lich_tab_responded(LichTab *tab, const char *url);
 // lich_tab_cdp calls a DevTools protocol method of the tab's, answered with
 // lichCDPDone(handle, ok, json).
 void lich_tab_cdp(LichTab *tab, const char *method, const char *params, uintptr_t handle);
