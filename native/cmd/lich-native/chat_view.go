@@ -150,8 +150,8 @@ type chatView struct {
 	// tools is the /mcp or /skills panel, in the slash list's place, and
 	// search the Ctrl+R search of the messages sent; history is the ↑/↓ walk.
 	tools chatTools
-	// shellsChip is the activity strip's pill of the shells running.
-	shellsChip footerWidgets
+	// shells is the background shells' lines in the box.
+	shells chatShells
 	// childrenChip is the activity strip's pill of the sessions this one
 	// opened.
 	childrenChip footerWidgets
@@ -588,7 +588,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 		p.mention.act(gtx, &p.editor)
 	}
 	if keys {
-		u.shellsChipActs(gtx, p)
+		u.shellsActs(gtx, p, sv.ID)
 		u.childrenChipActs(gtx, p)
 		u.subagentsChipActs(gtx, p)
 		u.planActs(gtx, p, sv.ID)
@@ -782,11 +782,12 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			ta := tinted.Textarea(&p.editor, hint)
 			ta.MaxHeight, ta.MinHeight, ta.Radius, ta.Steady, ta.History = chatComposerMax, chatComposerMin, ui.RadiusLG, true, &p.undo
 			ta.Size, ta.Leading, ta.PadX, ta.PadY = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale, chatComposerPadX, chatComposerPadY
-			// the cards and the quotes stand over the text, adding to the
+			// the shells, the cards and the quotes stand over the text, adding to the
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, tinted.InputFill()) }),
+				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
 				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)

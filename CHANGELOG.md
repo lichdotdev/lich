@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
 - **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the description, and Copy link and Copy Markdown are in the `⋯` menu.
 - **The Git panel shows one thing at a time.** Changes and History are now two tabs, and a commit opens beside the log when you click it. The branches open from the branch's name in the panel's header: click one to check it out, type a new name to create it, and find the rest in its `⋯`.
 - **The dock's tabs are at its top, and the open one says what it holds.** Review shows its changed files and lines beside its name, Artifacts its count, and the row of icons at the foot is gone. Comments waiting to be sent are one bar with Send: click the count to read, edit or remove them, and to add a note.

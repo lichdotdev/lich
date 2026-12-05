@@ -361,25 +361,17 @@
   },
   "shells": {
     "move": "to the background",
-    "count": {
-      "one": "{count} shell",
-      "other": "{count} shells"
-    },
-    "monitors": {
-      "one": "{count} monitor",
-      "other": "{count} monitors"
-    },
     "monitor": "monitor",
-    "title": "Background shells",
-    "back": "Shells",
     "none": "No shell runs in the background",
     "noOutput": "No output yet",
     "stop": "Stop",
     "state": {
+      "running": "running",
       "failed": "failed",
       "stopped": "stopped"
     },
-    "exit": "exit {code}"
+    "exit": "exit {code}",
+    "dismiss": "Dismiss"
   },
   "subagents": {
     "title": "Subagents in this chat",
