@@ -183,8 +183,8 @@ func (s *sidebar) renaming(id string) bool {
 }
 
 // cardBody is the card's one line: its place in the tree, the title row, a
-// folded mother's count and the checkout's changes
-// unless a checkout row above shows them, then the corner slot.
+// folded mother's count, the branch glyph of a session off the project's base
+// branch, whose name is the tooltip's, then the corner slot.
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
@@ -193,12 +193,8 @@ func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 		row = append(row, ui.Gap(1.5))
 		row = append(row, foldedCount(th, sv.place.kids, sv.place.mark)...)
 	}
-	if b := sv.git.Branch; b != "" && !sv.place.branchSaid {
-		most := gtx.Constraints.Max.X * branchShare / 100
-		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, most)
-			return th.Text(ui.TextXS, b).Muted().Mono().Layout(gtx)
-		}))
+	if sv.offBase() && !sv.place.branchSaid {
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icBranch.Layout(gtx, 12, th.MutedForeground) }))
 	}
 	if sv.idled {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
@@ -216,7 +212,7 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
 	row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
-	return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return treeRowInset.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -251,6 +247,15 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
 	}
 	return append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).Weight(font.Medium).Layout))
+}
+
+// offBase is a session in a worktree of its own, or whose checkout is on
+// another branch than the one the project merges into.
+func (sv *sessionView) offBase() bool {
+	if sv.git.Branch == "" {
+		return false
+	}
+	return sv.Path != "" || sv.base != nil && sv.git.Branch != strings.TrimPrefix(sv.base.Base, "origin/")
 }
 
 // renameField is the label as a field while the card is being renamed.
@@ -288,10 +293,6 @@ func (s *sidebar) cardSlot(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 // cardSlotSize is the corner slot's side: the provider mark's box, so the
 // spinner it holds while the session works stays clear of the branch.
 var cardSlotSize = 2 * sessionTreeRingR
-
-// branchShare is the most of a row's width, in percent, its branch takes: the
-// label is what the row is scanned for.
-const branchShare = 35
 
 // statusRing is SessionStatusIcon: the provider mark (the agent live in the
 // PTY, else the session's kind) in a ring that spins while busy, is amber

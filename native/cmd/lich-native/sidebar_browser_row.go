@@ -136,7 +136,7 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 				})
 			}),
 		)
-		return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return treeRowInset.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}

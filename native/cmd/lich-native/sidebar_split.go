@@ -10,8 +10,8 @@ import (
 )
 
 // A layout's tab has a sidebar of its own: the layout's sessions and no
-// others, under the project each belongs to. New Session, the filter and the
-// services are a project's, so they stay on its tab.
+// others, under the project each belongs to. New and the filter are a
+// project's, so they stay on its tab.
 
 const splitGroupPrefix = "__layout__:"
 
@@ -92,6 +92,8 @@ func (s *sidebar) splitHeader(gtx C, th *ui.Theme, name string, act *sidebarActi
 	h := &s.header
 	toggle, toggleLabel := s.collapseToggle(gtx, act)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		// The row is as tall as a project's, whose New sets it.
+		layout.Rigid(layout.Spacer{Height: railHeaderRow}.Layout),
 		layout.Flexed(1, func(gtx C) D {
 			return layout.Inset{Left: rowInset}.Layout(gtx, th.Text(ui.TextSM, name).Weight(font.Medium).Layout)
 		}),
@@ -119,7 +121,7 @@ func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []split
 		}
 		rows = append(rows,
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: rowInset}.Layout(gtx, th.Text(ui.TextXS, group.project).Muted().Layout)
+				return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1), Left: rowInset}.Layout(gtx, th.Text(ui.TextXS, group.project).Muted().Layout)
 			}),
 			layout.Rigid(func(gtx C) D {
 				st := s.blockState(group.block)

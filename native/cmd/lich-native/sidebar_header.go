@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 
+	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -72,6 +73,15 @@ func (h *sidebarHeader) toggle() {
 	h.focusQuery = h.open
 }
 
+// seek opens the filter with the keyboard in its field, as it stands when it
+// is open already.
+func (h *sidebarHeader) seek() {
+	if !h.open {
+		h.toggle()
+	}
+	h.focusQuery = true
+}
+
 // escape is the field's Escape: with text it clears the query and keeps the
 // field; on an empty field it closes it, which hands the keyboard back to the
 // terminal.
@@ -136,13 +146,11 @@ func pressed(gtx C, tag event.Tag) bool {
 	}
 }
 
-// headerRow is New Session, the filter toggle and the collapse button.
+// headerRow is New, the filter toggle and the collapse button.
 func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D {
 	h := &s.header
 	toggle, toggleLabel := s.collapseToggle(gtx, act)
-	entries := append(launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.terminal"), func(kind string) { act.launch = launchRequest{kind: kind} }),
-		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.worktree"), Icon: icWtBranch, OnClick: func() { act.worktree = true },
-			Spot: func(gtx C, row layout.Widget) D { return s.tour.Anchor(gtx, worktreesItem, row) }})
+	entries := s.newEntries(act)
 	trigger := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		tip := th.Tooltip(s.root, s.hint("new"), i18n.T("sidebar.sessionSidebar.newSession"))
@@ -167,6 +175,13 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 	)
 }
 
+// newEntries is New's menu: a session of each agent, a terminal, a worktree.
+func (s *sidebar) newEntries(act *sidebarAction) []ui.MenuEntry {
+	return append(launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.terminal"), func(kind string) { act.launch = launchRequest{kind: kind} }),
+		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.worktree"), Icon: icWtBranch, OnClick: func() { act.worktree = true },
+			Spot: func(gtx C, row layout.Widget) D { return s.tour.Anchor(gtx, worktreesItem, row) }})
+}
+
 // filterRow is the SearchInput, then the phase chips.
 func (s *sidebar) filterRow(gtx C, th *ui.Theme, view sidebarView) D {
 	h := &s.header
@@ -179,7 +194,8 @@ func (s *sidebar) filterRow(gtx C, th *ui.Theme, view sidebarView) D {
 			h.escape()
 		}
 	}
-	if h.focusQuery {
+	// The morph's capture frame lays the field out disabled, and would drop it.
+	if h.focusQuery && gtx.Enabled() {
 		gtx.Execute(key.FocusCmd{Tag: &h.query})
 		h.focusQuery = false
 	}
@@ -221,9 +237,8 @@ func (s *sidebar) phaseChips(gtx C, th *ui.Theme, counts map[sessionPhase]int) D
 // keeps the variant's dark:hover:bg-muted/50, which wins in the dark theme:
 // so the header hovers like the kit's ghost, while on (aria-pressed or
 // aria-expanded) is bg-accent. The rail hovers bg-accent/60. A labelled
-// one is SessionSidebar's New Session, `h-9 justify-start gap-2 px-2.5`, its
-// text foreground and its icon muted; a square one is `size-8`, muted until
-// hovered or on.
+// one is the header's New, its icon in the rows' node column and its label on
+// their names; a square one is a row tall, muted until hovered or on.
 type sideButton struct {
 	click *ui.Clickable
 	icon  *icons.Icon
@@ -256,16 +271,47 @@ func (b sideButton) layout(th *ui.Theme) layout.Widget {
 				fg = th.Foreground
 			}
 			if b.label == "" {
-				return ui.SquareFace(gtx, bg, b.iconWidget(fg))
+				return sideFace(gtx, gtx.Dp(railRow), bg, b.iconWidget(fg))
 			}
 			face := th.On(opaqueOr(bg, th))
-			return face.LabelFace(gtx, bg, b.iconWidget(face.MutedForeground), b.label)
+			return sideLabel(gtx, face, bg, b.iconWidget(face.MutedForeground), b.label)
 		})
 	}
 }
 
+// sideGlyph is the size of the icons of the header and the rail's buttons.
+var sideGlyph = ui.Space(3.5)
+
+// sideFace is icon centred on a row-tall box of bg, width wide.
+func sideFace(gtx C, width int, bg color.NRGBA, icon layout.Widget) D {
+	gtx.Constraints = layout.Exact(image.Pt(width, gtx.Dp(railRow)))
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+		func(gtx C) D { return layout.Center.Layout(gtx, icon) },
+	)
+}
+
+// sideLabel is icon and label on bg, a header row tall.
+func sideLabel(gtx C, th *ui.Theme, bg color.NRGBA, icon layout.Widget, label string) D {
+	h := gtx.Dp(railHeaderRow)
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+		func(gtx C) D {
+			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.Y = h
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(inNodeColumn(icon)),
+					ui.Gap(1.5),
+					layout.Flexed(1, th.Text(ui.TextSM, label).Weight(font.Medium).Layout),
+				)
+			})
+		},
+	)
+}
+
 func (b sideButton) iconWidget(fg color.NRGBA) layout.Widget {
-	icon := func(gtx C) D { return b.icon.Layout(gtx, ui.Space(4), fg) }
+	icon := func(gtx C) D { return b.icon.Layout(gtx, sideGlyph, fg) }
 	if b.glyph == "" {
 		return icon
 	}

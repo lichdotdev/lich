@@ -289,7 +289,7 @@ func nodeGlyphs(th *ui.Theme, blocks []blockView) map[string]layout.Widget {
 	for _, b := range blocks {
 		switch {
 		case b.kind == blockFolder:
-			nodes[glyphNode+b.key] = headGlyph(th, icGroupFolder, b.color)
+			nodes[glyphNode+b.key] = headGlyph(th, folderGlyph(b), b.color)
 		case b.kind == blockPinned:
 			nodes[glyphNode+b.key] = headGlyph(th, icMenuPin, "")
 		}
@@ -310,11 +310,11 @@ func (s *sidebar) flyingGlyph(gtx C, th *ui.Theme, name string, side morphSide, 
 	panel := (side == sideTo) == s.wide()
 	switch {
 	case name == glyphToggle && panel:
-		icCollapse.Layout(gtx, ui.Space(4), th.MutedForeground)
+		icCollapse.Layout(gtx, sideGlyph, th.MutedForeground)
 	case name == glyphToggle:
-		icExpand.Layout(gtx, ui.Space(4), th.MutedForeground)
+		icExpand.Layout(gtx, sideGlyph, th.MutedForeground)
 	case name == glyphNew:
-		icPlus.Layout(gtx, ui.Space(4), th.MutedForeground)
+		icPlus.Layout(gtx, sideGlyph, th.MutedForeground)
 	case strings.HasPrefix(name, glyphNode):
 		if w := nodes[name]; w != nil {
 			w(gtx)

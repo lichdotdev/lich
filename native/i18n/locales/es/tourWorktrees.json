@@ -4,7 +4,7 @@
   "open": {
     "title": "Empieza una tarea en una worktree",
     "body": "Una worktree da a una tarea su propio checkout y su rama, así que su agente nunca toca los archivos de tu checkout principal.",
-    "hint": "Abre Nueva sesión para continuar"
+    "hint": "Abre Nueva para continuar"
   },
   "pick": {
     "title": "Elige Worktree",
@@ -26,7 +26,7 @@
   },
   "card": {
     "title": "Un checkout propio",
-    "body": "La nueva sesión queda en su propio bloque de checkout, con su rama en la cabecera. Su agente trabaja ahí sin tocar los archivos de tu checkout principal."
+    "body": "La marca de rama en su fila indica que trabaja en un checkout propio; deja el puntero encima para ver cuál. Su agente nunca toca los archivos de tu checkout principal."
   },
   "branch": {
     "title": "La rama en pantalla",

@@ -483,3 +483,17 @@ func TestFileIntoAFolderOfMixedColorsPaintsNothing(t *testing.T) {
 		t.Errorf("painted = %v, want nothing: Apps wears no one color", sessions.painted)
 	}
 }
+
+// A pinned card is drawn out of its folder, so its color is not the folder's.
+func TestFileReadsAFoldersColorWithoutItsPinnedCards(t *testing.T) {
+	svc, sessions, _ := filer(t)
+	sessions.projects[0].Sessions[1].Color = "pink"
+	sessions.projects[0].Sessions[3].Color, sessions.projects[0].Sessions[3].Pinned = "blue", true
+
+	if _, err := svc.File(t.Context(), FileOptions{From: "s1", Target: "shared-b", Folder: "Apps"}); err != nil {
+		t.Fatalf("File: %v", err)
+	}
+	if sessions.painted["s3"] != "pink" {
+		t.Errorf("painted = %v, want s3 pink like the cards Apps draws", sessions.painted)
+	}
+}

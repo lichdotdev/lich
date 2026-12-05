@@ -85,13 +85,13 @@ func (r *sidebarRail) button(th *ui.Theme, s *sidebar, click *ui.Clickable, ic *
 // railRow is a rail row's height, a tree row's: its node and the row's
 // padding, so a ring sits where it sits in the open sidebar.
 var (
-	// railWidth is the rail's island: a column as wide as a tree row is tall
-	// inside the island's 8px edge, so its nodes centre where the open
-	// sidebar's do (rowInset + sessionTreeRingR from the edge).
-	railWidth = railRow + 2*ui.Space(2)
-	// railHeaderRow is the open sidebar's header row (LabelFace).
-	railHeaderRow = ui.Space(9)
-	railRow       = 2*sessionTreeRingR + 2*ui.Space(1.5)
+	// railWidth is the rail's island: a column inside the island's 8px
+	// edge whose nodes centre where the open sidebar's do (rowInset +
+	// sessionTreeRingR from the edge).
+	railWidth = 2*(sessionTreeRingR+rowInset) + 2*ui.Space(2)
+	// railHeaderRow is the open sidebar's header row (sideLabel).
+	railHeaderRow = ui.Space(8)
+	railRow       = 2 * (sessionTreeRingR + treeRowPad)
 	railChildR    = unit.Dp(8)    // a child's node: smaller, on its mother's line
 	railBlockGap  = ui.Space(1.5) // the gap between blocks, blockList's
 )
@@ -148,7 +148,7 @@ func railItems(blocks []blockView) []railItem {
 		first := len(items)
 		switch {
 		case folder:
-			items = append(items, railItem{kind: railHead, id: "head:" + b.key, key: b.key, glyph: icGroupFolder, tint: b.color, title: b.title})
+			items = append(items, railItem{kind: railHead, id: "head:" + b.key, key: b.key, glyph: folderGlyph(b), tint: b.color, title: b.title})
 		case b.kind == blockPinned:
 			items = append(items, railItem{kind: railHead, id: "head:" + b.key, key: b.key, glyph: icMenuPin, title: b.title})
 		}
@@ -316,8 +316,8 @@ func railSmall(gtx C, small bool, w layout.Widget) D {
 	return w(gtx)
 }
 
-// session is RailSession: `size-8 rounded-md` around the card's provider
-// mark, lit while active, with the card's status (railBadge) on its corner.
+// session is RailSession: a row-tall face around the card's provider mark,
+// lit while active, with the card's status (railBadge) on its corner.
 // A child's mark is a child's size.
 func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, active string) D {
 	sv := it.sv
@@ -328,10 +328,11 @@ func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, acti
 	if sv.ID == active {
 		ground = th.Over(th.Accent)
 	}
-	return layout.Center.Layout(gtx, func(gtx C) D {
+	return sideFace(gtx, gtx.Constraints.Max.X, ground, func(gtx C) D {
 		return layout.Stack{}.Layout(gtx,
 			layout.Stacked(func(gtx C) D {
-				return ui.SquareFace(gtx, ground, func(gtx C) D {
+				gtx.Constraints = layout.Exact(gtx.Constraints.Max)
+				return layout.Center.Layout(gtx, func(gtx C) D {
 					if it.small {
 						return railSmall(gtx, true, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
 					}
@@ -350,11 +351,9 @@ func (r *sidebarRail) editorNode(gtx C, th *ui.Theme, it railItem) D {
 	if it.editor.shown {
 		bg = th.Over(th.Accent)
 	}
-	return layout.Center.Layout(gtx, func(gtx C) D {
-		return ui.SquareFace(gtx, bg, func(gtx C) D {
-			return railSmall(gtx, it.small, func(gtx C) D {
-				return editorFileNode(gtx, onGround(th, railGround(th, it)), it.editor.rel, it.entry())
-			})
+	return sideFace(gtx, gtx.Constraints.Max.X, bg, func(gtx C) D {
+		return railSmall(gtx, it.small, func(gtx C) D {
+			return editorFileNode(gtx, onGround(th, railGround(th, it)), it.editor.rel, it.entry())
 		})
 	})
 }

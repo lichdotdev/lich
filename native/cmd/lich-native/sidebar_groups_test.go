@@ -301,3 +301,13 @@ func TestFilingIntoAColoredFolderPaintsTheCard(t *testing.T) {
 		t.Errorf("a folder of mixed colors: tint %q repaint %v, want nothing painted", tint, repaint)
 	}
 }
+
+// A pinned card is drawn out of its folder, so its color is not the folder's.
+func TestAFoldersColorLeavesItsPinnedCardsOut(t *testing.T) {
+	sessions := []backend.Session{
+		{ID: "a", Folder: "Releases", Color: "pink"}, {ID: "pinned", Folder: "Releases", Color: "blue", Pinned: true}, {ID: "plain"},
+	}
+	if tint, repaint := folderTint(sessions, []string{"plain"}, "Releases"); tint != "pink" || !slices.Equal(repaint, []string{"plain"}) {
+		t.Errorf("tint %q repaint %v, want pink on plain", tint, repaint)
+	}
+}

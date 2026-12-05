@@ -78,7 +78,10 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D {
-						l := th.Text(ui.TextSM, n.name()).Mono()
+						l := th.Text(ui.TextSM, n.name())
+						if !n.shown {
+							l = l.Muted()
+						}
 						l.MaxLines = 1
 						return l.Layout(gtx)
 					}),
@@ -96,7 +99,7 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 				return D{Size: image.Pt(size, size)}
 			}),
 		)
-		return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return treeRowInset.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}

@@ -102,7 +102,7 @@ en [INSTALL.md](INSTALL.md).
 2. **Elige tu agente.** La primera vez que lo abres, lista los agentes que
    encontró en tu máquina. En Ajustes › Proveedores defines el predeterminado y
    la ruta de cada binario.
-3. **Inicia una sesión.** *Nueva sesión* abre tu agente en el proyecto como chat,
+3. **Inicia una sesión.** *Nueva* abre tu agente en el proyecto como chat,
    o en su terminal si Ajustes › Proveedores lo indica. El `+` del encabezado de
    un checkout abre cualquier agente, o una terminal sin agente, en ese checkout.
 4. **Dale un worktree** *(opcional)*. Créalo a partir de cualquier rama base y

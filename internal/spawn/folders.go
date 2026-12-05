@@ -128,14 +128,15 @@ func (s *Service) wearFolderColor(ctx context.Context, p store.Project, filed st
 }
 
 // sharedFolderColor is the color every session of p filed under folder but
-// the one named except wears, "" when they wear different ones or none.
+// the one named except wears, "" when they wear different ones or none. A pinned
+// one is drawn out of the folder, so it has no say.
 func sharedFolderColor(p store.Project, folder, except string) string {
 	if folder == "" {
 		return ""
 	}
 	tint, seen := "", false
 	for _, sess := range p.Sessions {
-		if sess.Folder != folder || sess.ID == except {
+		if sess.Folder != folder || sess.ID == except || sess.Pinned {
 			continue
 		}
 		if seen && sess.Color != tint {

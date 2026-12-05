@@ -1,11 +1,14 @@
 package main
 
 import (
+	"image"
 	"image/color"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"gioui.org/f32"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -39,15 +42,6 @@ func TestTallyCountsUpAndFailed(t *testing.T) {
 	// failed counts them, the head saying "1 failed" (contract changed: a bool)
 	if got != (servicesTally{up: 1, total: 3, failed: 1}) {
 		t.Errorf("tally = %+v", got)
-	}
-	if op := allServicesOp(servicesTally{up: 3, total: 3}); op != serviceStopAll {
-		t.Errorf("all up: op %d, want stop all", op)
-	}
-	if op := allServicesOp(servicesTally{up: 1, total: 3}); op != serviceStartAll {
-		t.Errorf("some down: op %d, want start all", op)
-	}
-	if op := allServicesOp(servicesTally{}); op != serviceStartAll {
-		t.Errorf("none: op %d", op)
 	}
 }
 
@@ -167,37 +161,54 @@ func TestGlobalServicesAreHomes(t *testing.T) {
 	}
 }
 
-func TestTheServicesHeaderOffersWhatTheTallyAllows(t *testing.T) {
-	labels := func(tally servicesTally) []string {
-		var out []string
-		for _, e := range servicesEntries(tally, "p", new(sidebarAction)) {
-			if e.Kind == ui.MenuSeparator {
-				out = append(out, "-")
-				continue
-			}
-			out = append(out, e.Label)
-		}
-		return out
-	}
-	start, stop, add := i18n.T("sidebar.services.startAll"), i18n.T("sidebar.services.stopAll"), i18n.T("sidebar.services.newService")
+// The foot's glyph opens the panel (contract changed: a menu on a header of its
+// own held these), which offers on all the services what they allow.
+func TestTheServicesPanelOffersWhatTheTallyAllows(t *testing.T) {
 	cases := []struct {
 		tally servicesTally
-		want  []string
+		want  []serviceOp
 	}{
-		{servicesTally{}, []string{add}},
-		{servicesTally{up: 0, total: 2}, []string{start, "-", add}},
-		{servicesTally{up: 1, total: 2}, []string{start, stop, "-", add}},
-		{servicesTally{up: 2, total: 2}, []string{stop, "-", add}},
+		{servicesTally{}, nil},
+		{servicesTally{up: 0, total: 2}, []serviceOp{serviceStartAll}},
+		{servicesTally{up: 1, total: 2}, []serviceOp{serviceStartAll, serviceStopAll}},
+		{servicesTally{up: 2, total: 2}, []serviceOp{serviceStopAll}},
 	}
 	for _, c := range cases {
-		if got := labels(c.tally); !slices.Equal(got, c.want) {
-			t.Errorf("tally %+v: menu %v, want %v", c.tally, got, c.want)
+		if got := allServicesOps(c.tally); !slices.Equal(got, c.want) {
+			t.Errorf("tally %+v: offers %v, want %v", c.tally, got, c.want)
 		}
 	}
+	s := newSidebar(&ui.Root{})
 	var act sidebarAction
-	servicesEntries(servicesTally{total: 1}, "p", &act)[0].OnClick()
+	list := []backend.Service{svc("web", "p", api.ServiceStopped)}
+	r := newFrameRig(image.Pt(240, 200), func(gtx C, th *ui.Theme) {
+		s.services.panelContent(gtx, th, s.root, "p", list, "", &act)
+	})
+	r.frame()
+	if !r.shows("web") || !r.shows(i18n.T("sidebar.services.newService")) {
+		t.Fatalf("the panel drew %s", r.drawn())
+	}
+	r.click(t, r.at(t, i18n.T("sidebar.services.newService")))
+	if act.service != (serviceRequest{op: serviceAdd, project: "p"}) {
+		t.Errorf("New service asked %+v", act.service)
+	}
+	act = sidebarAction{}
+	// Start all ends the row under the one service's.
+	r.click(t, f32.Pt(228, 42))
 	if act.service != (serviceRequest{op: serviceStartAll, project: "p"}) {
 		t.Errorf("Start all asked %+v", act.service)
+	}
+}
+
+// The glyph's ink is the services' state, a failure before what still runs.
+func TestTheServicesGlyphWearsTheirState(t *testing.T) {
+	th := &ui.Theme{Palette: ui.Dark}
+	for tally, want := range map[servicesTally]color.NRGBA{
+		{}: th.MutedForeground, {total: 2}: th.MutedForeground, {up: 1, total: 2}: th.TonePass, {up: 1, failed: 1, total: 2}: th.Destructive,
+	} {
+		if got := servicesInk(th, tally); got != want {
+			t.Errorf("tally %+v: ink %v, want %v", tally, got, want)
+		}
 	}
 }
 

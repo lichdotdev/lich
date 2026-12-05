@@ -131,29 +131,3 @@ func TestTheRailBadgeKeepsTheCardsCornerAndDropsItAtRest(t *testing.T) {
 		t.Errorf("a read session's badge still draws or keeps its corner, want none")
 	}
 }
-
-func TestTheRailServicesBadgeCountsOnlyAProjectWithServices(t *testing.T) {
-	draw := func(tally servicesTally) string {
-		r := newFrameRig(image.Pt(32, 32), func(gtx C, th *ui.Theme) {
-			var click ui.Clickable
-			click.Layout(gtx, func(gtx C) D {
-				return ui.SquareFace(gtx, th.Surface, func(gtx C) D {
-					return layout.Stack{}.Layout(gtx,
-						layout.Stacked(func(gtx C) D { return icServices.Layout(gtx, ui.Space(4), th.MutedForeground) }),
-						layout.Expanded(func(gtx C) D { return railServicesBadge(gtx, th, tally) }),
-					)
-				})
-			})
-		})
-		drawn, _ := r.frame()
-		return drawn
-	}
-	none, idle, up := draw(servicesTally{}), draw(servicesTally{total: 3}), draw(servicesTally{up: 2, total: 3})
-	empty := draw(servicesTally{})
-	if none != empty {
-		t.Fatal("drawing nothing differs frame to frame")
-	}
-	if idle == none || up == idle {
-		t.Errorf("badges for 0/3 and 2/3 look the same as no services or as each other, want a count each")
-	}
-}

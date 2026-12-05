@@ -746,7 +746,6 @@ type sessionView struct {
 	web       webView      // what that browser shows, and where
 	relay     sessionRelay // Direction "" for none
 	awaiting  []string     // the sessions its turn is blocked on, in one of lich's waits
-	tool      sessionTool  // Name "" outside a tool call
 	reason    string       // what a waiting session is blocked on, "" for unsaid
 	git       backend.DiffStats
 	base      *backend.BaseStatus // nil without a base to stand against
@@ -780,7 +779,6 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	shown := m.shownPath(p, s)
 	age, aged := m.status.age(s.ID, now)
 	idle, idled := m.status.idle(s.ID, now)
-	tool, _ := m.status.tool(s.ID)
 	usage, _ := m.usage.get(s.ID)
 	st, page := m.browsers.states[s.ID], m.pages[s.ID]
 	web := webView{url: pageURL(st), title: pageTitle(st), headed: st.Headed, shown: page != nil, focused: page != nil && page.focused}
@@ -795,7 +793,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
 		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
-		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], tool: tool, reason: m.status.reason(s.ID), browser: m.browsers.states[s.ID].Open,
+		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), browser: m.browsers.states[s.ID].Open,
 		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
 		split: split, running: usage.Model,
 	}

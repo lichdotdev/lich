@@ -64,8 +64,7 @@ func prLookOf(th *ui.Theme, pr *backend.PullRequest, forge string) prLook {
 	return l
 }
 
-// prBadge draws a session's pull request in its tooltip and on its chat
-// composer's line, its number in size, a link before it when it was linked by
+// prBadge draws a session's pull request on its chat composer's line, its number in size, a link before it when it was linked by
 // hand; logo is the ink of the forge's logo and the link, which the composer
 // brightens on hover.
 func prBadge(gtx C, th *ui.Theme, sv *sessionView, logo color.NRGBA, size unit.Sp) D {

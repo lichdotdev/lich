@@ -1,6 +1,9 @@
 package main
 
 import (
+	"image/color"
+	"time"
+
 	"gioui.org/font"
 	"gioui.org/layout"
 
@@ -9,51 +12,39 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// toolGlyphs is the glyph a tool family wears,
-// keyed by the names the harnesses report. An unknown name draws none.
-var toolGlyphs = map[string]*icons.Icon{
-	"Bash":         icons.Lucide("terminal"),
-	"Read":         icons.Lucide("file-text"),
-	"Edit":         icons.Lucide("pencil"),
-	"Write":        icons.Lucide("pencil"),
-	"NotebookEdit": icons.Lucide("pencil"),
-	"apply_patch":  icons.Lucide("pencil"),
-	"Grep":         icons.Lucide("search"),
-	"Glob":         icons.Lucide("search"),
-	"WebFetch":     icons.Lucide("globe"),
-	"WebSearch":    icons.Lucide("globe"),
-	"TodoWrite":    icons.Lucide("list-todo"),
-}
-
 var (
 	icRelayOut   = icons.Lucide("arrow-right")
 	icRelayIn    = icons.Lucide("arrow-left")
-	icWaiting    = icons.Lucide("circle-question-mark")
 	icCompacting = icons.Lucide("fold-vertical")
 )
 
-// minDetail is the width under which the tool's detail is not drawn at all,
-// so its separator never dangles after a truncated name.
-const minDetail = 24
+// statusWord is what the session is doing in a word or two, in its ink, and for
+// how long when that is known; "" for a terminal no agent reported from.
+func statusWord(th *ui.Theme, sv *sessionView) (word string, ink color.NRGBA, age time.Duration, aged bool) {
+	switch {
+	case sv.status == statusWaiting:
+		return i18n.T("sidebar.sessionStatusRung.waitingOnYou"), th.ToneWait, sv.age, sv.aged
+	case sv.status == statusCompacting:
+		return i18n.T("sidebar.sessionStatusRung.compacting"), th.MutedForeground, sv.age, sv.aged
+	case sv.status == statusBusy:
+		return i18n.T("sidebar.sessionTooltip.working"), th.MutedForeground, sv.age, sv.aged
+	case sv.unread:
+		return i18n.T("sidebar.sessionTooltip.done"), th.TonePass, sv.idle, sv.idled
+	case sv.Kind == "shell" && sv.status == "":
+		return "", th.MutedForeground, 0, false
+	}
+	return i18n.T("sidebar.sessionTooltip.idle"), th.MutedForeground, sv.idle, sv.idled
+}
 
-// statusRung is SessionStatusRung, cut to the rungs this window keeps: an
-// open request with another session, a block on the user, a compaction, and
-// the tool the turn is running, the first that holds. It reports false when
-// none does, and the card shows its path on that line.
+// statusRung is what the word leaves out: the session on the other end of an
+// open request, or what a waiting session is blocked on. It reports false when
+// there is neither.
 func statusRung(th *ui.Theme, sv *sessionView) (layout.Widget, bool) {
 	switch {
 	case sv.relay.Direction != "":
 		return relayRung(th, sv.relay), true
-	case sv.status == statusWaiting:
-		reason := sv.reason
-		if reason == "" {
-			reason = i18n.T("sidebar.sessionStatusRung.waitingOnYou")
-		}
-		return ui.IconLabel(icWaiting, th.ToneWait, th.Text(ui.TextXS, reason).In(th.ToneWait).Weight(font.Medium)).Layout, true
-	case sv.status == statusCompacting:
-		return ui.IconLabel(icCompacting, th.MutedForeground, th.Text(ui.TextXS, i18n.T("sidebar.sessionStatusRung.compacting")).Weight(font.Medium)).Layout, true
-	case sv.tool.Name != "":
-		return toolRung(th, sv), true
+	case sv.status == statusWaiting && sv.reason != "":
+		return para(th.Text(ui.TextXS, sv.reason).Muted()).Layout, true
 	}
 	return nil, false
 }
@@ -68,32 +59,4 @@ func relayRung(th *ui.Theme, r sessionRelay) layout.Widget {
 		peer = th.Text(ui.TextXS, i18n.T("sidebar.sessionStatusRung.commandLine")).Muted().Italic()
 	}
 	return ui.IconLabel(ic, th.MutedForeground, peer).Layout
-}
-
-// toolRung is the tool's glyph, its label and the detail the harness sent.
-// The detail gives its width up first, and the label only once the detail
-// has none left to give.
-func toolRung(th *ui.Theme, sv *sessionView) layout.Widget {
-	label, detail := toolLine(sv.tool, sv.MCPServers)
-	return func(gtx C) D {
-		var children []layout.FlexChild
-		if ic, ok := toolGlyphs[sv.tool.Name]; ok {
-			children = append(children, layout.Rigid(func(gtx C) D { return ic.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1))
-		}
-		children = append(children, layout.Rigid(th.Text(ui.TextXS, label).Weight(font.Medium).Layout))
-		if detail != "" {
-			children = append(children, layout.Flexed(1, func(gtx C) D {
-				if gtx.Constraints.Max.X < gtx.Dp(minDetail) {
-					return D{}
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					ui.Gap(1),
-					layout.Rigid(th.Text(ui.TextXS, "·").In(th.Over(ui.Alpha(th.MutedForeground, 0.5))).Layout),
-					ui.Gap(1),
-					layout.Flexed(1, th.Text(ui.TextXS, detail).Muted().Mono().Layout),
-				)
-			}))
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
 }

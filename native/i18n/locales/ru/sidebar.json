@@ -68,7 +68,7 @@
   },
   "sessionSidebar": {
     "newSession": "Новая сессия",
-    "newSessionButton": "Новая сессия",
+    "newSessionButton": "Новая",
     "filter": "Фильтр сессий",
     "collapse": "Свернуть боковую панель"
   },
@@ -144,6 +144,9 @@
     "runConfined": "Запуск в песочнице"
   },
   "sessionTooltip": {
+    "working": "Работает",
+    "done": "Готово",
+    "idle": "Простаивает",
     "notMounted": "Не смонтировано (симлинки): {paths}",
     "morePaths": "+ещё {count}",
     "modelChanged": "Открыта на {requested}, работает на {running}",
@@ -219,7 +222,6 @@
   },
   "services": {
     "title": "Сервисы",
-    "add": "Добавить",
     "startAll": "Запустить все",
     "stopAll": "Остановить все",
     "stopping": "останавливается…",
@@ -243,24 +245,6 @@
       "failedCode": "Сбой · код {code}",
       "never": "Ещё не запускался",
       "stoppedAt": "Остановлен · {time}"
-    },
-    "runningCount": {
-      "one": "{count} работает",
-      "few": "{count} работают",
-      "many": "{count} работают",
-      "other": "{count} работают"
-    },
-    "failedCount": {
-      "one": "{count} с ошибкой",
-      "few": "{count} с ошибкой",
-      "many": "{count} с ошибкой",
-      "other": "{count} с ошибкой"
-    },
-    "stoppedCount": {
-      "one": "{count} остановлен",
-      "few": "{count} остановлены",
-      "many": "{count} остановлено",
-      "other": "{count} остановлено"
     }
   },
   "checkoutRow": {

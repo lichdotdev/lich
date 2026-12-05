@@ -66,7 +66,7 @@
   },
   "sessionSidebar": {
     "newSession": "Nova sessão",
-    "newSessionButton": "Nova sessão",
+    "newSessionButton": "Nova",
     "filter": "Filtrar sessões",
     "collapse": "Recolher barra lateral"
   },
@@ -140,6 +140,9 @@
     "runConfined": "Rodar confinado"
   },
   "sessionTooltip": {
+    "working": "Trabalhando",
+    "done": "Concluída",
+    "idle": "Ociosa",
     "notMounted": "Não montados (symlinks): {paths}",
     "morePaths": "+{count} a mais",
     "modelChanged": "Aberta com {requested}, rodando {running}",
@@ -211,7 +214,6 @@
   },
   "services": {
     "title": "Serviços",
-    "add": "Adicionar",
     "startAll": "Iniciar todos",
     "stopAll": "Parar todos",
     "stopping": "parando…",
@@ -235,18 +237,6 @@
       "failedCode": "Falhou · saída {code}",
       "never": "Ainda não iniciado",
       "stoppedAt": "Parado · {time}"
-    },
-    "runningCount": {
-      "one": "{count} rodando",
-      "other": "{count} rodando"
-    },
-    "failedCount": {
-      "one": "{count} falhou",
-      "other": "{count} falharam"
-    },
-    "stoppedCount": {
-      "one": "{count} parado",
-      "other": "{count} parados"
     }
   },
   "checkoutRow": {

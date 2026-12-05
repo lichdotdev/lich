@@ -149,7 +149,14 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	case blockPinned:
 		v.title = i18n.T("sidebar.sessionGroup.pinned")
 	case blockFolder:
-		v.title, v.color = b.folder, sharedColor(b.sessions)
+		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
+		// A child drawn here by her mother is not filed here, so nothing
+		// painted her: she wears the folder's color unless she has her own.
+		for i := range v.sessions {
+			if sv := &v.sessions[i]; sv.Color == "" && sv.Folder == "" {
+				sv.Color = v.color
+			}
+		}
 		for _, path := range checkoutsOf(b.sessions) {
 			v.checkouts = append(v.checkouts, launchCheckout{path: path, label: checkoutLabel(path, p.Path, p.ID)})
 		}

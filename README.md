@@ -100,7 +100,7 @@ upgrading from the old Homebrew formula are in [INSTALL.md](INSTALL.md).
    and opens a folder picker. Point it at a git repository.
 2. **Pick your agent.** The first launch lists the agents it found on your
    machine. Settings › Providers sets the default and each binary's path.
-3. **Start a session.** *New Session* opens your agent in the project as a chat,
+3. **Start a session.** *New* opens your agent in the project as a chat,
    or in its terminal if Settings › Providers says so. The `+` on a checkout's
    header opens any agent, or a plain terminal, in that checkout.
 4. **Give it a worktree** *(optional)*. Create one from any base branch and lich
