@@ -11,7 +11,7 @@ import (
 )
 
 // attachPreview is the dialog a card opens: the file's name over its path,
-// and an image whole, or the file's size.
+// and an image or the OS's picture of it whole, or the file's size.
 type attachPreview struct {
 	dialog ui.DialogState
 	open   bool
@@ -44,7 +44,7 @@ func (u *window) layoutAttachPreview(gtx C, th *ui.Theme) {
 					ui.VGap(1),
 					layout.Rigid(on.Text(ui.Text2XS, img.caption()).Mono().Muted().Leading(text2XSLeading).Layout),
 				)
-			case err != nil:
+			case err != nil && previewKindOf(a.path) == blobImage:
 				l := on.Text(ui.TextXS, backend.ErrorText(err)).Muted()
 				l.MaxLines = 0
 				return l.Layout(gtx)

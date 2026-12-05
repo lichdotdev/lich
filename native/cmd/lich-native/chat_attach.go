@@ -24,8 +24,9 @@ import (
 )
 
 // A file dropped on a chat, or picked with its attach "+", stands over the
-// composer's text as a card, an image as its thumbnail and any other file as
-// its name and type, as Claude's web composer draws them, with an × to take it
+// composer's text as a card, an image as its thumbnail, a document or a video
+// as the OS pictures it with its type over it, and any other file as its name
+// and type, as Claude's web composer draws them, with an × to take it
 // off and a click that shows it whole. It goes with the message, which the
 // backend hands the agent as an image or as the file's path
 // (api.ChatPromptOptions), and the person's message keeps its cards.
@@ -39,6 +40,10 @@ var (
 	// edge, and chatCardRemoveInset the × from its corner.
 	chatCardPad         = ui.Space(2.5)
 	chatCardRemoveInset = ui.Space(1.5)
+	// chatCardBadgePadX and chatCardBadgePadY are the room a type keeps in its
+	// pill over a file's picture.
+	chatCardBadgePadX = ui.Space(1.5)
+	chatCardBadgePadY = ui.Space(0.5)
 	// chatCardNameLines is how many lines a file's name wraps to.
 	chatCardNameLines = 3
 	// chatStripPadBottom is the room between the cards and the text under
@@ -197,12 +202,13 @@ func (c *chatScreens) takeAttached(id string) ([]backend.Attachment, bool) {
 	return files, c.landing[id]
 }
 
-// thumb is the decoded image at path, read off the frame once; nil while it
-// reads, and for a file that is no image the window decodes.
+// thumb is the image at path, or the OS's picture of the file there, read off
+// the frame once; nil while it reads, and for a file with neither.
 // shortcut: a thumb is kept at maxPreviewEdge, the preview's size, for the
 // window's life; decode a card-sized one if many large images show up.
 func (u *window) thumb(path string) *previewImage {
-	if previewKindOf(path) != blobImage {
+	isImage := previewKindOf(path) == blobImage
+	if !isImage && thumbType(path) == "" {
 		return nil
 	}
 	r, ok := u.chats.thumbs[path]
@@ -212,7 +218,12 @@ func (u *window) thumb(path string) *previewImage {
 		}
 		r = &remote[*previewImage]{invalidate: u.model.invalidate}
 		u.chats.thumbs[path] = r
-		r.want(path, "", func(context.Context) (*previewImage, error) { return readPreview(path) })
+		r.want(path, "", func(ctx context.Context) (*previewImage, error) {
+			if isImage {
+				return readPreview(path)
+			}
+			return readThumb(ctx, path)
+		})
 	}
 	img, _, _ := r.get()
 	return img
@@ -356,6 +367,10 @@ func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fil
 		paint.FillShape(gtx.Ops, th.Over(fill), clip.Rect{Max: size}.Op())
 		if img != nil {
 			pic := th.Image(img.src)
+			if img.thumb {
+				pic.Layout(gtx)
+				return fileCardBadge(gtx, th, path)
+			}
 			pic.Fit = widget.Cover
 			return pic.Layout(gtx)
 		}
@@ -375,10 +390,34 @@ func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fil
 	return D{Size: size}
 }
 
+// fileCardBadge is a file's type in a pill at the foot of its picture.
+func fileCardBadge(gtx C, th *ui.Theme, path string) D {
+	return layout.SW.Layout(gtx, func(gtx C) D {
+		return layout.UniformInset(chatCardRemoveInset).Layout(gtx, func(gtx C) D {
+			return layout.Background{}.Layout(gtx,
+				func(gtx C) D {
+					size := gtx.Constraints.Min
+					paint.FillShape(gtx.Ops, th.Over(th.Secondary), clip.UniformRRect(image.Rectangle{Max: size}, size.Y/2).Op(gtx.Ops))
+					return D{Size: size}
+				},
+				func(gtx C) D {
+					return layout.Inset{Top: chatCardBadgePadY, Bottom: chatCardBadgePadY, Left: chatCardBadgePadX, Right: chatCardBadgePadX}.Layout(gtx,
+						th.On(th.Secondary).Text(ui.Text2XS, fileType(path)).Weight(font.SemiBold).Layout)
+				},
+			)
+		})
+	})
+}
+
+// fileType is a file's extension in capitals.
+func fileType(name string) string {
+	return strings.ToUpper(strings.TrimPrefix(filepath.Ext(name), "."))
+}
+
 // fileCardText is a file's name, wrapped to a few lines, at the card's top
 // and its type in capitals at its foot, which the name then leaves out.
 func fileCardText(gtx C, th *ui.Theme, name string) D {
-	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(name), "."))
+	ext := fileType(name)
 	name = strings.TrimSuffix(name, filepath.Ext(name))
 	return layout.UniformInset(chatCardPad).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = gtx.Constraints.Max
