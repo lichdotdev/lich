@@ -537,6 +537,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   send it, so a file changed between the two goes as it is at the send. The person's message keeps its cards
   for as long as the chat's process runs: a conversation read back shows its text alone, and a message of
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. Crush has no chat.
+- **A document's card is a picture only where the OS makes one** (`native/cmd/lich-native/attach_thumb*.go`): a
+  PDF, Office document, video, SVG, HEIC or AVIF attached to a chat is drawn by the machine's own thumbnailer, run
+  unconfined as the file manager runs it, and shows its name and type when there is none. Linux runs the
+  `.thumbnailer` files under the XDG data dirs, which GNOME's apps and ffmpegthumbnailer install and KDE's do not;
+  a PDF alone falls back to poppler's `pdftocairo`. `gsf-office-thumbnailer` only takes out the preview an Office
+  file was saved with, so one saved without it has none. macOS runs `qlmanage`. Windows draws a PDF with
+  `Windows.Data.Pdf` and asks the shell for the rest, through PowerShell. No Mac or Windows machine here, so neither
+  was seen in a window: `TestTheOSPicturesAPDF` runs a PDF through them on CI, and the other types there are not
+  measured. Text files are never pictured. A file on a server is not on the window's machine, so it has no picture.
 - **A pasted image becomes a card only where the window can read it off the clipboard, and never beside text**
   (`native/cmd/lich-native/chat_paste.go`, `clipboard_image*.go`): Ctrl+V (Cmd+V on macOS) in a chat's composer
   pastes text through the editor as before, and beside it asks the OS for an image, since the Gio fork reads

@@ -864,11 +864,14 @@ never makes the Latest pill show.
   `Space(30)` square, `RadiusLG`, the box's fill and a `Border` hairline, `Space(2)` apart in a row that scrolls
   sideways. The strip ends with the add square: a card's size with no fill, the `Border` hairline and a muted
   `plus` centered, the kit's hover fill (`Accent` at `GhostHoverFill`) and the hand under the pointer, and a
-  click opens the same picker the "+" does: a repeat of the "+" on purpose, where the eye already is. An image is its thumbnail, covering the card; any other file its name without the extension,
-  `TextXS` up to three lines, over its type in `Text2XS` semibold muted capitals at the card's foot. The ×, a
+  click opens the same picker the "+" does: a repeat of the "+" on purpose, where the eye already is. An image is its thumbnail, covering the card. A
+  PDF, an Office document, a video or an SVG is the OS's picture of it (`attach_thumb.go`), a PDF's its first page,
+  whole and centered on the card's fill, with its type in `Text2XS` semibold capitals on a `Secondary` pill
+  `Space(1.5)` in from the bottom left corner. Any other file, and one the OS has no picture of, is its name without
+  the extension, `TextXS` up to three lines, over its type in `Text2XS` semibold muted capitals at the card's foot. The ×, a
   `SizeIconXS` secondary button `Space(1.5)` in from the top right corner, shows while the pointer is on the card,
-  and a click on the card opens a dialog with the file's name over its path and the image whole, or the file's
-  size. The person's message shows its cards the same way, without the ×, at the column's right over the text.
+  and a click on the card opens a dialog with the file's name over its path and the image whole, or the picture
+  over the file's size, or the size alone. The person's message shows its cards the same way, without the ×, at the column's right over the text.
   These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file, and
   Claude's web composer, which the person asked for, draws them so.
   Ctrl+V with an image and no text on the clipboard makes a card the same way.

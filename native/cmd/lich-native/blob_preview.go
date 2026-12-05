@@ -79,9 +79,15 @@ type previewImage struct {
 	width, height int
 	format        string
 	bytes         int
+	// thumb is the OS's picture of the file, whose dimensions and format are
+	// not the file's own.
+	thumb bool
 }
 
 func (p *previewImage) caption() string {
+	if p.thumb {
+		return formatBlobSize(p.bytes)
+	}
 	return fmt.Sprintf("%d × %d · %s · %s", p.width, p.height, p.format, formatBlobSize(p.bytes))
 }
 
