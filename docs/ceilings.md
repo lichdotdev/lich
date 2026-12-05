@@ -2761,7 +2761,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   here). On Windows the cut is a region cut out of the page's child window (`SetWindowRgn`, its
   rectangles combined with `RGN_DIFF`), set from the window's goroutine as on X11; whether it lands before the
   frame is presented has not been measured on a Windows machine.
-- **A page in lich-browser on Windows is WebView2 driven over the DevTools protocol, with four gaps against
+- **A page in lich-browser on Windows is WebView2 driven over the DevTools protocol, with five gaps against
   Linux** (`native/cmd/lich-browser/*_windows.*`, `cdp.go`, `docs/lich-browser.md`). Input is the protocol's
   (`Input.dispatchMouseEvent`, `.dispatchKeyEvent`, `.insertText`): the page sees it trusted, and the window's own keys reach an embedded page by Windows focus, not the wire. The gaps: (1) the
   inspector is Edge's DevTools window, found by its "DevTools" title among the browser process's windows after
@@ -2771,7 +2771,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   iframes' errors go untold. (3) `request` events come from the page target's Network domain: a cross-site
   iframe in a process of its own is not in it, and Settle does not wait on its requests. (4) A window that
   crashes takes the pages it holds with it: Windows has no save-set, and a child window dies with its parent,
-  where X hands the page back to the root; a window that closes normally hands them back first.
+  where X hands the page back to the root; a window that closes normally hands them back first. (5) WebView2 ends a
+  navigation that becomes a download as aborted and starts the download up to seconds later, so an abort after a
+  2xx document response is taken for a download: its load fails only when the download starts, or when the next
+  navigation does if none ever starts. An abort with no such response (a 204, a cancel) fails after 2 seconds.
 - **Select on a page lich-browser shows in the window shows the window's drawing through cuts in the page**
   (`native/internal/webview`, `docs/browser-tab.md`): on X11 the page is lich-browser's X window, reparented into
   the window over the pane, and the window's drawing over it shows only where that window is cut away (X SHAPE).

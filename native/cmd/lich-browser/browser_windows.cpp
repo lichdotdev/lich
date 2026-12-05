@@ -45,8 +45,11 @@ static const UINT RUN = WM_APP + 1;
 static const UINT_PTR DEVTOOLS_TIMER = 1;
 static const UINT_PTR ABORTED_TIMER = 2;
 // A navigation that turns into a download completes first, aborted, and its
-// download starts after (measured on GitHub's windows-latest, WebView2 of
-// 2026-11): the abort is held this long for the download to claim it.
+// download starts after, 0.5 s on GitHub's windows-latest and as much as 3 s
+// (measured with WebView2 of 2026-12), so no wait is long enough for it. An
+// abort after the document's response (lich_tab_responded) is held until its
+// download claims it or the next navigation starts; one with no response yet
+// is held this long for one to come, then told: a 204 answers no document.
 static const UINT ABORTED_HOLD_MS = 2000;
 // The inspector's window is looked for this often, this many times, after
 // OpenDevToolsWindow, which answers before the window exists.
@@ -138,8 +141,10 @@ struct LichTab {
 	// download may turn out to be; downloaded: it did.
 	std::string pending;
 	bool downloaded;
-	// aborted holds an aborted navigation's failure for its download.
+	// aborted holds an aborted navigation's failure for its download;
+	// responded: pending's document response, with a body, came.
 	bool aborted;
+	bool responded;
 	// inspector: this tab holds inspected's DevTools window, devtools.
 	bool inspector;
 	LichTab *inspected;
@@ -364,8 +369,9 @@ static void cdp(LichTab *tab, const wchar_t *method, const wchar_t *params, std:
 }
 
 // The DevTools protocol events Go reads (cdp_windows.go).
-static const wchar_t *cdp_events[] = {L"Network.requestWillBeSent", L"Network.loadingFinished",
-                                      L"Network.loadingFailed", L"Page.fileChooserOpened"};
+static const wchar_t *cdp_events[] = {L"Network.requestWillBeSent", L"Network.responseReceived",
+                                      L"Network.loadingFinished", L"Network.loadingFailed",
+                                      L"Page.fileChooserOpened"};
 
 static void listen_cdp(LichTab *tab) {
 	for (const wchar_t *name : cdp_events) {
@@ -418,6 +424,16 @@ static void abort_told(LichTab *tab) {
 	lichNavigationFailed(tab->key, (char *)tab->pending.c_str(), (int)COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED);
 }
 
+void lich_tab_responded(LichTab *tab, const char *url) {
+	if (tab->pending.empty() || tab->pending != url) {
+		return;
+	}
+	tab->responded = true;
+	if (tab->aborted) {
+		KillTimer(tab->host, ABORTED_TIMER);
+	}
+}
+
 static void connect_loads(LichTab *tab) {
 	ICoreWebView2 *v = tab->view;
 	EventRegistrationToken t;
@@ -432,6 +448,7 @@ static void connect_loads(LichTab *tab) {
 		    }
 		    tab->pending = uri;
 		    tab->downloaded = false;
+		    tab->responded = false;
 		    lichLoad(tab->key, 0, (char *)uri.c_str());
 		    changed(tab);
 		    return S_OK;
@@ -459,7 +476,9 @@ static void connect_loads(LichTab *tab) {
 			    // Told as a download already (connect_downloads).
 		    } else if (!ok && status == COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED && !tab->pending.empty()) {
 			    tab->aborted = true;
-			    SetTimer(tab->host, ABORTED_TIMER, ABORTED_HOLD_MS, NULL);
+			    if (!tab->responded) {
+				    SetTimer(tab->host, ABORTED_TIMER, ABORTED_HOLD_MS, NULL);
+			    }
 		    } else if (ok) {
 			    lichLoad(tab->key, 3, (char *)tab->uri.c_str());
 		    } else {
