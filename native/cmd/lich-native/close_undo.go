@@ -92,12 +92,17 @@ func (m *model) restoreSession(projectID string, s backend.Session, index int) (
 // (deliverClosedCards). The click is the decision: nothing asks.
 func (u *window) closeServerCard(projectID, id, label, active string, parked chan<- error) {
 	u.model.closeSessionHere(id, label, projectID)
-	go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
 	if u.model.awayFrom(id) {
+		go func() { u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx)) }()
 		parked <- errServerAway
 		return
 	}
-	go func() { parked <- u.sendCardClose(u.client.For(projectID), projectID, id, active) }()
+	// The click is saved before the server can answer: an answer first drops
+	// the entry, and the save would then never have held it.
+	go func() {
+		u.logErr("save the cards closed here", u.model.persistClosedHere(u.ctx))
+		parked <- u.sendCardClose(u.client.For(projectID), projectID, id, active)
+	}()
 }
 
 var errServerAway = errors.New("the card's server is away")
