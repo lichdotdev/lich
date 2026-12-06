@@ -341,7 +341,10 @@
       "stopped": "중지됨"
     },
     "exit": "종료 코드 {code}",
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "more": {
+      "other": "셸 {count}개 더 보기"
+    }
   },
   "subagents": {
     "title": "이 채팅의 서브에이전트",

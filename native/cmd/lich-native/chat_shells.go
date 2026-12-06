@@ -39,6 +39,9 @@ const (
 	chatShellTailPoll = 3 * time.Second
 	// shellOpenLines is how much of its output an open shell shows.
 	shellOpenLines = 8
+	// shellsFolded is how many shells the box lists before it folds the rest
+	// under a line that counts them.
+	shellsFolded = 3
 )
 
 // chatShellOut is the end of one shell's output, read off the frame.
@@ -64,6 +67,9 @@ type chatShells struct {
 	rows      map[string]*chatShellRow
 	dismissed map[string]bool
 	open      string
+	// unfolded lists the shells past shellsFolded.
+	unfolded bool
+	more     ui.Clickable
 }
 
 func (b *chatShells) row(id string) *chatShellRow {
@@ -103,10 +109,23 @@ func (b *chatShells) shown(shells []backend.ChatShell) []backend.ChatShell {
 	return out
 }
 
+// listed is the shown shells the box draws a line for: the first
+// shellsFolded while folded, and how many it folds.
+func (b *chatShells) listed(shown []backend.ChatShell) ([]backend.ChatShell, int) {
+	if b.unfolded || len(shown) <= shellsFolded {
+		return shown, 0
+	}
+	return shown[:shellsFolded], len(shown) - shellsFolded
+}
+
 // shellsActs runs the composer's shells: a line opens or shuts its output,
-// the × dismisses a failed one and Stop stops the open one.
+// the × dismisses a failed one and Stop stops the open one; the fold's line
+// lists them all or folds them again.
 func (u *window) shellsActs(gtx C, p *chatPane, id string) {
 	b := &p.shells
+	if b.more.Clicked(gtx) {
+		b.unfolded = !b.unfolded
+	}
 	for _, s := range b.shown(u.model.chat.shellsOf(id)) {
 		r := b.row(s.ID)
 		if r.click.Clicked(gtx) {
@@ -275,5 +294,11 @@ func shellProgram(command string) string {
 	return ""
 }
 
-// shellIconFile is the file whose icon stands for command, "" for none.
-func shellIconFile(command string) string { return shellProgramIcons[shellProgram(command)] }
+// shellIconFile is the file whose icon stands for the program s runs, ""
+// for none and once it failed: the icon's own colors cannot say it failed.
+func shellIconFile(s backend.ChatShell) string {
+	if s.State == api.ShellFailed {
+		return ""
+	}
+	return shellProgramIcons[shellProgram(s.Command)]
+}

@@ -341,7 +341,10 @@
       "stopped": "停止済み"
     },
     "exit": "終了コード {code}",
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "more": {
+      "other": "残り{count}個のシェルを表示"
+    }
   },
   "subagents": {
     "title": "このチャットのサブエージェント",

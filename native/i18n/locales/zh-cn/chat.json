@@ -341,7 +341,10 @@
       "stopped": "已停止"
     },
     "exit": "退出码 {code}",
-    "dismiss": "移除"
+    "dismiss": "移除",
+    "more": {
+      "other": "再显示 {count} 个 shell"
+    }
   },
   "subagents": {
     "title": "此对话中的子代理",

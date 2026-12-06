@@ -25,13 +25,20 @@ func (u *window) composerShells(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	}
 	all := u.model.chat.shellsOf(sv.ID)
 	shown := p.shells.shown(all)
-	u.pollShells(gtx, p, sv.ID, all, shown)
-	if len(shown) == 0 {
+	if len(shown) <= shellsFolded {
+		p.shells.unfolded = false
+	}
+	listed, folded := p.shells.listed(shown)
+	u.pollShells(gtx, p, sv.ID, all, listed)
+	if len(listed) == 0 {
 		return D{}
 	}
-	rows := make([]layout.FlexChild, 0, len(shown))
-	for _, s := range shown {
+	rows := make([]layout.FlexChild, 0, len(listed)+1)
+	for _, s := range listed {
 		rows = append(rows, layout.Rigid(func(gtx C) D { return u.composerShell(gtx, th, p, s) }))
+	}
+	if len(shown) > shellsFolded {
+		rows = append(rows, layout.Rigid(func(gtx C) D { return shellsFold(gtx, th, &p.shells, folded) }))
 	}
 	return layout.Inset{Left: chatComposerPadX - ui.Space(1.5), Right: chatComposerPadX - ui.Space(1.5), Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
@@ -121,10 +128,26 @@ func (u *window) shellLineOf(gtx C, th *ui.Theme, r *chatShellRow, s backend.Cha
 	)
 }
 
+// shellsFold is the line under the first shells while more are listed: how
+// many it folds, or Show less once they are all listed.
+func shellsFold(gtx C, th *ui.Theme, b *chatShells, folded int) D {
+	glyph, words := icNotesFold, i18n.T("chat.shells.more", i18n.Args{"count": folded})
+	if b.unfolded {
+		glyph, words = icNotesUnfold, i18n.T("chat.view.shellLess")
+	}
+	return hoverRow(gtx, th, &b.more, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, shellGlyph, th.MutedForeground) }),
+			ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextXS, words).Muted().Layout),
+		)
+	})
+}
+
 // shellGlyphOf is the icon of the program the shell runs where lich knows
 // one, the terminal glyph otherwise, Destructive once it failed.
 func shellGlyphOf(gtx C, th *ui.Theme, s backend.ChatShell) D {
-	if file := shellIconFile(s.Command); file != "" {
+	if file := shellIconFile(s); file != "" {
 		return th.FileIcon(file, shellGlyph).Layout(gtx)
 	}
 	ink := th.MutedForeground

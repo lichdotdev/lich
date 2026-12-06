@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"github.com/lichdotdev/lich/native/i18n"
 	"slices"
 	"strings"
@@ -276,12 +277,54 @@ func TestAShellsProgramPicksItsIcon(t *testing.T) {
 			t.Errorf("shellProgram(%q) = %q, want %q", c.command, got, c.program)
 		}
 	}
-	if shellIconFile("tail -f log.txt") != "" {
+	if shellIconFile(backend.ChatShell{Command: "tail -f log.txt"}) != "" {
 		t.Error("a program with no icon was given one")
 	}
 	for program, file := range shellProgramIcons {
 		if icons.DarkFileIcons.For(file) == nil {
 			t.Errorf("%s's icon file %q has no icon", program, file)
 		}
+	}
+}
+
+// A failed shell wears the terminal glyph in Destructive whatever program it
+// ran: a program's own icon has colors of its own that cannot say it failed.
+func TestAFailedShellDropsItsProgramsIcon(t *testing.T) {
+	running := backend.ChatShell{Command: "go test ./...", State: api.ShellRunning}
+	if shellIconFile(running) == "" {
+		t.Fatal("a running go shell has no icon")
+	}
+	failed := running
+	failed.State = api.ShellFailed
+	if file := shellIconFile(failed); file != "" {
+		t.Errorf("a failed go shell wears %q", file)
+	}
+}
+
+// Past three, the shells fold under a line that counts the rest, and a click
+// on it lists them all, with a line that folds them again.
+func TestMoreThanThreeShellsFold(t *testing.T) {
+	u, r, _, _ := shellsFrames(t)
+	start := r.now.Add(-5 * time.Second).UnixMilli()
+	var shells []backend.ChatShell
+	for i := range 5 {
+		shells = append(shells, backend.ChatShell{ID: fmt.Sprintf("s%d", i), Command: fmt.Sprintf("sleep %d", 100+i), State: api.ShellRunning, Started: start})
+	}
+	u.model.chat.setShells("s1", shells)
+	r.frames(2)
+	more := i18n.T("chat.shells.more", i18n.Args{"count": 2})
+	writeShot(t, r, "shells-folded.png")
+	if !r.showsAll("sleep 100", "sleep 102", more) || r.shows("sleep 103") {
+		t.Fatalf("five shells are not folded to three and %q:\n%s", more, r.drawn())
+	}
+	r.click(t, r.at(t, more))
+	r.frames(2)
+	if !r.showsAll("sleep 103", "sleep 104", i18n.T("chat.view.shellLess")) {
+		t.Fatalf("the click did not list them all:\n%s", r.drawn())
+	}
+	r.click(t, r.at(t, i18n.T("chat.view.shellLess")))
+	r.frames(2)
+	if r.shows("sleep 104") {
+		t.Errorf("Show less left them all listed:\n%s", r.drawn())
 	}
 }

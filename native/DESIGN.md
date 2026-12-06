@@ -922,13 +922,14 @@ never makes the Latest pill show.
 - **Background shells** (`chat_shells*.go`): they stand in the box over its text, above the files and the quotes,
   a 28dp line each in the order they started, while one runs and after one fails until its × dismisses it; one
   that completed or was stopped leaves, and no chip or panel lists them. A line is the program's file icon where
-  lich knows the program (`go`, `npm`, `docker`…), the terminal glyph otherwise, muted and `Destructive` once it
-  failed; what the agent said it is for in medium `TextSM`, the command in mono where it said nothing; the last
+  lich knows the program (`go`, `npm`, `docker`…), the terminal glyph otherwise, muted; once it failed, the
+  terminal glyph in `Destructive` whatever the program, since an icon's own colors cannot say it; what the agent said it is for in medium `TextSM`, the command in mono where it said nothing; the last
   line of its output in muted mono `TextXS`, taking the room left; and its state at the end, "running · 4m"
   shimmering, "monitor · 2m" for a Monitor's watch, "failed · exit 3" in `Destructive`. It lights on `Accent`
   under the pointer, and a click opens the last 8 lines of its output under it, the tail leaving the line, with a
   ghost Stop at the right while it runs: no key presses it, since a letter typed in the box would stop a shell.
-  `/tasks` opens the first one. While the turn waits on a command Claude Code can
+  `/tasks` opens the first one. Past three, the rest fold under a muted `TextXS` line behind a chevron, "Show 2
+  more shells", that lists them all and turns into "Show less". While the turn waits on a command Claude Code can
   move, the live line ends in Ctrl+B's key cap and a muted "to the background", and Ctrl+B in the box moves it:
   the box holds that chord ahead of the window hotkey bound to it.
 - **Native subagents** (`chat_subagents.go`): the subagents the agent runs inside its own process, not as lich
