@@ -1311,8 +1311,11 @@ own. The stack stands over a session's browser page too: the page, a window of t
 ### Body
 
 A reading pane, a column of prose and settings rows under a title, is the one place that leaves the 8px
-edge: the Settings pane sits at `settingsPanePadX` / `settingsPanePadY` (40px / 32px), its close button in
-the corner at `settingsCloseInset` (14px). Every other screen body follows its rows (see the island's edge).
+edge: the Settings pane sits at `settingsPanePadX` / `settingsPanePadY` (40px / 32px), its close button on
+the title's line at the pane's right, in a column of its own (`settingsCloseSize` plus `settingsCloseGap`,
+40px) the rows never reach, so a page's actions at the end of its title stand apart from it. Escape closes
+Settings too, once no dialog, menu, hotkey recording or theme trial takes it, and from the search once it is
+empty. Every other screen body follows its rows (see the island's edge).
 
 ### Settings
 

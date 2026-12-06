@@ -85,7 +85,8 @@ func TestDockFullScreenCutsTheBrowserPageUnderIt(t *testing.T) {
 func TestSettingsCloseLeavesInTheFrameAfterTheClick(t *testing.T) {
 	s, r := settingsFrames(t, sectionGeneral)
 	r.settle(t)
-	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-48, 0, rigWindow.X, 48)))
+	// the × stands on the title's line (contract changed: it was in the corner)
+	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-80, 0, rigWindow.X, 80)))
 	if s.open {
 		t.Fatal("the click missed the ×")
 	}

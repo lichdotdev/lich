@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gioui.org/io/input"
 	"image"
 	"slices"
 	"strings"
@@ -240,7 +241,8 @@ func TestKeepInstallsTheListedPackThenChoosesTheTheme(t *testing.T) {
 func TestClosingSettingsLetsTheTrialGo(t *testing.T) {
 	s, r, f := themesFrames(t)
 	tryMossNight(t, r)
-	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-60, 0, rigWindow.X, 60)))
+	// the × stands on the title's line (contract changed: it was in the corner)
+	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-80, 0, rigWindow.X, 80)))
 	if s.open {
 		t.Fatal("the × left Settings open")
 	}
@@ -292,4 +294,97 @@ func TestUpdatingAnInstalledThemeDoesNotChooseIt(t *testing.T) {
 	}
 	r.clickLabel(t, "Rose Test")
 	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+}
+
+// The pane's × stands on the title's line after the page's own action, with
+// room between them, rather than over the pane's corner where it met Install
+// from….
+func TestTheCloseStandsAfterThePagesActionOnTheTitlesLine(t *testing.T) {
+	_, r, _ := themesFrames(t)
+	r.settle(t)
+	writeShot(t, r, "settings-themes-head.png")
+	at := r.at(t, i18n.T("settings.themesPage.installFrom"))
+	var install image.Rectangle
+	for _, n := range r.nodes() {
+		b := n.Desc.Bounds
+		if n.Desc.Gestures&input.ClickGesture != 0 && image.Pt(int(at.X), int(at.Y)).In(b) && (install.Empty() || area(b) < area(install)) {
+			install = b
+		}
+	}
+	gap := int(ui.Space(2))
+	x := r.smallestClickIn(t, image.Rect(install.Max.X+gap, install.Min.Y-install.Dy(), r.size.X, install.Max.Y+install.Dy()))
+	if mid := float32(install.Min.Y+install.Max.Y) / 2; x.Y < mid-2 || x.Y > mid+2 {
+		t.Errorf("the × stands at y %v, off the line of Install from… at %v", x.Y, mid)
+	}
+}
+
+// Escape closes Settings when nothing in it took the key: a trial's bar
+// reverts first, and the search field empties first.
+func TestEscapeClosesSettingsAfterWhatTakesItFirst(t *testing.T) {
+	s, r, _ := themesFrames(t)
+	// the window counts the overlays each frame, as Settings reads them
+	r.theme.Overlays = &ui.OverlayCount{}
+	draw := r.draw
+	r.draw = func(gtx C, th *ui.Theme) {
+		th.Overlays.Frame()
+		draw(gtx, th)
+	}
+	tryMossNight(t, r)
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if !s.open {
+		t.Fatal("the Escape that reverted the trial also closed Settings")
+	}
+	s.theme.openImport()
+	r.frames(2)
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if !s.open {
+		t.Fatal("the Escape that shut the import dialog also closed Settings")
+	}
+	r.router.Queue(key.Event{Name: "F", Modifiers: key.ModShortcut, State: key.Press})
+	r.frame()
+	r.frame()
+	s.nav.query.SetText("font")
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if !s.open || s.nav.query.Text() != "" {
+		t.Fatalf("Escape in the search: open %v, query %q", s.open, s.nav.query.Text())
+	}
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if s.open {
+		t.Error("Escape left Settings open")
+	}
+}
+
+// With nothing holding the keys, Escape closes Settings.
+func TestEscapeClosesSettings(t *testing.T) {
+	s, r := settingsFrames(t, sectionGeneral)
+	r.settle(t)
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if s.open {
+		t.Error("Escape left Settings open")
+	}
+}
+
+// Escape while a hotkey records cancels the recording and leaves Settings
+// open.
+func TestEscapeWhileRecordingAHotkeyOnlyCancelsIt(t *testing.T) {
+	s, r := settingsFrames(t, sectionHotkeys)
+	r.settle(t)
+	s.hotkeys.startRecording(hotkeyNewWorktree)
+	r.frames(2)
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
+	r.frame()
+	if !s.open || s.hotkeys.recording != "" {
+		t.Errorf("Escape while recording: open %v, recording %q", s.open, s.hotkeys.recording)
+	}
 }
