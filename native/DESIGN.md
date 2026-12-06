@@ -933,10 +933,12 @@ never makes the Latest pill show.
   move, the live line ends in Ctrl+B's key cap and a muted "to the background", and Ctrl+B in the box moves it:
   the box holds that chord ahead of the window hotkey bound to it.
 - **Native subagents** (`chat_subagents.go`): the subagents the agent runs inside its own process, not as lich
-  sessions, get their own chip in the box's foot, "2 subagents" behind the `bot` glyph, while one runs. It
-  stays apart from the sessions' chip because none of them opens. Its panel lists them under
-  Running and Ended, a row being a state glyph, the call's words, the type muted and the running time. A row
-  takes no hover and opens nothing.
+  sessions, get their own chip in the box's foot, "2 subagents" behind the provider's mark, while one runs. It
+  stays apart from the sessions' chip because none of them opens. Its panel lists them those running first,
+  with no group labels, a row being the provider's mark (the agent that runs it), muted and `Destructive` once it
+  failed, the call's words, the type muted, and its state in words at the end: "running · 31s" shimmering,
+  "failed · 8s" in `Destructive`, the time alone once it completed. A row takes no hover and opens nothing. A
+  workflow's panel draws its agents the same way under their phases, "waiting" for one not begun.
 - **The end of plan mode** is a question card (`chat_proposal.go`): the plan in Markdown over it in the
   conversation, the card's header "PLAN" and the question, and the choices as the card's rows, the last a field
   for what to change.

@@ -64,6 +64,16 @@ var toolIcons = map[string]*icons.Icon{
 	"exitplanmode":         icToolPlan,
 }
 
+// toolGlyph is the glyph a call to the tool called name wears in a chat of
+// provider kind: a call that starts a subagent wears the provider's mark, the
+// agent it starts.
+func toolGlyph(kind, name string) icons.Glyph {
+	if ic := toolIcon(name); ic != icToolAgent {
+		return ic
+	}
+	return providerIcon(kind)
+}
+
 // toolIcon is the glyph of the tool called name: a lich tool wears its
 // family's pixel mark.
 func toolIcon(name string) icons.Glyph {

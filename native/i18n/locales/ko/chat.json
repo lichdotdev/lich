@@ -252,9 +252,7 @@
       "project": "프로젝트",
       "local": "로컬",
       "claudeai": "claude.ai",
-      "misc": "기타",
-      "running": "실행 중",
-      "ended": "종료됨"
+      "misc": "기타"
     },
     "status": {
       "connected": "연결됨",
@@ -353,8 +351,10 @@
     },
     "none": "이 채팅에서 실행 중인 서브에이전트가 없습니다",
     "state": {
+      "running": "실행 중",
       "failed": "실패",
-      "stopped": "중지됨"
+      "stopped": "중지됨",
+      "waiting": "대기 중"
     }
   },
   "workflow": {

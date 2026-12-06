@@ -48,6 +48,8 @@ func TestWorkflowLineOpensItsAgents(t *testing.T) {
 		t.Fatalf("the workflow's line is not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "title-probe 3/5"))
+	// the panel grows in over a few frames before the shot
+	r.frames(1)
 	writeShot(t, r, "workflow-panel.png")
 	// Group labels are uppercase since the composer panels share the palette's
 	// group heading (contract changed).

@@ -252,9 +252,7 @@
       "project": "プロジェクト",
       "local": "ローカル",
       "claudeai": "claude.ai",
-      "misc": "その他",
-      "running": "実行中",
-      "ended": "終了"
+      "misc": "その他"
     },
     "status": {
       "connected": "接続済み",
@@ -353,8 +351,10 @@
     },
     "none": "このチャットで動いているサブエージェントはありません",
     "state": {
+      "running": "実行中",
       "failed": "失敗",
-      "stopped": "停止済み"
+      "stopped": "停止済み",
+      "waiting": "待機中"
     }
   },
   "workflow": {

@@ -274,9 +274,7 @@
       "project": "Del proyecto",
       "local": "Locales",
       "claudeai": "claude.ai",
-      "misc": "Otros",
-      "running": "En curso",
-      "ended": "Terminados"
+      "misc": "Otros"
     },
     "status": {
       "connected": "conectado",
@@ -385,8 +383,10 @@
     },
     "none": "Ningún subagente se ejecuta en este chat",
     "state": {
+      "running": "en marcha",
       "failed": "falló",
-      "stopped": "detenido"
+      "stopped": "detenido",
+      "waiting": "en espera"
     }
   },
   "workflow": {

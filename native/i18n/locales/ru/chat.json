@@ -318,9 +318,7 @@
       "project": "Проекта",
       "local": "Локальные",
       "claudeai": "claude.ai",
-      "misc": "Другие",
-      "running": "Работают",
-      "ended": "Завершены"
+      "misc": "Другие"
     },
     "status": {
       "connected": "подключён",
@@ -449,8 +447,10 @@
     },
     "none": "В этом чате не работает ни один субагент",
     "state": {
+      "running": "работает",
       "failed": "сбой",
-      "stopped": "остановлен"
+      "stopped": "остановлен",
+      "waiting": "ждёт"
     }
   },
   "workflow": {

@@ -21,10 +21,7 @@ import (
 // chatWorkflowsPanel is the panel's kind in chatTools.
 const chatWorkflowsPanel = "workflows"
 
-var (
-	icWorkflow    = icons.Lucide("workflow")
-	icPlanPending = icons.Lucide("circle")
-)
+var icWorkflow = icons.Lucide("workflow")
 
 // chatWorkflowState is the line's click and hover.
 type chatWorkflowState struct {
