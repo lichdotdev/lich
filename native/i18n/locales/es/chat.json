@@ -371,7 +371,11 @@
       "stopped": "detenido"
     },
     "exit": "salida {code}",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "more": {
+      "one": "Mostrar {count} shell más",
+      "other": "Mostrar {count} shells más"
+    }
   },
   "subagents": {
     "title": "Subagentes en este chat",

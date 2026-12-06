@@ -371,7 +371,11 @@
       "stopped": "parado"
     },
     "exit": "saída {code}",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "more": {
+      "one": "Mostrar mais {count} shell",
+      "other": "Mostrar mais {count} shells"
+    }
   },
   "subagents": {
     "title": "Subagentes neste chat",

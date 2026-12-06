@@ -371,7 +371,11 @@
       "stopped": "stopped"
     },
     "exit": "exit {code}",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "more": {
+      "one": "Show {count} more shell",
+      "other": "Show {count} more shells"
+    }
   },
   "subagents": {
     "title": "Subagents in this chat",
