@@ -421,29 +421,17 @@
   },
   "shells": {
     "move": "в фон",
-    "count": {
-      "one": "{count} оболочка",
-      "few": "{count} оболочки",
-      "many": "{count} оболочек",
-      "other": "{count} оболочки"
-    },
-    "monitors": {
-      "one": "{count} монитор",
-      "few": "{count} монитора",
-      "many": "{count} мониторов",
-      "other": "{count} монитора"
-    },
     "monitor": "монитор",
-    "title": "Фоновые оболочки",
-    "back": "Оболочки",
     "none": "В фоне не работает ни одна оболочка",
     "noOutput": "Вывода пока нет",
     "stop": "Остановить",
     "state": {
+      "running": "работает",
       "failed": "ошибка",
       "stopped": "остановлена"
     },
-    "exit": "код {code}"
+    "exit": "код {code}",
+    "dismiss": "Скрыть"
   },
   "subagents": {
     "title": "Субагенты в этом чате",

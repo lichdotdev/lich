@@ -331,23 +331,17 @@
   },
   "shells": {
     "move": "バックグラウンドへ",
-    "count": {
-      "other": "シェル {count} 件"
-    },
-    "monitors": {
-      "other": "モニター {count} 件"
-    },
     "monitor": "モニター",
-    "title": "バックグラウンドのシェル",
-    "back": "シェル",
     "none": "バックグラウンドで動いているシェルはありません",
     "noOutput": "まだ出力はありません",
     "stop": "停止",
     "state": {
+      "running": "実行中",
       "failed": "失敗",
       "stopped": "停止済み"
     },
-    "exit": "終了コード {code}"
+    "exit": "終了コード {code}",
+    "dismiss": "閉じる"
   },
   "subagents": {
     "title": "このチャットのサブエージェント",
