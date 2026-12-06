@@ -33,9 +33,8 @@ func (u *window) chatWorkflow(gtx C, th *ui.Theme, p *chatPane, id string) D {
 	ic, ink := icWorkflow, fg
 	end := th.Text(ui.TextSM, workflowRunning(wf)).Truncated().Shimmer()
 	if wf.State == api.WorkflowFailed {
-		// the glyph says it failed; the line's end says nothing more
-		ic, ink = icToolsFailed, th.Destructive
-		end = th.Text(ui.TextSM, "")
+		ink = th.Destructive
+		end = th.Text(ui.TextSM, i18n.T("chat.subagents.state.failed")).In(th.Destructive)
 	}
 	count := i18n.T("chat.workflow.count", i18n.Args{"name": wf.Name, "done": workflowDone(wf), "total": len(wf.Agents)})
 	line := func(gtx C) D {

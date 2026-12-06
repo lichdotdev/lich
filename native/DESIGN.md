@@ -938,7 +938,9 @@ never makes the Latest pill show.
   with no group labels, a row being the provider's mark (the agent that runs it), muted and `Destructive` once it
   failed, the call's words, the type muted, and its state in words at the end: "running · 31s" shimmering,
   "failed · 8s" in `Destructive`, the time alone once it completed. A row takes no hover and opens nothing. A
-  workflow's panel draws its agents the same way under their phases, "waiting" for one not begun.
+  workflow's panel draws its agents the same way under their phases, "waiting" for one not begun. The workflow's
+  line over the box keeps the `workflow` glyph whatever its state; once it failed the glyph turns `Destructive`
+  and the line ends in "failed" in the same tone, never a ×.
 - **The end of plan mode** is a question card (`chat_proposal.go`): the plan in Markdown over it in the
   conversation, the card's header "PLAN" and the question, and the choices as the card's rows, the last a field
   for what to change.
