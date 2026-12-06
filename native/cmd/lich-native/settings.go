@@ -38,13 +38,14 @@ var (
 	settingsNavWidth = unit.Dp(236)
 	settingsPanePadX = ui.Space(10)
 	settingsPanePadY = ui.Space(8)
-	// settingsCloseInset and settingsCloseSize place the × in the pane's
-	// top-right corner.
-	settingsCloseInset = ui.Space(3.5)
-	settingsCloseSize  = ui.Space(7)
-	settingsTitle      = unit.Sp(24)
-	settingsDescSize   = unit.Sp(13)
-	icSettingsClose    = icons.Lucide("x")
+	// settingsCloseSize is the ×'s size; it stands on the title's line,
+	// settingsTitleLine tall, settingsCloseGap after the page's own actions.
+	settingsCloseSize = ui.Space(7)
+	settingsCloseGap  = ui.Space(3)
+	settingsTitleLine = ui.Space(8)
+	settingsTitle     = unit.Sp(24)
+	settingsDescSize  = unit.Sp(13)
+	icSettingsClose   = icons.Lucide("x")
 )
 
 // settingsScreen is the Settings screen: the nav island and the pane island
@@ -251,7 +252,7 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	if server := backend.ServerOf(s.scope); server != s.shownServer {
 		s.showMachine(server)
 	}
-	if s.close.Clicked(gtx) {
+	if s.close.Clicked(gtx) || !s.escapeTaken(th) && escapePressed(gtx) {
 		s.open = false
 		s.invalidate() // the window read open before laying Settings out
 	}
@@ -275,6 +276,22 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	)
 }
 
+// escapeTaken is whether an Escape is another's to take: a dialog's or a
+// menu's on screen, a hotkey's recording, which it cancels, or the theme
+// trial's, which reverts. The first reader of
+// an unfocused Escape in the frame takes it, so Settings does not read it
+// then.
+func (s *settingsScreen) escapeTaken(th *ui.Theme) bool {
+	if th.Overlays.Open() || s.hotkeys.recording != "" {
+		return true
+	}
+	if s.theme == nil || s.theme.look == nil {
+		return false
+	}
+	_, trying := s.theme.look.trying()
+	return trying
+}
+
 // island is a rounded-lg box of bg the size of gtx.
 func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
@@ -285,30 +302,30 @@ func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx 
 }
 
 // paneLayout is the open section: the project pill in a project's scope, the
-// title, the description, and the rows, the × in the top-right corner.
+// title, the description, and the rows. The × stands on the title's line at
+// the pane's right, in a column of its own the rows never reach, so a page's
+// actions at the title's end keep apart from it.
 func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	s.providerPaneClicks(gtx)
 	rows := s.paneRows(s.shown(), th, values)
 	d := layout.Inset{Left: settingsPanePadX, Top: settingsPanePadY, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
 		return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
-			return layout.Inset{Right: settingsPanePadX}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
+			return layout.Inset{Right: settingsPanePadX + settingsCloseSize + settingsCloseGap}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
 		})
 	})
-	inset := gtx.Dp(settingsCloseInset)
 	size := gtx.Dp(settingsCloseSize)
-	defer op.Offset(image.Pt(gtx.Constraints.Max.X-inset-size, inset)).Push(gtx.Ops).Pop()
+	at := image.Pt(gtx.Constraints.Max.X-gtx.Dp(settingsPanePadX)-size, gtx.Dp(settingsPanePadY)+(gtx.Dp(settingsTitleLine)-size)/2)
+	defer op.Offset(at).Push(gtx.Ops).Pop()
 	tip := th.Tooltip(s.root, &s.nav.closeTip, i18n.T("sidebar.settingsCard.close"))
 	tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&s.close, icSettingsClose, false).Layout(gtx) })
 	return d
 }
 
 // paneScroll is the pane's list with its scrollbar on the island's right
-// edge, over the padding, its track starting below the × so the two never
-// sit side by side.
+// edge, over the padding.
 func paneScroll(th *ui.Theme, state *widget.List) material.ListStyle {
 	list := th.ThinScrollArea(state)
 	list.Track.MinorPadding = ui.Space(0.5)
-	list.Track.MajorPadding = settingsCloseInset + settingsCloseSize + ui.Space(2) - settingsPanePadY
 	return list
 }
 

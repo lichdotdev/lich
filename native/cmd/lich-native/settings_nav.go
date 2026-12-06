@@ -149,7 +149,8 @@ func (s *settingsScreen) focusSearchKey(gtx C) {
 }
 
 // searchKeys is onSearchKey: the arrows move through the results, Enter
-// opens the one they are on, Escape empties the field.
+// opens the one they are on, Escape empties the field, and closes Settings
+// once it is empty.
 func (s *settingsScreen) searchKeys(gtx C, hits []settingHit) {
 	n := &s.nav
 	names := []key.Name{key.NameEscape, key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter}
@@ -173,6 +174,10 @@ func (s *settingsScreen) searchKeys(gtx C, hits []settingHit) {
 // searchKey carries out one key and answers where the cursor is after it.
 func (s *settingsScreen) searchKey(gtx C, name key.Name, hits []settingHit, cursor int) int {
 	if name == key.NameEscape {
+		if s.nav.query.Len() == 0 {
+			s.open = false
+			s.invalidate()
+		}
 		s.nav.query.SetText("")
 		return 0
 	}
