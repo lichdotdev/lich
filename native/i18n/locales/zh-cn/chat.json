@@ -252,9 +252,7 @@
       "project": "项目",
       "local": "本地",
       "claudeai": "claude.ai",
-      "misc": "其他",
-      "running": "运行中",
-      "ended": "已结束"
+      "misc": "其他"
     },
     "status": {
       "connected": "已连接",
@@ -350,8 +348,10 @@
     },
     "none": "此对话中没有正在运行的子代理",
     "state": {
+      "running": "运行中",
       "failed": "失败",
-      "stopped": "已停止"
+      "stopped": "已停止",
+      "waiting": "等待中"
     }
   },
   "workflow": {

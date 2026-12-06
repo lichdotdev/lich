@@ -13,7 +13,6 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // chatWorkflow draws the line of session id's workflow over the composer, none
@@ -73,17 +72,23 @@ func workflowTip(wf backend.ChatWorkflow, now time.Time) string {
 	return strings.Join(parts, " · ")
 }
 
-// agentState is an agent's glyph and its ink.
-func agentState(th *ui.Theme, a api.ChatWorkflowAgent) (*icons.Icon, color.NRGBA) {
+// workflowAgentWords is a workflow agent's state in words with how long it
+// ran: "running · 36s", "failed · 8s", "stopped · 8s", "waiting" before it
+// starts, or the time
+// alone once it completed.
+func workflowAgentWords(gtx C, a api.ChatWorkflowAgent) string {
+	took := took(gtx, a.Started, a.Ended)
 	switch a.State {
 	case api.WorkflowRunning:
-		return icToolsPending, th.ToneWait
+		return i18n.T("chat.subagents.state.running") + " · " + took
 	case api.WorkflowCompleted:
-		return icCheck, th.TonePass
+		return took
 	case api.WorkflowFailed:
-		return icToolsFailed, th.Destructive
+		return i18n.T("chat.subagents.state.failed") + " · " + took
+	case api.WorkflowStopped:
+		return i18n.T("chat.subagents.state.stopped") + " · " + took
 	}
-	return icPlanPending, th.MutedForeground
+	return i18n.T("chat.subagents.state.waiting")
 }
 
 // workflowsView is the panel: the workflow's name and count, then its agents
@@ -106,7 +111,7 @@ func (u *window) workflowsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 			lines = append(lines, toolsGroupLine(th, a.Phase, ""))
 		}
 		lines = append(lines, func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return workflowAgentRow(gtx, th, a) })
+			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return workflowAgentRow(gtx, th, sv.Kind, a) })
 		})
 	}
 	progress := toned{text: i18n.T("chat.workflow.progress", i18n.Args{"done": workflowDone(wf), "total": len(wf.Agents)})}
@@ -122,19 +127,9 @@ func (u *window) workflowsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 	return t.scrolled(gtx, th, head, lines, nil)
 }
 
-func workflowAgentRow(gtx C, th *ui.Theme, a api.ChatWorkflowAgent) D {
-	ic, ink := agentState(th, a)
-	label := th.Text(ui.TextSM, a.Label).Weight(font.Medium)
-	if a.State == api.WorkflowRunning {
-		label = label.Shimmer()
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return ic.Layout(gtx, toolsGlyph, ink) }),
-		ui.Gap(2),
-		layout.Flexed(1, label.Truncated().Layout),
-		ui.Gap(toolsMetaGap),
-		layout.Rigid(th.Text(ui.TextXS, took(gtx, a.Started, a.Ended)).Mono().Muted().Layout),
-	)
+func workflowAgentRow(gtx C, th *ui.Theme, kind string, a api.ChatWorkflowAgent) D {
+	words := agentWords(th, workflowAgentWords(gtx, a), a.State == api.WorkflowRunning, a.State == api.WorkflowFailed)
+	return agentLine(gtx, th, kind, a.State == api.WorkflowFailed, th.Text(ui.TextSM, a.Label).Weight(font.Medium), th.Text(ui.TextXS, ""), words)
 }
 
 // agentDetail is one agent: Back and its label, then its phase, model, time

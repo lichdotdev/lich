@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -34,5 +35,50 @@ func TestSubagentRowNamesByTheCallsWordsElseTheType(t *testing.T) {
 	name, desc = subagentNames(backend.ChatSubagent{Type: "addon-reviewer"})
 	if name != "addon-reviewer" || desc != "" {
 		t.Errorf("without words: %q, %q", name, desc)
+	}
+}
+
+// An agent's line says its state in words, as a shell's does (contract
+// changed: a state glyph said it): running and failed with the time, the time
+// alone once it completed, and waiting before a workflow agent starts.
+func TestAnAgentsStateIsInWords(t *testing.T) {
+	gtx := C{Now: time.UnixMilli(20_000)}
+	for _, c := range []struct {
+		state string
+		want  string
+	}{
+		{api.SubagentRunning, "running · 10s"},
+		{api.SubagentCompleted, "8s"},
+		{api.SubagentFailed, "failed · 8s"},
+		{api.SubagentStopped, "stopped · 8s"},
+	} {
+		a := backend.ChatSubagent{State: c.state, Started: 10_000}
+		if c.state != api.SubagentRunning {
+			a.Ended = 18_000
+		}
+		if got := subagentWords(gtx, a); got != c.want {
+			t.Errorf("a %s subagent says %q, want %q", c.state, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		state string
+		want  string
+	}{
+		{api.WorkflowRunning, "running · 10s"},
+		{api.WorkflowCompleted, "8s"},
+		{api.WorkflowFailed, "failed · 8s"},
+		{api.WorkflowStopped, "stopped · 8s"},
+		{api.WorkflowQueued, "waiting"},
+	} {
+		a := api.ChatWorkflowAgent{State: c.state, Started: 10_000}
+		if c.state != api.WorkflowRunning {
+			a.Ended = 18_000
+		}
+		if c.state == api.WorkflowQueued {
+			a.Started, a.Ended = 0, 0
+		}
+		if got := workflowAgentWords(gtx, a); got != c.want {
+			t.Errorf("a %s workflow agent says %q, want %q", c.state, got, c.want)
+		}
 	}
 }
