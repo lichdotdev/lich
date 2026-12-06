@@ -221,12 +221,12 @@ func TestARunningCallShimmersAndCountsAndAnEndedOneStandsStill(t *testing.T) {
 	start := time.Unix(1000, 0)
 	call := backend.ChatItem{ID: "k1", Kind: api.ItemTool, At: start.UnixMilli(), Tool: &backend.ChatToolCall{Name: "Bash", Title: "go test", State: api.ToolRunning}}
 	draw := func(it backend.ChatItem, live bool) func(C, *ui.Theme) {
-		return func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, live, nil, 0) }
+		return func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, live, nil, 0) }
 	}
 	r := newFrameRig(image.Pt(400, 40), draw(call, true))
 	r.now = start.Add(2 * time.Second)
 	wake := func(it backend.ChatItem, live bool) (time.Time, bool) {
-		return wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, it, live, nil, 0) })
+		return wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, "claude", it, live, nil, 0) })
 	}
 	if at, ok := wake(call, true); !ok || at.After(r.now.Add(ui.LoopFrame)) {
 		t.Errorf("a running call asked for its next frame at %v (asked %v): it does not shimmer", at, ok)
@@ -283,7 +283,7 @@ func TestTheBandCrossesARunningCallsNameAndTarget(t *testing.T) {
 		moves bool
 	}{{api.ToolRunning, true}, {api.ToolDone, false}} {
 		it := call(tc.state)
-		r := newFrameRig(size, func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, true, nil, 0) })
+		r := newFrameRig(size, func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, true, nil, 0) })
 		r.now = start
 		r.frame()
 		before := renderRig(t, r)
@@ -378,10 +378,10 @@ func TestACallOfAnEndedTurnStandsStill(t *testing.T) {
 				row = r
 			}
 		}
-		r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, row.live, nil, 0) })
+		r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, row.live, nil, 0) })
 		r.now = start.Add(time.Minute)
 		r.frame()
-		if at, ok := wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, it, row.live, nil, 0) }); ok {
+		if at, ok := wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, "claude", it, row.live, nil, 0) }); ok {
 			t.Errorf("a call of an ended turn asked to be drawn again at %v", at)
 		}
 		if tc.want != "" && !r.shows(tc.want) {
@@ -398,7 +398,7 @@ func TestACallUnderASecondShowsNoTime(t *testing.T) {
 	start := time.Unix(1000, 0)
 	it := backend.ChatItem{ID: "k1", Kind: api.ItemTool, At: start.UnixMilli(),
 		Tool: &backend.ChatToolCall{Name: "Bash", Title: "ls", State: api.ToolDone, Ended: start.Add(476 * time.Millisecond).UnixMilli()}}
-	r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, false, nil, 0) })
+	r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, false, nil, 0) })
 	r.frame()
 	if r.shows(chatElapsed(0)) || !r.shows("ls") {
 		t.Errorf("want the call with no time:\n%s", r.drawn())

@@ -283,14 +283,14 @@ func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live boo
 func (u *window) chatWork(gtx C, th *ui.Theme, p *chatPane, f *chatFold, sv sessionView, r chatRow) D {
 	outcome, vetoed := u.chatOutcome(p, sv)
 	if len(r.tools) == 1 {
-		return chatTool(gtx, th, r.tools[0], r.live, outcome(r.tools[0]), 0)
+		return chatTool(gtx, th, sv.Kind, r.tools[0], r.live, outcome(r.tools[0]), 0)
 	}
 	f.update(gtx)
 	label := func(gtx C, fg color.NRGBA) D { return chatWorkLabel(gtx, th, r, vetoed, fg) }
 	earlier := p.fold("earlier:" + r.run)
 	earlier.update(gtx)
 	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return chatFoldLine(gtx, th, f, nil, label) })}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, append(children, chatCalls(gtx, th, f, earlier, r, outcome)...)...)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, append(children, chatCalls(gtx, th, sv.Kind, f, earlier, r, outcome)...)...)
 }
 
 // chatWorkLabel is a fold of calls' line: the call running, or what the run
@@ -335,7 +335,7 @@ const chatCallsShown = 5
 // opens and shuts with the group: its last chatCallsShown, under a line that shows the
 // earlier ones until earlier is opened. A call that comes once the group is
 // drawn enters as a row does.
-func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome func(backend.ChatItem) *chatOpened) []layout.FlexChild {
+func chatCalls(gtx C, th *ui.Theme, kind string, f, earlier *chatFold, r chatRow, outcome func(backend.ChatItem) *chatOpened) []layout.FlexChild {
 	ids := make([]string, len(r.tools))
 	for i, it := range r.tools {
 		ids[i] = it.ID
@@ -370,7 +370,7 @@ func chatCalls(gtx C, th *ui.Theme, f, earlier *chatFold, r chatRow, outcome fun
 					if i == 0 && hidden == 0 {
 						top = ui.Space(1)
 					}
-					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return chatTool(gtx, th, it, r.live, outcome(it), verbW) })
+					return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return chatTool(gtx, th, kind, it, r.live, outcome(it), verbW) })
 				})
 			})
 		}))
@@ -405,7 +405,7 @@ func chatNothing(C) D { return D{} }
 // time stands still, and a call whose end nobody reported shows none. It is
 // drawn as the card it was opened as when opened is not nil, and its verb at
 // least verbW wide, so a group's targets line up.
-func chatTool(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
+func chatTool(gtx C, th *ui.Theme, kind string, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
 	t := it.Tool
 	if t == nil {
 		return D{}
@@ -429,7 +429,7 @@ func chatTool(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *chatO
 				if opened != nil && opened.mark != nil {
 					return opened.mark(gtx)
 				}
-				return toolIcon(t.Name).Layout(gtx, ui.Space(3.5), ink)
+				return toolGlyph(kind, t.Name).Layout(gtx, ui.Space(3.5), ink)
 			}),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
