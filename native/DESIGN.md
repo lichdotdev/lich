@@ -1704,9 +1704,10 @@ has run at the end or its exit code in `Destructive`, and the corner slot, the `
 souls spinner alone while it stops, with no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
 console. The list scrolls past `serviceRowsShown` rows. Adding a service and editing one happen in a dialog over the screen
 (`settings_service_dialog.go`), from the panel's New service, a row's Edit or Settings › Services alike,
-whose rows open it on a click: the name in a narrow field beside the command, one line on how a command runs
-with the rest in a help glyph's tooltip, Start with lich as a switch, then Delete for a saved service that is
-down, Cancel and Save.
+whose rows open it on a click: the folder it runs in as the description, the name over the command (mono), each
+the whole row wide, with one muted line under the command on staying in the foreground, Start with lich as a
+setting's row, its note under it and the switch at the end, then Delete for a saved service that is down at the
+foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 
 ### The rail
 

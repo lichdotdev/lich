@@ -702,15 +702,15 @@
     "searchWords": "サービス コマンド docker コンテナ トンネル 開発サーバー lich と一緒に開始 services",
     "add": "サービスを追加",
     "editTitle": "{name} を編集",
+    "runsIn": "{path} で実行",
     "startsWithLich": "lich と一緒に開始",
     "name": "名前",
     "namePlaceholder": "tailscale",
     "command": "コマンド",
     "commandPlaceholder": "docker compose up",
-    "example": "例: {value}",
-    "commandHint": "プロジェクトのディレクトリで、シェルの rc ファイルを読まずに実行します。フォアグラウンドのままにしてください。切り離されるコマンド (-d、&) はすぐに終了し、停止として表示されます。",
-    "commandHintShort": "プロジェクトのフォルダーで実行され、フォアグラウンドのままにする必要があります。",
+    "commandNote": "フォアグラウンドのままにしてください。-d や & を付けると停止として表示されます。",
     "startWithLich": "lich と一緒に開始",
+    "startWithLichNote": "lich を開くと自動で開始します。",
     "save": "保存"
   },
   "extensionsSettings": {

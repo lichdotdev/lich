@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
 - **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the description, and Copy link and Copy Markdown are in the `⋯` menu.

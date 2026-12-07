@@ -702,15 +702,15 @@
     "searchWords": "serviços comandos docker container túnel servidor de desenvolvimento iniciar com o lich services",
     "add": "Adicionar serviço",
     "editTitle": "Editar {name}",
+    "runsIn": "Roda em {path}",
     "startsWithLich": "Inicia com o lich",
     "name": "Nome",
     "namePlaceholder": "tailscale",
     "command": "Comando",
     "commandPlaceholder": "docker compose up",
-    "example": "ex.: {value}",
-    "commandHint": "Roda na pasta do projeto, sem os arquivos rc do seu shell. Mantenha o comando em primeiro plano. Um comando que se desanexa (-d, &) termina na hora e aparece como parado.",
-    "commandHintShort": "Roda na pasta do projeto e precisa ficar em primeiro plano.",
+    "commandNote": "Precisa ficar em primeiro plano: com -d ou & aparece como parado.",
     "startWithLich": "Iniciar com o lich",
+    "startWithLichNote": "Inicia sozinho quando o lich abre.",
     "save": "Salvar"
   },
   "extensionsSettings": {

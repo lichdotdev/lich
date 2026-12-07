@@ -174,6 +174,16 @@ func (m *model) projectName(id string) string {
 	return ""
 }
 
+// projectDir is where project id's commands run, as displayPath shows it.
+func (m *model) projectDir(id string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if p := m.projectByID(id); p != nil {
+		return displayPath(p.Path)
+	}
+	return ""
+}
+
 // homeSessionLabel and homeNextSeq seed the home project's first shell the
 // way newSession numbers one.
 const (

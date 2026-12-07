@@ -390,6 +390,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.library.store = &u.model.library
 	u.settings.subagents.store = &u.model.subagentCards
 	u.settings.services.home = u.model.homeProject
+	u.settings.services.dirOf = u.model.projectDir
 	u.settings.extensions.store = &u.model.extensions
 	u.settings.extensions.catalog = u.model.catalog
 	u.settings.promptUpdate = u.promptAppUpdate
