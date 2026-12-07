@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The chip of the sessions a chat opened shows how each one is doing.** Each wears the sidebar's status corner, counted as needing you, running or done, and the list it opens names what a session waits on, with its provider, model and branch in the tooltip.
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 - **The system's app menu lists Lich with a capital L, like the apps around it.** The `lich` command keeps its name.
+- **Services have a screen of their own, opened from the top bar.** The `server` button beside the bell lists the project's services with their command and the address each one prints, beside the console of the one you pick; its color says how they stand. The foot of the sidebar is now the account alone.
 
 ### Removed
 
@@ -52,7 +53,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **The account and services at the foot of the sidebar share one box that ends where the sessions do.** Their edge no longer stops short of the session rows above them.
 - **A session you open in a colored folder takes the folder's color.** It used to stay without one and take the color off the whole folder, and so did the sessions an agent opened under one filed there.
 - **The window no longer stops for a moment at the first Chinese, Japanese or Korean text.** Its fonts are read in the
   background, and the text takes them a moment later.

@@ -15,8 +15,7 @@ import (
 const railPanelWidth unit.Dp = 256
 
 // railFooter is the rail's last buttons: New and the filter, which the open
-// sidebar's header holds, then its foot's, the services and the account, with
-// the same panels.
+// sidebar's header holds, then its foot's account, with the same panel.
 type railFooter struct {
 	newMenu ui.MenuState
 	add     ui.Clickable // New's hover; the menu takes the press
@@ -31,8 +30,7 @@ func (r *sidebarRail) holdsKeys() bool {
 // footer lays the rail's footer out with a project on screen, the account
 // when the open foot shows its row.
 func (r *sidebarRail) footer(gtx C, th *ui.Theme, s *sidebar, m *model, act *sidebarAction) D {
-	p, ok := m.project()
-	if !ok {
+	if _, ok := m.project(); !ok {
 		return D{}
 	}
 	if r.foot.search.Clicked(gtx) {
@@ -48,10 +46,6 @@ func (r *sidebarRail) footer(gtx C, th *ui.Theme, s *sidebar, m *model, act *sid
 			})
 		}),
 		layout.Rigid(r.button(th, s, &r.foot.search, icSearch, i18n.T("sidebar.sessionSidebar.filter"), "")),
-		layout.Rigid(func(gtx C) D {
-			beside := func(p ui.DropdownPanelStyle) ui.DropdownPanelStyle { return p }
-			return s.services.button(gtx, th, s, m, p.ID, ui.SideRight, railPanelWidth, beside, act)
-		}),
 	}
 	if a, ok := s.profile.account(m); ok {
 		children = append(children, layout.Rigid(func(gtx C) D { return r.profileButton(gtx, th, s, m, a, act) }))

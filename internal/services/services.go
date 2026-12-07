@@ -79,6 +79,11 @@ type run struct {
 	stopAsked bool
 	restart   bool
 	tail      []byte
+	// url is the first local address this run printed; seen is the end of
+	// its output still being searched for one, so an address split across two
+	// reads is found.
+	url  string
+	seen []byte
 }
 
 // New returns the services of store, none of them running.
@@ -118,6 +123,7 @@ func (s *Service) view(c api.ServiceConfig, projectName string) api.Service {
 	v.ExitCode = r.code
 	v.StartedAt = unixMilli(r.startedAt)
 	v.StoppedAt = unixMilli(r.stoppedAt)
+	v.URL = r.url
 	return v
 }
 

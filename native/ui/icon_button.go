@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -95,11 +96,13 @@ const barDisabledOpacity = 0.5
 
 // BarIconButtonStyle is a size-7 ghost icon button of the strip: muted,
 // accent/50 hovered, accent while its popover is open, faded when disabled.
-// A nil Click draws it disabled.
+// A nil Click draws it disabled. Ink, when set, is the glyph's color in every
+// state but disabled, for a button whose glyph tells a state.
 type BarIconButtonStyle struct {
 	Click *Clickable
 	Icon  icons.Glyph
 	On    bool
+	Ink   color.NRGBA
 	theme *Theme
 }
 
@@ -123,6 +126,9 @@ func (b BarIconButtonStyle) Layout(gtx C) D {
 		case hovered:
 			Fill(gtx, th.Over(Alpha(th.Accent, barHoverFill)), RadiusMD)
 			fg = th.Foreground
+		}
+		if b.Ink.A != 0 && click != nil {
+			fg = b.Ink
 		}
 		return layout.Center.Layout(gtx, func(gtx C) D { return b.Icon.Layout(gtx, Space(4), fg) })
 	}

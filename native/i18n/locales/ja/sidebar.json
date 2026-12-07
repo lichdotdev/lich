@@ -237,6 +237,16 @@
       "failedCode": "失敗 · 終了コード {code}",
       "never": "まだ開始していません",
       "stoppedAt": "停止 · {time}"
+    },
+    "screen": {
+      "running": {
+        "other": "{count} 件実行中"
+      },
+      "failed": {
+        "other": "{count} 件失敗"
+      },
+      "emptyTitle": "サービスはまだありません",
+      "emptyBody": "サービスとは、開発サーバーのように lich がこのプロジェクトのために動かし続けるコマンドです。"
     }
   },
   "checkoutRow": {

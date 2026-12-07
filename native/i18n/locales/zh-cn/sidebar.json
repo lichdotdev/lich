@@ -237,6 +237,16 @@
       "failedCode": "失败 · 退出码 {code}",
       "never": "尚未启动",
       "stoppedAt": "已停止 · {time}"
+    },
+    "screen": {
+      "running": {
+        "other": "{count} 个运行中"
+      },
+      "failed": {
+        "other": "{count} 个失败"
+      },
+      "emptyTitle": "还没有服务",
+      "emptyBody": "服务是 lich 为这个项目持续运行的命令，例如开发服务器。"
     }
   },
   "checkoutRow": {

@@ -54,7 +54,9 @@ type SaveServiceOptions struct {
 // streams under on /ws while it runs, the one terminal.Write, Resize, Replay
 // and SetVisible take. ExitCode is set once a run exited with a status of its
 // own (nil while it runs, before it ever ran, or when it was killed). StartedAt
-// and StoppedAt are unix milliseconds, 0 for never.
+// and StoppedAt are unix milliseconds, 0 for never. URL is the first local
+// address the current or last run printed, such as a dev server's
+// http://localhost:5173/, "" until it prints one.
 type Service struct {
 	ServiceConfig
 	ProjectName string `json:"projectName"`
@@ -63,4 +65,5 @@ type Service struct {
 	ExitCode    *int   `json:"exitCode,omitempty"`
 	StartedAt   int64  `json:"startedAt"`
 	StoppedAt   int64  `json:"stoppedAt"`
+	URL         string `json:"url,omitempty"`
 }

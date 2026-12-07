@@ -26,6 +26,8 @@ const interruptByte = 0x03
 // that follows reads as a stop they asked for. Exited is told once the process
 // is reaped, with its exit status (negative when it left none) and the tail of
 // what it printed, which is all that is left of its console afterwards.
+// Printed sees each chunk of output as it is read, and must not keep it: the
+// buffer is reused for the next read.
 type ServiceCommand struct {
 	ID          string
 	ProjectID   string
@@ -33,6 +35,7 @@ type ServiceCommand struct {
 	Line        string
 	Interrupted func()
 	Exited      func(code int, tail []byte)
+	Printed     func(chunk []byte)
 }
 
 // StartService runs c.Line in the user's shell on a new PTY registered under

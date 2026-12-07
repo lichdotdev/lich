@@ -237,6 +237,18 @@
       "failedCode": "Falhou · saída {code}",
       "never": "Ainda não iniciado",
       "stoppedAt": "Parado · {time}"
+    },
+    "screen": {
+      "running": {
+        "one": "{count} rodando",
+        "other": "{count} rodando"
+      },
+      "failed": {
+        "one": "{count} com falha",
+        "other": "{count} com falha"
+      },
+      "emptyTitle": "Nenhum serviço ainda",
+      "emptyBody": "Um serviço é um comando que o lich mantém rodando para este projeto, como um servidor de desenvolvimento."
     }
   },
   "checkoutRow": {

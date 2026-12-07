@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"gioui.org/f32"
-
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -161,9 +159,9 @@ func TestGlobalServicesAreHomes(t *testing.T) {
 	}
 }
 
-// The foot's glyph opens the panel (contract changed: a menu on a header of its
-// own held these), which offers on all the services what they allow.
-func TestTheServicesPanelOffersWhatTheTallyAllows(t *testing.T) {
+// The Services screen's header (contract changed: the foot's panel held
+// these) offers on all the services what they allow, then New service.
+func TestTheServicesHeaderOffersWhatTheTallyAllows(t *testing.T) {
 	cases := []struct {
 		tally servicesTally
 		want  []serviceOp
@@ -178,25 +176,24 @@ func TestTheServicesPanelOffersWhatTheTallyAllows(t *testing.T) {
 			t.Errorf("tally %+v: offers %v, want %v", c.tally, got, c.want)
 		}
 	}
-	s := newSidebar(&ui.Root{})
+	s := newServicesScreen()
 	var act sidebarAction
-	list := []backend.Service{svc("web", "p", api.ServiceStopped)}
-	r := newFrameRig(image.Pt(240, 200), func(gtx C, th *ui.Theme) {
-		s.services.panelContent(gtx, th, s.root, "p", list, "", &act)
+	r := newFrameRig(image.Pt(720, 60), func(gtx C, th *ui.Theme) {
+		s.header(gtx, th, "p", servicesTally{total: 1}, &act)
 	})
 	r.frame()
-	if !r.shows("web") || !r.shows(i18n.T("sidebar.services.newService")) {
-		t.Fatalf("the panel drew %s", r.drawn())
-	}
+	writeShot(t, r, "services-header.png")
 	r.click(t, r.at(t, i18n.T("sidebar.services.newService")))
 	if act.service != (serviceRequest{op: serviceAdd, project: "p"}) {
 		t.Errorf("New service asked %+v", act.service)
 	}
 	act = sidebarAction{}
-	// Start all ends the row under the one service's.
-	r.click(t, f32.Pt(228, 42))
+	r.click(t, r.at(t, i18n.T("sidebar.services.startAll")))
 	if act.service != (serviceRequest{op: serviceStartAll, project: "p"}) {
 		t.Errorf("Start all asked %+v", act.service)
+	}
+	if r.shows(i18n.T("sidebar.services.stopAll")) {
+		t.Error("Stop all is offered with nothing running")
 	}
 }
 

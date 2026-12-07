@@ -170,9 +170,11 @@ type model struct {
 	// extensionUpdate hears that the newer release known of an extension
 	// changed.
 	extensionUpdate func(id string)
-	// console is the service whose console is on screen in place of the
-	// active session, "" for none.
-	console string
+	// servicesOn is whether the Services screen is on the stage in place of
+	// the active session, and console the service it shows the console of,
+	// "" for none.
+	servicesOn bool
+	console    string
 	// editors are the checkouts' files in the stage editor, by checkout, and
 	// editorOn the checkout whose editor the stage shows in place of the
 	// active session, "" for none.
@@ -349,18 +351,49 @@ func (m *model) setActiveProject(id string) bool {
 	m.activeProject, m.home = id, id == m.homeID
 	m.active = m.projects[i].ActiveSessionID
 	m.shownLayout = ""
-	m.console, m.editorOn = "", ""
+	m.servicesOn, m.editorOn = false, ""
 	m.aloneLocked()
 	return true
 }
 
-// openConsole puts service id's console on screen in place of the active
-// session, which comes back when a card is picked again.
+// openConsole puts the Services screen on the stage with service id's
+// console, in place of the active session, which comes back when a card is
+// picked again.
 func (m *model) openConsole(id string) {
 	m.mu.Lock()
-	m.console, m.editorOn = id, ""
+	m.servicesOn, m.console, m.editorOn = true, id, ""
 	m.shownLayout = ""
 	m.mu.Unlock()
+}
+
+// openServices puts the Services screen on the stage with the console it
+// showed last when that service is projectID's, else its first service's.
+func (m *model) openServices(projectID string) {
+	list := m.services.of(projectID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !slices.ContainsFunc(list, func(v backend.Service) bool { return v.ID == m.console }) {
+		m.console = ""
+		if len(list) > 0 {
+			m.console = list[0].ID
+		}
+	}
+	m.servicesOn, m.editorOn, m.shownLayout = true, "", ""
+}
+
+// closeServices takes the Services screen off the stage, back to the active
+// session.
+func (m *model) closeServices() {
+	m.mu.Lock()
+	m.servicesOn = false
+	m.mu.Unlock()
+}
+
+// servicesShown is whether the Services screen is on the stage.
+func (m *model) servicesShown() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.servicesOn
 }
 
 // homeProject is the id of the project Home shows, "" before the first load.
@@ -374,6 +407,9 @@ func (m *model) homeProject() string {
 func (m *model) consoleShown() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.servicesOn {
+		return ""
+	}
 	return m.console
 }
 
@@ -901,7 +937,7 @@ func (m *model) setActive(ctx context.Context, id string) {
 	refocused := m.routeLocked(id)
 	left := m.active
 	m.active = id
-	m.console, m.editorOn = "", ""
+	m.servicesOn, m.editorOn = false, ""
 	if p := m.shownProject(); p != nil {
 		p.ActiveSessionID = id
 	}

@@ -44,6 +44,7 @@ func (s *Service) start(id string) error {
 		ID: terminalPrefix + id, ProjectID: c.ProjectID, Cwd: cwd, Line: c.Command,
 		Interrupted: func() { s.stopAsked(id, gen) },
 		Exited:      func(code int, tail []byte) { s.exited(id, gen, code, tail) },
+		Printed:     func(chunk []byte) { s.printed(id, gen, chunk) },
 	})
 	if err != nil {
 		s.mu.Lock()

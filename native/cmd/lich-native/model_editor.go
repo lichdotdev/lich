@@ -68,7 +68,7 @@ func (m *model) showEditor(ref editorRef) {
 }
 
 func (m *model) showEditorLocked(checkout string) {
-	m.editorOn, m.console, m.shownLayout = checkout, "", ""
+	m.editorOn, m.servicesOn, m.shownLayout = checkout, false, ""
 }
 
 // markEditorDirty records whether the open file path of checkout holds

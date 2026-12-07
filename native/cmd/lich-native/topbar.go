@@ -63,6 +63,7 @@ type topbar struct {
 	menu     ui.MenuState
 	menuOpen ui.Clickable
 	pulls    ui.Clickable
+	services ui.Clickable
 	// tour is the window's guided tour, which points at the menu.
 	tour     *driver.Tour
 	confirm  closeConfirm
@@ -100,6 +101,7 @@ type topbarAction struct {
 	tour            string // a guide's id
 	projectSettings string
 	pulls           bool // the Pull requests button
+	services        bool // the Services button
 	// extension is the extension surface button clicked, zero for none.
 	extension extensionKey
 	// renamed is a layout tab's new name, committed this frame.
@@ -114,16 +116,21 @@ type layoutRename struct{ id, name string }
 
 // topbarFrame is what the window measured for the strip this frame.
 type topbarFrame struct {
-	brandWidth    int     // the sidebar's column, rail to panel
-	brandName     float32 // the name's opacity, the panel's own mid-morph
-	stripX        int     // the terminal island's left edge
-	tabs          []projectTab
-	active        string
-	pending       []notification
-	settings      bool // the Settings screen is open
-	guides        []guideItem
-	pulls         bool   // the Pulls screen is open
-	forge         string // the active project's forge, which names the Pulls button
+	brandWidth int     // the sidebar's column, rail to panel
+	brandName  float32 // the name's opacity, the panel's own mid-morph
+	stripX     int     // the terminal island's left edge
+	tabs       []projectTab
+	active     string
+	pending    []notification
+	settings   bool // the Settings screen is open
+	guides     []guideItem
+	pulls      bool   // the Pulls screen is open
+	forge      string // the active project's forge, which names the Pulls button
+	// project is whether a project is on screen, whose services the Services
+	// button tallies; servicesOpen is whether their screen is.
+	project       bool
+	services      servicesTally
+	servicesOpen  bool
 	caption       captionLayout
 	chrome        windowChrome
 	windowButtons string // the window buttons setting
@@ -172,17 +179,23 @@ func (t *topbar) place(gtx C, p image.Point, w layout.Widget) {
 	w(gtx)
 }
 
-// rightSide lays the bell, the extensions' surfaces, Pull requests and
+// rightSide lays the services, the bell, the extensions' surfaces, Pull requests and
 // the menu out flush right, centered in the band, and answers how wide they
 // are.
 func (t *topbar) rightSide(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) int {
 	macro := op.Record(gtx.Ops)
 	row := gtx
 	row.Constraints.Min = image.Point{}
-	children := []layout.FlexChild{
+	var children []layout.FlexChild
+	if f.project {
+		children = append(children,
+			layout.Rigid(func(gtx C) D { return t.servicesButton(gtx, th, f.services, f.servicesOpen, act) }),
+			ui.Gap(1))
+	}
+	children = append(children,
 		layout.Rigid(func(gtx C) D { return t.bellButton(gtx, th, f.pending, act) }),
 		ui.Gap(1),
-	}
+	)
 	children = append(children, t.extensionButtons(th, f, act)...)
 	children = append(children,
 		layout.Rigid(func(gtx C) D { return t.pullsButton(gtx, th, f.pulls, f.forge, act) }),
@@ -320,6 +333,21 @@ func (t *topbar) pullsButton(gtx C, th *ui.Theme, open bool, forge string, act *
 	return t.tour.Anchor(gtx, tourPullsButton, func(gtx C) D {
 		return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&t.pulls, icPullRequests, open).Layout(gtx) })
 	})
+}
+
+// servicesButton opens the project's Services screen, and closes it while it
+// is open. Its glyph is in their state's tone and its tooltip counts them.
+func (t *topbar) servicesButton(gtx C, th *ui.Theme, tally servicesTally, open bool, act *topbarAction) D {
+	if t.services.Clicked(gtx) {
+		act.services = true
+	}
+	tip := th.Tooltip(t.root, t.hint("services"), servicesHint(tally))
+	tip.Side = ui.SideBottom
+	b := th.BarIconButton(&t.services, icServices, open)
+	if tally.failed > 0 || tally.up > 0 {
+		b.Ink = servicesInk(th, tally)
+	}
+	return tip.Layout(gtx, b.Layout)
 }
 
 func (t *topbar) hint(key string) *ui.Tooltip {
