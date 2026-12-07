@@ -106,6 +106,8 @@ func projectPullRequests(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectGitHubAccountOf, s.GitHubAccountOf)
 	rpc.Handle(d, api.ProjectForge, s.Forge)
 	rpc.Handle(d, api.ProjectIssue, s.Issue)
+	rpc.Handle(d, api.ProjectReference, s.Reference)
+	rpc.Handle(d, api.ProjectReferences, s.References)
 	rpc.Handle(d, api.ProjectRecheckPullRequest, s.RecheckPullRequest)
 	rpc.Handle(d, api.ProjectLinkPullRequest, s.LinkPullRequest)
 	rpc.Handle(d, api.ProjectUnlinkPullRequest, s.UnlinkPullRequest)

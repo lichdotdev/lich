@@ -138,6 +138,8 @@ type model struct {
 	appUpdateProgress func(backend.AppUpdateProgress)
 	// closed is the closed projects, which the menu and the palette read.
 	closed *closedProjects
+	// refs is the issues and pull requests the chat's #numbers name.
+	refs *refStore
 	// services is every project service and its state.
 	services servicesStore
 	// library is lich's library of skills and MCP servers.
@@ -230,6 +232,7 @@ func newModel(client *backend.Client, invalidate func()) *model {
 		xdgProfiles:   xdgProfileBooks(client, invalidate, quota),
 		providers:     newProviderBook(client, invalidate),
 		closed:        newClosedProjects(client, invalidate),
+		refs:          newRefStore(client, invalidate),
 		catalog:       newCatalogStore(client, invalidate),
 		themeCatalog:  newThemeCatalogStore(client, invalidate),
 		browsers:      newBrowserStore(),

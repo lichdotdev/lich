@@ -19,6 +19,8 @@ import (
 type Links struct {
 	Open  func(url string)
 	Paths *Paths
+	// Refs, when set, marks the #numbers written in prose.
+	Refs *Refs
 	// Quote, when set, draws a control for the body's selection while there
 	// is one and no press is still making it, text being what Ctrl+C copies.
 	// The body stands it over the selection's first line, outside its
@@ -153,16 +155,22 @@ type pathPointer struct {
 	pressed bool
 }
 
-// followPath gives span i, a path size big, the pointer: it opens on a
-// shortcut click that selected nothing, and reports whether it shows as a
-// link this frame.
+// followPath gives span i, a path size big, the pointer: it opens with Open.
 func (c *markdownCell) followPath(gtx C, i int, size image.Point, paths *Paths) bool {
+	path := c.decor[i].path
+	return c.follow(gtx, i, size, paths.Held, func() { paths.Open(path) })
+}
+
+// follow gives span i, size big, the pointer: open runs on a shortcut click
+// that selected nothing while held, and it reports whether the span shows as
+// a link this frame.
+func (c *markdownCell) follow(gtx C, i int, size image.Point, held bool, open func()) bool {
 	if len(c.paths) != len(c.decor) {
 		c.paths = make([]pathPointer, len(c.decor))
 	}
 	p := &c.paths[i]
 	kinds := pointer.Enter | pointer.Leave | pointer.Cancel | pointer.Move
-	if paths.Held || p.pressed {
+	if held || p.pressed {
 		// Taken only while it opens, so the span is no click target to
 		// anything that reads them otherwise.
 		kinds |= pointer.Press | pointer.Release
@@ -188,7 +196,7 @@ func (c *markdownCell) followPath(gtx C, i int, size image.Point, paths *Paths) 
 			p.pressed = e.Buttons.Contain(pointer.ButtonPrimary) && e.Modifiers.Contain(key.ModShortcut)
 		case pointer.Release:
 			if p.pressed && !c.dragged() {
-				paths.Open(c.decor[i].path)
+				open()
 			}
 			p.pressed = false
 		}
@@ -197,7 +205,7 @@ func (c *markdownCell) followPath(gtx C, i int, size image.Point, paths *Paths) 
 	event.Op(gtx.Ops, p)
 	// Held alone can outlive the key: a release the frame never read, the
 	// stage given to the file a click opened, leaves it set.
-	link := p.over && paths.Held && p.mods.Contain(key.ModShortcut)
+	link := p.over && held && p.mods.Contain(key.ModShortcut)
 	if link {
 		pointer.CursorPointer.Add(gtx.Ops)
 	}

@@ -627,5 +627,10 @@
     "resetsIn": "{time} 후에 초기화됩니다.",
     "useReset": "초기화 사용",
     "dismiss": "닫기"
+  },
+  "refs": {
+    "open": "열림",
+    "done": "완료됨",
+    "notPlanned": "계획 없음"
   }
 }

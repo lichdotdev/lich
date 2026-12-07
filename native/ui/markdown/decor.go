@@ -27,13 +27,15 @@ const (
 
 // decoration is what a span is drawn with besides its text: an underline, for a
 // link, and a mark in room the text leaves before it. path is the path the
-// span's code spells, "" for any other span. lead and trail are the runes of
+// span's code spells, "" for any other span, and ref the #number it writes, 0
+// for any other. lead and trail are the runes of
 // room the renderer added at the span's ends, which are no text to copy.
 type decoration struct {
 	underline   bool
 	icon        *icons.Icon
 	tone        iconTone
 	path        string
+	ref         int
 	lead, trail int
 }
 
@@ -96,7 +98,7 @@ func pathIcon(t string) *icons.Icon {
 // inline code, a link's underline and the marks of paths and of GitHub links,
 // and gives a path that paths links the pointer. The text is laid out
 // invisibly to learn where each span stands.
-func (c *markdownCell) decorate(gtx C, th *ui.Theme, paths *Paths) {
+func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 	drawn := false
 	for i, code := range c.code {
 		drawn = drawn || code || (i < len(c.decor) && (c.decor[i].underline || c.decor[i].icon != nil))
@@ -123,7 +125,10 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, paths *Paths) {
 			return
 		}
 		d, link := c.decor[i], c.spans[i].Color
-		if d.path != "" && paths != nil && paths.Link(d.path) && c.followPath(gtx, i, dims.Size, paths) {
+		if d.path != "" && l.Paths != nil && l.Paths.Link(d.path) && c.followPath(gtx, i, dims.Size, l.Paths) {
+			d.underline = true
+		}
+		if d.ref > 0 && d.icon != nil && l.Refs != nil && c.followRef(gtx, th, i, dims.Size, l.Refs) {
 			d.underline = true
 		}
 		if d.underline {
@@ -137,8 +142,10 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, paths *Paths) {
 			if d.tone == iconLink {
 				tone = link
 			}
-			side := gtx.Dp(markSize)
-			at := op.Offset(image.Pt(gtx.Dp(2), (dims.Size.Y-side)/2)).Push(gtx.Ops)
+			// in sp, as the room it stands in: a body set smaller (the
+			// person's balloon) shrinks both
+			side := gtx.Sp(markSize)
+			at := op.Offset(image.Pt(gtx.Sp(2), (dims.Size.Y-side)/2)).Push(gtx.Ops)
 			if d.icon == icFile {
 				// a file wears its language's icon, as in the Files tree
 				th.FileIcon(d.path, gtx.Metric.PxToDp(side)).Layout(gtx)

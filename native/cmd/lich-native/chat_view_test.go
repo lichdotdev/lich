@@ -107,6 +107,7 @@ func chatFramesIn(t testing.TB, view string, size image.Point, in footerInput) (
 		editors: stageEditors{family: fonts.SystemMono, size: 13}}
 	u.sidebar = newSidebar(&u.root)
 	u.model.invalidate = r.invalidate
+	u.model.refs = newRefStore(client, r.invalidate)
 	u.model.chat.kinds = []string{"claude"}
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th

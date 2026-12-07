@@ -627,5 +627,10 @@
     "resetsIn": "将在 {time} 后重置。",
     "useReset": "使用重置",
     "dismiss": "关闭"
+  },
+  "refs": {
+    "open": "打开",
+    "done": "已完成",
+    "notPlanned": "不计划"
   }
 }

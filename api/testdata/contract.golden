@@ -220,6 +220,8 @@ project.PullRequestMergeBase(NumberOptions) string
 project.ReadFile(CheckoutFileOptions) string
 project.ReadFileAt(ReadFileAtOptions) string
 project.RecheckPullRequest(PathOptions) None
+project.Reference(NumberOptions) Ref
+project.References(PathOptions) []Ref
 project.Relocate(ProjectIDOptions) *OpenedProject
 project.RelocateTo(RelocateOptions) *OpenedProject
 project.RemoveWorktree(RemoveWorktreeOptions) None
@@ -1548,6 +1550,16 @@ ReadFileAtOptions {
 	path string
 	rel string
 	ref string
+}
+
+Ref {
+	number int
+	pull bool
+	state string
+	title string
+	url string
+	author string
+	updatedAt string
 }
 
 ProjectIDOptions {

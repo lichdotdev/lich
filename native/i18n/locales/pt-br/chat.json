@@ -674,5 +674,10 @@
     "resetsIn": "Ele reinicia em {time}.",
     "useReset": "Usar reset",
     "dismiss": "Dispensar"
+  },
+  "refs": {
+    "open": "Aberta",
+    "done": "Concluída",
+    "notPlanned": "Não planejada"
   }
 }

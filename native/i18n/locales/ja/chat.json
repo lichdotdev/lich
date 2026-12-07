@@ -627,5 +627,10 @@
     "resetsIn": "{time} 後にリセットされます。",
     "useReset": "リセットを使う",
     "dismiss": "閉じる"
+  },
+  "refs": {
+    "open": "オープン",
+    "done": "完了",
+    "notPlanned": "予定なし"
   }
 }

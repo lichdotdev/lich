@@ -38,6 +38,10 @@ type forge interface {
 	checkLog(dir string, lines int) (api.CheckLog, error)
 	// jobLog is the whole log of the job whose page a check's URL names.
 	jobLog(path, page string) (api.JobLog, error)
+	// ref reads the issue or pull request a #number names; refs lists the
+	// ones touched last.
+	ref(path string, number int) (api.Ref, error)
+	refs(path string) ([]api.Ref, error)
 }
 
 // Forge answers which forge opts.Path's remote points at.

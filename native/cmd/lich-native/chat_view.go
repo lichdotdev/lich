@@ -124,6 +124,8 @@ type chatView struct {
 	// and paths what makes them links this frame.
 	files remote[*chatFiles]
 	paths *markdown.Paths
+	// refs is what marks the #numbers in it this frame.
+	refs *markdown.Refs
 	// artifacts is the session's artifact folder, which an image path in an
 	// answer is read from too, and shots the images drawn under the answers.
 	artifacts remote[string]
@@ -151,6 +153,9 @@ type chatView struct {
 	// mention is the list of the checkout's paths an @ opens, in the slash
 	// list's place.
 	mention chatMention
+	// refPick is the list of the repository's issues and pull requests a #
+	// opens, in the same place.
+	refPick chatRefPick
 	// tools is the /mcp or /skills panel, in the slash list's place, and
 	// search the Ctrl+R search of the messages sent; history is the ↑/↓ walk.
 	tools chatTools
@@ -401,6 +406,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	u.terms.readLinkKey(gtx)
 	p.paths = u.chatPaths(p, sv, len(items))
 	th := u.theme.On(u.theme.Background)
+	p.refs = u.chatRefs(th, sv.path)
 	p.slashRoom = gtx.Constraints.Max.Y
 	list := func(gtx C) D {
 		shown := p.enter(gtx.Now, rows, u.model.chat.holds(sv.ID), changed)
@@ -590,9 +596,11 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	p.slash.blocked = !keys || asking != nil || p.picker.panel.Opened() || p.tools.opened() || p.search.open
 	p.mention.blocked = p.slash.blocked
+	p.refPick.blocked = p.slash.blocked
 	if !p.slash.blocked {
 		p.slash.act(gtx, &p.editor)
 		p.mention.act(gtx, &p.editor)
+		p.refPick.act(gtx, &p.editor)
 	}
 	if keys {
 		u.shellsActs(gtx, p, sv.ID)
@@ -817,6 +825,8 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			files, _, _ := p.files.get()
 			p.mention.refresh(gtx, &p.editor, files)
 			p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs })
+			p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			u.chatToolsPanel(gtx, th, p, sv, working, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			return d
 		}),
@@ -849,7 +859,7 @@ func (u *window) userMarkdown(gtx C, th *ui.Theme, p *chatPane, key, text string
 	quote := u.quoteButton(p, u.theme, gtx.Metric)
 	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
-	links := markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Quote: quote}
+	links := markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs, Quote: quote}
 	dims := p.md.LayoutLinksWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
 	// the message as typed, for whoever reads the window without seeing it
 	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
