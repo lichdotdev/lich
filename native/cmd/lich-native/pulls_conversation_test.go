@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"image"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -34,7 +35,7 @@ func talkFixture() *backend.PRConversation {
 
 // layoutTalk lays the Conversation tab out once and answers the frame;
 // prepare, when set, puts the tab's widgets in a state first.
-func layoutTalk(t *testing.T, conv *backend.PRConversation, prepare func(*talkState)) (*op.Ops, image.Point) {
+func layoutTalk(t *testing.T, conv *backend.PRConversation, prepare func(*talkState)) (*op.Ops, image.Point, *pullView) {
 	t.Helper()
 	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) { return conv, http.StatusOK }}
 	p := newPullsScreen(newPullsStore(context.Background(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {}), new(ui.Root))
@@ -63,7 +64,7 @@ func layoutTalk(t *testing.T, conv *backend.PRConversation, prepare func(*talkSt
 	if y == 0 {
 		t.Fatal("the tab drew nothing")
 	}
-	return ops, size
+	return ops, size, &p.view
 }
 
 func TestConversationTabLaysOutEveryKindOfEntry(t *testing.T) {
@@ -93,6 +94,17 @@ func TestCommentMenuOffersWhatGitHubAllows(t *testing.T) {
 	}
 	if got := s.commentEntries(commentTarget{kind: threadComment}); got != nil {
 		t.Errorf("menu for a comment the viewer may not touch = %v, want none", labels(got))
+	}
+}
+
+// A review thread's comment is selectable text like the rest of the tab: its
+// body is drawn by the markdown cache, which selects and copies.
+func TestThreadCommentBodyIsSelectable(t *testing.T) {
+	conv := talkFixture()
+	_, _, v := layoutTalk(t, conv, nil)
+	key := "thread:" + threadTarget(conv.Threads[0], conv.Threads[0].Comments[0]).key()
+	if _, ok := v.md[key]; !ok {
+		t.Fatalf("the thread comment is not in the markdown cache under %q: %v", key, slices.Collect(maps.Keys(v.md)))
 	}
 }
 
