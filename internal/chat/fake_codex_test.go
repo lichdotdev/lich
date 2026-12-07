@@ -148,7 +148,9 @@ func (c *fakeCodex) turnsPage(id any, cursor string) {
 		}}}, "nextCursor": next})
 		return
 	}
-	c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t2", "startedAt": 1796225700, "items": []any{
+	c.reply(id, map[string]any{"data": []any{map[string]any{"id": "t1b", "startedAt": 1796225690, "status": "interrupted", "items": []any{
+		map[string]any{"type": "userMessage", "id": "u1b", "content": []any{map[string]any{"type": "text", "text": "and thne?"}}},
+	}}, map[string]any{"id": "t2", "startedAt": 1796225700, "items": []any{
 		map[string]any{"type": "userMessage", "id": "u2", "content": []any{map[string]any{"type": "text", "text": "and then?"}}},
 		map[string]any{"type": "agentMessage", "id": "a2", "text": "second"},
 	}}}, "nextCursor": nil})
@@ -267,6 +269,13 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		reply, _ := c.ask(6, "item/tool/call", map[string]any{"tool": "x"})
 		errObj, _ := reply["error"].(map[string]any)
 		c.say("dyn-said", fmt.Sprint(errObj["code"]))
+	case "mute":
+		for m := c.next(); m != nil; m = c.next() {
+			if str(m, "method") == "turn/interrupt" {
+				c.reply(m["id"], map[string]any{})
+				return "interrupted", ""
+			}
+		}
 	case "slow":
 		c.notify("item/agentMessage/delta", map[string]any{"itemId": "slow1", "delta": "counting"})
 		for m := c.next(); m != nil; m = c.next() {

@@ -84,6 +84,25 @@ func (c *conversation) turnText() (int, string) {
 	return turn, it.Text
 }
 
+// withdraw takes back the person's message that opened the turn in flight
+// when nothing followed it, and returns it. The turn's number goes with it,
+// so the next message is numbered as a history read back numbers it.
+func (c *conversation) withdraw() (api.ChatItem, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	id := "user-" + strconv.Itoa(c.turn)
+	i, ok := c.index[id]
+	if !ok || i != len(c.items)-1 {
+		return api.ChatItem{}, false
+	}
+	it := c.items[i]
+	c.items = c.items[:i]
+	delete(c.index, id)
+	delete(c.sent, id)
+	c.turn--
+	return it, true
+}
+
 // notice adds something lich or the provider says about the session.
 func (c *conversation) notice(text string) { c.addNotice(api.ChatItem{Text: text}) }
 

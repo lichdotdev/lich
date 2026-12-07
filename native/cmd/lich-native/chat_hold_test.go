@@ -161,3 +161,28 @@ func TestAMessageGoneEndsWithItsTurn(t *testing.T) {
 		}
 	}
 }
+
+// A turn stopped before the agent answered hands its message back: the
+// conversation drops it and the box holds it, ahead of what was typed since.
+func TestAWithdrawnMessageLeavesTheChatForTheBox(t *testing.T) {
+	u, r, _ := chatFrames(t, api.ViewChat)
+	sent := backend.ChatItem{ID: "user-2", Kind: api.ItemUser, Text: "fix the bugadino", Turn: 2, Files: []string{"/tmp/a.png"}}
+	u.model.chat.history("s1", []backend.ChatItem{{ID: "user-1", Kind: api.ItemUser, Text: "hello", Turn: 1}, sent})
+	r.settle(t)
+	p := u.chats.pane("s1")
+	typeIn(r, p, "and the docs")
+	u.model.chatEvent(t.Context(), chatEventOf(t, api.ChatTurnEvent, api.ChatTurn{SessionID: "s1", StopReason: "cancelled", Withdrawn: &sent}))
+	r.frames(3)
+	if got := p.editor.Text(); got != "fix the bugadino\n\nand the docs" {
+		t.Errorf("box %q, want the message back ahead of what was typed", got)
+	}
+	if len(p.attached) != 1 || p.attached[0].Path != "/tmp/a.png" {
+		t.Errorf("box files %+v, want the message's", p.attached)
+	}
+	if got := chatIDs(u.model.chat.of("s1")); !slices.Equal(got, []string{"user-1:hello"}) {
+		t.Errorf("conversation %v, want the message gone", got)
+	}
+	if _, ok := u.model.chat.endOf("s1", 1); ok {
+		t.Error("the withdrawn turn's end closed the turn before it")
+	}
+}

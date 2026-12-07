@@ -2651,6 +2651,7 @@ ChatTurn {
 	stopReason,omitempty string
 	durationMs,omitempty int64
 	changes,omitempty *ChatTurnChanges
+	withdrawn,omitempty *ChatItem
 }
 
 ChatWorkflowsUpdate {

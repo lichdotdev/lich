@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Images an agent names in the chat show in its answer.** A screenshot or any other image whose path the answer writes in code appears under the paragraph that names it, and several form a grid; click one to see it larger. The path can be in the project, absolute, or in the session's artifacts folder.
 - **A PDF attached to a chat shows its first page.** Office documents, videos and SVGs show a preview too, with the file's type over it; click the card to see it larger. It uses your system's own thumbnails, so a file the system has none for keeps its name.
 
+- **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
+
 ### Changed
 
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.

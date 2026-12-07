@@ -37,6 +37,9 @@ type chatStore struct {
 	// suggestion is each session's likely next message, drawn in its idle
 	// box (chat_suggest.go).
 	suggestion map[string]string
+	// withdrawn is each session's message its stopped turn handed back, for
+	// its box to take on the next frame that draws it.
+	withdrawn map[string]chatMessage
 	// loading is each session whose history is being read off the event
 	// loop, with the items heard meanwhile, laid on top once it lands.
 	loading map[string][]api.ChatItemUpdate
@@ -196,6 +199,10 @@ func (s *chatStore) turn(t api.ChatTurn) {
 		return
 	}
 	s.forgetSent(t.SessionID)
+	if t.Withdrawn != nil {
+		s.withdraw(t.SessionID, *t.Withdrawn)
+		return
+	}
 	// The event does not name its turn: it is the last one the conversation
 	// holds, whose items were all heard before the end.
 	list := s.items[t.SessionID]
@@ -209,6 +216,30 @@ func (s *chatStore) turn(t api.ChatTurn) {
 		s.ends[t.SessionID] = map[int]api.ChatTurn{}
 	}
 	s.ends[t.SessionID][list[len(list)-1].Turn] = t
+}
+
+// withdraw takes item out of session id's conversation and keeps it for the
+// box. s.mu is held.
+func (s *chatStore) withdraw(id string, item backend.ChatItem) {
+	s.items[id] = slices.DeleteFunc(slices.Clone(s.items[id]), func(it backend.ChatItem) bool { return it.ID == item.ID })
+	delete(s.lent, id)
+	if s.withdrawn == nil {
+		s.withdrawn = map[string]chatMessage{}
+	}
+	m := chatMessage{text: item.Text}
+	for _, path := range item.Files {
+		m.files = append(m.files, backend.Attachment{Path: path})
+	}
+	s.withdrawn[id] = m
+}
+
+// takeWithdrawn is session id's message handed back, now taken.
+func (s *chatStore) takeWithdrawn(id string) (chatMessage, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.withdrawn[id]
+	delete(s.withdrawn, id)
+	return m, ok
 }
 
 // endOf is how session id's turn ended, as the event said it, false for a turn

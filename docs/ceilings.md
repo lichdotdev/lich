@@ -1609,6 +1609,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Persistence and history
 
+- **A message stopped before any answer leaves the chat, but stays in the agent's context**
+  (`internal/chat/conversation.go`, `withdraw`): when the person stops a turn whose only item is their message,
+  the turn's end hands it back to the box (`ChatTurn.Withdrawn`) and the chat drops it. The agent already
+  received it, so its conversation still holds it; lich only stops showing it. Read back, Claude Code's
+  transcript (the message followed by nothing but `[Request interrupted by user]`) and Codex's interrupted turns
+  drop it the same way. ACP's `session/load` replays messages with no turn boundary or stop reason, so on
+  Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI the message may come back once the chat is opened
+  again. Only the person's Stop takes it back: ACP's cancel for a follow-up message leaves it in place.
 - **A workspace database only moves forward** (`internal/store/migrate.go`): `PRAGMA user_version` counts
   the migrations applied, and a lich that finds a number above the ones it knows refuses to open the database,
   in a dialog naming both, rather than write its defaults over columns it has never heard of. There is no
