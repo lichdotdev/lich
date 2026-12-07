@@ -562,6 +562,9 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	files, landing := u.chats.takeAttached(sv.ID)
 	p.attached, p.landing = addFiles(p.attached, files), landing
+	if m, ok := u.model.chat.takeWithdrawn(sv.ID); ok {
+		p.restore(m)
+	}
 	p.dragging = u.drop.hinting(sv.ID) || *flagDropHint
 	u.attachActs(gtx, p, sv)
 	p.cardActs(gtx)

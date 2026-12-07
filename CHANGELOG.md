@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Read a check's log without leaving lich.** On a pull request's Checks tab, click a finished GitHub Actions or GitLab job: its steps open beside the list of checks, with the failed one unfolded at its first error. The log can be searched and copied; a running job and other services' checks still open in the browser.
 - **A PDF attached to a chat shows its first page.** Office documents, videos and SVGs show a preview too, with the file's type over it; click the card to see it larger. It uses your system's own thumbnails, so a file the system has none for keeps its name.
 
+- **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
+
 ### Changed
 
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.

@@ -336,6 +336,11 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.claudeQuestion(msg, text == "question-then-write")
 	case "exit-plan":
 		f.claudeExitPlan(msg)
+	case "mute":
+		if m := f.next(); str(m, "request", "subtype") == "interrupt" {
+			f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
+		}
+		f.claudeResult(true, "aborted_streaming", "")
 	case "slow":
 		msg("m5", map[string]any{"type": "text", "text": "counting"})
 		if m := f.next(); str(m, "request", "subtype") == "interrupt" {
@@ -498,6 +503,11 @@ func (f *fake) acpTurn(id any, text string) {
 		result, _ := reply["result"].(map[string]any)
 		outcome, _ := result["outcome"].(map[string]any)
 		f.update(chunk("agent_message_chunk", str(outcome, "outcome")+":"+str(outcome, "optionId")))
+	case "mute":
+		for m := f.next(); m != nil && str(m, "method") != "session/cancel"; m = f.next() {
+		}
+		f.result(id, map[string]any{"stopReason": "cancelled"})
+		return
 	case "slow":
 		f.update(chunk("agent_message_chunk", "counting"))
 		for m := f.next(); m != nil && str(m, "method") != "session/cancel"; m = f.next() {

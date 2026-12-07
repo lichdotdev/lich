@@ -272,6 +272,10 @@ type ChatTurn struct {
 	// Changes is what the turn changed in the session's checkout, on its end
 	// alone; nil where lich could not read the checkout.
 	Changes *ChatTurnChanges `json:"changes,omitempty"`
+	// Withdrawn is the person's message the end took out of the chat: they
+	// stopped the turn before the agent answered it, and it goes back to
+	// their box.
+	Withdrawn *ChatItem `json:"withdrawn,omitempty"`
 }
 
 // ChatSuggestion is the payload of ChatSuggestionEvent.

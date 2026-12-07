@@ -400,6 +400,9 @@ func (s *Service) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None
 	if c == nil || !c.turnRunning() {
 		return api.None{}, errNoTurn
 	}
+	c.mu.Lock()
+	c.stopping = true
+	c.mu.Unlock()
 	c.dismissPermissions()
 	return api.None{}, c.drv.cancel()
 }

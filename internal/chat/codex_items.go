@@ -214,7 +214,8 @@ type codexTurn struct {
 	ID    string      `json:"id"`
 	Items []codexItem `json:"items"`
 	// StartedAt is the turn's start in seconds, the time of its message.
-	StartedAt int64 `json:"startedAt"`
+	StartedAt int64  `json:"startedAt"`
+	Status    string `json:"status"`
 }
 
 // codexTurnsPage bounds one thread/turns/list page.
@@ -270,6 +271,10 @@ func (d *codexDriver) replayTurn(turn codexTurn, p codexProducer) {
 		}
 		ci.Model, ci.Effort = model, p.Effort
 		d.c.conv.put(ci, true)
+	}
+	// stopped before it answered, as the stop took it back live
+	if turn.Status == "interrupted" {
+		d.c.conv.withdraw()
 	}
 }
 

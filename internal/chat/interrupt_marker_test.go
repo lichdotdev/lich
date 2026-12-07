@@ -39,12 +39,14 @@ func (r *rig) userTexts() []string {
 // TestInterruptMarkersAreNotMessagesOfThePerson: Claude Code writes them into
 // the user's turn, as text or as a block, when a turn or a tool call is
 // interrupted; neither the live stream nor the transcript turns one into a
-// message.
+// message. "asked" is answered: one stopped unanswered is taken back
+// (withdraw_test.go).
 func TestInterruptMarkersAreNotMessagesOfThePerson(t *testing.T) {
 	r := newRig(t, providers.Claude)
 	_ = r.db.SetProviderSession("s1", "conv-1")
 	r.writeClaudeTranscript("conv-1",
 		`{"type":"user","message":{"content":"asked"}}`,
+		`{"type":"assistant","message":{"id":"a1","content":[{"type":"text","text":"answered"}]}}`,
 		`{"type":"user","message":{"content":"[Request interrupted by user]"}}`,
 		`{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}`,
 		`{"type":"user","message":{"content":"[Request interrupted by user for tool use]"}}`,

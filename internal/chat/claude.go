@@ -461,6 +461,17 @@ func isInterruptMarker(text string) bool {
 	return text == claudeInterrupted || text == claudeInterruptedForTool
 }
 
+// readClaudeUserText reads back a person's message, or the interrupt that
+// stopped its turn, which takes back a message the agent never answered as
+// the stop did live.
+func readClaudeUserText(c *chatSession, text string, at int64) {
+	if isInterruptMarker(text) {
+		c.conv.withdraw()
+		return
+	}
+	c.conv.userMessageAt(text, nil, at)
+}
+
 func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 	if claudeCompactSummary(c, line) {
 		return
@@ -472,8 +483,8 @@ func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 			return
 		}
 		// Live, the person's message is already an item: lich wrote it.
-		if history && !isInterruptMarker(text) {
-			c.conv.userMessageAt(text, nil, stamp(line.Timestamp))
+		if history {
+			readClaudeUserText(c, text, stamp(line.Timestamp))
 		}
 		return
 	}
@@ -507,8 +518,8 @@ func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 			})
 		case b.Type == "text" && (claudeShellLine(c, b.Text, stamp(line.Timestamp), history) || claudeCompactLine(c, b.Text) || localCommand(c, b.Text)):
 			rereadAfterCommand(c, b.Text, history)
-		case b.Type == "text" && history && !isInterruptMarker(b.Text):
-			c.conv.userMessageAt(b.Text, nil, stamp(line.Timestamp))
+		case b.Type == "text" && history:
+			readClaudeUserText(c, b.Text, stamp(line.Timestamp))
 		}
 	}
 }

@@ -84,7 +84,11 @@ type chatSession struct {
 
 	mu      sync.Mutex
 	running bool
-	since   time.Time
+	// stopping is set once the person stopped the turn in flight. Only their
+	// stop takes back a message nothing answered: ACP's follow-up cancels the
+	// turn too, and that message was meant to stay.
+	stopping bool
+	since    time.Time
 	// before is the checkout as the turn in flight found it, nil where it
 	// could not be read.
 	before *project.Lines
@@ -220,7 +224,7 @@ func (c *chatSession) beginTurn() error {
 		c.mu.Unlock()
 		return errTurnRunning
 	}
-	c.running, c.since, c.before = true, time.Now(), nil
+	c.running, c.since, c.before, c.stopping = true, time.Now(), nil, false
 	c.turns, c.offer = c.turns+1, 0
 	c.mu.Unlock()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
@@ -260,6 +264,7 @@ func (c *chatSession) endTurn(reason string) {
 	c.running = false
 	took := time.Since(c.since).Milliseconds()
 	followed := len(c.next) > 0
+	stopping := c.stopping
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)
@@ -267,8 +272,14 @@ func (c *chatSession) endTurn(reason string) {
 	c.conv.stopCalls()
 	c.conv.compactClose(compactState(reason))
 	c.conv.flush()
+	end := api.ChatTurn{SessionID: c.id, StopReason: reason, DurationMs: took, Changes: changes}
+	if reason == stopCancelled && stopping && !followed {
+		if it, ok := c.conv.withdraw(); ok {
+			end.Withdrawn = &it
+		}
+	}
 	c.svc.term.ReportChatState(c.id, stateDone, "", "")
-	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, StopReason: reason, DurationMs: took, Changes: changes})
+	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, end)
 	c.mu.Lock()
 	var next *pending
 	if len(c.next) > 0 {
