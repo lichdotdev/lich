@@ -113,8 +113,11 @@ func (r *frameRig) settle(t *testing.T) string {
 	// frames alone, a second apart, can run out before it answers.
 	for deadline := time.Now().Add(settleTimeout); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		r.now = r.now.Add(time.Second)
+		// Asked before the frame: a read landing after it would leave its
+		// invalidate unseen, and one landing before is drawn by this frame.
+		reading := r.reading != nil && r.reading()
 		drawn, redraw := r.frame()
-		if drawn == last && !redraw && (r.reading == nil || !r.reading()) {
+		if drawn == last && !redraw && !reading {
 			return drawn
 		}
 		last = drawn

@@ -74,6 +74,20 @@ func TestAnAnswersImagesShowUnderItAndOpenThePreview(t *testing.T) {
 		{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "shoot it"},
 		{ID: "a1", Kind: api.ItemAgent, Turn: 1, Text: "Alone: `foot/tall.png`\n\nBoth: `foot/wide.png` and `foot/tall.png`, and `foot/gone.png`"},
 	})
+	// The folder and the images are read off the frame with no loading mark, so
+	// two still frames can come before they land (contract unchanged: the test
+	// assumed a read lands before settle returns, which settle never promised).
+	r.reading = func() bool {
+		if _, loading, _ := u.chats.pane("s1").artifacts.get(); loading {
+			return true
+		}
+		for _, th := range u.chats.thumbs {
+			if _, loading, _ := th.get(); loading {
+				return true
+			}
+		}
+		return false
+	}
 	r.settle(t)
 	writeShot(t, r, "chat-shots.png")
 	wide := filepath.Join(folder, "foot", "wide.png")
