@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
@@ -13,10 +12,6 @@ import (
 // claimPoll is how often a start waits on a switch or another start of the
 // same session to let go of it.
 const claimPoll = 50 * time.Millisecond
-
-// errNoChat is a message for a session whose chat is not running, or is
-// still opening its conversation.
-var errNoChat = errors.New("this session's chat is not running or not open yet")
 
 // claimWhenFree is claim, waiting out a switch or start already holding id
 // rather than failing: the window opening a session's chat and the spawn that
@@ -58,12 +53,13 @@ func (s *Service) Opened(id string) bool {
 }
 
 // Take sends text as session id's next message: now when no turn runs, after
-// the turns before it otherwise (terminal.ChatSink). Its receipt is acked when
-// the turn carrying it starts.
+// the turns before it otherwise (terminal.ChatSink). A chat not running is
+// started first: a merge notice or a window handoff has no poll that would
+// wake it. Its receipt is acked when the turn carrying it starts.
 func (s *Service) Take(id, text string) (relay.HandedPrompt, error) {
-	c := s.running(id)
-	if c == nil || !s.Opened(id) {
-		return relay.HandedPrompt{}, errNoChat
+	c, err := s.ensure(context.Background(), id)
+	if err != nil {
+		return relay.HandedPrompt{}, err
 	}
 	c.conv.userMessage(text, nil)
 	began, err := c.take(message{text: text})

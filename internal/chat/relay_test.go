@@ -104,3 +104,32 @@ func TestABornChatTakesItsFirstTask(t *testing.T) {
 	}
 	r.eventually("the agent to read its first task", func() bool { return strings.Contains(r.fakeLog(), "first-task-9") })
 }
+
+// A chat whose process is gone (lich restarted and the window never showed it,
+// or the agent exited) is started again by a handoff: the window's wait on
+// Ready and the message a merge notice or a Pulls request submits both reach
+// its agent instead of failing on a chat that is not running.
+func TestAHandoffWakesAChatThatIsNotRunning(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.OpenCode, providers.Codex} {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, kind)
+			if err := r.setView(api.ViewChat); err != nil {
+				t.Fatalf("SetView(chat): %v", err)
+			}
+			r.svc.End("s1")
+			if r.svc.Opened("s1") {
+				t.Fatal("the chat still runs after End")
+			}
+			r.eventually("the chat to read as ready", func() bool {
+				ready, _ := r.term.Ready(t.Context(), api.SessionIDOptions{ID: "s1"})
+				return ready
+			})
+			r.svc.End("s1")
+			rl := relay.New(r.db, r.term, nil)
+			if _, err := rl.Submit(t.Context(), api.SubmitOptions{SessionID: "s1", Message: "woken-handoff-5"}); err != nil {
+				t.Fatalf("Submit: %v", err)
+			}
+			r.eventually("the agent to read the handoff", func() bool { return strings.Contains(r.fakeLog(), "woken-handoff-5") })
+		})
+	}
+}

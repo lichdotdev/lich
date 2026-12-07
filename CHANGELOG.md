@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A chat whose agent is not running gets the merge notice and the Pulls handoffs again.** A merged pull request, or Fix checks and Resolve conflicts on the Pulls screen, now start the chat and hand it the message instead of dropping it.
 - **A session you open in a colored folder takes the folder's color.** It used to stay without one and take the color off the whole folder, and so did the sessions an agent opened under one filed there.
 - **The window no longer stops for a moment at the first Chinese, Japanese or Korean text.** Its fonts are read in the
   background, and the text takes them a moment later.
