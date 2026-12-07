@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds a static libturbojpeg into a prefix, for a lich-native that needs no
-# libjpeg-turbo beside it: CI and the release builds. A window built on a
+# Builds a static libturbojpeg into a prefix, for a Linux lich-native and
+# lich-browser that need no libjpeg-turbo beside them: CI and the release
+# builds. macOS and Windows show the page's own surface and never link it. A window built on a
 # developer's machine links the distribution's own libturbojpeg and needs none
 # of this.
 #
@@ -21,8 +22,6 @@ trap 'rm -rf "$src"' EXIT
 git -C "$src" init -q
 git -C "$src" fetch -q --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo "$COMMIT"
 git -C "$src" checkout -q FETCH_HEAD
-# Nothing is installed, but cross-building for Windows the default prefix is
-# a C: path that cmake refuses on this host.
 cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DENABLE_SHARED=0 -DREQUIRE_SIMD=1 \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" "$@"
 cmake --build "$src/build" --target turbojpeg-static --parallel 2
