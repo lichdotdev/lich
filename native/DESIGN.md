@@ -270,6 +270,9 @@ the current tool reads as a button that can switch tools.
 - **A stepper** is minus, the reading and plus as ghost buttons in one bordered track, the segmented control's,
   so it stands as tall as one beside it (`settings_stepper.go`). The reading is the reset to the default; there
   is no Reset button.
+- **A slider** is `th.Slider` (`ui/slider.go`): a 4px track filled in `MutedForeground` up to a 14px
+  `Foreground` thumb, 160px wide, its value read beside it in a fixed 44px column so the row does not shift
+  while it moves. A drag shows at once and is stored when let go.
 - **An add row** (New profile, Import theme, Add service) is a ghost `SizeSM` button with a plus, at the list's
   left under its last row, never a dashed card or an outline button across the column.
 
@@ -323,11 +326,21 @@ edges and leave the middle, where the text is, calm.
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
   ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
   between its cells.
-- **How much.** A session's field covers its island from the top to the middle, fading down (`backdropFade`),
-  at `backdropOpacity` (0.3); the editor's holds still at the same opacity. A chat with nothing in it shows
-  the whole field at full strength, its middle calm (`centreFloor` of it around the start screen's block) and
-  lulled to `lineFloor` round the line under the composer; it folds back to the band as the start screen
-  fades.
+- **How much.** A session's field eases out from the top of its island with no visible edge, faint by 55%
+  and gone by 65% (`backdropFade`): the field brightens toward the ember, so a fade that waits to start
+  reads as a cut. It shows at the backdrop's Strength, `backdropOpacity` (0.25) until the user sets it; the
+  editor's holds still at the same opacity. A chat
+  with nothing in it shows the whole field at full strength, its middle calm (`centreFloor` of it around the
+  start screen's block) and lulled to `lineFloor` round the line under the composer; it folds back to the band
+  as the start screen fades.
+- **Picture.** The user's own PNG, JPEG or GIF dithered on the same lattice (`backdrop_picture*.go`): every
+  dot is lit and the dither picks its colour, each channel in 16 levels above the ground, so dark parts fall to
+  the ground rather than to black dots. Theme and Custom dither in one ink going toward white instead. It eases
+  out as the field does, or covers the whole pane; a GIF plays its frames whether the agent works or not.
+- **Its settings.** Backdrop is a select (None, Grain, Picture). Grain adds only its Strength; Picture opens a
+  card under the row: the dithered preview across the card, 260px tall and nothing else in it, the picture's
+  name with Change… and Remove, then its rows grouped under Dots and Glow, and a ghost Reset that keeps the
+  picture. With no picture yet the card is a dashed empty state with one button.
 - **When it moves.** A session's field moves while its agent works (a chat's own turn; a terminal's status that
   spins the card) or its user types, and holds still `backdropAwake` (10s) after; a chat's start screen moves
   it for as long as it shows. A still field asks for no frame, and starting again it goes on from where it

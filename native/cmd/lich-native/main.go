@@ -111,6 +111,7 @@ type window struct {
 	ctx         context.Context
 	client      *backend.Client
 	backdrops   backdrops
+	pictures    pictures
 	// covers are where the window's floating layers draw over everything in
 	// the frame being laid out, in the window's pixels (coverPages).
 	covers []image.Rectangle
@@ -221,8 +222,10 @@ type window struct {
 	chatWidth string
 	// chatVerbs is the working words setting, "" for the language's own.
 	chatVerbs string
-	// backdropStyle is the backdrop setting, "" before it is read.
+	// backdropStyle is the backdrop setting, "" before it is read, and
+	// grainStrength how much of Grain's band shows behind a session's text.
 	backdropStyle string
+	grainStrength float32
 	win           *app.Window
 	closer        closePrompt
 	// notifier is the desktop channel; optIn its one-time question.
@@ -308,6 +311,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 			size: unit.Sp(*flagSize), byID: map[string]*termView{}, invalidateEcho: frameLog.Tagged(w.Invalidate, causeEcho)},
 	}
 	u.appearance = &appearance{ctx: ctx, client: client, invalidate: invalidate}
+	u.grainStrength, u.pictures.invalidate = backdropOpacity, invalidate
 	caption := platformCaption()
 	u.caption.Store(&caption)
 	go followCaption(ctx, func(l captionLayout) {
@@ -732,6 +736,7 @@ func (u *window) layout(gtx C) error {
 	u.extension.writeClipboard(gtx)
 	paint.Fill(gtx.Ops, u.theme.Canvas)
 	u.backdrops.sweep(gtx.Now)
+	u.pictures.sweep(gtx.Now)
 	if u.model.connectionLost() {
 		u.lostNotice(gtx)
 		return nil
@@ -1010,11 +1015,7 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	switch {
 	case u.backdropStyle == backdropNone:
 	case v.hasEditor:
-		// the editor's backdrop holds still and stays faint: code is read,
-		// not watched
-		faint := paint.PushOpacity(gtx.Ops, backdropOpacity)
-		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, fill, 1, backdropMark{}, false)
-		faint.Pop()
+		u.editorBackdrop(gtx, size, fill)
 	case !v.hasConsole:
 		u.backdrop(gtx, stageBackdropID(v), size, fill, u.sessionBand(gtx, v))
 	}

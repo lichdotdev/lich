@@ -39,6 +39,8 @@ const (
 	chatWidthKey        = "lich.chat.width"
 	chatVerbsKey        = "lich.chat.verbs"
 	backdropKey         = "lich.appearance.backdrop"
+	grainStrengthKey    = "lich.appearance.backdrop.grainStrength"
+	pictureKey          = "lich.appearance.backdrop.picture"
 )
 
 // Bounds and steps for the zoom and the font sizes.
@@ -79,8 +81,9 @@ const (
 
 // The values the backdrop setting takes.
 const (
-	backdropGrain = "grain"
-	backdropNone  = "none"
+	backdropGrain   = "grain"
+	backdropNone    = "none"
+	backdropPicture = "picture"
 )
 
 // chatBoxWide is Wide's cap on the chat column, a third past Comfortable's
@@ -105,6 +108,8 @@ type appearancePrefs struct {
 	chatWidth      string
 	chatVerbs      string // "" is the interface language's
 	backdrop       string
+	grainStrength  float64
+	picture        pictureLook
 }
 
 // clampZoom bounds a zoom and snaps it to one decimal.
@@ -182,10 +187,7 @@ func chatWidthOf(stored string) string {
 // backdropOf reads the stored backdrop: nothing stored, or a value from a
 // newer lich, is Grain.
 func backdropOf(stored string) string {
-	if stored == backdropNone {
-		return stored
-	}
-	return backdropGrain
+	return oneOf(stored, backdropGrain, backdropNone, backdropPicture)
 }
 
 // chatBox is the widest the chat column grows under choice, 0 for no cap.
@@ -211,7 +213,7 @@ func parseNumber(raw string, fallback float64) float64 {
 // loadAppearancePrefs reads the stored values.
 func loadAppearancePrefs(ctx context.Context, c *backend.Client) (appearancePrefs, error) {
 	raw := map[string]string{}
-	for _, key := range []string{zoomKey, browserZoomKey, terminalFontSizeKey, terminalFontKey, editorFontSizeKey, editorFontKey, uiFontKey, costBudgetKey, closeActionKey, copyOnSelectKey, windowButtonsKey, chatWidthKey, chatVerbsKey, backdropKey} {
+	for _, key := range []string{zoomKey, browserZoomKey, terminalFontSizeKey, terminalFontKey, editorFontSizeKey, editorFontKey, uiFontKey, costBudgetKey, closeActionKey, copyOnSelectKey, windowButtonsKey, chatWidthKey, chatVerbsKey, backdropKey, grainStrengthKey, pictureKey} {
 		v, err := c.GetSetting(ctx, key, "")
 		if err != nil {
 			return appearancePrefs{}, err
@@ -233,6 +235,8 @@ func loadAppearancePrefs(ctx context.Context, c *backend.Client) (appearancePref
 		chatWidth:      chatWidthOf(raw[chatWidthKey]),
 		chatVerbs:      raw[chatVerbsKey],
 		backdrop:       backdropOf(raw[backdropKey]),
+		grainStrength:  clampUnit(parseNumber(raw[grainStrengthKey], backdropOpacity)),
+		picture:        pictureLookOf(raw[pictureKey]),
 	}
 	return p, nil
 }
@@ -244,7 +248,7 @@ func (u *window) loadAppearance() error {
 	if err != nil {
 		return err
 	}
-	u.settings.look.prefs, u.settings.look.apply = p, u.applyAppearance
+	u.settings.look.prefs, u.settings.look.apply, u.settings.look.bd.pictures = p, u.applyAppearance, &u.pictures
 	u.applyAppearance(p)
 	return nil
 }
@@ -258,6 +262,8 @@ func fontFailure(title string) ui.Toast {
 // font, and the ceiling the cost readout colours against.
 func (u *window) applyAppearance(p appearancePrefs) {
 	u.zoom, u.browserZoom, u.chatWidth, u.chatVerbs, u.backdropStyle = p.zoom, p.browserZoom, p.chatWidth, p.chatVerbs, p.backdrop
+	u.grainStrength = float32(p.grainStrength)
+	u.pictures.setLook(p.picture)
 	if u.caption.Load().leftReserve > 0 {
 		u.win.Option(app.TrafficLights(trafficLightsBar(p)))
 	}

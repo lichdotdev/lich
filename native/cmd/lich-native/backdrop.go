@@ -19,7 +19,7 @@ import (
 // The backdrop is the field the user approved running (backdrop-spread.html,
 // pixel/backdrop-field.js): long bands that flow slowly from an ember toward
 // the far corner, dithered by Bayer 8x8 on a lattice of dots. Every pane draws
-// the same field over its own area, from its top to its middle; a chat that
+// the same field over its own area, from its top to past its middle; a chat that
 // has nothing in it yet draws it over the whole pane. It is inked in the
 // theme's primary, the user's ask: a field in every theme's near-black grays
 // gave no theme a face of its own.
@@ -38,8 +38,10 @@ const (
 	// is worked out every few cells and the cells between are interpolated.
 	backdropCoarse = 4
 	// backdropBand is the share of the pane, from its top, a pane's field
-	// reaches.
-	backdropBand = 0.5
+	// reaches, easing out all the way from the top: the field brightens toward
+	// the ember below, so a fade that waited to start read as no fade and a
+	// cut. Faint by 55%, the user's call.
+	backdropBand = 0.65
 )
 
 // The start screen's field is calm in the middle, where its text is:
@@ -52,9 +54,9 @@ const (
 	centreOut   = 0.9
 )
 
-// backdropOpacity is how much of the band shows behind a session's or the
-// editor's text: the user's pick, 0.3, over the full field.
-const backdropOpacity = 0.3
+// backdropOpacity is how much of Grain's band shows behind a session's or the
+// editor's text until the user sets its Strength: the user's pick.
+const backdropOpacity = 0.25
 
 // backdropHot is how far the field's brightest dots go from the theme's
 // primary toward white, so the ember keeps the theme's hue.
@@ -147,13 +149,14 @@ func fbm(x, y float64, oct, s int) float64 {
 }
 
 // backdropFade is how much of a pane's field shows at y, the share of the
-// way down: gone by the band's end.
+// way down: a smootherstep from the top to the band's end, flat at both ends
+// so no line shows where it starts or stops.
 func backdropFade(y float64) float64 {
 	if y >= backdropBand {
 		return 0
 	}
-	f := 1 - y/backdropBand
-	return f * f
+	t := y / backdropBand
+	return 1 - t*t*t*(t*(6*t-15)+10)
 }
 
 // backdropField is the field over cols x rows cells: its flow, from the
@@ -230,8 +233,8 @@ func newBackdropInks(primary, hot, ground color.NRGBA) (l backdropInks) {
 }
 
 // paint draws rows rows of the field into img, a pixel a cell, lit cells in
-// their ink and the rest transparent. cover is 1 for a pane's band, faded
-// from its top to its middle, and 0 for the whole pane, calm around centre.
+// their ink and the rest transparent. cover is 1 for a pane's band, whole at its top and
+// eased out past its middle, and 0 for the whole pane, calm around centre.
 func (f *backdropField) paint(img *image.RGBA, rows int, cover float64, centre image.Point, line image.Rectangle, inks *backdropInks) {
 	for y := range rows {
 		keep := 1 - cover*(1-backdropFade((float64(y)+0.5)/float64(f.rows)))
@@ -372,14 +375,35 @@ func (b *backdrops) stirOf(id string) *backdropStir {
 // mark in its dots, and its band otherwise. It is the one place a pane's
 // backdrop is chosen.
 func (u *window) backdrop(gtx C, id string, size image.Point, ground color.NRGBA, top int) {
-	if u.backdropStyle == backdropNone {
-		return
-	}
 	cover := u.backdropCover(gtx, id)
-	// the band behind a session's text is faint; a chat's start screen, its
-	// mark drawn in the field's dots, keeps the field whole
-	defer paint.PushOpacity(gtx.Ops, 1-(1-backdropOpacity)*cover).Pop()
-	u.backdrops.layout(gtx, u.theme, id, size, ground, cover, u.backdropMark(gtx, id, top), u.backdropMoves(gtx, id))
+	switch u.backdropStyle {
+	case backdropNone:
+	case backdropPicture:
+		// a chat's start screen shows the picture whole and at full strength,
+		// as it does Grain
+		defer paint.PushOpacity(gtx.Ops, 1-(1-u.pictures.strength())*cover).Pop()
+		u.pictures.layout(gtx, u.theme, id, size, ground, cover)
+	default:
+		// the band behind a session's text is faint; a chat's start screen,
+		// its mark drawn in the field's dots, keeps the field whole
+		defer paint.PushOpacity(gtx.Ops, 1-(1-u.grainStrength)*cover).Pop()
+		u.backdrops.layout(gtx, u.theme, id, size, ground, cover, u.backdropMark(gtx, id, top), u.backdropMoves(gtx, id))
+	}
+}
+
+// editorBackdrop paints the stage editor's backdrop, size big on ground: it
+// holds still and stays as faint as a session's, since code is read, not
+// watched.
+func (u *window) editorBackdrop(gtx C, size image.Point, ground color.NRGBA) {
+	switch u.backdropStyle {
+	case backdropNone:
+	case backdropPicture:
+		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
+		u.pictures.layout(gtx, u.theme, editorBackdropID, size, ground, 1)
+	default:
+		defer paint.PushOpacity(gtx.Ops, u.grainStrength).Pop()
+		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, ground, 1, backdropMark{}, false)
+	}
 }
 
 // backdropMoves is whether id's backdrop moves at gtx.Now: a session's while
@@ -507,16 +531,22 @@ func (b *backdrops) entry(gtx C, id string, size image.Point, ground color.NRGBA
 // recordGaps records the ground's lines between the dots: the last cell-dot
 // pixels of every column and row of cells.
 func (e *backdropEntry) recordGaps() {
-	e.gaps.Reset()
-	m := op.Record(&e.gaps)
-	full := e.cells.Mul(e.cell)
-	if e.dot < e.cell {
-		for i := range e.cells.X {
-			paint.FillShape(&e.gaps, e.ground, clip.Rect{Min: image.Pt(i*e.cell+e.dot, 0), Max: image.Pt((i+1)*e.cell, full.Y)}.Op())
+	e.gapCall = recordDotGaps(&e.gaps, e.cells, e.cell, e.dot, e.ground)
+}
+
+// recordDotGaps records into ops, reset, the ground's lines between dots dot
+// pixels wide on a lattice of cells cell pixels apart.
+func recordDotGaps(ops *op.Ops, cells image.Point, cell, dot int, ground color.NRGBA) op.CallOp {
+	ops.Reset()
+	m := op.Record(ops)
+	full := cells.Mul(cell)
+	if dot < cell {
+		for i := range cells.X {
+			paint.FillShape(ops, ground, clip.Rect{Min: image.Pt(i*cell+dot, 0), Max: image.Pt((i+1)*cell, full.Y)}.Op())
 		}
-		for j := range e.cells.Y {
-			paint.FillShape(&e.gaps, e.ground, clip.Rect{Min: image.Pt(0, j*e.cell+e.dot), Max: image.Pt(full.X, (j+1)*e.cell)}.Op())
+		for j := range cells.Y {
+			paint.FillShape(ops, ground, clip.Rect{Min: image.Pt(0, j*cell+dot), Max: image.Pt(full.X, (j+1)*cell)}.Op())
 		}
 	}
-	e.gapCall = m.Stop()
+	return m.Stop()
 }
