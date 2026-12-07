@@ -2,12 +2,16 @@ package markdown
 
 import (
 	"image"
+	"slices"
 	"strings"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/op"
 	"gioui.org/op/clip"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // Links is where what a body links to goes: Open takes a clicked URL, and
@@ -37,6 +41,68 @@ type Paths struct {
 	// Version is what Link answers from, a comparable value such as the
 	// listing's pointer: a body checks its path marks again when it changes.
 	Version any
+	// Shots, when set, lays out under a block what the paths written in code
+	// in it show, an image's picture say: written is each of them once, in
+	// order, whether Link finds it or not. A zero size adds nothing.
+	Shots func(gtx C, th *ui.Theme, written []string) D
+}
+
+// setWritten gives each block the paths written in code anywhere in it, for
+// Paths.Shots. Read before unmarkUnlinked, which forgets the ones Link does
+// not find.
+func setWritten(blocks []markdownBlock) {
+	for i := range blocks {
+		blocks[i].written = blockPaths(&blocks[i], nil)
+	}
+}
+
+func blockPaths(b *markdownBlock, seen []string) []string {
+	if b.prose != nil {
+		seen = b.prose.writtenPaths(seen)
+	}
+	if b.table != nil {
+		for _, row := range b.table.rows {
+			for _, c := range row {
+				seen = c.writtenPaths(seen)
+			}
+		}
+	}
+	if b.list != nil {
+		for _, item := range b.list.items {
+			for j := range item.blocks {
+				seen = blockPaths(&item.blocks[j], seen)
+			}
+		}
+	}
+	for j := range b.blocks {
+		seen = blockPaths(&b.blocks[j], seen)
+	}
+	return seen
+}
+
+func (c *markdownCell) writtenPaths(seen []string) []string {
+	for _, d := range c.decor {
+		if d.path != "" && !slices.Contains(seen, d.path) {
+			seen = append(seen, d.path)
+		}
+	}
+	return seen
+}
+
+// layoutShots lays out Paths.Shots of what b writes, top pixels down, and is
+// the height it adds, the gap over it included.
+func (b markdownBlock) layoutShots(gtx C, th *ui.Theme, l Links, top int) int {
+	if l.Paths == nil || l.Paths.Shots == nil || len(b.written) == 0 {
+		return 0
+	}
+	gap := gtx.Dp(ui.Space(BlockGap))
+	stack := op.Offset(image.Pt(0, top+gap)).Push(gtx.Ops)
+	dims := l.Paths.Shots(gtx, th, b.written)
+	stack.Pop()
+	if dims.Size.Y == 0 {
+		return 0
+	}
+	return gap + dims.Size.Y
 }
 
 // unmarkUnlinked takes the file or folder mark off code that Link does not

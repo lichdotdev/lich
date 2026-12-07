@@ -145,3 +145,32 @@ func hasMark(c *markdownCell) bool {
 	}
 	return false
 }
+
+// Shots hears each block's paths once, unlinked ones too, and what it draws
+// adds to the body's height under that block.
+func TestShotsGetEachBlocksPathsAndAddTheirHeight(t *testing.T) {
+	const src = "Shots in `a.png` and `/tmp/b.png`, `a.png` again.\n\n- `c.png`\n- `d.png`\n\nNo path here."
+	var heard [][]string
+	layoutWith := func(shots func(gtx C, th *ui.Theme, written []string) D) int {
+		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(600, 2000)}}
+		paths := &Paths{Link: func(p string) bool { return p == "a.png" }, Open: func(string) {}, Shots: shots}
+		return Cache{}.LayoutLinks(gtx, markdownTheme(), "k", src, Links{Paths: paths}).Size.Y
+	}
+	bare := layoutWith(nil)
+	tall := layoutWith(func(gtx C, _ *ui.Theme, written []string) D {
+		heard = append(heard, written)
+		return D{Size: image.Pt(10, 100)}
+	})
+	want := []string{"a.png /tmp/b.png", "c.png d.png"}
+	if len(heard) != len(want) {
+		t.Fatalf("Shots heard %q, want %q", heard, want)
+	}
+	for i, w := range heard {
+		if got := strings.Join(w, " "); got != want[i] {
+			t.Errorf("block %d wrote %q, want %q", i, got, want[i])
+		}
+	}
+	if gap := 2 * (100 + ui.Space(BlockGap)); float32(tall-bare) != float32(gap) {
+		t.Errorf("shots added %d px, want %v", tall-bare, gap)
+	}
+}

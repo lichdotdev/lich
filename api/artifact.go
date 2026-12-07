@@ -17,6 +17,11 @@ var (
 	// (internal/scope), since it would let one session read another's pages.
 	ArtifactOpen = define[AttachArtifactOptions, None]("artifact.Open")
 
+	// ArtifactFolder is where session ID's artifacts live, "" for a session
+	// lich does not know: a path its agent writes relative to that folder
+	// names a file there, which the window shows as it shows the checkout's.
+	ArtifactFolder = define[SessionIDOptions, ArtifactDir]("artifact.Folder")
+
 	// ArtifactsEvent carries one open session's whole artifact list each time
 	// its folder changes, and an empty one when the session closes.
 	ArtifactsEvent = defineEvent[SessionArtifacts]("artifacts")
@@ -35,6 +40,11 @@ type Artifact struct {
 	Name     string `json:"name"`
 	Path     string `json:"path"`
 	Modified int64  `json:"modified"`
+}
+
+// ArtifactDir is a session's artifact folder.
+type ArtifactDir struct {
+	Path string `json:"path"`
 }
 
 // AttachArtifactOptions names the artifact Name of session From, for session

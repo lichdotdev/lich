@@ -231,3 +231,13 @@ func TestOfIsWhatTheArtifactsTabListsForASession(t *testing.T) {
 		t.Fatalf("a session with no folder lists %v", got)
 	}
 }
+
+func TestFolderIsTheSessionsOwnDirectory(t *testing.T) {
+	s, _, root := newWired(t, map[string]string{"s1": "key1", "bad": "../x"})
+	for id, want := range map[string]string{"s1": filepath.Join(root, "key1"), "bad": ""} {
+		got, err := s.Folder(t.Context(), api.SessionIDOptions{ID: id})
+		if err != nil || got.Path != want {
+			t.Errorf("Folder(%s) = %q, %v, want %q", id, got.Path, err, want)
+		}
+	}
+}

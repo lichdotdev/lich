@@ -68,7 +68,16 @@ func (s *Service) List(_ context.Context, _ api.None) ([]api.SessionArtifacts, e
 
 // Of is session's artifacts, newest first: what its Artifacts tab lists.
 func (s *Service) Of(sessionID string) []api.Artifact {
-	return listDir(SessionDir(s.root, s.sessions.Key(sessionID)))
+	return listDir(s.folder(sessionID))
+}
+
+// Folder is where session opts.ID's artifacts live.
+func (s *Service) Folder(_ context.Context, opts api.SessionIDOptions) (api.ArtifactDir, error) {
+	return api.ArtifactDir{Path: s.folder(opts.ID)}, nil
+}
+
+func (s *Service) folder(sessionID string) string {
+	return SessionDir(s.root, s.sessions.Key(sessionID))
 }
 
 // RunWatch emits ArtifactsEvent for every open session whose list changed

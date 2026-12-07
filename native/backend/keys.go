@@ -93,6 +93,7 @@ var serverResults = map[string]keyNames{
 	api.ProjectCreateWorktree.Name:      pathKeys, api.ProjectCreateWorktreeFromPR.Name: pathKeys,
 	api.ProjectListCheckouts.Name: pathKeys, api.ProjectListBranches.Name: pathKeys,
 	api.ArtifactList.Name: {"sessionId", "path"}, api.ArtifactAttach.Name: pathKeys,
+	api.ArtifactFolder.Name: pathKeys,
 	api.DropAttach.Name:     pathKeys,
 	api.SubagentVetoed.Name: {"sessionId", "id"},
 	api.LibraryList.Name:    {"paths", "dir"},

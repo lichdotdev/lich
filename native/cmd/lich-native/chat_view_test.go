@@ -31,6 +31,8 @@ type chatBackend struct {
 	answers map[string]any
 	// fails is each method that answers HTTP 500, by its name.
 	fails map[string]bool
+	// blobs is what /blob serves, by the rel asked; 404 for any other.
+	blobs map[string][]byte
 }
 
 func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
@@ -38,6 +40,10 @@ func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
 	f := new(chatBackend)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		if r.URL.Path == "/blob" {
+			f.serveBlob(w, r)
+			return
+		}
 		f.mu.Lock()
 		method := strings.TrimPrefix(r.URL.Path, "/rpc/")
 		f.calls = append(f.calls, method+" "+string(body))
@@ -53,6 +59,17 @@ func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
 	u, _ := url.Parse(srv.URL)
 	port, _ := strconv.Atoi(u.Port())
 	return f, backend.New(backend.Runtime{Port: port, Token: "tok"})
+}
+
+func (f *chatBackend) serveBlob(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	data, ok := f.blobs[r.URL.Query().Get("rel")]
+	f.mu.Unlock()
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = w.Write(data)
 }
 
 // waitCall waits for a call to method and answers its body.

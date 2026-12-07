@@ -4,6 +4,7 @@ agentplugin.Status(None) []PluginStatus
 appupdate.Apply(None) None
 appupdate.Status(None) AppUpdateStatus
 artifact.Attach(AttachArtifactOptions) DropAttachment
+artifact.Folder(SessionIDOptions) ArtifactDir
 artifact.List(None) []SessionArtifacts
 artifact.Open(AttachArtifactOptions) None
 browser.Answer(BrowserDialogOptions) None
@@ -503,6 +504,14 @@ DropAttachment {
 	notice string
 }
 
+SessionIDOptions {
+	id string
+}
+
+ArtifactDir {
+	path string
+}
+
 SessionArtifacts {
 	sessionId string
 	files []Artifact
@@ -544,10 +553,6 @@ BrowserHandle {
 	owner string
 	headed bool
 	downloads,omitempty []BrowserDownload
-}
-
-SessionIDOptions {
-	id string
 }
 
 BrowserClickOptions {

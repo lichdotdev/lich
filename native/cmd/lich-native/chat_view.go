@@ -124,6 +124,10 @@ type chatView struct {
 	// and paths what makes them links this frame.
 	files remote[*chatFiles]
 	paths *markdown.Paths
+	// artifacts is the session's artifact folder, which an image path in an
+	// answer is read from too, and shots the images drawn under the answers.
+	artifacts remote[string]
+	shots     map[string]*ui.Clickable
 	// quizzes are the waiting questions' cards, by item id, and asked the
 	// last one the keys were handed to.
 	quizzes map[string]*chatQuiz
