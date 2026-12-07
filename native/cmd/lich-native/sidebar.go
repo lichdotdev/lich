@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	driver "github.com/lichdotdev/gio-driver"
@@ -353,22 +355,36 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 }
 
 // foot is the panel's last line: the account's row and, at its end, the
-// services' glyph, each with a panel as wide as the line.
+// services' glyph, each with a panel as wide as the line. With an account
+// both stand in one bordered track as wide as a row.
 func (s *sidebar) foot(gtx C, th *ui.Theme, m *model, projectID string, act *sidebarAction) D {
 	width := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
 	over := func(p ui.DropdownPanelStyle) ui.DropdownPanelStyle {
 		p.AlignEnd = true
 		return p.Above()
 	}
-	account := func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }
-	if a, ok := s.profile.account(m); ok {
-		account = func(gtx C) D { return s.profile.layout(gtx, th, s.root, m, a, act, width) }
+	services := func(gtx C) D { return s.services.button(gtx, th, s, m, projectID, ui.SideTop, width, over, act) }
+	a, ok := s.profile.account(m)
+	if !ok {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+			layout.Rigid(services),
+		)
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, account),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return s.services.button(gtx, th, s, m, projectID, ui.SideTop, width, over, act) }),
+	// The segments stand flush in the track, clipped to its corners, so the
+	// panels they open line up with the line's edges.
+	r := gtx.Dp(ui.RadiusLG)
+	macro := op.Record(gtx.Ops)
+	d := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D { return s.profile.layout(gtx, th, s.root, m, a, act, width) }),
+		layout.Rigid(services),
 	)
+	call := macro.Stop()
+	clipped := clip.UniformRRect(image.Rectangle{Max: d.Size}, r).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	clipped.Pop()
+	ui.InsetBorder(gtx, d.Size, r, th.Over(th.Border))
+	return d
 }
 
 // resizeHandle lays the resize strip out in the gap between the panel and

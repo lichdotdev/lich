@@ -133,3 +133,26 @@ func TestACardsTooltipSaysWhereItWorks(t *testing.T) {
 		writeShot(t, r, c.shot)
 	}
 }
+
+// The foot's right edge is the rows' right edge: the account and the
+// services stand in one track as wide as a row.
+func TestTheSidebarsFootEndsWhereTheRowsEnd(t *testing.T) {
+	_, _, r, _ := fullSidebar(t)
+	img := renderGrounded(t, r)
+	rowY := int(r.at(t, "Fix the LSP hover").Y)
+	if row, foot := inkEnd(img, rowY), inkEnd(img, 615); row != foot {
+		t.Errorf("the active row ends at x=%d, the foot at x=%d: want one edge", row, foot)
+	}
+}
+
+// inkEnd is the last x on line y, scanning in from the island's padding, that
+// differs from the island.
+func inkEnd(img *image.RGBA, y int) int {
+	island := img.RGBAAt(236, y)
+	for x := 235; x > 0; x-- {
+		if img.RGBAAt(x, y) != island {
+			return x
+		}
+	}
+	return 0
+}
