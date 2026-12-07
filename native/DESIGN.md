@@ -1683,7 +1683,9 @@ alone, no tray.
 
 The sidebar's foot is one line (`sidebar.foot`): the account's row, drawn on the rows' grid (the provider's mark,
 the profile's name, its five-hour usage, the chevrons), and at its end the services' glyph, `server` in a 28px
-square. With no account to show, the glyph keeps its place alone. A layout's sidebar has the same foot.
+square. Both stand flush in one bordered track a row tall and exactly as wide as a row, clipped to its corners,
+so the foot ends on the rows' edge and the panels either opens line up with the track. With no account to show,
+the glyph keeps its place alone, with no track. A layout's sidebar has the same foot.
 
 The glyph's ink is the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs,
 `MutedForeground` with none up; its tooltip counts them. A click opens them in a panel over the foot, as wide as

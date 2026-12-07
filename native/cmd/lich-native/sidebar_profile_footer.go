@@ -173,7 +173,7 @@ func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a 
 	row := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return pf.hover.Layout(gtx, func(gtx C) D {
-			h := gtx.Dp(ui.Space(8))
+			h := gtx.Dp(railRow)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 			bg := th.Surface
 			if pf.panel.Opened() || pf.hover.Hovered() {
