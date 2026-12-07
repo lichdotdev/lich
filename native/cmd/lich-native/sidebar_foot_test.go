@@ -73,37 +73,13 @@ func drawFrames(r *frameRig) {
 	}
 }
 
-// The services are one glyph at the end of the foot, and their panel stands
-// over the line, as wide as it.
-func TestTheSidebarsFootOpensTheServices(t *testing.T) {
-	s, _, r, act := fullSidebar(t)
-	writeShot(t, r, "sidebar.png")
-	if r.shows("web") {
-		t.Fatal("a service's row shows with the panel shut")
-	}
-	r.click(t, f32.Pt(218, 615))
-	r.now = r.now.Add(time.Second)
-	drawFrames(r)
-	writeShot(t, r, "sidebar-services.png")
-	if !s.services.panel.Opened() || !r.shows("web") || !r.shows("worker") {
-		t.Fatalf("a click on the glyph opened no services: %s", r.drawn())
-	}
-	if box := s.services.panel.Box(); box.Min.X != 8 || box.Max.X != 232 || box.Max.Y > 601 {
-		t.Errorf("the panel stands at %v, want it over the foot from 8 to 232", box)
-	}
-	r.click(t, r.at(t, "web"))
-	if act.service != (serviceRequest{op: serviceShow, id: "web"}) || s.services.panel.Opened() {
-		t.Errorf("a click on web asked %+v, panel open %v", act.service, s.services.panel.Opened())
-	}
-}
-
 // The rail's filter opens the sidebar with the keyboard in the field.
 func TestTheRailsFilterOpensTheSidebarOnIt(t *testing.T) {
 	s, _, r, _ := fullSidebar(t)
 	s.open = false
 	drawFrames(r)
 	writeShot(t, r, "sidebar-rail.png")
-	r.click(t, f32.Pt(25, 562))
+	r.click(t, f32.Pt(25, 590))
 	r.now = r.now.Add(time.Second)
 	drawFrames(r)
 	if !s.open || !s.header.open || !r.router.Source().Focused(&s.header.query) {
@@ -132,27 +108,4 @@ func TestACardsTooltipSaysWhereItWorks(t *testing.T) {
 		}
 		writeShot(t, r, c.shot)
 	}
-}
-
-// The foot's right edge is the rows' right edge: the account and the
-// services stand in one track as wide as a row.
-func TestTheSidebarsFootEndsWhereTheRowsEnd(t *testing.T) {
-	_, _, r, _ := fullSidebar(t)
-	img := renderGrounded(t, r)
-	rowY := int(r.at(t, "Fix the LSP hover").Y)
-	if row, foot := inkEnd(img, rowY), inkEnd(img, 615); row != foot {
-		t.Errorf("the active row ends at x=%d, the foot at x=%d: want one edge", row, foot)
-	}
-}
-
-// inkEnd is the last x on line y, scanning in from the island's padding, that
-// differs from the island.
-func inkEnd(img *image.RGBA, y int) int {
-	island := img.RGBAAt(236, y)
-	for x := 235; x > 0; x-- {
-		if img.RGBAAt(x, y) != island {
-			return x
-		}
-	}
-	return 0
 }

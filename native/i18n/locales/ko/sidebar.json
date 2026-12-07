@@ -233,6 +233,16 @@
       "failedCode": "실패 · 종료 코드 {code}",
       "never": "아직 시작하지 않음",
       "stoppedAt": "중지됨 · {time}"
+    },
+    "screen": {
+      "running": {
+        "other": "{count}개 실행 중"
+      },
+      "failed": {
+        "other": "{count}개 실패"
+      },
+      "emptyTitle": "아직 서비스가 없습니다",
+      "emptyBody": "서비스는 개발 서버처럼 lich가 이 프로젝트를 위해 계속 실행하는 명령입니다."
     }
   },
   "checkoutRow": {

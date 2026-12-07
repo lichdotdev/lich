@@ -9,9 +9,6 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
-	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -28,10 +25,6 @@ var (
 	icServiceOutput  = icons.Lucide("square-terminal")
 	icServiceDelete  = icons.Lucide("trash-2")
 )
-
-// serviceRowsShown is how many service rows the panel shows before it
-// scrolls.
-const serviceRowsShown = 8
 
 // serviceOp is what a click asked of a service.
 type serviceOp uint8
@@ -58,46 +51,6 @@ type serviceRequest struct {
 	project string
 }
 
-// servicesFooter is the project's services: one glyph in the sidebar's foot,
-// or the rail's, inked as they stand, and the panel of them it opens.
-type servicesFooter struct {
-	panel     ui.DropdownPanelState
-	click     ui.Clickable
-	all       map[serviceOp]*ui.IconActionState // Start all, Stop all
-	add       ui.Clickable
-	list      widget.List
-	rows      map[string]*ui.Clickable
-	mores     map[string]*ui.Clickable
-	menus     map[string]*ui.MenuState // a row's right click
-	moreMenus map[string]*ui.MenuState // a row's …
-}
-
-func newServicesFooter() servicesFooter {
-	f := servicesFooter{
-		rows: map[string]*ui.Clickable{}, mores: map[string]*ui.Clickable{},
-		all:   map[serviceOp]*ui.IconActionState{serviceStartAll: {}, serviceStopAll: {}},
-		menus: map[string]*ui.MenuState{}, moreMenus: map[string]*ui.MenuState{},
-	}
-	f.list.Axis = layout.Vertical
-	return f
-}
-
-// holdsKeys is whether the panel or one of its menus is open, which takes the
-// keys.
-func (f *servicesFooter) holdsKeys() bool {
-	if f.panel.Opened() {
-		return true
-	}
-	for _, states := range []map[string]*ui.MenuState{f.menus, f.moreMenus} {
-		for _, m := range states {
-			if m.Opened() {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func menuOf(states map[string]*ui.MenuState, id string) *ui.MenuState {
 	m, ok := states[id]
 	if !ok {
@@ -105,30 +58,6 @@ func menuOf(states map[string]*ui.MenuState, id string) *ui.MenuState {
 		states[id] = m
 	}
 	return m
-}
-
-// button is the services' glyph, its ink their state, and a click opens them in
-// a panel width wide that place puts off it.
-func (f *servicesFooter) button(gtx C, th *ui.Theme, s *sidebar, m *model, projectID string, side ui.Side, width unit.Dp, place func(ui.DropdownPanelStyle) ui.DropdownPanelStyle, act *sidebarAction) D {
-	list, console := m.services.of(projectID), m.consoleShown()
-	t := tallyServices(list)
-	tip := th.Tooltip(s.root, s.hint("services"), servicesHint(t))
-	tip.Side = side
-	panel := place(th.DropdownPanel(s.root, &f.panel, width, func(gtx C, th *ui.Theme) D {
-		d := f.panelContent(gtx, th, s.root, projectID, list, console, act)
-		if act.service.op != serviceNone {
-			f.panel.Close()
-		}
-		return d
-	}))
-	return tip.Layout(gtx, func(gtx C) D {
-		return panel.Layout(gtx, func(gtx C) D {
-			return f.click.Layout(gtx, func(gtx C) D {
-				bg := railFill(th, f.panel.Opened(), f.click.Hovered())
-				return sideFace(gtx, gtx.Dp(railRow), bg, func(gtx C) D { return icServices.Layout(gtx, sideGlyph, servicesInk(th.On(bg), t)) })
-			})
-		})
-	})
 }
 
 // servicesInk is the glyph's ink: Destructive once one failed, TonePass while
@@ -149,114 +78,6 @@ func servicesHint(t servicesTally) string {
 		return i18n.T("sidebar.services.title")
 	}
 	return i18n.T("sidebar.services.railHint", i18n.Args{"up": strconv.Itoa(t.up), "total": strconv.Itoa(t.total)})
-}
-
-// panelContent is the panel: a row for each service, then New service and
-// the actions on all of them.
-func (f *servicesFooter) panelContent(gtx C, th *ui.Theme, root *ui.Root, projectID string, list []backend.Service, console string, act *sidebarAction) D {
-	if f.add.Clicked(gtx) {
-		act.service = serviceRequest{op: serviceAdd, project: projectID}
-	}
-	t := tallyServices(list)
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return f.rowList(gtx, th, root, list, console, act) }),
-		layout.Rigid(func(gtx C) D { return f.addRow(gtx, th, root, projectID, t, act) }),
-	)
-}
-
-// addRow is the panel's last row: New service, then Start all and Stop all as
-// allServicesOps has them.
-func (f *servicesFooter) addRow(gtx C, th *ui.Theme, root *ui.Root, projectID string, t servicesTally, act *sidebarAction) D {
-	row := []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
-		return f.add.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, f.add.Hovered()), ui.RadiusMD) },
-				func(gtx C) D {
-					return treeRowInset.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							// The node's box, which holds the row to a service's height.
-							layout.Rigid(layout.Spacer{Height: 2 * sessionTreeRingR}.Layout),
-							layout.Rigid(inNodeColumn(func(gtx C) D { return icPlus.Layout(gtx, 13, th.MutedForeground) })),
-							ui.Gap(1.5),
-							layout.Flexed(1, th.Text(ui.TextSM, i18n.T("sidebar.services.newService")).Muted().Layout),
-						)
-					})
-				},
-			)
-		})
-	})}
-	for _, op := range allServicesOps(t) {
-		ic, hint := icServiceStart, i18n.T("sidebar.services.startAll")
-		if op == serviceStopAll {
-			ic, hint = icServiceStop, i18n.T("sidebar.services.stopAll")
-		}
-		state := f.all[op]
-		if state.Click.Clicked(gtx) {
-			act.service = serviceRequest{op: op, project: projectID}
-		}
-		row = append(row, ui.Gap(0.5), layout.Rigid(func(gtx C) D {
-			return th.IconAction(root, state, ic, hint, false).Layout(gtx)
-		}))
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
-}
-
-func (f *servicesFooter) rowList(gtx C, th *ui.Theme, root *ui.Root, list []backend.Service, console string, act *sidebarAction) D {
-	gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(railRow)*serviceRowsShown)
-	// The thumb floats over the rows, as the rail's does: a reserved gutter
-	// would end every row short of the cards above it.
-	rows := th.ScrollArea(&f.list)
-	rows.AnchorStrategy = material.Overlay
-	return rows.Layout(gtx, len(list), func(gtx C, i int) D {
-		return f.row(gtx, th, root, list[i], list[i].ID == console, act)
-	})
-}
-
-// row is one service as a session's row is drawn: its glyph in its state's
-// tone where a session's mark sits, the name, muted while it is down, how long it has run
-// or how it failed, and the corner: the … under the pointer, the spinner while
-// it stops. Its actions are its menu, from the … or the right click; a click
-// shows its console.
-func (f *servicesFooter) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, shown bool, act *sidebarAction) D {
-	click, more := clickable(f.rows, v.ID), clickable(f.mores, v.ID)
-	if click.Clicked(gtx) && !more.Hovered() {
-		act.service = serviceRequest{op: serviceShow, id: v.ID}
-	}
-	moreMenu := menuOf(f.moreMenus, v.ID)
-	entries := func() []ui.MenuEntry { return serviceMenu(v, act) }
-	lit := click.Hovered() || moreMenu.Opened()
-	fill := cardLayer(th, "", shown, lit)
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return th.ContextMenuLazy(root, menuOf(f.menus, v.ID), entries).Layout(gtx, func(gtx C) D {
-		return click.Layout(gtx, func(gtx C) D {
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusMD) },
-				func(gtx C) D {
-					on := th.On(th.Over(fill))
-					name, glyph := on.Text(ui.TextSM, v.Name), serviceGlyphInk(on, v)
-					if !serviceUp(v) && v.State != api.ServiceFailed {
-						name = name.Muted()
-					}
-					return treeRowInset.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								side := gtx.Dp(2 * sessionTreeRingR)
-								gtx.Constraints = layout.Exact(image.Pt(side, side))
-								return ui.CenteredIcon(gtx, icServiceOutput, 13, glyph)
-							}),
-							ui.Gap(1.5),
-							layout.Flexed(1, name.Layout),
-							layout.Rigid(func(gtx C) D { return serviceReadout(gtx, on, v) }),
-							ui.Gap(1),
-							layout.Rigid(func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }),
-						)
-					})
-				},
-			)
-		})
-	})
 }
 
 // serviceGlyphInk is a row's glyph in its state's tone: TonePass while it is
@@ -305,7 +126,7 @@ func serviceReadout(gtx C, th *ui.Theme, v backend.Service) D {
 	return l.Layout(gtx)
 }
 
-// allServicesOps is what the panel offers on all the services at once: start
+// allServicesOps is what the Services screen offers on all of them at once: start
 // what is down, stop what runs.
 func allServicesOps(t servicesTally) []serviceOp {
 	var ops []serviceOp

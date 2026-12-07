@@ -237,6 +237,18 @@
       "failedCode": "Falló · salida {code}",
       "never": "Aún sin iniciar",
       "stoppedAt": "Detenido · {time}"
+    },
+    "screen": {
+      "running": {
+        "one": "{count} en marcha",
+        "other": "{count} en marcha"
+      },
+      "failed": {
+        "one": "{count} con fallo",
+        "other": "{count} con fallo"
+      },
+      "emptyTitle": "Aún no hay servicios",
+      "emptyBody": "Un servicio es un comando que lich mantiene en marcha para este proyecto, como un servidor de desarrollo."
     }
   },
   "checkoutRow": {

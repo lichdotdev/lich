@@ -245,6 +245,22 @@
       "failedCode": "Сбой · код {code}",
       "never": "Ещё не запускался",
       "stoppedAt": "Остановлен · {time}"
+    },
+    "screen": {
+      "running": {
+        "one": "{count} работает",
+        "few": "{count} работают",
+        "many": "{count} работают",
+        "other": "{count} работают"
+      },
+      "failed": {
+        "one": "{count} со сбоем",
+        "few": "{count} со сбоем",
+        "many": "{count} со сбоем",
+        "other": "{count} со сбоем"
+      },
+      "emptyTitle": "Сервисов пока нет",
+      "emptyBody": "Сервисом называется команда, которую lich держит запущенной для этого проекта, например сервер разработки."
     }
   },
   "checkoutRow": {

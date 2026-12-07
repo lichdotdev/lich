@@ -237,6 +237,18 @@
       "failedCode": "Failed · exit {code}",
       "never": "Not started yet",
       "stoppedAt": "Stopped · {time}"
+    },
+    "screen": {
+      "running": {
+        "one": "{count} running",
+        "other": "{count} running"
+      },
+      "failed": {
+        "one": "{count} failed",
+        "other": "{count} failed"
+      },
+      "emptyTitle": "No services yet",
+      "emptyBody": "A service is a command lich keeps running for this project, like a dev server."
     }
   },
   "checkoutRow": {

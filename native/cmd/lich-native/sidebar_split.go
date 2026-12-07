@@ -30,7 +30,7 @@ func (m *model) splitSidebar(now time.Time) (id, name string, groups []splitGrou
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	t, ok := m.shownLayoutLocked()
-	if !ok || m.console != "" {
+	if !ok || m.servicesOn {
 		return "", "", nil, false
 	}
 	at := map[string]int{}

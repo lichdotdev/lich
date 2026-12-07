@@ -1689,21 +1689,25 @@ alone, no tray.
 ### The foot and the services
 
 The sidebar's foot is one line (`sidebar.foot`): the account's row, drawn on the rows' grid (the provider's mark,
-the profile's name, its five-hour usage, the chevrons), and at its end the services' glyph, `server` in a 28px
-square. Both stand flush in one bordered track a row tall and exactly as wide as a row, clipped to its corners,
-so the foot ends on the rows' edge and the panels either opens line up with the track. With no account to show,
-the glyph keeps its place alone, with no track. A layout's sidebar has the same foot.
+the profile's name, its five-hour usage, the chevrons), as wide as a row. Nothing else stands there: the services
+have a screen of their own. With no account to show there is no foot. A layout's sidebar has the same foot.
 
-The glyph's ink is the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs,
-`MutedForeground` with none up; its tooltip counts them. A click opens them in a panel over the foot, as wide as
-the line (`sidebar_services.go`): a row a service, then New service with Start all and Stop all at its end, each
-there while it has something to do. A service is a
-row as a session is: its glyph where the mark sits, in its state's tone (`TonePass` while it is up, `Destructive`
-once it failed, `MutedForeground` while it is down), the name (`MutedForeground` while it is down), how long it
-has run at the end or its exit code in `Destructive`, and the corner slot, the `⋯` under the pointer and the
+The Services screen (`services_screen.go`) opens from the `server` button, first among the top bar's buttons while a
+project is on screen, and closes from it as Pulls does. The button's glyph is in the services' state
+(`servicesInk`, the bar's `Ink`): `Destructive` once one failed, `TonePass` while any runs, muted with none up; its
+tooltip counts them. That glyph is the quick look: there is no panel. The screen is the stage's: a header line with
+Services, how many run and how many failed in their tones, then Start all and Stop all as ghost buttons while each
+has something to do and New service as the secondary one; under it a 320dp list beside the console of the service
+picked, on a rounded panel of its terminal's background with its own `Border` hairline. It opens on the console it
+showed last when that service is the project's, else on the first; a project with none shows the empty state with
+New service. The rail has no services glyph. A service is a row as a session is, on two 48px lines: its glyph where
+the mark sits, in its state's tone (`TonePass` while it is up, `Destructive` once it failed, `MutedForeground`
+while it is down), the name (`MutedForeground` while it is down) with how long it has run or its exit code in
+`Destructive` at its end, and under them the command in mono and, once the service printed one, the local address
+it listens on, which opens in the browser; then the corner slot, the `⋯` under the pointer and the
 souls spinner alone while it stops, with no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
-console. The list scrolls past `serviceRowsShown` rows. Adding a service and editing one happen in a dialog over the screen
-(`settings_service_dialog.go`), from the panel's New service, a row's Edit or Settings › Services alike,
+console. The list scrolls. Adding a service and editing one happen in a dialog over the screen
+(`settings_service_dialog.go`), from the screen's New service, a row's Edit or Settings › Services alike,
 whose rows open it on a click: the folder it runs in as the description, the name over the command (mono), each
 the whole row wide, with one muted line under the command on staying in the foreground, Start with lich as a
 setting's row, its note under it and the switch at the end, then Delete for a saved service that is down at the
@@ -1714,7 +1718,7 @@ foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 The collapsed sidebar is an island like the open one (`sidebar_rail.go`): `Sidebar`, `RadiusLG`, the same `Border` hairline, its content
 on the 8px edge around a 34px column, so it is 50px wide and every node centres
 where it does in the open sidebar. Expand sits in a row of the open header's height
-(32), where collapse sits in the open sidebar; New, the filter, the services' glyph and the account sit in its footer, so
+(32), where collapse sits in the open sidebar; New, the filter and the account sit in its footer, so
 the list starts where the open sidebar's does; blocks stand `Space(1.5)` apart as the open ones do, and every
 node keeps its place across the morph. The list is
 the open one in one column: rows of the same 28dp, a folder or the pinned block led by its glyph, named in a

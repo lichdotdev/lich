@@ -552,3 +552,29 @@ func TestLiveOutputReadsARunningService(t *testing.T) {
 		t.Errorf("LiveOutput after the run = %q", out)
 	}
 }
+
+// A service's address is read from what it prints, a color change or a split
+// read inside it included, and a new run looks for its own.
+func TestAServiceShowsTheAddressItPrints(t *testing.T) {
+	svc, _, _ := newTestServices(t)
+	v := save(t, svc, "p1", "web", `printf 'Local: \033[36mhttp://local'; sleep 0.3; printf 'host:\033[1m5173\033[22m/\033[0m\n'; sleep 30`, false)
+	start(t, svc, v.ID)
+	deadline := time.Now().Add(10 * time.Second)
+	for stateOf(t, svc, v.ID).URL == "" && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := stateOf(t, svc, v.ID).URL; got != "http://localhost:5173/" {
+		t.Fatalf("URL = %q, want http://localhost:5173/", got)
+	}
+	if _, err := svc.ForceStop(context.Background(), api.ServiceIDOptions{ID: v.ID}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, svc, v.ID, api.ServiceStopped)
+	if _, err := svc.Save(context.Background(), api.SaveServiceOptions{ID: v.ID, ProjectID: "p1", Name: "web", Command: "sleep 30"}); err != nil {
+		t.Fatal(err)
+	}
+	start(t, svc, v.ID)
+	if got := stateOf(t, svc, v.ID).URL; got != "" {
+		t.Errorf("a new run that printed nothing shows %q", got)
+	}
+}

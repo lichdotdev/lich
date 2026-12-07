@@ -1932,6 +1932,7 @@ Service {
 	exitCode,omitempty *int
 	startedAt int64
 	stoppedAt int64
+	url,omitempty string
 }
 
 SaveServiceOptions {

@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"gioui.org/layout"
-	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	driver "github.com/lichdotdev/gio-driver"
@@ -67,7 +65,6 @@ type sidebar struct {
 	morph    sidebarMorph
 	peek     sidebarPeek
 	profile  profileFooter
-	services servicesFooter
 	// launchProviders is this frame's m.launchProviders(), what every launch
 	// menu lists.
 	launchProviders []launchProvider
@@ -93,7 +90,6 @@ func newSidebar(root *ui.Root) *sidebar {
 		hints:        map[string]*ui.Tooltip{},
 		blocks:       map[string]*blockState{},
 		corners:      map[string]*corner{},
-		services:     newServicesFooter(),
 	}
 	s.header.phases = map[sessionPhase]bool{}
 	s.list.Axis = layout.Vertical
@@ -118,7 +114,7 @@ func (s *sidebar) holdsKeys() bool {
 			return true
 		}
 	}
-	if s.header.newMenu.Opened() || s.profile.panel.Opened() || s.services.holdsKeys() || s.rail.holdsKeys() {
+	if s.header.newMenu.Opened() || s.profile.panel.Opened() || s.rail.holdsKeys() {
 		return true
 	}
 	for _, b := range s.blocks {
@@ -344,8 +340,8 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 			}
 			return s.blockList(gtx, on, view, active, &act)
 		}))
-		if p, ok := m.project(); ok {
-			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.foot(gtx, on, m, p.ID, &act) }))
+		if _, ok := m.project(); ok {
+			children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return s.foot(gtx, on, m, &act) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
@@ -354,37 +350,14 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	return D{Size: size}, act
 }
 
-// foot is the panel's last line: the account's row and, at its end, the
-// services' glyph, each with a panel as wide as the line. With an account
-// both stand in one bordered track as wide as a row.
-func (s *sidebar) foot(gtx C, th *ui.Theme, m *model, projectID string, act *sidebarAction) D {
-	width := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
-	over := func(p ui.DropdownPanelStyle) ui.DropdownPanelStyle {
-		p.AlignEnd = true
-		return p.Above()
-	}
-	services := func(gtx C) D { return s.services.button(gtx, th, s, m, projectID, ui.SideTop, width, over, act) }
+// foot is the panel's last line, the account's row, with its panel as wide
+// as the line; nothing while there is no account to show.
+func (s *sidebar) foot(gtx C, th *ui.Theme, m *model, act *sidebarAction) D {
 	a, ok := s.profile.account(m)
 	if !ok {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-			layout.Rigid(services),
-		)
+		return D{}
 	}
-	// The segments stand flush in the track, clipped to its corners, so the
-	// panels they open line up with the line's edges.
-	r := gtx.Dp(ui.RadiusLG)
-	macro := op.Record(gtx.Ops)
-	d := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return s.profile.layout(gtx, th, s.root, m, a, act, width) }),
-		layout.Rigid(services),
-	)
-	call := macro.Stop()
-	clipped := clip.UniformRRect(image.Rectangle{Max: d.Size}, r).Push(gtx.Ops)
-	call.Add(gtx.Ops)
-	clipped.Pop()
-	ui.InsetBorder(gtx, d.Size, r, th.Over(th.Border))
-	return d
+	return s.profile.layout(gtx, th, s.root, m, a, act, gtx.Metric.PxToDp(gtx.Constraints.Max.X))
 }
 
 // resizeHandle lays the resize strip out in the gap between the panel and

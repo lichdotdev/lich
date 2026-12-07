@@ -27,6 +27,9 @@ func (s *Service) stream(id string, sess *session) {
 		if n > 0 {
 			s.readProgramStatus(id, sess, buf[:n])
 			s.noteOutput(id, sess, buf[:n])
+			if sess.service != nil && sess.service.Printed != nil {
+				sess.service.Printed(buf[:n])
+			}
 			sess.feed.Lock()
 			sess.replay.append(buf[:n])
 			sess.out.Write(buf[:n])

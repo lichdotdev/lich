@@ -140,10 +140,12 @@ type window struct {
 	dock        *dock
 	git         *gitPanel
 	sidebar     *sidebar
-	// console is what a service's console keeps between frames.
-	console serviceConsole
-	footer  *footer
-	topbar  *topbar
+	// console is what a service's console keeps between frames, and
+	// services the rest of the Services screen.
+	console  serviceConsole
+	services servicesScreen
+	footer   *footer
+	topbar   *topbar
 	// settings is the Settings screen, drawn over the stage while open.
 	settings *settingsScreen
 	gate     *spawnGate
@@ -325,6 +327,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.sidebar = newSidebar(&u.root)
 	u.sidebar.tour = &u.tour.Tour
 	u.console = newServiceConsole()
+	u.services = newServicesScreen()
 	u.palette = newCommandPalette(invalidate)
 	u.worktree = newWorktreeDialog(client, u.model.forges, &u.root, invalidate)
 	u.pulls = newPullsScreen(newPullsStore(ctx, client, u.model.forges, invalidate), &u.root)
@@ -853,10 +856,11 @@ type stageView struct {
 	// session.
 	layout    layoutTab
 	hasLayout bool
-	// console is the service whose console is on screen in place of the
-	// active session, when hasConsole.
-	console    backend.Service
+	// hasConsole is whether the Services screen is on the stage in place of
+	// the active session, and console the service it shows, when hasService.
 	hasConsole bool
+	console    backend.Service
+	hasService bool
 	// editor is the checkout whose stage editor is on screen in place of the
 	// active session, when hasEditor.
 	editor    string
@@ -874,9 +878,9 @@ func (u *window) stageView(now time.Time) stageView {
 	v.tabs, v.project = u.model.projectTabs()
 	v.strip, v.stripActive = u.model.stripTabs()
 	v.layout, v.hasLayout = u.model.shownLayoutTab()
-	if id := u.model.consoleShown(); id != "" && shown {
-		v.console, v.hasConsole = u.model.services.byID(id)
-		v.hasLayout = v.hasLayout && !v.hasConsole
+	if u.model.servicesShown() && shown {
+		v.hasConsole, v.hasLayout = true, false
+		v.console, v.hasService = u.model.services.byID(u.model.consoleShown())
 	}
 	if c := u.model.editorShown(); c != "" && shown && !v.hasConsole {
 		v.editor, v.hasEditor = c, true
@@ -1035,7 +1039,7 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		homeView(gtx, on, &u.homeOpen)
 		return nil
 	case v.hasConsole:
-		return u.consoleIsland(gtx, v.console, termWidth)
+		return u.servicesIsland(gtx, v)
 	case v.hasEditor:
 		return u.editorIsland(gtx, v)
 	case !v.hasActive && u.model.everySessionInALayout():
@@ -1105,13 +1109,7 @@ func focusedCard(v stageView) string {
 // islandColor is the terminal's own background while it is on the island,
 // else the theme's.
 func (u *window) islandColor(v stageView) color.NRGBA {
-	if v.hasConsole && !v.home {
-		if bg := u.terms.backgroundOf(v.console.Terminal); bg.A != 0 {
-			return bg
-		}
-		return u.theme.Background
-	}
-	if v.home || !v.hasActive || v.hasLayout {
+	if v.home || v.hasConsole || !v.hasActive || v.hasLayout {
 		return u.theme.Background
 	}
 	if bg := u.terms.backgroundOf(v.active.ID); bg.A != 0 {
@@ -1131,6 +1129,10 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	if path := u.model.projectPath(v.stripActive); path != "" {
 		f.forge = u.model.forgeOf(path)
+	}
+	if p, ok := u.model.project(); ok && !v.home {
+		f.project, f.services = true, tallyServices(u.model.services.of(p.ID))
+		f.servicesOpen = u.servicesOnScreen(v)
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
 	// Settings and an extension's screen are no project's, so no tab is lit
