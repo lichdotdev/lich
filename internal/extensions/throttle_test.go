@@ -126,3 +126,26 @@ func sortedByNumber(t *testing.T, texts []string) []int {
 	}
 	return numbers
 }
+
+// A send the window takes long to receive still leaves renderInterval between
+// what it receives: the interval runs from when a send returns, not from when
+// it began.
+func TestASlowSendStillSpacesWhatTheWindowReceives(t *testing.T) {
+	const slowSend = 10 * time.Millisecond
+	var g renderGate
+	received := make(chan time.Time, 2)
+	first := true
+	send := func(json.RawMessage) {
+		if first {
+			first = false
+			time.Sleep(slowSend)
+		}
+		received <- time.Now()
+	}
+	g.submit("main", json.RawMessage(`"r0"`), send)
+	g.submit("main", json.RawMessage(`"r1"`), send)
+	firstAt := <-received
+	if gap := (<-received).Sub(firstAt); gap < renderInterval {
+		t.Errorf("the window received two renders %s apart, the interval is %s", gap, renderInterval)
+	}
+}

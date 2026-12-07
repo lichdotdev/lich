@@ -24,7 +24,9 @@ const (
 
 // renderGate coalesces an extension's renders, per surface: the first goes out
 // at once, and while the interval has not passed only the newest is kept and
-// sent when it does. Nothing older waits behind it.
+// sent when it does. Nothing older waits behind it. The interval runs from when
+// a send returns, so a delivery that is slow to land cannot squeeze the next
+// one closer to it.
 type renderGate struct {
 	mu    sync.Mutex
 	slots map[string]*renderSlot
@@ -51,8 +53,8 @@ func (g *renderGate) submit(key string, msg json.RawMessage, send func(json.RawM
 	}
 	wait := renderInterval - time.Since(slot.last)
 	if slot.timer == nil && wait <= 0 {
-		slot.last = time.Now()
 		send(msg)
+		slot.last = time.Now()
 		return
 	}
 	slot.pending = msg
@@ -69,8 +71,8 @@ func (g *renderGate) flush(slot *renderSlot, send func(json.RawMessage)) {
 	}
 	msg := slot.pending
 	slot.pending, slot.timer = nil, nil
-	slot.last = time.Now()
 	send(msg)
+	slot.last = time.Now()
 }
 
 // reset drops what is pending, for a process that is gone: its last render
