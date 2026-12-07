@@ -135,7 +135,8 @@ func (v *pullView) commentMore(gtx C, th *ui.Theme, p *pullsScreen, t commentTar
 
 // threadComment is one comment of a thread, or the box editing it.
 func (v *pullView) threadComment(gtx C, th *ui.Theme, p *pullsScreen, t commentTarget, c backend.PRThreadComment, act *pullsAction, now time.Time) D {
-	content := th.Text(ui.TextSM, c.Body).Wrapped().Layout
+	body := strings.TrimSpace(c.Body)
+	content := func(gtx C) D { return v.md.Layout(gtx, th, "thread:"+t.key(), body, act.open) }
 	if v.talk.editing[t.key()] {
 		content = func(gtx C) D { return v.editBox(gtx, th, t, act) }
 	}
