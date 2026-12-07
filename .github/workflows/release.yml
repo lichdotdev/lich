@@ -86,8 +86,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           ./libjpeg-turbo.sh "$HOME/libjpeg-turbo"
-          PKG_CONFIG_PATH="$HOME/libjpeg-turbo/lib/pkgconfig:$HOME/libghostty-vt/share/pkgconfig" CGO_ENABLED=1 \
-            go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/out/lich-native" ./cmd/lich-native
+          export PKG_CONFIG_PATH="$HOME/libjpeg-turbo/lib/pkgconfig:$HOME/libghostty-vt/share/pkgconfig"
+          CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/out/lich-native" ./cmd/lich-native
           CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/out/lich-browser" ./cmd/lich-browser
           LIBGHOSTTY_VT_WINDOWS="$HOME/libghostty-vt-windows" ./build-windows.sh "$RUNNER_TEMP/out/lich-native.exe"
 
@@ -97,11 +97,10 @@ jobs:
       # promise.
       - name: Check what lich-native and lich-browser ask of a machine
         run: |
-          bin="$RUNNER_TEMP/out/lich-native"
-          if objdump -p "$bin" | grep NEEDED | grep -qiE 'ghostty|turbojpeg'; then
-            echo "::error::lich-native links libghostty-vt or libjpeg-turbo dynamically"; objdump -p "$bin" | grep NEEDED; exit 1
-          fi
           for bin in "$RUNNER_TEMP/out/lich-native" "$RUNNER_TEMP/out/lich-browser"; do
+            if objdump -p "$bin" | grep NEEDED | grep -qiE 'ghostty|turbojpeg'; then
+              echo "::error::$(basename "$bin") links libghostty-vt or libjpeg-turbo dynamically"; objdump -p "$bin" | grep NEEDED; exit 1
+            fi
             floor="$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
             echo "$(basename "$bin") asks for $floor"
             [ "$(printf '%s\nGLIBC_2.34\n' "$floor" | sort -V | tail -1)" = GLIBC_2.34 ] || {
