@@ -84,6 +84,6 @@ func (u *window) revealService(id string) {
 // openServiceDialog opens the service dialog where the window is, on
 // projectID's service id, a new one for "".
 func (u *window) openServiceDialog(projectID, id string) {
-	u.settings.services.begin(serviceDialogOf(&u.model.services, projectID, id), u.model.projectName(projectID))
+	u.settings.services.begin(serviceDialogOf(&u.model.services, projectID, id), u.model.projectDir(projectID))
 	u.model.invalidate()
 }

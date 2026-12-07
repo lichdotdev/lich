@@ -27,21 +27,22 @@ type servicesSettings struct {
 	// Home has no scope of its own, and its services run in the home
 	// directory, which is as global as a service gets.
 	home func() string
+	// dirOf is where a project's services run, for the dialog's subtitle.
+	dirOf func(projectID string) string
 
-	open        bool
-	focus       bool // the name asks for focus the frame after opening
-	dialog      ui.DialogState
-	svc         backend.Service // what the dialog edits; a new one has no ID
-	projectName string
-	name        widget.Editor
-	command     widget.Editor
-	withLich    ui.SwitchState
-	why         ui.Tooltip
-	save        ui.Clickable
-	cancel      ui.Clickable
-	del         ui.Clickable
-	add         ui.Clickable
-	rows        map[string]*ui.Clickable
+	open     bool
+	focus    bool // the name asks for focus the frame after opening
+	dialog   ui.DialogState
+	svc      backend.Service // what the dialog edits; a new one has no ID
+	dir      string
+	name     widget.Editor
+	command  widget.Editor
+	withLich ui.SwitchState
+	save     ui.Clickable
+	cancel   ui.Clickable
+	del      ui.Clickable
+	add      ui.Clickable
+	rows     map[string]*ui.Clickable
 
 	mu     sync.Mutex
 	saving bool
@@ -80,7 +81,7 @@ func (s *settingsScreen) servicesPaneRows(th *ui.Theme) []layout.Widget {
 	}
 	rows = append(rows, func(gtx C) D {
 		if p.add.Clicked(gtx) {
-			p.begin(serviceDialogOf(p.store, projectID, ""), s.projectName(projectID))
+			p.begin(serviceDialogOf(p.store, projectID, ""), p.dirOf(projectID))
 		}
 		b := th.Button(&p.add, i18n.T("settings.servicesSettings.add"))
 		b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icPlus
@@ -95,7 +96,7 @@ func (s *settingsScreen) serviceRow(gtx C, th *ui.Theme, v backend.Service) D {
 	p := &s.services
 	click := clickable(p.rows, v.ID)
 	if click.Clicked(gtx) {
-		p.begin(v, s.projectName(v.ProjectID))
+		p.begin(v, p.dirOf(v.ProjectID))
 	}
 	name := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.Medium).Layout)}
 	if v.StartWithLich {
@@ -116,16 +117,6 @@ func (s *settingsScreen) serviceRow(gtx C, th *ui.Theme, v backend.Service) D {
 			},
 		)
 	})
-}
-
-// projectName is the name projectID goes by, for the dialog's subtitle.
-func (s *settingsScreen) projectName(projectID string) string {
-	for _, p := range s.projects {
-		if p.id == projectID {
-			return p.name
-		}
-	}
-	return ""
 }
 
 func (s *settingsScreen) saveService(opts api.SaveServiceOptions) {

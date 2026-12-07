@@ -702,15 +702,15 @@
     "searchWords": "services commands docker container tunnel dev server start with lich",
     "add": "Add service",
     "editTitle": "Edit {name}",
+    "runsIn": "Runs in {path}",
     "startsWithLich": "Starts with lich",
     "name": "Name",
     "namePlaceholder": "tailscale",
     "command": "Command",
     "commandPlaceholder": "docker compose up",
-    "example": "e.g. {value}",
-    "commandHint": "Runs in the project's directory, without your shell's rc files. Keep it in the foreground: a command that detaches (-d, &) exits at once and shows as stopped.",
-    "commandHintShort": "Runs in the project folder and must stay in the foreground.",
+    "commandNote": "Must stay in the foreground: with -d or & it shows as stopped.",
     "startWithLich": "Start with lich",
+    "startWithLichNote": "Starts on its own when lich opens.",
     "save": "Save"
   },
   "extensionsSettings": {

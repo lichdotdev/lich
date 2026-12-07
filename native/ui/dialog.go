@@ -66,7 +66,10 @@ type DialogStyle struct {
 	Description string
 	Body        layout.Widget   // optional
 	Actions     []layout.Widget // the footer, left to right
-	MaxWidth    unit.Dp
+	// Lead stands at the footer's start, apart from Actions: a destructive
+	// action kept away from the one that resolves the dialog.
+	Lead     layout.Widget
+	MaxWidth unit.Dp
 	// HideClose drops the corner ×, showCloseButton={false}.
 	HideClose bool
 	// Raw, when set, is the whole panel: no padding, header or footer, no ×.
@@ -304,7 +307,10 @@ func (d DialogStyle) header(gtx C) D {
 // footer is DialogFooter at sm and up: flex-row justify-end gap-2.
 func (d DialogStyle) footer(gtx C) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	children := make([]layout.FlexChild, 0, 2*len(d.Actions))
+	children := make([]layout.FlexChild, 0, 2*len(d.Actions)+2)
+	if d.Lead != nil {
+		children = append(children, layout.Rigid(d.Lead), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} }))
+	}
 	for i, action := range d.Actions {
 		if i > 0 {
 			children = append(children, Gap(2))

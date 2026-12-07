@@ -712,15 +712,15 @@
     "searchWords": "сервисы команды docker контейнер туннель dev-сервер запуск вместе с lich services",
     "add": "Добавить сервис",
     "editTitle": "Изменить {name}",
+    "runsIn": "Выполняется в {path}",
     "startsWithLich": "Запускается вместе с lich",
     "name": "Название",
     "namePlaceholder": "tailscale",
     "command": "Команда",
     "commandPlaceholder": "docker compose up",
-    "example": "например, {value}",
-    "commandHint": "Выполняется в папке проекта, без rc-файлов вашей оболочки. Оставляйте её на переднем плане. Команда, которая уходит в фон (-d, &), сразу завершается и показывается как остановленная.",
-    "commandHintShort": "Выполняется в папке проекта и должен оставаться на переднем плане.",
+    "commandNote": "Должна оставаться на переднем плане: с -d или & показывается как остановленная.",
     "startWithLich": "Запускать вместе с lich",
+    "startWithLichNote": "Запускается сам при открытии lich.",
     "save": "Сохранить"
   },
   "extensionsSettings": {

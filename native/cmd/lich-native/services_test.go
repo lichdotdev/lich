@@ -224,8 +224,8 @@ func TestTheServiceDialogOpensOnTheSavedServiceOrANewOne(t *testing.T) {
 		t.Fatalf("new: %+v, want an empty service of p2", v)
 	}
 	var p servicesSettings
-	p.begin(saved, "lichtrack")
-	if !p.open || p.projectName != "lichtrack" || p.name.Text() != "a" || p.command.Text() != "pnpm dev" || !p.withLich.Value {
-		t.Fatalf("dialog opened as open=%v project=%q name=%q command=%q withLich=%v", p.open, p.projectName, p.name.Text(), p.command.Text(), p.withLich.Value)
+	p.begin(saved, "~/code/lichtrack")
+	if !p.open || p.dir != "~/code/lichtrack" || p.name.Text() != "a" || p.command.Text() != "pnpm dev" || !p.withLich.Value {
+		t.Fatalf("dialog opened as open=%v dir=%q name=%q command=%q withLich=%v", p.open, p.dir, p.name.Text(), p.command.Text(), p.withLich.Value)
 	}
 }
