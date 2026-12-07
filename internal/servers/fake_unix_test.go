@@ -71,13 +71,7 @@ func fake(role string, args []string) int {
 	case "sessions":
 		return fakeSessions()
 	case "quit":
-		if info := fakeRunning(); info != nil {
-			_ = syscall.Kill(info.PID, syscall.SIGTERM)
-			_ = os.Remove(fakeRuntimeFile())
-			_ = os.Remove(fakeServerVersionFile())
-			_ = os.Remove(fakeSessionsFile())
-		}
-		return 0
+		return fakeQuit()
 	}
 	fmt.Fprintf(os.Stderr, "fake: unknown role %q\n", role)
 	return 2
@@ -134,6 +128,29 @@ func fakeRunning() *fakeInfo {
 		return nil
 	}
 	return &info
+}
+
+// fakeQuitWait bounds fakeQuit's wait, as quitWait bounds lich quit's.
+const fakeQuitWait = 5 * time.Second
+
+// fakeQuit is `lich quit`: it ends the running lich and, like the real one,
+// returns only once it is gone.
+func fakeQuit() int {
+	info := fakeRunning()
+	if info == nil {
+		return 0
+	}
+	_ = syscall.Kill(info.PID, syscall.SIGTERM)
+	_ = os.Remove(fakeRuntimeFile())
+	_ = os.Remove(fakeServerVersionFile())
+	_ = os.Remove(fakeSessionsFile())
+	for deadline := time.Now().Add(fakeQuitWait); syscall.Kill(info.PID, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			fmt.Fprintln(os.Stderr, "lich: still running after quit")
+			return 1
+		}
+	}
+	return 0
 }
 
 // fakeLich is lich running on the server: /ping behind its token, and its
