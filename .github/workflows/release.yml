@@ -20,8 +20,8 @@ permissions:
   contents: write
 
 jobs:
-  # The native window (native/, cgo: Gio, libghostty-vt and libjpeg-turbo) for
-  # both systems, built first and handed to the jobs that package it beside
+  # The native window (native/, cgo: Gio, libghostty-vt, and libjpeg-turbo on
+  # Linux) for both systems, built first and handed to the jobs that package it beside
   # lich. Linux builds on the oldest supported runner: its glibc is the floor
   # the binary asks of a user's machine. Windows is cross-built with Zig
   # (native/build-windows.sh), as native.yml proves on every PR. macOS needs
@@ -89,8 +89,7 @@ jobs:
           PKG_CONFIG_PATH="$HOME/libjpeg-turbo/lib/pkgconfig:$HOME/libghostty-vt/share/pkgconfig" CGO_ENABLED=1 \
             go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/out/lich-native" ./cmd/lich-native
           CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/out/lich-browser" ./cmd/lich-browser
-          LIBGHOSTTY_VT_WINDOWS="$HOME/libghostty-vt-windows" LIBJPEG_TURBO_WINDOWS="$HOME/libjpeg-turbo-windows" \
-            ./build-windows.sh "$RUNNER_TEMP/out/lich-native.exe"
+          LIBGHOSTTY_VT_WINDOWS="$HOME/libghostty-vt-windows" ./build-windows.sh "$RUNNER_TEMP/out/lich-native.exe"
 
       # libghostty-vt and libjpeg-turbo are linked in, and nothing asks for a
       # glibc newer than the 2.34 the packages require
@@ -378,19 +377,13 @@ jobs:
             echo "${{ steps.ghostty.outputs.commit }}" > ~/libghostty-vt/.commit
           fi
 
-      # libjpeg-turbo's SIMD code is assembly on Intel (native/libjpeg-turbo.sh).
-      - name: Install nasm
-        if: matrix.arch == 'amd64'
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install nasm
-
-      # The window (cgo: Gio's Cocoa and Metal, libghostty-vt, libjpeg-turbo)
+      # The window (cgo: Gio's Cocoa and Metal, libghostty-vt)
       # and lich-browser (cgo: WKWebView), built on the runner of their own
       # architecture.
       - name: Build lich-native and lich-browser (${{ matrix.arch }})
         working-directory: native
         run: |
-          ./libjpeg-turbo.sh "$HOME/libjpeg-turbo"
-          PKG_CONFIG_PATH="$HOME/libjpeg-turbo/lib/pkgconfig:$HOME/libghostty-vt/share/pkgconfig" CGO_ENABLED=1 \
+          PKG_CONFIG_PATH="$HOME/libghostty-vt/share/pkgconfig" CGO_ENABLED=1 \
             go build -trimpath -ldflags "-s -w" -o ../bin/lich-native ./cmd/lich-native
           CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o ../bin/lich-browser ./cmd/lich-browser
           bash ../.github/scripts/mac-native-floor.sh ../bin/lich-native

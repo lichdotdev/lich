@@ -17,7 +17,6 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
-	"github.com/lichdotdev/lich/native/internal/turbojpeg"
 )
 
 // The model's store of session browsers: which sessions have one and what it
@@ -306,7 +305,7 @@ func decodeFrame(raw []byte) (image.Image, error) {
 	if bytes.HasPrefix(raw, pngSignature) {
 		return png.Decode(bytes.NewReader(raw))
 	}
-	return turbojpeg.Decode(raw)
+	return decodeJPEG(raw)
 }
 
 func (m *model) applyBrowserAgent(a api.BrowserAgentAct, now time.Time) {

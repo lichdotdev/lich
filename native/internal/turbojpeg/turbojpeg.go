@@ -1,3 +1,5 @@
+//go:build linux
+
 // Package turbojpeg decodes a JPEG with libjpeg-turbo, straight into the RGBA
 // the window draws: image/jpeg and the copy to RGBA after it took 31 ms on a
 // 1920x1080 screencast frame against 9 ms here (measured 2026-11-11). It
