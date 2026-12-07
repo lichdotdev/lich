@@ -15,7 +15,8 @@ import (
 func TestResolveShotReadsCheckoutAbsoluteThenArtifacts(t *testing.T) {
 	checkout := filepath.FromSlash("/work/app")
 	artifacts := filepath.FromSlash("/cfg/lich/artifacts/k1")
-	abs := filepath.Join(filepath.FromSlash("/tmp/shots"), "a.png")
+	// A rooted path with no volume is not absolute on Windows.
+	abs := filepath.Join(t.TempDir(), "a.png")
 	files := newChatFiles([]string{"docs/shot.png", "main.go"})
 	for _, tc := range []struct {
 		name, written, artifacts string

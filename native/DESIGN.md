@@ -1619,8 +1619,9 @@ no gap (`cardGap` is 0).
 
 - **A session row**: the provider's mark, the shield and fork glyphs it earns, its name, the `git-branch` glyph
   at 12px in `MutedForeground` when it works off the project's base branch (`offBase`: a worktree of its own, or
-  another branch), and the corner slot. The branch's name, the checkout's changes and its pull request are never
-  on the line: the row's width belongs to the name.
+  another branch), and the corner slot. Once the branch has a pull request, that glyph is the request's state glyph
+  in its tone, the badge's (`prLookOf`), so a merged worktree reads as done from the list. The branch's name, the
+  checkout's changes and the request's number are never on the line: the row's width belongs to the name.
 - **A row's tooltip** (`sessiontooltip.go`) is `tipWidth` wide for every session, in groups `Space(2)` apart. The
   name in `TextSM` medium, with the status in a word and its age at the end of the line (Working 42s; Waiting on
   you in `ToneWait`; Done in `TonePass`). Where it works: the branch in mono `Foreground`, wrapped and never cut,

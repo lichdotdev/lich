@@ -16,6 +16,7 @@ import (
 	"gioui.org/unit"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 func clickable(m map[string]*ui.Clickable, key string) *ui.Clickable {
@@ -183,8 +184,8 @@ func (s *sidebar) renaming(id string) bool {
 }
 
 // cardBody is the card's one line: its place in the tree, the title row, a
-// folded mother's count, the branch glyph of a session off the project's base
-// branch, whose name is the tooltip's, then the corner slot.
+// folded mother's count, the branch or pull request glyph of a session off the
+// project's base branch, whose name is the tooltip's, then the corner slot.
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
@@ -194,7 +195,8 @@ func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 		row = append(row, foldedCount(th, sv.place.kids, sv.place.mark)...)
 	}
 	if sv.offBase() && !sv.place.branchSaid {
-		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icBranch.Layout(gtx, 12, th.MutedForeground) }))
+		glyph, tone := branchGlyph(th, sv)
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, 12, tone) }))
 	}
 	if sv.idled {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
@@ -256,6 +258,16 @@ func (sv *sessionView) offBase() bool {
 		return false
 	}
 	return sv.Path != "" || sv.base != nil && sv.git.Branch != strings.TrimPrefix(sv.base.Base, "origin/")
+}
+
+// branchGlyph is the branch's pull request state once its forge is known, so a
+// merged worktree reads as done from the list; the plain branch glyph before.
+func branchGlyph(th *ui.Theme, sv *sessionView) (*icons.Icon, color.NRGBA) {
+	if sv.pr == nil || sv.prForge() == "" {
+		return icBranch, th.MutedForeground
+	}
+	l := prLookOf(th, sv.pr, sv.prForge())
+	return l.glyph, l.tone
 }
 
 // renameField is the label as a field while the card is being renamed.
