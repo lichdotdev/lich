@@ -100,12 +100,14 @@ func lastLitRow(img *image.RGBA) int {
 	return last
 }
 
-func TestBackdropBandEndsAtTheMiddle(t *testing.T) {
-	rows := 300
-	if last := lastLitRow(paintedField(400, rows, 0, 1)); last < 0 || last >= rows/2 {
-		t.Fatalf("a pane's band lights row %d, want some row above %d and none past it", last, rows/2)
+func TestBackdropBandEndsPastTheMiddle(t *testing.T) {
+	// 65% of the pane's 300 rows: the band eases out past the middle and is
+	// gone there.
+	rows, end := 300, 195
+	if last := lastLitRow(paintedField(400, rows, 0, 1)); last < rows/2 || last >= end {
+		t.Fatalf("a pane's band lights up to row %d, want past %d and none from %d", last, rows/2, end)
 	}
-	if last := lastLitRow(paintedField(400, rows, 0, 0)); last < rows/2 {
+	if last := lastLitRow(paintedField(400, rows, 0, 0)); last < end {
 		t.Fatalf("the whole-pane field lights no row past %d", last)
 	}
 }
@@ -410,5 +412,28 @@ func TestStartFieldLullsAroundTheLine(t *testing.T) {
 	}
 	if got := lull(0, 0, image.Rectangle{}); got != 1 {
 		t.Fatalf("lull %v with no line, want 1", got)
+	}
+}
+
+// A session's band eases out from the top of its pane with no step where the
+// fade starts or ends: still whole near the top, faint by 55% and gone by 65%
+// (the user's call).
+func TestBackdropFadeEasesOutWithNoStep(t *testing.T) {
+	for _, c := range []struct{ y, want float64 }{
+		{0, 1}, {0.1, 0.97}, {0.3, 0.57}, {0.5, 0.08}, {0.55, 0.03}, {0.65, 0}, {1, 0},
+	} {
+		if got := backdropFade(c.y); math.Abs(got-c.want) > 0.01 {
+			t.Errorf("backdropFade(%v) = %.3f, want %.2f", c.y, got, c.want)
+		}
+	}
+	const step = 0.001
+	for y := 0.0; y < 1; y += step {
+		a, b := backdropFade(y), backdropFade(y+step)
+		if b > a {
+			t.Fatalf("backdropFade rises from %v to %v at y=%v", a, b, y)
+		}
+		if a-b > 0.01 {
+			t.Fatalf("backdropFade steps from %.3f to %.3f at y=%.3f", a, b, y)
+		}
 	}
 }
