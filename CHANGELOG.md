@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
+- **A worktree's row in the sidebar shows its pull request's state.** The branch glyph turns into the pull request's open, draft, merged or closed glyph, in its colour, so a merged worktree reads as done from the list.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
 - **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the description, and Copy link and Copy Markdown are in the `⋯` menu.
@@ -53,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A chat whose agent is not running gets the merge notice and the Pulls handoffs again.** A merged pull request, or Fix checks and Resolve conflicts on the Pulls screen, now start the chat and hand it the message instead of dropping it.
 - **A session you open in a colored folder takes the folder's color.** It used to stay without one and take the color off the whole folder, and so did the sessions an agent opened under one filed there.
 - **The window no longer stops for a moment at the first Chinese, Japanese or Korean text.** Its fonts are read in the
   background, and the text takes them a moment later.

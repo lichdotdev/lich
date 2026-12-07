@@ -238,11 +238,15 @@ func (u *window) handOffPR(projectID, id string, req api.RequestOptions) bool {
 
 // startUnseen spawns session id as its first view would, false when it cannot
 // start without the user and has to come up on screen; a failed Start is
-// left for that view to report.
+// left for that view to report. A chat has no terminal to start: the backend
+// starts it when the handoff asks whether it is ready.
 func (u *window) startUnseen(id string) bool {
 	s, ok := u.model.sessionViewOf(id)
 	if !ok {
 		return false
+	}
+	if s.View == api.ViewChat {
+		return true
 	}
 	resume, ok := u.gate.unseen(u.ctx, s)
 	if !ok {
