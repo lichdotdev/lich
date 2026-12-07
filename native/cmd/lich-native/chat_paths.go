@@ -12,6 +12,7 @@ import (
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/gioterm"
+	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
@@ -80,6 +81,8 @@ func (u *window) chatPaths(p *chatPane, sv sessionView, items int) *markdown.Pat
 	}
 	p.files.want(key, checkout, func(ctx context.Context) (*chatFiles, error) { return readChatFiles(ctx, u.client, checkout) })
 	files, _, _ := p.files.get()
+	artifacts := func() string { return u.artifactFolder(p, sv.ID) }
+	resolve := func(written string) (chatShot, bool) { return resolveShot(files, checkout, artifacts, written) }
 	return &markdown.Paths{
 		Held:    u.terms.linkKeyHeld,
 		Version: files,
@@ -91,6 +94,7 @@ func (u *window) chatPaths(p *chatPane, sv sessionView, items int) *markdown.Pat
 			}
 			u.followCodeRef(sv.ID, gioterm.CodeRef{Path: written})
 		},
+		Shots: func(gtx C, th *ui.Theme, written []string) D { return u.chatShots(gtx, th, p, sv.ID, resolve, written) },
 	}
 }
 

@@ -89,6 +89,9 @@ type markdownBlock struct {
 	// blocks is what a quote holds when that is more than paragraphs, each
 	// drawn as it is outside one; the quote then has no prose.
 	blocks []markdownBlock
+	// written is the paths written in code in the block, set on the body's
+	// own blocks only: Paths.Shots shows them under the whole block.
+	written []string
 }
 
 // markdownCell is rendered Markdown and the link state it is laid out with.
@@ -189,6 +192,7 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 		g.Constraints.Min = image.Point{}
 		stack := op.Offset(image.Pt(left, y)).Push(gtx.Ops)
 		dims := b.layout(g, th, l)
+		dims.Size.Y += b.layoutShots(g, th, l, dims.Size.Y)
 		stack.Pop()
 		t.heights[i] = dims.Size.Y
 		y += dims.Size.Y
@@ -223,6 +227,7 @@ func (m Cache) text(th *ui.Theme, key, src string, paths *Paths, lk look) *markd
 		t.heights, t.linked, t.highlight = make([]int, len(t.blocks)), linked, th.Code.Highlight
 		copy(t.heights, kept[:max(len(kept)-1, 0)])
 		t.keepCopies()
+		setWritten(t.blocks)
 		if paths != nil {
 			unmarkUnlinked(t.blocks, paths.Link)
 		}

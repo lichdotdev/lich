@@ -890,6 +890,13 @@ never makes the Latest pill show.
   These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file, and
   Claude's web composer, which the person asked for, draws them so.
   Ctrl+V with an image and no text on the clipboard makes a card the same way.
+  **An image an answer names in code** (`chat_shots.go`), a file of the checkout, an absolute path or one in the
+  session's artifact folder, stands under the block that names it, `Space(4)` below, on the cards' look: `Muted`
+  fill, `RadiusLG`, a `Border` hairline, the image whole on it. One alone keeps its aspect within
+  `Space(120)`×`Space(80)` and has no name, the line above already saying it; several are `Space(52)`×`Space(36)`
+  tiles wrapping `Space(2.5)` apart, `Space(3)` between lines, each with its file name in `TextXS` mono muted
+  `Space(1.5)` under it. No cap on how many. A click opens the cards' preview dialog. A path that does not
+  resolve, or is still being read, draws nothing.
   **A file dragged over the session** (anywhere on it, not only the box) shows where it will land, in a chat only;
   a session in its terminal keeps the drop hint, since there the file becomes a pasted path. The box's edge turns
   to `Foreground` dashes (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add

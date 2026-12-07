@@ -22,6 +22,7 @@ func Artifact(d *rpc.Handler, s *artifact.Service) {
 	rpc.Handle(d, api.ArtifactList, s.List)
 	rpc.Handle(d, api.ArtifactAttach, s.Attach)
 	rpc.Handle(d, api.ArtifactOpen, s.Open)
+	rpc.Handle(d, api.ArtifactFolder, s.Folder)
 }
 
 // PatchNotes exposes the patch notes as api declares them.
