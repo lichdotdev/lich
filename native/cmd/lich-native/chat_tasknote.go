@@ -152,7 +152,7 @@ func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, kind, key string
 						return th.Text(ui.TextSM, expandTabs(n.event)).Muted().Wrapped().Layout(gtx)
 					}
 					notify := func(t ui.Toast) { u.toaster.Show(t) }
-					return p.md.LayoutLinks(gtx, th, key, n.result, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths})
+					return p.md.LayoutLinks(gtx, th, key, n.result, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
 				})
 			})
 		}),

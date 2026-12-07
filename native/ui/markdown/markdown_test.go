@@ -125,9 +125,9 @@ func TestMarkdownUpdatesWhenInterfaceAndEditorFontsChange(t *testing.T) {
 	th.Sans, th.Mono = "Interface A", "Editor A"
 	cache := Cache{}
 	src := "## Heading\n\n- Text `code` after\n\n| Header |\n|---|\n| `cell` |"
-	cache.text(th, "body", src, nil, inlineLook).heights[0] = 42
+	cache.text(th, "body", src, Links{}, inlineLook).heights[0] = 42
 	th.Sans, th.Mono = "Interface B", "Editor B"
-	updated := cache.text(th, "body", src, nil, inlineLook)
+	updated := cache.text(th, "body", src, Links{}, inlineLook)
 	if updated.heights[0] != 0 || updated.blocks[0].prose.spans[0].Font.Typeface != th.Sans {
 		t.Fatal("heading retained the old interface font or its measurements")
 	}
@@ -147,7 +147,7 @@ func TestMarkdownUpdatesWhenInterfaceAndEditorFontsChange(t *testing.T) {
 	}
 	updated.heights[0] = 42
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
-	if cache.text(th, "body", src, nil, inlineLook).heights[0] != 0 {
+	if cache.text(th, "body", src, Links{}, inlineLook).heights[0] != 0 {
 		t.Fatal("shaper change retained the old measurements")
 	}
 }

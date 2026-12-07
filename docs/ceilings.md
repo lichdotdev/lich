@@ -1606,6 +1606,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   checkout that is gone, drops its threads without a word on GitHub. A thread whose resolve GitHub keeps
   refusing (deleted since) is retried every minute until its pull request closes. The reply is written in
   English, whatever the interface and prompt languages: the reviewer reading it is someone else.
+- **A `#number` in the chat is read from the forge, and may be five minutes behind it** (`internal/project/refs.go`,
+  `native/cmd/lich-native/refs_store.go`). The first number a checkout's chat draws reads its hundred issues and
+  pull requests touched last in one call (GitHub's issues endpoint, `glab issue list`); a number not among them
+  is read alone, four at a time. Each answer, a miss too, stands for five minutes, so a pull request merged from
+  another tab turns purple up to five minutes later, and a `#1` that names nothing costs one forge call per five
+  minutes while it is on screen. On GitLab a `#number` is an issue: a merge request is `!number`, which the chat
+  does not mark, so the `#` list in the composer lists issues only. GitLab records no reason an issue closed, so a
+  closed one is always drawn done, never not planned. With gh or glab missing or signed out every number stays
+  plain text, and the backend log says why.
 
 ## Persistence and history
 

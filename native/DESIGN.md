@@ -548,7 +548,13 @@ never makes the Latest pill show.
   terminal's path:line is found, is a link the terminal's way: while Ctrl (Cmd on macOS) is held the hovered one
   is underlined in its color and takes the hand, and a click with it opens a file in the stage editor
   (`followCodeRef`) and a folder in the dock's Code tab, unfolded down to it (`chat_paths.go`). A path it does not
-  hold stays text. Anything else in code is plain. An answer has no header: who wrote it is the
+  hold stays text. Anything else in code is plain. A `#number` in prose, yours or the agent's, that names an issue
+  or a pull request of the checkout's repository is drawn as the Pulls screen draws its state (`chat_refs.go`):
+  the state's glyph in the room before it, the glyph and the number in medium in the state's tone, green open,
+  muted draft or not planned, merged purple for a merged pull request and a done issue, destructive for a closed
+  pull request. No ground, no pill. The pointer resting on it shows a tooltip card with the state, the age, the
+  title and the author; Ctrl+click opens its page, as a path does. One the repository does not know, in code, in a
+  link or mid-word (`C#1`) stays text. An answer has no header: who wrote it is the
   foot's (see A message's time); the provider's avatar marks no row of the chat: no answer, call or notice of lich's. Two kinds of row are excepted: the harness's own notes about its background work (see A harness's background note) and what another session sent this one (see A message from another session). A thought is a muted fold, closed, with the
   sparkles before its label.
 - **A finished turn** (`chat_turn_fold.go`) is what the person said, its answer and the files it changed: the way
@@ -873,6 +879,10 @@ never makes the Latest pill show.
   muted on the rest of the line, so a deep path cuts its folder and never its name. It ranks as Claude Code does,
   its 15 best; Enter puts `@path ` in, Tab first puts in what every path shown shares and keeps the list open on
   it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing.
+  `#` at the start of a word opens the repository's issues and pull requests touched last, the same way
+  (`chat_refpick.go`): the state's glyph in its tone, the number in mono medium, the title truncated on the rest of
+  the line and the state muted at its end. Digits filter by the number's start, anything else by the title; Enter
+  puts `#number ` in, nothing more, since the agent reads the issue itself.
   A file dropped on a session drawn as a chat, or picked with the attach "+", stands as a card in a strip of its
   own at the top of the box (`chat_attach.go`), `chatComposerPadY` from the box's top edge and set off the quotes
   and the text under it by space alone. A box with no file has no strip. A card is a

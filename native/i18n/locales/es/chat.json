@@ -674,5 +674,10 @@
     "resetsIn": "Se restablece en {time}.",
     "useReset": "Usar restablecimiento",
     "dismiss": "Descartar"
+  },
+  "refs": {
+    "open": "Abierta",
+    "done": "Completada",
+    "notPlanned": "No planificada"
   }
 }

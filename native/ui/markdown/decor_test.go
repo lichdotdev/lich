@@ -154,7 +154,7 @@ func decorRows(t *testing.T, src string, width int, mark bool) *image.RGBA {
 	gtx, ops := markdownFrame(size.Y)
 	gtx.Constraints.Max.X = width
 	paint.Fill(ops, th.Background)
-	c.decorate(gtx, th, nil)
+	c.decorate(gtx, th, Links{})
 	if err := win.Frame(ops); err != nil {
 		t.Fatal(err)
 	}

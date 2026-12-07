@@ -42,6 +42,16 @@ func (c *Client) Issue(ctx context.Context, path string, number int) (Issue, err
 	return callMethod(ctx, c, api.ProjectIssue, api.NumberOptions{Path: path, Number: number})
 }
 
+// Reference reads the issue or pull request #number of path's repository.
+func (c *Client) Reference(ctx context.Context, path string, number int) (api.Ref, error) {
+	return callMethod(ctx, c, api.ProjectReference, api.NumberOptions{Path: path, Number: number})
+}
+
+// References lists the issues and pull requests of path's repository touched last.
+func (c *Client) References(ctx context.Context, path string) ([]api.Ref, error) {
+	return callMethod(ctx, c, api.ProjectReferences, api.PathOptions{Path: path})
+}
+
 // ReopenWorktreeSession brings back the session parked on path under
 // newSessionID, nil when none is parked there.
 func (c *Client) ReopenWorktreeSession(ctx context.Context, projectID, path, newSessionID string) (*Session, error) {

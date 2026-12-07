@@ -44,6 +44,8 @@ var (
 	ProjectGitHubAccountOf          = define[PathOptions, GitHubAccountState]("project.GitHubAccountOf")
 	ProjectForge                    = define[PathOptions, string]("project.Forge")
 	ProjectIssue                    = define[NumberOptions, Issue]("project.Issue")
+	ProjectReference                = define[NumberOptions, Ref]("project.Reference")
+	ProjectReferences               = define[PathOptions, []Ref]("project.References")
 	ProjectRecheckPullRequest       = define[PathOptions, None]("project.RecheckPullRequest")
 	ProjectListPullRequests         = define[ListPullRequestsOptions, []PRSummary]("project.ListPullRequests")
 	ProjectPullRequestDetail        = define[NumberOptions, *PRDetail]("project.PullRequestDetail")
@@ -333,6 +335,29 @@ type Issue struct {
 	Body   string `json:"body"`
 	URL    string `json:"url"`
 }
+
+// Ref is an issue or a pull request a #number in the chat names, as the chat
+// draws it: the state picks its mark and color.
+type Ref struct {
+	Number int    `json:"number"`
+	Pull   bool   `json:"pull"`
+	State  string `json:"state"` // one of the Ref states
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	Author string `json:"author"`
+	// UpdatedAt is the forge's ISO timestamp.
+	UpdatedAt string `json:"updatedAt"`
+}
+
+// The states a Ref stands in.
+const (
+	RefOpen       = "open"
+	RefDraft      = "draft"
+	RefMerged     = "merged"
+	RefClosed     = "closed"
+	RefDone       = "done"
+	RefNotPlanned = "not_planned"
+)
 
 // BranchRules is what a repository's rulesets say about merging into one branch. GitHub's
 // pull request fields do not carry it: `mergeStateStatus` answers whether this

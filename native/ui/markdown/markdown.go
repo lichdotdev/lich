@@ -51,8 +51,9 @@ type markdownText struct {
 	// heights is each block's height as last laid out, 0 for one never laid
 	// out.
 	heights []int
-	// linked is the Paths.Version the path marks were checked against.
-	linked any
+	// linked is the Paths.Version the path marks were checked against, and
+	// the Refs.Version the #numbers were marked from.
+	linked [2]any
 	// highlight is the style the code blocks were highlighted with.
 	highlight *godemirror.HighlightStyle
 	// copies is each code block's copy button, in the order they are written.
@@ -103,6 +104,8 @@ type markdownCell struct {
 	decor []decoration
 	// paths is the pointer on each span that spells a path, by span.
 	paths []pathPointer
+	// tips is the tooltip of each span that writes a marked #number.
+	tips  []ui.Tooltip
 	state richtext.InteractiveText
 	// lineHeight is the line height scale, LineHeightScale when 0.
 	lineHeight float32
@@ -165,7 +168,7 @@ func (m Cache) layout(gtx C, th *ui.Theme, key, src string, l Links, window Wind
 }
 
 func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Window, lk look) D {
-	t := m.text(th, key, src, l.Paths, lk)
+	t := m.text(th, key, src, l, lk)
 	t.selectKeys(gtx)
 	t.group.kept = false
 	if l.quoteAt = t.quoteAt(l); l.quoteAt >= 0 {
@@ -203,7 +206,7 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 
 // text is the cache's entry for key, parsed again when src, the theme or
 // the listing paths looks paths up in changes.
-func (m Cache) text(th *ui.Theme, key, src string, paths *Paths, lk look) *markdownText {
+func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownText {
 	t, ok := m[key]
 	if !ok {
 		t = new(markdownText)
@@ -211,9 +214,12 @@ func (m Cache) text(th *ui.Theme, key, src string, paths *Paths, lk look) *markd
 	}
 	fg := [3]color.NRGBA{markdownProseColor(th), th.Foreground, th.TonePass}
 	fonts := [2]font.Typeface{th.Sans, th.Mono}
-	var linked any
-	if paths != nil {
-		linked = paths.Version
+	var linked [2]any
+	if l.Paths != nil {
+		linked[0] = l.Paths.Version
+	}
+	if l.Refs != nil {
+		linked[1] = l.Refs.Version
 	}
 	if t.src != src || t.fg != fg || t.fonts != fonts || t.shaper != th.Shaper || t.blocks == nil || t.linked != linked || t.highlight != th.Code.Highlight || t.look != lk {
 		// A body streamed in only grows at its last block: the ones before
@@ -228,8 +234,11 @@ func (m Cache) text(th *ui.Theme, key, src string, paths *Paths, lk look) *markd
 		copy(t.heights, kept[:max(len(kept)-1, 0)])
 		t.keepCopies()
 		setWritten(t.blocks)
-		if paths != nil {
-			unmarkUnlinked(t.blocks, paths.Link)
+		if l.Paths != nil {
+			unmarkUnlinked(t.blocks, l.Paths.Link)
+		}
+		if l.Refs != nil {
+			markRefs(t.blocks, l.Refs.Look)
 		}
 		t.keepSelections()
 	}
@@ -301,7 +310,7 @@ func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
 	style := richtext.Text(&c.state, th.Shaper, c.spans...)
 	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
 	m := op.Record(gtx.Ops)
-	c.decorate(gtx, th, l.Paths)
+	c.decorate(gtx, th, l)
 	c.paintSelection(gtx, th)
 	dims := style.Layout(gtx)
 	c.selectArea(gtx, dims.Size, m.Stop())

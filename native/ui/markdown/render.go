@@ -376,7 +376,7 @@ func (w *spanWriter) text(n *ast.Text) {
 	case w.inlineCode:
 		w.emit(expandTabs(string(content)))
 	default:
-		w.emit(string(content))
+		w.refText(string(content))
 	}
 }
 
