@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/color"
 	"log"
-	"runtime"
 	"strconv"
 	"time"
 
@@ -195,10 +194,9 @@ func (u *window) notesPill(gtx C, n *browserNotes) D {
 // noteTools is Select and Draw, the one that is on filled, and the pencil's
 // colors beside them while it draws.
 func (u *window) noteTools(gtx C, n *browserNotes) D {
-	tool := func(click *ui.Clickable, ic *icons.Icon, label, chord string, on bool) layout.Widget {
+	tool := func(click *ui.Clickable, ic *icons.Icon, label string, on bool) layout.Widget {
 		b := u.theme.Button(click, label)
 		b.Icon, b.Size, b.Variant = ic, ui.SizeSM, ui.VariantGhost
-		b.Keys = formatCombo(combo{Mod: true, Shift: true, Key: chord}, runtime.GOOS == "darwin")
 		if on {
 			b.Variant = ui.VariantSecondary
 		}
@@ -208,11 +206,11 @@ func (u *window) noteTools(gtx C, n *browserNotes) D {
 		layout.Rigid(func(gtx C) D {
 			hint := u.theme.Tooltip(&u.root, &n.selectHint, i18n.T("layouts.browser.pickHint"))
 			return u.spot(gtx, tourBrowserPick, func(gtx C) D {
-				return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), "X", n.picking))
+				return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
 			})
 		}),
 		ui.Gap(0.5),
-		layout.Rigid(tool(&n.drawTool, icBrowserDraw, i18n.T("layouts.browser.toolDraw"), "D", n.drawing)),
+		layout.Rigid(tool(&n.drawTool, icBrowserDraw, i18n.T("layouts.browser.toolDraw"), n.drawing)),
 		layout.Rigid(func(gtx C) D {
 			if !n.drawing {
 				return D{}

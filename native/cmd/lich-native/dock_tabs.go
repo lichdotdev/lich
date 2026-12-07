@@ -17,7 +17,7 @@ import (
 // The dock's tabs stand at the left of its header: the one on screen spells
 // out its name and what it holds, the others are icons.
 var (
-	dockTabGap = ui.Space(0.5)
+	dockTabGap = ui.Space(1.5)
 	// dockTabPadX, dockTabPartGap and dockTabIcon are the open tab's side
 	// padding, the gap between its parts and its glyph.
 	dockTabPadX    = ui.Space(2.5)

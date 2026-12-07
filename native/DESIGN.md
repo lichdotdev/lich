@@ -52,6 +52,8 @@ Elements are defined by space, hover and islands, not by enclosure.
 - **Keys stand where they act.** A button a key presses wears its cap: `ButtonStyle.Keys` leads the text,
   `ButtonStyle.AlsoKeys` follows it for a second key (Esc on a permission's one-time reject). A list's row under
   the cursor carries `↵` at its end (`toolsPick`). No line of the screen spells the keys out as a legend.
+  The browser's Select and Draw bar is the exception: two three-key caps outweighed the tools they name, so its
+  buttons show the icon and the name only.
 - **Actions stand on one line at the right.** The action that resolves the state is filled and stands last; the
   rest lead it, Cancel first. What removes or cannot be undone is `VariantDestructive`. A floating surface
   closes from a ghost `SizeIconXS` × at its top right. Two exceptions keep their order: a permission's buttons
@@ -354,7 +356,7 @@ Space closes the header off from the body, never a rule.
 ### The dock's tabs
 
 The dock's tabs (Code, Review, Artifacts and an extension's surfaces) stand at the left of its header, on the line
-of its actions. The tab on screen is spelled out on an `Accent` fill at `RadiusMD`, 28px tall: its icon, its name in
+of its actions, 6px apart. The tab on screen is spelled out on an `Accent` fill at `RadiusMD`, 28px tall: its icon, its name in
 medium, and what it holds, the count muted in `TextXS` and, on Review, the `DiffStat`. The others are icon-only
 `BarIconButton`s with their name in a tooltip, and one that holds something (Review with changes, Artifacts with
 files) wears a 5px dot on its icon, never a count: `Foreground`, or `ToneWait` on Review over a checkout with
