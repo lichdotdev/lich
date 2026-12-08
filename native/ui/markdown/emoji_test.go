@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"context"
 	"image"
 	"testing"
 
@@ -43,14 +44,24 @@ func TestAnEmojiSequenceIsOneGlyph(t *testing.T) {
 	}
 }
 
+// emojiTheme draws with lich's own emoji font, fetched the way the window
+// fetches it, so the test reads the same on every system whatever emoji font
+// it has installed.
 func emojiTheme(t *testing.T) *ui.Theme {
 	t.Helper()
+	dir, err := fonts.DownloadDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fonts.Fetch(context.Background(), []fonts.RemoteFile{fonts.NotoColorEmoji}, dir, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
 	emoji, err := fonts.Emoji()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(emoji) == 0 {
-		t.Fatal("no color emoji font installed")
+		t.Fatal("no emoji font after the download")
 	}
 	th := &ui.Theme{Palette: ui.Dark, Shaper: text.NewShaper(text.NoSystemFonts(), text.WithCollection(append(gofont.Collection(), emoji...)))}
 	return th.On(th.Background)
