@@ -242,3 +242,14 @@ func TestBotDialogsKeepTheKeysFromTheTerminal(t *testing.T) {
 		rig.frame()
 	}
 }
+
+func TestClockTypedFormatsAsItIsTyped(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "", "0": "0", "09": "09", "090": "09:0", "0900": "09:00", "09000": "09:00",
+		"09:00": "09:00", "9:00": "9:00", "9:0": "9:0", "18h30": "18:30", "ab12": "12",
+	} {
+		if got := clockTyped(in); got != want {
+			t.Errorf("clockTyped(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

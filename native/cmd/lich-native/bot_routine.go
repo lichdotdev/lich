@@ -133,6 +133,38 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 	return r, true
 }
 
+// clockTyped is what a clock field holds once typed: digits only, at most
+// HH:MM, the colon put in after the hour; an hour typed with its own colon
+// ("9:00") keeps it.
+func clockTyped(s string) string {
+	digits := func(s string, n int) string {
+		var b strings.Builder
+		for _, r := range s {
+			if r >= '0' && r <= '9' && b.Len() < n {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	if h, m, ok := strings.Cut(s, ":"); ok {
+		return digits(h, 2) + ":" + digits(m, 2)
+	}
+	d := digits(s, 4)
+	if len(d) <= 2 {
+		return d
+	}
+	return d[:2] + ":" + d[2:]
+}
+
+// keepClock formats e as clockTyped, the caret at its end.
+func keepClock(e *widget.Editor) {
+	if t := e.Text(); clockTyped(t) != t {
+		e.SetText(clockTyped(t))
+		n := e.Len()
+		e.SetCaret(n, n)
+	}
+}
+
 func isClock(s string) bool {
 	if s == "" {
 		return true
@@ -263,6 +295,11 @@ func runOutcomeText(outcome string) string {
 // routine": name, Every/At and its value, the days, the hours, the prompt and
 // the check.
 func (f *routineForm) layout(gtx C, th *ui.Theme, sessionID string) D {
+	keepClock(&f.from)
+	keepClock(&f.to)
+	if f.mode.Value == routineAt {
+		keepClock(&f.value)
+	}
 	_, ok := f.routine(sessionID)
 	title := i18n.T("bots.tab.newRoutine")
 	if f.editing != "" {
