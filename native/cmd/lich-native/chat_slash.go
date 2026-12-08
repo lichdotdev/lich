@@ -82,10 +82,19 @@ const chatNewCommand = "/new"
 // so lich starts its own, for every provider alike.
 var chatNewAliases = []string{"/clear", "/reset"}
 
-// chatResumeCommand opens the palette's History, where every provider's
-// conversations are resumed: a provider's own /resume is a picker of its TUI,
-// which none of the chat's structured modes draws.
+// chatResumeCommand alone opens the palette's History, where every
+// provider's conversations are resumed: a provider's own /resume is a picker
+// of its TUI, which none of the chat's structured modes draws. With an id it
+// opens the chat on that conversation (resumeTarget).
 const chatResumeCommand = "/resume"
+
+// resumeTarget is the conversation id text names after /resume, if it is
+// that command with one.
+func resumeTarget(text string) (string, bool) {
+	rest, ok := strings.CutPrefix(text, chatResumeCommand+" ")
+	rest = strings.TrimSpace(rest)
+	return rest, ok && rest != "" && !strings.ContainsFunc(rest, unicode.IsSpace)
+}
 
 // isNewCommand is whether text asks for an empty conversation.
 func isNewCommand(text string) bool {
