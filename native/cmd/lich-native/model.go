@@ -468,6 +468,11 @@ func (m *model) hydrateTurnStatesOf(ctx context.Context, client *backend.Client)
 	if err != nil {
 		return err
 	}
+	if running, err := client.ChatRunning(ctx); err != nil {
+		log.Printf("chat.Running: %v", err)
+	} else {
+		m.chat.resync(running, func(id string) bool { return m.client.For(id) == client })
+	}
 	m.mu.Lock()
 	m.status.hydrate(states)
 	for _, ts := range states {

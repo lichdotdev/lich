@@ -239,6 +239,25 @@ func (s *chatStore) turn(t api.ChatTurn) {
 	s.ends[t.SessionID][list[len(list)-1].Turn] = t
 }
 
+// resync takes the turns the backend says run as the running ones among the
+// sessions owned names, a window that missed an end or a start having
+// nothing else to learn it from. s.running of the others stays.
+func (s *chatStore) resync(running []string, owned func(id string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id := range s.running {
+		if owned(id) {
+			delete(s.running, id)
+		}
+	}
+	for _, id := range running {
+		if s.running == nil {
+			s.running = map[string]bool{}
+		}
+		s.running[id] = true
+	}
+}
+
 // withdraw takes item out of session id's conversation and keeps it for the
 // box. s.mu is held.
 func (s *chatStore) withdraw(id string, item backend.ChatItem) {

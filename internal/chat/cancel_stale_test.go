@@ -34,3 +34,35 @@ func TestCancelClearsABusyCardWithNoTurn(t *testing.T) {
 		})
 	}
 }
+
+// TestRunningListsTheTurnsInFlight: a window that missed a turn's start or end
+// reads where each chat stands from Running.
+func TestRunningListsTheTurnsInFlight(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.Codex, providers.OpenCode} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			ids := func() []string {
+				got, err := r.svc.Running(t.Context(), api.None{})
+				if err != nil {
+					t.Fatalf("Running: %v", err)
+				}
+				return got
+			}
+			if got := ids(); len(got) != 0 {
+				t.Fatalf("before a turn: %v", got)
+			}
+			r.prompt("slow")
+			r.mustItem(api.ItemAgent, "counting")
+			if got := ids(); len(got) != 1 || got[0] != "s1" {
+				t.Errorf("mid-turn: %v, want [s1]", got)
+			}
+			if _, err := r.svc.Cancel(t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+				t.Fatalf("Cancel: %v", err)
+			}
+			r.turnEnd(0)
+			if got := ids(); len(got) != 0 {
+				t.Errorf("after the turn: %v", got)
+			}
+		})
+	}
+}

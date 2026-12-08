@@ -394,6 +394,24 @@ func (s *Service) Steer(ctx context.Context, opts api.ChatPromptOptions) (api.No
 	return api.None{}, c.drv.follow(m)
 }
 
+// Running answers api.ChatRunning.
+func (s *Service) Running(context.Context, api.None) ([]string, error) {
+	s.mu.Lock()
+	chats := make([]*chatSession, 0, len(s.sessions))
+	for _, c := range s.sessions {
+		chats = append(chats, c)
+	}
+	s.mu.Unlock()
+	ids := []string{}
+	for _, c := range chats {
+		if c.turnRunning() {
+			ids = append(ids, c.id)
+		}
+	}
+	slices.Sort(ids)
+	return ids, nil
+}
+
 // Cancel answers api.ChatCancel.
 func (s *Service) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None, error) {
 	c := s.running(opts.ID)

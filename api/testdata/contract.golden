@@ -97,6 +97,7 @@ chat.Plugins(SessionIDOptions) ChatPluginList
 chat.Prompt(ChatPromptOptions) None
 chat.Reply(ChatReplyOptions) None
 chat.RunShell(ChatRunShellOptions) None
+chat.Running(None) []string
 chat.SetMemory(ChatSetMemoryOptions) None
 chat.SetOption(ChatSetOptionOptions) None
 chat.SetSkill(ChatSetSkillOptions) None

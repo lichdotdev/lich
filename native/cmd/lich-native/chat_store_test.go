@@ -375,3 +375,17 @@ func TestAPermitSentByKindAloneIsNamedByLich(t *testing.T) {
 		t.Errorf("the provider's label lost to ours: %q", got)
 	}
 }
+
+// A turn end the window never heard must not leave the chat running past a
+// reconnect, and a turn start it missed must show once the backend says so.
+func TestChatResyncTakesTheBackendsTurns(t *testing.T) {
+	var s chatStore
+	s.turn(api.ChatTurn{SessionID: "stuck", Running: true})
+	s.turn(api.ChatTurn{SessionID: "other", Running: true})
+	s.resync([]string{"missed"}, func(id string) bool { return id != "other" })
+	for id, want := range map[string]bool{"stuck": false, "missed": true, "other": true} {
+		if got := s.isRunning(id); got != want {
+			t.Errorf("isRunning(%q) = %v, want %v", id, got, want)
+		}
+	}
+}

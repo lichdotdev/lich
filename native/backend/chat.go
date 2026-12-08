@@ -53,6 +53,11 @@ func (c *Client) ChatSteer(ctx context.Context, id, text string, files []Attachm
 	return err
 }
 
+// ChatRunning is the sessions whose chat has a turn in flight.
+func (c *Client) ChatRunning(ctx context.Context) ([]string, error) {
+	return callMethod(ctx, c, api.ChatRunning, api.None{})
+}
+
 // ChatCancel stops session id's turn in flight.
 func (c *Client) ChatCancel(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.ChatCancel, api.SessionIDOptions{ID: id})
