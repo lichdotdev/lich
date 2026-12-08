@@ -36,6 +36,7 @@
     "asleep": "спит",
     "workedAt": "работал {duration} · {time}",
     "files": "Файлы",
+    "skills": "Навыки",
     "today": "Сегодня",
     "usage": "{count} из {limit} запусков в день",
     "noRuns": "Сегодня запусков ещё не было.",

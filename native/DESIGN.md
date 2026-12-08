@@ -1753,7 +1753,7 @@ mono field, "runs a day") over a 28dp row a run (time mono, its outcome as a `Ti
 `Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium, its words muted); **Channels**, a
 28dp `NavRow` a channel the bot is in (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat; **Files**,
-the bot's `INSTRUCTIONS.md`, `MEMORY.md` and each `CHANNEL-<name>.md` as the Artifacts tab's own rows. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
+the files of the bot's home (`INSTRUCTIONS.md`, `MEMORY.md`, each `CHANNEL-<name>.md`) in the Artifacts tab's row look, its menu without Attach to prompt, then under the Artifacts group label SKILLS a row a skill (its name, its description muted and truncated, no age) that opens its `SKILL.md` on the stage. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
 48dp `NavRow`s of the kind's glyph over its title in medium and a muted detail: the events under "When something
 happens", then Every few minutes and At a time under "On a schedule"; Cancel at the end. A kind opens its fields under
 a head of its glyph and title, behind a ghost back chevron while the routine is new (an edit opens on its fields, kind

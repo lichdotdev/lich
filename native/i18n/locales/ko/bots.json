@@ -36,6 +36,7 @@
     "asleep": "잠듦",
     "workedAt": "{duration} 작업 · {time}",
     "files": "파일",
+    "skills": "스킬",
     "today": "오늘",
     "usage": "{count} / 하루 {limit}회",
     "noRuns": "오늘은 아직 실행이 없습니다.",

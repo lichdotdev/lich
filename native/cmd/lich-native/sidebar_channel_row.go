@@ -2,6 +2,8 @@ package main
 
 import (
 	"image"
+	"slices"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -46,6 +48,16 @@ func (m *model) channelViews(projectID string) []channelView {
 		out = append(out, v)
 	}
 	return out
+}
+
+// channelsShown are the channels a filter keeps: by name under a query, and
+// none while a phase is picked, since a channel has no phase.
+func channelsShown(channels []channelView, f sidebarFilter) []channelView {
+	if len(f.phases) > 0 {
+		return nil
+	}
+	query := strings.ToLower(strings.TrimSpace(f.query))
+	return slices.DeleteFunc(channels, func(c channelView) bool { return !strings.Contains(strings.ToLower(c.Name), query) })
 }
 
 // channelSection is the Channels heading, a row per channel, and the Sessions

@@ -36,6 +36,7 @@
     "asleep": "dormindo",
     "workedAt": "trabalhou {duration} · {time}",
     "files": "Arquivos",
+    "skills": "Skills",
     "today": "Hoje",
     "usage": "{count} de {limit} execuções por dia",
     "noRuns": "Nenhuma execução hoje.",

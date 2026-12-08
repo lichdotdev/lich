@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/layout"
+
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -67,5 +70,34 @@ func TestRoutineRunButtonDoesNotEdit(t *testing.T) {
 	rig.click(t, rig.at(t, "Review PRs"))
 	if edits != 1 {
 		t.Fatalf("a press on the row: edits=%d, want one", edits)
+	}
+}
+
+// The Files sub-tab lists the bot's notes, then its skills under a label;
+// a click on a skill opens its SKILL.md on the stage.
+func TestBotFilesListNotesThenSkillsAndOpenOne(t *testing.T) {
+	arts := newArtifactsTab(new(artifactStore))
+	var staged []string
+	arts.stage = func(_ string, f backend.Artifact) { staged = append(staged, f.Path) }
+	tab := &botTab{artifacts: arts, id: "s1", home: api.BotFiles{
+		Files:  []api.Artifact{{Name: "INSTRUCTIONS.md", Path: "/home/bot/INSTRUCTIONS.md", Modified: 1}},
+		Skills: []api.BotSkill{{Name: "release", Description: "Cut a release", Path: "/home/bot/skills/release/SKILL.md"}},
+	}}
+	var root ui.Root
+	rig := newFrameRig(image.Pt(400, 200), func(gtx C, th *ui.Theme) {
+		rows := tab.homeRows(th, &root, "s1")
+		children := make([]layout.FlexChild, len(rows))
+		for i, r := range rows {
+			children[i] = layout.Rigid(r)
+		}
+		layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	})
+	rig.frame()
+	for _, want := range []string{"INSTRUCTIONS.md", "SKILLS", "release", "Cut a release"} {
+		rig.at(t, want)
+	}
+	rig.click(t, rig.at(t, "Cut a release"))
+	if want := []string{"/home/bot/skills/release/SKILL.md"}; strings.Join(staged, ",") != strings.Join(want, ",") {
+		t.Fatalf("staged %v, want %v", staged, want)
 	}
 }

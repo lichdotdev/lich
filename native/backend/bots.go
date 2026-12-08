@@ -39,6 +39,11 @@ func (c *Client) BotRuns(ctx context.Context, sessionID string, limit int) ([]ap
 	return callMethod(ctx, c, api.BotsRuns, api.BotRunsOptions{SessionID: sessionID, Limit: limit})
 }
 
+// BotFiles is what a bot's home holds: its notes and its skills.
+func (c *Client) BotFiles(ctx context.Context, sessionID string) (api.BotFiles, error) {
+	return callMethod(ctx, c, api.BotsFiles, api.SessionIDOptions{ID: sessionID})
+}
+
 // ResumeBot lifts a bot's pause.
 func (c *Client) ResumeBot(ctx context.Context, sessionID string) error {
 	_, err := callMethod(ctx, c, api.BotsResume, api.SessionIDOptions{ID: sessionID})

@@ -4,7 +4,6 @@ import (
 	"context"
 	"image"
 	"slices"
-	"strings"
 	"time"
 
 	"gioui.org/font"
@@ -200,16 +199,4 @@ func (t *botTab) seatClicks() map[string]*ui.Clickable {
 		t.seats = map[string]*ui.Clickable{}
 	}
 	return t.seats
-}
-
-// channelFiles are the bot's notes on each channel it is in, CHANNEL-<name>.md
-// (internal/bots), among its artifacts.
-func channelFiles(files []backend.Artifact) []backend.Artifact {
-	var out []backend.Artifact
-	for _, f := range files {
-		if strings.HasPrefix(f.Name, "CHANNEL-") && strings.HasSuffix(f.Name, ".md") {
-			out = append(out, f)
-		}
-	}
-	return out
 }

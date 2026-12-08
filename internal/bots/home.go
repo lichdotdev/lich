@@ -138,15 +138,15 @@ func (s *Service) Files(_ context.Context, o api.SessionIDOptions) (api.BotFiles
 	if err != nil && !os.IsNotExist(err) {
 		return api.BotFiles{}, fmt.Errorf("read the bot's home: %w", err)
 	}
-	out := api.BotFiles{Files: []api.BotFile{}, Skills: readSkills(home)}
+	out := api.BotFiles{Files: []api.Artifact{}, Skills: readSkills(home)}
 	for _, e := range entries {
 		info, err := e.Info()
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || err != nil {
 			continue
 		}
-		out.Files = append(out.Files, api.BotFile{Name: e.Name(), Path: filepath.Join(home, e.Name()), Modified: info.ModTime().Unix()})
+		out.Files = append(out.Files, api.Artifact{Name: e.Name(), Path: filepath.Join(home, e.Name()), Modified: info.ModTime().UnixMilli()})
 	}
-	slices.SortStableFunc(out.Files, func(a, b api.BotFile) int { return cmp.Compare(fileRank(a.Name), fileRank(b.Name)) })
+	slices.SortStableFunc(out.Files, func(a, b api.Artifact) int { return cmp.Compare(fileRank(a.Name), fileRank(b.Name)) })
 	return out, nil
 }
 

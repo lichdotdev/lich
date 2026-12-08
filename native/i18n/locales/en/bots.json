@@ -36,6 +36,7 @@
     "asleep": "asleep",
     "workedAt": "worked {duration} · {time}",
     "files": "Files",
+    "skills": "Skills",
     "today": "Today",
     "usage": "{count} of {limit} runs a day",
     "noRuns": "No runs yet today.",

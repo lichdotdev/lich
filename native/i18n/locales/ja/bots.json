@@ -36,6 +36,7 @@
     "asleep": "休止中",
     "workedAt": "{duration} 作業 · {time}",
     "files": "ファイル",
+    "skills": "スキル",
     "today": "今日",
     "usage": "{count} / 1日 {limit} 回",
     "noRuns": "今日はまだ実行がありません。",

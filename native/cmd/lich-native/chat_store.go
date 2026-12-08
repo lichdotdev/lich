@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/lichdotdev/lich/api"
@@ -106,6 +107,9 @@ func (s *chatStore) history(id string, items []backend.ChatItem) {
 		s.items = map[string][]backend.ChatItem{}
 	}
 	s.items[id] = slices.Clone(items)
+	for i := range s.items[id] {
+		s.items[id][i] = withoutQuietMarker(s.items[id][i])
+	}
 	for _, u := range s.loading[id] {
 		s.put(u)
 	}
@@ -133,8 +137,25 @@ func (s *chatStore) apply(u api.ChatItemUpdate) {
 	s.put(u)
 }
 
+// withoutQuietMarker is an agent's text without the last line that ends a
+// routine run quietly (api.QuietMarker): it is a word to lich, which reads it
+// off the turn's end, not something the person reads.
+func withoutQuietMarker(it backend.ChatItem) backend.ChatItem {
+	if it.Kind != api.ItemAgent {
+		return it
+	}
+	body := strings.TrimRight(it.Text, " \t\r\n")
+	i := strings.LastIndexByte(body, '\n')
+	if strings.TrimSpace(body[i+1:]) != api.QuietMarker {
+		return it
+	}
+	it.Text = strings.TrimRight(body[:max(i, 0)], " \t\r\n")
+	return it
+}
+
 // put replaces the item with the update's id, or appends it. s.mu is held.
 func (s *chatStore) put(u api.ChatItemUpdate) {
+	u.Item = withoutQuietMarker(u.Item)
 	list := s.items[u.SessionID]
 	// From the end: what changes is nearly always the item being written.
 	for i := len(list) - 1; i >= 0; i-- {

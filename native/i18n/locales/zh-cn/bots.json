@@ -36,6 +36,7 @@
     "asleep": "休眠中",
     "workedAt": "工作了 {duration} · {time}",
     "files": "文件",
+    "skills": "技能",
     "today": "今天",
     "usage": "{count} / 每天 {limit} 次",
     "noRuns": "今天还没有运行。",

@@ -65,15 +65,8 @@ type Bot struct {
 
 // BotFiles is what a bot's home holds: its notes, and its skills.
 type BotFiles struct {
-	Files  []BotFile  `json:"files"`
+	Files  []Artifact `json:"files"`
 	Skills []BotSkill `json:"skills"`
-}
-
-// BotFile is one of a bot's notes; Modified is unix seconds.
-type BotFile struct {
-	Name     string `json:"name"`
-	Path     string `json:"path"`
-	Modified int64  `json:"modified"`
 }
 
 // BotSkill is a skill a bot keeps, read from its SKILL.md's front matter.

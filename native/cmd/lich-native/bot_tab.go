@@ -19,13 +19,6 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The bot's two files, as lich writes them in its artifacts
-// (internal/bots/routines.go).
-const (
-	botInstructionsFile = "INSTRUCTIONS.md"
-	botMemoryFile       = "MEMORY.md"
-)
-
 // botHistory is how many runs the tab reads: a day's at the default limit,
 // and room past it.
 const botHistory = 100
@@ -101,6 +94,7 @@ type botTab struct {
 
 	mu      sync.Mutex
 	history []api.RoutineRun
+	home    api.BotFiles
 	seen    string
 }
 
@@ -163,7 +157,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.form.open = false
 	t.page = pageRoutines
 	t.mu.Lock()
-	t.history, t.seen = nil, "\x00"
+	t.history, t.home, t.seen = nil, api.BotFiles{}, "\x00"
 	t.mu.Unlock()
 }
 
@@ -185,6 +179,7 @@ func (t *botTab) readHistory(id string, bot api.Bot) {
 	t.seen = state
 	c := t.client(id)
 	go func() {
+		t.readHome(c, id)
 		runs, err := c.BotRuns(t.ctx, id, botHistory)
 		if err != nil {
 			return
@@ -354,11 +349,7 @@ func (t *botTab) pages(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []bo
 	if seats := t.seatRows(th, id); len(seats) > 0 {
 		pages = append(pages, botPageView{page: pageChannels, label: i18n.T("bots.tab.channels"), count: len(seats), rows: seats})
 	}
-	if files := t.files(id); len(files) > 0 {
-		rows := make([]layout.Widget, 0, len(files))
-		for _, f := range files {
-			rows = append(rows, func(gtx C) D { return t.artifacts.fileRow(gtx, th, root, id, id, f) })
-		}
+	if rows := t.homeRows(th, root, id); len(rows) > 0 {
 		pages = append(pages, botPageView{page: pageFiles, label: i18n.T("bots.tab.files"), rows: rows})
 	}
 	return pages
@@ -398,24 +389,13 @@ func (t *botTab) tabStrip(gtx C, th *ui.Theme, pages []botPageView) D {
 	tabs := th.Tabs(&t.tabs, triggers...)
 	tabs.Variant = ui.TabsVariantGhost
 	dims := tabs.Layout(gtx)
-	t.tabs.Changed()
+	changed := t.tabs.Changed()
 	t.page = pages[t.tabs.Selected].page
-	return dims
-}
-
-// files are the bot's instructions, memory and channel notes among its
-// artifacts.
-func (t *botTab) files(id string) []backend.Artifact {
-	var out []backend.Artifact
-	all := t.artifacts.store.of(id)
-	for _, name := range []string{botInstructionsFile, botMemoryFile} {
-		for _, f := range all {
-			if f.Name == name {
-				out = append(out, f)
-			}
-		}
+	if changed && t.page == pageFiles {
+		t.seen = "\x00"
+		t.invalidate()
 	}
-	return append(out, channelFiles(all)...)
+	return dims
 }
 
 // today is the runs that started since local midnight, newest first.
