@@ -1,0 +1,35 @@
+package routes
+
+import (
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/bots"
+	"github.com/lichdotdev/lich/internal/rpc"
+)
+
+// Bots exposes bots, their routines and channels as api declares them.
+func Bots(d *rpc.Handler, s *bots.Service) {
+	rpc.Handle(d, api.BotsList, s.List)
+	rpc.Handle(d, api.BotsSetRole, s.SetRole)
+	rpc.Handle(d, api.BotsSaveRoutine, s.SaveRoutine)
+	rpc.Handle(d, api.BotsDeleteRoutine, s.DeleteRoutine)
+	rpc.Handle(d, api.BotsRunNow, s.RunNow)
+	rpc.Handle(d, api.BotsRuns, s.Runs)
+	rpc.Handle(d, api.BotsResume, s.Resume)
+	rpc.Handle(d, api.BotsSetLimit, s.SetLimit)
+	rpc.Handle(d, api.BotsQuiet, s.Quiet)
+	rpc.Handle(d, api.BotsSetOwnRole, s.SetOwnRole)
+	rpc.Handle(d, api.BotsOwnRoutines, s.OwnRoutines)
+	rpc.Handle(d, api.BotsSaveOwnRoutine, s.SaveOwnRoutine)
+	rpc.Handle(d, api.BotsDeleteOwnRoutine, s.DeleteOwnRoutine)
+
+	rpc.Handle(d, api.ChannelsList, s.ChannelList)
+	rpc.Handle(d, api.ChannelsSave, s.SaveChannel)
+	rpc.Handle(d, api.ChannelsDelete, s.DeleteChannel)
+	rpc.Handle(d, api.ChannelsMessages, s.Messages)
+	rpc.Handle(d, api.ChannelsPost, s.Post)
+	rpc.Handle(d, api.ChannelsMarkRead, s.MarkRead)
+	rpc.Handle(d, api.ChannelsOwn, s.Own)
+	rpc.Handle(d, api.ChannelsSend, s.Send)
+	rpc.Handle(d, api.ChannelsRead, s.Read)
+	rpc.Handle(d, api.ChannelsHandoff, s.Handoff)
+}

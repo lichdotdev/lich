@@ -812,7 +812,7 @@ var mcpTools = append([]mcpTool{
 			return "Answer sent.", nil
 		},
 	},
-}, append(append(append(append(append(append(append(append(append(folderTools, controlTools...), closeProjectTools...), serviceTools...), browserTools...), handoffTools...), scheduleTools...), checkLogTools...), codeTools...), threadTools...)...)
+}, append(append(append(append(append(append(append(append(append(append(folderTools, controlTools...), closeProjectTools...), serviceTools...), browserTools...), handoffTools...), scheduleTools...), checkLogTools...), codeTools...), threadTools...), botTools...)...)
 
 // adminTools look after the workspace: its folders, projects, services and
 // handoffs. A subagent card does the task it was handed and reports back, so

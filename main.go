@@ -22,6 +22,7 @@ import (
 	"github.com/lichdotdev/lich/internal/appkit"
 	"github.com/lichdotdev/lich/internal/appupdate"
 	"github.com/lichdotdev/lich/internal/artifact"
+	"github.com/lichdotdev/lich/internal/bots"
 	"github.com/lichdotdev/lich/internal/browser"
 	"github.com/lichdotdev/lich/internal/chat"
 	"github.com/lichdotdev/lich/internal/claudeprofile"
@@ -587,7 +588,17 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// the hooks' state reports too, to notice a target that ends a turn without
 	// answering the request it was given.
 	rl := relay.New(db, term, hub)
-	term.SetSessionState(rl.Observe)
+	// Bots are woken by routines and channels, and learn a turn ended from the
+	// same reports the relay reads.
+	botSvc := bots.New(db, rl, term, hub, func(summary, detail string) {
+		if _, err := sys.Notify(context.Background(), api.NotifyOptions{Summary: summary, Detail: detail}); err != nil {
+			slog.Warn("notify a bot", "err", err)
+		}
+	}, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
+	term.SetSessionState(func(id, state string) {
+		rl.Observe(id, state)
+		botSvc.Observe(id, state)
+	})
 	term.SetToolUse(rl.ObserveTool)
 	term.SetUserTyped(rl.UserTyped)
 	term.SetEditNotes(rl.Touched)
@@ -624,6 +635,8 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// The scheduled prompts are the relay's other clock: nobody calls in for
 	// them, they come due.
 	go rl.RunSchedules()
+	go botSvc.Run(context.Background())
+	routes.Bots(dispatcher, botSvc)
 	// The pull request watch reads every checkout an agent runs in, and tells
 	// its agents of a merge made outside lich as the Pulls screen tells them
 	// of its own.

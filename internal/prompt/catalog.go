@@ -240,4 +240,20 @@ type Catalog struct {
 	// CommitMessagePrompt asks for a commit message for the staged diff (the
 	// second %s), written like the repository's recent subjects (the first).
 	CommitMessagePrompt string
+
+	// internal/bots: what a bot is told. RoutineNotice is a routine come due:
+	// %[1]s its name, %[2]s the bot's role, %[3]s and %[4]s the paths of its
+	// instructions and memory files, %[5]s the quiet tool and %[6]s the quiet
+	// marker, neither translated.
+	RoutineNotice string
+	// BotNotice is a session made a bot: %[1]s the role, %[2]s the tool that
+	// adds a routine, %[3]s and %[4]s the instructions and memory files.
+	BotNotice string
+	// ChannelNotice wakes a member a channel message names: %[1]s the author,
+	// %[2]s the channel, %[3]d what the member has unread there, %[4]s the
+	// post tool and %[5]s the read tool.
+	ChannelNotice string
+	// ChannelHandoff wakes the member a task was handed to: %[1]s who handed
+	// it, %[2]s the channel, %[3]s the post tool.
+	ChannelHandoff string
 }

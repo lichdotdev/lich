@@ -20,6 +20,9 @@ var (
 const (
 	MessagePost    = "post"
 	MessageHandoff = "handoff"
+	// MessagePaused is lich stopping a chain of wakes that ran too long; it
+	// has no author and no text.
+	MessagePaused = "paused"
 )
 
 // Channel is a thread shared by sessions of one project and the person. Lead

@@ -7,6 +7,19 @@ artifact.Attach(AttachArtifactOptions) DropAttachment
 artifact.Folder(SessionIDOptions) ArtifactDir
 artifact.List(None) []SessionArtifacts
 artifact.Open(AttachArtifactOptions) None
+bots.DeleteOwnRoutine(OwnRoutineIDOptions) None
+bots.DeleteRoutine(RoutineIDOptions) None
+bots.List(None) []Bot
+bots.OwnRoutines(FromOptions) []Routine
+bots.Quiet(FromOptions) None
+bots.Resume(SessionIDOptions) None
+bots.RunNow(RoutineIDOptions) None
+bots.Runs(BotRunsOptions) []RoutineRun
+bots.SaveOwnRoutine(SaveOwnRoutineOptions) Routine
+bots.SaveRoutine(SaveRoutineOptions) Routine
+bots.SetLimit(SetBotLimitOptions) None
+bots.SetOwnRole(SetOwnRoleOptions) None
+bots.SetRole(SetBotRoleOptions) None
 browser.Answer(BrowserDialogOptions) None
 browser.AnswerDialog(BrowserDialogOptions) BrowserPageInfo
 browser.Attach(BrowserViewOptions) BrowserHandle
@@ -46,6 +59,16 @@ browser.Tabs(SessionIDOptions) []BrowserTab
 browser.Text(BrowserTextOptions) None
 browser.Type(BrowserTypeOptions) None
 browser.Window(BrowserWindowOptions) None
+channels.Delete(ChannelIDOptions) None
+channels.Handoff(ChannelHandoffOptions) None
+channels.List(None) []Channel
+channels.MarkRead(ChannelIDOptions) None
+channels.Messages(ChannelMessagesOptions) []ChannelMessage
+channels.Own(FromOptions) []Channel
+channels.Post(ChannelPostOptions) None
+channels.Read(ChannelReadOptions) []ChannelMessage
+channels.Save(SaveChannelOptions) Channel
+channels.Send(ChannelSendOptions) None
 chat.Agents(SessionIDOptions) ChatAgentList
 chat.Answer(ChatAnswerOptions) None
 chat.Background(SessionIDOptions) None
@@ -387,11 +410,15 @@ tray.SetLabels(TrayLabels) None
 
 event appupdate-progress AppUpdateProgress
 event artifacts SessionArtifacts
+event bot.run RoutineRun
+event bots []Bot
 event branch-pull-request BranchPullRequest
 event browser-agent BrowserAgentAct
 event browser-download BrowserDownload
 event browser-state BrowserState
 event browser:frame:<id> BrowserFrame
+event channel.message ChannelMessage
+event channels []Channel
 event chat-commands ChatCommandsUpdate
 event chat-item ChatItemUpdate
 event chat-options ChatOptionsUpdate
@@ -517,6 +544,86 @@ ArtifactDir {
 SessionArtifacts {
 	sessionId string
 	files []Artifact
+}
+
+OwnRoutineIDOptions {
+	from string
+	id string
+}
+
+RoutineIDOptions {
+	id string
+}
+
+Bot {
+	sessionId string
+	role string
+	dailyLimit int
+	pausedUntil int64
+	pausedReason string
+	failures int
+	routines []Routine
+	running string
+	runState string
+}
+
+FromOptions {
+	from string
+}
+
+Routine {
+	id string
+	sessionId string
+	name string
+	every int
+	clock string
+	days []int
+	activeFrom string
+	activeTo string
+	prompt string
+	check string
+	by string
+	next int64
+}
+
+BotRunsOptions {
+	sessionId string
+	limit int
+}
+
+RoutineRun {
+	id int64
+	routineId string
+	routineName string
+	sessionId string
+	started int64
+	ended int64
+	outcome string
+	summary string
+}
+
+SaveOwnRoutineOptions {
+	from string
+	routine Routine
+}
+
+SaveRoutineOptions {
+	routine Routine
+}
+
+SetBotLimitOptions {
+	sessionId string
+	dailyLimit int
+}
+
+SetOwnRoleOptions {
+	from string
+	role string
+}
+
+SetBotRoleOptions {
+	sessionId string
+	role string
 }
 
 BrowserDialogOptions {
@@ -722,6 +829,70 @@ BrowserTypeOptions {
 
 BrowserWindowOptions {
 	xid uint64
+}
+
+ChannelIDOptions {
+	id string
+}
+
+ChannelHandoffOptions {
+	from string
+	channel string
+	task string
+	to string
+}
+
+Channel {
+	id string
+	projectId string
+	name string
+	topic string
+	lead string
+	members []ChannelMember
+	unread int
+	lastAt int64
+}
+
+ChannelMessagesOptions {
+	id string
+	before int64
+	limit int
+}
+
+ChannelMessage {
+	id int64
+	channelId string
+	author string
+	authorLabel string
+	at int64
+	kind string
+	text string
+	to string
+}
+
+ChannelPostOptions {
+	id string
+	text string
+}
+
+ChannelReadOptions {
+	from string
+	channel string
+}
+
+SaveChannelOptions {
+	id string
+	projectId string
+	name string
+	topic string
+	lead string
+	members []string
+}
+
+ChannelSendOptions {
+	from string
+	channel string
+	text string
 }
 
 ChatAgentList {
@@ -2960,6 +3131,12 @@ BrowserNewTabText {
 	worktree string
 	artifacts string
 	recent string
+}
+
+ChannelMember {
+	sessionId string
+	label string
+	unread int
 }
 
 ChatAgent {

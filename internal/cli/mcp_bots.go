@@ -1,0 +1,177 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/bots"
+)
+
+// weekdays maps the names a routine's days are written with to their numbers.
+var weekdays = map[string]int{"sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6}
+
+func parseDays(raw string) ([]int, error) {
+	var days []int
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.ToLower(strings.TrimSpace(part))
+		if part == "" {
+			continue
+		}
+		d, ok := weekdays[part[:min(3, len(part))]]
+		if !ok {
+			return nil, fmt.Errorf("day %q is not one of sun, mon, tue, wed, thu, fri, sat", part)
+		}
+		days = append(days, d)
+	}
+	return days, nil
+}
+
+// botTools are bots and channels as MCP tools, appended to mcpTools.
+var botTools = []mcpTool{
+	{
+		Name: "set_bot_role",
+		Description: "Make the session you run in a bot with a role (\"Team lead\", \"Builder\"), rename that role, " +
+			"or with an empty role stop being one. A bot is woken by routines (schedule_routine) and keeps " +
+			"INSTRUCTIONS.md and MEMORY.md in its artifacts folder.",
+		Schema: schema(map[string]any{"role": property("string", "The role, one line. Empty to stop being a bot.")}, "role"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			_, err := callMethod(ctx, c, api.BotsSetOwnRole, api.SetOwnRoleOptions{From: c.sessionID(), Role: args.text("role")}, shortCall)
+			return "Done.", err
+		},
+	},
+	{
+		Name: bots.ToolSaveRoutine,
+		Description: "Add or change a routine of the bot you run as: a prompt lich types at you again and again, " +
+			"every N minutes or at a clock time, optionally only on some days and inside active hours. Give " +
+			"every_minutes or at, not both. A check command, when given, runs first in your checkout: exit 0 " +
+			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. What the " +
+			"person set stays until they change it. Needs a role first (set_bot_role).",
+		Schema: schema(map[string]any{
+			"id":            property("string", "The routine to change, from list_routines. Omit to add one."),
+			"name":          property("string", "A short name for the routine."),
+			"every_minutes": property("number", "Repeat every N minutes, at least 5."),
+			"at":            property("string", "Or run at this clock time, HH:MM."),
+			"days":          property("string", "Comma-separated days: mon,tue,wed,thu,fri,sat,sun. Omit for every day."),
+			"active_from":   property("string", "Start of the hours it may run in, HH:MM. Give with active_to."),
+			"active_to":     property("string", "End of the hours it may run in, HH:MM, later than active_from."),
+			"prompt":        property("string", "What to do when it runs. Capped at 8 KB."),
+			"check":         property("string", "A shell command run first; see the description."),
+		}, "name", "prompt"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			days, err := parseDays(args.text("days"))
+			if err != nil {
+				return "", err
+			}
+			every := 0
+			if n := args.optionalInt("every_minutes"); n != nil {
+				every = *n
+			}
+			r, err := callMethod(ctx, c, api.BotsSaveOwnRoutine, api.SaveOwnRoutineOptions{From: c.sessionID(), Routine: api.Routine{
+				ID: args.text("id"), Name: args.text("name"), Every: every, Clock: args.text("at"), Days: days,
+				ActiveFrom: args.text("active_from"), ActiveTo: args.text("active_to"), Prompt: args.text("prompt"), Check: args.text("check"),
+			}}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return encodeJSON(r)
+		},
+	},
+	{
+		Name:        "list_routines",
+		Description: "The routines of the bot you run as, each with its id and when it runs next (unix seconds).",
+		Schema:      schema(map[string]any{}),
+		ReadOnly:    true,
+		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {
+			rs, err := callMethod(ctx, c, api.BotsOwnRoutines, api.FromOptions{From: c.sessionID()}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			if len(rs) == 0 {
+				return "No routines.", nil
+			}
+			return encodeJSON(rs)
+		},
+	},
+	{
+		Name:        "delete_routine",
+		Description: "Remove a routine you added. One the person set stays until they change it.",
+		Schema:      schema(map[string]any{"id": property("string", "The routine's id, from list_routines.")}, "id"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			_, err := callMethod(ctx, c, api.BotsDeleteOwnRoutine, api.OwnRoutineIDOptions{From: c.sessionID(), ID: args.text("id")}, shortCall)
+			return "Removed.", err
+		},
+	},
+	{
+		Name: bots.ToolQuiet,
+		Description: "Call this in a turn a routine started when nothing in it needs the person: the run is " +
+			"recorded as quiet and nobody is notified. Without it, how the turn ends reaches the person as news.",
+		Schema: schema(map[string]any{}),
+		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {
+			_, err := callMethod(ctx, c, api.BotsQuiet, api.FromOptions{From: c.sessionID()}, shortCall)
+			return "This run stays quiet.", err
+		},
+	},
+	{
+		Name: "list_channels",
+		Description: "The lich channels you are a member of: threads shared with other sessions and the person, " +
+			"each with its members (by label) and how many messages each has not read.",
+		Schema:   schema(map[string]any{}),
+		ReadOnly: true,
+		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {
+			chans, err := callMethod(ctx, c, api.ChannelsOwn, api.FromOptions{From: c.sessionID()}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			if len(chans) == 0 {
+				return "You are in no channel.", nil
+			}
+			return encodeJSON(chans)
+		},
+	},
+	{
+		Name: bots.ToolChannelPost,
+		Description: "Write in a channel you are a member of. Mention a member as @label to wake them with your " +
+			"message; members you do not mention are not woken. Prefer this to send_to_session when the " +
+			"others in the channel should see the exchange.",
+		Schema: schema(map[string]any{
+			"channel": property("string", "The channel's name, with or without #."),
+			"text":    property("string", "The message. Capped at 8 KB."),
+		}, "channel", "text"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			_, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
+			return "Posted.", err
+		},
+	},
+	{
+		Name:        bots.ToolChannelRead,
+		Description: "Read what you have not read in a channel (at most the newest 50), and mark it read.",
+		Schema:      schema(map[string]any{"channel": property("string", "The channel's name, with or without #.")}, "channel"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			msgs, err := callMethod(ctx, c, api.ChannelsRead, api.ChannelReadOptions{From: c.sessionID(), Channel: args.text("channel")}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			if len(msgs) == 0 {
+				return "Nothing unread.", nil
+			}
+			return encodeJSON(msgs)
+		},
+	},
+	{
+		Name: "channel_handoff",
+		Description: "Pass a task to another member of a channel. The thread shows that you handed it over, and " +
+			"that member is woken with the task.",
+		Schema: schema(map[string]any{
+			"channel": property("string", "The channel's name, with or without #."),
+			"to":      property("string", "The member's label, as list_channels names it."),
+			"task":    property("string", "What they should do."),
+		}, "channel", "to", "task"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			_, err := callMethod(ctx, c, api.ChannelsHandoff, api.ChannelHandoffOptions{From: c.sessionID(),
+				Channel: args.text("channel"), To: args.text("to"), Task: args.text("task")}, shortCall)
+			return "Handed over.", err
+		},
+	},
+}

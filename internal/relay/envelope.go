@@ -35,6 +35,10 @@ const (
 	TopicHandoff       = "handoff"
 	TopicEditOverlap   = "edit-overlap"
 	TopicMergeConflict = "merge-conflict"
+	TopicRoutine       = "routine"
+	TopicBot           = "bot"
+	TopicChannel       = "channel"
+	TopicChannelTask   = "channel-task"
 )
 
 // How a task's answer is taken.
