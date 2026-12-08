@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`/resume` followed by a conversation id opens that conversation in the chat.** It used to reach the agent as a message; `/resume` alone still opens History.
 - **A chat answer that ends in a long table no longer flickers or stops scrolling while it is written.**
 - **Emoji show in color, the same on every system.** An emoji in the chat or on a screen drew as an empty box or in black and white; lich now downloads its own emoji font the first time it opens and draws the window and the terminal with it.
 - **A chat's task list and its `/` and `@` lists no longer show through a collapsed dock brought out over the chat.**
