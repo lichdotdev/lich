@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"image"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,8 +76,8 @@ func (t *botTab) lookGrid(gtx C, th *ui.Theme, current string) D {
 		var tiles []layout.FlexChild
 		for _, look := range api.Looks[i:min(i+4, len(api.Looks))] {
 			tiles = append(tiles, layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(lookTile), gtx.Dp(lookTile)))
 				return th.NavRow(gtx, clickable(t.look.tiles, look), look == current, lookTile, 0, func(gtx C, th *ui.Theme) D {
-					gtx.Constraints.Max.X = gtx.Dp(lookTile)
 					return layout.Center.Layout(gtx, lookWidget(look, botPose{name: poseIdle, still: true}, lookLarge))
 				})
 			}), ui.Gap(1))
@@ -90,7 +92,7 @@ func (t *botTab) lookGrid(gtx C, th *ui.Theme, current string) D {
 func (t *botTab) seatRows(th *ui.Theme, id string) []layout.Widget {
 	var rows []layout.Widget
 	for _, c := range t.channels(id) {
-		i := slicesIndexMember(c, id)
+		i := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == id })
 		if i < 0 {
 			continue
 		}
@@ -101,15 +103,6 @@ func (t *botTab) seatRows(th *ui.Theme, id string) []layout.Widget {
 	}
 	head := func(gtx C) D { return sectionHeader(gtx, th, i18n.T("bots.tab.channels"), countText(len(rows))) }
 	return append([]layout.Widget{head}, rows...)
-}
-
-func slicesIndexMember(c api.Channel, id string) int {
-	for i, m := range c.Members {
-		if m.SessionID == id {
-			return i
-		}
-	}
-	return -1
 }
 
 func (t *botTab) seatRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember) D {
@@ -138,20 +131,23 @@ func (t *botTab) seatRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember
 	})
 }
 
-// seatLast is what a seat did last: its latest worked line, or asleep while its
-// process is stopped.
+// seatLast is what a seat did last: its latest worked line, else asleep while
+// its process is stopped.
 func (t *botTab) seatLast(channelID, member string, seat sessionView, alive bool) string {
-	if alive && seat.status == "" {
-		return i18n.T("bots.tab.asleep")
+	msgs, read := t.thread(channelID)
+	if !read {
+		t.readThread(channelID)
 	}
-	msgs, _ := t.thread(channelID)
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if w := msgs[i]; w.Kind == api.MessageWorked && w.Author == member {
+	for _, w := range slices.Backward(msgs) {
+		if w.Kind == api.MessageWorked && w.Author == member {
 			return i18n.T("bots.tab.workedAt", i18n.Args{
 				"duration": formatAge(time.Duration(w.Seconds) * time.Second),
 				"time":     time.Unix(w.At, 0).Format("15:04"),
 			})
 		}
+	}
+	if alive && seat.status == "" {
+		return i18n.T("bots.tab.asleep")
 	}
 	return ""
 }

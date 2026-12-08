@@ -131,15 +131,7 @@ func (u *window) channelsIsland(gtx C) error {
 	th := u.theme.On(u.theme.Background)
 	s := &u.channels
 	client := u.client.For(c.ID)
-	if s.loaded[c.ID] == "" {
-		s.loaded[c.ID] = "1"
-		go func() {
-			if msgs, err := client.ChannelMessages(u.ctx, c.ID); err == nil {
-				u.model.channels.setThread(c.ID, msgs)
-				u.model.invalidate()
-			}
-		}()
-	}
+	u.readThread(c.ID)
 	if mark := strconv.Itoa(c.Unread); c.Unread > 0 && s.marked[c.ID] != mark {
 		s.marked[c.ID] = mark
 		go func() { u.logErr("mark a channel read", client.MarkChannelRead(u.ctx, c.ID)) }()
@@ -160,6 +152,22 @@ func (u *window) channelsIsland(gtx C) error {
 		}),
 	)
 	return nil
+}
+
+// readThread reads channel id's thread once; the events keep it after.
+func (u *window) readThread(id string) {
+	s := &u.channels
+	if s.loaded[id] != "" {
+		return
+	}
+	s.loaded[id] = "1"
+	client := u.client.For(id)
+	go func() {
+		if msgs, err := client.ChannelMessages(u.ctx, id); err == nil {
+			u.model.channels.setThread(id, msgs)
+			u.model.invalidate()
+		}
+	}()
 }
 
 // channelHead is the channel's name, its topic, its members' marks and how
