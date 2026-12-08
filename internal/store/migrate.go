@@ -487,7 +487,10 @@ CREATE TABLE bots (
     paused_until  INTEGER NOT NULL DEFAULT 0,
     paused_reason TEXT    NOT NULL DEFAULT '',
     failures      INTEGER NOT NULL DEFAULT 0,
-    look          TEXT    NOT NULL DEFAULT ''
+    look          TEXT    NOT NULL DEFAULT '',
+    -- The bot's home directory's name under <bots root>/<project id>, picked
+    -- when it became a bot and never moved by a rename (internal/bots).
+    home          TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE routines (
     id          TEXT    PRIMARY KEY,

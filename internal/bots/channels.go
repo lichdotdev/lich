@@ -208,9 +208,9 @@ func (s *Service) wakeText(c api.Channel, w *wake) string {
 	if w.msg.Kind == api.MessageHandoff {
 		summary, topic = fmt.Sprintf(text.ChannelHandoff, author, c.Name, ToolChannelPost), relay.TopicChannelTask
 	}
-	dir := s.filesDir(w.member)
+	dir := s.notesDir(w.member)
 	summary += " " + fmt.Sprintf(text.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name))
+		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
 	if older := len(unread) - len(kept); older > 0 {
 		summary += " " + fmt.Sprintf(text.ChannelOlder, older, ToolChannelRead)
 	}

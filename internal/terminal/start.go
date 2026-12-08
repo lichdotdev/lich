@@ -317,8 +317,12 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	}
 	creds := s.sandboxCredentials(opts.ProjectID, opts.Cwd, inSandbox)
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
+	writes := []string{artifacts}
+	if s.botHome != nil {
+		writes = append(writes, s.botHome(opts.ID))
+	}
 	cli := spec
-	spec, skippedLinks := wrapSandbox(spec, opts.Kind, userHome(), reads, []string{artifacts}, profileDir, inSandbox, creds)
+	spec, skippedLinks := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
 	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card}, nil
 }
 

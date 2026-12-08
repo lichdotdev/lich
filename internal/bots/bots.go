@@ -24,6 +24,7 @@ type Store interface {
 	LoadState(context.Context, api.None) ([]store.Project, error)
 	SessionLabel(sessionID string) string
 	SessionProject(sessionID string) (string, bool)
+	SessionFilesKey(sessionID string) string
 
 	Bots() ([]api.Bot, error)
 	Bot(sessionID string) (api.Bot, bool, error)
@@ -31,6 +32,8 @@ type Store interface {
 	SetBotPause(sessionID string, until int64, reason string) error
 	SetBotFailures(sessionID string, n int) error
 	SetBotLimit(sessionID string, limit int) error
+	SetBotHome(sessionID, home string) error
+	BotHomes(projectID string) ([]string, error)
 	SetBotLook(sessionID, look string) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
@@ -109,11 +112,13 @@ type Service struct {
 	term   Terminal
 	window Window
 	notify func(summary, detail string)
-	// filesDir is the session's artifacts folder, where its instructions and
-	// memory files live.
-	filesDir func(sessionID string) string
-	check    func(ctx context.Context, dir, command string) checkResult
-	now      func() time.Time
+	// root is where bots keep their homes (home.go), "" for none.
+	root string
+	// files is a session's artifacts folder, where a channel member that is
+	// no bot keeps its notes.
+	files func(sessionID string) string
+	check func(ctx context.Context, dir, command string) checkResult
+	now   func() time.Time
 
 	mu sync.Mutex
 	// runs is the routine run in flight per session.
@@ -139,11 +144,12 @@ type Service struct {
 	queued map[string][]wake
 }
 
-// New wires the service. notify raises a desktop notification; filesDir names
-// a session's artifacts folder.
-func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), filesDir func(string) string) *Service {
+// New wires the service. notify raises a desktop notification; root is
+// where bots keep their homes (project.BotsRoot) and files a session's
+// artifacts folder.
+func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string) *Service {
 	return &Service{
-		store: st, relay: rl, term: term, window: window, notify: notify, filesDir: filesDir,
+		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
 		check: runCheck, now: time.Now,
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
 		handoffs: map[int64]int{}, idle: map[string]time.Time{},

@@ -278,6 +278,9 @@ Staged diff:
 	ChannelNotice:  "%[1]s wrote to you in #%[2]s. The newest messages you had not read are below, oldest first. Answer in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
 	ChannelHandoff: "%[1]s handed you a task in #%[2]s. Do it, then say so in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
 	ChannelSeat:    "This conversation is yours for #%[1]s alone; the person talks with you somewhere else. Read %[2]s (who you are), %[3]s (what you keep in all your conversations) and %[4]s (what you keep about #%[1]s), and keep the last two current: add what you learn and remove what stopped being true.",
+	BotSkills:      "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
+	BotNoSkills:    "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
+	BotMoreSkills:  "…and %[1]d more in that folder.",
 	ChannelOlder:   "%[1]d older unread messages were left out; %[2]s reads them.",
 	ChannelPerson:  "the person",
 }

@@ -275,6 +275,9 @@ Diff staged:
 	ChannelNotice:  "%[1]s falou com você em #%[2]s. Abaixo estão as mensagens mais recentes que você não tinha lido, da mais antiga para a mais nova. Responda no canal com %[3]s; se você não postar nada, sua mensagem final é postada lá por você.",
 	ChannelHandoff: "%[1]s passou uma tarefa para você em #%[2]s. Faça e avise no canal com %[3]s; se você não postar nada, sua mensagem final é postada lá por você.",
 	ChannelSeat:    "Esta conversa é sua só para #%[1]s; a pessoa fala com você em outro lugar. Leia %[2]s (quem você é), %[3]s (o que você guarda em todas as suas conversas) e %[4]s (o que você guarda sobre #%[1]s), e mantenha os dois últimos em dia: anote o que aprender e apague o que deixou de ser verdade.",
+	BotSkills:      "Suas skills ficam em %[1]s, uma pasta para cada, com um SKILL.md (nome e descrição no cabeçalho). Leia o SKILL.md de uma skill antes de uma tarefa a que ela se aplique. Quando a pessoa pedir para padronizar um fluxo, escreva-o ali como uma skill nova. Suas skills:",
+	BotNoSkills:    "Você ainda não tem skills. Quando a pessoa pedir para padronizar um fluxo, escreva-o como skill em %[1]s: uma pasta com o nome dela contendo um SKILL.md com nome e descrição no cabeçalho.",
+	BotMoreSkills:  "…e mais %[1]d nessa pasta.",
 	ChannelOlder:   "%[1]d mensagens não lidas mais antigas ficaram de fora; %[2]s lê essas.",
 	ChannelPerson:  "a pessoa",
 }

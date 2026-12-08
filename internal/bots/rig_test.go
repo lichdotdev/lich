@@ -3,6 +3,7 @@ package bots
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -168,7 +169,7 @@ func newRig(t *testing.T, sessions ...string) *rig {
 		f.mu.Lock()
 		f.notified = append(f.notified, summary+": "+detail)
 		f.mu.Unlock()
-	}, func(id string) string { return root + "/files/" + id })
+	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
 	r.Service.now = func() time.Time { return r.now }
 	r.sp = &seats{t: t, db: db, f: f}
 	r.SetSpawner(r.sp)

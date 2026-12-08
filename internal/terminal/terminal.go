@@ -320,6 +320,9 @@ type Service struct {
 	// artifactDir holds every session's artifact directory (internal/artifact).
 	// Wired at startup; empty spawns sessions without one. See SetArtifactDir.
 	artifactDir string
+	// botHome is the bot home a spawning session writes (internal/bots), ""
+	// for one that is no bot. Wired at startup.
+	botHome func(sessionID string) string
 	// usageReports is the latest figures each Claude Code chat read off its
 	// stream-json (ReportChatUsage), which the footer's readout prefers to
 	// what lich derives. rateLimitReports is where their rate
@@ -355,6 +358,14 @@ func (s *Service) SetDropDir(dir string) {
 // Startup wiring, called before anything spawns.
 func (s *Service) SetArtifactDir(dir string) {
 	s.artifactDir = dir
+}
+
+// SetBotHome wires the bot home a session must write besides its artifacts
+// (bots.Service.HomeOf), bound writable when the session is confined.
+//
+// Startup wiring, called before anything spawns.
+func (s *Service) SetBotHome(fn func(sessionID string) string) {
+	s.botHome = fn
 }
 
 // SetPluginEnsure wires what a spawn, and a report from a plugin release this

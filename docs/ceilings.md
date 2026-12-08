@@ -1414,7 +1414,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
-  member's artifacts folder, and names it `<member> #<channel>`; the member's own session never gets a channel
+  member's files key, so the sandbox binds it the member's home (or artifacts folder, for a member that is no bot),
+  and names it `<member> #<channel>`; the member's own session never gets a channel
   wake again. A seat carries what it was woken with and the newest of its unread thread under 6,000 characters,
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
@@ -1425,6 +1426,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.
+- **A bot's skills are notes lich points at, not the agent's own skills** (`internal/bots/home.go`). They live in
+  the bot's home, `<data dir>/lich/bots/<project id>/<name>/skills/<skill>/SKILL.md`, outside every provider's
+  skill folders, so no provider lists or loads them: Claude Code's `/skills` does not show them and its model does
+  not pick one by itself. lich names the first 12 (name and description) in every notice, the becoming, each
+  routine and each channel wake, and the agent reads the file because the notice says to, the same on all eight
+  providers; one past the cap is only counted. A bot's home is named once, from its label, and stays where it was
+  through a rename, and removing the role leaves it on disk.
 - **An event routine looks at the forge on a clock and reads only the newest 30** (`internal/bots/events.go`,
   `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
   5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items

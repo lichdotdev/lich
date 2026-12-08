@@ -275,6 +275,9 @@ Diff preparado:
 	ChannelNotice:  "%[1]s te escribió en #%[2]s. Abajo están los mensajes más recientes que no habías leído, del más antiguo al más nuevo. Responde en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
 	ChannelHandoff: "%[1]s te pasó una tarea en #%[2]s. Hazla y avísalo en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
 	ChannelSeat:    "Esta conversación es tuya solo para #%[1]s; la persona habla contigo en otro lugar. Lee %[2]s (quién eres), %[3]s (lo que guardas en todas tus conversaciones) y %[4]s (lo que guardas sobre #%[1]s), y mantén los dos últimos al día: añade lo que aprendas y quita lo que dejó de ser cierto.",
+	BotSkills:      "Tus skills están en %[1]s, una carpeta cada una con un SKILL.md (nombre y descripción en su cabecera). Lee el SKILL.md de una skill antes de una tarea a la que se aplique. Cuando la persona te pida estandarizar un flujo, escríbelo ahí como una skill nueva. Tus skills:",
+	BotNoSkills:    "Todavía no tienes skills. Cuando la persona te pida estandarizar un flujo, escríbelo como skill en %[1]s: una carpeta con su nombre que contenga un SKILL.md con nombre y descripción en su cabecera.",
+	BotMoreSkills:  "…y %[1]d más en esa carpeta.",
 	ChannelOlder:   "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s los lee.",
 	ChannelPerson:  "la persona",
 }

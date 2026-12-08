@@ -553,7 +553,13 @@ func branchExists(projectPath, name string) bool {
 
 // worktreesRoot resolves <XDG_DATA_HOME|~/.local/share>/lich/worktrees, the
 // directory all app-created worktrees live under.
-func worktreesRoot() (string, error) {
+func worktreesRoot() (string, error) { return dataDir("worktrees") }
+
+// BotsRoot resolves <XDG_DATA_HOME|~/.local/share>/lich/bots, beside the
+// worktrees: a bot's home is <root>/<project id>/<its dir> (internal/bots).
+func BotsRoot() (string, error) { return dataDir("bots") }
+
+func dataDir(name string) (string, error) {
 	dir := os.Getenv("XDG_DATA_HOME")
 	if dir == "" {
 		home, err := os.UserHomeDir()
@@ -562,5 +568,5 @@ func worktreesRoot() (string, error) {
 		}
 		dir = filepath.Join(home, ".local", "share")
 	}
-	return filepath.Join(dir, "lich", "worktrees"), nil
+	return filepath.Join(dir, "lich", name), nil
 }

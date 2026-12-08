@@ -9,8 +9,8 @@ import (
 
 // OpenSeat opens the session a member talks in one channel from: Handoff's
 // successor (the member's checkout, folder, provider, model, effort and
-// profile) that also keeps the member's files key, so the bot's instructions
-// and memory are the seat's own artifacts, writable from inside a sandbox.
+// profile) that also keeps the member's files key, so a sandbox binds the seat
+// the member's notes: a bot's home (bots.Service.HomeOf), else its artifacts.
 // label names it at birth: a rename after the start races the provider's own
 // naming.
 func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, error) {
@@ -18,7 +18,7 @@ func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, 
 }
 
 // shareFiles writes the caller's files key on session id before its agent
-// starts, which is when the sandbox reads where its artifacts are.
+// starts, which is when the sandbox reads where its artifacts and bot home are.
 func (s *Service) shareFiles(id, label string, req request) error {
 	if !req.sharesFiles {
 		return nil

@@ -44,7 +44,7 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 // Bots returns every bot whose session is open, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home
 		   FROM bots b JOIN sessions s ON s.id = b.session_id
 		  WHERE s.is_open = 1 ORDER BY s.label`)
 	if err != nil {
@@ -54,7 +54,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		out = append(out, b)
@@ -66,8 +66,8 @@ func (s *Service) Bots() ([]api.Bot, error) {
 func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 	b := api.Bot{SessionID: sessionID}
 	err := s.db.QueryRow(
-		`SELECT role, daily_limit, paused_until, paused_reason, failures, look FROM bots WHERE session_id = ?`, sessionID,
-	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look)
+		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home FROM bots WHERE session_id = ?`, sessionID,
+	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, false, nil
 	}
@@ -130,6 +130,33 @@ func (s *Service) SetBotLook(sessionID, look string) error {
 		return fmt.Errorf("set bot look: %w", err)
 	}
 	return nil
+}
+
+// SetBotHome names a bot's home directory under its project's bots root.
+func (s *Service) SetBotHome(sessionID, home string) error {
+	if _, err := s.db.Exec(`UPDATE bots SET home = ? WHERE session_id = ?`, home, sessionID); err != nil {
+		return fmt.Errorf("set bot home: %w", err)
+	}
+	return nil
+}
+
+// BotHomes are the home directories the bots of project projectID hold.
+func (s *Service) BotHomes(projectID string) ([]string, error) {
+	rows, err := s.db.Query(
+		`SELECT b.home FROM bots b JOIN sessions s ON s.id = b.session_id WHERE s.project_id = ? AND b.home != ''`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("query bot homes: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, fmt.Errorf("scan bot home: %w", err)
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }
 
 // SetBotLimit sets how many routine runs a bot starts per day.

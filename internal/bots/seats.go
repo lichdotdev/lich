@@ -84,7 +84,7 @@ func (s *Service) openSeat(c api.Channel, member string) (string, error) {
 // channelFile is what member keeps about one channel, beside its
 // instructions and memory.
 func (s *Service) channelFile(member, channel string) string {
-	return filepath.Join(s.filesDir(member), "CHANNEL-"+channel+".md")
+	return filepath.Join(s.notesDir(member), "CHANNEL-"+channel+".md")
 }
 
 // closeSeat parks a seat for good: its channel or its member is gone. The

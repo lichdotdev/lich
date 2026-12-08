@@ -218,10 +218,10 @@ func (s *Service) deliverRun(r store.StoredRoutine, summary string, now time.Tim
 
 func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) string {
 	bot, _, _ := s.store.Bot(r.SessionID)
-	dir := s.filesDir(r.SessionID)
+	dir := s.homeOf(r.SessionID)
 	lang := s.relay.Lang()
 	summary := fmt.Sprintf(prompt.For(lang).RoutineNotice, r.Name, bot.Role,
-		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker)
+		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + skillsNote(dir, lang)
 	if late := relay.LateNotice(lang, due.Unix(), now.Unix()); late != "" {
 		summary += " " + late
 	}

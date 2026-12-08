@@ -10,17 +10,43 @@ service does; on a project opened on a remote server it runs while that server's
 ## Making a session a bot
 
 Give it a role from the card's menu, or let the agent do it: the `set_bot_role` tool makes the session it runs
-in a bot. lich writes two files in the session's artifacts folder the first time:
+in a bot. lich gives it a home of its own, `<data dir>/lich/bots/<project id>/<name>/`, where `<data dir>` is
+`$XDG_DATA_HOME` or else `~/.local/share` on every system, the base `worktrees/` sits on, and `<name>` is the card's
+label when it became a bot, in lowercase letters, digits and dashes, with `-2`, `-3`… for a second bot of the same
+name in the project. Renaming the card never moves it. lich writes two files there the first time:
 
 - `INSTRUCTIONS.md`: who the bot is. It starts as a heading with the role; the bot or you fill it.
 - `MEMORY.md`: the facts it keeps, as short lines, not a work log.
 
 The agent is told where both are, and every routine names them again and tells the bot to keep `MEMORY.md`
 current: it adds what it learns and removes what stopped being true, with its own file tools, sandbox included
-(the artifacts folder is writable from inside it). lich never reads them: they are the bot's own notes, there so
-what a long conversation compacts away survives.
+(the home is writable from inside it, from the bot's session and its channel seats). lich never reads them: they
+are the bot's own notes, there so what a long conversation compacts away survives. The Bot tab lists the home's
+files under Files.
 
-Removing the role removes the bot's routines with it; the session and its conversation stay.
+Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
+home is left on disk for you to delete.
+
+## Skills
+
+A bot keeps its own skills in its home's `skills/` folder, one folder each holding a `SKILL.md` that opens with
+`name` and `description` front matter:
+
+```markdown
+---
+name: release
+description: Cut a release the way this team does it
+---
+The steps...
+```
+
+Becoming a bot, each routine and each channel wake tell the bot where the folder is and list its skills, one line
+each (the first 12, then how many more), with the instruction to read a skill's file when the task fits and to
+write a new one there when you ask it to standardise a flow. So asking "make a skill of what we just did" gives the
+bot a skill it finds again next time. The Bot tab lists them under Skills; a click opens the `SKILL.md`.
+
+These are lich's, not the agent's own skills, so they work the same on every provider: Claude Code does not list
+them in `/skills` nor pick one by itself, and the bot reads one only because lich's notice told it to.
 
 ## Routines
 
@@ -111,7 +137,8 @@ Each member talks in a channel from a session of its own, its seat, the way Open
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
 account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
-`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's artifacts folder,
+`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
+that is no bot keeps them in its artifacts folder),
 which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
 its conversation back up on the next wake.
 

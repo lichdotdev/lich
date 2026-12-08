@@ -261,6 +261,12 @@ type Catalog struct {
 	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
 	// the instructions, memory and channel memory files.
 	ChannelSeat string
+	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
+	// the directory they live in. BotNoSkills is the same for a bot with none
+	// yet, and BotMoreSkills counts the ones past the list's cap (%[1]d).
+	BotSkills     string
+	BotNoSkills   string
+	BotMoreSkills string
 	// ChannelOlder says how many older unread messages a wake left out: %[1]d
 	// of them, %[2]s the read tool.
 	ChannelOlder string

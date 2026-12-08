@@ -94,6 +94,9 @@ func (s *Service) setRole(sessionID, role string) error {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
 			return err
 		}
+		if err := s.pickHome(sessionID); err != nil {
+			return err
+		}
 		s.becameBot(sessionID, role)
 	}
 	s.emitBots()
@@ -102,7 +105,7 @@ func (s *Service) setRole(sessionID, role string) error {
 
 // becameBot writes the bot's two files and tells its agent about them.
 func (s *Service) becameBot(sessionID, role string) {
-	dir := s.filesDir(sessionID)
+	dir := s.homeOf(sessionID)
 	instructions, memory := filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile)
 	if err := writeIfMissing(instructions, "# "+role+"\n"); err != nil {
 		slog.Warn("bots: write instructions", "err", err)
@@ -113,7 +116,8 @@ func (s *Service) becameBot(sessionID, role string) {
 	if !s.reachable(sessionID) {
 		return
 	}
-	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(s.relay.Lang()).BotNotice, role, ToolSaveRoutine, instructions, memory))
+	lang := s.relay.Lang()
+	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+skillsNote(dir, lang))
 	go func() {
 		if err := s.relay.Deliver(sessionID, text); err != nil {
 			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)
@@ -125,6 +129,11 @@ func (s *Service) becameBot(sessionID, role string) {
 const ToolSaveRoutine = "schedule_routine"
 
 func writeIfMissing(path, content string) error {
+	// A bot with no home (no bots root) has relative paths: never write those
+	// into the backend's working directory.
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("no bot home for %s", path)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

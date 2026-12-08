@@ -590,11 +590,16 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	rl := relay.New(db, term, hub)
 	// Bots are woken by routines and channels, and learn a turn ended from the
 	// same reports the relay reads.
+	botsRoot, err := project.BotsRoot()
+	if err != nil {
+		slog.Warn("resolve the bots' homes", "err", err)
+	}
 	botSvc := bots.New(db, rl, term, hub, func(summary, detail string) {
 		if _, err := sys.Notify(context.Background(), api.NotifyOptions{Summary: summary, Detail: detail}); err != nil {
 			slog.Warn("notify a bot", "err", err)
 		}
-	}, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
+	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
+	term.SetBotHome(botSvc.HomeOf)
 	rl.SetRoles(db.BotRole)
 	term.SetSessionState(func(id, state string) {
 		rl.Observe(id, state)

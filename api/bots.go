@@ -10,6 +10,7 @@ var (
 	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
 	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
 	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
+	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
 
 	// The agent's own side: each acts on the session named by From, the one
 	// the calling agent runs in, never on another.
@@ -52,11 +53,34 @@ type Bot struct {
 	PausedReason string `json:"pausedReason"`
 	Failures     int    `json:"failures"`
 	// Look is the character the bot is drawn as, one of Looks.
-	Look     string    `json:"look"`
+	Look string `json:"look"`
+	// Home is the bot's own directory, its instructions, memory, channel
+	// notes and skills: it outlives the session and its role.
+	Home     string    `json:"home"`
 	Routines []Routine `json:"routines"`
 	// Running is the routine run in flight, "" for none; RunState its state.
 	Running  string `json:"running"`
 	RunState string `json:"runState"`
+}
+
+// BotFiles is what a bot's home holds: its notes, and its skills.
+type BotFiles struct {
+	Files  []BotFile  `json:"files"`
+	Skills []BotSkill `json:"skills"`
+}
+
+// BotFile is one of a bot's notes; Modified is unix seconds.
+type BotFile struct {
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	Modified int64  `json:"modified"`
+}
+
+// BotSkill is a skill a bot keeps, read from its SKILL.md's front matter.
+type BotSkill struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Path        string `json:"path"`
 }
 
 // Routine is a prompt typed at a bot again and again: every Every minutes, or
