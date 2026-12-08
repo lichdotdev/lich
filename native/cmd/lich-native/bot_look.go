@@ -131,6 +131,15 @@ func poseOf(status string, age time.Duration, paused bool, idle time.Duration, i
 // the look rests: one pass of the longest such row.
 const posePlay = 2 * time.Second
 
+// pickedPose is rest, or the done hop from at while a pick made at at still
+// plays: a look answers the click that chose it.
+func pickedPose(at, now time.Time, rest botPose) botPose {
+	if !at.IsZero() && now.Sub(at) >= 0 && now.Sub(at) < posePlay {
+		return botPose{name: poseDone, since: at}
+	}
+	return rest
+}
+
 // lookFrame is the frame of pose p at now, and when the next one is due; a
 // zero next is a frame held.
 func lookFrame(pose lookPose, p botPose, now time.Time) (frame int, next time.Time) {

@@ -28,6 +28,9 @@ type lookState struct {
 	panel ui.DropdownPanelState
 	open  ui.Clickable
 	tiles map[string]*ui.Clickable
+	// picked is when a look was last chosen, which the bot's look answers
+	// with its hop.
+	picked time.Time
 }
 
 // roleRow is the top of the tab: the bot's look, its role, and Change look.
@@ -37,7 +40,7 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 	sv, _ := t.session(id)
 	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(lookWidget(bot.Look, sv.pose(gtx.Now), lookLarge)),
+			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, sv.pose(gtx.Now)), lookLarge)),
 			ui.Gap(3),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -59,6 +62,7 @@ func (t *botTab) lookPicker(gtx C, th *ui.Theme, root *ui.Root, id, current stri
 	for _, look := range api.Looks {
 		if clickable(t.look.tiles, look).Clicked(gtx) && look != current {
 			t.look.panel.Close()
+			t.look.picked = gtx.Now
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotLook(ctx, id, look) })
 		}
 	}
@@ -78,6 +82,7 @@ func (t *botTab) lookGrid(gtx C, th *ui.Theme, current string) D {
 			tiles = append(tiles, layout.Rigid(func(gtx C) D {
 				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(lookTile), gtx.Dp(lookTile)))
 				return th.NavRow(gtx, clickable(t.look.tiles, look), look == current, lookTile, 0, func(gtx C, th *ui.Theme) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
 					return layout.Center.Layout(gtx, lookWidget(look, botPose{name: poseIdle, still: true}, lookLarge))
 				})
 			}), ui.Gap(1))

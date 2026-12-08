@@ -85,3 +85,17 @@ func TestSeatsLeaveTheList(t *testing.T) {
 		t.Fatalf("candidates = %+v, want a alone: no seat, no shell", got)
 	}
 }
+
+func TestPickedPoseHopsThenRests(t *testing.T) {
+	at := time.Unix(1000, 0)
+	rest := botPose{name: poseIdle, still: true}
+	if p := pickedPose(at, at.Add(time.Second), rest); p.name != poseDone || !p.since.Equal(at) {
+		t.Fatalf("a fresh pick = %+v, want the done hop from the pick", p)
+	}
+	if p := pickedPose(at, at.Add(posePlay), rest); p != rest {
+		t.Fatalf("after the hop = %+v, want the rest pose", p)
+	}
+	if p := pickedPose(time.Time{}, at, rest); p != rest {
+		t.Fatalf("no pick = %+v, want the rest pose", p)
+	}
+}

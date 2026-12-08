@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"image"
 	"strings"
 	"sync"
@@ -20,16 +22,19 @@ var botLookTile = ui.Space(11)
 // botDialog is New bot: a session born with a name, a role, an agent and a
 // look.
 type botDialog struct {
-	projectID    string
-	open         bool
-	dialog       ui.DialogState
-	name, role   widget.Editor
-	kind         string
-	kinds        []launchProvider
-	kindMenu     ui.MenuState
-	look         string
-	tiles        map[string]*ui.Clickable
-	cancel, save ui.Clickable
+	projectID  string
+	open       bool
+	dialog     ui.DialogState
+	name, role widget.Editor
+	kind       string
+	kinds      []launchProvider
+	kindMenu   ui.MenuState
+	look       string
+	tiles      map[string]*ui.Clickable
+	// opened starts the preview's idle loop, picked the hop of the look
+	// last clicked.
+	opened, picked time.Time
+	cancel, save   ui.Clickable
 
 	// Fields under mu are written by the creation it starts: busy while it
 	// runs, created the session it opened (a retry after a failed role does
@@ -42,6 +47,7 @@ type botDialog struct {
 
 func (d *botDialog) show(projectID string, kinds []launchProvider, look string) {
 	d.projectID, d.open, d.kinds, d.look = projectID, true, kinds, look
+	d.opened, d.picked = time.Now(), time.Time{}
 	if d.tiles == nil {
 		d.tiles = map[string]*ui.Clickable{}
 	}
@@ -118,7 +124,7 @@ func (u *window) layoutBotDialog(gtx C, th *ui.Theme) {
 	}
 	for _, look := range api.Looks {
 		if clickable(d.tiles, look).Clicked(gtx) {
-			d.look = look
+			d.look, d.picked = look, gtx.Now
 		}
 	}
 	ok := botReady(d.name.Text(), d.role.Text(), d.kind) && !busy
@@ -188,7 +194,7 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(lookWidget(d.look, botPose{name: poseIdle, still: true}, lookLarge)),
+				layout.Rigid(lookWidget(d.look, pickedPose(d.picked, gtx.Now, botPose{name: poseIdle, since: d.opened}), lookLarge)),
 				ui.Gap(3),
 				layout.Flexed(1, name))
 		}), ui.VGap(4),
@@ -222,7 +228,13 @@ func (d *botDialog) lookRow(gtx C, th *ui.Theme) D {
 		tiles = append(tiles, layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(botLookTile), gtx.Dp(botLookTile)))
 			return th.NavRow(gtx, clickable(d.tiles, look), look == d.look, botLookTile, 0, func(gtx C, th *ui.Theme) D {
-				return layout.Center.Layout(gtx, lookWidget(look, botPose{name: poseIdle, still: true}, lookSize))
+				rest := botPose{name: poseIdle, still: true}
+				if look == d.look {
+					rest = pickedPose(d.picked, gtx.Now, rest)
+				}
+				// NavRow sets its content at the west edge; the look fills the tile to centre in it.
+				gtx.Constraints.Min = gtx.Constraints.Max
+				return layout.Center.Layout(gtx, lookWidget(look, rest, lookSize))
 			})
 		}), ui.Gap(1))
 	}
