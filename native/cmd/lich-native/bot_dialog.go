@@ -70,6 +70,9 @@ type botDialog struct {
 
 func (d *botDialog) show(sv sessionView, bot api.Bot, isBot bool) {
 	d.id, d.label, d.open = sv.ID, sv.Label, true
+	if d.runs == nil {
+		d.runs, d.dels, d.edits = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
+	}
 	d.body.Axis = layout.Vertical
 	d.role.SingleLine = true
 	d.role.SetText(bot.Role)
@@ -436,10 +439,10 @@ func (d *botDialog) form(gtx C, th *ui.Theme) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{}.Layout(gtx,
-				layout.Flexed(1.4, field(&d.name, i18n.T("bots.dialog.namePlaceholder"), false)), ui.Gap(2),
-				layout.Flexed(1, field(&d.when, i18n.T("bots.dialog.whenPlaceholder"), true)), ui.Gap(2),
+				layout.Flexed(0.9, field(&d.name, i18n.T("bots.dialog.namePlaceholder"), false)), ui.Gap(2),
+				layout.Flexed(1.4, field(&d.when, i18n.T("bots.dialog.whenPlaceholder"), true)), ui.Gap(2),
 				layout.Flexed(1, field(&d.days, i18n.T("bots.dialog.daysPlaceholder"), true)), ui.Gap(2),
-				layout.Flexed(1, field(&d.hours, i18n.T("bots.dialog.hoursPlaceholder"), true)),
+				layout.Flexed(1.1, field(&d.hours, i18n.T("bots.dialog.hoursPlaceholder"), true)),
 			)
 		}),
 		ui.VGap(2),

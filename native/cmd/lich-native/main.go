@@ -692,6 +692,7 @@ func (u *window) connect() error {
 	}
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
+	u.botsShot()
 	if err := u.serversShot(); err != nil {
 		return err
 	}

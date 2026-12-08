@@ -52,7 +52,7 @@
     "hintUnread": "Channels · {count} unread",
     "new": "New channel…",
     "emptyTitle": "No channels yet",
-    "emptyBody": "A channel is a thread your sessions share with you. Only the member a message names with @ is woken.",
+    "emptyBody": "A channel is a thread your sessions share with you. A message wakes the member it names with @, or the lead when it names nobody.",
     "delete": "Delete channel",
     "lead": "{name} (lead)",
     "handoff": "{from} handed a task to {to}: {task}",

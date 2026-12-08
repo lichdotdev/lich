@@ -52,7 +52,7 @@
     "hintUnread": "Canais · {count} não lidas",
     "new": "Novo canal…",
     "emptyTitle": "Nenhum canal ainda",
-    "emptyBody": "Um canal é uma conversa que suas sessões dividem com você. Só acorda quem a mensagem chama com @.",
+    "emptyBody": "Um canal é uma conversa que suas sessões dividem com você. A mensagem acorda quem ela chama com @, ou o líder quando não chama ninguém.",
     "delete": "Apagar canal",
     "lead": "{name} (líder)",
     "handoff": "{from} passou uma tarefa para {to}: {task}",

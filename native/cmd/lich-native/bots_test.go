@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestParseRoutineWhen(t *testing.T) {
@@ -92,5 +93,15 @@ func TestBotsStoreOutcomeBeforeReport(t *testing.T) {
 	s.ended["a"] = endedRun{api.RunQuiet, time.Now().Add(-endedRecently)}
 	if hold, _ := s.holdTurn("a", false); hold {
 		t.Fatal("a stale outcome must not hold a later turn")
+	}
+}
+
+func TestBotDialogShownReadiesRoutineRows(t *testing.T) {
+	var d botDialog
+	d.show(sessionView{ID: "s1"}, api.Bot{SessionID: "s1", Routines: []api.Routine{{ID: "r1"}}}, true)
+	for _, m := range []map[string]*ui.Clickable{d.runs, d.dels, d.edits} {
+		if clickable(m, "r1") == nil {
+			t.Fatal("no clickable for a routine row")
+		}
 	}
 }
