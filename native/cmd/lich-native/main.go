@@ -145,6 +145,7 @@ type window struct {
 	console  serviceConsole
 	services servicesScreen
 	channels channelsScreen
+	newBot   botDialog
 	footer   *footer
 	topbar   *topbar
 	// settings is the Settings screen, drawn over the stage while open.
@@ -796,6 +797,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
 		u.layoutChannelDialog(gtx, u.theme)
+		u.layoutBotDialog(gtx, u.theme)
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
@@ -1361,7 +1363,8 @@ func (u *window) reconnectingNotice(gtx C) D {
 // this frame: not while a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
-	return !typing && !u.palette.open && !u.worktree.open && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
+	dialog := u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
+	return !typing && !dialog && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
 }
 
 // uncoverStage takes away the screens that cover the stage, Settings, Pulls
@@ -1408,6 +1411,9 @@ func (u *window) apply(act sidebarAction) {
 	}
 	if act.newChannel {
 		u.newChannelHere()
+	}
+	if act.newBot {
+		u.newBotHere()
 	}
 	if act.linkPR != "" {
 		if sv, ok := u.model.sessionViewOf(act.linkPR); ok {
@@ -1556,22 +1562,40 @@ func (u *window) applySidebarWrites(w sidebarWrites) {
 // typeahead is typed into it once it starts. It reports whether the session
 // was added: one the backend refused is said in a toast.
 func (u *window) newSession(l launchRequest, typeahead string) bool {
+	_, ok := u.addSession(l, typeahead, nil)
+	return ok
+}
+
+// addSession is newSession that also names the session it added; l.label
+// names it at birth, "" for the provider and the next number. born, when
+// given, runs once the backend holds the session and before the window
+// reloads it, which waits on its chat.
+func (u *window) addSession(l launchRequest, typeahead string, born func(id string) error) (string, bool) {
 	kind := l.kind
 	p, ok := u.model.project()
 	if !ok {
 		log.Print("new session: the backend has no project open")
-		return false
+		return "", false
 	}
 	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
-	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
+	label := l.label
+	if label == "" {
+		label = fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
+	}
 	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
 		u.logErr("new session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
-		return false
+		return "", false
+	}
+	if born != nil {
+		if err := born(id); err != nil {
+			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
+			return id, false
+		}
 	}
 	if err := u.loadSessions(id); err != nil {
 		u.logErr("reload", err)
-		return true
+		return id, true
 	}
 	if typeahead != "" {
 		u.terms.queue(id, typeahead)
@@ -1579,7 +1603,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 	u.model.setActive(u.ctx, id)
 	u.model.sessionOpened()
 	u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id))
-	return true
+	return id, true
 }
 
 // windowSize reads -window; one that is not WxH is the default size.

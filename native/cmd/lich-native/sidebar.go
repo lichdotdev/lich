@@ -158,6 +158,7 @@ type sidebarAction struct {
 	channel                string // the channel row picked
 	channelDelete          string // the channel whose Delete was picked
 	newChannel             bool   // New › Channel
+	newBot                 bool   // New › Bot
 	linkPR                 string // the session whose Link pull request… was picked
 	unlinkPR               prUnlink
 	service                serviceRequest
@@ -180,7 +181,7 @@ type sidebarWrites struct {
 
 // launchRequest is a new session: kind "" for none, dir "" for the project's
 // own checkout, folder the folder it is filed under.
-type launchRequest struct{ kind, dir, folder string }
+type launchRequest struct{ kind, dir, folder, label string }
 
 // fileRequest files ids under folder, "" to take them out; nil ids for none.
 type fileRequest struct {

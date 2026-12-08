@@ -19,7 +19,8 @@
   "failed": "lich はそれを実行できませんでした",
   "tab": {
     "title": "ボット",
-    "noSession": "セッションを開くとそのボットが表示されます。",
+    "noSession": "ボットを開くと、そのルーチンとチャンネルが表示されます。",
+    "newBot": "新しいボット",
     "makeTitle": "{label} をボットにする",
     "makeDescription": "役割を与えると、lich がルーチンで起こします。",
     "make": "ボットにする",
@@ -67,6 +68,14 @@
   "menu": {
     "make": "ボットにする…",
     "bot": "ボット"
+  },
+  "newBot": {
+    "item": "ボット",
+    "title": "新しいボット",
+    "description": "役割を持つセッションです。普通のセッションと同じように話しかけられ、ルーチンとチャンネルが自動で起こします。",
+    "name": "名前",
+    "namePlaceholder": "Atlas",
+    "agent": "エージェント"
   },
   "channels": {
     "section": "チャンネル",

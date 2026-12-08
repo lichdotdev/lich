@@ -19,7 +19,8 @@
   "failed": "lich 没能完成这个操作",
   "tab": {
     "title": "机器人",
-    "noSession": "打开一个会话即可查看它的机器人。",
+    "noSession": "打开一个机器人即可查看它的例行任务和频道。",
+    "newBot": "新建机器人",
     "makeTitle": "把 {label} 设为机器人",
     "makeDescription": "给它一个角色，lich 就会按例行任务唤醒它。",
     "make": "设为机器人",
@@ -67,6 +68,14 @@
   "menu": {
     "make": "设为机器人…",
     "bot": "机器人"
+  },
+  "newBot": {
+    "item": "机器人",
+    "title": "新建机器人",
+    "description": "一个带角色的会话。像其他会话一样和它对话；例行任务和频道会自动唤醒它。",
+    "name": "名称",
+    "namePlaceholder": "Atlas",
+    "agent": "代理"
   },
   "channels": {
     "section": "频道",

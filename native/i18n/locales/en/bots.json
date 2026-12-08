@@ -19,7 +19,8 @@
   "failed": "lich could not do that",
   "tab": {
     "title": "Bot",
-    "noSession": "Open a session to see its bot.",
+    "noSession": "Open a bot to see its routines and channels.",
+    "newBot": "New bot",
     "makeTitle": "Make {label} a bot",
     "makeDescription": "Give it a role and lich wakes it on routines.",
     "make": "Make it a bot",
@@ -69,6 +70,14 @@
   "menu": {
     "make": "Make it a bot…",
     "bot": "Bot"
+  },
+  "newBot": {
+    "item": "Bot",
+    "title": "New bot",
+    "description": "A session with a role. Talk to it like any session; routines and channels wake it on their own.",
+    "name": "Name",
+    "namePlaceholder": "Atlas",
+    "agent": "Agent"
   },
   "channels": {
     "section": "Channels",

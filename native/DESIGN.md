@@ -1769,9 +1769,16 @@ from those chevrons, the members panel and the Bot tab, titled "*name* in #*chan
 in its dock. The composer is an `InputGroupTextarea` with Send at its end. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
 state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
-sessions and saves each check at once. New channel is New's last item: name with a `#` addon (taken: `Destructive`
+sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and the First select with its line.
+
+New bot is New's last item (`bot_dialog.go`), and the Bot tab's empty state with no session open offers it as an
+outline **New bot** under its line. The dialog: the chosen look at 64dp beside Name, Role, the Agent select (the
+providers New launches, each with its mark), and Look as one row of the eight 32dp stills in `NavRow` tiles, the
+chosen one lit, preselected with the look the project's bots use least. Create opens the session named at birth,
+then gives it its role and look, and shows it with the dock on Bot; it stays disabled until Name and Role are
+filled, and a failure is a toast with the dialog still open.
 
 A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark:
 the row grows to 36dp. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a

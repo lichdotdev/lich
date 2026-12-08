@@ -13,6 +13,8 @@ var (
 	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
 	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open its New routine form, for -shot")
 	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
+	flagNewBot  = flag.Bool("new-bot", false, "open New bot at start, for -shot")
+	flagBotDock = flag.Bool("bot-dock", false, "open the dock on its Bot tab at start, for -shot")
 )
 
 func (u *window) newBotTab() *botTab {
@@ -23,7 +25,7 @@ func (u *window) newBotTab() *botTab {
 		},
 		session:  u.model.sessionViewOf,
 		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
-		open:   u.openSession,
+		open: u.openSession, newBot: u.newBotHere,
 		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
 	}
 }
@@ -50,6 +52,12 @@ func (u *window) botsShot() {
 	}
 	if *flagNewChan {
 		u.newChannelHere()
+	}
+	if *flagNewBot {
+		u.newBotHere()
+	}
+	if *flagBotDock {
+		u.dock.show(dockBot)
 	}
 	if *flagChannel == "" {
 		return

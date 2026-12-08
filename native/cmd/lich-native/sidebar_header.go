@@ -176,12 +176,13 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 }
 
 // newEntries is New's menu: a session of each agent, a terminal, a worktree,
-// a channel.
+// a channel, a bot.
 func (s *sidebar) newEntries(act *sidebarAction) []ui.MenuEntry {
 	return append(launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.terminal"), func(kind string) { act.launch = launchRequest{kind: kind} }),
 		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.worktree"), Icon: icWtBranch, OnClick: func() { act.worktree = true },
 			Spot: func(gtx C, row layout.Widget) D { return s.tour.Anchor(gtx, worktreesItem, row) }},
-		ui.MenuEntry{Label: i18n.T("bots.channels.newItem"), Icon: icChannel, OnClick: func() { act.newChannel = true }})
+		ui.MenuEntry{Label: i18n.T("bots.channels.newItem"), Icon: icChannel, OnClick: func() { act.newChannel = true }},
+		ui.MenuEntry{Label: i18n.T("bots.newBot.item"), Icon: icBot, OnClick: func() { act.newBot = true }})
 }
 
 // filterRow is the SearchInput, then the phase chips.

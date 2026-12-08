@@ -19,7 +19,8 @@
   "failed": "O lich não conseguiu fazer isso",
   "tab": {
     "title": "Bot",
-    "noSession": "Abra uma sessão para ver o bot dela.",
+    "noSession": "Abra um bot para ver as rotinas e os canais dele.",
+    "newBot": "Novo bot",
     "makeTitle": "Tornar {label} um bot",
     "makeDescription": "Dê um papel a ela e o lich a acorda pelas rotinas.",
     "make": "Tornar bot",
@@ -69,6 +70,14 @@
   "menu": {
     "make": "Tornar bot…",
     "bot": "Bot"
+  },
+  "newBot": {
+    "item": "Bot",
+    "title": "Novo bot",
+    "description": "Uma sessão com um papel. Converse com ela como com qualquer sessão; rotinas e canais a acordam sozinhos.",
+    "name": "Nome",
+    "namePlaceholder": "Atlas",
+    "agent": "Agente"
   },
   "channels": {
     "section": "Canais",

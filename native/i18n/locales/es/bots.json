@@ -19,7 +19,8 @@
   "failed": "lich no pudo hacerlo",
   "tab": {
     "title": "Bot",
-    "noSession": "Abre una sesión para ver su bot.",
+    "noSession": "Abre un bot para ver sus rutinas y canales.",
+    "newBot": "Nuevo bot",
     "makeTitle": "Convertir {label} en bot",
     "makeDescription": "Dale un rol y lich la despierta con rutinas.",
     "make": "Convertir en bot",
@@ -69,6 +70,14 @@
   "menu": {
     "make": "Convertir en bot…",
     "bot": "Bot"
+  },
+  "newBot": {
+    "item": "Bot",
+    "title": "Nuevo bot",
+    "description": "Una sesión con un rol. Háblale como a cualquier sesión; las rutinas y los canales la despiertan solos.",
+    "name": "Nombre",
+    "namePlaceholder": "Atlas",
+    "agent": "Agente"
   },
   "channels": {
     "section": "Canales",

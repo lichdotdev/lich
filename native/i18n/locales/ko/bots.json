@@ -19,7 +19,8 @@
   "failed": "lich가 그 작업을 하지 못했습니다",
   "tab": {
     "title": "봇",
-    "noSession": "세션을 열면 그 봇이 보입니다.",
+    "noSession": "봇을 열면 루틴과 채널이 보입니다.",
+    "newBot": "새 봇",
     "makeTitle": "{label}을(를) 봇으로 만들기",
     "makeDescription": "역할을 주면 lich가 루틴마다 깨웁니다.",
     "make": "봇으로 만들기",
@@ -67,6 +68,14 @@
   "menu": {
     "make": "봇으로 만들기…",
     "bot": "봇"
+  },
+  "newBot": {
+    "item": "봇",
+    "title": "새 봇",
+    "description": "역할이 있는 세션입니다. 다른 세션처럼 대화하면 되고, 루틴과 채널이 알아서 깨웁니다.",
+    "name": "이름",
+    "namePlaceholder": "Atlas",
+    "agent": "에이전트"
   },
   "channels": {
     "section": "채널",

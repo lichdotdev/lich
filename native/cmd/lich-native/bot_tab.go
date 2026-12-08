@@ -55,7 +55,9 @@ type botTab struct {
 	readThread func(channelID string)
 	seatOf     func(id string) (api.Channel, api.ChannelMember, bool)
 	open       func(projectID, id string)
-	corner     func(gtx C, th *ui.Theme, sv *sessionView) D
+	// newBot opens New bot, from the tab with no session open.
+	newBot func()
+	corner func(gtx C, th *ui.Theme, sv *sessionView) D
 
 	id                        string
 	list                      widget.List
@@ -64,6 +66,7 @@ type botTab struct {
 	limit                     widget.Editor
 	limitFocused              bool
 	make, remove, resume, add ui.Clickable
+	create                    ui.Clickable
 	form                      routineForm
 	rows                      map[string]*routineRowState
 	look                      lookState
@@ -160,7 +163,7 @@ func (t *botTab) readHistory(id string, bot api.Bot) {
 
 func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	if id == "" {
-		return dockEmpty(gtx, th, icBot, i18n.T("bots.tab.noSession"))
+		return t.noSession(gtx, th)
 	}
 	// A seat is the bot answering in a channel: its tab is the bot's.
 	if _, m, ok := t.seatOf(id); ok {
@@ -514,4 +517,18 @@ func botItem(sv *sessionView, act *sidebarAction) ui.MenuEntry {
 		label = i18n.T("bots.menu.bot")
 	}
 	return ui.MenuEntry{Label: label, Icon: icBot, OnClick: func() { act.bot = id }}
+}
+
+// noSession is the tab with no session open: what it shows, and New bot.
+func (t *botTab) noSession(gtx C, th *ui.Theme) D {
+	if t.create.Clicked(gtx) {
+		t.newBot()
+	}
+	b := th.Button(&t.create, i18n.T("bots.tab.newBot"))
+	b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeSM, icPlus
+	return layout.Center.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return dockEmpty(gtx, th, icBot, i18n.T("bots.tab.noSession")) }),
+			layout.Rigid(b.Layout))
+	})
 }

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestParseRoutineWhen(t *testing.T) {
@@ -191,5 +193,50 @@ func TestBotsStoreOutcomeBeforeReport(t *testing.T) {
 	s.ended["a"] = endedRun{api.RunQuiet, time.Now().Add(-endedRecently)}
 	if hold, _ := s.holdTurn("a", false); hold {
 		t.Fatal("a stale outcome must not hold a later turn")
+	}
+}
+
+func TestDefaultLookTakesTheLeastUsed(t *testing.T) {
+	for _, c := range []struct {
+		taken []string
+		want  string
+	}{
+		{nil, "king"},
+		{[]string{"king", "smith"}, "mage"},
+		{[]string{"king", "smith", "mage", "scout", "rogue", "cleric", "bard", "druid", "king"}, "smith"},
+	} {
+		if got := defaultLook(c.taken); got != c.want {
+			t.Errorf("defaultLook(%v) = %q, want %q", c.taken, got, c.want)
+		}
+	}
+}
+
+func TestNewBotNeedsANameARoleAndAnAgent(t *testing.T) {
+	if !botReady("Atlas", "Team lead", "claude") {
+		t.Fatal("a bot with a name, a role and an agent could not be created")
+	}
+	for _, c := range [][3]string{{" ", "Team lead", "claude"}, {"Atlas", "", "claude"}, {"Atlas", "Team lead", ""}} {
+		if botReady(c[0], c[1], c[2]) {
+			t.Errorf("botReady%v = true, want false", c)
+		}
+	}
+}
+
+// A dialog over the stage takes the keys: the chat's composer refocused itself
+// every frame and swallowed what New channel or New bot was given.
+func TestBotDialogsKeepTheKeysFromTheTerminal(t *testing.T) {
+	for _, open := range []func(u *window){
+		func(u *window) { u.channels.newChannel.open = true },
+		func(u *window) { u.newBot.open = true },
+	} {
+		u := window{sidebar: newSidebar(nil), footer: &footer{}, dock: &dock{tab: dockClosed}, git: &gitPanel{},
+			topbar: &topbar{}, settings: &settingsScreen{}, palette: &commandPalette{}, worktree: &worktreeDialog{}}
+		open(&u)
+		rig := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+			if u.terminalTakesKeys(gtx) {
+				t.Error("the terminal took the keys under an open dialog")
+			}
+		})
+		rig.frame()
 	}
 }
