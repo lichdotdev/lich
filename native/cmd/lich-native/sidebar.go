@@ -68,6 +68,9 @@ type sidebar struct {
 	// launchProviders is this frame's m.launchProviders(), what every launch
 	// menu lists.
 	launchProviders []launchProvider
+	// defaultKind is this frame's m.newSessionKind(), what a click on a
+	// launch menu's session opens.
+	defaultKind string
 }
 
 func newSidebar(root *ui.Root) *sidebar {

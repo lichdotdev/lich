@@ -252,6 +252,9 @@ the current tool reads as a button that can switch tools.
   never opens or ends on one, and never shows two in a row.
 - A submenu stands `menuSubGap` (4px) off its parent's edge, level with the row that opens it, and never
   over the parent. At the window's edge it flips to the parent's other side, the same gap away.
+- **A choice with a default is one row, its alternatives its submenu.** New's Session and New session here open
+  the default agent on a click or Enter; hover or the right arrow lists the others (`MenuEntry.OnClick` on a
+  `MenuSubTrigger`). One alternative is a plain row. Never a row per provider in a menu that also lists other kinds.
 - **A popup never covers its anchor** (`popupPlace.box`, `popupPlace.limit`, base-ui's flip with its
   `--available-height`). A menu, a dropdown panel or a tooltip takes its preferred side when it fits whole,
   the opposite when that fits, else whichever has the more room; one that fits on neither is cut to that

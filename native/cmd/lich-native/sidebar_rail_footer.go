@@ -37,7 +37,7 @@ func (r *sidebarRail) footer(gtx C, th *ui.Theme, s *sidebar, m *model, act *sid
 		s.setOpen(gtx, true, act)
 		s.header.seek()
 	}
-	s.launchProviders = m.launchProviders()
+	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
 	children := []layout.FlexChild{
 		ui.VGap(2),
 		layout.Rigid(func(gtx C) D {

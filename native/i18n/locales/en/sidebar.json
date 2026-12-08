@@ -103,6 +103,7 @@
     "closeAllSessions": "Close all sessions"
   },
   "sessionLaunchMenuItems": {
+    "session": "Session",
     "terminal": "Terminal",
     "newTerminal": "New Terminal",
     "worktree": "Worktree"

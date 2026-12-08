@@ -105,6 +105,7 @@
     "closeAllSessions": "Закрыть все сессии"
   },
   "sessionLaunchMenuItems": {
+    "session": "Сессия",
     "terminal": "Терминал",
     "newTerminal": "Новый терминал",
     "worktree": "Worktree"

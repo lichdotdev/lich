@@ -103,6 +103,7 @@
     "closeAllSessions": "关闭所有会话"
   },
   "sessionLaunchMenuItems": {
+    "session": "会话",
     "terminal": "终端",
     "newTerminal": "新建终端",
     "worktree": "工作树"

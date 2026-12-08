@@ -175,10 +175,13 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 	)
 }
 
-// newEntries is New's menu: a session of each agent, a terminal, a worktree,
-// a channel, a bot.
+// newEntries is New's menu: a session, a terminal, then the kinds that ask
+// first: a worktree, a channel, a bot.
 func (s *sidebar) newEntries(act *sidebarAction) []ui.MenuEntry {
-	return append(launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.terminal"), func(kind string) { act.launch = launchRequest{kind: kind} }),
+	open := func(kind string) { act.launch = launchRequest{kind: kind} }
+	return append(sessionEntry(s.launchProviders, s.defaultKind, open),
+		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.terminal"), Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
+		ui.MenuEntry{Kind: ui.MenuSeparator},
 		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.worktree"), Icon: icWtBranch, OnClick: func() { act.worktree = true },
 			Spot: func(gtx C, row layout.Widget) D { return s.tour.Anchor(gtx, worktreesItem, row) }},
 		ui.MenuEntry{Label: i18n.T("bots.channels.newItem"), Icon: icChannel, OnClick: func() { act.newChannel = true }},

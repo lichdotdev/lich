@@ -245,3 +245,64 @@ func blockFolded(v sidebarView, key string) bool {
 	}
 	return false
 }
+
+func TestNewMenuSessionOpensTheDefaultOrListsTheProviders(t *testing.T) {
+	var act sidebarAction
+	s := &sidebar{launchProviders: twoProviders, defaultKind: "codex"}
+	menu := s.newEntries(&act)
+	if want := []string{"Session", "Terminal", "", "Worktree", "Channel", "Bot"}; !slices.Equal(labels(menu), want) {
+		t.Fatalf("New %v, want %v", labels(menu), want)
+	}
+	session := entry(t, menu, "Session")
+	if want := []string{"Claude Code", "Codex"}; session.Kind != ui.MenuSubTrigger || !slices.Equal(labels(session.Sub), want) {
+		t.Fatalf("Session lists %v, want a submenu of %v", labels(session.Sub), want)
+	}
+	if got := pickedLaunch(t, menu, &act, "Session"); got != (launchRequest{kind: "codex"}) {
+		t.Errorf("a click on Session launched %+v, want the default", got)
+	}
+	if got := pickedLaunch(t, menu, &act, "Session", "Claude Code"); got != (launchRequest{kind: "claude"}) {
+		t.Errorf("Session › Claude Code launched %+v", got)
+	}
+
+	s.launchProviders = twoProviders[:1]
+	session = entry(t, s.newEntries(&act), "Session")
+	if session.Kind != ui.MenuItem || session.Sub != nil {
+		t.Fatal("with one provider Session is a plain item")
+	}
+	session.OnClick()
+	if act.launch != (launchRequest{kind: "claude"}) {
+		t.Errorf("Session with one provider launched %+v", act.launch)
+	}
+
+	s.launchProviders = nil
+	if want := []string{"Terminal", "", "Worktree", "Channel", "Bot"}; !slices.Equal(labels(s.newEntries(&act)), want) {
+		t.Errorf("New with no provider %v, want %v", labels(s.newEntries(&act)), want)
+	}
+}
+
+func TestNewSessionHereClickOpensTheDefaultWhereTheBlockHasOnePlace(t *testing.T) {
+	cases := []struct {
+		name string
+		b    blockView
+		want launchRequest
+		none bool
+	}{
+		{name: "checkout", b: blockView{kind: blockLoose, path: "/wt/a"}, want: launchRequest{kind: "codex", dir: "/wt/a"}},
+		{name: "folder of one", b: blockView{kind: blockFolder, folder: "Apps", checkouts: []launchCheckout{{path: "/wt/a"}}}, want: launchRequest{kind: "codex", dir: "/wt/a", folder: "Apps"}},
+		{name: "folder of two", b: blockView{kind: blockFolder, folder: "Apps", checkouts: []launchCheckout{{path: "/wt/a"}, {path: ""}}}, none: true},
+	}
+	for _, c := range cases {
+		var act sidebarAction
+		here := entry(t, headerEntries(c.b, blockFrame{act: &act}, twoProviders, "codex", blockMenuHooks{}), "New session here")
+		if c.none {
+			if here.OnClick != nil {
+				t.Errorf("%s: a click opens a session, want its submenu", c.name)
+			}
+			continue
+		}
+		here.OnClick()
+		if act.launch != c.want {
+			t.Errorf("%s: launched %+v, want %+v", c.name, act.launch, c.want)
+		}
+	}
+}

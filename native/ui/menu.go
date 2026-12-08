@@ -61,7 +61,9 @@ type MenuEntry struct {
 	// half accent and half background.
 	Swatch color.NRGBA
 	// OnClick runs when an item or radio item is chosen; an item closes the
-	// menu first, a radio item keeps it open, as base-ui does.
+	// menu first, a radio item keeps it open, as base-ui does. A sub trigger
+	// with one runs it on a click or Enter, the default of what its submenu
+	// lists, and leaves its submenu to hover and the right arrow.
 	OnClick func()
 	// OnCheckedChange runs with the new state when a checkbox item is
 	// chosen; the menu stays open.
@@ -360,8 +362,13 @@ func (m menuCore) activate(gtx C, k, i int, keyboard bool) {
 	e := m.levelEntries(k)[i]
 	switch e.Kind {
 	case MenuSubTrigger:
-		m.highlight(k, i)
-		m.openSub(k, e, keyboard)
+		if e.OnClick == nil {
+			m.highlight(k, i)
+			m.openSub(k, e, keyboard)
+			return
+		}
+		m.close(gtx)
+		e.OnClick()
 	case MenuCheckboxItem:
 		if e.OnCheckedChange != nil {
 			e.OnCheckedChange(!e.Checked)

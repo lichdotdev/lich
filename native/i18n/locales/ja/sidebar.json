@@ -103,6 +103,7 @@
     "closeAllSessions": "すべてのセッションを閉じる"
   },
   "sessionLaunchMenuItems": {
+    "session": "セッション",
     "terminal": "ターミナル",
     "newTerminal": "新しいターミナル",
     "worktree": "ワークツリー"

@@ -107,7 +107,7 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 		return title(gtx)
 	})}
 	hooks := blockMenuHooks{rename: func() { st.rename.Start(b.folder) }, newFolder: s.askFolderName}
-	entries := headerEntries(b, f, s.launchProviders, hooks)
+	entries := headerEntries(b, f, s.launchProviders, s.defaultKind, hooks)
 	// The whole line lights under the pointer, as a row does, the … included.
 	lit := st.toggle.Hovered() || st.more.Hovered() || st.options.Opened() || st.context.Opened()
 	if entries != nil {
@@ -136,16 +136,21 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 	}
 	// The right click opens the …'s entries, as on every row.
 	return th.ContextMenuLazy(s.root, &st.context, func() []ui.MenuEntry {
-		return headerEntries(b, f, s.launchProviders, hooks)
+		return headerEntries(b, f, s.launchProviders, s.defaultKind, hooks)
 	}).Layout(gtx, line)
 }
 
-// headerEntries is the header's …: a session opened in the block, then the
-// block's own options. nil hides the button.
-func headerEntries(b blockView, f blockFrame, providers []launchProvider, hooks blockMenuHooks) []ui.MenuEntry {
+// headerEntries is the header's …: a session opened in the block, a click
+// on it opening defaultKind where the block has one place, then the block's
+// own options. nil hides the button.
+func headerEntries(b blockView, f blockFrame, providers []launchProvider, defaultKind string, hooks blockMenuHooks) []ui.MenuEntry {
 	var entries []ui.MenuEntry
 	if launch := blockLaunch(b, providers, f.act); launch != nil {
-		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch})
+		var click func()
+		if at, ok := blockDefaultLaunch(b); ok {
+			click = defaultClick(defaultKind, func(kind string) { at.kind = kind; f.act.launch = at })
+		}
+		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click})
 	}
 	return append(entries, blockOptions(b, f.view.folders, f.filtering, f.act, hooks)...)
 }

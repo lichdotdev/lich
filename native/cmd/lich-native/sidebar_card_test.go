@@ -61,3 +61,14 @@ func TestNewSessionHereOpensInTheCardsCheckoutAndFolder(t *testing.T) {
 		t.Fatalf("launch %+v, want %+v", act.launch, want)
 	}
 }
+
+func TestNewSessionHereClickOpensTheDefaultInTheCardsCheckout(t *testing.T) {
+	s := &sidebar{launchProviders: []launchProvider{{id: "claude", name: "Claude Code"}, {id: "codex", name: "Codex"}}, defaultKind: "codex"}
+	sv := treeSession("a", "", "/wt/a")
+	sv.Folder = "Apps"
+	var act sidebarAction
+	s.newSessionHere(&sv, &act).OnClick()
+	if want := (launchRequest{kind: "codex", dir: "/wt/a", folder: "Apps"}); act.launch != want {
+		t.Fatalf("launch %+v, want %+v", act.launch, want)
+	}
+}
