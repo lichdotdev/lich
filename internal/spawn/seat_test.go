@@ -1,0 +1,43 @@
+package spawn
+
+import "testing"
+
+// A seat is a handoff successor that also keeps its member's files, written
+// before the agent starts so its sandbox can reach them.
+func TestOpenSeatSharesTheMembersFiles(t *testing.T) {
+	svc, sessions, _, term, _ := newService(t)
+	sessions.filesKeys = map[string]string{"s1": "files-of-s1"}
+	sessions.projects[0].Sessions[0].Path = "/wt/bot"
+
+	opened, err := svc.OpenSeat(t.Context(), "s1")
+	if err != nil {
+		t.Fatalf("OpenSeat: %v", err)
+	}
+	if sessions.filesKeys[opened.ID] != "files-of-s1" {
+		t.Errorf("files key %q, want the member's", sessions.filesKeys[opened.ID])
+	}
+	if len(term.spawns) != 1 || term.spawns[0].cwd != "/wt/bot" || opened.Kind != "codex" {
+		t.Errorf("spawns %+v, kind %q; want one start in the member's checkout on its provider", term.spawns, opened.Kind)
+	}
+}
+
+// A restart resumes the conversation the provider still holds, and starts an
+// empty one when it pruned it.
+func TestRestartResumesWhileTheProviderHoldsTheConversation(t *testing.T) {
+	svc, sessions, _, term, _ := newService(t)
+	sessions.projects[0].Sessions[0].ProviderSessionID = "conv-1"
+
+	if err := svc.Restart(t.Context(), "s1"); err != nil {
+		t.Fatalf("Restart: %v", err)
+	}
+	term.gone = map[string]bool{"conv-1": true}
+	if err := svc.Restart(t.Context(), "s1"); err != nil {
+		t.Fatalf("Restart: %v", err)
+	}
+	if len(term.spawns) != 2 || term.spawns[0].resume != "conv-1" || term.spawns[1].resume != "" || term.spawns[0].cwd != "/src/lich" {
+		t.Fatalf("spawns %+v, want a resume of conv-1 in the project, then an empty start", term.spawns)
+	}
+	if err := svc.Restart(t.Context(), "nope"); err == nil {
+		t.Fatal("a session nobody holds was restarted")
+	}
+}

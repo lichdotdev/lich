@@ -1032,6 +1032,15 @@ func (s *Service) SessionFilesKey(sessionID string) string {
 	return key
 }
 
+// SetSessionFilesKey makes session id share key's files: a bot's channel seat
+// keeps the bot's instructions and memory as its own artifacts.
+func (s *Service) SetSessionFilesKey(sessionID, key string) error {
+	if _, err := s.db.Exec(`UPDATE sessions SET files_id = ? WHERE id = ?`, key, sessionID); err != nil {
+		return fmt.Errorf("set session files key: %w", err)
+	}
+	return nil
+}
+
 // OpenFilesKeys maps every open session to its files key (SessionFilesKey).
 func (s *Service) OpenFilesKeys() (map[string]string, error) {
 	rows, err := s.db.Query(`SELECT id, CASE files_id WHEN '' THEN id ELSE files_id END FROM sessions WHERE is_open = 1`)

@@ -30,6 +30,8 @@ type added struct {
 
 type fakeSessions struct {
 	projects []store.Project
+	// filesKeys is each session's files key, written by SetSessionFilesKey.
+	filesKeys map[string]string
 	// painted records the color each SetSessionColor wrote, keyed by session id.
 	painted map[string]string
 	loadErr error
@@ -96,6 +98,21 @@ type fakeSessions struct {
 	closeProjErr   error
 	// forked records each session row marked a fork.
 	forked []string
+}
+
+func (f *fakeSessions) SessionFilesKey(id string) string {
+	if key := f.filesKeys[id]; key != "" {
+		return key
+	}
+	return id
+}
+
+func (f *fakeSessions) SetSessionFilesKey(id, key string) error {
+	if f.filesKeys == nil {
+		f.filesKeys = map[string]string{}
+	}
+	f.filesKeys[id] = key
+	return nil
 }
 
 func (f *fakeSessions) MarkForked(_ context.Context, opts api.SessionIDOptions) (api.None, error) {
