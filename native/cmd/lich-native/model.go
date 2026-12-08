@@ -142,6 +142,14 @@ type model struct {
 	refs *refStore
 	// services is every project service and its state.
 	services servicesStore
+	// bots is every bot and its routines; channels every channel and the
+	// threads read so far.
+	bots     botsStore
+	channels channelsStore
+	// channelsOn is whether the project screen on the stage is the Channels
+	// screen rather than Services, and channel the one it shows.
+	channelsOn bool
+	channel    string
 	// library is lich's library of skills and MCP servers.
 	library libraryStore
 	// threadFixes is the review threads waiting for a push.
@@ -364,7 +372,7 @@ func (m *model) setActiveProject(id string) bool {
 // picked again.
 func (m *model) openConsole(id string) {
 	m.mu.Lock()
-	m.servicesOn, m.console, m.editorOn = true, id, ""
+	m.servicesOn, m.console, m.editorOn, m.channelsOn = true, id, "", false
 	m.shownLayout = ""
 	m.mu.Unlock()
 }
@@ -381,7 +389,50 @@ func (m *model) openServices(projectID string) {
 			m.console = list[0].ID
 		}
 	}
-	m.servicesOn, m.editorOn, m.shownLayout = true, "", ""
+	m.servicesOn, m.editorOn, m.shownLayout, m.channelsOn = true, "", "", false
+}
+
+// openChannels puts the Channels screen on the stage, on the channel it
+// showed last when that one is projectID's, else its first.
+func (m *model) openChannels(projectID string) {
+	list := m.channels.of(projectID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !slices.ContainsFunc(list, func(c api.Channel) bool { return c.ID == m.channel }) {
+		m.channel = ""
+		if len(list) > 0 {
+			m.channel = list[0].ID
+		}
+	}
+	m.servicesOn, m.channelsOn, m.editorOn, m.shownLayout = true, true, "", ""
+}
+
+// showChannel picks the channel the Channels screen shows.
+func (m *model) showChannel(id string) {
+	m.mu.Lock()
+	m.channel = id
+	m.mu.Unlock()
+}
+
+// channelShown is the channel the Channels screen shows, "" for none.
+func (m *model) channelShown() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.channel
+}
+
+// channelsShown is whether the project screen on the stage is Channels.
+func (m *model) channelsShown() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.servicesOn && m.channelsOn
+}
+
+// projectScreenShown is whether Services or Channels covers the stage.
+func (m *model) projectScreenShown() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.servicesOn
 }
 
 // closeServices takes the Services screen off the stage, back to the active
@@ -396,7 +447,7 @@ func (m *model) closeServices() {
 func (m *model) servicesShown() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.servicesOn
+	return m.servicesOn && !m.channelsOn
 }
 
 // homeProject is the id of the project Home shows, "" before the first load.
@@ -410,7 +461,7 @@ func (m *model) homeProject() string {
 func (m *model) consoleShown() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.servicesOn {
+	if !m.servicesOn || m.channelsOn {
 		return ""
 	}
 	return m.console
@@ -542,6 +593,14 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.SessionTitleEvent.Name:
 			if s, err := backend.Decode(ev, api.SessionTitleEvent); err == nil {
 				m.rename(s.ID, s.Label)
+			}
+		case api.BotRunEvent.Name:
+			if r, err := backend.Decode(ev, api.BotRunEvent); err == nil {
+				m.runEvent(ctx, r)
+			}
+		case api.ChannelMessageEvent.Name:
+			if msg, err := backend.Decode(ev, api.ChannelMessageEvent); err == nil {
+				m.channels.add(msg)
 			}
 		case api.SessionScheduleEvent.Name, api.SessionScheduleByEvent.Name, api.SessionWatchEvent.Name,
 			api.SessionWatchStoppedEvent.Name, api.ScheduleForfeitedEvent.Name:
@@ -811,6 +870,10 @@ type sessionView struct {
 	// place is where the card sits in its block's tree, set when the block
 	// lays its rows out.
 	place treePlace
+	// role is the session's role as a bot, "" for none, and paused whether its
+	// routines are paused.
+	role   string
+	paused bool
 }
 
 // viewOf is what s's card shows at now. Callers hold m.mu.
@@ -827,7 +890,9 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	if i := m.layouts.of(s.ID); i >= 0 {
 		split = m.layouts.tabs[i].ID
 	}
+	bot, _ := m.bots.of(s.ID)
 	return sessionView{
+		role: bot.Role, paused: bot.PausedUntil > now.Unix(),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],

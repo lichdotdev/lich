@@ -60,6 +60,7 @@ type sidebar struct {
 	motion   blockPresence
 	naming   folderNaming
 	schedule scheduleDialog
+	bot      botDialog
 	linkPR   linkPRPanel
 	rail     sidebarRail
 	morph    sidebarMorph
@@ -101,7 +102,7 @@ func newSidebar(root *ui.Root) *sidebar {
 // otherwise takes: the filter field holds focus, a card or a folder is being
 // renamed, a menu is open, or the new folder dialog is up.
 func (s *sidebar) holdsKeys() bool {
-	if s.header.searchFocused || s.naming.open || s.schedule.open || s.linkPR.panel.Opened() {
+	if s.header.searchFocused || s.naming.open || s.schedule.open || s.bot.open || s.linkPR.panel.Opened() {
 		return true
 	}
 	for _, r := range s.renames {
@@ -154,6 +155,7 @@ type sidebarAction struct {
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
 	schedule               string // the session whose Schedule prompt… was picked
+	bot                    string // the session whose bot dialog was picked
 	linkPR                 string // the session whose Link pull request… was picked
 	unlinkPR               prUnlink
 	service                serviceRequest
@@ -231,6 +233,7 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 	pick(&a.forkHere, c.forkHere)
 	pick(&a.forkWorktree, c.forkWorktree)
 	pick(&a.schedule, c.schedule)
+	pick(&a.bot, c.bot)
 	pick(&a.linkPR, c.linkPR)
 	if c.unlinkPR.id != "" {
 		a.unlinkPR = c.unlinkPR

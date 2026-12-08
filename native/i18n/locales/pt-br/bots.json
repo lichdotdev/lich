@@ -1,0 +1,71 @@
+{
+  "routine": {
+    "every": "a cada {when}",
+    "next": "próxima {when}"
+  },
+  "outcome": {
+    "quiet": "quieta",
+    "reported": "relatou",
+    "failed": "falhou",
+    "skipped": "pulada",
+    "waiting": "esperando",
+    "stopped": "parada",
+    "running": "rodando"
+  },
+  "failed": "O lich não conseguiu fazer isso",
+  "dialog": {
+    "makeTitle": "Tornar bot",
+    "makeDescription": "{label} mantém a conversa; o lich também o acorda pelas rotinas que você der.",
+    "title": "{label} é um bot",
+    "description": "O lich o acorda pelas rotinas. As instruções e a memória dele são arquivos nos artifacts.",
+    "close": "Fechar",
+    "saveLimit": "Salvar",
+    "make": "Tornar bot",
+    "saveRole": "Salvar papel",
+    "removeRole": "Remover papel de bot",
+    "rolePlaceholder": "Líder, Construtor, Batedor…",
+    "role": "Papel",
+    "routines": "Rotinas",
+    "noRoutines": "Nenhuma rotina ainda. Adicione uma abaixo.",
+    "history": "Histórico",
+    "noRuns": "Nenhuma execução ainda.",
+    "pausedFailures": "Pausado depois de cinco falhas seguidas.",
+    "pausedLimit": "Pausado até amanhã: atingiu o limite do dia.",
+    "resume": "Retomar",
+    "runNow": "Rodar agora",
+    "addRoutine": "Adicionar rotina",
+    "saveRoutine": "Salvar rotina",
+    "promptPlaceholder": "O que ele deve fazer a cada vez?",
+    "namePlaceholder": "Nome",
+    "whenPlaceholder": "30m ou 09:00",
+    "daysPlaceholder": "mon,tue,wed",
+    "hoursPlaceholder": "09:00-18:00",
+    "checkPlaceholder": "Checagem antes (opcional): saída 0 acorda, 1 pula",
+    "dailyLimit": "Execuções por dia, no máximo"
+  },
+  "menu": {
+    "make": "Tornar bot…",
+    "bot": "Bot…"
+  },
+  "channels": {
+    "title": "Canais",
+    "hintUnread": "Canais · {count} não lidas",
+    "new": "Novo canal…",
+    "emptyTitle": "Nenhum canal ainda",
+    "emptyBody": "Um canal é uma conversa que suas sessões dividem com você. Só acorda quem a mensagem chama com @.",
+    "delete": "Apagar canal",
+    "lead": "{name} (líder)",
+    "handoff": "{from} passou uma tarefa para {to}: {task}",
+    "paused": "Parou de acordar membros: a sequência foi longa demais. Escreva para retomar.",
+    "you": "Você",
+    "composer": "Mensagem em #{name}, @nome acorda um membro",
+    "newTitle": "Novo canal",
+    "newDescription": "Sessões deste projeto que leem e escrevem na mesma conversa.",
+    "name": "Nome",
+    "namePlaceholder": "lancamento",
+    "topic": "Assunto",
+    "topicPlaceholder": "Lançamento de sexta",
+    "members": "Membros",
+    "makeLead": "Líder"
+  }
+}

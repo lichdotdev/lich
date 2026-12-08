@@ -47,6 +47,14 @@ func (m *model) applyWhole(ctx context.Context, server string, ev backend.Event)
 		if list, err := backend.Decode(ev, api.ServicesEvent); err == nil {
 			m.services.set(server, list)
 		}
+	case api.BotsEvent.Name:
+		if list, err := backend.Decode(ev, api.BotsEvent); err == nil {
+			m.bots.set(server, list)
+		}
+	case api.ChannelsEvent.Name:
+		if list, err := backend.Decode(ev, api.ChannelsEvent); err == nil {
+			m.channels.set(server, list)
+		}
 	case api.ThreadFixesEvent.Name:
 		if list, err := backend.Decode(ev, api.ThreadFixesEvent); err == nil {
 			m.threadFixes.set(server, list)
@@ -175,6 +183,12 @@ func (m *model) readServer(ctx context.Context, client *backend.Client) error {
 func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
 	if err := m.loadSessionPRs(ctx, client); err != nil {
 		log.Printf("lich server %s: read the linked pull requests: %v", client.Server(), err)
+	}
+	if err := m.bots.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read the bots: %v", client.Server(), err)
+	}
+	if err := m.channels.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read the channels: %v", client.Server(), err)
 	}
 	if err := m.artifacts.load(ctx, client); err != nil {
 		log.Printf("lich server %s: read the session artifacts: %v", client.Server(), err)

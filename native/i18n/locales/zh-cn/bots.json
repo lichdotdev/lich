@@ -1,0 +1,71 @@
+{
+  "routine": {
+    "every": "每 {when}",
+    "next": "下次 {when}"
+  },
+  "outcome": {
+    "quiet": "无事",
+    "reported": "已报告",
+    "failed": "失败",
+    "skipped": "已跳过",
+    "waiting": "等待中",
+    "stopped": "已停止",
+    "running": "运行中"
+  },
+  "failed": "lich 无法完成此操作",
+  "dialog": {
+    "makeTitle": "设为机器人",
+    "makeDescription": "{label} 会保留对话；lich 还会按你设定的例行任务唤醒它。",
+    "title": "{label} 是机器人",
+    "description": "lich 按例行任务唤醒它。它的指令和记忆是 artifacts 中的文件。",
+    "close": "关闭",
+    "saveLimit": "保存",
+    "make": "设为机器人",
+    "saveRole": "保存角色",
+    "removeRole": "移除机器人角色",
+    "rolePlaceholder": "负责人、构建者、侦察员…",
+    "role": "角色",
+    "routines": "例行任务",
+    "noRoutines": "还没有例行任务。在下面添加一个。",
+    "history": "历史",
+    "noRuns": "还没有运行记录。",
+    "pausedFailures": "连续失败五次后已暂停。",
+    "pausedLimit": "已达到每日上限，暂停到明天。",
+    "resume": "恢复",
+    "runNow": "立即运行",
+    "addRoutine": "添加例行任务",
+    "saveRoutine": "保存例行任务",
+    "promptPlaceholder": "每次要做什么？",
+    "namePlaceholder": "名称",
+    "whenPlaceholder": "30m 或 09:00",
+    "daysPlaceholder": "mon,tue,wed",
+    "hoursPlaceholder": "09:00-18:00",
+    "checkPlaceholder": "先检查（可选）：退出码 0 唤醒，1 跳过",
+    "dailyLimit": "每天最多运行次数"
+  },
+  "menu": {
+    "make": "设为机器人…",
+    "bot": "机器人…"
+  },
+  "channels": {
+    "title": "频道",
+    "hintUnread": "频道 · {count} 条未读",
+    "new": "新建频道…",
+    "emptyTitle": "还没有频道",
+    "emptyBody": "频道是你的会话和你共享的对话串。只有消息里用 @ 点名的成员会被唤醒。",
+    "delete": "删除频道",
+    "lead": "{name}（负责人）",
+    "handoff": "{from} 把任务交给了 {to}：{task}",
+    "paused": "连锁过长，已停止唤醒成员。发消息即可继续。",
+    "you": "你",
+    "composer": "在 #{name} 发消息，@名字 唤醒成员",
+    "newTitle": "新建频道",
+    "newDescription": "这个项目里读写同一个对话串的会话。",
+    "name": "名称",
+    "namePlaceholder": "launch",
+    "topic": "主题",
+    "topicPlaceholder": "周五发布",
+    "members": "成员",
+    "makeLead": "负责人"
+  }
+}

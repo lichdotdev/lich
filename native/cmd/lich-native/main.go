@@ -144,6 +144,7 @@ type window struct {
 	// services the rest of the Services screen.
 	console  serviceConsole
 	services servicesScreen
+	channels channelsScreen
 	footer   *footer
 	topbar   *topbar
 	// settings is the Settings screen, drawn over the stage while open.
@@ -328,6 +329,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.sidebar.tour = &u.tour.Tour
 	u.console = newServiceConsole()
 	u.services = newServicesScreen()
+	u.channels = newChannelsScreen()
 	u.palette = newCommandPalette(invalidate)
 	u.worktree = newWorktreeDialog(client, u.model.forges, &u.root, invalidate)
 	u.pulls = newPullsScreen(newPullsStore(ctx, client, u.model.forges, invalidate), &u.root)
@@ -546,6 +548,12 @@ func (u *window) readLive() error {
 	}
 	if err := u.model.library.load(u.ctx, u.client); err != nil {
 		log.Printf("load the library: %v", err)
+	}
+	if err := u.model.bots.load(u.ctx, u.client); err != nil {
+		log.Printf("load the bots: %v", err)
+	}
+	if err := u.model.channels.load(u.ctx, u.client); err != nil {
+		log.Printf("load the channels: %v", err)
 	}
 	if err := u.model.vetoes.load(u.ctx, u.client); err != nil {
 		log.Printf("load subagent vetoes: %v", err)
@@ -785,6 +793,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutWorktreeDialog(gtx, u.theme)
 		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
+		u.sidebar.bot.layout(u.ctx, gtx, u.theme, u.client, &u.model.bots, u.showToast, u.model.invalidate)
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
@@ -878,7 +887,7 @@ func (u *window) stageView(now time.Time) stageView {
 	v.tabs, v.project = u.model.projectTabs()
 	v.strip, v.stripActive = u.model.stripTabs()
 	v.layout, v.hasLayout = u.model.shownLayoutTab()
-	if u.model.servicesShown() && shown {
+	if u.model.projectScreenShown() && shown {
 		v.hasConsole, v.hasLayout = true, false
 		v.console, v.hasService = u.model.services.byID(u.model.consoleShown())
 	}
@@ -1038,6 +1047,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	case v.home:
 		homeView(gtx, on, &u.homeOpen)
 		return nil
+	case v.hasConsole && u.model.channelsShown():
+		return u.channelsIsland(gtx)
 	case v.hasConsole:
 		return u.servicesIsland(gtx, v)
 	case v.hasEditor:
@@ -1132,7 +1143,8 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	if p, ok := u.model.project(); ok && !v.home {
 		f.project, f.services = true, tallyServices(u.model.services.of(p.ID))
-		f.servicesOpen = u.servicesOnScreen(v)
+		f.servicesOpen = u.servicesOnScreen(v) && !u.model.channelsShown()
+		f.channelsUnread, f.channelsOpen = u.model.channels.unread(p.ID), u.servicesOnScreen(v) && u.model.channelsShown()
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
 	// Settings and an extension's screen are no project's, so no tab is lit
@@ -1379,6 +1391,12 @@ func (u *window) apply(act sidebarAction) {
 	if act.schedule != "" {
 		if sv, ok := u.model.sessionViewOf(act.schedule); ok {
 			u.sidebar.schedule.show(sv)
+		}
+	}
+	if act.bot != "" {
+		if sv, ok := u.model.sessionViewOf(act.bot); ok {
+			bot, isBot := u.model.bots.of(act.bot)
+			u.sidebar.bot.show(sv, bot, isBot)
 		}
 	}
 	if act.linkPR != "" {

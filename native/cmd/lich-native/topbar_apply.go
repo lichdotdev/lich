@@ -77,6 +77,9 @@ func (u *window) applyTopbar(act topbarAction) {
 	if act.services {
 		u.toggleServices()
 	}
+	if act.channels {
+		u.toggleChannels()
+	}
 	if act.extension.ext != "" {
 		u.toggleExtension(act.extension)
 	}

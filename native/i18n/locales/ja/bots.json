@@ -1,0 +1,71 @@
+{
+  "routine": {
+    "every": "{when}ごと",
+    "next": "次回 {when}"
+  },
+  "outcome": {
+    "quiet": "静か",
+    "reported": "報告あり",
+    "failed": "失敗",
+    "skipped": "スキップ",
+    "waiting": "待機中",
+    "stopped": "停止",
+    "running": "実行中"
+  },
+  "failed": "lich はそれを実行できませんでした",
+  "dialog": {
+    "makeTitle": "ボットにする",
+    "makeDescription": "{label} の会話はそのまま残り、lich は設定したルーチンでも起こします。",
+    "title": "{label} はボットです",
+    "description": "lich はルーチンでこのボットを起こします。指示とメモリーは artifacts 内のファイルです。",
+    "close": "閉じる",
+    "saveLimit": "保存",
+    "make": "ボットにする",
+    "saveRole": "役割を保存",
+    "removeRole": "ボットの役割を外す",
+    "rolePlaceholder": "リーダー、ビルダー、スカウト…",
+    "role": "役割",
+    "routines": "ルーチン",
+    "noRoutines": "ルーチンはまだありません。下で追加してください。",
+    "history": "履歴",
+    "noRuns": "実行はまだありません。",
+    "pausedFailures": "5 回続けて失敗したため一時停止中です。",
+    "pausedLimit": "1 日の上限に達したため明日まで一時停止中です。",
+    "resume": "再開",
+    "runNow": "今すぐ実行",
+    "addRoutine": "ルーチンを追加",
+    "saveRoutine": "ルーチンを保存",
+    "promptPlaceholder": "毎回何をしますか？",
+    "namePlaceholder": "名前",
+    "whenPlaceholder": "30m または 09:00",
+    "daysPlaceholder": "mon,tue,wed",
+    "hoursPlaceholder": "09:00-18:00",
+    "checkPlaceholder": "事前チェック（任意）：終了コード 0 で起こし、1 でスキップ",
+    "dailyLimit": "1 日の最大実行回数"
+  },
+  "menu": {
+    "make": "ボットにする…",
+    "bot": "ボット…"
+  },
+  "channels": {
+    "title": "チャンネル",
+    "hintUnread": "チャンネル · 未読 {count}",
+    "new": "新しいチャンネル…",
+    "emptyTitle": "チャンネルはまだありません",
+    "emptyBody": "チャンネルは、セッションとあなたが共有するスレッドです。メッセージで @ で呼ばれたメンバーだけが起こされます。",
+    "delete": "チャンネルを削除",
+    "lead": "{name}（リーダー）",
+    "handoff": "{from} が {to} にタスクを渡しました：{task}",
+    "paused": "連鎖が長くなりすぎたため、メンバーを起こすのをやめました。書き込むと再開します。",
+    "you": "あなた",
+    "composer": "#{name} へのメッセージ、@名前 でメンバーを起こします",
+    "newTitle": "新しいチャンネル",
+    "newDescription": "同じスレッドを読み書きする、このプロジェクトのセッション。",
+    "name": "名前",
+    "namePlaceholder": "launch",
+    "topic": "トピック",
+    "topicPlaceholder": "金曜日のリリース",
+    "members": "メンバー",
+    "makeLead": "リーダー"
+  }
+}

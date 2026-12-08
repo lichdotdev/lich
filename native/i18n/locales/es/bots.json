@@ -1,0 +1,71 @@
+{
+  "routine": {
+    "every": "cada {when}",
+    "next": "próxima {when}"
+  },
+  "outcome": {
+    "quiet": "en silencio",
+    "reported": "informó",
+    "failed": "falló",
+    "skipped": "omitida",
+    "waiting": "esperando",
+    "stopped": "detenida",
+    "running": "en curso"
+  },
+  "failed": "lich no pudo hacerlo",
+  "dialog": {
+    "makeTitle": "Convertir en bot",
+    "makeDescription": "{label} conserva su conversación; lich además lo despierta con las rutinas que le des.",
+    "title": "{label} es un bot",
+    "description": "lich lo despierta con sus rutinas. Sus instrucciones y su memoria son archivos en sus artifacts.",
+    "close": "Cerrar",
+    "saveLimit": "Guardar",
+    "make": "Convertir en bot",
+    "saveRole": "Guardar rol",
+    "removeRole": "Quitar el rol de bot",
+    "rolePlaceholder": "Líder, Constructor, Explorador…",
+    "role": "Rol",
+    "routines": "Rutinas",
+    "noRoutines": "Aún no hay rutinas. Añade una abajo.",
+    "history": "Historial",
+    "noRuns": "Aún no hay ejecuciones.",
+    "pausedFailures": "En pausa tras cinco ejecuciones fallidas seguidas.",
+    "pausedLimit": "En pausa hasta mañana: llegó a su límite diario.",
+    "resume": "Reanudar",
+    "runNow": "Ejecutar ahora",
+    "addRoutine": "Añadir rutina",
+    "saveRoutine": "Guardar rutina",
+    "promptPlaceholder": "¿Qué debe hacer cada vez?",
+    "namePlaceholder": "Nombre",
+    "whenPlaceholder": "30m o 09:00",
+    "daysPlaceholder": "mon,tue,wed",
+    "hoursPlaceholder": "09:00-18:00",
+    "checkPlaceholder": "Comprobación previa (opcional): salida 0 lo despierta, 1 la omite",
+    "dailyLimit": "Ejecuciones al día como máximo"
+  },
+  "menu": {
+    "make": "Convertir en bot…",
+    "bot": "Bot…"
+  },
+  "channels": {
+    "title": "Canales",
+    "hintUnread": "Canales · {count} sin leer",
+    "new": "Nuevo canal…",
+    "emptyTitle": "Aún no hay canales",
+    "emptyBody": "Un canal es una conversación que tus sesiones comparten contigo. Solo despierta el miembro que el mensaje nombra con @.",
+    "delete": "Eliminar canal",
+    "lead": "{name} (líder)",
+    "handoff": "{from} pasó una tarea a {to}: {task}",
+    "paused": "Dejó de despertar miembros: la cadena se alargó demasiado. Escribe para retomarla.",
+    "you": "Tú",
+    "composer": "Mensaje en #{name}, @nombre despierta a un miembro",
+    "newTitle": "Nuevo canal",
+    "newDescription": "Sesiones de este proyecto que leen y escriben en la misma conversación.",
+    "name": "Nombre",
+    "namePlaceholder": "lanzamiento",
+    "topic": "Tema",
+    "topicPlaceholder": "Lanzamiento del viernes",
+    "members": "Miembros",
+    "makeLead": "Líder"
+  }
+}

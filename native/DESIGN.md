@@ -1650,6 +1650,9 @@ no gap (`cardGap` is 0).
   `ToneMerged`, closed `git-pull-request-closed` in `Destructive`. A merged or closed one stays while the
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
+- **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
+  `MutedForeground`, cut before the name is: a word, never a pill. A paused bot carries `circle-pause` with the
+  shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
   provider's brand color (`markColors`) or `Foreground` for a logo in black and white; a provider with no
   book keeps its vector mark. Nothing is drawn around it or over it: no ring, no status.
@@ -1727,6 +1730,24 @@ whose rows open it on a click: the folder it runs in as the description, the nam
 the whole row wide, with one muted line under the command on staying in the foreground, Start with lich as a
 setting's row, its note under it and the switch at the end, then Delete for a saved service that is down at the
 foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
+
+### Bots and channels
+
+A bot is a session with a role: the card's menu offers Make it a bot… or, once it is one, Bot… (`bot_dialog.go`),
+a `DialogWidthXL` dialog. Its description says what a bot is; its body scrolls: the role's field, the paused line
+in `ToneWait` with Resume while it is paused, Routines (a row each: `repeat` or `clock`, the name, then when, the days, the hours and the next run in muted mono,
+Run now and the trash at the end; a click loads it into the form), the form
+to add one (name, when, days, hours, the prompt, the optional check) with Add routine, the daily limit on one line,
+and History, the last 20 runs, their outcome in its tone (`TonePass` reported, `Destructive` failed, muted the
+rest, `ToneWait` waiting). Remove bot role is the foot's `Lead`, apart from Close and Save role.
+
+Channels (`channels_screen.go`) share the Services screen's stage slot: the `messages-square` button opens them,
+after Services in the top bar, its glyph `ToneWait` while a channel has unread messages. A 320dp list of `#` rows,
+each with its unread count in `ToneWait` mono, then the picked channel's thread: its topic and members (the lead named so) on the
+header, one line a message (the author, `You` for the person, then the text), a task handed between bots as a
+muted `arrow-right-left` line, a stop in the chain as a `ToneWait` `octagon-pause` line, and the composer at the
+foot. New channel is a dialog: name, topic, the project's agent sessions as checkboxes with Lead beside each.
+Delete is the row's menu.
 
 ### The rail
 

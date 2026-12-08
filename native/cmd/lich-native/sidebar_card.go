@@ -245,10 +245,25 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 	if mark := scheduleMark(sv); mark != nil {
 		row = append(row, layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
 	}
+	if sv.paused {
+		row = append(row, layout.Rigid(func(gtx C) D { return icBotPaused.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
+	}
 	if s.renaming(sv.ID) {
 		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
 	}
-	return append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).Weight(font.Medium).Layout))
+	name := th.Text(ui.TextSM, sv.Label).Weight(font.Medium)
+	if sv.role == "" {
+		return append(row, layout.Flexed(1, name.Layout))
+	}
+	// The role follows the name in muted text, no pill: the name keeps the
+	// row's width and the role gives way first.
+	return append(row, layout.Flexed(1, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+			layout.Rigid(name.Truncated().Layout),
+			ui.Gap(1.5),
+			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
+		)
+	}))
 }
 
 // offBase is a session in a worktree of its own, or whose checkout is on

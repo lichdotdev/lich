@@ -58,7 +58,7 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 	)
 	entries = append(entries, linkPRItems(sv, act)...)
 	if sv.Kind != "shell" {
-		entries = append(entries, scheduleItem(sv, act))
+		entries = append(entries, scheduleItem(sv, act), botItem(sv, act))
 	}
 	if fork, ok := forkItem(sv, act); ok {
 		entries = append(entries, fork)

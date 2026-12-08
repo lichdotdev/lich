@@ -1,0 +1,71 @@
+{
+  "routine": {
+    "every": "every {when}",
+    "next": "next {when}"
+  },
+  "outcome": {
+    "quiet": "quiet",
+    "reported": "reported",
+    "failed": "failed",
+    "skipped": "skipped",
+    "waiting": "waiting",
+    "stopped": "stopped",
+    "running": "running"
+  },
+  "failed": "lich could not do that",
+  "dialog": {
+    "makeTitle": "Make it a bot",
+    "makeDescription": "{label} keeps its conversation; lich also wakes it on routines you give it.",
+    "title": "{label} is a bot",
+    "description": "lich wakes it on its routines. Its instructions and memory are files in its artifacts.",
+    "close": "Close",
+    "saveLimit": "Save",
+    "make": "Make it a bot",
+    "saveRole": "Save role",
+    "removeRole": "Remove bot role",
+    "rolePlaceholder": "Team lead, Builder, Scout…",
+    "role": "Role",
+    "routines": "Routines",
+    "noRoutines": "No routines yet. Add one below.",
+    "history": "History",
+    "noRuns": "No runs yet.",
+    "pausedFailures": "Paused after five failed runs in a row.",
+    "pausedLimit": "Paused until tomorrow: it reached its daily limit.",
+    "resume": "Resume",
+    "runNow": "Run now",
+    "addRoutine": "Add routine",
+    "saveRoutine": "Save routine",
+    "promptPlaceholder": "What should it do each time?",
+    "namePlaceholder": "Name",
+    "whenPlaceholder": "30m or 09:00",
+    "daysPlaceholder": "mon,tue,wed",
+    "hoursPlaceholder": "09:00-18:00",
+    "checkPlaceholder": "Check first (optional): exit 0 wakes it, 1 skips",
+    "dailyLimit": "Runs a day at most"
+  },
+  "menu": {
+    "make": "Make it a bot…",
+    "bot": "Bot…"
+  },
+  "channels": {
+    "title": "Channels",
+    "hintUnread": "Channels · {count} unread",
+    "new": "New channel…",
+    "emptyTitle": "No channels yet",
+    "emptyBody": "A channel is a thread your sessions share with you. Only the member a message names with @ is woken.",
+    "delete": "Delete channel",
+    "lead": "{name} (lead)",
+    "handoff": "{from} handed a task to {to}: {task}",
+    "paused": "Stopped waking members: the chain ran too long. Write to pick it up.",
+    "you": "You",
+    "composer": "Message #{name}, @name wakes a member",
+    "newTitle": "New channel",
+    "newDescription": "Sessions of this project that read and write the same thread.",
+    "name": "Name",
+    "namePlaceholder": "launch",
+    "topic": "Topic",
+    "topicPlaceholder": "Friday launch",
+    "members": "Members",
+    "makeLead": "Lead"
+  }
+}
