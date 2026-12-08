@@ -25,7 +25,7 @@ func TestBotRoleSetRenameAndDrop(t *testing.T) {
 	if err != nil || !ok || b.Role != "Builder" || b.DailyLimit != 48 {
 		t.Fatalf("bot = %+v %v %v, want Builder keeping its limit", b, ok, err)
 	}
-	if err := svc.SaveRoutine(StoredRoutine{Routine: api.Routine{ID: "r1", SessionID: "s1", Name: "hb", Every: 30, Prompt: "x"}, Anchor: 1}); err != nil {
+	if err := svc.SaveRoutine(StoredRoutine{ID: "r1", SessionID: "s1", Name: "hb", Every: 30, Prompt: "x", Anchor: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SetBotRole("s1", "", 0); err != nil {
@@ -41,8 +41,8 @@ func TestBotRoleSetRenameAndDrop(t *testing.T) {
 
 func TestRoutineRoundTripKeepsGridOnEdit(t *testing.T) {
 	svc := botTestStore(t)
-	r := StoredRoutine{Routine: api.Routine{ID: "r1", SessionID: "s1", Name: "standup", Clock: "09:00",
-		Days: []int{1, 2, 3, 4, 5}, ActiveFrom: "09:00", ActiveTo: "18:00", Prompt: "p", Check: "true", By: api.ScheduledByAgent}, Anchor: 100, LastDue: 200}
+	r := StoredRoutine{ID: "r1", SessionID: "s1", Name: "standup", Clock: "09:00",
+		Days: []int{1, 2, 3, 4, 5}, ActiveFrom: "09:00", ActiveTo: "18:00", Prompt: "p", Check: "true", By: api.ScheduledByAgent, Anchor: 100, LastDue: 200}
 	if err := svc.SaveRoutine(r); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestRunsCountPruneAndPause(t *testing.T) {
 // channel seat go with it.
 func TestBotRowsFollowResume(t *testing.T) {
 	svc := botTestStore(t)
-	if err := svc.SaveRoutine(StoredRoutine{Routine: api.Routine{ID: "r1", SessionID: "s1", Name: "hb", Every: 30, Prompt: "x"}, Anchor: 1}); err != nil {
+	if err := svc.SaveRoutine(StoredRoutine{ID: "r1", SessionID: "s1", Name: "hb", Every: 30, Prompt: "x", Anchor: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.StartRun(api.RoutineRun{RoutineID: "r1", SessionID: "s1", Started: 5, Outcome: api.RunQuiet}); err != nil {

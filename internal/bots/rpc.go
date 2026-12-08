@@ -152,8 +152,8 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 	if _, ok, err := s.store.Bot(r.SessionID); err != nil || !ok {
 		return api.Routine{}, errors.Join(errors.New("routines are for bots: give the session a role first"), err)
 	}
+	r.By = by
 	stored := store.StoredRoutine{Routine: r, Anchor: s.now().Unix()}
-	stored.By = by
 	if r.ID == "" {
 		id, err := newID()
 		if err != nil {
