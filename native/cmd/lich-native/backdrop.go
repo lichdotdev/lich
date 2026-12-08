@@ -379,9 +379,9 @@ func (u *window) backdrop(gtx C, id string, size image.Point, ground color.NRGBA
 	switch u.backdropStyle {
 	case backdropNone:
 	case backdropPicture:
-		// a chat's start screen shows the picture whole and at full strength,
-		// as it does Grain
-		defer paint.PushOpacity(gtx.Ops, 1-(1-u.pictures.strength())*cover).Pop()
+		// unlike Grain's field, the user's picture keeps its Strength on a
+		// chat's start screen: a bright one would bury the composer's text
+		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
 		u.pictures.layout(gtx, u.theme, id, size, ground, cover)
 	default:
 		// the band behind a session's text is faint; a chat's start screen,

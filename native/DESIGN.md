@@ -336,7 +336,8 @@ edges and leave the middle, where the text is, calm.
 - **Picture.** The user's own PNG, JPEG or GIF dithered on the same lattice (`backdrop_picture*.go`): every
   dot is lit and the dither picks its colour, each channel in 16 levels above the ground, so dark parts fall to
   the ground rather than to black dots. Theme and Custom dither in one ink going toward white instead. It eases
-  out as the field does, or covers the whole pane; a GIF plays its frames whether the agent works or not.
+  out as the field does, or covers the whole pane; a GIF plays its frames whether the agent works or not. It
+  keeps its Strength on a chat's start screen too, where Grain goes full: a bright picture would bury the text.
 - **Its settings.** Backdrop is a select (None, Grain, Picture). Grain adds only its Strength; Picture opens a
   card under the row: the dithered preview across the card, 260px tall and nothing else in it, the picture's
   name with Change… and Remove, then its rows grouped under Dots and Glow, and a ghost Reset that keeps the
