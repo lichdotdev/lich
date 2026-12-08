@@ -141,6 +141,8 @@ what lich can read back out of it, since each CLI records different things.
 | Write a commit message from the Git panel with the session's agent | yes | yes | no | yes | yes | no | no | no |
 | A pull request the agent opens shows on its card when the turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, once the window regains focus | yes | yes |
 | A task you hand an agent comes back by itself when its turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it answers with reply_to_session | in the chat; in a terminal it answers with reply_to_session | yes |
+| A bot's routine that found nothing ends quietly, by lich's routine_quiet tool or by a last line of [[quiet]] | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, a run counts as failed after 3 hours | in the chat; in a terminal only with routine_quiet | yes |
+| In a channel, a member that posts nothing has its final message posted there for it | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it posts with channel_post | in the chat; in a terminal it posts with channel_post | yes |
 | A task waits for the commands and subagents the agent left running in the background, instead of coming back with its interim words | in a chat; in a terminal from lich-plugin's next release | no | no | no | in a terminal | no | background commands, in a chat | no |
 | Repaints in the new look when you switch lich between a light and a dark theme | yes | no | no | yes | yes | no | yes | no |
 | Bell when the agent is blocked on you | yes | yes | no | yes | no | from Crush 0.99.0 | no | no |

@@ -1,0 +1,102 @@
+# Bots and channels
+
+A **bot** is an ordinary lich session with a role. You talk to it whenever you like, in its chat or its
+terminal; what the role adds is routines that wake it on their own, a memory it keeps in files, and a place in
+**channels**, threads it shares with other sessions and with you.
+
+Nothing here needs a server. On your computer a bot runs while lich is open and its project is open, the way a
+service does; on a project opened on a remote server it runs while that server's lich runs, window or not.
+
+## Making a session a bot
+
+Give it a role from the card's menu, or let the agent do it: the `set_bot_role` tool makes the session it runs
+in a bot. lich writes two files in the session's artifacts folder the first time:
+
+- `INSTRUCTIONS.md`: who the bot is. It starts as a heading with the role; the bot or you fill it.
+- `MEMORY.md`: the facts it keeps, as short lines, not a work log.
+
+The agent is told where both are, and every routine names them again. lich never reads them: they are the
+bot's own notes, there so what a long conversation compacts away survives.
+
+Removing the role removes the bot's routines with it; the session and its conversation stay.
+
+## Routines
+
+A routine is a prompt lich hands the bot again and again:
+
+| Field | Meaning |
+|---|---|
+| Every N minutes, or At HH:MM | one of the two; at least 5 minutes apart |
+| Days | the days of the week it may run on; none is every day |
+| Active from / to | the hours it may run in, HH:MM to a later HH:MM of the same day |
+| Prompt | what the bot does when it runs, up to 8 KB |
+| Check | optional shell command run first in the session's checkout |
+
+An interval routine that is outside its hours starts again at the opening of the next allowed window, not at
+the next point of its grid: a half-hour heartbeat from 9:00 to 18:00 runs at 9:00.
+
+The **check** is read the way grep's exit status is read: exit 0 wakes the bot with what the command printed,
+exit 1 skips the run quietly, anything else is a failure. It runs for at most 60 seconds, with lich's own
+environment. A check that asks `gh` whether anything new came in costs no turn of the agent when nothing did.
+
+The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
+A routine you wrote stays until you change it: the bot cannot edit or delete it.
+
+### When a routine runs
+
+lich looks every 30 seconds. An occurrence that came due runs when the session can take a message:
+
+- **Busy session.** The occurrence waits. If the next one comes due first, the older one is skipped and recorded.
+- **Session not running** (lich was closed, the project is closed). The occurrence waits for the session to be
+  back and then runs once, the latest one, saying how late it is. Missed runs never queue.
+- **Paused bot.** Nothing runs, and nothing is caught up on resume.
+
+The prompt arrives as a `notice` envelope with topic `routine` ([hooks/notification.md](hooks/notification.md)):
+its summary names the routine, the role and the two files, then `<prompt>`, then `<check>` when a check printed
+something.
+
+### Quiet runs and news
+
+Most runs of a heartbeat find nothing. A run ends **quiet** when the bot calls `routine_quiet`, or when the last
+line of its final message is `[[quiet]]` alone. A quiet run leaves the card read and notifies nobody. Any other
+ending is **news**: the card is unread and you are notified with the first line of what the bot said.
+
+A run that stops on a permission or a question is **waiting**: you are notified once. A run you stop is
+recorded as stopped. A run whose turn end never arrives ends as failed after 3 hours.
+
+### Limits
+
+- **Daily limit**: 48 runs a day by default, the number of a half-hour heartbeat around the clock. Reaching it
+  pauses the bot's routines until local midnight. Skipped runs do not count.
+- **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
+  pause the bot until you resume it.
+
+Each run is kept in the bot's history for 30 days, up to 500 runs.
+
+## Channels
+
+A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
+every channel. Messages wake only who they name:
+
+- a message that mentions `@label` wakes that member;
+- a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
+- your own message that mentions nobody wakes the channel's lead, if it has one;
+- nobody else is woken. Every other member sees an unread count.
+
+A woken member receives only the message that named it and how many it has unread, never the whole thread; it
+reads the rest with `channel_read` when it needs to. That is what makes a channel cheaper than handing context
+around with `send_to_session`.
+
+The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
+nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
+tools.
+
+Two members of a channel work at once; a third one named waits for one of them to finish. A chain of wakes
+that one message started stops after eight, with a line in the thread, so two agents asking each other for
+reviews cannot spend the plan's quota on their own.
+
+## Where it differs between agents
+
+The gaps are in the Provider support table of the README and in [ceilings.md](ceilings.md): quiet by
+`[[quiet]]` and the final message posted to a channel need the final message lich reads for a relayed task,
+which Cursor CLI in a terminal and Crush below 0.99.0 do not give.

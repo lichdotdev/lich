@@ -143,6 +143,8 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Escrever a mensagem de commit pelo painel Git com o agente da sessão | sim | sim | não | sim | sim | não | não | não |
 | Um pull request aberto pelo agente aparece no card quando o turno termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, só quando a janela volta ao foco | sim | sim |
 | Uma tarefa que você entrega a um agente volta sozinha quando o turno dele termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, ele responde com reply_to_session | no chat; no terminal ele responde com reply_to_session | sim |
+| A rotina de um bot que não achou nada termina quieta, pela tool routine_quiet do lich ou por uma última linha [[quiet]] | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; antes, a execução conta como falha depois de 3 horas | no chat; no terminal só com routine_quiet | sim |
+| Num canal, um membro que não posta nada tem a mensagem final dele postada lá | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; antes, ele posta com channel_post | no chat; no terminal ele posta com channel_post | sim |
 | Uma tarefa espera os comandos e subagentes que o agente deixou rodando em segundo plano, em vez de voltar com uma resposta pela metade | no chat; no terminal a partir da próxima versão do lich-plugin | não | não | não | no terminal | não | comandos em segundo plano, no chat | não |
 | Se redesenha com o novo visual quando você troca o lich entre tema claro e escuro | sim | não | não | sim | sim | não | sim | não |
 | Sino quando o agente depende de você para continuar | sim | sim | não | sim | não | a partir do Crush 0.99.0 | não | não |

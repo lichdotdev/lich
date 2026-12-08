@@ -1383,6 +1383,39 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   own markers: the last `##[group]Run` before the job's last `##[error]`. A job with two failing steps under
   `continue-on-error` then shows the last one only, and a step that prints its own `##[group]Run` line is cut
   there. Nothing parses a test framework's output: the tail is whatever the step printed last.
+- **A bot's routine runs only while its session has a process** (`internal/bots`, `consider`). On the desktop that
+  is while lich is open and the session's project is open; a session whose project is closed keeps its routine's
+  occurrence and runs it once, the latest one, when it is back, with the late notice the relay writes. Missed
+  occurrences never queue. On a remote server the backend does not close with the window, so the bot runs on.
+  A session busy past its routine's next occurrence skips the older one, recorded as skipped in its history.
+- **A routine run ends with its session's turn, so it needs the turn's end and final message**
+  (`internal/bots`, `observeRun`). Quiet by `[[quiet]]` reads the final message, which lich cannot read for
+  Cursor CLI in a terminal (only `routine_quiet` works there) nor for Crush below 0.99.0, which reports no turn
+  end at all: its run stays in flight until `maxRunLength` (3 hours) ends it as failed, holding that bot's
+  routines meanwhile. A done that arrives before the session reported busy is the turn already running when the
+  routine was handed over, and is skipped; a provider that reports no busy leaves its run waiting for the same
+  3 hours. Five failed runs in a row pause the bot until the person resumes it, and the daily limit (48 runs by
+  default) pauses it until local midnight.
+- **A routine's check command runs on the routine clock, one at a time** (`internal/bots`, `runCheck`), through
+  `/bin/sh -c` or `cmd.exe /C`, with lich's own environment rather than a login shell's, for at most 60 seconds.
+  Exit 0 wakes the agent with the output, exit 1 skips quietly, anything else is a failure. A slow check delays
+  every other routine's tick by as much.
+- **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
+  routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
+  server's clock.
+- **A channel wakes only who a message names, and works through the relay's delivery**
+  (`internal/bots`, `wakeTargets`, `wakeMember`). A mention is `@` plus a member's card label, matched as text,
+  so a label that is a prefix of another's wakes both. At most two members of a channel work at once; the next
+  one named waits for one to end its turn. A chain of wakes started by one message stops after eight and leaves a
+  line in the thread. A woken member that posts nothing has its final message posted for it, which needs the
+  final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
+  calling `channel_post`. Mentions in a message no channel woke (an agent posting on its own) still wake, at
+  depth zero. Members are sessions of the channel's project; a member whose session is not running is not woken, and the
+  message waits in its unread count for `channel_read`.
+- **A bot's instructions and memory are files in its session's artifacts folder** (`INSTRUCTIONS.md`,
+  `MEMORY.md`), named in every routine's notice. lich writes them once, when the session becomes a bot, and never
+  reads them: keeping them current is the agent's job, and a provider that compacts its conversation keeps only
+  what was written there.
 
 ## Git, worktrees and review
 
