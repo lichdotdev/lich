@@ -83,25 +83,18 @@ func TestTheTooltipSaysWhatTheSessionIsDoing(t *testing.T) {
 	}
 }
 
-// The row marks a session off the project's base branch with a glyph, and the
-// branch's name is the tooltip's alone.
-func TestTheRowMarksASessionOffTheBaseBranch(t *testing.T) {
+// The branch's name is the tooltip's alone: the row never draws it.
+func TestTheRowNeverNamesTheBranch(t *testing.T) {
 	base := &backend.BaseStatus{Base: "origin/main"}
 	worktree := backend.Session{Path: "/wt/queue"}
 	for _, c := range []struct {
 		name string
 		sv   sessionView
-		want bool
 	}{
-		{"on main", sessionView{git: backend.DiffStats{Branch: "main"}, base: base}, false},
-		{"another branch", sessionView{git: backend.DiffStats{Branch: "feat"}, base: base}, true},
-		{"no remote to tell", sessionView{git: backend.DiffStats{Branch: "feat"}}, false},
-		{"a worktree", sessionView{Session: worktree, git: backend.DiffStats{Branch: "feat"}}, true},
-		{"no repository", sessionView{Session: worktree}, false},
+		{"on main", sessionView{git: backend.DiffStats{Branch: "main"}, base: base}},
+		{"another branch", sessionView{git: backend.DiffStats{Branch: "feat"}, base: base}},
+		{"a worktree", sessionView{Session: worktree, git: backend.DiffStats{Branch: "feat"}}},
 	} {
-		if got := c.sv.offBase(); got != c.want {
-			t.Errorf("%s: off the base %v, want %v", c.name, got, c.want)
-		}
 		s := newSidebar(&ui.Root{})
 		c.sv.Label = "Docs"
 		r := newFrameRig(image.Pt(300, 40), func(gtx C, th *ui.Theme) { s.cardBody(gtx, th, &c.sv, nil, false) })

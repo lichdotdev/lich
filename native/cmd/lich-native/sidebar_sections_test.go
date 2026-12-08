@@ -91,7 +91,7 @@ func TestSessionCountCountsRootsOfEveryBlock(t *testing.T) {
 	}
 }
 
-func TestBotsBlockRowsHaveNoCheckoutLabel(t *testing.T) {
+func TestBotsBlockRowsKeepStoredOrder(t *testing.T) {
 	sessions := []sessionView{
 		treeSession("atlas", "", "/repo"),
 		treeSession("forge", "", "/repo/wt/banner"),
@@ -100,14 +100,5 @@ func TestBotsBlockRowsHaveNoCheckoutLabel(t *testing.T) {
 	rows := blockRows(blockView{kind: blockBots}, sessions)
 	if got, want := rowShape(rows), []string{"0:atlas", "0:forge", "0:scout."}; !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v: the bots keep their stored order, no checkout brings two together", got, want)
-	}
-	for _, r := range rows {
-		if r.kind == rowCheckout || r.branchSaid {
-			t.Errorf("row %q: a bot's branch is said on its own row, never by a label over it", r.key)
-		}
-	}
-	loose := blockRows(blockView{kind: blockLoose}, sessions)
-	if !slices.ContainsFunc(loose, func(r sessionRow) bool { return r.kind == rowCheckout }) {
-		t.Error("the loose sessions lost their checkout label: only the bots' section drops it")
 	}
 }

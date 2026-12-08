@@ -61,25 +61,3 @@ func TestNewSessionHereOpensInTheCardsCheckoutAndFolder(t *testing.T) {
 		t.Fatalf("launch %+v, want %+v", act.launch, want)
 	}
 }
-
-func TestOffBaseGlyphIsThePullRequestState(t *testing.T) {
-	th := &ui.Theme{Palette: ui.Dark}
-	cases := map[string]struct {
-		sv    sessionView
-		glyph any
-		tone  any
-	}{
-		"no pull request": {sessionView{forge: "github"}, icBranch, th.MutedForeground},
-		"forge unknown":   {sessionView{pr: &backend.PullRequest{State: "MERGED"}}, icBranch, th.MutedForeground},
-		"open":            {sessionView{forge: "github", pr: &backend.PullRequest{State: "OPEN"}}, icPROpen, th.TonePass},
-		"draft":           {sessionView{forge: "github", pr: &backend.PullRequest{State: "OPEN", IsDraft: true}}, icPRDraft, th.MutedForeground},
-		"merged":          {sessionView{forge: "github", pr: &backend.PullRequest{State: "MERGED"}}, icPRMerged, th.ToneMerged},
-		"closed":          {sessionView{forge: "github", pr: &backend.PullRequest{State: "CLOSED"}}, icPRClosed, th.Destructive},
-	}
-	for name, c := range cases {
-		glyph, tone := branchGlyph(th, &c.sv)
-		if any(glyph) != c.glyph || any(tone) != c.tone {
-			t.Errorf("%s: glyph %p tone %v, want %p %v", name, glyph, tone, c.glyph, c.tone)
-		}
-	}
-}

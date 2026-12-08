@@ -1639,11 +1639,9 @@ section with nothing left goes with its heading.
 Every row is one line, 28dp tall (`railRow`): `treeRowPad`, 3dp, above and below a 22px node. Rows stand flush,
 no gap (`cardGap` is 0).
 
-- **A session row**: the provider's mark, the shield and fork glyphs it earns, its name, the `git-branch` glyph
-  at 12px in `MutedForeground` when it works off the project's base branch (`offBase`: a worktree of its own, or
-  another branch), and the corner slot. Once the branch has a pull request, that glyph is the request's state glyph
-  in its tone, the badge's (`prLookOf`), so a merged worktree reads as done from the list. The branch's name, the
-  checkout's changes and the request's number are never on the line: the row's width belongs to the name.
+- **A session row**: the provider's mark, the shield and fork glyphs it earns, its name and the corner slot.
+  Nothing on the line says the branch: no label over the sessions of a checkout, no branch or pull request glyph.
+  The branch, the checkout's changes and the pull request are the tooltip's: the row's width belongs to the name.
 - **A row's tooltip** (`sessiontooltip.go`) is `tipWidth` wide for every session, in groups `Space(2)` apart. The
   name in `TextSM` medium, with the status in a word and its age at the end of the line (Working 42s; Waiting on
   you in `ToneWait`; Done in `TonePass`). Where it works: the branch in mono `Foreground`, wrapped and never cut,
@@ -1802,8 +1800,8 @@ filled, and a failure is a toast with the dialog still open.
 
 A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
 it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
-no card is dropped into the section or carried out of it. A bot off the project's base branch carries the branch
-glyph as a session does. A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark:
+no card is dropped into the section or carried out of it.
+A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark:
 the row grows to 36dp. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
