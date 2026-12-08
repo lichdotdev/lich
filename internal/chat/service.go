@@ -398,6 +398,12 @@ func (s *Service) Steer(ctx context.Context, opts api.ChatPromptOptions) (api.No
 func (s *Service) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None, error) {
 	c := s.running(opts.ID)
 	if c == nil || !c.turnRunning() {
+		// A card left busy with no turn behind it offers Stop: closing it is
+		// what Stop means there.
+		if s.term.TurnOpen(opts.ID) {
+			s.term.ReportChatState(opts.ID, stateDone, "", "")
+			return api.None{}, nil
+		}
 		return api.None{}, errNoTurn
 	}
 	c.mu.Lock()
