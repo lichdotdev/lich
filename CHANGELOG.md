@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Give a session a role and it becomes a bot that wakes on its own.** Make it a bot, in the card's menu, names the role; the Bot dialog then adds routines that run every few minutes or at a set time, on the days and hours you pick, with an optional command that wakes the agent only when it finds something. A run with nothing for you ends quietly and leaves the card read.
+- **Channels: threads your sessions share, where only the one you mention is woken.** Open Channels from the top bar to start one with its members and an optional lead, then write in it; agents hand each other tasks there, in plain sight.
 - **Put your own picture behind your sessions.** In Settings › Appearance, pick Picture under Backdrop and choose a PNG, JPEG or GIF: it is drawn in dots behind every pane, with its strength, colours, dot size, contrast and glow set from the same card. Grain's strength is set there too.
 - **A name with several definitions, or its references, opens a list under it in the editor.** F12, Ctrl+click or Shift+F12 list every place with its line of code; arrows and Enter open one. With Vim on, `gd`, `gr` and anything else that fills Neovim's quickfix list open the same list.
 - **Commit from the Git panel.** The Git panel's Changes tab lists every changed file beside its diff: check the ones to commit and write the message, or have the session's agent write it with the sparkle. The sparkle is not on Antigravity, Crush, Cursor CLI or Kiro CLI.
