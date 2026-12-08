@@ -63,6 +63,11 @@
    "row": 9,
    "frames": 5,
    "ms": 130
+  },
+  "wink": {
+   "row": 10,
+   "frames": 5,
+   "ms": 110
   }
  },
  "idle_gap_ms": [

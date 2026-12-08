@@ -41,10 +41,12 @@ type sidebar struct {
 	// the pointer.
 	checkoutRows map[string]*ui.Clickable
 	// mothers are the chevrons that fold a mother's children.
-	mothers  map[string]*ui.Clickable
-	icPin    *icons.Icon
-	icShield *icons.Icon
-	started  time.Time
+	mothers map[string]*ui.Clickable
+	// lookHovers are the pointer over each bot's row, which its look follows.
+	lookHovers map[string]*lookHover
+	icPin      *icons.Icon
+	icShield   *icons.Icon
+	started    time.Time
 
 	// The panel: its persisted layout and the resize strip on its edge.
 	widthRem float64
@@ -82,6 +84,7 @@ func newSidebar(root *ui.Root) *sidebar {
 		moreMenus:    map[string]*ui.MenuState{},
 		checkoutRows: map[string]*ui.Clickable{},
 		mothers:      map[string]*ui.Clickable{},
+		lookHovers:   map[string]*lookHover{},
 		tips:         map[string]*ui.Tooltip{},
 		menus:        map[string]*ui.MenuState{},
 		renames:      map[string]*ui.InlineEdit{},

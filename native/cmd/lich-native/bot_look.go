@@ -54,7 +54,10 @@ type lookSheet struct {
 		H int `json:"h"`
 	} `json:"frame"`
 	States map[string]lookPose `json:"states"`
-	op     paint.ImageOp
+	// Variants are the rows the eyes play outside a state: the glances a
+	// bot's row rests on and the blink and wink its hover plays.
+	Variants map[string]lookPose `json:"idle_variants"`
+	op       paint.ImageOp
 }
 
 // lookSheets are the decoded sheets by look, nil for a look the set lacks;
@@ -97,12 +100,22 @@ func readSheet(look string) (*lookSheet, error) {
 	return &s, nil
 }
 
-// botPose is what a bot's look plays: the pose, and since when; still is a
-// pose held on its first frame, which asks for no frames.
+// pose is the row named name, a state's or a variant's.
+func (s *lookSheet) pose(name string) (lookPose, bool) {
+	if p, ok := s.States[name]; ok {
+		return p, true
+	}
+	p, ok := s.Variants[name]
+	return p, ok
+}
+
+// botPose is what a bot's look plays: the pose, and since when, from frame
+// from on; still is a pose held on frame from, which asks for no frames.
 type botPose struct {
 	name  string
 	since time.Time
 	still bool
+	from  int
 }
 
 // poseOf is the pose of a bot whose session has status, held for age; the
@@ -144,14 +157,14 @@ func pickedPose(at, now time.Time, rest botPose) botPose {
 // zero next is a frame held.
 func lookFrame(pose lookPose, p botPose, now time.Time) (frame int, next time.Time) {
 	if p.still || pose.Frames < 2 || pose.MS <= 0 {
-		return 0, time.Time{}
+		return p.from, time.Time{}
 	}
 	step := time.Duration(pose.MS) * time.Millisecond
 	n := int(now.Sub(p.since) / step)
-	if !pose.Loop && n >= pose.Frames {
+	if !pose.Loop && p.from+n >= pose.Frames {
 		return 0, time.Time{}
 	}
-	return n % pose.Frames, p.since.Add(time.Duration(n+1) * step)
+	return (p.from + n) % pose.Frames, p.since.Add(time.Duration(n+1) * step)
 }
 
 // drawLook paints look in pose p, size square at a whole multiple of the
@@ -163,7 +176,7 @@ func drawLook(gtx C, look string, p botPose, size unit.Dp) D {
 	if s == nil || s.Frame.W == 0 {
 		return d
 	}
-	pose, ok := s.States[p.name]
+	pose, ok := s.pose(p.name)
 	if !ok || pose.Frames == 0 {
 		p, pose = botPose{name: poseIdle, still: true}, s.States[poseIdle]
 	}

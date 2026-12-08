@@ -1836,7 +1836,11 @@ A bot's sidebar row is its look at 32dp in the ring's place, the name and muted 
 on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
-holds its first frame, so a still bot redraws nothing.
+holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,
+left, right, up or up and right, one per bot by its id (`bot_gaze.go`); the pointer on the row centres them, each time
+one of three ways drawn at random (the glance sliding back, a blink, a wink), and leaving it glances them out again.
+Only the row does this: the rail, the Bot tab and a channel keep the eyes centred, and a bot in any other state keeps
+its state's pose under the pointer.
 
 A routine that came due reads in the chat as one muted line, `repeat`, its name and time
 (`chatRoutineLine`): the prompt it hands the agent is the agent's to read.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestEveryLookHasEveryPose(t *testing.T) {
@@ -17,6 +18,16 @@ func TestEveryLookHasEveryPose(t *testing.T) {
 		for _, pose := range []string{poseIdle, poseWorking, poseWaiting, poseQuiet, posePaused, poseDone} {
 			if p, ok := s.States[pose]; !ok || p.Frames == 0 || p.MS <= 0 {
 				t.Errorf("%s: pose %s = %+v", look, pose, p)
+			}
+		}
+		for _, g := range gazes {
+			if p, ok := s.Variants[g.row]; !ok || g.held >= p.Frames || g.back >= p.Frames {
+				t.Errorf("%s: gaze %+v on %s = %+v", look, g, g.row, p)
+			}
+		}
+		for _, v := range []string{poseBlink, poseWink} {
+			if p, ok := s.Variants[v]; !ok || p.Frames == 0 || p.MS <= 0 {
+				t.Errorf("%s: variant %s = %+v", look, v, p)
 			}
 		}
 		if s.Frame.W != 32 || s.Frame.H != 32 {
@@ -66,6 +77,15 @@ func TestLookFrame(t *testing.T) {
 	if f, next := lookFrame(loop, botPose{name: poseIdle, still: true}, start); f != 0 || !next.IsZero() {
 		t.Fatalf("a still pose = %d, next %v; want frame 0 and no next frame", f, next)
 	}
+	if f, _ := lookFrame(once, botPose{name: poseLookLeft, still: true, from: 2}, start); f != 2 {
+		t.Fatalf("a still pose from 2 = %d, want frame 2", f)
+	}
+	if f, next := lookFrame(once, botPose{name: poseLookLeft, since: start, from: 2}, start.Add(150*time.Millisecond)); f != 3 || !next.Equal(start.Add(200*time.Millisecond)) {
+		t.Fatalf("a one-shot from 2 at 150ms = %d, next %v; want frame 3, next at 200ms", f, next)
+	}
+	if f, next := lookFrame(once, botPose{name: poseLookLeft, since: start, from: 2}, start.Add(200*time.Millisecond)); f != 0 || !next.IsZero() {
+		t.Fatalf("a one-shot from 2 past its end = %d, next %v; want frame 0 held", f, next)
+	}
 }
 
 func TestSeatsLeaveTheList(t *testing.T) {
@@ -97,5 +117,88 @@ func TestPickedPoseHopsThenRests(t *testing.T) {
 	}
 	if p := pickedPose(time.Time{}, at, rest); p != rest {
 		t.Fatalf("no pick = %+v, want the rest pose", p)
+	}
+}
+
+func TestGazeCentresUnderThePointer(t *testing.T) {
+	sheet := &lookSheet{Variants: map[string]lookPose{
+		poseLookLeft: {Frames: 6, MS: 100},
+		poseBlink:    {Frames: 3, MS: 100},
+		poseWink:     {Frames: 5, MS: 100},
+	}}
+	g := gaze{row: poseLookLeft, held: 2, back: 3}
+	at := time.Unix(1000, 0)
+	centre := botPose{name: poseIdle, still: true}
+	held := botPose{name: poseLookLeft, still: true, from: 2}
+	cases := []struct {
+		name  string
+		hover lookHover
+		after time.Duration
+		want  botPose
+	}{
+		{"never hovered rests on its gaze", lookHover{}, 0, held},
+		{"a slide plays the glance back", lookHover{on: true, at: at, settle: settleSlide}, 250 * time.Millisecond, botPose{name: poseLookLeft, since: at, from: 3}},
+		{"a slide ends centred", lookHover{on: true, at: at, settle: settleSlide}, 300 * time.Millisecond, centre},
+		{"a blink plays", lookHover{on: true, at: at, settle: settleBlink}, 250 * time.Millisecond, botPose{name: poseBlink, since: at}},
+		{"a blink ends centred", lookHover{on: true, at: at, settle: settleBlink}, 300 * time.Millisecond, centre},
+		{"a wink plays", lookHover{on: true, at: at, settle: settleWink}, 450 * time.Millisecond, botPose{name: poseWink, since: at}},
+		{"a wink ends centred", lookHover{on: true, at: at, settle: settleWink}, 500 * time.Millisecond, centre},
+		{"leaving glances out again", lookHover{at: at}, 250 * time.Millisecond, botPose{name: poseLookLeft, since: at}},
+		{"left, it rests on its gaze", lookHover{at: at}, 300 * time.Millisecond, held},
+	}
+	for _, c := range cases {
+		if got := gazePose(sheet, g, c.hover, at.Add(c.after)); got != c.want {
+			t.Errorf("%s: pose = %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestHoverDrawsAWayOnlyWhenThePointerComes(t *testing.T) {
+	at := time.Unix(1000, 0)
+	var h lookHover
+	h.track(false, at)
+	if !h.at.IsZero() {
+		t.Fatalf("no pointer yet: at = %v, want zero", h.at)
+	}
+	h.track(true, at)
+	if !h.on || !h.at.Equal(at) || h.settle < 0 || h.settle >= settleWays {
+		t.Fatalf("pointer in = %+v", h)
+	}
+	h.track(true, at.Add(time.Second))
+	if !h.at.Equal(at) {
+		t.Fatalf("pointer still in moved at to %v", h.at)
+	}
+	h.track(false, at.Add(2*time.Second))
+	if h.on || !h.at.Equal(at.Add(2*time.Second)) {
+		t.Fatalf("pointer out = %+v", h)
+	}
+}
+
+func TestGazeOfIsStable(t *testing.T) {
+	if gazeOf("s1") != gazeOf("s1") {
+		t.Fatal("one bot drew two gazes")
+	}
+	seen := map[gaze]bool{}
+	for i := range 64 {
+		seen[gazeOf(string(rune('a'+i%26))+string(rune('0'+i/26)))] = true
+	}
+	if len(seen) != len(gazes) {
+		t.Fatalf("64 bots drew %d gazes of %d", len(seen), len(gazes))
+	}
+}
+
+func TestRowPoseGazesOnlyAtRest(t *testing.T) {
+	s := newSidebar(&ui.Root{})
+	now := time.Unix(1000, 0)
+	idle := sessionView{ID: "s1", look: "king"}
+	if p := s.rowPose(&idle, false, now); p.name != gazeOf("s1").row || !p.still {
+		t.Fatalf("a resting bot = %+v, want its gaze held", p)
+	}
+	if p := s.rowPose(&idle, true, now.Add(time.Minute)); p.name == poseIdle {
+		t.Fatalf("a bot just hovered = %+v, want its eyes on their way in", p)
+	}
+	busy := sessionView{ID: "s2", look: "king", status: statusBusy}
+	if p := s.rowPose(&busy, true, now); p.name != poseWorking {
+		t.Fatalf("a working bot under the pointer = %+v, want its working pose", p)
 	}
 }

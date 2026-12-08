@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"io"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
@@ -189,7 +190,7 @@ func (s *sidebar) renaming(id string) bool {
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
-	row := append(treeLead(sv.place), s.titleRow(th, sv)...)
+	row := append(treeLead(sv.place), s.titleRow(th, sv, hovered)...)
 	if sv.place.folded {
 		row = append(row, ui.Gap(1.5))
 		row = append(row, foldedCount(th, sv.place.kids, sv.place.mark)...)
@@ -201,6 +202,23 @@ func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 		}))
 	}
 	return s.cardLine(gtx, th, sv, more, hovered, row)
+}
+
+// rowPose is the pose of a bot's look on its row: its state's, or at rest
+// its gaze, which the pointer over the row brings to the centre.
+func (s *sidebar) rowPose(sv *sessionView, hovered bool, now time.Time) botPose {
+	h := s.lookHovers[sv.ID]
+	if h == nil {
+		h = new(lookHover)
+		s.lookHovers[sv.ID] = h
+	}
+	h.track(hovered, now)
+	p := sv.pose(now)
+	sheet := sheetOf(sv.look)
+	if p.name != poseIdle || !p.still || sheet == nil {
+		return p
+	}
+	return gazePose(sheet, gazeOf(sv.ID), *h, now)
 }
 
 // cardLine ends row with the corner slot and lays it out in the card's insets.
@@ -219,13 +237,13 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 // titleRow is the start of the card's line: the status ring around the
 // provider mark, a shield on a session that runs sandboxed, a fork on one born
 // of a fork, a globe while a fold hides its browser's row, and the label.
-func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
+func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			if sv.look != "" && sv.place.kids == 0 {
 				// A bot is drawn as its look, which plays the state the
 				// ring would show.
-				return drawLook(gtx, sv.look, sv.pose(gtx.Now), lookSize)
+				return drawLook(gtx, sv.look, s.rowPose(sv, hovered, gtx.Now), lookSize)
 			}
 			if sv.place.kids == 0 {
 				return s.statusRing(gtx, th, sv)
