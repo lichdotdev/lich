@@ -16,6 +16,7 @@ func Bots(d *rpc.Handler, s *bots.Service) {
 	rpc.Handle(d, api.BotsRuns, s.Runs)
 	rpc.Handle(d, api.BotsResume, s.Resume)
 	rpc.Handle(d, api.BotsSetLimit, s.SetLimit)
+	rpc.Handle(d, api.BotsSetLook, s.SetLook)
 	rpc.Handle(d, api.BotsQuiet, s.Quiet)
 	rpc.Handle(d, api.BotsSetOwnRole, s.SetOwnRole)
 	rpc.Handle(d, api.BotsOwnRoutines, s.OwnRoutines)

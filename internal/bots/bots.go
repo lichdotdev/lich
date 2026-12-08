@@ -31,6 +31,7 @@ type Store interface {
 	SetBotPause(sessionID string, until int64, reason string) error
 	SetBotFailures(sessionID string, n int) error
 	SetBotLimit(sessionID string, limit int) error
+	SetBotLook(sessionID, look string) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
 	SaveRoutine(store.StoredRoutine) error

@@ -88,6 +88,9 @@ func (s *Service) setRole(sessionID, role string) error {
 		return err
 	}
 	if role != "" && !was {
+		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
+			return err
+		}
 		s.becameBot(sessionID, role)
 	}
 	s.emitBots()
@@ -268,6 +271,58 @@ func (s *Service) SetLimit(_ context.Context, o api.SetBotLimitOptions) (api.Non
 	}
 	s.emitBots()
 	return api.None{}, nil
+}
+
+// SetLook sets the character a bot is drawn as.
+func (s *Service) SetLook(_ context.Context, o api.SetBotLookOptions) (api.None, error) {
+	if !slices.Contains(api.Looks, o.Look) {
+		return api.None{}, fmt.Errorf("no look %q: one of %s", o.Look, strings.Join(api.Looks, ", "))
+	}
+	if _, ok, err := s.store.Bot(o.SessionID); err != nil || !ok {
+		return api.None{}, errors.Join(err, fmt.Errorf("session %q is no bot", o.SessionID))
+	}
+	if err := s.store.SetBotLook(o.SessionID, o.Look); err != nil {
+		return api.None{}, err
+	}
+	s.emitBots()
+	return api.None{}, nil
+}
+
+// freeLook is the look sessionID's project uses least among its other bots.
+func (s *Service) freeLook(sessionID string) string {
+	project, _ := s.store.SessionProject(sessionID)
+	bots, err := s.store.Bots()
+	if err != nil {
+		slog.Warn("bots: read bots for a look", "err", err)
+	}
+	var taken []string
+	for _, b := range bots {
+		if p, _ := s.store.SessionProject(b.SessionID); p == project && b.SessionID != sessionID {
+			taken = append(taken, b.Look)
+		}
+	}
+	return leastUsed(api.Looks, taken)
+}
+
+// leastUsed is the first of looks taken holds fewest times.
+func leastUsed(looks, taken []string) string {
+	best, fewest := looks[0], len(taken)+1
+	for _, look := range looks {
+		if n := countOf(taken, look); n < fewest {
+			best, fewest = look, n
+		}
+	}
+	return best
+}
+
+func countOf(list []string, v string) int {
+	n := 0
+	for _, x := range list {
+		if x == v {
+			n++
+		}
+	}
+	return n
 }
 
 // Quiet marks the calling bot's routine turn as one with nothing for the person.

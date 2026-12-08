@@ -486,7 +486,8 @@ CREATE TABLE bots (
     daily_limit   INTEGER NOT NULL,
     paused_until  INTEGER NOT NULL DEFAULT 0,
     paused_reason TEXT    NOT NULL DEFAULT '',
-    failures      INTEGER NOT NULL DEFAULT 0
+    failures      INTEGER NOT NULL DEFAULT 0,
+    look          TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE routines (
     id          TEXT    PRIMARY KEY,

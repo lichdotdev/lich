@@ -38,7 +38,7 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 // Bots returns every bot whose session is open, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look
 		   FROM bots b JOIN sessions s ON s.id = b.session_id
 		  WHERE s.is_open = 1 ORDER BY s.label`)
 	if err != nil {
@@ -48,7 +48,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		out = append(out, b)
@@ -60,8 +60,8 @@ func (s *Service) Bots() ([]api.Bot, error) {
 func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 	b := api.Bot{SessionID: sessionID}
 	err := s.db.QueryRow(
-		`SELECT role, daily_limit, paused_until, paused_reason, failures FROM bots WHERE session_id = ?`, sessionID,
-	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures)
+		`SELECT role, daily_limit, paused_until, paused_reason, failures, look FROM bots WHERE session_id = ?`, sessionID,
+	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, false, nil
 	}
@@ -114,6 +114,14 @@ func (s *Service) SetBotPause(sessionID string, until int64, reason string) erro
 func (s *Service) SetBotFailures(sessionID string, n int) error {
 	if _, err := s.db.Exec(`UPDATE bots SET failures = ? WHERE session_id = ?`, n, sessionID); err != nil {
 		return fmt.Errorf("count bot failures: %w", err)
+	}
+	return nil
+}
+
+// SetBotLook sets the character a bot is drawn as.
+func (s *Service) SetBotLook(sessionID, look string) error {
+	if _, err := s.db.Exec(`UPDATE bots SET look = ? WHERE session_id = ?`, look, sessionID); err != nil {
+		return fmt.Errorf("set bot look: %w", err)
 	}
 	return nil
 }

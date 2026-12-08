@@ -18,6 +18,7 @@ bots.Runs(BotRunsOptions) []RoutineRun
 bots.SaveOwnRoutine(SaveOwnRoutineOptions) Routine
 bots.SaveRoutine(SaveRoutineOptions) Routine
 bots.SetLimit(SetBotLimitOptions) None
+bots.SetLook(SetBotLookOptions) None
 bots.SetOwnRole(SetOwnRoleOptions) None
 bots.SetRole(SetBotRoleOptions) None
 browser.Answer(BrowserDialogOptions) None
@@ -562,6 +563,7 @@ Bot {
 	pausedUntil int64
 	pausedReason string
 	failures int
+	look string
 	routines []Routine
 	running string
 	runState string
@@ -614,6 +616,11 @@ SaveRoutineOptions {
 SetBotLimitOptions {
 	sessionId string
 	dailyLimit int
+}
+
+SetBotLookOptions {
+	sessionId string
+	look string
 }
 
 SetOwnRoleOptions {

@@ -9,6 +9,7 @@ var (
 	BotsRuns          = define[BotRunsOptions, []RoutineRun]("bots.Runs")
 	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
 	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
+	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
 
 	// The agent's own side: each acts on the session named by From, the one
 	// the calling agent runs in, never on another.
@@ -44,13 +45,15 @@ const QuietMarker = "[[quiet]]"
 // Bot is a session with a role: a session lich wakes on its routines.
 // PausedUntil is unix seconds, 0 for a bot whose routines run.
 type Bot struct {
-	SessionID    string    `json:"sessionId"`
-	Role         string    `json:"role"`
-	DailyLimit   int       `json:"dailyLimit"`
-	PausedUntil  int64     `json:"pausedUntil"`
-	PausedReason string    `json:"pausedReason"`
-	Failures     int       `json:"failures"`
-	Routines     []Routine `json:"routines"`
+	SessionID    string `json:"sessionId"`
+	Role         string `json:"role"`
+	DailyLimit   int    `json:"dailyLimit"`
+	PausedUntil  int64  `json:"pausedUntil"`
+	PausedReason string `json:"pausedReason"`
+	Failures     int    `json:"failures"`
+	// Look is the character the bot is drawn as, one of Looks.
+	Look     string    `json:"look"`
+	Routines []Routine `json:"routines"`
 	// Running is the routine run in flight, "" for none; RunState its state.
 	Running  string `json:"running"`
 	RunState string `json:"runState"`
@@ -113,6 +116,15 @@ type BotRunsOptions struct {
 }
 
 // SetBotLimitOptions caps the routine runs a bot starts per day.
+// Looks are the characters a bot can be drawn as, in the order a new bot is
+// given the first one its project has not used yet.
+var Looks = []string{"king", "smith", "mage", "scout", "rogue", "cleric", "bard", "druid"}
+
+type SetBotLookOptions struct {
+	SessionID string `json:"sessionId"`
+	Look      string `json:"look"`
+}
+
 type SetBotLimitOptions struct {
 	SessionID  string `json:"sessionId"`
 	DailyLimit int    `json:"dailyLimit"`
