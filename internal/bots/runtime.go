@@ -9,6 +9,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/profilestore"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
@@ -35,7 +36,12 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	}
 	oldKind := s.store.SessionKind(old)
 	kind := cmp.Or(o.Kind, oldKind)
-	if kind == oldKind && o.Model == s.store.SessionModel(old) && o.Effort == s.store.SessionEffort(old) {
+	current, err := s.store.SessionProfile(old)
+	if err != nil {
+		return api.None{}, err
+	}
+	if kind == oldKind && o.Model == s.store.SessionModel(old) && o.Effort == s.store.SessionEffort(old) &&
+		(o.Profile == "" || slugOf(o.Profile) == slugOf(current)) {
 		return api.None{}, nil
 	}
 	label := s.store.SessionLabel(old)
@@ -44,7 +50,7 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	if err := s.relabel(ctx, old, fmt.Sprintf("%s (%s)", label, providerName(oldKind))); err != nil {
 		return api.None{}, err
 	}
-	opened, err := s.spawner.OpenSeatOn(ctx, spawn.SeatOptions{Member: old, Label: label, Kind: kind, Model: o.Model, Effort: o.Effort})
+	opened, err := s.spawner.OpenSeatOn(ctx, spawn.SeatOptions{Member: old, Label: label, Kind: kind, Model: o.Model, Effort: o.Effort, Profile: o.Profile})
 	if opened.ID == "" {
 		return api.None{}, errors.Join(err, s.relabel(ctx, old, label))
 	}
@@ -60,6 +66,29 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	s.emitBots()
 	s.emitChannels()
 	return api.None{}, nil
+}
+
+// slugOf is a profile's slug with Personal spelled "".
+func slugOf(profile string) string {
+	if profilestore.IsPersonal(profile) {
+		return ""
+	}
+	return profile
+}
+
+// ObserveEvent follows the profile of a bot's chat: what the bot opened (its
+// channel seats and routine sessions) belongs to the profile it was born in,
+// so it closes and is born again in the new one on its next wake.
+func (s *Service) ObserveEvent(name string, data any) {
+	moved, ok := data.(api.SessionProfile)
+	if name != api.SessionProfileEvent.Name || !ok {
+		return
+	}
+	if _, isBot, err := s.store.Bot(moved.ID); err != nil || !isBot {
+		return
+	}
+	s.closeSeats(moved.ID)
+	s.closeRoutineSeats(moved.ID)
 }
 
 // HandOver asks the chat a bot left (its Former) to write the bot a handoff
@@ -158,8 +187,12 @@ func (s *Service) closeRoutineSeats(bot string) {
 		return
 	}
 	for _, r := range routines {
-		if r.SessionID == bot {
-			s.closeSeat(r.Seat)
+		if r.SessionID != bot || r.Seat == "" {
+			continue
+		}
+		s.closeSeat(r.Seat)
+		if err := s.store.SetRoutineSeat(r.ID, ""); err != nil {
+			slog.Warn("bots: forget a routine's session", "routine", r.Name, "err", err)
 		}
 	}
 }

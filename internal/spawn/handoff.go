@@ -72,6 +72,9 @@ func (s *Service) inheritCaller(req request, projects []store.Project, kind stri
 		req.effort = s.sessions.SessionEffort(req.fromID)
 	}
 	req.ultracode = s.sessions.SessionUltracode(req.fromID)
+	if req.profile != "" {
+		return req, nil
+	}
 	profile, err := s.sessions.SessionProfile(req.fromID)
 	if err != nil {
 		return req, err

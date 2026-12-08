@@ -191,6 +191,8 @@
     "limitOfferDescription": "{profile}에는 아직 사용량이 남아 있습니다",
     "offerContinue": "{profile}에서 계속",
     "limitOfferWait": "기다리기",
+    "botLimitOfferDescription": "{profile}에는 아직 한도가 남아 있습니다. 채팅, 채널 세션, 루틴도 함께 옮겨집니다.",
+    "botOfferMove": "{label}을(를) {profile}(으)로 옮기기",
     "offerFailed": "{label} 세션을 {profile} 프로필에서 계속할 수 없습니다: {error}",
     "continueIn": "다음에서 계속",
     "continueInHint": "같은 대화, 다른 로그인",

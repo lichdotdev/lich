@@ -179,13 +179,15 @@ type RoutineRun struct {
 	Effort string `json:"effort"`
 }
 
-// SetBotRuntimeOptions moves a bot to a new session born on Kind, Model and
-// Effort ("" for the provider's default); the session it ran in stays open.
+// SetBotRuntimeOptions moves a bot to a new session born on Kind, Model,
+// Effort and Profile ("" for the provider's default, and for the bot's own
+// profile when Kind is the one it runs on); the session it ran in stays open.
 type SetBotRuntimeOptions struct {
 	SessionID string `json:"sessionId"`
 	Kind      string `json:"kind"`
 	Model     string `json:"model"`
 	Effort    string `json:"effort"`
+	Profile   string `json:"profile"`
 }
 
 // SetBotRoleOptions makes a session a bot with Role, or, with Role empty, a

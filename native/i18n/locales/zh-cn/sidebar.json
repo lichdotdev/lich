@@ -195,6 +195,8 @@
     "limitOfferDescription": "{profile} 还有剩余额度",
     "offerContinue": "在 {profile} 中继续",
     "limitOfferWait": "等待",
+    "botLimitOfferDescription": "{profile} 还有额度。它的聊天、频道会话和例行任务会一起迁移。",
+    "botOfferMove": "将 {label} 迁移到 {profile}",
     "offerFailed": "无法在 {profile} 中继续 {label}：{error}",
     "continueIn": "转到",
     "continueInHint": "同一对话，换一个登录",

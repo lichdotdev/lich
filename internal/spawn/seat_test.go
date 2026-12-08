@@ -68,3 +68,26 @@ func TestOpenSeatOnIsBornOnWhatItNames(t *testing.T) {
 		t.Errorf("files key %q, want the member's", sessions.filesKeys[opened.ID])
 	}
 }
+
+// A seat is born in the profile it names, on its member's own provider or on
+// another: a bot moved to a login of its own. Naming none keeps the member's.
+func TestOpenSeatOnIsBornInTheProfileItNames(t *testing.T) {
+	for _, tc := range []struct{ name, kind, profile, want string }{
+		{"member's own", "", "", "work"},
+		{"named, same provider", "claude", "play", "play"},
+		{"named, other provider", "opencode", "play", "play"},
+		{"other provider, none named", "opencode", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, sessions, _, _, _ := newService(t)
+			sessions.profiles = map[string]string{"s1": "work"}
+			opened, err := svc.OpenSeatOn(t.Context(), SeatOptions{Member: "s1", Kind: tc.kind, Profile: tc.profile})
+			if err != nil {
+				t.Fatalf("OpenSeatOn: %v", err)
+			}
+			if got := sessions.profiles[opened.ID]; got != tc.want {
+				t.Errorf("profile %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

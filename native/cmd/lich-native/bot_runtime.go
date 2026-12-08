@@ -17,9 +17,46 @@ var pickerAgentW = ui.Space(55)
 
 var icPickerBack = icons.Lucide("chevron-left")
 
-// botRuntime is a provider, a model and an effort, "" for the provider's
-// default.
-type botRuntime struct{ kind, model, effort string }
+// botRuntime is a provider, a model, an effort and a login (a profile slug),
+// "" for the provider's default and, for the login, the bot's own.
+type botRuntime struct{ kind, model, effort, profile string }
+
+// runtimeRow is one row of the agents list: an agent, and its login when the
+// agent has more than one.
+type runtimeRow struct {
+	kind, profile, name string
+}
+
+// runtimeRows is every enabled agent, one row a logged-in profile when it has
+// more than one.
+func runtimeRows(book *providerBook, logins func(kind string) []backend.Profile) []runtimeRow {
+	var rows []runtimeRow
+	for _, p := range book.snapshot().enabled() {
+		var profiles []backend.Profile
+		if logins != nil {
+			profiles = logins(p.id)
+		}
+		if len(profiles) < 2 {
+			rows = append(rows, runtimeRow{kind: p.id})
+			continue
+		}
+		for _, l := range profiles {
+			rows = append(rows, runtimeRow{kind: p.id, profile: l.Slug, name: l.Name})
+		}
+	}
+	return rows
+}
+
+// holds is whether r is the runtime row is on: its agent and, for a row of a
+// login, that login.
+func (row runtimeRow) holds(r botRuntime) bool {
+	return row.kind == r.kind && (row.profile == "" || effectiveProfile(row.profile) == effectiveProfile(r.profile))
+}
+
+// runtimeOptions is the call that moves bot id to r.
+func runtimeOptions(id string, r botRuntime) api.SetBotRuntimeOptions {
+	return api.SetBotRuntimeOptions{SessionID: id, Kind: r.kind, Model: r.model, Effort: r.effort, Profile: r.profile}
+}
 
 // runtimePick is the picker of a runtime that is no live chat's: a bot's,
 // which opens on its agents and steps into the composer's model and effort
@@ -38,6 +75,8 @@ type runtimePick struct {
 	// agent is the second step, the models of held's agent.
 	agent bool
 	held  botRuntime
+	// logins are the logged-in profiles of an agent, for the agents list.
+	logins func(kind string) []backend.Profile
 	// now, withKinds and apply are what show opened the picker on.
 	now       botRuntime
 	withKinds bool
@@ -140,27 +179,33 @@ func (pk *runtimePick) agentColumn(gtx C, th *ui.Theme, book *providerBook) D {
 		pk.kinds = map[string]*ui.Clickable{}
 	}
 	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, i18n.T("bots.runtime.agent"), "") }), ui.VGap(1)}
-	for _, p := range book.snapshot().enabled() {
-		click := clickable(pk.kinds, p.id)
+	for _, p := range runtimeRows(book, pk.logins) {
+		click := clickable(pk.kinds, p.kind+"/"+p.profile)
 		if click.Clicked(gtx) {
-			pk.pickAgent(p.id, book, th)
+			pk.pickAgent(p, book, th)
 		}
-		current := p.id == pk.held.kind
+		current := p.holds(pk.held)
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return pickerRow(gtx, th, click, false, func(gtx C, th *ui.Theme) D {
 				row := []layout.FlexChild{
-					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, ui.Space(3.5), markPixel) }),
+					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.kind, ui.Space(3.5), markPixel) }),
 					ui.Gap(2),
-					layout.Rigid(th.Text(ui.TextSM, p.name).Layout),
+					layout.Rigid(th.Text(ui.TextSM, book.nameOf(p.kind)).Layout),
 					ui.Gap(2),
+				}
+				if p.name != "" {
+					// A login's own row says which login, not the model.
+					row = append(row, layout.Flexed(1, th.Text(ui.TextXS, p.name).Muted().Truncated().Layout))
+				} else if current {
+					row = append(row, layout.Flexed(1, th.Text(ui.TextXS, runtimeLabel(book, pk.held)).Muted().Truncated().Layout))
+				} else {
+					row = append(row, layout.Flexed(1, layout.Spacer{}.Layout))
 				}
 				if current {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(row,
-						layout.Flexed(1, th.Text(ui.TextXS, runtimeLabel(book, pk.held)).Muted().Truncated().Layout),
 						layout.Rigid(pickerCheck(th, true)))...)
 				}
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(row,
-					layout.Flexed(1, layout.Spacer{}.Layout),
 					layout.Rigid(func(gtx C) D { return icChevronRight.Layout(gtx, ui.Space(3.5), th.MutedForeground) }))...)
 			})
 		}))
@@ -168,14 +213,15 @@ func (pk *runtimePick) agentColumn(gtx C, th *ui.Theme, book *providerBook) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// pickAgent steps into kind's models, keeping the held model and effort when
-// it is the held agent; an agent with neither to pick is taken as it is.
-func (pk *runtimePick) pickAgent(kind string, book *providerBook, th *ui.Theme) {
-	if kind != pk.held.kind {
-		pk.held = botRuntime{kind: kind}
+// pickAgent steps into the models of row's agent, keeping the held model and
+// effort when it is the held row; an agent with neither to pick is taken as it
+// is.
+func (pk *runtimePick) pickAgent(row runtimeRow, book *providerBook, th *ui.Theme) {
+	if !row.holds(pk.held) {
+		pk.held = botRuntime{kind: row.kind, profile: row.profile}
 	}
 	pk.agent, pk.picker.fresh = true, true
-	if len(modelColumns(book, kind, &modelPicker{}, th, pk.held, func(botRuntime) {})) == 0 {
+	if len(modelColumns(book, row.kind, &modelPicker{}, th, pk.held, func(botRuntime) {})) == 0 {
 		pk.picker.panel.Close()
 	}
 }

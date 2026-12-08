@@ -102,6 +102,8 @@ type botTab struct {
 	// providers is what each provider is born on and what its last chat
 	// offered, which the runtime pickers list.
 	providers *providerBook
+	// logins are the logged-in profiles of a provider, one agent row each.
+	logins func(kind string) []backend.Profile
 
 	mu      sync.Mutex
 	history []api.RoutineRun

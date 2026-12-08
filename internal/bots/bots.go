@@ -28,6 +28,7 @@ type Store interface {
 	SessionKind(sessionID string) string
 	SessionModel(sessionID string) string
 	SessionEffort(sessionID string) string
+	SessionProfile(sessionID string) (string, error)
 	RenameSession(context.Context, api.LabelSessionOptions) (api.None, error)
 
 	Bots() ([]api.Bot, error)

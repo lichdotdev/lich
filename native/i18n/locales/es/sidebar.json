@@ -195,6 +195,8 @@
     "limitOfferDescription": "{profile} todavía tiene cuota",
     "offerContinue": "Continuar en {profile}",
     "limitOfferWait": "Esperar",
+    "botLimitOfferDescription": "{profile} aún tiene cuota. Su chat, sus sesiones de canal y sus rutinas se van con él.",
+    "botOfferMove": "Mover {label} a {profile}",
     "offerFailed": "No se pudo continuar {label} en {profile}: {error}",
     "continueIn": "Continuar en",
     "continueInHint": "La misma conversación, otro inicio de sesión",

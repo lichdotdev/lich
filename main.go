@@ -692,6 +692,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		Notify: sys.Notify, ShowCode: proj.ShowCode, OpenURL: brows.OpenURL, Attached: hub.Attached, PromptLang: db.PromptLanguage,
 	})
 	hub.Observe(exts.Observe)
+	hub.Observe(botSvc.ObserveEvent)
 	themeSvc := themes.New(version, db, hub.Emit)
 	routes.Themes(dispatcher, themeSvc)
 	go themeSvc.WatchUpdates(context.Background())

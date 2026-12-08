@@ -77,15 +77,16 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 // showRuntime opens the bot's picker at the pointer, on its agents; a change
 // moves the bot to a new session born on what was picked.
 func (t *botTab) showRuntime(root *ui.Root, sv sessionView) {
+	t.runtime.logins = t.logins
 	t.runtime.show(root, sessionRuntime(sv), true, func(r botRuntime) {
 		t.do(sv.ID, func(ctx context.Context, c *backend.Client) error {
-			return c.SetBotRuntime(ctx, api.SetBotRuntimeOptions{SessionID: sv.ID, Kind: r.kind, Model: r.model, Effort: r.effort})
+			return c.SetBotRuntime(ctx, runtimeOptions(sv.ID, r))
 		})
 	})
 }
 
 func sessionRuntime(sv sessionView) botRuntime {
-	return botRuntime{kind: sv.Kind, model: sv.Model, effort: sv.Effort}
+	return botRuntime{kind: sv.Kind, model: sv.Model, effort: sv.Effort, profile: sv.Profile}
 }
 
 // routineChip is the model and effort the routine in the form runs on, its

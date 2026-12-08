@@ -17,17 +17,18 @@ func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, 
 	return s.OpenSeatOn(ctx, SeatOptions{Member: member, Label: label})
 }
 
-// SeatOptions is one OpenSeatOn call. Kind, Model and Effort are what the seat
-// is born on, "" for the member's (Handoff's rule).
+// SeatOptions is one OpenSeatOn call. Kind, Model, Effort and Profile are what
+// the seat is born on, "" for the member's (Handoff's rule): a Profile is a slug
+// of the seat's provider, profilestore.Personal for the login lich started with.
 type SeatOptions struct {
-	Member, Label, Kind, Model, Effort string
+	Member, Label, Kind, Model, Effort, Profile string
 }
 
 // OpenSeatOn is OpenSeat born on another provider, model or effort: a bot moved
 // to a new runtime, or a routine with a model of its own.
 func (s *Service) OpenSeatOn(ctx context.Context, o SeatOptions) (Session, error) {
 	return s.openSession(ctx, request{
-		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, handoff: true, sharesFiles: true, label: o.Label,
+		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, handoff: true, sharesFiles: true, label: o.Label,
 	})
 }
 

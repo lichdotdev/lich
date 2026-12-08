@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/json"
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
@@ -54,7 +56,7 @@ func TestRuntimePickerStepsFromAgentsToWhatEachIsBornOn(t *testing.T) {
 			t.Fatalf("the bot's picker opens on %d columns, want the agents alone", got)
 		}
 		bot.picker.panel.OpenAt(image.Pt(0, 0))
-		bot.pickAgent(kind, book, th)
+		bot.pickAgent(runtimeRow{kind: kind}, book, th)
 		if bot.picker.panel.Opened() != (want > 0) {
 			t.Errorf("%s: open after the pick = %v, want %v", kind, bot.picker.panel.Opened(), want > 0)
 		}
@@ -130,5 +132,42 @@ func TestTodayRunOpensItsReport(t *testing.T) {
 	rig.click(t, rig.at(t, "triage"))
 	if tab.opened != 0 {
 		t.Fatalf("a second click left run %d open", tab.opened)
+	}
+}
+
+// An agent with more than one login is a row for each, named by the login; one
+// with a single login, or none, is one row. Picking a row steps into its
+// agent born in its login, and the move names that login.
+func TestRuntimePickerListsAnAgentOncePerLogin(t *testing.T) {
+	book := runtimeBook(t, map[string][2]bool{"claude": {true, true}, "codex": {true, true}, "opencode": {true, false}})
+	logins := func(kind string) []backend.Profile {
+		switch kind {
+		case "claude":
+			return []backend.Profile{{Slug: "personal", Name: "Personal"}, {Slug: "work", Name: "Work"}}
+		case "codex":
+			return []backend.Profile{{Slug: "personal", Name: "Personal"}}
+		}
+		return nil
+	}
+	rows := runtimeRows(book, logins)
+	got := map[string][]string{}
+	for _, r := range rows {
+		got[r.kind] = append(got[r.kind], r.profile+"/"+r.name)
+	}
+	if want := []string{"personal/Personal", "work/Work"}; !slices.Equal(got["claude"], want) || len(got["codex"]) != 1 || len(got["opencode"]) != 1 {
+		t.Fatalf("rows %v, want claude once a login and the others once", got)
+	}
+
+	held := botRuntime{kind: "claude", model: "big", profile: ""}
+	if !rows[0].holds(held) || rows[1].holds(held) {
+		t.Errorf("a bot on Personal (stored \"\") holds rows %v/%v, want only the Personal row", rows[0].holds(held), rows[1].holds(held))
+	}
+	pk := runtimePick{withKinds: true, held: held}
+	pk.pickAgent(rows[1], book, testTheme())
+	if pk.held.kind != "claude" || pk.held.profile != "work" || pk.held.model != "" {
+		t.Errorf("held %+v after picking Claude Code in Work, want its own login and no model carried over", pk.held)
+	}
+	if o := runtimeOptions("s1", pk.held); o.Kind != "claude" || o.Profile != "work" || o.SessionID != "s1" {
+		t.Errorf("options %+v, want Claude Code in Work for s1", o)
 	}
 }

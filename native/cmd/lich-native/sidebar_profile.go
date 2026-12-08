@@ -45,6 +45,15 @@ func (m *model) profileBook(kind string) *profileBook {
 	return m.xdgProfiles[kind]
 }
 
+// loggedIn is the logged-in profiles of a provider, none for one with no
+// profiles.
+func (m *model) loggedIn(kind string) []backend.Profile {
+	if book := m.profileBook(kind); book != nil {
+		return book.loggedIn()
+	}
+	return nil
+}
+
 // continueTargets are the other logged-in profiles of a session of a provider
 // with profiles, none while there is no other to move to.
 func (m *model) continueTargets(kind, profile string) []continueTarget {
@@ -201,6 +210,10 @@ func (u *window) offerProfile(o api.SessionProfileOffer) {
 		return
 	}
 	take := func() { u.takeProfileOffer(o, label, profile) }
+	if _, isBot := u.model.bots.of(o.ID); isBot && !o.Handoff {
+		u.toaster.Show(botLimitOfferToast(o.ID, label, profile, take))
+		return
+	}
 	if o.Handoff {
 		u.toaster.Show(handoffOfferToast(o.ID, label, profile, take))
 		return
@@ -226,6 +239,15 @@ func limitOfferToast(id, label, profile string, take func()) ui.Toast {
 		Cancel:      &ui.ToastButton{Label: i18n.T("sidebar.sidebarProfile.limitOfferWait")},
 		Action:      &ui.ToastButton{Label: i18n.T("sidebar.sidebarProfile.offerContinue", i18n.Args{"profile": profile}), OnClick: take},
 	}
+}
+
+// botLimitOfferToast is limitOfferToast for a bot's chat, which takes what the
+// bot opened with it.
+func botLimitOfferToast(id, label, profile string, take func()) ui.Toast {
+	toast := limitOfferToast(id, label, profile, take)
+	toast.Description = i18n.T("sidebar.sidebarProfile.botLimitOfferDescription", i18n.Args{"profile": profile})
+	toast.Action.Label = i18n.T("sidebar.sidebarProfile.botOfferMove", i18n.Args{"label": label, "profile": profile})
+	return toast
 }
 
 // takeProfileOffer sends the person's yes; the backend refuses an offer the

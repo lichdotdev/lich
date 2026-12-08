@@ -195,6 +195,8 @@
     "limitOfferDescription": "{profile} ainda tem cota",
     "offerContinue": "Continuar em {profile}",
     "limitOfferWait": "Esperar",
+    "botLimitOfferDescription": "{profile} ainda tem cota. O chat, as sessões dos canais e as rotinas vão junto.",
+    "botOfferMove": "Mover {label} para {profile}",
     "offerFailed": "Não foi possível continuar {label} em {profile}: {error}",
     "continueIn": "Continuar em",
     "continueInHint": "Mesma conversa, outro login",
