@@ -382,7 +382,7 @@ func (u *window) backdrop(gtx C, id string, size image.Point, ground color.NRGBA
 		// unlike Grain's field, the user's picture keeps its Strength on a
 		// chat's start screen: a bright one would bury the composer's text
 		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
-		u.pictures.layout(gtx, u.theme, id, size, ground, cover)
+		u.pictures.layout(gtx, u.theme, id, size, ground, cover, u.backdropMoves(gtx, id))
 	default:
 		// the band behind a session's text is faint; a chat's start screen,
 		// its mark drawn in the field's dots, keeps the field whole
@@ -399,7 +399,7 @@ func (u *window) editorBackdrop(gtx C, size image.Point, ground color.NRGBA) {
 	case backdropNone:
 	case backdropPicture:
 		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
-		u.pictures.layout(gtx, u.theme, editorBackdropID, size, ground, 1)
+		u.pictures.layout(gtx, u.theme, editorBackdropID, size, ground, 1, false)
 	default:
 		defer paint.PushOpacity(gtx.Ops, u.grainStrength).Pop()
 		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, ground, 1, backdropMark{}, false)

@@ -6,6 +6,8 @@ import (
 	"image/gif"
 	"testing"
 	"time"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A stored look keeps what is in range and falls back to the default for
@@ -136,5 +138,35 @@ func TestPaintPictureLightsWhatIsAboveTheGround(t *testing.T) {
 				t.Errorf("white in Theme painted %v, want hot", img.Pix[:4])
 			}
 		}
+	}
+}
+
+// A GIF plays only while its pane's backdrop moves, as Grain's field does:
+// held still it keeps its frame, and moving again it goes on from there.
+func TestPictureGIFHoldsStillAndGoesOn(t *testing.T) {
+	frame := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	src := &pictureFrames{frames: []*image.NRGBA{frame, frame}, delays: []time.Duration{time.Second, time.Second}, total: 2 * time.Second}
+	p := &pictures{look: pictureLook{Path: "a.gif"}, src: src, read: "a.gif"}
+	moving := true
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+		p.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, moving)
+	})
+	r.frame()
+	moving = false
+	for range 12 {
+		r.now = r.now.Add(ui.StillFrame)
+		r.frame()
+	}
+	if got := p.byID["p"].painted.frame; got != 0 {
+		t.Fatalf("a still pane's GIF showed frame %d, want 0", got)
+	}
+	moving = true
+	r.frame()
+	for range 8 {
+		r.now = r.now.Add(ui.StillFrame)
+		r.frame()
+	}
+	if got := p.byID["p"].painted.frame; got != 1 {
+		t.Fatalf("moving again for a second it showed frame %d, want 1", got)
 	}
 }
