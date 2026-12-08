@@ -51,6 +51,12 @@ func (c *Client) SetBotLimit(ctx context.Context, sessionID string, limit int) e
 	return err
 }
 
+// SetBotLook sets the character a bot is drawn as, one of api.Looks.
+func (c *Client) SetBotLook(ctx context.Context, sessionID, look string) error {
+	_, err := callMethod(ctx, c, api.BotsSetLook, api.SetBotLookOptions{SessionID: sessionID, Look: look})
+	return err
+}
+
 // Channels is every channel of the open projects.
 func (c *Client) Channels(ctx context.Context) ([]api.Channel, error) {
 	return callMethod(ctx, c, api.ChannelsList, api.None{})

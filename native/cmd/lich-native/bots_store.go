@@ -22,6 +22,16 @@ type botsStore struct {
 	// ended is the outcome of a run that ended before its turn's report came,
 	// by session: the report then reads it instead of waiting.
 	ended map[string]endedRun
+	// quiet is when each bot's latest run that had nothing to say ended, the
+	// moment its look plays the quiet pose.
+	quiet map[string]time.Time
+}
+
+// quietAt is when session id's latest quiet run ended, zero for none.
+func (s *botsStore) quietAt(id string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.quiet[id]
 }
 
 type endedRun struct {
@@ -92,6 +102,12 @@ func (s *botsStore) holdTurn(id string, running bool) (hold, quiet bool) {
 func (s *botsStore) runEnded(id, outcome string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if outcome == api.RunQuiet {
+		if s.quiet == nil {
+			s.quiet = map[string]time.Time{}
+		}
+		s.quiet[id] = time.Now()
+	}
 	if _, ok := s.held[id]; ok {
 		delete(s.held, id)
 		return true
@@ -147,6 +163,50 @@ func (s *channelsStore) byID(id string) (api.Channel, bool) {
 		return api.Channel{}, false
 	}
 	return s.list[i], true
+}
+
+// withMember is the channels session id is a member of.
+func (s *channelsStore) withMember(id string) []api.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []api.Channel
+	for _, c := range s.list {
+		if slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == id }) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// seats is every member's seat in a channel, the sessions the sidebar leaves
+// out.
+func (s *channelsStore) seats() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for _, c := range s.list {
+		for _, m := range c.Members {
+			if m.Seat != "" {
+				out[m.Seat] = true
+			}
+		}
+	}
+	return out
+}
+
+// seatOf is the channel and member whose seat session id is, false for a
+// session that is none.
+func (s *channelsStore) seatOf(id string) (api.Channel, api.ChannelMember, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.list {
+		for _, m := range c.Members {
+			if m.Seat == id && id != "" {
+				return c, m, true
+			}
+		}
+	}
+	return api.Channel{}, api.ChannelMember{}, false
 }
 
 // unread is how many messages the person has not read in projectID's channels.

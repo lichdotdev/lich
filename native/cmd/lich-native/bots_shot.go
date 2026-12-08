@@ -21,7 +21,10 @@ func (u *window) newBotTab() *botTab {
 		fail: func(err error) {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		},
-		session: u.model.sessionViewOf,
+		session:  u.model.sessionViewOf,
+		channels: u.model.channels.withMember, thread: u.model.channels.thread, seatOf: u.model.channels.seatOf,
+		open:   u.openSession,
+		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
 	}
 }
 

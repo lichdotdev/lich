@@ -225,6 +225,11 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
+			if sv.look != "" && sv.place.kids == 0 {
+				// A bot is drawn as its look, which plays the state the
+				// ring would show.
+				return drawLook(gtx, sv.look, sv.pose(gtx.Now), lookSize)
+			}
 			if sv.place.kids == 0 {
 				return s.statusRing(gtx, th, sv)
 			}
@@ -263,7 +268,15 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 			ui.Gap(1.5),
 			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
 		)
-	}))
+	}), ui.Gap(1), layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sessionKind(sv), ui.Space(3.5), markPixel) }))
+}
+
+// sessionKind is the provider sv runs, the agent it reported over its kind.
+func sessionKind(sv *sessionView) string {
+	if sv.agent != "" {
+		return sv.agent
+	}
+	return sv.Kind
 }
 
 // offBase is a session in a worktree of its own, or whose checkout is on
@@ -336,10 +349,7 @@ func (s *sidebar) statusRing(gtx C, th *ui.Theme, sv *sessionView) D {
 func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 	size := gtx.Dp(2 * sessionTreeRingR)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
-	kind := sv.Kind
-	if sv.agent != "" {
-		kind = sv.agent
-	}
+	kind := sessionKind(sv)
 	if sv.place.hot {
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}

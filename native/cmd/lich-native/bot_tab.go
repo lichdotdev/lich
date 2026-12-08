@@ -47,6 +47,14 @@ type botTab struct {
 	fail       func(error)
 	invalidate func()
 	session    func(id string) (sessionView, bool)
+	// channels are the channels member id is in, thread a channel's messages
+	// as read, seatOf the member a seat session answers for, open puts a
+	// session on the stage and corner draws a session's status.
+	channels func(id string) []api.Channel
+	thread   func(channelID string) ([]api.ChannelMessage, bool)
+	seatOf   func(id string) (api.Channel, api.ChannelMember, bool)
+	open     func(projectID, id string)
+	corner   func(gtx C, th *ui.Theme, sv *sessionView) D
 
 	id                        string
 	list                      widget.List
@@ -57,6 +65,8 @@ type botTab struct {
 	make, remove, resume, add ui.Clickable
 	form                      routineForm
 	rows                      map[string]*routineRowState
+	look                      lookState
+	seats                     map[string]*ui.Clickable
 
 	mu      sync.Mutex
 	history []api.RoutineRun
@@ -150,6 +160,10 @@ func (t *botTab) readHistory(id string, bot api.Bot) {
 func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	if id == "" {
 		return dockEmpty(gtx, th, icBot, i18n.T("bots.tab.noSession"))
+	}
+	// A seat is the bot answering in a channel: its tab is the bot's.
+	if _, m, ok := t.seatOf(id); ok {
+		id = m.SessionID
 	}
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)
@@ -274,7 +288,7 @@ func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) bool {
 }
 
 func (t *botTab) rowsOf(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []layout.Widget {
-	rows := []layout.Widget{func(gtx C) D { return t.roleRow(gtx, th) }}
+	rows := []layout.Widget{func(gtx C) D { return t.roleRow(gtx, th, root, id, bot) }}
 	if bot.PausedUntil > time.Now().Unix() {
 		rows = append(rows, func(gtx C) D { return t.pausedBanner(gtx, th, bot) })
 	}
@@ -289,6 +303,7 @@ func (t *botTab) rowsOf(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []l
 		b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeSM
 		return layout.Inset{Left: ui.Space(1), Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
 	})
+	rows = append(rows, t.seatRows(th, id)...)
 	if files := t.files(id); len(files) > 0 {
 		rows = append(rows, func(gtx C) D { return sectionHeader(gtx, th, i18n.T("bots.tab.files"), "") })
 		for _, f := range files {
@@ -316,17 +331,19 @@ func countText(n int) string {
 	return strconv.Itoa(n)
 }
 
-// files are the bot's instructions and memory among its artifacts.
+// files are the bot's instructions, memory and channel notes among its
+// artifacts.
 func (t *botTab) files(id string) []backend.Artifact {
 	var out []backend.Artifact
+	all := t.artifacts.store.of(id)
 	for _, name := range []string{botInstructionsFile, botMemoryFile} {
-		for _, f := range t.artifacts.store.of(id) {
+		for _, f := range all {
 			if f.Name == name {
 				out = append(out, f)
 			}
 		}
 	}
-	return out
+	return append(out, channelFiles(all)...)
 }
 
 // today is the runs that started since local midnight, newest first.
@@ -354,18 +371,6 @@ func countedRuns(runs []api.RoutineRun) int {
 		}
 	}
 	return n
-}
-
-func (t *botTab) roleRow(gtx C, th *ui.Theme) D {
-	in := th.Input(&t.role, i18n.T("bots.tab.rolePlaceholder"))
-	in.Height, in.TextSize, in.Borderless = ui.Space(7), ui.TextXS, true
-	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.role")).Muted().Layout),
-			ui.Gap(2),
-			layout.Flexed(1, in.Layout),
-		)
-	})
 }
 
 // pausedBanner says why the bot's routines stopped: its day's limit, in

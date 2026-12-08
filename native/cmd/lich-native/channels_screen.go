@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"image/color"
@@ -37,7 +38,7 @@ var (
 // the thread keeps the chat's column.
 var (
 	channelMembersWidth = ui.Space(75)
-	channelMarkColumn   = ui.Space(8)
+	channelMarkColumn   = ui.Space(10)
 	channelThreadPadX   = ui.Space(6)
 	channelComposerH    = ui.Space(33)
 )
@@ -197,14 +198,14 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel) []layout.Widget {
 		})
 	}
 	for _, m := range c.Members {
-		sv, ok := u.model.sessionViewOf(m.SessionID)
+		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 		if !ok || sv.status != statusWaiting {
 			continue
 		}
-		text := i18n.T("bots.channels.waiting", i18n.Args{"name": sv.Label})
+		text := i18n.T("bots.channels.waiting", i18n.Args{"name": m.Label})
 		items = append(items, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				return u.threadEvent(gtx, th, "wait:"+sv.ID, sv.ID, icMemberWaits, th.ToneWait, text, "")
+				return u.threadEvent(gtx, th, "wait:"+sv.ID, sv.ID, iconGlyph(icMemberWaits, th.ToneWait), th.ToneWait, text, "")
 			})
 		})
 	}
@@ -218,9 +219,14 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMe
 	switch m.Kind {
 	case api.MessageHandoff:
 		text := i18n.T("bots.channels.handoff", i18n.Args{"from": m.AuthorLabel, "to": memberLabel(c, m.To)})
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), m.To, icHandoff, th.MutedForeground, text, m.Text)
+		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.To), iconGlyph(icHandoff, th.MutedForeground), th.MutedForeground, text, m.Text)
 	case api.MessagePaused:
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", icPaused, th.MutedForeground, i18n.T("bots.channels.paused"), "")
+		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
+	case api.MessageWorked:
+		sv, _ := u.model.sessionViewOf(m.Author)
+		mark := func(gtx C) D { return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel) }
+		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
+		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
 	}
 	stamp := time.Unix(m.At, 0).Format("15:04")
 	key := strconv.FormatInt(m.ID, 10)
@@ -234,9 +240,12 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMe
 		)
 	}
 	sv, _ := u.model.sessionViewOf(m.Author)
+	// An avatar holds still: a thread of moving characters reads as noise.
+	still := sv
+	still.status, still.paused, still.quietAt, still.idled = "", false, time.Time{}, false
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			d := providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel)
+			d := memberAvatar(gtx, th, sv.look, still, gtx.Now)
 			d.Size.X = gtx.Dp(channelMarkColumn)
 			return d
 		}),
@@ -248,6 +257,14 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMe
 						ui.Gap(1.5),
 						layout.Rigid(th.Text(ui.TextXS, sv.role).Muted().Layout),
 						ui.Gap(1.5),
+						layout.Rigid(func(gtx C) D {
+							if sv.look == "" {
+								return D{}
+							}
+							d := providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+							d.Size.X += gtx.Dp(ui.Space(1.5))
+							return d
+						}),
 						layout.Rigid(th.Text(ui.TextXS, stamp).Muted().Layout),
 					)
 				}),
@@ -261,7 +278,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMe
 // threadEvent is a line of the thread that is no message: its glyph and words
 // in tone, what it is about in the foreground, and a chevron that opens the
 // session it names while that session is open.
-func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, ic *icons.Icon, tone color.NRGBA, text, detail string) D {
+func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph layout.Widget, tone color.NRGBA, text, detail string) D {
 	open := clickable(u.channels.opens, key)
 	sv, alive := u.model.sessionViewOf(session)
 	if open.Clicked(gtx) && alive {
@@ -271,7 +288,7 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, ic *icons
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		row := []layout.FlexChild{
 			layout.Rigid(layout.Spacer{Width: channelMarkColumn}.Layout),
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), tone) }),
+			layout.Rigid(glyph),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, text).In(tone).Layout),
 			ui.Gap(2),
@@ -292,6 +309,22 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, ic *icons
 		return line(gtx)
 	}
 	return open.Layout(gtx, line)
+}
+
+// iconGlyph is ic drawn in tone at a thread event's glyph size.
+func iconGlyph(ic *icons.Icon, tone color.NRGBA) layout.Widget {
+	return func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), tone) }
+}
+
+// seatOf is the session member id answers c from: its seat, or the member's
+// own session before it has one.
+func seatOf(c api.Channel, id string) string {
+	for _, m := range c.Members {
+		if m.SessionID == id {
+			return cmp.Or(m.Seat, id)
+		}
+	}
+	return id
 }
 
 func memberLabel(c api.Channel, id string) string {

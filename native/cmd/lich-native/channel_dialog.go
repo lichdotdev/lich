@@ -34,7 +34,7 @@ func (d *channelDialog) show(projectID string, sessions []backend.Session) {
 	d.name.SingleLine, d.topic.SingleLine = true, true
 	d.name.SetText("")
 	d.topic.SetText("")
-	d.sessions = channelCandidates(sessions)
+	d.sessions = sessions
 	d.member = map[string]*ui.Bool{}
 	for _, s := range d.sessions {
 		d.member[s.ID] = new(ui.Bool)
@@ -178,6 +178,6 @@ func (u *window) firstSelect(gtx C, th *ui.Theme, members []string) D {
 // newChannelHere opens New channel on the shown project.
 func (u *window) newChannelHere() {
 	if p, ok := u.model.project(); ok {
-		u.channels.newChannel.show(p.ID, p.Sessions)
+		u.channels.newChannel.show(p.ID, channelCandidates(p.Sessions, u.model.channels.seats()))
 	}
 }

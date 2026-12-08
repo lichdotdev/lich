@@ -1,0 +1,72 @@
+{
+ "image": "rogue.png",
+ "frame": {
+  "w": 32,
+  "h": 32
+ },
+ "states": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "ms": 200,
+   "loop": true
+  },
+  "working": {
+   "row": 1,
+   "frames": 8,
+   "ms": 90,
+   "loop": true
+  },
+  "waiting": {
+   "row": 2,
+   "frames": 6,
+   "ms": 140,
+   "loop": true
+  },
+  "quiet": {
+   "row": 3,
+   "frames": 6,
+   "ms": 220,
+   "loop": true
+  },
+  "paused": {
+   "row": 4,
+   "frames": 4,
+   "ms": 300,
+   "loop": true
+  },
+  "done": {
+   "row": 5,
+   "frames": 8,
+   "ms": 90,
+   "loop": false,
+   "then": "idle"
+  }
+ },
+ "idle_variants": {
+  "blink": {
+   "row": 6,
+   "frames": 3,
+   "ms": 70
+  },
+  "look_left": {
+   "row": 7,
+   "frames": 6,
+   "ms": 130
+  },
+  "look_right": {
+   "row": 8,
+   "frames": 6,
+   "ms": 130
+  },
+  "look_up": {
+   "row": 9,
+   "frames": 5,
+   "ms": 130
+  }
+ },
+ "idle_gap_ms": [
+  1500,
+  5000
+ ]
+}

@@ -859,6 +859,14 @@ type sessionView struct {
 	// routines are paused.
 	role   string
 	paused bool
+	// look is the bot's character, quietAt when its latest quiet run ended.
+	look    string
+	quietAt time.Time
+}
+
+// pose is what a bot's look plays at now.
+func (sv *sessionView) pose(now time.Time) botPose {
+	return poseOf(sv.status, sv.age, sv.paused, sv.idle, sv.idled, sv.quietAt, now)
 }
 
 // viewOf is what s's card shows at now. Callers hold m.mu.
@@ -877,7 +885,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	}
 	bot, _ := m.bots.of(s.ID)
 	return sessionView{
-		role: bot.Role, paused: bot.PausedUntil > now.Unix(),
+		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, quietAt: m.bots.quietAt(s.ID),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],

@@ -8,6 +8,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -79,6 +80,10 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 	if project != "" {
 		row = append(row, layout.Rigid(th.Text(ui.TextSM, project+" · ").In(ink).Truncated().Layout))
 	}
-	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).In(ink).Weight(font.SemiBold).Truncated().Layout))
+	label := sv.Label
+	if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
+		label = i18n.T("bots.channels.seatTitle", i18n.Args{"name": m.Label, "channel": c.Name})
+	}
+	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated().Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }

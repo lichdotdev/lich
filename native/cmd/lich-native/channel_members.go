@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -16,7 +18,7 @@ import (
 
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
-	memberRowHeight    = ui.Space(7)
+	memberRowHeight    = ui.Space(9)
 	memberPickHeight   = ui.Space(8)
 	addMemberWidth     = ui.Space(74)
 	addMemberMaxHeight = ui.Space(90)
@@ -51,25 +53,37 @@ func (u *window) channelMembers(gtx C, th *ui.Theme, c api.Channel) D {
 	})
 }
 
-// memberRow is a member as its sidebar row reads: its mark, name and role,
-// First after the role, and its session's corner. A click opens it.
+// memberRow is a member as its sidebar row reads: its look or mark, name and
+// role, First after the role, and the corner of the session it answers here
+// from, its seat once it has one. A click opens that session.
 func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember) D {
-	sv, alive := u.model.sessionViewOf(m.SessionID)
+	member, _ := u.model.sessionViewOf(m.SessionID)
+	sv, alive := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
+	if !alive {
+		sv, alive = member, member.ID != ""
+	}
 	click := clickable(u.channels.members, m.SessionID)
 	if click.Clicked(gtx) && alive {
 		u.openSession(sv.projectID, sv.ID)
 	}
-	role := sv.role
+	role := member.role
 	if m.SessionID == c.First {
 		role = strings.TrimPrefix(role+" · "+i18n.T("bots.channels.first"), " · ")
 	}
 	return th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel) }),
+			layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, member.look, sv, gtx.Now) }),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
 			ui.Gap(1.5),
 			layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
+			layout.Rigid(func(gtx C) D {
+				if member.look == "" {
+					return D{}
+				}
+				return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+			}),
+			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if !alive {
 					return D{}
@@ -81,10 +95,19 @@ func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMemb
 	})
 }
 
+// memberAvatar is a member's look playing the pose of sv, the session it
+// answers from, or its provider's mark when it is no bot.
+func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
+	if look == "" {
+		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+	}
+	return drawLook(gtx, look, sv.pose(now), lookSize)
+}
+
 // channelCandidates are the sessions of projectID a channel may hold: every
-// agent, no shell.
-func channelCandidates(sessions []backend.Session) []backend.Session {
-	return slices.DeleteFunc(slices.Clone(sessions), func(s backend.Session) bool { return s.Kind == "shell" })
+// agent, no shell and no member's seat.
+func channelCandidates(sessions []backend.Session, seats map[string]bool) []backend.Session {
+	return slices.DeleteFunc(slices.Clone(sessions), func(s backend.Session) bool { return s.Kind == "shell" || seats[s.ID] })
 }
 
 // addMember is Add member and its popover: the project's sessions to search,
@@ -103,7 +126,7 @@ func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	if !ok {
 		return D{}
 	}
-	candidates := channelCandidates(p.Sessions)
+	candidates := channelCandidates(p.Sessions, u.model.channels.seats())
 	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberPicks(gtx, th, c, candidates)
 	}).Above()

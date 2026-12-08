@@ -80,6 +80,9 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 		return sidebarView{}
 	}
 	p := *shown
+	seats := m.channels.seats()
+	// A member's seat in a channel is opened from the channel, never listed.
+	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] })
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
 	blocks := sessionBlocks(visible)
 	v := sidebarView{
