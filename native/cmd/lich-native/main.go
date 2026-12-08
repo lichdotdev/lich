@@ -1590,6 +1590,9 @@ func (u *window) addSession(l launchRequest, typeahead string, born func(id stri
 	if born != nil {
 		if err := born(id); err != nil {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
+			// The session is open on the backend whatever failed after it: the
+			// sidebar lists it, or it is there and nowhere to be seen.
+			u.logErr("reload", u.loadSessions(id))
 			return id, false
 		}
 	}

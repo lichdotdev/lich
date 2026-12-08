@@ -70,6 +70,7 @@
     "bot": "봇"
   },
   "newBot": {
+    "roleTooLong": "한 줄, 최대 {count}자.",
     "item": "봇",
     "title": "새 봇",
     "description": "역할이 있는 세션입니다. 다른 세션처럼 대화하면 되고, 루틴과 채널이 알아서 깨웁니다.",

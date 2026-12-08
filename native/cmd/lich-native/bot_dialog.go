@@ -2,6 +2,7 @@ package main
 
 import (
 	"time"
+	"unicode/utf8"
 
 	"image"
 	"strings"
@@ -63,9 +64,21 @@ func (d *botDialog) show(projectID string, kinds []launchProvider, look string) 
 	d.mu.Unlock()
 }
 
-// botReady is whether New bot can create: a name, a role and an agent.
+// botRoleLimit is the backend's roleLimit (internal/bots/schedule.go): a role
+// is one line of at most this many characters.
+const botRoleLimit = 40
+
+// botReady is whether New bot can create: a name, a role the backend takes,
+// and an agent.
 func botReady(name, role, kind string) bool {
-	return strings.TrimSpace(name) != "" && strings.TrimSpace(role) != "" && kind != ""
+	return strings.TrimSpace(name) != "" && strings.TrimSpace(role) != "" && !roleTooLong(role) && kind != ""
+}
+
+// roleTooLong is a role the backend refuses: past botRoleLimit, or more than
+// one line.
+func roleTooLong(role string) bool {
+	role = strings.TrimSpace(role)
+	return utf8.RuneCountInString(role) > botRoleLimit || strings.ContainsAny(role, "\r\n")
 }
 
 // defaultLook is the look a new bot starts with: the one the project's bots
@@ -177,6 +190,9 @@ func (u *window) createBot(name, role, kind, look string) {
 		} else if err := makeBot(id); err != nil {
 			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 			return
+		} else {
+			u.model.setActive(u.ctx, id)
+			u.logErr("set active session", c.SetActiveSession(u.ctx, d.projectID, id))
 		}
 		d.mu.Lock()
 		d.done = id
@@ -199,7 +215,13 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 				layout.Flexed(1, name))
 		}), ui.VGap(4),
 		layout.Rigid(th.Label(i18n.T("bots.tab.role")).Layout), ui.VGap(1.5),
-		layout.Rigid(th.Input(&d.role, i18n.T("bots.tab.rolePlaceholder")).Layout), ui.VGap(4),
+		layout.Rigid(th.Input(&d.role, i18n.T("bots.tab.rolePlaceholder")).Layout),
+		layout.Rigid(func(gtx C) D {
+			if !roleTooLong(d.role.Text()) {
+				return D{}
+			}
+			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("bots.newBot.roleTooLong", i18n.Args{"count": botRoleLimit})).In(th.Destructive).Layout)
+		}), ui.VGap(4),
 		layout.Rigid(th.Label(i18n.T("bots.newBot.agent")).Layout), ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return u.botKindSelect(gtx, th) }), ui.VGap(4),
 		layout.Rigid(th.Label(i18n.T("bots.tab.look")).Layout), ui.VGap(1.5),

@@ -72,6 +72,7 @@
     "bot": "Bot"
   },
   "newBot": {
+    "roleTooLong": "Uma linha, até {count} caracteres.",
     "item": "Bot",
     "title": "Novo bot",
     "description": "Uma sessão com um papel. Converse com ela como com qualquer sessão; rotinas e canais a acordam sozinhos.",

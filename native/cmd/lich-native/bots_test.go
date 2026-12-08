@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -215,7 +216,8 @@ func TestNewBotNeedsANameARoleAndAnAgent(t *testing.T) {
 	if !botReady("Atlas", "Team lead", "claude") {
 		t.Fatal("a bot with a name, a role and an agent could not be created")
 	}
-	for _, c := range [][3]string{{" ", "Team lead", "claude"}, {"Atlas", "", "claude"}, {"Atlas", "Team lead", ""}} {
+	long := strings.Repeat("r", botRoleLimit+1)
+	for _, c := range [][3]string{{" ", "Team lead", "claude"}, {"Atlas", "", "claude"}, {"Atlas", "Team lead", ""}, {"Atlas", long, "claude"}, {"Atlas", "Team\nlead", "claude"}} {
 		if botReady(c[0], c[1], c[2]) {
 			t.Errorf("botReady%v = true, want false", c)
 		}
