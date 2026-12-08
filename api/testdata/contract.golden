@@ -847,7 +847,7 @@ Channel {
 	projectId string
 	name string
 	topic string
-	lead string
+	first string
 	members []ChannelMember
 	unread int
 	lastAt int64
@@ -885,7 +885,7 @@ SaveChannelOptions {
 	projectId string
 	name string
 	topic string
-	lead string
+	first string
 	members []string
 }
 

@@ -229,7 +229,7 @@ func channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 	var names []string
 	for _, m := range c.Members {
 		name := m.Label
-		if m.SessionID == c.Lead {
+		if m.SessionID == c.First {
 			name = i18n.T("bots.channels.lead", i18n.Args{"name": name})
 		}
 		names = append(names, name)
@@ -349,7 +349,7 @@ func (d *channelDialog) layout(ctx context.Context, gtx C, th *ui.Theme, client 
 	ok := strings.TrimSpace(d.name.Text()) != "" && len(members) > 0
 	if d.save.Clicked(gtx) && ok && d.open {
 		d.open = false
-		opts := api.SaveChannelOptions{ProjectID: d.projectID, Name: d.name.Text(), Topic: d.topic.Text(), Lead: d.lead, Members: members}
+		opts := api.SaveChannelOptions{ProjectID: d.projectID, Name: d.name.Text(), Topic: d.topic.Text(), First: d.lead, Members: members}
 		go func() {
 			if _, err := client.For(d.projectID).SaveChannel(ctx, opts); err != nil {
 				notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: err.Error()})

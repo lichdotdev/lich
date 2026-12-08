@@ -99,7 +99,7 @@ func TestBotRowsFollowResume(t *testing.T) {
 	if _, err := svc.StartRun(api.RoutineRun{RoutineID: "r1", SessionID: "s1", Started: 5, Outcome: api.RunQuiet}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Lead: "s1", Members: []string{"s1", "keep"}}); err != nil {
+	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", First: "s1", Members: []string{"s1", "keep"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "s1", ActiveID: "keep"}); err != nil {
@@ -118,7 +118,7 @@ func TestBotRowsFollowResume(t *testing.T) {
 		t.Fatalf("runs after resume = %+v", runs)
 	}
 	chans, err := svc.Channels()
-	if err != nil || len(chans) != 1 || chans[0].Lead != "fresh" {
+	if err != nil || len(chans) != 1 || chans[0].First != "fresh" {
 		t.Fatalf("channels after resume = %+v %v", chans, err)
 	}
 	if !slices.ContainsFunc(chans[0].Members, func(m api.ChannelMember) bool { return m.SessionID == "fresh" }) {

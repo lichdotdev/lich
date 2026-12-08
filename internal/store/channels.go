@@ -12,7 +12,7 @@ import (
 // what the person and each member have not read.
 func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
-		`SELECT c.id, c.project_id, c.name, c.topic, c.lead,
+		`SELECT c.id, c.project_id, c.name, c.topic, c.first_member,
 		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != ''),
 		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), 0)
 		   FROM channels c JOIN projects p ON p.id = c.project_id
@@ -23,7 +23,7 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	var out []api.Channel
 	for rows.Next() {
 		var c api.Channel
-		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Lead, &c.Unread, &c.LastAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.First, &c.Unread, &c.LastAt); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan channel: %w", err)
 		}
@@ -69,9 +69,9 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 	return s.tx(func(tx *sql.Tx) error {
 		_, err := tx.Exec(
-			`INSERT INTO channels (id, project_id, name, topic, lead) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic, lead = excluded.lead`,
-			c.ID, c.ProjectID, c.Name, c.Topic, c.Lead)
+			`INSERT INTO channels (id, project_id, name, topic, first_member) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic, first_member = excluded.first_member`,
+			c.ID, c.ProjectID, c.Name, c.Topic, c.First)
 		if err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)
 		}

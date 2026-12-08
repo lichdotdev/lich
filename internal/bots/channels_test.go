@@ -7,10 +7,10 @@ import (
 	"github.com/lichdotdev/lich/api"
 )
 
-func channelRig(t *testing.T, lead string) (*rig, api.Channel) {
+func channelRig(t *testing.T, first string) (*rig, api.Channel) {
 	t.Helper()
 	r := newRig(t, "ada", "linus", "grace")
-	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", Lead: lead, Members: []string{"ada", "linus", "grace"}})
+	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: first, Members: []string{"ada", "linus", "grace"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func (r *rig) thread(t *testing.T, c api.Channel) []api.ChannelMessage {
 }
 
 // Only who a message names is woken: the person's unaddressed message goes to
-// the lead, a mention to the member named, never to the rest.
+// First, a mention to the member named, never to the rest.
 func TestChannelWakesOnlyWhoIsNamed(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	if _, err := r.Post(t.Context(), api.ChannelPostOptions{ID: c.ID, Text: "the login test fails on Safari"}); err != nil {
@@ -146,7 +146,7 @@ func TestChannelValidation(t *testing.T) {
 	r, _ := channelRig(t, "")
 	bad := []api.SaveChannelOptions{
 		{ProjectID: "p1", Name: "two words", Members: []string{"ada"}},
-		{ProjectID: "p1", Name: "x", Lead: "linus", Members: []string{"ada"}},
+		{ProjectID: "p1", Name: "x", First: "linus", Members: []string{"ada"}},
 		{ProjectID: "p1", Name: "y", Members: []string{"ghost"}},
 	}
 	for _, o := range bad {

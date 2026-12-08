@@ -103,7 +103,7 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 
 // post appends a message and wakes whom it names: the members it mentions, the
 // member a task went to, or, for the person's message that names nobody, the
-// channel's lead. depth is how many wakes led to it.
+// channel's First. depth is how many wakes led to it.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, depth int) error {
 	if strings.TrimSpace(m.Text) == "" || len(m.Text) > messageLimit {
 		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
@@ -139,8 +139,8 @@ func wakeTargets(c api.Channel, m api.ChannelMessage) []string {
 			out = append(out, member.SessionID)
 		}
 	}
-	if len(out) == 0 && m.Author == "" && m.Kind == api.MessagePost && c.Lead != "" {
-		out = append(out, c.Lead)
+	if len(out) == 0 && m.Author == "" && m.Kind == api.MessagePost && c.First != "" {
+		out = append(out, c.First)
 	}
 	return out
 }
@@ -297,8 +297,8 @@ func (s *Service) validChannel(o api.SaveChannelOptions) error {
 	if name == "" || len([]rune(name)) > channelNameLimit || strings.ContainsAny(name, " \t\r\n") {
 		return fmt.Errorf("a channel name is one word of at most %d characters", channelNameLimit)
 	}
-	if o.Lead != "" && !slices.Contains(o.Members, o.Lead) {
-		return errors.New("the lead has to be a member of the channel")
+	if o.First != "" && !slices.Contains(o.Members, o.First) {
+		return errors.New("the first to answer has to be a member of the channel")
 	}
 	for _, id := range o.Members {
 		project, ok := s.store.SessionProject(id)

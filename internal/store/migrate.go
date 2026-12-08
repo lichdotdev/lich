@@ -519,7 +519,7 @@ CREATE TABLE channels (
     project_id TEXT    NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     name       TEXT    NOT NULL,
     topic      TEXT    NOT NULL DEFAULT '',
-    lead       TEXT    NOT NULL DEFAULT '',
+    first_member TEXT  NOT NULL DEFAULT '',
     person_read INTEGER NOT NULL DEFAULT 0,
     UNIQUE (project_id, name)
 );

@@ -24,7 +24,7 @@ var (
 	pathKeys      = keyNames{"path"}
 	// A channel and its messages are ids of their server: the channel's own,
 	// its project and the sessions it names.
-	channelKeys = keyNames{"id", "projectId", "lead", "sessionId"}
+	channelKeys = keyNames{"id", "projectId", "first", "sessionId"}
 	messageKeys = keyNames{"channelId", "author", "to"}
 )
 

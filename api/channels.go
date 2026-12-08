@@ -25,7 +25,7 @@ const (
 	MessagePaused = "paused"
 )
 
-// Channel is a thread shared by sessions of one project and the person. Lead
+// Channel is a thread shared by sessions of one project and the person. First
 // is the member a message from the person that mentions nobody wakes, "" for
 // none. Unread counts what the person has not seen.
 type Channel struct {
@@ -33,7 +33,7 @@ type Channel struct {
 	ProjectID string          `json:"projectId"`
 	Name      string          `json:"name"`
 	Topic     string          `json:"topic"`
-	Lead      string          `json:"lead"`
+	First     string          `json:"first"`
 	Members   []ChannelMember `json:"members"`
 	Unread    int             `json:"unread"`
 	LastAt    int64           `json:"lastAt"`
@@ -72,7 +72,7 @@ type SaveChannelOptions struct {
 	ProjectID string   `json:"projectId"`
 	Name      string   `json:"name"`
 	Topic     string   `json:"topic"`
-	Lead      string   `json:"lead"`
+	First     string   `json:"first"`
 	Members   []string `json:"members"`
 }
 
