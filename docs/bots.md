@@ -15,8 +15,10 @@ in a bot. lich writes two files in the session's artifacts folder the first time
 - `INSTRUCTIONS.md`: who the bot is. It starts as a heading with the role; the bot or you fill it.
 - `MEMORY.md`: the facts it keeps, as short lines, not a work log.
 
-The agent is told where both are, and every routine names them again. lich never reads them: they are the
-bot's own notes, there so what a long conversation compacts away survives.
+The agent is told where both are, and every routine names them again and tells the bot to keep `MEMORY.md`
+current: it adds what it learns and removes what stopped being true, with its own file tools, sandbox included
+(the artifacts folder is writable from inside it). lich never reads them: they are the bot's own notes, there so
+what a long conversation compacts away survives.
 
 Removing the role removes the bot's routines with it; the session and its conversation stay.
 
