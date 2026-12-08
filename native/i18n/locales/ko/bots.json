@@ -38,7 +38,7 @@
     "files": "파일",
     "skills": "스킬",
     "today": "오늘",
-    "usage": "{count} / 하루 {limit}회",
+    "usage": "오늘 {count} / {limit}회",
     "noRuns": "오늘은 아직 실행이 없습니다.",
     "runNow": "지금 실행",
     "edit": "편집",
@@ -69,7 +69,9 @@
     "removeRole": "봇 역할 제거",
     "shell": "터미널은 봇이 될 수 없습니다. 에이전트 세션을 열어 봇으로 만드세요.",
     "name": "이름",
-    "eachTime": "매번 봇이 할 일"
+    "eachTime": "매번 봇이 할 일",
+    "noReport": "아무것도 보고하지 않았습니다.",
+    "openInChat": "채팅에서 열기"
   },
   "menu": {
     "make": "봇으로 만들기…",
@@ -163,5 +165,12 @@
     "minutes": "분",
     "footnote": "lich는 AI 없이 확인하고, 새 항목이 있을 때만 봇을 깨웁니다.",
     "more": "요일, 시간, 깨우기 체크"
+  },
+  "runtime": {
+    "provider": "프로바이더",
+    "routineTip": "봇의 기억을 가지고 별도의 채팅에서 실행됩니다",
+    "left": "{bot}은(는) 이제 {provider}에서 실행됩니다. 이 채팅은 {old}에 남습니다.",
+    "handOff": "인계",
+    "openNew": "새 채팅 열기"
   }
 }

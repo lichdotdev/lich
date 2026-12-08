@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 )
 
@@ -17,6 +18,9 @@ type providerInfo struct {
 	docs   string
 	// installable is whether lich can install it on this OS.
 	installable bool
+	// takesModel and takesEffort are whether a session of it is born on a
+	// model and an effort lich names.
+	takesModel, takesEffort bool
 }
 
 // providersMachine is what the backend answered: the detected providers with
@@ -73,6 +77,7 @@ func providerFrom(d backend.DetectedProvider, enabled bool) providerInfo {
 	return providerInfo{
 		id: d.ID, name: d.Name, installed: d.Installed, enabled: enabled,
 		binary: d.Binary, source: d.Source, docs: d.Docs, installable: d.Installable,
+		takesModel: d.TakesModel, takesEffort: d.TakesEffort,
 	}
 }
 
@@ -226,6 +231,21 @@ func (b *providerBook) noneInstalled() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.machine.loaded && !slices.ContainsFunc(b.machine.list, func(p providerInfo) bool { return p.installed })
+}
+
+// nameOf is provider id's name, its id when none is known.
+func (b *providerBook) nameOf(id string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.machine.nameOf(id)
+}
+
+// chatChoices is what the last chat of kind offered for category.
+func (b *providerBook) chatChoices(kind, category string) []api.ChatChoice {
+	b.mu.Lock()
+	raw := b.machine.globals[providerChoicesKey(kind, category)]
+	b.mu.Unlock()
+	return chatPrefChoices(raw)
 }
 
 func (b *providerBook) find(id string) (providerInfo, bool) {

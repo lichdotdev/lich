@@ -146,6 +146,7 @@ type window struct {
 	services servicesScreen
 	channels channelsScreen
 	newBot   botDialog
+	former   formerLine
 	footer   *footer
 	topbar   *topbar
 	// settings is the Settings screen, drawn over the stage while open.

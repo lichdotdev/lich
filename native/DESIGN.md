@@ -1744,8 +1744,15 @@ card's menu (Make it a bot…, or Bot) opens the session with the dock on it. A 
 `EmptyState`: `bot`, Make *name* a bot, one line, then the role's 220dp field and Make it a bot. A terminal gets a
 `dockEmpty` line instead. A bot's tab is a header, then one job at a time under ghost sub-tabs, with no foot.
 The header carries who the bot is and what it does next: its look at 64dp (a click opens Change look; 48 would break the sprite's whole multiple) beside a
-borderless role field (Enter or leaving it saves) over the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused,
-and a ⋯ at its right holding Change look, a gap, and Remove bot role `Destructive`. Change look's 316dp panel is the
+borderless role field (Enter or leaving it saves) with a ⋯ on its line holding Change look, a gap, and Remove bot
+role `Destructive`; under it the composer's model chip, the provider's mark and "*model* · *effort*" ("*provider*'s
+default" for none), then the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused. The chip
+opens the composer's model panel (`bot_runtime.go`, `chat_picker.go`) with a PROVIDER column at its left, the
+enabled providers each with its mark and a check; a column the provider is not born on, or whose last chat offered
+nothing, is left out. The panel holds what is picked and applies it once as it closes, since each change opens the
+bot a new session. The chat the bot left keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
+inset 8dp: the new provider's mark, "*bot* now runs on *provider*. This chat stays on *old*.", Hand off ghost `xs`
+(gone once asked) and Open new chat outline `xs`. Change look's 316dp panel is the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. A paused banner sits between the header and the
 sub-tabs, so it shows on every one: a `Muted` `RadiusMD` ground, `pause` and its words in `ToneWait` for the day's
 limit or `Destructive` for failures in a row (the last failure's first line after a colon), Resume outline `xs`.
@@ -1753,10 +1760,12 @@ The sub-tabs are ghost `Tabs`, each with its count muted after the name, Files w
 show only while the bot has any, and the tab on screen stays when one comes or goes: **Routines**, where the
 tab opens, a 44dp `NavRow` a routine (`repeat` or `clock`, the name over when, the hours, the days, the check and
 "added by" in muted `TextXS`, the next run in muted mono, "paused" while the bot is, ▶ ghost and ⋯ with Run now,
-Edit, a gap, Delete), a click edits it, then Add routine ghost `sm`; **Today**, counted in runs, the day's usage
-beside its limit on one line (a `SegmentedBar` of 24 taking the room, then "*n* of", the limit as a 40dp borderless
-mono field, "runs a day") over a 28dp row a run (time mono, its outcome as a `TinyChip`: `Primary` news,
-`Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium, its words muted); **Channels**, a
+Edit, a gap, Delete), a click edits it, then Add routine ghost `sm`; **Today**, counted in runs, "*n* of" the
+limit as a 40dp borderless mono field "runs today" in muted `TextXS`, over a 28dp `NavRow` a run (time mono, its
+outcome as a `TinyChip`: `Primary` news, `Destructive` failed, `ToneWait` waiting, muted the rest, the routine in
+medium, the first line of its words muted, a chevron). A click lights the row and opens the whole report under it
+as Markdown, then a muted foot of model · effort · how long and Open in chat at its right, which puts the session
+the run ran in on the stage; one run is open at a time; **Channels**, a
 28dp `NavRow` a channel the bot is in (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat; **Files**,
 the files of the bot's home (`INSTRUCTIONS.md`, `MEMORY.md`, each `CHANNEL-<name>.md`) in the Artifacts tab's row look, its menu without Attach to prompt, then under the Artifacts group label SKILLS a row a skill (its name, its description muted and truncated, no age) that opens its `SKILL.md` on the stage. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
@@ -1767,8 +1776,9 @@ fixed), each field a `Label` over it. An event: what the bot does (`Textarea`), 
 base and label inputs on one row, Skip drafts `Checkbox`, Look every as an 80dp mono minutes field with "minutes"
 muted, the footnote that lich looks without AI. A schedule: Name; Every or At and its 80dp mono value; what it does
 each time; then "Days, hours and a wake check" with its summary in muted `TextXS` behind a chevron, which unfolds
-the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `terminal` leading. Cancel and Add at
-the end. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
+the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `terminal` leading. Both end on the
+header's model chip at the left, its tooltip saying the routine then runs in a chat of its own, and Cancel and
+Add at the right; the chip shows the bot's model until one is picked. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
 then the base and label.
 
 A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no

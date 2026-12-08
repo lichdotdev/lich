@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -92,7 +93,9 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	}
 	p := *shown
 	seats := m.channels.seats()
-	// A member's seat in a channel is opened from the channel, never listed.
+	maps.Copy(seats, m.bots.routineSeats())
+	// A member's seat in a channel is opened from the channel, and a routine's
+	// own session from its bot: neither is listed.
 	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] })
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
 	bots, rest := splitBots(visible, func(id string) bool { _, ok := m.bots.of(id); return ok })

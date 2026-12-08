@@ -38,7 +38,7 @@
     "files": "Arquivos",
     "skills": "Skills",
     "today": "Hoje",
-    "usage": "{count} de {limit} execuções por dia",
+    "usage": "{count} de {limit} execuções hoje",
     "noRuns": "Nenhuma execução hoje.",
     "runNow": "Rodar agora",
     "edit": "Editar",
@@ -71,7 +71,9 @@
     "removeRole": "Remover papel de bot",
     "shell": "Um terminal não vira bot: abra a sessão de um agente para torná-la um.",
     "name": "Nome",
-    "eachTime": "O que o bot faz a cada vez"
+    "eachTime": "O que o bot faz a cada vez",
+    "noReport": "Não disse nada.",
+    "openInChat": "Abrir no chat"
   },
   "menu": {
     "make": "Tornar bot…",
@@ -165,5 +167,12 @@
     "minutes": "minutos",
     "footnote": "O lich olha sem IA; o bot só acorda quando aparece algo novo.",
     "more": "Dias, horários e uma checagem"
+  },
+  "runtime": {
+    "provider": "Provedor",
+    "routineTip": "Roda num chat próprio, com a memória do bot",
+    "left": "{bot} agora roda no {provider}. Este chat continua no {old}.",
+    "handOff": "Passar adiante",
+    "openNew": "Abrir o chat novo"
   }
 }

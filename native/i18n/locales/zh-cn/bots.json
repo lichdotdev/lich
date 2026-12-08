@@ -38,7 +38,7 @@
     "files": "文件",
     "skills": "技能",
     "today": "今天",
-    "usage": "{count} / 每天 {limit} 次",
+    "usage": "今天 {count} / {limit} 次",
     "noRuns": "今天还没有运行。",
     "runNow": "立即运行",
     "edit": "编辑",
@@ -69,7 +69,9 @@
     "removeRole": "移除机器人角色",
     "shell": "终端不能设为机器人：打开一个智能体会话来设置。",
     "name": "名称",
-    "eachTime": "机器人每次要做什么"
+    "eachTime": "机器人每次要做什么",
+    "noReport": "没有报告任何内容。",
+    "openInChat": "在聊天中打开"
   },
   "menu": {
     "make": "设为机器人…",
@@ -163,5 +165,12 @@
     "minutes": "分钟",
     "footnote": "lich 不用 AI 查看；只有出现新内容时才唤醒机器人。",
     "more": "日期、时段和唤醒检查"
+  },
+  "runtime": {
+    "provider": "提供方",
+    "routineTip": "在独立的聊天中运行，使用机器人的记忆",
+    "left": "{bot} 现在在 {provider} 上运行。此聊天仍使用 {old}。",
+    "handOff": "交接",
+    "openNew": "打开新聊天"
   }
 }

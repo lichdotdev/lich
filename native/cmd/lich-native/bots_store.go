@@ -66,6 +66,49 @@ func (s *botsStore) of(id string) (api.Bot, bool) {
 }
 
 // running is whether session id has a routine run in flight.
+// ofRoutineSeat is the bot whose routine runs in session id, false for a
+// session that runs none.
+func (s *botsStore) ofRoutineSeat(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, b := range s.list {
+		for _, r := range b.Routines {
+			if r.Seat == id {
+				return b.SessionID, true
+			}
+		}
+	}
+	return "", false
+}
+
+// routineSeats are the sessions bots' routines run in, which the sidebar never
+// lists.
+func (s *botsStore) routineSeats() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for _, b := range s.list {
+		for _, r := range b.Routines {
+			if r.Seat != "" {
+				out[r.Seat] = true
+			}
+		}
+	}
+	return out
+}
+
+// leftBy is the bot that ran in session id before it moved to its runtime's
+// new session, false for none.
+func (s *botsStore) leftBy(id string) (api.Bot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.list, func(b api.Bot) bool { return b.Former == id })
+	if i < 0 {
+		return api.Bot{}, false
+	}
+	return s.list[i], true
+}
+
 func (s *botsStore) running(id string) bool {
 	b, ok := s.of(id)
 	return ok && b.Running != ""

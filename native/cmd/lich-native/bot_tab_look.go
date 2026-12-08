@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"slices"
@@ -36,7 +37,8 @@ type lookState struct {
 var icBotLook = icons.Lucide("palette")
 
 // roleRow is the tab's header: the bot's look, which opens Change look, its
-// role over what it runs next, and ⋯ for Change look and Remove bot role.
+// role with ⋯ for Change look and Remove bot role, and under it what it runs
+// on, which opens the picker, and what it runs next.
 func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot) D {
 	in := th.Input(&t.role, i18n.T("bots.tab.rolePlaceholder"))
 	in.Height, in.TextSize, in.Borderless = ui.Space(7), ui.TextXS, true
@@ -57,15 +59,38 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 						)
 					}),
 					layout.Rigid(func(gtx C) D {
-						if next == "" {
-							return D{}
-						}
-						// The field's own text inset, so the line starts under the role.
-						return layout.Inset{Left: ui.Space(2.5), Top: ui.Space(0.5)}.Layout(gtx, th.Text(ui.TextXS, next).Muted().Truncated().Layout)
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return t.runtimeChip(gtx, th, root, sv) }),
+							layout.Flexed(1, th.Text(ui.TextXS, next).Muted().Truncated().Layout),
+						)
 					}),
 				)
 			}),
 		)
+	})
+}
+
+// runtimeChip is the provider, model and effort sv's bot runs on; a change
+// moves the bot to a new session born on them.
+func (t *botTab) runtimeChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
+	now := botRuntime{kind: sv.Kind, model: sv.Model, effort: sv.Effort}
+	return runtimeChip(gtx, th, root, &t.runtime, t.providers, now, true, "", func(r botRuntime) {
+		t.do(sv.ID, func(ctx context.Context, c *backend.Client) error {
+			return c.SetBotRuntime(ctx, api.SetBotRuntimeOptions{SessionID: sv.ID, Kind: r.kind, Model: r.model, Effort: r.effort})
+		})
+	})
+}
+
+// routineChip is the model and effort the routine in the form runs on, its
+// bot's until one is picked; the bot's own again runs it in the bot's session.
+func (t *botTab) routineChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
+	f := &t.form
+	now := botRuntime{kind: sv.Kind, model: cmp.Or(f.model, sv.Model), effort: cmp.Or(f.effort, sv.Effort)}
+	return runtimeChip(gtx, th, root, &t.formRuntime, t.providers, now, false, i18n.T("bots.runtime.routineTip"), func(r botRuntime) {
+		f.model, f.effort = r.model, r.effort
+		if r.model == sv.Model && r.effort == sv.Effort {
+			f.model, f.effort = "", ""
+		}
 	})
 }
 

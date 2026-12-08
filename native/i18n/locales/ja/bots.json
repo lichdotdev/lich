@@ -38,7 +38,7 @@
     "files": "ファイル",
     "skills": "スキル",
     "today": "今日",
-    "usage": "{count} / 1日 {limit} 回",
+    "usage": "今日 {count} / {limit} 回",
     "noRuns": "今日はまだ実行がありません。",
     "runNow": "今すぐ実行",
     "edit": "編集",
@@ -69,7 +69,9 @@
     "removeRole": "ボットの役割を外す",
     "shell": "ターミナルはボットにできません。エージェントのセッションを開いてください。",
     "name": "名前",
-    "eachTime": "毎回ボットがすること"
+    "eachTime": "毎回ボットがすること",
+    "noReport": "何も報告しませんでした。",
+    "openInChat": "チャットで開く"
   },
   "menu": {
     "make": "ボットにする…",
@@ -163,5 +165,12 @@
     "minutes": "分",
     "footnote": "lich は AI を使わずに確認し、新しいものがあるときだけボットを起こします。",
     "more": "曜日・時間帯・起動チェック"
+  },
+  "runtime": {
+    "provider": "プロバイダー",
+    "routineTip": "ボットの記憶を使い、専用のチャットで動きます",
+    "left": "{bot} は {provider} で動くようになりました。このチャットは {old} のままです。",
+    "handOff": "引き継ぐ",
+    "openNew": "新しいチャットを開く"
   }
 }

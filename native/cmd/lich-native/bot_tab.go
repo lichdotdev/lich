@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // botHistory is how many runs the tab reads: a day's at the default limit,
@@ -30,9 +32,6 @@ var (
 	botRoleWidth     = ui.Space(55)
 	botLimitWidth    = ui.Space(10)
 )
-
-// botUsageSegments is how many segments the day's usage bar has.
-const botUsageSegments = 24
 
 // botPage is one of the tab's sub-tabs.
 type botPage uint8
@@ -91,6 +90,18 @@ type botTab struct {
 	rows              map[string]*routineRowState
 	look              lookState
 	seats             map[string]*ui.Clickable
+	runtime           runtimePick
+	// runs are the Today rows, opened the one unfolded (0 for none), openRun
+	// its way to its session; md draws its report and link opens a link in it.
+	runs        map[int64]*ui.Clickable
+	opened      int64
+	openRun     ui.Clickable
+	md          markdown.Cache
+	link        func(url string)
+	formRuntime runtimePick
+	// providers is what each provider is born on and what its last chat
+	// offered, which the runtime pickers list.
+	providers *providerBook
 
 	mu      sync.Mutex
 	history []api.RoutineRun
@@ -197,9 +208,13 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	if id == "" {
 		return t.noSession(gtx, th)
 	}
-	// A seat is the bot answering in a channel: its tab is the bot's.
+	// A seat is the bot answering in a channel, or running a routine of its
+	// own: its tab is the bot's.
 	if _, m, ok := t.seatOf(id); ok {
 		id = m.SessionID
+	}
+	if bot, ok := t.bots.ofRoutineSeat(id); ok {
+		id = bot
 	}
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)
@@ -212,6 +227,8 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	t.readHistory(id, bot)
 	t.handle(gtx, id, bot)
 	if t.form.open {
+		sv, _ := t.session(id)
+		t.form.chip = func(gtx C) D { return t.routineChip(gtx, th, root, sv) }
 		return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return t.form.layout(gtx, th, id)
 		})
@@ -364,7 +381,7 @@ func (t *botTab) todayRows(th *ui.Theme, today []api.RoutineRun, used, limit int
 		})
 	}
 	for _, run := range today {
-		rows = append(rows, func(gtx C) D { return runRow(gtx, th, run) })
+		rows = append(rows, func(gtx C) D { return t.runRow(gtx, th, run) })
 	}
 	return rows
 }
@@ -524,9 +541,81 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot a
 	})
 }
 
-// runRow is one run of today: its time, its outcome, the routine and what it
-// said.
-func runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
+// runRow is one run of today: its time, its outcome, the routine and the
+// first line of what it said; a click opens the whole of it under the row.
+func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
+	if t.runs == nil {
+		t.runs = map[int64]*ui.Clickable{}
+	}
+	click := t.runs[run.ID]
+	if click == nil {
+		click = &ui.Clickable{}
+		t.runs[run.ID] = click
+	}
+	if click.Clicked(gtx) {
+		if t.opened == run.ID {
+			t.opened = 0
+		} else {
+			t.opened = run.ID
+		}
+	}
+	open := t.opened == run.ID
+	head := func(gtx C) D {
+		return th.NavRow(gtx, click, open, runRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D { return runLine(gtx, th, run, open) })
+	}
+	if !open {
+		return head(gtx)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(head),
+		layout.Rigid(func(gtx C) D { return t.runReport(gtx, th, run) }),
+	)
+}
+
+// runReport is a run's whole final message, then what it ran on and for how
+// long, and the way to the session it ran in.
+func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun) D {
+	if t.openRun.Clicked(gtx) {
+		chat := cmp.Or(run.Chat, run.SessionID)
+		if sv, ok := t.session(chat); ok {
+			t.open(sv.projectID, chat)
+		}
+	}
+	var foot []string
+	if run.Model != "" {
+		foot = append(foot, run.Model)
+	}
+	if run.Effort != "" {
+		foot = append(foot, run.Effort)
+	}
+	if run.Ended > run.Started {
+		foot = append(foot, chatElapsed(time.Duration(run.Ended-run.Started)*time.Second))
+	}
+	body := strings.TrimSpace(run.Summary)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				if body == "" {
+					return th.Text(ui.TextXS, i18n.T("bots.tab.noReport")).Muted().Layout(gtx)
+				}
+				return t.md.Layout(gtx, th, strconv.FormatInt(run.ID, 10), body, t.link)
+			}),
+			ui.VGap(2),
+			layout.Rigid(func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, th.Text(ui.TextXS, strings.Join(foot, " · ")).Muted().Truncated().Layout),
+					layout.Rigid(func(gtx C) D {
+						return th.GhostTextButton(gtx, &t.openRun, i18n.T("bots.tab.openInChat"), th.MutedForeground)
+					}),
+				)
+			}),
+		)
+	})
+}
+
+// runLine is a run's row: its time, its outcome, the routine and, folded, the
+// first line of what it said.
+func runLine(gtx C, th *ui.Theme, run api.RoutineRun, open bool) D {
 	tone := th.MutedForeground
 	switch run.Outcome {
 	case api.RunReported:
@@ -536,24 +625,30 @@ func runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 	case api.RunWaiting:
 		tone = th.ToneWait
 	}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	h := gtx.Dp(runRowHeight)
-	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, time.Unix(run.Started, 0).Format("15:04")).Muted().Mono().Layout),
-			ui.Gap(2),
-			layout.Rigid(th.TinyChip(runOutcomeText(run.Outcome), tone).Layout),
-			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, run.RoutineName).Weight(font.Medium).Layout),
-			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.TextXS, firstLine(run.Summary)).Muted().Truncated().Layout),
-		)
-	})
+	said := firstLine(run.Summary)
+	if open {
+		said = ""
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(ui.TextXS, time.Unix(run.Started, 0).Format("15:04")).Muted().Mono().Layout),
+		ui.Gap(2),
+		layout.Rigid(th.TinyChip(runOutcomeText(run.Outcome), tone).Layout),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, run.RoutineName).Weight(font.Medium).Layout),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, said).Muted().Truncated().Layout),
+		layout.Rigid(func(gtx C) D {
+			chevron := icChevronRight
+			if open {
+				chevron = icChevronDown
+			}
+			return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground)
+		}),
+	)
 }
 
-// usageRow is the day's runs as a bar, then how many against the daily limit,
-// whose number is the field that sets it. The sentence comes whole from the
+// usageRow is how many runs the day started against the daily limit, whose
+// number is the field that sets it. The sentence comes whole from the
 // catalog, so each language keeps its own order around the field.
 func (t *botTab) usageRow(gtx C, th *ui.Theme, used, limit int) D {
 	before, after, _ := strings.Cut(i18n.T("bots.tab.usage", i18n.Args{"count": used, "limit": "{limit}"}), "{limit}")
@@ -564,10 +659,6 @@ func (t *botTab) usageRow(gtx C, th *ui.Theme, used, limit int) D {
 	}
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				return th.SegmentedBar(gtx, 100*used/max(limit, 1), botUsageSegments, th.Foreground)
-			}),
-			ui.Gap(2.5),
 			words(before),
 			layout.Rigid(in.Layout),
 			words(after),

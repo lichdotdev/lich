@@ -38,7 +38,7 @@
     "files": "Files",
     "skills": "Skills",
     "today": "Today",
-    "usage": "{count} of {limit} runs a day",
+    "usage": "{count} of {limit} runs today",
     "noRuns": "No runs yet today.",
     "runNow": "Run now",
     "edit": "Edit",
@@ -71,7 +71,9 @@
     "removeRole": "Remove bot role",
     "shell": "A terminal is no bot: open an agent's session to make it one.",
     "name": "Name",
-    "eachTime": "What the bot does each time"
+    "eachTime": "What the bot does each time",
+    "noReport": "It said nothing.",
+    "openInChat": "Open in chat"
   },
   "menu": {
     "make": "Make it a bot…",
@@ -165,5 +167,12 @@
     "minutes": "minutes",
     "footnote": "lich looks without AI; the bot only wakes when something new shows up.",
     "more": "Days, hours and a wake check"
+  },
+  "runtime": {
+    "provider": "Provider",
+    "routineTip": "Runs in a chat of its own, with the bot's memory",
+    "left": "{bot} now runs on {provider}. This chat stays on {old}.",
+    "handOff": "Hand off",
+    "openNew": "Open new chat"
   }
 }

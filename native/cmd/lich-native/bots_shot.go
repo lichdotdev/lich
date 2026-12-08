@@ -6,6 +6,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 var (
@@ -26,7 +27,8 @@ func (u *window) newBotTab() *botTab {
 		},
 		session:  u.model.sessionViewOf,
 		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
-		open: u.openSession, newBot: u.newBotHere,
+		open: u.openSession, newBot: u.newBotHere, providers: u.model.providers,
+		md: markdown.Cache{}, link: func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },
 		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
 	}
 }

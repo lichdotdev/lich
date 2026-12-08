@@ -67,12 +67,17 @@ type routineForm struct {
 	// summary.
 	moreOpen bool
 	kinds    map[string]*ui.Clickable
+	// model and effort are the routine's own, "" for its bot's; chip draws
+	// them by Save, set by the tab each frame.
+	model, effort string
+	chip          layout.Widget
 }
 
 // start opens the form on r: its kind's fields, or for a new routine the list
 // of what can wake the bot.
 func (f *routineForm) start(r api.Routine) {
 	f.open, f.editing, f.moreOpen = true, r.ID, false
+	f.model, f.effort = r.Model, r.Effort
 	if f.kinds == nil {
 		f.kinds = map[string]*ui.Clickable{}
 	}
@@ -123,11 +128,13 @@ func (f *routineForm) routine(sessionID string) (api.Routine, bool) {
 	if isEvent(f.mode) {
 		name = eventTitle(f.mode)
 	}
-	return routineFromForm(sessionID, f.editing, routineFields{
+	r, ok := routineFromForm(sessionID, f.editing, routineFields{
 		name: name, mode: f.mode, value: f.value.Text(), days: f.picked(),
 		from: f.from.Text(), to: f.to.Text(), prompt: f.prompt.Text(), check: f.check.Text(),
 		base: f.base.Text(), label: f.label.Text(), drafts: !f.skipDrafts.Value,
 	})
+	r.Model, r.Effort = f.model, f.effort
+	return r, ok
 }
 
 // routineMode is the form's kind for r.
@@ -442,7 +449,8 @@ func formField(th *ui.Theme, label string, field layout.Widget) layout.Widget {
 	return ui.Stack(1, th.Label(label).Layout, field)
 }
 
-// actions is the form's Cancel and Add (Save while editing), at its end.
+// actions is the form's model chip, then Cancel and Add (Save while
+// editing), at its end.
 func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
 	cancel := th.Button(&f.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
@@ -453,8 +461,12 @@ func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
 	save := th.Button(&f.save, label)
 	save.Size, save.Disabled = ui.SizeSM, !ok
 	return func(gtx C) D {
+		chip := f.chip
+		if chip == nil {
+			chip = func(C) D { return D{} }
+		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
+			layout.Rigid(chip), layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
 	}
 }
 
