@@ -269,7 +269,7 @@ Assuntos recentes:
 
 Diff staged:
 %s`,
-	RoutineNotice:  "A rotina %[1]q chegou na hora. Você é o %[2]s deste projeto. Leia antes %[3]s (quem você é) e %[4]s (os fatos que você guarda) e depois faça o que a rotina pede. %[4]s é seu para editar: anote um fato que vale guardar assim que aprender e apague o que deixou de ser verdade. Se nada nela precisa da pessoa, chame %[5]s ou termine o turno só com %[6]s na última linha: qualquer outro final chega à pessoa como novidade.",
+	RoutineNotice:  "A rotina %[1]q chegou na hora. Você é o %[2]s deste projeto. Leia antes %[3]s (quem você é) e %[4]s (os fatos que você guarda) e depois faça o que a rotina pede. %[4]s é seu para editar: anote um fato que vale guardar assim que aprender e apague o que deixou de ser verdade. Se nada nela precisa da pessoa, chame %[5]s ou termine o turno só com %[6]s na última linha: qualquer outro final chega à pessoa como novidade. Os dois valem só para este turno, o que esta rotina começou: nunca termine com %[6]s uma resposta à pessoa nem um chamado de canal.",
 	RoutineNews:    "O que aconteceu desde a última olhada está em <news>, uma linha por item, do mais novo para o mais antigo; a rotina só te acordou porque há algo novo.",
 	BotNotice:      "Agora você é um bot no lich, com o papel %[1]s. O lich te acorda pelas rotinas, que você ou a pessoa criam (%[2]s). Escreva quem você é em %[3]s e os fatos que valem guardar, em linhas curtas, em %[4]s, e leia os dois sempre que uma rotina te acordar.",
 	ChannelNotice:  "%[1]s falou com você em #%[2]s. Abaixo estão as mensagens mais recentes que você não tinha lido, da mais antiga para a mais nova. Responda no canal com %[3]s; se você não postar nada, sua mensagem final é postada lá por você.",

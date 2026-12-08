@@ -48,8 +48,8 @@ var botTools = []mcpTool{
 			"every_minutes or at, not both. A check command, when given, runs first in your checkout: exit 0 " +
 			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. With event, " +
 			"lich looks at the repository's GitHub or GitLab every every_minutes (2 suggested) and wakes you " +
-			"only on something new, the news in the notice; an event routine takes no at and no check. What the " +
-			"person set stays until they change it. Needs a role first (set_bot_role).",
+			"only on something new, the news in the notice; an event routine takes no at and no check. You may " +
+			"change a routine the person set, to keep it working; it stays theirs. Needs a role first (set_bot_role).",
 		Schema: schema(map[string]any{
 			"id":            property("string", "The routine to change, from list_routines. Omit to add one."),
 			"name":          property("string", "A short name for the routine."),
@@ -105,7 +105,7 @@ var botTools = []mcpTool{
 	},
 	{
 		Name:        "delete_routine",
-		Description: "Remove a routine you added. One the person set stays until they change it.",
+		Description: "Remove a routine you added. One the person set only they can remove; change it with schedule_routine instead.",
 		Schema:      schema(map[string]any{"id": property("string", "The routine's id, from list_routines.")}, "id"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsDeleteOwnRoutine, api.OwnRoutineIDOptions{From: c.sessionID(), ID: args.text("id")}, shortCall)
@@ -115,7 +115,8 @@ var botTools = []mcpTool{
 	{
 		Name: bots.ToolQuiet,
 		Description: "Call this in a turn a routine started when nothing in it needs the person: the run is " +
-			"recorded as quiet and nobody is notified. Without it, how the turn ends reaches the person as news.",
+			"recorded as quiet and nobody is notified. Without it, how the turn ends reaches the person as news. " +
+			"Never call it in a reply to the person or a channel wake.",
 		Schema: schema(map[string]any{}),
 		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsQuiet, api.FromOptions{From: c.sessionID()}, shortCall)

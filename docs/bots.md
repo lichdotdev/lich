@@ -68,7 +68,8 @@ exit 1 skips the run quietly, anything else is a failure. It runs for at most 60
 environment. A check that asks `gh` whether anything new came in costs no turn of the agent when nothing did.
 
 The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
-A routine you wrote stays until you change it: the bot cannot edit or delete it.
+It can also change a routine you wrote, so asking it to keep one working (a new prompt, a fixed check, other
+hours) is enough; the routine still reads "added by" you. Only you can delete it.
 
 ### Event routines
 

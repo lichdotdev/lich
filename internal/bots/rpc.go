@@ -195,7 +195,8 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 }
 
 // ownedRoutine is routine id when the caller may change it: the person any
-// routine, a bot only its own session's that it wrote itself.
+// routine, a bot its own session's, the person's included, so it can keep
+// one the person set current; the edit keeps By (SaveRoutine).
 func (s *Service) ownedRoutine(id, sessionID, by string) (store.StoredRoutine, error) {
 	old, ok, err := s.store.Routine(id)
 	if err != nil {
@@ -203,9 +204,6 @@ func (s *Service) ownedRoutine(id, sessionID, by string) (store.StoredRoutine, e
 	}
 	if !ok || (by != "" && old.SessionID != sessionID) {
 		return old, fmt.Errorf("no routine %q", id)
-	}
-	if by != "" && old.By == "" {
-		return old, errors.New("the person set this routine, so it stays until they change it")
 	}
 	return old, nil
 }
@@ -221,8 +219,14 @@ func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions)
 }
 
 func (s *Service) deleteRoutine(id, sessionID, by string) error {
-	if _, err := s.ownedRoutine(id, sessionID, by); err != nil {
+	old, err := s.ownedRoutine(id, sessionID, by)
+	if err != nil {
 		return err
+	}
+	// A bot maintains what the person set but never removes it: deleting is
+	// the person's call, editing is not.
+	if by != "" && old.By == "" {
+		return errors.New("the person set this routine, so only they can delete it")
 	}
 	if err := s.store.DeleteRoutine(id); err != nil {
 		return err

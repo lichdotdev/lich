@@ -48,6 +48,24 @@ func TestRoutineOutcomeFollowsHowTheTurnEnds(t *testing.T) {
 	}
 }
 
+// The quiet marker belongs to a routine's turn: one that answers the person,
+// with no run in flight, records nothing and carries nothing into the next
+// run, which still reaches the person.
+func TestQuietMarkerOutsideARunIsIgnored(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.turn("atlas", "here is your answer\n[[quiet]]", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 0 {
+		t.Fatalf("a reply to the person left runs %+v", runs)
+	}
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.turn("atlas", "CI is red on main", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 || runs[0].Outcome != api.RunReported {
+		t.Fatalf("runs = %+v, want one reported", runs)
+	}
+}
+
 // The done that ends the turn running when the routine arrived is not the
 // routine's.
 func TestRoutineIgnoresTheTurnItArrivedDuring(t *testing.T) {
@@ -194,6 +212,30 @@ func TestAgentCannotTouchThePersonsRoutine(t *testing.T) {
 	}
 	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas", ID: own.ID}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A bot maintains a routine the person set: it may change it, and the
+// routine stays the person's; deleting it stays the person's call.
+func TestAgentMaintainsThePersonsRoutine(t *testing.T) {
+	r := newRig(t, "atlas", "other")
+	r.bot(t, "atlas")
+	r.bot(t, "other")
+	mine := r.routine(t, "atlas", api.Routine{Every: 30})
+	edit := mine
+	edit.Prompt, edit.Every = "look closer", 45
+	got, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: edit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Prompt != "look closer" || got.Every != 45 || got.By != "" {
+		t.Fatalf("edited routine = %+v, want the new prompt and every, by the person", got)
+	}
+	if _, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "other", Routine: edit}); err == nil {
+		t.Fatal("a bot edited another bot's routine")
+	}
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas", ID: mine.ID}); err == nil {
+		t.Fatal("an agent deleted the person's routine")
 	}
 }
 
