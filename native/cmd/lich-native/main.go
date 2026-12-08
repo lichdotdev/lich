@@ -422,6 +422,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 		u.openInEditor(checkout, rel, line, 0, agentNote{})
 	})
 	u.dock = newDock(code, u.review, u.newArtifactsTab(), u.extension)
+	u.dock.bot = u.newBotTab()
 	u.dock.tour = &u.tour.Tour
 	u.review.tour = &u.tour.Tour
 	u.model.diffTouched = u.review.feed.touched
@@ -794,7 +795,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutWorktreeDialog(gtx, u.theme)
 		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
-		u.sidebar.bot.layout(u.ctx, gtx, u.theme, u.client, &u.model.bots, u.showToast, u.model.invalidate)
+		u.layoutChannelDialog(gtx, u.theme)
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
@@ -1145,7 +1146,6 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	if p, ok := u.model.project(); ok && !v.home {
 		f.project, f.services = true, tallyServices(u.model.services.of(p.ID))
 		f.servicesOpen = u.servicesOnScreen(v) && !u.model.channelsShown()
-		f.channelsUnread, f.channelsOpen = u.model.channels.unread(p.ID), u.servicesOnScreen(v) && u.model.channelsShown()
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
 	// Settings and an extension's screen are no project's, so no tab is lit
@@ -1172,6 +1172,9 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	}
 	if t, ok := d.tabToSave(); ok {
 		go func() { u.logErr("dock tab", saveDockTab(u.ctx, u.client, t)) }()
+	}
+	if u.channelOnStage(v) {
+		return u.channelStage(gtx, v)
 	}
 	if d.tab != dockClosed && !v.home {
 		d.shown = d.tab
@@ -1395,10 +1398,16 @@ func (u *window) apply(act sidebarAction) {
 		}
 	}
 	if act.bot != "" {
-		if sv, ok := u.model.sessionViewOf(act.bot); ok {
-			bot, isBot := u.model.bots.of(act.bot)
-			u.sidebar.bot.show(sv, bot, isBot)
-		}
+		u.showBotTab(act.bot)
+	}
+	if act.channel != "" {
+		u.openChannel(act.channel)
+	}
+	if act.channelDelete != "" {
+		u.deleteChannel(act.channelDelete)
+	}
+	if act.newChannel {
+		u.newChannelHere()
 	}
 	if act.linkPR != "" {
 		if sv, ok := u.model.sessionViewOf(act.linkPR); ok {

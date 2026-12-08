@@ -146,8 +146,7 @@ type model struct {
 	// threads read so far.
 	bots     botsStore
 	channels channelsStore
-	// channelsOn is whether the project screen on the stage is the Channels
-	// screen rather than Services, and channel the one it shows.
+	// channelsOn is whether the stage shows channel rather than Services.
 	channelsOn bool
 	channel    string
 	// library is lich's library of skills and MCP servers.
@@ -392,43 +391,29 @@ func (m *model) openServices(projectID string) {
 	m.servicesOn, m.editorOn, m.shownLayout, m.channelsOn = true, "", "", false
 }
 
-// openChannels puts the Channels screen on the stage, on the channel it
-// showed last when that one is projectID's, else its first.
-func (m *model) openChannels(projectID string) {
-	list := m.channels.of(projectID)
+// openChannel puts channel id on the stage, in the place of the session.
+func (m *model) openChannel(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !slices.ContainsFunc(list, func(c api.Channel) bool { return c.ID == m.channel }) {
-		m.channel = ""
-		if len(list) > 0 {
-			m.channel = list[0].ID
-		}
-	}
+	m.channel = id
 	m.servicesOn, m.channelsOn, m.editorOn, m.shownLayout = true, true, "", ""
 }
 
-// showChannel picks the channel the Channels screen shows.
-func (m *model) showChannel(id string) {
-	m.mu.Lock()
-	m.channel = id
-	m.mu.Unlock()
-}
-
-// channelShown is the channel the Channels screen shows, "" for none.
+// channelShown is the channel on the stage, "" for none.
 func (m *model) channelShown() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.channel
 }
 
-// channelsShown is whether the project screen on the stage is Channels.
+// channelsShown is whether a channel is on the stage.
 func (m *model) channelsShown() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.servicesOn && m.channelsOn
 }
 
-// projectScreenShown is whether Services or Channels covers the stage.
+// projectScreenShown is whether Services or a channel covers the stage.
 func (m *model) projectScreenShown() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

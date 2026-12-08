@@ -1,7 +1,7 @@
 package main
 
-// The right dock: the panel at the terminal's right, on its Code, its Review
-// or its Artifacts tab, and the tab it was last on when the window opens. It
+// The right dock: the panel at the terminal's right, on its Code, its Review,
+// its Artifacts or its Bot tab, and the tab it was last on when the window opens. It
 // never closes: it stands beside the terminal or, collapsed, comes out from
 // the window's edge. It owns the chrome around the bodies: the drag-resizable
 // width (one, persisted, for every tab) and the header: the tabs at its left,
@@ -82,12 +82,14 @@ const (
 	dockCode
 	dockReview
 	dockArtifacts
+	// dockBot is the active session's role and routines.
+	dockBot
 	// dockExtension is an extension's dock surface, the one dock.ext names.
 	dockExtension
 )
 
 // dockBuiltinTabs is how many tabs lich's own are, before the extensions'.
-const dockBuiltinTabs = int(dockArtifacts)
+const dockBuiltinTabs = int(dockBot)
 
 // dockHeaderSpare is what the header needs past its tabs and actions: its two
 // insets and gaps, and a gap's room between the two.
@@ -147,6 +149,8 @@ type dock struct {
 	code      *codeTab
 	review    reviewTab
 	artifacts *artifactsTab
+	// bot is the Bot tab, set by the window after newDock.
+	bot *botTab
 	// ext is the extension surface of the dockExtension tab, drawn by
 	// extensions; extAct is what its failed state asked for this frame.
 	ext        extensionKey
@@ -196,6 +200,8 @@ func (d *dock) holdsKeys(gtx C) bool {
 		return d.review.holdsKeys(gtx)
 	case dockArtifacts:
 		return d.artifacts.holdsKeys()
+	case dockBot:
+		return d.bot.holdsKeys(gtx)
 	case dockExtension:
 		return d.extensions.holdsKeys(gtx, d.ext)
 	}
@@ -261,6 +267,11 @@ func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
 		return d.review.layoutBody(gtx, th, in)
 	case dockArtifacts:
 		d.artifacts.layout(gtx, th, root, in.sessionID)
+		return nil
+	case dockBot:
+		if d.bot != nil {
+			d.bot.layout(gtx, th, root, in.sessionID)
+		}
 		return nil
 	case dockExtension:
 		d.extAct = d.extensions.placed(gtx, th, placeDock, d.ext)
@@ -412,7 +423,7 @@ func saveDockCollapsed(ctx context.Context, c *backend.Client, collapsed bool) e
 // dockTabNames are the tabs stored by name. An extension's tab is not stored:
 // its surface is placed only once the extensions report in, after the first
 // frames, and a dock that fell back to Review meanwhile would store that.
-var dockTabNames = map[dockTab]string{dockCode: "code", dockReview: "review", dockArtifacts: "artifacts"}
+var dockTabNames = map[dockTab]string{dockCode: "code", dockReview: "review", dockArtifacts: "artifacts", dockBot: "bot"}
 
 // parseDockTab reads a stored tab; anything else, unset included, is Review.
 func parseDockTab(raw string) dockTab {

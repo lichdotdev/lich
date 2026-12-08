@@ -173,7 +173,7 @@ func railRows(b blockView) []railItem {
 	const base = 0
 	var items []railItem
 	for _, r := range blockRows(b, b.sessions) {
-		if r.kind == rowBrowser || r.kind == rowCheckout {
+		if r.kind == rowBrowser || r.kind == rowCheckout || r.kind == rowChannel {
 			continue
 		}
 		if r.kind == rowEditor {

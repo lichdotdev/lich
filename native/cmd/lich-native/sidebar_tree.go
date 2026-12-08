@@ -66,15 +66,18 @@ const (
 	// rowCheckout is the label over the roots of a block that share a
 	// checkout, when there are two or more of them.
 	rowCheckout
+	// rowChannel is a channel filed in the block, over its sessions.
+	rowChannel
 )
 
 // sessionRow is one line of a block's tree.
 type sessionRow struct {
-	kind   sessionRowKind
-	key    string
-	sv     sessionView // rowCard, and rowBrowser's session
-	path   string      // rowEditor: the checkout
-	editor editorNode  // rowEditor
+	kind    sessionRowKind
+	key     string
+	sv      sessionView // rowCard, and rowBrowser's session
+	path    string      // rowEditor: the checkout
+	editor  editorNode  // rowEditor
+	channel channelView // rowChannel
 	// depth is the row's level; its elbow leaves the ring of level depth-1.
 	depth int
 	// lanes says, per level under depth-1, whether that level's line runs on
@@ -149,11 +152,11 @@ func byCheckout(roots []*sessionView) []*sessionView {
 
 const editorRowPrefix = "__editor__:"
 
-// blockRows is a block's rows: its sessions, each with its browser and its
-// open files under it.
+// blockRows is a block's rows: its channels, then its sessions, each with its
+// browser and its open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
-	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
+	return append(channelRows(b), withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)...)
 }
 
 // withoutCarriedBrowser is rows without the browser of the session in the

@@ -62,6 +62,7 @@ func (d *dock) tabSpecs(in dockInput) []dockTabSpec {
 		{glyph: icDockCode, label: i18n.T("dock.rightDock.tabCode")},
 		review,
 		{glyph: icDockArtifacts, label: i18n.T("dock.rightDock.tabArtifacts"), count: d.artifacts.count(in.sessionID)},
+		{glyph: icBot, label: i18n.T("bots.tab.title")},
 	}
 	for _, p := range in.placed {
 		specs = append(specs, dockTabSpec{glyph: p.glyph, label: p.title})

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestParseRoutineWhen(t *testing.T) {
@@ -36,7 +35,8 @@ func TestParseRoutineWhen(t *testing.T) {
 }
 
 func TestRoutineFromForm(t *testing.T) {
-	r, ok := routineFromForm("s1", "r1", " Triage ", "1h", "Mon, wednesday", "09:00 - 18:00", " look at issues ", "")
+	full := routineFields{name: " Triage ", mode: routineEvery, value: "1h", days: []int{1, 3}, from: "09:00", to: " 18:00", prompt: " look at issues "}
+	r, ok := routineFromForm("s1", "r1", full)
 	if !ok {
 		t.Fatal("a complete form must make a routine")
 	}
@@ -45,19 +45,124 @@ func TestRoutineFromForm(t *testing.T) {
 		!slices.Equal(r.Days, want.Days) || r.ActiveFrom != want.ActiveFrom || r.ActiveTo != want.ActiveTo || r.Prompt != want.Prompt {
 		t.Fatalf("routine = %+v, want %+v", r, want)
 	}
-	for name, form := range map[string][]string{
-		"no name":   {"", "1h", "", "", "p"},
-		"no prompt": {"n", "1h", "", "", " "},
-		"bad when":  {"n", "soon", "", "", "p"},
-		"bad day":   {"n", "1h", "funday", "", "p"},
-		"bad hours": {"n", "1h", "", "09:00", "p"},
+	at := full
+	at.mode, at.value = routineAt, "9:30"
+	if r, ok := routineFromForm("s1", "", at); !ok || r.Clock != "09:30" || r.Every != 0 {
+		t.Fatalf("At 9:30 = %+v, %v", r, ok)
+	}
+	for name, change := range map[string]func(*routineFields){
+		"no name":        func(f *routineFields) { f.name = "" },
+		"no prompt":      func(f *routineFields) { f.prompt = " " },
+		"bad interval":   func(f *routineFields) { f.value = "soon" },
+		"clock in Every": func(f *routineFields) { f.value = "09:00" },
+		"interval in At": func(f *routineFields) { f.mode = routineAt },
+		"no day":         func(f *routineFields) { f.days = []int{} },
+		"half hours":     func(f *routineFields) { f.to = "" },
+		"bad hour":       func(f *routineFields) { f.from = "9am" },
 	} {
-		if _, ok := routineFromForm("s1", "", form[0], form[1], form[2], form[3], form[4], ""); ok {
+		f := full
+		change(&f)
+		if _, ok := routineFromForm("s1", "", f); ok {
 			t.Errorf("%s: form made a routine", name)
 		}
 	}
-	if got := daysText([]int{0, 6}); got != "sun,sat" {
-		t.Errorf("daysText = %q", got)
+}
+
+func TestRoutineFormDaysRoundTrip(t *testing.T) {
+	var f routineForm
+	f.start(api.Routine{})
+	if got := f.picked(); !slices.Equal(got, []int{1, 2, 3, 4, 5}) {
+		t.Fatalf("a new routine runs %v, want the weekdays", got)
+	}
+	f.start(api.Routine{ID: "r1", Every: 30})
+	if got := f.picked(); got != nil {
+		t.Fatalf("a routine with no days opens on every day, picked %v", got)
+	}
+	f.start(api.Routine{ID: "r1", Clock: "08:00", Days: []int{0, 6}})
+	if got := f.picked(); !slices.Equal(got, []int{0, 6}) || f.mode.Value != routineAt || f.value.Text() != "08:00" {
+		t.Fatalf("weekend at 8: picked %v, mode %q, value %q", got, f.mode.Value, f.value.Text())
+	}
+}
+
+func TestDaysLabel(t *testing.T) {
+	names := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+	for _, c := range []struct {
+		days []int
+		want string
+	}{
+		{[]int{1, 2, 3, 4, 5}, "Mon–Fri"},
+		{[]int{1, 3}, "Mon, Wed"},
+		{[]int{6, 0}, "Sat, Sun"},
+		{[]int{5, 6, 0}, "Fri–Sun"},
+		{[]int{1, 2, 4}, "Mon, Tue, Thu"},
+	} {
+		if got := daysLabel(c.days, names); got != c.want {
+			t.Errorf("daysLabel(%v) = %q, want %q", c.days, got, c.want)
+		}
+	}
+}
+
+func TestRoutineNext(t *testing.T) {
+	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{
+		{now.Add(12 * time.Minute), "in 12m"},
+		{now.Add(20 * time.Second), "in 1m"},
+		{now.Add(4 * time.Hour), "14:00"},
+		{now.Add(23 * time.Hour), "tomorrow"},
+	} {
+		if got := routineNext(api.Routine{Next: c.at.Unix()}, now); got != c.want {
+			t.Errorf("next at %v = %q, want %q", c.at, got, c.want)
+		}
+	}
+	if got := routineNext(api.Routine{}, now); got != "" {
+		t.Errorf("a routine that cannot run says %q", got)
+	}
+}
+
+func TestCountedRunsLeaveSkippedOut(t *testing.T) {
+	runs := []api.RoutineRun{{Outcome: api.RunQuiet}, {Outcome: api.RunSkipped}, {Outcome: api.RunReported}}
+	if got := countedRuns(runs); got != 2 {
+		t.Fatalf("counted %d runs, want 2", got)
+	}
+}
+
+func TestChannelNameAndTaken(t *testing.T) {
+	if got := channelName("  #launch "); got != "launch" {
+		t.Fatalf("channelName = %q", got)
+	}
+	list := []api.Channel{{Name: "Launch"}}
+	if !nameTaken(list, "launch") || nameTaken(list, "triage") {
+		t.Fatal("a name is taken by a channel of the same name, whatever its case")
+	}
+}
+
+func TestChannelFilesWithItsFirst(t *testing.T) {
+	c := api.Channel{ID: "c1", First: "b", Members: []api.ChannelMember{{SessionID: "a"}, {SessionID: "b"}}}
+	if got := channelAnchor(c); got != "b" {
+		t.Fatalf("anchor = %q, want First", got)
+	}
+	c.First = ""
+	if got := channelAnchor(c); got != "a" {
+		t.Fatalf("anchor = %q, want the first member", got)
+	}
+	b := blockView{channels: []channelView{{Channel: c}}, sessions: []sessionView{{ID: "a"}}}
+	rows := blockRows(b, b.sessions)
+	if len(rows) < 2 || rows[0].kind != rowChannel || rows[0].key != channelRowPrefix+"c1" || rows[1].kind != rowCard {
+		t.Fatalf("rows = %+v, want the channel over its block's sessions", rows)
+	}
+}
+
+func TestRoutineNoticeIsOneLine(t *testing.T) {
+	envs, ok := parseEnvelopes("<lich-notification version=\"1\" kind=\"notice\" topic=\"routine\" title=\"Heartbeat\">\n<summary>Routine came due.</summary>\n<prompt>look</prompt>\n</lich-notification>")
+	if !ok || len(envs) != 1 || !isRoutineNotice(envs[0]) || envs[0].attrs["title"] != "Heartbeat" {
+		t.Fatalf("envelopes = %+v, %v", envs, ok)
+	}
+	envs, _ = parseEnvelopes("<lich-notification version=\"1\" kind=\"notice\" topic=\"bot\">\n<summary>You are a bot.</summary>\n</lich-notification>")
+	if isRoutineNotice(envs[0]) {
+		t.Fatal("a bot notice is no routine")
 	}
 }
 
@@ -93,15 +198,5 @@ func TestBotsStoreOutcomeBeforeReport(t *testing.T) {
 	s.ended["a"] = endedRun{api.RunQuiet, time.Now().Add(-endedRecently)}
 	if hold, _ := s.holdTurn("a", false); hold {
 		t.Fatal("a stale outcome must not hold a later turn")
-	}
-}
-
-func TestBotDialogShownReadiesRoutineRows(t *testing.T) {
-	var d botDialog
-	d.show(sessionView{ID: "s1"}, api.Bot{SessionID: "s1", Routines: []api.Routine{{ID: "r1"}}}, true)
-	for _, m := range []map[string]*ui.Clickable{d.runs, d.dels, d.edits} {
-		if clickable(m, "r1") == nil {
-			t.Fatal("no clickable for a routine row")
-		}
 	}
 }

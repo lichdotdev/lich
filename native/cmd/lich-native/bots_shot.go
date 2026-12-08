@@ -1,22 +1,63 @@
 package main
 
-import "flag"
+import (
+	"flag"
 
-var (
-	flagChannels  = flag.Bool("channels", false, "open the project's Channels screen at start, for -shot")
-	flagBotDialog = flag.String("bot-dialog", "", "open the bot dialog of this session (its id) at start, for -shot")
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
-// botsShot opens the Channels screen or a bot dialog where the flags ask.
-func (u *window) botsShot() {
-	if *flagChannels {
-		u.toggleChannels()
+var (
+	flagChannel = flag.String("channel", "", "open this channel (its id, or its name in the shown project) at start, for -shot")
+	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
+	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open its New routine form, for -shot")
+	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
+)
+
+func (u *window) newBotTab() *botTab {
+	return &botTab{
+		bots: &u.model.bots, artifacts: u.dock.artifacts, client: u.client.For, ctx: u.ctx, invalidate: u.model.invalidate,
+		fail: func(err error) {
+			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
+		},
+		session: u.model.sessionViewOf,
 	}
-	if *flagBotDialog == "" {
+}
+
+// showBotTab puts session id on the stage with the dock on its Bot tab.
+func (u *window) showBotTab(id string) {
+	sv, ok := u.model.sessionViewOf(id)
+	if !ok {
 		return
 	}
-	if sv, ok := u.model.sessionViewOf(*flagBotDialog); ok {
-		bot, isBot := u.model.bots.of(*flagBotDialog)
-		u.sidebar.bot.show(sv, bot, isBot)
+	u.openSession(sv.projectID, id)
+	u.dock.show(dockBot)
+	u.model.invalidate()
+}
+
+// botsShot opens the channel or the Bot tab the flags ask for.
+func (u *window) botsShot() {
+	if *flagBotTab != "" {
+		u.showBotTab(*flagBotTab)
+		if *flagBotForm {
+			u.dock.bot.form.start(api.Routine{})
+			u.dock.bot.id = *flagBotTab
+		}
+	}
+	if *flagNewChan {
+		u.newChannelHere()
+	}
+	if *flagChannel == "" {
+		return
+	}
+	p, ok := u.model.project()
+	if !ok {
+		return
+	}
+	for _, c := range u.model.channels.of(p.ID) {
+		if c.ID == *flagChannel || c.Name == *flagChannel {
+			u.openChannel(c.ID)
+		}
 	}
 }

@@ -333,6 +333,15 @@ func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r s
 		}
 		return st.presence.Layout(gtx, r.key, row)
 	}
+	if r.kind == rowChannel {
+		row := func(gtx C) D {
+			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.channelRow(gtx, th, r, b, f.act, dragEnded) })
+		}
+		if r.motion != nil {
+			return moveRow(gtx, r, row)
+		}
+		return st.presence.Layout(gtx, r.key, row)
+	}
 	if r.kind == rowCheckout {
 		row := func(gtx C) D { return checkoutLabelRow(gtx, th, r) }
 		if r.motion != nil {

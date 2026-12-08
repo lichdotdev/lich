@@ -1651,7 +1651,7 @@ no gap (`cardGap` is 0).
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
-  `MutedForeground`, cut before the name is: a word, never a pill. A paused bot carries `circle-pause` with the
+  `MutedForeground`, cut before the name is: a word, never a pill. A paused bot carries `pause` with the
   shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
   provider's brand color (`markColors`) or `Foreground` for a logo in black and white; a provider with no
@@ -1733,21 +1733,39 @@ foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 
 ### Bots and channels
 
-A bot is a session with a role: the card's menu offers Make it a bot… or, once it is one, Bot… (`bot_dialog.go`),
-a `DialogWidthXL` dialog. Its description says what a bot is; its body scrolls: the role's field, the paused line
-in `ToneWait` with Resume while it is paused, Routines (a row each: `repeat` or `clock`, the name, then when, the days, the hours and the next run in muted mono,
-Run now and the trash at the end; a click loads it into the form), the form
-to add one (name, when, days, hours, the prompt, the optional check) with Add routine, the daily limit on one line,
-and History, the last 20 runs, their outcome in its tone (`TonePass` reported, `Destructive` failed, muted the
-rest, `ToneWait` waiting). Remove bot role is the foot's `Lead`, apart from Close and Save role.
+A bot is a session with a role, and its place is the dock's **Bot** tab (`bot_tab.go`), after Artifacts; the
+card's menu (Make it a bot…, or Bot) opens the session with the dock on it. A session that is no bot shows an
+`EmptyState`: `bot`, Make *name* a bot, one line, then the role's 220dp field and Make it a bot. A terminal gets a
+`dockEmpty` line instead. A bot's tab, top to bottom: Role in muted `TextXS` beside a borderless field (Enter or
+leaving it saves); a paused banner on a `Muted` `RadiusMD` ground, `pause` and its words in `ToneWait` for the day's
+limit or `Destructive` for failures in a row (the last failure's first line after a colon), Resume outline `xs`;
+ROUTINES with its count (`sectionHeader`), a 44dp `NavRow` a routine (`repeat` or `clock`, the name over when, the
+hours, the days, the check and "added by" in muted `TextXS`, the next run in muted mono, ▶ ghost and ⋯ with Run
+now, Edit, a gap, Delete), a click edits it; Add routine ghost `sm`; FILES, the bot's `INSTRUCTIONS.md` and
+`MEMORY.md` as the Artifacts tab's own rows; TODAY with "*n* of *limit*", a 28dp row a run (time mono, its outcome
+as a `TinyChip`: `Primary` news, `Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium,
+its words muted). The foot holds the daily limit as a borderless mono field, "runs a day", and Remove bot role
+ghost `xs`. New and Edit routine replace the tab's body with the form, no dialog: name; Every/At `ToggleGroup`
+and its 80dp mono value; the days as seven `Toggle`s, Monday first; From/to 80dp mono; the prompt `Textarea`; the
+check with `terminal` leading; Cancel and Add at the end.
 
-Channels (`channels_screen.go`) share the Services screen's stage slot: the `messages-square` button opens them,
-after Services in the top bar, its glyph `ToneWait` while a channel has unread messages. A 320dp list of `#` rows,
-each with its unread count in `ToneWait` mono, then the picked channel's thread: its topic and members (the lead named so) on the
-header, one line a message (the author, `You` for the person, then the text), a task handed between bots as a
-muted `arrow-right-left` line, a stop in the chain as a `ToneWait` `octagon-pause` line, and the composer at the
-foot. New channel is a dialog: name, topic, the project's agent sessions as checkboxes with Lead beside each.
-Delete is the row's menu.
+A channel is a sidebar row (`sidebar_channel_row.go`) at the top of the block its First stands in: `hash` in the
+node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
+deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
+(`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the
+person's words in the chat's balloon, time under it at the right; a member's message under its mark in a 32dp
+column, the name `SemiBold`, role and time muted, the text as Markdown. What is no message is a thread event,
+indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, `octagon-pause` for a stopped
+chain, and a `clock` line in `ToneWait` for each member whose session waits on the person, read live off its
+status; a chevron opens the session it names. The composer is an `InputGroupTextarea` with Send at its end. The
+members panel: Members and the count (`MenuHeader`), a row a member (mark, name, role and "· First", the session's
+corner), the `Footnote` on how @ wakes, and Add member at its foot, whose popover searches the project's agent
+sessions and saves each check at once. New channel is New's last item: name with a `#` addon (taken: `Destructive`
+ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
+one that is, *n* of *total*, and the First select with its line.
+
+A routine that came due reads in the chat as one muted line, `repeat`, its name and time
+(`chatRoutineLine`): the prompt it hands the agent is the agent's to read.
 
 ### The rail
 

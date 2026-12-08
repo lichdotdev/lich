@@ -64,7 +64,6 @@ type topbar struct {
 	menuOpen ui.Clickable
 	pulls    ui.Clickable
 	services ui.Clickable
-	channels ui.Clickable
 	// tour is the window's guided tour, which points at the menu.
 	tour     *driver.Tour
 	confirm  closeConfirm
@@ -103,7 +102,6 @@ type topbarAction struct {
 	projectSettings string
 	pulls           bool // the Pull requests button
 	services        bool // the Services button
-	channels        bool // the Channels button
 	// extension is the extension surface button clicked, zero for none.
 	extension extensionKey
 	// renamed is a layout tab's new name, committed this frame.
@@ -130,16 +128,12 @@ type topbarFrame struct {
 	forge      string // the active project's forge, which names the Pulls button
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.
-	project      bool
-	services     servicesTally
-	servicesOpen bool
-	// channelsUnread is what the person has not read in the project's
-	// channels; channelsOpen whether their screen is on the stage.
-	channelsUnread int
-	channelsOpen   bool
-	caption        captionLayout
-	chrome         windowChrome
-	windowButtons  string // the window buttons setting
+	project       bool
+	services      servicesTally
+	servicesOpen  bool
+	caption       captionLayout
+	chrome        windowChrome
+	windowButtons string // the window buttons setting
 
 	// extensions is every extension, whose surfaces get a button each, and
 	// extension the surface on screen, zero for none.
@@ -196,8 +190,6 @@ func (t *topbar) rightSide(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction
 	if f.project {
 		children = append(children,
 			layout.Rigid(func(gtx C) D { return t.servicesButton(gtx, th, f.services, f.servicesOpen, act) }),
-			ui.Gap(1),
-			layout.Rigid(func(gtx C) D { return t.channelsButton(gtx, th, f.channelsUnread, f.channelsOpen, act) }),
 			ui.Gap(1))
 	}
 	children = append(children,
@@ -354,25 +346,6 @@ func (t *topbar) servicesButton(gtx C, th *ui.Theme, tally servicesTally, open b
 	b := th.BarIconButton(&t.services, icServices, open)
 	if tally.failed > 0 || tally.up > 0 {
 		b.Ink = servicesInk(th, tally)
-	}
-	return tip.Layout(gtx, b.Layout)
-}
-
-// channelsButton opens the project's Channels screen, and closes it while it
-// is open. Its glyph is in ToneWait while a channel holds unread messages.
-func (t *topbar) channelsButton(gtx C, th *ui.Theme, unread int, open bool, act *topbarAction) D {
-	if t.channels.Clicked(gtx) {
-		act.channels = true
-	}
-	hint := i18n.T("bots.channels.title")
-	if unread > 0 {
-		hint = i18n.T("bots.channels.hintUnread", i18n.Args{"count": unread})
-	}
-	tip := th.Tooltip(t.root, t.hint("channels"), hint)
-	tip.Side = ui.SideBottom
-	b := th.BarIconButton(&t.channels, icChannels, open)
-	if unread > 0 {
-		b.Ink = th.ToneWait
 	}
 	return tip.Layout(gtx, b.Layout)
 }

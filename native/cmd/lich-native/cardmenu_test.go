@@ -50,7 +50,7 @@ func TestCardMenu(t *testing.T) {
 		t.Error("Pull request enabled on a branch without one")
 	}
 	sv.role = "Scout"
-	entry(t, cardMenu(sv, nil, &act, func() {}, func() {}), "Bot…")
+	entry(t, cardMenu(sv, nil, &act, func() {}, func() {}), "Bot")
 
 	sv.Kind, sv.Pinned = "shell", true
 	menu = cardMenu(sv, nil, &act, func() {}, func() {})

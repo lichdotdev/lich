@@ -1,0 +1,200 @@
+package main
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"gioui.org/font"
+	"gioui.org/layout"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// Rows of the members panel and the Add member popover, from the mockup.
+var (
+	memberRowHeight    = ui.Space(7)
+	memberPickHeight   = ui.Space(8)
+	addMemberWidth     = ui.Space(74)
+	addMemberMaxHeight = ui.Space(90)
+)
+
+// channelMembers is the panel at the channel's right: who is in it, with
+// their role, First marked, and their session's state; how a message reaches
+// them; and Add member.
+func (u *window) channelMembers(gtx C, th *ui.Theme, c api.Channel) D {
+	s := &u.channels
+	rows := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			return th.MenuHeader(gtx, i18n.T("bots.channels.members"), strconv.Itoa(len(c.Members)))
+		}),
+		ui.VGap(1),
+	}
+	for _, m := range c.Members {
+		rows = append(rows, layout.Rigid(func(gtx C) D { return u.memberRow(gtx, th, c, m) }))
+	}
+	rows = append(rows,
+		ui.VGap(2),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, th.Footnote(i18n.T("bots.channels.howItWakes")).Layout)
+		}),
+		layout.Flexed(1, layout.Spacer{}.Layout),
+		layout.Rigid(func(gtx C) D { return layout.Center.Layout(gtx, func(gtx C) D { return u.addMember(gtx, th, c) }) }),
+	)
+	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = gtx.Constraints.Max
+		_ = s
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+	})
+}
+
+// memberRow is a member as its sidebar row reads: its mark, name and role,
+// First after the role, and its session's corner. A click opens it.
+func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember) D {
+	sv, alive := u.model.sessionViewOf(m.SessionID)
+	click := clickable(u.channels.members, m.SessionID)
+	if click.Clicked(gtx) && alive {
+		u.openSession(sv.projectID, sv.ID)
+	}
+	role := sv.role
+	if m.SessionID == c.First {
+		role = strings.TrimPrefix(role+" · "+i18n.T("bots.channels.first"), " · ")
+	}
+	return th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel) }),
+			ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
+			ui.Gap(1.5),
+			layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
+			layout.Rigid(func(gtx C) D {
+				if !alive {
+					return D{}
+				}
+				d, _ := u.sidebar.statusCorner(gtx, th, &sv)
+				return d
+			}),
+		)
+	})
+}
+
+// channelCandidates are the sessions of projectID a channel may hold: every
+// agent, no shell.
+func channelCandidates(sessions []backend.Session) []backend.Session {
+	return slices.DeleteFunc(slices.Clone(sessions), func(s backend.Session) bool { return s.Kind == "shell" })
+}
+
+// addMember is Add member and its popover: the project's sessions to search,
+// each checked while it is a member. A check saves the channel at once.
+func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
+	s := &u.channels
+	if !s.addMember.Opened() {
+		for _, m := range c.Members {
+			pick(s.picks, m.SessionID).Value = true
+		}
+		for id, b := range s.picks {
+			b.Value = slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == id })
+		}
+	}
+	p, ok := u.model.project()
+	if !ok {
+		return D{}
+	}
+	candidates := channelCandidates(p.Sessions)
+	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
+		return u.memberPicks(gtx, th, c, candidates)
+	}).Above()
+	panel.MaxHeight = addMemberMaxHeight
+	b := th.Button(&s.addButton, i18n.T("bots.channels.addMember"))
+	b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeSM
+	return panel.Layout(gtx, b.Layout)
+}
+
+func pick(m map[string]*ui.Bool, id string) *ui.Bool {
+	b, ok := m[id]
+	if !ok {
+		b = new(ui.Bool)
+		m[id] = b
+	}
+	return b
+}
+
+// memberPicks is the popover's search and its rows.
+func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []backend.Session) D {
+	s := &u.channels
+	query := strings.ToLower(strings.TrimSpace(s.search.Text()))
+	search := th.Input(&s.search, i18n.T("bots.channels.searchSessions"))
+	search.Leading, search.Height, search.TextSize = icSearch, ui.Space(8), ui.TextXS
+	rows := []layout.FlexChild{layout.Rigid(search.Layout), ui.VGap(1)}
+	changed := false
+	for _, sess := range candidates {
+		if query != "" && !strings.Contains(strings.ToLower(sess.Label), query) {
+			continue
+		}
+		b := pick(s.picks, sess.ID)
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			was := b.Value
+			d := u.memberPick(gtx, th, b, sess, "")
+			changed = changed || b.Value != was
+			return d
+		}))
+	}
+	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+	if changed {
+		u.saveMembers(c, candidates)
+	}
+	return d
+}
+
+// saveMembers writes c with the members the popover checks. First stays while
+// it is one of them.
+func (u *window) saveMembers(c api.Channel, candidates []backend.Session) {
+	var ids []string
+	for _, sess := range candidates {
+		if pick(u.channels.picks, sess.ID).Value {
+			ids = append(ids, sess.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	first := c.First
+	if !slices.Contains(ids, first) {
+		first = ""
+	}
+	opts := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic, First: first, Members: ids}
+	go func() {
+		if _, err := u.client.For(c.ID).SaveChannel(u.ctx, opts); err != nil {
+			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+		}
+	}()
+}
+
+// memberPick is a session to check: its box, mark, name and role, and note at
+// the right (First, in the New channel dialog).
+func (u *window) memberPick(gtx C, th *ui.Theme, b *ui.Bool, sess backend.Session, note string) D {
+	role := ""
+	if bot, ok := u.model.bots.of(sess.ID); ok {
+		role = bot.Role
+	}
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return b.Layout(gtx, func(gtx C) D {
+		h := gtx.Dp(memberPickHeight)
+		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Checkbox(b).Layout),
+				ui.Gap(2),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sess.Kind, ui.Space(3.5), markPixel) }),
+				ui.Gap(2),
+				layout.Rigid(th.Text(ui.TextSM, sess.Label).Weight(font.Medium).Truncated().Layout),
+				ui.Gap(1.5),
+				layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
+				layout.Rigid(th.Text(ui.TextXS, note).Muted().Layout),
+			)
+		})
+	})
+}
