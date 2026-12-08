@@ -210,6 +210,7 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	}
 	row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -258,6 +259,9 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 	// The role follows the name in muted text, no pill: the name keeps the
 	// row's width and the role gives way first.
 	return append(row, layout.Flexed(1, func(gtx C) D {
+		// The line's height is the row's (itemNode); held here it would lift
+		// the words to the top of it.
+		gtx.Constraints.Min.Y = 0
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(name.Truncated().Layout),
 			ui.Gap(1.5),

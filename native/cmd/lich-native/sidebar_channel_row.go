@@ -120,6 +120,7 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 			})
 		}))
 		return treeRowInset.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}

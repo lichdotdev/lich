@@ -81,6 +81,10 @@ var (
 	// all of a row's.
 	treeRowPad   = ui.Space(0.75)
 	treeRowInset = layout.Inset{Top: treeRowPad, Bottom: treeRowPad, Left: rowInset, Right: ui.Space(1)}
+	// itemNode is the room of an item's node, a session's, a bot's or a
+	// channel's: a bot's look, so every item stands as tall as a bot's row
+	// whatever its node. A browser, an editor and a heading keep their own.
+	itemNode = lookSize
 )
 
 // treeColumn is the x of the ring centre at level k.
