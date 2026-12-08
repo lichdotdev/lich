@@ -222,16 +222,19 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 		linked[1] = l.Refs.Version
 	}
 	if t.src != src || t.fg != fg || t.fonts != fonts || t.shaper != th.Shaper || t.blocks == nil || t.linked != linked || t.highlight != th.Code.Highlight || t.look != lk {
-		// A body streamed in only grows at its last block: the ones before
-		// keep their heights, or the blocks out of the window fall back to the
-		// estimate and the body shrinks and grows back frame after frame.
+		// A body streamed in only grows at its last block: every block keeps
+		// its height, or the blocks out of the window fall back to the
+		// estimate and the body shrinks and grows back frame after frame. The
+		// last one keeps the height of its shorter text: dropped, a long table
+		// being written fell to the estimate, out of the window placed by its
+		// old height, and was skipped at every token.
 		kept := t.heights
 		if t.fonts != fonts || t.shaper != th.Shaper || t.look != lk || !strings.HasPrefix(src, t.src) {
 			kept = nil
 		}
 		t.src, t.fg, t.fonts, t.shaper, t.look, t.blocks = src, fg, fonts, th.Shaper, lk, renderLook(th, src, lk)
 		t.heights, t.linked, t.highlight = make([]int, len(t.blocks)), linked, th.Code.Highlight
-		copy(t.heights, kept[:max(len(kept)-1, 0)])
+		copy(t.heights, kept)
 		t.keepCopies()
 		setWritten(t.blocks)
 		if l.Paths != nil {
