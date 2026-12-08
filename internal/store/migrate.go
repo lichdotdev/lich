@@ -528,6 +528,7 @@ CREATE TABLE channel_members (
     channel_id TEXT    NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
     session_id TEXT    NOT NULL,
     read_id    INTEGER NOT NULL DEFAULT 0,
+    seat       TEXT    NOT NULL DEFAULT '',
     PRIMARY KEY (channel_id, session_id)
 ) WITHOUT ROWID;
 CREATE TABLE channel_messages (
@@ -538,7 +539,8 @@ CREATE TABLE channel_messages (
     at           INTEGER NOT NULL,
     kind         TEXT    NOT NULL,
     text         TEXT    NOT NULL,
-    recipient    TEXT    NOT NULL DEFAULT ''
+    recipient    TEXT    NOT NULL DEFAULT '',
+    seconds      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX channel_messages_channel ON channel_messages (channel_id, id);`)
 	return err

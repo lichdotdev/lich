@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/lichdotdev/lich/api"
@@ -13,7 +14,7 @@ import (
 func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
 		`SELECT c.id, c.project_id, c.name, c.topic, c.first_member,
-		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != ''),
+		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind != 'worked'),
 		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), 0)
 		   FROM channels c JOIN projects p ON p.id = c.project_id
 		  WHERE p.is_open = 1 ORDER BY c.name`)
@@ -45,8 +46,8 @@ func (s *Service) Channels() ([]api.Channel, error) {
 
 func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) {
 	rows, err := s.db.Query(
-		`SELECT cm.session_id, COALESCE(s.label, ''),
-		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = cm.channel_id AND m.id > cm.read_id AND m.author != cm.session_id)
+		`SELECT cm.session_id, COALESCE(s.label, ''), cm.seat,
+		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = cm.channel_id AND m.id > cm.read_id AND m.author != cm.session_id AND m.kind != 'worked')
 		   FROM channel_members cm LEFT JOIN sessions s ON s.id = cm.session_id
 		  WHERE cm.channel_id = ? ORDER BY s.label`, channelID)
 	if err != nil {
@@ -56,7 +57,7 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 	var out []api.ChannelMember
 	for rows.Next() {
 		var m api.ChannelMember
-		if err := rows.Scan(&m.SessionID, &m.Label, &m.Unread); err != nil {
+		if err := rows.Scan(&m.SessionID, &m.Label, &m.Seat, &m.Unread); err != nil {
 			return nil, fmt.Errorf("scan channel member: %w", err)
 		}
 		out = append(out, m)
@@ -93,6 +94,48 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 	})
 }
 
+// SetSeat records the session member talks in channelID from.
+func (s *Service) SetSeat(channelID, member, seat string) error {
+	if _, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member); err != nil {
+		return fmt.Errorf("set channel seat: %w", err)
+	}
+	return nil
+}
+
+// SeatOf is the channel and member seat talks for, false for a session that
+// is no channel's seat.
+func (s *Service) SeatOf(seat string) (channelID, member string, ok bool, err error) {
+	if seat == "" {
+		return "", "", false, nil
+	}
+	err = s.db.QueryRow(`SELECT channel_id, session_id FROM channel_members WHERE seat = ?`, seat).Scan(&channelID, &member)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, fmt.Errorf("read channel seat: %w", err)
+	}
+	return channelID, member, true, nil
+}
+
+// Seats are the seats member holds in every channel.
+func (s *Service) Seats(member string) ([]string, error) {
+	rows, err := s.db.Query(`SELECT seat FROM channel_members WHERE session_id = ? AND seat != ''`, member)
+	if err != nil {
+		return nil, fmt.Errorf("query channel seats: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var seat string
+		if err := rows.Scan(&seat); err != nil {
+			return nil, err
+		}
+		out = append(out, seat)
+	}
+	return out, rows.Err()
+}
+
 // DeleteChannel removes a channel and its thread.
 func (s *Service) DeleteChannel(id string) error {
 	if _, err := s.db.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {
@@ -108,8 +151,8 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	var id int64
 	err := s.tx(func(tx *sql.Tx) error {
 		res, err := tx.Exec(
-			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To)
+			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds)
 		if err != nil {
 			return fmt.Errorf("add channel message: %w", err)
 		}
@@ -125,7 +168,7 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	return id, err
 }
 
-const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient`
+const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds`
 
 func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage, error) {
 	rows, err := s.db.Query(query, args...)
@@ -136,7 +179,7 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 	var out []api.ChannelMessage
 	for rows.Next() {
 		var m api.ChannelMessage
-		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To); err != nil {
+		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds); err != nil {
 			return nil, fmt.Errorf("scan channel message: %w", err)
 		}
 		out = append(out, m)
@@ -162,7 +205,7 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 // and marks the whole thread read for it.
 func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
 	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
-		WHERE channel_id = ? AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
 		ORDER BY id DESC LIMIT ?`, channelID, channelID, sessionID, limit)
 	if err != nil {
 		return nil, err

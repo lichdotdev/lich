@@ -87,6 +87,9 @@ func (s *Service) setRole(sessionID, role string) error {
 	if err != nil {
 		return err
 	}
+	if role == "" && was {
+		s.closeSeats(sessionID)
+	}
 	if role != "" && !was {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
 			return err
@@ -355,6 +358,7 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		}
 		o.ID = id
 	}
+	s.closeLeavingSeats(o)
 	if err := s.store.SaveChannel(o); err != nil {
 		return api.Channel{}, err
 	}
@@ -364,6 +368,11 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 
 // DeleteChannel removes a channel and its thread.
 func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.None, error) {
+	if c, err := s.channel(o.ID); err == nil {
+		for _, m := range c.Members {
+			s.closeSeat(m.Seat)
+		}
+	}
 	if err := s.store.DeleteChannel(o.ID); err != nil {
 		return api.None{}, err
 	}
@@ -409,8 +418,12 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.None, e
 	if err != nil {
 		return api.None{}, err
 	}
-	m := api.ChannelMessage{Author: o.From, AuthorLabel: s.store.SessionLabel(o.From), Kind: api.MessagePost, Text: o.Text}
-	return api.None{}, s.post(c, m, s.depthOf(o.From, c.ID, true))
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
+	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
 }
 
 // Read is what the calling agent has not read in a channel, marked read.
@@ -419,7 +432,11 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	if err != nil {
 		return nil, err
 	}
-	msgs, err := s.store.TakeUnread(c.ID, o.From, readLimit)
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
 	return msgs, err
 }
@@ -436,7 +453,11 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.N
 	if to < 0 {
 		return api.None{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
 	}
-	m := api.ChannelMessage{Author: o.From, AuthorLabel: s.store.SessionLabel(o.From), Kind: api.MessageHandoff,
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: o.Task, To: c.Members[to].SessionID}
-	return api.None{}, s.post(c, m, s.depthOf(o.From, c.ID, true))
+	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
 }

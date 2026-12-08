@@ -25,6 +25,7 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 		`UPDATE routines SET session_id = ? WHERE session_id = ?`,
 		`UPDATE routine_runs SET session_id = ? WHERE session_id = ?`,
 		`UPDATE channel_members SET session_id = ? WHERE session_id = ?`,
+		`UPDATE channel_members SET seat = ? WHERE seat = ?`,
 		`UPDATE channels SET first_member = ? WHERE first_member = ?`,
 		`UPDATE channel_messages SET author = ? WHERE author = ?`,
 	} {

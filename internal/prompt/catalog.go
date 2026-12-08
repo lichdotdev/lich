@@ -249,11 +249,18 @@ type Catalog struct {
 	// BotNotice is a session made a bot: %[1]s the role, %[2]s the tool that
 	// adds a routine, %[3]s and %[4]s the instructions and memory files.
 	BotNotice string
-	// ChannelNotice wakes a member a channel message names: %[1]s the author,
-	// %[2]s the channel, %[3]d what the member has unread there, %[4]s the
-	// post tool and %[5]s the read tool.
+	// ChannelNotice wakes a member a channel message names, in the member's
+	// seat: %[1]s the author, %[2]s the channel, %[3]s the post tool.
 	ChannelNotice string
 	// ChannelHandoff wakes the member a task was handed to: %[1]s who handed
 	// it, %[2]s the channel, %[3]s the post tool.
 	ChannelHandoff string
+	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
+	// the instructions, memory and channel memory files.
+	ChannelSeat string
+	// ChannelOlder says how many older unread messages a wake left out: %[1]d
+	// of them, %[2]s the read tool.
+	ChannelOlder string
+	// ChannelPerson names the person as a channel message's author.
+	ChannelPerson string
 }

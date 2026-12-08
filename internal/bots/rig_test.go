@@ -3,6 +3,7 @@ package bots
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ type fakes struct {
 	notified  []string
 	attached  bool
 	failSend  bool
+	stopped   []string
 }
 
 func (f *fakes) Deliver(id, text string) error {
@@ -65,6 +67,64 @@ func (f *fakes) Emit(name string, _ any) {
 
 func (f *fakes) Attached() bool { return f.attached }
 
+func (f *fakes) CloseBy(id, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stopped = append(f.stopped, id)
+	f.down[id] = true
+	return nil
+}
+
+// seats stands in for spawn: a seat is a real session row, so the store
+// sees it as the bot's handoff successor would be.
+type seats struct {
+	t         *testing.T
+	db        *store.Service
+	mu        sync.Mutex
+	n         int
+	opened    []string
+	restarted []string
+	closed    []string
+	f         *fakes
+}
+
+func (sp *seats) OpenSeat(ctx context.Context, member string) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	n := sp.n
+	id := member + "-seat-" + strconv.Itoa(n)
+	sp.opened = append(sp.opened, id)
+	sp.mu.Unlock()
+	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: "claude", NextSeq: 100 + n})
+	return api.OpenedSession{ID: id}, err
+}
+
+func (sp *seats) Restart(_ context.Context, id string) error {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.restarted = append(sp.restarted, id)
+	sp.f.set(&sp.f.down, id, false)
+	return nil
+}
+
+func (sp *seats) Close(_ context.Context, o api.CloseSessionOptions) (api.ClosedSession, error) {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.closed = append(sp.closed, o.Target)
+	return api.ClosedSession{ID: o.Target}, nil
+}
+
+func (sp *seats) Rename(ctx context.Context, o api.RenameSessionOptions) (api.RenamedSession, error) {
+	_, err := sp.db.RenameSession(ctx, api.LabelSessionOptions{SessionID: o.Target, Label: o.Label})
+	return api.RenamedSession{ID: o.Target, Label: o.Label}, err
+}
+
+func (sp *seats) list(of func(*seats) []string) []string {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	return append([]string(nil), of(sp)...)
+}
+
 func (f *fakes) set(m *map[string]bool, id string, v bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -80,6 +140,7 @@ func (f *fakes) sent(id string) []string {
 type rig struct {
 	*Service
 	f   *fakes
+	sp  *seats
 	db  *store.Service
 	now time.Time
 }
@@ -114,6 +175,8 @@ func newRig(t *testing.T, sessions ...string) *rig {
 		f.mu.Unlock()
 	}, func(id string) string { return root + "/files/" + id })
 	r.Service.now = func() time.Time { return r.now }
+	r.sp = &seats{t: t, db: db, f: f}
+	r.SetSpawner(r.sp)
 	return r
 }
 

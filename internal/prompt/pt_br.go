@@ -271,6 +271,9 @@ Diff staged:
 %s`,
 	RoutineNotice:  "A rotina %[1]q chegou na hora. Você é o %[2]s deste projeto. Leia antes %[3]s (quem você é) e %[4]s (os fatos que você guarda) e depois faça o que a rotina pede. %[4]s é seu para editar: anote um fato que vale guardar assim que aprender e apague o que deixou de ser verdade. Se nada nela precisa da pessoa, chame %[5]s ou termine o turno só com %[6]s na última linha: qualquer outro final chega à pessoa como novidade.",
 	BotNotice:      "Agora você é um bot no lich, com o papel %[1]s. O lich te acorda pelas rotinas, que você ou a pessoa criam (%[2]s). Escreva quem você é em %[3]s e os fatos que valem guardar, em linhas curtas, em %[4]s, e leia os dois sempre que uma rotina te acordar.",
-	ChannelNotice:  "%[1]s falou com você em #%[2]s, onde você tem %[3]d não lidas. Responda no canal com %[4]s; %[5]s lê o resto. Se você não postar nada, sua mensagem final é postada lá por você.",
-	ChannelHandoff: "%[1]s passou uma tarefa para você em #%[2]s. Faça e avise no canal com %[3]s. Se você não postar nada, sua mensagem final é postada lá por você.",
+	ChannelNotice:  "%[1]s falou com você em #%[2]s. Abaixo estão as mensagens mais recentes que você não tinha lido, da mais antiga para a mais nova. Responda no canal com %[3]s; se você não postar nada, sua mensagem final é postada lá por você.",
+	ChannelHandoff: "%[1]s passou uma tarefa para você em #%[2]s. Faça e avise no canal com %[3]s; se você não postar nada, sua mensagem final é postada lá por você.",
+	ChannelSeat:    "Esta conversa é sua só para #%[1]s; a pessoa fala com você em outro lugar. Leia %[2]s (quem você é), %[3]s (o que você guarda em todas as suas conversas) e %[4]s (o que você guarda sobre #%[1]s), e mantenha os dois últimos em dia: anote o que aprender e apague o que deixou de ser verdade.",
+	ChannelOlder:   "%[1]d mensagens não lidas mais antigas ficaram de fora; %[2]s lê essas.",
+	ChannelPerson:  "a pessoa",
 }

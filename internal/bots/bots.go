@@ -50,6 +50,9 @@ type Store interface {
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
 	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
 	MarkPersonRead(channelID string) error
+	SetSeat(channelID, member, seat string) error
+	SeatOf(seat string) (channelID, member string, ok bool, err error)
+	Seats(member string) ([]string, error)
 }
 
 // Relay is how a message reaches a session (internal/relay).
@@ -63,6 +66,8 @@ type Relay interface {
 type Terminal interface {
 	Reachable(context.Context, api.SessionIDOptions) (bool, error)
 	FinalMessage(id string) (string, bool)
+	// CloseBy ends a session's process and keeps its row: an idle seat.
+	CloseBy(id, closerID string) error
 }
 
 // Window is what bots tell the person: events for the window, and a desktop
@@ -115,8 +120,15 @@ type Service struct {
 	// pending is the occurrence a routine is waiting to deliver, per routine:
 	// a session busy past the next occurrence skips the older one.
 	pending map[string]int64
-	// wakes is the channel wake in flight per session.
+	spawner Spawner
+	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
+	// handoffs counts the tasks handed on per request of the person.
+	// shortcut: never pruned, a few bytes per request; prune with the thread
+	// if a long-lived lich ever shows it.
+	handoffs map[int64]int
+	// idle is when each seat's last turn ended, for stopIdleSeats.
+	idle map[string]time.Time
 	// queued is the wakes a channel holds back while channelParallel of its
 	// members work.
 	queued map[string][]wake
@@ -129,6 +141,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		store: st, relay: rl, term: term, window: window, notify: notify, filesDir: filesDir,
 		check: runCheck, now: time.Now,
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{},
+		handoffs: map[int64]int{}, idle: map[string]time.Time{},
 	}
 }
 

@@ -875,6 +875,7 @@ ChannelMessage {
 	kind string
 	text string
 	to string
+	seconds,omitempty int64
 }
 
 ChannelPostOptions {
@@ -3145,6 +3146,7 @@ ChannelMember {
 	sessionId string
 	label string
 	unread int
+	seat string
 }
 
 ChatAgent {

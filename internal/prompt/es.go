@@ -271,6 +271,9 @@ Diff preparado:
 %s`,
 	RoutineNotice:  "Llegó la hora de la rutina %[1]q. Eres el %[2]s de este proyecto. Lee primero %[3]s (quién eres) y %[4]s (los datos que guardas) y luego haz lo que pide la rutina. %[4]s es tuyo: añade un dato que valga la pena guardar en cuanto lo aprendas y quita el que dejó de ser cierto. Si nada en ella necesita a la persona, llama a %[5]s o termina el turno con %[6]s solo en la última línea: cualquier otro final le llega a la persona como novedad.",
 	BotNotice:      "Ahora eres un bot en lich, con el rol %[1]s. lich te despierta con rutinas, que tú o la persona añaden (%[2]s). Escribe quién eres en %[3]s y los datos que valga la pena guardar, en líneas cortas, en %[4]s, y lee ambos cada vez que una rutina te despierte.",
-	ChannelNotice:  "%[1]s te escribió en #%[2]s, donde tienes %[3]d sin leer. Responde en el canal con %[4]s; %[5]s lee el resto. Si no publicas nada, tu mensaje final se publica allí por ti.",
-	ChannelHandoff: "%[1]s te pasó una tarea en #%[2]s. Hazla y avísalo en el canal con %[3]s. Si no publicas nada, tu mensaje final se publica allí por ti.",
+	ChannelNotice:  "%[1]s te escribió en #%[2]s. Abajo están los mensajes más recientes que no habías leído, del más antiguo al más nuevo. Responde en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
+	ChannelHandoff: "%[1]s te pasó una tarea en #%[2]s. Hazla y avísalo en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
+	ChannelSeat:    "Esta conversación es tuya solo para #%[1]s; la persona habla contigo en otro lugar. Lee %[2]s (quién eres), %[3]s (lo que guardas en todas tus conversaciones) y %[4]s (lo que guardas sobre #%[1]s), y mantén los dos últimos al día: añade lo que aprendas y quita lo que dejó de ser cierto.",
+	ChannelOlder:   "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s los lee.",
+	ChannelPerson:  "la persona",
 }

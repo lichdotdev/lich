@@ -60,7 +60,7 @@ of the contract.
 | `worker-waiting` | the asker, once per block | `<status>waiting</status>`, `<request>`: what the worker is blocked on (a permission, a question) |
 | `expired` | the asker, when a ticket ran out unanswered | `<status>expired</status>` |
 | `merged` | every live session of the checkout, and the session that opened it | `<summary>` |
-| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections, a bot's routine); a `routine` notice adds `<check>` with what its check command printed, a `channel` notice `<message>` with the line that named the session, and a `channel-task` notice `<task>` with the task handed to it |
+| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections, a bot's routine); a `routine` notice adds `<check>` with what its check command printed, a `channel` notice one `<message>` per unread line it carries, oldest first, each `author: text`, and a `channel-task` notice those lines with the handoff itself as `<task>` |
 | `request` | the session the person acted on, as their own turn | `<summary>`: the box's title; zero or more `<item>`, one per row of the box's list; `<prompt>`: the whole text the agent acts on |
 
 `request` is what lich writes when the person clicks an action in the window:

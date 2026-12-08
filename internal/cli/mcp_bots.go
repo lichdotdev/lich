@@ -132,8 +132,8 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: bots.ToolChannelPost,
-		Description: "Write in a channel you are a member of. Mention a member as @label to wake them with your " +
-			"message; members you do not mention are not woken. Prefer this to send_to_session when the " +
+		Description: "Write in a channel you are a member of. Your message wakes nobody, mention or not: to get a " +
+			"member working, hand them a task with channel_handoff. Prefer this to send_to_session when the " +
 			"others in the channel should see the exchange.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),

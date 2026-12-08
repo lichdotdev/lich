@@ -1403,15 +1403,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
   routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
   server's clock.
-- **A channel wakes only who a message names, and works through the relay's delivery**
+- **A channel wakes only who the person names or a task goes to, and works through the relay's delivery**
   (`internal/bots`, `wakeTargets`, `wakeMember`). A mention is `@` plus a member's card label, matched as text,
-  so a label that is a prefix of another's wakes both. At most two members of a channel work at once; the next
-  one named waits for one to end its turn. A chain of wakes started by one message stops after eight and leaves a
-  line in the thread. A woken member that posts nothing has its final message posted for it, which needs the
+  so a label that is a prefix of another's wakes both. An agent's post wakes nobody, mention or not; only
+  `channel_handoff` gets another member working, and one request of the person is handed on at most eight times
+  before a line in the thread stops it. At most two members of a channel work at once; the next one named waits
+  for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
   final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
-  calling `channel_post`. Mentions in a message no channel woke (an agent posting on its own) still wake, at
-  depth zero. Members are sessions of the channel's project; a member whose session is not running is not woken, and the
-  message waits in its unread count for `channel_read`.
+  calling `channel_post`. Members are sessions of the channel's project.
+- **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
+  `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
+  checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
+  member's artifacts folder, and names it `<member> #<channel>`; the member's own session never gets a channel
+  wake again. A seat carries what it was woken with and the newest of its unread thread under 6,000 characters,
+  not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
+  writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
+  skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
+  line. A seat's process stops 30 minutes after its last turn and the next wake resumes its conversation by the
+  provider's own id, which every provider supports; a conversation lich never learned the id of (no lich plugin)
+  or one the provider pruned starts empty, with only the files. Each seat is a full session and spends from the
+  plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
+  until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
+  sessions` and `list_sessions` still list them.
 - **A bot's instructions and memory are files in its session's artifacts folder** (`INSTRUCTIONS.md`,
   `MEMORY.md`), named in every routine's notice. lich writes them once, when the session becomes a bot, and never
   reads them: keeping them current is the agent's job, and a provider that compacts its conversation keeps only

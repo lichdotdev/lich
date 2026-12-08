@@ -20,9 +20,12 @@ var (
 const (
 	MessagePost    = "post"
 	MessageHandoff = "handoff"
-	// MessagePaused is lich stopping a chain of wakes that ran too long; it
-	// has no author and no text.
+	// MessagePaused is lich stopping a request that handed tasks on too many
+	// times; it has no author and no text.
 	MessagePaused = "paused"
+	// MessageWorked is a woken member's turn in its seat ending, Seconds long;
+	// it has no text and wakes nobody.
+	MessageWorked = "worked"
 )
 
 // Channel is a thread shared by sessions of one project and the person. First
@@ -45,6 +48,9 @@ type ChannelMember struct {
 	SessionID string `json:"sessionId"`
 	Label     string `json:"label"`
 	Unread    int    `json:"unread"`
+	// Seat is the session the member talks in this channel from, its own
+	// conversation apart from the member's session; "" until it is first woken.
+	Seat string `json:"seat"`
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A
@@ -58,6 +64,7 @@ type ChannelMessage struct {
 	Kind        string `json:"kind"`
 	Text        string `json:"text"`
 	To          string `json:"to"`
+	Seconds     int64  `json:"seconds,omitempty"`
 }
 
 // ChannelIDOptions names a channel.

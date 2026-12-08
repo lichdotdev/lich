@@ -80,22 +80,31 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
 every channel. Messages wake only who they name:
 
-- a message that mentions `@label` wakes that member;
+- your message that mentions `@label` wakes that member;
+- your message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
 - a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
-- your own message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
-- nobody else is woken. Every other member sees an unread count.
+- an agent's post wakes nobody, even one that mentions a member. Every other member sees an unread count.
 
-A woken member receives only the message that named it and how many it has unread, never the whole thread; it
-reads the rest with `channel_read` when it needs to. That is what makes a channel cheaper than handing context
-around with `send_to_session`.
+Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
+and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
+account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
+seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
+`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's artifacts folder,
+which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
+its conversation back up on the next wake.
+
+A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
+never the whole thread; it reads older messages with `channel_read`. When its turn ends, the thread gets a line
+with how long it worked.
 
 The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
 tools.
 
-Two members of a channel work at once; a third one named waits for one of them to finish. A chain of wakes
-that one message started stops after eight, with a line in the thread, so two agents asking each other for
-reviews cannot spend the plan's quota on their own.
+Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
+is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth
+cannot spend the plan's quota on their own. Removing a member, the channel or a member's bot role closes its
+seats.
 
 ## Where it differs between agents
 

@@ -102,6 +102,9 @@ func TestBotRowsFollowResume(t *testing.T) {
 	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", First: "s1", Members: []string{"s1", "keep"}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.SetSeat("c1", "keep", "s1"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "s1", ActiveID: "keep"}); err != nil {
 		t.Fatal(err)
 	}
@@ -123,6 +126,15 @@ func TestBotRowsFollowResume(t *testing.T) {
 	}
 	if !slices.ContainsFunc(chans[0].Members, func(m api.ChannelMember) bool { return m.SessionID == "fresh" }) {
 		t.Fatalf("members after resume = %+v", chans[0].Members)
+	}
+	if channel, member, ok, err := svc.SeatOf("fresh"); err != nil || !ok || channel != "c1" || member != "keep" {
+		t.Fatalf("seat after resume = %q %q %v %v, want keep's seat in c1", channel, member, ok, err)
+	}
+	if seats, _ := svc.Seats("keep"); len(seats) != 1 || seats[0] != "fresh" {
+		t.Fatalf("keep's seats = %v", seats)
+	}
+	if _, _, ok, _ := svc.SeatOf("nobody"); ok {
+		t.Fatal("a session that is no seat read as one")
 	}
 }
 

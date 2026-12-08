@@ -661,6 +661,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// A session the store drew as a chat at its birth starts its chat, not a
 	// terminal.
 	spawner.SetChat(chats)
+	botSvc.SetSpawner(spawner)
 	// A subagent worker in its caller's checkout closes once it reported and
 	// its turn ended, the way a native subagent ends with its result.
 	rl.SetWorkerFinished(spawner.CloseFinishedWorker)
