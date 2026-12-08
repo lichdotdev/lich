@@ -10,6 +10,7 @@ import (
 
 var (
 	icLaunchTerminal = icons.Lucide("terminal")
+	icLaunchSession  = icons.Lucide("message-square")
 	icCheckout       = icons.Lucide("folder-git-2")
 	icUngroup        = icons.Lucide("ungroup")
 )
@@ -26,6 +27,46 @@ func launchEntries(providers []launchProvider, terminal string, open func(kind s
 		ui.MenuEntry{Kind: ui.MenuSeparator},
 		ui.MenuEntry{Label: terminal, Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
 	)
+}
+
+// sessionEntry is New's Session: with one provider it opens it; with more its
+// submenu lists them and a click on it opens defaultKind. None for no
+// provider.
+func sessionEntry(providers []launchProvider, defaultKind string, open func(kind string)) []ui.MenuEntry {
+	label := i18n.T("sidebar.sessionLaunchMenuItems.session")
+	switch len(providers) {
+	case 0:
+		return nil
+	case 1:
+		only := providers[0].id
+		return []ui.MenuEntry{{Label: label, Icon: icLaunchSession, OnClick: func() { open(only) }}}
+	}
+	sub := make([]ui.MenuEntry, 0, len(providers))
+	for _, p := range providers {
+		sub = append(sub, ui.MenuEntry{Label: p.name, Icon: providerIcon(p.id), OnClick: func() { open(p.id) }})
+	}
+	return []ui.MenuEntry{{Kind: ui.MenuSubTrigger, Label: label, Icon: icLaunchSession, Sub: sub, OnClick: defaultClick(defaultKind, open)}}
+}
+
+// defaultClick opens kind, nil while there is none to open, which leaves a
+// submenu's trigger to open its submenu.
+func defaultClick(kind string, open func(kind string)) func() {
+	if kind == "" {
+		return nil
+	}
+	return func() { open(kind) }
+}
+
+// blockDefaultLaunch is where a click on New session here opens the default:
+// a folder of several checkouts has no one place, and answers false.
+func blockDefaultLaunch(b blockView) (launchRequest, bool) {
+	switch {
+	case b.kind == blockFolder && len(b.checkouts) == 1:
+		return launchRequest{dir: b.checkouts[0].path, folder: b.folder}, true
+	case b.kind == blockFolder:
+		return launchRequest{}, false
+	}
+	return launchRequest{dir: b.path}, true
 }
 
 // folderLaunchEntries is FolderLaunchMenuItems: a folder of one checkout opens
@@ -132,7 +173,7 @@ func blockIDs(b blockView) []string {
 // folder, and the pinned block takes none.
 func takesCard(target blockView, card sessionView) bool {
 	switch target.kind {
-	case blockPinned:
+	case blockPinned, blockBots:
 		return false
 	case blockFolder:
 		return target.folder != card.Folder

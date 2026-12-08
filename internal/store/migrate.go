@@ -41,6 +41,7 @@ var migrations = []func(*sql.Tx) error{
 	addSessionBrought,
 	addServers,
 	addServerSeen,
+	addBots,
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -472,4 +473,97 @@ func addServerSeen(tx *sql.Tx) error {
 func migrationApplied(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "duplicate column") || strings.Contains(msg, "no such column")
+}
+
+// addBots is version 26: a session's role as a bot, its routines, their runs,
+// and the channels sessions share. Every table keyed by a session moves with
+// it on a resume, which re-keys the row (reopen).
+func addBots(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+CREATE TABLE bots (
+    session_id    TEXT    PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    role          TEXT    NOT NULL,
+    daily_limit   INTEGER NOT NULL,
+    paused_until  INTEGER NOT NULL DEFAULT 0,
+    paused_reason TEXT    NOT NULL DEFAULT '',
+    failures      INTEGER NOT NULL DEFAULT 0,
+    look          TEXT    NOT NULL DEFAULT '',
+    -- The bot's home directory's name under <bots root>/<project id>, picked
+    -- when it became a bot and never moved by a rename (internal/bots).
+    home          TEXT    NOT NULL DEFAULT '',
+    -- The session the bot ran in before its provider, model or effort last
+    -- changed: that chat stays open, and offers to hand its work over.
+    former        TEXT    NOT NULL DEFAULT ''
+);
+CREATE TABLE routines (
+    id          TEXT    PRIMARY KEY,
+    session_id  TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    name        TEXT    NOT NULL,
+    every_min   INTEGER NOT NULL DEFAULT 0,
+    clock       TEXT    NOT NULL DEFAULT '',
+    days        INTEGER NOT NULL DEFAULT 0,
+    active_from TEXT    NOT NULL DEFAULT '',
+    active_to   TEXT    NOT NULL DEFAULT '',
+    prompt      TEXT    NOT NULL,
+    check_cmd   TEXT    NOT NULL DEFAULT '',
+    by          TEXT    NOT NULL DEFAULT '',
+    anchor      INTEGER NOT NULL,
+    last_due    INTEGER NOT NULL DEFAULT 0,
+    event       TEXT    NOT NULL DEFAULT '',
+    filter_base TEXT    NOT NULL DEFAULT '',
+    filter_label TEXT   NOT NULL DEFAULT '',
+    filter_drafts INTEGER NOT NULL DEFAULT 0,
+    -- The keys an event routine saw on its last look, as a JSON array; '' for
+    -- one that never looked, whose first look only learns what is there.
+    seen        TEXT    NOT NULL DEFAULT '',
+    -- A routine with a model or effort of its own runs in a session of its
+    -- own born on them (seat), not in the bot's.
+    model       TEXT    NOT NULL DEFAULT '',
+    effort      TEXT    NOT NULL DEFAULT '',
+    seat        TEXT    NOT NULL DEFAULT ''
+);
+CREATE TABLE routine_runs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    routine_id   TEXT    NOT NULL,
+    routine_name TEXT    NOT NULL,
+    session_id   TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    started      INTEGER NOT NULL,
+    ended        INTEGER NOT NULL DEFAULT 0,
+    outcome      TEXT    NOT NULL,
+    summary      TEXT    NOT NULL DEFAULT '',
+    -- The session the run was delivered to, and the model and effort it ran on.
+    chat         TEXT    NOT NULL DEFAULT '',
+    model        TEXT    NOT NULL DEFAULT '',
+    effort       TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX routine_runs_session ON routine_runs (session_id, started);
+CREATE TABLE channels (
+    id         TEXT    PRIMARY KEY,
+    project_id TEXT    NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name       TEXT    NOT NULL,
+    topic      TEXT    NOT NULL DEFAULT '',
+    first_member TEXT  NOT NULL DEFAULT '',
+    person_read INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (project_id, name)
+);
+CREATE TABLE channel_members (
+    channel_id TEXT    NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    session_id TEXT    NOT NULL,
+    read_id    INTEGER NOT NULL DEFAULT 0,
+    seat       TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (channel_id, session_id)
+) WITHOUT ROWID;
+CREATE TABLE channel_messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id   TEXT    NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    author       TEXT    NOT NULL,
+    author_label TEXT    NOT NULL,
+    at           INTEGER NOT NULL,
+    kind         TEXT    NOT NULL,
+    text         TEXT    NOT NULL,
+    recipient    TEXT    NOT NULL DEFAULT '',
+    seconds      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX channel_messages_channel ON channel_messages (channel_id, id);`)
+	return err
 }

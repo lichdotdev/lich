@@ -10,6 +10,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -471,7 +472,12 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 		children = append(children, layout.Rigid(head))
 	}
 	children = append(children, layout.Rigid(func(gtx C) D {
-		return th.ThinScrollArea(&t.list).Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
+		area := th.ThinScrollArea(&t.list)
+		if overflows(t.list.Position, len(lines)) {
+			// a panel's rows end in their facts, which a bar laid over them hides
+			area.AnchorStrategy = material.Occupy
+		}
+		return area.Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
 	}))
 	if foot != nil {
 		children = append(children, layout.Rigid(foot))
@@ -479,6 +485,12 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 	// the panel is as tall as its lines, up to its room
 	gtx.Constraints.Min.Y = 0
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// overflows is whether a list laid out at p, last frame, had rows out of its
+// view. Before its first frame it has none.
+func overflows(p layout.Position, n int) bool {
+	return p.Count > 0 && (p.First > 0 || p.Offset > 0 || p.OffsetLast < 0 || p.Count < n)
 }
 
 func toolsFootNote(th *ui.Theme, s string) layout.Widget {

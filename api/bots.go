@@ -1,0 +1,273 @@
+package api
+
+var (
+	BotsList          = define[None, []Bot]("bots.List")
+	BotsSetRole       = define[SetBotRoleOptions, None]("bots.SetRole")
+	BotsSaveRoutine   = define[SaveRoutineOptions, Routine]("bots.SaveRoutine")
+	BotsDeleteRoutine = define[RoutineIDOptions, None]("bots.DeleteRoutine")
+	BotsRunNow        = define[RoutineIDOptions, None]("bots.RunNow")
+	BotsRuns          = define[BotRunsOptions, []RoutineRun]("bots.Runs")
+	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
+	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
+	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
+	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
+	BotsSetRuntime    = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
+	BotsHandOver      = define[SessionIDOptions, None]("bots.HandOver")
+
+	// The agent's own side: each acts on the session named by From, the one
+	// the calling agent runs in, never on another.
+	BotsQuiet            = define[FromOptions, None]("bots.Quiet")
+	BotsSetOwnRole       = define[SetOwnRoleOptions, None]("bots.SetOwnRole")
+	BotsOwnRoutines      = define[FromOptions, []Routine]("bots.OwnRoutines")
+	BotsSaveOwnRoutine   = define[SaveOwnRoutineOptions, Routine]("bots.SaveOwnRoutine")
+	BotsDeleteOwnRoutine = define[OwnRoutineIDOptions, None]("bots.DeleteOwnRoutine")
+	BotsCreateOwn        = define[CreateBotOptions, CreatedBot]("bots.CreateOwn")
+)
+
+// The outcomes a routine run ends in. A run is RunRunning from the moment its
+// prompt is handed to the session until that turn ends.
+const (
+	RunRunning  = "running"
+	RunQuiet    = "quiet"
+	RunReported = "reported"
+	RunFailed   = "failed"
+	RunSkipped  = "skipped"
+	RunWaiting  = "waiting"
+	RunStopped  = "stopped"
+)
+
+// Why a bot's routines are paused.
+const (
+	PausedLimit    = "limit"
+	PausedFailures = "failures"
+)
+
+// QuietMarker is the final message a routine's turn ends with to stay quiet,
+// for the agents lich's MCP tools do not reach.
+const QuietMarker = "[[quiet]]"
+
+// Bot is a session with a role: a session lich wakes on its routines.
+// PausedUntil is unix seconds, 0 for a bot whose routines run.
+type Bot struct {
+	SessionID    string `json:"sessionId"`
+	Role         string `json:"role"`
+	DailyLimit   int    `json:"dailyLimit"`
+	PausedUntil  int64  `json:"pausedUntil"`
+	PausedReason string `json:"pausedReason"`
+	Failures     int    `json:"failures"`
+	// Look is the character the bot is drawn as, one of Looks.
+	Look string `json:"look"`
+	// Home is the bot's own directory, its instructions, memory, channel
+	// notes and skills: it outlives the session and its role.
+	Home string `json:"home"`
+	// Former is the session the bot ran in before its provider, model or
+	// effort last changed, "" for none: that chat stays open as a plain one.
+	Former   string    `json:"former"`
+	Routines []Routine `json:"routines"`
+	// Running is the routine run in flight, "" for none; RunState its state.
+	Running  string `json:"running"`
+	RunState string `json:"runState"`
+}
+
+// BotFiles is what a bot's home holds: its notes, and its skills.
+type BotFiles struct {
+	Files  []Artifact `json:"files"`
+	Skills []BotSkill `json:"skills"`
+}
+
+// BotSkill is a skill a bot keeps, read from its SKILL.md's front matter.
+type BotSkill struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Path        string `json:"path"`
+}
+
+// Routine is a prompt typed at a bot again and again: every Every minutes, or
+// at Clock (HH:MM) on Days (0 is Sunday; empty is every day). ActiveFrom and
+// ActiveTo (HH:MM, both or neither) bound when it may run. Check is a command
+// run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
+// else is a failure. By is "" for the person, ScheduledByAgent for the bot.
+type Routine struct {
+	ID         string `json:"id"`
+	SessionID  string `json:"sessionId"`
+	Name       string `json:"name"`
+	Every      int    `json:"every"`
+	Clock      string `json:"clock"`
+	Days       []int  `json:"days"`
+	ActiveFrom string `json:"activeFrom"`
+	ActiveTo   string `json:"activeTo"`
+	Prompt     string `json:"prompt"`
+	Check      string `json:"check"`
+	By         string `json:"by"`
+	// Event is what wakes an event routine, one of RoutineEvents, "" for a
+	// schedule. An event routine looks every Every minutes and wakes the bot
+	// only on something it has not seen; Filter narrows what counts.
+	Event  string        `json:"event"`
+	Filter RoutineFilter `json:"filter"`
+	// Model and Effort, either set, run the routine in a session of its own
+	// born on them (Seat, once opened), with the bot's home; both "" run it in
+	// the bot's own session.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Seat   string `json:"seat"`
+	// Next is when it runs next, unix seconds, 0 when it cannot.
+	Next int64 `json:"next"`
+}
+
+// The events an event routine wakes on.
+const (
+	EventPROpened        = "pr_opened"
+	EventReviewRequested = "review_requested"
+	EventChecksFailed    = "checks_failed"
+	EventPRComment       = "pr_comment"
+	EventIssueOpened     = "issue_opened"
+	EventPRMerged        = "pr_merged"
+	EventMyPRReviewed    = "my_pr_reviewed"
+)
+
+// RoutineEvents is every event, in the order the window lists them.
+var RoutineEvents = []string{EventPROpened, EventReviewRequested, EventChecksFailed, EventPRComment,
+	EventMyPRReviewed, EventPRMerged, EventIssueOpened}
+
+// EventEveryDefault is the interval, in minutes, a new event routine
+// suggests; the person picks their own.
+const EventEveryDefault = 2
+
+// EventEveryMin is the shortest interval an event routine looks on, in
+// minutes. Each look is a call against GitHub's API limit of 5,000 requests
+// an hour per account; one a minute per routine leaves room for dozens.
+const EventEveryMin = 1
+
+// RoutineFilter narrows an event routine. Base (a pull request's target
+// branch) and Label match exactly, "" for any; Drafts lets a draft pull
+// request wake it.
+type RoutineFilter struct {
+	Base   string `json:"base"`
+	Label  string `json:"label"`
+	Drafts bool   `json:"drafts"`
+}
+
+// ForgeNews is one thing an event routine found on the forge. Key tells it
+// apart from every other: a pull request's number, or the number with the
+// check, comment or review it is about. Detail is that check, comment or
+// review in a line.
+type ForgeNews struct {
+	Key    string   `json:"key"`
+	Number int      `json:"number"`
+	Title  string   `json:"title"`
+	URL    string   `json:"url"`
+	Author string   `json:"author"`
+	Base   string   `json:"base"`
+	Labels []string `json:"labels"`
+	Draft  bool     `json:"draft"`
+	Detail string   `json:"detail"`
+}
+
+// RoutineRun is one time a routine came due.
+type RoutineRun struct {
+	ID          int64  `json:"id"`
+	RoutineID   string `json:"routineId"`
+	RoutineName string `json:"routineName"`
+	SessionID   string `json:"sessionId"`
+	Started     int64  `json:"started"`
+	Ended       int64  `json:"ended"`
+	Outcome     string `json:"outcome"`
+	Summary     string `json:"summary"`
+	// Chat is the session the run was delivered to; Model and Effort what it
+	// ran on, "" for the provider's default.
+	Chat   string `json:"chat"`
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+}
+
+// SetBotRuntimeOptions moves a bot to a new session born on Kind, Model,
+// Effort and Profile ("" for the provider's default, and for the bot's own
+// profile when Kind is the one it runs on); the session it ran in stays open.
+type SetBotRuntimeOptions struct {
+	SessionID string `json:"sessionId"`
+	Kind      string `json:"kind"`
+	Model     string `json:"model"`
+	Effort    string `json:"effort"`
+	Profile   string `json:"profile"`
+}
+
+// SetBotRoleOptions makes a session a bot with Role, or, with Role empty, a
+// plain session again.
+type SetBotRoleOptions struct {
+	SessionID string `json:"sessionId"`
+	Role      string `json:"role"`
+}
+
+// SaveRoutineOptions writes a routine: a new one when ID is "".
+type SaveRoutineOptions struct {
+	Routine Routine `json:"routine"`
+}
+
+// RoutineIDOptions names a routine.
+type RoutineIDOptions struct {
+	ID string `json:"id"`
+}
+
+// BotRunsOptions pages a bot's history, newest first.
+type BotRunsOptions struct {
+	SessionID string `json:"sessionId"`
+	Limit     int    `json:"limit"`
+}
+
+// SetBotLimitOptions caps the routine runs a bot starts per day.
+// Looks are the characters a bot can be drawn as, in the order a new bot is
+// given the first one its project has not used yet.
+var Looks = []string{"king", "smith", "mage", "scout", "rogue", "cleric", "bard", "druid"}
+
+type SetBotLookOptions struct {
+	SessionID string `json:"sessionId"`
+	Look      string `json:"look"`
+}
+
+type SetBotLimitOptions struct {
+	SessionID  string `json:"sessionId"`
+	DailyLimit int    `json:"dailyLimit"`
+}
+
+// FromOptions names the calling agent's session.
+type FromOptions struct {
+	From string `json:"from"`
+}
+
+// CreateBotOptions opens a new bot in the project of the session From. Kind,
+// Model and Effort default to From's; Look to the one the project uses least;
+// Instructions, when given, are the text of the bot's INSTRUCTIONS.md.
+type CreateBotOptions struct {
+	From         string `json:"from"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	Look         string `json:"look"`
+	Kind         string `json:"kind"`
+	Model        string `json:"model"`
+	Effort       string `json:"effort"`
+	Instructions string `json:"instructions"`
+}
+
+// CreatedBot is the session a new bot runs in.
+type CreatedBot struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// SetOwnRoleOptions is SetBotRoleOptions for the agent's own session.
+type SetOwnRoleOptions struct {
+	From string `json:"from"`
+	Role string `json:"role"`
+}
+
+// SaveOwnRoutineOptions is SaveRoutineOptions for the agent's own session.
+type SaveOwnRoutineOptions struct {
+	From    string  `json:"from"`
+	Routine Routine `json:"routine"`
+}
+
+// OwnRoutineIDOptions names one of the agent's own routines.
+type OwnRoutineIDOptions struct {
+	From string `json:"from"`
+	ID   string `json:"id"`
+}

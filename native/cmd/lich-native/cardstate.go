@@ -48,7 +48,17 @@ func (m *model) applyStatus(ctx context.Context, ev backend.Event) error {
 		delete(m.awaiting, s.ID)
 	}
 	read := m.focused && s.ID == m.active && m.status.markSeen(s.ID)
+	quietTurn := false
+	if !s.Program && previous != statusDone && m.status.status(s.ID) == statusDone {
+		if hold, quiet := m.bots.holdTurn(s.ID, m.bots.running(s.ID)); hold {
+			m.status.markSeen(s.ID)
+			routed, quietTurn = false, quiet
+		}
+	}
 	m.mu.Unlock()
+	if quietTurn {
+		read = true
+	}
 	if recheck != "" {
 		go m.refreshPath(ctx, recheck)
 	}
@@ -204,4 +214,29 @@ func (m *model) setPinned(id string, pinned bool) bool {
 	}
 	m.mu.Unlock()
 	return p != nil
+}
+
+// runEvent takes a routine run's outcome to the turn it held: news makes it
+// unread and raises the alert a finished turn raises, anything else leaves it
+// read and silent.
+func (m *model) runEvent(ctx context.Context, r api.RoutineRun) {
+	// A skipped run never woke the session: no turn of its own to hold.
+	if r.Outcome == api.RunRunning || r.Outcome == api.RunWaiting || r.Outcome == api.RunSkipped {
+		return
+	}
+	if !m.bots.runEnded(r.SessionID, r.Outcome) {
+		return
+	}
+	if r.Outcome != api.RunReported && r.Outcome != api.RunFailed {
+		m.markRead(ctx, r.SessionID)
+		return
+	}
+	m.mu.Lock()
+	m.status.unsee(r.SessionID)
+	report, routed := m.statusReport(r.SessionID, statusBusy)
+	m.mu.Unlock()
+	if routed && m.notify != nil {
+		m.raiseHookAlert(report)
+	}
+	m.invalidate()
 }

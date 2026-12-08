@@ -103,6 +103,7 @@
     "closeAllSessions": "Close all sessions"
   },
   "sessionLaunchMenuItems": {
+    "session": "Session",
     "terminal": "Terminal",
     "newTerminal": "New Terminal",
     "worktree": "Worktree"
@@ -195,6 +196,8 @@
     "limitOfferDescription": "{profile} still has quota",
     "offerContinue": "Continue in {profile}",
     "limitOfferWait": "Wait",
+    "botLimitOfferDescription": "{profile} still has quota. Its chat, seats and routines move with it.",
+    "botOfferMove": "Move {label} to {profile}",
     "offerFailed": "Couldn't continue {label} in {profile}: {error}",
     "continueIn": "Continue in",
     "continueInHint": "Same conversation, another login",

@@ -138,6 +138,10 @@ func TestUsageHydrationSeedsAndYieldsToTheStream(t *testing.T) {
 func fakeTurnStates(t *testing.T, states []backend.TurnState) *backend.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/rpc/chat.Running" {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
 		if r.URL.Path != "/rpc/terminal.TurnStates" {
 			t.Errorf("unexpected call %s", r.URL.Path)
 		}

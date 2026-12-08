@@ -1383,6 +1383,92 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   own markers: the last `##[group]Run` before the job's last `##[error]`. A job with two failing steps under
   `continue-on-error` then shows the last one only, and a step that prints its own `##[group]Run` line is cut
   there. Nothing parses a test framework's output: the tail is whatever the step printed last.
+- **A bot's routine runs only while its session has a process** (`internal/bots`, `consider`). On the desktop that
+  is while lich is open and the session's project is open; a session whose project is closed keeps its routine's
+  occurrence and runs it once, the latest one, when it is back, with the late notice the relay writes. Missed
+  occurrences never queue. On a remote server the backend does not close with the window, so the bot runs on.
+  A session busy past its routine's next occurrence skips the older one, recorded as skipped in its history.
+- **A routine run ends with its session's turn, so it needs the turn's end and final message**
+  (`internal/bots`, `observeRun`). Quiet by `[[quiet]]` reads the final message, which lich cannot read for
+  Cursor CLI in a terminal (only `routine_quiet` works there) nor for Crush below 0.99.0, which reports no turn
+  end at all: its run stays in flight until `maxRunLength` (3 hours) ends it as failed, holding that bot's
+  routines meanwhile. A done that arrives before the session reported busy is the turn already running when the
+  routine was handed over, and is skipped; a provider that reports no busy leaves its run waiting for the same
+  3 hours. Five failed runs in a row pause the bot until the person resumes it, and the daily limit (48 runs by
+  default) pauses it until local midnight.
+- **A routine's check command runs on the routine clock, one at a time** (`internal/bots`, `runCheck`), through
+  `/bin/sh -c` or `cmd.exe /C`, with lich's own environment rather than a login shell's, for at most 60 seconds.
+  Exit 0 wakes the agent with the output, exit 1 skips quietly, anything else is a failure. A slow check delays
+  every other routine's tick by as much.
+- **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
+  routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
+  server's clock.
+- **A channel wakes only who the person names or a task goes to, and works through the relay's delivery**
+  (`internal/bots`, `wakeTargets`, `wakeMember`). A mention is `@` plus a member's card label, matched as text,
+  so a label that is a prefix of another's wakes both. An agent's post wakes nobody, mention or not; only
+  `channel_handoff` gets another member working, and one request of the person is handed on at most eight times
+  before a line in the thread stops it. At most two members of a channel work at once; the next one named waits
+  for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
+  final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
+  calling `channel_post`. Members are sessions of the channel's project.
+- **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
+  `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
+  checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
+  member's files key, so the sandbox binds it the member's home (or artifacts folder, for a member that is no bot),
+  and names it `<member> #<channel>`; the member's own session never gets a channel
+  wake again. A seat carries what it was woken with and the newest of its unread thread under 6,000 characters,
+  not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
+  writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
+  skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
+  line. A seat's process stops 30 minutes after its last turn and the next wake resumes its conversation by the
+  provider's own id, which every provider supports; a conversation lich never learned the id of (no lich plugin)
+  or one the provider pruned starts empty, with only the files. Each seat is a full session and spends from the
+  plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
+  until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
+  sessions` and `list_sessions` still list them.
+- **A bot changes agent, model or effort by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
+  The three are a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
+  session born on the new ones, and the chat it leaves stays open as a plain one renamed `<bot> (<agent>)`. Nothing
+  of that conversation is carried: its Hand off only asks that agent to write the bot a note with
+  `send_to_session`. The bot's channel seats and routine sessions close, and a new agent drops every routine's own
+  model and effort, which named the old one's. A routine with a model or effort of its own runs in a session of its
+  own (`routineChat`), opened as a seat is, named `<bot> · <routine>`, with the bot's home but none of its
+  conversation, reused run after run and stopped 30 minutes after its last turn; the window hides it by
+  `Routine.Seat`. Crush is born on no model or effort, opencode and Cursor CLI on no effort (Cursor names it in
+  the model's id), so the window offers neither there and the backend refuses them
+  (`providers.TakesModel`, `TakesEffort`). The models listed are what the agent's last chat offered (Settings ›
+  Providers), so an agent never opened as a chat lists none and runs on its default.
+- **A bot's profile is its chat's, and what it opens follows it** (`internal/bots/runtime.go`, `ObserveEvent`;
+  `internal/spawn/seat.go`, `SeatOptions.Profile`). A channel seat and a routine's own session are born in the
+  profile of the bot's chat (`inheritCaller`), and when the chat changes profile (`session-profile`) they close
+  and are born again in the new one on their next wake, so a seat's conversation is not carried over. The agent
+  picker lists an agent once per logged-in profile and a bot moved onto one is born in it. The usage-limit notice
+  offering to move a bot is the profile offer of Claude Code and Codex, the only providers lich reads a limit
+  for; Antigravity and Crush have no profiles, and an opencode chat cannot move to another profile, so there it
+  is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
+  is filed in it, which is where its workers go (`spawn.subagentFolder`): a bot the person filed elsewhere, or a
+  folder renamed apart from it, loses the face.
+- **A bot's skills are notes lich points at, not the agent's own skills** (`internal/bots/home.go`). They live in
+  the bot's home, `<data dir>/lich/bots/<project id>/<name>/skills/<skill>/SKILL.md`, outside every provider's
+  skill folders, so no provider lists or loads them: Claude Code's `/skills` does not show them and its model does
+  not pick one by itself. lich names the first 12 (name and description) in every notice, the becoming, each
+  routine and each channel wake, and the agent reads the file because the notice says to, the same on all eight
+  providers; one past the cap is only counted. A bot's home is named once, from its label, and stays where it was
+  through a rename, and removing the role leaves it on disk.
+- **An event routine looks at the forge on a clock and reads only the newest 30** (`internal/bots/events.go`,
+  `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
+  5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items
+  between two looks lose the oldest. What a look saw is a set of keys, so an item that leaves the list and comes
+  back (a review requested again) wakes the bot again. GitLab answers new, merged and review-requested merge
+  requests and new issues only: a failed pipeline, a comment and a review verdict each need a call per merge
+  request, so `checks_failed`, `pr_comment` and `my_pr_reviewed` are refused there when the routine is saved.
+  `pr_comment` leaves out comments the account itself wrote (gh's `viewerDidAuthor`), so a bot answering on a
+  pull request does not wake on its own answer; reviews other than on the account's own pull requests are not
+  read.
+- **A bot's instructions and memory are files in its home folder** (`INSTRUCTIONS.md`,
+  `MEMORY.md`), named in every routine's notice. lich writes them once, when the session becomes a bot, and never
+  reads them: keeping them current is the agent's job, and a provider that compacts its conversation keeps only
+  what was written there.
 
 ## Git, worktrees and review
 

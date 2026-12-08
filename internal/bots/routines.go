@@ -1,0 +1,408 @@
+package bots
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/store"
+)
+
+// Session states the hooks report (docs/hooks/session-state.md).
+const (
+	stateBusy        = "busy"
+	stateDone        = "done"
+	stateWaiting     = "waiting"
+	stateInterrupted = "interrupted"
+)
+
+// The files a bot keeps in its home folder.
+const (
+	instructionsFile = "INSTRUCTIONS.md"
+	memoryFile       = "MEMORY.md"
+)
+
+// ToolQuiet is the MCP tool a routine's turn calls to end without news.
+const ToolQuiet = "routine_quiet"
+
+// run is a routine run in flight: delivered, its turn not over yet.
+type run struct {
+	id      int64
+	routine store.StoredRoutine
+	// bot is the bot the run is for; the runs map keys it by the session it
+	// was delivered to, the bot's own or its routine's (routineChat).
+	bot     string
+	started time.Time
+	// busy is whether the session started working after the delivery: the
+	// first done before it ends the turn already running, not this one.
+	busy   bool
+	quiet  bool
+	waited bool
+}
+
+// tick looks at every routine once.
+func (s *Service) tick() {
+	routines, err := s.store.Routines()
+	if err != nil {
+		slog.Warn("bots: read routines", "err", err)
+		return
+	}
+	now := s.now()
+	s.endStaleRuns(now)
+	s.stopIdleSeats(now)
+	for _, r := range routines {
+		s.consider(r, now)
+	}
+}
+
+func (s *Service) endStaleRuns(now time.Time) {
+	s.mu.Lock()
+	var stale []string
+	for id, r := range s.runs {
+		if now.Sub(r.started) > maxRunLength {
+			stale = append(stale, id)
+		}
+	}
+	ended := map[string]*run{}
+	for _, id := range stale {
+		ended[id] = s.runs[id]
+		delete(s.runs, id)
+	}
+	s.mu.Unlock()
+	for id, r := range ended {
+		if err := s.store.EndRun(r.id, now.Unix(), api.RunFailed, "turn end never reported"); err != nil {
+			slog.Warn("bots: end a stale run", "err", err)
+		}
+		s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: id,
+			Started: r.started.Unix(), Ended: now.Unix(), Outcome: api.RunFailed, Summary: "turn end never reported"})
+		s.countFailure(r.bot)
+	}
+}
+
+// consider runs r if an occurrence of it came due and its session can take it.
+func (s *Service) consider(r store.StoredRoutine, now time.Time) {
+	since := time.Unix(max(r.LastDue, r.Anchor), 0)
+	due, ok := latest(r.Routine, time.Unix(r.Anchor, 0), since, now)
+	if !ok {
+		return
+	}
+	bot, isBot, err := s.store.Bot(r.SessionID)
+	if err != nil || !isBot {
+		return
+	}
+	if bot.PausedUntil > now.Unix() {
+		// A paused bot does not catch up on what it missed when it resumes.
+		s.handled(r, due)
+		return
+	}
+	// A session with no process (its project closed, lich just started) keeps
+	// the occurrence: it runs once when the session is back.
+	if !s.reachable(r.SessionID) {
+		return
+	}
+	if r.Event != "" {
+		s.considerEvent(r, bot, due, now)
+		return
+	}
+	if !s.freeFor(r) {
+		s.wait(r, due, now)
+		return
+	}
+	if s.overLimit(bot, now) {
+		s.handled(r, due)
+		return
+	}
+	s.mu.Lock()
+	delete(s.pending, r.ID)
+	s.mu.Unlock()
+	s.handled(r, due)
+	s.start(r, due, now)
+}
+
+// free is whether a session can take a routine now: no run of its own in
+// flight and a prompt that takes a message.
+func (s *Service) free(sessionID string) bool {
+	s.mu.Lock()
+	_, running := s.runs[sessionID]
+	s.mu.Unlock()
+	if running {
+		return false
+	}
+	ok, err := s.relay.Deliverable(sessionID)
+	return err == nil && ok
+}
+
+// freeFor is whether r can run now in the session it runs in. A routine's own
+// session not running yet is free: delivering opens or restarts it.
+func (s *Service) freeFor(r store.StoredRoutine) bool {
+	chat := r.SessionID
+	if ownChat(r.Routine) {
+		chat = r.Seat
+	}
+	return chat == "" || (chat != r.SessionID && !s.reachable(chat)) || s.free(chat)
+}
+
+// wait holds an occurrence for a busy session. One the next occurrence
+// overtook is skipped, so a session busy all afternoon does not get a backlog.
+func (s *Service) wait(r store.StoredRoutine, due time.Time, now time.Time) {
+	s.mu.Lock()
+	held, ok := s.pending[r.ID]
+	s.pending[r.ID] = due.Unix()
+	s.mu.Unlock()
+	if !ok || held >= due.Unix() {
+		return
+	}
+	s.record(r, now, api.RunSkipped, "")
+	s.handled(r, time.Unix(held, 0))
+}
+
+func (s *Service) handled(r store.StoredRoutine, due time.Time) {
+	if err := s.store.SetRoutineDue(r.ID, due.Unix()); err != nil {
+		slog.Warn("bots: record routine due", "routine", r.Name, "err", err)
+	}
+}
+
+// overLimit pauses a bot that already started its daily limit of runs, until
+// the next local midnight.
+func (s *Service) overLimit(bot api.Bot, now time.Time) bool {
+	day := startOfDay(now)
+	n, err := s.store.RunsSince(bot.SessionID, day.Unix())
+	if err != nil || n < bot.DailyLimit {
+		return false
+	}
+	if err := s.store.SetBotPause(bot.SessionID, day.AddDate(0, 0, 1).Unix(), api.PausedLimit); err != nil {
+		slog.Warn("bots: pause bot", "err", err)
+	}
+	s.tell(bot.SessionID, fmt.Sprintf("daily limit of %d routine runs reached", bot.DailyLimit))
+	s.emitBots()
+	return true
+}
+
+// start runs r's check, then hands its prompt to the session.
+func (s *Service) start(r store.StoredRoutine, due, now time.Time) {
+	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}}
+	if r.Check != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+		res := s.check(ctx, s.sessionDir(r.SessionID), r.Check)
+		cancel()
+		switch res.verdict {
+		case checkQuiet:
+			s.record(r, now, api.RunSkipped, res.output)
+			return
+		case checkFailed:
+			s.fail(r, now, res.output)
+			return
+		}
+		if res.output != "" {
+			body = append(body, relay.Element{Tag: "check", Text: res.output})
+		}
+	}
+	s.deliverRun(r, s.routineSummary(r, due, now), now, body)
+}
+
+// deliverRun hands a routine's notice to its session and starts its run; it
+// reports whether the session took it.
+func (s *Service) deliverRun(r store.StoredRoutine, summary string, now time.Time, body []relay.Element) bool {
+	chat, err := s.routineChat(r)
+	if err != nil {
+		s.fail(r, now, err.Error())
+		return false
+	}
+	text := relay.RoutineNotice(r.Name, summary, body...)
+	if err := s.relay.Deliver(chat, text); err != nil {
+		s.fail(r, now, err.Error())
+		return false
+	}
+	rr := api.RoutineRun{RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID, Chat: chat,
+		Model: s.store.SessionModel(chat), Effort: s.store.SessionEffort(chat), Started: now.Unix(), Outcome: api.RunRunning}
+	id, err := s.store.StartRun(rr)
+	if err != nil {
+		slog.Warn("bots: record routine run", "err", err)
+		return true
+	}
+	rr.ID = id
+	s.mu.Lock()
+	s.runs[chat] = &run{id: id, routine: r, started: now, bot: r.SessionID}
+	s.mu.Unlock()
+	s.emitRun(rr)
+	return true
+}
+
+func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) string {
+	bot, _, _ := s.store.Bot(r.SessionID)
+	dir := s.homeOf(r.SessionID)
+	lang := s.relay.Lang()
+	summary := fmt.Sprintf(prompt.For(lang).RoutineNotice, r.Name, bot.Role,
+		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + skillsNote(dir, lang)
+	if late := relay.LateNotice(lang, due.Unix(), now.Unix()); late != "" {
+		summary += " " + late
+	}
+	return summary
+}
+
+// record writes a run that ended where it started: skipped, or failed before
+// it reached the session.
+func (s *Service) record(r store.StoredRoutine, now time.Time, outcome, summary string) {
+	rr := api.RoutineRun{RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID,
+		Started: now.Unix(), Ended: now.Unix(), Outcome: outcome, Summary: clip(summary)}
+	id, err := s.store.StartRun(rr)
+	if err != nil {
+		slog.Warn("bots: record routine run", "err", err)
+		return
+	}
+	rr.ID = id
+	s.emitRun(rr)
+}
+
+// fail records a failed run and counts it; failureLimit in a row pause the bot.
+func (s *Service) fail(r store.StoredRoutine, now time.Time, why string) {
+	s.record(r, now, api.RunFailed, why)
+	s.countFailure(r.SessionID)
+	s.tell(r.SessionID, fmt.Sprintf("routine %q failed: %s", r.Name, clipTo(firstLine(why), tellLimit)))
+}
+
+func (s *Service) countFailure(sessionID string) {
+	bot, ok, err := s.store.Bot(sessionID)
+	if err != nil || !ok {
+		return
+	}
+	if err := s.store.SetBotFailures(sessionID, bot.Failures+1); err != nil {
+		slog.Warn("bots: count failure", "err", err)
+	}
+	if bot.Failures+1 >= failureLimit {
+		if err := s.store.SetBotPause(sessionID, pausedForever, api.PausedFailures); err != nil {
+			slog.Warn("bots: pause bot", "err", err)
+		}
+	}
+	s.emitBots()
+}
+
+// observeRun ends a session's run when its turn ends.
+func (s *Service) observeRun(sessionID, state string) {
+	s.mu.Lock()
+	r, ok := s.runs[sessionID]
+	if !ok {
+		s.mu.Unlock()
+		return
+	}
+	switch state {
+	case stateBusy:
+		r.busy = true
+		s.mu.Unlock()
+		return
+	case stateWaiting:
+		first := !r.waited
+		r.waited = true
+		s.mu.Unlock()
+		if first {
+			s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name,
+				SessionID: r.bot, Chat: sessionID, Started: r.started.Unix(), Outcome: api.RunWaiting})
+			s.tell(r.bot, "is waiting for you")
+		}
+		return
+	case stateDone, stateInterrupted:
+		if !r.busy && state == stateDone {
+			s.mu.Unlock()
+			return
+		}
+		delete(s.runs, sessionID)
+		s.mu.Unlock()
+		s.finish(sessionID, r, state)
+	default:
+		s.mu.Unlock()
+	}
+}
+
+// finish ends r, delivered to chat: the bot's own session or its routine's.
+func (s *Service) finish(chat string, r *run, state string) {
+	final, _ := s.term.FinalMessage(chat)
+	final = strings.TrimSpace(final)
+	outcome := api.RunReported
+	switch {
+	case state == stateInterrupted:
+		outcome = api.RunStopped
+	case r.quiet || isQuiet(final):
+		outcome = api.RunQuiet
+	}
+	if isQuiet(final) {
+		final = strings.TrimSpace(strings.TrimSuffix(final, api.QuietMarker))
+	}
+	now := s.now()
+	summary := clip(final)
+	if err := s.store.EndRun(r.id, now.Unix(), outcome, summary); err != nil {
+		slog.Warn("bots: end routine run", "err", err)
+	}
+	if err := s.store.SetBotFailures(r.bot, 0); err != nil {
+		slog.Warn("bots: reset failures", "err", err)
+	}
+	if err := s.store.PruneRuns(r.bot, now.Add(-runRetention).Unix(), runKeep); err != nil {
+		slog.Warn("bots: prune runs", "err", err)
+	}
+	if chat != r.bot {
+		s.mu.Lock()
+		s.idle[chat] = now
+		s.mu.Unlock()
+	}
+	s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: chat,
+		Model: s.store.SessionModel(chat), Effort: s.store.SessionEffort(chat),
+		Started: r.started.Unix(), Ended: now.Unix(), Outcome: outcome, Summary: summary})
+	if outcome == api.RunReported {
+		s.tell(r.bot, clipTo(firstLine(summary), tellLimit))
+	}
+}
+
+// isQuiet is whether a final message ends with the quiet marker alone on its
+// last line.
+func isQuiet(final string) bool {
+	lines := strings.Split(strings.TrimSpace(final), "\n")
+	return strings.TrimSpace(lines[len(lines)-1]) == api.QuietMarker
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+func clip(s string) string { return clipTo(s, summaryLimit) }
+
+func clipTo(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
+		return s
+	}
+	return string([]rune(s)[:limit]) + "…"
+}
+
+func (s *Service) emitRun(r api.RoutineRun) {
+	events.Send(s.window.Emit, api.BotRunEvent, r)
+	s.emitBots()
+}
+
+// sessionDir is the checkout a session runs in, where its check runs.
+func (s *Service) sessionDir(sessionID string) string {
+	projects, err := s.store.LoadState(context.Background(), api.None{})
+	if err != nil {
+		return ""
+	}
+	for _, p := range projects {
+		for _, sess := range p.Sessions {
+			if sess.ID == sessionID {
+				if sess.Path != "" {
+					return sess.Path
+				}
+				return p.Path
+			}
+		}
+	}
+	return ""
+}

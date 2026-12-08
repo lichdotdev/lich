@@ -23,6 +23,9 @@ var (
 	// that takes no message during a turn stops it and sends the message
 	// after.
 	ChatSteer = define[ChatPromptOptions, None]("chat.Steer")
+	// ChatRunning is the sessions whose chat has a turn in flight: what a
+	// window that missed a ChatTurn event reads to learn where it stands.
+	ChatRunning = define[None, []string]("chat.Running")
 	// ChatCancel stops the turn in flight.
 	ChatCancel = define[SessionIDOptions, None]("chat.Cancel")
 	// ChatAnswer answers a permission item with one of its options.

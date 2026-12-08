@@ -11,6 +11,7 @@ import (
 const (
 	pinnedBlockKey  = "__pinned__"
 	rootBlockKey    = "__root__"
+	botsBlockKey    = "__bots__"
 	folderKeyPrefix = "__folder__:"
 )
 
@@ -22,6 +23,9 @@ const (
 	blockLoose blockKind = iota
 	blockPinned
 	blockFolder
+	// blockBots is the project's bots, in a section of their own: no folder
+	// or pin files a bot.
+	blockBots
 )
 
 // The marks a folded block draws for the cards it hides (collapsedMark).
@@ -109,6 +113,20 @@ func sessionBlocks(sessions []backend.Session) []sessionBlock {
 		return blocks
 	}
 	return append([]sessionBlock{{key: pinnedBlockKey, kind: blockPinned, sessions: pinned}}, blocks...)
+}
+
+// splitBots takes the bots out of sessions, each with the children no folder
+// or pin took: a bot's tree goes where the bot goes.
+func splitBots(sessions []backend.Session, isBot func(id string) bool) (bots, rest []backend.Session) {
+	roots := rootsOf(sessions)
+	for _, s := range sessions {
+		if isBot(s.ID) || (!s.Pinned && s.Folder == "" && isBot(roots[s.ID])) {
+			bots = append(bots, s)
+			continue
+		}
+		rest = append(rest, s)
+	}
+	return bots, rest
 }
 
 // collapsedMark is what a folded block says about its hidden cards: a session

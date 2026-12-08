@@ -136,11 +136,16 @@ what lich can read back out of it, since each CLI records different things.
 | A turn your plan's usage limit stopped picks up again once the limit resets | yes | yes | no | its own retries | its own retries | no | no | no |
 | When another of your profiles still has quota, a notice offers to continue there at once | yes | yes | no | no | no | no | no | no |
 | When handing off, an agent can suggest one of your profiles for its successor, and a notice lets you choose to move it | yes | yes | no | no | yes | no | Linux and Windows | Linux only |
+| A bot's channel seats and routines run in the login its chat runs in, and follow it when you move the chat; the agent picker lists each login | yes | yes | no | born in the login, but its chat cannot move to another | yes | no | yes | yes |
+| When a bot's chat hits its usage limit and another login has quota, a notice offers to move the bot, its seats and its routines there | yes | yes | no | no | no | no | no | no |
 | Spinner while a turn runs, ring when it ends | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | The card names itself after the conversation | yes | after your first prompt | after your first prompt | yes | yes, from the second turn | once the first turn ends, from Crush 0.99.0 | yes, once the first turn ends | after your first prompt, once the first turn ends |
 | Write a commit message from the Git panel with the session's agent | yes | yes | no | yes | yes | no | no | no |
 | A pull request the agent opens shows on its card when the turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, once the window regains focus | yes | yes |
 | A task you hand an agent comes back by itself when its turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it answers with reply_to_session | in the chat; in a terminal it answers with reply_to_session | yes |
+| A bot's routine that found nothing ends quietly, by lich's routine_quiet tool or by a last line of [[quiet]] | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, a run counts as failed after 3 hours | in the chat; in a terminal only with routine_quiet | yes |
+| Pick the agent, model and effort a bot runs on, and a model and effort for each of its routines | yes | yes | yes | model only | yes | no, it runs on its own default | model only; the effort is part of the model's name | yes |
+| In a channel, a member that posts nothing has its final message posted there for it | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it posts with channel_post | in the chat; in a terminal it posts with channel_post | yes |
 | A task waits for the commands and subagents the agent left running in the background, instead of coming back with its interim words | in a chat; in a terminal from lich-plugin's next release | no | no | no | in a terminal | no | background commands, in a chat | no |
 | Repaints in the new look when you switch lich between a light and a dark theme | yes | no | no | yes | yes | no | yes | no |
 | Bell when the agent is blocked on you | yes | yes | no | yes | no | from Crush 0.99.0 | no | no |

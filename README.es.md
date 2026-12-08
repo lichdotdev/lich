@@ -140,11 +140,16 @@ distinto.
 | Un turno que el límite de uso de tu plan detuvo se reanuda cuando el límite se restablece | sí | sí | no | sus propios reintentos | sus propios reintentos | no | no | no |
 | Si otro de tus perfiles aún tiene cuota, un aviso ofrece continuar allí al momento | sí | sí | no | no | no | no | no | no |
 | Al traspasar su trabajo, un agente puede sugerir uno de tus perfiles para su sucesora, y un aviso te deja decidir si moverla | sí | sí | no | no | sí | no | Linux y Windows | solo Linux |
+| Las sesiones de canal y las rutinas de un bot corren en el login de su chat y lo siguen cuando mueves el chat; el selector de agente lista cada login | sí | sí | no | nace en ese login, pero su chat no puede pasar a otro | sí | no | sí | sí |
+| Cuando el chat de un bot llega a su límite de uso y otro login tiene cuota, un aviso ofrece mover al bot, sus sesiones de canal y sus rutinas allí | sí | sí | no | no | no | no | no | no |
 | Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | cuando termina el primer turno, desde Crush 0.99.0 | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
 | Escribir el mensaje de commit desde el panel de Git con el agente de la sesión | sí | sí | no | sí | sí | no | no | no |
 | Un pull request que abre el agente aparece en su tarjeta al terminar el turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, cuando la ventana recupera el foco | sí | sí |
 | Una tarea que le das a un agente vuelve sola cuando termina su turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, responde con reply_to_session | en el chat; en una terminal responde con reply_to_session | sí |
+| La rutina de un bot que no encontró nada termina en silencio, con la herramienta routine_quiet de lich o con una última línea [[quiet]] | sí | sí | sí | sí | sí | desde Crush 0.99.0; antes, una ejecución cuenta como fallida a las 3 horas | en el chat; en una terminal solo con routine_quiet | sí |
+| Elegir el agente, el modelo y el esfuerzo con los que trabaja un bot, y un modelo y un esfuerzo para cada una de sus rutinas | sí | sí | sí | solo el modelo | sí | no, usa su propia configuración por defecto | solo el modelo; el esfuerzo va en el nombre del modelo | sí |
+| En un canal, si un miembro no publica nada, su mensaje final se publica allí por él | sí | sí | sí | sí | sí | desde Crush 0.99.0; antes, publica con channel_post | en el chat; en una terminal publica con channel_post | sí |
 | Una tarea espera a los comandos y subagentes que el agente dejó corriendo en segundo plano, en lugar de volver con una respuesta a medias | en el chat; en una terminal desde la próxima versión de lich-plugin | no | no | no | en una terminal | no | comandos en segundo plano, en el chat | no |
 | Se repinta con el aspecto nuevo al cambiar lich entre un tema claro y uno oscuro | sí | no | no | sí | sí | no | sí | no |
 | Campana cuando el agente está bloqueado esperándote | sí | sí | no | sí | no | desde Crush 0.99.0 | no | no |

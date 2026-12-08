@@ -141,6 +141,38 @@ func TestDropdownSubmenuOpensOnHover(t *testing.T) {
 	c.only(t, "Terminal")
 }
 
+func TestDropdownSubmenuTriggerWithOnClickRunsItWhenClicked(t *testing.T) {
+	var c chosen
+	session := c.item("Session")
+	session.Kind, session.Sub = MenuSubTrigger, []MenuEntry{c.item("Codex")}
+	g, s, frame := openDropdown(t, []MenuEntry{session})
+	g.click(pointer.ButtonPrimary, dropdownRowCenter(0))
+	frame()
+	c.only(t, "Session")
+	if s.Opened() {
+		t.Error("menu still open after clicking the trigger")
+	}
+}
+
+func TestDropdownSubmenuTriggerWithOnClickKeys(t *testing.T) {
+	cases := []struct {
+		keys []key.Name
+		want string
+	}{
+		{[]key.Name{key.NameDownArrow, key.NameReturn}, "Session"},
+		{[]key.Name{key.NameDownArrow, key.NameRightArrow, key.NameReturn}, "Codex"},
+	}
+	for _, tc := range cases {
+		var c chosen
+		session := c.item("Session")
+		session.Kind, session.Sub = MenuSubTrigger, []MenuEntry{c.item("Codex")}
+		g, _, frame := openDropdown(t, []MenuEntry{session})
+		g.press(tc.keys...)
+		frame()
+		c.only(t, tc.want)
+	}
+}
+
 // A row that closes the panel does so as the panel is drawn, so the frame
 // that took its click still draws it open; Gio draws no other until the next
 // event, so that frame must ask for one.

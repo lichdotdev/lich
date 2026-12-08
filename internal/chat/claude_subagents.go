@@ -13,7 +13,9 @@ import (
 // lich did not open as a session is a task of type local_agent, reported by
 // system/task_started with its subagent_type and description, in the
 // foreground and in the background alike, then task_updated with its
-// patch.status and task_notification with its end.
+// patch.status and task_notification with its end. A SendMessage to an ended
+// subagent starts it again under the same task_id (2.1.337, measured on a
+// session's transcript), so a second task_started reopens its row.
 
 const claudeAgentTask = "local_agent"
 
@@ -43,14 +45,19 @@ func (s *claudeSubagents) task(subtype string, raw []byte, now time.Time) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.list, func(a api.ChatSubagent) bool { return a.ID == t.TaskID })
 	if subtype == "task_started" {
 		if t.TaskType != claudeAgentTask {
 			return false
 		}
-		s.list = append(s.list, api.ChatSubagent{ID: t.TaskID, Type: t.SubagentType, Description: t.Description, State: api.SubagentRunning, Started: now.UnixMilli()})
+		started := api.ChatSubagent{ID: t.TaskID, Type: t.SubagentType, Description: t.Description, State: api.SubagentRunning, Started: now.UnixMilli()}
+		if i < 0 {
+			s.list = append(s.list, started)
+		} else {
+			s.list[i] = started
+		}
 		return true
 	}
-	i := slices.IndexFunc(s.list, func(a api.ChatSubagent) bool { return a.ID == t.TaskID })
 	if i < 0 {
 		return false
 	}

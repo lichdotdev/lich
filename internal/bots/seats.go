@@ -1,0 +1,166 @@
+package bots
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/spawn"
+)
+
+// A member talks in each channel from a seat: a session of its own for that
+// channel, opened on the first wake there as the member's handoff successor
+// (same checkout, provider, model, effort and profile) and sharing its files.
+// The member's session stays the person's conversation with it alone, as
+// OpenBot keeps one thread per agent and channel.
+
+// Spawner opens, restarts and closes seats (internal/spawn).
+type Spawner interface {
+	OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error)
+	OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
+	OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
+	Restart(ctx context.Context, id string) error
+	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
+}
+
+// seatIdle is how long a seat's process outlives its last turn: a resume on
+// the next wake costs less than a process per channel and member held open.
+const seatIdle = 30 * time.Minute
+
+// SetSpawner wires where seats are opened; without one no member is woken.
+func (s *Service) SetSpawner(sp Spawner) {
+	s.spawner = sp
+}
+
+// seatFor is the running seat member talks in c from, opened or restarted
+// for this wake.
+func (s *Service) seatFor(c api.Channel, member string) (string, error) {
+	if s.spawner == nil {
+		return "", errors.New("no spawner to open a channel seat with")
+	}
+	seat := ""
+	for _, m := range c.Members {
+		if m.SessionID == member {
+			seat = m.Seat
+		}
+	}
+	if seat != "" && s.reachable(seat) {
+		return seat, nil
+	}
+	if seat != "" {
+		// A seat the person closed has no row left open to restart: the
+		// member gets a new one.
+		err := s.spawner.Restart(context.Background(), seat)
+		if err == nil {
+			return seat, nil
+		}
+		slog.Warn("bots: restart a channel seat", "seat", seat, "err", err)
+	}
+	return s.openSeat(c, member)
+}
+
+func (s *Service) openSeat(c api.Channel, member string) (string, error) {
+	label := fmt.Sprintf("%s #%s", s.store.SessionLabel(member), c.Name)
+	opened, err := s.spawner.OpenSeat(context.Background(), member, label)
+	if opened.ID == "" {
+		return "", err
+	}
+	if err != nil {
+		slog.Warn("bots: open a channel seat", "channel", c.Name, "err", err)
+	}
+	if err := s.store.SetSeat(c.ID, member, opened.ID); err != nil {
+		return "", err
+	}
+	if err := writeIfMissing(s.channelFile(member, c.Name), "# #"+c.Name+"\n"); err != nil {
+		slog.Warn("bots: write a channel memory", "err", err)
+	}
+	s.emitChannels()
+	return opened.ID, nil
+}
+
+// channelFile is what member keeps about one channel, beside its
+// instructions and memory.
+func (s *Service) channelFile(member, channel string) string {
+	return filepath.Join(s.notesDir(member), "CHANNEL-"+channel+".md")
+}
+
+// closeSeat parks a seat for good: its channel or its member is gone. The
+// checkout is kept: it is the member's.
+func (s *Service) closeSeat(seat string) {
+	if seat == "" || s.spawner == nil {
+		return
+	}
+	if _, err := s.spawner.Close(context.Background(), api.CloseSessionOptions{Target: seat, Worktree: spawn.KeepWorktree}); err != nil {
+		slog.Warn("bots: close a channel seat", "seat", seat, "err", err)
+	}
+}
+
+// stopIdleSeats ends the process of every seat idle past seatIdle; the next
+// wake resumes its conversation.
+func (s *Service) stopIdleSeats(now time.Time) {
+	s.mu.Lock()
+	var idle []string
+	for seat, since := range s.idle {
+		if now.Sub(since) >= seatIdle {
+			idle = append(idle, seat)
+			delete(s.idle, seat)
+		}
+	}
+	s.mu.Unlock()
+	for _, seat := range idle {
+		if err := s.term.CloseBy(seat, ""); err != nil {
+			slog.Warn("bots: stop an idle seat", "seat", seat, "err", err)
+		}
+	}
+}
+
+// speaker is the member an agent speaks for, and the one channel it may
+// speak in when it is a seat ("" for a member's own session).
+func (s *Service) speaker(from string) (member, channelID string, err error) {
+	if from == "" {
+		return "", "", errors.New("channels are used from inside a lich session (LICH_SESSION_ID names none)")
+	}
+	channelID, member, ok, err := s.store.SeatOf(from)
+	if err != nil || !ok {
+		return from, "", err
+	}
+	return member, channelID, nil
+}
+
+// closeSeats parks every seat member holds: it is no bot any more.
+func (s *Service) closeSeats(member string) {
+	seats, err := s.store.Seats(member)
+	if err != nil {
+		slog.Warn("bots: read a member's seats", "err", err)
+	}
+	for _, seat := range seats {
+		s.closeSeat(seat)
+		if channelID, _, ok, err := s.store.SeatOf(seat); err == nil && ok {
+			if err := s.store.SetSeat(channelID, member, ""); err != nil {
+				slog.Warn("bots: forget a seat", "err", err)
+			}
+		}
+	}
+	s.emitChannels()
+}
+
+// closeLeavingSeats parks the seats of the members a save takes out of o.
+func (s *Service) closeLeavingSeats(o api.SaveChannelOptions) {
+	if o.ID == "" {
+		return
+	}
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return
+	}
+	for _, m := range c.Members {
+		if !slices.Contains(o.Members, m.SessionID) {
+			s.closeSeat(m.Seat)
+		}
+	}
+}

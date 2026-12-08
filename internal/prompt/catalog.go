@@ -240,4 +240,39 @@ type Catalog struct {
 	// CommitMessagePrompt asks for a commit message for the staged diff (the
 	// second %s), written like the repository's recent subjects (the first).
 	CommitMessagePrompt string
+
+	// internal/bots: what a bot is told. RoutineNotice is a routine come due:
+	// %[1]s its name, %[2]s the bot's role, %[3]s and %[4]s the paths of its
+	// instructions and memory files, %[5]s the quiet tool and %[6]s the quiet
+	// marker, neither translated.
+	RoutineNotice string
+	// RoutineNews follows RoutineNotice on an event routine: what happened is
+	// in the notice's <news>, one line each, newest first.
+	RoutineNews string
+	// BotNotice is a session made a bot: %[1]s the role, %[2]s the tool that
+	// adds a routine, %[3]s and %[4]s the instructions and memory files.
+	BotNotice string
+	// BotHandOver asks the chat a bot left for a handoff note: %[1]s the bot,
+	// now in a new session, %[2]s the provider it runs on.
+	BotHandOver string
+	// ChannelNotice wakes a member a channel message names, in the member's
+	// seat: %[1]s the author, %[2]s the channel, %[3]s the post tool.
+	ChannelNotice string
+	// ChannelHandoff wakes the member a task was handed to: %[1]s who handed
+	// it, %[2]s the channel, %[3]s the post tool.
+	ChannelHandoff string
+	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
+	// the instructions, memory and channel memory files.
+	ChannelSeat string
+	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
+	// the directory they live in. BotNoSkills is the same for a bot with none
+	// yet, and BotMoreSkills counts the ones past the list's cap (%[1]d).
+	BotSkills     string
+	BotNoSkills   string
+	BotMoreSkills string
+	// ChannelOlder says how many older unread messages a wake left out: %[1]d
+	// of them, %[2]s the read tool.
+	ChannelOlder string
+	// ChannelPerson names the person as a channel message's author.
+	ChannelPerson string
 }

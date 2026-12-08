@@ -41,10 +41,12 @@ type sidebar struct {
 	// the pointer.
 	checkoutRows map[string]*ui.Clickable
 	// mothers are the chevrons that fold a mother's children.
-	mothers  map[string]*ui.Clickable
-	icPin    *icons.Icon
-	icShield *icons.Icon
-	started  time.Time
+	mothers map[string]*ui.Clickable
+	// lookHovers are the pointer over each bot's row, which its look follows.
+	lookHovers map[string]*lookHover
+	icPin      *icons.Icon
+	icShield   *icons.Icon
+	started    time.Time
 
 	// The panel: its persisted layout and the resize strip on its edge.
 	widthRem float64
@@ -68,6 +70,9 @@ type sidebar struct {
 	// launchProviders is this frame's m.launchProviders(), what every launch
 	// menu lists.
 	launchProviders []launchProvider
+	// defaultKind is this frame's m.newSessionKind(), what a click on a
+	// launch menu's session opens.
+	defaultKind string
 }
 
 func newSidebar(root *ui.Root) *sidebar {
@@ -79,6 +84,7 @@ func newSidebar(root *ui.Root) *sidebar {
 		moreMenus:    map[string]*ui.MenuState{},
 		checkoutRows: map[string]*ui.Clickable{},
 		mothers:      map[string]*ui.Clickable{},
+		lookHovers:   map[string]*lookHover{},
 		tips:         map[string]*ui.Tooltip{},
 		menus:        map[string]*ui.MenuState{},
 		renames:      map[string]*ui.InlineEdit{},
@@ -154,6 +160,11 @@ type sidebarAction struct {
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
 	schedule               string // the session whose Schedule prompt… was picked
+	bot                    string // the session whose Bot tab was picked
+	channel                string // the channel row picked
+	channelDelete          string // the channel whose Delete was picked
+	newChannel             bool   // New › Channel
+	newBot                 bool   // New › Bot
 	linkPR                 string // the session whose Link pull request… was picked
 	unlinkPR               prUnlink
 	service                serviceRequest
@@ -176,7 +187,7 @@ type sidebarWrites struct {
 
 // launchRequest is a new session: kind "" for none, dir "" for the project's
 // own checkout, folder the folder it is filed under.
-type launchRequest struct{ kind, dir, folder string }
+type launchRequest struct{ kind, dir, folder, label string }
 
 // fileRequest files ids under folder, "" to take them out; nil ids for none.
 type fileRequest struct {
@@ -231,6 +242,7 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 	pick(&a.forkHere, c.forkHere)
 	pick(&a.forkWorktree, c.forkWorktree)
 	pick(&a.schedule, c.schedule)
+	pick(&a.bot, c.bot)
 	pick(&a.linkPR, c.linkPR)
 	if c.unlinkPR.id != "" {
 		a.unlinkPR = c.unlinkPR

@@ -1,0 +1,80 @@
+package main
+
+import (
+	"flag"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
+)
+
+var (
+	flagChannel = flag.String("channel", "", "open this channel (its id, or its name in the shown project) at start, for -shot")
+	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
+	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open its New routine form, for -shot")
+	flagBotKind = flag.String("bot-kind", "", "with -bot-form, pick this kind of routine (an event, every or at), for -shot")
+	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
+	flagNewBot  = flag.Bool("new-bot", false, "open New bot at start, for -shot")
+	flagBotDock = flag.Bool("bot-dock", false, "open the dock on its Bot tab at start, for -shot")
+)
+
+func (u *window) newBotTab() *botTab {
+	return &botTab{
+		bots: &u.model.bots, artifacts: u.dock.artifacts, client: u.client.For, ctx: u.ctx, invalidate: u.model.invalidate,
+		fail: func(err error) {
+			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
+		},
+		session:  u.model.sessionViewOf,
+		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
+		open: u.openSession, newBot: u.newBotHere, providers: u.model.providers, logins: u.model.loggedIn,
+		md: markdown.Cache{}, link: func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },
+		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
+	}
+}
+
+// showBotTab puts session id on the stage with the dock on its Bot tab.
+func (u *window) showBotTab(id string) {
+	sv, ok := u.model.sessionViewOf(id)
+	if !ok {
+		return
+	}
+	u.openSession(sv.projectID, id)
+	u.dock.show(dockBot)
+	u.model.invalidate()
+}
+
+// botsShot opens the channel or the Bot tab the flags ask for.
+func (u *window) botsShot() {
+	if *flagBotTab != "" {
+		u.showBotTab(*flagBotTab)
+		if *flagBotForm {
+			u.dock.bot.form.start(api.Routine{})
+			if *flagBotKind != "" {
+				u.dock.bot.form.pick(*flagBotKind)
+			}
+			u.dock.bot.id = *flagBotTab
+		}
+	}
+	if *flagNewChan {
+		u.newChannelHere()
+	}
+	if *flagNewBot {
+		u.newBotHere()
+	}
+	if *flagBotDock {
+		u.dock.show(dockBot)
+	}
+	if *flagChannel == "" {
+		return
+	}
+	p, ok := u.model.project()
+	if !ok {
+		return
+	}
+	for _, c := range u.model.channels.of(p.ID) {
+		if c.ID == *flagChannel || c.Name == *flagChannel {
+			u.openChannel(c.ID)
+		}
+	}
+}

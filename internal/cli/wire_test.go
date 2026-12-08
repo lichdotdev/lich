@@ -418,6 +418,10 @@ func (s *spawnStore) CloseProject(_ context.Context, opts api.ProjectIDOptions) 
 	return api.None{}, nil
 }
 
+func (*spawnStore) SessionFilesKey(id string) string { return id }
+
+func (*spawnStore) SetSessionFilesKey(string, string) error { return nil }
+
 func (*spawnStore) MarkForked(context.Context, api.SessionIDOptions) (api.None, error) {
 	return api.None{}, nil
 }

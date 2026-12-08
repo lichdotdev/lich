@@ -22,6 +22,10 @@ var (
 	ownerKeys     = keyNames{"owner", "path"}
 	sessionIDKeys = keyNames{"sessionId"}
 	pathKeys      = keyNames{"path"}
+	// A channel and its messages are ids of their server: the channel's own,
+	// its project and the sessions it names.
+	channelKeys = keyNames{"id", "projectId", "first", "sessionId", "seat"}
+	messageKeys = keyNames{"channelId", "author", "to"}
 )
 
 // serverEvents is every /events message a server's lich sends that its
@@ -65,6 +69,8 @@ var serverEvents = map[string]keyNames{
 	api.CodexProfileLoginEvent.Name: nil, api.ProviderInstallEvent.Name: nil,
 	api.BrowserStateEvent.Name: ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
 	api.BrowserDownloadEvent.Name: ownerKeys,
+	api.BotsEvent.Name:            sessionIDKeys, api.BotRunEvent.Name: sessionIDKeys,
+	api.ChannelsEvent.Name: channelKeys, api.ChannelMessageEvent.Name: messageKeys,
 }
 
 // serverEventFamilies are the messages that carry a session id in their name.
@@ -105,6 +111,8 @@ var serverResults = map[string]keyNames{
 	api.BrowserInfo.Name: ownerKeys, api.BrowserClick.Name: ownerKeys,
 	api.BrowserPress.Name: ownerKeys, api.BrowserTabAction.Name: ownerKeys,
 	api.BrowserAnswerDialog.Name: ownerKeys,
+	api.BotsList.Name:            sessionIDKeys, api.BotsRuns.Name: sessionIDKeys, api.BotsSaveRoutine.Name: sessionIDKeys,
+	api.ChannelsList.Name: channelKeys, api.ChannelsSave.Name: channelKeys, api.ChannelsMessages.Name: messageKeys,
 }
 
 // keyEvent is ev as c delivers it: its name and payload keyed, false for a

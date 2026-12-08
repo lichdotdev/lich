@@ -49,6 +49,9 @@ var (
 	icGroupMore       = icons.Lucide("ellipsis")
 )
 
+// botFolderLook is the size of the look that leads a bot's folder.
+const botFolderLook = unit.Dp(22)
+
 // folderGlyph is a folder's glyph, open over its rows and closed without them.
 func folderGlyph(b blockView) *icons.Icon {
 	if b.collapsed {
@@ -104,7 +107,7 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 		return title(gtx)
 	})}
 	hooks := blockMenuHooks{rename: func() { st.rename.Start(b.folder) }, newFolder: s.askFolderName}
-	entries := headerEntries(b, f, s.launchProviders, hooks)
+	entries := headerEntries(b, f, s.launchProviders, s.defaultKind, hooks)
 	// The whole line lights under the pointer, as a row does, the … included.
 	lit := st.toggle.Hovered() || st.more.Hovered() || st.options.Opened() || st.context.Opened()
 	if entries != nil {
@@ -133,16 +136,21 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 	}
 	// The right click opens the …'s entries, as on every row.
 	return th.ContextMenuLazy(s.root, &st.context, func() []ui.MenuEntry {
-		return headerEntries(b, f, s.launchProviders, hooks)
+		return headerEntries(b, f, s.launchProviders, s.defaultKind, hooks)
 	}).Layout(gtx, line)
 }
 
-// headerEntries is the header's …: a session opened in the block, then the
-// block's own options. nil hides the button.
-func headerEntries(b blockView, f blockFrame, providers []launchProvider, hooks blockMenuHooks) []ui.MenuEntry {
+// headerEntries is the header's …: a session opened in the block, a click
+// on it opening defaultKind where the block has one place, then the block's
+// own options. nil hides the button.
+func headerEntries(b blockView, f blockFrame, providers []launchProvider, defaultKind string, hooks blockMenuHooks) []ui.MenuEntry {
 	var entries []ui.MenuEntry
 	if launch := blockLaunch(b, providers, f.act); launch != nil {
-		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch})
+		var click func()
+		if at, ok := blockDefaultLaunch(b); ok {
+			click = defaultClick(defaultKind, func(kind string) { at.kind = kind; f.act.launch = at })
+		}
+		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click})
 	}
 	return append(entries, blockOptions(b, f.view.folders, f.filtering, f.act, hooks)...)
 }
@@ -203,7 +211,7 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 	if b.head != nil {
 		glyphColor = ui.Alpha(glyphColor, 1-b.head.entry.glyph)
 	}
-	kids := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+	lead := layout.Rigid(func(gtx C) D {
 		side := gtx.Dp(sessionTreeRingR) * 2
 		gtx.Constraints = layout.Exact(image.Pt(side, gtx.Dp(ui.Space(3))))
 		// The morph names the icon's own box, as the rail's is, so it flies
@@ -214,7 +222,13 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 				return ui.CenteredIcon(gtx, glyph, ui.Space(3), glyphColor)
 			})
 		})
-	}), ui.Gap(1.5)}
+	})
+	if b.look != "" {
+		// The bot's face leads its folder in the glyph's place, a little
+		// taller than the line's text, so it is not squeezed into the ring's box.
+		lead = layout.Rigid(lookWidget(b.look, botPose{name: poseIdle, still: true}, botFolderLook))
+	}
+	kids := []layout.FlexChild{lead, ui.Gap(1.5)}
 	kids = append(kids, headerWords(th, b, hovered, fade)...)
 	// The line is a row's height already (headerLine); the content centres in it.
 	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {

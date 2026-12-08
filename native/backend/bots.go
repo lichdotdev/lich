@@ -1,0 +1,108 @@
+package backend
+
+import (
+	"context"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+// Bots is every bot with its routines and its run in flight.
+func (c *Client) Bots(ctx context.Context) ([]api.Bot, error) {
+	return callMethod(ctx, c, api.BotsList, api.None{})
+}
+
+// SetBotRole makes a session a bot, renames its role, or with "" ends it.
+func (c *Client) SetBotRole(ctx context.Context, sessionID, role string) error {
+	_, err := callMethod(ctx, c, api.BotsSetRole, api.SetBotRoleOptions{SessionID: sessionID, Role: role})
+	return err
+}
+
+// SaveRoutine writes a routine, a new one when its ID is "".
+func (c *Client) SaveRoutine(ctx context.Context, r api.Routine) (api.Routine, error) {
+	return callMethod(ctx, c, api.BotsSaveRoutine, api.SaveRoutineOptions{Routine: r})
+}
+
+// DeleteRoutine removes a routine.
+func (c *Client) DeleteRoutine(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.BotsDeleteRoutine, api.RoutineIDOptions{ID: id})
+	return err
+}
+
+// RunRoutineNow runs a routine at once when its session is free.
+func (c *Client) RunRoutineNow(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.BotsRunNow, api.RoutineIDOptions{ID: id})
+	return err
+}
+
+// BotRuns is a bot's history, newest first.
+func (c *Client) BotRuns(ctx context.Context, sessionID string, limit int) ([]api.RoutineRun, error) {
+	return callMethod(ctx, c, api.BotsRuns, api.BotRunsOptions{SessionID: sessionID, Limit: limit})
+}
+
+// BotFiles is what a bot's home holds: its notes and its skills.
+func (c *Client) BotFiles(ctx context.Context, sessionID string) (api.BotFiles, error) {
+	return callMethod(ctx, c, api.BotsFiles, api.SessionIDOptions{ID: sessionID})
+}
+
+// ResumeBot lifts a bot's pause.
+func (c *Client) ResumeBot(ctx context.Context, sessionID string) error {
+	_, err := callMethod(ctx, c, api.BotsResume, api.SessionIDOptions{ID: sessionID})
+	return err
+}
+
+// SetBotLimit sets how many routine runs a bot starts per day.
+func (c *Client) SetBotLimit(ctx context.Context, sessionID string, limit int) error {
+	_, err := callMethod(ctx, c, api.BotsSetLimit, api.SetBotLimitOptions{SessionID: sessionID, DailyLimit: limit})
+	return err
+}
+
+// SetBotLook sets the character a bot is drawn as, one of api.Looks.
+func (c *Client) SetBotLook(ctx context.Context, sessionID, look string) error {
+	_, err := callMethod(ctx, c, api.BotsSetLook, api.SetBotLookOptions{SessionID: sessionID, Look: look})
+	return err
+}
+
+// SetBotRuntime moves a bot to a new session born on kind, model and effort.
+func (c *Client) SetBotRuntime(ctx context.Context, o api.SetBotRuntimeOptions) error {
+	_, err := callMethod(ctx, c, api.BotsSetRuntime, o)
+	return err
+}
+
+// HandOverBot asks the chat a bot left to write it a handoff note.
+func (c *Client) HandOverBot(ctx context.Context, sessionID string) error {
+	_, err := callMethod(ctx, c, api.BotsHandOver, api.SessionIDOptions{ID: sessionID})
+	return err
+}
+
+// Channels is every channel of the open projects.
+func (c *Client) Channels(ctx context.Context) ([]api.Channel, error) {
+	return callMethod(ctx, c, api.ChannelsList, api.None{})
+}
+
+// SaveChannel writes a channel, a new one when its ID is "".
+func (c *Client) SaveChannel(ctx context.Context, o api.SaveChannelOptions) (api.Channel, error) {
+	return callMethod(ctx, c, api.ChannelsSave, o)
+}
+
+// DeleteChannel removes a channel and its thread.
+func (c *Client) DeleteChannel(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ChannelsDelete, api.ChannelIDOptions{ID: id})
+	return err
+}
+
+// ChannelMessages is the newest page of a channel's thread, oldest first.
+func (c *Client) ChannelMessages(ctx context.Context, id string) ([]api.ChannelMessage, error) {
+	return callMethod(ctx, c, api.ChannelsMessages, api.ChannelMessagesOptions{ID: id})
+}
+
+// PostChannel is the person writing in a channel.
+func (c *Client) PostChannel(ctx context.Context, id, text string) error {
+	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text})
+	return err
+}
+
+// MarkChannelRead marks a channel read for the person.
+func (c *Client) MarkChannelRead(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ChannelsMarkRead, api.ChannelIDOptions{ID: id})
+	return err
+}

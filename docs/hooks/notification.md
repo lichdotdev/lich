@@ -46,7 +46,8 @@ of the contract.
 | `url` | `request` with topic `browser-notes` or `issue` | the page the notes were left on, or the issue |
 | `image` | `request` with topic `browser-notes` | the path of the sketch the person drew on the page, when there is one |
 | `issue`, `title` | `request` with topic `issue` | the issue's number and title |
-| `topic` | `notice`, `request` | what the notice is: `checks-failed`, `checks-passed`, `review`, `scheduled`, `usage-reset`, `compacted`, `unanswered`, `loop`, `handoff`, `edit-overlap`, `merge-conflict`; what the request is: `conflicts`, `checks`, `review-thread`, `review-comments`, `browser-notes`, `issue` |
+| `title` | `notice` with topic `routine` | the routine's name |
+| `topic` | `notice`, `request` | what the notice is: `checks-failed`, `checks-passed`, `review`, `scheduled`, `usage-reset`, `compacted`, `unanswered`, `loop`, `handoff`, `edit-overlap`, `merge-conflict`, `routine`, `bot`, `channel`, `channel-task`; what the request is: `conflicts`, `checks`, `review-thread`, `review-comments`, `browser-notes`, `issue` |
 
 ### Kinds
 
@@ -59,7 +60,7 @@ of the contract.
 | `worker-waiting` | the asker, once per block | `<status>waiting</status>`, `<request>`: what the worker is blocked on (a permission, a question) |
 | `expired` | the asker, when a ticket ran out unanswered | `<status>expired</status>` |
 | `merged` | every live session of the checkout, and the session that opened it | `<summary>` |
-| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections) |
+| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections, a bot's routine); a `routine` notice adds `<check>` with what its check command printed, a `channel` notice one `<message>` per unread line it carries, oldest first, each `author: text`, and a `channel-task` notice those lines with the handoff itself as `<task>` |
 | `request` | the session the person acted on, as their own turn | `<summary>`: the box's title; zero or more `<item>`, one per row of the box's list; `<prompt>`: the whole text the agent acts on |
 
 `request` is what lich writes when the person clicks an action in the window:

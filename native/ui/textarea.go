@@ -61,6 +61,9 @@ type TextareaStyle struct {
 	// Bare draws no box at all and gives up the floor of min-h-16: the text
 	// field of a box the caller draws, one line tall until it is written in.
 	Bare bool
+	// Compact gives up the floor of min-h-16 but keeps the box: one line tall
+	// until it is written in, growing with the text up to MaxHeight.
+	Compact bool
 	// Steady draws the frame the same focused and not, with no ring and the
 	// resting border: the blinking caret is what says the keyboard is there.
 	Steady bool
@@ -90,7 +93,7 @@ func (s TextareaStyle) Layout(gtx C) D {
 	field := inputText{theme: s.theme, editor: s.Editor, placeholder: s.Placeholder, size: TextSM, leading: s.Leading,
 		font: font.Font{Typeface: s.theme.Sans}, padLeft: inputPadX, padRight: inputPadX, padY: textareaPadY,
 		minHeight: max(textareaMinHeight, min(s.MinHeight, gtx.Metric.PxToDp(gtx.Constraints.Max.Y)))}
-	if s.Bare {
+	if s.Bare || s.Compact {
 		field.minHeight = s.MinHeight
 	}
 	if s.Mono {

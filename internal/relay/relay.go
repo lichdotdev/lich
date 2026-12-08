@@ -429,7 +429,9 @@ type Service struct {
 	sessions Sessions
 	term     Terminal
 	events   Events
-	now      func() time.Time
+	// role is a session's role as a bot (SetRoles), nil while unwired.
+	role func(sessionID string) string
+	now  func() time.Time
 	// submitDelay separates the paste from the Enter that sends it (see
 	// defaultSubmitDelay). A field so the suite can drop it to zero: the fakes
 	// have no TUI to settle, and paying it per test would buy nothing.

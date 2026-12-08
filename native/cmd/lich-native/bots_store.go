@@ -1,0 +1,291 @@
+package main
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+)
+
+// botsStore is every bot as the backend last announced them (api.BotsEvent),
+// and the outcome of each bot's latest routine run (api.BotRunEvent): the
+// sidebar, the card menu and the bot dialog read it, only the events write it.
+type botsStore struct {
+	mu   sync.Mutex
+	list []api.Bot
+	// held is the sessions whose finished turn waits on its run's outcome
+	// before it counts as unread, by when it was held.
+	held map[string]time.Time
+	// ended is the outcome of a run that ended before its turn's report came,
+	// by session: the report then reads it instead of waiting.
+	ended map[string]endedRun
+	// quiet is when each bot's latest run that had nothing to say ended, the
+	// moment its look plays the quiet pose.
+	quiet map[string]time.Time
+}
+
+// quietAt is when session id's latest quiet run ended, zero for none.
+func (s *botsStore) quietAt(id string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.quiet[id]
+}
+
+type endedRun struct {
+	outcome string
+	at      time.Time
+}
+
+func (s *botsStore) set(server string, list []api.Bot) {
+	s.mu.Lock()
+	s.list = fromServer(s.list, server, list, func(b api.Bot) string { return b.SessionID })
+	s.mu.Unlock()
+}
+
+func (s *botsStore) load(ctx context.Context, client *backend.Client) error {
+	list, err := client.Bots(ctx)
+	if err != nil {
+		return err
+	}
+	s.set(client.Server(), list)
+	return nil
+}
+
+// of is session id's bot, false for a session that is none.
+func (s *botsStore) of(id string) (api.Bot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.list, func(b api.Bot) bool { return b.SessionID == id })
+	if i < 0 {
+		return api.Bot{}, false
+	}
+	return s.list[i], true
+}
+
+// running is whether session id has a routine run in flight.
+// ofRoutineSeat is the bot whose routine runs in session id, false for a
+// session that runs none.
+func (s *botsStore) ofRoutineSeat(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, b := range s.list {
+		for _, r := range b.Routines {
+			if r.Seat == id {
+				return b.SessionID, true
+			}
+		}
+	}
+	return "", false
+}
+
+// routineSeats are the sessions bots' routines run in, which the sidebar never
+// lists.
+func (s *botsStore) routineSeats() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for _, b := range s.list {
+		for _, r := range b.Routines {
+			if r.Seat != "" {
+				out[r.Seat] = true
+			}
+		}
+	}
+	return out
+}
+
+// leftBy is the bot that ran in session id before it moved to its runtime's
+// new session, false for none.
+func (s *botsStore) leftBy(id string) (api.Bot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.list, func(b api.Bot) bool { return b.Former == id })
+	if i < 0 {
+		return api.Bot{}, false
+	}
+	return s.list[i], true
+}
+
+func (s *botsStore) running(id string) bool {
+	b, ok := s.of(id)
+	return ok && b.Running != ""
+}
+
+// endedRecently is the window a run's outcome and its turn's report may land
+// apart in, either first.
+const endedRecently = 10 * time.Second
+
+// holdTurn reports whether a finished turn of session id is a routine's, to
+// be held until the run's outcome says whether it is news. quiet is set when
+// the outcome already came and said it is not.
+func (s *botsStore) holdTurn(id string, running bool) (hold, quiet bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e, ok := s.ended[id]; ok {
+		delete(s.ended, id)
+		if time.Since(e.at) < endedRecently {
+			return true, e.outcome != api.RunReported && e.outcome != api.RunFailed
+		}
+	}
+	if !running {
+		return false, false
+	}
+	if s.held == nil {
+		s.held = map[string]time.Time{}
+	}
+	s.held[id] = time.Now()
+	return true, false
+}
+
+// runEnded takes a run's outcome; it reports whether a turn was held for it.
+// A run that ends before its turn's report is kept for that report.
+func (s *botsStore) runEnded(id, outcome string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if outcome == api.RunQuiet {
+		if s.quiet == nil {
+			s.quiet = map[string]time.Time{}
+		}
+		s.quiet[id] = time.Now()
+	}
+	if _, ok := s.held[id]; ok {
+		delete(s.held, id)
+		return true
+	}
+	if s.ended == nil {
+		s.ended = map[string]endedRun{}
+	}
+	s.ended[id] = endedRun{outcome, time.Now()}
+	return false
+}
+
+// channelsStore is every channel and the threads read so far
+// (api.ChannelsEvent, api.ChannelMessageEvent).
+type channelsStore struct {
+	mu      sync.Mutex
+	list    []api.Channel
+	threads map[string][]api.ChannelMessage
+}
+
+func (s *channelsStore) set(server string, list []api.Channel) {
+	s.mu.Lock()
+	s.list = fromServer(s.list, server, list, func(c api.Channel) string { return c.ID })
+	s.mu.Unlock()
+}
+
+func (s *channelsStore) load(ctx context.Context, client *backend.Client) error {
+	list, err := client.Channels(ctx)
+	if err != nil {
+		return err
+	}
+	s.set(client.Server(), list)
+	return nil
+}
+
+// of is projectID's channels, by name.
+func (s *channelsStore) of(projectID string) []api.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []api.Channel
+	for _, c := range s.list {
+		if c.ProjectID == projectID {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (s *channelsStore) byID(id string) (api.Channel, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.list, func(c api.Channel) bool { return c.ID == id })
+	if i < 0 {
+		return api.Channel{}, false
+	}
+	return s.list[i], true
+}
+
+// withMember is the channels session id is a member of.
+func (s *channelsStore) withMember(id string) []api.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []api.Channel
+	for _, c := range s.list {
+		if slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == id }) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// seats is every member's seat in a channel, the sessions the sidebar leaves
+// out.
+func (s *channelsStore) seats() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for _, c := range s.list {
+		for _, m := range c.Members {
+			if m.Seat != "" {
+				out[m.Seat] = true
+			}
+		}
+	}
+	return out
+}
+
+// seatOf is the channel and member whose seat session id is, false for a
+// session that is none.
+func (s *channelsStore) seatOf(id string) (api.Channel, api.ChannelMember, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.list {
+		for _, m := range c.Members {
+			if m.Seat == id && id != "" {
+				return c, m, true
+			}
+		}
+	}
+	return api.Channel{}, api.ChannelMember{}, false
+}
+
+// unread is how many messages the person has not read in projectID's channels.
+func (s *channelsStore) unread(projectID string) int {
+	n := 0
+	for _, c := range s.of(projectID) {
+		n += c.Unread
+	}
+	return n
+}
+
+// thread is a channel's messages as read, and whether it was read at all.
+func (s *channelsStore) thread(id string) ([]api.ChannelMessage, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.threads[id]
+	return t, ok
+}
+
+func (s *channelsStore) setThread(id string, msgs []api.ChannelMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.threads == nil {
+		s.threads = map[string][]api.ChannelMessage{}
+	}
+	s.threads[id] = msgs
+}
+
+// add appends a new message to its thread when that thread was read; one not
+// read yet is read whole when it is opened.
+func (s *channelsStore) add(m api.ChannelMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.threads[m.ChannelID]
+	if !ok || slices.ContainsFunc(t, func(old api.ChannelMessage) bool { return old.ID == m.ID }) {
+		return
+	}
+	s.threads[m.ChannelID] = append(t, m)
+}

@@ -439,6 +439,33 @@ func TestAHandoffOfferAsksRatherThanStopsAndMovesOnlyOnItsAction(t *testing.T) {
 	}
 }
 
+// TestABotsLimitOfferSaysWhatMovesWithItAndMovesOnlyOnItsAction: the bot's
+// chat takes its seats and routines along, and the one click is still the only
+// way to the move.
+func TestABotsLimitOfferSaysWhatMovesWithItAndMovesOnlyOnItsAction(t *testing.T) {
+	taken := 0
+	toast := botLimitOfferToast("s1", "Atlas", "Work", func() { taken++ })
+	if toast.Duration != ui.ToastForever || toast.Cancel.OnClick != nil || toast.Cancel.Label != "Wait" {
+		t.Fatalf("toast %+v, want it up until answered with nothing behind Wait", toast)
+	}
+	if want := "Atlas hit its usage limit"; toast.Title != want {
+		t.Errorf("title %q, want %q", toast.Title, want)
+	}
+	if want := "Work still has quota. Its chat, seats and routines move with it."; toast.Description != want {
+		t.Errorf("description %q, want %q", toast.Description, want)
+	}
+	if want := "Move Atlas to Work"; toast.Action.Label != want {
+		t.Errorf("action %q, want %q", toast.Action.Label, want)
+	}
+	if taken != 0 {
+		t.Fatal("building the toast took the offer")
+	}
+	toast.Action.OnClick()
+	if taken != 1 {
+		t.Errorf("the action took the offer %d times, want once", taken)
+	}
+}
+
 func TestADeletedProfileClosesTheDialogAndHasSettingsReadAgain(t *testing.T) {
 	b := &profileBackend{}
 	s := flowScreen(t, b)

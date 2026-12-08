@@ -1,0 +1,265 @@
+package bots
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+// How a routine's turn ends decides what the person hears, by the tool, by
+// the marker in the final message, or by neither.
+func TestRoutineOutcomeFollowsHowTheTurnEnds(t *testing.T) {
+	cases := []struct {
+		name      string
+		quietTool bool
+		final     string
+		end       string
+		want      string
+	}{
+		{"quiet by tool", true, "all fine", stateDone, api.RunQuiet},
+		{"quiet by marker", false, "nothing new\n[[quiet]]", stateDone, api.RunQuiet},
+		{"news", false, "CI is red on main", stateDone, api.RunReported},
+		{"stopped by the person", false, "", stateInterrupted, api.RunStopped},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t, "atlas")
+			r.bot(t, "atlas")
+			r.routine(t, "atlas", api.Routine{Every: 30})
+			r.advance(30 * time.Minute)
+			sent := r.f.sent("atlas")
+			if len(sent) < 2 || !strings.Contains(sent[len(sent)-1], "look around") || !strings.Contains(sent[len(sent)-1], `topic="routine"`) {
+				t.Fatalf("delivered = %q, want the routine's notice with its prompt", sent)
+			}
+			if c.quietTool {
+				if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r.turn("atlas", c.final, c.end)
+			runs := r.runs(t, "atlas")
+			if len(runs) != 1 || runs[0].Outcome != c.want {
+				t.Fatalf("runs = %+v, want one %s", runs, c.want)
+			}
+		})
+	}
+}
+
+// The quiet marker belongs to a routine's turn: one that answers the person,
+// with no run in flight, records nothing and carries nothing into the next
+// run, which still reaches the person.
+func TestQuietMarkerOutsideARunIsIgnored(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.turn("atlas", "here is your answer\n[[quiet]]", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 0 {
+		t.Fatalf("a reply to the person left runs %+v", runs)
+	}
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.turn("atlas", "CI is red on main", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 || runs[0].Outcome != api.RunReported {
+		t.Fatalf("runs = %+v, want one reported", runs)
+	}
+}
+
+// The done that ends the turn running when the routine arrived is not the
+// routine's.
+func TestRoutineIgnoresTheTurnItArrivedDuring(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.Observe("atlas", stateDone)
+	if runs := r.runs(t, "atlas"); runs[0].Outcome != api.RunRunning {
+		t.Fatalf("outcome after a stray done = %s, want still running", runs[0].Outcome)
+	}
+}
+
+func TestBusySessionSkipsOvertakenRuns(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.f.set(&r.f.busy, "atlas", true)
+	r.advance(30 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 0 {
+		t.Fatalf("runs while waiting = %+v, want none yet", runs)
+	}
+	r.advance(30 * time.Minute)
+	runs := r.runs(t, "atlas")
+	if len(runs) != 1 || runs[0].Outcome != api.RunSkipped {
+		t.Fatalf("runs = %+v, want the overtaken one skipped", runs)
+	}
+	r.f.set(&r.f.busy, "atlas", false)
+	r.advance(tick)
+	if runs := r.runs(t, "atlas"); len(runs) != 2 || runs[0].Outcome != api.RunRunning {
+		t.Fatalf("runs = %+v, want the latest delivered once free", runs)
+	}
+}
+
+// A session with no process keeps its occurrences, and runs once when back.
+func TestUnreachableSessionCatchesUpOnce(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.f.set(&r.f.down, "atlas", true)
+	// Down past the last occurrence by ten minutes: the one it catches up on
+	// is late, and says so.
+	r.advance(3*time.Hour + 10*time.Minute)
+	r.f.set(&r.f.down, "atlas", false)
+	r.advance(tick)
+	runs := r.runs(t, "atlas")
+	if len(runs) != 1 || runs[0].Outcome != api.RunRunning {
+		t.Fatalf("runs = %+v, want one catch-up run", runs)
+	}
+	if last := r.f.sent("atlas"); !strings.Contains(last[len(last)-1], "late") {
+		t.Fatalf("catch-up notice = %q, want it to say it is late", last[len(last)-1])
+	}
+}
+
+func TestCheckVerdicts(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30, Check: "probe"})
+	verdict := checkQuiet
+	r.check = func(context.Context, string, string) checkResult { return checkResult{verdict, "2 new issues"} }
+	r.advance(30 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 || runs[0].Outcome != api.RunSkipped {
+		t.Fatalf("quiet check = %+v, want a skip", runs)
+	}
+	verdict = checkWake
+	r.advance(30 * time.Minute)
+	if last := r.f.sent("atlas"); !strings.Contains(last[len(last)-1], "2 new issues") {
+		t.Fatalf("waking check = %q, want its output in the notice", last[len(last)-1])
+	}
+}
+
+func TestFailuresPauseUntilResumed(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30, Check: "probe"})
+	r.check = func(context.Context, string, string) checkResult { return checkResult{checkFailed, "boom"} }
+	for range failureLimit + 2 {
+		r.advance(30 * time.Minute)
+	}
+	if runs := r.runs(t, "atlas"); len(runs) != failureLimit {
+		t.Fatalf("runs = %d, want %d failures then a pause", len(runs), failureLimit)
+	}
+	b, _, _ := r.db.Bot("atlas")
+	if b.PausedReason != api.PausedFailures {
+		t.Fatalf("bot = %+v, want paused for failures", b)
+	}
+	if _, err := r.Resume(t.Context(), api.SessionIDOptions{ID: "atlas"}); err != nil {
+		t.Fatal(err)
+	}
+	r.check = func(context.Context, string, string) checkResult { return checkResult{checkWake, ""} }
+	r.advance(30 * time.Minute)
+	if runs := r.runs(t, "atlas"); runs[0].Outcome != api.RunRunning {
+		t.Fatalf("after resume = %+v, want it running again", runs[0])
+	}
+}
+
+func TestDailyLimitPausesUntilTomorrow(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	if _, err := r.SetLimit(t.Context(), api.SetBotLimitOptions{SessionID: "atlas", DailyLimit: 1}); err != nil {
+		t.Fatal(err)
+	}
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.turn("atlas", "[[quiet]]", stateDone)
+	r.advance(30 * time.Minute)
+	b, _, _ := r.db.Bot("atlas")
+	if b.PausedReason != api.PausedLimit || b.PausedUntil != startOfDay(r.now).AddDate(0, 0, 1).Unix() {
+		t.Fatalf("bot = %+v, want paused until midnight", b)
+	}
+	r.now = startOfDay(r.now).AddDate(0, 0, 1).Add(9 * time.Hour)
+	r.tick()
+	if runs := r.runs(t, "atlas"); runs[0].Outcome != api.RunRunning {
+		t.Fatalf("next day = %+v, want running", runs[0])
+	}
+}
+
+// Waiting on the person reaches them outside the window, once.
+func TestWaitingTellsThePersonOnce(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.f.attached = false // set before anything runs
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.Observe("atlas", stateBusy)
+	r.Observe("atlas", stateWaiting)
+	r.Observe("atlas", stateWaiting)
+	if len(r.f.notified) != 1 || !strings.Contains(r.f.notified[0], "waiting") {
+		t.Fatalf("notified = %q, want one waiting notice", r.f.notified)
+	}
+}
+
+// What the person set, an agent cannot change.
+func TestAgentCannotTouchThePersonsRoutine(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	mine := r.routine(t, "atlas", api.Routine{Every: 30})
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas", ID: mine.ID}); err == nil {
+		t.Fatal("an agent deleted the person's routine")
+	}
+	own, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: api.Routine{Name: "standup", Clock: "09:00", Prompt: "p"}})
+	if err != nil || own.By != api.ScheduledByAgent {
+		t.Fatalf("own routine = %+v %v", own, err)
+	}
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas", ID: own.ID}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A bot maintains a routine the person set: it may change it, and the
+// routine stays the person's; deleting it stays the person's call.
+func TestAgentMaintainsThePersonsRoutine(t *testing.T) {
+	r := newRig(t, "atlas", "other")
+	r.bot(t, "atlas")
+	r.bot(t, "other")
+	mine := r.routine(t, "atlas", api.Routine{Every: 30})
+	edit := mine
+	edit.Prompt, edit.Every = "look closer", 45
+	got, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: edit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Prompt != "look closer" || got.Every != 45 || got.By != "" {
+		t.Fatalf("edited routine = %+v, want the new prompt and every, by the person", got)
+	}
+	if _, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "other", Routine: edit}); err == nil {
+		t.Fatal("a bot edited another bot's routine")
+	}
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas", ID: mine.ID}); err == nil {
+		t.Fatal("an agent deleted the person's routine")
+	}
+}
+
+func TestBecomingABotWritesItsFilesAndTellsIt(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	eventually(t, "the bot notice", func() bool { return len(r.f.sent("atlas")) == 1 })
+	if !strings.Contains(r.f.sent("atlas")[0], "INSTRUCTIONS.md") {
+		t.Fatalf("notice = %q", r.f.sent("atlas")[0])
+	}
+	if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: api.Routine{SessionID: "nobody", Name: "x", Every: 30, Prompt: "p"}}); err == nil {
+		t.Fatal("saved a routine for a session that is no bot")
+	}
+}
+
+// A provider that never reports the turn's end does not hold its bot forever.
+func TestStaleRunEndsAsFailure(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.advance(maxRunLength + time.Minute)
+	runs := r.runs(t, "atlas")
+	if len(runs) != 2 || runs[1].Outcome != api.RunFailed || runs[0].Outcome != api.RunRunning {
+		t.Fatalf("runs = %+v, want the stale one failed and the next one running", runs)
+	}
+}

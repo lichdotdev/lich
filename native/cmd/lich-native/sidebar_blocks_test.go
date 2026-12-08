@@ -216,3 +216,27 @@ func TestAChildWearsTheColorOfItsMothersFolder(t *testing.T) {
 		}
 	}
 }
+
+// A folder holding the sessions a bot opened leads with the bot's look: the
+// bot is filed in the folder its workers go to, which names no one else.
+func TestAFolderOfABotsSessionsWearsItsLook(t *testing.T) {
+	m, _ := sidebarModel(t, filed(ss("bot", "w1", "w2", "other"), "Reviewer", "bot", "w1", "w2"))
+	m.bots.set("", []api.Bot{{SessionID: "bot", Role: "Review", Look: "ladino"}})
+	v := m.sidebarBlocks(sidebarFilter{})
+	var got []string
+	for _, b := range v.blocks {
+		if b.kind == blockFolder {
+			got = append(got, b.title+":"+b.look)
+		}
+	}
+	if want := []string{"Reviewer:ladino"}; !slices.Equal(got, want) {
+		t.Fatalf("folders %v, want %v", got, want)
+	}
+	m, _ = sidebarModel(t, filed(ss("bot", "w1", "w2"), "Apps", "w1", "w2"))
+	m.bots.set("", []api.Bot{{SessionID: "bot", Role: "Review", Look: "ladino"}})
+	for _, b := range m.sidebarBlocks(sidebarFilter{}).blocks {
+		if b.kind == blockFolder && b.look != "" {
+			t.Fatalf("folder %q wears %q though its bot is filed elsewhere", b.title, b.look)
+		}
+	}
+}

@@ -798,6 +798,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			hint := u.shownSuggestion(p, sv.ID)
 			if hint == "" {
 				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
+				if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
+					hint = i18n.T("bots.channels.seatComposer", i18n.Args{"name": m.Label, "channel": c.Name})
+				}
 			}
 			ta := tinted.Textarea(&p.editor, hint)
 			ta.MaxHeight, ta.MinHeight, ta.Radius, ta.Steady, ta.History = chatComposerMax, chatComposerMin, ui.RadiusLG, true, &p.undo

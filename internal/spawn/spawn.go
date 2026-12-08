@@ -89,6 +89,8 @@ type Sessions interface {
 	CloseProject(_ context.Context, opts api.ProjectIDOptions) (api.None, error)
 	PurgeWorktreeSessions(_ context.Context, opts api.WorktreeSessionsOptions) (api.None, error)
 	MarkForked(_ context.Context, opts api.SessionIDOptions) (api.None, error)
+	SessionFilesKey(sessionID string) string
+	SetSessionFilesKey(sessionID, key string) error
 }
 
 // Worktrees is the git side. The project service implements it.
@@ -245,6 +247,13 @@ func (s *Service) OpenSubagentNow(ctx context.Context, opts OpenSubagentOptions)
 type request struct {
 	fromID, projectName, kind, worktree, base, model, effort, folder, profile string
 	ultracode, subagent, handoff                                              bool
+	// inherits takes the caller's model, effort and profile when the provider
+	// is its own, without handoff's placement (OpenBot).
+	inherits bool
+	// sharesFiles gives the session its caller's files key (OpenSeat).
+	sharesFiles bool
+	// label names the session instead of its checkout's next free name.
+	label string
 	// detach starts the agent in the background (OpenSubagentNow).
 	detach bool
 	// fork is the caller's conversation the session branches, "" for an
@@ -291,7 +300,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	if err := s.sessions.SessionRefused(kind); err != nil {
 		return Session{}, err
 	}
-	if req.handoff {
+	if req.handoff || req.inherits {
 		if req, err = s.inheritCaller(req, projects, kind); err != nil {
 			return Session{}, err
 		}
@@ -322,6 +331,9 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 		folder = callerFolder(target, req.fromID)
 	}
 	cwd, stored, label := at.cwd, at.stored, at.label
+	if req.label != "" && !labelTaken(target, req.label, "") {
+		label = req.label
+	}
 
 	id, err := newSessionID()
 	if err != nil {
@@ -366,6 +378,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	// would take it off the folder; held like an override's failure.
 	colorErr := s.wearFolderColor(context.Background(), target, store.Session{ID: id}, folder)
 	forkErr := s.markFork(id, label, req.fork)
+	filesErr := s.shareFiles(id, label, req)
 	// Announced before the spawn, and regardless of how it goes: the row exists
 	// either way, so the card has to exist either way too — a session only the
 	// database knows about is one the user cannot reach to see what went wrong.
@@ -384,7 +397,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	} else if err := start(); err != nil {
 		return Session{}, err
 	}
-	if err := errors.Join(callerErr, overrideErr, colorErr, markErr, forkErr); err != nil {
+	if err := errors.Join(callerErr, overrideErr, colorErr, markErr, forkErr, filesErr); err != nil {
 		return Session{}, err
 	}
 	return opened, nil

@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -38,6 +39,9 @@ func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, it backend.Chat
 			children = append(children, layout.Rigid(func(gtx C) D { return u.chatEnvelope(gtx, th, p, key, env) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	}
+	if len(envs) == 1 && isRoutineNotice(envs[0]) {
+		return chatRoutineLine(gtx, th, envs[0], it.At)
 	}
 	if len(envs) != 1 || (envs[0].kind != "task" && envs[0].kind != "request") {
 		return rows(gtx)
@@ -327,4 +331,24 @@ func (v *chatView) note(key string) *ui.Clickable {
 		v.notes[key] = c
 	}
 	return c
+}
+
+// isRoutineNotice is a bot's routine coming due (docs/hooks/notification.md).
+func isRoutineNotice(env envelope) bool {
+	return env.kind == "notice" && env.topic == "routine" && env.attrs["title"] != ""
+}
+
+// chatRoutineLine is a routine that came due as one thin line: its name and
+// time, the instructions it hands the agent being the agent's to read.
+func chatRoutineLine(gtx C, th *ui.Theme, env envelope, atMillis int64) D {
+	text := env.attrs["title"]
+	if atMillis > 0 {
+		text += " " + time.UnixMilli(atMillis).Format("15:04")
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(layout.Spacer{Width: chatTaskIndent}.Layout),
+		layout.Rigid(func(gtx C) D { return icRoutine.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, text).Muted().Truncated().Layout),
+	)
 }

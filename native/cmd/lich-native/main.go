@@ -144,6 +144,9 @@ type window struct {
 	// services the rest of the Services screen.
 	console  serviceConsole
 	services servicesScreen
+	channels channelsScreen
+	newBot   botDialog
+	former   formerLine
 	footer   *footer
 	topbar   *topbar
 	// settings is the Settings screen, drawn over the stage while open.
@@ -330,6 +333,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.sidebar.tour = &u.tour.Tour
 	u.console = newServiceConsole()
 	u.services = newServicesScreen()
+	u.channels = newChannelsScreen()
 	u.palette = newCommandPalette(invalidate)
 	u.worktree = newWorktreeDialog(client, u.model.forges, &u.root, invalidate)
 	u.pulls = newPullsScreen(newPullsStore(ctx, client, u.model.forges, invalidate), &u.root)
@@ -422,6 +426,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 		u.openInEditor(checkout, rel, line, 0, agentNote{})
 	})
 	u.dock = newDock(code, u.review, u.newArtifactsTab(), u.extension)
+	u.dock.bot = u.newBotTab()
 	u.dock.tour = &u.tour.Tour
 	u.review.tour = &u.tour.Tour
 	u.model.diffTouched = u.review.feed.touched
@@ -548,6 +553,12 @@ func (u *window) readLive() error {
 	}
 	if err := u.model.library.load(u.ctx, u.client); err != nil {
 		log.Printf("load the library: %v", err)
+	}
+	if err := u.model.bots.load(u.ctx, u.client); err != nil {
+		log.Printf("load the bots: %v", err)
+	}
+	if err := u.model.channels.load(u.ctx, u.client); err != nil {
+		log.Printf("load the channels: %v", err)
 	}
 	if err := u.model.vetoes.load(u.ctx, u.client); err != nil {
 		log.Printf("load subagent vetoes: %v", err)
@@ -686,6 +697,7 @@ func (u *window) connect() error {
 	}
 	u.shortcuts.open = *flagShortcuts
 	u.servicesShot()
+	u.botsShot()
 	if err := u.serversShot(); err != nil {
 		return err
 	}
@@ -788,6 +800,12 @@ func (u *window) layout(gtx C) error {
 		u.layoutWorktreeDialog(gtx, u.theme)
 		u.layoutServers(gtx, u.theme)
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
+		u.layoutChannelDialog(gtx, u.theme)
+		u.layoutBotDialog(gtx, u.theme)
+		if b := u.dock.bot; b != nil {
+			b.runtime.layout(gtx, u.theme, &u.root, b.providers)
+			b.formRuntime.layout(gtx, u.theme, &u.root, b.providers)
+		}
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
@@ -881,7 +899,7 @@ func (u *window) stageView(now time.Time) stageView {
 	v.tabs, v.project = u.model.projectTabs()
 	v.strip, v.stripActive = u.model.stripTabs()
 	v.layout, v.hasLayout = u.model.shownLayoutTab()
-	if u.model.servicesShown() && shown {
+	if u.model.projectScreenShown() && shown {
 		v.hasConsole, v.hasLayout = true, false
 		v.console, v.hasService = u.model.services.byID(u.model.consoleShown())
 	}
@@ -1041,6 +1059,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	case v.home:
 		homeView(gtx, on, &u.homeOpen)
 		return nil
+	case v.hasConsole && u.model.channelsShown():
+		return u.channelsIsland(gtx)
 	case v.hasConsole:
 		return u.servicesIsland(gtx, v)
 	case v.hasEditor:
@@ -1135,7 +1155,7 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	if p, ok := u.model.project(); ok && !v.home {
 		f.project, f.services = true, tallyServices(u.model.services.of(p.ID))
-		f.servicesOpen = u.servicesOnScreen(v)
+		f.servicesOpen = u.servicesOnScreen(v) && !u.model.channelsShown()
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
 	// Settings and an extension's screen are no project's, so no tab is lit
@@ -1162,6 +1182,9 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	}
 	if t, ok := d.tabToSave(); ok {
 		go func() { u.logErr("dock tab", saveDockTab(u.ctx, u.client, t)) }()
+	}
+	if u.channelOnStage(v) {
+		return u.channelStage(gtx, v)
 	}
 	if d.tab != dockClosed && !v.home {
 		d.shown = d.tab
@@ -1348,7 +1371,8 @@ func (u *window) reconnectingNotice(gtx C) D {
 // this frame: not while a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
-	return !typing && !u.palette.open && !u.worktree.open && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
+	dialog := u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
+	return !typing && !dialog && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
 }
 
 // uncoverStage takes away the screens that cover the stage, Settings, Pulls
@@ -1383,6 +1407,21 @@ func (u *window) apply(act sidebarAction) {
 		if sv, ok := u.model.sessionViewOf(act.schedule); ok {
 			u.sidebar.schedule.show(sv)
 		}
+	}
+	if act.bot != "" {
+		u.showBotTab(act.bot)
+	}
+	if act.channel != "" {
+		u.openChannel(act.channel)
+	}
+	if act.channelDelete != "" {
+		u.deleteChannel(act.channelDelete)
+	}
+	if act.newChannel {
+		u.newChannelHere()
+	}
+	if act.newBot {
+		u.newBotHere()
 	}
 	if act.linkPR != "" {
 		if sv, ok := u.model.sessionViewOf(act.linkPR); ok {
@@ -1531,22 +1570,43 @@ func (u *window) applySidebarWrites(w sidebarWrites) {
 // typeahead is typed into it once it starts. It reports whether the session
 // was added: one the backend refused is said in a toast.
 func (u *window) newSession(l launchRequest, typeahead string) bool {
+	_, ok := u.addSession(l, typeahead, nil)
+	return ok
+}
+
+// addSession is newSession that also names the session it added; l.label
+// names it at birth, "" for the provider and the next number. born, when
+// given, runs once the backend holds the session and before the window
+// reloads it, which waits on its chat.
+func (u *window) addSession(l launchRequest, typeahead string, born func(id string) error) (string, bool) {
 	kind := l.kind
 	p, ok := u.model.project()
 	if !ok {
 		log.Print("new session: the backend has no project open")
-		return false
+		return "", false
 	}
 	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
-	label := fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
+	label := l.label
+	if label == "" {
+		label = fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
+	}
 	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
 		u.logErr("new session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
-		return false
+		return "", false
+	}
+	if born != nil {
+		if err := born(id); err != nil {
+			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
+			// The session is open on the backend whatever failed after it: the
+			// sidebar lists it, or it is there and nowhere to be seen.
+			u.logErr("reload", u.loadSessions(id))
+			return id, false
+		}
 	}
 	if err := u.loadSessions(id); err != nil {
 		u.logErr("reload", err)
-		return true
+		return id, true
 	}
 	if typeahead != "" {
 		u.terms.queue(id, typeahead)
@@ -1554,7 +1614,7 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 	u.model.setActive(u.ctx, id)
 	u.model.sessionOpened()
 	u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id))
-	return true
+	return id, true
 }
 
 // windowSize reads -window; one that is not WxH is the default size.

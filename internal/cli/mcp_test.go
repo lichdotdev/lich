@@ -276,12 +276,23 @@ func TestMCPListsEveryTool(t *testing.T) {
 		"show_code":           {"path"},
 		"read_check_log":      {},
 		"mark_thread_fixed":   {"thread_id", "commit"},
+		"set_bot_role":        {"role"},
+		"create_bot":          {"name", "role"},
+		"schedule_routine":    {"name", "prompt"},
+		"list_routines":       {},
+		"delete_routine":      {"id"},
+		"routine_quiet":       {},
+		"list_channels":       {},
+		"channel_post":        {"channel", "text"},
+		"channel_read":        {"channel"},
+		"channel_handoff":     {"channel", "to", "task"},
 	}
 	// The read-only ones, which a client may auto-allow. wait_for_answer is
 	// not among them: collecting drains the inbox.
 	readOnly := map[string]bool{
 		"list_sessions": true, "list_worktrees": true, "list_folders": true, "list_services": true, "read_service_output": true, "read_check_log": true,
 		"browser_info": true, "browser_list": true, "browser_screenshot": true, "browser_tabs": true,
+		"list_routines": true, "list_channels": true,
 	}
 	if len(result.Tools) != len(want) {
 		t.Fatalf("got %d tools, want %d", len(result.Tools), len(want))

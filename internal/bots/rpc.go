@@ -1,0 +1,494 @@
+package bots
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/store"
+)
+
+// runsPage is how much history one call returns when the caller names no limit.
+const runsPage = 50
+
+// maxDailyLimit bounds what a person can set: a five-minute routine running
+// all day and night.
+const maxDailyLimit = 24 * 60 / minEvery
+
+// List is every bot with its routines and its run in flight.
+func (s *Service) List(_ context.Context, _ api.None) ([]api.Bot, error) {
+	return s.list()
+}
+
+func (s *Service) list() ([]api.Bot, error) {
+	bots, err := s.store.Bots()
+	if err != nil {
+		return nil, err
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range bots {
+		for _, r := range routines {
+			if r.SessionID == bots[i].SessionID {
+				bots[i].Routines = append(bots[i].Routines, withNext(r, now))
+			}
+		}
+		for _, r := range s.runs {
+			if r.bot != bots[i].SessionID {
+				continue
+			}
+			bots[i].Running, bots[i].RunState = r.routine.Name, api.RunRunning
+			if r.waited {
+				bots[i].RunState = api.RunWaiting
+			}
+		}
+	}
+	return bots, nil
+}
+
+func withNext(r store.StoredRoutine, now time.Time) api.Routine {
+	out := r.Routine
+	if t, ok := next(r.Routine, time.Unix(r.Anchor, 0), now); ok {
+		out.Next = t.Unix()
+	}
+	return out
+}
+
+// SetRole makes a session a bot, renames its role, or with no role ends it.
+func (s *Service) SetRole(_ context.Context, o api.SetBotRoleOptions) (api.None, error) {
+	return api.None{}, s.setRole(o.SessionID, o.Role)
+}
+
+// SetOwnRole is SetRole for the calling agent's own session.
+func (s *Service) SetOwnRole(_ context.Context, o api.SetOwnRoleOptions) (api.None, error) {
+	return api.None{}, s.setRole(o.From, o.Role)
+}
+
+func (s *Service) setRole(sessionID, role string) error {
+	role = strings.TrimSpace(role)
+	if err := validRole(role); err != nil {
+		return err
+	}
+	if _, ok := s.store.SessionProject(sessionID); !ok {
+		return fmt.Errorf("no session %q", sessionID)
+	}
+	if role == "" {
+		s.closeRoutineSeats(sessionID)
+	}
+	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
+	if err != nil {
+		return err
+	}
+	if role == "" && was {
+		s.closeSeats(sessionID)
+	}
+	if role != "" && !was {
+		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
+			return err
+		}
+		if err := s.pickHome(sessionID); err != nil {
+			return err
+		}
+		s.becameBot(sessionID, role)
+	}
+	s.emitBots()
+	return nil
+}
+
+// becameBot writes the bot's two files and tells its agent about them.
+func (s *Service) becameBot(sessionID, role string) {
+	dir := s.homeOf(sessionID)
+	instructions, memory := filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile)
+	if err := writeIfMissing(instructions, "# "+role+"\n"); err != nil {
+		slog.Warn("bots: write instructions", "err", err)
+	}
+	if err := writeIfMissing(memory, ""); err != nil {
+		slog.Warn("bots: write memory", "err", err)
+	}
+	if !s.reachable(sessionID) {
+		return
+	}
+	lang := s.relay.Lang()
+	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+skillsNote(dir, lang))
+	go func() {
+		if err := s.relay.Deliver(sessionID, text); err != nil {
+			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)
+		}
+	}()
+}
+
+// ToolSaveRoutine is the MCP tool a bot adds its own routines with.
+const ToolSaveRoutine = "schedule_routine"
+
+func writeIfMissing(path, content string) error {
+	// A bot with no home (no bots root) has relative paths: never write those
+	// into the backend's working directory.
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("no bot home for %s", path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(content)
+	return errors.Join(err, f.Close())
+}
+
+// SaveRoutine is the person writing a routine.
+func (s *Service) SaveRoutine(_ context.Context, o api.SaveRoutineOptions) (api.Routine, error) {
+	return s.saveRoutine(o.Routine, "")
+}
+
+// SaveOwnRoutine is a bot writing one of its own routines. What the person
+// wrote stays until they change it.
+func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions) (api.Routine, error) {
+	o.Routine.SessionID = o.From
+	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
+}
+
+func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
+	if err := validate(r); err != nil {
+		return api.Routine{}, err
+	}
+	if _, ok, err := s.store.Bot(r.SessionID); err != nil || !ok {
+		return api.Routine{}, errors.Join(errors.New("routines are for bots: give the session a role first"), err)
+	}
+	if err := bornOn(s.store.SessionKind(r.SessionID), r.Model, r.Effort); err != nil {
+		return api.Routine{}, err
+	}
+	if r.Event != "" && s.forge != nil {
+		if err := s.forge.EventSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
+			return api.Routine{}, err
+		}
+	}
+	r.By = by
+	stored := store.StoredRoutine{Routine: r, Anchor: s.now().Unix()}
+	if r.ID == "" {
+		id, err := newID()
+		if err != nil {
+			return api.Routine{}, err
+		}
+		stored.ID = id
+	} else {
+		old, err := s.ownedRoutine(r.ID, r.SessionID, by)
+		if err != nil {
+			return api.Routine{}, err
+		}
+		stored.Anchor, stored.LastDue, stored.By = old.Anchor, old.LastDue, old.By
+		if old.Model != r.Model || old.Effort != r.Effort {
+			s.closeSeat(old.Seat)
+		}
+	}
+	if err := s.store.SaveRoutine(stored); err != nil {
+		return api.Routine{}, err
+	}
+	s.emitBots()
+	return withNext(stored, s.now()), nil
+}
+
+// ownedRoutine is routine id when the caller may change it: the person any
+// routine, a bot its own session's, the person's included, so it can keep
+// one the person set current; the edit keeps By (SaveRoutine).
+func (s *Service) ownedRoutine(id, sessionID, by string) (store.StoredRoutine, error) {
+	old, ok, err := s.store.Routine(id)
+	if err != nil {
+		return old, err
+	}
+	if !ok || (by != "" && old.SessionID != sessionID) {
+		return old, fmt.Errorf("no routine %q", id)
+	}
+	return old, nil
+}
+
+// DeleteRoutine is the person removing a routine.
+func (s *Service) DeleteRoutine(_ context.Context, o api.RoutineIDOptions) (api.None, error) {
+	return api.None{}, s.deleteRoutine(o.ID, "", "")
+}
+
+// DeleteOwnRoutine is a bot removing a routine it wrote.
+func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions) (api.None, error) {
+	return api.None{}, s.deleteRoutine(o.ID, o.From, api.ScheduledByAgent)
+}
+
+func (s *Service) deleteRoutine(id, sessionID, by string) error {
+	old, err := s.ownedRoutine(id, sessionID, by)
+	if err != nil {
+		return err
+	}
+	// A bot maintains what the person set but never removes it: deleting is
+	// the person's call, editing is not.
+	if by != "" && old.By == "" {
+		return errors.New("the person set this routine, so only they can delete it")
+	}
+	s.closeSeat(old.Seat)
+	if err := s.store.DeleteRoutine(id); err != nil {
+		return err
+	}
+	s.emitBots()
+	return nil
+}
+
+// OwnRoutines is the calling bot's routines.
+func (s *Service) OwnRoutines(_ context.Context, o api.FromOptions) ([]api.Routine, error) {
+	routines, err := s.store.Routines()
+	if err != nil {
+		return nil, err
+	}
+	var out []api.Routine
+	for _, r := range routines {
+		if r.SessionID == o.From {
+			out = append(out, withNext(r, s.now()))
+		}
+	}
+	return out, nil
+}
+
+// RunNow runs a routine at once, paused or not, when its session is free.
+func (s *Service) RunNow(_ context.Context, o api.RoutineIDOptions) (api.None, error) {
+	r, ok, err := s.store.Routine(o.ID)
+	if err != nil || !ok {
+		return api.None{}, errors.Join(fmt.Errorf("no routine %q", o.ID), err)
+	}
+	if !s.reachable(r.SessionID) || !s.freeFor(r) {
+		return api.None{}, errors.New("the session is busy or not running; try again once its turn is over")
+	}
+	now := s.now()
+	s.start(r, now, now)
+	return api.None{}, nil
+}
+
+// Runs is a bot's history, newest first.
+func (s *Service) Runs(_ context.Context, o api.BotRunsOptions) ([]api.RoutineRun, error) {
+	limit := o.Limit
+	if limit <= 0 {
+		limit = runsPage
+	}
+	return s.store.Runs(o.SessionID, limit)
+}
+
+// Resume lifts a bot's pause, whatever set it.
+func (s *Service) Resume(_ context.Context, o api.SessionIDOptions) (api.None, error) {
+	if err := s.store.SetBotPause(o.ID, 0, ""); err != nil {
+		return api.None{}, err
+	}
+	s.emitBots()
+	return api.None{}, nil
+}
+
+// SetLimit sets how many routine runs a bot starts per day.
+func (s *Service) SetLimit(_ context.Context, o api.SetBotLimitOptions) (api.None, error) {
+	if o.DailyLimit < 1 || o.DailyLimit > maxDailyLimit {
+		return api.None{}, fmt.Errorf("a daily limit is 1 to %d runs", maxDailyLimit)
+	}
+	if err := s.store.SetBotLimit(o.SessionID, o.DailyLimit); err != nil {
+		return api.None{}, err
+	}
+	s.emitBots()
+	return api.None{}, nil
+}
+
+// SetLook sets the character a bot is drawn as.
+func (s *Service) SetLook(_ context.Context, o api.SetBotLookOptions) (api.None, error) {
+	if !slices.Contains(api.Looks, o.Look) {
+		return api.None{}, fmt.Errorf("no look %q: one of %s", o.Look, strings.Join(api.Looks, ", "))
+	}
+	if _, ok, err := s.store.Bot(o.SessionID); err != nil || !ok {
+		return api.None{}, errors.Join(err, fmt.Errorf("session %q is no bot", o.SessionID))
+	}
+	if err := s.store.SetBotLook(o.SessionID, o.Look); err != nil {
+		return api.None{}, err
+	}
+	s.emitBots()
+	return api.None{}, nil
+}
+
+// freeLook is the look sessionID's project uses least among its other bots.
+func (s *Service) freeLook(sessionID string) string {
+	project, _ := s.store.SessionProject(sessionID)
+	bots, err := s.store.Bots()
+	if err != nil {
+		slog.Warn("bots: read bots for a look", "err", err)
+	}
+	var taken []string
+	for _, b := range bots {
+		if p, _ := s.store.SessionProject(b.SessionID); p == project && b.SessionID != sessionID {
+			taken = append(taken, b.Look)
+		}
+	}
+	return leastUsed(api.Looks, taken)
+}
+
+// leastUsed is the first of looks taken holds fewest times.
+func leastUsed(looks, taken []string) string {
+	best, fewest := looks[0], len(taken)+1
+	for _, look := range looks {
+		if n := countOf(taken, look); n < fewest {
+			best, fewest = look, n
+		}
+	}
+	return best
+}
+
+func countOf(list []string, v string) int {
+	n := 0
+	for _, x := range list {
+		if x == v {
+			n++
+		}
+	}
+	return n
+}
+
+// Quiet marks the calling bot's routine turn as one with nothing for the person.
+func (s *Service) Quiet(_ context.Context, o api.FromOptions) (api.None, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[o.From]
+	if !ok {
+		return api.None{}, errors.New("no routine is running in this session: quiet only applies to a routine's turn")
+	}
+	r.quiet = true
+	return api.None{}, nil
+}
+
+// ChannelList is every channel of the open projects.
+func (s *Service) ChannelList(_ context.Context, _ api.None) ([]api.Channel, error) {
+	return s.store.Channels()
+}
+
+// SaveChannel writes a channel: a new one when its id is "".
+func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.Channel, error) {
+	o.Name = strings.TrimPrefix(strings.TrimSpace(o.Name), "#")
+	if err := s.validChannel(o); err != nil {
+		return api.Channel{}, err
+	}
+	if o.ID == "" {
+		id, err := newID()
+		if err != nil {
+			return api.Channel{}, err
+		}
+		o.ID = id
+	}
+	s.closeLeavingSeats(o)
+	if err := s.store.SaveChannel(o); err != nil {
+		return api.Channel{}, err
+	}
+	s.emitChannels()
+	return s.channel(o.ID)
+}
+
+// DeleteChannel removes a channel and its thread.
+func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.None, error) {
+	if c, err := s.channel(o.ID); err == nil {
+		for _, m := range c.Members {
+			s.closeSeat(m.Seat)
+		}
+	}
+	if err := s.store.DeleteChannel(o.ID); err != nil {
+		return api.None{}, err
+	}
+	s.emitChannels()
+	return api.None{}, nil
+}
+
+// Messages is a page of a channel's thread.
+func (s *Service) Messages(_ context.Context, o api.ChannelMessagesOptions) ([]api.ChannelMessage, error) {
+	limit := o.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	return s.store.Messages(o.ID, o.Before, limit)
+}
+
+// Post is the person writing in a channel.
+func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, error) {
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return api.None{}, err
+	}
+	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text}, 0)
+}
+
+// MarkRead marks a channel read for the person.
+func (s *Service) MarkRead(_ context.Context, o api.ChannelIDOptions) (api.None, error) {
+	if err := s.store.MarkPersonRead(o.ID); err != nil {
+		return api.None{}, err
+	}
+	s.emitChannels()
+	return api.None{}, nil
+}
+
+// Own is the channels the calling agent is a member of.
+func (s *Service) Own(_ context.Context, o api.FromOptions) ([]api.Channel, error) {
+	return s.ownChannels(o.From)
+}
+
+// Send is an agent posting in one of its channels.
+func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.None, error) {
+	c, err := s.memberChannel(o.From, o.Channel)
+	if err != nil {
+		return api.None{}, err
+	}
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
+	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+}
+
+// Read is what the calling agent has not read in a channel, marked read.
+func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.ChannelMessage, error) {
+	c, err := s.memberChannel(o.From, o.Channel)
+	if err != nil {
+		return nil, err
+	}
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
+	s.emitChannels()
+	return msgs, err
+}
+
+// Handoff passes a task to a member by label, who is woken with it.
+func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.None, error) {
+	c, err := s.memberChannel(o.From, o.Channel)
+	if err != nil {
+		return api.None{}, err
+	}
+	to := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool {
+		return strings.EqualFold(strings.TrimPrefix(o.To, "@"), m.Label) || m.SessionID == o.To
+	})
+	if to < 0 {
+		return api.None{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
+	}
+	member, _, err := s.speaker(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
+		Text: o.Task, To: c.Members[to].SessionID}
+	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+}

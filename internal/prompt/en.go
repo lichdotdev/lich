@@ -272,4 +272,16 @@ Recent subjects:
 
 Staged diff:
 %s`,
+	RoutineNotice:  "Routine %[1]q came due. You are this project's %[2]s. Read %[3]s (who you are) and %[4]s (the facts you keep) first, then do what the routine asks. %[4]s is yours to edit: add a fact worth keeping as you learn it and remove one that stopped being true. If nothing in it needs the person, call %[5]s or end your turn with %[6]s alone on its last line: anything else you end with reaches the person as news. Both apply to this turn alone, the one this routine started: never end a reply to the person or a channel wake with %[6]s.",
+	RoutineNews:    "What happened since its last look is in <news>, one line each, newest first; the routine woke you only because there is something new.",
+	BotNotice:      "You are now a bot in lich, with the role %[1]s. lich wakes you on routines, which you or the person add (%[2]s). Write who you are in %[3]s and the facts worth keeping as short lines in %[4]s, and read both whenever a routine wakes you.",
+	BotHandOver:    "%[1]s now runs in a new session on %[2]s, and this conversation stays here as a plain one. Write %[1]s a handoff note: what you were doing, what was decided, what is still open and what to do next. Send it to %[1]s with send_to_session, then stop.",
+	ChannelNotice:  "%[1]s wrote to you in #%[2]s. The newest messages you had not read are below, oldest first. Answer in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
+	ChannelHandoff: "%[1]s handed you a task in #%[2]s. Do it, then say so in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
+	ChannelSeat:    "This conversation is yours for #%[1]s alone; the person talks with you somewhere else. Read %[2]s (who you are), %[3]s (what you keep in all your conversations) and %[4]s (what you keep about #%[1]s), and keep the last two current: add what you learn and remove what stopped being true.",
+	BotSkills:      "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
+	BotNoSkills:    "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
+	BotMoreSkills:  "…and %[1]d more in that folder.",
+	ChannelOlder:   "%[1]d older unread messages were left out; %[2]s reads them.",
+	ChannelPerson:  "the person",
 }

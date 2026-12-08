@@ -1,0 +1,190 @@
+# Bots and channels
+
+A **bot** is an ordinary lich session with a role. You talk to it whenever you like, in its chat or its
+terminal; what the role adds is routines that wake it on their own, a memory it keeps in files, and a place in
+**channels**, threads it shares with other sessions and with you.
+
+Nothing here needs a server. On your computer a bot runs while lich is open and its project is open, the way a
+service does; on a project opened on a remote server it runs while that server's lich runs, window or not.
+
+## Making a session a bot
+
+Give it a role from the card's menu, or let the agent do it: the `set_bot_role` tool makes the session it runs
+in a bot. lich gives it a home of its own, `<data dir>/lich/bots/<project id>/<name>/`, where `<data dir>` is
+`$XDG_DATA_HOME` or else `~/.local/share` on every system, the base `worktrees/` sits on, and `<name>` is the card's
+label when it became a bot, in lowercase letters, digits and dashes, with `-2`, `-3`… for a second bot of the same
+name in the project. Renaming the card never moves it. lich writes two files there the first time:
+
+- `INSTRUCTIONS.md`: who the bot is. It starts as a heading with the role; the bot or you fill it.
+- `MEMORY.md`: the facts it keeps, as short lines, not a work log.
+
+The agent is told where both are, and every routine names them again and tells the bot to keep `MEMORY.md`
+current: it adds what it learns and removes what stopped being true, with its own file tools, sandbox included
+(the home is writable from inside it, from the bot's session and its channel seats). lich never reads them: they
+are the bot's own notes, there so what a long conversation compacts away survives. The Bot tab lists the home's
+files under Files.
+
+An agent can also create a separate bot with the `create_bot` tool: a name and a role, and optionally a look,
+an agent, a model, an effort and the text of `INSTRUCTIONS.md`. It opens a session in the caller's project, the
+way New › Bot does, on the caller's agent, model and effort unless it names others, in the caller's profile when
+the agent is the same, and answers with the bot's label and id. A model or effort the agent cannot be born on is
+refused before anything opens.
+
+Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
+home is left on disk for you to delete.
+
+## Skills
+
+A bot keeps its own skills in its home's `skills/` folder, one folder each holding a `SKILL.md` that opens with
+`name` and `description` front matter:
+
+```markdown
+---
+name: release
+description: Cut a release the way this team does it
+---
+The steps...
+```
+
+Becoming a bot, each routine and each channel wake tell the bot where the folder is and list its skills, one line
+each (the first 12, then how many more), with the instruction to read a skill's file when the task fits and to
+write a new one there when you ask it to standardise a flow. So asking "make a skill of what we just did" gives the
+bot a skill it finds again next time. The Bot tab lists them under Skills; a click opens the `SKILL.md`.
+
+These are lich's, not the agent's own skills, so they work the same on every provider: Claude Code does not list
+them in `/skills` nor pick one by itself, and the bot reads one only because lich's notice told it to.
+
+## Routines
+
+A routine is a prompt lich hands the bot again and again:
+
+| Field | Meaning |
+|---|---|
+| Every N minutes, or At HH:MM | one of the two; at least 5 minutes apart |
+| Days | the days of the week it may run on; none is every day |
+| Active from / to | the hours it may run in, HH:MM to a later HH:MM of the same day |
+| Prompt | what the bot does when it runs, up to 8 KB |
+| Check | optional shell command run first in the session's checkout |
+| Model and effort | optional; set, the routine runs in a session of its own born on them |
+
+An interval routine that is outside its hours starts again at the opening of the next allowed window, not at
+the next point of its grid: a half-hour heartbeat from 9:00 to 18:00 runs at 9:00.
+
+The **check** is read the way grep's exit status is read: exit 0 wakes the bot with what the command printed,
+exit 1 skips the run quietly, anything else is a failure. It runs for at most 60 seconds, with lich's own
+environment. A check that asks `gh` whether anything new came in costs no turn of the agent when nothing did.
+
+The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
+It can also change a routine you wrote, so asking it to keep one working (a new prompt, a fixed check, other
+hours) is enough; the routine still reads "added by" you. Only you can delete it.
+
+A routine with a **model or effort** of its own (the chip by Save, or `model` and `effort` in
+`schedule_routine`) runs in a session of its own, born on them and hidden from the sidebar: a cheap model for a
+check that mostly finds nothing, a strong one for a review. It reads the bot's home like the bot does but not the
+bot's conversation, and its runs are the bot's, in its Today with the model and effort they ran on.
+
+### Which agent, model and effort a bot runs on
+
+The chip under the role in the Bot tab names them and opens the picker, with the agent beside the model and
+effort. A change moves the bot to a new session born on them, under its name, with its role, routines, history,
+channels and home; its channel seats and routine sessions close, and a new agent drops the routines' own model
+and effort. The chat it leaves stays open, named after its agent, with a line on top: Hand off asks that agent to
+write the bot a note with what it was doing, Open new chat opens the bot.
+
+A bot runs in the profile (login) of its chat: its channel seats and routine sessions are born in it, and the
+picker lists an agent once for each login it has. When the chat moves to another profile, from the card's
+Continue in or the notice a usage limit raises, its seats and routine sessions close and are born again in the
+new one on their next wake.
+
+### Event routines
+
+An event routine wakes the bot on something that happened on the repository's forge, not on a clock. lich
+looks every N minutes (2 suggested, at least 1; the person picks) and costs no turn of the agent until a look
+finds something it did not see on the last one. The first look only learns what is already there.
+
+| Event | GitHub | GitLab |
+|---|---|---|
+| `pr_opened`: a pull request opens | yes | yes |
+| `review_requested`: my review is requested | yes | yes |
+| `checks_failed`: a check fails on an open pull request's head | yes | no |
+| `pr_comment`: a comment on an open pull request, not my own | yes | no |
+| `my_pr_reviewed`: an approval or a request for changes on my open pull request | yes | no |
+| `pr_merged`: a pull request is merged | yes | yes |
+| `issue_opened`: an issue opens | yes | yes |
+
+A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
+What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
+check, the comment's first line or the review's verdict. A look reads the newest 30 of the list; routines of
+one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
+daily limit leaves the news for the next look. An event routine takes no clock and no check.
+
+### When a routine runs
+
+lich looks every 30 seconds. An occurrence that came due runs when the session can take a message:
+
+- **Busy session.** The occurrence waits. If the next one comes due first, the older one is skipped and recorded.
+- **Session not running** (lich was closed, the project is closed). The occurrence waits for the session to be
+  back and then runs once, the latest one, saying how late it is. Missed runs never queue.
+- **Paused bot.** Nothing runs, and nothing is caught up on resume.
+
+The prompt arrives as a `notice` envelope with topic `routine` ([hooks/notification.md](hooks/notification.md)):
+its summary names the routine, the role and the two files, then `<prompt>`, then `<check>` when a check printed
+something.
+
+### Quiet runs and news
+
+Most runs of a heartbeat find nothing. A run ends **quiet** when the bot calls `routine_quiet`, or when the last
+line of its final message is `[[quiet]]` alone. A quiet run leaves the card read and notifies nobody. Any other
+ending is **news**: the card is unread and you are notified with the first line of what the bot said. Today
+keeps the whole final message, up to 4,000 characters, and opens it under the run.
+
+A run that stops on a permission or a question is **waiting**: you are notified once. A run you stop is
+recorded as stopped. A run whose turn end never arrives ends as failed after 3 hours.
+
+### Limits
+
+- **Daily limit**: 48 runs a day by default, the number of a half-hour heartbeat around the clock. Reaching it
+  pauses the bot's routines until local midnight. Skipped runs do not count.
+- **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
+  pause the bot until you resume it.
+
+Each run is kept in the bot's history for 30 days, up to 500 runs.
+
+## Channels
+
+A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
+every channel. Messages wake only who they name:
+
+- your message that mentions `@label` wakes that member;
+- your message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
+- a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
+- an agent's post wakes nobody, even one that mentions a member. Every other member sees an unread count.
+
+Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
+and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
+account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
+seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
+`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
+that is no bot keeps them in its session's artifacts folder),
+which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
+its conversation back up on the next wake.
+
+A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
+never the whole thread; it reads older messages with `channel_read`. When its turn ends, the thread gets a line
+with how long it worked.
+
+The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
+nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
+tools.
+
+Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
+is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth
+cannot spend the plan's quota on their own. Removing a member, the channel or a member's bot role closes its
+seats.
+
+## Where it differs between agents
+
+The gaps are in the Provider support table of the README and in [ceilings.md](ceilings.md): quiet by
+`[[quiet]]` and the final message posted to a channel need the final message lich reads for a relayed task,
+which Cursor CLI in a terminal and Crush below 0.99.0 do not give. A model is picked for every agent but Crush,
+an effort for all but Crush, opencode and Cursor CLI, whose effort is part of the model's name.

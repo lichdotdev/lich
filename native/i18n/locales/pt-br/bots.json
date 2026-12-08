@@ -1,0 +1,182 @@
+{
+  "routine": {
+    "every": "A cada {when}",
+    "days": "Dom,Seg,Ter,Qua,Qui,Sex,Sáb",
+    "checked": "quando a verificação passa",
+    "addedBy": "criada por {name}",
+    "inMinutes": "em {count} min",
+    "tomorrow": "amanhã",
+    "looks": "Olha a cada {count} min",
+    "into": "para {base}"
+  },
+  "outcome": {
+    "quiet": "quieta",
+    "reported": "novidade",
+    "failed": "falhou",
+    "skipped": "pulada",
+    "waiting": "esperando",
+    "stopped": "parada",
+    "running": "rodando"
+  },
+  "failed": "O lich não conseguiu fazer isso",
+  "tab": {
+    "title": "Bot",
+    "noSession": "Abra um bot para ver as rotinas e os canais dele.",
+    "newBot": "Novo bot",
+    "makeTitle": "Tornar {label} um bot",
+    "makeDescription": "Dê um papel a ela e o lich a acorda pelas rotinas.",
+    "make": "Tornar bot",
+    "role": "Papel",
+    "rolePlaceholder": "Papel, como Revisor",
+    "routines": "Rotinas",
+    "addRoutine": "Adicionar rotina",
+    "changeLook": "Trocar visual",
+    "look": "Visual",
+    "channels": "Canais",
+    "asleep": "dormindo",
+    "workedAt": "trabalhou {duration} · {time}",
+    "files": "Arquivos",
+    "skills": "Skills",
+    "today": "Hoje",
+    "usage": "{count} de {limit} execuções hoje",
+    "noRuns": "Nenhuma execução hoje.",
+    "runNow": "Rodar agora",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "newRoutine": "Nova rotina",
+    "editRoutine": "Editar rotina",
+    "namePlaceholder": "Nome",
+    "every": "A cada",
+    "at": "Às",
+    "everyHint": "30m",
+    "atHint": "09:00",
+    "dayLetters": "S,T,Q,Q,S,S,D",
+    "promptPlaceholder": "O que ela deve fazer a cada vez?",
+    "checkPlaceholder": "o comando sai com 0",
+    "days": "Dias",
+    "hours": "Horário",
+    "wakeIf": "Acordar se",
+    "runsOn": "Roda em",
+    "checkHelp": "saída 0 acorda com o que ele imprimiu · 1 pula · qualquer outra falha",
+    "add": "Adicionar",
+    "save": "Salvar",
+    "pausedLimit": {
+      "one": "Pausado até a meia-noite: {count} execução hoje",
+      "other": "Pausado até a meia-noite: {count} execuções hoje"
+    },
+    "pausedFailures": {
+      "one": "Pausado depois de {count} execução com falha",
+      "other": "Pausado depois de {count} execuções com falha"
+    },
+    "resume": "Retomar",
+    "next": "Próxima: {routine} {when}",
+    "paused": "pausada",
+    "removeRole": "Remover papel de bot",
+    "shell": "Um terminal não vira bot: abra a sessão de um agente para torná-la um.",
+    "name": "Nome",
+    "eachTime": "O que o bot faz a cada vez",
+    "noReport": "Não disse nada.",
+    "openInChat": "Abrir no chat"
+  },
+  "menu": {
+    "make": "Tornar bot…",
+    "bot": "Bot"
+  },
+  "newBot": {
+    "roleTooLong": "Uma linha, até {count} caracteres.",
+    "item": "Bot",
+    "title": "Novo bot",
+    "description": "Uma sessão com um papel. Converse com ela como com qualquer sessão; rotinas e canais a acordam sozinhos.",
+    "name": "Nome",
+    "namePlaceholder": "Atlas",
+    "agent": "Agente"
+  },
+  "channels": {
+    "section": "Canais",
+    "sessionsSection": "Sessões",
+    "botsSection": "Bots",
+    "newItem": "Canal",
+    "open": "Abrir",
+    "delete": "Excluir canal",
+    "handoff": "{from} passou para {to}",
+    "paused": "Os membros pararam de ser acordados: a cadeia ficou longa demais. Escreva para retomar.",
+    "waiting": "{name} está esperando você",
+    "composer": "Mensagem em #{name}, @ acorda um membro",
+    "members": "Membros",
+    "first": "Primeiro",
+    "worked": "{name} trabalhou {duration} na sessão dele",
+    "seatTitle": "{name} em #{channel}",
+    "seatComposer": "Mensagem para {name} em #{channel}",
+    "howItWakes": "Sua mensagem acorda quem ela cita com @, ou o Primeiro quando não cita ninguém. Os membros só acordam uns aos outros passando uma tarefa. Cada membro responde aqui numa conversa só dele.",
+    "addMember": "Adicionar membro",
+    "searchSessions": "Buscar sessões",
+    "newTitle": "Novo canal",
+    "newDescription": "Uma conversa que suas sessões compartilham. Só acorda quem a mensagem cita com @.",
+    "name": "Nome",
+    "namePlaceholder": "lancamento",
+    "nameTaken": "Este projeto já tem #{name}.",
+    "topic": "Assunto",
+    "topicPlaceholder": "Lançamento de sexta",
+    "picked": "{count} de {total}",
+    "firstHint": "Recebe suas mensagens que não citam ninguém."
+  },
+  "kind": {
+    "events": "Quando algo acontece, sem IA até lá",
+    "schedules": "Por horário",
+    "pr_opened": {
+      "title": "Um pull request é aberto",
+      "detail": "Acorda o bot com o pull request"
+    },
+    "review_requested": {
+      "title": "Pedem minha revisão",
+      "detail": "Em qualquer pull request deste repositório"
+    },
+    "checks_failed": {
+      "title": "Os checks falham",
+      "detail": "Num pull request aberto, com o check que falhou"
+    },
+    "pr_comment": {
+      "title": "Um pull request recebe comentário",
+      "detail": "Comentário de outra pessoa, com o pull request"
+    },
+    "my_pr_reviewed": {
+      "title": "Meu pull request é revisado",
+      "detail": "Aprovado ou com mudanças pedidas"
+    },
+    "pr_merged": {
+      "title": "Um pull request é mesclado",
+      "detail": "Se quiser, só numa branch"
+    },
+    "issue_opened": {
+      "title": "Uma issue é aberta",
+      "detail": "Se quiser, só com um rótulo"
+    },
+    "every": {
+      "title": "A cada poucos minutos",
+      "detail": "Um pulso, no horário de trabalho"
+    },
+    "at": {
+      "title": "Num horário",
+      "detail": "Todo dia ou em alguns dias"
+    },
+    "promptPlaceholder": "O que ele deve fazer com isso?",
+    "doesWithIt": "O que o bot faz com isso",
+    "onlyPRs": "Só pull requests",
+    "onlyIssues": "Só issues",
+    "base": "Branch base, qualquer",
+    "label": "Rótulo, qualquer",
+    "skipDrafts": "Ignorar rascunhos",
+    "lookEvery": "Olhar a cada",
+    "minutes": "minutos",
+    "footnote": "O lich olha sem IA; o bot só acorda quando aparece algo novo.",
+    "more": "Quando e como roda"
+  },
+  "runtime": {
+    "agentAndModel": "Agente e modelo",
+    "agent": "Agente",
+    "routineTip": "Roda num chat próprio, com a memória do bot",
+    "left": "{bot} agora roda no {provider}. Este chat continua no {old}.",
+    "handOff": "Passar adiante",
+    "openNew": "Abrir o chat novo"
+  }
+}

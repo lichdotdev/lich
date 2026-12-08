@@ -1,0 +1,282 @@
+package bots
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/spawn"
+	"github.com/lichdotdev/lich/internal/store"
+)
+
+// fakes stand in for the relay, the terminal and the window: the boundary a
+// bot reaches a session and the person through.
+type fakes struct {
+	mu        sync.Mutex
+	delivered map[string][]string
+	busy      map[string]bool
+	down      map[string]bool
+	final     map[string]string
+	events    []string
+	notified  []string
+	attached  bool
+	failSend  bool
+	stopped   []string
+}
+
+func (f *fakes) Deliver(id, text string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failSend {
+		return os.ErrDeadlineExceeded
+	}
+	f.delivered[id] = append(f.delivered[id], text)
+	return nil
+}
+
+func (f *fakes) Deliverable(id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.busy[id], nil
+}
+
+func (f *fakes) Lang() prompt.Lang { return prompt.English }
+
+func (f *fakes) Reachable(_ context.Context, o api.SessionIDOptions) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.down[o.ID], nil
+}
+
+func (f *fakes) FinalMessage(id string) (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.final[id], true
+}
+
+func (f *fakes) Emit(name string, _ any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, name)
+}
+
+func (f *fakes) Attached() bool { return f.attached }
+
+func (f *fakes) CloseBy(id, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stopped = append(f.stopped, id)
+	f.down[id] = true
+	return nil
+}
+
+// seats stands in for spawn: a seat is a real session row, so the store
+// sees it as the bot's handoff successor would be.
+type seats struct {
+	t         *testing.T
+	db        *store.Service
+	mu        sync.Mutex
+	n         int
+	opened    []string
+	restarted []string
+	closed    []string
+	on        []spawn.SeatOptions
+	born      []spawn.SeatOptions
+	f         *fakes
+}
+
+func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	n := sp.n
+	id := member + "-seat-" + strconv.Itoa(n)
+	sp.opened = append(sp.opened, id)
+	sp.mu.Unlock()
+	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: "claude", NextSeq: 100 + n})
+	return api.OpenedSession{ID: id}, err
+}
+
+func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	n := sp.n
+	id := o.Member + "-on-" + strconv.Itoa(n)
+	sp.on = append(sp.on, o)
+	sp.mu.Unlock()
+	kind := cmp.Or(o.Kind, sp.db.SessionKind(o.Member))
+	model, effort := o.Model, o.Effort
+	if kind == sp.db.SessionKind(o.Member) {
+		model, effort = cmp.Or(model, sp.db.SessionModel(o.Member)), cmp.Or(effort, sp.db.SessionEffort(o.Member))
+	}
+	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + n}); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
+}
+
+func (sp *seats) OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	id := "bot-" + strconv.Itoa(sp.n)
+	sp.born = append(sp.born, o)
+	sp.mu.Unlock()
+	kind := cmp.Or(o.Kind, sp.db.SessionKind(o.Member))
+	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + sp.n}); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, nil
+}
+
+func (sp *seats) Restart(_ context.Context, id string) error {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.restarted = append(sp.restarted, id)
+	sp.f.set(&sp.f.down, id, false)
+	return nil
+}
+
+func (sp *seats) Close(_ context.Context, o api.CloseSessionOptions) (api.ClosedSession, error) {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.closed = append(sp.closed, o.Target)
+	return api.ClosedSession{ID: o.Target}, nil
+}
+
+func (sp *seats) list(of func(*seats) []string) []string {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	return append([]string(nil), of(sp)...)
+}
+
+func (f *fakes) set(m *map[string]bool, id string, v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	(*m)[id] = v
+}
+
+func (f *fakes) sent(id string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.delivered[id]...)
+}
+
+type rig struct {
+	*Service
+	f   *fakes
+	sp  *seats
+	db  *store.Service
+	now time.Time
+}
+
+func newRig(t *testing.T, sessions ...string) *rig {
+	t.Helper()
+	return newRigOf(t, "claude", sessions...)
+}
+
+// newRigOf is newRig with sessions of provider kind.
+func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", root)
+	t.Setenv("AppData", root)
+	t.Setenv("HOME", root)
+	if dir, err := os.UserConfigDir(); err != nil || !strings.HasPrefix(dir, root) {
+		t.Fatalf("config dir %q is outside the test's temp dir %q (%v)", dir, root, err)
+	}
+	db, err := store.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.AddProject(t.Context(), api.AddProjectOptions{ID: "p1", Name: "alpha", Path: root}); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range sessions {
+		if _, err := db.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: kind, NextSeq: i + 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fakes{delivered: map[string][]string{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
+	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
+	r.Service = New(db, f, f, f, func(summary, detail string) {
+		f.mu.Lock()
+		f.notified = append(f.notified, summary+": "+detail)
+		f.mu.Unlock()
+	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
+	r.Service.now = func() time.Time { return r.now }
+	r.sp = &seats{t: t, db: db, f: f}
+	r.SetSpawner(r.sp)
+	return r
+}
+
+func (r *rig) bot(t *testing.T, id string) {
+	t.Helper()
+	before := len(r.f.sent(id))
+	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: id, Role: "Team lead"}); err != nil {
+		t.Fatal(err)
+	}
+	// The bot notice is delivered off the call that made the bot; a session
+	// that cannot be reached gets none.
+	if ok, _ := r.f.Reachable(t.Context(), api.SessionIDOptions{ID: id}); ok {
+		eventually(t, id+" told it is a bot", func() bool { return len(r.f.sent(id)) > before })
+	}
+}
+
+func (r *rig) routine(t *testing.T, sessionID string, rt api.Routine) api.Routine {
+	t.Helper()
+	rt.SessionID = sessionID
+	if rt.Name == "" {
+		rt.Name = "heartbeat"
+	}
+	if rt.Prompt == "" {
+		rt.Prompt = "look around"
+	}
+	saved, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return saved
+}
+
+func (r *rig) advance(d time.Duration) {
+	r.now = r.now.Add(d)
+	r.tick()
+}
+
+func (r *rig) runs(t *testing.T, id string) []api.RoutineRun {
+	t.Helper()
+	runs, err := r.Runs(t.Context(), api.BotRunsOptions{SessionID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runs
+}
+
+// turn plays a turn's state reports, ending on final.
+func (r *rig) turn(id, final string, end string) {
+	r.f.mu.Lock()
+	r.f.final[id] = final
+	r.f.mu.Unlock()
+	r.Observe(id, stateBusy)
+	r.Observe(id, end)
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 200 {
+		if ok() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("never: %s", what)
+}

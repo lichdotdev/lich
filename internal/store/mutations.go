@@ -435,6 +435,9 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 		if _, err := tx.Exec(`UPDATE session_pull_requests SET session_id = ? WHERE session_id = ?`, newSessionID, old.ID); err != nil {
 			return fmt.Errorf("move the pull requests of %q: %w", old.ID, err)
 		}
+		if err := moveBotRows(tx, old.ID, newSessionID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM sessions WHERE id = ?`, old.ID); err != nil {
 			return fmt.Errorf("drop parked session %q: %w", old.ID, err)
 		}
@@ -1027,6 +1030,15 @@ func (s *Service) SessionFilesKey(sessionID string) string {
 		return sessionID
 	}
 	return key
+}
+
+// SetSessionFilesKey makes session id share key's files: a channel seat shares
+// its member's artifacts, and through the key finds the member's bot home.
+func (s *Service) SetSessionFilesKey(sessionID, key string) error {
+	if _, err := s.db.Exec(`UPDATE sessions SET files_id = ? WHERE id = ?`, key, sessionID); err != nil {
+		return fmt.Errorf("set session files key: %w", err)
+	}
+	return nil
 }
 
 // OpenFilesKeys maps every open session to its files key (SessionFilesKey).

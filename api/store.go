@@ -312,7 +312,9 @@ type Session struct {
 	Profile string `json:"profile"`
 	// Model is the model the session was born on (SetSessionModel), "" for one
 	// opened on its provider's default.
-	Model           string `json:"model"`
+	Model string `json:"model"`
+	// Effort is the reasoning effort it was born on, "" for the default.
+	Effort          string `json:"effort"`
 	OriginSessionID string `json:"originSessionId"`
 	OriginLabel     string `json:"originLabel"`
 	// Forked is whether the session was born branching its origin's

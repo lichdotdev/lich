@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"io"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/io/clipboard"
@@ -16,7 +17,6 @@ import (
 	"gioui.org/unit"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 func clickable(m map[string]*ui.Clickable, key string) *ui.Clickable {
@@ -124,7 +124,8 @@ func (s *sidebar) newSessionHere(sv *sessionView, act *sidebarAction) ui.MenuEnt
 	launch := launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) {
 		act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder}
 	})
-	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch}
+	click := defaultClick(s.defaultKind, func(kind string) { act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder} })
+	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click}
 }
 
 // cardFace is the card itself, under its tooltip.
@@ -184,19 +185,15 @@ func (s *sidebar) renaming(id string) bool {
 }
 
 // cardBody is the card's one line: its place in the tree, the title row, a
-// folded mother's count, the branch or pull request glyph of a session off the
-// project's base branch, whose name is the tooltip's, then the corner slot.
+// folded mother's count, then the corner slot. The branch and its pull
+// request are the tooltip's alone.
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
-	row := append(treeLead(sv.place), s.titleRow(th, sv)...)
+	row := append(treeLead(sv.place), s.titleRow(th, sv, hovered)...)
 	if sv.place.folded {
 		row = append(row, ui.Gap(1.5))
 		row = append(row, foldedCount(th, sv.place.kids, sv.place.mark)...)
-	}
-	if sv.offBase() && !sv.place.branchSaid {
-		glyph, tone := branchGlyph(th, sv)
-		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, 12, tone) }))
 	}
 	if sv.idled {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
@@ -207,6 +204,23 @@ func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	return s.cardLine(gtx, th, sv, more, hovered, row)
 }
 
+// rowPose is the pose of a bot's look on its row: its state's, or at rest
+// its gaze, which the pointer over the row brings to the centre.
+func (s *sidebar) rowPose(sv *sessionView, hovered bool, now time.Time) botPose {
+	h := s.lookHovers[sv.ID]
+	if h == nil {
+		h = new(lookHover)
+		s.lookHovers[sv.ID] = h
+	}
+	h.track(hovered, now)
+	p := sv.pose(now)
+	sheet := sheetOf(sv.look)
+	if p.name != poseIdle || !p.still || sheet == nil {
+		return p
+	}
+	return gazePose(sheet, gazeOf(sv.ID), *h, now)
+}
+
 // cardLine ends row with the corner slot and lays it out in the card's insets.
 func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool, row []layout.FlexChild) D {
 	// In a layout's own list every card is in it, so the mark says nothing.
@@ -215,6 +229,7 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	}
 	row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -222,9 +237,14 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 // titleRow is the start of the card's line: the status ring around the
 // provider mark, a shield on a session that runs sandboxed, a fork on one born
 // of a fork, a globe while a fold hides its browser's row, and the label.
-func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
+func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
+			if sv.look != "" && sv.place.kids == 0 {
+				// A bot is drawn as its look, which plays the state the
+				// ring would show.
+				return drawLook(gtx, sv.look, s.rowPose(sv, hovered, gtx.Now), lookSize)
+			}
 			if sv.place.kids == 0 {
 				return s.statusRing(gtx, th, sv)
 			}
@@ -245,29 +265,36 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 	if mark := scheduleMark(sv); mark != nil {
 		row = append(row, layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
 	}
+	if sv.paused {
+		row = append(row, layout.Rigid(func(gtx C) D { return icBotPaused.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
+	}
 	if s.renaming(sv.ID) {
 		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
 	}
-	return append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).Weight(font.Medium).Layout))
+	name := th.Text(ui.TextSM, sv.Label).Weight(font.Medium)
+	if sv.role == "" {
+		return append(row, layout.Flexed(1, name.Layout))
+	}
+	// The role follows the name in muted text, no pill: the name keeps the
+	// row's width and the role gives way first.
+	return append(row, layout.Flexed(1, func(gtx C) D {
+		// The line's height is the row's (itemNode); held here it would lift
+		// the words to the top of it.
+		gtx.Constraints.Min.Y = 0
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+			layout.Rigid(name.Truncated().Layout),
+			ui.Gap(1.5),
+			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
+		)
+	}), ui.Gap(1), layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sessionKind(sv), ui.Space(3.5), markPixel) }))
 }
 
-// offBase is a session in a worktree of its own, or whose checkout is on
-// another branch than the one the project merges into.
-func (sv *sessionView) offBase() bool {
-	if sv.git.Branch == "" {
-		return false
+// sessionKind is the provider sv runs, the agent it reported over its kind.
+func sessionKind(sv *sessionView) string {
+	if sv.agent != "" {
+		return sv.agent
 	}
-	return sv.Path != "" || sv.base != nil && sv.git.Branch != strings.TrimPrefix(sv.base.Base, "origin/")
-}
-
-// branchGlyph is the branch's pull request state once its forge is known, so a
-// merged worktree reads as done from the list; the plain branch glyph before.
-func branchGlyph(th *ui.Theme, sv *sessionView) (*icons.Icon, color.NRGBA) {
-	if sv.pr == nil || sv.prForge() == "" {
-		return icBranch, th.MutedForeground
-	}
-	l := prLookOf(th, sv.pr, sv.prForge())
-	return l.glyph, l.tone
+	return sv.Kind
 }
 
 // renameField is the label as a field while the card is being renamed.
@@ -321,10 +348,7 @@ func (s *sidebar) statusRing(gtx C, th *ui.Theme, sv *sessionView) D {
 func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 	size := gtx.Dp(2 * sessionTreeRingR)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
-	kind := sv.Kind
-	if sv.agent != "" {
-		kind = sv.agent
-	}
+	kind := sessionKind(sv)
 	if sv.place.hot {
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}

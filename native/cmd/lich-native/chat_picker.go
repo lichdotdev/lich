@@ -63,6 +63,9 @@ type modelPicker struct {
 	// which is to be kept in view.
 	list  widget.List
 	moved bool
+	// lead is drawn left of the search: a bot's picker's way back to its
+	// agents, nil in the composer.
+	lead layout.Widget
 }
 
 // pickerVisible is the models the panel lists, as positions in choices: those
@@ -151,35 +154,40 @@ func (u *window) modelPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 	if hasModel && !gtx.Focused(&pk.query) {
 		gtx.Execute(key.FocusCmd{Tag: &pk.query})
 	}
-	var columns []layout.Widget
+	var columns []pickerColumn
 	if hasModel {
-		columns = append(columns, func(gtx C) D { return u.modelColumn(gtx, th, pk, sv, model) })
+		pick := func(id string) { u.setChatOption(sv.ID, model.ID, id) }
+		name := u.model.providers.snapshot().nameOf(sv.Kind)
+		columns = append(columns, pickerColumn{pickerModelW, func(gtx C) D { return modelColumn(gtx, th, pk, name, model, pick) }})
 	}
 	if hasEffort {
-		columns = append(columns, func(gtx C) D { return u.effortColumn(gtx, th, pk, sv, effort, model) })
+		pick := func(id string) { u.setChatOption(sv.ID, effort.ID, id) }
+		columns = append(columns, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, model, pick) }})
 	}
-	return pickerColumns(gtx, th, columns, hasModel)
+	return pickerColumns(gtx, columns)
 }
 
-// pickerColumns lays the columns side by side, each at its width, with a 1px
-// hairline between and as tall as the tallest.
-func pickerColumns(gtx C, th *ui.Theme, columns []layout.Widget, hasModel bool) D {
+// pickerColumn is one column of the panel at its width.
+type pickerColumn struct {
+	width unit.Dp
+	draw  layout.Widget
+}
+
+// pickerColumns lays the columns side by side, each at its width, set apart
+// by space and as tall as the tallest.
+func pickerColumns(gtx C, columns []pickerColumn) D {
 	type placed struct {
 		call op.CallOp
 		size image.Point
 	}
 	var cols []placed
 	h := 0
-	for i, w := range columns {
-		width := pickerEffortW
-		if hasModel && i == 0 {
-			width = pickerModelW
-		}
+	for _, col := range columns {
 		cg := gtx
-		cg.Constraints = layout.Exact(image.Pt(gtx.Dp(width), 0))
+		cg.Constraints = layout.Exact(image.Pt(gtx.Dp(col.width), 0))
 		cg.Constraints.Max.Y = gtx.Constraints.Max.Y
 		m := op.Record(gtx.Ops)
-		d := w(cg)
+		d := col.draw(cg)
 		cols = append(cols, placed{m.Stop(), d.Size})
 		h = max(h, d.Size.Y)
 	}
@@ -206,12 +214,9 @@ func positionOf(o backend.ChatOption, id string) int {
 	return -1
 }
 
-// modelColumn is the search and the models.
-func (u *window) modelColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionView, model backend.ChatOption) D {
-	name := sv.Kind
-	if info, ok := u.model.providers.find(sv.Kind); ok && info.name != "" {
-		name = info.name
-	}
+// modelColumn is the search and the models of the provider named name; pick
+// takes the one chosen.
+func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backend.ChatOption, pick func(id string)) D {
 	// Clicks and keys come before the rows are laid out, so a frame that
 	// takes one draws what it changed.
 	if pk.more.Clicked(gtx) {
@@ -229,12 +234,12 @@ func (u *window) modelColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionVie
 	for pos, i := range shown {
 		if pk.rows[pos].Clicked(gtx) {
 			pk.cursor = pos
-			u.setChatOption(sv.ID, model.ID, model.Choices[i].ID)
+			pick(model.Choices[i].ID)
 		}
 	}
 	if take := pk.keys(gtx, len(shown)); take >= 0 && take < len(shown) {
 		pk.cursor = take
-		u.setChatOption(sv.ID, model.ID, model.Choices[shown[take]].ID)
+		pick(model.Choices[shown[take]].ID)
 	}
 	isMac := runtime.GOOS == "darwin"
 	var items []layout.Widget
@@ -283,7 +288,10 @@ func (u *window) modelColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionVie
 			// two hairlines under them meet
 			in := th.Input(&pk.query, i18n.T("chat.model.search", i18n.Args{"provider": name}))
 			in.Bare, in.Height = true, pickerRowH
-			return in.Layout(gtx)
+			if pk.lead == nil {
+				return in.Layout(gtx)
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(pk.lead), layout.Flexed(1, in.Layout))
 		}),
 		ui.VGap(1),
 		layout.Rigid(func(gtx C) D {
@@ -293,29 +301,24 @@ func (u *window) modelColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionVie
 }
 
 // effortColumn is the effort's title, with the model in force beside it, and
-// a row per level under a signal glyph that rises with it.
-func (u *window) effortColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionView, effort, model backend.ChatOption) D {
+// a row per level under a signal glyph that rises with it; pick takes the one
+// chosen, which closes the panel.
+func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.ChatOption, pick func(id string)) D {
 	for len(pk.efforts) < len(effort.Choices) {
 		pk.efforts = append(pk.efforts, ui.Clickable{})
 	}
 	for i, c := range effort.Choices {
 		if pk.efforts[i].Clicked(gtx) {
-			u.setChatOption(sv.ID, effort.ID, c.ID)
+			pick(c.ID)
 			pk.panel.Close()
 		}
 	}
 	current, _ := currentChoice(model)
-	head := func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-			row := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(optionTitle(effort))).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
-			if model.Current != "" {
-				row = append(row, layout.Rigid(th.Text(ui.TextXS, choiceLabel(current)).Muted().Layout))
-			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
-		})
+	aside := ""
+	if model.Current != "" {
+		aside = choiceLabel(current)
 	}
-	children := []layout.FlexChild{layout.Rigid(head), ui.VGap(1)}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, optionTitle(effort), aside) }), ui.VGap(1)}
 	for i, c := range effort.Choices {
 		click := &pk.efforts[i]
 		lit, now := pickerLit(i, len(effort.Choices)), c.ID == effort.Current
@@ -332,6 +335,18 @@ func (u *window) effortColumn(gtx C, th *ui.Theme, pk *modelPicker, sv sessionVi
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// pickerHead is a column's title as a group label, aside muted at its end.
+func pickerHead(gtx C, th *ui.Theme, title, aside string) D {
+	gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		row := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(title)).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
+		if aside != "" {
+			row = append(row, layout.Rigid(th.Text(ui.TextXS, aside).Muted().Layout))
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	})
 }
 
 // pickerRow is a row of the panel: pickerRowH tall, Accent under the pointer

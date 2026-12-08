@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -31,6 +32,9 @@ type blockView struct {
 	folder string
 	path   string // checkout, "" for the project root and gathered blocks
 	color  string // a folder's shared card color, "" for none
+	// look is the look of the bot filed in this folder, whose workers it
+	// holds: it leads the header in place of the folder glyph. "" for none.
+	look string
 	// checkouts is where a folder's + opens a session, titled like their
 	// blocks; nil for every other kind.
 	checkouts []launchCheckout
@@ -61,7 +65,21 @@ type sidebarView struct {
 	notice  string // the empty filter's sentence, "" while something matched
 	counts  map[sessionPhase]int
 	folders []string // every folder of the project, filter or not
+	// channels are the project's channels, in a section of their own over
+	// the blocks.
+	channels []channelView
+	// channelsFolded and sessionsFolded are those sections folded under their
+	// heading; the bots' block folds as any block does.
+	channelsFolded, sessionsFolded bool
+	// sessionsMark is the folded sessions section's mark (collapsedMark).
+	sessionsMark string
 }
+
+// The keys of the sections that fold as a whole, stored as a block's fold is.
+const (
+	channelsSectionKey = "__section__:channels"
+	sessionsSectionKey = "__section__:sessions"
+)
 
 // foldKey is a block's entry in m.folds: the project id is hex, so the
 // separator cannot collide.
@@ -77,8 +95,17 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 		return sidebarView{}
 	}
 	p := *shown
+	seats := m.channels.seats()
+	maps.Copy(seats, m.bots.routineSeats())
+	// A member's seat in a channel is opened from the channel, and a routine's
+	// own session from its bot: neither is listed.
+	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] })
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
-	blocks := sessionBlocks(visible)
+	bots, rest := splitBots(visible, func(id string) bool { _, ok := m.bots.of(id); return ok })
+	blocks := sessionBlocks(rest)
+	if len(bots) > 0 {
+		blocks = append([]sessionBlock{{key: botsBlockKey, kind: blockBots, sessions: bots}}, blocks...)
+	}
 	v := sidebarView{
 		project: p.ID,
 		matched: matched,
@@ -94,6 +121,16 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 		v.blocks = append(v.blocks, m.dressBlock(p, b, pending, now))
 	}
 	m.hangEditors(v.blocks)
+	v.channels = channelsShown(m.channelViews(p.ID), f)
+	v.channelsFolded = m.folds[foldKey(p.ID, channelsSectionKey)]
+	v.sessionsFolded = m.folds[foldKey(p.ID, sessionsSectionKey)]
+	if v.sessionsFolded {
+		var ids []string
+		for _, s := range rest {
+			ids = append(ids, s.ID)
+		}
+		v.sessionsMark = collapsedMark(pending, ids)
+	}
 	return v
 }
 
@@ -148,7 +185,10 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	switch b.kind {
 	case blockPinned:
 		v.title = i18n.T("sidebar.sessionGroup.pinned")
+	case blockBots:
+		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
+		v.look = m.botFiledIn(p, b.folder)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -164,6 +204,18 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 		v.title = checkoutLabel(b.path, p.Path, p.ID)
 	}
 	return v
+}
+
+// botFiledIn is the look of the bot filed in folder, "" when none is: the
+// folder a bot's workers are filed under is its own (spawn.subagentFolder).
+// Callers hold m.mu.
+func (m *model) botFiledIn(p backend.Project, folder string) string {
+	for _, s := range p.Sessions {
+		if bot, ok := m.bots.of(s.ID); ok && s.Folder == folder {
+			return bot.Look
+		}
+	}
+	return ""
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.
@@ -182,7 +234,7 @@ func (m *model) loadFolds(ctx context.Context) error {
 	}
 	projectID := shown.ID
 	var unread []string
-	keys := make([]string, 0, len(shown.Sessions))
+	keys := []string{botsBlockKey, channelsSectionKey, sessionsSectionKey}
 	for _, b := range sessionBlocks(shown.Sessions) {
 		keys = append(keys, b.key)
 	}

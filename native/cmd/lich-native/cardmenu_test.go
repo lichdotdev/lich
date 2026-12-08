@@ -31,15 +31,16 @@ func TestCardMenu(t *testing.T) {
 	sv := &sessionView{ID: "s1", Kind: "claude", Color: "teal", shown: "/repo"}
 	menu := cardMenu(sv, nil, &act, func() { renamed = true }, func() {})
 
-	if want := []string{"Rename", "Pin", "Color", "Move to folder", "Browser", "Open in", "Pull request", "Link pull request…", "Schedule prompt…", "", "Close session"}; !slices.Equal(labels(menu), want) {
+	if want := []string{"Rename", "Pin", "Color", "Move to folder", "Browser", "Open in", "Pull request", "Link pull request…", "Schedule prompt…", "Make it a bot…", "", "Close session"}; !slices.Equal(labels(menu), want) {
 		t.Fatalf("menu %v, want %v", labels(menu), want)
 	}
 	entry(t, menu, "Rename").OnClick()
 	entry(t, menu, "Pin").OnClick()
 	entry(t, entry(t, menu, "Color").Sub, "Theme").OnClick()
 	entry(t, entry(t, menu, "Open in").Sub, "Terminal").OnClick()
+	entry(t, menu, "Make it a bot…").OnClick()
 	entry(t, menu, "Close session").OnClick()
-	if !renamed || act.pin != "s1" || !act.pinTo || act.color != "s1" || act.colorTo != "" || act.terminalAt != "/repo" || act.close != "s1" {
+	if !renamed || act.pin != "s1" || !act.pinTo || act.color != "s1" || act.colorTo != "" || act.terminalAt != "/repo" || act.close != "s1" || act.bot != "s1" {
 		t.Fatalf("after the clicks: renamed %v, act %+v", renamed, act)
 	}
 	if !entry(t, entry(t, menu, "Color").Sub, "Teal").Checked {
@@ -48,6 +49,8 @@ func TestCardMenu(t *testing.T) {
 	if !entry(t, menu, "Pull request").Disabled {
 		t.Error("Pull request enabled on a branch without one")
 	}
+	sv.role = "Scout"
+	entry(t, cardMenu(sv, nil, &act, func() {}, func() {}), "Bot")
 
 	sv.Kind, sv.Pinned = "shell", true
 	menu = cardMenu(sv, nil, &act, func() {}, func() {})

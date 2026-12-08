@@ -105,6 +105,7 @@
     "closeAllSessions": "Закрыть все сессии"
   },
   "sessionLaunchMenuItems": {
+    "session": "Сессия",
     "terminal": "Терминал",
     "newTerminal": "Новый терминал",
     "worktree": "Worktree"
@@ -203,6 +204,8 @@
     "limitOfferDescription": "В {profile} лимит ещё не исчерпан",
     "offerContinue": "Продолжить в {profile}",
     "limitOfferWait": "Подождать",
+    "botLimitOfferDescription": "В {profile} ещё есть квота. Чат, сессии каналов и рутины переедут вместе с ним.",
+    "botOfferMove": "Перенести {label} в {profile}",
     "offerFailed": "Не удалось продолжить {label} в {profile}: {error}",
     "continueIn": "Продолжить в",
     "continueInHint": "Тот же разговор, другой вход",

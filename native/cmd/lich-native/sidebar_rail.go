@@ -92,8 +92,10 @@ var (
 	// railHeaderRow is the open sidebar's header row (sideLabel).
 	railHeaderRow = ui.Space(8)
 	railRow       = 2 * (sessionTreeRingR + treeRowPad)
-	railChildR    = unit.Dp(8)    // a child's node: smaller, on its mother's line
-	railBlockGap  = ui.Space(1.5) // the gap between blocks, blockList's
+	// railItemRow is a session's, a bot's: the open sidebar's item row.
+	railItemRow  = itemNode + 2*treeRowPad
+	railChildR   = unit.Dp(8)    // a child's node: smaller, on its mother's line
+	railBlockGap = ui.Space(1.5) // the gap between blocks, blockList's
 )
 
 // railKind is what a rail row draws.
@@ -152,7 +154,9 @@ func railItems(blocks []blockView) []railItem {
 		case b.kind == blockPinned:
 			items = append(items, railItem{kind: railHead, id: "head:" + b.key, key: b.key, glyph: icMenuPin, title: b.title})
 		}
-		if !b.collapsed {
+		// The rail has no section headings, so a folded bots' section would
+		// leave nothing to unfold from.
+		if !b.collapsed || b.kind == blockBots {
 			items = append(items, railRows(b)...)
 		}
 		for i := first; i < len(items); i++ {
@@ -173,7 +177,7 @@ func railRows(b blockView) []railItem {
 	const base = 0
 	var items []railItem
 	for _, r := range blockRows(b, b.sessions) {
-		if r.kind == rowBrowser || r.kind == rowCheckout {
+		if r.kind == rowBrowser {
 			continue
 		}
 		if r.kind == rowEditor {
@@ -249,7 +253,11 @@ func (r *sidebarRail) row(gtx C, th *ui.Theme, s *sidebar, it railItem, active s
 	if it.kind == railGap {
 		return D{Size: image.Pt(width, gtx.Dp(railBlockGap))}
 	}
-	size := image.Pt(width, gtx.Dp(railRow))
+	height := railRow
+	if it.kind == railCard {
+		height = railItemRow
+	}
+	size := image.Pt(width, gtx.Dp(height))
 	gtx.Constraints = layout.Exact(size)
 	if it.onTray {
 		railTray(gtx, th, it, size)
@@ -317,8 +325,8 @@ func railSmall(gtx C, small bool, w layout.Widget) D {
 }
 
 // session is RailSession: a row-tall face around the card's provider mark,
-// lit while active, with the card's status (railBadge) on its corner.
-// A child's mark is a child's size.
+// or a bot's look, lit while active, with the card's status (railBadge) on
+// its corner. A child's mark is a child's size.
 func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, active string) D {
 	sv := it.sv
 	sv.place.tree = true
@@ -328,20 +336,27 @@ func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, acti
 	if sv.ID == active {
 		ground = th.Over(th.Accent)
 	}
-	return sideFace(gtx, gtx.Constraints.Max.X, ground, func(gtx C) D {
-		return layout.Stack{}.Layout(gtx,
-			layout.Stacked(func(gtx C) D {
-				gtx.Constraints = layout.Exact(gtx.Constraints.Max)
-				return layout.Center.Layout(gtx, func(gtx C) D {
-					if it.small {
-						return railSmall(gtx, true, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
-					}
-					return s.statusRing(gtx, th, sv)
-				})
-			}),
-			layout.Expanded(func(gtx C) D { return s.railBadge(gtx, th, sv, ground) }),
-		)
-	})
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusMD) },
+		func(gtx C) D {
+			return layout.Stack{}.Layout(gtx,
+				layout.Stacked(func(gtx C) D {
+					gtx.Constraints = layout.Exact(gtx.Constraints.Max)
+					return layout.Center.Layout(gtx, func(gtx C) D {
+						if sv.look != "" {
+							// Only a whole multiple of a frame keeps its pixels
+							// square, so a child bot keeps a bot's size.
+							return drawLook(gtx, sv.look, sv.pose(gtx.Now), lookSize)
+						}
+						if it.small {
+							return railSmall(gtx, true, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
+						}
+						return s.statusRing(gtx, th, sv)
+					})
+				}),
+				layout.Expanded(func(gtx C) D { return s.railBadge(gtx, th, sv, ground) }),
+			)
+		})
 }
 
 // editorNode is a checkout's editor: the file glyph in the card's square,

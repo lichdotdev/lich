@@ -1,0 +1,182 @@
+{
+  "routine": {
+    "every": "Every {when}",
+    "days": "Sun,Mon,Tue,Wed,Thu,Fri,Sat",
+    "checked": "when its check passes",
+    "addedBy": "added by {name}",
+    "inMinutes": "in {count}m",
+    "tomorrow": "tomorrow",
+    "looks": "Looks every {count}m",
+    "into": "into {base}"
+  },
+  "outcome": {
+    "quiet": "quiet",
+    "reported": "news",
+    "failed": "failed",
+    "skipped": "skipped",
+    "waiting": "waiting",
+    "stopped": "stopped",
+    "running": "running"
+  },
+  "failed": "lich could not do that",
+  "tab": {
+    "title": "Bot",
+    "noSession": "Open a bot to see its routines and channels.",
+    "newBot": "New bot",
+    "makeTitle": "Make {label} a bot",
+    "makeDescription": "Give it a role and lich wakes it on routines.",
+    "make": "Make it a bot",
+    "role": "Role",
+    "rolePlaceholder": "Role, like Reviewer",
+    "routines": "Routines",
+    "addRoutine": "Add routine",
+    "changeLook": "Change look",
+    "look": "Look",
+    "channels": "Channels",
+    "asleep": "asleep",
+    "workedAt": "worked {duration} · {time}",
+    "files": "Files",
+    "skills": "Skills",
+    "today": "Today",
+    "usage": "{count} of {limit} runs today",
+    "noRuns": "No runs yet today.",
+    "runNow": "Run now",
+    "edit": "Edit",
+    "delete": "Delete",
+    "newRoutine": "New routine",
+    "editRoutine": "Edit routine",
+    "namePlaceholder": "Name",
+    "every": "Every",
+    "at": "At",
+    "everyHint": "30m",
+    "atHint": "09:00",
+    "dayLetters": "M,T,W,T,F,S,S",
+    "promptPlaceholder": "What should it do each time?",
+    "checkPlaceholder": "command exits 0",
+    "days": "Days",
+    "hours": "Hours",
+    "wakeIf": "Wake if",
+    "runsOn": "Runs on",
+    "checkHelp": "exit 0 wakes it with the output · 1 skips · anything else fails",
+    "add": "Add",
+    "save": "Save",
+    "pausedLimit": {
+      "one": "Paused until midnight: {count} run today",
+      "other": "Paused until midnight: {count} runs today"
+    },
+    "pausedFailures": {
+      "one": "Paused after {count} failed run",
+      "other": "Paused after {count} failed runs"
+    },
+    "resume": "Resume",
+    "next": "Next: {routine} {when}",
+    "paused": "paused",
+    "removeRole": "Remove bot role",
+    "shell": "A terminal is no bot: open an agent's session to make it one.",
+    "name": "Name",
+    "eachTime": "What the bot does each time",
+    "noReport": "It said nothing.",
+    "openInChat": "Open in chat"
+  },
+  "menu": {
+    "make": "Make it a bot…",
+    "bot": "Bot"
+  },
+  "newBot": {
+    "roleTooLong": "One line, up to {count} characters.",
+    "item": "Bot",
+    "title": "New bot",
+    "description": "A session with a role. Talk to it like any session; routines and channels wake it on their own.",
+    "name": "Name",
+    "namePlaceholder": "Atlas",
+    "agent": "Agent"
+  },
+  "channels": {
+    "section": "Channels",
+    "sessionsSection": "Sessions",
+    "botsSection": "Bots",
+    "newItem": "Channel",
+    "open": "Open",
+    "delete": "Delete channel",
+    "handoff": "{from} handed {to}",
+    "paused": "Stopped waking members: the chain ran too long. Write to pick it up.",
+    "waiting": "{name} is waiting for you",
+    "composer": "Message #{name}, @ wakes a member",
+    "members": "Members",
+    "first": "First",
+    "worked": "{name} worked {duration} in its session",
+    "seatTitle": "{name} in #{channel}",
+    "seatComposer": "Message {name} in #{channel}",
+    "howItWakes": "Your message wakes who it names with @, or First when it names nobody. Members wake each other only by handing off a task. Each member answers here in a conversation of its own.",
+    "addMember": "Add member",
+    "searchSessions": "Search sessions",
+    "newTitle": "New channel",
+    "newDescription": "A chat your sessions share. Only who a message names with @ wakes.",
+    "name": "Name",
+    "namePlaceholder": "launch",
+    "nameTaken": "This project already has #{name}.",
+    "topic": "Topic",
+    "topicPlaceholder": "Friday launch",
+    "picked": "{count} of {total}",
+    "firstHint": "Gets your messages that name nobody."
+  },
+  "kind": {
+    "events": "When something happens, with no AI until then",
+    "schedules": "On a schedule",
+    "pr_opened": {
+      "title": "A pull request opens",
+      "detail": "Wakes the bot with the pull request"
+    },
+    "review_requested": {
+      "title": "My review is requested",
+      "detail": "On any pull request of this repository"
+    },
+    "checks_failed": {
+      "title": "Checks fail",
+      "detail": "On an open pull request, with the failing check"
+    },
+    "pr_comment": {
+      "title": "A pull request gets a comment",
+      "detail": "Someone else's comment, with its pull request"
+    },
+    "my_pr_reviewed": {
+      "title": "My pull request is reviewed",
+      "detail": "Approved or changes requested"
+    },
+    "pr_merged": {
+      "title": "A pull request merges",
+      "detail": "Optionally only into one branch"
+    },
+    "issue_opened": {
+      "title": "An issue opens",
+      "detail": "Optionally only with a label"
+    },
+    "every": {
+      "title": "Every few minutes",
+      "detail": "A heartbeat, within working hours"
+    },
+    "at": {
+      "title": "At a time",
+      "detail": "Every day or on some days"
+    },
+    "promptPlaceholder": "What should it do with it?",
+    "doesWithIt": "What the bot does with it",
+    "onlyPRs": "Only pull requests",
+    "onlyIssues": "Only issues",
+    "base": "Base branch, any",
+    "label": "Label, any",
+    "skipDrafts": "Skip drafts",
+    "lookEvery": "Look every",
+    "minutes": "minutes",
+    "footnote": "lich looks without AI; the bot only wakes when something new shows up.",
+    "more": "When and how it runs"
+  },
+  "runtime": {
+    "agentAndModel": "Agent and model",
+    "agent": "Agent",
+    "routineTip": "Runs in a chat of its own, with the bot's memory",
+    "left": "{bot} now runs on {provider}. This chat stays on {old}.",
+    "handOff": "Hand off",
+    "openNew": "Open new chat"
+  }
+}

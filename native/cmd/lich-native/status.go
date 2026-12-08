@@ -262,6 +262,14 @@ func (s *statusStore) markSeen(id string) bool {
 	return e.status == statusDone
 }
 
+// unsee makes a finished turn read as unread again: one held back until its
+// routine run said it was news (botsStore.holdTurn).
+func (s *statusStore) unsee(id string) {
+	if e, ok := s.entries[id]; ok && e.status == statusDone {
+		e.seen, e.dismissed = false, false
+	}
+}
+
 // dismiss takes the session out of the queue until its next report.
 // Dismissing a finished turn is reading it, so it answers as markSeen does.
 func (s *statusStore) dismiss(id string) bool {

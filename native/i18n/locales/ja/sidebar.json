@@ -103,6 +103,7 @@
     "closeAllSessions": "すべてのセッションを閉じる"
   },
   "sessionLaunchMenuItems": {
+    "session": "セッション",
     "terminal": "ターミナル",
     "newTerminal": "新しいターミナル",
     "worktree": "ワークツリー"
@@ -195,6 +196,8 @@
     "limitOfferDescription": "{profile} にはまだ残量があります",
     "offerContinue": "{profile} で続ける",
     "limitOfferWait": "待つ",
+    "botLimitOfferDescription": "{profile} にはまだ枠があります。チャット、チャンネルのセッション、ルーティンも一緒に移ります。",
+    "botOfferMove": "{label} を {profile} に移す",
     "offerFailed": "{label} を {profile} で続行できませんでした: {error}",
     "continueIn": "別のプロファイルで続ける",
     "continueInHint": "同じ会話を別のログインで",

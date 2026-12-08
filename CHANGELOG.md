@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Give a session a role and it becomes a bot that wakes on its own.** Make it a bot, in the card's menu, names the role; the Bot dialog then adds routines that run every few minutes or at a set time, on the days and hours you pick, with an optional command that wakes the agent only when it finds something. A run with nothing for you ends quietly and leaves the card read.
+- **An agent can create a bot of its own.** The `create_bot` tool opens a new bot in the agent's project, with a name, a role and optionally a look, agent, model, effort and instructions; it runs on the agent's own settings unless told otherwise.
+- **Bots wake on what happens on GitHub or GitLab, without spending a turn until it does.** In the Bot tab, Add routine lists events (a pull request opens, your review is requested, checks fail, a comment lands, an issue opens) beside schedules; lich looks as often as you pick and hands the bot only what is new.
+- **Bots keep their notes and skills in a folder of their own, and you can ask one to turn a flow into a skill.** Each bot has a home under lich's data folder holding its instructions, memory and a `skills/` folder; every wake lists its skills, and the Bot tab shows Files and Skills. The home stays when the role is removed.
+- **Pick the agent, model and effort a bot runs on, and a model for each routine.** Agent and model, in the ⋯ of the Bot tab, opens the picker; a change moves the bot to a new session and keeps the old chat open, with Hand off to pass it the conversation. A routine's own model and effort, from the chip by Save, run it in a session of its own.
+- **A bot keeps its login: what it opens runs there and moves with it.** Its channel and routine sessions are born in the profile its chat runs in, the ⋯ › Agent and model picker lists an agent once per login, and when the bot's chat hits its usage limit a notice offers to move the bot, with its sessions and routines, to a login that still has quota. Nothing moves until you click it.
+- **A resting bot's eyes look around, and meet you when you point at it.** In the sidebar, each bot glances off to one side; rest the pointer on its row and it looks back, with a slide, a blink or a wink.
+- **A folder of the sessions a bot opened leads with the bot's face.** The sidebar shows it in place of the folder glyph.
+- **A bot's run in Today opens its whole report.** Click it for what the bot said, the model it ran on and how long it took, and Open in chat to see the session it ran in.
+- **Channels: group chats your sessions share with you, where only the one you mention is woken.** Start one from New › Channel, pick its members and who answers first, then write in it from the sidebar. Each member answers from a conversation of its own for that channel, so your chat with it stays apart, and agents hand each other tasks there in plain sight.
 - **Put your own picture behind your sessions.** In Settings › Appearance, pick Picture under Backdrop and choose a PNG, JPEG or GIF: it is drawn in dots behind every pane, with its strength, colours, dot size, contrast and glow set from the same card. Grain's strength is set there too.
 - **A name with several definitions, or its references, opens a list under it in the editor.** F12, Ctrl+click or Shift+F12 list every place with its line of code; arrows and Enter open one. With Vim on, `gd`, `gr` and anything else that fills Neovim's quickfix list open the same list.
 - **Commit from the Git panel.** The Git panel's Changes tab lists every changed file beside its diff: check the ones to commit and write the message, or have the session's agent write it with the sparkle. The sparkle is not on Antigravity, Crush, Cursor CLI or Kiro CLI.
@@ -28,9 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The sidebar's New menu is shorter: one Session entry instead of a row per agent.** Click Session to open your default agent, or rest on it to pick another; New session here in a card's or folder's menu opens the default on a click too.
 - **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
-- **A worktree's row in the sidebar shows its pull request's state.** The branch glyph turns into the pull request's open, draft, merged or closed glyph, in its colour, so a merged worktree reads as done from the list.
+- **The sidebar lists channels, bots and sessions in sections of their own, and leaves the branch out.** A project with channels or bots shows them under Channels and Bots over Sessions, each heading folding its section on a click. No row names or marks its branch any more: rest the pointer on a session for its branch and pull request.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
 - **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the description, and Copy link and Copy Markdown are in the `⋯` menu.
@@ -56,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A chat no longer stays on "working" after its turn ended.** Stop now closes a card left busy, and the window reads which turns run again when it reconnects.
 - **`/resume` followed by a conversation id opens that conversation in the chat.** It used to reach the agent as a message; `/resume` alone still opens History.
 - **A chat answer that ends in a long table no longer flickers or stops scrolling while it is written.**
 - **Emoji show in color, the same on every system.** An emoji in the chat or on a screen drew as an empty box or in black and white; lich now downloads its own emoji font the first time it opens and draws the window and the terminal with it.

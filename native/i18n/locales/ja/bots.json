@@ -1,0 +1,180 @@
+{
+  "routine": {
+    "every": "{when}ごと",
+    "days": "日,月,火,水,木,金,土",
+    "checked": "チェックが通ったとき",
+    "addedBy": "{name} が追加",
+    "inMinutes": "{count}分後",
+    "tomorrow": "明日",
+    "looks": "{count}分ごとに確認",
+    "into": "{base} 向け"
+  },
+  "outcome": {
+    "quiet": "静か",
+    "reported": "知らせ",
+    "failed": "失敗",
+    "skipped": "スキップ",
+    "waiting": "待機中",
+    "stopped": "停止",
+    "running": "実行中"
+  },
+  "failed": "lich はそれを実行できませんでした",
+  "tab": {
+    "title": "ボット",
+    "noSession": "ボットを開くと、そのルーチンとチャンネルが表示されます。",
+    "newBot": "新しいボット",
+    "makeTitle": "{label} をボットにする",
+    "makeDescription": "役割を与えると、lich がルーチンで起こします。",
+    "make": "ボットにする",
+    "role": "役割",
+    "rolePlaceholder": "役割（例: レビュアー）",
+    "routines": "ルーチン",
+    "addRoutine": "ルーチンを追加",
+    "changeLook": "見た目を変更",
+    "look": "見た目",
+    "channels": "チャンネル",
+    "asleep": "休止中",
+    "workedAt": "{duration} 作業 · {time}",
+    "files": "ファイル",
+    "skills": "スキル",
+    "today": "今日",
+    "usage": "今日 {count} / {limit} 回",
+    "noRuns": "今日はまだ実行がありません。",
+    "runNow": "今すぐ実行",
+    "edit": "編集",
+    "delete": "削除",
+    "newRoutine": "新しいルーチン",
+    "editRoutine": "ルーチンを編集",
+    "namePlaceholder": "名前",
+    "every": "間隔",
+    "at": "時刻",
+    "everyHint": "30m",
+    "atHint": "09:00",
+    "dayLetters": "月,火,水,木,金,土,日",
+    "promptPlaceholder": "毎回何をしますか？",
+    "checkPlaceholder": "コマンドが 0 で終わる",
+    "days": "曜日",
+    "hours": "時間帯",
+    "wakeIf": "起こす条件",
+    "runsOn": "実行先",
+    "checkHelp": "終了コード 0 で出力とともに起こす · 1 は見送り · それ以外は失敗",
+    "add": "追加",
+    "save": "保存",
+    "pausedLimit": {
+      "other": "深夜 0 時まで一時停止: 今日 {count} 回実行"
+    },
+    "pausedFailures": {
+      "other": "{count} 回続けて失敗したため一時停止"
+    },
+    "resume": "再開",
+    "next": "次: {routine} {when}",
+    "paused": "一時停止中",
+    "removeRole": "ボットの役割を外す",
+    "shell": "ターミナルはボットにできません。エージェントのセッションを開いてください。",
+    "name": "名前",
+    "eachTime": "毎回ボットがすること",
+    "noReport": "何も報告しませんでした。",
+    "openInChat": "チャットで開く"
+  },
+  "menu": {
+    "make": "ボットにする…",
+    "bot": "ボット"
+  },
+  "newBot": {
+    "roleTooLong": "1 行、{count} 文字まで。",
+    "item": "ボット",
+    "title": "新しいボット",
+    "description": "役割を持つセッションです。普通のセッションと同じように話しかけられ、ルーチンとチャンネルが自動で起こします。",
+    "name": "名前",
+    "namePlaceholder": "Atlas",
+    "agent": "エージェント"
+  },
+  "channels": {
+    "section": "チャンネル",
+    "sessionsSection": "セッション",
+    "botsSection": "ボット",
+    "newItem": "チャンネル",
+    "open": "開く",
+    "delete": "チャンネルを削除",
+    "handoff": "{from} が {to} に渡しました",
+    "paused": "連鎖が長くなりすぎたため、メンバーを起こすのを止めました。書き込むと再開します。",
+    "waiting": "{name} があなたを待っています",
+    "composer": "#{name} へのメッセージ。@ でメンバーを起こします",
+    "members": "メンバー",
+    "first": "最初",
+    "worked": "{name} が自分のセッションで {duration} 作業しました",
+    "seatTitle": "#{channel} の {name}",
+    "seatComposer": "#{channel} の {name} にメッセージ",
+    "howItWakes": "あなたのメッセージは @ で呼んだメンバーを、誰も呼ばなければ「最初」を起こします。メンバー同士はタスクを渡したときだけ起こし合います。各メンバーはここで自分専用の会話から答えます。",
+    "addMember": "メンバーを追加",
+    "searchSessions": "セッションを検索",
+    "newTitle": "新しいチャンネル",
+    "newDescription": "セッションが共有するチャットです。起きるのは @ で呼ばれたメンバーだけです。",
+    "name": "名前",
+    "namePlaceholder": "launch",
+    "nameTaken": "このプロジェクトにはすでに #{name} があります。",
+    "topic": "トピック",
+    "topicPlaceholder": "金曜日のリリース",
+    "picked": "{count} / {total}",
+    "firstHint": "誰も呼ばないあなたのメッセージを受け取ります。"
+  },
+  "kind": {
+    "events": "何か起きたとき（それまでAIは使いません）",
+    "schedules": "スケジュール",
+    "pr_opened": {
+      "title": "プルリクエストが開かれた",
+      "detail": "プルリクエストを渡してボットを起こします"
+    },
+    "review_requested": {
+      "title": "レビューを依頼された",
+      "detail": "このリポジトリのすべてのプルリクエストで"
+    },
+    "checks_failed": {
+      "title": "チェックが失敗した",
+      "detail": "開いているプルリクエストで、失敗したチェックと一緒に"
+    },
+    "pr_comment": {
+      "title": "プルリクエストにコメントが付いた",
+      "detail": "ほかの人のコメントを、そのプルリクエストと一緒に"
+    },
+    "my_pr_reviewed": {
+      "title": "自分のプルリクエストがレビューされた",
+      "detail": "承認または変更の依頼"
+    },
+    "pr_merged": {
+      "title": "プルリクエストがマージされた",
+      "detail": "特定のブランチだけにも絞れます"
+    },
+    "issue_opened": {
+      "title": "Issue が開かれた",
+      "detail": "特定のラベルだけにも絞れます"
+    },
+    "every": {
+      "title": "数分ごと",
+      "detail": "勤務時間内の定期確認"
+    },
+    "at": {
+      "title": "決まった時刻",
+      "detail": "毎日または特定の曜日"
+    },
+    "promptPlaceholder": "それをどう扱いますか？",
+    "doesWithIt": "ボットがそれに対してすること",
+    "onlyPRs": "対象のプルリクエスト",
+    "onlyIssues": "対象の Issue",
+    "base": "ベースブランチ（すべて）",
+    "label": "ラベル（すべて）",
+    "skipDrafts": "ドラフトを除く",
+    "lookEvery": "確認の間隔",
+    "minutes": "分",
+    "footnote": "lich は AI を使わずに確認し、新しいものがあるときだけボットを起こします。",
+    "more": "実行のタイミングと方法"
+  },
+  "runtime": {
+    "agentAndModel": "エージェントとモデル",
+    "agent": "エージェント",
+    "routineTip": "ボットの記憶を使い、専用のチャットで動きます",
+    "left": "{bot} は {provider} で動くようになりました。このチャットは {old} のままです。",
+    "handOff": "引き継ぐ",
+    "openNew": "新しいチャットを開く"
+  }
+}

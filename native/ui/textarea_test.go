@@ -298,3 +298,27 @@ func TestClassifyEditSeparatesTypingDeletingAndTheRest(t *testing.T) {
 		}
 	}
 }
+
+// A Compact textarea is one line tall while empty, grows a line at a time as it
+// is written in, and stops at MaxHeight.
+func TestCompactTextareaGrowsFromOneLineToItsCeiling(t *testing.T) {
+	var r scrollRig
+	frame := func(lines int) int {
+		r.editor.SetText(strings.Repeat("x\n", lines-1) + "x")
+		r.motionRig.frame(func(C) D { return D{} })
+		d := r.motionRig.frame(func(gtx C) D {
+			gtx.Constraints = layout.Constraints{Max: image.Pt(300, 1<<24)}
+			ta := testTheme().Textarea(&r.editor, "")
+			ta.Compact, ta.MaxHeight, ta.Size, ta.Leading, ta.PadY = true, 80, TextXS, 16, Space(1.5)
+			return ta.Layout(gtx)
+		})
+		return d.Size.Y
+	}
+	one, two, four, nine := frame(1), frame(2), frame(4), frame(9)
+	if one >= 64 || two != one+16 || four != one+48 {
+		t.Errorf("heights %d, %d, %d for 1, 2, 4 lines; want under min-h-16 and 16 a line", one, two, four)
+	}
+	if nine != 80 {
+		t.Errorf("9 lines: height %d, want the 80 ceiling", nine)
+	}
+}

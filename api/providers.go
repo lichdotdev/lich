@@ -54,6 +54,10 @@ type DetectedProvider struct {
 	Docs      string `json:"docs"`
 	// Installable is set on every entry, installed or not.
 	Installable bool `json:"installable,omitempty"`
+	// TakesModel and TakesEffort are whether a session of it can be born on a
+	// model and on a reasoning effort lich names.
+	TakesModel  bool `json:"takesModel"`
+	TakesEffort bool `json:"takesEffort"`
 }
 
 // ProviderBinary is one executable a provider could be started from, and the version it

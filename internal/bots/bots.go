@@ -1,0 +1,211 @@
+// Package bots wakes sessions on their own: a session with a role is a bot,
+// lich types its routines at it when they come due, and sessions share
+// channels where only the member a message names is woken.
+//
+// Nothing here delivers or reads a terminal. A routine and a channel message
+// reach a session the way a relayed task does (internal/relay, Deliver), and
+// a turn's end and final message come from the hooks every provider runs.
+package bots
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/store"
+)
+
+// Store is the persistence bots read and write; internal/store implements it.
+type Store interface {
+	LoadState(context.Context, api.None) ([]store.Project, error)
+	SessionLabel(sessionID string) string
+	SessionProject(sessionID string) (string, bool)
+	SessionFilesKey(sessionID string) string
+	SessionKind(sessionID string) string
+	SessionModel(sessionID string) string
+	SessionEffort(sessionID string) string
+	SessionProfile(sessionID string) (string, error)
+	RenameSession(context.Context, api.LabelSessionOptions) (api.None, error)
+
+	Bots() ([]api.Bot, error)
+	Bot(sessionID string) (api.Bot, bool, error)
+	SetBotRole(sessionID, role string, dailyLimit int) (bool, error)
+	SetBotPause(sessionID string, until int64, reason string) error
+	SetBotFailures(sessionID string, n int) error
+	SetBotLimit(sessionID string, limit int) error
+	SetBotHome(sessionID, home string) error
+	BotHomes(projectID string) ([]string, error)
+	SetBotLook(sessionID, look string) error
+	MoveBot(from, to string, keepModels bool) error
+	Routines() ([]store.StoredRoutine, error)
+	Routine(id string) (store.StoredRoutine, bool, error)
+	SaveRoutine(store.StoredRoutine) error
+	DeleteRoutine(id string) error
+	SetRoutineDue(id string, due int64) error
+	SetRoutineSeen(id string, keys []string) error
+	SetRoutineSeat(id, seat string) error
+	StartRun(api.RoutineRun) (int64, error)
+	EndRun(id, ended int64, outcome, summary string) error
+	Runs(sessionID string, limit int) ([]api.RoutineRun, error)
+	RunsSince(sessionID string, since int64) (int, error)
+	PruneRuns(sessionID string, before int64, keep int) error
+
+	Channels() ([]api.Channel, error)
+	SaveChannel(api.SaveChannelOptions) error
+	DeleteChannel(id string) error
+	AddMessage(api.ChannelMessage) (int64, error)
+	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
+	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	MarkPersonRead(channelID string) error
+	SetSeat(channelID, member, seat string) error
+	SeatOf(seat string) (channelID, member string, ok bool, err error)
+	Seats(member string) ([]string, error)
+}
+
+// Relay is how a message reaches a session (internal/relay).
+type Relay interface {
+	Deliver(sessionID, text string) error
+	Deliverable(sessionID string) (bool, error)
+	Lang() prompt.Lang
+}
+
+// Terminal answers what a session is doing (internal/terminal).
+type Terminal interface {
+	Reachable(context.Context, api.SessionIDOptions) (bool, error)
+	FinalMessage(id string) (string, bool)
+	// CloseBy ends a session's process and keeps its row: an idle seat.
+	CloseBy(id, closerID string) error
+}
+
+// Window is what bots tell the person: events for the window, and a desktop
+// notification when no window is there to raise one.
+type Window interface {
+	Emit(name string, data any)
+	Attached() bool
+}
+
+const (
+	// tick is the resolution a routine's time has, the relay's own
+	// (internal/relay, scheduleTick).
+	tick = 30 * time.Second
+	// defaultDailyLimit lets a half-hour heartbeat run around the clock.
+	defaultDailyLimit = 48
+	// failureLimit failed runs in a row pause a bot until the person resumes
+	// it: past it something is broken that another run will not fix, and every
+	// run spends from the person's plan.
+	failureLimit = 5
+	// runRetention and runKeep bound a bot's history: a month, or the newest
+	// 500 runs, whichever is less.
+	runRetention = 30 * 24 * time.Hour
+	runKeep      = 500
+	// summaryLimit is how much of a turn's final message a run keeps: the
+	// whole report the Today list opens, short of a runaway one.
+	summaryLimit = 4000
+	// tellLimit is how much of it a desktop notification carries.
+	tellLimit = 280
+	// pausedForever is the pause a failure streak sets: until resumed.
+	pausedForever = int64(1) << 62
+	// maxRunLength ends a run whose turn end never came: a provider that
+	// reports none (docs/ceilings.md) would otherwise hold its bot's routines
+	// for good.
+	maxRunLength = 3 * time.Hour
+)
+
+// Service runs routines and channels.
+type Service struct {
+	store  Store
+	relay  Relay
+	term   Terminal
+	window Window
+	notify func(summary, detail string)
+	// root is where bots keep their homes (home.go), "" for none.
+	root string
+	// files is a session's artifacts folder, where a channel member that is
+	// no bot keeps its notes.
+	files func(sessionID string) string
+	check func(ctx context.Context, dir, command string) checkResult
+	now   func() time.Time
+
+	mu sync.Mutex
+	// runs is the routine run in flight per session.
+	runs map[string]*run
+	// pending is the occurrence a routine is waiting to deliver, per routine:
+	// a session busy past the next occurrence skips the older one.
+	pending map[string]int64
+	spawner Spawner
+	forge   Forge
+	// looks is the last look per checkout and event (lookKey), shared by the
+	// routines that ask the same within eventShare.
+	looks map[string]look
+	// wakes is the channel wake in flight per channel and member (wakeKey).
+	wakes map[string]*wake
+	// handoffs counts the tasks handed on per request of the person.
+	// shortcut: never pruned, a few bytes per request; prune with the thread
+	// if a long-lived lich ever shows it.
+	handoffs map[int64]int
+	// idle is when each seat's last turn ended, for stopIdleSeats.
+	idle map[string]time.Time
+	// queued is the wakes a channel holds back while channelParallel of its
+	// members work.
+	queued map[string][]wake
+}
+
+// New wires the service. notify raises a desktop notification; root is
+// where bots keep their homes (project.BotsRoot) and files a session's
+// artifacts folder.
+func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string) *Service {
+	return &Service{
+		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
+		check: runCheck, now: time.Now,
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
+		handoffs: map[int64]int{}, idle: map[string]time.Time{},
+	}
+}
+
+// Run starts the routine clock; it returns when ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	t := time.NewTicker(tick)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.tick()
+		}
+	}
+}
+
+// Observe takes a session's state report (docs/hooks/session-state.md).
+func (s *Service) Observe(sessionID, state string) {
+	s.observeRun(sessionID, state)
+	s.observeWake(sessionID, state)
+}
+
+// emitBots sends every bot as it now stands.
+func (s *Service) emitBots() {
+	bots, err := s.list()
+	if err != nil {
+		slog.Warn("bots: read bots", "err", err)
+		return
+	}
+	events.Send(s.window.Emit, api.BotsEvent, bots)
+}
+
+// tell reaches the person outside the window: the window raises its own
+// notifications while it is attached, from the events this sends.
+func (s *Service) tell(sessionID, detail string) {
+	if s.window.Attached() || s.notify == nil {
+		return
+	}
+	s.notify(s.store.SessionLabel(sessionID), detail)
+}
+
+func (s *Service) reachable(sessionID string) bool {
+	ok, err := s.term.Reachable(context.Background(), api.SessionIDOptions{ID: sessionID})
+	return err == nil && ok
+}
