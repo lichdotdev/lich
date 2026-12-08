@@ -67,22 +67,25 @@ func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project stri
 	})
 }
 
-// sessionName is the provider's mark, in its brand color as in the sidebar, and then "Cart totals a cent off": the
+// sessionName is the bot's look, or else the provider's mark in its brand
+// color as in the sidebar, and then "Cart totals a cent off": the
 // project leads the name when set, and the card's label is in semibold, the
 // one cut first when the room is short, all in ink: the backdrop's dots run
 // behind them, and a muted name would sink into it.
 func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA) D {
 	gtx.Constraints.Min.X = 0
+	label, look := sv.Label, sv.look
+	if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
+		label = i18n.T("bots.channels.seatTitle", i18n.Args{"name": m.Label, "channel": c.Name})
+		member, _ := u.model.sessionViewOf(m.SessionID)
+		look = member.look
+	}
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel) }),
+		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now) }),
 		ui.Gap(2),
 	}
 	if project != "" {
 		row = append(row, layout.Rigid(th.Text(ui.TextSM, project+" · ").In(ink).Truncated().Layout))
-	}
-	label := sv.Label
-	if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
-		label = i18n.T("bots.channels.seatTitle", i18n.Args{"name": m.Label, "channel": c.Name})
 	}
 	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated().Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)

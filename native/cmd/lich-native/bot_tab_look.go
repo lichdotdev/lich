@@ -49,17 +49,22 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 			ui.Gap(3),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(in.Layout),
+					layout.Rigid(func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, in.Layout),
+							ui.Gap(2),
+							layout.Rigid(func(gtx C) D { return t.botMenu(gtx, th, root, id) }),
+						)
+					}),
 					layout.Rigid(func(gtx C) D {
 						if next == "" {
 							return D{}
 						}
-						return layout.Inset{Left: ui.Space(2), Top: ui.Space(0.5)}.Layout(gtx, th.Text(ui.TextXS, next).Muted().Truncated().Layout)
+						// The field's own text inset, so the line starts under the role.
+						return layout.Inset{Left: ui.Space(2.5), Top: ui.Space(0.5)}.Layout(gtx, th.Text(ui.TextXS, next).Muted().Truncated().Layout)
 					}),
 				)
 			}),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return t.botMenu(gtx, th, root, id) }),
 		)
 	})
 }
