@@ -91,7 +91,7 @@ func (s *settingsScreen) picturePreview(gtx C, th *ui.Theme) D {
 	paint.FillShape(gtx.Ops, th.Background, clip.Rect{Max: size}.Op())
 	if p := s.look.bd.pictures; p != nil {
 		defer paint.PushOpacity(gtx.Ops, p.strength()).Pop()
-		p.layout(gtx, th, picturePreviewID, size, th.Background, 1)
+		p.layout(gtx, th, picturePreviewID, size, th.Background, 1, true)
 	}
 	return D{Size: size}
 }

@@ -29,7 +29,6 @@ type pictures struct {
 	err     error
 	read    string // the path src or err came from
 	reading string // the path being read
-	start   time.Time
 	byID    map[string]*pictureEntry
 	// invalidate asks for a frame once a picture is read.
 	invalidate func()
@@ -49,6 +48,7 @@ type pictureEntry struct {
 	gaps        op.Ops
 	gapCall     op.CallOp
 	seenAt      time.Time
+	clock       backdropClock
 }
 
 // pictureStamp is what an entry's op was painted for.
@@ -80,7 +80,7 @@ func (p *pictures) load(path string) {
 	src, err := decodePicture(path)
 	p.mu.Lock()
 	if p.reading == path {
-		p.src, p.err, p.read, p.reading, p.start = src, err, path, "", time.Time{}
+		p.src, p.err, p.read, p.reading = src, err, path, ""
 	}
 	inv := p.invalidate
 	p.mu.Unlock()
@@ -106,8 +106,9 @@ func (p *pictures) strength() float32 {
 }
 
 // layout paints id's picture, size big on ground, at gtx's origin: its band
-// for cover 1, all of it for 0; an animated one asks for its next frame.
-func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover float32) {
+// for cover 1, all of it for 0; an animated one plays while moving, as
+// Grain's field does, and holds its frame otherwise.
+func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover float32, moving bool) {
 	look, src, _ := p.state()
 	if src == nil || size.X <= 0 || size.Y <= 0 {
 		return
@@ -115,8 +116,8 @@ func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, grou
 	if look.Covers == coversWhole {
 		cover = 0
 	}
-	frame := p.frame(gtx, src)
 	e := p.entry(gtx, id, size, ground, look.Dot)
+	frame := e.frame(gtx, src, moving)
 	if e.sampled != frame || e.samples == nil {
 		e.samples, e.sampled = sampleCover(src.frames[frame], e.cells.X, e.cells.Y), frame
 	}
@@ -146,20 +147,19 @@ func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, grou
 	e.gapCall.Add(gtx.Ops)
 }
 
-// frame is the frame of src showing at gtx.Now, asking for the frame that
-// shows the next one.
-func (p *pictures) frame(gtx C, src *pictureFrames) int {
+// frame is the frame of src the entry shows at gtx.Now, asking, while it
+// moves, for the frame that shows the next one.
+func (e *pictureEntry) frame(gtx C, src *pictureFrames, moving bool) int {
 	if len(src.frames) == 1 {
 		return 0
 	}
-	p.mu.Lock()
-	if p.start.IsZero() {
-		p.start = gtx.Now
+	e.clock.advance(gtx.Now, moving)
+	i, left := src.frameAt(e.clock.moved)
+	if moving {
+		// the clock moves at most backdropCatchUp a frame, so a longer delay
+		// is waited out in steps of it
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(min(left, backdropCatchUp))})
 	}
-	start := p.start
-	p.mu.Unlock()
-	i, left := src.frameAt(gtx.Now.Sub(start))
-	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(left)})
 	return i
 }
 
@@ -173,7 +173,11 @@ func (p *pictures) entry(gtx C, id string, size image.Point, ground color.NRGBA,
 	cell := d + max(1, gtx.Dp(pictureGap))
 	e, ok := p.byID[id]
 	if !ok || e.size != size || e.cell != cell || e.dot != d || e.ground != ground {
-		e = &pictureEntry{size: size, cell: cell, dot: d, ground: ground, sampled: -1}
+		clock := backdropClock{}
+		if ok {
+			clock = e.clock
+		}
+		e = &pictureEntry{size: size, cell: cell, dot: d, ground: ground, sampled: -1, clock: clock}
 		e.cells = image.Pt(ceilDiv(size.X, cell), ceilDiv(size.Y, cell))
 		e.img = image.NewRGBA(image.Rectangle{Max: e.cells})
 		e.gapCall = recordDotGaps(&e.gaps, e.cells, cell, d, ground)
