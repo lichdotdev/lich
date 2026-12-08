@@ -82,7 +82,7 @@ every channel. Messages wake only who they name:
 
 - a message that mentions `@label` wakes that member;
 - a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
-- your own message that mentions nobody wakes the channel's lead, if it has one;
+- your own message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
 - nobody else is woken. Every other member sees an unread count.
 
 A woken member receives only the message that named it and how many it has unread, never the whole thread; it
