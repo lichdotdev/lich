@@ -1,7 +1,9 @@
 package bots
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
 )
 
@@ -86,6 +89,7 @@ type seats struct {
 	opened    []string
 	restarted []string
 	closed    []string
+	on        []spawn.SeatOptions
 	f         *fakes
 }
 
@@ -98,6 +102,24 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	sp.mu.Unlock()
 	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: "claude", NextSeq: 100 + n})
 	return api.OpenedSession{ID: id}, err
+}
+
+func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	n := sp.n
+	id := o.Member + "-on-" + strconv.Itoa(n)
+	sp.on = append(sp.on, o)
+	sp.mu.Unlock()
+	kind := cmp.Or(o.Kind, sp.db.SessionKind(o.Member))
+	model, effort := o.Model, o.Effort
+	if kind == sp.db.SessionKind(o.Member) {
+		model, effort = cmp.Or(model, sp.db.SessionModel(o.Member)), cmp.Or(effort, sp.db.SessionEffort(o.Member))
+	}
+	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + n}); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort))
 }
 
 func (sp *seats) Restart(_ context.Context, id string) error {
@@ -143,6 +165,12 @@ type rig struct {
 
 func newRig(t *testing.T, sessions ...string) *rig {
 	t.Helper()
+	return newRigOf(t, "claude", sessions...)
+}
+
+// newRigOf is newRig with sessions of provider kind.
+func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
+	t.Helper()
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("AppData", root)
@@ -159,7 +187,7 @@ func newRig(t *testing.T, sessions ...string) *rig {
 		t.Fatal(err)
 	}
 	for i, id := range sessions {
-		if _, err := db.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: "claude", NextSeq: i + 2}); err != nil {
+		if _, err := db.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: kind, NextSeq: i + 2}); err != nil {
 			t.Fatal(err)
 		}
 	}

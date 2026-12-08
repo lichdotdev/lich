@@ -252,6 +252,9 @@ type Catalog struct {
 	// BotNotice is a session made a bot: %[1]s the role, %[2]s the tool that
 	// adds a routine, %[3]s and %[4]s the instructions and memory files.
 	BotNotice string
+	// BotHandOver asks the chat a bot left for a handoff note: %[1]s the bot,
+	// now in a new session, %[2]s the provider it runs on.
+	BotHandOver string
 	// ChannelNotice wakes a member a channel message names, in the member's
 	// seat: %[1]s the author, %[2]s the channel, %[3]s the post tool.
 	ChannelNotice string

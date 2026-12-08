@@ -62,6 +62,18 @@ func (c *Client) SetBotLook(ctx context.Context, sessionID, look string) error {
 	return err
 }
 
+// SetBotRuntime moves a bot to a new session born on kind, model and effort.
+func (c *Client) SetBotRuntime(ctx context.Context, o api.SetBotRuntimeOptions) error {
+	_, err := callMethod(ctx, c, api.BotsSetRuntime, o)
+	return err
+}
+
+// HandOverBot asks the chat a bot left to write it a handoff note.
+func (c *Client) HandOverBot(ctx context.Context, sessionID string) error {
+	_, err := callMethod(ctx, c, api.BotsHandOver, api.SessionIDOptions{ID: sessionID})
+	return err
+}
+
 // Channels is every channel of the open projects.
 func (c *Client) Channels(ctx context.Context) ([]api.Channel, error) {
 	return callMethod(ctx, c, api.ChannelsList, api.None{})

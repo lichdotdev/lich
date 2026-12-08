@@ -44,7 +44,7 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 // Bots returns every bot whose session is open, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
 		   FROM bots b JOIN sessions s ON s.id = b.session_id
 		  WHERE s.is_open = 1 ORDER BY s.label`)
 	if err != nil {
@@ -54,7 +54,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		out = append(out, b)
@@ -66,8 +66,8 @@ func (s *Service) Bots() ([]api.Bot, error) {
 func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 	b := api.Bot{SessionID: sessionID}
 	err := s.db.QueryRow(
-		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home FROM bots WHERE session_id = ?`, sessionID,
-	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home)
+		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home, former FROM bots WHERE session_id = ?`, sessionID,
+	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, false, nil
 	}
@@ -168,7 +168,7 @@ func (s *Service) SetBotLimit(sessionID string, limit int) error {
 }
 
 const routineColumns = `id, session_id, name, every_min, clock, days, active_from, active_to, prompt, check_cmd, by, anchor, last_due,
-	event, filter_base, filter_label, filter_drafts, seen`
+	event, filter_base, filter_label, filter_drafts, seen, model, effort, seat`
 
 func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var r StoredRoutine
@@ -176,7 +176,7 @@ func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var seen string
 	err := row.Scan(&r.ID, &r.SessionID, &r.Name, &r.Every, &r.Clock, &days, &r.ActiveFrom, &r.ActiveTo,
 		&r.Prompt, &r.Check, &r.By, &r.Anchor, &r.LastDue,
-		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen)
+		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen, &r.Model, &r.Effort, &r.Seat)
 	r.Days = daysOf(days)
 	if err == nil && seen != "" {
 		r.Looked = true
@@ -222,17 +222,18 @@ func (s *Service) Routine(id string) (StoredRoutine, bool, error) {
 // handled: the schedule it moves to starts from where the old one was.
 func (s *Service) SaveRoutine(r StoredRoutine) error {
 	_, err := s.db.Exec(
-		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')
+		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '')
 		 ON CONFLICT (id) DO UPDATE SET name = excluded.name, every_min = excluded.every_min,
 		     clock = excluded.clock, days = excluded.days, active_from = excluded.active_from,
 		     active_to = excluded.active_to, prompt = excluded.prompt, check_cmd = excluded.check_cmd,
 		     filter_base = excluded.filter_base, filter_label = excluded.filter_label,
-		     filter_drafts = excluded.filter_drafts,
+		     filter_drafts = excluded.filter_drafts, model = excluded.model, effort = excluded.effort,
+		     seat = CASE WHEN routines.model = excluded.model AND routines.effort = excluded.effort THEN routines.seat ELSE '' END,
 		     seen = CASE WHEN routines.event = excluded.event THEN routines.seen ELSE '' END,
 		     event = excluded.event`,
 		r.ID, r.SessionID, r.Name, r.Every, r.Clock, daysMask(r.Days), r.ActiveFrom, r.ActiveTo,
 		r.Prompt, r.Check, r.By, r.Anchor, r.LastDue,
-		r.Event, r.Filter.Base, r.Filter.Label, r.Filter.Drafts)
+		r.Event, r.Filter.Base, r.Filter.Label, r.Filter.Drafts, r.Model, r.Effort)
 	if err != nil {
 		return fmt.Errorf("save routine %q: %w", r.Name, err)
 	}
@@ -270,12 +271,51 @@ func (s *Service) SetRoutineDue(id string, due int64) error {
 	return nil
 }
 
+// SetRoutineSeat records the session a routine with a model or effort of its
+// own runs in.
+func (s *Service) SetRoutineSeat(id, seat string) error {
+	if _, err := s.db.Exec(`UPDATE routines SET seat = ? WHERE id = ?`, seat, id); err != nil {
+		return fmt.Errorf("record routine seat: %w", err)
+	}
+	return nil
+}
+
+// MoveBot carries a bot from session from to session to, which it runs in from
+// now on: its role, routines, history and channels, as a resume does
+// (moveBotRows), and from becomes its Former. The seats it held belong to the
+// old session's provider, so they are forgotten; so are its routines' model
+// and effort when keepModels is false, since they name the old provider's.
+func (s *Service) MoveBot(from, to string, keepModels bool) error {
+	return s.tx(func(tx *sql.Tx) error {
+		if err := moveBotRows(tx, from, to); err != nil {
+			return err
+		}
+		routines := `UPDATE routines SET seat = '' WHERE session_id = ?`
+		if !keepModels {
+			routines = `UPDATE routines SET seat = '', model = '', effort = '' WHERE session_id = ?`
+		}
+		for _, step := range []struct {
+			stmt string
+			args []any
+		}{
+			{`UPDATE bots SET former = ? WHERE session_id = ?`, []any{from, to}},
+			{`UPDATE channel_members SET seat = '' WHERE session_id = ?`, []any{to}},
+			{routines, []any{to}},
+		} {
+			if _, err := tx.Exec(step.stmt, step.args...); err != nil {
+				return fmt.Errorf("move bot to %q: %w", to, err)
+			}
+		}
+		return nil
+	})
+}
+
 // StartRun records a run and returns its id.
 func (s *Service) StartRun(r api.RoutineRun) (int64, error) {
 	res, err := s.db.Exec(
-		`INSERT INTO routine_runs (routine_id, routine_name, session_id, started, ended, outcome, summary)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		r.RoutineID, r.RoutineName, r.SessionID, r.Started, r.Ended, r.Outcome, r.Summary)
+		`INSERT INTO routine_runs (routine_id, routine_name, session_id, started, ended, outcome, summary, chat, model, effort)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.RoutineID, r.RoutineName, r.SessionID, r.Started, r.Ended, r.Outcome, r.Summary, r.Chat, r.Model, r.Effort)
 	if err != nil {
 		return 0, fmt.Errorf("record routine run: %w", err)
 	}
@@ -295,7 +335,7 @@ func (s *Service) EndRun(id, ended int64, outcome, summary string) error {
 // Runs is a bot's history, newest first.
 func (s *Service) Runs(sessionID string, limit int) ([]api.RoutineRun, error) {
 	rows, err := s.db.Query(
-		`SELECT id, routine_id, routine_name, session_id, started, ended, outcome, summary
+		`SELECT id, routine_id, routine_name, session_id, started, ended, outcome, summary, chat, model, effort
 		   FROM routine_runs WHERE session_id = ? ORDER BY id DESC LIMIT ?`, sessionID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("query routine runs: %w", err)
@@ -304,7 +344,7 @@ func (s *Service) Runs(sessionID string, limit int) ([]api.RoutineRun, error) {
 	var out []api.RoutineRun
 	for rows.Next() {
 		var r api.RoutineRun
-		if err := rows.Scan(&r.ID, &r.RoutineID, &r.RoutineName, &r.SessionID, &r.Started, &r.Ended, &r.Outcome, &r.Summary); err != nil {
+		if err := rows.Scan(&r.ID, &r.RoutineID, &r.RoutineName, &r.SessionID, &r.Started, &r.Ended, &r.Outcome, &r.Summary, &r.Chat, &r.Model, &r.Effort); err != nil {
 			return nil, fmt.Errorf("scan routine run: %w", err)
 		}
 		out = append(out, r)

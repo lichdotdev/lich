@@ -47,7 +47,10 @@ func (s *Service) list() ([]api.Bot, error) {
 				bots[i].Routines = append(bots[i].Routines, withNext(r, now))
 			}
 		}
-		if r, ok := s.runs[bots[i].SessionID]; ok {
+		for _, r := range s.runs {
+			if r.bot != bots[i].SessionID {
+				continue
+			}
 			bots[i].Running, bots[i].RunState = r.routine.Name, api.RunRunning
 			if r.waited {
 				bots[i].RunState = api.RunWaiting
@@ -82,6 +85,9 @@ func (s *Service) setRole(sessionID, role string) error {
 	}
 	if _, ok := s.store.SessionProject(sessionID); !ok {
 		return fmt.Errorf("no session %q", sessionID)
+	}
+	if role == "" {
+		s.closeRoutineSeats(sessionID)
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
@@ -167,6 +173,9 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 	if _, ok, err := s.store.Bot(r.SessionID); err != nil || !ok {
 		return api.Routine{}, errors.Join(errors.New("routines are for bots: give the session a role first"), err)
 	}
+	if err := bornOn(s.store.SessionKind(r.SessionID), r.Model, r.Effort); err != nil {
+		return api.Routine{}, err
+	}
 	if r.Event != "" && s.forge != nil {
 		if err := s.forge.EventSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
 			return api.Routine{}, err
@@ -186,6 +195,9 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 			return api.Routine{}, err
 		}
 		stored.Anchor, stored.LastDue, stored.By = old.Anchor, old.LastDue, old.By
+		if old.Model != r.Model || old.Effort != r.Effort {
+			s.closeSeat(old.Seat)
+		}
 	}
 	if err := s.store.SaveRoutine(stored); err != nil {
 		return api.Routine{}, err
@@ -228,6 +240,7 @@ func (s *Service) deleteRoutine(id, sessionID, by string) error {
 	if by != "" && old.By == "" {
 		return errors.New("the person set this routine, so only they can delete it")
 	}
+	s.closeSeat(old.Seat)
 	if err := s.store.DeleteRoutine(id); err != nil {
 		return err
 	}
@@ -256,7 +269,7 @@ func (s *Service) RunNow(_ context.Context, o api.RoutineIDOptions) (api.None, e
 	if err != nil || !ok {
 		return api.None{}, errors.Join(fmt.Errorf("no routine %q", o.ID), err)
 	}
-	if !s.reachable(r.SessionID) || !s.free(r.SessionID) {
+	if !s.reachable(r.SessionID) || !s.freeFor(r) {
 		return api.None{}, errors.New("the session is busy or not running; try again once its turn is over")
 	}
 	now := s.now()

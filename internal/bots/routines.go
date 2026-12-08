@@ -37,6 +37,9 @@ const ToolQuiet = "routine_quiet"
 type run struct {
 	id      int64
 	routine store.StoredRoutine
+	// bot is the bot the run is for; the runs map keys it by the session it
+	// was delivered to, the bot's own or its routine's (routineChat).
+	bot     string
 	started time.Time
 	// busy is whether the session started working after the delivery: the
 	// first done before it ends the turn already running, not this one.
@@ -78,9 +81,9 @@ func (s *Service) endStaleRuns(now time.Time) {
 		if err := s.store.EndRun(r.id, now.Unix(), api.RunFailed, "turn end never reported"); err != nil {
 			slog.Warn("bots: end a stale run", "err", err)
 		}
-		s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: id,
+		s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: id,
 			Started: r.started.Unix(), Ended: now.Unix(), Outcome: api.RunFailed, Summary: "turn end never reported"})
-		s.countFailure(id)
+		s.countFailure(r.bot)
 	}
 }
 
@@ -109,7 +112,7 @@ func (s *Service) consider(r store.StoredRoutine, now time.Time) {
 		s.considerEvent(r, bot, due, now)
 		return
 	}
-	if !s.free(r.SessionID) {
+	if !s.freeFor(r) {
 		s.wait(r, due, now)
 		return
 	}
@@ -135,6 +138,16 @@ func (s *Service) free(sessionID string) bool {
 	}
 	ok, err := s.relay.Deliverable(sessionID)
 	return err == nil && ok
+}
+
+// freeFor is whether r can run now in the session it runs in. A routine's own
+// session not running yet is free: delivering opens or restarts it.
+func (s *Service) freeFor(r store.StoredRoutine) bool {
+	chat := r.SessionID
+	if ownChat(r.Routine) {
+		chat = r.Seat
+	}
+	return chat == "" || (chat != r.SessionID && !s.reachable(chat)) || s.free(chat)
 }
 
 // wait holds an occurrence for a busy session. One the next occurrence
@@ -198,21 +211,28 @@ func (s *Service) start(r store.StoredRoutine, due, now time.Time) {
 // deliverRun hands a routine's notice to its session and starts its run; it
 // reports whether the session took it.
 func (s *Service) deliverRun(r store.StoredRoutine, summary string, now time.Time, body []relay.Element) bool {
-	text := relay.RoutineNotice(r.Name, summary, body...)
-	if err := s.relay.Deliver(r.SessionID, text); err != nil {
+	chat, err := s.routineChat(r)
+	if err != nil {
 		s.fail(r, now, err.Error())
 		return false
 	}
-	id, err := s.store.StartRun(api.RoutineRun{RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID,
-		Started: now.Unix(), Outcome: api.RunRunning})
+	text := relay.RoutineNotice(r.Name, summary, body...)
+	if err := s.relay.Deliver(chat, text); err != nil {
+		s.fail(r, now, err.Error())
+		return false
+	}
+	rr := api.RoutineRun{RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID, Chat: chat,
+		Model: s.store.SessionModel(chat), Effort: s.store.SessionEffort(chat), Started: now.Unix(), Outcome: api.RunRunning}
+	id, err := s.store.StartRun(rr)
 	if err != nil {
 		slog.Warn("bots: record routine run", "err", err)
 		return true
 	}
+	rr.ID = id
 	s.mu.Lock()
-	s.runs[r.SessionID] = &run{id: id, routine: r, started: now}
+	s.runs[chat] = &run{id: id, routine: r, started: now, bot: r.SessionID}
 	s.mu.Unlock()
-	s.emitRun(api.RoutineRun{ID: id, RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID, Started: now.Unix(), Outcome: api.RunRunning})
+	s.emitRun(rr)
 	return true
 }
 
@@ -246,7 +266,7 @@ func (s *Service) record(r store.StoredRoutine, now time.Time, outcome, summary 
 func (s *Service) fail(r store.StoredRoutine, now time.Time, why string) {
 	s.record(r, now, api.RunFailed, why)
 	s.countFailure(r.SessionID)
-	s.tell(r.SessionID, fmt.Sprintf("routine %q failed: %s", r.Name, clip(why)))
+	s.tell(r.SessionID, fmt.Sprintf("routine %q failed: %s", r.Name, clipTo(firstLine(why), tellLimit)))
 }
 
 func (s *Service) countFailure(sessionID string) {
@@ -284,8 +304,8 @@ func (s *Service) observeRun(sessionID, state string) {
 		s.mu.Unlock()
 		if first {
 			s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name,
-				SessionID: sessionID, Started: r.started.Unix(), Outcome: api.RunWaiting})
-			s.tell(sessionID, "is waiting for you")
+				SessionID: r.bot, Chat: sessionID, Started: r.started.Unix(), Outcome: api.RunWaiting})
+			s.tell(r.bot, "is waiting for you")
 		}
 		return
 	case stateDone, stateInterrupted:
@@ -301,8 +321,10 @@ func (s *Service) observeRun(sessionID, state string) {
 	}
 }
 
-func (s *Service) finish(sessionID string, r *run, state string) {
-	final, _ := s.term.FinalMessage(sessionID)
+// finish ends r, delivered to chat: the bot's own session or its routine's.
+func (s *Service) finish(chat string, r *run, state string) {
+	final, _ := s.term.FinalMessage(chat)
+	final = strings.TrimSpace(final)
 	outcome := api.RunReported
 	switch {
 	case state == stateInterrupted:
@@ -310,21 +332,30 @@ func (s *Service) finish(sessionID string, r *run, state string) {
 	case r.quiet || isQuiet(final):
 		outcome = api.RunQuiet
 	}
+	if isQuiet(final) {
+		final = strings.TrimSpace(strings.TrimSuffix(final, api.QuietMarker))
+	}
 	now := s.now()
-	summary := clip(firstLine(final))
+	summary := clip(final)
 	if err := s.store.EndRun(r.id, now.Unix(), outcome, summary); err != nil {
 		slog.Warn("bots: end routine run", "err", err)
 	}
-	if err := s.store.SetBotFailures(sessionID, 0); err != nil {
+	if err := s.store.SetBotFailures(r.bot, 0); err != nil {
 		slog.Warn("bots: reset failures", "err", err)
 	}
-	if err := s.store.PruneRuns(sessionID, now.Add(-runRetention).Unix(), runKeep); err != nil {
+	if err := s.store.PruneRuns(r.bot, now.Add(-runRetention).Unix(), runKeep); err != nil {
 		slog.Warn("bots: prune runs", "err", err)
 	}
-	s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: sessionID,
+	if chat != r.bot {
+		s.mu.Lock()
+		s.idle[chat] = now
+		s.mu.Unlock()
+	}
+	s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: chat,
+		Model: s.store.SessionModel(chat), Effort: s.store.SessionEffort(chat),
 		Started: r.started.Unix(), Ended: now.Unix(), Outcome: outcome, Summary: summary})
 	if outcome == api.RunReported {
-		s.tell(sessionID, summary)
+		s.tell(r.bot, clipTo(firstLine(summary), tellLimit))
 	}
 }
 
@@ -343,11 +374,13 @@ func firstLine(s string) string {
 	return s
 }
 
-func clip(s string) string {
-	if utf8.RuneCountInString(s) <= summaryLimit {
+func clip(s string) string { return clipTo(s, summaryLimit) }
+
+func clipTo(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
 		return s
 	}
-	return string([]rune(s)[:summaryLimit]) + "…"
+	return string([]rune(s)[:limit]) + "…"
 }
 
 func (s *Service) emitRun(r api.RoutineRun) {

@@ -10,6 +10,7 @@ artifact.Open(AttachArtifactOptions) None
 bots.DeleteOwnRoutine(OwnRoutineIDOptions) None
 bots.DeleteRoutine(RoutineIDOptions) None
 bots.Files(SessionIDOptions) BotFiles
+bots.HandOver(SessionIDOptions) None
 bots.List(None) []Bot
 bots.OwnRoutines(FromOptions) []Routine
 bots.Quiet(FromOptions) None
@@ -22,6 +23,7 @@ bots.SetLimit(SetBotLimitOptions) None
 bots.SetLook(SetBotLookOptions) None
 bots.SetOwnRole(SetOwnRoleOptions) None
 bots.SetRole(SetBotRoleOptions) None
+bots.SetRuntime(SetBotRuntimeOptions) None
 browser.Answer(BrowserDialogOptions) None
 browser.AnswerDialog(BrowserDialogOptions) BrowserPageInfo
 browser.Attach(BrowserViewOptions) BrowserHandle
@@ -571,6 +573,7 @@ Bot {
 	failures int
 	look string
 	home string
+	former string
 	routines []Routine
 	running string
 	runState string
@@ -594,6 +597,9 @@ Routine {
 	by string
 	event string
 	filter RoutineFilter
+	model string
+	effort string
+	seat string
 	next int64
 }
 
@@ -611,6 +617,9 @@ RoutineRun {
 	ended int64
 	outcome string
 	summary string
+	chat string
+	model string
+	effort string
 }
 
 SaveOwnRoutineOptions {
@@ -640,6 +649,13 @@ SetOwnRoleOptions {
 SetBotRoleOptions {
 	sessionId string
 	role string
+}
+
+SetBotRuntimeOptions {
+	sessionId string
+	kind string
+	model string
+	effort string
 }
 
 BrowserDialogOptions {
@@ -1875,6 +1891,8 @@ DetectedProvider {
 	source string
 	docs string
 	installable,omitempty bool
+	takesModel bool
+	takesEffort bool
 }
 
 ProviderIDOptions {
@@ -2482,6 +2500,7 @@ Session {
 	color string
 	profile string
 	model string
+	effort string
 	originSessionId string
 	originLabel string
 	forked bool

@@ -254,7 +254,8 @@ func (s *Service) Detect(_ context.Context, _ api.None) ([]Detected, error) {
 	out := make([]Detected, 0, len(Registry))
 	for _, p := range Registry {
 		_, installable := recipes[hostOS][p.ID]
-		d := Detected{ID: p.ID, Name: p.Name, Binary: DefaultBinary(p.ID), Docs: p.Docs, Installable: installable}
+		d := Detected{ID: p.ID, Name: p.Name, Binary: DefaultBinary(p.ID), Docs: p.Docs, Installable: installable,
+			TakesModel: TakesModel(p.ID), TakesEffort: TakesEffort(p.ID)}
 		out = append(out, s.resolve(d, p.Binaries))
 	}
 	return out, nil

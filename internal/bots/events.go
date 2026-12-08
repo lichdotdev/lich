@@ -43,7 +43,7 @@ func lookKey(path, event string) string { return path + "\x00" + event }
 // session or the daily limit holds back waits for the next look.
 func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now time.Time) {
 	s.handled(r, due)
-	if s.forge == nil || !s.free(r.SessionID) {
+	if s.forge == nil || !s.freeFor(r) {
 		return
 	}
 	news, err := s.lookAt(r, now)

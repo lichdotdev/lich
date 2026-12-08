@@ -109,60 +109,17 @@ var skipPermissionFlags = map[string]string{
 	providers.Kiro:        "--trust-all-tools",
 }
 
-// modelFlags is how each provider is told which model to run, for a session
-// opened with one named (internal/spawn). Read off each provider's own `--help`,
-// like skipPermissionFlags, and every one of them takes the value as a separate
-// argument.
-//
-// Crush is absent and stays absent: its `-m` lives on the non-interactive `run`
-// subcommand only, and the TUI lich spawns has no model flag at all (measured
-// against 0.88.0). Naming a model there would mean writing the config file the
-// user owns, which is the same line lich already draws for MCP registration.
-var modelFlags = map[string]string{
-	providers.Claude:      "--model",
-	providers.Codex:       "--model",
-	providers.Antigravity: "--model",
-	providers.OpenCode:    "--model",
-	providers.OMP:         "--model",
-	providers.Cursor:      "--model",
-	providers.Kiro:        "--model",
-}
+const codexEffortKey = "model_reasoning_effort"
 
 // SupportsModel reports whether a provider can be told which model to run when
 // lich spawns it. It is what rejects `--model` for a kind that would silently
 // drop it, so the caller hears about it instead of getting a session on the
 // wrong model.
-func SupportsModel(kind string) bool {
-	_, ok := modelFlags[kind]
-	return ok
-}
-
-// effortFlags is how each provider is told how hard to reason, for a session
-// opened with an effort named (internal/spawn). Read off `--help` like
-// modelFlags: Claude Code 2.1.274, Antigravity 1.1.25, Kiro 2.21.0 (a `chat`
-// flag, like --model) and oh-my-pi 18.0.10, whose flag is --thinking. Codex has
-// no flag and takes a config override instead (codexEffortKey, 0.154.0).
-//
-// Three are out. opencode's --variant exists on `run` only (1.18.31) and Crush
-// has nothing (0.88.0), the same wall modelFlags hits. Cursor names the effort
-// inside the model id (`claude-opus-4-8-high`), which --model already passes;
-// the `model[effort=high]` override its `--help` advertises is refused as
-// "Cannot use this model" at spawn (2026.08.11), so there is nothing to compose.
-var effortFlags = map[string]string{
-	providers.Claude:      "--effort",
-	providers.Antigravity: "--effort",
-	providers.OMP:         "--thinking",
-	providers.Kiro:        "--effort",
-}
-
-const codexEffortKey = "model_reasoning_effort"
+func SupportsModel(kind string) bool { return providers.TakesModel(kind) }
 
 // SupportsEffort reports whether a provider can be told a reasoning effort when
 // lich spawns it, which is what rejects one SupportsModel's way.
-func SupportsEffort(kind string) bool {
-	_, ok := effortFlags[kind]
-	return ok || kind == providers.Codex
-}
+func SupportsEffort(kind string) bool { return providers.TakesEffort(kind) }
 
 // claudeSettingsFlag hands Claude Code a settings document for this run only
 // (claudeSettingsArgs). Its `ultracode` key turns ultracode on at whatever
@@ -387,7 +344,7 @@ func agentArgs(kind, agent string) []string {
 // can act on. A value that would be read as a flag is dropped instead, as it is
 // for a session name.
 func modelArgs(kind, model, resume string) []string {
-	flag, wired := modelFlags[kind]
+	flag, wired := providers.ModelFlags[kind]
 	model, usable := flagValue(model)
 	if !wired || !usable || resume != "" {
 		return nil
@@ -407,7 +364,7 @@ func effortArgs(kind, effort, resume string) []string {
 	if kind == providers.Codex {
 		return []string{codexConfigFlag, fmt.Sprintf("%s=%q", codexEffortKey, effort)}
 	}
-	flag, wired := effortFlags[kind]
+	flag, wired := providers.EffortFlags[kind]
 	if !wired {
 		return nil
 	}

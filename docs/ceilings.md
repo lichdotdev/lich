@@ -1426,6 +1426,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.
+- **A bot changes agent, model or effort by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
+  The three are a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
+  session born on the new ones, and the chat it leaves stays open as a plain one renamed `<bot> (<agent>)`. Nothing
+  of that conversation is carried: its Hand off only asks that agent to write the bot a note with
+  `send_to_session`. The bot's channel seats and routine sessions close, and a new agent drops every routine's own
+  model and effort, which named the old one's. A routine with a model or effort of its own runs in a session of its
+  own (`routineChat`), opened as a seat is, named `<bot> · <routine>`, with the bot's home but none of its
+  conversation, reused run after run and stopped 30 minutes after its last turn; the window hides it by
+  `Routine.Seat`. Crush is born on no model or effort, opencode and Cursor CLI on no effort (Cursor names it in
+  the model's id), so the window offers neither there and the backend refuses them
+  (`providers.TakesModel`, `TakesEffort`). The models listed are what the agent's last chat offered (Settings ›
+  Providers), so an agent never opened as a chat lists none and runs on its default.
 - **A bot's skills are notes lich points at, not the agent's own skills** (`internal/bots/home.go`). They live in
   the bot's home, `<data dir>/lich/bots/<project id>/<name>/skills/<skill>/SKILL.md`, outside every provider's
   skill folders, so no provider lists or loads them: Claude Code's `/skills` does not show them and its model does

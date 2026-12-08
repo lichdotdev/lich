@@ -11,6 +11,8 @@ var (
 	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
 	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
 	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
+	BotsSetRuntime    = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
+	BotsHandOver      = define[SessionIDOptions, None]("bots.HandOver")
 
 	// The agent's own side: each acts on the session named by From, the one
 	// the calling agent runs in, never on another.
@@ -56,7 +58,10 @@ type Bot struct {
 	Look string `json:"look"`
 	// Home is the bot's own directory, its instructions, memory, channel
 	// notes and skills: it outlives the session and its role.
-	Home     string    `json:"home"`
+	Home string `json:"home"`
+	// Former is the session the bot ran in before its provider, model or
+	// effort last changed, "" for none: that chat stays open as a plain one.
+	Former   string    `json:"former"`
 	Routines []Routine `json:"routines"`
 	// Running is the routine run in flight, "" for none; RunState its state.
 	Running  string `json:"running"`
@@ -98,6 +103,12 @@ type Routine struct {
 	// only on something it has not seen; Filter narrows what counts.
 	Event  string        `json:"event"`
 	Filter RoutineFilter `json:"filter"`
+	// Model and Effort, either set, run the routine in a session of its own
+	// born on them (Seat, once opened), with the bot's home; both "" run it in
+	// the bot's own session.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Seat   string `json:"seat"`
 	// Next is when it runs next, unix seconds, 0 when it cannot.
 	Next int64 `json:"next"`
 }
@@ -161,6 +172,20 @@ type RoutineRun struct {
 	Ended       int64  `json:"ended"`
 	Outcome     string `json:"outcome"`
 	Summary     string `json:"summary"`
+	// Chat is the session the run was delivered to; Model and Effort what it
+	// ran on, "" for the provider's default.
+	Chat   string `json:"chat"`
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+}
+
+// SetBotRuntimeOptions moves a bot to a new session born on Kind, Model and
+// Effort ("" for the provider's default); the session it ran in stays open.
+type SetBotRuntimeOptions struct {
+	SessionID string `json:"sessionId"`
+	Kind      string `json:"kind"`
+	Model     string `json:"model"`
+	Effort    string `json:"effort"`
 }
 
 // SetBotRoleOptions makes a session a bot with Role, or, with Role empty, a

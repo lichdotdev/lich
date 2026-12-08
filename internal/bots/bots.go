@@ -25,6 +25,10 @@ type Store interface {
 	SessionLabel(sessionID string) string
 	SessionProject(sessionID string) (string, bool)
 	SessionFilesKey(sessionID string) string
+	SessionKind(sessionID string) string
+	SessionModel(sessionID string) string
+	SessionEffort(sessionID string) string
+	RenameSession(context.Context, api.LabelSessionOptions) (api.None, error)
 
 	Bots() ([]api.Bot, error)
 	Bot(sessionID string) (api.Bot, bool, error)
@@ -35,12 +39,14 @@ type Store interface {
 	SetBotHome(sessionID, home string) error
 	BotHomes(projectID string) ([]string, error)
 	SetBotLook(sessionID, look string) error
+	MoveBot(from, to string, keepModels bool) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
 	SaveRoutine(store.StoredRoutine) error
 	DeleteRoutine(id string) error
 	SetRoutineDue(id string, due int64) error
 	SetRoutineSeen(id string, keys []string) error
+	SetRoutineSeat(id, seat string) error
 	StartRun(api.RoutineRun) (int64, error)
 	EndRun(id, ended int64, outcome, summary string) error
 	Runs(sessionID string, limit int) ([]api.RoutineRun, error)
@@ -95,8 +101,11 @@ const (
 	// 500 runs, whichever is less.
 	runRetention = 30 * 24 * time.Hour
 	runKeep      = 500
-	// summaryLimit is how much of a turn's final message a run keeps.
-	summaryLimit = 280
+	// summaryLimit is how much of a turn's final message a run keeps: the
+	// whole report the Today list opens, short of a runaway one.
+	summaryLimit = 4000
+	// tellLimit is how much of it a desktop notification carries.
+	tellLimit = 280
 	// pausedForever is the pause a failure streak sets: until resumed.
 	pausedForever = int64(1) << 62
 	// maxRunLength ends a run whose turn end never came: a provider that

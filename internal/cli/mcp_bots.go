@@ -49,7 +49,9 @@ var botTools = []mcpTool{
 			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. With event, " +
 			"lich looks at the repository's GitHub or GitLab every every_minutes (2 suggested) and wakes you " +
 			"only on something new, the news in the notice; an event routine takes no at and no check. You may " +
-			"change a routine the person set, to keep it working; it stays theirs. Needs a role first (set_bot_role).",
+			"change a routine the person set, to keep it working; it stays theirs. With model or effort, it runs in a " +
+			"session of its own born on them, with your home and memory but not this conversation: a cheaper model " +
+			"for a routine check, a stronger one for real work. Needs a role first (set_bot_role).",
 		Schema: schema(map[string]any{
 			"id":            property("string", "The routine to change, from list_routines. Omit to add one."),
 			"name":          property("string", "A short name for the routine."),
@@ -65,6 +67,8 @@ var botTools = []mcpTool{
 			"base":   property("string", "With event: only pull requests into this branch."),
 			"label":  property("string", "With event: only pull requests or issues with this label."),
 			"drafts": property("boolean", "With event: let draft pull requests wake you too."),
+			"model":  property("string", "The model it runs on, in your provider's own spelling. Omit for yours."),
+			"effort": property("string", "The reasoning effort it runs on, in your provider's own spelling. Omit for yours."),
 		}, "name", "prompt"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			days, err := parseDays(args.text("days"))
@@ -80,6 +84,7 @@ var botTools = []mcpTool{
 				ActiveFrom: args.text("active_from"), ActiveTo: args.text("active_to"), Prompt: args.text("prompt"), Check: args.text("check"),
 				Event:  args.text("event"),
 				Filter: api.RoutineFilter{Base: args.text("base"), Label: args.text("label"), Drafts: args.flag("drafts")},
+				Model:  args.text("model"), Effort: args.text("effort"),
 			}}, shortCall)
 			if err != nil {
 				return "", err

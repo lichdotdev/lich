@@ -14,7 +14,21 @@ import (
 // label names it at birth: a rename after the start races the provider's own
 // naming.
 func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, error) {
-	return s.openSession(ctx, request{fromID: member, handoff: true, sharesFiles: true, label: label})
+	return s.OpenSeatOn(ctx, SeatOptions{Member: member, Label: label})
+}
+
+// SeatOptions is one OpenSeatOn call. Kind, Model and Effort are what the seat
+// is born on, "" for the member's (Handoff's rule).
+type SeatOptions struct {
+	Member, Label, Kind, Model, Effort string
+}
+
+// OpenSeatOn is OpenSeat born on another provider, model or effort: a bot moved
+// to a new runtime, or a routine with a model of its own.
+func (s *Service) OpenSeatOn(ctx context.Context, o SeatOptions) (Session, error) {
+	return s.openSession(ctx, request{
+		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, handoff: true, sharesFiles: true, label: o.Label,
+	})
 }
 
 // shareFiles writes the caller's files key on session id before its agent

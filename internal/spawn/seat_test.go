@@ -47,3 +47,24 @@ func TestRestartResumesWhileTheProviderHoldsTheConversation(t *testing.T) {
 		t.Fatal("a session nobody holds was restarted")
 	}
 }
+
+// A seat born on its own provider, model and effort keeps its member's files
+// and checkout: a bot moved to another provider, or a routine's own session.
+func TestOpenSeatOnIsBornOnWhatItNames(t *testing.T) {
+	svc, sessions, _, _, _ := newService(t)
+	sessions.filesKeys = map[string]string{"s1": "files-of-s1"}
+
+	opened, err := svc.OpenSeatOn(t.Context(), SeatOptions{Member: "s1", Label: "Atlas", Kind: "claude", Model: "opus", Effort: "high"})
+	if err != nil {
+		t.Fatalf("OpenSeatOn: %v", err)
+	}
+	if opened.Kind != "claude" || opened.Label != "Atlas" {
+		t.Errorf("kind %q, label %q; want claude, Atlas", opened.Kind, opened.Label)
+	}
+	if sessions.models[opened.ID] != "opus" || sessions.efforts[opened.ID] != "high" {
+		t.Errorf("model %q, effort %q; want opus, high", sessions.models[opened.ID], sessions.efforts[opened.ID])
+	}
+	if sessions.filesKeys[opened.ID] != "files-of-s1" {
+		t.Errorf("files key %q, want the member's", sessions.filesKeys[opened.ID])
+	}
+}

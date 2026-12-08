@@ -490,7 +490,10 @@ CREATE TABLE bots (
     look          TEXT    NOT NULL DEFAULT '',
     -- The bot's home directory's name under <bots root>/<project id>, picked
     -- when it became a bot and never moved by a rename (internal/bots).
-    home          TEXT    NOT NULL DEFAULT ''
+    home          TEXT    NOT NULL DEFAULT '',
+    -- The session the bot ran in before its provider, model or effort last
+    -- changed: that chat stays open, and offers to hand its work over.
+    former        TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE routines (
     id          TEXT    PRIMARY KEY,
@@ -512,7 +515,12 @@ CREATE TABLE routines (
     filter_drafts INTEGER NOT NULL DEFAULT 0,
     -- The keys an event routine saw on its last look, as a JSON array; '' for
     -- one that never looked, whose first look only learns what is there.
-    seen        TEXT    NOT NULL DEFAULT ''
+    seen        TEXT    NOT NULL DEFAULT '',
+    -- A routine with a model or effort of its own runs in a session of its
+    -- own born on them (seat), not in the bot's.
+    model       TEXT    NOT NULL DEFAULT '',
+    effort      TEXT    NOT NULL DEFAULT '',
+    seat        TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE routine_runs (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -522,7 +530,11 @@ CREATE TABLE routine_runs (
     started      INTEGER NOT NULL,
     ended        INTEGER NOT NULL DEFAULT 0,
     outcome      TEXT    NOT NULL,
-    summary      TEXT    NOT NULL DEFAULT ''
+    summary      TEXT    NOT NULL DEFAULT '',
+    -- The session the run was delivered to, and the model and effort it ran on.
+    chat         TEXT    NOT NULL DEFAULT '',
+    model        TEXT    NOT NULL DEFAULT '',
+    effort       TEXT    NOT NULL DEFAULT ''
 );
 CREATE INDEX routine_runs_session ON routine_runs (session_id, started);
 CREATE TABLE channels (

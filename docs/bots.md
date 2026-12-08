@@ -59,6 +59,7 @@ A routine is a prompt lich hands the bot again and again:
 | Active from / to | the hours it may run in, HH:MM to a later HH:MM of the same day |
 | Prompt | what the bot does when it runs, up to 8 KB |
 | Check | optional shell command run first in the session's checkout |
+| Model and effort | optional; set, the routine runs in a session of its own born on them |
 
 An interval routine that is outside its hours starts again at the opening of the next allowed window, not at
 the next point of its grid: a half-hour heartbeat from 9:00 to 18:00 runs at 9:00.
@@ -70,6 +71,19 @@ environment. A check that asks `gh` whether anything new came in costs no turn o
 The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
 It can also change a routine you wrote, so asking it to keep one working (a new prompt, a fixed check, other
 hours) is enough; the routine still reads "added by" you. Only you can delete it.
+
+A routine with a **model or effort** of its own (the chip by Save, or `model` and `effort` in
+`schedule_routine`) runs in a session of its own, born on them and hidden from the sidebar: a cheap model for a
+check that mostly finds nothing, a strong one for a review. It reads the bot's home like the bot does but not the
+bot's conversation, and its runs are the bot's, in its Today with the model and effort they ran on.
+
+### Which agent, model and effort a bot runs on
+
+The chip under the role in the Bot tab names them and opens the picker, with the agent beside the model and
+effort. A change moves the bot to a new session born on them, under its name, with its role, routines, history,
+channels and home; its channel seats and routine sessions close, and a new agent drops the routines' own model
+and effort. The chat it leaves stays open, named after its agent, with a line on top: Hand off asks that agent to
+write the bot a note with what it was doing, Open new chat opens the bot.
 
 ### Event routines
 
@@ -110,7 +124,8 @@ something.
 
 Most runs of a heartbeat find nothing. A run ends **quiet** when the bot calls `routine_quiet`, or when the last
 line of its final message is `[[quiet]]` alone. A quiet run leaves the card read and notifies nobody. Any other
-ending is **news**: the card is unread and you are notified with the first line of what the bot said.
+ending is **news**: the card is unread and you are notified with the first line of what the bot said. Today
+keeps the whole final message, up to 4,000 characters, and opens it under the run.
 
 A run that stops on a permission or a question is **waiting**: you are notified once. A run you stop is
 recorded as stopped. A run whose turn end never arrives ends as failed after 3 hours.
@@ -160,4 +175,5 @@ seats.
 
 The gaps are in the Provider support table of the README and in [ceilings.md](ceilings.md): quiet by
 `[[quiet]]` and the final message posted to a channel need the final message lich reads for a relayed task,
-which Cursor CLI in a terminal and Crush below 0.99.0 do not give.
+which Cursor CLI in a terminal and Crush below 0.99.0 do not give. A model is picked for every agent but Crush,
+an effort for all but Crush, opencode and Cursor CLI, whose effort is part of the model's name.
