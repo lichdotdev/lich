@@ -109,3 +109,44 @@ func TestClaudeSubagentEndsOnceWithTheStateItsStatusNames(t *testing.T) {
 		}
 	}
 }
+
+// A subagent the model resumes (Claude Code's SendMessage to its agent id)
+// starts again under its own task id: the row it already has runs again and
+// ends with that run, and no second row is left running.
+func TestResumedSubagentRunsAgainInItsOwnRow(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		ended  int64
+		replay func(t *testing.T) []api.ChatSubagent
+	}{
+		{"claude", 9, func(t *testing.T) []api.ChatSubagent {
+			var s claudeSubagents
+			for i, line := range []struct{ subtype, raw string }{
+				{"task_started", `{"task_id":"a1","task_type":"local_agent","subagent_type":"fork","description":"Bot UI"}`},
+				{"task_updated", `{"task_id":"a1","patch":{"status":"completed","end_time":3}}`},
+				{"task_started", `{"task_id":"a1","task_type":"local_agent","subagent_type":"fork","description":"Bot UI"}`},
+				{"task_updated", `{"task_id":"a1","patch":{"status":"killed","end_time":9}}`},
+			} {
+				s.task(line.subtype, []byte(line.raw), time.UnixMilli(int64(i*3+1)))
+			}
+			return s.all()
+		}},
+		{"acp", 10, func(t *testing.T) []api.ChatSubagent {
+			a := api.ChatSubagent{ID: "a1"}
+			for i, status := range []string{"in_progress", "completed", "in_progress", "failed"} {
+				movedSubagent(&a, status, acpSubagentInput{}, time.UnixMilli(int64(i*3+1)))
+			}
+			return []api.ChatSubagent{a}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.replay(t)
+			if len(got) != 1 {
+				t.Fatalf("subagents = %+v, want one row", got)
+			}
+			if got[0].State == api.SubagentRunning || got[0].Ended != tc.ended {
+				t.Errorf("subagent = %+v, want ended by its second run", got[0])
+			}
+		})
+	}
+}

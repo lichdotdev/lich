@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strings"
@@ -252,5 +253,25 @@ func TestAStreamedBodyKeepsTheHeightOfTheBlocksBeforeItsEnd(t *testing.T) {
 	got := m.LayoutWindow(gtx, th, "k", src+"More", nil, end).Size.Y
 	if got < whole {
 		t.Errorf("the body went from %dpx to %dpx when a word came in at its end", whole, got)
+	}
+}
+
+// A table being streamed is the body's last block and its tallest: when a row
+// comes in, the window placed by the height before still finds it, and the
+// body does not shrink to the estimate of a block it skipped.
+func TestAStreamedTableKeepsItsHeightWhileItGrows(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("Intro paragraph.\n\n## Tables\n\n| Name | Description |\n|---|---|\n")
+	for i := range 200 {
+		fmt.Fprintf(&src, "| T%d | a row of the table being written |\n", i)
+	}
+	m, th := Cache{}, markdownTheme()
+	gtx, _ := markdownFrame(800)
+	whole := m.Layout(gtx, th, "k", src.String(), nil).Size.Y
+	gtx, _ = markdownFrame(800)
+	end := Window{Top: whole - 800, Bottom: whole + 1600}
+	got := m.LayoutWindow(gtx, th, "k", src.String()+"| T200 | one more |\n", nil, end).Size.Y
+	if got < whole {
+		t.Errorf("the body went from %dpx to %dpx when a row came in at its end", whole, got)
 	}
 }

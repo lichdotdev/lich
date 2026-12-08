@@ -65,6 +65,18 @@ var NotoSansKR = []RemoteFile{
 	{"NotoSansKR-Bold.otf", notoKRBase + "NotoSansKR-Bold.otf", 4816044, "5a6ceb287ed2fc6cfc6213144ebea68cbd94b20fc9eb873d8486493bf02d9bda", font.Bold},
 }
 
+// notoEmojiCommit pins googlefonts/noto-emoji at "Add Emoji 18 fonts"
+// (Noto Color Emoji 2.057), so the file behind the URL never changes under
+// the hash.
+const notoEmojiCommit = "1ffdd21391dd1f25c081fa93a9dea0c7c029442b"
+
+// NotoColorEmoji (SIL Open Font License 1.1) is the emoji font lich draws
+// with on every system, whatever the system has: the bitmap (CBDT) build,
+// the one Gio's shaper paints in color. Size from GitHub's tree API for that
+// commit, hash sha256sum's of the file downloaded on 2026-12-08.
+var NotoColorEmoji = RemoteFile{"NotoColorEmoji.ttf", "https://raw.githubusercontent.com/googlefonts/noto-emoji/" + notoEmojiCommit + "/2D/fonts/NotoColorEmoji.ttf",
+	10730124, "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44", font.Normal}
+
 // NotoSansFor is the set lich downloads for the CJK faces of the interface
 // in language, and its family's name: Japanese's and Korean's own, Simplified
 // Chinese's for every other language, as InstalledHan picks.
@@ -221,4 +233,23 @@ func LoadDownloaded(files []RemoteFile, dir string) ([]font.FontFace, error) {
 		faces = append(faces, font.FontFace{Font: font.Font{Typeface: Han, Weight: f.Weight}, Face: face})
 	}
 	return coverWeights(faces), nil
+}
+
+// EmojiFile is the color emoji font to draw with: NotoColorEmoji when its
+// download is in DownloadDir with the right hash, else the system's own, ""
+// when there is neither.
+func EmojiFile() (string, error) {
+	dir, err := DownloadDir()
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, NotoColorEmoji.Name)
+	data, err := os.ReadFile(path)
+	if err == nil && verify(NotoColorEmoji, data) == nil {
+		return path, nil
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	return ColorEmoji()
 }

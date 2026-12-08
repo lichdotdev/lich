@@ -132,9 +132,11 @@ func TestTheEmojiFontIsLookedUpByColor(t *testing.T) {
 	}
 }
 
-// With no color font on the machine the sequence still draws, in text.
+// With no color font on the machine the sequence still draws, in text. None
+// installed and none downloaded: an empty font cache stands for the second.
 func TestAKeycapWithoutAnEmojiFontDrawsItsDigit(t *testing.T) {
 	fakeFcList(t, "*color=true*) exit 0 ;;")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	r := newTestRasterizer(t)
 	m := mask(t, r, Key{R: '1', Rest: "\ufe0f\u20e3"})
 	if m.Color != nil || m.Img == nil {

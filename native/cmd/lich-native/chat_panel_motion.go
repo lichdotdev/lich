@@ -114,8 +114,8 @@ func (m *panelMotion) fade(gtx C) func() {
 }
 
 // surfaceOverBox draws content on the popover surface over the composer's
-// box, Space(2) above it and no taller than maxH, deferred so it stands over
-// the conversation, in m's motion out of the box's left corner, where a /
+// box, Space(2) above it and no taller than maxH, over the conversation the
+// pane drew before it, in m's motion out of the box's left corner, where a /
 // or an @ is typed.
 func surfaceOverBox(gtx C, th *ui.Theme, m *panelMotion, maxH int, content func(gtx C, th *ui.Theme) D) {
 	g := gtx
@@ -123,10 +123,8 @@ func surfaceOverBox(gtx C, th *ui.Theme, m *panelMotion, maxH int, content func(
 	macro := op.Record(gtx.Ops)
 	d := th.PopoverPanel(g, content)
 	call := macro.Stop()
-	rec := op.Record(gtx.Ops)
-	op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2)))).Add(gtx.Ops)
+	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2)))).Push(gtx.Ops).Pop()
 	pop := m.push(gtx, d.Size, 0)
 	call.Add(gtx.Ops)
 	pop()
-	op.Defer(gtx.Ops, rec.Stop())
 }

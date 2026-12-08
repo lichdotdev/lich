@@ -10,6 +10,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -42,7 +43,7 @@ var (
 )
 
 // chatToolsPanel draws the open panel over the composer's box, as wide as it
-// and a gap above it, deferred so it stands over the conversation, no
+// and a gap above it, over the conversation the pane drew before it, no
 // taller than room: the slash list's place. It grows out of the box's right
 // corner, where the chips that open it stand.
 func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool, room int) {
@@ -68,11 +69,13 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 		})
 	})
 	call := macro.Stop()
-	m := op.Record(gtx.Ops)
-	op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2))-lift)).Add(gtx.Ops)
+	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2))-lift)).Push(gtx.Ops).Pop()
 	pop := t.motion.push(gtx, d.Size, d.Size.X)
 	call.Add(gtx.Ops)
 	pop()
+	// Only the presses around it are deferred, to reach past the island's
+	// clip; deferring the panel would draw it over a dock peeking out.
+	m := op.Record(gtx.Ops)
 	t.watchOutside(gtx, d.Size)
 	op.Defer(gtx.Ops, m.Stop())
 }
@@ -469,7 +472,12 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 		children = append(children, layout.Rigid(head))
 	}
 	children = append(children, layout.Rigid(func(gtx C) D {
-		return th.ThinScrollArea(&t.list).Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
+		area := th.ThinScrollArea(&t.list)
+		if overflows(t.list.Position, len(lines)) {
+			// a panel's rows end in their facts, which a bar laid over them hides
+			area.AnchorStrategy = material.Occupy
+		}
+		return area.Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
 	}))
 	if foot != nil {
 		children = append(children, layout.Rigid(foot))
@@ -477,6 +485,12 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 	// the panel is as tall as its lines, up to its room
 	gtx.Constraints.Min.Y = 0
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// overflows is whether a list laid out at p, last frame, had rows out of its
+// view. Before its first frame it has none.
+func overflows(p layout.Position, n int) bool {
+	return p.Count > 0 && (p.First > 0 || p.Offset > 0 || p.OffsetLast < 0 || p.Count < n)
 }
 
 func toolsFootNote(th *ui.Theme, s string) layout.Widget {

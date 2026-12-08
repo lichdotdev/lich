@@ -271,6 +271,8 @@ type window struct {
 	cjkSeen  atomic.Bool
 	cjkAsked atomic.Bool
 	cjkFaces atomic.Pointer[[]font.FontFace]
+	// emojiFetched is set once this run downloaded NotoColorEmoji (fetchEmojiFont).
+	emojiFetched atomic.Bool
 	// trayLanguage is the language the tray's words were last sent in, unset
 	// until the tray is up.
 	trayLanguage atomic.Value
@@ -728,6 +730,7 @@ func (u *window) connect() error {
 	go u.browserViews.run(u.ctx, func(err error) { log.Printf("browser default view: %v", err) })
 	go u.extOutbox.run(u.ctx, u.client.SendExtension, func(err error) { log.Printf("send to an extension: %v", err) })
 	go u.loadProfiles()
+	go u.fetchEmojiFont()
 	go u.model.pollGit(u.ctx)
 	go u.warnUncleanExit()
 	go u.attachTray()

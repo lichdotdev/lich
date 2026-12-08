@@ -2772,6 +2772,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   font picker for the first time is not affected.
   A Chinese, Japanese or Korean font downloaded while a terminal is open leaves the characters that terminal already
   drew as empty boxes empty until lich restarts or its font or font size changes.
+- **Emoji are drawn from a font lich downloads, and from the system's until it arrives**
+  (`native/fonts/download.go`, `NotoColorEmoji`; `fetchEmojiFont`): Noto Color Emoji, pinned by commit and
+  SHA-256, is fetched into lich's font cache in the background the first time the window opens. Until it lands,
+  and offline, emoji come from the system's color emoji font, so they change look once when it does; a system
+  emoji font that is only COLR (Segoe UI Emoji on Windows) draws monochrome in the interface until then, since
+  Gio's shaper paints bitmap glyphs only. A terminal that already drew emoji keeps the system's until lich
+  restarts or its font changes. A sequence asking for an emoji (VS16, a keycap, a skin tone, a flag, a ZWJ
+  join, or a rune that is an emoji by default) takes the emoji font in the interface even where the text font
+  covers its first rune (`lichdotdev/gio`, `text/emoji.go`); a text-default rune with no selector, `⚠` or `©`,
+  stays text.
 - **A theme pack's update is found by cloning it, and only while lich runs** (`internal/themes/update.go`,
   `CheckUpdates`): at start and every six hours each repository an installed theme came from is cloned
   shallowly, once per URL, and its manifest's version compared with the installed one. Nothing is cached on

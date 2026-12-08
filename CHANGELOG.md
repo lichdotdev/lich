@@ -65,6 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A chat answer that ends in a long table no longer flickers or stops scrolling while it is written.**
+- **Emoji show in color, the same on every system.** An emoji in the chat or on a screen drew as an empty box or in black and white; lich now downloads its own emoji font the first time it opens and draws the window and the terminal with it.
+- **A chat's task list and its `/` and `@` lists no longer show through a collapsed dock brought out over the chat.**
 - **The text of a review comment on the Pulls screen can be selected and copied.** The comments of a thread, in Conversation and in Files, now select like the rest of the tab and show their formatting.
 - **A chat whose agent is not running gets the merge notice and the Pulls handoffs again.** A merged pull request, or Fix checks and Resolve conflicts on the Pulls screen, now start the chat and hand it the message instead of dropping it.
 - **A session you open in a colored folder takes the folder's color.** It used to stay without one and take the color off the whole folder, and so did the sessions an agent opened under one filed there.
