@@ -64,6 +64,8 @@
     "bot": "机器人"
   },
   "channels": {
+    "section": "频道",
+    "sessionsSection": "会话",
     "newItem": "频道",
     "open": "打开",
     "delete": "删除频道",

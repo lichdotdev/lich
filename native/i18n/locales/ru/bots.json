@@ -70,6 +70,8 @@
     "bot": "Бот"
   },
   "channels": {
+    "section": "Каналы",
+    "sessionsSection": "Сессии",
     "newItem": "Канал",
     "open": "Открыть",
     "delete": "Удалить канал",

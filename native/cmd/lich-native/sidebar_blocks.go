@@ -47,9 +47,6 @@ type blockView struct {
 	// editors are the open files the block hangs under its sessions, by
 	// session (hangEditors).
 	editors map[string][]editorNode
-	// channels are the project's channels filed in the block, over its
-	// sessions (hangChannels).
-	channels []channelView
 	// move is a checkout block or a folder coming in or leaving by the tree's
 	// motion, and head its header's share of it this frame; nil at rest.
 	move *blockMove
@@ -64,6 +61,9 @@ type sidebarView struct {
 	notice  string // the empty filter's sentence, "" while something matched
 	counts  map[sessionPhase]int
 	folders []string // every folder of the project, filter or not
+	// channels are the project's channels, in a section of their own over
+	// the blocks.
+	channels []channelView
 }
 
 // foldKey is a block's entry in m.folds: the project id is hex, so the
@@ -97,7 +97,7 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 		v.blocks = append(v.blocks, m.dressBlock(p, b, pending, now))
 	}
 	m.hangEditors(v.blocks)
-	m.hangChannels(p.ID, v.blocks)
+	v.channels = m.channelViews(p.ID)
 	return v
 }
 

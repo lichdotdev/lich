@@ -139,19 +139,12 @@ func TestChannelNameAndTaken(t *testing.T) {
 	}
 }
 
-func TestChannelFilesWithItsFirst(t *testing.T) {
-	c := api.Channel{ID: "c1", First: "b", Members: []api.ChannelMember{{SessionID: "a"}, {SessionID: "b"}}}
-	if got := channelAnchor(c); got != "b" {
-		t.Fatalf("anchor = %q, want First", got)
-	}
-	c.First = ""
-	if got := channelAnchor(c); got != "a" {
-		t.Fatalf("anchor = %q, want the first member", got)
-	}
-	b := blockView{channels: []channelView{{Channel: c}}, sessions: []sessionView{{ID: "a"}}}
-	rows := blockRows(b, b.sessions)
-	if len(rows) < 2 || rows[0].kind != rowChannel || rows[0].key != channelRowPrefix+"c1" || rows[1].kind != rowCard {
-		t.Fatalf("rows = %+v, want the channel over its block's sessions", rows)
+func TestChannelsLeaveTheBlocks(t *testing.T) {
+	b := blockView{sessions: []sessionView{{ID: "a"}}}
+	for _, r := range blockRows(b, b.sessions) {
+		if r.kind == rowChannel {
+			t.Fatalf("rows = %+v, want no channel among a block's sessions", r)
+		}
 	}
 }
 

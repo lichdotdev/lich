@@ -66,7 +66,7 @@ const (
 	// rowCheckout is the label over the roots of a block that share a
 	// checkout, when there are two or more of them.
 	rowCheckout
-	// rowChannel is a channel filed in the block, over its sessions.
+	// rowChannel is a channel, in the sidebar's channels section.
 	rowChannel
 )
 
@@ -152,11 +152,11 @@ func byCheckout(roots []*sessionView) []*sessionView {
 
 const editorRowPrefix = "__editor__:"
 
-// blockRows is a block's rows: its channels, then its sessions, each with its
-// browser and its open files under it.
+// blockRows is a block's rows: its sessions, each with its browser and its
+// open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
-	return append(channelRows(b), withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)...)
+	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 }
 
 // withoutCarriedBrowser is rows without the browser of the session in the

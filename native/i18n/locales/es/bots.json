@@ -66,6 +66,8 @@
     "bot": "Bot"
   },
   "channels": {
+    "section": "Canales",
+    "sessionsSection": "Sesiones",
     "newItem": "Canal",
     "open": "Abrir",
     "delete": "Eliminar canal",

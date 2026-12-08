@@ -1749,7 +1749,9 @@ ghost `xs`. New and Edit routine replace the tab's body with the form, no dialog
 and its 80dp mono value; the days as seven `Toggle`s, Monday first; From/to 80dp mono; the prompt `Textarea`; the
 check with `terminal` leading; Cancel and Add at the end.
 
-A channel is a sidebar row (`sidebar_channel_row.go`) at the top of the block its First stands in: `hash` in the
+A channel is a row of the sidebar's own section (`sidebar_channel_row.go`): a `SectionHeading` "Channels" over the
+rows at the top of the list, then a "Sessions" one over the blocks, both only while the project has a channel; no
+folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
 (`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the

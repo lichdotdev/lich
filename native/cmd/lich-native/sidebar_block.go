@@ -94,6 +94,9 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 	if view.notice != "" {
 		children = append(children, layout.Rigid(func(gtx C) D { return noticeText(gtx, th, view.notice) }), ui.VGap(1.5))
 	}
+	if len(view.channels) > 0 {
+		children = append(children, s.channelSection(th, view.channels, act)...)
+	}
 	if pinned != nil {
 		children = append(children, layout.Rigid(func(gtx C) D { return item(gtx, *pinned) }))
 	}
@@ -327,15 +330,6 @@ func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r s
 			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D {
 				return s.browserRow(gtx, th, r, b, f.act, tree, r.sv.ID == f.active, dragEnded)
 			})
-		}
-		if r.motion != nil {
-			return moveRow(gtx, r, row)
-		}
-		return st.presence.Layout(gtx, r.key, row)
-	}
-	if r.kind == rowChannel {
-		row := func(gtx C) D {
-			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.channelRow(gtx, th, r, b, f.act, dragEnded) })
 		}
 		if r.motion != nil {
 			return moveRow(gtx, r, row)

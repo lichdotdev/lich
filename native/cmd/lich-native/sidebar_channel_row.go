@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-	"slices"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -12,10 +11,9 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// A channel is a row of the sidebar, filed at the top of the block its First
-// stands in (its first member's, with no First): it goes where its members
-// are, with no folder of its own to keep. It is no session, so a drag leaves
-// it where it is.
+// A channel is a row of the sidebar's channels section, over the blocks of
+// sessions: it is no session, so no folder files it and a drag leaves it
+// where it is.
 
 const channelRowPrefix = "__channel__:"
 
@@ -30,55 +28,43 @@ type channelView struct {
 	shown bool
 }
 
-// channelAnchor is the session a channel's row files with.
-func channelAnchor(c api.Channel) string {
-	if c.First != "" {
-		return c.First
-	}
-	if len(c.Members) > 0 {
-		return c.Members[0].SessionID
-	}
-	return ""
-}
-
-// hangChannels files projectID's channels in the blocks that hold their
-// anchors, the first block for a channel whose anchor none shows. Callers
+// channelViews are projectID's channels as their rows show them. Callers
 // hold m.mu.
-func (m *model) hangChannels(projectID string, blocks []blockView) {
-	if len(blocks) == 0 {
-		return
-	}
+func (m *model) channelViews(projectID string) []channelView {
 	shown := ""
 	if m.servicesOn && m.channelsOn {
 		shown = m.channel
 	}
+	var out []channelView
 	for _, c := range m.channels.of(projectID) {
-		at := slices.IndexFunc(blocks, func(b blockView) bool {
-			return slices.ContainsFunc(b.sessions, func(sv sessionView) bool { return sv.ID == channelAnchor(c) })
-		})
-		if at < 0 {
-			at = slices.IndexFunc(blocks, func(b blockView) bool { return b.kind != blockPinned })
-		}
-		if at < 0 {
-			at = 0
-		}
 		v := channelView{Channel: c, shown: c.ID == shown}
 		for _, mem := range c.Members {
 			if p, i := m.sessionAt(mem.SessionID); p != nil {
 				v.kinds = append(v.kinds, p.Sessions[i].Kind)
 			}
 		}
-		blocks[at].channels = append(blocks[at].channels, v)
+		out = append(out, v)
 	}
+	return out
 }
 
-// channelRows are b's channels, one row each, over its sessions.
-func channelRows(b blockView) []sessionRow {
-	rows := make([]sessionRow, 0, len(b.channels))
-	for _, c := range b.channels {
-		rows = append(rows, sessionRow{kind: rowChannel, key: channelRowPrefix + c.ID, channel: c})
+// channelSection is the Channels heading, a row per channel, and the Sessions
+// heading over the blocks.
+func (s *sidebar) channelSection(th *ui.Theme, channels []channelView, act *sidebarAction) []layout.FlexChild {
+	children := []layout.FlexChild{layout.Rigid(sectionHeading(th, i18n.T("bots.channels.section")))}
+	for _, c := range channels {
+		r := sessionRow{kind: rowChannel, key: channelRowPrefix + c.ID, channel: c}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.channelRow(gtx, th, r, act) })
+		}))
 	}
-	return rows
+	return append(children, ui.VGap(2), layout.Rigid(sectionHeading(th, i18n.T("bots.channels.sessionsSection"))))
+}
+
+func sectionHeading(th *ui.Theme, text string) layout.Widget {
+	return func(gtx C) D {
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.SectionHeading(text).Layout)
+	}
 }
 
 func channelMenu(id string, act *sidebarAction) []ui.MenuEntry {
@@ -92,18 +78,17 @@ func channelMenu(id string, act *sidebarAction) []ui.MenuEntry {
 // channelRow is a channel in the sidebar: the hash in the node column, its
 // name, its members' marks and what the person has not read there. A click
 // opens it on the stage.
-func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act *sidebarAction, dragEnded bool) D {
+func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarAction) D {
 	c := r.channel
 	menu := s.menuState(s.menus, r.key)
 	more := s.menuState(s.moreMenus, r.key)
 	hover := clickable(s.checkoutRows, r.key)
-	if hover.Clicked(gtx) && !dragEnded && !clickable(s.moreClicks, r.key).Hovered() {
+	if hover.Clicked(gtx) && !clickable(s.moreClicks, r.key).Hovered() {
 		act.channel = c.ID
 	}
 	entries := func() []ui.MenuEntry { return channelMenu(c.ID, act) }
 	hovered := hover.Hovered() || more.Opened()
 	p := r.place(false)
-	p.ground = nodeGround(th, b)
 	line := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		row := append(treeLead(p),
