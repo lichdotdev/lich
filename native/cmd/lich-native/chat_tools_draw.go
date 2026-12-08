@@ -42,7 +42,7 @@ var (
 )
 
 // chatToolsPanel draws the open panel over the composer's box, as wide as it
-// and a gap above it, deferred so it stands over the conversation, no
+// and a gap above it, over the conversation the pane drew before it, no
 // taller than room: the slash list's place. It grows out of the box's right
 // corner, where the chips that open it stand.
 func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool, room int) {
@@ -68,11 +68,13 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 		})
 	})
 	call := macro.Stop()
-	m := op.Record(gtx.Ops)
-	op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2))-lift)).Add(gtx.Ops)
+	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2))-lift)).Push(gtx.Ops).Pop()
 	pop := t.motion.push(gtx, d.Size, d.Size.X)
 	call.Add(gtx.Ops)
 	pop()
+	// Only the presses around it are deferred, to reach past the island's
+	// clip; deferring the panel would draw it over a dock peeking out.
+	m := op.Record(gtx.Ops)
 	t.watchOutside(gtx, d.Size)
 	op.Defer(gtx.Ops, m.Stop())
 }
