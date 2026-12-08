@@ -24,7 +24,7 @@ const (
 	stateInterrupted = "interrupted"
 )
 
-// The files a bot keeps in its artifacts folder.
+// The files a bot keeps in its home folder.
 const (
 	instructionsFile = "INSTRUCTIONS.md"
 	memoryFile       = "MEMORY.md"

@@ -7,6 +7,7 @@ artifact.Attach(AttachArtifactOptions) DropAttachment
 artifact.Folder(SessionIDOptions) ArtifactDir
 artifact.List(None) []SessionArtifacts
 artifact.Open(AttachArtifactOptions) None
+bots.CreateOwn(CreateBotOptions) CreatedBot
 bots.DeleteOwnRoutine(OwnRoutineIDOptions) None
 bots.DeleteRoutine(RoutineIDOptions) None
 bots.Files(SessionIDOptions) BotFiles
@@ -548,6 +549,22 @@ ArtifactDir {
 SessionArtifacts {
 	sessionId string
 	files []Artifact
+}
+
+CreateBotOptions {
+	from string
+	name string
+	role string
+	look string
+	kind string
+	model string
+	effort string
+	instructions string
+}
+
+CreatedBot {
+	id string
+	label string
 }
 
 OwnRoutineIDOptions {

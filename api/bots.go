@@ -21,6 +21,7 @@ var (
 	BotsOwnRoutines      = define[FromOptions, []Routine]("bots.OwnRoutines")
 	BotsSaveOwnRoutine   = define[SaveOwnRoutineOptions, Routine]("bots.SaveOwnRoutine")
 	BotsDeleteOwnRoutine = define[OwnRoutineIDOptions, None]("bots.DeleteOwnRoutine")
+	BotsCreateOwn        = define[CreateBotOptions, CreatedBot]("bots.CreateOwn")
 )
 
 // The outcomes a routine run ends in. A run is RunRunning from the moment its
@@ -231,6 +232,26 @@ type SetBotLimitOptions struct {
 // FromOptions names the calling agent's session.
 type FromOptions struct {
 	From string `json:"from"`
+}
+
+// CreateBotOptions opens a new bot in the project of the session From. Kind,
+// Model and Effort default to From's; Look to the one the project uses least;
+// Instructions, when given, are the text of the bot's INSTRUCTIONS.md.
+type CreateBotOptions struct {
+	From         string `json:"from"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	Look         string `json:"look"`
+	Kind         string `json:"kind"`
+	Model        string `json:"model"`
+	Effort       string `json:"effort"`
+	Instructions string `json:"instructions"`
+}
+
+// CreatedBot is the session a new bot runs in.
+type CreatedBot struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // SetOwnRoleOptions is SetBotRoleOptions for the agent's own session.

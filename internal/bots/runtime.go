@@ -6,6 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -195,4 +199,53 @@ func (s *Service) closeRoutineSeats(bot string) {
 			slog.Warn("bots: forget a routine's session", "routine", r.Name, "err", err)
 		}
 	}
+}
+
+// CreateOwn opens a new bot in the project of the calling agent's session:
+// its own session, named at birth, with the role, look and instructions given.
+func (s *Service) CreateOwn(ctx context.Context, o api.CreateBotOptions) (api.CreatedBot, error) {
+	o.Name, o.Role = strings.TrimSpace(o.Name), strings.TrimSpace(o.Role)
+	if o.Name == "" || o.Role == "" {
+		return api.CreatedBot{}, errors.New("a bot needs a name and a role")
+	}
+	if err := validRole(o.Role); err != nil {
+		return api.CreatedBot{}, err
+	}
+	if o.Look != "" && !slices.Contains(api.Looks, o.Look) {
+		return api.CreatedBot{}, fmt.Errorf("no look %q: one of %s", o.Look, strings.Join(api.Looks, ", "))
+	}
+	if _, ok := s.store.SessionProject(o.From); !ok {
+		return api.CreatedBot{}, fmt.Errorf("no session %q", o.From)
+	}
+	if s.spawner == nil {
+		return api.CreatedBot{}, errors.New("no spawner to open the bot's session with")
+	}
+	kind := cmp.Or(o.Kind, s.store.SessionKind(o.From))
+	if err := bornOn(kind, o.Model, o.Effort); err != nil {
+		return api.CreatedBot{}, err
+	}
+	opened, err := s.spawner.OpenBot(ctx, spawn.SeatOptions{Member: o.From, Label: o.Name, Kind: o.Kind, Model: o.Model, Effort: o.Effort})
+	if opened.ID == "" {
+		return api.CreatedBot{}, err
+	}
+	if err != nil {
+		slog.Warn("bots: open a new bot's session", "bot", o.Name, "err", err)
+	}
+	// The session stays open whatever fails after it, as in the window.
+	if err := s.setRole(opened.ID, o.Role); err != nil {
+		return api.CreatedBot{}, fmt.Errorf("session %q is open but is no bot: %w", opened.ID, err)
+	}
+	if o.Look != "" {
+		if err := s.store.SetBotLook(opened.ID, o.Look); err != nil {
+			return api.CreatedBot{}, fmt.Errorf("bot %q is open but its look was not set: %w", opened.ID, err)
+		}
+		s.emitBots()
+	}
+	if o.Instructions != "" {
+		text := "# " + o.Role + "\n\n" + strings.TrimSpace(o.Instructions) + "\n"
+		if err := os.WriteFile(filepath.Join(s.homeOf(opened.ID), instructionsFile), []byte(text), 0o600); err != nil {
+			return api.CreatedBot{}, fmt.Errorf("bot %q is open but its instructions were not written: %w", opened.ID, err)
+		}
+	}
+	return api.CreatedBot{ID: opened.ID, Label: opened.Label}, nil
 }

@@ -32,6 +32,16 @@ func (s *Service) OpenSeatOn(ctx context.Context, o SeatOptions) (Session, error
 	})
 }
 
+// OpenBot opens a session for a new bot of the caller's project: the project's
+// own checkout, on o's provider, model and effort, which default to the
+// caller's, in the caller's profile when the provider is the same. Unlike a
+// seat it is nobody's member and keeps its own files.
+func (s *Service) OpenBot(ctx context.Context, o SeatOptions) (Session, error) {
+	return s.openSession(ctx, request{
+		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, inherits: true, label: o.Label,
+	})
+}
+
 // shareFiles writes the caller's files key on session id before its agent
 // starts, which is when the sandbox reads where its artifacts and bot home are.
 func (s *Service) shareFiles(id, label string, req request) error {

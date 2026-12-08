@@ -247,6 +247,9 @@ func (s *Service) OpenSubagentNow(ctx context.Context, opts OpenSubagentOptions)
 type request struct {
 	fromID, projectName, kind, worktree, base, model, effort, folder, profile string
 	ultracode, subagent, handoff                                              bool
+	// inherits takes the caller's model, effort and profile when the provider
+	// is its own, without handoff's placement (OpenBot).
+	inherits bool
 	// sharesFiles gives the session its caller's files key (OpenSeat).
 	sharesFiles bool
 	// label names the session instead of its checkout's next free name.
@@ -297,7 +300,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	if err := s.sessions.SessionRefused(kind); err != nil {
 		return Session{}, err
 	}
-	if req.handoff {
+	if req.handoff || req.inherits {
 		if req, err = s.inheritCaller(req, projects, kind); err != nil {
 			return Session{}, err
 		}

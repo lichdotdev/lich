@@ -1465,7 +1465,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `pr_comment` leaves out comments the account itself wrote (gh's `viewerDidAuthor`), so a bot answering on a
   pull request does not wake on its own answer; reviews other than on the account's own pull requests are not
   read.
-- **A bot's instructions and memory are files in its session's artifacts folder** (`INSTRUCTIONS.md`,
+- **A bot's instructions and memory are files in its home folder** (`INSTRUCTIONS.md`,
   `MEMORY.md`), named in every routine's notice. lich writes them once, when the session becomes a bot, and never
   reads them: keeping them current is the agent's job, and a provider that compacts its conversation keeps only
   what was written there.

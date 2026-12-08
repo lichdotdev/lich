@@ -90,6 +90,7 @@ type seats struct {
 	restarted []string
 	closed    []string
 	on        []spawn.SeatOptions
+	born      []spawn.SeatOptions
 	f         *fakes
 }
 
@@ -120,6 +121,19 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 		return api.OpenedSession{}, err
 	}
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
+}
+
+func (sp *seats) OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	sp.mu.Lock()
+	sp.n++
+	id := "bot-" + strconv.Itoa(sp.n)
+	sp.born = append(sp.born, o)
+	sp.mu.Unlock()
+	kind := cmp.Or(o.Kind, sp.db.SessionKind(o.Member))
+	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + sp.n}); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, nil
 }
 
 func (sp *seats) Restart(_ context.Context, id string) error {

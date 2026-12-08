@@ -277,6 +277,7 @@ func TestMCPListsEveryTool(t *testing.T) {
 		"read_check_log":      {},
 		"mark_thread_fixed":   {"thread_id", "commit"},
 		"set_bot_role":        {"role"},
+		"create_bot":          {"name", "role"},
 		"schedule_routine":    {"name", "prompt"},
 		"list_routines":       {},
 		"delete_routine":      {"id"},

@@ -24,6 +24,12 @@ current: it adds what it learns and removes what stopped being true, with its ow
 are the bot's own notes, there so what a long conversation compacts away survives. The Bot tab lists the home's
 files under Files.
 
+An agent can also create a separate bot with the `create_bot` tool: a name and a role, and optionally a look,
+an agent, a model, an effort and the text of `INSTRUCTIONS.md`. It opens a session in the caller's project, the
+way New › Bot does, on the caller's agent, model and effort unless it names others, in the caller's profile when
+the agent is the same, and answers with the bot's label and id. A model or effort the agent cannot be born on is
+refused before anything opens.
+
 Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
 home is left on disk for you to delete.
 
@@ -159,7 +165,7 @@ and channel: the first wake there opens it beside the member's session, on the s
 account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
 `INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
-that is no bot keeps them in its artifacts folder),
+that is no bot keeps them in its session's artifacts folder),
 which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
 its conversation back up on the next wake.
 

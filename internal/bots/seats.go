@@ -23,6 +23,7 @@ import (
 type Spawner interface {
 	OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error)
 	OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
+	OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
 	Restart(ctx context.Context, id string) error
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
 }

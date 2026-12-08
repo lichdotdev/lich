@@ -34,11 +34,36 @@ var botTools = []mcpTool{
 		Name: "set_bot_role",
 		Description: "Make the session you run in a bot with a role (\"Team lead\", \"Builder\"), rename that role, " +
 			"or with an empty role stop being one. A bot is woken by routines (schedule_routine) and keeps " +
-			"INSTRUCTIONS.md and MEMORY.md in its artifacts folder.",
+			"INSTRUCTIONS.md and MEMORY.md in its own home folder.",
 		Schema: schema(map[string]any{"role": property("string", "The role, one line. Empty to stop being a bot.")}, "role"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsSetOwnRole, api.SetOwnRoleOptions{From: c.sessionID(), Role: args.text("role")}, shortCall)
 			return "Done.", err
+		},
+	},
+	{
+		Name: "create_bot",
+		Description: "Create a separate bot in your project: a new session with a name and a role, in the project's " +
+			"own checkout, with a home of its own for INSTRUCTIONS.md and MEMORY.md. It runs on your agent, model " +
+			"and effort unless you name others, in your profile when the agent is the same. Returns its label and id.",
+		Schema: schema(map[string]any{
+			"name":         property("string", "The bot's name, the label of its session."),
+			"role":         property("string", "Its role, one line."),
+			"look":         property("string", "The character it is drawn as: "+strings.Join(api.Looks, ", ")+". Omit for the one the project uses least."),
+			"kind":         property("string", "The agent it runs on. Omit for yours."),
+			"model":        property("string", "The model, in that agent's own spelling. Omit for the default."),
+			"effort":       property("string", "The reasoning effort, in that agent's own spelling. Omit for the default."),
+			"instructions": property("string", "Text for the bot's INSTRUCTIONS.md, under its role."),
+		}, "name", "role"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			r, err := callMethod(ctx, c, api.BotsCreateOwn, api.CreateBotOptions{
+				From: c.sessionID(), Name: args.text("name"), Role: args.text("role"), Look: args.text("look"),
+				Kind: args.text("kind"), Model: args.text("model"), Effort: args.text("effort"), Instructions: args.text("instructions"),
+			}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return encodeJSON(r)
 		},
 	},
 	{
