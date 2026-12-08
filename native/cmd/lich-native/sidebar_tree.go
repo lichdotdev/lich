@@ -101,6 +101,35 @@ type sessionRow struct {
 // order, with its browser and the files it holds open under it. folded
 // reports a mother's stored fold.
 func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) []sessionRow {
+	t, roots := rootTree(sessions, folded, editors)
+	roots = byCheckout(roots)
+	shared := map[string]int{}
+	for _, root := range roots {
+		shared[root.path]++
+	}
+	for i, root := range roots {
+		grouped := shared[root.path] > 1
+		if grouped && (i == 0 || roots[i-1].path != root.path) {
+			t.rows = append(t.rows, sessionRow{kind: rowCheckout, key: checkoutRowPrefix + root.path, sv: *root, path: root.path})
+		}
+		t.walk(root, 0, nil, i == len(roots)-1, grouped, map[string]bool{})
+	}
+	return t.rows
+}
+
+// flatRows is sessionRows in stored order with no checkout label: the bots'
+// section, where each bot says its branch on its own row.
+func flatRows(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) []sessionRow {
+	t, roots := rootTree(sessions, folded, editors)
+	for i, root := range roots {
+		t.walk(root, 0, nil, i == len(roots)-1, false, map[string]bool{})
+	}
+	return t.rows
+}
+
+// rootTree is the tree of sessions and its roots, the sessions whose mother
+// is not among them, in stored order.
+func rootTree(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) (*tree, []*sessionView) {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
 		in[sv.ID] = true
@@ -115,20 +144,7 @@ func sessionRows(sessions []sessionView, folded func(id string) bool, editors ma
 		}
 		roots = append(roots, sv)
 	}
-	t := tree{children: children, folded: folded, editors: editors}
-	roots = byCheckout(roots)
-	shared := map[string]int{}
-	for _, root := range roots {
-		shared[root.path]++
-	}
-	for i, root := range roots {
-		grouped := shared[root.path] > 1
-		if grouped && (i == 0 || roots[i-1].path != root.path) {
-			t.rows = append(t.rows, sessionRow{kind: rowCheckout, key: checkoutRowPrefix + root.path, sv: *root, path: root.path})
-		}
-		t.walk(root, 0, nil, i == len(roots)-1, grouped, map[string]bool{})
-	}
-	return t.rows
+	return &tree{children: children, folded: folded, editors: editors}, roots
 }
 
 const checkoutRowPrefix = "__checkout__:"
@@ -156,6 +172,9 @@ const editorRowPrefix = "__editor__:"
 // open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
+	if b.kind == blockBots {
+		return withoutCarriedBrowser(flatRows(sessions, folded, b.editors), b.carried)
+	}
 	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 }
 

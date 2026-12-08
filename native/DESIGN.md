@@ -1626,6 +1626,14 @@ The sidebar is the window's reference list; its geometry lives in `sidebar_card.
 header, then the folders, and inside each the sessions stand in their stored order, whatever checkout they run
 in and whatever their status: a row never moves because its session changed phase.
 
+A project with channels or bots splits the list into sections (`sidebar_sections.go`), each under a heading:
+**Channels**, then **Bots**, then **Sessions**. A project of sessions alone has no heading and reads as above. A
+heading is a 28dp row, the `SectionHeading` on the rows' inset, lit under the pointer as a row is, with the fold's
+chevron at its end under the pointer; a click folds the section, stored as a block's fold is. Folded, it counts
+its rows in muted `TextXS`, then what waits on the person: the channels' unread `CountBadge`, or the folded
+block's dot. The filter narrows every section, a channel by its name and none while a phase is picked, and a
+section with nothing left goes with its heading.
+
 ### A row
 
 Every row is one line, 28dp tall (`railRow`): `treeRowPad`, 3dp, above and below a 22px node. Rows stand flush,
@@ -1765,8 +1773,7 @@ the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `ter
 the end. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
 then the base and label.
 
-A channel is a row of the sidebar's own section (`sidebar_channel_row.go`): a `SectionHeading` "Channels" over the
-rows at the top of the list, then a "Sessions" one over the blocks, both only while the project has a channel; no
+A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no
 folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
@@ -1793,7 +1800,10 @@ chosen one lit, preselected with the look the project's bots use least. Create o
 then gives it its role and look, and shows it with the dock on Bot; it stays disabled until Name and Role are
 filled, and a failure is a toast with the dialog still open.
 
-A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark:
+A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
+it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
+no card is dropped into the section or carried out of it. A bot off the project's base branch carries the branch
+glyph as a session does. A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark:
 the row grows to 36dp. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it

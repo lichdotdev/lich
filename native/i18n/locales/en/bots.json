@@ -89,6 +89,7 @@
   "channels": {
     "section": "Channels",
     "sessionsSection": "Sessions",
+    "botsSection": "Bots",
     "newItem": "Channel",
     "open": "Open",
     "delete": "Delete channel",

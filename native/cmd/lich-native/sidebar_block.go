@@ -59,15 +59,18 @@ type blockFrame struct {
 func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string, act *sidebarAction) D {
 	f := blockFrame{view: view, active: active, filtering: s.header.filter().narrows(), act: act,
 		settled: s.motion.last != nil && s.motion.project == view.project}
-	var pinned *blockView
+	var pinned, bots *blockView
 	var movable []blockView
 	shown := s.motion.shown(gtx.Now, view.project, view.blocks)
 	for i := range shown {
-		if shown[i].kind == blockPinned {
+		switch shown[i].kind {
+		case blockPinned:
 			pinned = &shown[i]
-			continue
+		case blockBots:
+			bots = &shown[i]
+		default:
+			movable = append(movable, shown[i])
 		}
-		movable = append(movable, shown[i])
 	}
 	keys := make([]string, len(movable))
 	for i, b := range movable {
@@ -94,15 +97,33 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 	if view.notice != "" {
 		children = append(children, layout.Rigid(func(gtx C) D { return noticeText(gtx, th, view.notice) }), ui.VGap(1.5))
 	}
+	// The sections take headings only beside another: a project of sessions
+	// alone reads as it always did.
+	headed := len(view.channels) > 0 || bots != nil
 	if len(view.channels) > 0 {
-		children = append(children, s.channelSection(th, view.channels, act)...)
+		h := channelsHead(th, view)
+		children = append(children, s.sectionHeading(th, h, act))
+		if !h.folded {
+			children = append(children, s.channelRows(th, view.channels, act)...)
+		}
+		children = append(children, ui.VGap(2))
 	}
-	if pinned != nil {
-		children = append(children, layout.Rigid(func(gtx C) D { return item(gtx, *pinned) }))
+	if bots != nil {
+		children = append(children, s.sectionHeading(th, botsHead(th, *bots), act),
+			layout.Rigid(func(gtx C) D { return item(gtx, *bots) }), ui.VGap(0.5))
 	}
-	children = append(children, layout.Rigid(func(gtx C) D {
-		return s.sort.List(gtx, ui.SortList{Within: true}, keys, func(gtx C, i int) D { return item(gtx, movable[i]) })
-	}))
+	sessions := pinned != nil || len(movable) > 0
+	if headed && sessions {
+		children = append(children, s.sectionHeading(th, sessionsHead(th, view, sessionCount(pinned, movable)), act))
+	}
+	if !headed || !view.sessionsFolded {
+		if pinned != nil {
+			children = append(children, layout.Rigid(func(gtx C) D { return item(gtx, *pinned) }))
+		}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			return s.sort.List(gtx, ui.SortList{Within: true}, keys, func(gtx C, i int) D { return item(gtx, movable[i]) })
+		}))
+	}
 	d := s.scrollColumn(gtx, th).Layout(gtx, 1, func(gtx C, _ int) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		// The column reaches into the panel's padding up to the resize strip
@@ -118,6 +139,19 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 	})
 	s.pruneBlocks()
 	return d
+}
+
+// sessionCount is the root sessions of the Sessions section, what its heading
+// counts folded.
+func sessionCount(pinned *blockView, movable []blockView) int {
+	n := 0
+	if pinned != nil {
+		n += rootCount(pinned.sessions)
+	}
+	for _, b := range movable {
+		n += rootCount(b.sessions)
+	}
+	return n
 }
 
 // dropBlocks reads the block drag, a reorder by their headers, which only
@@ -177,8 +211,9 @@ func (s *sidebar) block(gtx C, th *ui.Theme, b blockView, f blockFrame) D {
 	body := func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				// The sessions filed nowhere are a list with no header.
-				if b.kind == blockLoose {
+				// The sessions filed nowhere are a list with no header, and the
+				// bots' heading is their section's.
+				if b.kind == blockLoose || b.kind == blockBots {
 					return D{}
 				}
 				// Every header is a row's height, spaced like a card.
@@ -219,7 +254,7 @@ func (s *sidebar) block(gtx C, th *ui.Theme, b blockView, f blockFrame) D {
 func (s *sidebar) dropCards(gtx C, st *blockState, b blockView, f blockFrame) bool {
 	st.cards.Disabled = f.filtering
 	st.cards.Carry = &s.carry
-	if b.kind == blockPinned {
+	if b.kind == blockPinned || b.kind == blockBots {
 		st.cards.Carry = nil
 	}
 	before := st.cards.Dragging()

@@ -132,7 +132,7 @@ func blockIDs(b blockView) []string {
 // folder, and the pinned block takes none.
 func takesCard(target blockView, card sessionView) bool {
 	switch target.kind {
-	case blockPinned:
+	case blockPinned, blockBots:
 		return false
 	case blockFolder:
 		return target.folder != card.Folder

@@ -87,6 +87,7 @@
   "channels": {
     "section": "チャンネル",
     "sessionsSection": "セッション",
+    "botsSection": "ボット",
     "newItem": "チャンネル",
     "open": "開く",
     "delete": "チャンネルを削除",

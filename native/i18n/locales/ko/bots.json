@@ -87,6 +87,7 @@
   "channels": {
     "section": "채널",
     "sessionsSection": "세션",
+    "botsSection": "봇",
     "newItem": "채널",
     "open": "열기",
     "delete": "채널 삭제",

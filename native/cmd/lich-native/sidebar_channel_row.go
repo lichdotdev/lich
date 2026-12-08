@@ -60,23 +60,16 @@ func channelsShown(channels []channelView, f sidebarFilter) []channelView {
 	return slices.DeleteFunc(channels, func(c channelView) bool { return !strings.Contains(strings.ToLower(c.Name), query) })
 }
 
-// channelSection is the Channels heading, a row per channel, and the Sessions
-// heading over the blocks.
-func (s *sidebar) channelSection(th *ui.Theme, channels []channelView, act *sidebarAction) []layout.FlexChild {
-	children := []layout.FlexChild{layout.Rigid(sectionHeading(th, i18n.T("bots.channels.section")))}
+// channelRows are a row per channel, under the Channels heading.
+func (s *sidebar) channelRows(th *ui.Theme, channels []channelView, act *sidebarAction) []layout.FlexChild {
+	var children []layout.FlexChild
 	for _, c := range channels {
 		r := sessionRow{kind: rowChannel, key: channelRowPrefix + c.ID, channel: c}
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return layout.Inset{Bottom: cardGap}.Layout(gtx, func(gtx C) D { return s.channelRow(gtx, th, r, act) })
 		}))
 	}
-	return append(children, ui.VGap(2), layout.Rigid(sectionHeading(th, i18n.T("bots.channels.sessionsSection"))))
-}
-
-func sectionHeading(th *ui.Theme, text string) layout.Widget {
-	return func(gtx C) D {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.SectionHeading(text).Layout)
-	}
+	return children
 }
 
 func channelMenu(id string, act *sidebarAction) []ui.MenuEntry {

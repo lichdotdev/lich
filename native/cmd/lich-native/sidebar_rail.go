@@ -152,7 +152,9 @@ func railItems(blocks []blockView) []railItem {
 		case b.kind == blockPinned:
 			items = append(items, railItem{kind: railHead, id: "head:" + b.key, key: b.key, glyph: icMenuPin, title: b.title})
 		}
-		if !b.collapsed {
+		// The rail has no section headings, so a folded bots' section would
+		// leave nothing to unfold from.
+		if !b.collapsed || b.kind == blockBots {
 			items = append(items, railRows(b)...)
 		}
 		for i := first; i < len(items); i++ {
