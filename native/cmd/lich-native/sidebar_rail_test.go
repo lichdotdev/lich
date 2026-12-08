@@ -131,3 +131,28 @@ func TestTheRailBadgeKeepsTheCardsCornerAndDropsItAtRest(t *testing.T) {
 		t.Errorf("a read session's badge still draws or keeps its corner, want none")
 	}
 }
+
+// A bot is drawn in the rail as it is in the open sidebar, its look in an
+// item's height, so it stays a bot and keeps its place across the morph.
+func TestRailDrawsABotAsItsLook(t *testing.T) {
+	s := newSidebar(&ui.Root{})
+	var r sidebarRail
+	draw := func(look string) (string, int) {
+		sv := treeSession("bot", "", "/repo")
+		sv.look = look
+		var height int
+		rig := newFrameRig(image.Pt(34, 60), func(gtx C, th *ui.Theme) {
+			height = r.row(gtx, th, s, railItem{kind: railCard, id: "bot", sv: &sv}, "").Size.Y
+		})
+		drawn, _ := rig.frame()
+		return drawn, height
+	}
+	bot, height := draw("mage")
+	session, _ := draw("")
+	if bot == session {
+		t.Error("the rail draws a bot as a session's provider mark, want its look")
+	}
+	if want := int(itemNode + 2*treeRowPad); height != want {
+		t.Errorf("a bot's rail row is %dpx tall, want the open sidebar's %d", height, want)
+	}
+}

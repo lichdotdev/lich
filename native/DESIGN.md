@@ -1639,8 +1639,8 @@ section with nothing left goes with its heading.
 Every row is one line, with `treeRowPad`, 3dp, above and below its node. A row that is an item of the list (a
 session, a bot, a channel) stands 38dp tall, its node's room a bot's 32dp look (`itemNode`) whatever the node, so a
 session's 22px mark sits centred in a bot's height and the list keeps one rhythm. A row under an item (a browser, an
-editor) and a heading (a folder's, a section's) stay 28dp (`railRow`), as does every row of the rail. Rows stand
-flush, no gap (`cardGap` is 0).
+editor) and a heading (a folder's, a section's) stay 28dp (`railRow`), in the rail as here. Rows stand flush, no
+gap (`cardGap` is 0).
 
 - **A session row**: the provider's mark, the shield and fork glyphs it earns, its name and the corner slot.
   Nothing on the line says the branch: no label over the sessions of a checkout, no branch or pull request glyph.
@@ -1844,8 +1844,8 @@ where it does in the open sidebar. Expand sits in a row of the open header's hei
 (32), where collapse sits in the open sidebar; New, the filter and the account sit in its footer, so
 the list starts where the open sidebar's does; blocks stand `Space(1.5)` apart as the open ones do, and every
 node keeps its place across the morph. The list is
-the open one in one column: rows of the same 28dp, a folder or the pinned block led by its glyph, named in a
-tooltip, a child's mark drawn smaller, and a folder on its tray, with no line between the nodes. A folded
+the open one in one column: rows of the same heights, a folder or the pinned block led by its glyph, named in a
+tooltip, a bot drawn as its look, a child's mark drawn smaller (a child bot keeps its look's size), and a folder on its tray, with no line between the nodes. A folded
 block or mother keeps only its node. A session's row is lit whole, `Accent` while active. The filter's
 button opens the sidebar with the keyboard in its field.
 
