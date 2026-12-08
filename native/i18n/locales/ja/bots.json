@@ -167,7 +167,8 @@
     "more": "曜日・時間帯・起動チェック"
   },
   "runtime": {
-    "provider": "プロバイダー",
+    "agentAndModel": "エージェントとモデル",
+    "agent": "エージェント",
     "routineTip": "ボットの記憶を使い、専用のチャットで動きます",
     "left": "{bot} は {provider} で動くようになりました。このチャットは {old} のままです。",
     "handOff": "引き継ぐ",

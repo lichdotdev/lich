@@ -169,7 +169,8 @@
     "more": "Dias, horários e uma checagem"
   },
   "runtime": {
-    "provider": "Provedor",
+    "agentAndModel": "Agente e modelo",
+    "agent": "Agente",
     "routineTip": "Roda num chat próprio, com a memória do bot",
     "left": "{bot} agora roda no {provider}. Este chat continua no {old}.",
     "handOff": "Passar adiante",

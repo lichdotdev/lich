@@ -63,6 +63,9 @@ type modelPicker struct {
 	// which is to be kept in view.
 	list  widget.List
 	moved bool
+	// lead is drawn left of the search: a bot's picker's way back to its
+	// agents, nil in the composer.
+	lead layout.Widget
 }
 
 // pickerVisible is the models the panel lists, as positions in choices: those
@@ -285,7 +288,10 @@ func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backen
 			// two hairlines under them meet
 			in := th.Input(&pk.query, i18n.T("chat.model.search", i18n.Args{"provider": name}))
 			in.Bare, in.Height = true, pickerRowH
-			return in.Layout(gtx)
+			if pk.lead == nil {
+				return in.Layout(gtx)
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(pk.lead), layout.Flexed(1, in.Layout))
 		}),
 		ui.VGap(1),
 		layout.Rigid(func(gtx C) D {

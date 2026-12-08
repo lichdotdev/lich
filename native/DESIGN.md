@@ -1744,13 +1744,16 @@ card's menu (Make it a bot…, or Bot) opens the session with the dock on it. A 
 `EmptyState`: `bot`, Make *name* a bot, one line, then the role's 220dp field and Make it a bot. A terminal gets a
 `dockEmpty` line instead. A bot's tab is a header, then one job at a time under ghost sub-tabs, with no foot.
 The header carries who the bot is and what it does next: its look at 64dp (a click opens Change look; 48 would break the sprite's whole multiple) beside a
-borderless role field (Enter or leaving it saves) with a ⋯ on its line holding Change look, a gap, and Remove bot
-role `Destructive`; under it the composer's model chip, the provider's mark and "*model* · *effort*" ("*provider*'s
-default" for none), then the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused. The chip
-opens the composer's model panel (`bot_runtime.go`, `chat_picker.go`) with a PROVIDER column at its left, the
-enabled providers each with its mark and a check; a column the provider is not born on, or whose last chat offered
-nothing, is left out. The panel holds what is picked and applies it once as it closes, since each change opens the
-bot a new session. The chat the bot left keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
+borderless role field (Enter or leaving it saves) with a ⋯ on its line holding Agent and model (`cpu`, what the
+bot runs on, "*model* · *effort*", muted at its end), Change look, a gap, and Remove bot role `Destructive`; under it
+the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused. Agent and model opens the picker
+at the pointer (`bot_runtime.go`), drawn at the window's origin so it keeps the menus' margin from the window's
+edges wherever the dock is. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
+row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
+chevron); a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
+with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
+offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked
+and applies it once as it closes, since each change opens the bot a new session. The chat the bot left keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
 inset 8dp: the new provider's mark, "*bot* now runs on *provider*. This chat stays on *old*.", Hand off ghost `xs`
 (gone once asked) and Open new chat outline `xs`. Change look's 316dp panel is the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. A paused banner sits between the header and the
@@ -1777,8 +1780,9 @@ base and label inputs on one row, Skip drafts `Checkbox`, Look every as an 80dp 
 muted, the footnote that lich looks without AI. A schedule: Name; Every or At and its 80dp mono value; what it does
 each time; then "Days, hours and a wake check" with its summary in muted `TextXS` behind a chevron, which unfolds
 the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `terminal` leading. Both end on the
-header's model chip at the left, its tooltip saying the routine then runs in a chat of its own, and Cancel and
-Add at the right; the chip shows the bot's model until one is picked. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
+composer's model chip at the left, its tooltip saying the routine then runs in a chat of its own, and Cancel and
+Add at the right; the chip shows the bot's model until one is picked and opens the picker's second step on the
+bot's agent, which a routine cannot change. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
 then the base and label.
 
 A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no

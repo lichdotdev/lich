@@ -167,7 +167,8 @@
     "more": "日期、时段和唤醒检查"
   },
   "runtime": {
-    "provider": "提供方",
+    "agentAndModel": "智能体和模型",
+    "agent": "智能体",
     "routineTip": "在独立的聊天中运行，使用机器人的记忆",
     "left": "{bot} 现在在 {provider} 上运行。此聊天仍使用 {old}。",
     "handOff": "交接",

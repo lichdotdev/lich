@@ -167,7 +167,8 @@
     "more": "요일, 시간, 깨우기 체크"
   },
   "runtime": {
-    "provider": "프로바이더",
+    "agentAndModel": "에이전트와 모델",
+    "agent": "에이전트",
     "routineTip": "봇의 기억을 가지고 별도의 채팅에서 실행됩니다",
     "left": "{bot}은(는) 이제 {provider}에서 실행됩니다. 이 채팅은 {old}에 남습니다.",
     "handOff": "인계",

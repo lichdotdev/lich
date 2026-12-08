@@ -31,28 +31,58 @@ func runtimeBook(t *testing.T, takes map[string][2]bool) *providerBook {
 	return b
 }
 
-// The picker offers a provider's model and effort only where its sessions are
-// born on them; the providers column is the bot's alone.
-func TestRuntimePickerOffersWhatEachProviderIsBornOn(t *testing.T) {
+// The bot's picker opens on its agents alone; an agent picked shows the
+// composer's model and effort columns where its sessions are born on them, as
+// a routine's picker does from the start. An agent with nothing to pick is
+// taken at once.
+func TestRuntimePickerStepsFromAgentsToWhatEachIsBornOn(t *testing.T) {
 	takes := map[string][2]bool{
 		"claude": {true, true}, "codex": {true, true}, "antigravity": {true, true}, "opencode": {true, false},
 		"omp": {true, true}, "crush": {false, false}, "cursor": {true, false}, "kiro": {true, true},
 	}
 	book := runtimeBook(t, takes)
+	th := testTheme()
 	for kind, take := range takes {
-		pk := runtimePick{held: botRuntime{kind: kind}}
-		want := 1
+		want := 0
 		for _, on := range take {
 			if on {
 				want++
 			}
 		}
-		if got := len(pk.columns(C{}, nil, book, true)); got != want {
-			t.Errorf("%s: %d columns, want %d", kind, got, want)
+		bot := runtimePick{withKinds: true, held: botRuntime{kind: "claude"}}
+		if got := len(bot.columns(C{}, th, book)); got != 1 {
+			t.Fatalf("the bot's picker opens on %d columns, want the agents alone", got)
 		}
-		if got := len(pk.columns(C{}, nil, book, false)); got != want-1 {
-			t.Errorf("%s, a routine's: %d columns, want %d", kind, got, want-1)
+		bot.picker.panel.OpenAt(image.Pt(0, 0))
+		bot.pickAgent(kind, book, th)
+		if bot.picker.panel.Opened() != (want > 0) {
+			t.Errorf("%s: open after the pick = %v, want %v", kind, bot.picker.panel.Opened(), want > 0)
 		}
+		if got := len(bot.columns(C{}, th, book)); got != want {
+			t.Errorf("%s: %d columns after the pick, want %d", kind, got, want)
+		}
+		routine := runtimePick{held: botRuntime{kind: kind}, agent: true}
+		if got := len(routine.columns(C{}, th, book)); got != want {
+			t.Errorf("%s, a routine's: %d columns, want %d", kind, got, want)
+		}
+	}
+}
+
+// What the picker held is applied once, as it closes, and only when it
+// changed.
+func TestRuntimePickerAppliesOnceAsItCloses(t *testing.T) {
+	var applied []botRuntime
+	pk := runtimePick{now: botRuntime{kind: "claude"}, apply: func(r botRuntime) { applied = append(applied, r) }}
+	pk.held, pk.open = botRuntime{kind: "codex", model: "big"}, true
+	pk.layout(C{}, nil, nil, nil)
+	pk.layout(C{}, nil, nil, nil)
+	if len(applied) != 1 || applied[0] != pk.held {
+		t.Fatalf("applied %v, want the held runtime once", applied)
+	}
+	pk.held, pk.open = pk.now, true
+	pk.layout(C{}, nil, nil, nil)
+	if len(applied) != 1 {
+		t.Fatalf("an unchanged pick was applied: %v", applied)
 	}
 }
 

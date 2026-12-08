@@ -169,7 +169,8 @@
     "more": "Days, hours and a wake check"
   },
   "runtime": {
-    "provider": "Provider",
+    "agentAndModel": "Agent and model",
+    "agent": "Agent",
     "routineTip": "Runs in a chat of its own, with the bot's memory",
     "left": "{bot} now runs on {provider}. This chat stays on {old}.",
     "handOff": "Hand off",

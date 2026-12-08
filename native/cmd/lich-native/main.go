@@ -799,6 +799,10 @@ func (u *window) layout(gtx C) error {
 		u.sidebar.schedule.layout(u.ctx, gtx, u.theme, u.client, u.showToast)
 		u.layoutChannelDialog(gtx, u.theme)
 		u.layoutBotDialog(gtx, u.theme)
+		if b := u.dock.bot; b != nil {
+			b.runtime.layout(gtx, u.theme, &u.root, b.providers)
+			b.formRuntime.layout(gtx, u.theme, &u.root, b.providers)
+		}
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)

@@ -34,11 +34,14 @@ type lookState struct {
 	picked time.Time
 }
 
-var icBotLook = icons.Lucide("palette")
+var (
+	icBotLook    = icons.Lucide("palette")
+	icBotRuntime = icons.Lucide("cpu")
+)
 
 // roleRow is the tab's header: the bot's look, which opens Change look, its
-// role with ⋯ for Change look and Remove bot role, and under it what it runs
-// on, which opens the picker, and what it runs next.
+// role with ⋯ for Agent and model, Change look and Remove bot role, and under
+// it what it runs next.
 func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot) D {
 	in := th.Input(&t.role, i18n.T("bots.tab.rolePlaceholder"))
 	in.Height, in.TextSize, in.Borderless = ui.Space(7), ui.TextXS, true
@@ -59,10 +62,11 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 						)
 					}),
 					layout.Rigid(func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D { return t.runtimeChip(gtx, th, root, sv) }),
-							layout.Flexed(1, th.Text(ui.TextXS, next).Muted().Truncated().Layout),
-						)
+						if next == "" {
+							return D{}
+						}
+						// The field's own text inset, so the line starts under the role.
+						return layout.Inset{Left: ui.Space(2.5), Top: ui.Space(0.5)}.Layout(gtx, th.Text(ui.TextXS, next).Muted().Truncated().Layout)
 					}),
 				)
 			}),
@@ -70,15 +74,18 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 	})
 }
 
-// runtimeChip is the provider, model and effort sv's bot runs on; a change
-// moves the bot to a new session born on them.
-func (t *botTab) runtimeChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
-	now := botRuntime{kind: sv.Kind, model: sv.Model, effort: sv.Effort}
-	return runtimeChip(gtx, th, root, &t.runtime, t.providers, now, true, "", func(r botRuntime) {
+// showRuntime opens the bot's picker at the pointer, on its agents; a change
+// moves the bot to a new session born on what was picked.
+func (t *botTab) showRuntime(root *ui.Root, sv sessionView) {
+	t.runtime.show(root, sessionRuntime(sv), true, func(r botRuntime) {
 		t.do(sv.ID, func(ctx context.Context, c *backend.Client) error {
 			return c.SetBotRuntime(ctx, api.SetBotRuntimeOptions{SessionID: sv.ID, Kind: r.kind, Model: r.model, Effort: r.effort})
 		})
 	})
+}
+
+func sessionRuntime(sv sessionView) botRuntime {
+	return botRuntime{kind: sv.Kind, model: sv.Model, effort: sv.Effort}
 }
 
 // routineChip is the model and effort the routine in the form runs on, its
@@ -86,7 +93,7 @@ func (t *botTab) runtimeChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView)
 func (t *botTab) routineChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
 	f := &t.form
 	now := botRuntime{kind: sv.Kind, model: cmp.Or(f.model, sv.Model), effort: cmp.Or(f.effort, sv.Effort)}
-	return runtimeChip(gtx, th, root, &t.formRuntime, t.providers, now, false, i18n.T("bots.runtime.routineTip"), func(r botRuntime) {
+	return runtimeChip(gtx, th, root, &t.formRuntime, t.providers, now, i18n.T("bots.runtime.routineTip"), func(r botRuntime) {
 		f.model, f.effort = r.model, r.effort
 		if r.model == sv.Model && r.effort == sv.Effort {
 			f.model, f.effort = "", ""
@@ -94,9 +101,13 @@ func (t *botTab) routineChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView)
 	})
 }
 
-// botMenu is the header's ⋯: Change look, then Remove bot role.
+// botMenu is the header's ⋯: Agent and model with what the bot runs on,
+// Change look, then Remove bot role.
 func (t *botTab) botMenu(gtx C, th *ui.Theme, root *ui.Root, id string) D {
+	sv, _ := t.session(id)
 	entries := []ui.MenuEntry{
+		{Label: i18n.T("bots.runtime.agentAndModel"), Icon: icBotRuntime, Shortcut: runtimeLabel(t.providers, sessionRuntime(sv)),
+			OnClick: func() { t.showRuntime(root, sv) }},
 		{Label: i18n.T("bots.tab.changeLook"), Icon: icBotLook, OnClick: func() { t.look.panel.OpenAtPointer(root) }},
 		{Kind: ui.MenuSeparator},
 		{Label: i18n.T("bots.tab.removeRole"), Icon: icRoutineDel, Variant: ui.VariantDestructive, OnClick: func() {
