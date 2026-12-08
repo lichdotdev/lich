@@ -345,6 +345,21 @@ var (
 	// change to either is true: a save, a delete, a start, an exit.
 	ServicesEvent = defineEvent[[]Service]("services")
 
+	// BotsEvent carries every bot, its routines and its run in flight, emitted
+	// once a change to any of them is true.
+	BotsEvent = defineEvent[[]Bot]("bots")
+
+	// BotRunEvent carries one routine run as it starts and as it ends. The
+	// window holds a bot's finished turn back from unread until the run's
+	// outcome says whether it was worth reading.
+	BotRunEvent = defineEvent[RoutineRun]("bot.run")
+
+	// ChannelsEvent carries every channel with its members and unread counts.
+	ChannelsEvent = defineEvent[[]Channel]("channels")
+
+	// ChannelMessageEvent carries one new channel message.
+	ChannelMessageEvent = defineEvent[ChannelMessage]("channel.message")
+
 	// ServiceRevealEvent asks the window to open a service's console, which the
 	// tray's Show output does from outside it.
 	ServiceRevealEvent = defineEvent[ServiceIDOptions]("service-reveal")

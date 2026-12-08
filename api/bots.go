@@ -1,0 +1,142 @@
+package api
+
+var (
+	BotsList          = define[None, []Bot]("bots.List")
+	BotsSetRole       = define[SetBotRoleOptions, None]("bots.SetRole")
+	BotsSaveRoutine   = define[SaveRoutineOptions, Routine]("bots.SaveRoutine")
+	BotsDeleteRoutine = define[RoutineIDOptions, None]("bots.DeleteRoutine")
+	BotsRunNow        = define[RoutineIDOptions, None]("bots.RunNow")
+	BotsRuns          = define[BotRunsOptions, []RoutineRun]("bots.Runs")
+	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
+	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
+
+	// The agent's own side: each acts on the session named by From, the one
+	// the calling agent runs in, never on another.
+	BotsQuiet            = define[FromOptions, None]("bots.Quiet")
+	BotsSetOwnRole       = define[SetOwnRoleOptions, None]("bots.SetOwnRole")
+	BotsOwnRoutines      = define[FromOptions, []Routine]("bots.OwnRoutines")
+	BotsSaveOwnRoutine   = define[SaveOwnRoutineOptions, Routine]("bots.SaveOwnRoutine")
+	BotsDeleteOwnRoutine = define[OwnRoutineIDOptions, None]("bots.DeleteOwnRoutine")
+)
+
+// The outcomes a routine run ends in. A run is RunRunning from the moment its
+// prompt is handed to the session until that turn ends.
+const (
+	RunRunning  = "running"
+	RunQuiet    = "quiet"
+	RunReported = "reported"
+	RunFailed   = "failed"
+	RunSkipped  = "skipped"
+	RunWaiting  = "waiting"
+	RunStopped  = "stopped"
+)
+
+// Why a bot's routines are paused.
+const (
+	PausedLimit    = "limit"
+	PausedFailures = "failures"
+)
+
+// QuietMarker is the final message a routine's turn ends with to stay quiet,
+// for the agents lich's MCP tools do not reach.
+const QuietMarker = "[[quiet]]"
+
+// Bot is a session with a role: a session lich wakes on its routines.
+// PausedUntil is unix seconds, 0 for a bot whose routines run.
+type Bot struct {
+	SessionID    string    `json:"sessionId"`
+	Role         string    `json:"role"`
+	DailyLimit   int       `json:"dailyLimit"`
+	PausedUntil  int64     `json:"pausedUntil"`
+	PausedReason string    `json:"pausedReason"`
+	Failures     int       `json:"failures"`
+	Routines     []Routine `json:"routines"`
+	// Running is the routine run in flight, "" for none; RunState its state.
+	Running  string `json:"running"`
+	RunState string `json:"runState"`
+}
+
+// Routine is a prompt typed at a bot again and again: every Every minutes, or
+// at Clock (HH:MM) on Days (0 is Sunday; empty is every day). ActiveFrom and
+// ActiveTo (HH:MM, both or neither) bound when it may run. Check is a command
+// run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
+// else is a failure. By is "" for the person, ScheduledByAgent for the bot.
+type Routine struct {
+	ID         string `json:"id"`
+	SessionID  string `json:"sessionId"`
+	Name       string `json:"name"`
+	Every      int    `json:"every"`
+	Clock      string `json:"clock"`
+	Days       []int  `json:"days"`
+	ActiveFrom string `json:"activeFrom"`
+	ActiveTo   string `json:"activeTo"`
+	Prompt     string `json:"prompt"`
+	Check      string `json:"check"`
+	By         string `json:"by"`
+	// Next is when it runs next, unix seconds, 0 when it cannot.
+	Next int64 `json:"next"`
+}
+
+// RoutineRun is one time a routine came due.
+type RoutineRun struct {
+	ID          int64  `json:"id"`
+	RoutineID   string `json:"routineId"`
+	RoutineName string `json:"routineName"`
+	SessionID   string `json:"sessionId"`
+	Started     int64  `json:"started"`
+	Ended       int64  `json:"ended"`
+	Outcome     string `json:"outcome"`
+	Summary     string `json:"summary"`
+}
+
+// SetBotRoleOptions makes a session a bot with Role, or, with Role empty, a
+// plain session again.
+type SetBotRoleOptions struct {
+	SessionID string `json:"sessionId"`
+	Role      string `json:"role"`
+}
+
+// SaveRoutineOptions writes a routine: a new one when ID is "".
+type SaveRoutineOptions struct {
+	Routine Routine `json:"routine"`
+}
+
+// RoutineIDOptions names a routine.
+type RoutineIDOptions struct {
+	ID string `json:"id"`
+}
+
+// BotRunsOptions pages a bot's history, newest first.
+type BotRunsOptions struct {
+	SessionID string `json:"sessionId"`
+	Limit     int    `json:"limit"`
+}
+
+// SetBotLimitOptions caps the routine runs a bot starts per day.
+type SetBotLimitOptions struct {
+	SessionID  string `json:"sessionId"`
+	DailyLimit int    `json:"dailyLimit"`
+}
+
+// FromOptions names the calling agent's session.
+type FromOptions struct {
+	From string `json:"from"`
+}
+
+// SetOwnRoleOptions is SetBotRoleOptions for the agent's own session.
+type SetOwnRoleOptions struct {
+	From string `json:"from"`
+	Role string `json:"role"`
+}
+
+// SaveOwnRoutineOptions is SaveRoutineOptions for the agent's own session.
+type SaveOwnRoutineOptions struct {
+	From    string  `json:"from"`
+	Routine Routine `json:"routine"`
+}
+
+// OwnRoutineIDOptions names one of the agent's own routines.
+type OwnRoutineIDOptions struct {
+	From string `json:"from"`
+	ID   string `json:"id"`
+}
