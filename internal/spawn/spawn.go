@@ -249,6 +249,8 @@ type request struct {
 	ultracode, subagent, handoff                                              bool
 	// sharesFiles gives the session its caller's files key (OpenSeat).
 	sharesFiles bool
+	// label names the session instead of its checkout's next free name.
+	label string
 	// detach starts the agent in the background (OpenSubagentNow).
 	detach bool
 	// fork is the caller's conversation the session branches, "" for an
@@ -326,6 +328,9 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 		folder = callerFolder(target, req.fromID)
 	}
 	cwd, stored, label := at.cwd, at.stored, at.label
+	if req.label != "" && !labelTaken(target, req.label, "") {
+		label = req.label
+	}
 
 	id, err := newSessionID()
 	if err != nil {

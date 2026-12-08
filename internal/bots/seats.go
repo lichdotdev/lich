@@ -21,10 +21,9 @@ import (
 
 // Spawner opens, restarts and closes seats (internal/spawn).
 type Spawner interface {
-	OpenSeat(ctx context.Context, member string) (api.OpenedSession, error)
+	OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error)
 	Restart(ctx context.Context, id string) error
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
-	Rename(ctx context.Context, opts api.RenameSessionOptions) (api.RenamedSession, error)
 }
 
 // seatIdle is how long a seat's process outlives its last turn: a resume on
@@ -64,7 +63,8 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 }
 
 func (s *Service) openSeat(c api.Channel, member string) (string, error) {
-	opened, err := s.spawner.OpenSeat(context.Background(), member)
+	label := fmt.Sprintf("%s #%s", s.store.SessionLabel(member), c.Name)
+	opened, err := s.spawner.OpenSeat(context.Background(), member, label)
 	if opened.ID == "" {
 		return "", err
 	}
@@ -73,10 +73,6 @@ func (s *Service) openSeat(c api.Channel, member string) (string, error) {
 	}
 	if err := s.store.SetSeat(c.ID, member, opened.ID); err != nil {
 		return "", err
-	}
-	label := fmt.Sprintf("%s #%s", s.store.SessionLabel(member), c.Name)
-	if _, err := s.spawner.Rename(context.Background(), api.RenameSessionOptions{Target: opened.ID, Label: label}); err != nil {
-		slog.Warn("bots: name a channel seat", "seat", opened.ID, "err", err)
 	}
 	if err := writeIfMissing(s.channelFile(member, c.Name), "# #"+c.Name+"\n"); err != nil {
 		slog.Warn("bots: write a channel memory", "err", err)

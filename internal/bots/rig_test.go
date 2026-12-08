@@ -88,14 +88,14 @@ type seats struct {
 	f         *fakes
 }
 
-func (sp *seats) OpenSeat(ctx context.Context, member string) (api.OpenedSession, error) {
+func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
 	sp.mu.Lock()
 	sp.n++
 	n := sp.n
 	id := member + "-seat-" + strconv.Itoa(n)
 	sp.opened = append(sp.opened, id)
 	sp.mu.Unlock()
-	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: "claude", NextSeq: 100 + n})
+	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: "claude", NextSeq: 100 + n})
 	return api.OpenedSession{ID: id}, err
 }
 
@@ -112,11 +112,6 @@ func (sp *seats) Close(_ context.Context, o api.CloseSessionOptions) (api.Closed
 	defer sp.mu.Unlock()
 	sp.closed = append(sp.closed, o.Target)
 	return api.ClosedSession{ID: o.Target}, nil
-}
-
-func (sp *seats) Rename(ctx context.Context, o api.RenameSessionOptions) (api.RenamedSession, error) {
-	_, err := sp.db.RenameSession(ctx, api.LabelSessionOptions{SessionID: o.Target, Label: o.Label})
-	return api.RenamedSession{ID: o.Target, Label: o.Label}, err
 }
 
 func (sp *seats) list(of func(*seats) []string) []string {

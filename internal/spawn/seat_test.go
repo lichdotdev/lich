@@ -9,12 +9,18 @@ func TestOpenSeatSharesTheMembersFiles(t *testing.T) {
 	sessions.filesKeys = map[string]string{"s1": "files-of-s1"}
 	sessions.projects[0].Sessions[0].Path = "/wt/bot"
 
-	opened, err := svc.OpenSeat(t.Context(), "s1")
+	opened, err := svc.OpenSeat(t.Context(), "s1", "Forge #launch")
 	if err != nil {
 		t.Fatalf("OpenSeat: %v", err)
 	}
 	if sessions.filesKeys[opened.ID] != "files-of-s1" {
 		t.Errorf("files key %q, want the member's", sessions.filesKeys[opened.ID])
+	}
+	if opened.Label != "Forge #launch" {
+		t.Errorf("label %q, want the seat named at birth", opened.Label)
+	}
+	if got := sessions.projects[0].Sessions[len(sessions.projects[0].Sessions)-1]; got.ID == opened.ID && got.Label != "Forge #launch" {
+		t.Errorf("stored label %q, want the seat's", got.Label)
 	}
 	if len(term.spawns) != 1 || term.spawns[0].cwd != "/wt/bot" || opened.Kind != "codex" {
 		t.Errorf("spawns %+v, kind %q; want one start in the member's checkout on its provider", term.spawns, opened.Kind)

@@ -11,8 +11,10 @@ import (
 // successor (the member's checkout, folder, provider, model, effort and
 // profile) that also keeps the member's files key, so the bot's instructions
 // and memory are the seat's own artifacts, writable from inside a sandbox.
-func (s *Service) OpenSeat(ctx context.Context, member string) (Session, error) {
-	return s.openSession(ctx, request{fromID: member, handoff: true, sharesFiles: true})
+// label names it at birth: a rename after the start races the provider's own
+// naming.
+func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, error) {
+	return s.openSession(ctx, request{fromID: member, handoff: true, sharesFiles: true, label: label})
 }
 
 // shareFiles writes the caller's files key on session id before its agent
