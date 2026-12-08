@@ -84,6 +84,7 @@
     "first": "First",
     "worked": "{name} worked {duration} in its session",
     "seatTitle": "{name} in #{channel}",
+    "seatComposer": "Message {name} in #{channel}",
     "howItWakes": "Your message wakes who it names with @, or First when it names nobody. Members wake each other only by handing off a task. Each member answers here in a conversation of its own.",
     "addMember": "Add member",
     "searchSessions": "Search sessions",

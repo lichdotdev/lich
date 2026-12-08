@@ -84,6 +84,7 @@
     "first": "Primero",
     "worked": "{name} trabajó {duration} en su sesión",
     "seatTitle": "{name} en #{channel}",
+    "seatComposer": "Escribe a {name} en #{channel}",
     "howItWakes": "Tu mensaje despierta a quien nombra con @, o al Primero si no nombra a nadie. Los miembros solo se despiertan entre sí pasándose una tarea. Cada miembro responde aquí en una conversación propia.",
     "addMember": "Añadir miembro",
     "searchSessions": "Buscar sesiones",

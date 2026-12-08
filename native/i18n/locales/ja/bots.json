@@ -82,6 +82,7 @@
     "first": "最初",
     "worked": "{name} が自分のセッションで {duration} 作業しました",
     "seatTitle": "#{channel} の {name}",
+    "seatComposer": "#{channel} の {name} にメッセージ",
     "howItWakes": "あなたのメッセージは @ で呼んだメンバーを、誰も呼ばなければ「最初」を起こします。メンバー同士はタスクを渡したときだけ起こし合います。各メンバーはここで自分専用の会話から答えます。",
     "addMember": "メンバーを追加",
     "searchSessions": "セッションを検索",

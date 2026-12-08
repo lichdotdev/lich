@@ -82,6 +82,7 @@
     "first": "首位",
     "worked": "{name} 在自己的会话里工作了 {duration}",
     "seatTitle": "#{channel} 里的 {name}",
+    "seatComposer": "给 #{channel} 里的 {name} 发消息",
     "howItWakes": "你的消息会唤醒用 @ 点名的成员，没点名任何人时交给首位。成员之间只有交接任务时才会互相唤醒。每个成员都在这里用自己的独立对话回答。",
     "addMember": "添加成员",
     "searchSessions": "搜索会话",
