@@ -82,6 +82,13 @@ type chatSession struct {
 	drv       driver
 	out       *wire
 
+	// reportMu makes a busy report and the turn's end one order: a tool
+	// started on another goroutine than the end's could report busy after the
+	// done and leave the card working with no turn. It is taken before mu.
+	reportMu sync.Mutex
+	// afterToolCheck is a test's gate between toolStarted's check and report.
+	afterToolCheck func()
+
 	mu      sync.Mutex
 	running bool
 	// stopping is set once the person stopped the turn in flight. Only their
@@ -256,6 +263,8 @@ func (c *chatSession) endTurn(reason string) {
 	// Read while the turn still counts as running: a message sent once it
 	// does not would open the next turn under this one's end event.
 	changes := turnChanges(before, c.readLines())
+	c.reportMu.Lock()
+	defer c.reportMu.Unlock()
 	c.mu.Lock()
 	if !c.running {
 		c.mu.Unlock()
@@ -363,7 +372,12 @@ func (c *chatSession) turnRunning() bool {
 
 // toolStarted tells the card which tool the agent is running.
 func (c *chatSession) toolStarted(name, detail string) {
+	c.reportMu.Lock()
+	defer c.reportMu.Unlock()
 	if c.turnRunning() {
+		if c.afterToolCheck != nil {
+			c.afterToolCheck()
+		}
 		c.svc.term.ReportChatState(c.id, stateBusy, name, detail)
 	}
 }

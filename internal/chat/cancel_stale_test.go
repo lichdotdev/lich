@@ -4,6 +4,7 @@ package chat
 
 import (
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -62,6 +63,36 @@ func TestRunningListsTheTurnsInFlight(t *testing.T) {
 			r.turnEnd(0)
 			if got := ids(); len(got) != 0 {
 				t.Errorf("after the turn: %v", got)
+			}
+		})
+	}
+}
+
+// TestToolStartedNeverReportsBusyAfterTheEnd forces the turn's end between
+// toolStarted's check and its report: the card must end done, not busy.
+func TestToolStartedNeverReportsBusyAfterTheEnd(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.Codex, providers.OpenCode} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			r.prompt("slow")
+			r.mustItem(api.ItemAgent, "counting")
+			c := r.svc.running("s1")
+			ended := make(chan struct{})
+			c.afterToolCheck = func() {
+				go func() {
+					c.endTurn(stopEndTurn)
+					close(ended)
+				}()
+				// Without the lock the end lands here; with it, it waits.
+				select {
+				case <-ended:
+				case <-time.After(100 * time.Millisecond):
+				}
+			}
+			c.toolStarted("Bash", "ls")
+			<-ended
+			if got := r.term.Status("s1").State; got != stateDone {
+				t.Errorf("card state = %q, want done", got)
 			}
 		})
 	}
