@@ -32,6 +32,9 @@ type blockView struct {
 	folder string
 	path   string // checkout, "" for the project root and gathered blocks
 	color  string // a folder's shared card color, "" for none
+	// look is the look of the bot filed in this folder, whose workers it
+	// holds: it leads the header in place of the folder glyph. "" for none.
+	look string
 	// checkouts is where a folder's + opens a session, titled like their
 	// blocks; nil for every other kind.
 	checkouts []launchCheckout
@@ -185,6 +188,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	case blockBots:
 		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
+		v.look = m.botFiledIn(p, b.folder)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -200,6 +204,18 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 		v.title = checkoutLabel(b.path, p.Path, p.ID)
 	}
 	return v
+}
+
+// botFiledIn is the look of the bot filed in folder, "" when none is: the
+// folder a bot's workers are filed under is its own (spawn.subagentFolder).
+// Callers hold m.mu.
+func (m *model) botFiledIn(p backend.Project, folder string) string {
+	for _, s := range p.Sessions {
+		if bot, ok := m.bots.of(s.ID); ok && s.Folder == folder {
+			return bot.Look
+		}
+	}
+	return ""
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.

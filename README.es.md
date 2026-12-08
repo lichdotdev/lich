@@ -140,6 +140,8 @@ distinto.
 | Un turno que el límite de uso de tu plan detuvo se reanuda cuando el límite se restablece | sí | sí | no | sus propios reintentos | sus propios reintentos | no | no | no |
 | Si otro de tus perfiles aún tiene cuota, un aviso ofrece continuar allí al momento | sí | sí | no | no | no | no | no | no |
 | Al traspasar su trabajo, un agente puede sugerir uno de tus perfiles para su sucesora, y un aviso te deja decidir si moverla | sí | sí | no | no | sí | no | Linux y Windows | solo Linux |
+| Las sesiones de canal y las rutinas de un bot corren en el login de su chat y lo siguen cuando mueves el chat; el selector de agente lista cada login | sí | sí | no | nace en ese login, pero su chat no puede pasar a otro | sí | no | sí | sí |
+| Cuando el chat de un bot llega a su límite de uso y otro login tiene cuota, un aviso ofrece mover al bot, sus sesiones de canal y sus rutinas allí | sí | sí | no | no | no | no | no | no |
 | Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | cuando termina el primer turno, desde Crush 0.99.0 | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
 | Escribir el mensaje de commit desde el panel de Git con el agente de la sesión | sí | sí | no | sí | sí | no | no | no |

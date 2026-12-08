@@ -136,6 +136,8 @@ what lich can read back out of it, since each CLI records different things.
 | A turn your plan's usage limit stopped picks up again once the limit resets | yes | yes | no | its own retries | its own retries | no | no | no |
 | When another of your profiles still has quota, a notice offers to continue there at once | yes | yes | no | no | no | no | no | no |
 | When handing off, an agent can suggest one of your profiles for its successor, and a notice lets you choose to move it | yes | yes | no | no | yes | no | Linux and Windows | Linux only |
+| A bot's channel seats and routines run in the login its chat runs in, and follow it when you move the chat; the agent picker lists each login | yes | yes | no | born in the login, but its chat cannot move to another | yes | no | yes | yes |
+| When a bot's chat hits its usage limit and another login has quota, a notice offers to move the bot, its seats and its routines there | yes | yes | no | no | no | no | no | no |
 | Spinner while a turn runs, ring when it ends | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | The card names itself after the conversation | yes | after your first prompt | after your first prompt | yes | yes, from the second turn | once the first turn ends, from Crush 0.99.0 | yes, once the first turn ends | after your first prompt, once the first turn ends |
 | Write a commit message from the Git panel with the session's agent | yes | yes | no | yes | yes | no | no | no |

@@ -85,6 +85,11 @@ channels and home; its channel seats and routine sessions close, and a new agent
 and effort. The chat it leaves stays open, named after its agent, with a line on top: Hand off asks that agent to
 write the bot a note with what it was doing, Open new chat opens the bot.
 
+A bot runs in the profile (login) of its chat: its channel seats and routine sessions are born in it, and the
+picker lists an agent once for each login it has. When the chat moves to another profile, from the card's
+Continue in or the notice a usage limit raises, its seats and routine sessions close and are born again in the
+new one on their next wake.
+
 ### Event routines
 
 An event routine wakes the bot on something that happened on the repository's forge, not on a clock. lich

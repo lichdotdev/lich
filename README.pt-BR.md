@@ -138,6 +138,8 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Um turno interrompido pelo limite de uso do plano continua quando o limite renova | sim | sim | não | retenta sozinho | retenta sozinho | não | não | não |
 | Se outro perfil seu ainda tem cota, um aviso oferece continuar nele na hora | sim | sim | não | não | não | não | não | não |
 | Ao passar o trabalho, um agente pode sugerir um perfil seu para a sucessora, e um aviso deixa você decidir se ela muda | sim | sim | não | não | sim | não | Linux e Windows | só Linux |
+| As sessões de canal e as rotinas de um bot rodam no login do chat dele e o acompanham quando você move o chat; o seletor de agente lista cada login | sim | sim | não | nasce nesse login, mas o chat dele não muda de login | sim | não | sim | sim |
+| Quando o chat de um bot bate o limite de uso e outro login ainda tem cota, um aviso oferece mover o bot, as sessões de canal e as rotinas para lá | sim | sim | não | não | não | não | não | não |
 | Spinner enquanto o turno roda, anel quando termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | O card ganha o nome da conversa | sim | pelo seu primeiro prompt | pelo seu primeiro prompt | sim | sim, a partir do segundo turno | quando o primeiro turno termina, a partir do Crush 0.99.0 | sim, quando o primeiro turno termina | pelo seu primeiro prompt, quando o primeiro turno termina |
 | Escrever a mensagem de commit pelo painel Git com o agente da sessão | sim | sim | não | sim | sim | não | não | não |

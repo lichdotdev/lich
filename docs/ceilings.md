@@ -1438,6 +1438,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the model's id), so the window offers neither there and the backend refuses them
   (`providers.TakesModel`, `TakesEffort`). The models listed are what the agent's last chat offered (Settings ›
   Providers), so an agent never opened as a chat lists none and runs on its default.
+- **A bot's profile is its chat's, and what it opens follows it** (`internal/bots/runtime.go`, `ObserveEvent`;
+  `internal/spawn/seat.go`, `SeatOptions.Profile`). A channel seat and a routine's own session are born in the
+  profile of the bot's chat (`inheritCaller`), and when the chat changes profile (`session-profile`) they close
+  and are born again in the new one on their next wake, so a seat's conversation is not carried over. The agent
+  picker lists an agent once per logged-in profile and a bot moved onto one is born in it. The usage-limit notice
+  offering to move a bot is the profile offer of Claude Code and Codex, the only providers lich reads a limit
+  for; Antigravity and Crush have no profiles, and an opencode chat cannot move to another profile, so there it
+  is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
+  is filed in it, which is where its workers go (`spawn.subagentFolder`): a bot the person filed elsewhere, or a
+  folder renamed apart from it, loses the face.
 - **A bot's skills are notes lich points at, not the agent's own skills** (`internal/bots/home.go`). They live in
   the bot's home, `<data dir>/lich/bots/<project id>/<name>/skills/<skill>/SKILL.md`, outside every provider's
   skill folders, so no provider lists or loads them: Claude Code's `/skills` does not show them and its model does

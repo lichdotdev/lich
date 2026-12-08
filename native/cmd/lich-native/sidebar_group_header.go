@@ -49,6 +49,9 @@ var (
 	icGroupMore       = icons.Lucide("ellipsis")
 )
 
+// botFolderLook is the size of the look that leads a bot's folder.
+const botFolderLook = unit.Dp(22)
+
 // folderGlyph is a folder's glyph, open over its rows and closed without them.
 func folderGlyph(b blockView) *icons.Icon {
 	if b.collapsed {
@@ -203,7 +206,7 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 	if b.head != nil {
 		glyphColor = ui.Alpha(glyphColor, 1-b.head.entry.glyph)
 	}
-	kids := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+	lead := layout.Rigid(func(gtx C) D {
 		side := gtx.Dp(sessionTreeRingR) * 2
 		gtx.Constraints = layout.Exact(image.Pt(side, gtx.Dp(ui.Space(3))))
 		// The morph names the icon's own box, as the rail's is, so it flies
@@ -214,7 +217,13 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 				return ui.CenteredIcon(gtx, glyph, ui.Space(3), glyphColor)
 			})
 		})
-	}), ui.Gap(1.5)}
+	})
+	if b.look != "" {
+		// The bot's face leads its folder in the glyph's place, a little
+		// taller than the line's text, so it is not squeezed into the ring's box.
+		lead = layout.Rigid(lookWidget(b.look, botPose{name: poseIdle, still: true}, botFolderLook))
+	}
+	kids := []layout.FlexChild{lead, ui.Gap(1.5)}
 	kids = append(kids, headerWords(th, b, hovered, fade)...)
 	// The line is a row's height already (headerLine); the content centres in it.
 	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {

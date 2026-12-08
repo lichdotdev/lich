@@ -1708,7 +1708,12 @@ A folder is the one nested surface: its header and rows sit on a tray, `RadiusLG
 reads against the rows after it. The tray is `Alpha(Accent, 0.45)`, or the
 folder's color at `tintRest`; a card painted the folder's color paints nothing at rest on it. Rows run to
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
-alone, no tray.
+alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
+(22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot is filed in the folder its
+workers go to, and the face does not give way to the fold's chevron under the pointer.
+A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
+still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
+answered.
 
 ### The foot and the services
 
@@ -1750,7 +1755,7 @@ the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused
 at the pointer (`bot_runtime.go`), drawn at the window's origin so it keeps the menus' margin from the window's
 edges wherever the dock is. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
 row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
-chevron); a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
+chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
 offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked
 and applies it once as it closes, since each change opens the bot a new session. The chat the bot left keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
