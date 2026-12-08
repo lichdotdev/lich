@@ -1736,19 +1736,24 @@ foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 A bot is a session with a role, and its place is the dock's **Bot** tab (`bot_tab.go`), after Artifacts; the
 card's menu (Make it a bot…, or Bot) opens the session with the dock on it. A session that is no bot shows an
 `EmptyState`: `bot`, Make *name* a bot, one line, then the role's 220dp field and Make it a bot. A terminal gets a
-`dockEmpty` line instead. A bot's tab, top to bottom: its look at 64dp beside a borderless role field (Enter or
-leaving it saves) over Change look ghost `xs`, whose 316dp panel is the eight looks as 70dp `NavRow` tiles, four a
-row, the bot's lit; a paused banner on a `Muted` `RadiusMD` ground, `pause` and its words in `ToneWait` for the day's
-limit or `Destructive` for failures in a row (the last failure's first line after a colon), Resume outline `xs`;
-ROUTINES with its count (`sectionHeader`), a 44dp `NavRow` a routine (`repeat` or `clock`, the name over when, the
-hours, the days, the check and "added by" in muted `TextXS`, the next run in muted mono, ▶ ghost and ⋯ with Run
-now, Edit, a gap, Delete), a click edits it; Add routine ghost `sm`; CHANNELS with its count, a 28dp `NavRow` a channel the bot is in (`hash`, the name in
-medium, "worked *3m* · *11:06*" from its latest worked line or "asleep" while its seat's process is stopped, the
-seat's corner, a chevron) that opens its seat; FILES, the bot's `INSTRUCTIONS.md`, `MEMORY.md` and each
-`CHANNEL-<name>.md` as the Artifacts tab's own rows; TODAY with "*n* of *limit*", a 28dp row a run (time mono, its outcome
-as a `TinyChip`: `Primary` news, `Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium,
-its words muted). The foot holds the daily limit as a borderless mono field, "runs a day", and Remove bot role
-ghost `xs`. New and Edit routine replace the tab's body with the form, no dialog: name; Every/At `ToggleGroup`
+`dockEmpty` line instead. A bot's tab is a header, then one job at a time under ghost sub-tabs, with no foot.
+The header carries who the bot is and what it does next: its look at 64dp (a click opens Change look; 48 would break the sprite's whole multiple) beside a
+borderless role field (Enter or leaving it saves) over the soonest run in muted `TextXS`, "Next: *routine* in *12m*", none while paused,
+and a ⋯ at its right holding Change look, a gap, and Remove bot role `Destructive`. Change look's 316dp panel is the
+eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. A paused banner sits between the header and the
+sub-tabs, so it shows on every one: a `Muted` `RadiusMD` ground, `pause` and its words in `ToneWait` for the day's
+limit or `Destructive` for failures in a row (the last failure's first line after a colon), Resume outline `xs`.
+The sub-tabs are ghost `Tabs`, each with its count muted after the name, Files with none; Channels and Files
+show only while the bot has any, and the tab on screen stays when one comes or goes: **Routines**, where the
+tab opens, a 44dp `NavRow` a routine (`repeat` or `clock`, the name over when, the hours, the days, the check and
+"added by" in muted `TextXS`, the next run in muted mono, "paused" while the bot is, ▶ ghost and ⋯ with Run now,
+Edit, a gap, Delete), a click edits it, then Add routine ghost `sm`; **Today**, counted in runs, the day's usage
+beside its limit on one line (a `SegmentedBar` of 24 taking the room, then "*n* of", the limit as a 40dp borderless
+mono field, "runs a day") over a 28dp row a run (time mono, its outcome as a `TinyChip`: `Primary` news,
+`Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium, its words muted); **Channels**, a
+28dp `NavRow` a channel the bot is in (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
+line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat; **Files**,
+the bot's `INSTRUCTIONS.md`, `MEMORY.md` and each `CHANNEL-<name>.md` as the Artifacts tab's own rows. New and Edit routine replace the tab's body with the form, no dialog: name; Every/At `ToggleGroup`
 and its 80dp mono value; the days as seven `Toggle`s, Monday first; From/to 80dp mono; the prompt `Textarea`; the
 check with `terminal` leading; Cancel and Add at the end.
 

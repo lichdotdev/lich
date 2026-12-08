@@ -35,7 +35,7 @@
     "workedAt": "worked {duration} · {time}",
     "files": "Files",
     "today": "Today",
-    "ofLimit": "{count} of {limit}",
+    "usage": "{count} of {limit} runs a day",
     "noRuns": "No runs yet today.",
     "runNow": "Run now",
     "edit": "Edit",
@@ -63,7 +63,8 @@
       "other": "Paused after {count} failed runs"
     },
     "resume": "Resume",
-    "runsADay": "runs a day",
+    "next": "Next: {routine} {when}",
+    "paused": "paused",
     "removeRole": "Remove bot role",
     "shell": "A terminal is no bot: open an agent's session to make it one."
   },

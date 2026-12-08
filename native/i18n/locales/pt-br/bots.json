@@ -35,7 +35,7 @@
     "workedAt": "trabalhou {duration} · {time}",
     "files": "Arquivos",
     "today": "Hoje",
-    "ofLimit": "{count} de {limit}",
+    "usage": "{count} de {limit} execuções por dia",
     "noRuns": "Nenhuma execução hoje.",
     "runNow": "Rodar agora",
     "edit": "Editar",
@@ -63,7 +63,8 @@
       "other": "Pausado depois de {count} execuções com falha"
     },
     "resume": "Retomar",
-    "runsADay": "execuções por dia",
+    "next": "Próxima: {routine} {when}",
+    "paused": "pausada",
     "removeRole": "Remover papel de bot",
     "shell": "Um terminal não vira bot: abra a sessão de um agente para torná-la um."
   },

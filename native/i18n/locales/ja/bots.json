@@ -35,7 +35,7 @@
     "workedAt": "{duration} 作業 · {time}",
     "files": "ファイル",
     "today": "今日",
-    "ofLimit": "{count} / {limit}",
+    "usage": "{count} / 1日 {limit} 回",
     "noRuns": "今日はまだ実行がありません。",
     "runNow": "今すぐ実行",
     "edit": "編集",
@@ -61,7 +61,8 @@
       "other": "{count} 回続けて失敗したため一時停止"
     },
     "resume": "再開",
-    "runsADay": "回 / 日",
+    "next": "次: {routine} {when}",
+    "paused": "一時停止中",
     "removeRole": "ボットの役割を外す",
     "shell": "ターミナルはボットにできません。エージェントのセッションを開いてください。"
   },

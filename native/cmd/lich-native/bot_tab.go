@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"image"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,11 +35,34 @@ var (
 	routineRowHeight = ui.Space(11)
 	runRowHeight     = ui.Space(7)
 	botRoleWidth     = ui.Space(55)
-	botLimitWidth    = ui.Space(12)
+	botLimitWidth    = ui.Space(10)
 )
 
-// botTab is the dock's Bot tab: the active session's role, routines, files and
-// today's runs, or the way to make it a bot. The window hands it what it calls.
+// botUsageSegments is how many segments the day's usage bar has.
+const botUsageSegments = 24
+
+// botPage is one of the tab's sub-tabs.
+type botPage uint8
+
+const (
+	pageRoutines botPage = iota
+	pageToday
+	pageChannels
+	pageFiles
+)
+
+// botPageView is a sub-tab as this frame shows it: its name, its count and
+// its rows.
+type botPageView struct {
+	page  botPage
+	label string
+	count int
+	rows  []layout.Widget
+}
+
+// botTab is the dock's Bot tab: the active session's look, role and what it
+// does next over its routines, today's runs, channels and files, one sub-tab
+// at a time, or the way to make it a bot. The window hands it what it calls.
 type botTab struct {
 	bots       *botsStore
 	artifacts  *artifactsTab
@@ -59,18 +83,21 @@ type botTab struct {
 	newBot func()
 	corner func(gtx C, th *ui.Theme, sv *sessionView) D
 
-	id                        string
-	list                      widget.List
-	role                      widget.Editor
-	roleFocused               bool
-	limit                     widget.Editor
-	limitFocused              bool
-	make, remove, resume, add ui.Clickable
-	create                    ui.Clickable
-	form                      routineForm
-	rows                      map[string]*routineRowState
-	look                      lookState
-	seats                     map[string]*ui.Clickable
+	id                string
+	list              widget.List
+	role              widget.Editor
+	roleFocused       bool
+	limit             widget.Editor
+	limitFocused      bool
+	make, resume, add ui.Clickable
+	create, more      ui.Clickable
+	menu              ui.MenuState
+	tabs              ui.TabsState
+	page              botPage
+	form              routineForm
+	rows              map[string]*routineRowState
+	look              lookState
+	seats             map[string]*ui.Clickable
 
 	mu      sync.Mutex
 	history []api.RoutineRun
@@ -104,6 +131,9 @@ func (t *botTab) holdsKeys(gtx C) bool {
 			return true
 		}
 	}
+	if t.menu.Opened() {
+		return true
+	}
 	for _, r := range t.rows {
 		if r.menu.Opened() {
 			return true
@@ -125,6 +155,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.role.SetText(bot.Role)
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 	t.form.open = false
+	t.page = pageRoutines
 	t.mu.Lock()
 	t.history, t.seen = nil, "\x00"
 	t.mu.Unlock()
@@ -184,15 +215,23 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 			return t.form.layout(gtx, th, id)
 		})
 	}
-	rows := t.rowsOf(th, root, id, bot)
+	pages := t.pages(th, root, id, bot)
+	var rows []layout.Widget
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return t.roleRow(gtx, th, root, id, bot) }),
+			layout.Rigid(func(gtx C) D { return t.pausedBanner(gtx, th, bot) }),
+			layout.Rigid(func(gtx C) D {
+				dims := t.tabStrip(gtx, th, pages)
+				rows = pages[t.tabs.Selected].rows
+				return dims
+			}),
+			ui.VGap(2),
 			layout.Flexed(1, func(gtx C) D {
 				list := th.ScrollArea(&t.list)
 				list.AnchorStrategy = material.Overlay
 				return list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 			}),
-			layout.Rigid(func(gtx C) D { return t.footer(gtx, th) }),
 		)
 	})
 }
@@ -237,9 +276,6 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 		} else {
 			t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 		}
-	}
-	if t.remove.Clicked(gtx) {
-		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, "") })
 	}
 	if t.resume.Clicked(gtx) {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.ResumeBot(ctx, id) })
@@ -291,35 +327,43 @@ func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) bool {
 	return done
 }
 
-func (t *botTab) rowsOf(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []layout.Widget {
-	rows := []layout.Widget{func(gtx C) D { return t.roleRow(gtx, th, root, id, bot) }}
-	if bot.PausedUntil > time.Now().Unix() {
-		rows = append(rows, func(gtx C) D { return t.pausedBanner(gtx, th, bot) })
-	}
-	rows = append(rows, func(gtx C) D {
-		return sectionHeader(gtx, th, i18n.T("bots.tab.routines"), countText(len(bot.Routines)))
-	})
+// pages are the sub-tabs this frame: Routines and Today always, Channels and
+// Files while the bot has any.
+func (t *botTab) pages(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []botPageView {
+	routines := make([]layout.Widget, 0, len(bot.Routines)+1)
 	for _, r := range bot.Routines {
-		rows = append(rows, func(gtx C) D { return t.routineRow(gtx, th, root, id, r) })
+		routines = append(routines, func(gtx C) D { return t.routineRow(gtx, th, root, id, bot, r) })
 	}
-	rows = append(rows, func(gtx C) D {
+	routines = append(routines, func(gtx C) D {
 		b := th.Button(&t.add, i18n.T("bots.tab.addRoutine"))
 		b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeSM
 		return layout.Inset{Left: ui.Space(1), Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
 	})
-	rows = append(rows, t.seatRows(th, id)...)
+	today := t.today(time.Now())
+	used := countedRuns(today)
+	pages := []botPageView{
+		{page: pageRoutines, label: i18n.T("bots.tab.routines"), count: len(bot.Routines), rows: routines},
+		{page: pageToday, label: i18n.T("bots.tab.today"), count: used, rows: t.todayRows(th, today, used, bot.DailyLimit)},
+	}
+	if seats := t.seatRows(th, id); len(seats) > 0 {
+		pages = append(pages, botPageView{page: pageChannels, label: i18n.T("bots.tab.channels"), count: len(seats), rows: seats})
+	}
 	if files := t.files(id); len(files) > 0 {
-		rows = append(rows, func(gtx C) D { return sectionHeader(gtx, th, i18n.T("bots.tab.files"), "") })
+		rows := make([]layout.Widget, 0, len(files))
 		for _, f := range files {
 			rows = append(rows, func(gtx C) D { return t.artifacts.fileRow(gtx, th, root, id, id, f) })
 		}
+		pages = append(pages, botPageView{page: pageFiles, label: i18n.T("bots.tab.files"), rows: rows})
 	}
-	today := t.today(time.Now())
-	count := i18n.T("bots.tab.ofLimit", i18n.Args{"count": countedRuns(today), "limit": bot.DailyLimit})
-	rows = append(rows, func(gtx C) D { return sectionHeader(gtx, th, i18n.T("bots.tab.today"), count) })
+	return pages
+}
+
+// todayRows are the day's usage against the limit over the day's runs.
+func (t *botTab) todayRows(th *ui.Theme, today []api.RoutineRun, used, limit int) []layout.Widget {
+	rows := []layout.Widget{func(gtx C) D { return t.usageRow(gtx, th, used, limit) }}
 	if len(today) == 0 {
 		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Top: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("bots.tab.noRuns")).Muted().Layout)
+			return layout.Inset{Left: ui.Space(2), Top: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("bots.tab.noRuns")).Muted().Layout)
 		})
 	}
 	for _, run := range today {
@@ -328,11 +372,29 @@ func (t *botTab) rowsOf(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []l
 	return rows
 }
 
-func countText(n int) string {
-	if n == 0 {
-		return ""
+// tabStrip draws the sub-tabs, each with its count, and keeps the one on
+// screen when a sub-tab comes or goes.
+func (t *botTab) tabStrip(gtx C, th *ui.Theme, pages []botPageView) D {
+	t.tabs.Selected = 0
+	for i, p := range pages {
+		if p.page == t.page {
+			t.tabs.Selected = i
+		}
 	}
-	return strconv.Itoa(n)
+	triggers := make([]ui.TabsTrigger, len(pages))
+	for i, p := range pages {
+		triggers[i] = ui.TabsTrigger{Text: p.label}
+		if p.count > 0 {
+			triggers[i].Trailing = th.Text(ui.TextXS, strconv.Itoa(p.count)).Muted().Layout
+		}
+	}
+	gtx.Constraints.Min = image.Point{}
+	tabs := th.Tabs(&t.tabs, triggers...)
+	tabs.Variant = ui.TabsVariantGhost
+	dims := tabs.Layout(gtx)
+	t.tabs.Changed()
+	t.page = pages[t.tabs.Selected].page
+	return dims
 }
 
 // files are the bot's instructions, memory and channel notes among its
@@ -380,6 +442,9 @@ func countedRuns(runs []api.RoutineRun) int {
 // pausedBanner says why the bot's routines stopped: its day's limit, in
 // ToneWait, or failures in a row, destructive, with the last one's words.
 func (t *botTab) pausedBanner(gtx C, th *ui.Theme, bot api.Bot) D {
+	if !botPaused(bot, time.Now()) {
+		return D{}
+	}
 	tone := th.Destructive
 	text := i18n.T("bots.tab.pausedFailures", i18n.Args{"count": bot.Failures})
 	if bot.PausedReason == api.PausedLimit {
@@ -418,9 +483,12 @@ func (t *botTab) lastFailure() string {
 	return ""
 }
 
-// routineRow is one routine: its glyph, name and when, when it runs next, ▶
+func botPaused(bot api.Bot, now time.Time) bool { return bot.PausedUntil > now.Unix() }
+
+// routineRow is one routine: its glyph, name and when, when it runs next
+// (paused while the bot is), ▶
 // to run it now and ⋯ for Run now, Edit and Delete. A click edits it.
-func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, r api.Routine) D {
+func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot, r api.Routine) D {
 	s := t.row(r.ID)
 	rid := r.ID
 	glyph := icRoutine
@@ -441,6 +509,10 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, r api
 	run.Icon, run.Variant, run.Size = icRoutineRun, ui.VariantGhost, ui.SizeIconXS
 	sv, _ := t.session(id)
 	when := routineWhen(r, sv.Label)
+	next := routineNext(r, time.Now())
+	if botPaused(bot, time.Now()) {
+		next = i18n.T("bots.tab.paused")
+	}
 	return th.NavRow(gtx, &s.click, t.form.open && t.form.editing == r.ID, routineRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
@@ -452,7 +524,7 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, r api
 				)
 			}),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, routineNext(r, time.Now())).Mono().Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, next).Mono().Muted().Layout),
 			ui.Gap(1),
 			layout.Rigid(run.Layout),
 			layout.Rigid(func(gtx C) D {
@@ -492,19 +564,25 @@ func runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 	})
 }
 
-// footer is the tab's foot: how many runs a day the bot starts at most, a
-// field, and Remove bot role.
-func (t *botTab) footer(gtx C, th *ui.Theme) D {
+// usageRow is the day's runs as a bar, then how many against the daily limit,
+// whose number is the field that sets it. The sentence comes whole from the
+// catalog, so each language keeps its own order around the field.
+func (t *botTab) usageRow(gtx C, th *ui.Theme, used, limit int) D {
+	before, after, _ := strings.Cut(i18n.T("bots.tab.usage", i18n.Args{"count": used, "limit": "{limit}"}), "{limit}")
 	in := th.Input(&t.limit, "")
-	in.Height, in.TextSize, in.Mono, in.Width, in.Borderless = ui.Space(7), ui.TextXS, true, botLimitWidth, true
-	remove := th.Button(&t.remove, i18n.T("bots.tab.removeRole"))
-	remove.Variant, remove.Size = ui.VariantGhost, ui.SizeXS
-	return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	in.Height, in.TextSize, in.Mono, in.Width, in.Borderless = ui.Space(6), ui.TextXS, true, botLimitWidth, true
+	words := func(text string) layout.FlexChild {
+		return layout.Rigid(th.Text(ui.TextXS, strings.TrimSpace(text)).Muted().Layout)
+	}
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				return th.SegmentedBar(gtx, 100*used/max(limit, 1), botUsageSegments, th.Foreground)
+			}),
+			ui.Gap(2.5),
+			words(before),
 			layout.Rigid(in.Layout),
-			ui.Gap(1),
-			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("bots.tab.runsADay")).Muted().Layout),
-			layout.Rigid(remove.Layout),
+			words(after),
 		)
 	})
 }

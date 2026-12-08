@@ -35,7 +35,7 @@
     "workedAt": "工作了 {duration} · {time}",
     "files": "文件",
     "today": "今天",
-    "ofLimit": "{count} / {limit}",
+    "usage": "{count} / 每天 {limit} 次",
     "noRuns": "今天还没有运行。",
     "runNow": "立即运行",
     "edit": "编辑",
@@ -61,7 +61,8 @@
       "other": "连续失败 {count} 次后暂停"
     },
     "resume": "恢复",
-    "runsADay": "次 / 天",
+    "next": "下次：{routine} {when}",
+    "paused": "已暂停",
     "removeRole": "移除机器人角色",
     "shell": "终端不能设为机器人：打开一个智能体会话来设置。"
   },

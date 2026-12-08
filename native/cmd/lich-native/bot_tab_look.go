@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // The look picker from the mockup's BotLookPick: four 64dp looks a row.
@@ -33,29 +34,72 @@ type lookState struct {
 	picked time.Time
 }
 
-// roleRow is the top of the tab: the bot's look, its role, and Change look.
+var icBotLook = icons.Lucide("palette")
+
+// roleRow is the tab's header: the bot's look, which opens Change look, its
+// role over what it runs next, and ⋯ for Change look and Remove bot role.
 func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot) D {
 	in := th.Input(&t.role, i18n.T("bots.tab.rolePlaceholder"))
 	in.Height, in.TextSize, in.Borderless = ui.Space(7), ui.TextXS, true
 	sv, _ := t.session(id)
+	look := lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, sv.pose(gtx.Now)), lookLarge)
+	next := botNext(bot, time.Now())
 	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, sv.pose(gtx.Now)), lookLarge)),
+			layout.Rigid(func(gtx C) D { return t.lookPicker(gtx, th, root, id, bot.Look, look) }),
 			ui.Gap(3),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(in.Layout),
-					ui.VGap(0.5),
-					layout.Rigid(func(gtx C) D { return t.lookPicker(gtx, th, root, id, bot.Look) }),
+					layout.Rigid(func(gtx C) D {
+						if next == "" {
+							return D{}
+						}
+						return layout.Inset{Left: ui.Space(2), Top: ui.Space(0.5)}.Layout(gtx, th.Text(ui.TextXS, next).Muted().Truncated().Layout)
+					}),
 				)
 			}),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D { return t.botMenu(gtx, th, root, id) }),
 		)
 	})
 }
 
-// lookPicker is Change look and its grid of every look, the bot's lit; a pick
-// sets it.
-func (t *botTab) lookPicker(gtx C, th *ui.Theme, root *ui.Root, id, current string) D {
+// botMenu is the header's ⋯: Change look, then Remove bot role.
+func (t *botTab) botMenu(gtx C, th *ui.Theme, root *ui.Root, id string) D {
+	entries := []ui.MenuEntry{
+		{Label: i18n.T("bots.tab.changeLook"), Icon: icBotLook, OnClick: func() { t.look.panel.OpenAtPointer(root) }},
+		{Kind: ui.MenuSeparator},
+		{Label: i18n.T("bots.tab.removeRole"), Icon: icRoutineDel, Variant: ui.VariantDestructive, OnClick: func() {
+			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, "") })
+		}},
+	}
+	return th.DropdownMenu(root, &t.menu, entries).Layout(gtx, func(gtx C) D {
+		return th.CornerButton(&t.more, icGroupMore, t.menu.Opened()).Layout(gtx)
+	})
+}
+
+// botNext is what the bot runs next, its soonest routine and when, or nothing
+// while it is paused or has no routine due.
+func botNext(bot api.Bot, now time.Time) string {
+	if botPaused(bot, now) {
+		return ""
+	}
+	var soonest *api.Routine
+	for i, r := range bot.Routines {
+		if r.Next > 0 && (soonest == nil || r.Next < soonest.Next) {
+			soonest = &bot.Routines[i]
+		}
+	}
+	if soonest == nil {
+		return ""
+	}
+	return i18n.T("bots.tab.next", i18n.Args{"routine": soonest.Name, "when": routineNext(*soonest, now)})
+}
+
+// lookPicker is the bot's look as the trigger of its grid of every look, the
+// bot's lit; a pick sets it.
+func (t *botTab) lookPicker(gtx C, th *ui.Theme, root *ui.Root, id, current string, look layout.Widget) D {
 	if t.look.tiles == nil {
 		t.look.tiles = map[string]*ui.Clickable{}
 	}
@@ -69,9 +113,7 @@ func (t *botTab) lookPicker(gtx C, th *ui.Theme, root *ui.Root, id, current stri
 	panel := th.DropdownPanel(root, &t.look.panel, lookPickWidth, func(gtx C, th *ui.Theme) D {
 		return t.lookGrid(gtx, th, current)
 	})
-	b := th.Button(&t.look.open, i18n.T("bots.tab.changeLook"))
-	b.Variant, b.Size = ui.VariantGhost, ui.SizeXS
-	return layout.W.Layout(gtx, func(gtx C) D { return panel.Layout(gtx, b.Layout) })
+	return panel.Layout(gtx, look)
 }
 
 func (t *botTab) lookGrid(gtx C, th *ui.Theme, current string) D {
@@ -92,7 +134,7 @@ func (t *botTab) lookGrid(gtx C, th *ui.Theme, current string) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-// seatRows are the CHANNELS group: each channel the bot is in, with what its
+// seatRows are the Channels sub-tab: each channel the bot is in, with what its
 // seat there did last and its state; a click opens the seat.
 func (t *botTab) seatRows(th *ui.Theme, id string) []layout.Widget {
 	var rows []layout.Widget
@@ -103,11 +145,7 @@ func (t *botTab) seatRows(th *ui.Theme, id string) []layout.Widget {
 		}
 		rows = append(rows, func(gtx C) D { return t.seatRow(gtx, th, c, c.Members[i]) })
 	}
-	if len(rows) == 0 {
-		return nil
-	}
-	head := func(gtx C) D { return sectionHeader(gtx, th, i18n.T("bots.tab.channels"), countText(len(rows))) }
-	return append([]layout.Widget{head}, rows...)
+	return rows
 }
 
 func (t *botTab) seatRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember) D {

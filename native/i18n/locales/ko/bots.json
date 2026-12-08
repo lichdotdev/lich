@@ -35,7 +35,7 @@
     "workedAt": "{duration} 작업 · {time}",
     "files": "파일",
     "today": "오늘",
-    "ofLimit": "{count} / {limit}",
+    "usage": "{count} / 하루 {limit}회",
     "noRuns": "오늘은 아직 실행이 없습니다.",
     "runNow": "지금 실행",
     "edit": "편집",
@@ -61,7 +61,8 @@
       "other": "{count}회 연속 실패로 일시 중지"
     },
     "resume": "재개",
-    "runsADay": "회 / 일",
+    "next": "다음: {routine} {when}",
+    "paused": "일시 중지됨",
     "removeRole": "봇 역할 제거",
     "shell": "터미널은 봇이 될 수 없습니다. 에이전트 세션을 열어 봇으로 만드세요."
   },
