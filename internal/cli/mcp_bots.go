@@ -46,7 +46,9 @@ var botTools = []mcpTool{
 		Description: "Add or change a routine of the bot you run as: a prompt lich types at you again and again, " +
 			"every N minutes or at a clock time, optionally only on some days and inside active hours. Give " +
 			"every_minutes or at, not both. A check command, when given, runs first in your checkout: exit 0 " +
-			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. What the " +
+			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. With event, " +
+			"lich looks at the repository's GitHub or GitLab every every_minutes (2 suggested) and wakes you " +
+			"only on something new, the news in the notice; an event routine takes no at and no check. What the " +
 			"person set stays until they change it. Needs a role first (set_bot_role).",
 		Schema: schema(map[string]any{
 			"id":            property("string", "The routine to change, from list_routines. Omit to add one."),
@@ -58,6 +60,11 @@ var botTools = []mcpTool{
 			"active_to":     property("string", "End of the hours it may run in, HH:MM, later than active_from."),
 			"prompt":        property("string", "What to do when it runs. Capped at 8 KB."),
 			"check":         property("string", "A shell command run first; see the description."),
+			"event": property("string", "Wake on a forge event instead of a schedule: "+strings.Join(api.RoutineEvents, ", ")+
+				". GitLab answers pr_opened, pr_merged, review_requested and issue_opened."),
+			"base":   property("string", "With event: only pull requests into this branch."),
+			"label":  property("string", "With event: only pull requests or issues with this label."),
+			"drafts": property("boolean", "With event: let draft pull requests wake you too."),
 		}, "name", "prompt"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			days, err := parseDays(args.text("days"))
@@ -71,6 +78,8 @@ var botTools = []mcpTool{
 			r, err := callMethod(ctx, c, api.BotsSaveOwnRoutine, api.SaveOwnRoutineOptions{From: c.sessionID(), Routine: api.Routine{
 				ID: args.text("id"), Name: args.text("name"), Every: every, Clock: args.text("at"), Days: days,
 				ActiveFrom: args.text("active_from"), ActiveTo: args.text("active_to"), Prompt: args.text("prompt"), Check: args.text("check"),
+				Event:  args.text("event"),
+				Filter: api.RoutineFilter{Base: args.text("base"), Label: args.text("label"), Drafts: args.flag("drafts")},
 			}}, shortCall)
 			if err != nil {
 				return "", err

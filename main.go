@@ -662,6 +662,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// terminal.
 	spawner.SetChat(chats)
 	botSvc.SetSpawner(spawner)
+	botSvc.SetForge(proj)
 	// A subagent worker in its caller's checkout closes once it reported and
 	// its turn ended, the way a native subagent ends with its result.
 	rl.SetWorkerFinished(spawner.CloseFinishedWorker)

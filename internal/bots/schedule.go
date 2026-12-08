@@ -36,9 +36,15 @@ func validate(r api.Routine) error {
 	switch {
 	case strings.TrimSpace(r.Name) == "" || utf8.RuneCountInString(r.Name) > routineNameLimit:
 		return fmt.Errorf("a routine needs a name of at most %d characters", routineNameLimit)
-	case (r.Every == 0) == (r.Clock == ""):
+	case r.Event != "" && !slices.Contains(api.RoutineEvents, r.Event):
+		return fmt.Errorf("unknown routine event %q", r.Event)
+	case r.Event != "" && (r.Clock != "" || r.Every < eventMinEvery || r.Every > maxEvery):
+		return fmt.Errorf("an event routine looks every %d to %d minutes", eventMinEvery, maxEvery)
+	case r.Event != "" && r.Check != "":
+		return errors.New("an event routine has no check: the event is what wakes it")
+	case r.Event == "" && (r.Every == 0) == (r.Clock == ""):
 		return errors.New("a routine repeats every N minutes or at a clock time, one of the two")
-	case r.Every != 0 && (r.Every < minEvery || r.Every > maxEvery):
+	case r.Event == "" && r.Every != 0 && (r.Every < minEvery || r.Every > maxEvery):
 		return fmt.Errorf("a routine repeats every %d to %d minutes", minEvery, maxEvery)
 	case r.Clock != "" && !isClock(r.Clock):
 		return fmt.Errorf("clock %q is not HH:MM", r.Clock)

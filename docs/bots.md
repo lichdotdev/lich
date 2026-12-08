@@ -44,6 +44,28 @@ environment. A check that asks `gh` whether anything new came in costs no turn o
 The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
 A routine you wrote stays until you change it: the bot cannot edit or delete it.
 
+### Event routines
+
+An event routine wakes the bot on something that happened on the repository's forge, not on a clock. lich
+looks every N minutes (2 suggested, at least 1; the person picks) and costs no turn of the agent until a look
+finds something it did not see on the last one. The first look only learns what is already there.
+
+| Event | GitHub | GitLab |
+|---|---|---|
+| `pr_opened`: a pull request opens | yes | yes |
+| `review_requested`: my review is requested | yes | yes |
+| `checks_failed`: a check fails on an open pull request's head | yes | no |
+| `pr_comment`: a comment on an open pull request, not my own | yes | no |
+| `my_pr_reviewed`: an approval or a request for changes on my open pull request | yes | no |
+| `pr_merged`: a pull request is merged | yes | yes |
+| `issue_opened`: an issue opens | yes | yes |
+
+A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
+What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
+check, the comment's first line or the review's verdict. A look reads the newest 30 of the list; routines of
+one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
+daily limit leaves the news for the next look. An event routine takes no clock and no check.
+
 ### When a routine runs
 
 lich looks every 30 seconds. An occurrence that came due runs when the session can take a message:

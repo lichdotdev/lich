@@ -76,8 +76,57 @@ type Routine struct {
 	Prompt     string `json:"prompt"`
 	Check      string `json:"check"`
 	By         string `json:"by"`
+	// Event is what wakes an event routine, one of RoutineEvents, "" for a
+	// schedule. An event routine looks every Every minutes and wakes the bot
+	// only on something it has not seen; Filter narrows what counts.
+	Event  string        `json:"event"`
+	Filter RoutineFilter `json:"filter"`
 	// Next is when it runs next, unix seconds, 0 when it cannot.
 	Next int64 `json:"next"`
+}
+
+// The events an event routine wakes on.
+const (
+	EventPROpened        = "pr_opened"
+	EventReviewRequested = "review_requested"
+	EventChecksFailed    = "checks_failed"
+	EventPRComment       = "pr_comment"
+	EventIssueOpened     = "issue_opened"
+	EventPRMerged        = "pr_merged"
+	EventMyPRReviewed    = "my_pr_reviewed"
+)
+
+// RoutineEvents is every event, in the order the window lists them.
+var RoutineEvents = []string{EventPROpened, EventReviewRequested, EventChecksFailed, EventPRComment,
+	EventMyPRReviewed, EventPRMerged, EventIssueOpened}
+
+// EventEveryDefault is the interval, in minutes, a new event routine
+// suggests; the person picks their own.
+const EventEveryDefault = 2
+
+// RoutineFilter narrows an event routine. Base (a pull request's target
+// branch) and Label match exactly, "" for any; Drafts lets a draft pull
+// request wake it.
+type RoutineFilter struct {
+	Base   string `json:"base"`
+	Label  string `json:"label"`
+	Drafts bool   `json:"drafts"`
+}
+
+// ForgeNews is one thing an event routine found on the forge. Key tells it
+// apart from every other: a pull request's number, or the number with the
+// check, comment or review it is about. Detail is that check, comment or
+// review in a line.
+type ForgeNews struct {
+	Key    string   `json:"key"`
+	Number int      `json:"number"`
+	Title  string   `json:"title"`
+	URL    string   `json:"url"`
+	Author string   `json:"author"`
+	Base   string   `json:"base"`
+	Labels []string `json:"labels"`
+	Draft  bool     `json:"draft"`
+	Detail string   `json:"detail"`
 }
 
 // RoutineRun is one time a routine came due.

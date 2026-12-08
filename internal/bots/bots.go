@@ -37,6 +37,7 @@ type Store interface {
 	SaveRoutine(store.StoredRoutine) error
 	DeleteRoutine(id string) error
 	SetRoutineDue(id string, due int64) error
+	SetRoutineSeen(id string, keys []string) error
 	StartRun(api.RoutineRun) (int64, error)
 	EndRun(id, ended int64, outcome, summary string) error
 	Runs(sessionID string, limit int) ([]api.RoutineRun, error)
@@ -121,6 +122,10 @@ type Service struct {
 	// a session busy past the next occurrence skips the older one.
 	pending map[string]int64
 	spawner Spawner
+	forge   Forge
+	// looks is the last look per checkout and event (lookKey), shared by the
+	// routines that ask the same within eventShare.
+	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
 	// handoffs counts the tasks handed on per request of the person.
@@ -140,7 +145,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 	return &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, filesDir: filesDir,
 		check: runCheck, now: time.Now,
-		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{},
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
 		handoffs: map[int64]int{}, idle: map[string]time.Time{},
 	}
 }

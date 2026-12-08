@@ -502,7 +502,14 @@ CREATE TABLE routines (
     check_cmd   TEXT    NOT NULL DEFAULT '',
     by          TEXT    NOT NULL DEFAULT '',
     anchor      INTEGER NOT NULL,
-    last_due    INTEGER NOT NULL DEFAULT 0
+    last_due    INTEGER NOT NULL DEFAULT 0,
+    event       TEXT    NOT NULL DEFAULT '',
+    filter_base TEXT    NOT NULL DEFAULT '',
+    filter_label TEXT   NOT NULL DEFAULT '',
+    filter_drafts INTEGER NOT NULL DEFAULT 0,
+    -- The keys an event routine saw on its last look, as a JSON array; '' for
+    -- one that never looked, whose first look only learns what is there.
+    seen        TEXT    NOT NULL DEFAULT ''
 );
 CREATE TABLE routine_runs (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

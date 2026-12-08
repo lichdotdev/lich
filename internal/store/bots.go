@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -15,6 +16,10 @@ type StoredRoutine struct {
 	api.Routine
 	Anchor  int64
 	LastDue int64
+	// Seen is what an event routine saw on its last look; Looked is false
+	// until it first looked.
+	Seen   []string
+	Looked bool
 }
 
 // moveBotRows carries everything a bot and its channels hold from a session's
@@ -135,14 +140,23 @@ func (s *Service) SetBotLimit(sessionID string, limit int) error {
 	return nil
 }
 
-const routineColumns = `id, session_id, name, every_min, clock, days, active_from, active_to, prompt, check_cmd, by, anchor, last_due`
+const routineColumns = `id, session_id, name, every_min, clock, days, active_from, active_to, prompt, check_cmd, by, anchor, last_due,
+	event, filter_base, filter_label, filter_drafts, seen`
 
 func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var r StoredRoutine
 	var days int
+	var seen string
 	err := row.Scan(&r.ID, &r.SessionID, &r.Name, &r.Every, &r.Clock, &days, &r.ActiveFrom, &r.ActiveTo,
-		&r.Prompt, &r.Check, &r.By, &r.Anchor, &r.LastDue)
+		&r.Prompt, &r.Check, &r.By, &r.Anchor, &r.LastDue,
+		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen)
 	r.Days = daysOf(days)
+	if err == nil && seen != "" {
+		r.Looked = true
+		if jerr := json.Unmarshal([]byte(seen), &r.Seen); jerr != nil {
+			return r, fmt.Errorf("read what routine %q saw: %w", r.Name, jerr)
+		}
+	}
 	return r, err
 }
 
@@ -181,12 +195,17 @@ func (s *Service) Routine(id string) (StoredRoutine, bool, error) {
 // handled: the schedule it moves to starts from where the old one was.
 func (s *Service) SaveRoutine(r StoredRoutine) error {
 	_, err := s.db.Exec(
-		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')
 		 ON CONFLICT (id) DO UPDATE SET name = excluded.name, every_min = excluded.every_min,
 		     clock = excluded.clock, days = excluded.days, active_from = excluded.active_from,
-		     active_to = excluded.active_to, prompt = excluded.prompt, check_cmd = excluded.check_cmd`,
+		     active_to = excluded.active_to, prompt = excluded.prompt, check_cmd = excluded.check_cmd,
+		     filter_base = excluded.filter_base, filter_label = excluded.filter_label,
+		     filter_drafts = excluded.filter_drafts,
+		     seen = CASE WHEN routines.event = excluded.event THEN routines.seen ELSE '' END,
+		     event = excluded.event`,
 		r.ID, r.SessionID, r.Name, r.Every, r.Clock, daysMask(r.Days), r.ActiveFrom, r.ActiveTo,
-		r.Prompt, r.Check, r.By, r.Anchor, r.LastDue)
+		r.Prompt, r.Check, r.By, r.Anchor, r.LastDue,
+		r.Event, r.Filter.Base, r.Filter.Label, r.Filter.Drafts)
 	if err != nil {
 		return fmt.Errorf("save routine %q: %w", r.Name, err)
 	}
@@ -197,6 +216,21 @@ func (s *Service) SaveRoutine(r StoredRoutine) error {
 func (s *Service) DeleteRoutine(id string) error {
 	if _, err := s.db.Exec(`DELETE FROM routines WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete routine: %w", err)
+	}
+	return nil
+}
+
+// SetRoutineSeen records what an event routine saw on its last look.
+func (s *Service) SetRoutineSeen(id string, keys []string) error {
+	if keys == nil {
+		keys = []string{}
+	}
+	raw, err := json.Marshal(keys)
+	if err != nil {
+		return fmt.Errorf("record what routine saw: %w", err)
+	}
+	if _, err := s.db.Exec(`UPDATE routines SET seen = ? WHERE id = ?`, string(raw), id); err != nil {
+		return fmt.Errorf("record what routine saw: %w", err)
 	}
 	return nil
 }

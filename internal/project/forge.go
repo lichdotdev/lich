@@ -42,6 +42,8 @@ type forge interface {
 	// ones touched last.
 	ref(path string, number int) (api.Ref, error)
 	refs(path string) ([]api.Ref, error)
+	// events lists what an event routine looks at (Events).
+	events(path, event string) ([]api.ForgeNews, error)
 }
 
 // Forge answers which forge opts.Path's remote points at.

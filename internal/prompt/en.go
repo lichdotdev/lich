@@ -273,6 +273,7 @@ Recent subjects:
 Staged diff:
 %s`,
 	RoutineNotice:  "Routine %[1]q came due. You are this project's %[2]s. Read %[3]s (who you are) and %[4]s (the facts you keep) first, then do what the routine asks. %[4]s is yours to edit: add a fact worth keeping as you learn it and remove one that stopped being true. If nothing in it needs the person, call %[5]s or end your turn with %[6]s alone on its last line: anything else you end with reaches the person as news.",
+	RoutineNews:    "What happened since its last look is in <news>, one line each, newest first; the routine woke you only because there is something new.",
 	BotNotice:      "You are now a bot in lich, with the role %[1]s. lich wakes you on routines, which you or the person add (%[2]s). Write who you are in %[3]s and the facts worth keeping as short lines in %[4]s, and read both whenever a routine wakes you.",
 	ChannelNotice:  "%[1]s wrote to you in #%[2]s. The newest messages you had not read are below, oldest first. Answer in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
 	ChannelHandoff: "%[1]s handed you a task in #%[2]s. Do it, then say so in the channel with %[3]s; if you post nothing, your final message is posted there for you.",

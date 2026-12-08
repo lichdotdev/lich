@@ -1425,6 +1425,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.
+- **An event routine looks at the forge on a clock and reads only the newest 30** (`internal/bots/events.go`,
+  `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
+  5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items
+  between two looks lose the oldest. What a look saw is a set of keys, so an item that leaves the list and comes
+  back (a review requested again) wakes the bot again. GitLab answers new, merged and review-requested merge
+  requests and new issues only: a failed pipeline, a comment and a review verdict each need a call per merge
+  request, so `checks_failed`, `pr_comment` and `my_pr_reviewed` are refused there when the routine is saved.
+  `pr_comment` leaves out comments the account itself wrote (gh's `viewerDidAuthor`), so a bot answering on a
+  pull request does not wake on its own answer; reviews other than on the account's own pull requests are not
+  read.
 - **A bot's instructions and memory are files in its session's artifacts folder** (`INSTRUCTIONS.md`,
   `MEMORY.md`), named in every routine's notice. lich writes them once, when the session becomes a bot, and never
   reads them: keeping them current is the agent's job, and a provider that compacts its conversation keeps only

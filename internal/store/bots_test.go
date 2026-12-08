@@ -59,6 +59,44 @@ func TestRoutineRoundTripKeepsGridOnEdit(t *testing.T) {
 	}
 }
 
+// An event routine keeps what it saw across an edit of its filters, and
+// forgets it when its event changes: what the old event saw says nothing of
+// the new one.
+func TestEventRoutineKeepsWhatItSaw(t *testing.T) {
+	svc := botTestStore(t)
+	r := StoredRoutine{ID: "r1", SessionID: "s1", Name: "prs", Every: 2, Prompt: "p",
+		Event: api.EventPROpened, Filter: api.RoutineFilter{Base: "main", Label: "bug", Drafts: true}, Anchor: 1}
+	if err := svc.SaveRoutine(r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := svc.Routine("r1"); got.Looked || got.Filter != r.Filter || got.Event != api.EventPROpened {
+		t.Fatalf("new routine = %+v, want its event and filter, never looked", got)
+	}
+	if err := svc.SetRoutineSeen("r1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := svc.Routine("r1"); !got.Looked || len(got.Seen) != 0 {
+		t.Fatalf("after an empty look = %+v, want looked with nothing seen", got)
+	}
+	if err := svc.SetRoutineSeen("r1", []string{"7"}); err != nil {
+		t.Fatal(err)
+	}
+	r.Filter.Label = ""
+	if err := svc.SaveRoutine(r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := svc.Routine("r1"); !slices.Equal(got.Seen, []string{"7"}) || got.Filter.Label != "" {
+		t.Fatalf("after a filter edit = %+v, want the seen keys kept", got)
+	}
+	r.Event = api.EventIssueOpened
+	if err := svc.SaveRoutine(r); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := svc.Routine("r1"); got.Looked {
+		t.Fatalf("after an event change = %+v, want it to look afresh", got)
+	}
+}
+
 func TestRunsCountPruneAndPause(t *testing.T) {
 	svc := botTestStore(t)
 	for i, outcome := range []string{api.RunQuiet, api.RunSkipped, api.RunReported} {

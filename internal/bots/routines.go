@@ -105,6 +105,10 @@ func (s *Service) consider(r store.StoredRoutine, now time.Time) {
 	if !s.reachable(r.SessionID) {
 		return
 	}
+	if r.Event != "" {
+		s.considerEvent(r, bot, due, now)
+		return
+	}
 	if !s.free(r.SessionID) {
 		s.wait(r, due, now)
 		return
@@ -188,21 +192,28 @@ func (s *Service) start(r store.StoredRoutine, due, now time.Time) {
 			body = append(body, relay.Element{Tag: "check", Text: res.output})
 		}
 	}
-	text := relay.RoutineNotice(r.Name, s.routineSummary(r, due, now), body...)
+	s.deliverRun(r, s.routineSummary(r, due, now), now, body)
+}
+
+// deliverRun hands a routine's notice to its session and starts its run; it
+// reports whether the session took it.
+func (s *Service) deliverRun(r store.StoredRoutine, summary string, now time.Time, body []relay.Element) bool {
+	text := relay.RoutineNotice(r.Name, summary, body...)
 	if err := s.relay.Deliver(r.SessionID, text); err != nil {
 		s.fail(r, now, err.Error())
-		return
+		return false
 	}
 	id, err := s.store.StartRun(api.RoutineRun{RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID,
 		Started: now.Unix(), Outcome: api.RunRunning})
 	if err != nil {
 		slog.Warn("bots: record routine run", "err", err)
-		return
+		return true
 	}
 	s.mu.Lock()
 	s.runs[r.SessionID] = &run{id: id, routine: r, started: now}
 	s.mu.Unlock()
 	s.emitRun(api.RoutineRun{ID: id, RoutineID: r.ID, RoutineName: r.Name, SessionID: r.SessionID, Started: now.Unix(), Outcome: api.RunRunning})
+	return true
 }
 
 func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) string {

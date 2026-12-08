@@ -1,0 +1,207 @@
+package project
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+// eventListLimit is how many of the newest pull requests or issues one look
+// at the forge reads: an event routine looks every few minutes, so more than
+// this many new ones in between is not a case worth a second page.
+const eventListLimit = 30
+
+// prEventFields is what a pull request event reads off gh's list.
+const prEventFields = "number,title,url,author,baseRefName,labels,isDraft"
+
+// Events lists what an event routine looks at on path's forge, newest first;
+// which of it is new is the routine's to tell.
+func (s *Service) Events(path, event string) ([]api.ForgeNews, error) {
+	return s.forgeOf(path).events(path, event)
+}
+
+// EventSupported refuses an event path's forge cannot be asked for.
+func (s *Service) EventSupported(path, event string) error {
+	if s.forgeOf(path).kind() == api.ForgeGitLab && !gitlabEvents[event] {
+		return fmt.Errorf("GitLab has no %q event in lich: only new merge requests, merged ones, review requests and new issues", event)
+	}
+	return nil
+}
+
+type ghLogin struct {
+	Login string `json:"login"`
+}
+
+type ghLabel struct {
+	Name string `json:"name"`
+}
+
+type ghEventItem struct {
+	Number      int         `json:"number"`
+	Title       string      `json:"title"`
+	URL         string      `json:"url"`
+	Author      ghLogin     `json:"author"`
+	BaseRefName string      `json:"baseRefName"`
+	Labels      []ghLabel   `json:"labels"`
+	IsDraft     bool        `json:"isDraft"`
+	HeadRefOid  string      `json:"headRefOid"`
+	Checks      []checkItem `json:"statusCheckRollup"`
+	Comments    []struct {
+		ID     string  `json:"id"`
+		Author ghLogin `json:"author"`
+		Body   string  `json:"body"`
+		URL    string  `json:"url"`
+		Mine   bool    `json:"viewerDidAuthor"`
+	} `json:"comments"`
+	Reviews []struct {
+		Author      ghLogin `json:"author"`
+		State       string  `json:"state"`
+		SubmittedAt string  `json:"submittedAt"`
+	} `json:"latestReviews"`
+}
+
+func (it ghEventItem) event() api.ForgeNews {
+	labels := make([]string, 0, len(it.Labels))
+	for _, l := range it.Labels {
+		labels = append(labels, l.Name)
+	}
+	return api.ForgeNews{Key: strconv.Itoa(it.Number), Number: it.Number, Title: it.Title, URL: it.URL,
+		Author: it.Author.Login, Base: it.BaseRefName, Labels: labels, Draft: it.IsDraft}
+}
+
+func (g githubForge) events(path, event string) ([]api.ForgeNews, error) {
+	limit := []string{"--limit", strconv.Itoa(eventListLimit), "--json"}
+	switch event {
+	case api.EventPROpened:
+		return g.eventList(path, ghEventItem.whole, append([]string{"pr", "list", "--state", "open"}, append(limit, prEventFields)...)...)
+	case api.EventPRMerged:
+		return g.eventList(path, ghEventItem.whole, append([]string{"pr", "list", "--state", "merged"}, append(limit, prEventFields)...)...)
+	case api.EventReviewRequested:
+		return g.eventList(path, ghEventItem.whole, append([]string{"pr", "list", "--state", "open", "--search", "review-requested:@me"}, append(limit, prEventFields)...)...)
+	case api.EventIssueOpened:
+		return g.eventList(path, ghEventItem.whole, append([]string{"issue", "list", "--state", "open"}, append(limit, "number,title,url,author,labels")...)...)
+	case api.EventChecksFailed:
+		return g.eventList(path, ghEventItem.failedChecks, append([]string{"pr", "list", "--state", "open"}, append(limit, "number,title,url,author,baseRefName,headRefOid,statusCheckRollup")...)...)
+	case api.EventPRComment:
+		return g.eventList(path, ghEventItem.comments, append([]string{"pr", "list", "--state", "open"}, append(limit, "number,title,url,comments")...)...)
+	case api.EventMyPRReviewed:
+		return g.eventList(path, ghEventItem.reviews, append([]string{"pr", "list", "--state", "open", "--author", "@me"}, append(limit, "number,title,url,latestReviews")...)...)
+	}
+	return nil, fmt.Errorf("unknown routine event %q", event)
+}
+
+// eventList runs one gh list and reads each item into the events it holds.
+func (g githubForge) eventList(path string, read func(ghEventItem) []api.ForgeNews, args ...string) ([]api.ForgeNews, error) {
+	out, err := g.s.gh(prReadTimeout, path, args...)
+	if err != nil {
+		return nil, err
+	}
+	var items []ghEventItem
+	if err := json.Unmarshal(out, &items); err != nil {
+		return nil, errUnreadableAnswer(err)
+	}
+	var events []api.ForgeNews
+	for _, it := range items {
+		events = append(events, read(it)...)
+	}
+	return events, nil
+}
+
+func (it ghEventItem) whole() []api.ForgeNews { return []api.ForgeNews{it.event()} }
+
+// failedChecks is a check that failed on the pull request's head; a new push
+// that fails the same check again is a new event.
+func (it ghEventItem) failedChecks() []api.ForgeNews {
+	var out []api.ForgeNews
+	for _, c := range it.Checks {
+		if checkState(c) != checkFailed {
+			continue
+		}
+		name := firstNonEmpty(c.Name, c.Context)
+		e := it.event()
+		e.Key = fmt.Sprintf("%d:%s:%s", it.Number, it.HeadRefOid, name)
+		e.Detail = strings.TrimSpace(name + " " + firstNonEmpty(c.DetailsURL, c.TargetURL))
+		out = append(out, e)
+	}
+	return out
+}
+
+// comments leaves out the ones the account itself wrote: a bot answering on
+// a pull request would otherwise wake on its own answer.
+func (it ghEventItem) comments() []api.ForgeNews {
+	var out []api.ForgeNews
+	for _, c := range it.Comments {
+		if c.Mine {
+			continue
+		}
+		first, _, _ := strings.Cut(strings.TrimSpace(c.Body), "\n")
+		out = append(out, api.ForgeNews{Key: fmt.Sprintf("%d:%s", it.Number, c.ID), Number: it.Number, Title: it.Title,
+			URL: firstNonEmpty(c.URL, it.URL), Author: c.Author.Login, Detail: first})
+	}
+	return out
+}
+
+// reviews are the verdicts on the account's own pull requests: an approval
+// or a request for changes, not a bare comment.
+func (it ghEventItem) reviews() []api.ForgeNews {
+	var out []api.ForgeNews
+	for _, r := range it.Reviews {
+		if r.State != "APPROVED" && r.State != "CHANGES_REQUESTED" {
+			continue
+		}
+		out = append(out, api.ForgeNews{Key: fmt.Sprintf("%d:%s:%s:%s", it.Number, r.Author.Login, r.State, r.SubmittedAt),
+			Number: it.Number, Title: it.Title, URL: it.URL, Author: r.Author.Login, Detail: r.State})
+	}
+	return out
+}
+
+// gitlabEvents are the events glab answers from one list call. A failed
+// pipeline, a comment and a review verdict each need a call per merge request
+// (measured, glab 1.131), which is not a look every few minutes.
+var gitlabEvents = map[string]bool{
+	api.EventPROpened: true, api.EventPRMerged: true, api.EventReviewRequested: true, api.EventIssueOpened: true,
+}
+
+type glabEventItem struct {
+	IID          int      `json:"iid"`
+	Title        string   `json:"title"`
+	URL          string   `json:"web_url"`
+	Author       glabUser `json:"author"`
+	TargetBranch string   `json:"target_branch"`
+	Labels       []string `json:"labels"`
+	Draft        bool     `json:"draft"`
+}
+
+func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
+	list := []string{"--per-page", strconv.Itoa(eventListLimit), "-F", "json"}
+	var args []string
+	switch event {
+	case api.EventPROpened:
+		args = append([]string{"mr", "list"}, list...)
+	case api.EventPRMerged:
+		args = append(append([]string{"mr", "list"}, list...), "--merged")
+	case api.EventReviewRequested:
+		args = append(append([]string{"mr", "list"}, list...), "--reviewer=@me")
+	case api.EventIssueOpened:
+		args = append([]string{"issue", "list"}, list...)
+	default:
+		return nil, fmt.Errorf("GitLab has no %q event in lich", event)
+	}
+	out, err := g.run(prReadTimeout, path, args...)
+	if err != nil {
+		return nil, err
+	}
+	var items []glabEventItem
+	if err := json.Unmarshal(out, &items); err != nil {
+		return nil, errUnreadableGitLab(err)
+	}
+	events := make([]api.ForgeNews, 0, len(items))
+	for _, it := range items {
+		events = append(events, api.ForgeNews{Key: strconv.Itoa(it.IID), Number: it.IID, Title: it.Title, URL: it.URL,
+			Author: firstNonEmpty(it.Author.Username, it.Author.Name), Base: it.TargetBranch, Labels: it.Labels, Draft: it.Draft})
+	}
+	return events, nil
+}
