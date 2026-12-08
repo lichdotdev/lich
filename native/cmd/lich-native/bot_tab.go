@@ -109,6 +109,12 @@ type routineRowState struct {
 	menu             ui.MenuState
 }
 
+// edits is a click on the row itself: the row's click is under its ▶ and ⋯
+// too, and a press on either is theirs.
+func (s *routineRowState) edits(gtx C) bool {
+	return s.click.Clicked(gtx) && !s.run.Hovered() && !s.more.Hovered()
+}
+
 func (t *botTab) row(id string) *routineRowState {
 	if t.rows == nil {
 		t.rows = map[string]*routineRowState{}
@@ -289,7 +295,7 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 		if row.run.Clicked(gtx) {
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.RunRoutineNow(ctx, rid) })
 		}
-		if row.click.Clicked(gtx) {
+		if row.edits(gtx) {
 			t.form.start(r)
 		}
 	}
@@ -507,9 +513,14 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot a
 	sv, _ := t.session(id)
 	when := routineWhen(r, sv.Label)
 	next := routineNext(r, time.Now())
-	if botPaused(bot, time.Now()) {
+	running := bot.Running != "" && bot.Running == r.Name
+	switch {
+	case running:
+		next = i18n.T("bots.outcome.running")
+	case botPaused(bot, time.Now()):
 		next = i18n.T("bots.tab.paused")
 	}
+	run.Disabled = running
 	return th.NavRow(gtx, &s.click, t.form.open && t.form.editing == r.ID, routineRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
