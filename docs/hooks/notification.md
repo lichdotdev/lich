@@ -46,6 +46,7 @@ of the contract.
 | `url` | `request` with topic `browser-notes` or `issue` | the page the notes were left on, or the issue |
 | `image` | `request` with topic `browser-notes` | the path of the sketch the person drew on the page, when there is one |
 | `issue`, `title` | `request` with topic `issue` | the issue's number and title |
+| `title` | `notice` with topic `routine` | the routine's name |
 | `topic` | `notice`, `request` | what the notice is: `checks-failed`, `checks-passed`, `review`, `scheduled`, `usage-reset`, `compacted`, `unanswered`, `loop`, `handoff`, `edit-overlap`, `merge-conflict`, `routine`, `bot`, `channel`, `channel-task`; what the request is: `conflicts`, `checks`, `review-thread`, `review-comments`, `browser-notes`, `issue` |
 
 ### Kinds

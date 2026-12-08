@@ -32,3 +32,11 @@ func TestNoticeEnvelopeForBots(t *testing.T) {
 		t.Fatalf("notice = %q", got)
 	}
 }
+
+func TestRoutineNoticeIsTitledWithItsName(t *testing.T) {
+	t.Parallel()
+	got := RoutineNotice("Heart & beat", "due", Element{Tag: "prompt", Text: "look"})
+	if !strings.Contains(got, `topic="routine"`) || !strings.Contains(got, `title="Heart &amp; beat"`) || !strings.Contains(got, "<summary>due</summary>") {
+		t.Fatalf("notice = %q", got)
+	}
+}

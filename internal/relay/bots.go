@@ -27,6 +27,13 @@ func Notice(topic, summary string, body ...Element) string {
 	return env.String()
 }
 
+// RoutineNotice is a routine's notice, titled with the routine's name so a
+// chat names the run without reading a summary written in the agents' language.
+func RoutineNotice(name, summary string, body ...Element) string {
+	env := Envelope{Kind: KindNotice, Topic: TopicRoutine, Title: name, Body: append([]Element{{"summary", summary}}, body...)}
+	return env.String()
+}
+
 // LateNotice is how a prompt that missed its time says so, "" for one on time.
 func LateNotice(lang prompt.Lang, at, now int64) string {
 	return lateNotice(lang, at, now)

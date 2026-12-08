@@ -187,7 +187,7 @@ func (s *Service) start(r store.StoredRoutine, due, now time.Time) {
 			body = append(body, relay.Element{Tag: "check", Text: res.output})
 		}
 	}
-	text := relay.Notice(relay.TopicRoutine, s.routineSummary(r, due, now), body...)
+	text := relay.RoutineNotice(r.Name, s.routineSummary(r, due, now), body...)
 	if err := s.relay.Deliver(r.SessionID, text); err != nil {
 		s.fail(r, now, err.Error())
 		return
