@@ -656,6 +656,7 @@ SetBotRuntimeOptions {
 	kind string
 	model string
 	effort string
+	profile string
 }
 
 BrowserDialogOptions {
