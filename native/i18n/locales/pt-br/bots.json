@@ -51,10 +51,13 @@
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "S,T,Q,Q,S,S,D",
-    "from": "Das",
-    "to": "às",
     "promptPlaceholder": "O que ela deve fazer a cada vez?",
-    "checkPlaceholder": "Só acordar quando este comando sair com 0",
+    "checkPlaceholder": "o comando sai com 0",
+    "days": "Dias",
+    "hours": "Horário",
+    "wakeIf": "Acordar se",
+    "runsOn": "Roda em",
+    "checkHelp": "saída 0 acorda com o que ele imprimiu · 1 pula · qualquer outra falha",
     "add": "Adicionar",
     "save": "Salvar",
     "pausedLimit": {
@@ -166,7 +169,7 @@
     "lookEvery": "Olhar a cada",
     "minutes": "minutos",
     "footnote": "O lich olha sem IA; o bot só acorda quando aparece algo novo.",
-    "more": "Dias, horários e uma checagem"
+    "more": "Quando e como roda"
   },
   "runtime": {
     "agentAndModel": "Agente e modelo",

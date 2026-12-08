@@ -1786,11 +1786,15 @@ a head of its glyph and title, behind a ghost back chevron while the routine is 
 fixed), each field a `Label` over it. An event: what the bot does (`Textarea`), Only pull requests (or Only issues) as
 base and label inputs on one row, Skip drafts `Checkbox`, Look every as an 80dp mono minutes field with "minutes"
 muted, the footnote that lich looks without AI. A schedule: Name; Every or At and its 80dp mono value; what it does
-each time; then "Days, hours and a wake check" with its summary in muted `TextXS` behind a chevron, which unfolds
-the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `terminal` leading. Both end on the
-composer's model chip at the left, its tooltip saying the routine then runs in a chat of its own, and Cancel and
-Add at the right; the chip shows the bot's model until one is picked and opens the picker's second step on the
-bot's agent, which a routine cannot change. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
+each time; then "When and how it runs" with its summary in muted `TextXS` behind a chevron, which unfolds, indented,
+four labelled rows, the labels muted `TextXS` in one fixed 64dp column (`routineLabelW`): Days, the seven `Toggle`s,
+Monday first, on filled and off just the letter; Hours, two 64dp mono fields around an en dash ("09:00 – 18:00");
+Wake if, a mono `TextXS` field one line tall that grows a line at a time as it is typed up to four (`Textarea`
+`Compact`, `checkRows`) and then scrolls, with the footnote "exit 0 wakes it with the output · 1 skips · anything
+else fails" under it; and Runs on, the composer's model chip, its tooltip saying the routine then runs in a chat of
+its own. The chip shows the bot's model until one is picked and opens the picker's second step on the bot's agent,
+which a routine cannot change; an event's form ends on the same Runs on row. Both forms end on Cancel and Add at
+the right, nothing at the left. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
 then the base and label.
 
 A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no

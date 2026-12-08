@@ -51,10 +51,13 @@
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "一,二,三,四,五,六,日",
-    "from": "从",
-    "to": "到",
     "promptPlaceholder": "每次要做什么？",
-    "checkPlaceholder": "仅当此命令以 0 退出时唤醒",
+    "checkPlaceholder": "命令以 0 退出",
+    "days": "日期",
+    "hours": "时段",
+    "wakeIf": "唤醒条件",
+    "runsOn": "运行于",
+    "checkHelp": "退出码 0 带着输出唤醒 · 1 跳过 · 其他视为失败",
     "add": "添加",
     "save": "保存",
     "pausedLimit": {
@@ -164,7 +167,7 @@
     "lookEvery": "查看间隔",
     "minutes": "分钟",
     "footnote": "lich 不用 AI 查看；只有出现新内容时才唤醒机器人。",
-    "more": "日期、时段和唤醒检查"
+    "more": "何时运行、如何运行"
   },
   "runtime": {
     "agentAndModel": "智能体和模型",

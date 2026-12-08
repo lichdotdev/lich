@@ -51,10 +51,13 @@
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "월,화,수,목,금,토,일",
-    "from": "시작",
-    "to": "끝",
     "promptPlaceholder": "매번 무엇을 할까요?",
-    "checkPlaceholder": "이 명령이 0으로 끝날 때만 깨우기",
+    "checkPlaceholder": "명령이 0으로 끝남",
+    "days": "요일",
+    "hours": "시간대",
+    "wakeIf": "깨우는 조건",
+    "runsOn": "실행 모델",
+    "checkHelp": "종료 코드 0이면 출력과 함께 깨움 · 1이면 건너뜀 · 그 외는 실패",
     "add": "추가",
     "save": "저장",
     "pausedLimit": {
@@ -164,7 +167,7 @@
     "lookEvery": "확인 간격",
     "minutes": "분",
     "footnote": "lich는 AI 없이 확인하고, 새 항목이 있을 때만 봇을 깨웁니다.",
-    "more": "요일, 시간, 깨우기 체크"
+    "more": "실행 시점과 방식"
   },
   "runtime": {
     "agentAndModel": "에이전트와 모델",

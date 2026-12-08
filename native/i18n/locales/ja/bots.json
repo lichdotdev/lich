@@ -51,10 +51,13 @@
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "月,火,水,木,金,土,日",
-    "from": "開始",
-    "to": "終了",
     "promptPlaceholder": "毎回何をしますか？",
-    "checkPlaceholder": "このコマンドが 0 で終わったときだけ起こす",
+    "checkPlaceholder": "コマンドが 0 で終わる",
+    "days": "曜日",
+    "hours": "時間帯",
+    "wakeIf": "起こす条件",
+    "runsOn": "実行先",
+    "checkHelp": "終了コード 0 で出力とともに起こす · 1 は見送り · それ以外は失敗",
     "add": "追加",
     "save": "保存",
     "pausedLimit": {
@@ -164,7 +167,7 @@
     "lookEvery": "確認の間隔",
     "minutes": "分",
     "footnote": "lich は AI を使わずに確認し、新しいものがあるときだけボットを起こします。",
-    "more": "曜日・時間帯・起動チェック"
+    "more": "実行のタイミングと方法"
   },
   "runtime": {
     "agentAndModel": "エージェントとモデル",

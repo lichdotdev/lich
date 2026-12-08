@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +28,9 @@ var (
 	icRoutineEdit = icons.Lucide("pencil")
 	icCheckCmd    = icons.Lucide("terminal")
 )
+
+// routineHourW is an hour field of the form's Hours row: "09:00" in mono.
+var routineHourW = ui.Space(16)
 
 // routineFieldW is the form's short fields, an interval or a clock: the
 // mockup's 80dp.
@@ -68,7 +72,7 @@ type routineForm struct {
 	moreOpen bool
 	kinds    map[string]*ui.Clickable
 	// model and effort are the routine's own, "" for its bot's; chip draws
-	// them by Save, set by the tab each frame.
+	// them in the Runs on row, set by the tab each frame.
 	model, effort string
 	chip          layout.Widget
 }
@@ -81,7 +85,7 @@ func (f *routineForm) start(r api.Routine) {
 	if f.kinds == nil {
 		f.kinds = map[string]*ui.Clickable{}
 	}
-	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.check, &f.base, &f.label} {
+	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.base, &f.label} {
 		e.SingleLine = true
 	}
 	f.name.SetText(r.Name)
@@ -420,22 +424,64 @@ func (f *routineForm) scheduleForm(gtx C, th *ui.Theme, sessionID string) D {
 	return ui.Stack(3, append(rows, f.actions(th, ok))...)(gtx)
 }
 
-// moreFields are a schedule's days, hours and wake check.
+// routineLabelW is the column the labels of the form's rows share.
+var routineLabelW = ui.Space(16)
+
+// The wake check's lines: it is one tall until typed in, and stops growing at
+// checkRows; checkLeading is its line height.
+const (
+	checkRows    = 4
+	checkLeading = unit.Sp(16)
+)
+
+// labelledRow is a label in the shared column, then its field.
+func labelledRow(th *ui.Theme, label string, field layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Start}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(routineLabelW), gtx.Constraints.Min.Y))
+				return layout.Inset{Top: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextXS, label).Muted().Layout)
+			}),
+			ui.Gap(2),
+			layout.Flexed(1, field),
+		)
+	}
+}
+
+// checkField is the wake check: a mono field that grows to checkRows lines as
+// it is typed, with what its exit status means under it.
+func (f *routineForm) checkField(th *ui.Theme) layout.Widget {
+	area := th.Textarea(&f.check, i18n.T("bots.tab.checkPlaceholder"))
+	area.Compact, area.Mono, area.Size, area.Leading, area.PadY = true, true, ui.TextXS, checkLeading, ui.Space(1.5)
+	area.MaxHeight = unit.Dp(checkRows*checkLeading) + 2*ui.Space(1.5)
+	return area.Layout
+}
+
+// runsOn is the routine's model chip, nothing before the tab has set it.
+func (f *routineForm) runsOn(gtx C) D {
+	if f.chip == nil {
+		return D{}
+	}
+	return f.chip(gtx)
+}
+
+// moreFields are a schedule's days, hours, wake check and model, each a
+// labelled row.
 func (f *routineForm) moreFields(th *ui.Theme) layout.Widget {
-	check := th.Input(&f.check, i18n.T("bots.tab.checkPlaceholder"))
-	check.Height, check.TextSize, check.Mono, check.Leading = ui.Space(8), ui.TextXS, true, icCheckCmd
-	return ui.Stack(2,
-		func(gtx C) D { return f.dayToggles(gtx, th) },
-		func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.from")).Muted().Layout), ui.Gap(2),
-				layout.Rigid(smallInput(th, &f.from, "09:00", routineFieldW)), ui.Gap(2),
-				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.to")).Muted().Layout), ui.Gap(2),
-				layout.Rigid(smallInput(th, &f.to, "18:00", routineFieldW)),
-			)
-		},
-		check.Layout,
-	)
+	hours := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(smallInput(th, &f.from, "09:00", routineHourW)), ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextXS, "–").Muted().Layout), ui.Gap(2),
+			layout.Rigid(smallInput(th, &f.to, "18:00", routineHourW)),
+		)
+	}
+	check := ui.Stack(1, f.checkField(th), th.Footnote(i18n.T("bots.tab.checkHelp")).Layout)
+	return layout.Widget(ui.Stack(2,
+		labelledRow(th, i18n.T("bots.tab.days"), func(gtx C) D { return f.dayToggles(gtx, th) }),
+		labelledRow(th, i18n.T("bots.tab.hours"), hours),
+		labelledRow(th, i18n.T("bots.tab.wakeIf"), check),
+		labelledRow(th, i18n.T("bots.tab.runsOn"), f.runsOn),
+	))
 }
 
 func smallInput(th *ui.Theme, e *widget.Editor, hint string, width unit.Dp) layout.Widget {
@@ -449,8 +495,7 @@ func formField(th *ui.Theme, label string, field layout.Widget) layout.Widget {
 	return ui.Stack(1, th.Label(label).Layout, field)
 }
 
-// actions is the form's model chip, then Cancel and Add (Save while
-// editing), at its end.
+// actions is Cancel and Add (Save while editing), at the form's end.
 func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
 	cancel := th.Button(&f.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
@@ -461,12 +506,8 @@ func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
 	save := th.Button(&f.save, label)
 	save.Size, save.Disabled = ui.SizeSM, !ok
 	return func(gtx C) D {
-		chip := f.chip
-		if chip == nil {
-			chip = func(C) D { return D{} }
-		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(chip), layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
+			layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
 	}
 }
 

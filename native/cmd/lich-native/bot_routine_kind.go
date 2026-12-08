@@ -159,6 +159,7 @@ func (f *routineForm) eventForm(gtx C, th *ui.Theme, sessionID string) D {
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.kind.minutes")).Muted().Layout))
 		}),
 		th.Footnote(i18n.T("bots.kind.footnote")).Layout,
+		labelledRow(th, i18n.T("bots.tab.runsOn"), f.runsOn),
 		f.actions(th, ok),
 	)
 	return ui.Stack(3, rows...)(gtx)

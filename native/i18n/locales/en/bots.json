@@ -51,10 +51,13 @@
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "M,T,W,T,F,S,S",
-    "from": "From",
-    "to": "to",
     "promptPlaceholder": "What should it do each time?",
-    "checkPlaceholder": "Only wake when this command exits 0",
+    "checkPlaceholder": "command exits 0",
+    "days": "Days",
+    "hours": "Hours",
+    "wakeIf": "Wake if",
+    "runsOn": "Runs on",
+    "checkHelp": "exit 0 wakes it with the output · 1 skips · anything else fails",
     "add": "Add",
     "save": "Save",
     "pausedLimit": {
@@ -166,7 +169,7 @@
     "lookEvery": "Look every",
     "minutes": "minutes",
     "footnote": "lich looks without AI; the bot only wakes when something new shows up.",
-    "more": "Days, hours and a wake check"
+    "more": "When and how it runs"
   },
   "runtime": {
     "agentAndModel": "Agent and model",
