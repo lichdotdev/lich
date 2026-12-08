@@ -25,6 +25,14 @@ func NewImageData(img image.Image) *ImageData {
 // Size is the image's own size in pixels.
 func (d *ImageData) Size() image.Point { return d.op.Size() }
 
+// Nearest is the same image scaled by its nearest pixel, the hard edges a
+// small image keeps when it is blown up.
+func (d *ImageData) Nearest() *ImageData {
+	op := d.op
+	op.Filter = paint.FilterNearest
+	return &ImageData{op: op}
+}
+
 // DecodeImage decodes data, PNG or JPEG out of the box; a caller that needs
 // another format registers it with a blank import.
 func DecodeImage(data []byte) (*ImageData, error) {

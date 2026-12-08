@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
 - **A worktree's row in the sidebar shows its pull request's state.** The branch glyph turns into the pull request's open, draft, merged or closed glyph, in its colour, so a merged worktree reads as done from the list.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.

@@ -897,7 +897,9 @@ never makes the Latest pill show.
   the extension, `TextXS` up to three lines, over its type in `Text2XS` semibold muted capitals at the card's foot. The ×, a
   `SizeIconXS` secondary button `Space(1.5)` in from the top right corner, shows while the pointer is on the card,
   and a click on the card opens a dialog with the file's name over its path and the image whole, or the picture
-  over the file's size, or the size alone. The person's message shows its cards the same way, without the ×, at the column's right over the text.
+  over the file's size, or the size alone. The dialog is as wide as its image (never under `DialogWidthMD`), the image
+  shrunk to leave `Space(12)` of window around the dialog; one whose longest side is under `Space(48)` grows by the
+  smallest whole factor that reaches it, nearest-pixel, and its caption ends in that factor (` · 4×`). The person's message shows its cards the same way, without the ×, at the column's right over the text.
   These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file, and
   Claude's web composer, which the person asked for, draws them so.
   Ctrl+V with an image and no text on the clipboard makes a card the same way.
