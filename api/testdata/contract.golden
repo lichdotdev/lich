@@ -96,6 +96,7 @@ chat.PluginAct(ChatPluginActOptions) ChatPluginActResult
 chat.Plugins(SessionIDOptions) ChatPluginList
 chat.Prompt(ChatPromptOptions) None
 chat.Reply(ChatReplyOptions) None
+chat.Resume(ChatResumeOptions) None
 chat.RunShell(ChatRunShellOptions) None
 chat.Running(None) []string
 chat.SetMemory(ChatSetMemoryOptions) None
@@ -1098,6 +1099,11 @@ ChatReplyOptions {
 	id string
 	itemId string
 	reply ChatQReplied
+}
+
+ChatResumeOptions {
+	id string
+	conversation string
 }
 
 ChatRunShellOptions {

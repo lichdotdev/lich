@@ -233,6 +233,20 @@ func TestClearStartsAConversationAsNewDoes(t *testing.T) {
 	}
 }
 
+// /resume with a conversation's id opens the chat on it, as the provider's
+// own /resume <id> does in its TUI, instead of reaching the agent as text.
+func TestResumeWithAnIDOpensThatConversation(t *testing.T) {
+	_, r, f, p := slashFrames(t)
+	typeIn(r, p, "/resume da9e409c-20a9")
+	r.press(key.NameReturn)
+	if body := f.waitCall(t, api.ChatResume.Name); !strings.Contains(body, `"id":"s1"`) || !strings.Contains(body, `"conversation":"da9e409c-20a9"`) {
+		t.Errorf("chat.Resume for %s", body)
+	}
+	if n := f.callsOf(api.ChatPrompt.Name); n != 0 {
+		t.Errorf("/resume <id> reached the agent (%d prompts)", n)
+	}
+}
+
 // Keys typed in the frame that also takes Enter count: the list reads Enter
 // before the editor reads its keys, so "/comp" typed fast after the list
 // opened on "/co" completes to /compact, not "/compact mp".

@@ -50,6 +50,10 @@ var (
 	// ChatNew starts an empty conversation in a chat session, the one it had
 	// left to the provider. It refuses while the agent works.
 	ChatNew = define[SessionIDOptions, None]("chat.New")
+	// ChatResume opens a chat session again on another of its provider's
+	// conversations. It refuses while the agent works, and a conversation the
+	// provider no longer has.
+	ChatResume = define[ChatResumeOptions, None]("chat.Resume")
 
 	// ChatItemEvent carries one item of a chat, whole, each time it changes:
 	// the window replaces the item with the same id, or appends a new one.
@@ -97,6 +101,13 @@ type ChatPromptOptions struct {
 type ChatRunShellOptions struct {
 	ID      string `json:"id"`
 	Command string `json:"command"`
+}
+
+// ChatResumeOptions opens session ID's chat on Conversation, the provider's
+// own id for it.
+type ChatResumeOptions struct {
+	ID           string `json:"id"`
+	Conversation string `json:"conversation"`
 }
 
 // ChatAnswerOptions answers permission item ItemID of session ID with the

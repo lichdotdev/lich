@@ -22,6 +22,7 @@ func Chat(d *rpc.Handler, s *chat.Service) {
 	rpc.Handle(d, api.ChatCommands, s.Commands)
 	rpc.Handle(d, api.ChatRunShell, s.RunShell)
 	rpc.Handle(d, api.ChatNew, s.New)
+	rpc.Handle(d, api.ChatResume, s.Resume)
 	rpc.Handle(d, api.ChatMCP, s.MCP)
 	rpc.Handle(d, api.ChatMCPAct, s.MCPAct)
 	rpc.Handle(d, api.ChatSkills, s.Skills)

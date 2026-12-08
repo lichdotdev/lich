@@ -699,7 +699,8 @@ func (u *window) escapeChat(gtx C, p *chatPane, id string, waiting, asking *back
 // sendChat hands the composer's message to the agent, once it waited
 // chatSendHold, and reports whether it had any; a refused one goes back into
 // the composer. /new alone starts an empty conversation instead, /resume
-// alone opens the palette on the History of its project, and a "!" line runs in the shell.
+// alone opens the palette on the History of its project and /resume <id> the
+// chat on that conversation, and a "!" line runs in the shell.
 func (u *window) sendChat(p *chatPane, id string) bool {
 	if u.takeShell(p, id) {
 		return true
@@ -712,6 +713,10 @@ func (u *window) sendChat(p *chatPane, id string) bool {
 	if m.text == chatResumeCommand && len(m.files) == 0 {
 		w := u.model.paletteWorld()
 		u.palette.showHistory(turnsAmong(w.sessions), projectOfSession(w.sessions, id))
+		return true
+	}
+	if conv, ok := resumeTarget(m.text); ok && len(m.files) == 0 {
+		go func() { u.chatFailed(u.client.For(id).ChatResume(u.ctx, id, conv)) }()
 		return true
 	}
 	if isNewCommand(m.text) && len(m.files) == 0 {
