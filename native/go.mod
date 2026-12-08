@@ -58,9 +58,15 @@ require (
 // NVIDIA's driver), and input.KeepOp with Source.Queued (input and frame
 // requests still reaching the widgets of a subtree a frame replays from a
 // cache), and a surface refresh the window system is not ready for retried
-// (the window stayed black after a resize under XWayland). Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261127143756-265ddb097d37
+// (the window stayed black after a resize under XWayland), and emoji
+// sequences drawn whole with the color emoji face (a text face covering the
+// first rune drew them monochrome). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261208143957-ec9feea31113
 
 replace github.com/lichdotdev/lich => ../
 
 replace github.com/lichdotdev/lich/extension => ../extension
+
+// lichdotdev/gio-x, branch lich, is gioui.org/x with styledtext painting
+// bitmap glyphs (the chat's markdown drew no color emoji).
+replace gioui.org/x => github.com/lichdotdev/gio-x v0.0.0-20261208144006-8bc51f3ecbbd

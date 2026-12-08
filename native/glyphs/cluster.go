@@ -105,7 +105,7 @@ func (r *Rasterizer) emojiFace(c rune) *fontFace {
 }
 
 func (r *Rasterizer) loadEmojiFace() *fontFace {
-	path, err := fonts.ColorEmoji()
+	path, err := fonts.EmojiFile()
 	if err != nil {
 		r.warnOnce("find the emoji font", err)
 		return nil

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"math"
+	"path/filepath"
 	"strconv"
 	"unicode"
 
@@ -309,11 +310,12 @@ const onestFamily = "Onest"
 // System) and its monospace, the code's family, the language its CJK faces
 // are picked for, and whether the shaper holds them: from the start for a
 // CJK language, and for any other once Han, kana or Hangul has come up on
-// screen (noteOutsideFaces), since a CJK face is tens of megabytes.
+// screen (noteOutsideFaces), since a CJK face is tens of megabytes; and
+// whether NotoColorEmoji had been downloaded in this run (fetchEmojiFont).
 type interfaceFonts struct {
 	sans, mono string
 	language   i18n.Locale
-	han        bool
+	han, emoji bool
 }
 
 // setInterfaceFonts builds the interface's shaper again when its sans or its
@@ -324,6 +326,7 @@ type interfaceFonts struct {
 func (u *window) setInterfaceFonts(want interfaceFonts) error {
 	want.language = i18n.Current()
 	want.han = u.cjkSeen.Load() || isCJKLanguage(want.language)
+	want.emoji = u.emojiFetched.Load()
 	if u.uiFonts != nil && *u.uiFonts == want {
 		return nil
 	}
@@ -341,7 +344,11 @@ func (u *window) setInterfaceFonts(want interfaceFonts) error {
 			return err
 		}
 	}
-	collection := append(append(append(gofont.Collection(), sans...), mono...), han...)
+	emoji, err := fonts.Emoji()
+	if err != nil {
+		return err
+	}
+	collection := append(append(append(append(gofont.Collection(), sans...), mono...), han...), emoji...)
 	shaper := text.NewShaper(text.WithCollection(collection), text.WithOutsideCollection(u.noteOutsideFaces))
 	u.th.Shaper, u.theme.Shaper = shaper, shaper
 	u.theme.Sans, u.theme.Mono = sansTypeface, mono[0].Font.Typeface
@@ -427,4 +434,26 @@ func uiFaces(stored string) ([]font.FontFace, font.Typeface, error) {
 	family := systemOr(stored, fonts.SystemSans)
 	faces, err := fonts.Load(family)
 	return faces, font.Typeface(family), err
+}
+
+// fetchEmojiFont downloads NotoColorEmoji when it is not in the font cache
+// yet, so emoji look the same on every system; the system's own emoji font
+// draws them meanwhile, and offline. A machine that already has the download
+// draws with it from the first frame (fonts.EmojiFile), so the shaper is only
+// built again when this run fetched it.
+func (u *window) fetchEmojiFont() {
+	dir, err := fonts.DownloadDir()
+	if err != nil {
+		log.Printf("fonts: emoji download: %v", err)
+		return
+	}
+	if path, _ := fonts.EmojiFile(); path == filepath.Join(dir, fonts.NotoColorEmoji.Name) {
+		return
+	}
+	if err := fonts.Fetch(u.ctx, []fonts.RemoteFile{fonts.NotoColorEmoji}, dir, func(int64, int64) {}); err != nil {
+		log.Printf("fonts: emoji download: %v", err)
+		return
+	}
+	u.emojiFetched.Store(true)
+	u.win.Invalidate()
 }
