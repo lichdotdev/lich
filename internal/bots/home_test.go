@@ -128,8 +128,11 @@ func TestBotHomesAreUniqueAndStay(t *testing.T) {
 	if got := r.homeOf("ada"); got != first {
 		t.Fatalf("rename moved the home to %q", got)
 	}
-	if !strings.Contains(r.f.sent("ada")[0], filepath.Join(first, skillsDir)) {
-		t.Fatalf("becoming a bot names no skills folder:\n%s", r.f.sent("ada")[0])
+	// The notice is delivered off the call that made the bot.
+	eventually(t, "the notice delivered", func() bool { return len(r.f.sent("ada")) > 0 })
+	sent := r.f.sent("ada")
+	if len(sent) == 0 || !strings.Contains(sent[0], filepath.Join(first, skillsDir)) {
+		t.Fatalf("becoming a bot names no skills folder:\n%q", sent)
 	}
 }
 

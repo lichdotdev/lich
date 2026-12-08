@@ -220,8 +220,14 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 
 func (r *rig) bot(t *testing.T, id string) {
 	t.Helper()
+	before := len(r.f.sent(id))
 	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: id, Role: "Team lead"}); err != nil {
 		t.Fatal(err)
+	}
+	// The bot notice is delivered off the call that made the bot; a session
+	// that cannot be reached gets none.
+	if ok, _ := r.f.Reachable(t.Context(), api.SessionIDOptions{ID: id}); ok {
+		eventually(t, id+" told it is a bot", func() bool { return len(r.f.sent(id)) > before })
 	}
 }
 

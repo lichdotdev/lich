@@ -114,6 +114,7 @@ func TestSetRuntimeMovesTheBot(t *testing.T) {
 			if runs := r.runs(t, moved); len(runs) != 1 {
 				t.Fatalf("history = %+v, want the run before the move", runs)
 			}
+			eventually(t, "the new session told it is a bot", func() bool { return len(r.f.sent(moved)) > 0 })
 			if sent := r.f.sent(moved); len(sent) != 1 || !strings.Contains(sent[0], "You are now a bot") {
 				t.Fatalf("new session got %q, want the bot notice", sent)
 			}
