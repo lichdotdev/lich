@@ -92,6 +92,21 @@ func Load(family string) ([]font.FontFace, error) {
 	return faces, nil
 }
 
+// Emoji is the color emoji face for the interface's shaper to fall back to:
+// NotoColorEmoji once downloaded, the system's own until then, none when
+// there is neither.
+func Emoji() ([]font.FontFace, error) {
+	path, err := EmojiFile()
+	if err != nil || path == "" {
+		return nil, err
+	}
+	face, err := ParseFace(Location{Path: path})
+	if err != nil {
+		return nil, err
+	}
+	return []font.FontFace{face}, nil
+}
+
 // ParseFace parses the one face loc names, under the family and style the face
 // gives itself. Only that face: a collection holds several (a CJK one about
 // ten), and opentype.ParseCollection parses them all, hundreds of megabytes

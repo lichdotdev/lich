@@ -57,7 +57,8 @@ func (u *window) attachTray() {
 // interface language (the hotkeys' labels, the CJK faces) or hands the
 // backend (the tray's words) is renewed when Settings changed the language
 // since the last frame, and the CJK faces join the interface's shaper on the
-// frame after they were read for the first CJK text.
+// frame after they were read for the first CJK text, as is the emoji font
+// on the frame after its download.
 // Settings only sets the language, so the window notices rather than being
 // told. A send that fails is not retried until the language changes again.
 func (u *window) followLanguage() {
@@ -67,7 +68,8 @@ func (u *window) followLanguage() {
 		localizeHotkeys()
 	}
 	cjkCame := u.uiFonts != nil && u.cjkSeen.Load() && !u.uiFonts.han
-	if u.uiFonts != nil && (lang != u.fontsLanguage || cjkCame) {
+	emojiCame := u.uiFonts != nil && u.emojiFetched.Load() && !u.uiFonts.emoji
+	if u.uiFonts != nil && (lang != u.fontsLanguage || cjkCame || emojiCame) {
 		u.fontsLanguage = lang
 		if err := u.setInterfaceFonts(*u.uiFonts); err != nil {
 			u.toaster.Show(fontFailure(i18n.T("settings.appearancePrefs.uiFontFailed", i18n.Args{"family": systemOr(u.uiFonts.sans, fonts.SystemSans), "error": backend.ErrorText(err)})))
