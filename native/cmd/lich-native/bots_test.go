@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,39 @@ func TestRoutineFromForm(t *testing.T) {
 	}
 }
 
+func TestEventRoutineFromForm(t *testing.T) {
+	ev := routineFields{name: "A pull request opens", mode: api.EventPROpened, value: " 5 ", days: []int{1}, from: "09:00", to: "18:00",
+		prompt: " review it ", check: "true", base: " main ", label: "bug"}
+	r, ok := routineFromForm("s1", "", ev)
+	want := api.RoutineFilter{Base: "main", Label: "bug"}
+	if !ok || r.Event != api.EventPROpened || r.Every != 5 || r.Filter != want || r.Prompt != "review it" {
+		t.Fatalf("event routine = %+v, %v", r, ok)
+	}
+	if r.Days != nil || r.ActiveFrom != "" || r.Check != "" {
+		t.Fatalf("an event routine carried schedule fields: %+v", r)
+	}
+	for name, value := range map[string]string{"zero": "0", "words": "soon", "duration": "2m"} {
+		f := ev
+		f.value = value
+		if _, ok := routineFromForm("s1", "", f); ok {
+			t.Errorf("%s interval %q made an event routine", name, value)
+		}
+	}
+	var form routineForm
+	form.start(api.Routine{ID: "r1", Name: "x", Event: api.EventIssueOpened, Every: 3, Filter: api.RoutineFilter{Drafts: true}})
+	if form.mode != api.EventIssueOpened || form.value.Text() != "3" || form.skipDrafts.Value {
+		t.Fatalf("editing opened on mode %q, value %q, skip drafts %v", form.mode, form.value.Text(), form.skipDrafts.Value)
+	}
+	form.start(api.Routine{})
+	if form.mode != "" {
+		t.Fatalf("a new routine opened on %q, want the list of kinds", form.mode)
+	}
+	form.pick(api.EventPRComment)
+	if form.value.Text() != strconv.Itoa(api.EventEveryDefault) || !form.skipDrafts.Value {
+		t.Fatalf("a new event suggests %q, skip drafts %v", form.value.Text(), form.skipDrafts.Value)
+	}
+}
+
 func TestRoutineFormDaysRoundTrip(t *testing.T) {
 	var f routineForm
 	f.start(api.Routine{})
@@ -82,8 +116,8 @@ func TestRoutineFormDaysRoundTrip(t *testing.T) {
 		t.Fatalf("a routine with no days opens on every day, picked %v", got)
 	}
 	f.start(api.Routine{ID: "r1", Clock: "08:00", Days: []int{0, 6}})
-	if got := f.picked(); !slices.Equal(got, []int{0, 6}) || f.mode.Value != routineAt || f.value.Text() != "08:00" {
-		t.Fatalf("weekend at 8: picked %v, mode %q, value %q", got, f.mode.Value, f.value.Text())
+	if got := f.picked(); !slices.Equal(got, []int{0, 6}) || f.mode != routineAt || f.value.Text() != "08:00" {
+		t.Fatalf("weekend at 8: picked %v, mode %q, value %q", got, f.mode, f.value.Text())
 	}
 }
 

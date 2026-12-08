@@ -5,7 +5,9 @@
     "checked": "チェックが通ったとき",
     "addedBy": "{name} が追加",
     "inMinutes": "{count}分後",
-    "tomorrow": "明日"
+    "tomorrow": "明日",
+    "looks": "{count}分ごとに確認",
+    "into": "{base} 向け"
   },
   "outcome": {
     "quiet": "静か",
@@ -64,7 +66,9 @@
     "next": "次: {routine} {when}",
     "paused": "一時停止中",
     "removeRole": "ボットの役割を外す",
-    "shell": "ターミナルはボットにできません。エージェントのセッションを開いてください。"
+    "shell": "ターミナルはボットにできません。エージェントのセッションを開いてください。",
+    "name": "名前",
+    "eachTime": "毎回ボットがすること"
   },
   "menu": {
     "make": "ボットにする…",
@@ -106,5 +110,56 @@
     "topicPlaceholder": "金曜日のリリース",
     "picked": "{count} / {total}",
     "firstHint": "誰も呼ばないあなたのメッセージを受け取ります。"
+  },
+  "kind": {
+    "events": "何か起きたとき（それまでAIは使いません）",
+    "schedules": "スケジュール",
+    "pr_opened": {
+      "title": "プルリクエストが開かれた",
+      "detail": "プルリクエストを渡してボットを起こします"
+    },
+    "review_requested": {
+      "title": "レビューを依頼された",
+      "detail": "このリポジトリのすべてのプルリクエストで"
+    },
+    "checks_failed": {
+      "title": "チェックが失敗した",
+      "detail": "開いているプルリクエストで、失敗したチェックと一緒に"
+    },
+    "pr_comment": {
+      "title": "プルリクエストにコメントが付いた",
+      "detail": "ほかの人のコメントを、そのプルリクエストと一緒に"
+    },
+    "my_pr_reviewed": {
+      "title": "自分のプルリクエストがレビューされた",
+      "detail": "承認または変更の依頼"
+    },
+    "pr_merged": {
+      "title": "プルリクエストがマージされた",
+      "detail": "特定のブランチだけにも絞れます"
+    },
+    "issue_opened": {
+      "title": "Issue が開かれた",
+      "detail": "特定のラベルだけにも絞れます"
+    },
+    "every": {
+      "title": "数分ごと",
+      "detail": "勤務時間内の定期確認"
+    },
+    "at": {
+      "title": "決まった時刻",
+      "detail": "毎日または特定の曜日"
+    },
+    "promptPlaceholder": "それをどう扱いますか？",
+    "doesWithIt": "ボットがそれに対してすること",
+    "onlyPRs": "対象のプルリクエスト",
+    "onlyIssues": "対象の Issue",
+    "base": "ベースブランチ（すべて）",
+    "label": "ラベル（すべて）",
+    "skipDrafts": "ドラフトを除く",
+    "lookEvery": "確認の間隔",
+    "minutes": "分",
+    "footnote": "lich は AI を使わずに確認し、新しいものがあるときだけボットを起こします。",
+    "more": "曜日・時間帯・起動チェック"
   }
 }

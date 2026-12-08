@@ -5,7 +5,9 @@
     "checked": "when its check passes",
     "addedBy": "added by {name}",
     "inMinutes": "in {count}m",
-    "tomorrow": "tomorrow"
+    "tomorrow": "tomorrow",
+    "looks": "Looks every {count}m",
+    "into": "into {base}"
   },
   "outcome": {
     "quiet": "quiet",
@@ -66,7 +68,9 @@
     "next": "Next: {routine} {when}",
     "paused": "paused",
     "removeRole": "Remove bot role",
-    "shell": "A terminal is no bot: open an agent's session to make it one."
+    "shell": "A terminal is no bot: open an agent's session to make it one.",
+    "name": "Name",
+    "eachTime": "What the bot does each time"
   },
   "menu": {
     "make": "Make it a bot…",
@@ -108,5 +112,56 @@
     "topicPlaceholder": "Friday launch",
     "picked": "{count} of {total}",
     "firstHint": "Gets your messages that name nobody."
+  },
+  "kind": {
+    "events": "When something happens, with no AI until then",
+    "schedules": "On a schedule",
+    "pr_opened": {
+      "title": "A pull request opens",
+      "detail": "Wakes the bot with the pull request"
+    },
+    "review_requested": {
+      "title": "My review is requested",
+      "detail": "On any pull request of this repository"
+    },
+    "checks_failed": {
+      "title": "Checks fail",
+      "detail": "On an open pull request, with the failing check"
+    },
+    "pr_comment": {
+      "title": "A pull request gets a comment",
+      "detail": "Someone else's comment, with its pull request"
+    },
+    "my_pr_reviewed": {
+      "title": "My pull request is reviewed",
+      "detail": "Approved or changes requested"
+    },
+    "pr_merged": {
+      "title": "A pull request merges",
+      "detail": "Optionally only into one branch"
+    },
+    "issue_opened": {
+      "title": "An issue opens",
+      "detail": "Optionally only with a label"
+    },
+    "every": {
+      "title": "Every few minutes",
+      "detail": "A heartbeat, within working hours"
+    },
+    "at": {
+      "title": "At a time",
+      "detail": "Every day or on some days"
+    },
+    "promptPlaceholder": "What should it do with it?",
+    "doesWithIt": "What the bot does with it",
+    "onlyPRs": "Only pull requests",
+    "onlyIssues": "Only issues",
+    "base": "Base branch, any",
+    "label": "Label, any",
+    "skipDrafts": "Skip drafts",
+    "lookEvery": "Look every",
+    "minutes": "minutes",
+    "footnote": "lich looks without AI; the bot only wakes when something new shows up.",
+    "more": "Days, hours and a wake check"
   }
 }

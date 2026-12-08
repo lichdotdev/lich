@@ -5,7 +5,9 @@
     "checked": "检查通过时",
     "addedBy": "由 {name} 添加",
     "inMinutes": "{count} 分钟后",
-    "tomorrow": "明天"
+    "tomorrow": "明天",
+    "looks": "每 {count} 分钟查看",
+    "into": "目标 {base}"
   },
   "outcome": {
     "quiet": "无事",
@@ -64,7 +66,9 @@
     "next": "下次：{routine} {when}",
     "paused": "已暂停",
     "removeRole": "移除机器人角色",
-    "shell": "终端不能设为机器人：打开一个智能体会话来设置。"
+    "shell": "终端不能设为机器人：打开一个智能体会话来设置。",
+    "name": "名称",
+    "eachTime": "机器人每次要做什么"
   },
   "menu": {
     "make": "设为机器人…",
@@ -106,5 +110,56 @@
     "topicPlaceholder": "周五发布",
     "picked": "{count} / {total}",
     "firstHint": "接收你没有点名任何人的消息。"
+  },
+  "kind": {
+    "events": "有事发生时（之前不用 AI）",
+    "schedules": "按计划",
+    "pr_opened": {
+      "title": "有拉取请求被打开",
+      "detail": "带着拉取请求唤醒机器人"
+    },
+    "review_requested": {
+      "title": "有人请我评审",
+      "detail": "本仓库的任意拉取请求"
+    },
+    "checks_failed": {
+      "title": "检查失败",
+      "detail": "在打开的拉取请求上，附带失败的检查"
+    },
+    "pr_comment": {
+      "title": "拉取请求有新评论",
+      "detail": "其他人的评论，附带它的拉取请求"
+    },
+    "my_pr_reviewed": {
+      "title": "我的拉取请求被评审",
+      "detail": "已批准或要求修改"
+    },
+    "pr_merged": {
+      "title": "拉取请求被合并",
+      "detail": "可只限一个分支"
+    },
+    "issue_opened": {
+      "title": "有议题被打开",
+      "detail": "可只限一个标签"
+    },
+    "every": {
+      "title": "每隔几分钟",
+      "detail": "工作时间内的定时查看"
+    },
+    "at": {
+      "title": "在固定时间",
+      "detail": "每天或某几天"
+    },
+    "promptPlaceholder": "拿它做什么？",
+    "doesWithIt": "机器人拿它做什么",
+    "onlyPRs": "只看这些拉取请求",
+    "onlyIssues": "只看这些议题",
+    "base": "目标分支，不限",
+    "label": "标签，不限",
+    "skipDrafts": "跳过草稿",
+    "lookEvery": "查看间隔",
+    "minutes": "分钟",
+    "footnote": "lich 不用 AI 查看；只有出现新内容时才唤醒机器人。",
+    "more": "日期、时段和唤醒检查"
   }
 }

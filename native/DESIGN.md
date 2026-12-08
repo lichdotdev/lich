@@ -1753,9 +1753,17 @@ mono field, "runs a day") over a 28dp row a run (time mono, its outcome as a `Ti
 `Destructive` failed, `ToneWait` waiting, muted the rest, the routine in medium, its words muted); **Channels**, a
 28dp `NavRow` a channel the bot is in (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat; **Files**,
-the bot's `INSTRUCTIONS.md`, `MEMORY.md` and each `CHANNEL-<name>.md` as the Artifacts tab's own rows. New and Edit routine replace the tab's body with the form, no dialog: name; Every/At `ToggleGroup`
-and its 80dp mono value; the days as seven `Toggle`s, Monday first; From/to 80dp mono; the prompt `Textarea`; the
-check with `terminal` leading; Cancel and Add at the end.
+the bot's `INSTRUCTIONS.md`, `MEMORY.md` and each `CHANNEL-<name>.md` as the Artifacts tab's own rows. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
+48dp `NavRow`s of the kind's glyph over its title in medium and a muted detail: the events under "When something
+happens", then Every few minutes and At a time under "On a schedule"; Cancel at the end. A kind opens its fields under
+a head of its glyph and title, behind a ghost back chevron while the routine is new (an edit opens on its fields, kind
+fixed), each field a `Label` over it. An event: what the bot does (`Textarea`), Only pull requests (or Only issues) as
+base and label inputs on one row, Skip drafts `Checkbox`, Look every as an 80dp mono minutes field with "minutes"
+muted, the footnote that lich looks without AI. A schedule: Name; Every or At and its 80dp mono value; what it does
+each time; then "Days, hours and a wake check" with its summary in muted `TextXS` behind a chevron, which unfolds
+the seven day `Toggle`s, Monday first, From/to 80dp mono and the check with `terminal` leading. Cancel and Add at
+the end. An event routine's row takes the event's glyph, its name is the event and its when "Looks every *2m*",
+then the base and label.
 
 A channel is a row of the sidebar's own section (`sidebar_channel_row.go`): a `SectionHeading` "Channels" over the
 rows at the top of the list, then a "Sessions" one over the blocks, both only while the project has a channel; no

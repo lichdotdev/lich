@@ -5,7 +5,9 @@
     "checked": "cuando su comprobación pasa",
     "addedBy": "creada por {name}",
     "inMinutes": "en {count} min",
-    "tomorrow": "mañana"
+    "tomorrow": "mañana",
+    "looks": "Mira cada {count} min",
+    "into": "hacia {base}"
   },
   "outcome": {
     "quiet": "en silencio",
@@ -66,7 +68,9 @@
     "next": "Próxima: {routine} {when}",
     "paused": "en pausa",
     "removeRole": "Quitar el rol de bot",
-    "shell": "Un terminal no es un bot: abre la sesión de un agente para convertirla en uno."
+    "shell": "Un terminal no es un bot: abre la sesión de un agente para convertirla en uno.",
+    "name": "Nombre",
+    "eachTime": "Qué hace el bot cada vez"
   },
   "menu": {
     "make": "Convertir en bot…",
@@ -108,5 +112,56 @@
     "topicPlaceholder": "Lanzamiento del viernes",
     "picked": "{count} de {total}",
     "firstHint": "Recibe tus mensajes que no nombran a nadie."
+  },
+  "kind": {
+    "events": "Cuando algo pasa, sin IA hasta entonces",
+    "schedules": "Con horario",
+    "pr_opened": {
+      "title": "Se abre un pull request",
+      "detail": "Despierta al bot con el pull request"
+    },
+    "review_requested": {
+      "title": "Me piden una revisión",
+      "detail": "En cualquier pull request de este repositorio"
+    },
+    "checks_failed": {
+      "title": "Fallan los checks",
+      "detail": "En un pull request abierto, con el check que falló"
+    },
+    "pr_comment": {
+      "title": "Un pull request recibe un comentario",
+      "detail": "Comentario de otra persona, con su pull request"
+    },
+    "my_pr_reviewed": {
+      "title": "Revisan mi pull request",
+      "detail": "Aprobado o con cambios pedidos"
+    },
+    "pr_merged": {
+      "title": "Se fusiona un pull request",
+      "detail": "Si quieres, solo hacia una rama"
+    },
+    "issue_opened": {
+      "title": "Se abre una issue",
+      "detail": "Si quieres, solo con una etiqueta"
+    },
+    "every": {
+      "title": "Cada pocos minutos",
+      "detail": "Un latido, en horario laboral"
+    },
+    "at": {
+      "title": "A una hora",
+      "detail": "Todos los días o algunos"
+    },
+    "promptPlaceholder": "¿Qué debe hacer con eso?",
+    "doesWithIt": "Qué hace el bot con eso",
+    "onlyPRs": "Solo pull requests",
+    "onlyIssues": "Solo issues",
+    "base": "Rama base, cualquiera",
+    "label": "Etiqueta, cualquiera",
+    "skipDrafts": "Omitir borradores",
+    "lookEvery": "Mirar cada",
+    "minutes": "minutos",
+    "footnote": "lich mira sin IA; el bot solo despierta cuando aparece algo nuevo.",
+    "more": "Días, horas y una comprobación"
   }
 }

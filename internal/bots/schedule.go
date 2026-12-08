@@ -38,8 +38,8 @@ func validate(r api.Routine) error {
 		return fmt.Errorf("a routine needs a name of at most %d characters", routineNameLimit)
 	case r.Event != "" && !slices.Contains(api.RoutineEvents, r.Event):
 		return fmt.Errorf("unknown routine event %q", r.Event)
-	case r.Event != "" && (r.Clock != "" || r.Every < eventMinEvery || r.Every > maxEvery):
-		return fmt.Errorf("an event routine looks every %d to %d minutes", eventMinEvery, maxEvery)
+	case r.Event != "" && (r.Clock != "" || r.Every < api.EventEveryMin || r.Every > maxEvery):
+		return fmt.Errorf("an event routine looks every %d to %d minutes", api.EventEveryMin, maxEvery)
 	case r.Event != "" && r.Check != "":
 		return errors.New("an event routine has no check: the event is what wakes it")
 	case r.Event == "" && (r.Every == 0) == (r.Clock == ""):

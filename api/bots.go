@@ -104,6 +104,11 @@ var RoutineEvents = []string{EventPROpened, EventReviewRequested, EventChecksFai
 // suggests; the person picks their own.
 const EventEveryDefault = 2
 
+// EventEveryMin is the shortest interval an event routine looks on, in
+// minutes. Each look is a call against GitHub's API limit of 5,000 requests
+// an hour per account; one a minute per routine leaves room for dozens.
+const EventEveryMin = 1
+
 // RoutineFilter narrows an event routine. Base (a pull request's target
 // branch) and Label match exactly, "" for any; Drafts lets a draft pull
 // request wake it.

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,37 +42,55 @@ const (
 // the order a week reads in the languages lich ships.
 var weekOrder = []int{1, 2, 3, 4, 5, 6, 0}
 
-// routineForm is the Bot tab's inline New routine / Edit routine form.
+// routineForm is the Bot tab's inline New routine / Edit routine form: first
+// what wakes the bot (mode ""), then that kind's fields. mode is an event of
+// api.RoutineEvents, routineEvery or routineAt.
 type routineForm struct {
-	open    bool
-	editing string
-	mode    ui.Enum
-	name    widget.Editor
-	value   widget.Editor
-	from    widget.Editor
-	to      widget.Editor
-	prompt  widget.Editor
-	check   widget.Editor
-	days    [7]ui.Bool
-	cancel  ui.Clickable
-	save    ui.Clickable
+	open       bool
+	editing    string
+	mode       string
+	name       widget.Editor
+	value      widget.Editor
+	from       widget.Editor
+	to         widget.Editor
+	prompt     widget.Editor
+	check      widget.Editor
+	base       widget.Editor
+	label      widget.Editor
+	skipDrafts ui.Bool
+	days       [7]ui.Bool
+	cancel     ui.Clickable
+	save       ui.Clickable
+	back       ui.Clickable
+	more       ui.Clickable
+	// moreOpen shows a schedule's days, hours and check, folded behind their
+	// summary.
+	moreOpen bool
+	kinds    map[string]*ui.Clickable
 }
 
-// start opens the form on r, or empty for a new routine on weekdays.
+// start opens the form on r: its kind's fields, or for a new routine the list
+// of what can wake the bot.
 func (f *routineForm) start(r api.Routine) {
-	f.open, f.editing = true, r.ID
-	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.check} {
+	f.open, f.editing, f.moreOpen = true, r.ID, false
+	if f.kinds == nil {
+		f.kinds = map[string]*ui.Clickable{}
+	}
+	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.check, &f.base, &f.label} {
 		e.SingleLine = true
 	}
 	f.name.SetText(r.Name)
-	f.value.SetText("30m")
-	f.mode.Value = routineEvery
+	f.mode = ""
 	if r.ID != "" {
+		f.mode = routineMode(r)
 		f.value.SetText(routineWhenText(r))
-		if r.Clock != "" {
-			f.mode.Value = routineAt
+		if r.Event != "" {
+			f.value.SetText(strconv.Itoa(r.Every))
 		}
 	}
+	f.base.SetText(r.Filter.Base)
+	f.label.SetText(r.Filter.Label)
+	f.skipDrafts.Value = !r.Filter.Drafts
 	f.from.SetText(r.ActiveFrom)
 	f.to.SetText(r.ActiveTo)
 	f.prompt.SetText(r.Prompt)
@@ -100,11 +119,29 @@ func (f *routineForm) picked() []int {
 }
 
 func (f *routineForm) routine(sessionID string) (api.Routine, bool) {
+	name := f.name.Text()
+	if isEvent(f.mode) {
+		name = eventTitle(f.mode)
+	}
 	return routineFromForm(sessionID, f.editing, routineFields{
-		name: f.name.Text(), mode: f.mode.Value, value: f.value.Text(), days: f.picked(),
+		name: name, mode: f.mode, value: f.value.Text(), days: f.picked(),
 		from: f.from.Text(), to: f.to.Text(), prompt: f.prompt.Text(), check: f.check.Text(),
+		base: f.base.Text(), label: f.label.Text(), drafts: !f.skipDrafts.Value,
 	})
 }
+
+// routineMode is the form's kind for r.
+func routineMode(r api.Routine) string {
+	switch {
+	case r.Event != "":
+		return r.Event
+	case r.Clock != "":
+		return routineAt
+	}
+	return routineEvery
+}
+
+func isEvent(mode string) bool { return slices.Contains(api.RoutineEvents, mode) }
 
 // routineFields is what the form holds, as typed.
 type routineFields struct {
@@ -112,13 +149,22 @@ type routineFields struct {
 	days              []int
 	from, to          string
 	prompt, check     string
+	base, label       string
+	drafts            bool
 }
 
 // routineFromForm is the routine the form describes, false while it cannot
-// be one: Every takes an interval (30m, 2h, 1h30), At a clock time.
+// be one: Every takes an interval (30m, 2h, 1h30), At a clock time, an event
+// a whole number of minutes between looks.
 func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool) {
 	r := api.Routine{ID: id, SessionID: sessionID, Name: strings.TrimSpace(in.name), Prompt: strings.TrimSpace(in.prompt),
 		Check: strings.TrimSpace(in.check), Days: in.days, ActiveFrom: strings.TrimSpace(in.from), ActiveTo: strings.TrimSpace(in.to)}
+	if isEvent(in.mode) {
+		every, err := strconv.Atoi(strings.TrimSpace(in.value))
+		r.Event, r.Every, r.Check, r.Days, r.ActiveFrom, r.ActiveTo = in.mode, every, "", nil, "", ""
+		r.Filter = api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+		return r, err == nil && every >= api.EventEveryMin && r.Name != "" && r.Prompt != ""
+	}
 	every, clock, ok := parseRoutineWhen(in.value)
 	if !ok || r.Name == "" || r.Prompt == "" || (in.mode == routineAt) != (clock != "") {
 		return r, false
@@ -233,12 +279,30 @@ func daysLabel(days []int, names []string) string {
 }
 
 // routineWhen is a routine's schedule on one line: when, inside which hours,
-// on which days, and who added it when the bot did.
+// on which days, and who added it when the bot did. An event routine says
+// how often lich looks and its filters; its name is the event.
 func routineWhen(r api.Routine, by string) string {
-	parts := []string{i18n.T("bots.routine.every", i18n.Args{"when": routineWhenText(r)})}
-	if r.Clock != "" {
-		parts[0] = r.Clock
+	var parts []string
+	switch {
+	case r.Event != "":
+		parts = append([]string{i18n.T("bots.routine.looks", i18n.Args{"count": r.Every})}, routineFilters(r.Filter)...)
+	case r.Clock != "":
+		parts = []string{r.Clock}
+	default:
+		parts = []string{i18n.T("bots.routine.every", i18n.Args{"when": routineWhenText(r)})}
 	}
+	if more := routineMore(r); more != "" {
+		parts = append(parts, more)
+	}
+	if r.By != "" && by != "" {
+		parts = append(parts, i18n.T("bots.routine.addedBy", i18n.Args{"name": by}))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// routineMore is a schedule's hours, days and check, joined, or "" for none.
+func routineMore(r api.Routine) string {
+	var parts []string
 	if r.ActiveFrom != "" {
 		parts = append(parts, r.ActiveFrom+"–"+r.ActiveTo)
 	}
@@ -248,10 +312,18 @@ func routineWhen(r api.Routine, by string) string {
 	if r.Check != "" {
 		parts = append(parts, i18n.T("bots.routine.checked"))
 	}
-	if r.By != "" && by != "" {
-		parts = append(parts, i18n.T("bots.routine.addedBy", i18n.Args{"name": by}))
-	}
 	return strings.Join(parts, " · ")
+}
+
+func routineFilters(f api.RoutineFilter) []string {
+	var parts []string
+	if f.Base != "" {
+		parts = append(parts, i18n.T("bots.routine.into", i18n.Args{"base": f.Base}))
+	}
+	if f.Label != "" {
+		parts = append(parts, f.Label)
+	}
+	return parts
 }
 
 // routineNext is when a routine runs next, short: in 12m, 14:30, tomorrow.
@@ -295,52 +367,79 @@ func runOutcomeText(outcome string) string {
 // routine": name, Every/At and its value, the days, the hours, the prompt and
 // the check.
 func (f *routineForm) layout(gtx C, th *ui.Theme, sessionID string) D {
+	for _, k := range routineKinds {
+		if clickable(f.kinds, k.mode).Clicked(gtx) {
+			f.pick(k.mode)
+		}
+	}
+	if f.back.Clicked(gtx) {
+		f.mode = ""
+	}
+	if f.more.Clicked(gtx) {
+		f.moreOpen = !f.moreOpen
+	}
+	switch {
+	case f.mode == "":
+		return f.kindList(gtx, th)
+	case isEvent(f.mode):
+		return f.eventForm(gtx, th, sessionID)
+	}
+	return f.scheduleForm(gtx, th, sessionID)
+}
+
+// scheduleForm is a schedule's fields: name, when, what it does, and its
+// days, hours and check folded behind their summary.
+func (f *routineForm) scheduleForm(gtx C, th *ui.Theme, sessionID string) D {
 	keepClock(&f.from)
 	keepClock(&f.to)
-	if f.mode.Value == routineAt {
-		keepClock(&f.value)
-	}
-	_, ok := f.routine(sessionID)
-	title := i18n.T("bots.tab.newRoutine")
-	if f.editing != "" {
-		title = i18n.T("bots.tab.editRoutine")
-	}
-	small := func(e *widget.Editor, hint string, width unit.Dp) layout.Widget {
-		in := th.Input(e, hint)
-		in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, width != 0, width
-		return in.Layout
-	}
-	area := th.Textarea(&f.prompt, i18n.T("bots.tab.promptPlaceholder"))
-	area.MaxHeight = schedulePromptH
-	check := th.Input(&f.check, i18n.T("bots.tab.checkPlaceholder"))
-	check.Height, check.TextSize, check.Mono, check.Leading = ui.Space(8), ui.TextXS, true, icCheckCmd
 	hint := i18n.T("bots.tab.everyHint")
-	if f.mode.Value == routineAt {
+	if f.mode == routineAt {
+		keepClock(&f.value)
 		hint = i18n.T("bots.tab.atHint")
 	}
+	_, ok := f.routine(sessionID)
+	area := th.Textarea(&f.prompt, i18n.T("bots.tab.promptPlaceholder"))
+	area.MaxHeight = schedulePromptH
+	rows := []layout.Widget{
+		f.formHead(th),
+		formField(th, i18n.T("bots.tab.name"), smallInput(th, &f.name, i18n.T("bots.tab.namePlaceholder"), 0)),
+		formField(th, i18n.T("bots.tab."+f.mode), smallInput(th, &f.value, hint, routineFieldW)),
+		formField(th, i18n.T("bots.tab.eachTime"), area.Layout),
+		f.moreLine(th),
+	}
+	if f.moreOpen {
+		rows = append(rows, f.moreFields(th))
+	}
+	return ui.Stack(3, append(rows, f.actions(th, ok))...)(gtx)
+}
+
+// moreFields are a schedule's days, hours and wake check.
+func (f *routineForm) moreFields(th *ui.Theme) layout.Widget {
+	check := th.Input(&f.check, i18n.T("bots.tab.checkPlaceholder"))
+	check.Height, check.TextSize, check.Mono, check.Leading = ui.Space(8), ui.TextXS, true, icCheckCmd
 	return ui.Stack(2,
-		func(gtx C) D { return sectionHeader(gtx, th, title, "") },
-		small(&f.name, i18n.T("bots.tab.namePlaceholder"), 0),
-		func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return f.modeToggle(gtx, th) }),
-				ui.Gap(2),
-				layout.Rigid(small(&f.value, hint, routineFieldW)),
-			)
-		},
 		func(gtx C) D { return f.dayToggles(gtx, th) },
 		func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.from")).Muted().Layout), ui.Gap(2),
-				layout.Rigid(small(&f.from, "09:00", routineFieldW)), ui.Gap(2),
+				layout.Rigid(smallInput(th, &f.from, "09:00", routineFieldW)), ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.to")).Muted().Layout), ui.Gap(2),
-				layout.Rigid(small(&f.to, "18:00", routineFieldW)),
+				layout.Rigid(smallInput(th, &f.to, "18:00", routineFieldW)),
 			)
 		},
-		area.Layout,
 		check.Layout,
-		f.actions(th, ok),
-	)(gtx)
+	)
+}
+
+func smallInput(th *ui.Theme, e *widget.Editor, hint string, width unit.Dp) layout.Widget {
+	in := th.Input(e, hint)
+	in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, width != 0, width
+	return in.Layout
+}
+
+// formField is a label over its field.
+func formField(th *ui.Theme, label string, field layout.Widget) layout.Widget {
+	return ui.Stack(1, th.Label(label).Layout, field)
 }
 
 // actions is the form's Cancel and Add (Save while editing), at its end.
@@ -357,17 +456,6 @@ func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
 	}
-}
-
-func (f *routineForm) modeToggle(gtx C, th *ui.Theme) D {
-	if f.mode.Value == "" {
-		f.mode.Value = routineEvery
-	}
-	group := th.ToggleGroup(&f.mode,
-		ui.ToggleItem{Value: routineEvery, Text: i18n.T("bots.tab.every")},
-		ui.ToggleItem{Value: routineAt, Text: i18n.T("bots.tab.at")})
-	group.Size = ui.ToggleSizeSM
-	return group.Layout(gtx)
 }
 
 func (f *routineForm) dayToggles(gtx C, th *ui.Theme) D {

@@ -126,7 +126,7 @@ func (t *botTab) holdsKeys(gtx C) bool {
 	if t == nil {
 		return false
 	}
-	for _, e := range []*widget.Editor{&t.role, &t.limit, &t.form.name, &t.form.value, &t.form.from, &t.form.to, &t.form.prompt, &t.form.check} {
+	for _, e := range []*widget.Editor{&t.role, &t.limit, &t.form.name, &t.form.value, &t.form.from, &t.form.to, &t.form.prompt, &t.form.check, &t.form.base, &t.form.label} {
 		if gtx.Focused(e) {
 			return true
 		}
@@ -491,10 +491,7 @@ func botPaused(bot api.Bot, now time.Time) bool { return bot.PausedUntil > now.U
 func (t *botTab) routineRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot, r api.Routine) D {
 	s := t.row(r.ID)
 	rid := r.ID
-	glyph := icRoutine
-	if r.Clock != "" {
-		glyph = icRoutineAt
-	}
+	glyph := routineGlyph(r)
 	entries := []ui.MenuEntry{
 		{Label: i18n.T("bots.tab.runNow"), Icon: icRoutineRun, OnClick: func() {
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.RunRoutineNow(ctx, rid) })

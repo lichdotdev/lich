@@ -24,11 +24,6 @@ func (s *Service) SetForge(f Forge) {
 	s.forge = f
 }
 
-// eventMinEvery is the shortest interval an event routine looks on, in
-// minutes. Each look is a call against GitHub's API limit of 5,000 requests
-// an hour per account; one a minute per routine leaves room for dozens.
-const eventMinEvery = 1
-
 // eventShare is how long one look answers every routine asking the same of
 // the same checkout: the routine clock's tick, so routines due together share
 // a call.

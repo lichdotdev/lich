@@ -12,6 +12,7 @@ var (
 	flagChannel = flag.String("channel", "", "open this channel (its id, or its name in the shown project) at start, for -shot")
 	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
 	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open its New routine form, for -shot")
+	flagBotKind = flag.String("bot-kind", "", "with -bot-form, pick this kind of routine (an event, every or at), for -shot")
 	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
 	flagNewBot  = flag.Bool("new-bot", false, "open New bot at start, for -shot")
 	flagBotDock = flag.Bool("bot-dock", false, "open the dock on its Bot tab at start, for -shot")
@@ -47,6 +48,9 @@ func (u *window) botsShot() {
 		u.showBotTab(*flagBotTab)
 		if *flagBotForm {
 			u.dock.bot.form.start(api.Routine{})
+			if *flagBotKind != "" {
+				u.dock.bot.form.pick(*flagBotKind)
+			}
 			u.dock.bot.id = *flagBotTab
 		}
 	}

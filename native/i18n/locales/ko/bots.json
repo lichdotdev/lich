@@ -5,7 +5,9 @@
     "checked": "확인이 통과할 때",
     "addedBy": "{name}이(가) 추가함",
     "inMinutes": "{count}분 후",
-    "tomorrow": "내일"
+    "tomorrow": "내일",
+    "looks": "{count}분마다 확인",
+    "into": "{base} 대상"
   },
   "outcome": {
     "quiet": "조용함",
@@ -64,7 +66,9 @@
     "next": "다음: {routine} {when}",
     "paused": "일시 중지됨",
     "removeRole": "봇 역할 제거",
-    "shell": "터미널은 봇이 될 수 없습니다. 에이전트 세션을 열어 봇으로 만드세요."
+    "shell": "터미널은 봇이 될 수 없습니다. 에이전트 세션을 열어 봇으로 만드세요.",
+    "name": "이름",
+    "eachTime": "매번 봇이 할 일"
   },
   "menu": {
     "make": "봇으로 만들기…",
@@ -106,5 +110,56 @@
     "topicPlaceholder": "금요일 출시",
     "picked": "{count} / {total}",
     "firstHint": "아무도 부르지 않은 메시지를 받습니다."
+  },
+  "kind": {
+    "events": "무언가 일어날 때(그전까지 AI 없음)",
+    "schedules": "일정에 따라",
+    "pr_opened": {
+      "title": "풀 리퀘스트가 열림",
+      "detail": "풀 리퀘스트와 함께 봇을 깨웁니다"
+    },
+    "review_requested": {
+      "title": "내 리뷰가 요청됨",
+      "detail": "이 저장소의 모든 풀 리퀘스트에서"
+    },
+    "checks_failed": {
+      "title": "체크가 실패함",
+      "detail": "열린 풀 리퀘스트에서, 실패한 체크와 함께"
+    },
+    "pr_comment": {
+      "title": "풀 리퀘스트에 댓글이 달림",
+      "detail": "다른 사람의 댓글을 풀 리퀘스트와 함께"
+    },
+    "my_pr_reviewed": {
+      "title": "내 풀 리퀘스트가 리뷰됨",
+      "detail": "승인 또는 변경 요청"
+    },
+    "pr_merged": {
+      "title": "풀 리퀘스트가 병합됨",
+      "detail": "원하면 한 브랜치로만"
+    },
+    "issue_opened": {
+      "title": "이슈가 열림",
+      "detail": "원하면 한 라벨만"
+    },
+    "every": {
+      "title": "몇 분마다",
+      "detail": "근무 시간 안의 정기 확인"
+    },
+    "at": {
+      "title": "정해진 시각",
+      "detail": "매일 또는 일부 요일"
+    },
+    "promptPlaceholder": "그걸로 무엇을 할까요?",
+    "doesWithIt": "봇이 그걸로 할 일",
+    "onlyPRs": "대상 풀 리퀘스트",
+    "onlyIssues": "대상 이슈",
+    "base": "베이스 브랜치, 전체",
+    "label": "라벨, 전체",
+    "skipDrafts": "초안 제외",
+    "lookEvery": "확인 간격",
+    "minutes": "분",
+    "footnote": "lich는 AI 없이 확인하고, 새 항목이 있을 때만 봇을 깨웁니다.",
+    "more": "요일, 시간, 깨우기 체크"
   }
 }
