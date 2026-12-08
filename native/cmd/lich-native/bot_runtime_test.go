@@ -158,12 +158,23 @@ func TestRuntimePickerListsAnAgentOncePerLogin(t *testing.T) {
 		t.Fatalf("rows %v, want claude once a login and the others once", got)
 	}
 
+	// The agents come in the book's order, which the test does not pin.
+	rowOf := func(kind, profile string) runtimeRow {
+		for _, r := range rows {
+			if r.kind == kind && r.profile == profile {
+				return r
+			}
+		}
+		t.Fatalf("no row for %s/%q in %v", kind, profile, rows)
+		return runtimeRow{}
+	}
+	personal, work := rowOf("claude", "personal"), rowOf("claude", "work")
 	held := botRuntime{kind: "claude", model: "big", profile: ""}
-	if !rows[0].holds(held) || rows[1].holds(held) {
-		t.Errorf("a bot on Personal (stored \"\") holds rows %v/%v, want only the Personal row", rows[0].holds(held), rows[1].holds(held))
+	if !personal.holds(held) || work.holds(held) {
+		t.Errorf("a bot on Personal (stored \"\") holds rows %v/%v, want only the Personal row", personal.holds(held), work.holds(held))
 	}
 	pk := runtimePick{withKinds: true, held: held}
-	pk.pickAgent(rows[1], book, testTheme())
+	pk.pickAgent(work, book, testTheme())
 	if pk.held.kind != "claude" || pk.held.profile != "work" || pk.held.model != "" {
 		t.Errorf("held %+v after picking Claude Code in Work, want its own login and no model carried over", pk.held)
 	}
