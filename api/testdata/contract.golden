@@ -1978,6 +1978,7 @@ Peer {
 	reason,omitempty string
 	focused,omitempty bool
 	subagent,omitempty int
+	role,omitempty string
 }
 
 ReplyOptions {

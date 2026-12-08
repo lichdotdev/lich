@@ -31,3 +31,8 @@ func Notice(topic, summary string, body ...Element) string {
 func LateNotice(lang prompt.Lang, at, now int64) string {
 	return lateNotice(lang, at, now)
 }
+
+// SetRoles wires where a session's role as a bot is read, for the roster.
+func (s *Service) SetRoles(role func(sessionID string) string) {
+	s.role = role
+}

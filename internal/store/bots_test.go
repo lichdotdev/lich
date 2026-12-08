@@ -171,3 +171,10 @@ func TestChannelThreadAndReads(t *testing.T) {
 		t.Fatalf("after read and member drop = %+v", chans[0])
 	}
 }
+
+func TestBotRole(t *testing.T) {
+	svc := botTestStore(t)
+	if svc.BotRole("s1") != "Team lead" || svc.BotRole("keep") != "" {
+		t.Fatal("bot roles")
+	}
+}

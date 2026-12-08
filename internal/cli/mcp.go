@@ -526,7 +526,7 @@ var mcpTools = append([]mcpTool{
 			"free. A busy session may also carry `tool` and `detail`, the tool it is running and " +
 			"what it acts on, and a waiting one `reason`, what it is blocked on. The session " +
 			"whose card lich's window has on screen, the one the user is looking at, carries " +
-			"`focused: true`.",
+			"`focused: true`. A bot carries its `role`.",
 		Schema:   schema(map[string]any{}),
 		ReadOnly: true,
 		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {

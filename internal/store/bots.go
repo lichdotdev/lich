@@ -286,3 +286,10 @@ func daysOf(mask int) []int {
 	}
 	return days
 }
+
+// BotRole is a session's role, "" for a session that is no bot.
+func (s *Service) BotRole(sessionID string) string {
+	var role string
+	_ = s.db.QueryRow(`SELECT role FROM bots WHERE session_id = ?`, sessionID).Scan(&role) // no row is no role
+	return role
+}

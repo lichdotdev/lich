@@ -218,6 +218,9 @@ type Peer struct {
 	// session. lich mcp reads its own to leave a card's tool list without the
 	// workspace administration tools (internal/cli, cardTools).
 	Subagent int `json:"subagent,omitempty"`
+	// Role is the session's role as a bot, "" for a session that is none: what
+	// a lead reads to pick whom to hand work to.
+	Role string `json:"role,omitempty"`
 }
 
 // ReplyOptions is one Reply call, an object for the reason SendOptions is one.

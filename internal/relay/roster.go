@@ -94,6 +94,9 @@ func (s *Service) peerOf(p store.Project, sess store.Session) Peer {
 		Focused:     sess.ID == s.shownID(),
 		Subagent:    s.sessions.SessionSubagentDepth(sess.ID),
 	}
+	if s.role != nil {
+		peer.Role = s.role(sess.ID)
+	}
 	// Only while both reads agree on the state: they come from the same hook
 	// report but are taken apart, and a tool beside a state it was not
 	// reported in would describe a turn that is not the one listed.
