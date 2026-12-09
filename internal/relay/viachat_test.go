@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 // fakeChat stands in for a session's chat. It answers each prompt with the
@@ -17,9 +19,10 @@ type fakeChat struct {
 	receipts []PromptReceipt
 	err      error
 	prompts  []string
+	files    [][]api.DropAttachment
 }
 
-func (f *fakeTerminal) ChatPrompt(id, text string) (HandedPrompt, error) {
+func (f *fakeTerminal) ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	chat := f.takes[id]
@@ -34,6 +37,7 @@ func (f *fakeTerminal) ChatPrompt(id, text string) (HandedPrompt, error) {
 	}
 	receipt := chat.receipts[len(chat.prompts)]
 	chat.prompts = append(chat.prompts, text)
+	chat.files = append(chat.files, files)
 	return HandedPrompt{Await: func(ctx context.Context) PromptReceipt {
 		if receipt.State == PromptDelivered {
 			<-ctx.Done()
@@ -374,4 +378,32 @@ func TestAScheduledPromptReachesADraftingChat(t *testing.T) {
 		t.Fatalf("the chat was handed %q, want the scheduled prompt", prompts)
 	}
 	assertNotTyped(t, term, "s1")
+}
+
+// Deliver hands a chat the files as its prompt's attachments, and types them
+// at a terminal as their paths under the text, notices included.
+func TestDeliverCarriesFilesToAChatAndATerminal(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s1", "s2")
+	term.openChat("s2", acked)
+	svc := viaChat(term, &fakeEvents{})
+	files := []api.DropAttachment{{Path: "/drops/s/shot.png", Notice: "a copy of shot.png"}}
+
+	if err := svc.Deliver("s2", "look", files); err != nil {
+		t.Fatalf("Deliver to the chat: %v", err)
+	}
+	term.mu.Lock()
+	got := term.takes["s2"].files
+	term.mu.Unlock()
+	if len(got) != 1 || len(got[0]) != 1 || got[0][0] != files[0] {
+		t.Errorf("chat got files %v, want %v", got, files)
+	}
+	assertNotTyped(t, term, "s2")
+
+	if err := svc.Deliver("s1", "look", files); err != nil {
+		t.Fatalf("Deliver to the terminal: %v", err)
+	}
+	if typed := term.written("s1"); !strings.Contains(typed, "look\n\n/drops/s/shot.png\na copy of shot.png") {
+		t.Errorf("typed %q, want the path and its notice under the text", typed)
+	}
 }

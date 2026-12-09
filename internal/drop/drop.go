@@ -159,6 +159,9 @@ func (s *Service) Upload(w http.ResponseWriter, r *http.Request) {
 	// close deletes. A copy dropped outside either would live on with nothing
 	// to end it.
 	session := element(s.keyOf(r.URL.Query().Get("session")))
+	if channel := r.URL.Query().Get("channel"); channel != "" {
+		session = ChannelKey(channel)
+	}
 	if session == "" {
 		http.Error(w, "missing session", http.StatusBadRequest)
 		return
@@ -225,6 +228,56 @@ func (s *Service) Attach(_ context.Context, opts api.AttachDropOptions) (Attachm
 		return Attachment{Path: path}, nil
 	}
 	copied, err := s.copyIn(opts.SessionID, path)
+	if err != nil {
+		return Attachment{}, err
+	}
+	return Attachment{Path: copied, Notice: copyNotice(s.lang(), filepath.Base(path))}, nil
+}
+
+// A channel's files are copies in a folder of its own beside the sessions',
+// named by ChannelKey: the window uploads everything the person attaches
+// there, so a channel message only ever names files lich made, and each
+// member woken with one gets a copy of its own (CopyTo), which a confined
+// member can read. They go with the channel (PurgeChannel).
+
+// channelPrefix starts every channel's files key; a session's key is its
+// files id, which never starts so.
+const channelPrefix = "channel-"
+
+// ChannelKey is the files key of channel id's folder.
+func ChannelKey(id string) string {
+	return element(channelPrefix + id)
+}
+
+// ChannelOf is the channel a files key belongs to, false for a session's.
+func ChannelOf(key string) (string, bool) {
+	return strings.CutPrefix(key, channelPrefix)
+}
+
+// ChannelFile is whether path is a file of channel id's folder, the one place
+// a channel's attachments may be read from: a path an agent names through the
+// RPC is refused rather than copied into a sandbox (see Attach).
+func (s *Service) ChannelFile(id, path string) bool {
+	key := ChannelKey(id)
+	if key == "" || filepath.Dir(filepath.Clean(path)) != filepath.Join(s.dir, key) {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// PurgeChannel deletes channel id's files, with the channel.
+func (s *Service) PurgeChannel(id string) {
+	s.Purge(ChannelKey(id))
+}
+
+// CopyTo copies a file of lich's copies into session sessionID's own, which a
+// confined session reads, and answers with the copy's path and its notice.
+func (s *Service) CopyTo(sessionID, path string) (Attachment, error) {
+	if filepath.Dir(filepath.Dir(filepath.Clean(path))) != s.dir {
+		return Attachment{}, fmt.Errorf("%s is not a dropped file", path)
+	}
+	copied, err := s.copyIn(sessionID, path)
 	if err != nil {
 		return Attachment{}, err
 	}

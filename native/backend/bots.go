@@ -44,6 +44,13 @@ func (c *Client) BotFiles(ctx context.Context, sessionID string) (api.BotFiles, 
 	return callMethod(ctx, c, api.BotsFiles, api.SessionIDOptions{ID: sessionID})
 }
 
+// SetBotMCP switches one of the library's MCP servers for a bot's sessions
+// born from now on.
+func (c *Client) SetBotMCP(ctx context.Context, sessionID, name string, on bool) error {
+	_, err := callMethod(ctx, c, api.BotsSetMCP, api.SetBotMCPOptions{SessionID: sessionID, Name: name, On: on})
+	return err
+}
+
 // ResumeBot lifts a bot's pause.
 func (c *Client) ResumeBot(ctx context.Context, sessionID string) error {
 	_, err := callMethod(ctx, c, api.BotsResume, api.SessionIDOptions{ID: sessionID})
@@ -96,8 +103,8 @@ func (c *Client) ChannelMessages(ctx context.Context, id string) ([]api.ChannelM
 }
 
 // PostChannel is the person writing in a channel.
-func (c *Client) PostChannel(ctx context.Context, id, text string) error {
-	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text})
+func (c *Client) PostChannel(ctx context.Context, id, text string, files []Attachment) error {
+	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text, Attachments: files})
 	return err
 }
 

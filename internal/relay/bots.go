@@ -1,13 +1,18 @@
 package relay
 
-import "github.com/lichdotdev/lich/internal/prompt"
+import (
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/prompt"
+)
 
 // What internal/bots reaches of the relay: the one delivery path every
 // provider takes, and the envelope every note lich hands an agent is in.
 
-// Deliver hands text to a session's chat, or types it at its prompt.
-func (s *Service) Deliver(sessionID, text string) error {
-	return s.deliver(sessionID, text)
+// Deliver hands text and files to a session's chat, as a chat prompt with
+// attachments, or types it at its prompt with the files' paths under it, as a
+// drop pastes them.
+func (s *Service) Deliver(sessionID, text string, files []api.DropAttachment) error {
+	return s.deliverFiles(sessionID, text, files)
 }
 
 // Deliverable is whether a session can take a message now without it landing

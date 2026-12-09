@@ -885,7 +885,10 @@ never makes the Latest pill show.
   rows (`chat_mention.go`): a folder's glyph or the file's icon, the name in medium and the folder it sits in
   muted on the rest of the line, so a deep path cuts its folder and never its name. It ranks as Claude Code does,
   its 15 best; Enter puts `@path ` in, Tab first puts in what every path shown shares and keeps the list open on
-  it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing.
+  it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing. In a channel
+  the same list leads with the channel's members, their label matched anywhere: the face (a look still at
+  `Space(5)`, or the provider's mark), the label in medium and the role muted; a pick puts `@label `, the word
+  the channel wakes a member on, and Tab picks while members are shown.
   `#` at the start of a word opens the repository's issues and pull requests touched last, the same way
   (`chat_refpick.go`): the state's glyph in its tone, the number in mono medium, the title truncated on the rest of
   the line and the state muted at its end. Digits filter by the number's start, anything else by the title; Enter
@@ -1709,6 +1712,10 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 - A node that folds (a mother, a group header) shows the fold's chevron in place of its glyph under the
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
+- A bot is never a child: it stands at the top of its block whoever opened it, and its row leads with its
+  look (`lookSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
+  box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
+  sessions and a folder's count leave them out (`sessionView.treeMother`).
 
 ### The folder tray
 
@@ -1717,8 +1724,15 @@ reads against the rows after it. The tray is `Alpha(Accent, 0.45)`, or the
 folder's color at `tintRest`; a card painted the folder's color paints nothing at rest on it. Rows run to
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
 alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
-(22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot is filed in the folder its
-workers go to, and the face does not give way to the fold's chevron under the pointer.
+(22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
+the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
+among those tied, and only when it opened more than the sessions no bot opened; otherwise it keeps the glyph. A
+session counts for the nearest bot up its origin chain, seats included, so a subagent card a worker opened, or a
+worker a routine seat opened, is the bot's. The chain breaks where a session closed: the cards of a worker closed
+mid-chain count as nobody's. A bot moved by a runtime change keeps the folders of its last former session only (a
+second move drops the first one's), and that old chat, left open, counts for nobody. The whole folder is counted,
+so a search or phase filter never flips the face. The face does not give way to the fold's chevron under the
+pointer.
 A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
 still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
 answered.
@@ -1784,7 +1798,7 @@ as Markdown, then a muted foot of model · effort · how long and Open in chat a
 the run ran in on the stage; one run is open at a time; **Channels**, a
 28dp `NavRow` a channel the bot is in (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat; **Files**,
-the files of the bot's home (`INSTRUCTIONS.md`, `MEMORY.md`, each `CHANNEL-<name>.md`) in the Artifacts tab's row look, its menu without Attach to prompt, then under the Artifacts group label SKILLS a row a skill (its name, its description muted and truncated, no age) that opens its `SKILL.md` on the stage. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
+the files of the bot's home (`INSTRUCTIONS.md`, `MEMORY.md`, each `CHANNEL-<name>.md`) in the Artifacts tab's row look, its menu without Attach to prompt, then under the Artifacts group label SKILLS a row a skill (its name, its description muted and truncated, no age) that opens its `SKILL.md` on the stage. Under the label MCP SERVERS, with no count, a row a server of lich's library in the same look, `plug` for the glyph, its command for the description and a `Switch` where the skill rows keep nothing; a server Settings turns on for every session reads "On for every session in Settings" with its switch disabled and on. A bot whose agent takes them only in the chat, drawn in its terminal, gets a `Stat` in `ToneWait` with `message-square` under the label, and one whose agent takes none on this system (Crush on Windows) the same with `ban`; an empty library a muted line and a `HoverLink` to Settings › MCP servers; a switch changed since the bot came on screen a `Footnote` under the rows, never before. New and Edit routine replace the tab's body with the form, no dialog. Add routine first lists what wakes the bot,
 48dp `NavRow`s of the kind's glyph over its title in medium and a muted detail: the events under "When something
 happens", then Every few minutes and At a time under "On a schedule"; Cancel at the end. A kind opens its fields under
 a head of its glyph and title, behind a ghost back chevron while the routine is new (an edit opens on its fields, kind
@@ -1807,15 +1821,27 @@ folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
 (`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the
-person's words in the chat's balloon, time under it at the right; a member's message under its look, still, in a
-40dp column (a member that is no bot keeps its mark), the name `SemiBold`, role muted, the provider's mark, the
-time muted, the text as Markdown. What is no message is a thread event,
+person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
+member's message under its look, still, in a 40dp column (a member that is no bot keeps its mark), the name
+`SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
+the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
+right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
+on a `chatPane` per channel). What is no message is a thread event,
 indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, the member's mark and "*name*
 worked *3m* in its session" when a woken member's turn ends, `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
+opens the seat it names. A member whose seat is in a turn has a live block at the thread's end, one per member,
+the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
+of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
+with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
+work). Under it a 28dp `NavRow` per session the seat opened that still works or waits: the provider's mark, the
+name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
+handed to in this turn closes the block: `at-sign`, "Asked" muted, each face at 22dp (a look scales by whole
+pixels, so 16dp would overflow below 2x), the names in medium, the time of the first handoff muted. The worked
+line replaces the block when the turn ends. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
-in its dock. The composer is an `InputGroupTextarea` with Send at its end. The
+in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
+the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
 state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`

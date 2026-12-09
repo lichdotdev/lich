@@ -7,6 +7,20 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 )
 
+// isBot is whether the session is a bot, for every row and tree rule that
+// draws or places one.
+func (sv sessionView) isBot() bool { return sv.role != "" }
+
+// treeMother is the session sv hangs under in the sidebar, the one that opened
+// it. A bot hangs under nobody, though the store keeps who opened it: that link
+// still routes its seats and a worker's checkout.
+func (sv sessionView) treeMother() string {
+	if sv.isBot() {
+		return ""
+	}
+	return sv.OriginSessionID
+}
+
 // motherKeyPrefix keys a session's fold among the block keys, which a path or
 // a folder name cannot collide with.
 const motherKeyPrefix = "__session__:"
@@ -90,10 +104,10 @@ type sessionRow struct {
 	motion *rowMotion
 }
 
-// sessionRows lays a block's sessions out as trees: every session whose origin
-// is in the block hangs from it, a level deeper each generation, in stored
-// order, with its browser and the files it holds open under it. folded
-// reports a mother's stored fold.
+// sessionRows lays a block's sessions out as trees: every session but a bot
+// whose origin is in the block hangs from it, a level deeper each generation,
+// in stored order, with its browser and the files it holds open under it.
+// folded reports a mother's stored fold.
 func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) []sessionRow {
 	t, roots := rootTree(sessions, folded, editors)
 	for i, root := range roots {
@@ -102,8 +116,8 @@ func sessionRows(sessions []sessionView, folded func(id string) bool, editors ma
 	return t.rows
 }
 
-// rootTree is the tree of sessions and its roots, the sessions whose mother
-// is not among them, in stored order.
+// rootTree is the tree of sessions and its roots, the bots and the sessions
+// whose mother is not among them, in stored order.
 func rootTree(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) (*tree, []*sessionView) {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
@@ -113,7 +127,7 @@ func rootTree(sessions []sessionView, folded func(id string) bool, editors map[s
 	roots := make([]*sessionView, 0, len(sessions))
 	for i := range sessions {
 		sv := &sessions[i]
-		if up := sv.OriginSessionID; in[up] && up != sv.ID {
+		if up := sv.treeMother(); in[up] && up != sv.ID {
 			children[up] = append(children[up], sv)
 			continue
 		}

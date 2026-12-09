@@ -54,6 +54,18 @@ bot a skill it finds again next time. The Bot tab lists them under Skills; a cli
 These are lich's, not the agent's own skills, so they work the same on every provider: Claude Code does not list
 them in `/skills` nor pick one by itself, and the bot reads one only because lich's notice told it to.
 
+## MCP servers
+
+The Bot tab's Files lists the MCP servers of lich's library (Settings › MCP servers), each with a switch that holds
+for this bot alone: its chat, its channel seats and its routine sessions get the server when they are born, so a
+switch reaches a running chat on its next start. A server Settings already turns on for every session of the bot's
+agent shows locked on, since turning it off for one bot would mean editing the config every session reads. A
+project's own `.mcp.json` still reaches every session of the project.
+
+Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
+their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
+where the tab says so too ([ceilings.md](ceilings.md)).
+
 ## Routines
 
 A routine is a prompt lich hands the bot again and again:
@@ -170,12 +182,27 @@ which each wake names and tells the agent to keep current. A seat stops 30 minut
 its conversation back up on the next wake.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
-never the whole thread; it reads older messages with `channel_read`. When its turn ends, the thread gets a line
-with how long it worked.
+never the whole thread. A wake that leaves older messages out leaves them unread, and `channel_read` takes them
+from the oldest, 50 at a time. The files attached to what the seat reads come with it, as copies of its own: a
+wake hands them over as a chat's attachments, an image as an image where the seat's chat takes one and any other
+file as its path, and `channel_read` names their paths. A file that cannot be copied is left out and the words still
+go. They are copies of files the channel keeps and deletes with it ([ceilings.md](ceilings.md)). When the seat's
+turn ends, the thread gets a line with how long it worked.
+
+The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
+pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
+answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 
 The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
 tools.
+
+An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
+in or out, a new name, topic or First. Both name sessions as `send_to_session` does, by id or by label in any
+case, and refuse a label two sessions share, a session of another project, a shell and a seat, as the window
+offers none of them. A new channel holds the agent that opened it unless it says `stay_out`, and its First is
+the first session it named; taking First out of the channel leaves it with none unless the edit names another.
+A name another channel of the project has is refused, as in the window.
 
 Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
 is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth

@@ -19,7 +19,7 @@ type homeEntry struct {
 }
 
 // homeRows are the Files sub-tab's rows: the bot's notes, then its skills
-// under their own label.
+// and the library's MCP servers, each under its own label.
 func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widget {
 	t.mu.Lock()
 	home := t.home
@@ -36,7 +36,7 @@ func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widge
 		e := homeEntry{name: s.Name, detail: s.Description, path: s.Path}
 		rows = append(rows, func(gtx C) D { return t.homeRow(gtx, th, root, id, e) })
 	}
-	return rows
+	return append(rows, t.mcpRows(th, id, home)...)
 }
 
 // homeRow is an Artifacts row for a file of the bot's home: the same look,
@@ -103,9 +103,9 @@ func homeLabel(gtx C, th *ui.Theme, e homeEntry) D {
 		layout.Flexed(1, th.Text(ui.TextXS, e.detail).Muted().Truncated().Layout))
 }
 
-// readHome reads the bot's notes and skills, which its agent writes with
-// its own tools, so lich hears of no change: it reads them when a run
-// starts or ends and when the Files sub-tab opens.
+// readHome reads the bot's notes, skills and MCP servers; the agent writes
+// the first two with its own tools, so lich hears of no change: it reads them
+// when a run starts or ends, when the Files sub-tab opens and after a switch.
 func (t *botTab) readHome(c *backend.Client, id string) {
 	home, err := c.BotFiles(t.ctx, id)
 	if err != nil {

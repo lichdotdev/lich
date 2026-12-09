@@ -70,3 +70,43 @@ func TestACPChatWithoutImagesSendsThePath(t *testing.T) {
 	}
 	r.wantUserFiles(shot)
 }
+
+// A message the relay hands a chat (a channel's wake) carries its files as the
+// person's prompt does, on each of the three chat protocols.
+func TestTakeCarriesFilesAsAPromptDoes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		open func(*testing.T) *rig
+		sent func(r *rig, shot string) bool
+	}{
+		{providers.Claude, func(t *testing.T) *rig { return newChat(t, providers.Claude) }, func(r *rig, _ string) bool {
+			log := r.fakeLog()
+			return strings.Contains(log, `"media_type":"image/png"`) && strings.Contains(log, base64.StdEncoding.EncodeToString(pngHead))
+		}},
+		{providers.Codex, newCodexChat, func(r *rig, shot string) bool {
+			starts := r.turnStarts()
+			return len(starts) == 1 && strings.Contains(starts[0], `{"path":"`+shot+`","type":"localImage"}`)
+		}},
+		{providers.OMP, func(t *testing.T) *rig { return newChat(t, providers.OMP) }, func(r *rig, shot string) bool {
+			return strings.Contains(r.fakeLog(), `"text":"hi\n\n`+shot+`"`)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := tc.open(t)
+			shot := writeAttachment(t, "shot.png", pngHead)
+			if _, err := r.svc.Take("s1", "hi", []api.DropAttachment{{Path: shot}}); err != nil {
+				t.Fatalf("Take: %v", err)
+			}
+			r.eventually("the image sent", func() bool { return tc.sent(r, shot) })
+			r.wantUserFiles(shot)
+		})
+	}
+}
+
+// A file the chat cannot read refuses the relayed message, as it does a prompt.
+func TestTakeRefusesAFileItCannotRead(t *testing.T) {
+	r := newChat(t, providers.Claude)
+	if _, err := r.svc.Take("s1", "hi", []api.DropAttachment{{Path: "/nonexistent/gone.png"}}); err == nil {
+		t.Fatal("Take sent a message whose file is gone")
+	}
+}

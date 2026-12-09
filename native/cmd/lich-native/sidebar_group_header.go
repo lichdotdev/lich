@@ -327,7 +327,7 @@ func rootCount(sessions []sessionView) int {
 	}
 	n := 0
 	for _, sv := range sessions {
-		if up := sv.OriginSessionID; !in[up] || up == sv.ID {
+		if up := sv.treeMother(); !in[up] || up == sv.ID {
 			n++
 		}
 	}

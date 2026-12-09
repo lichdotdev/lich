@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"image"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -63,12 +64,22 @@ func windowsDrive(p string) string {
 // dropTarget is the session a drop lands on: whether it is confined, the
 // checkout that bounds what a confined one reads, the id its copies are
 // kept under, and the name of the server it runs on, "" on this computer.
+// upload is where a copy goes, the session's /drop when nil; a channel's
+// drop has the channel's id and uploadToChannel, every file a copy.
 type dropTarget struct {
 	sessionID string
 	checkout  string
 	confined  bool
 	host      string
+	upload    dropUpload
 }
+
+// dropUpload stores one file's bytes under id: (*backend.Client).UploadDrop
+// or UploadChannelDrop.
+type dropUpload func(c *backend.Client, ctx context.Context, id, name string, body io.Reader) (backend.Attachment, error)
+
+// uploadToChannel puts a file in a channel's own folder.
+var uploadToChannel dropUpload = (*backend.Client).UploadChannelDrop
 
 // dropResult is a resolved drop: the paths to paste, in drop order, the
 // backend's notices for the ones that are copies, and what yielded no path.
@@ -102,7 +113,7 @@ func resolveDrop(ctx context.Context, up *backend.Client, target dropTarget, dro
 		case info.Size() > maxDropUpload:
 			r.skipped = append(r.skipped, i18n.T("terminal.terminalDrop.tooLarge", i18n.Args{"name": name, "size": maxDropUpload >> 20}))
 		default:
-			a, err := uploadDropped(ctx, up, target.sessionID, path)
+			a, err := uploadDropped(ctx, up, target, path)
 			if err != nil {
 				r.skipped = append(r.skipped, skippedDrop(name, err.Error()))
 				continue
@@ -119,13 +130,17 @@ func skippedDrop(name, reason string) string {
 	return i18n.T("terminal.terminalDrop.skipped", i18n.Args{"name": name, "reason": reason})
 }
 
-func uploadDropped(ctx context.Context, up *backend.Client, sessionID, path string) (backend.Attachment, error) {
+func uploadDropped(ctx context.Context, up *backend.Client, target dropTarget, path string) (backend.Attachment, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return backend.Attachment{}, err
 	}
 	defer f.Close()
-	return up.For(sessionID).UploadDrop(ctx, sessionID, filepath.Base(path), f)
+	upload := target.upload
+	if upload == nil {
+		upload = (*backend.Client).UploadDrop
+	}
+	return upload(up.For(target.sessionID), ctx, target.sessionID, filepath.Base(path), f)
 }
 
 // under reports whether path is inside root, as internal/drop under does:

@@ -40,6 +40,9 @@ type Store interface {
 	SetBotHome(sessionID, home string) error
 	BotHomes(projectID string) ([]string, error)
 	SetBotLook(sessionID, look string) error
+	BotMCP(sessionID string) ([]string, error)
+	BotFor(sessionID string) (api.Bot, []string, bool, error)
+	SetBotMCP(sessionID string, names []string) error
 	MoveBot(from, to string, keepModels bool) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
@@ -60,6 +63,8 @@ type Store interface {
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
 	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	MarkRead(channelID, sessionID string, upTo int64) error
 	MarkPersonRead(channelID string) error
 	SetSeat(channelID, member, seat string) error
 	SeatOf(seat string) (channelID, member string, ok bool, err error)
@@ -68,7 +73,7 @@ type Store interface {
 
 // Relay is how a message reaches a session (internal/relay).
 type Relay interface {
-	Deliver(sessionID, text string) error
+	Deliver(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
 	Lang() prompt.Lang
 }
@@ -138,6 +143,10 @@ type Service struct {
 	pending map[string]int64
 	spawner Spawner
 	forge   Forge
+	library Library
+	// mcpMu holds a bot's server list from its read to its write (SetMCP).
+	mcpMu sync.Mutex
+	drops Drops
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.
 	looks map[string]look

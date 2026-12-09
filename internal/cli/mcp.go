@@ -475,6 +475,37 @@ func (a mcpArgs) flag(key string) bool {
 	}
 }
 
+// list reads a list of names: an array, or one string of comma-separated
+// names from a model that flattened it. Blank entries are dropped.
+func (a mcpArgs) list(key string) []string {
+	var raw []string
+	switch v := a[key].(type) {
+	case []any:
+		for _, x := range v {
+			raw = append(raw, fmt.Sprint(x))
+		}
+	case string:
+		raw = strings.Split(v, ",")
+	}
+	var out []string
+	for _, x := range raw {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// optionalText reads a string that may be absent: nil when left out, so an
+// empty string stays a request of its own.
+func (a mcpArgs) optionalText(key string) *string {
+	if v, ok := a[key]; !ok || v == nil {
+		return nil
+	}
+	s := a.text(key)
+	return &s
+}
+
 // seconds reads a wait from the arguments, clamped to what an MCP call may
 // block for (see mcpMaxWait). A caller asking for longer gets the cap, not the
 // detachment it was heading for.
@@ -507,6 +538,11 @@ func schema(properties map[string]any, required ...string) map[string]any {
 
 func property(kind, description string) map[string]any {
 	return map[string]any{"type": kind, "description": description}
+}
+
+// listProperty is a property holding a list of strings.
+func listProperty(description string) map[string]any {
+	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": description}
 }
 
 // mcpTools is the whole tool surface. Adding one is an entry here, or in

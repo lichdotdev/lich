@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -216,6 +217,8 @@ type spawnLaunch struct {
 	// brings (cardFor).
 	isCard bool
 	card   subagent.Card
+	// botMCP are the bot's own servers its provider takes in a chat over ACP.
+	botMCP map[string]library.Server
 }
 
 // spawnArgs is everything a spawn's argv is decided from.
@@ -230,6 +233,9 @@ type spawnArgs struct {
 
 // ptyArgs is the argv of a session's terminal.
 func ptyArgs(a spawnArgs) []string {
+	// A chat hands a bot's servers over ACP (ChatProcess.MCP); a Kiro terminal
+	// takes them only from the agent the library wrote.
+	a.agent = cmp.Or(a.lib.KiroAgent, a.agent)
 	return slices.Concat(
 		confinedTrustArgs(a.kind, a.cwd, a.confined),
 		codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
@@ -274,7 +280,12 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	env = mcpEnv(env, opts.Kind, mcpBin)
 	plugin, _, _ := agentplugin.BundleDir()
 	env = pluginEnv(env, opts.Kind, plugin)
-	lib := s.libraryFor(opts.Kind, profileSlug(opts.Kind, profileDir), profileDir)
+	var botHome string
+	var botMCP []string
+	if s.bot != nil {
+		botHome, botMCP = s.bot(opts.ID)
+	}
+	lib := s.libraryFor(opts.Kind, profileSlug(opts.Kind, profileDir), profileDir, botMCP)
 	env = libraryEnv(env, opts.Kind, lib)
 	env = todoToolsEnv(env, opts.Kind)
 	env = cardEnv(env, opts.Kind, card)
@@ -329,13 +340,10 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	}
 	creds := s.sandboxCredentials(opts.ProjectID, opts.Cwd, inSandbox)
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
-	writes := []string{artifacts}
-	if s.botHome != nil {
-		writes = append(writes, s.botHome(opts.ID))
-	}
+	writes := []string{artifacts, botHome}
 	cli := spec
 	spec, skippedLinks := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
-	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card}, nil
+	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP}, nil
 }
 
 // providerKind resolves which provider mark a session-start report puts on a

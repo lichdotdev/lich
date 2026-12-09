@@ -23,6 +23,7 @@ import (
 type fakes struct {
 	mu        sync.Mutex
 	delivered map[string][]string
+	files     map[string][]api.DropAttachment
 	busy      map[string]bool
 	down      map[string]bool
 	final     map[string]string
@@ -30,16 +31,20 @@ type fakes struct {
 	notified  []string
 	attached  bool
 	failSend  bool
+	// failFiles refuses a delivery that carries files, as a chat refuses a
+	// file it cannot read.
+	failFiles bool
 	stopped   []string
 }
 
-func (f *fakes) Deliver(id, text string) error {
+func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.failSend {
+	if f.failSend || f.failFiles && len(files) > 0 {
 		return os.ErrDeadlineExceeded
 	}
 	f.delivered[id] = append(f.delivered[id], text)
+	f.files[id] = append(f.files[id], files...)
 	return nil
 }
 
@@ -101,8 +106,17 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	id := member + "-seat-" + strconv.Itoa(n)
 	sp.opened = append(sp.opened, id)
 	sp.mu.Unlock()
-	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: "claude", NextSeq: 100 + n})
-	return api.OpenedSession{ID: id}, err
+	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id}, nil
+}
+
+// add inserts a seat the way spawn opens one: from its member, sharing the
+// member's files key (spawn.OpenSeatOn, handoff and sharesFiles).
+func (sp *seats) add(ctx context.Context, member, id, label, kind string, seq int) error {
+	_, err := sp.db.AddSessionFrom(ctx, api.AddSessionFromOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: kind, NextSeq: seq, OriginID: member})
+	return errors.Join(err, sp.db.SetSessionFilesKey(id, sp.db.SessionFilesKey(member)))
 }
 
 func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
@@ -117,7 +131,7 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 	if kind == sp.db.SessionKind(o.Member) {
 		model, effort = cmp.Or(model, sp.db.SessionModel(o.Member)), cmp.Or(effort, sp.db.SessionEffort(o.Member))
 	}
-	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + n}); err != nil {
+	if err := sp.add(ctx, o.Member, id, o.Label, kind, 100+n); err != nil {
 		return api.OpenedSession{}, err
 	}
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
@@ -205,7 +219,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

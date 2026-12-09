@@ -152,3 +152,35 @@ func TestACheckoutWithOneRootHasNoLabel(t *testing.T) {
 		t.Errorf("rows = %v, want %v: children do not count toward a label", got, want)
 	}
 }
+
+func TestABotStandsAtTheTopOfItsBlockWhoeverOpenedIt(t *testing.T) {
+	sessions := botTree()
+	want := []string{"0:engineer", "1:worker.", "0:drawer.", "1:seat."}
+	if got := rowShape(sessionRows(sessions, func(string) bool { return false }, nil)); !slices.Equal(got, want) {
+		t.Errorf("rows = %v, want %v: a bot is nobody's child, its own children stay under it", got, want)
+	}
+}
+
+func botTree() []sessionView {
+	engineer := treeSession("engineer", "", "/repo")
+	engineer.role = "Engineer"
+	drawer := treeSession("drawer", "engineer", "/repo")
+	drawer.role = "Drawer"
+	return []sessionView{engineer, treeSession("worker", "engineer", "/repo"), drawer, treeSession("seat", "drawer", "/repo")}
+}
+
+func TestClosingABotsChildrenLeavesTheBotsItOpened(t *testing.T) {
+	sessions := botTree()
+	if got := descendantsOf(sessions, "engineer"); !slices.Equal(got, []string{"worker"}) {
+		t.Errorf("engineer's descendants = %v, want [worker]: drawer is a bot and stands alone", got)
+	}
+	if got := descendantsOf(sessions, "drawer"); !slices.Equal(got, []string{"seat"}) {
+		t.Errorf("drawer's descendants = %v, want [seat]", got)
+	}
+}
+
+func TestRootCountCountsEveryBot(t *testing.T) {
+	if got := rootCount(botTree()); got != 2 {
+		t.Errorf("rootCount = %d, want 2: the bot another bot opened is a piece of work of its own", got)
+	}
+}

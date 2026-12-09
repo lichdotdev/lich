@@ -14,6 +14,10 @@ var (
 	ChannelsSend    = define[ChannelSendOptions, None]("channels.Send")
 	ChannelsRead    = define[ChannelReadOptions, []ChannelMessage]("channels.Read")
 	ChannelsHandoff = define[ChannelHandoffOptions, None]("channels.Handoff")
+	// CreateOwn opens a channel in the caller's project; EditOwn changes one
+	// the caller is a member of. Both name sessions by label or id.
+	ChannelsCreateOwn = define[CreateOwnChannelOptions, Channel]("channels.CreateOwn")
+	ChannelsEditOwn   = define[EditOwnChannelOptions, Channel]("channels.EditOwn")
 )
 
 // The kinds a channel message is.
@@ -54,17 +58,19 @@ type ChannelMember struct {
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A
-// handoff names the task and the member it went To.
+// handoff names the task and the member it went To. Files are the person's
+// attachments, copies kept under the channel's own drop directory.
 type ChannelMessage struct {
-	ID          int64  `json:"id"`
-	ChannelID   string `json:"channelId"`
-	Author      string `json:"author"`
-	AuthorLabel string `json:"authorLabel"`
-	At          int64  `json:"at"`
-	Kind        string `json:"kind"`
-	Text        string `json:"text"`
-	To          string `json:"to"`
-	Seconds     int64  `json:"seconds,omitempty"`
+	ID          int64    `json:"id"`
+	ChannelID   string   `json:"channelId"`
+	Author      string   `json:"author"`
+	AuthorLabel string   `json:"authorLabel"`
+	At          int64    `json:"at"`
+	Kind        string   `json:"kind"`
+	Text        string   `json:"text"`
+	To          string   `json:"to"`
+	Seconds     int64    `json:"seconds,omitempty"`
+	Files       []string `json:"files,omitempty"`
 }
 
 // ChannelIDOptions names a channel.
@@ -91,10 +97,12 @@ type ChannelMessagesOptions struct {
 	Limit  int    `json:"limit"`
 }
 
-// ChannelPostOptions is the person writing in a channel.
+// ChannelPostOptions is the person writing in a channel, with Attachments
+// uploaded to the channel's own folder (/drop?channel=); any other path is refused.
 type ChannelPostOptions struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID          string           `json:"id"`
+	Text        string           `json:"text"`
+	Attachments []DropAttachment `json:"attachments,omitempty"`
 }
 
 // ChannelSendOptions is an agent posting in a channel it is a member of,
@@ -117,4 +125,29 @@ type ChannelHandoffOptions struct {
 	Channel string `json:"channel"`
 	Task    string `json:"task"`
 	To      string `json:"to"`
+}
+
+// CreateOwnChannelOptions is an agent opening a channel in its own project.
+// Members and First name sessions by label or id; the caller joins too unless
+// StayOut, and First "" is the first member named.
+type CreateOwnChannelOptions struct {
+	From    string   `json:"from"`
+	Name    string   `json:"name"`
+	Topic   string   `json:"topic"`
+	First   string   `json:"first"`
+	Members []string `json:"members"`
+	StayOut bool     `json:"stayOut"`
+}
+
+// EditOwnChannelOptions is a member changing its channel, named by Channel as
+// ChannelSendOptions names it. A nil Name, Topic or First keeps it, and First
+// "" leaves the channel with none; Add and Remove name sessions by label or id.
+type EditOwnChannelOptions struct {
+	From    string   `json:"from"`
+	Channel string   `json:"channel"`
+	Name    *string  `json:"name,omitempty"`
+	Topic   *string  `json:"topic,omitempty"`
+	First   *string  `json:"first,omitempty"`
+	Add     []string `json:"add"`
+	Remove  []string `json:"remove"`
 }

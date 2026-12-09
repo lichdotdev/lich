@@ -42,6 +42,15 @@ var migrations = []func(*sql.Tx) error{
 	addServers,
 	addServerSeen,
 	addBots,
+	addBotMCP,
+	addChannelFiles,
+}
+
+// addChannelFiles is the attachments of a channel message, a JSON array of
+// paths under the channel's drop directory.
+func addChannelFiles(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE channel_messages ADD COLUMN files TEXT NOT NULL DEFAULT '[]'`)
+	return err
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -473,6 +482,13 @@ func addServerSeen(tx *sql.Tx) error {
 func migrationApplied(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "duplicate column") || strings.Contains(msg, "no such column")
+}
+
+// addBotMCP is version 27: the library's MCP servers a bot switched on for
+// itself, as a JSON array of their names (SetBotMCP).
+func addBotMCP(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE bots ADD COLUMN mcp TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 // addBots is version 26: a session's role as a bot, its routines, their runs,

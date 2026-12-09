@@ -536,6 +536,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   send it, so a file changed between the two goes as it is at the send. The person's message keeps its cards
   for as long as the chat's process runs: a conversation read back shows its text alone, and a message of
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. Crush has no chat.
+- **A file attached in a channel is a copy, and reaches a member as a chat prompt's attachment only where its seat
+  is drawn as a chat** (`internal/bots/channels.go`, `internal/drop`, `internal/relay/deliver.go`): the window uploads
+  every file, pasted, dropped or picked, to the channel's own folder in the dropped files' directory (`channel-<id>`), so a file over 32 MB
+  is refused and the agents edit a copy, never the person's file. A wake copies each file of the messages it carries
+  into the woken seat's own copies, which a confined seat reads, and hands them over as the chat does above; a seat
+  in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an
+  image reaches it as a path whatever the provider, and Crush, which has no chat, always gets the path.
+  `channels.Post` refuses a path outside the channel's copies: any agent holds the token that reaches it, and a path
+  it named would otherwise be copied into a sandbox. The copies go with the channel, and only with it: a file
+  attached and never sent (a card taken off, a draft the window closed on) stays in the channel's folder until
+  the channel is deleted, since the cleanup keeps a live channel's folder whole rather than read its thread.
 - **A document's card is a picture only where the OS makes one** (`native/cmd/lich-native/attach_thumb*.go`): a
   PDF, Office document, video, SVG, HEIC or AVIF attached to a chat is drawn by the machine's own thumbnailer, run
   unconfined as the file manager runs it, and shows its name and type when there is none. Linux runs the
@@ -1410,6 +1421,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
   final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
   calling `channel_post`. Members are sessions of the channel's project.
+- **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
+  turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
+  provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
+  reports no status (Crush below 0.99.0) draws no block at all. The sessions are the seat's children by
+  `OriginSessionID`, which a native subagent becomes only through the subagent-cards hook
+  (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
+  the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
+  its `channel_handoff` lines since the seat went busy.
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
@@ -1828,6 +1847,29 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that provider gets one switch saying why: Codex's and Kiro CLI's skills (Codex's profiles link Personal's
   `skills/`, and Kiro CLI's read one `~/.kiro/skills`), and oh-my-pi's and Cursor CLI's MCP servers (one `mcp.json`
   each).
+- **A bot's own MCP servers reach Antigravity, oh-my-pi and Cursor CLI only in the chat, and Crush not on
+  Windows** (`internal/library/bot.go`, `internal/bots/mcp.go`, `internal/chat/acp.go`): the Bot tab's Files
+  switches a library server on for one bot, stored on its row, and every session born for it gets the server: its
+  own, and the channel seats and routine sessions that share its files key. Each provider takes it by a route for
+  that session alone: Claude Code, Codex and opencode beside the library's own (above); Crush through
+  `CRUSH_GLOBAL_CONFIG` naming a folder lich composes, its `crush.json` with the bot's servers added and a link to
+  every other entry of Crush's global folder, `crushrc` among them, since the variable moves where Crush reads both
+  (measured on 0.100.0), the folder Crush's own `crush dirs` names; on Windows, which grants symlinks only to some
+  accounts, lich composes no folder at all (`internal/library/links_windows.go`), so a Crush bot there gets none of
+  its servers and the tab says so, and a folder that fails to compose anywhere hands the session no variable at all
+  rather than one that would cost it its own `crush.json` and `crushrc`; Kiro CLI's
+  terminal through a copy of lich's agent carrying them, `lich-bot-<hash>.json` beside it, which `--agent` names
+  only once the copy is written;
+  and every ACP chat, Kiro CLI's included, through `session/new` and `session/load` (measured on Antigravity
+  1.5.26, opencode, oh-my-pi 19.1.1, Cursor CLI 2026.11.19 and Kiro CLI 2.21.0; Cursor's `session/load` unmeasured,
+  since it keeps no conversation without a turn), a remote server only where the agent's `mcpCapabilities` name its
+  transport. Antigravity's, oh-my-pi's and Cursor CLI's terminals read no server but their config's (no flag or
+  variable moves `mcp_config.json` or `mcp.json`; oh-my-pi's `--config` overlay ignores `mcpServers`), so a bot of
+  theirs in a terminal gets none, and the tab says so. A server Settings already hands every session of the bot's
+  provider is listed locked on: turning it off for one bot would mean editing the config every session reads. A
+  switch reaches the sessions born after it, never a running one. The composed Crush folders and the Kiro agent
+  copies are named by content and not removed yet, so Kiro's agent list gains one per set of servers and lich
+  release.
 - **Settings › Plugins switches the providers' own plugins through their own CLI, and some providers have no
   switch** (`internal/library/plugins.go`): lich lists the plugins each provider loads in the screen's scope and
   never holds or moves one. Claude Code's are the `enabledPlugins` of each profile's `settings.json`, one switch per

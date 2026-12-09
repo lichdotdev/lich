@@ -23,6 +23,16 @@ type libraryStore struct {
 	asked    map[string]bool
 	// servers is each server's user scope, by id.
 	servers map[string]backend.Library
+	// reads counts the loads, so a screen that reads the library some other
+	// way (the Bot tab's MCP servers) knows when to read again.
+	reads int
+}
+
+// generation is how many times the library was loaded.
+func (s *libraryStore) generation() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reads
 }
 
 // load reads the user's scope and every project's already asked about.
@@ -37,6 +47,7 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 	}
 	s.mu.Lock()
 	s.lib, s.loaded = lib, true
+	s.reads++
 	paths := make([]string, 0, len(s.asked))
 	for p := range s.asked {
 		paths = append(paths, p)
@@ -53,6 +64,7 @@ func (s *libraryStore) load(ctx context.Context, client *backend.Client) error {
 func (s *libraryStore) loadServer(server string, lib backend.Library) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.reads++
 	if s.servers == nil {
 		s.servers = map[string]backend.Library{}
 	}

@@ -38,7 +38,7 @@ func attachHere(ctx context.Context, c *backend.Client, sessionID string) (backe
 	if err != nil || path == "" {
 		return backend.Attachment{}, err
 	}
-	return uploadDropped(ctx, c, sessionID, path)
+	return uploadDropped(ctx, c, dropTarget{sessionID: sessionID}, path)
 }
 
 // composeDroppedPaths returns the paths quoted and space-separated as a
