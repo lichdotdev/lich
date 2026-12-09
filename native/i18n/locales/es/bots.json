@@ -112,6 +112,12 @@
     "members": "Miembros",
     "first": "Primero",
     "worked": "{name} trabajó {duration} en su sesión",
+    "asked": "Pidió a",
+    "namesAnd": "{rest} y {last}",
+    "waitingOn": {
+      "one": "Esperando {count} sesión",
+      "other": "Esperando {count} sesiones"
+    },
     "seatTitle": "{name} en #{channel}",
     "seatComposer": "Escribe a {name} en #{channel}",
     "howItWakes": "Tu mensaje despierta a quien nombra con @, o al Primero si no nombra a nadie. Los miembros solo se despiertan entre sí pasándose una tarea. Cada miembro responde aquí en una conversación propia.",
