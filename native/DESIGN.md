@@ -1814,15 +1814,19 @@ folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
 (`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the
-person's words in the chat's balloon, time under it at the right; a member's message under its look, still, in a
-40dp column (a member that is no bot keeps its mark), the name `SemiBold`, role muted, the provider's mark, the
-time muted, the text as Markdown. What is no message is a thread event,
+person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
+member's message under its look, still, in a 40dp column (a member that is no bot keeps its mark), the name
+`SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
+the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
+right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
+on a `chatPane` per channel). What is no message is a thread event,
 indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, the member's mark and "*name*
 worked *3m* in its session" when a woken member's turn ends, `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
 opens the seat it names. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
-in its dock. The composer is an `InputGroupTextarea` with Send at its end. The
+in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
+the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
 state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
