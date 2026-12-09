@@ -81,7 +81,11 @@ func liveStep(seat sessionView, workers int) string {
 		return i18n.T("sidebar.sessionTooltip.working")
 	}
 	words := callVerb(&backend.ChatToolCall{Name: t.Name}, true)
-	detail := strings.TrimPrefix(cleanLine(t.Detail), seat.path+string(filepath.Separator))
+	// Slashes are compared alike: an agent on Windows may write either.
+	detail := cleanLine(t.Detail)
+	if rest, ok := strings.CutPrefix(filepath.ToSlash(detail), filepath.ToSlash(seat.path)+"/"); ok && seat.path != "" {
+		detail = rest
+	}
 	if detail == "" {
 		return words
 	}
