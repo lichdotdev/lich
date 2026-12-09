@@ -152,3 +152,15 @@ func TestACheckoutWithOneRootHasNoLabel(t *testing.T) {
 		t.Errorf("rows = %v, want %v: children do not count toward a label", got, want)
 	}
 }
+
+func TestABotStandsAtTheTopOfItsBlockWhoeverOpenedIt(t *testing.T) {
+	promoted := treeSession("engineer", "", "/repo")
+	promoted.role = "Engineer"
+	drawer := treeSession("drawer", "engineer", "/repo")
+	drawer.role = "Drawer"
+	sessions := []sessionView{promoted, treeSession("worker", "engineer", "/repo"), drawer, treeSession("seat", "drawer", "/repo")}
+	want := []string{"0:engineer", "1:worker.", "0:drawer.", "1:seat."}
+	if got := rowShape(sessionRows(sessions, func(string) bool { return false }, nil)); !slices.Equal(got, want) {
+		t.Errorf("rows = %v, want %v: a bot is nobody's child, its own children stay under it", got, want)
+	}
+}

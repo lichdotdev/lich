@@ -72,3 +72,26 @@ func TestNewSessionHereClickOpensTheDefaultInTheCardsCheckout(t *testing.T) {
 		t.Fatalf("launch %+v, want %+v", act.launch, want)
 	}
 }
+
+func TestABotRowLeadsWithItsLookEvenAsAMother(t *testing.T) {
+	cases := []struct {
+		name string
+		look string
+		kids int
+		hot  bool
+		want cardLead
+	}{
+		{"session", "", 0, false, leadRing},
+		{"mother session", "", 2, true, leadRing},
+		{"bot", "king", 0, false, leadLook},
+		{"bot with children", "king", 2, false, leadLook},
+		{"bot with children under the pointer", "king", 2, true, leadFold},
+	}
+	for _, c := range cases {
+		sv := sessionView{look: c.look}
+		sv.place.kids, sv.place.hot = c.kids, c.hot
+		if got := cardLeadOf(&sv); got != c.want {
+			t.Errorf("%s: lead = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

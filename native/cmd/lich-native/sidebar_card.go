@@ -240,16 +240,11 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			if sv.look != "" && sv.place.kids == 0 {
-				// A bot is drawn as its look, which plays the state the
-				// ring would show.
-				return drawLook(gtx, sv.look, s.rowPose(sv, hovered, gtx.Now), lookSize)
-			}
 			if sv.place.kids == 0 {
-				return s.statusRing(gtx, th, sv)
+				return s.cardLead(gtx, th, sv, hovered)
 			}
-			// A mother's ring is her fold: it shows the chevron under the pointer.
-			return clickable(s.mothers, sv.ID).Layout(gtx, func(gtx C) D { return s.statusRing(gtx, th, sv) })
+			// A mother's lead is her fold: it shows the chevron under the pointer.
+			return clickable(s.mothers, sv.ID).Layout(gtx, func(gtx C) D { return s.cardLead(gtx, th, sv, hovered) })
 		}),
 		ui.Gap(1.5),
 	}
@@ -361,4 +356,38 @@ func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 		return pixelGrid(gtx, mark, ui.Alpha(ink, fade), markPixel)
 	}
 	return ui.CenteredIcon(gtx, providerIcon(kind), 13, ui.Alpha(th.MutedForeground, fade))
+}
+
+// cardLead is what starts a card's line.
+type cardLead int
+
+const (
+	leadRing cardLead = iota
+	leadLook
+	leadFold
+)
+
+// cardLeadOf is the ring, or for a bot its look, which plays the state the
+// ring would show; a bot's fold takes the look's room under the pointer, so
+// the title does not move.
+func cardLeadOf(sv *sessionView) cardLead {
+	switch {
+	case sv.look == "":
+		return leadRing
+	case sv.place.hot:
+		return leadFold
+	}
+	return leadLook
+}
+
+func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D {
+	switch cardLeadOf(sv) {
+	case leadLook:
+		return drawLook(gtx, sv.look, s.rowPose(sv, hovered, gtx.Now), lookSize)
+	case leadFold:
+		size := gtx.Dp(lookSize)
+		gtx.Constraints = layout.Exact(image.Pt(size, size))
+		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
+	}
+	return s.statusRing(gtx, th, sv)
 }

@@ -90,10 +90,10 @@ type sessionRow struct {
 	motion *rowMotion
 }
 
-// sessionRows lays a block's sessions out as trees: every session whose origin
-// is in the block hangs from it, a level deeper each generation, in stored
-// order, with its browser and the files it holds open under it. folded
-// reports a mother's stored fold.
+// sessionRows lays a block's sessions out as trees: every session but a bot
+// whose origin is in the block hangs from it, a level deeper each generation,
+// in stored order, with its browser and the files it holds open under it.
+// folded reports a mother's stored fold.
 func sessionRows(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) []sessionRow {
 	t, roots := rootTree(sessions, folded, editors)
 	for i, root := range roots {
@@ -102,8 +102,8 @@ func sessionRows(sessions []sessionView, folded func(id string) bool, editors ma
 	return t.rows
 }
 
-// rootTree is the tree of sessions and its roots, the sessions whose mother
-// is not among them, in stored order.
+// rootTree is the tree of sessions and its roots, the bots and the sessions
+// whose mother is not among them, in stored order.
 func rootTree(sessions []sessionView, folded func(id string) bool, editors map[string][]editorNode) (*tree, []*sessionView) {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
@@ -113,7 +113,9 @@ func rootTree(sessions []sessionView, folded func(id string) bool, editors map[s
 	roots := make([]*sessionView, 0, len(sessions))
 	for i := range sessions {
 		sv := &sessions[i]
-		if up := sv.OriginSessionID; in[up] && up != sv.ID {
+		// A bot is nobody's child, though the store keeps who opened it:
+		// that link still routes its seats and the worker's checkout.
+		if up := sv.OriginSessionID; in[up] && up != sv.ID && sv.role == "" {
 			children[up] = append(children[up], sv)
 			continue
 		}
