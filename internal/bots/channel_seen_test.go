@@ -3,6 +3,7 @@ package bots
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -13,9 +14,9 @@ import (
 // a member's own session, which is no seat, gets nothing.
 func TestSeatThreadCarriesUnreadToAnyNotice(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.post(t, c, "ship #1323")
+	r.post(t, c, "@ada ship #1323")
 	seat := r.wokeWith(t, c, "ada", "ship #1323")
-	r.turn(seat, "", stateDone)
+	r.Observe(seat, stateBusy)
 	linus := r.seatOf(t, c, "linus")
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: linus, Channel: "launch", Text: "#1323 merged"}); err != nil {
 		t.Fatal(err)
@@ -31,14 +32,21 @@ func TestSeatThreadCarriesUnreadToAnyNotice(t *testing.T) {
 	if own, _ := r.SeatThread("ada"); own != "" {
 		t.Fatalf("the member's own session got a seat thread:\n%s", own)
 	}
+	// The wake held behind ada's turn finds the thread read and is not sent.
+	r.Observe(seat, stateDone)
+	time.Sleep(20 * time.Millisecond)
+	if n := len(r.f.sent(seat)); n != 1 {
+		t.Fatalf("ada got %d wakes, want the first alone", n)
+	}
 }
 
 // channel_post answers with what the author had not read, so a bot sees the
 // messages it raced with; its own post is not among them, and they are read.
 func TestSendReturnsWhatTheAuthorHadNotRead(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.post(t, c, "status?")
+	r.post(t, c, "@ada status?")
 	seat := r.wokeWith(t, c, "ada", "status?")
+	r.Observe(seat, stateBusy)
 	linus := r.seatOf(t, c, "linus")
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: linus, Channel: "launch", Text: "#1323 merged"}); err != nil {
 		t.Fatal(err)
@@ -59,25 +67,19 @@ func TestSendReturnsWhatTheAuthorHadNotRead(t *testing.T) {
 	}
 }
 
-// A task the member handed on reads as its own message, never as a task for
-// it: in its next wake it is already read, and where it is not (a thread past
-// readLimit) it is drawn as the member's message to whom it went.
-func TestOwnHandoffIsNoTaskInTheNextWake(t *testing.T) {
+// A task handed on reads as its author's message to whom it went, for every
+// member: the wake says whether it is addressed to the reader, so the author
+// never gets its own handoff back as a task.
+func TestHandoffReadsAsItsAuthorsMessage(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "ada", Channel: "launch", To: "linus", Task: "review #1325"}); err != nil {
 		t.Fatal(err)
 	}
-	r.post(t, c, "@ada anything else?")
-	seat := r.wokeWith(t, c, "ada", "anything else?")
-	if text := r.f.sent(seat)[0]; strings.Contains(text, "<task>") {
-		t.Fatalf("own handoff came back as a task:\n%s", text)
-	}
-	m := api.ChannelMessage{Author: "ada", AuthorLabel: "ada", Kind: api.MessageHandoff, To: "linus", Text: "review #1325"}
-	if el := r.messageElement(m, "ada"); el.Tag != "message" || el.Text != "ada → linus: review #1325" {
-		t.Fatalf("own handoff = %+v, want ada's message to linus", el)
-	}
-	if el := r.messageElement(m, "linus"); el.Tag != "task" {
-		t.Fatalf("handoff to linus = %+v, want a task", el)
+	for _, member := range []string{"linus", "grace"} {
+		seat := r.wokeWith(t, c, member, "ada → linus: review #1325")
+		if text := r.f.sent(seat)[0]; strings.Contains(text, "<task>") {
+			t.Fatalf("%s got the handoff as a task:\n%s", member, text)
+		}
 	}
 }
 

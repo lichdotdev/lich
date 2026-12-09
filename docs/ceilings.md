@@ -1414,14 +1414,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
   routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
   server's clock.
-- **A channel wakes only who the person names or a task goes to, and works through the relay's delivery**
-  (`internal/bots`, `wakeTargets`, `wakeMember`). A mention is `@` plus a member's card label, matched as text,
-  so a label that is a prefix of another's wakes both. An agent's post wakes nobody, mention or not; only
-  `channel_handoff` gets another member working, and one request of the person is handed on at most eight times
-  before a line in the thread stops it. At most two members of a channel work at once; the next one named waits
-  for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
-  final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
-  calling `channel_post`. Members are sessions of the channel's project.
+- **Every channel message wakes every other member, and works through the relay's delivery** (`internal/bots`,
+  `wakeTargets`, `wakeMember`). Each person's message costs a turn per member, and each answer one per other
+  member: a member with nothing to add still spends a short turn deciding so. A mention is `@` plus a member's
+  card label, matched as text, so a label that is a prefix of another's addresses both. Agents' messages for one
+  request of the person stop waking anyone after eight, with one line in the thread. At most two members of a
+  channel work at once; the others wait, each holding one wake that its turn reads the whole unread thread from.
+  A woken member that posts nothing has its final message posted for it unless it ends with `[[quiet]]`, which
+  needs the final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post
+  only by calling `channel_post`, and stay silent otherwise. Members are sessions of the channel's project.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider

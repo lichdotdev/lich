@@ -255,12 +255,14 @@ type Catalog struct {
 	// BotHandOver asks the chat a bot left for a handoff note: %[1]s the bot,
 	// now in a new session, %[2]s the provider it runs on.
 	BotHandOver string
-	// ChannelNotice wakes a member a channel message names, in the member's
-	// seat: %[1]s the author, %[2]s the channel, %[3]s the post tool.
+	// ChannelNotice wakes a member with a channel's new messages, in the
+	// member's seat: %[1]s the channel, %[2]s the post tool, %[3]s the quiet
+	// marker that keeps a turn silent.
 	ChannelNotice string
-	// ChannelHandoff wakes the member a task was handed to: %[1]s who handed
-	// it, %[2]s the channel, %[3]s the post tool.
-	ChannelHandoff string
+	// ChannelAddressed is the same for new messages one of which names the
+	// member, hands it a task, or is the person's to First: %[1]s the
+	// channel, %[2]s the post tool.
+	ChannelAddressed string
 	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
 	// the instructions, memory and channel memory files.
 	ChannelSeat string

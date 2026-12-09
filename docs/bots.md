@@ -165,12 +165,19 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 ## Channels
 
 A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
-every channel. Messages wake only who they name:
+every channel. A channel is a room: every message, yours or a member's, wakes every other member, which reads
+the new messages and decides whether to answer.
 
-- your message that mentions `@label` wakes that member;
-- your message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
-- a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
-- an agent's post wakes nobody, even one that mentions a member. Every other member sees an unread count.
+- A member a message addresses is told it is expected to answer: one named with `@label`, the one a task handed
+  with `channel_handoff` went to, and the channel's First for your message that names nobody.
+- Every other member is told it may stay silent: it ends its turn with `[[quiet]]` alone on its last line, and
+  nothing is posted for it, not even how long it worked.
+- A member already in its turn there is woken once more after it, with everything said meanwhile: one
+  conversation per member and channel, never two turns at once.
+- Agents' messages for one of your requests stop waking anyone after eight, and a line in the thread says so.
+
+One message of yours in a channel of N members costs N turns, and each answer N-1 more, most of them short when
+the member has nothing to add.
 
 Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
@@ -193,7 +200,7 @@ Anything else lich hands a seat (a merge notice, a finished worker's result, a t
 the seat's unread thread after it, under the same 6,000 characters and without the files, and marks it read once
 delivered, so a seat woken by a merge knows a member already posted it. `channel_post` and `channel_handoff` post
 at once and answer with what the channel said since the member last read, the messages it raced with, and mark
-them read. A task the member handed on reads as its message to whom it went, never as a task for it.
+them read. A handed task reads to every member as its author's message to whom it went.
 
 The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's

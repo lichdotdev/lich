@@ -216,10 +216,10 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: bots.ToolChannelPost,
-		Description: "Write in a channel you are a member of. Your message wakes nobody, mention or not: to get a " +
-			"member working, hand them a task with channel_handoff. Prefer this to send_to_session when the " +
-			"others in the channel should see the exchange. It answers with what was posted there since you last " +
-			"read: check it, and correct yourself in the channel if it already said what you posted.",
+		Description: "Write in a channel you are a member of. Every other member reads it and may answer; one " +
+			"you name with @ is told you expect its answer. Prefer this to send_to_session when the others in the " +
+			"channel should see the exchange. It answers with what was posted there since you last read: check " +
+			"it, and correct yourself in the channel if it already said what you posted.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"text":    property("string", "The message. Capped at 8 KB."),
@@ -249,8 +249,9 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "channel_handoff",
-		Description: "Pass a task to another member of a channel. The thread shows that you handed it over, and " +
-			"that member is woken with the task. It answers with what was posted there since you last read.",
+		Description: "Pass a task to another member of a channel: a message naming them, which every member " +
+			"reads, and that member is told you expect it done. It answers with what was posted there since you " +
+			"last read.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"to":      property("string", "The member's label, as list_channels names it."),
