@@ -266,6 +266,9 @@ type ticket struct {
 	targetID      string
 	target        string
 	created       time.Time
+	// thread is the target's unread channel thread its first delivery carried
+	// (ticketThread).
+	thread string
 	// delivered is when the message started going into the target's PTY — zero
 	// while the ticket is still waiting for the target's prompt. Turn
 	// accounting reads it to tell an undelivered message apart from a live one;
@@ -756,7 +759,8 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode, w
 // a prompt yet, on the one holding the message back; and once more from
 // watchReceipt, when the first write reached a terminal nothing was reading.
 func (s *Service) handOff(id string, t *ticket, kind string) error {
-	message, read := s.withThread(t.targetID, s.taskMessage(id, t, kind))
+	thread, read := s.ticketThread(t)
+	message := joinThread(s.taskMessage(id, t, kind), thread)
 	// Stamped before the chat is handed it too: its session's busy report can
 	// arrive milliseconds after the prompt is queued.
 	busy := s.stampDelivery(t)

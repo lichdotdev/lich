@@ -162,13 +162,16 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api
 	if err != nil {
 		return nil, err
 	}
+	// Posted: an error from here on would have the agent post it again.
 	unread, err := s.store.Unread(c.ID, m.Author, readLimit)
 	if err != nil {
-		return nil, err
+		slog.Warn("bots: read what a poster missed", "err", err)
+		return nil, nil
 	}
 	if len(unread) < readLimit {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
-			return nil, err
+			slog.Warn("bots: mark a poster's thread read", "err", err)
+			return nil, nil
 		}
 		s.emitChannels()
 	}
@@ -296,6 +299,15 @@ func (s *Service) unreadBody(member string, unread []api.ChannelMessage) (body [
 	return body, older, kept, older == "" && len(unread) < readLimit
 }
 
+// heldAddressed is whether member holds a wake in channelID that addresses
+// it: that wake hands it the message as one to answer, in a turn the channel
+// follows, and a notice carrying it first would have it act on it twice.
+func (s *Service) heldAddressed(channelID, member string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.queued[channelID], func(w wake) bool { return w.member == member && w.addressed })
+}
+
 // SeatThread is what sessionID, a member's seat, has not read of its channel,
 // for the relay to add to anything else it hands the seat (a merge, a
 // worker's result, a task): a bot woken by one then knows what the channel
@@ -304,15 +316,22 @@ func (s *Service) unreadBody(member string, unread []api.ChannelMessage) (body [
 func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	commit = func() {}
 	channelID, member, ok, err := s.store.SeatOf(sessionID)
-	if err != nil || !ok {
+	if err != nil {
+		slog.Warn("bots: read whose seat a session is", "err", err)
+	}
+	if !ok || s.heldAddressed(channelID, member) {
 		return "", commit
 	}
 	c, err := s.channel(channelID)
 	if err != nil {
+		slog.Warn("bots: read a seat's channel", "err", err)
 		return "", commit
 	}
 	unread, err := s.store.Unread(channelID, member, readLimit)
-	if err != nil || len(unread) == 0 {
+	if err != nil {
+		slog.Warn("bots: read a seat's unread", "err", err)
+	}
+	if len(unread) == 0 {
 		return "", commit
 	}
 	body, older, kept, whole := s.unreadBody(member, unread)

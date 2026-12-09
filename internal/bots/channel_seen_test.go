@@ -92,3 +92,36 @@ func (r *rig) seatOf(t *testing.T, c api.Channel, member string) string {
 	}
 	return seat
 }
+
+// A task held for a member in its turn reaches it once, in the wake after
+// that turn: a notice landing first does not carry it and mark it read.
+func TestSeatThreadLeavesAHeldTaskToItsWake(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada ship #1323")
+	seat := r.wokeWith(t, c, "ada", "ship #1323")
+	r.Observe(seat, stateBusy)
+	r.settle(t, c, "ada")
+	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "linus", Channel: "launch", To: "ada", Task: "review #1325"}); err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := r.SeatThread(seat); text != "" {
+		t.Fatalf("a notice carried the held task:\n%s", text)
+	}
+	r.Observe(seat, stateDone)
+	r.wokeWith(t, c, "ada", "review #1325")
+	if text := r.f.sent(seat)[1]; !strings.Contains(text, `topic="channel-task"`) {
+		t.Fatalf("the task's wake does not say it is ada's to answer:\n%s", text)
+	}
+}
+
+// The final message lich posts for a member is not unread for it, so its
+// next post does not answer with its own words.
+func TestOwnFinalMessageIsNotUnread(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.turn(seat, "#1323 merged", stateDone)
+	if got, _ := r.db.Unread(c.ID, "ada", readLimit); len(got) != 0 {
+		t.Fatalf("ada's unread = %+v, want its own final message left out", got)
+	}
+}

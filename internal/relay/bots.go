@@ -19,14 +19,38 @@ func (s *Service) SetSeatThread(thread func(sessionID string) (text string, read
 // withThread is message with sessionID's unread channel thread after it, and
 // what marks that thread read once the message is delivered.
 func (s *Service) withThread(sessionID, message string) (string, func()) {
+	thread, read := s.threadOf(sessionID)
+	return joinThread(message, thread), read
+}
+
+func (s *Service) threadOf(sessionID string) (string, func()) {
 	if s.seatThread == nil {
-		return message, func() {}
+		return "", func() {}
 	}
-	thread, read := s.seatThread(sessionID)
+	return s.seatThread(sessionID)
+}
+
+func joinThread(message, thread string) string {
 	if thread == "" {
-		return message, read
+		return message
 	}
-	return message + "\n\n" + thread, read
+	return message + "\n\n" + thread
+}
+
+// ticketThread is the seat thread t carries, taken on its first delivery and
+// kept for a redelivery (watchReceipt), whose own take would find it read.
+func (s *Service) ticketThread(t *ticket) (string, func()) {
+	s.mu.Lock()
+	kept := t.thread
+	s.mu.Unlock()
+	if kept != "" {
+		return kept, func() {}
+	}
+	thread, read := s.threadOf(t.targetID)
+	s.mu.Lock()
+	t.thread = thread
+	s.mu.Unlock()
+	return thread, read
 }
 
 // Deliver hands text and files to a session's chat, as a chat prompt with

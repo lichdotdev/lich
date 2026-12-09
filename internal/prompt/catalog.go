@@ -278,6 +278,9 @@ type Catalog struct {
 	// ChannelMissed opens the unread thread lich adds to anything else it
 	// hands a member's seat: %[1]s the channel, %[2]s the post tool.
 	ChannelMissed string
+	// ChannelPostMissed opens, after channel_post's or channel_handoff's
+	// result, the messages the poster had not read; a JSON list follows it.
+	ChannelPostMissed string
 	// ChannelPerson names the person as a channel message's author.
 	ChannelPerson string
 }

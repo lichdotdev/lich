@@ -7,6 +7,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/bots"
+	"github.com/lichdotdev/lich/internal/prompt"
 )
 
 // weekdays maps the names a routine's days are written with to their numbers.
@@ -229,7 +230,7 @@ var botTools = []mcpTool{
 			if err != nil {
 				return "", err
 			}
-			return postedOver("Posted.", missed)
+			return postedOver(c.lang(), "Posted.", missed)
 		},
 	},
 	{
@@ -263,14 +264,14 @@ var botTools = []mcpTool{
 			if err != nil {
 				return "", err
 			}
-			return postedOver("Handed over.", missed)
+			return postedOver(c.lang(), "Handed over.", missed)
 		},
 	},
 }
 
 // postedOver is what a post answers: done, then what the channel said that
 // the poster had not read, which it may have just repeated.
-func postedOver(done string, missed []api.ChannelMessage) (string, error) {
+func postedOver(lang prompt.Lang, done string, missed []api.ChannelMessage) (string, error) {
 	if len(missed) == 0 {
 		return done, nil
 	}
@@ -278,5 +279,5 @@ func postedOver(done string, missed []api.ChannelMessage) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return done + " Posted there since you last read, which you had not seen:\n" + list, nil
+	return done + " " + prompt.For(lang).ChannelPostMissed + "\n" + list, nil
 }

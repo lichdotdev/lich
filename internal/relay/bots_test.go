@@ -103,3 +103,27 @@ func eventually(t *testing.T, what string, ok func() bool) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// A task typed into a terminal nothing read is typed again with the same seat
+// thread: the first delivery marked it read, so a fresh take finds nothing.
+func TestRetypedTaskKeepsItsSeatThread(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s1", "s2")
+	svc := withReceipts(term)
+	var mu sync.Mutex
+	read := false
+	svc.SetSeatThread(func(id string) (string, func()) {
+		mu.Lock()
+		defer mu.Unlock()
+		if id != "s2" || read {
+			return "", func() {}
+		}
+		return "<thread>#1323 merged</thread>", func() { mu.Lock(); read = true; mu.Unlock() }
+	})
+	if _, err := svc.Send(t.Context(), SendOptions{From: "s1", Target: "docs", Prompt: "run the tests", WaitSeconds: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if typed := term.written("s2"); strings.Count(typed, "run the tests") != 2 || strings.Count(typed, "<thread>") != 2 {
+		t.Fatalf("typed at s2 = %q, want the task and its thread twice", typed)
+	}
+}
