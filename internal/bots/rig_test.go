@@ -35,6 +35,7 @@ type fakes struct {
 	// file it cannot read.
 	failFiles bool
 	stopped   []string
+	db        *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -76,6 +77,10 @@ func (f *fakes) Emit(name string, _ any) {
 
 func (f *fakes) Attached() bool { return f.attached }
 
+func (f *fakes) ForgetConversation(id string) error {
+	return f.db.SetProviderSession(id, "")
+}
+
 func (f *fakes) CloseBy(id, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -93,10 +98,13 @@ type seats struct {
 	n         int
 	opened    []string
 	restarted []string
-	closed    []string
-	on        []spawn.SeatOptions
-	born      []spawn.SeatOptions
-	f         *fakes
+	// resumed is the conversation each restart found on its seat's row,
+	// the one spawn.Restart resumes ("" starts it empty).
+	resumed []string
+	closed  []string
+	on      []spawn.SeatOptions
+	born    []spawn.SeatOptions
+	f       *fakes
 }
 
 func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
@@ -154,6 +162,11 @@ func (sp *seats) Restart(_ context.Context, id string) error {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
 	sp.restarted = append(sp.restarted, id)
+	conv, err := sp.db.ProviderSession(id)
+	if err != nil {
+		return err
+	}
+	sp.resumed = append(sp.resumed, conv)
 	sp.f.set(&sp.f.down, id, false)
 	return nil
 }
@@ -219,7 +232,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

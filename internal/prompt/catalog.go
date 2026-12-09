@@ -263,12 +263,18 @@ type Catalog struct {
 	// member, hands it a task, or is the person's to First: %[1]s the
 	// channel, %[2]s the post tool.
 	ChannelAddressed string
-	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
-	// the instructions, memory and channel memory files.
+	// ChannelAgain and ChannelAgainAddressed are ChannelNotice and
+	// ChannelAddressed for the later wakes of a seat's conversation, which
+	// read the full rules in its first: same arguments.
+	ChannelAgain          string
+	ChannelAgainAddressed string
+	// ChannelSeat follows the first wake of a seat's conversation: %[1]s the
+	// channel, %[2]s, %[3]s and %[4]s the instructions, memory and channel
+	// memory files.
 	ChannelSeat string
 	// BotConduct is how a bot keeps a channel informed while it works, carried
-	// by every bot wake: %[1]s the post tool, %[2]s the handoff tool, %[3]s
-	// the private relay tool.
+	// by every bot notice and the first wake of a seat's conversation: %[1]s
+	// the post tool, %[2]s the handoff tool, %[3]s the private relay tool.
 	BotConduct string
 	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
 	// the directory they live in. BotNoSkills is the same for a bot with none

@@ -353,7 +353,7 @@ func TestSeatSpeaksInItsChannelOnly(t *testing.T) {
 }
 
 // An idle seat's process stops after seatIdle, and the next wake restarts it.
-func TestIdleSeatStopsAndResumes(t *testing.T) {
+func TestIdleSeatStopsAndRestarts(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "hi")
 	seat := r.wokeWith(t, c, "ada", "hi")
@@ -377,7 +377,7 @@ func TestIdleSeatStopsAndResumes(t *testing.T) {
 	restarted := r.sp.list(func(sp *seats) []string { return sp.restarted })
 	slices.Sort(restarted)
 	if !slices.Equal(restarted, all) {
-		t.Fatalf("restarted %v, want every member's seat resumed once", restarted)
+		t.Fatalf("restarted %v, want every member's seat restarted once", restarted)
 	}
 }
 

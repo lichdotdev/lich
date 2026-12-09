@@ -1447,9 +1447,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
   skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
-  line. A seat's process stops 30 minutes after its last turn and the next wake resumes its conversation by the
-  provider's own id, which every provider supports; a conversation lich never learned the id of (no lich plugin)
-  or one the provider pruned starts empty, with only the files. Each seat is a full session and spends from the
+  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`) and lich forgets its
+  conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
+  had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
+  is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
+  conversation carries its brief (the files, the conduct, the skills; `Service.briefed`), and a notice the
+  relay hands an unbriefed seat carries it instead. That mark is in memory and is dropped when the seat's
+  process exits or a wake has to restart it, so a crash, a closed card or a restarted backend repeats the brief
+  once; a conversation the provider compacts keeps it only as well as its summary does. A routine's own
+  session stops after the same 30 minutes and still resumes. Each seat is a full session and spends from the
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.

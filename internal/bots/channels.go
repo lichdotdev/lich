@@ -319,11 +319,11 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 	return out
 }
 
-// wakeText is what wakes a member in its seat: the notice, the newest of its
-// unread thread under wakeBudget, and where its files are; kept is the
-// messages it carries. Nothing is marked read here: the wake may not go. ""
-// when the member has read it all meanwhile (a channel_post answers with what
-// it missed).
+// wakeText is what wakes a member in its seat: the notice, the seat's brief
+// on the first wake of its conversation, the newest of its unread thread under
+// wakeBudget, and where its files are; kept is the messages it carries.
+// Nothing is marked read here: the wake may not go. "" when the member has
+// read it all meanwhile (a channel_post answers with what it missed).
 func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
 	unread, cut, err := s.unread(c.ID, w.member)
@@ -333,16 +333,41 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	if len(unread) == 0 {
 		return "", nil
 	}
-	summary := fmt.Sprintf(words.ChannelNotice, c.Name, ToolChannelPost, api.QuietMarker)
+	briefed := s.isBriefed(w.seat)
+	notice, addressed := words.ChannelNotice, words.ChannelAddressed
+	if briefed {
+		notice, addressed = words.ChannelAgain, words.ChannelAgainAddressed
+	}
+	summary := fmt.Sprintf(notice, c.Name, ToolChannelPost, api.QuietMarker)
 	topic := relay.TopicChannel
 	if w.addressed {
-		summary, topic = fmt.Sprintf(words.ChannelAddressed, c.Name, ToolChannelPost), relay.TopicChannelTask
+		summary, topic = fmt.Sprintf(addressed, c.Name, ToolChannelPost), relay.TopicChannelTask
 	}
-	dir := s.notesDir(w.member)
-	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + conductNote(s.relay.Lang()) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
+	if !briefed {
+		summary += " " + s.seatBrief(c, w.member)
+	}
 	body, older, kept := s.unreadBody(unread, cut)
 	return relay.Notice(topic, summary+older, body...), kept
+}
+
+// seatBrief is what a seat's conversation is told once: who it is, its
+// files, the conduct and its skills.
+func (s *Service) seatBrief(c api.Channel, member string) string {
+	lang, dir := s.relay.Lang(), s.notesDir(member)
+	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+}
+
+func (s *Service) isBriefed(seat string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.briefed[seat]
+}
+
+func (s *Service) setBriefed(seat string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.briefed[seat] = true
 }
 
 // unreadBody is the newest of unread under wakeBudget as a member reads them,
@@ -372,9 +397,9 @@ func (s *Service) heldAddressed(channelID, member string) bool {
 // SeatThread is what sessionID, a member's seat, has not read of its channel,
 // for the relay to add to anything else it hands the seat (a merge, a
 // worker's result, a task): a bot woken by one then knows what the channel
-// already said. commit marks it read, up to the newest it carries, once
-// delivered. "" for a session that is
-// no seat or has read it all.
+// already said, and the seat's brief when its conversation has none yet.
+// commit marks it read, up to the newest it carries, once delivered. "" for a
+// session that is no seat or has read it all.
 func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	commit = func() {}
 	channelID, member, ok, err := s.store.SeatOf(sessionID)
@@ -398,7 +423,14 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	}
 	body, older, kept := s.unreadBody(unread, cut)
 	summary := fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelMissed, c.Name, ToolChannelPost) + older
+	briefed := s.isBriefed(sessionID)
+	if !briefed {
+		summary += " " + s.seatBrief(c, member)
+	}
 	commit = func() {
+		if !briefed {
+			s.setBriefed(sessionID)
+		}
 		if err := s.store.MarkRead(channelID, member, kept[len(kept)-1].ID); err != nil {
 			slog.Warn("bots: mark a seat thread read", "err", err)
 		}
@@ -502,6 +534,7 @@ func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
 	if err != nil {
 		return err
 	}
+	s.setBriefed(seat)
 	if err := s.store.MarkRead(c.ID, w.member, kept[len(kept)-1].ID); err != nil {
 		slog.Warn("bots: mark a wake read", "err", err)
 	}
@@ -569,6 +602,7 @@ func (s *Service) seatExited(seat string) {
 	s.mu.Lock()
 	w := s.woken(seat)
 	delete(s.idle, seat)
+	delete(s.briefed, seat)
 	s.mu.Unlock()
 	if w != nil {
 		s.dropWake(w)
