@@ -50,7 +50,7 @@ func TestEveryTextRendersInEveryLanguage(t *testing.T) {
 			"handover open": handOverFailure(lang, errors.New("boom"), relaySend),
 			"large target":  sendOutcome(lang, large),
 			"large cli":     largeTargetText(prompt.For(lang).LargeTargetCLI, large),
-			"posted over":   must(postedOver(lang, "Posted.", []api.ChannelMessage{{ID: 7, AuthorLabel: "Review", Text: "#1323 merged"}})),
+			"posted over":   must(postedOver(lang, "Posted.", api.ChannelPosted{Missed: []api.ChannelMessage{{ID: 7, AuthorLabel: "Review", Text: "#1323 merged"}}, Older: 3})),
 		}
 		for name, text := range texts {
 			if strings.Contains(text, "%!") {

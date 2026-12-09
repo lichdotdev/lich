@@ -276,8 +276,8 @@ type Catalog struct {
 	BotSkills     string
 	BotNoSkills   string
 	BotMoreSkills string
-	// ChannelOlder says how many older unread messages a wake left out: %[1]d
-	// of them, %[2]s the read tool.
+	// ChannelOlder says how many older unread messages a wake or a post left
+	// out: %[1]d of them, %[2]s the read tool, %[3]d the id they precede.
 	ChannelOlder string
 	// ChannelMissed opens the unread thread lich adds to anything else it
 	// hands a member's seat: %[1]s the channel, %[2]s the post tool.

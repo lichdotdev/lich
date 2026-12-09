@@ -280,7 +280,7 @@ Diff staged:
 	BotSkills:         "Suas skills ficam em %[1]s, uma pasta para cada, com um SKILL.md (nome e descrição no cabeçalho). Leia o SKILL.md de uma skill antes de uma tarefa a que ela se aplique. Quando a pessoa pedir para padronizar um fluxo, escreva-o ali como uma skill nova. Suas skills:",
 	BotNoSkills:       "Você ainda não tem skills. Quando a pessoa pedir para padronizar um fluxo, escreva-o como skill em %[1]s: uma pasta com o nome dela contendo um SKILL.md com nome e descrição no cabeçalho.",
 	BotMoreSkills:     "…e mais %[1]d nessa pasta.",
-	ChannelOlder:      "%[1]d mensagens não lidas mais antigas ficaram de fora; %[2]s lê essas.",
+	ChannelOlder:      "%[1]d mensagens não lidas mais antigas ficaram de fora; %[2]s com before %[3]d lê essas.",
 	ChannelMissed:     "Enquanto isso, #%[1]s recebeu mensagens que você não leu; elas estão abaixo, da mais antiga para a mais nova. Confira antes de postar lá com %[2]s, para não repetir o que já foi dito.",
 	ChannelPostMissed: "O que foi postado lá desde a sua última leitura e você ainda não tinha visto:",
 	ChannelPerson:     "a pessoa",

@@ -283,7 +283,7 @@ Staged diff:
 	BotSkills:         "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
 	BotNoSkills:       "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
 	BotMoreSkills:     "…and %[1]d more in that folder.",
-	ChannelOlder:      "%[1]d older unread messages were left out; %[2]s reads them.",
+	ChannelOlder:      "%[1]d older unread messages were left out; %[2]s with before %[3]d reads them.",
 	ChannelMissed:     "Meanwhile #%[1]s got messages you have not read; they are below, oldest first. Check them before you post there with %[2]s, so you do not repeat what was already said.",
 	ChannelPostMissed: "Posted there since you last read, which you had not seen:",
 	ChannelPerson:     "the person",

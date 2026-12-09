@@ -280,7 +280,7 @@ Diff preparado:
 	BotSkills:         "Tus skills están en %[1]s, una carpeta cada una con un SKILL.md (nombre y descripción en su cabecera). Lee el SKILL.md de una skill antes de una tarea a la que se aplique. Cuando la persona te pida estandarizar un flujo, escríbelo ahí como una skill nueva. Tus skills:",
 	BotNoSkills:       "Todavía no tienes skills. Cuando la persona te pida estandarizar un flujo, escríbelo como skill en %[1]s: una carpeta con su nombre que contenga un SKILL.md con nombre y descripción en su cabecera.",
 	BotMoreSkills:     "…y %[1]d más en esa carpeta.",
-	ChannelOlder:      "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s los lee.",
+	ChannelOlder:      "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s con before %[3]d los lee.",
 	ChannelMissed:     "Mientras tanto, #%[1]s recibió mensajes que no leíste; están abajo, del más antiguo al más nuevo. Revísalos antes de escribir ahí con %[2]s, para no repetir lo que ya se dijo.",
 	ChannelPostMissed: "Lo que se publicó allí desde tu última lectura y aún no habías visto:",
 	ChannelPerson:     "la persona",

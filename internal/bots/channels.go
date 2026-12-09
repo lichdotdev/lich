@@ -161,32 +161,43 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 	return id, nil
 }
 
-// speak posts m for its member from session from, and answers with what the
-// member had not read before it: a bot sees the messages it raced with. They
-// are marked read up to m when they are all it had unread and no held wake
-// addresses it.
-func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api.ChannelMessage, error) {
+// speak posts m for its member from session from, and answers with the
+// newest of what the member had not read before it: a bot sees the messages
+// it raced with. The thread is marked read up to m unless a held wake
+// addresses the member.
+func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.ChannelPosted, error) {
 	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
-		return nil, err
+		return api.ChannelPosted{}, err
 	}
 	// Posted: an error from here on would have the agent post it again.
-	unread, err := s.store.Unread(c.ID, m.Author, readLimit)
+	unread, older, err := s.unread(c.ID, m.Author)
 	if err != nil {
 		slog.Warn("bots: read what a poster missed", "err", err)
-		return nil, nil
+		return api.ChannelPosted{}, nil
 	}
 	// A held wake that addresses the member hands its task over after this
 	// turn; marking it read here would leave that wake nothing to carry.
-	if len(unread) < readLimit && !s.heldAddressed(c.ID, m.Author) {
+	if !s.heldAddressed(c.ID, m.Author) {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
 			slog.Warn("bots: mark a poster's thread read", "err", err)
-			return nil, nil
+			return api.ChannelPosted{}, nil
 		}
 		s.emitChannels()
 	}
 	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID >= id })
-	return s.withSeatFiles(from, before), nil
+	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, nil
+}
+
+// unread is the newest readLimit of what member has not read in channelID,
+// oldest first, and how many older unread ones it leaves out.
+func (s *Service) unread(channelID, member string) ([]api.ChannelMessage, int, error) {
+	msgs, err := s.store.Unread(channelID, member, readLimit)
+	if err != nil || len(msgs) < readLimit {
+		return msgs, 0, err
+	}
+	n, err := s.store.CountUnread(channelID, member)
+	return msgs, max(0, n-len(msgs)), err
 }
 
 // countAgentPost counts an agent's message for root and answers how many
@@ -270,17 +281,17 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 
 // wakeText is what wakes a member in its seat: the notice, the newest of its
 // unread thread under wakeBudget, and where its files are; kept is the
-// messages it carries, and whole whether they are all it had unread. Nothing
-// is marked read here: the wake may not go. "" when the member has read it
-// all meanwhile (a channel_post answers with what it missed).
-func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage, whole bool) {
+// messages it carries. Nothing is marked read here: the wake may not go. ""
+// when the member has read it all meanwhile (a channel_post answers with what
+// it missed).
+func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
-	unread, err := s.store.Unread(c.ID, w.member, readLimit)
+	unread, cut, err := s.unread(c.ID, w.member)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
 	if len(unread) == 0 {
-		return "", nil, true
+		return "", nil
 	}
 	summary := fmt.Sprintf(words.ChannelNotice, c.Name, ToolChannelPost, api.QuietMarker)
 	topic := relay.TopicChannel
@@ -290,23 +301,23 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	dir := s.notesDir(w.member)
 	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
 		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + conductNote(s.relay.Lang()) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
-	body, older, kept, whole := s.unreadBody(w.member, unread)
-	return relay.Notice(topic, summary+older, body...), kept, whole
+	body, older, kept := s.unreadBody(unread, cut)
+	return relay.Notice(topic, summary+older, body...), kept
 }
 
-// unreadBody is the newest of member's unread under wakeBudget as it reads
-// them, kept; what it says of the older ones it left out ("" for none); and
-// whether it holds all member had unread.
-func (s *Service) unreadBody(member string, unread []api.ChannelMessage) (body []relay.Element, older string, kept []api.ChannelMessage, whole bool) {
+// unreadBody is the newest of unread under wakeBudget as a member reads them,
+// kept, and what it says of the older ones it left out, cut more than unread
+// holds ("" for none).
+func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay.Element, older string, kept []api.ChannelMessage) {
 	kept = newestUnder(unread, wakeBudget)
-	if n := len(unread) - len(kept); n > 0 {
-		older = " " + fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelOlder, n, ToolChannelRead)
+	if n := cut + len(unread) - len(kept); n > 0 {
+		older = " " + fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelOlder, n, ToolChannelRead, kept[0].ID)
 	}
 	body = make([]relay.Element, 0, len(kept))
 	for _, m := range kept {
 		body = append(body, s.messageElement(m))
 	}
-	return body, older, kept, older == "" && len(unread) < readLimit
+	return body, older, kept
 }
 
 // heldAddressed is whether member holds a wake in channelID that addresses
@@ -321,7 +332,8 @@ func (s *Service) heldAddressed(channelID, member string) bool {
 // SeatThread is what sessionID, a member's seat, has not read of its channel,
 // for the relay to add to anything else it hands the seat (a merge, a
 // worker's result, a task): a bot woken by one then knows what the channel
-// already said. commit marks it read once delivered. "" for a session that is
+// already said. commit marks it read, up to the newest it carries, once
+// delivered. "" for a session that is
 // no seat or has read it all.
 func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	commit = func() {}
@@ -337,22 +349,20 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 		slog.Warn("bots: read a seat's channel", "err", err)
 		return "", commit
 	}
-	unread, err := s.store.Unread(channelID, member, readLimit)
+	unread, cut, err := s.unread(channelID, member)
 	if err != nil {
 		slog.Warn("bots: read a seat's unread", "err", err)
 	}
 	if len(unread) == 0 {
 		return "", commit
 	}
-	body, older, kept, whole := s.unreadBody(member, unread)
+	body, older, kept := s.unreadBody(unread, cut)
 	summary := fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelMissed, c.Name, ToolChannelPost) + older
-	if whole {
-		commit = func() {
-			if err := s.store.MarkRead(channelID, member, kept[len(kept)-1].ID); err != nil {
-				slog.Warn("bots: mark a seat thread read", "err", err)
-			}
-			s.emitChannels()
+	commit = func() {
+		if err := s.store.MarkRead(channelID, member, kept[len(kept)-1].ID); err != nil {
+			slog.Warn("bots: mark a seat thread read", "err", err)
 		}
+		s.emitChannels()
 	}
 	return relay.Notice(relay.TopicChannel, summary, body...), commit
 }
@@ -435,10 +445,11 @@ func (s *Service) holdLocked(w wake) {
 
 // sendWake hands seat its wake with the files it carries, or the words alone
 // when the files are refused (a file gone between the copy and the send), and
-// marks read what it carried. A wake that dropped older messages marks
-// nothing: channel_read takes them from the oldest, as the wake says.
+// marks read up to the newest it carried. Older ones it dropped are read too:
+// leaving them unread would have every wake carry the same backlog, and the
+// wake points at channel_read's before for them.
 func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
-	text, kept, whole := s.wakeText(c, w)
+	text, kept := s.wakeText(c, w)
 	if text == "" {
 		return errReadAll
 	}
@@ -448,7 +459,7 @@ func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
 		slog.Warn("bots: channel wake refused its files, sending the words", "channel", c.Name, "err", err)
 		err = s.relay.Deliver(seat, text, nil)
 	}
-	if err != nil || !whole {
+	if err != nil {
 		return err
 	}
 	if err := s.store.MarkRead(c.ID, w.member, kept[len(kept)-1].ID); err != nil {

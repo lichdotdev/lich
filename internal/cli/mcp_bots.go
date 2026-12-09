@@ -234,11 +234,19 @@ var botTools = []mcpTool{
 		},
 	},
 	{
-		Name:        bots.ToolChannelRead,
-		Description: "Read what you have not read in a channel (at most the newest 50), and mark it read.",
-		Schema:      schema(map[string]any{"channel": property("string", "The channel's name, with or without #.")}, "channel"),
+		Name: bots.ToolChannelRead,
+		Description: "Read what you have not read in a channel (at most the oldest 50), and mark it read. " +
+			"With before, read instead the 50 messages before that id, read or not, marking nothing.",
+		Schema: schema(map[string]any{
+			"channel": property("string", "The channel's name, with or without #."),
+			"before":  property("integer", "A message id: read the messages before it."),
+		}, "channel"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			msgs, err := callMethod(ctx, c, api.ChannelsRead, api.ChannelReadOptions{From: c.sessionID(), Channel: args.text("channel")}, shortCall)
+			var before int64
+			if b := args.optionalInt("before"); b != nil {
+				before = int64(*b)
+			}
+			msgs, err := callMethod(ctx, c, api.ChannelsRead, api.ChannelReadOptions{From: c.sessionID(), Channel: args.text("channel"), Before: before}, shortCall)
 			if err != nil {
 				return "", err
 			}
@@ -271,13 +279,18 @@ var botTools = []mcpTool{
 
 // postedOver is what a post answers: done, then what the channel said that
 // the poster had not read, which it may have just repeated.
-func postedOver(lang prompt.Lang, done string, missed []api.ChannelMessage) (string, error) {
-	if len(missed) == 0 {
+func postedOver(lang prompt.Lang, done string, posted api.ChannelPosted) (string, error) {
+	if len(posted.Missed) == 0 {
 		return done, nil
 	}
-	list, err := encodeJSON(missed)
+	list, err := encodeJSON(posted.Missed)
 	if err != nil {
 		return "", err
 	}
-	return done + " " + prompt.For(lang).ChannelPostMissed + "\n" + list, nil
+	words := prompt.For(lang)
+	text := done + " " + words.ChannelPostMissed
+	if posted.Older > 0 {
+		text += " " + fmt.Sprintf(words.ChannelOlder, posted.Older, bots.ToolChannelRead, posted.Missed[0].ID)
+	}
+	return text + "\n" + list, nil
 }

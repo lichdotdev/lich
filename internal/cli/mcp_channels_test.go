@@ -72,8 +72,9 @@ func TestMCPArgsList(t *testing.T) {
 func TestMCPChannelPostShowsWhatItMissed(t *testing.T) {
 	t.Parallel()
 	for reply, want := range map[string]string{
-		`[]`: "Posted.",
-		`[{"id":7,"author":"r1","authorLabel":"Review","text":"#1323 merged"}]`: "#1323 merged",
+		`{}`: "Posted.",
+		`{"missed":[{"id":7,"author":"r1","authorLabel":"Review","text":"#1323 merged"}]}`:           "#1323 merged",
+		`{"missed":[{"id":7,"author":"r1","authorLabel":"Review","text":"#1323 merged"}],"older":3}`: "channel_read with before 7",
 	} {
 		f := newFakeLich(t, reply)
 		replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":

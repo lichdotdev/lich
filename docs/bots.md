@@ -189,8 +189,9 @@ which each wake names and tells the agent to keep current. A seat stops 30 minut
 its conversation back up on the next wake.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
-never the whole thread. A wake that leaves older messages out leaves them unread, and `channel_read` takes them
-from the oldest, 50 at a time. The files attached to what the seat reads come with it, as copies of its own: a
+never the whole thread. A wake marks read up to the newest message it carries, the older ones it leaves out
+included, and says how many it left out: `channel_read` with `before` set to the oldest message it carried reads
+them, 50 at a time, and without `before` reads what is still unread from the oldest. The files attached to what the seat reads come with it, as copies of its own: a
 wake hands them over as a chat's attachments, an image as an image where the seat's chat takes one and any other
 file as its path, and `channel_read` names their paths. A file that cannot be copied is left out and the words still
 go. They are copies of files the channel keeps and deletes with it ([ceilings.md](ceilings.md)). When the seat's
@@ -199,8 +200,9 @@ turn ends, the thread gets a line with how long it worked.
 Anything else lich hands a seat (a merge notice, a finished worker's result, a task from another session) carries
 the seat's unread thread after it, under the same 6,000 characters and without the files, and marks it read once
 delivered, so a seat woken by a merge knows a member already posted it. `channel_post` and `channel_handoff` post
-at once and answer with what the channel said since the member last read, the messages it raced with, and mark
-them read. A handed task reads to every member as its author's message to whom it went.
+at once and answer with the newest 50 of what the channel said since the member last read, the messages it raced
+with, and how many older ones they left out, and mark all of them read, unless a task held for the member is
+among them. A handed task reads to every member as its author's message to whom it went.
 
 The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's

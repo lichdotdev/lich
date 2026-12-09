@@ -68,7 +68,7 @@ browser.Window(BrowserWindowOptions) None
 channels.CreateOwn(CreateOwnChannelOptions) Channel
 channels.Delete(ChannelIDOptions) None
 channels.EditOwn(EditOwnChannelOptions) Channel
-channels.Handoff(ChannelHandoffOptions) []ChannelMessage
+channels.Handoff(ChannelHandoffOptions) ChannelPosted
 channels.List(None) []Channel
 channels.MarkRead(ChannelIDOptions) None
 channels.Messages(ChannelMessagesOptions) []ChannelMessage
@@ -76,7 +76,7 @@ channels.Own(FromOptions) []Channel
 channels.Post(ChannelPostOptions) None
 channels.Read(ChannelReadOptions) []ChannelMessage
 channels.Save(SaveChannelOptions) Channel
-channels.Send(ChannelSendOptions) []ChannelMessage
+channels.Send(ChannelSendOptions) ChannelPosted
 chat.Agents(SessionIDOptions) ChatAgentList
 chat.Answer(ChatAnswerOptions) None
 chat.Background(SessionIDOptions) None
@@ -936,6 +936,17 @@ ChannelHandoffOptions {
 	to string
 }
 
+ChannelPosted {
+	missed,omitempty []ChannelMessage
+	older,omitempty int
+}
+
+ChannelMessagesOptions {
+	id string
+	before int64
+	limit int
+}
+
 ChannelMessage {
 	id int64
 	channelId string
@@ -949,12 +960,6 @@ ChannelMessage {
 	files,omitempty []string
 }
 
-ChannelMessagesOptions {
-	id string
-	before int64
-	limit int
-}
-
 ChannelPostOptions {
 	id string
 	text string
@@ -964,6 +969,7 @@ ChannelPostOptions {
 ChannelReadOptions {
 	from string
 	channel string
+	before,omitempty int64
 }
 
 SaveChannelOptions {

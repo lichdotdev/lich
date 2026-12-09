@@ -12,9 +12,9 @@ var (
 	// member of the channel it names. Send and Handoff answer with what the
 	// caller had not read before its message: a bot sees what it raced with.
 	ChannelsOwn     = define[FromOptions, []Channel]("channels.Own")
-	ChannelsSend    = define[ChannelSendOptions, []ChannelMessage]("channels.Send")
+	ChannelsSend    = define[ChannelSendOptions, ChannelPosted]("channels.Send")
 	ChannelsRead    = define[ChannelReadOptions, []ChannelMessage]("channels.Read")
-	ChannelsHandoff = define[ChannelHandoffOptions, []ChannelMessage]("channels.Handoff")
+	ChannelsHandoff = define[ChannelHandoffOptions, ChannelPosted]("channels.Handoff")
 	// CreateOwn opens a channel in the caller's project; EditOwn changes one
 	// the caller is a member of. Both name sessions by label or id.
 	ChannelsCreateOwn = define[CreateOwnChannelOptions, Channel]("channels.CreateOwn")
@@ -114,10 +114,19 @@ type ChannelSendOptions struct {
 	Text    string `json:"text"`
 }
 
-// ChannelReadOptions reads what the calling agent has not read yet.
+// ChannelReadOptions reads what the calling agent has not read yet, or with
+// Before the messages before that id, read or not, marking nothing.
 type ChannelReadOptions struct {
 	From    string `json:"from"`
 	Channel string `json:"channel"`
+	Before  int64  `json:"before,omitempty"`
+}
+
+// ChannelPosted is what an agent's post answers: the newest of what it had
+// not read, and how many older unread ones were left out.
+type ChannelPosted struct {
+	Missed []ChannelMessage `json:"missed,omitempty"`
+	Older  int              `json:"older,omitempty"`
 }
 
 // ChannelHandoffOptions passes a task to a member, who is woken with it.
