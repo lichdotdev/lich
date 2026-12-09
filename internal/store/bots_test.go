@@ -199,12 +199,24 @@ func TestChannelThreadAndReads(t *testing.T) {
 			t.Fatalf("member %s unread = %d, want %d", m.SessionID, m.Unread, want)
 		}
 	}
+	if peek, _ := svc.Unread("c1", "keep", 1); len(peek) != 1 || peek[0].Text != "on it" {
+		t.Fatalf("unread = %+v, want the newest one, left unread", peek)
+	}
 	got, err := svc.TakeUnread("c1", "keep", 1)
-	if err != nil || len(got) != 1 || got[0].Text != "on it" {
-		t.Fatalf("take unread = %+v %v, want the newest one", got, err)
+	if err != nil || len(got) != 1 || got[0].Text != "hello team" {
+		t.Fatalf("take unread = %+v %v, want the oldest one", got, err)
+	}
+	if next, _ := svc.TakeUnread("c1", "keep", 10); len(next) != 1 || next[0].Text != "on it" {
+		t.Fatalf("second take = %+v, want the one the first left", next)
 	}
 	if again, _ := svc.TakeUnread("c1", "keep", 10); len(again) != 0 {
-		t.Fatalf("second take = %+v, want nothing left", again)
+		t.Fatalf("third take = %+v, want nothing left", again)
+	}
+	if err := svc.MarkRead("c1", "keep", 1); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := svc.Unread("c1", "keep", 10); len(again) != 0 {
+		t.Fatalf("a mark behind the read moved it back: %+v unread", again)
 	}
 	page, _ := svc.Messages("c1", 0, 10)
 	if len(page) != 2 || page[0].Text != "hello team" {
@@ -248,5 +260,33 @@ func TestBotMCPRoundTripAndResume(t *testing.T) {
 	}
 	if names, err := svc.BotMCP("nobody"); err != nil || names != nil {
 		t.Fatalf("no bot's mcp = %v %v", names, err)
+	}
+}
+
+// A channel message keeps its files, and a channel exists until deleted,
+// which keeps a cleanup off its files.
+func TestChannelFiles(t *testing.T) {
+	svc := botTestStore(t)
+	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", Kind: api.MessagePost, Files: []string{"/d/channel-c1/a.png"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", Kind: api.MessagePost, Text: "plain"}); err != nil {
+		t.Fatal(err)
+	}
+	page, _ := svc.Messages("c1", 0, 10)
+	if len(page) != 2 || len(page[0].Files) != 1 || page[0].Files[0] != "/d/channel-c1/a.png" || page[1].Files != nil {
+		t.Fatalf("page = %+v, want the files on the first message alone", page)
+	}
+	if !svc.ChannelExists("c1") || svc.ChannelExists("c2") {
+		t.Error("ChannelExists does not tell c1 from a channel never made")
+	}
+	if err := svc.DeleteChannel("c1"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.ChannelExists("c1") {
+		t.Error("a deleted channel still exists")
 	}
 }

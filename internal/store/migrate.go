@@ -43,6 +43,14 @@ var migrations = []func(*sql.Tx) error{
 	addServerSeen,
 	addBots,
 	addBotMCP,
+	addChannelFiles,
+}
+
+// addChannelFiles is the attachments of a channel message, a JSON array of
+// paths under the channel's drop directory.
+func addChannelFiles(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE channel_messages ADD COLUMN files TEXT NOT NULL DEFAULT '[]'`)
+	return err
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,

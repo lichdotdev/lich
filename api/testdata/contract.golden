@@ -952,11 +952,13 @@ ChannelMessage {
 	text string
 	to string
 	seconds,omitempty int64
+	files,omitempty []string
 }
 
 ChannelPostOptions {
 	id string
 	text string
+	attachments,omitempty []DropAttachment
 }
 
 ChannelReadOptions {

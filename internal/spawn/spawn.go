@@ -163,7 +163,7 @@ type Chat interface {
 	Open(ctx context.Context, id string) error
 	// Take sends text as session id's next message, after the turn running
 	// if one is, and waits on that turn's start.
-	Take(id, text string) (relay.HandedPrompt, error)
+	Take(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error)
 	// Cancel stops the turn session id's chat is running.
 	Cancel(ctx context.Context, opts api.SessionIDOptions) (api.None, error)
 	// Options lists what session id's chat can be set to.

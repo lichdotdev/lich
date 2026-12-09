@@ -103,8 +103,8 @@ func (c *Client) ChannelMessages(ctx context.Context, id string) ([]api.ChannelM
 }
 
 // PostChannel is the person writing in a channel.
-func (c *Client) PostChannel(ctx context.Context, id, text string) error {
-	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text})
+func (c *Client) PostChannel(ctx context.Context, id, text string, files []Attachment) error {
+	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text, Attachments: files})
 	return err
 }
 

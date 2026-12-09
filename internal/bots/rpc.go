@@ -125,7 +125,7 @@ func (s *Service) becameBot(sessionID, role string) {
 	lang := s.relay.Lang()
 	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+skillsNote(dir, lang))
 	go func() {
-		if err := s.relay.Deliver(sessionID, text); err != nil {
+		if err := s.relay.Deliver(sessionID, text, nil); err != nil {
 			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)
 		}
 	}()
@@ -407,6 +407,9 @@ func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.
 	if err := s.store.DeleteChannel(o.ID); err != nil {
 		return api.None{}, err
 	}
+	if s.drops != nil {
+		s.drops.PurgeChannel(o.ID)
+	}
 	s.emitChannels()
 	return api.None{}, nil
 }
@@ -426,7 +429,11 @@ func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, e
 	if err != nil {
 		return api.None{}, err
 	}
-	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text}, 0)
+	files, err := s.channelFiles(c.ID, o.Attachments)
+	if err != nil {
+		return api.None{}, err
+	}
+	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: files}, 0)
 }
 
 // MarkRead marks a channel read for the person.
@@ -469,6 +476,13 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
+	// The channel's files lie where a confined seat cannot read them: the
+	// caller gets copies of its own.
+	for i := range msgs {
+		if len(msgs[i].Files) > 0 {
+			msgs[i].Files = filePaths(s.seatFiles(o.From, msgs[i:i+1]))
+		}
+	}
 	return msgs, err
 }
 
@@ -491,4 +505,12 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.N
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: o.Task, To: c.Members[to].SessionID}
 	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+}
+
+func filePaths(files []api.DropAttachment) []string {
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = f.Path
+	}
+	return out
 }

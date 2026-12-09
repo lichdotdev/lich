@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -136,6 +138,18 @@ func (s *Service) Seats(member string) ([]string, error) {
 	return out, rows.Err()
 }
 
+// ChannelExists is whether channel id is still there, which keeps a cleanup
+// off its files. A failed read answers true, since deleting on a guess loses
+// them.
+func (s *Service) ChannelExists(id string) bool {
+	var held bool
+	if err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM channels WHERE id = ?)`, id).Scan(&held); err != nil {
+		slog.Warn("channel exists", "channel", id, "err", err)
+		return true
+	}
+	return held
+}
+
 // DeleteChannel removes a channel and its thread.
 func (s *Service) DeleteChannel(id string) error {
 	if _, err := s.db.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {
@@ -151,8 +165,8 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	var id int64
 	err := s.tx(func(tx *sql.Tx) error {
 		res, err := tx.Exec(
-			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds)
+			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files))
 		if err != nil {
 			return fmt.Errorf("add channel message: %w", err)
 		}
@@ -168,7 +182,7 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	return id, err
 }
 
-const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds`
+const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds, files`
 
 func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage, error) {
 	rows, err := s.db.Query(query, args...)
@@ -179,8 +193,15 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 	var out []api.ChannelMessage
 	for rows.Next() {
 		var m api.ChannelMessage
-		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds); err != nil {
+		var files string
+		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds, &files); err != nil {
 			return nil, fmt.Errorf("scan channel message: %w", err)
+		}
+		if err := json.Unmarshal([]byte(files), &m.Files); err != nil {
+			return nil, fmt.Errorf("read a channel message's files: %w", err)
+		}
+		if len(m.Files) == 0 {
+			m.Files = nil
 		}
 		out = append(out, m)
 	}
@@ -201,24 +222,37 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 	return out, err
 }
 
-// TakeUnread returns what a member has not read, at most limit of the newest,
-// and marks the whole thread read for it.
+// TakeUnread returns what a member has not read, at most limit of the oldest,
+// and marks the thread read up to the last of them: the next take goes on
+// from there.
 func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
 	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
 		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		ORDER BY id LIMIT ?`, channelID, channelID, sessionID, limit)
+	if err != nil || len(out) == 0 {
+		return out, err
+	}
+	return out, s.MarkRead(channelID, sessionID, out[len(out)-1].ID)
+}
+
+// Unread is the newest limit messages a member has not read, oldest first,
+// leaving them unread.
+func (s *Service) Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
+	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
+		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
 		ORDER BY id DESC LIMIT ?`, channelID, channelID, sessionID, limit)
+	slices.Reverse(out)
+	return out, err
+}
+
+// MarkRead marks a member's thread read up to message upTo, never back.
+func (s *Service) MarkRead(channelID, sessionID string, upTo int64) error {
+	_, err := s.db.Exec(`UPDATE channel_members SET read_id = MAX(read_id, ?) WHERE channel_id = ? AND session_id = ?`,
+		upTo, channelID, sessionID)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("mark channel read: %w", err)
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
-	_, err = s.db.Exec(`UPDATE channel_members SET read_id = COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0)
-		WHERE channel_id = ? AND session_id = ?`, channelID, channelID, sessionID)
-	if err != nil {
-		return nil, fmt.Errorf("mark channel read: %w", err)
-	}
-	return out, nil
+	return nil
 }
 
 // MarkPersonRead marks a whole channel read for the person.

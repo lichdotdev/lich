@@ -77,7 +77,7 @@ func (u *window) serverImageKey(id string, key func()) {
 }
 
 // uploadClipboardImage stores the clipboard's image through session id's
-// /drop; false when there is none or it could not, which it says.
+// /drop, or channel id's folder; false when there is none or it could not, which it says.
 func (u *window) uploadClipboardImage(id string) (backend.Attachment, bool) {
 	img, err := u.chats.readImage(u.ctx)
 	switch {
@@ -95,7 +95,11 @@ func (u *window) uploadClipboardImage(id string) (backend.Attachment, bool) {
 		return backend.Attachment{}, false
 	}
 	name := pastedImageBase + img.ext
-	a, err := u.client.For(id).UploadDrop(u.ctx, id, name, bytes.NewReader(img.data))
+	upload := u.client.For(id).UploadDrop
+	if _, channel := u.model.channels.byID(id); channel {
+		upload = u.client.For(id).UploadChannelDrop
+	}
+	a, err := upload(u.ctx, id, name, bytes.NewReader(img.data))
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("terminal.drop.notAttached", i18n.Args{"files": skippedDrop(name, backend.ErrorText(err))})})
 		return backend.Attachment{}, false

@@ -55,7 +55,7 @@ func newClaudeChat(t *testing.T) *rig {
 
 func (r *rig) take(text string) {
 	r.t.Helper()
-	if _, err := r.svc.Take("s1", text); err != nil {
+	if _, err := r.svc.Take("s1", text, nil); err != nil {
 		r.t.Fatalf("Take: %v", err)
 	}
 }

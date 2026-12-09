@@ -182,8 +182,16 @@ which each wake names and tells the agent to keep current. A seat stops 30 minut
 its conversation back up on the next wake.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
-never the whole thread; it reads older messages with `channel_read`. When its turn ends, the thread gets a line
-with how long it worked.
+never the whole thread. A wake that leaves older messages out leaves them unread, and `channel_read` takes them
+from the oldest, 50 at a time. The files attached to what the seat reads come with it, as copies of its own: a
+wake hands them over as a chat's attachments, an image as an image where the seat's chat takes one and any other
+file as its path, and `channel_read` names their paths. A file that cannot be copied is left out and the words still
+go. They are copies of files the channel keeps and deletes with it ([ceilings.md](ceilings.md)). When the seat's
+turn ends, the thread gets a line with how long it worked.
+
+The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
+pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
+answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 
 The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's

@@ -6,12 +6,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/internal/shquote"
+	"github.com/lichdotdev/lich/internal/drop"
 )
 
 // message is what the person sent, as the provider is handed it: the text,
@@ -57,7 +55,7 @@ func compose(text string, files []api.DropAttachment) (message, error) {
 			asText = append(asText, f)
 		}
 	}
-	m.text = underText(text, asText)
+	m.text = drop.UnderText(text, asText)
 	return m, nil
 }
 
@@ -100,40 +98,7 @@ func (m message) imagesAsText() message {
 	for i, img := range m.images {
 		files[i] = api.DropAttachment{Path: img.path}
 	}
-	return message{text: underText(m.text, files)}
-}
-
-// underText is text with files' paths under it as a drop pastes them at the
-// terminal: on one line, quoted where they need it, the notices under them.
-func underText(text string, files []api.DropAttachment) string {
-	if len(files) == 0 {
-		return text
-	}
-	paths := make([]string, len(files))
-	lines := []string{""}
-	for i, f := range files {
-		paths[i] = quotePath(f.Path)
-		if f.Notice != "" {
-			lines = append(lines, f.Notice)
-		}
-	}
-	lines[0] = strings.Join(paths, " ")
-	block := strings.Join(lines, "\n")
-	if text == "" {
-		return block
-	}
-	return text + "\n\n" + block
-}
-
-var plainPath = regexp.MustCompile(`^[\w@%+=:,./\\-]+$`)
-
-// quotePath keeps a path with a space one piece. The message goes to a model,
-// not a shell, so one rule serves every system.
-func quotePath(path string) string {
-	if plainPath.MatchString(path) {
-		return path
-	}
-	return shquote.Quote(path)
+	return message{text: drop.UnderText(m.text, files)}
 }
 
 // filePaths are the attachments' paths, as the person's message shows them.

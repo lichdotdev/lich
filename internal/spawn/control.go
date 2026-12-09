@@ -189,7 +189,7 @@ func (s *Service) takePrompt(ctx context.Context, id, label, text string) (strin
 	if err := s.chat.Open(ctx, id); err != nil {
 		return "", named(label, err)
 	}
-	handed, err := s.chat.Take(id, text)
+	handed, err := s.chat.Take(id, text, nil)
 	if err != nil {
 		return "", named(label, err)
 	}
