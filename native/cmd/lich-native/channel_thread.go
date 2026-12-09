@@ -50,7 +50,7 @@ func (s *channelsScreen) linksOf(id, member string) *chatPane {
 
 // channelActs runs the composer of channel c before it is drawn: a message
 // handed back, the cards a drop or a paste brought, the "+", the quotes, the
-// Ctrl+R search, the # list, ↑/↓ through what the person sent, and Send.
+// Ctrl+R search, the @ and # lists, ↑/↓ through what the person sent, and Send.
 func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.ChannelMessage) {
 	p.mu.Lock()
 	if !p.unsent.empty() {
@@ -71,9 +71,12 @@ func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.Chann
 	sent := personSent(msgs)
 	submit := p.search.acts(gtx, &p.editor, sent)
 	p.refPick.blocked = p.search.open
+	p.mention.blocked = p.search.open
 	if !p.refPick.blocked {
+		p.mention.act(gtx, &p.editor)
 		p.refPick.act(gtx, &p.editor)
 	}
+	u.channelFiles(p, c, len(msgs))
 	if !p.search.open {
 		walkSent(gtx, p, sent)
 	}
@@ -168,7 +171,7 @@ func (u *window) attachToChannel(id string) {
 }
 
 // channelComposer is the channel's message box, the chat's: cards and quotes
-// over the text, "+" and Send under it, the # list over it.
+// over the text, "+" and Send under it, the @ and # lists over it.
 func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel) D {
 	tinted := *th
 	tinted.Palette.Input = ui.MixOKLab(th.Palette.Input, th.Primary, chatComposerFillTint)
@@ -195,9 +198,26 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	}
 	gtx.Constraints.Max.X = d.Size.X
 	checkout := u.model.projectPath(c.ProjectID)
+	files, _, _ := p.files.get()
+	p.mention.refresh(gtx, &p.editor, files, u.mentionMembers(c))
+	p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 	p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(checkout); return refs })
 	p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 	return d
+}
+
+// channelFiles reads the listing of c's checkout for the @ list, again as
+// the thread grows, since a turn writes the files the person then names.
+func (u *window) channelFiles(p *chatPane, c api.Channel, items int) {
+	if p.files.invalidate == nil {
+		p.files.invalidate = u.model.invalidate
+	}
+	checkout := u.model.projectPath(c.ProjectID)
+	key := ""
+	if checkout != "" {
+		key = checkout + " " + strconv.Itoa(items)
+	}
+	p.files.want(key, checkout, func(ctx context.Context) (*chatFiles, error) { return readChatFiles(ctx, u.client, checkout) })
 }
 
 // channelPersonLine is the person's message: its cards over its balloon at

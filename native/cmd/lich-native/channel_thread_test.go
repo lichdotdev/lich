@@ -150,3 +150,50 @@ func TestChannelWithFilesShot(t *testing.T) {
 	r.settle(t)
 	writeShot(t, r, "channel-files.png")
 }
+
+// "@" in a channel's composer lists its members first, then the checkout's
+// paths; picking a member puts "@<label>", the word that wakes it.
+func TestTheChannelAtListOffersMembersThenFiles(t *testing.T) {
+	u, r, f := channelFrames(t)
+	f.answers = map[string]any{api.ProjectTree.Name: pathsListing}
+	u.model.projects[0].Path = pathsCheckout
+	p := u.channels.pane("c1")
+	r.settle(t)
+	r.router.Source().Execute(key.FocusCmd{Tag: &p.editor})
+	typeIn(r, p, "ask @")
+	f.waitCall(t, api.ProjectTree.Name)
+	r.settle(t)
+	if !r.showsAll("Atlas", "app.go") {
+		t.Fatalf("@ lists no member or no path:\n%s", r.drawn())
+	}
+	typeIn(r, p, "ask @at")
+	if !r.shows("Atlas") || r.shows("app.go") {
+		t.Fatalf("@at lists more than Atlas:\n%s", r.drawn())
+	}
+	r.press(key.NameReturn)
+	if got := p.editor.Text(); got != "ask @Atlas " {
+		t.Errorf("Enter on the member left %q", got)
+	}
+	if f.callsOf("channels.Post") > 0 {
+		t.Error("Enter on the list posted the message")
+	}
+}
+
+// The @ list of a channel with a bot and an agent, drawn for a look
+// (LICH_SHOT_DIR); it fails only on a frame that cannot draw.
+func TestChannelAtListShot(t *testing.T) {
+	u, r, f := channelFrames(t)
+	f.answers = map[string]any{api.ProjectTree.Name: pathsListing}
+	u.model.projects[0].Path = pathsCheckout
+	u.model.bots.set("", []api.Bot{{SessionID: "s1", Role: "Review", Look: "mage"}})
+	u.model.projects[0].Sessions = append(u.model.projects[0].Sessions, backend.Session{ID: "s2", Kind: "codex"})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch",
+		Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}, {SessionID: "s2", Label: "Bots Engineer"}}}})
+	p := u.channels.pane("c1")
+	r.settle(t)
+	r.router.Source().Execute(key.FocusCmd{Tag: &p.editor})
+	typeIn(r, p, "@")
+	f.waitCall(t, api.ProjectTree.Name)
+	r.settle(t)
+	writeShot(t, r, "channel-at-list.png")
+}

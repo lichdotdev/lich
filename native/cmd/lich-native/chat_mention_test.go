@@ -236,3 +236,23 @@ func TestNoAtListLeavesEnterToSend(t *testing.T) {
 		}
 	}
 }
+
+// A member matches on any part of its label, whatever the case.
+func TestMentionMembersMatchTheirLabel(t *testing.T) {
+	members := []mentionMember{{label: "Atlas"}, {label: "Bots Engineer"}, {label: "Review"}}
+	for query, want := range map[string][]string{
+		"":    {"Atlas", "Bots Engineer", "Review"},
+		"at":  {"Atlas"},
+		"ENG": {"Bots Engineer"},
+		"e":   {"Bots Engineer", "Review"},
+		"zz":  nil,
+	} {
+		var got []string
+		for _, m := range mentionMembers(members, query) {
+			got = append(got, m.label)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", query, got, want)
+		}
+	}
+}
