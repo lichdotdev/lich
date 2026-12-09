@@ -118,7 +118,7 @@
     },
     "seatTitle": "{name} em #{channel}",
     "seatComposer": "Mensagem para {name} em #{channel}",
-    "howItWakes": "Todos os membros leem todas as mensagens, as suas e as dos outros, e respondem quando têm algo a acrescentar. Quem você cita com @ deve responder, e o Primeiro quando você não cita ninguém. Cada membro responde aqui numa conversa só dele.",
+    "howItWakes": "Sua mensagem acorda todos os membros, e cada um responde quando tem algo a acrescentar: quem você cita com @ deve responder, e o Primeiro quando você não cita ninguém. A mensagem de um membro acorda só quem ela cita com @; os outros leem quando forem acordados da próxima vez. Cada membro responde aqui numa conversa só dele.",
     "addMember": "Adicionar membro",
     "searchSessions": "Buscar sessões",
     "newTitle": "Novo canal",

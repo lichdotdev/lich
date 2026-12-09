@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"image"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A member works in a channel while its seat is busy: one block each, the
@@ -141,4 +144,57 @@ func TestChannelWorkedLineShowsTheFace(t *testing.T) {
 		}
 	}
 	writeShot(t, r, "channel-worked-face.png")
+}
+
+// A member's row in the members panel is its face, name, role and status:
+// a bot's look already names it, so no provider mark rides beside it. Drawn
+// for a look (LICH_SHOT_DIR).
+func TestMemberRowsCarryNoProviderMark(t *testing.T) {
+	u, r, _ := channelFrames(t)
+	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{
+		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "forge", Kind: "codex", Label: "Forge"}, {ID: "scout", Kind: "opencode", Label: "Scout"},
+	}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "atlas", Role: "Team lead", Look: "king"}, {SessionID: "forge", Role: "Builder", Look: "smith"}})
+	c := api.Channel{ID: "c1", ProjectID: "p", Name: "launch", First: "atlas", Members: []api.ChannelMember{
+		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge"}, {SessionID: "scout", Label: "Scout"},
+	}}
+	r.size = image.Pt(280, 360)
+	r.draw = func(gtx C, th *ui.Theme) { u.channelMembers(gtx, th, c) }
+	r.settle(t)
+	if !r.showsAll("Atlas", "Forge", "Scout") {
+		t.Fatalf("the panel lacks a member:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-members-no-provider.png")
+}
+
+// A long thread takes a column for its scrollbar instead of laying it over
+// the messages, whose time stamps end at the right. Drawn for a look
+// (LICH_SHOT_DIR).
+func TestChannelThreadBarLeavesTheTimesVisible(t *testing.T) {
+	at := time.Date(2026, 12, 9, 14, 23, 0, 0, time.Local).Unix()
+	stampEdge := func(n int) (int, *frameRig) {
+		t.Helper()
+		msgs := make([]api.ChannelMessage, n)
+		for i := range msgs {
+			msgs[i] = api.ChannelMessage{ID: int64(i + 1), Kind: api.MessagePost, Text: "Is the banner done? " + strconv.Itoa(i), At: at}
+		}
+		_, r, _ := channelFrames(t, msgs...)
+		r.settle(t)
+		edge := 0
+		for _, node := range r.nodes() {
+			if node.Desc.Label == "14:23" {
+				edge = max(edge, node.Desc.Bounds.Max.X)
+			}
+		}
+		if edge == 0 {
+			t.Fatalf("no time stamp drawn:\n%s", r.drawn())
+		}
+		return edge, r
+	}
+	short, _ := stampEdge(1)
+	long, r := stampEdge(60)
+	if long >= short {
+		t.Fatalf("a long thread's stamps end at %d, want left of %d, where a short one's do: the bar covers them", long, short)
+	}
+	writeShot(t, r, "channel-thread-bar.png")
 }

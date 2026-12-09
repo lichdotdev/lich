@@ -90,23 +90,23 @@ func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
 		}
 	}
 	for i := range maxAgentPosts - 1 {
-		send(linus, "step "+strconv.Itoa(i))
+		send(linus, "@ada step "+strconv.Itoa(i))
 	}
 	r.post(t, c, "@ada a new question")
-	send(linus, "last step")
+	send(linus, "@ada last step")
 	r.turn(linus, "", stateDone)
 	r.settle(t, c, "ada")
 	r.turn(ada, "", stateDone)
 	ada = r.wokeWith(t, c, "ada", "last step")
 	r.Observe(ada, stateBusy)
-	send(ada, "the answer")
+	send(ada, "@linus the answer")
 	r.wokeWith(t, c, "linus", "the answer")
 	if n := r.paused(t, c); n != 0 {
 		t.Fatalf("%d paused lines, want the new request's first answer to go through", n)
 	}
 }
 
-// Two bots answering each other wake each other up to maxAgentPosts posts for
+// Two bots naming each other wake each other up to maxAgentPosts posts for
 // one request; the next post wakes nobody and the thread says so once.
 func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 	r, c := pairRig(t)
@@ -116,7 +116,7 @@ func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 	who, other := "ada", "linus"
 	for i := range maxAgentPosts + 1 {
 		before := len(r.f.sent(seats[other]))
-		text := "round " + strconv.Itoa(i)
+		text := "@" + other + " round " + strconv.Itoa(i)
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seats[who], Channel: "launch", Text: text}); err != nil {
 			t.Fatal(err)
 		}
@@ -194,6 +194,36 @@ func TestOwnPostLeavesAHeldTaskUnread(t *testing.T) {
 	}
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "on it"}); err != nil {
 		t.Fatal(err)
+	}
+	r.Observe(seat, stateDone)
+	r.wokeWith(t, c, "ada", "review #1325")
+}
+
+// While a held task leaves a member's thread unread, a post of its answers
+// only with what no earlier post of the turn already returned.
+func TestPostsWithAHeldTaskReturnEachMessageOnce(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada ship #1323")
+	seat := r.wokeWith(t, c, "ada", "ship #1323")
+	r.Observe(seat, stateBusy)
+	r.settle(t, c, "ada")
+	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "linus", Channel: "launch", To: "ada", Task: "review #1325"}); err != nil {
+		t.Fatal(err)
+	}
+	r.post(t, c, "and the docs?")
+	send := func(text string) []api.ChannelMessage {
+		t.Helper()
+		posted, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return posted.Missed
+	}
+	if first := send("on it"); len(first) != 2 {
+		t.Fatalf("first post returned %+v, want the handoff and the question", first)
+	}
+	if second := send("still on it"); len(second) != 0 {
+		t.Fatalf("second post returned %+v again", second)
 	}
 	r.Observe(seat, stateDone)
 	r.wokeWith(t, c, "ada", "review #1325")

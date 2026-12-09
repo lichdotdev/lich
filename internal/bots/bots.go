@@ -157,6 +157,10 @@ type Service struct {
 	// shortcut: never pruned, a few bytes per request; prune with the thread
 	// if a long-lived lich ever shows it.
 	agentPosts map[int64]int
+	// returned is the newest post per channel and member (wakeKey) whose
+	// answer handed it what it had unread: a held task keeps the thread
+	// unread, and a later post must not hand the same messages back.
+	returned map[string]int64
 	// idle is when each seat's last turn ended, for stopIdleSeats.
 	idle map[string]time.Time
 	// queued is the wakes a channel holds back while channelParallel of its
@@ -172,7 +176,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
 		check: runCheck, now: time.Now,
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
-		agentPosts: map[int64]int{}, idle: map[string]time.Time{},
+		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 	}
 }
 

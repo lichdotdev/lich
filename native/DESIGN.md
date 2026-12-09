@@ -311,8 +311,9 @@ flush (see the sidebar).
 
 A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
 own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
-The one exception is a chat's tool panel (`chatTools.scrolled`): its rows end in facts (a running time, a
-count) that a bar over them hides, so while its rows overflow the bar takes its own column (`material.Occupy`).
+Two exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
+own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
+a count, and a channel's thread (`channelsIsland`), whose messages end in their time at the right.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
 the sidebar's hover shape, and keeps what makes it itself: the Settings pane its reading column, the Pulls list
@@ -1843,7 +1844,8 @@ from those chevrons, the members panel and the Bot tab, titled "*name* in #*chan
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
-state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
+state, or the provider's mark for a member that is no bot, name, role and "· First", the seat's corner, and no
+provider mark beside a bot: its look already names it), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and the First select with its line.
