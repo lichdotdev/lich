@@ -269,5 +269,6 @@ lich 交给本会话的一切都以 lich-notification 块的形式到达，其 k
 	BotNoSkills:    "你还没有技能。当人让你把某个流程标准化时，把它作为技能写在 %[1]s：建一个以技能命名的文件夹，放入开头写有 name 和 description 的 SKILL.md。",
 	BotMoreSkills:  "…该文件夹里还有 %[1]d 个。",
 	ChannelOlder:   "还有 %[1]d 条更早的未读消息没有放进来；用 %[2]s 读取。",
+	ChannelMissed:  "与此同时，#%[1]s 有你还没读的消息，按从旧到新列在下面。用 %[2]s 在那里发言前先看一遍，免得重复别人已经说过的话。",
 	ChannelPerson:  "那个人",
 }

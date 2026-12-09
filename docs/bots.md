@@ -189,6 +189,12 @@ file as its path, and `channel_read` names their paths. A file that cannot be co
 go. They are copies of files the channel keeps and deletes with it ([ceilings.md](ceilings.md)). When the seat's
 turn ends, the thread gets a line with how long it worked.
 
+Anything else lich hands a seat (a merge notice, a finished worker's result, a task from another session) carries
+the seat's unread thread after it, under the same 6,000 characters and without the files, and marks it read once
+delivered, so a seat woken by a merge knows a member already posted it. `channel_post` and `channel_handoff` post
+at once and answer with what the channel said since the member last read, the messages it raced with, and mark
+them read. A task the member handed on reads as its message to whom it went, never as a task for it.
+
 The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
 answer opens its paths with Ctrl+click and shows the images they name, as in a chat.

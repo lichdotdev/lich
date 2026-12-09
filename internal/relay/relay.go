@@ -431,7 +431,10 @@ type Service struct {
 	events   Events
 	// role is a session's role as a bot (SetRoles), nil while unwired.
 	role func(sessionID string) string
-	now  func() time.Time
+	// seatThread is what a channel seat has not read of its channel
+	// (SetSeatThread), nil while unwired.
+	seatThread func(sessionID string) (string, func())
+	now        func() time.Time
 	// submitDelay separates the paste from the Enter that sends it (see
 	// defaultSubmitDelay). A field so the suite can drop it to zero: the fakes
 	// have no TUI to settle, and paying it per test would buy nothing.
@@ -753,15 +756,20 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode, w
 // a prompt yet, on the one holding the message back; and once more from
 // watchReceipt, when the first write reached a terminal nothing was reading.
 func (s *Service) handOff(id string, t *ticket, kind string) error {
-	message := s.taskMessage(id, t, kind)
+	message, read := s.withThread(t.targetID, s.taskMessage(id, t, kind))
 	// Stamped before the chat is handed it too: its session's busy report can
 	// arrive milliseconds after the prompt is queued.
 	busy := s.stampDelivery(t)
 	if _, err := s.term.ChatPrompt(t.targetID, message, nil); errors.Is(err, ErrNoChat) {
-		return s.typeTask(id, t, kind, message, busy)
+		err := s.typeTask(id, t, kind, message, busy)
+		if err == nil {
+			read()
+		}
+		return err
 	} else if err != nil {
 		return fmt.Errorf("deliver to %q: %w", t.target, err)
 	}
+	read()
 	// Queued for the chat is submitted the way an Enter typed into a busy
 	// session is: the agent reads it once its turn is free.
 	s.markSubmitted(id, t)

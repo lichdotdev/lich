@@ -8,6 +8,27 @@ import (
 // What internal/bots reaches of the relay: the one delivery path every
 // provider takes, and the envelope every note lich hands an agent is in.
 
+// SetSeatThread wires what a channel seat has not read of its channel
+// (internal/bots): it rides after every notice and task the relay hands the
+// seat, read once delivered. Deliver leaves it out: a channel wake carries
+// its own.
+func (s *Service) SetSeatThread(thread func(sessionID string) (text string, read func())) {
+	s.seatThread = thread
+}
+
+// withThread is message with sessionID's unread channel thread after it, and
+// what marks that thread read once the message is delivered.
+func (s *Service) withThread(sessionID, message string) (string, func()) {
+	if s.seatThread == nil {
+		return message, func() {}
+	}
+	thread, read := s.seatThread(sessionID)
+	if thread == "" {
+		return message, read
+	}
+	return message + "\n\n" + thread, read
+}
+
 // Deliver hands text and files to a session's chat, as a chat prompt with
 // attachments, or types it at its prompt with the files' paths under it, as a
 // drop pastes them.

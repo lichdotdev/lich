@@ -2,7 +2,11 @@ package relay
 
 import (
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 func TestPeersCarryABotsRole(t *testing.T) {
@@ -38,5 +42,64 @@ func TestRoutineNoticeIsTitledWithItsName(t *testing.T) {
 	got := RoutineNotice("Heart & beat", "due", Element{Tag: "prompt", Text: "look"})
 	if !strings.Contains(got, `topic="routine"`) || !strings.Contains(got, `title="Heart &amp; beat"`) || !strings.Contains(got, "<summary>due</summary>") {
 		t.Fatalf("notice = %q", got)
+	}
+}
+
+// Anything the relay hands a channel seat carries the seat's unread thread,
+// whether its chat takes it or it is typed, and the thread is marked read only
+// once it was delivered: a merge notice and a task alike.
+func TestSeatThreadRidesOnEveryDelivery(t *testing.T) {
+	t.Parallel()
+	for seat, label := range map[string]string{"agent": "feat", "modded": "feat-claude"} {
+		t.Run(seat, func(t *testing.T) {
+			t.Parallel()
+			term := newFakeTerminal("root", "agent", "modded", "other")
+			term.openChat("modded", acked, acked)
+			svc := newRelay(merging(), term, nil)
+			var mu sync.Mutex
+			committed := 0
+			svc.SetSeatThread(func(id string) (string, func()) {
+				if id != seat {
+					return "", func() {}
+				}
+				return "<thread>#1323 merged</thread>", func() { mu.Lock(); committed++; mu.Unlock() }
+			})
+			if _, err := svc.AnnounceMerge(t.Context(), api.AnnounceMergeOptions{Checkout: "/wt/feat", Number: 1323, Title: "t", Branch: "b", Base: "main"}); err != nil {
+				t.Fatal(err)
+			}
+			handed := func() string {
+				if seat == "modded" {
+					return strings.Join(term.promptsTo(seat), "\n")
+				}
+				return term.written(seat)
+			}
+			eventually(t, "the merge notice with the thread", func() bool {
+				return strings.Contains(handed(), "#1323") && strings.Contains(handed(), "<thread>#1323 merged</thread>")
+			})
+			eventually(t, "the thread marked read", func() bool { mu.Lock(); defer mu.Unlock(); return committed == 1 })
+			if _, err := svc.Send(t.Context(), SendOptions{From: "root", Target: label, Prompt: "review #1325", WaitSeconds: 1}); err != nil {
+				t.Fatal(err)
+			}
+			eventually(t, "the task with the thread", func() bool {
+				return strings.Contains(handed(), "review #1325") && strings.Count(handed(), "<thread>") == 2
+			})
+			eventually(t, "the thread marked read again", func() bool { mu.Lock(); defer mu.Unlock(); return committed == 2 })
+			for _, id := range []string{"agent", "modded"} {
+				if id != seat && strings.Contains(term.written(id)+strings.Join(term.promptsTo(id), ""), "<thread>") {
+					t.Errorf("%s, no seat, got the thread", id)
+				}
+			}
+		})
+	}
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("never: %s", what)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

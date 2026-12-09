@@ -120,15 +120,15 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 // post appends a message and wakes whom it names: the members the person's
 // message mentions, or First when it names nobody, and the member a task went
 // to. An agent's post wakes nobody. root is the person's request it answers,
-// 0 for none.
-func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) error {
+// 0 for none. It answers with the message's id.
+func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
 	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0 || len(m.Text) > messageLimit) {
-		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+		return 0, fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
 	id, err := s.store.AddMessage(m)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	m.ID = id
 	events.Send(s.window.Emit, api.ChannelMessageEvent, m)
@@ -144,7 +144,29 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) error {
 		s.wakeMember(c, target, m, root)
 	}
 	s.emitChannels()
-	return nil
+	return id, nil
+}
+
+// speak posts m for its member from session from, and answers with what the
+// member had not read before it: a bot sees the messages it raced with. They
+// are marked read up to m when they are all it had unread.
+func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api.ChannelMessage, error) {
+	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
+	if err != nil {
+		return nil, err
+	}
+	unread, err := s.store.Unread(c.ID, m.Author, readLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(unread) < readLimit {
+		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
+			return nil, err
+		}
+		s.emitChannels()
+	}
+	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID >= id })
+	return s.withSeatFiles(from, before), nil
 }
 
 // countHandoff counts a task handed on for root, false past maxHandoffs.
@@ -237,7 +259,6 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	if !slices.ContainsFunc(unread, func(m api.ChannelMessage) bool { return m.ID == w.msg.ID }) {
 		unread = append(unread, w.msg)
 	}
-	kept = newestUnder(unread, wakeBudget)
 	author := w.msg.AuthorLabel
 	if w.msg.Author == "" {
 		author = words.ChannelPerson
@@ -250,15 +271,55 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	dir := s.notesDir(w.member)
 	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
 		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
-	older := len(unread) - len(kept)
-	if older > 0 {
-		summary += " " + fmt.Sprintf(words.ChannelOlder, older, ToolChannelRead)
+	body, older, kept, whole := s.unreadBody(w.member, unread)
+	return relay.Notice(topic, summary+older, body...), kept, whole
+}
+
+// unreadBody is the newest of member's unread under wakeBudget as it reads
+// them, kept; what it says of the older ones it left out ("" for none); and
+// whether it holds all member had unread.
+func (s *Service) unreadBody(member string, unread []api.ChannelMessage) (body []relay.Element, older string, kept []api.ChannelMessage, whole bool) {
+	kept = newestUnder(unread, wakeBudget)
+	if n := len(unread) - len(kept); n > 0 {
+		older = " " + fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelOlder, n, ToolChannelRead)
 	}
-	body := make([]relay.Element, 0, len(kept))
+	body = make([]relay.Element, 0, len(kept))
 	for _, m := range kept {
-		body = append(body, messageElement(m, words.ChannelPerson))
+		body = append(body, s.messageElement(m, member))
 	}
-	return relay.Notice(topic, summary, body...), kept, older == 0 && len(unread) < readLimit
+	return body, older, kept, older == "" && len(unread) < readLimit
+}
+
+// SeatThread is what sessionID, a member's seat, has not read of its channel,
+// for the relay to add to anything else it hands the seat (a merge, a
+// worker's result, a task): a bot woken by one then knows what the channel
+// already said. commit marks it read once delivered. "" for a session that is
+// no seat or has read it all.
+func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
+	commit = func() {}
+	channelID, member, ok, err := s.store.SeatOf(sessionID)
+	if err != nil || !ok {
+		return "", commit
+	}
+	c, err := s.channel(channelID)
+	if err != nil {
+		return "", commit
+	}
+	unread, err := s.store.Unread(channelID, member, readLimit)
+	if err != nil || len(unread) == 0 {
+		return "", commit
+	}
+	body, older, kept, whole := s.unreadBody(member, unread)
+	summary := fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelMissed, c.Name, ToolChannelPost) + older
+	if whole {
+		commit = func() {
+			if err := s.store.MarkRead(channelID, member, kept[len(kept)-1].ID); err != nil {
+				slog.Warn("bots: mark a seat thread read", "err", err)
+			}
+			s.emitChannels()
+		}
+	}
+	return relay.Notice(relay.TopicChannel, summary, body...), commit
 }
 
 // newestUnder is the newest of msgs whose text fits in budget, oldest first;
@@ -275,15 +336,20 @@ func newestUnder(msgs []api.ChannelMessage, budget int) []api.ChannelMessage {
 	return msgs[start:]
 }
 
-func messageElement(m api.ChannelMessage, person string) relay.Element {
+// messageElement is m as member reads it: a task handed to someone, or by
+// member itself, is a message to whom it went, never a task for member.
+func (s *Service) messageElement(m api.ChannelMessage, member string) relay.Element {
 	author := m.AuthorLabel
 	if m.Author == "" {
-		author = person
+		author = prompt.For(s.relay.Lang()).ChannelPerson
 	}
-	if m.Kind == api.MessageHandoff {
-		return relay.Element{Tag: "task", Text: author + ": " + m.Text}
+	switch {
+	case m.Kind != api.MessageHandoff:
+		return relay.Element{Tag: "message", Text: author + ": " + m.Text}
+	case m.To != member:
+		return relay.Element{Tag: "message", Text: author + " → " + s.store.SessionLabel(m.To) + ": " + m.Text}
 	}
-	return relay.Element{Tag: "message", Text: author + ": " + m.Text}
+	return relay.Element{Tag: "task", Text: author + ": " + m.Text}
 }
 
 // wakeMember delivers a wake, or holds it while the channel has
@@ -397,7 +463,7 @@ func (s *Service) postWorked(w wake) {
 	}
 	m := api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessageWorked,
 		Seconds: int64(s.now().Sub(w.started).Seconds())}
-	if err := s.post(c, m, w.root); err != nil {
+	if _, err := s.post(c, m, w.root); err != nil {
 		slog.Warn("bots: note a member's work", "err", err)
 	}
 }
@@ -417,7 +483,7 @@ func (s *Service) postFinal(w wake) {
 		final = final[:messageLimit]
 	}
 	m := api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessagePost, Text: final}
-	if err := s.post(c, m, w.root); err != nil {
+	if _, err := s.post(c, m, w.root); err != nil {
 		slog.Warn("bots: post a final message", "err", err)
 	}
 }
