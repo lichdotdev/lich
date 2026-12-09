@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -22,6 +24,8 @@ var (
 	memberPickHeight   = ui.Space(8)
 	addMemberWidth     = ui.Space(74)
 	addMemberMaxHeight = ui.Space(90)
+	// mentionFaceSize keeps a look inside a row of the @ list.
+	mentionFaceSize = ui.Space(5)
 )
 
 // channelMembers is the panel at the channel's right: who is in it, with
@@ -102,6 +106,30 @@ func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Tim
 		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
 	}
 	return drawLook(gtx, look, sv.pose(now), lookSize)
+}
+
+// mentionMembers is c's members as the @ list offers them, each with its
+// look standing still, as the thread draws it, or its provider's mark when it is no bot.
+func (u *window) mentionMembers(c api.Channel) []mentionMember {
+	out := make([]mentionMember, 0, len(c.Members))
+	for _, m := range c.Members {
+		member, _ := u.model.sessionViewOf(m.SessionID)
+		member.status, member.paused, member.quietAt, member.idled = "", false, time.Time{}, false
+		face := func(gtx C, th *ui.Theme) D {
+			if member.look == "" {
+				return providerGlyph(gtx, th, sessionKind(&member), ui.Space(3.5), markPixel)
+			}
+			// The look overhangs the glyph column, centred on it, so labels line
+			// up with the paths' under it.
+			glyph, face := gtx.Dp(ui.Space(3.5)), gtx.Dp(mentionFaceSize)
+			defer op.Offset(image.Pt((glyph-face)/2, 0)).Push(gtx.Ops).Pop()
+			d := drawLook(gtx, member.look, member.pose(gtx.Now), mentionFaceSize)
+			d.Size.X = glyph
+			return d
+		}
+		out = append(out, mentionMember{label: m.Label, role: member.role, face: face})
+	}
+	return out
 }
 
 // channelCandidates are the sessions of projectID a channel may hold: every

@@ -885,7 +885,10 @@ never makes the Latest pill show.
   rows (`chat_mention.go`): a folder's glyph or the file's icon, the name in medium and the folder it sits in
   muted on the rest of the line, so a deep path cuts its folder and never its name. It ranks as Claude Code does,
   its 15 best; Enter puts `@path ` in, Tab first puts in what every path shown shares and keeps the list open on
-  it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing.
+  it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing. In a channel
+  the same list leads with the channel's members, their label matched anywhere: the face (a look still at
+  `Space(5)`, or the provider's mark), the label in medium and the role muted; a pick puts `@label `, the word
+  the channel wakes a member on, and Tab picks while members are shown.
   `#` at the start of a word opens the repository's issues and pull requests touched last, the same way
   (`chat_refpick.go`): the state's glyph in its tone, the number in mono medium, the title truncated on the rest of
   the line and the state muted at its end. Digits filter by the number's start, anything else by the title; Enter
