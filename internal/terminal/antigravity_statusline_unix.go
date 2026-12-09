@@ -2,6 +2,8 @@
 
 package terminal
 
-func antigravityStatusLineCommand() string {
-	return `"$LICH_BIN" antigravity-statusline`
+import "strings"
+
+func antigravityStatusLineCommand(lichBin string) string {
+	return "'" + strings.ReplaceAll(lichBin, "'", `'\''`) + "' antigravity-statusline"
 }

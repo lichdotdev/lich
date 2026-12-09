@@ -23,6 +23,7 @@ func TestAntigravityProfileIsolatesGeminiAndLinksSharedConfig(t *testing.T) {
 		".ssh/known_hosts",
 		".config/gh/hosts.yml",
 		".gemini/config/plugins/lich/hooks.json",
+		".gemini/skills/my-skill/SKILL.md",
 		".gemini/antigravity-cli/settings.json",
 		".gemini/oauth_creds.json",
 	} {
@@ -47,6 +48,9 @@ func TestAntigravityProfileIsolatesGeminiAndLinksSharedConfig(t *testing.T) {
 	}
 	if !profilestore.IsLink(filepath.Join(p.Dir, ".gemini", "config")) {
 		t.Error(".gemini/config is not linked in Antigravity profile")
+	}
+	if !profilestore.IsLink(filepath.Join(p.Dir, ".gemini", "skills")) {
+		t.Error(".gemini/skills is not linked in Antigravity profile")
 	}
 	if _, err := os.Lstat(filepath.Join(p.Dir, ".gemini", "oauth_creds.json")); err == nil {
 		t.Error("Personal oauth_creds.json leaked into Antigravity profile")

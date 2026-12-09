@@ -182,7 +182,7 @@ what lich can read back out of it, since each CLI records different things.
 | Drive a session shown as a chat from `lich control` or an agent: prompt, stop, model, effort, compact, new conversation, slash command; a session in its terminal is refused | yes | yes; a model or effort applies from your next message | yes | yes | yes | no chat | not verified | yes, no effort, and a model only between turns |
 | A subagent the agent starts runs as a lich session with its own card, in the asking session's checkout, hands its full report back and closes once done; its own subagents get cards too, one level down | yes | yes | yes | yes | yes | yes | in a terminal; its chat runs no hooks | yes |
 | A subagent card starts with lich and the project's instructions, plus only what you pick in Settings › Subagents | MCP servers, plugins and memory; your hooks always come | no, a card brings everything | no, a card brings everything | MCP servers and Claude Code's setup; plugins always come | extensions, skills and rules; MCP servers always come | no, a card brings everything | no, a card brings everything | no, a card brings everything |
-| Context, cost and plan usage as the CLI measured them itself | in a chat | no | yes | no | no | no | no | no |
+| Context, cost and plan usage as the CLI measured them itself | in a chat | no | context and cost | no | no | no | no | no |
 | Delegate privately from a subagent or workflow step | yes | yes | yes | yes | yes | yes | yes | yes |
 | A resumed session keeps the model and effort it was on | model only | yes | no | model | yes | no | model | model; effort untested |
 | A result still waits for you after you interrupt a wait for it | yes | yes | yes | yes | no | yes | yes | yes |

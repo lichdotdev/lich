@@ -2,6 +2,6 @@
 
 package terminal
 
-func antigravityStatusLineCommand() string {
-	return `"%LICH_BIN%" antigravity-statusline`
+func antigravityStatusLineCommand(lichBin string) string {
+	return `"` + lichBin + `" antigravity-statusline`
 }

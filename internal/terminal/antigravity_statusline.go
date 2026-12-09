@@ -39,7 +39,7 @@ func antigravityStatusLineArgs(kind, lichBin, profileDir string) []string {
 	payload := map[string]any{
 		"statusLine": map[string]any{
 			"type":               "command",
-			"command":            antigravityStatusLineCommand(),
+			"command":            antigravityStatusLineCommand(lichBin),
 			"padding":            user.Padding,
 			"stack_with_default": stack,
 		},

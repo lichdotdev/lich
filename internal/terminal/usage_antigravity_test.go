@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -71,6 +73,13 @@ func TestAntigravityStatusLineSettingsAndForwarding(t *testing.T) {
 	if doc["statusLine"]["stack_with_default"] != true {
 		t.Fatalf("statusLine = %+v, want stack_with_default=true", doc["statusLine"])
 	}
+	cmd, _ := doc["statusLine"]["command"].(string)
+	if !strings.Contains(cmd, "/usr/local/bin/lich") || !strings.Contains(cmd, "antigravity-statusline") {
+		t.Fatalf("statusLine.command = %q, want absolute lichBin path", cmd)
+	}
+	if strings.Contains(cmd, "LICH_BIN") {
+		t.Fatalf("statusLine.command = %q, must not rely on shell env expansion", cmd)
+	}
 	if env := antigravityStatusLineEnv(nil, providers.Antigravity, "/usr/local/bin/lich", ""); len(env) != 0 {
 		t.Fatalf("env without user statusLine = %v, want empty", env)
 	}
@@ -125,5 +134,32 @@ func TestAntigravityStatusTransportRejectsCrossSessionScopedToken(t *testing.T) 
 	tr.antigravityStatusPost(rec, req)
 	if rec.Code != http.StatusNoContent || got.ConversationID != "c1" || got.Window != 1000 {
 		t.Fatalf("own-session = %d (%+v)", rec.Code, got)
+	}
+}
+
+func TestAntigravityForkCancelsLingeringProcess(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	script := filepath.Join(dir, "fake-agy")
+	body := `#!/bin/sh
+read _
+echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
+read _
+echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"forked-123"}}'
+sleep 30
+`
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	got, err := antigravityFork(script, dir, "parent-1", os.Environ())
+	if err != nil {
+		t.Fatalf("antigravityFork: %v", err)
+	}
+	if got != "forked-123" {
+		t.Fatalf("sessionId = %q, want forked-123", got)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("antigravityFork waited %v for lingering child", elapsed)
 	}
 }

@@ -920,6 +920,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
   scan's place in the transcript, so the scan cannot pick up where the report left off without counting the
   conversation twice.
+- **ACP `usage_update` reports context window and USD cost on every ACP chat provider, without plan rate limits**
+  (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
+  `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
+  Cursor CLI and Kiro CLI). On Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
+  `usage_update` nor Antigravity's `statusLine` carries plan rate limits, so Antigravity reports context and cost
+  only.
 - **An opencode database can hold two generations, and each conversation is read from the newer one it is in**
   (`internal/terminal/sessiondb.go`, `opencode2Session`): opencode 2 copies a 1.x conversation into `session_v2`
   the first time it touches it and stops writing the 1.x tables, which it leaves in place (measured on 2.2.5
@@ -2007,7 +2013,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`terminal.ContinueIn`; what each provider moves and leaves behind is `docs/providers/`, Profiles): a Claude
   Code without the lich plugin, or an oh-my-pi without the lich extension, reports no turn and is moved mid-turn.
   On Claude Code the prompt history and the project's `lastSessionId` stay in the profile the conversation left,
-  so `claude --continue` there points at a conversation it no longer holds. A session born in a profile deleted
+  so `claude --continue` there points at a conversation it no longer holds. On Antigravity moving a conversation
+  carries `conversations/<id>.db` and `brain/<id>`, not its row in `conversation_summaries.db`, so the moved
+  conversation drops out of both profiles' History lists. A session born in a profile deleted
   since is refused at spawn with "claude profile no longer exists", including its resume: the conversation was
   deleted with the profile.
 - **A Claude Code profile's plugin versions live in a store lich sweeps only at its start**

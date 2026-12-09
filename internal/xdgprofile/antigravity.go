@@ -15,9 +15,9 @@ import (
 // Antigravity is Antigravity CLI's profiles. Its `.gemini/` root holds both its
 // conversations (`antigravity-cli/`) and, when `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`
 // is set, its OAuth file token — bypassing the OS keyring so every profile
-// signs into its own account. `.gemini/config/` (plugins, hooks, MCP servers,
-// skills) is linked back to Personal's so every profile shares lich's plugin and
-// customizations.
+// signs into its own account. `.gemini/config/` (plugins, hooks, MCP servers)
+// and `.gemini/skills/` (user and library skills) are linked back to Personal's
+// so every profile shares lich's plugin and customizations.
 var Antigravity = &Provider{
 	ID: providers.Antigravity,
 	store: profilestore.Spec{
@@ -59,8 +59,17 @@ func syncAntigravityConfig(personal, dir string) error {
 	if err := os.MkdirAll(geminiDir, 0o700); err != nil {
 		return fmt.Errorf("create %s: %w", geminiDir, err)
 	}
-	target := filepath.Join(personal, ".gemini", "config")
-	link := filepath.Join(geminiDir, "config")
+	for _, name := range []string{"config", "skills"} {
+		if err := linkSharedGeminiDir(personal, geminiDir, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func linkSharedGeminiDir(personal, geminiDir, name string) error {
+	target := filepath.Join(personal, ".gemini", name)
+	link := filepath.Join(geminiDir, name)
 	info, err := os.Stat(target)
 	if err != nil || !info.IsDir() {
 		if profilestore.IsLink(link) {

@@ -60,6 +60,7 @@ func antigravityFork(bin, dir, parent string, env []string) (string, error) {
 	}
 	defer func() {
 		_ = stdin.Close()
+		cancel()
 		_ = cmd.Wait()
 	}()
 
