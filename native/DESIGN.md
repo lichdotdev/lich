@@ -1860,8 +1860,8 @@ filled, and a failure is a toast with the dialog still open.
 A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
 it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
 no card is dropped into the section or carried out of it.
-A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark,
-on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
+A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, and no provider mark: its
+look already names it, on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
 holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,

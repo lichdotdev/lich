@@ -98,3 +98,44 @@ func TestABotRowLeadsWithItsLookEvenAsAMother(t *testing.T) {
 		}
 	}
 }
+
+// A bot's row is its look, name and role: the look already names it, so the
+// row paints the same whatever provider runs it. A session that is no bot
+// keeps its provider's mark.
+func TestABotRowCarriesNoProviderMark(t *testing.T) {
+	paint := func(kind, role string) string {
+		sv := sessionView{ID: "s1", Label: "Releaser", role: role, Kind: kind}
+		if role != "" {
+			sv.look = "king"
+		}
+		s := newSidebar(&ui.Root{})
+		more := func(gtx C) D { return D{Size: image.Pt(16, 16)} }
+		r := newFrameRig(image.Pt(300, 40), func(gtx C, th *ui.Theme) { s.cardBody(gtx, th, &sv, more, false) })
+		drawn, _ := r.frame()
+		return drawn
+	}
+	if paint("claude", "") == paint("codex", "") {
+		t.Fatal("a session row paints the same for two providers: the check below proves nothing")
+	}
+	if paint("claude", "Reviewer") != paint("codex", "Reviewer") {
+		t.Error("a bot row paints its provider")
+	}
+	rows := []sessionView{
+		{ID: "a", Label: "Releaser", role: "Publisher", look: "king"},
+		{ID: "b", Label: "Reviewer", role: "Reviewer", look: "smith"},
+		{ID: "c", Label: "Docs"},
+	}
+	s := newSidebar(&ui.Root{})
+	more := func(gtx C) D { return D{Size: image.Pt(16, 16)} }
+	r := newFrameRig(image.Pt(280, 100), func(gtx C, th *ui.Theme) {
+		th.Surface = th.Sidebar
+		var list []layout.FlexChild
+		for i := range rows {
+			rows[i].Kind = "claude"
+			list = append(list, layout.Rigid(func(gtx C) D { return s.cardBody(gtx, th, &rows[i], more, false) }))
+		}
+		layout.Flex{Axis: layout.Vertical}.Layout(gtx, list...)
+	})
+	r.frame()
+	writeShot(t, r, "sidebar-bots-no-provider.png")
+}
