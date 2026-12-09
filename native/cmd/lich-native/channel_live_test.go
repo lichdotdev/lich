@@ -27,10 +27,10 @@ func TestLiveMembersReadTheirSeats(t *testing.T) {
 		"idle":       {Session: backend.Session{ID: "idle"}, status: statusBusy, age: time.Hour, aged: true},
 	}
 	kids := map[string][]sessionView{"atlas-seat": {
-		{Session: backend.Session{ID: "w1"}, status: statusBusy},
-		{Session: backend.Session{ID: "w2"}, status: statusWaiting},
-		{Session: backend.Session{ID: "w3"}, status: statusDone, unread: true},
-		{Session: backend.Session{ID: "w4"}},
+		{ID: "w1", status: statusBusy},
+		{ID: "w2", status: statusWaiting},
+		{ID: "w3", status: statusDone, unread: true},
+		{ID: "w4"},
 	}}
 	msgs := []api.ChannelMessage{
 		{ID: 1, Author: "atlas", Kind: api.MessageHandoff, To: "scout", At: now.Add(-2 * time.Minute).Unix()},
@@ -76,8 +76,8 @@ func TestLiveStepReadsEveryProvidersTool(t *testing.T) {
 		{"claude", "", "", 1, "Waiting on 1 session"},
 	}
 	for _, tc := range cases {
-		seat := sessionView{path: "/wt"}
-		seat.Kind = tc.kind
+		seat := sessionView{path: "/wt",
+			Kind: tc.kind}
 		if tc.tool != "" {
 			seat.tool = sessionTool{Name: tc.tool, Detail: tc.detail}
 		}

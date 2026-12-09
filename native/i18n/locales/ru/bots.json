@@ -116,7 +116,7 @@
     "members": "Участники",
     "first": "Первый",
     "worked": "{name} работал {duration} в своей сессии",
-    "asked": "Попросил",
+    "asked": "Передано",
     "namesAnd": "{rest} и {last}",
     "waitingOn": {
       "one": "Ждёт {count} сессию",
