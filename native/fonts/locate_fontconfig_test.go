@@ -61,6 +61,7 @@ func TestCoveringRanksAgainstMonospaceOnce(t *testing.T) {
 // terminal's renderer is built, and asking again is another subprocess
 // inside a frame.
 func TestLocateAsksFontconfigOncePerFont(t *testing.T) {
+	located.Clear()
 	bold := font.Font{Typeface: SystemMono, Weight: font.Bold}
 	first, err := Locate(bold)
 	if err != nil {
