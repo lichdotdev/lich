@@ -247,6 +247,19 @@ func (s *Service) Unread(channelID, sessionID string, limit int) ([]api.ChannelM
 	return out, err
 }
 
+// CountUnread is how many messages a member has not read, its own left out as
+// Unread leaves them.
+func (s *Service) CountUnread(channelID, sessionID string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM channel_messages
+		WHERE channel_id = ? AND kind != 'worked' AND author != ? AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)`,
+		channelID, sessionID, channelID, sessionID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count channel unread: %w", err)
+	}
+	return n, nil
+}
+
 // MarkRead marks a member's thread read up to message upTo, never back.
 func (s *Service) MarkRead(channelID, sessionID string, upTo int64) error {
 	_, err := s.db.Exec(`UPDATE channel_members SET read_id = MAX(read_id, ?) WHERE channel_id = ? AND session_id = ?`,

@@ -452,20 +452,21 @@ func (s *Service) Own(_ context.Context, o api.FromOptions) ([]api.Channel, erro
 }
 
 // Send is an agent posting in one of its channels.
-func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) ([]api.ChannelMessage, error) {
+func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.ChannelPosted, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return nil, err
+		return api.ChannelPosted{}, err
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return nil, err
+		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
 	return s.speak(c, m, o.From)
 }
 
-// Read is what the calling agent has not read in a channel, marked read.
+// Read is what the calling agent has not read in a channel, marked read, or
+// with Before the page before that id, as read.
 func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.ChannelMessage, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
@@ -474,6 +475,11 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	member, _, err := s.speaker(o.From)
 	if err != nil {
 		return nil, err
+	}
+	if o.Before > 0 {
+		msgs, err := s.store.Messages(c.ID, o.Before, readLimit)
+		msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
+		return s.withSeatFiles(o.From, msgs), err
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
@@ -492,20 +498,20 @@ func (s *Service) withSeatFiles(from string, msgs []api.ChannelMessage) []api.Ch
 }
 
 // Handoff passes a task to a member by label, who is woken with it.
-func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) ([]api.ChannelMessage, error) {
+func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.ChannelPosted, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return nil, err
+		return api.ChannelPosted{}, err
 	}
 	to := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool {
 		return strings.EqualFold(strings.TrimPrefix(o.To, "@"), m.Label) || m.SessionID == o.To
 	})
 	if to < 0 {
-		return nil, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
+		return api.ChannelPosted{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return nil, err
+		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: o.Task, To: c.Members[to].SessionID}

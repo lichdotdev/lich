@@ -55,14 +55,14 @@ func TestSendReturnsWhatTheAuthorHadNotRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Text != "#1323 merged" {
+	if len(got.Missed) != 1 || got.Missed[0].Text != "#1323 merged" {
 		t.Fatalf("send returned %+v, want linus's post alone", got)
 	}
 	if unread, _ := r.db.Unread(c.ID, "ada", readLimit); len(unread) != 0 {
 		t.Fatalf("unread after the post = %+v, want none", unread)
 	}
 	handed, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: seat, Channel: "launch", To: "grace", Task: "review it"})
-	if err != nil || len(handed) != 0 {
+	if err != nil || len(handed.Missed) != 0 {
 		t.Fatalf("handoff returned %+v %v, want nothing new", handed, err)
 	}
 }
