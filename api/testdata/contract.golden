@@ -1268,7 +1268,6 @@ AttachDropOptions {
 	sessionId string
 	root string
 	confined bool
-	channel,omitempty bool
 }
 
 ExtensionCatalog {

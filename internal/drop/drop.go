@@ -221,7 +221,7 @@ func (s *Service) Attach(_ context.Context, opts api.AttachDropOptions) (Attachm
 	}
 	// A cancelled dialog is not a failure, and neither is a session that reaches
 	// the file where it is.
-	if path == "" || !opts.Channel && (!opts.Confined || !sandboxAvailable() || under(opts.Root, path)) {
+	if path == "" || !opts.Confined || !sandboxAvailable() || under(opts.Root, path) {
 		return Attachment{Path: path}, nil
 	}
 	copied, err := s.copyIn(opts.SessionID, path)

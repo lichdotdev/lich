@@ -6,33 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
 )
-
-// A file attached to a channel is copied under the channel's id on any
-// machine, sandbox or not: its members' sandboxes are not the window's to know.
-func TestAttachToAChannelAlwaysCopies(t *testing.T) {
-	canConfine(t, false)
-	elsewhere := filepath.Join(t.TempDir(), "spec.pdf")
-	if err := os.WriteFile(elsewhere, []byte("bytes"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	service := New(t.TempDir(), nil)
-	pick, _ := pickerAt(elsewhere, nil)
-	service.SetPicker(pick)
-
-	got, err := service.Attach(t.Context(), api.AttachDropOptions{SessionID: "c1", Channel: true})
-	if err != nil {
-		t.Fatalf("Attach: %v", err)
-	}
-	if want := filepath.Join(service.dir, "c1", "spec.pdf"); got.Path != want {
-		t.Fatalf("Attach = %+v, want a copy at %s", got, want)
-	}
-	if !service.Holds("c1", got.Path) {
-		t.Error("the channel does not hold its own copy")
-	}
-}
 
 // Holds names only a copy directly in the key's directory: never the person's
 // own file, another key's copy, or a path climbing out.
