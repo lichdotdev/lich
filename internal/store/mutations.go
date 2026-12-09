@@ -1069,13 +1069,15 @@ func (s *Service) SessionLabel(sessionID string) string {
 	return label
 }
 
-// FilesKeyInUse reports whether a row, open or parked, still holds key: what
-// keeps a cleanup off the directories of a session that is still around. A
+// FilesKeyInUse reports whether a row, open or parked, still holds key, or a
+// channel is named by it (its attachments): what keeps a cleanup off the
+// directories of a session or channel that is still around. A
 // failed read answers true, since deleting on a guess loses the files.
 func (s *Service) FilesKeyInUse(key string) bool {
 	var held bool
 	if err := s.db.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM sessions WHERE files_id = ? OR (files_id = '' AND id = ?))`, key, key,
+		`SELECT EXISTS (SELECT 1 FROM sessions WHERE files_id = ? OR (files_id = '' AND id = ?))
+		 OR EXISTS (SELECT 1 FROM channels WHERE id = ?)`, key, key, key,
 	).Scan(&held); err != nil {
 		slog.Warn("files key in use", "key", key, "err", err)
 		return true

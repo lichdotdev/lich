@@ -71,7 +71,7 @@ type Store interface {
 
 // Relay is how a message reaches a session (internal/relay).
 type Relay interface {
-	Deliver(sessionID, text string) error
+	Deliver(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
 	Lang() prompt.Lang
 }
@@ -144,6 +144,7 @@ type Service struct {
 	library Library
 	// mcpMu holds a bot's server list from its read to its write (SetMCP).
 	mcpMu sync.Mutex
+	drops Drops
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.
 	looks map[string]look

@@ -221,10 +221,32 @@ func (s *Service) Attach(_ context.Context, opts api.AttachDropOptions) (Attachm
 	}
 	// A cancelled dialog is not a failure, and neither is a session that reaches
 	// the file where it is.
-	if path == "" || !opts.Confined || !sandboxAvailable() || under(opts.Root, path) {
+	if path == "" || !opts.Channel && (!opts.Confined || !sandboxAvailable() || under(opts.Root, path)) {
 		return Attachment{Path: path}, nil
 	}
 	copied, err := s.copyIn(opts.SessionID, path)
+	if err != nil {
+		return Attachment{}, err
+	}
+	return Attachment{Path: copied, Notice: copyNotice(s.lang(), filepath.Base(path))}, nil
+}
+
+// Holds is whether path is a copy in key's own directory, the one place a
+// channel's attachments may be read from: a path an agent names through the
+// RPC is refused rather than copied into a sandbox (see Attach).
+func (s *Service) Holds(key, path string) bool {
+	dir := element(key)
+	return dir != "" && filepath.Dir(filepath.Clean(path)) == filepath.Join(s.dir, dir)
+}
+
+// Share copies a file Holds kept into session sessionID's copies directory,
+// which a confined session reads, and answers with the copy's path and its
+// notice.
+func (s *Service) Share(path, sessionID string) (Attachment, error) {
+	if filepath.Dir(filepath.Dir(filepath.Clean(path))) != s.dir {
+		return Attachment{}, fmt.Errorf("%s is not a dropped file", path)
+	}
+	copied, err := s.copyIn(sessionID, path)
 	if err != nil {
 		return Attachment{}, err
 	}

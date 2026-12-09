@@ -28,6 +28,20 @@ type Spawner interface {
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
 }
 
+// Drops keeps a channel's attachments, under the channel's id in the dropped
+// files' directory (internal/drop).
+type Drops interface {
+	Holds(key, path string) bool
+	Share(path, sessionID string) (api.DropAttachment, error)
+	Purge(key string)
+}
+
+// SetDrops wires where a channel's attachments are kept; without it a message
+// with files is refused.
+func (s *Service) SetDrops(d Drops) {
+	s.drops = d
+}
+
 // seatIdle is how long a seat's process outlives its last turn: a resume on
 // the next wake costs less than a process per channel and member held open.
 const seatIdle = 30 * time.Minute

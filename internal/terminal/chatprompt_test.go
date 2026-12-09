@@ -42,7 +42,7 @@ func (w *wakeSink) openCount(id string) int {
 	return w.opens[id]
 }
 
-func (*wakeSink) Take(string, string) (relay.HandedPrompt, error) { return relay.HandedPrompt{}, nil }
+func (*wakeSink) Take(string, string, []api.DropAttachment) (relay.HandedPrompt, error) { return relay.HandedPrompt{}, nil }
 func (*wakeSink) LastAnswer(string) string                        { return "" }
 func (*wakeSink) BackgroundWork(string) bool                      { return false }
 func (*wakeSink) Relaunch(context.Context, string, func() error) error {

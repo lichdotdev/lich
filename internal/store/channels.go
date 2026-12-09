@@ -151,8 +151,8 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	var id int64
 	err := s.tx(func(tx *sql.Tx) error {
 		res, err := tx.Exec(
-			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds)
+			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files))
 		if err != nil {
 			return fmt.Errorf("add channel message: %w", err)
 		}
@@ -168,7 +168,7 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	return id, err
 }
 
-const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds`
+const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds, files`
 
 func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage, error) {
 	rows, err := s.db.Query(query, args...)
@@ -179,8 +179,15 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 	var out []api.ChannelMessage
 	for rows.Next() {
 		var m api.ChannelMessage
-		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds); err != nil {
+		var files string
+		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds, &files); err != nil {
 			return nil, fmt.Errorf("scan channel message: %w", err)
+		}
+		if err := json.Unmarshal([]byte(files), &m.Files); err != nil {
+			return nil, fmt.Errorf("read a channel message's files: %w", err)
+		}
+		if len(m.Files) == 0 {
+			m.Files = nil
 		}
 		out = append(out, m)
 	}

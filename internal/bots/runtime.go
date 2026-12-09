@@ -109,7 +109,7 @@ func (s *Service) HandOver(_ context.Context, o api.SessionIDOptions) (api.None,
 		lang := s.relay.Lang()
 		text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotHandOver,
 			s.store.SessionLabel(b.SessionID), providerName(s.store.SessionKind(b.SessionID))))
-		return api.None{}, s.relay.Deliver(o.ID, text)
+		return api.None{}, s.relay.Deliver(o.ID, text, nil)
 	}
 	return api.None{}, fmt.Errorf("session %q is no chat a bot left", o.ID)
 }

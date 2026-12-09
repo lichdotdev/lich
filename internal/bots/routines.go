@@ -217,7 +217,7 @@ func (s *Service) deliverRun(r store.StoredRoutine, summary string, now time.Tim
 		return false
 	}
 	text := relay.RoutineNotice(r.Name, summary, body...)
-	if err := s.relay.Deliver(chat, text); err != nil {
+	if err := s.relay.Deliver(chat, text, nil); err != nil {
 		s.fail(r, now, err.Error())
 		return false
 	}

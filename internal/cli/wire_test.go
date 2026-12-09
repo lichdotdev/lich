@@ -78,7 +78,7 @@ func (*wiredTerminal) Status(string) api.SessionStatus { return api.SessionStatu
 func (*wiredTerminal) HoldInput(string) func() { return func() {} }
 
 // No session here is drawn as a chat, so every message is typed and recorded.
-func (*wiredTerminal) ChatPrompt(string, string) (relay.HandedPrompt, error) {
+func (*wiredTerminal) ChatPrompt(string, string, []api.DropAttachment) (relay.HandedPrompt, error) {
 	return relay.HandedPrompt{}, relay.ErrNoChat
 }
 
@@ -488,7 +488,7 @@ func (*spawnTerminal) Drawn(id string) bool { return id == "s2" }
 
 func (*spawnTerminal) Open(context.Context, string) error { return nil }
 
-func (s *spawnTerminal) Take(id, text string) (relay.HandedPrompt, error) {
+func (s *spawnTerminal) Take(id, text string, _ []api.DropAttachment) (relay.HandedPrompt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.took, s.tookOn = text, id

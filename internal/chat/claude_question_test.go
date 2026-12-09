@@ -208,7 +208,7 @@ func TestARelayedMessageWaitsBehindAQuestion(t *testing.T) {
 	}
 	r.prompt("question")
 	q := r.waitingQuestion()
-	if _, err := r.svc.Take("s1", "relayed note"); err != nil {
+	if _, err := r.svc.Take("s1", "relayed note", nil); err != nil {
 		t.Fatalf("Take: %v", err)
 	}
 	if got, _ := r.svc.running("s1").conv.get(q.ID); got.Question.Reply != nil {

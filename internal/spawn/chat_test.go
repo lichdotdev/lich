@@ -36,7 +36,7 @@ func (f *fakeChat) Open(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *fakeChat) Take(id, text string) (relay.HandedPrompt, error) {
+func (f *fakeChat) Take(id, text string, _ []api.DropAttachment) (relay.HandedPrompt, error) {
 	f.calls = append(f.calls, "take "+id+" "+text)
 	if f.err != nil {
 		return relay.HandedPrompt{}, f.err

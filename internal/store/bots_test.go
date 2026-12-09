@@ -250,3 +250,31 @@ func TestBotMCPRoundTripAndResume(t *testing.T) {
 		t.Fatalf("no bot's mcp = %v %v", names, err)
 	}
 }
+
+// A channel message keeps its files, and a channel's id holds its copies
+// directory against cleanup while the channel exists.
+func TestChannelFiles(t *testing.T) {
+	svc := botTestStore(t)
+	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", Kind: api.MessagePost, Files: []string{"/d/c1/a.png"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", Kind: api.MessagePost, Text: "plain"}); err != nil {
+		t.Fatal(err)
+	}
+	page, _ := svc.Messages("c1", 0, 10)
+	if len(page) != 2 || len(page[0].Files) != 1 || page[0].Files[0] != "/d/c1/a.png" || page[1].Files != nil {
+		t.Fatalf("page = %+v, want the files on the first message alone", page)
+	}
+	if !svc.FilesKeyInUse("c1") {
+		t.Error("a live channel's files key reads unused")
+	}
+	if err := svc.DeleteChannel("c1"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.FilesKeyInUse("c1") {
+		t.Error("a deleted channel's files key still reads in use")
+	}
+}
