@@ -277,7 +277,7 @@ func TestAgentPostsStopPerRequest(t *testing.T) {
 	for i := maxAgentPosts; i < maxAgentPosts+3; i++ {
 		send(i)
 	}
-	time.Sleep(20 * time.Millisecond)
+	// post wakes synchronously: a wake it started is in the map by now.
 	for member, before := range sent {
 		if n := len(r.f.sent(r.seat(t, c, member))); n != before {
 			t.Errorf("%s got %d wakes past the cap, want none", member, n-before)

@@ -3,7 +3,6 @@ package bots
 import (
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -28,6 +27,26 @@ func (r *rig) paused(t *testing.T, c api.Channel) int {
 		}
 	}
 	return n
+}
+
+// pending is the wakes c has in flight or held.
+func (r *rig) pending(c api.Channel) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := len(r.queued[c.ID])
+	for _, w := range r.wakes {
+		if w.channelID == c.ID {
+			n++
+		}
+	}
+	return n
+}
+
+// wakeOf is member's wake in flight in c, nil for none.
+func (r *rig) wakeOf(c api.Channel, member string) *wake {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.wakes[wakeKey(c.ID, member)]
 }
 
 // A turn whose start is never reported (an agent that reports no status, or a
@@ -107,12 +126,75 @@ func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 			who, other = other, who
 			continue
 		}
-		time.Sleep(20 * time.Millisecond)
-		if n := len(r.f.sent(seats[other])); n != before {
-			t.Fatalf("%s was woken by post %d, past the cap", other, i+1)
+		// post wakes synchronously: a wake it started is in the map by now.
+		if n := r.pending(c); n != 0 || len(r.f.sent(seats[other])) != before {
+			t.Fatalf("%s was woken by post %d, past the cap (%d pending)", other, i+1, n)
 		}
 	}
 	if n := r.paused(t, c); n != 1 {
 		t.Fatalf("%d paused lines, want one", n)
 	}
+}
+
+// A started turn whose end is never reported gives its slot back after
+// maxRunLength.
+func TestUnendedTurnFreesItsSlotAfterMaxRunLength(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.Observe(seat, stateBusy)
+	r.advance(wakeStartLimit)
+	if r.wakeOf(c, "ada") == nil {
+		t.Fatal("a started turn lost its slot at wakeStartLimit")
+	}
+	r.advance(maxRunLength - wakeStartLimit)
+	r.post(t, c, "@ada again?")
+	r.wokeWith(t, c, "ada", "again?")
+}
+
+// A timed-out wake leaves its seat's process alone: the turn may still run
+// (an agent that reports no status), so only its end or exit makes it idle.
+func TestTimedOutWakeLeavesItsSeatRunning(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	r.wokeWith(t, c, "ada", "status?")
+	r.advance(wakeStartLimit)
+	r.advance(seatIdle)
+	if len(r.f.stopped) != 0 {
+		t.Fatalf("stopped %v, a seat whose turn may still run", r.f.stopped)
+	}
+}
+
+// A late drop of an expired wake leaves the newer wake that took its slot.
+func TestLateDropKeepsTheNewerWake(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	r.wokeWith(t, c, "ada", "status?")
+	old := r.wakeOf(c, "ada")
+	r.advance(wakeStartLimit)
+	r.post(t, c, "@ada again?")
+	r.wokeWith(t, c, "ada", "again?")
+	newer := r.wakeOf(c, "ada")
+	r.dropWake(old)
+	if got := r.wakeOf(c, "ada"); got == nil || got != newer {
+		t.Fatal("a late drop of the expired wake removed the newer one")
+	}
+}
+
+// A task held for a member stays unread when the member posts in its current
+// turn, so the wake after that turn still hands it over.
+func TestOwnPostLeavesAHeldTaskUnread(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada ship #1323")
+	seat := r.wokeWith(t, c, "ada", "ship #1323")
+	r.Observe(seat, stateBusy)
+	r.settle(t, c, "ada")
+	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "linus", Channel: "launch", To: "ada", Task: "review #1325"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "on it"}); err != nil {
+		t.Fatal(err)
+	}
+	r.Observe(seat, stateDone)
+	r.wokeWith(t, c, "ada", "review #1325")
 }

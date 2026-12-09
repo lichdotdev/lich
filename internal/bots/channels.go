@@ -163,7 +163,8 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 
 // speak posts m for its member from session from, and answers with what the
 // member had not read before it: a bot sees the messages it raced with. They
-// are marked read up to m when they are all it had unread.
+// are marked read up to m when they are all it had unread and no held wake
+// addresses it.
 func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api.ChannelMessage, error) {
 	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
@@ -175,7 +176,9 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api
 		slog.Warn("bots: read what a poster missed", "err", err)
 		return nil, nil
 	}
-	if len(unread) < readLimit {
+	// A held wake that addresses the member hands its task over after this
+	// turn; marking it read here would leave that wake nothing to carry.
+	if len(unread) < readLimit && !s.heldAddressed(c.ID, m.Author) {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
 			slog.Warn("bots: mark a poster's thread read", "err", err)
 			return nil, nil
@@ -500,10 +503,8 @@ func (s *Service) endStaleWakes(now time.Time) {
 	var stale []*wake
 	for _, w := range s.wakes {
 		if age := now.Sub(w.woken); !w.busy && age >= wakeStartLimit || age >= maxRunLength {
+			// Not idle: the turn may still run, and its end or exit says so.
 			stale = append(stale, w)
-			if w.seat != "" {
-				s.idle[w.seat] = now
-			}
 		}
 	}
 	s.mu.Unlock()
