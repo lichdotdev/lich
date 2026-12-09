@@ -18,6 +18,7 @@ func Bots(d *rpc.Handler, s *bots.Service) {
 	rpc.Handle(d, api.BotsSetLimit, s.SetLimit)
 	rpc.Handle(d, api.BotsSetLook, s.SetLook)
 	rpc.Handle(d, api.BotsFiles, s.Files)
+	rpc.Handle(d, api.BotsSetMCP, s.SetMCP)
 	rpc.Handle(d, api.BotsSetRuntime, s.SetRuntime)
 	rpc.Handle(d, api.BotsHandOver, s.HandOver)
 	rpc.Handle(d, api.BotsQuiet, s.Quiet)

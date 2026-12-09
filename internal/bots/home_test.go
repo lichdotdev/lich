@@ -138,7 +138,8 @@ func TestBotHomesAreUniqueAndStay(t *testing.T) {
 
 // A seat shares its member's files key before its agent starts, and that is
 // how the sandbox finds the home it must write.
-func TestHomeOfReachesTheSeat(t *testing.T) {
+// HomeOf became SpawnOf's home, which answers the spawn's bot in one read.
+func TestSpawnOfHomeReachesTheSeat(t *testing.T) {
 	r := newRig(t, "ada", "seat", "other")
 	r.bot(t, "ada")
 	if err := r.db.SetSessionFilesKey("seat", "ada"); err != nil {
@@ -150,12 +151,12 @@ func TestHomeOfReachesTheSeat(t *testing.T) {
 		{"seat", home},
 		{"other", ""},
 	} {
-		if got := r.HomeOf(tc.session); got != tc.want {
-			t.Errorf("HomeOf(%s) = %q, want %q", tc.session, got, tc.want)
+		if got, _ := r.SpawnOf(tc.session); got != tc.want {
+			t.Errorf("SpawnOf(%s) home = %q, want %q", tc.session, got, tc.want)
 		}
 	}
 	if _, err := os.Stat(home); err != nil {
-		t.Fatalf("HomeOf left no directory: %v", err)
+		t.Fatalf("SpawnOf left no home directory: %v", err)
 	}
 }
 

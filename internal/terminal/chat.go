@@ -181,6 +181,10 @@ type ChatProcess struct {
 	Stdin  io.WriteCloser
 	Stdout io.ReadCloser
 	Birth  ChatBirth
+	// MCP are the bot's own servers an ACP chat hands its session/new and
+	// session/load, the one route Antigravity, oh-my-pi, Cursor CLI and Kiro
+	// CLI take for one session alone.
+	MCP []ACPServer
 	// ProfileDir is the profile's config directory the process runs in, ""
 	// for Personal's.
 	ProfileDir string
@@ -300,6 +304,7 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 		return nil, spawnLaunch{}, fmt.Errorf("failed to start the chat of %q: %w", opts.ID, err)
 	}
 	p.Birth, p.cli = s.chatBirth(opts), l.cli
+	p.MCP = acpServers(l.botMCP)
 	return p, l, nil
 }
 

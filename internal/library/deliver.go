@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,8 +37,17 @@ type Delivery struct {
 	// CrushSkills is the folder for CRUSH_SKILLS_DIR: Crush's own global
 	// skills and the library's, since the variable replaces Crush's search.
 	CrushSkills string
-	// MCP are the servers for the providers that take them at spawn.
+	// MCP are the servers for the providers that take them at spawn, a bot's
+	// own among them (Claude Code, Codex, opencode).
 	MCP map[string]Server
+	// BotMCP are a bot's own servers its provider takes another way: over
+	// ACP's session/new in a chat, and in Crush's and Kiro CLI's terminal
+	// through CrushConfig and KiroAgent.
+	BotMCP map[string]Server
+	// CrushConfig is the folder for CRUSH_GLOBAL_CONFIG holding BotMCP.
+	CrushConfig string
+	// KiroAgent is the agent holding BotMCP, for Kiro's --agent.
+	KiroAgent string
 }
 
 const (
@@ -49,9 +59,11 @@ const (
 
 // Deliver works out provider's items for a session in profile (its slug, ""
 // for Personal), whose own config directory is profileDir ("" for
-// Personal's), and writes what the provider can only read from its config. A
-// failure costs the session those items, never its spawn.
-func (s *Service) Deliver(provider, profile, profileDir string) Delivery {
+// Personal's), and writes what the provider can only read from its config;
+// bot are the library servers the bot the session works for switched on,
+// none for a session of no bot. A failure costs the session those items,
+// never its spawn.
+func (s *Service) Deliver(provider, profile, profileDir string, bot []string) Delivery {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var d Delivery
@@ -87,17 +99,43 @@ func (s *Service) Deliver(provider, profile, profileDir string) Delivery {
 			slog.Warn("library: write the skills", "provider", provider, "err", err)
 		}
 	}
+	s.deliverMCP(&d, provider, mcpProfile, bot)
+	return d
+}
+
+// deliverMCP hands d the servers on for provider in profile and the bot's own.
+func (s *Service) deliverMCP(d *Delivery, provider, profile string, bot []string) {
+	on := s.onServers(provider, profile)
+	d.BotMCP = s.botOnly(provider, bot, on)
 	switch provider {
 	case providers.Claude, providers.Codex, providers.OpenCode:
-		d.MCP = s.onServers(provider, mcpProfile)
+		if on == nil {
+			on = map[string]Server{}
+		}
+		maps.Copy(on, d.BotMCP)
+		d.MCP, d.BotMCP = on, nil
 	case providers.OMP, providers.Cursor:
 		for _, doc := range s.mcpDocs(provider) {
-			if err := s.writeServersInto(doc, provider, s.onServers(provider, mcpProfile)); err != nil {
+			if err := s.writeServersInto(doc, provider, on); err != nil {
 				slog.Warn("library: write the MCP servers", "provider", provider, "err", err)
 			}
 		}
 	}
-	return d
+	if len(d.BotMCP) == 0 {
+		return
+	}
+	var err error
+	switch {
+	case NoBotMCP(provider):
+		d.BotMCP = nil
+	case provider == providers.Crush:
+		d.CrushConfig, err = s.buildCrushConfig(d.BotMCP)
+	case provider == providers.Kiro:
+		d.KiroAgent, err = s.writeKiroAgent(d.BotMCP)
+	}
+	if err != nil {
+		slog.Warn("library: hand a bot its MCP servers", "provider", provider, "err", err)
+	}
 }
 
 // onSkills are the library skills on for provider in profile.

@@ -101,8 +101,17 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	id := member + "-seat-" + strconv.Itoa(n)
 	sp.opened = append(sp.opened, id)
 	sp.mu.Unlock()
-	_, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: "claude", NextSeq: 100 + n})
-	return api.OpenedSession{ID: id}, err
+	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
+		return api.OpenedSession{}, err
+	}
+	return api.OpenedSession{ID: id}, nil
+}
+
+// add inserts a seat the way spawn opens one: from its member, sharing the
+// member's files key (spawn.OpenSeatOn, handoff and sharesFiles).
+func (sp *seats) add(ctx context.Context, member, id, label, kind string, seq int) error {
+	_, err := sp.db.AddSessionFrom(ctx, api.AddSessionFromOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: kind, NextSeq: seq, OriginID: member})
+	return errors.Join(err, sp.db.SetSessionFilesKey(id, sp.db.SessionFilesKey(member)))
 }
 
 func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
@@ -117,7 +126,7 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 	if kind == sp.db.SessionKind(o.Member) {
 		model, effort = cmp.Or(model, sp.db.SessionModel(o.Member)), cmp.Or(effort, sp.db.SessionEffort(o.Member))
 	}
-	if _, err := sp.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: o.Label, Kind: kind, NextSeq: 100 + n}); err != nil {
+	if err := sp.add(ctx, o.Member, id, o.Label, kind, 100+n); err != nil {
 		return api.OpenedSession{}, err
 	}
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))

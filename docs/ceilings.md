@@ -1829,6 +1829,29 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that provider gets one switch saying why: Codex's and Kiro CLI's skills (Codex's profiles link Personal's
   `skills/`, and Kiro CLI's read one `~/.kiro/skills`), and oh-my-pi's and Cursor CLI's MCP servers (one `mcp.json`
   each).
+- **A bot's own MCP servers reach Antigravity, oh-my-pi and Cursor CLI only in the chat, and Crush not on
+  Windows** (`internal/library/bot.go`, `internal/bots/mcp.go`, `internal/chat/acp.go`): the Bot tab's Files
+  switches a library server on for one bot, stored on its row, and every session born for it gets the server: its
+  own, and the channel seats and routine sessions that share its files key. Each provider takes it by a route for
+  that session alone: Claude Code, Codex and opencode beside the library's own (above); Crush through
+  `CRUSH_GLOBAL_CONFIG` naming a folder lich composes, its `crush.json` with the bot's servers added and a link to
+  every other entry of Crush's global folder, `crushrc` among them, since the variable moves where Crush reads both
+  (measured on 0.100.0), the folder Crush's own `crush dirs` names; on Windows, which grants symlinks only to some
+  accounts, lich composes no folder at all (`internal/library/links_windows.go`), so a Crush bot there gets none of
+  its servers and the tab says so, and a folder that fails to compose anywhere hands the session no variable at all
+  rather than one that would cost it its own `crush.json` and `crushrc`; Kiro CLI's
+  terminal through a copy of lich's agent carrying them, `lich-bot-<hash>.json` beside it, which `--agent` names
+  only once the copy is written;
+  and every ACP chat, Kiro CLI's included, through `session/new` and `session/load` (measured on Antigravity
+  1.5.26, opencode, oh-my-pi 19.1.1, Cursor CLI 2026.11.19 and Kiro CLI 2.21.0; Cursor's `session/load` unmeasured,
+  since it keeps no conversation without a turn), a remote server only where the agent's `mcpCapabilities` name its
+  transport. Antigravity's, oh-my-pi's and Cursor CLI's terminals read no server but their config's (no flag or
+  variable moves `mcp_config.json` or `mcp.json`; oh-my-pi's `--config` overlay ignores `mcpServers`), so a bot of
+  theirs in a terminal gets none, and the tab says so. A server Settings already hands every session of the bot's
+  provider is listed locked on: turning it off for one bot would mean editing the config every session reads. A
+  switch reaches the sessions born after it, never a running one. The composed Crush folders and the Kiro agent
+  copies are named by content and not removed yet, so Kiro's agent list gains one per set of servers and lich
+  release.
 - **Settings › Plugins switches the providers' own plugins through their own CLI, and some providers have no
   switch** (`internal/library/plugins.go`): lich lists the plugins each provider loads in the screen's scope and
   never holds or moves one. Claude Code's are the `enabledPlugins` of each profile's `settings.json`, one switch per

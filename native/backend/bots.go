@@ -44,6 +44,13 @@ func (c *Client) BotFiles(ctx context.Context, sessionID string) (api.BotFiles, 
 	return callMethod(ctx, c, api.BotsFiles, api.SessionIDOptions{ID: sessionID})
 }
 
+// SetBotMCP switches one of the library's MCP servers for a bot's sessions
+// born from now on.
+func (c *Client) SetBotMCP(ctx context.Context, sessionID, name string, on bool) error {
+	_, err := callMethod(ctx, c, api.BotsSetMCP, api.SetBotMCPOptions{SessionID: sessionID, Name: name, On: on})
+	return err
+}
+
 // ResumeBot lifts a bot's pause.
 func (c *Client) ResumeBot(ctx context.Context, sessionID string) error {
 	_, err := callMethod(ctx, c, api.BotsResume, api.SessionIDOptions{ID: sessionID})

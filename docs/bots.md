@@ -54,6 +54,18 @@ bot a skill it finds again next time. The Bot tab lists them under Skills; a cli
 These are lich's, not the agent's own skills, so they work the same on every provider: Claude Code does not list
 them in `/skills` nor pick one by itself, and the bot reads one only because lich's notice told it to.
 
+## MCP servers
+
+The Bot tab's Files lists the MCP servers of lich's library (Settings › MCP servers), each with a switch that holds
+for this bot alone: its chat, its channel seats and its routine sessions get the server when they are born, so a
+switch reaches a running chat on its next start. A server Settings already turns on for every session of the bot's
+agent shows locked on, since turning it off for one bot would mean editing the config every session reads. A
+project's own `.mcp.json` still reaches every session of the project.
+
+Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
+their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
+where the tab says so too ([ceilings.md](ceilings.md)).
+
 ## Routines
 
 A routine is a prompt lich hands the bot again and again:

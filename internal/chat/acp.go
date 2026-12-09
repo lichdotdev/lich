@@ -25,6 +25,9 @@ type acpDriver struct {
 	// server is opencode's own HTTP server, nil for every other agent
 	// (opencode_question.go).
 	server *terminal.OpenCodeServer
+	// servers are the bot's own MCP servers the agent takes (acpTakes),
+	// handed on every session/new and session/load.
+	servers []terminal.ACPServer
 
 	mu    sync.Mutex
 	next  int64
@@ -147,12 +150,14 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 			Prompt struct {
 				Image bool `json:"image"`
 			} `json:"promptCapabilities"`
+			MCP map[string]bool `json:"mcpCapabilities"`
 		} `json:"agentCapabilities"`
 	}
 	d.decode("initialize", raw, &init)
 	d.mu.Lock()
 	d.images = init.Caps.Prompt.Image
 	d.mu.Unlock()
+	d.servers = acpTakes(d.c.proc.MCP, init.Caps.MCP)
 	if resume != "" && init.Caps.Load {
 		if d.load(ctx, resume) {
 			return resume, nil
@@ -168,7 +173,7 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 func (d *acpDriver) load(ctx context.Context, id string) bool {
 	d.c.conv.setQuiet(true)
 	d.setSession(id)
-	raw, err := d.call(ctx, "session/load", acpOpenSession{SessionID: id, Cwd: d.c.cwd, MCPServers: []any{}})
+	raw, err := d.call(ctx, "session/load", acpOpenSession{SessionID: id, Cwd: d.c.cwd, MCPServers: d.servers})
 	d.endRun()
 	// A compaction the replay left running ended with the process that ran it.
 	d.c.conv.compactClose(api.CompactionCancelled)
@@ -190,7 +195,7 @@ func (d *acpDriver) load(ctx context.Context, id string) bool {
 // create opens a new conversation, on the model and effort the session was
 // born with when the argv could not carry them.
 func (d *acpDriver) create(ctx context.Context) (string, error) {
-	raw, err := d.call(ctx, "session/new", acpOpenSession{Cwd: d.c.cwd, MCPServers: []any{}})
+	raw, err := d.call(ctx, "session/new", acpOpenSession{Cwd: d.c.cwd, MCPServers: d.servers})
 	if err != nil {
 		return "", fmt.Errorf("the agent did not open a conversation: %w", err)
 	}
@@ -537,4 +542,17 @@ func (d *acpDriver) plan(raw json.RawMessage) []api.ChatPlanEntry {
 	}
 	d.decode("plan", raw, &u)
 	return u.Entries
+}
+
+// acpTakes are the servers of a bot an agent takes: every stdio one, and a
+// remote one only when the agent's mcpCapabilities name its transport, since
+// ACP refuses the whole session/new over one it does not.
+func acpTakes(servers []terminal.ACPServer, caps map[string]bool) []terminal.ACPServer {
+	out := []terminal.ACPServer{}
+	for _, sv := range servers {
+		if sv.Type == "" || caps[sv.Type] {
+			out = append(out, sv)
+		}
+	}
+	return out
 }

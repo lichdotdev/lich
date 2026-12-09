@@ -403,3 +403,68 @@ func (s *Service) BotRole(sessionID string) string {
 	_ = s.db.QueryRow(`SELECT role FROM bots WHERE session_id = ?`, sessionID).Scan(&role) // no row is no role
 	return role
 }
+
+// BotFor is the bot whose files key a session shares, in one read: itself, a
+// channel seat or routine session of it, or a chat it left for another
+// runtime, all of which write its home; false for none. mcp are the library
+// servers the bot switched on, handed only to a session that works for it:
+// the bot, a seat or routine session recorded as one, or one opened from the
+// bot, which a seat is before the bot records it. A chat the bot left was
+// opened from nobody it now serves, so it gets none.
+func (s *Service) BotFor(sessionID string) (bot api.Bot, mcp []string, ok bool, err error) {
+	var raw string
+	var serves bool
+	err = s.db.QueryRow(
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp,
+		        b.session_id = ?1
+		        OR EXISTS (SELECT 1 FROM channel_members m WHERE m.session_id = b.session_id AND m.seat = ?1)
+		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1)
+		        OR me.origin_session_id = b.session_id
+		   FROM bots b JOIN sessions s ON s.id = b.session_id JOIN sessions me ON me.id = ?1
+		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR
+		        CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END = CASE me.files_id WHEN '' THEN me.id ELSE me.files_id END)
+		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID,
+	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &raw, &serves)
+	if errors.Is(err, sql.ErrNoRows) {
+		return api.Bot{}, nil, false, nil
+	}
+	if err != nil {
+		return api.Bot{}, nil, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
+	}
+	if serves && raw != "" {
+		if err := json.Unmarshal([]byte(raw), &mcp); err != nil {
+			return api.Bot{}, nil, false, fmt.Errorf("read bot mcp: %w", err)
+		}
+	}
+	return bot, mcp, true, nil
+}
+
+// BotMCP are the library's MCP servers bot sessionID switched on for itself,
+// nil for a session that is no bot.
+func (s *Service) BotMCP(sessionID string) ([]string, error) {
+	var raw string
+	err := s.db.QueryRow(`SELECT mcp FROM bots WHERE session_id = ?`, sessionID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && raw == "") {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read bot mcp: %w", err)
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(raw), &names); err != nil {
+		return nil, fmt.Errorf("read bot mcp: %w", err)
+	}
+	return names, nil
+}
+
+// SetBotMCP replaces the library's MCP servers bot sessionID switched on.
+func (s *Service) SetBotMCP(sessionID string, names []string) error {
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return fmt.Errorf("encode bot mcp: %w", err)
+	}
+	if _, err := s.db.Exec(`UPDATE bots SET mcp = ? WHERE session_id = ?`, string(raw), sessionID); err != nil {
+		return fmt.Errorf("set bot mcp: %w", err)
+	}
+	return nil
+}

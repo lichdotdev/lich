@@ -599,7 +599,8 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 			slog.Warn("notify a bot", "err", err)
 		}
 	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
-	term.SetBotHome(botSvc.HomeOf)
+	term.SetBot(botSvc.SpawnOf)
+	botSvc.SetLibrary(lib)
 	rl.SetRoles(db.BotRole)
 	term.SetSessionState(func(id, state string) {
 		rl.Observe(id, state)
