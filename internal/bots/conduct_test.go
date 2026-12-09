@@ -47,7 +47,7 @@ func TestEveryBotWakeCarriesTheConduct(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if text := tc.wake(t); !strings.Contains(text, conduct) || !strings.Contains(text, "Talk to other bots only in the channel: a post that names one with @ reaches it, and channel_handoff passes it a task") || !strings.Contains(text, "send_to_session is never for a bot") {
+			if text := tc.wake(t); !strings.Contains(text, conduct) || !strings.Contains(text, "Talk to other bots only in the channel: every member reads every post, naming one with @ tells it you expect its answer, and channel_handoff passes it a task") || !strings.Contains(text, "send_to_session is never for a bot") {
 				t.Fatalf("wake lacks the conduct:\n%s", text)
 			}
 		})
