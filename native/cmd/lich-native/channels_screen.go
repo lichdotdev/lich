@@ -204,7 +204,7 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:i+1]) })
 		})
 	}
-	items = append(items, u.liveItems(th, c, msgs, time.Now())...)
+	items = append(items, u.liveItems(th, c, time.Now())...)
 	for _, m := range c.Members {
 		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 		if !ok || sv.status != statusWaiting {
@@ -233,7 +233,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
 	case api.MessageWorked:
 		sv, _ := u.model.sessionViewOf(m.Author)
-		mark := func(gtx C) D { return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel) }
+		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
 	}
@@ -332,6 +332,21 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 		return line(gtx)
 	}
 	return open.Layout(gtx, line)
+}
+
+// workedFace is the look of the member a worked line names, still, or its
+// provider's mark when it is no bot. A look paints a whole multiple of its
+// 32 px frame, one frame below 3x, so the box is a folder's lead, and it takes
+// only the glyph's height: the row stands as tall as the other events.
+func workedFace(gtx C, th *ui.Theme, sv sessionView) D {
+	if sv.look == "" {
+		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+	}
+	glyph, face := gtx.Dp(ui.Space(3.5)), gtx.Dp(botFolderLook)
+	defer op.Offset(image.Pt(0, (glyph-face)/2)).Push(gtx.Ops).Pop()
+	d := drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, botFolderLook)
+	d.Size.Y = glyph
+	return d
 }
 
 // iconGlyph is ic drawn in tone at a thread event's glyph size.
