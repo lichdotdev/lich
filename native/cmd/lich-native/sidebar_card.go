@@ -372,7 +372,7 @@ const (
 // the title does not move.
 func cardLeadOf(sv *sessionView) cardLead {
 	switch {
-	case sv.look == "":
+	case !sv.isBot():
 		return leadRing
 	case sv.place.hot:
 		return leadFold
@@ -381,13 +381,17 @@ func cardLeadOf(sv *sessionView) cardLead {
 }
 
 func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D {
-	switch cardLeadOf(sv) {
-	case leadLook:
-		return drawLook(gtx, sv.look, s.rowPose(sv, hovered, gtx.Now), lookSize)
-	case leadFold:
+	lead := cardLeadOf(sv)
+	if lead == leadRing {
+		return s.statusRing(gtx, th, sv)
+	}
+	// Tracked under the chevron too, so the eyes leave the pointer on their way
+	// out when the look comes back.
+	pose := s.rowPose(sv, hovered, gtx.Now)
+	if lead == leadFold {
 		size := gtx.Dp(lookSize)
 		gtx.Constraints = layout.Exact(image.Pt(size, size))
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}
-	return s.statusRing(gtx, th, sv)
+	return drawLook(gtx, sv.look, pose, lookSize)
 }

@@ -89,6 +89,9 @@ func TestABotRowLeadsWithItsLookEvenAsAMother(t *testing.T) {
 	}
 	for _, c := range cases {
 		sv := sessionView{look: c.look}
+		if c.look != "" {
+			sv.role = "Engineer"
+		}
 		sv.place.kids, sv.place.hot = c.kids, c.hot
 		if got := cardLeadOf(&sv); got != c.want {
 			t.Errorf("%s: lead = %v, want %v", c.name, got, c.want)

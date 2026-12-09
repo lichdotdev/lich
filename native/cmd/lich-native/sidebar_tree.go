@@ -7,6 +7,20 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 )
 
+// isBot is whether the session is a bot, for every row and tree rule that
+// draws or places one.
+func (sv sessionView) isBot() bool { return sv.role != "" }
+
+// treeMother is the session sv hangs under in the sidebar, the one that opened
+// it. A bot hangs under nobody, though the store keeps who opened it: that link
+// still routes its seats and a worker's checkout.
+func (sv sessionView) treeMother() string {
+	if sv.isBot() {
+		return ""
+	}
+	return sv.OriginSessionID
+}
+
 // motherKeyPrefix keys a session's fold among the block keys, which a path or
 // a folder name cannot collide with.
 const motherKeyPrefix = "__session__:"
@@ -113,9 +127,7 @@ func rootTree(sessions []sessionView, folded func(id string) bool, editors map[s
 	roots := make([]*sessionView, 0, len(sessions))
 	for i := range sessions {
 		sv := &sessions[i]
-		// A bot is nobody's child, though the store keeps who opened it:
-		// that link still routes its seats and the worker's checkout.
-		if up := sv.OriginSessionID; in[up] && up != sv.ID && sv.role == "" {
+		if up := sv.treeMother(); in[up] && up != sv.ID {
 			children[up] = append(children[up], sv)
 			continue
 		}

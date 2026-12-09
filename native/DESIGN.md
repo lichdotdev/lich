@@ -1709,6 +1709,10 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 - A node that folds (a mother, a group header) shows the fold's chevron in place of its glyph under the
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
+- A bot is never a child: it stands at the top of its block whoever opened it, and its row leads with its
+  look (`lookSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
+  box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
+  sessions and a folder's count leave them out (`sessionView.treeMother`).
 
 ### The folder tray
 
