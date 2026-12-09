@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"image"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -62,15 +63,23 @@ func windowsDrive(p string) string {
 
 // dropTarget is the session a drop lands on: whether it is confined, the
 // checkout that bounds what a confined one reads, the id its copies are
-// kept under, and the name of the server it runs on, "" on this computer. A
-// channel's drop has the channel's id and every file uploaded to its folder.
+// kept under, and the name of the server it runs on, "" on this computer.
+// upload is where a copy goes, the session's /drop when nil; a channel's
+// drop has the channel's id and uploadToChannel, every file a copy.
 type dropTarget struct {
 	sessionID string
 	checkout  string
 	confined  bool
 	host      string
-	channel   bool
+	upload    dropUpload
 }
+
+// dropUpload stores one file's bytes under id: (*backend.Client).UploadDrop
+// or UploadChannelDrop.
+type dropUpload func(c *backend.Client, ctx context.Context, id, name string, body io.Reader) (backend.Attachment, error)
+
+// uploadToChannel puts a file in a channel's own folder.
+var uploadToChannel dropUpload = (*backend.Client).UploadChannelDrop
 
 // dropResult is a resolved drop: the paths to paste, in drop order, the
 // backend's notices for the ones that are copies, and what yielded no path.
@@ -127,11 +136,11 @@ func uploadDropped(ctx context.Context, up *backend.Client, target dropTarget, p
 		return backend.Attachment{}, err
 	}
 	defer f.Close()
-	c := up.For(target.sessionID)
-	if target.channel {
-		return c.UploadChannelDrop(ctx, target.sessionID, filepath.Base(path), f)
+	upload := target.upload
+	if upload == nil {
+		upload = (*backend.Client).UploadDrop
 	}
-	return c.UploadDrop(ctx, target.sessionID, filepath.Base(path), f)
+	return upload(up.For(target.sessionID), ctx, target.sessionID, filepath.Base(path), f)
 }
 
 // under reports whether path is inside root, as internal/drop under does:

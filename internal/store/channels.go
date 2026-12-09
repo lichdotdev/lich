@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -221,24 +222,37 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 	return out, err
 }
 
-// TakeUnread returns what a member has not read, at most limit of the newest,
-// and marks the whole thread read for it.
+// TakeUnread returns what a member has not read, at most limit of the oldest,
+// and marks the thread read up to the last of them: the next take goes on
+// from there.
 func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
 	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
 		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		ORDER BY id LIMIT ?`, channelID, channelID, sessionID, limit)
+	if err != nil || len(out) == 0 {
+		return out, err
+	}
+	return out, s.MarkRead(channelID, sessionID, out[len(out)-1].ID)
+}
+
+// Unread is the newest limit messages a member has not read, oldest first,
+// leaving them unread.
+func (s *Service) Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
+	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
+		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
 		ORDER BY id DESC LIMIT ?`, channelID, channelID, sessionID, limit)
+	slices.Reverse(out)
+	return out, err
+}
+
+// MarkRead marks a member's thread read up to message upTo, never back.
+func (s *Service) MarkRead(channelID, sessionID string, upTo int64) error {
+	_, err := s.db.Exec(`UPDATE channel_members SET read_id = MAX(read_id, ?) WHERE channel_id = ? AND session_id = ?`,
+		upTo, channelID, sessionID)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("mark channel read: %w", err)
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
-	_, err = s.db.Exec(`UPDATE channel_members SET read_id = COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0)
-		WHERE channel_id = ? AND session_id = ?`, channelID, channelID, sessionID)
-	if err != nil {
-		return nil, fmt.Errorf("mark channel read: %w", err)
-	}
-	return out, nil
+	return nil
 }
 
 // MarkPersonRead marks a whole channel read for the person.

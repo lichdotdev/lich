@@ -99,3 +99,62 @@ func TestDeletingAChannelDeletesItsFiles(t *testing.T) {
 		t.Errorf("the attachment outlived its channel: %v", err)
 	}
 }
+
+// A wake whose files are refused still hands the seat its words, and the
+// thread it carried is read; a file that cannot be copied is left out.
+func TestAWakeGoesWithoutTheFilesThatFail(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	d, shot := attachTo(t, r, c, "shot.png", "png")
+	r.f.mu.Lock()
+	r.f.failFiles = true
+	r.f.mu.Unlock()
+	if _, err := r.Post(t.Context(), api.ChannelPostOptions{ID: c.ID, Text: "look", Attachments: []api.DropAttachment{{Path: shot}}}); err != nil {
+		t.Fatal(err)
+	}
+	r.wokeWith(t, c, "ada", "look")
+	eventually(t, "ada's thread read", func() bool {
+		left, _ := r.db.Unread(c.ID, "ada", 10)
+		return len(left) == 0
+	})
+	gone, err := d.Save(drop.ChannelKey(c.ID), "gone.png", strings.NewReader("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.seatFiles("ada", []api.ChannelMessage{{Files: []string{gone, shot}}}); len(got) != 1 || filepath.Base(got[0].Path) != "shot.png" {
+		t.Errorf("seatFiles = %+v, want shot.png alone", got)
+	}
+}
+
+// A wake that leaves older messages out leaves them unread: channel_read
+// takes them from the oldest, each file as a copy the seat can read.
+func TestOlderMessagesWaitForChannelRead(t *testing.T) {
+	r, c := channelRig(t, "")
+	_, shot := attachTo(t, r, c, "shot.png", "png")
+	if _, err := r.Post(t.Context(), api.ChannelPostOptions{ID: c.ID, Text: "the shot", Attachments: []api.DropAttachment{{Path: shot}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "linus", Channel: "launch", Text: strings.Repeat("x", wakeBudget+1)}); err != nil {
+		t.Fatal(err)
+	}
+	r.post(t, c, "@ada look")
+	seat := r.wokeWith(t, c, "ada", "look")
+	if sent := r.f.sent(seat); !strings.Contains(sent[0], ToolChannelRead) {
+		t.Fatalf("the wake does not point at %s:\n%s", ToolChannelRead, sent[0])
+	}
+	msgs, err := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 3 || msgs[0].Text != "the shot" || msgs[2].Text != "@ada look" {
+		t.Fatalf("channel_read = %+v, want the three from the oldest", msgs)
+	}
+	if f := msgs[0].Files; len(f) != 1 || f[0] == shot || filepath.Base(f[0]) != "shot.png" {
+		t.Errorf("files = %v, want the seat's own copy of shot.png", f)
+	}
+	if again, _ := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"}); len(again) != 0 {
+		t.Errorf("second channel_read = %+v, want nothing left", again)
+	}
+}

@@ -545,7 +545,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an
   image reaches it as a path whatever the provider, and Crush, which has no chat, always gets the path.
   `channels.Post` refuses a path outside the channel's copies: any agent holds the token that reaches it, and a path
-  it named would otherwise be copied into a sandbox. The copies go with the channel.
+  it named would otherwise be copied into a sandbox. The copies go with the channel, and only with it: a file
+  attached and never sent (a card taken off, a draft the window closed on) stays in the channel's folder until
+  the channel is deleted, since the cleanup keeps a live channel's folder whole rather than read its thread.
 - **A document's card is a picture only where the OS makes one** (`native/cmd/lich-native/attach_thumb*.go`): a
   PDF, Office document, video, SVG, HEIC or AVIF attached to a chat is drawn by the machine's own thumbnailer, run
   unconfined as the file manager runs it, and shows its name and type when there is none. Linux runs the

@@ -274,5 +274,5 @@ func attachToChannelFolder(ctx context.Context, c *backend.Client, id string) (b
 	if err != nil || path == "" {
 		return backend.Attachment{}, err
 	}
-	return uploadDropped(ctx, c, dropTarget{sessionID: id, channel: true}, path)
+	return uploadDropped(ctx, c, dropTarget{sessionID: id, upload: uploadToChannel}, path)
 }

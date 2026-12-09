@@ -53,7 +53,7 @@ func (u *window) onDrag(e app.DropEvent, invalidate func()) {
 		// A channel's members read only the copies it keeps, whatever their
 		// sandbox: every file is uploaded, as to a confined session.
 		u.chats.land(id)
-		go u.dropInChat(dropTarget{sessionID: id, confined: true, channel: true}, paths)
+		go u.dropInChat(dropTarget{sessionID: id, confined: true, upload: uploadToChannel}, paths)
 		return
 	}
 	if !ok {

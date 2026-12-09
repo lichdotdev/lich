@@ -63,6 +63,8 @@ type Store interface {
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
 	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	MarkRead(channelID, sessionID string, upTo int64) error
 	MarkPersonRead(channelID string) error
 	SetSeat(channelID, member, seat string) error
 	SeatOf(seat string) (channelID, member string, ok bool, err error)

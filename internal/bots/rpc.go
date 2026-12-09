@@ -476,6 +476,13 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
+	// The channel's files lie where a confined seat cannot read them: the
+	// caller gets copies of its own.
+	for i := range msgs {
+		if len(msgs[i].Files) > 0 {
+			msgs[i].Files = filePaths(s.seatFiles(o.From, msgs[i:i+1]))
+		}
+	}
 	return msgs, err
 }
 
@@ -498,4 +505,12 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.N
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: o.Task, To: c.Members[to].SessionID}
 	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+}
+
+func filePaths(files []api.DropAttachment) []string {
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = f.Path
+	}
+	return out
 }

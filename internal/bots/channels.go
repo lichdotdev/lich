@@ -203,28 +203,34 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 	return paths, nil
 }
 
-// wakeFiles are the attachments of what a wake carries, each copied where seat
-// reads it: a confined seat sees no other session's copies.
-func (s *Service) wakeFiles(seat string, kept []api.ChannelMessage) ([]api.DropAttachment, error) {
+// seatFiles are the attachments of msgs, each copied where seat reads it: a
+// confined seat sees no other session's copies. A file that cannot be copied
+// is left out, so the words still reach the seat.
+func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAttachment {
+	if s.drops == nil {
+		return nil
+	}
 	var out []api.DropAttachment
-	for _, m := range kept {
+	for _, m := range msgs {
 		for _, path := range m.Files {
 			a, err := s.drops.CopyTo(seat, path)
 			if err != nil {
-				return nil, err
+				slog.Warn("bots: copy a channel file for a seat", "seat", seat, "err", err)
+				continue
 			}
 			out = append(out, a)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // wakeText is what wakes a member in its seat: the notice, the newest of its
 // unread thread under wakeBudget, and where its files are; kept is the
-// messages it carries.
-func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
+// messages it carries, and whole whether they are all it had unread. Nothing
+// is marked read here: the wake may not go.
+func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage, whole bool) {
 	words := prompt.For(s.relay.Lang())
-	unread, err := s.store.TakeUnread(c.ID, w.member, readLimit)
+	unread, err := s.store.Unread(c.ID, w.member, readLimit)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
@@ -244,14 +250,15 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	dir := s.notesDir(w.member)
 	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
 		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
-	if older := len(unread) - len(kept); older > 0 {
+	older := len(unread) - len(kept)
+	if older > 0 {
 		summary += " " + fmt.Sprintf(words.ChannelOlder, older, ToolChannelRead)
 	}
 	body := make([]relay.Element, 0, len(kept))
 	for _, m := range kept {
 		body = append(body, messageElement(m, words.ChannelPerson))
 	}
-	return relay.Notice(topic, summary, body...), kept
+	return relay.Notice(topic, summary, body...), kept, older == 0 && len(unread) < readLimit
 }
 
 // newestUnder is the newest of msgs whose text fits in budget, oldest first;
@@ -301,6 +308,27 @@ func (s *Service) wakeMember(c api.Channel, member string, m api.ChannelMessage,
 	go s.deliverWake(c, w)
 }
 
+// sendWake hands seat its wake with the files it carries, or the words alone
+// when the files are refused (a file gone between the copy and the send), and
+// marks read what it carried. A wake that dropped older messages marks
+// nothing: channel_read takes them from the oldest, as the wake says.
+func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
+	text, kept, whole := s.wakeText(c, w)
+	files := s.seatFiles(seat, kept)
+	err := s.relay.Deliver(seat, text, files)
+	if err != nil && len(files) > 0 {
+		slog.Warn("bots: channel wake refused its files, sending the words", "channel", c.Name, "err", err)
+		err = s.relay.Deliver(seat, text, nil)
+	}
+	if err != nil || !whole {
+		return err
+	}
+	if err := s.store.MarkRead(c.ID, w.member, kept[len(kept)-1].ID); err != nil {
+		slog.Warn("bots: mark a wake read", "err", err)
+	}
+	return nil
+}
+
 func (s *Service) deliverWake(c api.Channel, w *wake) {
 	seat, err := s.seatFor(c, w.member)
 	if err == nil {
@@ -308,11 +336,7 @@ func (s *Service) deliverWake(c api.Channel, w *wake) {
 		w.seat = seat
 		delete(s.idle, seat)
 		s.mu.Unlock()
-		text, kept := s.wakeText(c, w)
-		var files []api.DropAttachment
-		if files, err = s.wakeFiles(seat, kept); err == nil {
-			err = s.relay.Deliver(seat, text, files)
-		}
+		err = s.sendWake(c, w, seat)
 	}
 	if err != nil {
 		slog.Warn("bots: channel wake not delivered", "channel", c.Name, "member", w.member, "err", err)

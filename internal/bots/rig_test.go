@@ -31,13 +31,16 @@ type fakes struct {
 	notified  []string
 	attached  bool
 	failSend  bool
+	// failFiles refuses a delivery that carries files, as a chat refuses a
+	// file it cannot read.
+	failFiles bool
 	stopped   []string
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.failSend {
+	if f.failSend || f.failFiles && len(files) > 0 {
 		return os.ErrDeadlineExceeded
 	}
 	f.delivered[id] = append(f.delivered[id], text)

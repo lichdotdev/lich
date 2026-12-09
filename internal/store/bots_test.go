@@ -199,12 +199,24 @@ func TestChannelThreadAndReads(t *testing.T) {
 			t.Fatalf("member %s unread = %d, want %d", m.SessionID, m.Unread, want)
 		}
 	}
+	if peek, _ := svc.Unread("c1", "keep", 1); len(peek) != 1 || peek[0].Text != "on it" {
+		t.Fatalf("unread = %+v, want the newest one, left unread", peek)
+	}
 	got, err := svc.TakeUnread("c1", "keep", 1)
-	if err != nil || len(got) != 1 || got[0].Text != "on it" {
-		t.Fatalf("take unread = %+v %v, want the newest one", got, err)
+	if err != nil || len(got) != 1 || got[0].Text != "hello team" {
+		t.Fatalf("take unread = %+v %v, want the oldest one", got, err)
+	}
+	if next, _ := svc.TakeUnread("c1", "keep", 10); len(next) != 1 || next[0].Text != "on it" {
+		t.Fatalf("second take = %+v, want the one the first left", next)
 	}
 	if again, _ := svc.TakeUnread("c1", "keep", 10); len(again) != 0 {
-		t.Fatalf("second take = %+v, want nothing left", again)
+		t.Fatalf("third take = %+v, want nothing left", again)
+	}
+	if err := svc.MarkRead("c1", "keep", 1); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := svc.Unread("c1", "keep", 10); len(again) != 0 {
+		t.Fatalf("a mark behind the read moved it back: %+v unread", again)
 	}
 	page, _ := svc.Messages("c1", 0, 10)
 	if len(page) != 2 || page[0].Text != "hello team" {
