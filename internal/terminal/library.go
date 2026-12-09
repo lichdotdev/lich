@@ -191,15 +191,6 @@ func codexServerArgs(name string, sv library.Server) []string {
 	return out
 }
 
-// libraryAgent is the Kiro agent a spawn runs: the one holding its bot's
-// servers when the library wrote one, else lich's own.
-func libraryAgent(kind string, lib library.Delivery) string {
-	if lib.KiroAgent != "" {
-		return lib.KiroAgent
-	}
-	return kiroPluginAgent(kind)
-}
-
 // acpServers are a bot's own servers in the shape ACP's session/new and
 // session/load take, for the chats that hand them over the protocol
 // (ChatProcess.MCP; chat.acpTakes keeps a remote one only where the agent

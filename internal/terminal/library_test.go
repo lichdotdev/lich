@@ -95,11 +95,11 @@ func TestBotServerRoutesForEveryProvider(t *testing.T) {
 			if got := strings.Contains(env, crushConfigVar+"=/lib/crush-config"); got != (p.ID == providers.Crush) {
 				t.Errorf("env %q names the composed Crush config: %v", env, got)
 			}
-			agent := libraryAgent(p.ID, lib)
-			if (agent == "lich-bot-1") != (lib.KiroAgent != "") {
-				t.Errorf("agent %q, want the bot's", agent)
+			term := strings.Join(ptyArgs(spawnArgs{kind: p.ID, agent: "lich", lib: lib, lang: prompt.English}), " ")
+			if got := strings.Contains(term, "--agent lich-bot-1"); got != (p.ID == providers.Kiro) {
+				t.Errorf("terminal argv %q runs the bot's agent: %v", term, got)
 			}
-			chat := strings.Join(chatArgs(spawnArgs{kind: p.ID, agent: agent, lib: lib, lang: prompt.English}, ChatLaunch{}), " ")
+			chat := strings.Join(chatArgs(spawnArgs{kind: p.ID, agent: "lich", lib: lib, lang: prompt.English}, ChatLaunch{}), " ")
 			if strings.Contains(chat, "lich-bot-1") {
 				t.Errorf("chat argv %q runs the bot's agent; its servers ride ACP", chat)
 			}

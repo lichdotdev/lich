@@ -78,8 +78,7 @@ func chatArgs(a spawnArgs, l ChatLaunch) []string {
 		if l.Model != "" {
 			model = modelArgs(a.kind, l.Model, "")
 		}
-		// lich's own agent: the bot's servers ride the protocol (ChatProcess.MCP).
-		return slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, kiroPluginAgent(a.kind)), skipPermissionArgs(a.kind, a.skipPermissions),
+		return slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, a.agent), skipPermissionArgs(a.kind, a.skipPermissions),
 			model, effortArgs(a.kind, a.effort, a.resume))
 	case providers.Antigravity:
 		return slices.Concat([]string{acpSubcmd}, skipPermissionArgs(a.kind, a.skipPermissions))

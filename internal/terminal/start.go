@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -226,6 +227,9 @@ type spawnArgs struct {
 
 // ptyArgs is the argv of a session's terminal.
 func ptyArgs(a spawnArgs) []string {
+	// A chat hands a bot's servers over ACP (ChatProcess.MCP); a Kiro terminal
+	// takes them only from the agent the library wrote.
+	a.agent = cmp.Or(a.lib.KiroAgent, a.agent)
 	return slices.Concat(confinedTrustArgs(a.kind, a.cwd, a.confined), codexBriefingArgs(a.kind, a.resume, a.route, a.lang), opencode2Args(a.oc2, providerArgs(
 		a.kind, a.name, a.resume, a.model, a.effort, a.lichBin, a.agent, a.plugin, a.lib, a.card, a.fork, a.skipPermissions, a.ultracode, a.route, a.lang,
 	)))
@@ -302,7 +306,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 		bin: resolveCommand(opts.Kind, s.store.ProviderBin(opts.Kind, opts.ProjectID), userShell()),
 		args: argv(spawnArgs{
 			kind: opts.Kind, cwd: opts.Cwd, name: name, resume: opts.Resume, model: model,
-			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: libraryAgent(opts.Kind, lib), plugin: plugin, lib: lib,
+			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, lib: lib,
 			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2,
 			confined: inSandbox, route: route, lang: lang,
 		}),
