@@ -311,8 +311,9 @@ flush (see the sidebar).
 
 A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
 own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
-The one exception is a chat's tool panel (`chatTools.scrolled`): its rows end in facts (a running time, a
-count) that a bar over them hides, so while its rows overflow the bar takes its own column (`material.Occupy`).
+Two exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
+own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
+a count, and a channel's thread (`channelsIsland`), whose messages end in their time at the right.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
 the sidebar's hover shape, and keeps what makes it itself: the Settings pane its reading column, the Pulls list

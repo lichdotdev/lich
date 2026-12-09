@@ -142,6 +142,10 @@ func (u *window) channelsIsland(gtx C) error {
 				p.runToEnd(gtx, len(items))
 				list := th.ScrollArea(&p.list)
 				list.AnchorStrategy = material.Overlay
+				if overflows(p.list.Position, len(items)) {
+					// a message ends in its time at the right, which a bar laid over it hides
+					list.AnchorStrategy = material.Occupy
+				}
 				d := list.Layout(gtx, len(items), func(gtx C, i int) D { return items[i](gtx) })
 				p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
 				return d
