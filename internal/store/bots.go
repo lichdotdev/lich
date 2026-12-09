@@ -404,32 +404,39 @@ func (s *Service) BotRole(sessionID string) string {
 	return role
 }
 
-// BotFor is the bot a session works for, in one read: itself, or the open
-// bot whose files key it shares (a channel seat, a routine's session), with
-// the library servers that bot switched on; false for one that works for none.
-func (s *Service) BotFor(sessionID string) (api.Bot, []string, bool, error) {
-	var b api.Bot
+// BotFor is the bot whose files key a session shares, in one read: itself, a
+// channel seat or routine session of it, or a chat it left for another
+// runtime, all of which write its home; false for none. mcp are the library
+// servers the bot switched on, handed only to a session that works for it:
+// the bot, a seat or routine session recorded as one, or one opened from the
+// bot, which a seat is before the bot records it. A chat the bot left was
+// opened from nobody it now serves, so it gets none.
+func (s *Service) BotFor(sessionID string) (bot api.Bot, mcp []string, ok bool, err error) {
 	var raw string
-	err := s.db.QueryRow(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp
-		   FROM bots b JOIN sessions s ON s.id = b.session_id
-		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END =
-		        (SELECT CASE files_id WHEN '' THEN id ELSE files_id END FROM sessions WHERE id = ?1))
+	var serves bool
+	err = s.db.QueryRow(
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp,
+		        b.session_id = ?1
+		        OR EXISTS (SELECT 1 FROM channel_members m WHERE m.session_id = b.session_id AND m.seat = ?1)
+		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1)
+		        OR me.origin_session_id = b.session_id
+		   FROM bots b JOIN sessions s ON s.id = b.session_id JOIN sessions me ON me.id = ?1
+		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR
+		        CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END = CASE me.files_id WHEN '' THEN me.id ELSE me.files_id END)
 		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID,
-	).Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &raw)
+	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &raw, &serves)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, nil, false, nil
 	}
 	if err != nil {
 		return api.Bot{}, nil, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
 	}
-	var names []string
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &names); err != nil {
+	if serves && raw != "" {
+		if err := json.Unmarshal([]byte(raw), &mcp); err != nil {
 			return api.Bot{}, nil, false, fmt.Errorf("read bot mcp: %w", err)
 		}
 	}
-	return b, names, true, nil
+	return bot, mcp, true, nil
 }
 
 // BotMCP are the library's MCP servers bot sessionID switched on for itself,

@@ -97,9 +97,34 @@ func TestDeliverBotServersFailureHandsNoPath(t *testing.T) {
 	if d := r.Deliver(providers.Crush, "", "", []string{"gockup"}); d.CrushConfig != "" {
 		t.Errorf("Crush folder %q when `crush dirs` named none", d.CrushConfig)
 	}
+	writeCrushFixture(t, r)
+	// A file where the built folders go: the folder cannot be made.
+	if err := os.WriteFile(filepath.Join(r.config, "lich", "library", buildDir), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.Deliver(providers.Crush, "", "", []string{"gockup"}); d.CrushConfig != "" {
+		t.Errorf("Crush folder %q that could not be built", d.CrushConfig)
+	}
+
 	r = botRig(t, providers.Kiro)
 	if d := r.Deliver(providers.Kiro, "", "", []string{"gockup"}); d.KiroAgent != "" {
 		t.Errorf("Kiro agent %q with no agent of lich's to copy", d.KiroAgent)
+	}
+	own := writeKiroAgentFixture(t, r)
+	name := r.Deliver(providers.Kiro, "", "", []string{"gockup"}).KiroAgent
+	if name == "" {
+		t.Fatal("no Kiro agent written where one can be")
+	}
+	// A folder where the copy's temporary file goes: the copy cannot be written.
+	target := filepath.Join(filepath.Dir(own), name+".json")
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(target+".tmp", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.Deliver(providers.Kiro, "", "", []string{"gockup"}); d.KiroAgent != "" {
+		t.Errorf("Kiro agent %q that could not be written", d.KiroAgent)
 	}
 }
 
