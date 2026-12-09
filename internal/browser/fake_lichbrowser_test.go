@@ -45,6 +45,8 @@ type fakeLichBrowser struct {
 	// goes out once the next request came, as open's blank load starts in
 	// WebKit after the backend sent its navigation.
 	later, held []func()
+	// lastLate is closed once the last batch sendLate scheduled went out.
+	lastLate chan struct{}
 
 	mu     sync.Mutex
 	spawns int
@@ -141,13 +143,30 @@ func (f *fakeLichBrowser) serve(in io.Reader, out io.WriteCloser) {
 		f.mu.Unlock()
 		if len(later) > 0 {
 			// The page loads from the network after the answer.
-			time.AfterFunc(lateLoad, func() {
-				for _, send := range later {
-					send()
-				}
-			})
+			f.sendLate(later)
 		}
 	}
+}
+
+// sendLate sends lateLoad from now, after every batch scheduled before it:
+// lich-browser's events share one ordered wire, and two timers' goroutines
+// run in no set order, which landed a title event read before a navigation
+// after that navigation's answer.
+func (f *fakeLichBrowser) sendLate(sends []func()) {
+	done := make(chan struct{})
+	f.mu.Lock()
+	prev := f.lastLate
+	f.lastLate = done
+	f.mu.Unlock()
+	time.AfterFunc(lateLoad, func() {
+		if prev != nil {
+			<-prev
+		}
+		for _, send := range sends {
+			send()
+		}
+		close(done)
+	})
 }
 
 func (f *fakeLichBrowser) write(out io.Writer, msg any) {
@@ -192,11 +211,7 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 		f.titles = nil
 		f.mu.Unlock()
 		if len(titles) > 0 {
-			defer time.AfterFunc(lateLoad, func() {
-				for _, send := range titles {
-					send()
-				}
-			})
+			defer f.sendLate(titles)
 		}
 		if pp.Script == placeScript {
 			return f.place(pp.Page), ""
