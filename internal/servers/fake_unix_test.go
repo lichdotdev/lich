@@ -389,19 +389,36 @@ func TestFakeMasterSocketAnswersOnceItAppears(t *testing.T) {
 	// the old fake refused about 2.5% of dials.
 	const dials = 300
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
-	dir := t.TempDir()
+	// Short, as conn's own dir: t.TempDir passes macOS's 104-byte socket path.
+	dir, err := os.MkdirTemp("", "lich-ssh-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	type listened struct {
+		l   net.Listener
+		err error
+	}
 	refused := 0
 	for i := range dials {
 		path := filepath.Join(dir, strconv.Itoa(i))
-		ready := make(chan net.Listener)
+		ready := make(chan listened, 1)
 		go func() {
 			l, err := listenWhole(path)
-			if err != nil {
-				t.Error(err)
-			}
-			ready <- l
+			ready <- listened{l, err}
 		}()
+		var got *listened
 		for {
+			if got == nil {
+				select {
+				case r := <-ready:
+					if r.err != nil {
+						t.Fatal(r.err)
+					}
+					got = &r
+				default:
+				}
+			}
 			if _, err := os.Stat(path); err == nil {
 				break
 			}
@@ -411,9 +428,11 @@ func TestFakeMasterSocketAnswersOnceItAppears(t *testing.T) {
 		} else {
 			_ = c.Close()
 		}
-		if l := <-ready; l != nil {
-			_ = l.Close()
+		if got == nil {
+			r := <-ready
+			got = &r
 		}
+		_ = got.l.Close()
 	}
 	if refused > 0 {
 		t.Fatalf("%d of %d dials were refused by a socket that already existed", refused, dials)
