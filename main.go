@@ -608,6 +608,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	term.SetBot(botSvc.SpawnOf)
 	botSvc.SetLibrary(lib)
 	rl.SetRoles(db.BotRole)
+	rl.SetSeatThread(botSvc.SeatThread)
 	term.SetSessionState(func(id, state string) {
 		rl.Observe(id, state)
 		botSvc.Observe(id, state)

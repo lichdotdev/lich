@@ -9,11 +9,12 @@ var (
 	ChannelsMarkRead = define[ChannelIDOptions, None]("channels.MarkRead")
 
 	// The agent's side: From is the calling agent's session, which must be a
-	// member of the channel it names.
+	// member of the channel it names. Send and Handoff answer with what the
+	// caller had not read before its message: a bot sees what it raced with.
 	ChannelsOwn     = define[FromOptions, []Channel]("channels.Own")
-	ChannelsSend    = define[ChannelSendOptions, None]("channels.Send")
+	ChannelsSend    = define[ChannelSendOptions, []ChannelMessage]("channels.Send")
 	ChannelsRead    = define[ChannelReadOptions, []ChannelMessage]("channels.Read")
-	ChannelsHandoff = define[ChannelHandoffOptions, None]("channels.Handoff")
+	ChannelsHandoff = define[ChannelHandoffOptions, []ChannelMessage]("channels.Handoff")
 	// CreateOwn opens a channel in the caller's project; EditOwn changes one
 	// the caller is a member of. Both name sessions by label or id.
 	ChannelsCreateOwn = define[CreateOwnChannelOptions, Channel]("channels.CreateOwn")

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
@@ -62,6 +63,24 @@ func TestMCPArgsList(t *testing.T) {
 	for _, c := range cases {
 		if got := (mcpArgs{"k": c.raw}).list("k"); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("list(%#v) = %#v, want %#v", c.raw, got, c.want)
+		}
+	}
+}
+
+// channel_post shows the poster what the channel said that it had not read:
+// the message it may have just repeated.
+func TestMCPChannelPostShowsWhatItMissed(t *testing.T) {
+	t.Parallel()
+	for reply, want := range map[string]string{
+		`[]`: "Posted.",
+		`[{"id":7,"author":"r1","authorLabel":"Review","text":"#1323 merged"}]`: "#1323 merged",
+	} {
+		f := newFakeLich(t, reply)
+		replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+			{"name":"channel_post","arguments":{"channel":"launch","text":"#1323 was merged"}}}`)
+		text, failed := textOf(t, replies[0])
+		if failed || !strings.Contains(text, want) {
+			t.Fatalf("channel_post answered %q (failed %v), want %q in it", text, failed, want)
 		}
 	}
 }

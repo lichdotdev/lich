@@ -236,11 +236,13 @@ func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.Chan
 }
 
 // Unread is the newest limit messages a member has not read, oldest first,
-// leaving them unread.
+// leaving them unread. Its own are not among them: lich posts a member's final
+// message for it without marking the thread read, which would skip what
+// others posted before.
 func (s *Service) Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
 	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
-		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
-		ORDER BY id DESC LIMIT ?`, channelID, channelID, sessionID, limit)
+		WHERE channel_id = ? AND kind != 'worked' AND author != ? AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		ORDER BY id DESC LIMIT ?`, channelID, sessionID, channelID, sessionID, limit)
 	slices.Reverse(out)
 	return out, err
 }

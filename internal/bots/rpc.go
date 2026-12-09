@@ -433,7 +433,8 @@ func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, e
 	if err != nil {
 		return api.None{}, err
 	}
-	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: files}, 0)
+	_, err = s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: files}, 0)
+	return api.None{}, err
 }
 
 // MarkRead marks a channel read for the person.
@@ -451,17 +452,17 @@ func (s *Service) Own(_ context.Context, o api.FromOptions) ([]api.Channel, erro
 }
 
 // Send is an agent posting in one of its channels.
-func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.None, error) {
+func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) ([]api.ChannelMessage, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return api.None{}, err
+		return nil, err
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return api.None{}, err
+		return nil, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
-	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+	return s.speak(c, m, o.From)
 }
 
 // Read is what the calling agent has not read in a channel, marked read.
@@ -476,35 +477,39 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
-	// The channel's files lie where a confined seat cannot read them: the
-	// caller gets copies of its own.
+	return s.withSeatFiles(o.From, msgs), err
+}
+
+// withSeatFiles points msgs' files at copies of the caller's own: the
+// channel's lie where a confined seat cannot read them.
+func (s *Service) withSeatFiles(from string, msgs []api.ChannelMessage) []api.ChannelMessage {
 	for i := range msgs {
 		if len(msgs[i].Files) > 0 {
-			msgs[i].Files = filePaths(s.seatFiles(o.From, msgs[i:i+1]))
+			msgs[i].Files = filePaths(s.seatFiles(from, msgs[i:i+1]))
 		}
 	}
-	return msgs, err
+	return msgs
 }
 
 // Handoff passes a task to a member by label, who is woken with it.
-func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.None, error) {
+func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) ([]api.ChannelMessage, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return api.None{}, err
+		return nil, err
 	}
 	to := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool {
 		return strings.EqualFold(strings.TrimPrefix(o.To, "@"), m.Label) || m.SessionID == o.To
 	})
 	if to < 0 {
-		return api.None{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
+		return nil, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return api.None{}, err
+		return nil, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: o.Task, To: c.Members[to].SessionID}
-	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+	return s.speak(c, m, o.From)
 }
 
 func filePaths(files []api.DropAttachment) []string {

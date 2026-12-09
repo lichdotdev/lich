@@ -45,7 +45,8 @@ func TestBotsSeatsAndRoutineSessionsFollowItsChatsProfile(t *testing.T) {
 	seat := r.wokeWith(t, c, "ada", "Safari")
 	r.routine(t, "ada", api.Routine{Every: 30, Model: "opus"})
 	r.advance(30 * time.Minute)
-	routineChat := "ada-on-2"
+	routines, _ := r.db.Routines()
+	routineChat := routines[0].Seat
 
 	r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "linus", Profile: "work"})
 	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
@@ -57,7 +58,7 @@ func TestBotsSeatsAndRoutineSessionsFollowItsChatsProfile(t *testing.T) {
 	if !slices.Contains(closed, seat) || !slices.Contains(closed, routineChat) {
 		t.Fatalf("closed %v, want the channel seat %q and the routine's session %q", closed, seat, routineChat)
 	}
-	routines, _ := r.db.Routines()
+	routines, _ = r.db.Routines()
 	if len(routines) != 1 || routines[0].Seat != "" {
 		t.Fatalf("routines = %+v, want the routine's session forgotten", routines)
 	}

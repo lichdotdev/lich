@@ -13,7 +13,12 @@ import (
 // deliver hands a message that carries no ticket to the session's chat, and
 // types it where no chat takes it (see handToChat).
 func (s *Service) deliver(sessionID, message string) error {
-	return s.deliverFiles(sessionID, message, nil)
+	message, read := s.withThread(sessionID, message)
+	if err := s.deliverFiles(sessionID, message, nil); err != nil {
+		return err
+	}
+	read()
+	return nil
 }
 
 // deliverFiles is deliver with files: a chat takes them as its prompt's

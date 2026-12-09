@@ -133,12 +133,20 @@ func TestAWakeGoesWithoutTheFilesThatFail(t *testing.T) {
 func TestOlderMessagesWaitForChannelRead(t *testing.T) {
 	r, c := channelRig(t, "")
 	_, shot := attachTo(t, r, c, "shot.png", "png")
+	// The wakes these two messages start fail, so they stay unread.
+	r.f.mu.Lock()
+	r.f.failSend = true
+	r.f.mu.Unlock()
 	if _, err := r.Post(t.Context(), api.ChannelPostOptions{ID: c.ID, Text: "the shot", Attachments: []api.DropAttachment{{Path: shot}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "linus", Channel: "launch", Text: strings.Repeat("x", wakeBudget+1)}); err != nil {
 		t.Fatal(err)
 	}
+	r.settle(t, c)
+	r.f.mu.Lock()
+	r.f.failSend = false
+	r.f.mu.Unlock()
 	r.post(t, c, "@ada look")
 	seat := r.wokeWith(t, c, "ada", "look")
 	if sent := r.f.sent(seat); !strings.Contains(sent[0], ToolChannelRead) {
@@ -151,7 +159,9 @@ func TestOlderMessagesWaitForChannelRead(t *testing.T) {
 	if len(msgs) != 3 || msgs[0].Text != "the shot" || msgs[2].Text != "@ada look" {
 		t.Fatalf("channel_read = %+v, want the three from the oldest", msgs)
 	}
-	if f := msgs[0].Files; len(f) != 1 || f[0] == shot || filepath.Base(f[0]) != "shot.png" {
+	// The failed wakes above left copies too, so this one's name may carry a
+	// suffix: the contract is a copy in the seat's own folder, not its name.
+	if f := msgs[0].Files; len(f) != 1 || f[0] == shot || filepath.Base(filepath.Dir(f[0])) != seat || filepath.Ext(f[0]) != ".png" {
 		t.Errorf("files = %v, want the seat's own copy of shot.png", f)
 	}
 	if again, _ := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"}); len(again) != 0 {

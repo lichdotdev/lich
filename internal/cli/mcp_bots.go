@@ -7,6 +7,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/bots"
+	"github.com/lichdotdev/lich/internal/prompt"
 )
 
 // weekdays maps the names a routine's days are written with to their numbers.
@@ -216,16 +217,20 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: bots.ToolChannelPost,
-		Description: "Write in a channel you are a member of. Your message wakes nobody, mention or not: to get a " +
-			"member working, hand them a task with channel_handoff. Prefer this to send_to_session when the " +
-			"others in the channel should see the exchange.",
+		Description: "Write in a channel you are a member of. Every other member reads it and may answer; one " +
+			"you name with @ is told you expect its answer. Prefer this to send_to_session when the others in the " +
+			"channel should see the exchange. It answers with what was posted there since you last read: check " +
+			"it, and correct yourself in the channel if it already said what you posted.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"text":    property("string", "The message. Capped at 8 KB."),
 		}, "channel", "text"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			_, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
-			return "Posted.", err
+			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return postedOver(c.lang(), "Posted.", missed)
 		},
 	},
 	{
@@ -245,17 +250,34 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "channel_handoff",
-		Description: "Pass a task to another member of a channel. The thread shows that you handed it over, and " +
-			"that member is woken with the task.",
+		Description: "Pass a task to another member of a channel: a message naming them, which every member " +
+			"reads, and that member is told you expect it done. It answers with what was posted there since you " +
+			"last read.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"to":      property("string", "The member's label, as list_channels names it."),
 			"task":    property("string", "What they should do."),
 		}, "channel", "to", "task"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			_, err := callMethod(ctx, c, api.ChannelsHandoff, api.ChannelHandoffOptions{From: c.sessionID(),
+			missed, err := callMethod(ctx, c, api.ChannelsHandoff, api.ChannelHandoffOptions{From: c.sessionID(),
 				Channel: args.text("channel"), To: args.text("to"), Task: args.text("task")}, shortCall)
-			return "Handed over.", err
+			if err != nil {
+				return "", err
+			}
+			return postedOver(c.lang(), "Handed over.", missed)
 		},
 	},
+}
+
+// postedOver is what a post answers: done, then what the channel said that
+// the poster had not read, which it may have just repeated.
+func postedOver(lang prompt.Lang, done string, missed []api.ChannelMessage) (string, error) {
+	if len(missed) == 0 {
+		return done, nil
+	}
+	list, err := encodeJSON(missed)
+	if err != nil {
+		return "", err
+	}
+	return done + " " + prompt.For(lang).ChannelPostMissed + "\n" + list, nil
 }

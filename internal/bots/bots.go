@@ -152,10 +152,10 @@ type Service struct {
 	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
-	// handoffs counts the tasks handed on per request of the person.
+	// agentPosts counts the messages agents posted per request of the person.
 	// shortcut: never pruned, a few bytes per request; prune with the thread
 	// if a long-lived lich ever shows it.
-	handoffs map[int64]int
+	agentPosts map[int64]int
 	// idle is when each seat's last turn ended, for stopIdleSeats.
 	idle map[string]time.Time
 	// queued is the wakes a channel holds back while channelParallel of its
@@ -171,7 +171,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
 		check: runCheck, now: time.Now,
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
-		handoffs: map[int64]int{}, idle: map[string]time.Time{},
+		agentPosts: map[int64]int{}, idle: map[string]time.Time{},
 	}
 }
 
