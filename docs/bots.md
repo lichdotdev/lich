@@ -190,8 +190,10 @@ account, and names it `Atlas #launch`. The member's own session stays your conve
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
 `INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
 that is no bot keeps them in its session's artifacts folder),
-which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
-its conversation back up on the next wake.
+which the first wake of a seat's conversation names and tells the agent to read first and keep current, with the
+member's conduct and skills; later wakes in that conversation carry only a line and the messages. A seat stops 30
+minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
+the member keeps from one to the next is what it wrote in those files.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
 never the whole thread. A wake marks read up to the newest message it carries, the older ones it leaves out
@@ -204,7 +206,8 @@ turn ends, the thread gets a line with how long it worked.
 
 Anything else lich hands a seat (a merge notice, a finished worker's result, a task from another session) carries
 the seat's unread thread after it, under the same 6,000 characters and without the files, and marks it read once
-delivered, so a seat woken by a merge knows a member already posted it. `channel_post` and `channel_handoff` post
+delivered, so a seat woken by a merge knows a member already posted it. When the seat's conversation has not been
+told who it is yet, that thread carries it too. `channel_post` and `channel_handoff` post
 at once and answer with the newest 50 of what the channel said since the member last read, the messages it raced
 with, and how many older ones they left out, and mark all of them read, unless a task held for the member is
 among them. A handed task reads to every member as its author's message to whom it went.

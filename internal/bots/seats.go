@@ -42,8 +42,9 @@ func (s *Service) SetDrops(d Drops) {
 	s.drops = d
 }
 
-// seatIdle is how long a seat's process outlives its last turn: a resume on
-// the next wake costs less than a process per channel and member held open.
+// seatIdle is how long a seat's process outlives its last turn. The next wake
+// then starts a new conversation: resuming would have every wake re-read the
+// whole history, and the bot keeps what matters in its notes.
 const seatIdle = 30 * time.Minute
 
 // SetSpawner wires where seats are opened; without one no member is woken.
@@ -67,6 +68,10 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 		return seat, nil
 	}
 	if seat != "" {
+		// Restart may start it on a new conversation, one that holds no brief.
+		s.mu.Lock()
+		delete(s.briefed, seat)
+		s.mu.Unlock()
 		// A seat the person closed has no row left open to restart: the
 		// member gets a new one.
 		err := s.spawner.Restart(context.Background(), seat)
@@ -114,8 +119,8 @@ func (s *Service) closeSeat(seat string) {
 	}
 }
 
-// stopIdleSeats ends the process of every seat idle past seatIdle; the next
-// wake resumes its conversation.
+// stopIdleSeats ends the process of every seat idle past seatIdle. A channel
+// seat's next wake starts a new conversation; a routine's session resumes.
 func (s *Service) stopIdleSeats(now time.Time) {
 	s.mu.Lock()
 	var idle []string
@@ -127,10 +132,38 @@ func (s *Service) stopIdleSeats(now time.Time) {
 	}
 	s.mu.Unlock()
 	for _, seat := range idle {
+		if !s.forgetSeatConversation(seat) {
+			continue
+		}
 		if err := s.term.CloseBy(seat, ""); err != nil {
 			slog.Warn("bots: stop an idle seat", "seat", seat, "err", err)
 		}
 	}
+}
+
+// forgetSeatConversation has a channel seat's next start open a new
+// conversation, before its process stops: a wake restarting it in between
+// would resume the old one. false when it could not, and the seat stays up
+// rather than resume that conversation on its next start.
+func (s *Service) forgetSeatConversation(seat string) bool {
+	_, _, ok, err := s.store.SeatOf(seat)
+	if err != nil {
+		slog.Warn("bots: read whose seat an idle session is", "seat", seat, "err", err)
+		return false
+	}
+	if !ok {
+		return true
+	}
+	if err := s.term.ForgetConversation(seat); err != nil {
+		slog.Warn("bots: forget an idle seat's conversation", "seat", seat, "err", err)
+		return false
+	}
+	// CloseBy reports no exit to seatExited, and the person may reopen the
+	// card on the new conversation before the next wake.
+	s.mu.Lock()
+	delete(s.briefed, seat)
+	s.mu.Unlock()
+	return true
 }
 
 // speaker is the member an agent speaks for, and the one channel it may

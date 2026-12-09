@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Channel members spend far fewer tokens on each wake.** A member quiet in a channel for 30 minutes starts its next answer on a new conversation and picks up from its notes, and later wakes leave out the instructions it read in the first.
 - **The sidebar's New menu is shorter: one Session entry instead of a row per agent.** Click Session to open your default agent, or rest on it to pick another; New session here in a card's or folder's menu opens the default on a click too.
 - **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.

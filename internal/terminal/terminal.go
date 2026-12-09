@@ -61,6 +61,12 @@ func (s *Service) setConversation(id, providerSessionID string) error {
 	return nil
 }
 
+// ForgetConversation has session id's next start open a new conversation:
+// Restart and a chat's launch resume the one its row names.
+func (s *Service) ForgetConversation(id string) error {
+	return s.setConversation(id, "")
+}
+
 type sandboxEvent = api.SessionSandbox
 
 type mcpEvent = api.SessionMCP
