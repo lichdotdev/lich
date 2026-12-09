@@ -110,6 +110,11 @@
     "members": "メンバー",
     "first": "最初",
     "worked": "{name} が自分のセッションで {duration} 作業しました",
+    "asked": "依頼先",
+    "namesAnd": "{rest}と{last}",
+    "waitingOn": {
+      "other": "{count} 個のセッションを待っています"
+    },
     "seatTitle": "#{channel} の {name}",
     "seatComposer": "#{channel} の {name} にメッセージ",
     "howItWakes": "あなたのメッセージは @ で呼んだメンバーを、誰も呼ばなければ「最初」を起こします。メンバー同士はタスクを渡したときだけ起こし合います。各メンバーはここで自分専用の会話から答えます。",

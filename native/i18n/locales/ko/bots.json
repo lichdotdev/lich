@@ -110,6 +110,11 @@
     "members": "멤버",
     "first": "첫 번째",
     "worked": "{name}이(가) 자기 세션에서 {duration} 작업했습니다",
+    "asked": "요청함",
+    "namesAnd": "{rest}, {last}",
+    "waitingOn": {
+      "other": "세션 {count}개를 기다리는 중"
+    },
     "seatTitle": "#{channel}의 {name}",
     "seatComposer": "#{channel}의 {name}에게 메시지",
     "howItWakes": "내 메시지는 @로 부른 멤버를, 아무도 부르지 않으면 첫 번째를 깨웁니다. 멤버끼리는 작업을 넘길 때만 서로 깨웁니다. 각 멤버는 여기서 자기만의 대화로 답합니다.",

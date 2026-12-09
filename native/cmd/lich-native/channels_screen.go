@@ -204,6 +204,7 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:i+1]) })
 		})
 	}
+	items = append(items, u.liveItems(th, c, msgs, time.Now())...)
 	for _, m := range c.Members {
 		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 		if !ok || sv.status != statusWaiting {

@@ -1422,6 +1422,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
   final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
   calling `channel_post`. Members are sessions of the channel's project.
+- **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
+  turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
+  provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
+  reports no status (Crush below 0.99.0) draws no block at all. The sessions are the seat's children by
+  `OriginSessionID`, which a native subagent becomes only through the subagent-cards hook
+  (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
+  the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
+  its `channel_handoff` lines since the seat went busy.
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
