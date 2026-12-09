@@ -162,9 +162,9 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 }
 
 // speak posts m for its member from session from, and answers with the
-// newest of what the member had not read before it: a bot sees the messages
-// it raced with. The thread is marked read up to m unless a held wake
-// addresses the member.
+// newest of what the member had not read before it and no earlier post of
+// its returned: a bot sees the messages it raced with, once. The thread is
+// marked read up to m unless a held wake addresses the member.
 func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.ChannelPosted, error) {
 	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
@@ -185,7 +185,12 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.C
 		}
 		s.emitChannels()
 	}
-	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID >= id })
+	s.mu.Lock()
+	key := wakeKey(c.ID, m.Author)
+	since := s.returned[key]
+	s.returned[key] = id
+	s.mu.Unlock()
+	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
 	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, nil
 }
 

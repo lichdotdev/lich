@@ -198,3 +198,33 @@ func TestOwnPostLeavesAHeldTaskUnread(t *testing.T) {
 	r.Observe(seat, stateDone)
 	r.wokeWith(t, c, "ada", "review #1325")
 }
+
+// While a held task leaves a member's thread unread, a post of its answers
+// only with what no earlier post of the turn already returned.
+func TestPostsWithAHeldTaskReturnEachMessageOnce(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada ship #1323")
+	seat := r.wokeWith(t, c, "ada", "ship #1323")
+	r.Observe(seat, stateBusy)
+	r.settle(t, c, "ada")
+	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "linus", Channel: "launch", To: "ada", Task: "review #1325"}); err != nil {
+		t.Fatal(err)
+	}
+	r.post(t, c, "and the docs?")
+	send := func(text string) []api.ChannelMessage {
+		t.Helper()
+		posted, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return posted.Missed
+	}
+	if first := send("on it"); len(first) != 2 {
+		t.Fatalf("first post returned %+v, want the handoff and the question", first)
+	}
+	if second := send("still on it"); len(second) != 0 {
+		t.Fatalf("second post returned %+v again", second)
+	}
+	r.Observe(seat, stateDone)
+	r.wokeWith(t, c, "ada", "review #1325")
+}
