@@ -262,6 +262,7 @@ func TestAFolderBotTieAndMovedBot(t *testing.T) {
 		{"one worker among user sessions", []string{"a", "", "", "", ""}, ""},
 		{"a tie with user sessions is no win", []string{"a", "a", "", ""}, ""},
 		{"more than the user sessions wins", []string{"a", "a", "a", "", ""}, "look-a"},
+		{"a subagent card a worker opened is the bot's", []string{"a", "w0", "w0"}, "look-a"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -278,9 +279,54 @@ func TestAFolderBotTieAndMovedBot(t *testing.T) {
 				{SessionID: "a", Look: "look-a"}, {SessionID: "b", Look: "look-b"},
 				{SessionID: "new", Look: "look-new", Former: "old"},
 			})
-			for _, b := range m.sidebarBlocks(sidebarFilter{}).blocks {
-				if b.kind == blockFolder && b.look != c.want {
-					t.Fatalf("look %q, want %q", b.look, c.want)
+			if got := folderLooks(m.sidebarBlocks(sidebarFilter{})); !slices.Equal(got, []string{c.want}) {
+				t.Fatalf("looks %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// folderLooks is the look of every folder block drawn.
+func folderLooks(v sidebarView) []string {
+	var out []string
+	for _, b := range v.blocks {
+		if b.kind == blockFolder {
+			out = append(out, b.look)
+		}
+	}
+	return out
+}
+
+// A search or a phase filter narrows the rows, never the folder's owner: the
+// face reads every member.
+func TestAFolderFaceIgnoresTheFilter(t *testing.T) {
+	cases := []struct {
+		name    string
+		workers int
+		want    string
+	}{
+		{"two workers against three users", 2, ""},
+		{"three workers against two users", 3, "ladino"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var sessions []backend.Session
+			var ids []string
+			for i := range c.workers {
+				id := fmt.Sprintf("w%d", i+1)
+				sessions = append(sessions, backend.Session{ID: id, Label: id, OriginSessionID: "bot"})
+				ids = append(ids, id)
+			}
+			for i := range 5 - c.workers {
+				id := fmt.Sprintf("u%d", i+1)
+				sessions = append(sessions, backend.Session{ID: id, Label: id})
+				ids = append(ids, id)
+			}
+			m, _ := sidebarModel(t, filed(append(ss("bot"), sessions...), "F", ids...))
+			m.bots.set("", []api.Bot{{SessionID: "bot", Look: "ladino"}})
+			for _, q := range []string{"", "w1", "u1"} {
+				if got := folderLooks(m.sidebarBlocks(sidebarFilter{query: q})); !slices.Equal(got, []string{c.want}) {
+					t.Errorf("query %q: looks %q, want %q", q, got, c.want)
 				}
 			}
 		})

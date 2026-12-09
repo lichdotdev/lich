@@ -33,8 +33,9 @@ type blockView struct {
 	folder string
 	path   string // checkout, "" for the project root and gathered blocks
 	color  string // a folder's shared card color, "" for none
-	// look is the look of the bot filed in this folder, whose workers it
-	// holds: it leads the header in place of the folder glyph. "" for none.
+	// look is the look of the bot that opened most of this folder's sessions,
+	// more than the sessions no bot opened (botOpenedIn): it leads the header
+	// in place of the folder glyph. "" for none.
 	look string
 	// checkouts is where a folder's + opens a session, titled like their
 	// blocks; nil for every other kind.
@@ -104,6 +105,13 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
 	bots, rest := splitBots(visible, func(id string) bool { _, ok := m.bots.of(id); return ok })
 	blocks := sessionBlocks(rest)
+	// A folder's face reads the whole folder, so a search or a phase filter
+	// does not flip it.
+	_, allRest := splitBots(p.Sessions, func(id string) bool { _, ok := m.bots.of(id); return ok })
+	members := map[string][]backend.Session{}
+	for _, b := range sessionBlocks(allRest) {
+		members[b.key] = b.sessions
+	}
 	if len(bots) > 0 {
 		blocks = append([]sessionBlock{{key: botsBlockKey, kind: blockBots, sessions: bots}}, blocks...)
 	}
@@ -119,7 +127,7 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	pending := m.status.pending()
 	now := time.Now()
 	for _, b := range blocks {
-		v.blocks = append(v.blocks, m.dressBlock(p, b, pending, now))
+		v.blocks = append(v.blocks, m.dressBlock(p, b, members[b.key], pending, now))
 	}
 	m.hangEditors(v.blocks)
 	v.channels = channelsShown(m.channelViews(p.ID), f)
@@ -166,7 +174,7 @@ func (m *model) hangEditors(blocks []blockView) {
 }
 
 // dressBlock reads one block into its view. Callers hold m.mu.
-func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingStatus, now time.Time) blockView {
+func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.Session, pending []pendingStatus, now time.Time) blockView {
 	collapsed := m.folds[foldKey(p.ID, b.key)]
 	v := blockView{key: b.key, kind: b.kind, folder: b.folder, path: b.path, collapsed: collapsed}
 	ids := make([]string, 0, len(b.sessions))
@@ -189,7 +197,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	case blockBots:
 		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
-		v.look = m.botOpenedIn(b.sessions)
+		v.look = m.botOpenedIn(members, p.Sessions)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -207,20 +215,24 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	return v
 }
 
-// botOpenedIn is the look of the bot that opened most of sessions, "" when
-// none opened more than the sessions no bot opened: a folder mixing openers
-// leads with the likeliest owner, the first drawn among bots tied. A bot moved
-// to a new session by a runtime change still owns what its former session
-// opened. Callers hold m.mu.
-func (m *model) botOpenedIn(sessions []backend.Session) string {
-	owners := make([]api.Bot, len(sessions))
+// botOpenedIn is the look of the bot that opened most of members, "" when none
+// opened more than the sessions no bot opened: a folder mixing openers leads
+// with the likeliest owner, the first drawn among bots tied. A session is its
+// bot's when the bot is the nearest ancestor on its origin chain, so a subagent
+// card a worker opened counts for the bot. A bot moved to a new session by a
+// runtime change still owns what its former session opened, the last one only
+// (api.Bot.Former). all is the project's sessions, which the chain walks.
+// Callers hold m.mu.
+func (m *model) botOpenedIn(members, all []backend.Session) string {
+	origin := make(map[string]string, len(all))
+	for _, s := range all {
+		origin[s.ID] = s.OriginSessionID
+	}
+	owners := make([]api.Bot, len(members))
 	count := map[string]int{}
 	unowned, best := 0, 0
-	for i, s := range sessions {
-		bot, ok := m.bots.of(s.OriginSessionID)
-		if !ok && s.OriginSessionID != "" {
-			bot, ok = m.bots.leftBy(s.OriginSessionID)
-		}
+	for i, s := range members {
+		bot, ok := m.botAbove(s.OriginSessionID, origin)
 		if !ok {
 			unowned++
 			continue
@@ -238,6 +250,20 @@ func (m *model) botOpenedIn(sessions []backend.Session) string {
 		}
 	}
 	return ""
+}
+
+// botAbove is the first bot on the origin chain from id upward. Callers hold m.mu.
+func (m *model) botAbove(id string, origin map[string]string) (api.Bot, bool) {
+	for seen := map[string]bool{}; id != "" && !seen[id]; id = origin[id] {
+		seen[id] = true
+		if bot, ok := m.bots.of(id); ok {
+			return bot, true
+		}
+		if bot, ok := m.bots.leftBy(id); ok {
+			return bot, true
+		}
+	}
+	return api.Bot{}, false
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.
