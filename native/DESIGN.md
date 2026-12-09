@@ -1831,7 +1831,7 @@ indented to the text: `arrow-right` "*from* handed *to*" and the task in medium,
 worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
 so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. A member whose seat is in a turn has a live block at the thread's end, one per member,
+opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
 of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children

@@ -311,7 +311,13 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		row := []layout.FlexChild{
 			layout.Rigid(layout.Spacer{Width: channelMarkColumn}.Layout),
-			layout.Rigid(glyph),
+			layout.Rigid(func(gtx C) D {
+				// One lead width for every event, a worked line's face included, so
+				// their words start at one x.
+				gtx.Constraints.Min.X = gtx.Dp(botFolderLook)
+				gtx.Constraints.Max.X = gtx.Constraints.Min.X
+				return layout.Center.Layout(gtx, glyph)
+			}),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, text).In(tone).Layout),
 			ui.Gap(2),
@@ -335,8 +341,7 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 }
 
 // workedFace is the look of the member a worked line names, still, or its
-// provider's mark when it is no bot. A look paints a whole multiple of its
-// 32 px frame, one frame below 3x, so the box is a folder's lead, and it takes
+// provider's mark when it is no bot. The face fills the event's lead and takes
 // only the glyph's height: the row stands as tall as the other events.
 func workedFace(gtx C, th *ui.Theme, sv sessionView) D {
 	if sv.look == "" {
