@@ -118,7 +118,7 @@
     },
     "seatTitle": "{name} in #{channel}",
     "seatComposer": "Message {name} in #{channel}",
-    "howItWakes": "Every member reads every message, yours and each other's, and answers when it has something to add. One you name with @ is expected to answer, and First when you name nobody. Each member answers here in a conversation of its own.",
+    "howItWakes": "Your message wakes every member, and each answers when it has something to add: one you name with @ is expected to, and First when you name nobody. A member's message wakes only the ones it names with @; the rest read it when they next wake. Each member answers here in a conversation of its own.",
     "addMember": "Add member",
     "searchSessions": "Search sessions",
     "newTitle": "New channel",

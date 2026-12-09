@@ -132,12 +132,11 @@ func TestWakeGoesToTheMembersSeat(t *testing.T) {
 	}
 }
 
-// Every message wakes every other member, the person's and an agent's alike,
-// as a room where all read everything. The ones it addresses (named with @,
-// or First for the person's message that names nobody) are told to answer;
-// the rest may stay quiet. Contract change: before, only the person's
-// message woke, and only who it named or First.
-func TestEveryMessageWakesEveryOtherMember(t *testing.T) {
+// The person's message wakes every other member; the ones it addresses (named
+// with @, or First when it names nobody) are told to answer, the rest may stay
+// quiet. A bot's post wakes only the members it names: the rest read it with
+// their next wake. Contract change: a bot's post used to wake every member.
+func TestPersonWakesEveryMemberBotOnlyWhoItNames(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "status?")
 	ada := r.wokeWith(t, c, "ada", "status?")
@@ -148,21 +147,60 @@ func TestEveryMessageWakesEveryOtherMember(t *testing.T) {
 	if text := r.f.sent(grace)[0]; !strings.Contains(text, `topic="channel"`) || !strings.Contains(text, api.QuietMarker) {
 		t.Fatalf("grace was not told it may stay quiet:\n%s", text)
 	}
+	r.settle(t, c, "ada")
+	linus := r.seat(t, c, "linus")
+	before := map[string]int{"ada": len(r.f.sent(ada)), "linus": len(r.f.sent(linus)), "grace": len(r.f.sent(grace))}
+	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: ada, Channel: "launch", Text: "looking into it"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: ada, Channel: "launch", Text: "fixed, @linus can you review?"}); err != nil {
 		t.Fatal(err)
 	}
 	r.turn(ada, "", stateDone)
-	r.turn(grace, "", stateDone)
-	linus := r.wokeWith(t, c, "linus", "@linus can you review?")
+	r.wokeWith(t, c, "linus", "@linus can you review?")
 	if !strings.Contains(r.f.sent(linus)[len(r.f.sent(linus))-1], `topic="channel-task"`) {
 		t.Fatalf("linus, named, was not told to answer:\n%v", r.f.sent(linus))
 	}
-	if len(r.f.sent(ada)) != 1 {
+	// post wakes synchronously: a wake it started is in the map by now.
+	if n := len(r.f.sent(grace)) - before["grace"]; n != 0 {
+		t.Fatalf("grace, not named, got %d wakes from ada's posts", n)
+	}
+	if len(r.f.sent(ada)) != before["ada"] {
 		t.Fatal("ada was woken by its own post")
 	}
 	th := r.thread(t, c)
 	if th[1].Author != "ada" || th[1].AuthorLabel != "ada" {
 		t.Fatalf("a seat's post = %+v, want it authored by its member", th[1])
+	}
+	r.settle(t, c)
+	r.post(t, c, "anything else?")
+	text := r.f.sent(r.wokeWith(t, c, "grace", "anything else?"))
+	if last := text[len(text)-1]; !strings.Contains(last, "looking into it") || !strings.Contains(last, "can you review?") {
+		t.Fatalf("grace's next wake lacks ada's posts:\n%s", last)
+	}
+}
+
+// A label is matched whole after @, the longest one first: "@Bots Engineer"
+// names Bots Engineer, never a member labelled Bots, and "@adam" names no ada.
+func TestMentionMatchesTheLongestLabel(t *testing.T) {
+	c := api.Channel{Members: []api.ChannelMember{
+		{SessionID: "b", Label: "Bots"}, {SessionID: "be", Label: "Bots Engineer"}, {SessionID: "a", Label: "ada"}, {SessionID: "d", Label: "O DESENHISTA"},
+	}}
+	for text, want := range map[string][]string{
+		"@Bots Engineer please look":  {"be"},
+		"@bots, then @bots engineer.": {"b", "be"},
+		"ping @adam":                  nil,
+		"@ada and @o desenhista":      {"a", "d"},
+		"nobody named here":           nil,
+	} {
+		all, _ := wakeTargets(c, api.ChannelMessage{Author: "x", Kind: api.MessagePost, Text: text})
+		slices.Sort(all)
+		if !slices.Equal(all, want) {
+			t.Errorf("%q woke %v, want %v", text, all, want)
+		}
+	}
+	if all, _ := wakeTargets(c, api.ChannelMessage{Author: "x", Kind: api.MessageWorked, Text: "@ada"}); all != nil {
+		t.Errorf("a worked line woke %v", all)
 	}
 }
 
@@ -195,7 +233,10 @@ func TestHandoffWakesTheMemberWithTheTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.wokeWith(t, c, "linus", `topic="channel-task"`)
-	r.wokeWith(t, c, "grace", "ada → linus: fix the Safari login")
+	// Contract change: the handoff used to wake every member; it wakes its target alone.
+	if opened := r.sp.list(func(sp *seats) []string { return sp.opened }); len(opened) != 1 {
+		t.Fatal("the handoff woke a member it did not go to")
+	}
 	th := r.thread(t, c)
 	if len(th) != 1 || th[0].Kind != api.MessageHandoff || th[0].To != "linus" || th[0].AuthorLabel != "ada" {
 		t.Fatalf("thread = %+v, want the handoff line", th)
@@ -206,8 +247,8 @@ func TestHandoffWakesTheMemberWithTheTask(t *testing.T) {
 }
 
 // A seat's turn leaves how long it worked and, when it posted nothing, its
-// final message, both as its member's; the final message wakes the others as
-// any post does (contract change: it used to wake nobody).
+// final message, both as its member's; the final message wakes the members it
+// names as any post of a bot does.
 func TestSeatTurnLeavesWorkedAndItsFinalMessage(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "@ada status?")
@@ -262,7 +303,7 @@ func TestAgentPostsStopPerRequest(t *testing.T) {
 	seat := r.wokeWith(t, c, "ada", "ship it")
 	send := func(i int) {
 		t.Helper()
-		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "round " + strconv.Itoa(i)}); err != nil {
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "@linus @grace round " + strconv.Itoa(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}

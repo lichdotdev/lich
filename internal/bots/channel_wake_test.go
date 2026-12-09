@@ -90,23 +90,23 @@ func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
 		}
 	}
 	for i := range maxAgentPosts - 1 {
-		send(linus, "step "+strconv.Itoa(i))
+		send(linus, "@ada step "+strconv.Itoa(i))
 	}
 	r.post(t, c, "@ada a new question")
-	send(linus, "last step")
+	send(linus, "@ada last step")
 	r.turn(linus, "", stateDone)
 	r.settle(t, c, "ada")
 	r.turn(ada, "", stateDone)
 	ada = r.wokeWith(t, c, "ada", "last step")
 	r.Observe(ada, stateBusy)
-	send(ada, "the answer")
+	send(ada, "@linus the answer")
 	r.wokeWith(t, c, "linus", "the answer")
 	if n := r.paused(t, c); n != 0 {
 		t.Fatalf("%d paused lines, want the new request's first answer to go through", n)
 	}
 }
 
-// Two bots answering each other wake each other up to maxAgentPosts posts for
+// Two bots naming each other wake each other up to maxAgentPosts posts for
 // one request; the next post wakes nobody and the thread says so once.
 func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 	r, c := pairRig(t)
@@ -116,7 +116,7 @@ func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 	who, other := "ada", "linus"
 	for i := range maxAgentPosts + 1 {
 		before := len(r.f.sent(seats[other]))
-		text := "round " + strconv.Itoa(i)
+		text := "@" + other + " round " + strconv.Itoa(i)
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seats[who], Channel: "launch", Text: text}); err != nil {
 			t.Fatal(err)
 		}

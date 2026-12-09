@@ -217,8 +217,8 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: bots.ToolChannelPost,
-		Description: "Write in a channel you are a member of. Every other member reads it and may answer; one " +
-			"you name with @ is told you expect its answer. Prefer this to send_to_session when the others in the " +
+		Description: "Write in a channel you are a member of. Every other member reads it, but only the ones you " +
+			"name with @ are woken now and told you expect their answer; the rest read it when they next wake. Prefer this to send_to_session when the others in the " +
 			"channel should see the exchange. It answers with what was posted there since you last read: check " +
 			"it, and correct yourself in the channel if it already said what you posted.",
 		Schema: schema(map[string]any{
@@ -259,7 +259,7 @@ var botTools = []mcpTool{
 	{
 		Name: "channel_handoff",
 		Description: "Pass a task to another member of a channel: a message naming them, which every member " +
-			"reads, and that member is told you expect it done. It answers with what was posted there since you " +
+			"reads, and that member alone is woken and told you expect it done. It answers with what was posted there since you " +
 			"last read.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),

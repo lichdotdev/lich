@@ -165,19 +165,24 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 ## Channels
 
 A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
-every channel. A channel is a room: every message, yours or a member's, wakes every other member, which reads
-the new messages and decides whether to answer.
+every channel. A channel is a room where every member reads every message, but not every message wakes
+everyone: yours wakes every member, which reads the new messages and decides whether to answer, while a
+member's (a post, the final message posted for it, a handoff) wakes only the members it addresses. The rest
+read it with their next wake or notice, which carries what they have unread. The lines saying how long a
+member worked or that a chain stopped wake nobody.
 
 - A member a message addresses is told it is expected to answer: one named with `@label`, the one a task handed
-  with `channel_handoff` went to, and the channel's First for your message that names nobody.
-- Every other member is told it may stay silent: it ends its turn with `[[quiet]]` alone on its last line, and
+  with `channel_handoff` went to, and the channel's First for your message that names nobody. A label may hold
+  spaces, and `@` takes the longest label it starts that ends where a word does: `@Bots Engineer` names Bots
+  Engineer, not a member labelled Bots, and `@adam` names no `ada`.
+- Every other member your message wakes is told it may stay silent: it ends its turn with `[[quiet]]` alone on its last line, and
   nothing is posted for it, not even how long it worked.
 - A member already in its turn there is woken once more after it, with everything said meanwhile: one
   conversation per member and channel, never two turns at once.
 - Agents' messages for one of your requests stop waking anyone after eight, and a line in the thread says so.
 
-One message of yours in a channel of N members costs N turns, and each answer N-1 more, most of them short when
-the member has nothing to add.
+One message of yours in a channel of N members costs N turns, most of them short when the member has nothing
+to add; a member's answer costs one turn per member it names.
 
 Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and

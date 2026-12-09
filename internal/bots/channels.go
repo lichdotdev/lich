@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -127,8 +128,7 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 	return own, nil
 }
 
-// post appends a message and wakes every other member, as a room where all
-// read everything and each decides whether to answer. Agents' messages stop
+// post appends a message and wakes the members wakeTargets names. Agents' messages stop
 // waking anyone past maxAgentPosts for one request. root is the person's
 // request it answers, 0 for none. It answers with the message's id.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
@@ -209,26 +209,61 @@ func (s *Service) countAgentPost(root int64) int {
 	return s.agentPosts[root]
 }
 
-// wakeTargets is every member a message wakes, never its own author, and the
+// wakeTargets is the members a message wakes, never its own author, and the
 // ones it addresses: the member a task went to, the ones it names with @, and
-// First for a message of the person's that names nobody.
+// First for a message of the person's that names nobody. The person's message
+// wakes every member; a bot's wakes only the ones it addresses, and the rest
+// read it with their next wake.
 func wakeTargets(c api.Channel, m api.ChannelMessage) (all []string, addressed map[string]bool) {
 	if m.Kind != api.MessagePost && m.Kind != api.MessageHandoff {
 		return nil, nil
 	}
-	addressed = map[string]bool{}
-	for _, member := range c.Members {
-		if member.SessionID == m.Author {
-			continue
-		}
-		all = append(all, member.SessionID)
-		named := member.Label != "" && strings.Contains(strings.ToLower(m.Text), "@"+strings.ToLower(member.Label))
-		addressed[member.SessionID] = named || m.Kind == api.MessageHandoff && m.To == member.SessionID
+	addressed = mentioned(c, m.Text)
+	if m.Kind == api.MessageHandoff && m.To != "" {
+		addressed[m.To] = true
 	}
-	if m.Author == "" && !slices.Contains(slices.Collect(maps.Values(addressed)), true) && c.First != "" {
+	delete(addressed, m.Author)
+	if m.Author == "" && len(addressed) == 0 && c.First != "" {
 		addressed[c.First] = true
 	}
+	for _, member := range c.Members {
+		if member.SessionID != m.Author && (m.Author == "" || addressed[member.SessionID]) {
+			all = append(all, member.SessionID)
+		}
+	}
 	return all, addressed
+}
+
+// mentioned is the members text names with @label. A label may hold spaces,
+// so each @ takes the longest label it starts, ending where a word does:
+// "@Bots Engineer" names Bots Engineer, not a member labelled Bots.
+func mentioned(c api.Channel, text string) map[string]bool {
+	named := map[string]bool{}
+	rest := strings.ToLower(text)
+	for {
+		_, after, ok := strings.Cut(rest, "@")
+		if !ok {
+			return named
+		}
+		best := ""
+		for _, member := range c.Members {
+			label := strings.ToLower(member.Label)
+			if len(label) > len(best) && strings.HasPrefix(after, label) && !startsWord(after[len(label):]) {
+				best = label
+			}
+		}
+		for _, member := range c.Members {
+			if best != "" && strings.ToLower(member.Label) == best {
+				named[member.SessionID] = true
+			}
+		}
+		rest = after
+	}
+}
+
+func startsWord(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func (s *Service) stopChain(c api.Channel) {
