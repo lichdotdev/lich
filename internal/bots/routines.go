@@ -57,6 +57,7 @@ func (s *Service) tick() {
 	}
 	now := s.now()
 	s.endStaleRuns(now)
+	s.endStaleWakes(now)
 	s.stopIdleSeats(now)
 	for _, r := range routines {
 		s.consider(r, now)

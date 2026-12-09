@@ -1422,7 +1422,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   channel work at once; the others wait, each holding one wake that its turn reads the whole unread thread from.
   A woken member that posts nothing has its final message posted for it unless it ends with `[[quiet]]`, which
   needs the final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post
-  only by calling `channel_post`, and stay silent otherwise. Members are sessions of the channel's project.
+  only by calling `channel_post`, and stay silent otherwise. A member's turn ends when its seat reports the end
+  after a start, its process exits, or a deadline passes (`endStaleWakes`): 10 minutes with no start seen, 3 hours
+  with no end. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
+  member's slot until that deadline, so messages meanwhile reach it at most once every 10 minutes, and a turn
+  longer than that can be handed the next wake while it still runs. Members are sessions of the channel's project.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider

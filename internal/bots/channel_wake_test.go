@@ -1,0 +1,118 @@
+package bots
+
+import (
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+// pairRig is a channel of ada and linus alone, First ada.
+func pairRig(t *testing.T) (*rig, api.Channel) {
+	t.Helper()
+	r := newRig(t, "ada", "linus")
+	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r, c
+}
+
+func (r *rig) paused(t *testing.T, c api.Channel) int {
+	t.Helper()
+	n := 0
+	for _, m := range r.thread(t, c) {
+		if m.Kind == api.MessagePaused {
+			n++
+		}
+	}
+	return n
+}
+
+// A turn whose start is never reported (an agent that reports no status, or a
+// start the hooks lost) gives its member's slot back after wakeStartLimit: the
+// member is woken by the next message instead of never again.
+func TestUnstartedTurnFreesItsSlotOnADeadline(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.Observe(seat, stateDone)
+	r.advance(wakeStartLimit)
+	r.post(t, c, "@ada again?")
+	r.wokeWith(t, c, "ada", "again?")
+}
+
+// A seat whose process ends mid-turn (the person closed it, it crashed) gives
+// its member's slot back at once.
+func TestSeatExitFreesItsSlot(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.Observe(seat, stateBusy)
+	r.ObserveEvent(api.TerminalExitEvents.Of(seat).Name, api.SessionExit{})
+	r.post(t, c, "@ada again?")
+	r.wokeWith(t, c, "ada", "again?")
+}
+
+// Two held wakes of one member merge under the most recent request of the
+// person, not the request of the newest message: an agent still answering an
+// older request would charge the new one's answers to the older one's cap.
+func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@linus ship it")
+	ada, linus := r.wokeWith(t, c, "ada", "ship it"), r.wokeWith(t, c, "linus", "ship it")
+	r.Observe(ada, stateBusy)
+	r.Observe(linus, stateBusy)
+	send := func(from, text string) {
+		t.Helper()
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: from, Channel: "launch", Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range maxAgentPosts - 1 {
+		send(linus, "step "+strconv.Itoa(i))
+	}
+	r.post(t, c, "@ada a new question")
+	send(linus, "last step")
+	r.turn(linus, "", stateDone)
+	r.settle(t, c, "ada")
+	r.turn(ada, "", stateDone)
+	ada = r.wokeWith(t, c, "ada", "last step")
+	r.Observe(ada, stateBusy)
+	send(ada, "the answer")
+	r.wokeWith(t, c, "linus", "the answer")
+	if n := r.paused(t, c); n != 0 {
+		t.Fatalf("%d paused lines, want the new request's first answer to go through", n)
+	}
+}
+
+// Two bots answering each other wake each other up to maxAgentPosts posts for
+// one request; the next post wakes nobody and the thread says so once.
+func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada ship it")
+	seats := map[string]string{"ada": r.wokeWith(t, c, "ada", "ship it"), "linus": r.wokeWith(t, c, "linus", "ship it")}
+	r.turn(seats["linus"], "", stateDone)
+	who, other := "ada", "linus"
+	for i := range maxAgentPosts + 1 {
+		before := len(r.f.sent(seats[other]))
+		text := "round " + strconv.Itoa(i)
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seats[who], Channel: "launch", Text: text}); err != nil {
+			t.Fatal(err)
+		}
+		r.turn(seats[who], "", stateDone)
+		if i < maxAgentPosts {
+			r.wokeWith(t, c, other, text)
+			who, other = other, who
+			continue
+		}
+		time.Sleep(20 * time.Millisecond)
+		if n := len(r.f.sent(seats[other])); n != before {
+			t.Fatalf("%s was woken by post %d, past the cap", other, i+1)
+		}
+	}
+	if n := r.paused(t, c); n != 1 {
+		t.Fatalf("%d paused lines, want one", n)
+	}
+}
