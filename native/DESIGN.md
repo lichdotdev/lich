@@ -1718,8 +1718,9 @@ folder's color at `tintRest`; a card painted the folder's color paints nothing a
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
 alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
 (22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
-the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn on
-a tie; one no bot opened keeps the glyph. The face does not give way to the fold's chevron under the pointer.
+the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
+among those tied; a bot moved by a runtime change keeps its former session's folders, and one no bot opened keeps
+the glyph. The face does not give way to the fold's chevron under the pointer.
 A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
 still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
 answered.

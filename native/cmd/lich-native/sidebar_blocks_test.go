@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -243,5 +244,42 @@ func TestAFolderOfABotsSessionsWearsItsLook(t *testing.T) {
 	want := map[string]string{"Reviews": "ladino", "Tie": "ladino", "Mine": ""}
 	if !maps.Equal(got, want) {
 		t.Fatalf("folders %v, want %v", got, want)
+	}
+}
+
+// A tie goes to the bot whose session is drawn first, not to the one that
+// reaches the top count first, and a bot moved to a new session by a runtime
+// change keeps the folders its former session opened.
+func TestAFolderBotTieAndMovedBot(t *testing.T) {
+	cases := []struct {
+		name    string
+		origins []string
+		want    string
+	}{
+		{"tie goes to the first drawn", []string{"a", "b", "b", "a"}, "look-a"},
+		{"most wins", []string{"a", "b", "b"}, "look-b"},
+		{"former session still owns", []string{"old", "old"}, "look-new"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var sessions []backend.Session
+			ids := []string{}
+			for i, o := range c.origins {
+				id := fmt.Sprintf("w%d", i)
+				sessions = append(sessions, backend.Session{ID: id, Label: id, OriginSessionID: o})
+				ids = append(ids, id)
+			}
+			sessions = filed(append(ss("a", "b", "new"), sessions...), "F", ids...)
+			m, _ := sidebarModel(t, sessions)
+			m.bots.set("", []api.Bot{
+				{SessionID: "a", Look: "look-a"}, {SessionID: "b", Look: "look-b"},
+				{SessionID: "new", Look: "look-new", Former: "old"},
+			})
+			for _, b := range m.sidebarBlocks(sidebarFilter{}).blocks {
+				if b.kind == blockFolder && b.look != c.want {
+					t.Fatalf("look %q, want %q", b.look, c.want)
+				}
+			}
+		})
 	}
 }

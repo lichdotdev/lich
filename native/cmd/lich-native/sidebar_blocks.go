@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 )
@@ -208,21 +209,33 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 
 // botOpenedIn is the look of the bot that opened most of sessions, "" when no
 // bot did: a folder mixing openers leads with the likeliest owner, the first
-// drawn on a tie. Callers hold m.mu.
+// drawn among those tied. A bot moved to a new session by a runtime change
+// still owns what its former session opened. Callers hold m.mu.
 func (m *model) botOpenedIn(sessions []backend.Session) string {
+	owners := make([]api.Bot, len(sessions))
 	count := map[string]int{}
-	look, best := "", 0
-	for _, s := range sessions {
+	best := 0
+	for i, s := range sessions {
+		if s.OriginSessionID == "" {
+			continue
+		}
 		bot, ok := m.bots.of(s.OriginSessionID)
+		if !ok {
+			bot, ok = m.bots.leftBy(s.OriginSessionID)
+		}
 		if !ok {
 			continue
 		}
+		owners[i] = bot
 		count[bot.SessionID]++
-		if count[bot.SessionID] > best {
-			look, best = bot.Look, count[bot.SessionID]
+		best = max(best, count[bot.SessionID])
+	}
+	for _, bot := range owners {
+		if bot.SessionID != "" && count[bot.SessionID] == best {
+			return bot.Look
 		}
 	}
-	return look
+	return ""
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.
