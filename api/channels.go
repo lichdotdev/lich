@@ -98,7 +98,7 @@ type ChannelMessagesOptions struct {
 }
 
 // ChannelPostOptions is the person writing in a channel, with Attachments
-// uploaded to /drop keyed by the channel's id; any other path is refused.
+// uploaded to the channel's own folder (/drop?channel=); any other path is refused.
 type ChannelPostOptions struct {
 	ID          string           `json:"id"`
 	Text        string           `json:"text"`

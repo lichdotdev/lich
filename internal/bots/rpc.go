@@ -408,7 +408,7 @@ func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.
 		return api.None{}, err
 	}
 	if s.drops != nil {
-		s.drops.Purge(o.ID)
+		s.drops.PurgeChannel(o.ID)
 	}
 	s.emitChannels()
 	return api.None{}, nil

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -152,11 +153,10 @@ func (u *window) postChannel(gtx C, p *chatPane, id string) {
 	}()
 }
 
-// attachToChannel picks a file and uploads it under channel id, as a session
-// on a server takes one: the channel's members read the copy, whatever their
-// sandbox.
+// attachToChannel picks a file and uploads it to channel id's folder: the
+// channel's members read the copy, whatever their sandbox.
 func (u *window) attachToChannel(id string) {
-	a, err := attachHere(u.ctx, u.client, id)
+	a, err := attachToChannelFolder(u.ctx, u.client, id)
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		return
@@ -267,4 +267,12 @@ func channelMarkdown(msgs []api.ChannelMessage) string {
 		blocks = append(blocks, "## "+who, said)
 	}
 	return strings.Join(blocks, "\n\n")
+}
+
+func attachToChannelFolder(ctx context.Context, c *backend.Client, id string) (backend.Attachment, error) {
+	path, err := c.PickFile(ctx, i18n.T("footer.attach.pickTitle"))
+	if err != nil || path == "" {
+		return backend.Attachment{}, err
+	}
+	return uploadDropped(ctx, c, dropTarget{sessionID: id, channel: true}, path)
 }

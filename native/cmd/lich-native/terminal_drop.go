@@ -62,12 +62,14 @@ func windowsDrive(p string) string {
 
 // dropTarget is the session a drop lands on: whether it is confined, the
 // checkout that bounds what a confined one reads, the id its copies are
-// kept under, and the name of the server it runs on, "" on this computer.
+// kept under, and the name of the server it runs on, "" on this computer. A
+// channel's drop has the channel's id and every file uploaded to its folder.
 type dropTarget struct {
 	sessionID string
 	checkout  string
 	confined  bool
 	host      string
+	channel   bool
 }
 
 // dropResult is a resolved drop: the paths to paste, in drop order, the
@@ -102,7 +104,7 @@ func resolveDrop(ctx context.Context, up *backend.Client, target dropTarget, dro
 		case info.Size() > maxDropUpload:
 			r.skipped = append(r.skipped, i18n.T("terminal.terminalDrop.tooLarge", i18n.Args{"name": name, "size": maxDropUpload >> 20}))
 		default:
-			a, err := uploadDropped(ctx, up, target.sessionID, path)
+			a, err := uploadDropped(ctx, up, target, path)
 			if err != nil {
 				r.skipped = append(r.skipped, skippedDrop(name, err.Error()))
 				continue
@@ -119,13 +121,17 @@ func skippedDrop(name, reason string) string {
 	return i18n.T("terminal.terminalDrop.skipped", i18n.Args{"name": name, "reason": reason})
 }
 
-func uploadDropped(ctx context.Context, up *backend.Client, sessionID, path string) (backend.Attachment, error) {
+func uploadDropped(ctx context.Context, up *backend.Client, target dropTarget, path string) (backend.Attachment, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return backend.Attachment{}, err
 	}
 	defer f.Close()
-	return up.For(sessionID).UploadDrop(ctx, sessionID, filepath.Base(path), f)
+	c := up.For(target.sessionID)
+	if target.channel {
+		return c.UploadChannelDrop(ctx, target.sessionID, filepath.Base(path), f)
+	}
+	return c.UploadDrop(ctx, target.sessionID, filepath.Base(path), f)
 }
 
 // under reports whether path is inside root, as internal/drop under does:

@@ -28,12 +28,12 @@ type Spawner interface {
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
 }
 
-// Drops keeps a channel's attachments, under the channel's id in the dropped
-// files' directory (internal/drop).
+// Drops keeps a channel's attachments, in the channel's own folder of the
+// dropped files' directory (internal/drop).
 type Drops interface {
-	Holds(key, path string) bool
-	Share(path, sessionID string) (api.DropAttachment, error)
-	Purge(key string)
+	ChannelFile(id, path string) bool
+	CopyTo(sessionID, path string) (api.DropAttachment, error)
+	PurgeChannel(id string)
 }
 
 // SetDrops wires where a channel's attachments are kept; without it a message

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -134,6 +135,18 @@ func (s *Service) Seats(member string) ([]string, error) {
 		out = append(out, seat)
 	}
 	return out, rows.Err()
+}
+
+// ChannelExists is whether channel id is still there, which keeps a cleanup
+// off its files. A failed read answers true, since deleting on a guess loses
+// them.
+func (s *Service) ChannelExists(id string) bool {
+	var held bool
+	if err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM channels WHERE id = ?)`, id).Scan(&held); err != nil {
+		slog.Warn("channel exists", "channel", id, "err", err)
+		return true
+	}
+	return held
 }
 
 // DeleteChannel removes a channel and its thread.

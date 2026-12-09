@@ -539,7 +539,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. Crush has no chat.
 - **A file attached in a channel is a copy, and reaches a member as a chat prompt's attachment only where its seat
   is drawn as a chat** (`internal/bots/channels.go`, `internal/drop`, `internal/relay/deliver.go`): the window uploads
-  every file, pasted, dropped or picked, under the channel's id in the dropped files' directory, so a file over 32 MB
+  every file, pasted, dropped or picked, to the channel's own folder in the dropped files' directory (`channel-<id>`), so a file over 32 MB
   is refused and the agents edit a copy, never the person's file. A wake copies each file of the messages it carries
   into the woken seat's own copies, which a confined seat reads, and hands them over as the chat does above; a seat
   in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an

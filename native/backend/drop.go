@@ -15,12 +15,22 @@ import (
 // sessionID (internal/drop Upload) and answers with the copy's path and the
 // line that goes under it at the prompt. name is the file's base name.
 func (c *Client) UploadDrop(ctx context.Context, sessionID, name string, body io.Reader) (Attachment, error) {
+	return c.upload(ctx, "session", sessionID, name, body)
+}
+
+// UploadChannelDrop is UploadDrop into channel id's own folder, where every
+// file a channel message names lives.
+func (c *Client) UploadChannelDrop(ctx context.Context, id, name string, body io.Reader) (Attachment, error) {
+	return c.upload(ctx, "channel", id, name, body)
+}
+
+func (c *Client) upload(ctx context.Context, owner, id, name string, body io.Reader) (Attachment, error) {
 	u, err := url.Parse(c.url("http", "/drop"))
 	if err != nil {
 		return Attachment{}, fmt.Errorf("drop upload: %w", err)
 	}
 	q := u.Query()
-	q.Set("session", c.unkey(sessionID))
+	q.Set(owner, c.unkey(id))
 	q.Set("name", name)
 	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), body)

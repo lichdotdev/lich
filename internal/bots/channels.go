@@ -195,7 +195,7 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 	}
 	paths := make([]string, 0, len(files))
 	for _, f := range files {
-		if !s.drops.Holds(channelID, f.Path) {
+		if !s.drops.ChannelFile(channelID, f.Path) {
 			return nil, fmt.Errorf("%s is not a file attached to this channel", f.Path)
 		}
 		paths = append(paths, f.Path)
@@ -209,7 +209,7 @@ func (s *Service) wakeFiles(seat string, kept []api.ChannelMessage) ([]api.DropA
 	var out []api.DropAttachment
 	for _, m := range kept {
 		for _, path := range m.Files {
-			a, err := s.drops.Share(path, seat)
+			a, err := s.drops.CopyTo(seat, path)
 			if err != nil {
 				return nil, err
 			}
