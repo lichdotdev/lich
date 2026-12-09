@@ -100,41 +100,29 @@ func (s *Service) homePath(bot api.Bot) string {
 	return filepath.Join(s.root, project, bot.Home)
 }
 
-// HomeOf is the home a session spawning now must be able to write: its own
-// as a bot, or its member's as a channel seat, which shares the member's
-// files key from before its agent starts (internal/spawn, OpenSeat). The
-// directory exists once it returns, since a sandbox binds no missing path.
-func (s *Service) HomeOf(sessionID string) string {
-	b, ok := s.botOf(sessionID)
-	if !ok {
-		return ""
+// SpawnOf is what a session spawning now gets from the bot it works for
+// (store.BotFor): the home it must be able to write, its own as a bot or its
+// member's as a channel seat or routine session, which shares the member's
+// files key from before its agent starts (internal/spawn, OpenSeat), and the
+// library servers the bot switched on. The home exists once it returns, since
+// a sandbox binds no missing path. Nothing for a session of no bot.
+func (s *Service) SpawnOf(sessionID string) (home string, mcp []string) {
+	b, mcp, ok, err := s.store.BotFor(sessionID)
+	if err != nil {
+		slog.Warn("bots: read the bot of a spawn", "err", err)
 	}
-	home := s.homePath(b)
+	if !ok {
+		return "", nil
+	}
+	home = s.homePath(b)
 	if home == "" {
-		return ""
+		return "", mcp
 	}
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		slog.Warn("bots: create a bot home", "home", home, "err", err)
-		return ""
+		return "", mcp
 	}
-	return home
-}
-
-// botOf is the bot a session spawning now works for: itself, or the member
-// whose files key it shares as a channel seat or a routine's session.
-func (s *Service) botOf(sessionID string) (api.Bot, bool) {
-	bots, err := s.store.Bots()
-	if err != nil {
-		slog.Warn("bots: read the bots", "err", err)
-		return api.Bot{}, false
-	}
-	key := s.store.SessionFilesKey(sessionID)
-	for _, b := range bots {
-		if b.SessionID == sessionID || s.store.SessionFilesKey(b.SessionID) == key {
-			return b, true
-		}
-	}
-	return api.Bot{}, false
+	return home, mcp
 }
 
 // Files is what a bot's home holds: its notes, then its skills.
@@ -148,7 +136,7 @@ func (s *Service) Files(_ context.Context, o api.SessionIDOptions) (api.BotFiles
 		return api.BotFiles{}, fmt.Errorf("read the bot's home: %w", err)
 	}
 	out := api.BotFiles{Files: []api.Artifact{}, Skills: readSkills(home)}
-	out.MCP, out.MCPChatOnly = s.botServers(o.ID)
+	s.botMCP(o.ID, &out)
 	for _, e := range entries {
 		info, err := e.Info()
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") || err != nil {

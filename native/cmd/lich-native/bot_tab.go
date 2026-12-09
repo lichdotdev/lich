@@ -73,8 +73,10 @@ type botTab struct {
 	open       func(projectID, id string)
 	// newBot opens New bot, from the tab with no session open.
 	newBot func()
-	// openMCPSettings opens Settings on the library's MCP servers.
+	// openMCPSettings opens Settings on the library's MCP servers;
+	// libraryReads counts the library's loads (libraryStore.generation).
 	openMCPSettings func()
+	libraryReads    func() int
 	corner          func(gtx C, th *ui.Theme, sv *sessionView) D
 
 	id                string

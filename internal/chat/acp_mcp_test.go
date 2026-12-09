@@ -32,11 +32,11 @@ func TestACPChatHandsTheBotsServers(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			r := newRig(t, kind)
 			r.term.SetLibrary(botLibrary{})
-			r.term.SetBotMCP(func(id string) []string {
+			r.term.SetBot(func(id string) (string, []string) {
 				if id == "s1" {
-					return []string{"gockup"}
+					return "", []string{"gockup"}
 				}
-				return nil
+				return "", nil
 			})
 			if err := r.setView(api.ViewChat); err != nil {
 				t.Fatalf("SetView: %v", err)
@@ -58,7 +58,7 @@ func TestACPChatHandsTheBotsServers(t *testing.T) {
 func TestACPChatHandsTheBotsServersOnLoad(t *testing.T) {
 	r := newRig(t, providers.OMP)
 	r.term.SetLibrary(botLibrary{})
-	r.term.SetBotMCP(func(string) []string { return []string{"gockup"} })
+	r.term.SetBot(func(string) (string, []string) { return "", []string{"gockup"} })
 	_ = r.db.SetProviderSession("s1", "omp-conv")
 	r.writeOMPSession("omp-conv")
 	if err := r.setView(api.ViewChat); err != nil {

@@ -404,6 +404,34 @@ func (s *Service) BotRole(sessionID string) string {
 	return role
 }
 
+// BotFor is the bot a session works for, in one read: itself, or the open
+// bot whose files key it shares (a channel seat, a routine's session), with
+// the library servers that bot switched on; false for one that works for none.
+func (s *Service) BotFor(sessionID string) (api.Bot, []string, bool, error) {
+	var b api.Bot
+	var raw string
+	err := s.db.QueryRow(
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp
+		   FROM bots b JOIN sessions s ON s.id = b.session_id
+		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END =
+		        (SELECT CASE files_id WHEN '' THEN id ELSE files_id END FROM sessions WHERE id = ?1))
+		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID,
+	).Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return api.Bot{}, nil, false, nil
+	}
+	if err != nil {
+		return api.Bot{}, nil, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
+	}
+	var names []string
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &names); err != nil {
+			return api.Bot{}, nil, false, fmt.Errorf("read bot mcp: %w", err)
+		}
+	}
+	return b, names, true, nil
+}
+
 // BotMCP are the library's MCP servers bot sessionID switched on for itself,
 // nil for a session that is no bot.
 func (s *Service) BotMCP(sessionID string) ([]string, error) {

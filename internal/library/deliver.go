@@ -125,10 +125,12 @@ func (s *Service) deliverMCP(d *Delivery, provider, profile string, bot []string
 		return
 	}
 	var err error
-	switch provider {
-	case providers.Crush:
+	switch {
+	case NoBotMCP(provider):
+		d.BotMCP = nil
+	case provider == providers.Crush:
 		d.CrushConfig, err = s.buildCrushConfig(d.BotMCP)
-	case providers.Kiro:
+	case provider == providers.Kiro:
 		d.KiroAgent, err = s.writeKiroAgent(d.BotMCP)
 	}
 	if err != nil {

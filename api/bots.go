@@ -79,6 +79,9 @@ type BotFiles struct {
 	// MCPChatOnly is whether the bot's provider takes MCP servers per session
 	// only in its chat: a terminal of it gets none of the bot's.
 	MCPChatOnly bool `json:"mcpChatOnly"`
+	// MCPNone is whether the bot's provider takes none of them on this
+	// system: Crush on Windows.
+	MCPNone bool `json:"mcpNone"`
 }
 
 // BotMCPServer is one of the library's MCP servers as a bot has it: On when

@@ -39,6 +39,7 @@
     "skills": "Skills",
     "mcp": "MCP servers",
     "mcpChatOnly": "{provider} takes these only in the chat view",
+    "mcpNoneHere": "{provider} takes none of these on Windows",
     "mcpNone": "None in the library yet.",
     "mcpAddInSettings": "Add one in Settings",
     "mcpEverywhere": "On for every session in Settings",

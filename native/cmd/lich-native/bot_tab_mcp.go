@@ -15,6 +15,7 @@ import (
 var (
 	icBotMCP      = icons.Lucide("plug")
 	icBotChatOnly = icons.Lucide("message-square")
+	icBotNoMCP    = icons.Lucide("ban")
 )
 
 // botMCPState is what the Files sub-tab's MCP servers hold between frames:
@@ -24,6 +25,8 @@ type botMCPState struct {
 	switches map[string]*ui.SwitchState
 	settings ui.Clickable
 	changed  bool
+	// reads is the library load the rows were read after.
+	reads int
 }
 
 func (m *botMCPState) switchOf(name string) *ui.SwitchState {
@@ -43,14 +46,25 @@ func (m *botMCPState) switchOf(name string) *ui.SwitchState {
 // way to the library when it holds none, and the footnote once one changed.
 // Nothing before the backend answered, rather than a library that looks empty.
 func (t *botTab) mcpRows(th *ui.Theme, id string, home api.BotFiles) []layout.Widget {
+	t.followLibrary(id)
 	if home.MCP == nil {
 		return nil
 	}
 	rows := []layout.Widget{func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("bots.tab.mcp")) }}
+	if home.MCPNone {
+		if sv, ok := t.session(id); ok {
+			name := t.providers.nameOf(sv.Kind)
+			rows = append(rows, func(gtx C) D {
+				return t.mcpGap(gtx, th, icBotNoMCP, i18n.T("bots.tab.mcpNoneHere", i18n.Args{"provider": name}))
+			})
+		}
+	}
 	if home.MCPChatOnly {
 		if sv, ok := t.session(id); ok && sv.View != api.ViewChat {
 			name := t.providers.nameOf(sv.Kind)
-			rows = append(rows, func(gtx C) D { return t.mcpChatOnly(gtx, th, name) })
+			rows = append(rows, func(gtx C) D {
+				return t.mcpGap(gtx, th, icBotChatOnly, i18n.T("bots.tab.mcpChatOnly", i18n.Args{"provider": name}))
+			})
 		}
 	}
 	if len(home.MCP) == 0 {
@@ -65,11 +79,28 @@ func (t *botTab) mcpRows(th *ui.Theme, id string, home api.BotFiles) []layout.Wi
 	return rows
 }
 
-func (t *botTab) mcpChatOnly(gtx C, th *ui.Theme, provider string) D {
+// mcpGap is the amber line saying where the bot's agent takes none of them.
+func (t *botTab) mcpGap(gtx C, th *ui.Theme, ic *icons.Icon, text string) D {
 	return layout.Inset{Left: rowInset, Right: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		glyph := func(gtx C) D { return icBotChatOnly.Layout(gtx, ui.Space(3.5), th.ToneWait) }
-		return th.Stat(gtx, glyph, i18n.T("bots.tab.mcpChatOnly", i18n.Args{"provider": provider}), th.ToneWait)
+		glyph := func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), th.ToneWait) }
+		return th.Stat(gtx, glyph, text, th.ToneWait)
 	})
+}
+
+// followLibrary reads the bot's servers again once the library changed, so a
+// server Settings turned on or off for everyone shows as it is now.
+func (t *botTab) followLibrary(id string) {
+	if t.libraryReads == nil {
+		return
+	}
+	if reads := t.libraryReads(); reads != t.mcp.reads {
+		t.mcp.reads = reads
+		c := t.client(id)
+		go func() {
+			t.readHome(c, id)
+			t.invalidate()
+		}()
+	}
 }
 
 func (t *botTab) mcpNone(gtx C, th *ui.Theme) D {

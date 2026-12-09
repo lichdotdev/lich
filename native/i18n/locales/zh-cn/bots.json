@@ -39,6 +39,7 @@
     "skills": "技能",
     "mcp": "MCP 服务器",
     "mcpChatOnly": "{provider} 仅在聊天视图中接收这些",
+    "mcpNoneHere": "{provider} 在 Windows 上不接收这些",
     "mcpNone": "库中还没有。",
     "mcpAddInSettings": "在设置中添加",
     "mcpEverywhere": "已在设置中为所有会话开启",

@@ -2,7 +2,6 @@ package bots
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -23,13 +22,18 @@ func (s *Service) SetLibrary(l Library) {
 	s.library = l
 }
 
-// botServers are the library's servers as bot id has them, and whether its
-// provider takes them only in a chat.
-func (s *Service) botServers(id string) ([]api.BotMCPServer, bool) {
+// botMCP is the Files sub-tab's MCP part for bot id: the library's servers
+// as it has them, and where its provider takes none of them.
+func (s *Service) botMCP(id string, out *api.BotFiles) {
 	kind := s.store.SessionKind(id)
-	chatOnly := library.ChatOnlyMCP(kind)
+	out.MCP = s.botServers(id, kind)
+	out.MCPChatOnly, out.MCPNone = library.ChatOnlyMCP(kind), library.NoBotMCP(kind)
+}
+
+// botServers are the library's servers as bot id, on provider kind, has them.
+func (s *Service) botServers(id, kind string) []api.BotMCPServer {
 	if s.library == nil {
-		return []api.BotMCPServer{}, chatOnly
+		return []api.BotMCPServer{}
 	}
 	profile, err := s.store.SessionProfile(id)
 	if err != nil {
@@ -46,15 +50,24 @@ func (s *Service) botServers(id string) ([]api.BotMCPServer, bool) {
 	for i := range servers {
 		servers[i].On = servers[i].Everywhere || slices.Contains(on, servers[i].Name)
 	}
-	return servers, chatOnly
+	return servers
 }
 
 // SetMCP switches one of the library's MCP servers for a bot's sessions born
 // from now on: its chat's next start, its seats and its routine sessions.
 func (s *Service) SetMCP(_ context.Context, o api.SetBotMCPOptions) (api.None, error) {
-	if _, ok, err := s.store.Bot(o.SessionID); err != nil || !ok {
-		return api.None{}, errors.Join(err, fmt.Errorf("session %q is no bot", o.SessionID))
+	_, ok, err := s.store.Bot(o.SessionID)
+	if err != nil {
+		return api.None{}, err
 	}
+	if !ok {
+		return api.None{}, fmt.Errorf("session %q is no bot", o.SessionID)
+	}
+	if !s.inLibrary(o.SessionID, o.Name) {
+		return api.None{}, fmt.Errorf("lich's library holds no MCP server %q", o.Name)
+	}
+	s.mcpMu.Lock()
+	defer s.mcpMu.Unlock()
 	names, err := s.store.BotMCP(o.SessionID)
 	if err != nil {
 		return api.None{}, err
@@ -67,16 +80,9 @@ func (s *Service) SetMCP(_ context.Context, o api.SetBotMCPOptions) (api.None, e
 	return api.None{}, s.store.SetBotMCP(o.SessionID, names)
 }
 
-// MCPOf are the library servers switched on by the bot session sessionID
-// works for (botOf), none for a session that works for no bot.
-func (s *Service) MCPOf(sessionID string) []string {
-	b, ok := s.botOf(sessionID)
-	if !ok {
-		return nil
-	}
-	names, err := s.store.BotMCP(b.SessionID)
-	if err != nil {
-		slog.Warn("bots: read a bot's MCP servers", "err", err)
-	}
-	return names
+// inLibrary is whether name is one of the library's servers, as the bot's
+// Files lists them.
+func (s *Service) inLibrary(id, name string) bool {
+	servers := s.botServers(id, s.store.SessionKind(id))
+	return slices.ContainsFunc(servers, func(sv api.BotMCPServer) bool { return sv.Name == name })
 }

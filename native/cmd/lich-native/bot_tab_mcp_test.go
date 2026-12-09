@@ -61,3 +61,15 @@ func TestBotFilesMCPNoneOpensSettings(t *testing.T) {
 		t.Fatalf("Settings opened %d times, want once", opened)
 	}
 }
+
+// A provider that takes none of the bot's servers on this system says so.
+func TestBotFilesMCPNoneHere(t *testing.T) {
+	tab := &botTab{
+		id: "s1", artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
+		session: func(string) (sessionView, bool) { return sessionView{Kind: "crush"}, true },
+		home:    api.BotFiles{MCPNone: true, MCP: []api.BotMCPServer{{Name: "gockup", Command: "gockup mcp"}}},
+	}
+	rig := mcpRig(tab)
+	rig.frame()
+	rig.at(t, "crush takes none of these on Windows")
+}

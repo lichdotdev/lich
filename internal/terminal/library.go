@@ -26,19 +26,11 @@ type Librarian interface {
 // SetLibrary wires the library spawns read. Startup wiring, before any spawn.
 func (s *Service) SetLibrary(l Librarian) { s.library = l }
 
-// SetBotMCP wires the library servers the bot a spawning session works for
-// switched on (bots.Service.MCPOf). Startup wiring, before any spawn.
-func (s *Service) SetBotMCP(fn func(sessionID string) []string) { s.botMCP = fn }
-
-// libraryFor is what session id's spawn of kind in profile is handed,
-// nothing without a library.
-func (s *Service) libraryFor(id, kind, profile, profileDir string) library.Delivery {
+// libraryFor is what kind's spawn in profile is handed, bot the servers its
+// bot switched on; nothing without a library.
+func (s *Service) libraryFor(kind, profile, profileDir string, bot []string) library.Delivery {
 	if s.library == nil || !providers.Known(kind) {
 		return library.Delivery{}
-	}
-	var bot []string
-	if s.botMCP != nil {
-		bot = s.botMCP(id)
 	}
 	return s.library.Deliver(kind, profile, profileDir, bot)
 }

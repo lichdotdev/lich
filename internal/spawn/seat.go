@@ -10,7 +10,7 @@ import (
 // OpenSeat opens the session a member talks in one channel from: Handoff's
 // successor (the member's checkout, folder, provider, model, effort and
 // profile) that also keeps the member's files key, so a sandbox binds the seat
-// the member's notes: a bot's home (bots.Service.HomeOf), else its artifacts.
+// the member's notes: a bot's home (bots.Service.SpawnOf), else its artifacts.
 // label names it at birth: a rename after the start races the provider's own
 // naming.
 func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, error) {

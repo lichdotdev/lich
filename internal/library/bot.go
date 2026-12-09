@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -18,6 +19,13 @@ import (
 // A bot's own MCP servers (api.BotMCPServer): library servers it switched on
 // for the sessions it is born in, on top of what Settings hands every session,
 // by the route each provider takes for one session alone (docs/ceilings.md).
+
+// crushConfigFile and crushMCPKey are Crush's global config document and the
+// key holding its servers.
+const (
+	crushConfigFile = "crush.json"
+	crushMCPKey     = "mcp"
+)
 
 // kiroBotAgentPrefix names the agents lich writes for a Kiro bot: its own
 // agent's copy carrying the bot's servers.
@@ -34,6 +42,13 @@ func ChatOnlyMCP(provider string) bool {
 		return true
 	}
 	return false
+}
+
+// NoBotMCP is whether provider takes no server of a bot's own on this
+// system: Crush on Windows, whose composed config folder needs links
+// (linksFolders).
+func NoBotMCP(provider string) bool {
+	return provider == providers.Crush && !linksFolders
 }
 
 // handsEverySession is whether Settings' switch reaches provider's sessions
@@ -90,25 +105,25 @@ func (s *Service) botOnly(provider string, bot []string, on map[string]Server) m
 // global crush.json with servers added under its "mcp", and a link to every
 // other entry of its global folder, crushrc (lich's hooks) among them, since
 // the variable moves the whole folder Crush reads both from (measured on
-// 0.100.0). Named by content and never rewritten, like build.
+// 0.100.0). Named by content and never rewritten, like build; "" on any
+// failure, so the session keeps Crush's own folder.
 func (s *Service) buildCrushConfig(servers map[string]Server) (string, error) {
-	docs := s.mcpDocs(providers.Crush)
-	if len(docs) == 0 {
-		return "", fmt.Errorf("no Crush config to read")
-	}
-	theirs := filepath.Dir(docs[0].path)
-	config, err := readDoc(docs[0].path)
+	theirs, err := s.crushConfigDir()
 	if err != nil {
 		return "", err
 	}
-	entries, _ := config[docs[0].key].(map[string]any)
+	config, err := readDoc(filepath.Join(theirs, crushConfigFile))
+	if err != nil {
+		return "", err
+	}
+	entries, _ := config[crushMCPKey].(map[string]any)
 	if entries == nil {
 		entries = map[string]any{}
 	}
 	for name, sv := range servers {
 		entries[name] = crushServer(sv)
 	}
-	config[docs[0].key] = entries
+	config[crushMCPKey] = entries
 	body, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return "", err
@@ -116,7 +131,7 @@ func (s *Service) buildCrushConfig(servers map[string]Server) (string, error) {
 	listing, _ := os.ReadDir(theirs)
 	var names []string
 	for _, e := range listing {
-		if e.Name() != filepath.Base(docs[0].path) {
+		if e.Name() != crushConfigFile {
 			names = append(names, e.Name())
 		}
 	}
@@ -125,19 +140,36 @@ func (s *Service) buildCrushConfig(servers map[string]Server) (string, error) {
 		return "", err
 	}
 	dir := filepath.Join(lib, buildDir, "crush-config-"+contentKey(body, names))
-	return dir, buildOnce(dir, func(tmp string) error {
-		if err := writeFile(filepath.Join(tmp, filepath.Base(docs[0].path)), append(body, '\n')); err != nil {
+	err = buildOnce(dir, func(tmp string) error {
+		if err := writeFile(filepath.Join(tmp, crushConfigFile), append(body, '\n')); err != nil {
 			return err
 		}
 		for _, name := range names {
-			// shortcut: needs symlinks, which Windows grants only to some
-			// accounts; there a Crush bot goes without its servers.
 			if err := os.Symlink(filepath.Join(theirs, name), filepath.Join(tmp, name)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// crushConfigDir is the global folder Crush reads crush.json and crushrc
+// from, as Crush itself names it (the first line of `crush dirs`, which
+// follows XDG_CONFIG_HOME and CRUSH_GLOBAL_CONFIG; agentplugin.crushrcPath).
+func (s *Service) crushConfigDir() (string, error) {
+	out, err := s.cli(command{provider: providers.Crush, args: []string{"dirs"}})
+	if err != nil {
+		return "", err
+	}
+	dir, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if dir = strings.TrimSpace(dir); dir == "" {
+		return "", fmt.Errorf("crush dirs printed no config directory")
+	}
+	return dir, nil
 }
 
 // crushServer is sv in Crush's shape, which names stdio's type.
@@ -150,8 +182,9 @@ func crushServer(sv Server) Server {
 
 // writeKiroAgent writes, beside lich's own Kiro agent, a copy carrying
 // servers under its mcpServers, which Kiro starts for the sessions spawned
-// with it (`--agent`; measured on 2.21.0), and answers its name. lich's
-// hooks and its own registration ride the copy. Named by content.
+// with it (`--agent`; measured on 2.21.0), and answers its name, "" on any
+// failure. lich's hooks and its own registration ride the copy. Named by
+// content.
 func (s *Service) writeKiroAgent(servers map[string]Server) (string, error) {
 	path, err := providers.KiroAgentPath()
 	if err != nil {
@@ -187,7 +220,10 @@ func (s *Service) writeKiroAgent(servers map[string]Server) (string, error) {
 	if _, err := os.Stat(target); err == nil {
 		return name, nil
 	}
-	return name, writeFile(target, append(out, '\n'))
+	if err := writeFile(target, append(out, '\n')); err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
 // contentKey names a built thing by what it holds.

@@ -39,6 +39,7 @@
     "skills": "Навыки",
     "mcp": "Серверы MCP",
     "mcpChatOnly": "{provider} получает их только в виде чата",
+    "mcpNoneHere": "{provider} не получает их в Windows",
     "mcpNone": "В библиотеке пока ничего нет.",
     "mcpAddInSettings": "Добавить в настройках",
     "mcpEverywhere": "Включён для всех сессий в настройках",

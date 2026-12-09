@@ -63,8 +63,8 @@ agent shows locked on, since turning it off for one bot would mean editing the c
 project's own `.mcp.json` still reaches every session of the project.
 
 Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
-their own config alone, and the tab says so. Crush takes them in its terminal except on Windows
-([ceilings.md](ceilings.md)).
+their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
+where the tab says so too ([ceilings.md](ceilings.md)).
 
 ## Routines
 

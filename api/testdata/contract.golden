@@ -584,6 +584,7 @@ BotFiles {
 	skills []BotSkill
 	mcp []BotMCPServer
 	mcpChatOnly bool
+	mcpNone bool
 }
 
 Bot {

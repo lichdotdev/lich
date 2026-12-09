@@ -1836,8 +1836,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that session alone: Claude Code, Codex and opencode beside the library's own (above); Crush through
   `CRUSH_GLOBAL_CONFIG` naming a folder lich composes, its `crush.json` with the bot's servers added and a link to
   every other entry of Crush's global folder, `crushrc` among them, since the variable moves where Crush reads both
-  (measured on 0.100.0), so on Windows, where the links need privileges, a Crush bot goes without; Kiro CLI's
-  terminal through a copy of lich's agent carrying them, `lich-bot-<hash>.json` beside it, which `--agent` names;
+  (measured on 0.100.0), the folder Crush's own `crush dirs` names; on Windows, which grants symlinks only to some
+  accounts, lich composes no folder at all (`internal/library/links_windows.go`), so a Crush bot there gets none of
+  its servers and the tab says so, and a folder that fails to compose anywhere hands the session no variable at all
+  rather than one that would cost it its own `crush.json` and `crushrc`; Kiro CLI's
+  terminal through a copy of lich's agent carrying them, `lich-bot-<hash>.json` beside it, which `--agent` names
+  only once the copy is written;
   and every ACP chat, Kiro CLI's included, through `session/new` and `session/load` (measured on Antigravity
   1.5.26, opencode, oh-my-pi 19.1.1, Cursor CLI 2026.11.19 and Kiro CLI 2.21.0; Cursor's `session/load` unmeasured,
   since it keeps no conversation without a turn), a remote server only where the agent's `mcpCapabilities` name its

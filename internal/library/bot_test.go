@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
 
@@ -42,13 +41,10 @@ func TestDeliverBotServersEveryProvider(t *testing.T) {
 		{provider: providers.OMP, bot: gockup, wrote: []string{"postgres"}},
 		{provider: providers.Cursor, bot: gockup, wrote: []string{"postgres"}},
 		{provider: providers.Antigravity, bot: both},
-		{provider: providers.Crush, bot: both},
+		{provider: providers.Crush, bot: crushBot(both)},
 		{provider: providers.Kiro, bot: both},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
-			if tc.provider == providers.Crush && runtime.GOOS == "windows" {
-				t.Skip("Crush's composed folder needs symlinks, which Windows hands out to few accounts (docs/ceilings.md)")
-			}
 			r := botRig(t, tc.provider)
 			kiroAgent := writeKiroAgentFixture(t, r)
 			writeCrushFixture(t, r)
@@ -68,7 +64,11 @@ func TestDeliverBotServersEveryProvider(t *testing.T) {
 			}
 			switch tc.provider {
 			case providers.Crush:
-				assertCrushConfig(t, d.CrushConfig)
+				if linksFolders {
+					assertCrushConfig(t, d.CrushConfig)
+				} else if d.CrushConfig != "" {
+					t.Errorf("Crush folder %q composed where links are not granted", d.CrushConfig)
+				}
 			case providers.Kiro:
 				assertKiroAgent(t, kiroAgent, d.KiroAgent)
 			default:
@@ -77,6 +77,29 @@ func TestDeliverBotServersEveryProvider(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// crushBot is what a Crush bot is handed: nothing where lich composes no
+// folder of links.
+func crushBot(names []string) []string {
+	if !linksFolders {
+		return nil
+	}
+	return names
+}
+
+// A failure to compose Crush's folder or to write Kiro's agent hands the
+// session neither, rather than a path to nothing that would cost it Crush's
+// own config or start Kiro on an agent that is not there.
+func TestDeliverBotServersFailureHandsNoPath(t *testing.T) {
+	r := botRig(t, providers.Crush)
+	if d := r.Deliver(providers.Crush, "", "", []string{"gockup"}); d.CrushConfig != "" {
+		t.Errorf("Crush folder %q when `crush dirs` named none", d.CrushConfig)
+	}
+	r = botRig(t, providers.Kiro)
+	if d := r.Deliver(providers.Kiro, "", "", []string{"gockup"}); d.KiroAgent != "" {
+		t.Errorf("Kiro agent %q with no agent of lich's to copy", d.KiroAgent)
 	}
 }
 
@@ -115,9 +138,12 @@ func writeKiroAgentFixture(t *testing.T, r rig) string {
 
 // writeCrushFixture is Crush's own global folder: a server of the person's
 // and the crushrc lich's hooks live in.
+// It sits where `crush dirs` says, not under ~/.config, as with an
+// XDG_CONFIG_HOME of the person's own.
 func writeCrushFixture(t *testing.T, r rig) {
 	t.Helper()
-	theirs := filepath.Join(r.home, ".config", "crush")
+	theirs := filepath.Join(r.home, "xdg", "crush")
+	r.answers["crush dirs"] = theirs + "\n" + filepath.Join(r.home, "data") + "\n"
 	writeJSON(t, filepath.Join(theirs, "crush.json"), map[string]any{"mcp": map[string]any{"mine": map[string]any{"type": "stdio", "command": "mine"}}})
 	if err := os.WriteFile(filepath.Join(theirs, "crushrc"), []byte("hook add x\n"), 0o644); err != nil {
 		t.Fatal(err)
