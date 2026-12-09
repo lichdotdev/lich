@@ -188,7 +188,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	case blockBots:
 		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
-		v.look = m.botFiledIn(p, b.folder)
+		v.look = m.botOpenedIn(b.sessions)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -206,16 +206,23 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	return v
 }
 
-// botFiledIn is the look of the bot filed in folder, "" when none is: the
-// folder a bot's workers are filed under is its own (spawn.subagentFolder).
-// Callers hold m.mu.
-func (m *model) botFiledIn(p backend.Project, folder string) string {
-	for _, s := range p.Sessions {
-		if bot, ok := m.bots.of(s.ID); ok && s.Folder == folder {
-			return bot.Look
+// botOpenedIn is the look of the bot that opened most of sessions, "" when no
+// bot did: a folder mixing openers leads with the likeliest owner, the first
+// drawn on a tie. Callers hold m.mu.
+func (m *model) botOpenedIn(sessions []backend.Session) string {
+	count := map[string]int{}
+	look, best := "", 0
+	for _, s := range sessions {
+		bot, ok := m.bots.of(s.OriginSessionID)
+		if !ok {
+			continue
+		}
+		count[bot.SessionID]++
+		if count[bot.SessionID] > best {
+			look, best = bot.Look, count[bot.SessionID]
 		}
 	}
-	return ""
+	return look
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.
