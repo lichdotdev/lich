@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"image"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A member works in a channel while its seat is busy: one block each, the
@@ -141,4 +143,25 @@ func TestChannelWorkedLineShowsTheFace(t *testing.T) {
 		}
 	}
 	writeShot(t, r, "channel-worked-face.png")
+}
+
+// A member's row in the members panel is its face, name, role and status:
+// a bot's look already names it, so no provider mark rides beside it. Drawn
+// for a look (LICH_SHOT_DIR).
+func TestMemberRowsCarryNoProviderMark(t *testing.T) {
+	u, r, _ := channelFrames(t)
+	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{
+		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "forge", Kind: "codex", Label: "Forge"}, {ID: "scout", Kind: "opencode", Label: "Scout"},
+	}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "atlas", Role: "Team lead", Look: "king"}, {SessionID: "forge", Role: "Builder", Look: "smith"}})
+	c := api.Channel{ID: "c1", ProjectID: "p", Name: "launch", First: "atlas", Members: []api.ChannelMember{
+		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge"}, {SessionID: "scout", Label: "Scout"},
+	}}
+	r.size = image.Pt(280, 360)
+	r.draw = func(gtx C, th *ui.Theme) { u.channelMembers(gtx, th, c) }
+	r.settle(t)
+	if !r.showsAll("Atlas", "Forge", "Scout") {
+		t.Fatalf("the panel lacks a member:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-members-no-provider.png")
 }

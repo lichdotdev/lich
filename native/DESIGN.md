@@ -1843,7 +1843,8 @@ from those chevrons, the members panel and the Bot tab, titled "*name* in #*chan
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
-state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
+state, or the provider's mark for a member that is no bot, name, role and "· First", the seat's corner, and no
+provider mark beside a bot: its look already names it), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and the First select with its line.

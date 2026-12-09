@@ -81,12 +81,6 @@ func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMemb
 			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
 			ui.Gap(1.5),
 			layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
-			layout.Rigid(func(gtx C) D {
-				if member.look == "" {
-					return D{}
-				}
-				return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
-			}),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if !alive {
