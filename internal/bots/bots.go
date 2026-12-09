@@ -69,8 +69,18 @@ type Store interface {
 // Relay is how a message reaches a session (internal/relay).
 type Relay interface {
 	Deliver(sessionID, text string) error
+	DeliverFiles(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
 	Lang() prompt.Lang
+}
+
+// Attachments are the files the person attaches to a channel message
+// (internal/drop): copies in the channel's own folder, which each member woken
+// with them gets a copy of in its own session's folder.
+type Attachments interface {
+	ChannelFile(channelID, path string) bool
+	CopyTo(sessionID, path string) (api.DropAttachment, error)
+	PurgeChannel(channelID string)
 }
 
 // Terminal answers what a session is doing (internal/terminal).
@@ -137,6 +147,9 @@ type Service struct {
 	// a session busy past the next occurrence skips the older one.
 	pending map[string]int64
 	spawner Spawner
+	// attach holds what the person attaches to a channel; nil attaches
+	// nothing.
+	attach Attachments
 	forge   Forge
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.

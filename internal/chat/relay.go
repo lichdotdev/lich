@@ -56,13 +56,17 @@ func (s *Service) Opened(id string) bool {
 // the turns before it otherwise (terminal.ChatSink). A chat not running is
 // started first: a merge notice or a window handoff has no poll that would
 // wake it. Its receipt is acked when the turn carrying it starts.
-func (s *Service) Take(id, text string) (relay.HandedPrompt, error) {
+func (s *Service) Take(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error) {
+	m, err := compose(text, files)
+	if err != nil {
+		return relay.HandedPrompt{}, err
+	}
 	c, err := s.ensure(context.Background(), id)
 	if err != nil {
 		return relay.HandedPrompt{}, err
 	}
-	c.conv.userMessage(text, nil)
-	began, err := c.take(message{text: text})
+	c.conv.userMessage(text, filePaths(files))
+	began, err := c.take(m)
 	if err != nil {
 		return relay.HandedPrompt{}, err
 	}

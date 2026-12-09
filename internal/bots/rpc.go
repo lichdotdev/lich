@@ -407,6 +407,9 @@ func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.
 	if err := s.store.DeleteChannel(o.ID); err != nil {
 		return api.None{}, err
 	}
+	if s.attach != nil {
+		s.attach.PurgeChannel(o.ID)
+	}
 	s.emitChannels()
 	return api.None{}, nil
 }
@@ -426,7 +429,10 @@ func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, e
 	if err != nil {
 		return api.None{}, err
 	}
-	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text}, 0)
+	if err := s.checkFiles(c.ID, o.Files); err != nil {
+		return api.None{}, err
+	}
+	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: o.Files}, 0)
 }
 
 // MarkRead marks a channel read for the person.

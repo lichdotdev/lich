@@ -48,8 +48,8 @@ func (s *Service) takesDelivery(id string) (bool, error) {
 // handToChat hands a message to the session's chat and reports whether it was
 // the chat's to deliver: false with no error means type it instead, which is
 // what a session in its terminal wants.
-func (s *Service) handToChat(sessionID, message string) (bool, error) {
-	handed, err := s.term.ChatPrompt(sessionID, message)
+func (s *Service) handToChat(sessionID, message string, files []api.DropAttachment) (bool, error) {
+	handed, err := s.term.ChatPrompt(sessionID, message, files)
 	if errors.Is(err, ErrNoChat) {
 		return false, nil
 	}

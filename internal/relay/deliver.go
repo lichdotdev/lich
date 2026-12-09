@@ -4,19 +4,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/lichdotdev/lich/api"
 	"log/slog"
 	"time"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/drop"
 )
 
 // deliver hands a message that carries no ticket to the session's chat, and
 // types it where no chat takes it (see handToChat).
 func (s *Service) deliver(sessionID, message string) error {
-	handled, err := s.handToChat(sessionID, message)
+	return s.deliverFiles(sessionID, message, nil)
+}
+
+// deliverFiles is deliver with files: a chat takes them as it takes a
+// person's attachments, and a terminal gets their paths under the text, the
+// way a drop pastes them there.
+func (s *Service) deliverFiles(sessionID, message string, files []api.DropAttachment) error {
+	handled, err := s.handToChat(sessionID, message, files)
 	if handled || err != nil {
 		return err
 	}
-	return s.typeIn(sessionID, message)
+	return s.typeIn(sessionID, drop.UnderText(message, files))
 }
 
 // typeIn puts message at a session's prompt and sends it — two writes, a beat

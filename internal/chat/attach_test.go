@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/drop"
 )
 
 // pngHead is enough of a PNG for its bytes to say what it is.
@@ -39,7 +40,7 @@ func TestComposeSendsImagesAsImagesAndTheRestAsPaths(t *testing.T) {
 	if len(m.images) != 1 || m.images[0].path != shot || m.images[0].mime != "image/png" || !bytes.Equal(m.images[0].data, pngHead) {
 		t.Fatalf("images = %+v, want shot.png alone, whole", m.images)
 	}
-	want := "look\n\n" + quotePath(fake) + " " + quotePath(notes) + " " + quotePath(big) + "\na copy"
+	want := "look\n\n" + drop.QuotePath(fake) + " " + drop.QuotePath(notes) + " " + drop.QuotePath(big) + "\na copy"
 	if m.text != want {
 		t.Errorf("text = %q, want %q", m.text, want)
 	}
@@ -48,7 +49,7 @@ func TestComposeSendsImagesAsImagesAndTheRestAsPaths(t *testing.T) {
 // A message of files alone is their paths; one with none is its text.
 func TestComposeWithoutText(t *testing.T) {
 	notes := writeAttachment(t, "notes.md", []byte("x"))
-	if m, _ := compose("", []api.DropAttachment{{Path: notes}}); m.text != quotePath(notes) {
+	if m, _ := compose("", []api.DropAttachment{{Path: notes}}); m.text != drop.QuotePath(notes) {
 		t.Errorf("text = %q, want the path alone", m.text)
 	}
 	if m, _ := compose("hi", nil); m.text != "hi" || m.images != nil {
@@ -72,8 +73,8 @@ func TestQuotePath(t *testing.T) {
 		"/a/b c.md":  "'/a/b c.md'",
 		"/a/it's.md": `'/a/it'\''s.md'`,
 	} {
-		if got := quotePath(in); got != want {
-			t.Errorf("quotePath(%q) = %q, want %q", in, got, want)
+		if got := drop.QuotePath(in); got != want {
+			t.Errorf("drop.QuotePath(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

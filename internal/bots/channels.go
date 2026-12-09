@@ -122,7 +122,7 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 // to. An agent's post wakes nobody. root is the person's request it answers,
 // 0 for none.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) error {
-	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" || len(m.Text) > messageLimit) {
+	if m.Kind != api.MessageWorked && ((strings.TrimSpace(m.Text) == "" && len(m.Files) == 0) || len(m.Text) > messageLimit) {
 		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
@@ -275,7 +275,7 @@ func (s *Service) deliverWake(c api.Channel, w *wake) {
 		w.seat = seat
 		delete(s.idle, seat)
 		s.mu.Unlock()
-		err = s.relay.Deliver(seat, s.wakeText(c, w))
+		err = s.relay.DeliverFiles(seat, s.wakeText(c, w), s.filesFor(seat, w.msg.Files))
 	}
 	if err != nil {
 		slog.Warn("bots: channel wake not delivered", "channel", c.Name, "member", w.member, "err", err)
@@ -414,6 +414,35 @@ func (s *Service) validChannel(o api.SaveChannelOptions) error {
 		project, ok := s.store.SessionProject(id)
 		if !ok || project != o.ProjectID {
 			return fmt.Errorf("session %q is not in this project", id)
+		}
+	}
+	return nil
+}
+
+// filesFor is a message's files as seat gets them: each a copy of its own,
+// which a confined seat can read. A file that cannot be copied is left out.
+func (s *Service) filesFor(seat string, paths []string) []api.DropAttachment {
+	if s.attach == nil {
+		return nil
+	}
+	var out []api.DropAttachment
+	for _, p := range paths {
+		a, err := s.attach.CopyTo(seat, p)
+		if err != nil {
+			slog.Warn("bots: hand a channel file to a seat", "seat", seat, "err", err)
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// checkFiles refuses a file that is no copy in channel id's own folder: a
+// channel only hands its members what the person attached.
+func (s *Service) checkFiles(id string, paths []string) error {
+	for _, p := range paths {
+		if s.attach == nil || !s.attach.ChannelFile(id, p) {
+			return fmt.Errorf("%q is no file attached to this channel", p)
 		}
 	}
 	return nil

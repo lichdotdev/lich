@@ -328,8 +328,14 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// (internal/rpc). store.Close manages the DB lifecycle and stays Go-only.
 	dispatcher := rpc.New()
 	// db.FilesKeyInUse is what keeps the age rule off a live session's copies:
-	// they are deleted by the session's row going away, not by the clock.
-	drops := drop.New(configDir, db.FilesKeyInUse)
+	// they are deleted by the session's row going away, not by the clock; a
+	// channel's files likewise live as long as the channel.
+	drops := drop.New(configDir, func(key string) bool {
+		if channel, ok := drop.ChannelOf(key); ok {
+			return db.ChannelExists(channel)
+		}
+		return db.FilesKeyInUse(key)
+	})
 	drops.SetFilesKey(db.SessionFilesKey)
 	// The other prune runs after each new copy; this one is what clears the
 	// last of them for a lich that is never dropped on again — and the only one
@@ -667,6 +673,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// terminal.
 	spawner.SetChat(chats)
 	botSvc.SetSpawner(spawner)
+	botSvc.SetAttachments(drops)
 	botSvc.SetForge(proj)
 	// A subagent worker in its caller's checkout closes once it reported and
 	// its turn ended, the way a native subagent ends with its result.

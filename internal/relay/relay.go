@@ -221,9 +221,9 @@ type Terminal interface {
 	// afterwards. The returned release is called once the Enter is through
 	// (see typeIn).
 	HoldInput(id string) func()
-	// ChatPrompt hands text to the session's chat as its next message;
-	// ErrNoChat when that session is not drawn as one.
-	ChatPrompt(id, text string) (HandedPrompt, error)
+	// ChatPrompt hands text and files to the session's chat as its next
+	// message; ErrNoChat when that session is not drawn as one.
+	ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error)
 	// ChatOpened is whether that session's chat has opened its conversation,
 	// which takes a prompt without touching anything its user is typing.
 	ChatOpened(id string) bool
@@ -757,7 +757,7 @@ func (s *Service) handOff(id string, t *ticket, kind string) error {
 	// Stamped before the chat is handed it too: its session's busy report can
 	// arrive milliseconds after the prompt is queued.
 	busy := s.stampDelivery(t)
-	if _, err := s.term.ChatPrompt(t.targetID, message); errors.Is(err, ErrNoChat) {
+	if _, err := s.term.ChatPrompt(t.targetID, message, nil); errors.Is(err, ErrNoChat) {
 		return s.typeTask(id, t, kind, message, busy)
 	} else if err != nil {
 		return fmt.Errorf("deliver to %q: %w", t.target, err)

@@ -19,9 +19,9 @@ type ChatSink interface {
 	// Opened is whether session id's chat has opened its conversation, before
 	// which a message would land mid-handshake.
 	Opened(id string) bool
-	// Take sends text as session id's next message, at once or after the turn
-	// running, and waits on that turn's start.
-	Take(id, text string) (relay.HandedPrompt, error)
+	// Take sends text and files as session id's next message, at once or
+	// after the turn running, and waits on that turn's start.
+	Take(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error)
 	// LastAnswer is the final message of session id's last turn, "" when that
 	// turn wrote none.
 	LastAnswer(id string) string
@@ -46,12 +46,12 @@ func (s *Service) Chat(id string) bool { return s.chatSink(id) != nil }
 
 // ChatPrompt hands text to session id's chat as its next message
 // (relay.Terminal): relay.ErrNoChat for a session not drawn as one.
-func (s *Service) ChatPrompt(id, text string) (relay.HandedPrompt, error) {
+func (s *Service) ChatPrompt(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error) {
 	sink := s.chatSink(id)
 	if sink == nil {
 		return relay.HandedPrompt{}, relay.ErrNoChat
 	}
-	return sink.Take(id, text)
+	return sink.Take(id, text, files)
 }
 
 // ChatOpened is whether session id's chat has opened its conversation

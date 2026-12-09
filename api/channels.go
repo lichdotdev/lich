@@ -54,17 +54,19 @@ type ChannelMember struct {
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A
-// handoff names the task and the member it went To.
+// handoff names the task and the member it went To. Files are the paths of
+// what the person attached, copies in the channel's own folder.
 type ChannelMessage struct {
-	ID          int64  `json:"id"`
-	ChannelID   string `json:"channelId"`
-	Author      string `json:"author"`
-	AuthorLabel string `json:"authorLabel"`
-	At          int64  `json:"at"`
-	Kind        string `json:"kind"`
-	Text        string `json:"text"`
-	To          string `json:"to"`
-	Seconds     int64  `json:"seconds,omitempty"`
+	ID          int64    `json:"id"`
+	ChannelID   string   `json:"channelId"`
+	Author      string   `json:"author"`
+	AuthorLabel string   `json:"authorLabel"`
+	At          int64    `json:"at"`
+	Kind        string   `json:"kind"`
+	Text        string   `json:"text"`
+	To          string   `json:"to"`
+	Seconds     int64    `json:"seconds,omitempty"`
+	Files       []string `json:"files,omitempty"`
 }
 
 // ChannelIDOptions names a channel.
@@ -91,10 +93,12 @@ type ChannelMessagesOptions struct {
 	Limit  int    `json:"limit"`
 }
 
-// ChannelPostOptions is the person writing in a channel.
+// ChannelPostOptions is the person writing in a channel, with Files attached:
+// paths the window got from the channel's own folder (drop.Attach, /drop).
 type ChannelPostOptions struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID    string   `json:"id"`
+	Text  string   `json:"text"`
+	Files []string `json:"files,omitempty"`
 }
 
 // ChannelSendOptions is an agent posting in a channel it is a member of,

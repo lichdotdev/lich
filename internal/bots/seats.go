@@ -37,6 +37,12 @@ func (s *Service) SetSpawner(sp Spawner) {
 	s.spawner = sp
 }
 
+// SetAttachments wires where a channel message's files live. Startup wiring,
+// called before anything serves.
+func (s *Service) SetAttachments(a Attachments) {
+	s.attach = a
+}
+
 // seatFor is the running seat member talks in c from, opened or restarted
 // for this wake.
 func (s *Service) seatFor(c api.Channel, member string) (string, error) {

@@ -33,12 +33,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/shquote"
 
 	"github.com/lichdotdev/lich/internal/sandbox"
 )
@@ -159,6 +161,9 @@ func (s *Service) Upload(w http.ResponseWriter, r *http.Request) {
 	// close deletes. A copy dropped outside either would live on with nothing
 	// to end it.
 	session := element(s.keyOf(r.URL.Query().Get("session")))
+	if channel := r.URL.Query().Get("channel"); channel != "" {
+		session = ChannelKey(channel)
+	}
 	if session == "" {
 		http.Error(w, "missing session", http.StatusBadRequest)
 		return
@@ -219,12 +224,69 @@ func (s *Service) Attach(_ context.Context, opts api.AttachDropOptions) (Attachm
 	if err != nil {
 		return Attachment{}, fmt.Errorf("open dialog failed: %w", err)
 	}
+	if opts.Channel != "" && path != "" {
+		return s.attachToChannel(opts.Channel, path)
+	}
 	// A cancelled dialog is not a failure, and neither is a session that reaches
 	// the file where it is.
 	if path == "" || !opts.Confined || !sandboxAvailable() || under(opts.Root, path) {
 		return Attachment{Path: path}, nil
 	}
 	copied, err := s.copyIn(opts.SessionID, path)
+	if err != nil {
+		return Attachment{}, err
+	}
+	return Attachment{Path: copied, Notice: copyNotice(s.lang(), filepath.Base(path))}, nil
+}
+
+// A channel's files are copies in a folder of its own beside the sessions' own,
+// named by ChannelKey: what the person attaches is copied there, whatever it
+// is, so a channel message only ever names files lich made, and each member
+// woken with one gets a copy of its own (CopyTo), which a confined member can
+// read. They go with the channel (Purge).
+
+// channelPrefix starts every channel's files key; a session's key is its
+// files id, which never starts so.
+const channelPrefix = "channel-"
+
+// ChannelKey is the files key of channel id's folder.
+func ChannelKey(id string) string {
+	return element(channelPrefix + id)
+}
+
+// ChannelOf is the channel a files key belongs to, false for a session's.
+func ChannelOf(key string) (string, bool) {
+	return strings.CutPrefix(key, channelPrefix)
+}
+
+func (s *Service) attachToChannel(channel, path string) (Attachment, error) {
+	copied, err := s.copyInto(ChannelKey(channel), path)
+	if err != nil {
+		return Attachment{}, err
+	}
+	return Attachment{Path: copied}, nil
+}
+
+// ChannelFile is whether path is a file of channel id's folder, the only
+// files a channel message may name.
+func (s *Service) ChannelFile(id, path string) bool {
+	key := ChannelKey(id)
+	if key == "" || filepath.Dir(filepath.Clean(path)) != filepath.Join(s.dir, key) {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// PurgeChannel deletes channel id's files, with the channel.
+func (s *Service) PurgeChannel(id string) {
+	s.Purge(ChannelKey(id))
+}
+
+// CopyTo hands session id a copy of a channel's file in its own copies
+// directory, with the line that says it is a copy.
+func (s *Service) CopyTo(sessionID, path string) (Attachment, error) {
+	copied, err := s.copyIn(sessionID, path)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -249,11 +311,16 @@ func under(root, path string) bool {
 // confined session can read it. The ceiling is the upload's, for the same
 // reason: past it the copy is a mistake rather than an attachment.
 func (s *Service) copyIn(sessionID, path string) (string, error) {
+	return s.copyInto(element(s.keyOf(sessionID)), path)
+}
+
+// copyInto is copyIn into the copies directory of files key key.
+func (s *Service) copyInto(key, path string) (string, error) {
 	// Without a session there is no directory the sandbox binds, so a copy would
 	// land where the session it was made for cannot read it.
-	session, name := element(s.keyOf(sessionID)), element(filepath.Base(path))
+	session, name := key, element(filepath.Base(path))
 	if session == "" || name == "" {
-		return "", fmt.Errorf("cannot attach %q to session %q", path, sessionID)
+		return "", fmt.Errorf("cannot attach %q to %q", path, key)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -458,4 +525,37 @@ func uniquePath(dir, name string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s: %d copies already, no free name left", name, maxCopies)
+}
+
+// UnderText is text with files' paths under it as a drop pastes them at the
+// terminal: on one line, quoted where they need it, the notices under them.
+func UnderText(text string, files []api.DropAttachment) string {
+	if len(files) == 0 {
+		return text
+	}
+	paths := make([]string, len(files))
+	lines := []string{""}
+	for i, f := range files {
+		paths[i] = QuotePath(f.Path)
+		if f.Notice != "" {
+			lines = append(lines, f.Notice)
+		}
+	}
+	lines[0] = strings.Join(paths, " ")
+	block := strings.Join(lines, "\n")
+	if text == "" {
+		return block
+	}
+	return text + "\n\n" + block
+}
+
+var plainPath = regexp.MustCompile(`^[\w@%+=:,./\\-]+$`)
+
+// QuotePath keeps a path with a space one piece. The message goes to a model,
+// not a shell, so one rule serves every system.
+func QuotePath(path string) string {
+	if plainPath.MatchString(path) {
+		return path
+	}
+	return shquote.Quote(path)
 }

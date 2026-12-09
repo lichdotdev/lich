@@ -23,6 +23,7 @@ import (
 type fakes struct {
 	mu        sync.Mutex
 	delivered map[string][]string
+	files     map[string][][]api.DropAttachment
 	busy      map[string]bool
 	down      map[string]bool
 	final     map[string]string
@@ -40,6 +41,16 @@ func (f *fakes) Deliver(id, text string) error {
 		return os.ErrDeadlineExceeded
 	}
 	f.delivered[id] = append(f.delivered[id], text)
+	return nil
+}
+
+func (f *fakes) DeliverFiles(id, text string, files []api.DropAttachment) error {
+	if err := f.Deliver(id, text); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files[id] = append(f.files[id], files)
 	return nil
 }
 
@@ -205,7 +216,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

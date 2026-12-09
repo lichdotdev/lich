@@ -70,3 +70,37 @@ func TestACPChatWithoutImagesSendsThePath(t *testing.T) {
 	}
 	r.wantUserFiles(shot)
 }
+
+// A message the relay hands a chat (a channel's wake) carries its files the
+// way the person's own message does, on each of the chat's three protocols.
+func TestRelayedFilesReachTheAgentAsThePersonsDo(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		open func(t *testing.T) *rig
+		sent func(r *rig, shot string) bool
+	}{
+		{"claude", func(t *testing.T) *rig { return newChat(t, providers.Claude) }, func(r *rig, _ string) bool {
+			return strings.Contains(r.fakeLog(), `"media_type":"image/png"`)
+		}},
+		{"codex", newCodexChat, func(r *rig, shot string) bool {
+			starts := r.turnStarts()
+			return len(starts) == 1 && strings.Contains(starts[0], `{"path":"`+shot+`","type":"localImage"}`)
+		}},
+		{"acp", func(t *testing.T) *rig { return newChat(t, providers.OMP) }, func(r *rig, shot string) bool {
+			return strings.Contains(r.fakeLog(), `"text":"hi\n\n`+shot+`"`)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := tc.open(t)
+			shot := writeAttachment(t, "shot.png", pngHead)
+			if _, err := r.svc.Take("s1", "hi", []api.DropAttachment{{Path: shot}}); err != nil {
+				t.Fatalf("Take: %v", err)
+			}
+			r.turnEnd(0)
+			if !tc.sent(r, shot) {
+				t.Errorf("the agent did not get %s as the person's message gives it", shot)
+			}
+			r.wantUserFiles(shot)
+		})
+	}
+}

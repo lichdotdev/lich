@@ -42,6 +42,7 @@ var migrations = []func(*sql.Tx) error{
 	addServers,
 	addServerSeen,
 	addBots,
+	addChannelFiles,
 }
 
 // addSessionEffort is version 2: the reasoning effort a session was opened at,
@@ -565,5 +566,12 @@ CREATE TABLE channel_messages (
     seconds      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX channel_messages_channel ON channel_messages (channel_id, id);`)
+	return err
+}
+
+// addChannelFiles is the files the person attached to a channel message, a
+// JSON list of paths, "" for none.
+func addChannelFiles(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE channel_messages ADD COLUMN files TEXT NOT NULL DEFAULT ''`)
 	return err
 }

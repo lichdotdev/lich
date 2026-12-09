@@ -744,3 +744,57 @@ func TestADropAfterAResumeLandsBesideTheEarlierOnes(t *testing.T) {
 		t.Errorf("Attach path = %q, want %q", got.Path, want)
 	}
 }
+
+// A channel's upload lands in the channel's own folder, and only a file there
+// counts as the channel's: no other folder, no path that climbs out of it.
+func TestChannelFilesLiveInTheChannelsFolder(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir, nil)
+	recorder := httptest.NewRecorder()
+	s.Upload(recorder, httptest.NewRequest(http.MethodPost, "/drop?name=shot.png&channel=c1", strings.NewReader("bytes")))
+	var answer struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode %s: %v", recorder.Body, err)
+	}
+	if want := filepath.Join(dir, "lich", "dropped", "channel-c1", "shot.png"); answer.Path != want {
+		t.Fatalf("path = %q, want %q", answer.Path, want)
+	}
+	if !s.ChannelFile("c1", answer.Path) {
+		t.Fatal("the channel's own upload is not its file")
+	}
+	for _, path := range []string{
+		filepath.Join(dir, "lich", "dropped", "channel-c2", "shot.png"),
+		filepath.Join(dir, "lich", "dropped", "channel-c1", "..", "s1", "shot.png"),
+		filepath.Join(dir, "lich", "dropped", "channel-c1"),
+	} {
+		if s.ChannelFile("c1", path) {
+			t.Errorf("%s counts as c1's file", path)
+		}
+	}
+	got, err := s.CopyTo("s1", answer.Path)
+	if err != nil || got.Path != filepath.Join(dir, "lich", "dropped", "s1", "shot.png") || got.Notice == "" {
+		t.Fatalf("CopyTo = %+v, %v; want a copy in s1's folder with its notice", got, err)
+	}
+	s.PurgeChannel("c1")
+	if _, err := os.Stat(answer.Path); !os.IsNotExist(err) {
+		t.Fatalf("after PurgeChannel: %v, want the file gone", err)
+	}
+}
+
+// The attach button for a channel always copies the file it picks into the
+// channel's folder, whatever session or sandbox is around.
+func TestAttachToAChannelCopies(t *testing.T) {
+	dir := t.TempDir()
+	picked := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(picked, []byte("n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(dir, nil)
+	s.SetPicker(func(string) (string, error) { return picked, nil })
+	got, err := s.Attach(t.Context(), api.AttachDropOptions{Channel: "c1"})
+	if err != nil || got.Path != filepath.Join(dir, "lich", "dropped", "channel-c1", "notes.txt") || got.Notice != "" {
+		t.Fatalf("Attach = %+v, %v; want a copy in the channel's folder, no notice", got, err)
+	}
+}

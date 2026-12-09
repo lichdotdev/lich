@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 // fakeChat stands in for a session's chat. It answers each prompt with the
@@ -17,9 +19,10 @@ type fakeChat struct {
 	receipts []PromptReceipt
 	err      error
 	prompts  []string
+	files    [][]api.DropAttachment
 }
 
-func (f *fakeTerminal) ChatPrompt(id, text string) (HandedPrompt, error) {
+func (f *fakeTerminal) ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	chat := f.takes[id]
@@ -34,6 +37,7 @@ func (f *fakeTerminal) ChatPrompt(id, text string) (HandedPrompt, error) {
 	}
 	receipt := chat.receipts[len(chat.prompts)]
 	chat.prompts = append(chat.prompts, text)
+	chat.files = append(chat.files, files)
 	return HandedPrompt{Await: func(ctx context.Context) PromptReceipt {
 		if receipt.State == PromptDelivered {
 			<-ctx.Done()

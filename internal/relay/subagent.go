@@ -22,7 +22,7 @@ import (
 // through.
 func (s *Service) tellNews(fromID string, n news, hasTools bool) error {
 	lang := s.lang()
-	handled, err := s.handToChat(fromID, newsMessage(lang, n.entries, n.results, hasTools))
+	handled, err := s.handToChat(fromID, newsMessage(lang, n.entries, n.results, hasTools), nil)
 	if err != nil {
 		return err
 	}
