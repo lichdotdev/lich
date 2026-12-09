@@ -207,28 +207,30 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	return v
 }
 
-// botOpenedIn is the look of the bot that opened most of sessions, "" when no
-// bot did: a folder mixing openers leads with the likeliest owner, the first
-// drawn among those tied. A bot moved to a new session by a runtime change
-// still owns what its former session opened. Callers hold m.mu.
+// botOpenedIn is the look of the bot that opened most of sessions, "" when
+// none opened more than the sessions no bot opened: a folder mixing openers
+// leads with the likeliest owner, the first drawn among bots tied. A bot moved
+// to a new session by a runtime change still owns what its former session
+// opened. Callers hold m.mu.
 func (m *model) botOpenedIn(sessions []backend.Session) string {
 	owners := make([]api.Bot, len(sessions))
 	count := map[string]int{}
-	best := 0
+	unowned, best := 0, 0
 	for i, s := range sessions {
-		if s.OriginSessionID == "" {
-			continue
-		}
 		bot, ok := m.bots.of(s.OriginSessionID)
-		if !ok {
+		if !ok && s.OriginSessionID != "" {
 			bot, ok = m.bots.leftBy(s.OriginSessionID)
 		}
 		if !ok {
+			unowned++
 			continue
 		}
 		owners[i] = bot
 		count[bot.SessionID]++
 		best = max(best, count[bot.SessionID])
+	}
+	if best <= unowned {
+		return ""
 	}
 	for _, bot := range owners {
 		if bot.SessionID != "" && count[bot.SessionID] == best {

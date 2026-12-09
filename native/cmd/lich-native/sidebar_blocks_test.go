@@ -259,6 +259,9 @@ func TestAFolderBotTieAndMovedBot(t *testing.T) {
 		{"tie goes to the first drawn", []string{"a", "b", "b", "a"}, "look-a"},
 		{"most wins", []string{"a", "b", "b"}, "look-b"},
 		{"former session still owns", []string{"old", "old"}, "look-new"},
+		{"one worker among user sessions", []string{"a", "", "", "", ""}, ""},
+		{"a tie with user sessions is no win", []string{"a", "a", "", ""}, ""},
+		{"more than the user sessions wins", []string{"a", "a", "a", "", ""}, "look-a"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

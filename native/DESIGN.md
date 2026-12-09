@@ -1719,8 +1719,8 @@ the tray's edges, clipped to its corners, so a lit row fills it to the end. A cl
 alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
 (22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
 the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
-among those tied; a bot moved by a runtime change keeps its former session's folders, and one no bot opened keeps
-the glyph. The face does not give way to the fold's chevron under the pointer.
+among those tied, and only when it opened more than the sessions no bot opened; a bot moved by a runtime change
+keeps its former session's folders, and a folder that fails that keeps the glyph. The face does not give way to the fold's chevron under the pointer.
 A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
 still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
 answered.
