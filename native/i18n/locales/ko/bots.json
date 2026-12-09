@@ -110,8 +110,6 @@
     "members": "멤버",
     "first": "첫 번째",
     "worked": "{name}이(가) 자기 세션에서 {duration} 작업했습니다",
-    "asked": "요청함",
-    "namesAnd": "{rest}, {last}",
     "waitingOn": {
       "other": "세션 {count}개를 기다리는 중"
     },

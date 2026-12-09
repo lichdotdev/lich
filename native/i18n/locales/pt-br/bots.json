@@ -112,8 +112,6 @@
     "members": "Membros",
     "first": "Primeiro",
     "worked": "{name} trabalhou {duration} na sessão dele",
-    "asked": "Pediu a",
-    "namesAnd": "{rest} e {last}",
     "waitingOn": {
       "one": "Esperando {count} sessão",
       "other": "Esperando {count} sessões"

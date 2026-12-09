@@ -110,8 +110,6 @@
     "members": "メンバー",
     "first": "最初",
     "worked": "{name} が自分のセッションで {duration} 作業しました",
-    "asked": "依頼先",
-    "namesAnd": "{rest}と{last}",
     "waitingOn": {
       "other": "{count} 個のセッションを待っています"
     },

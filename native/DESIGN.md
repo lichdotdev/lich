@@ -1827,18 +1827,18 @@ member's message under its look, still, in a 40dp column (a member that is no bo
 the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
 on a `chatPane` per channel). What is no message is a thread event,
-indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, the member's mark and "*name*
-worked *3m* in its session" when a woken member's turn ends, `octagon-pause` for a handed-on request stopped, and
+indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, the member's look, still, and "*name*
+worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
+so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. A member whose seat is in a turn has a live block at the thread's end, one per member,
+opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
 of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
 work). Under it a 28dp `NavRow` per session the seat opened that still works or waits: the provider's mark, the
 name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
-handed to in this turn closes the block: `at-sign`, "Asked" muted, each face at 22dp (a look scales by whole
-pixels, so 16dp would overflow below 2x), the names in medium, the time of the first handoff muted. The worked
-line replaces the block when the turn ends. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
+handed to is no row: a handoff is the member's own line in the thread. The worked line replaces the block when the
+turn ends. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The

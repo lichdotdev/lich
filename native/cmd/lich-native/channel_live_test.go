@@ -10,8 +10,7 @@ import (
 )
 
 // A member works in a channel while its seat is busy: one block each, the
-// earliest woken first, with the sessions it opened still running and the
-// members it handed to during this turn, once each.
+// earliest woken first, with the sessions it opened still running.
 func TestLiveMembersReadTheirSeats(t *testing.T) {
 	now := time.Unix(10_000, 0)
 	c := api.Channel{ID: "c1", Members: []api.ChannelMember{
@@ -32,27 +31,14 @@ func TestLiveMembersReadTheirSeats(t *testing.T) {
 		{ID: "w3", status: statusDone, unread: true},
 		{ID: "w4"},
 	}}
-	msgs := []api.ChannelMessage{
-		{ID: 1, Author: "atlas", Kind: api.MessageHandoff, To: "scout", At: now.Add(-2 * time.Minute).Unix()},
-		{ID: 2, Author: "atlas", Kind: api.MessageHandoff, To: "forge", At: now.Add(-30 * time.Second).Unix()},
-		{ID: 3, Author: "atlas", Kind: api.MessageHandoff, To: "scout", At: now.Add(-20 * time.Second).Unix()},
-		{ID: 4, Author: "atlas", Kind: api.MessagePost, At: now.Unix()},
-		{ID: 5, Author: "forge", Kind: api.MessageHandoff, To: "atlas", At: now.Add(-3 * time.Minute).Unix()},
-	}
 	view := func(id string) (sessionView, bool) { sv, ok := seats[id]; return sv, ok }
-	got := liveMembers(c, msgs, view, func(id string) []sessionView { return kids[id] }, now)
+	got := liveMembers(c, view, func(id string) []sessionView { return kids[id] }, now)
 	if len(got) != 2 || got[0].member.SessionID != "forge" || got[1].member.SessionID != "atlas" {
 		t.Fatalf("live = %+v, want forge then atlas, the seats busy, earliest woken first", got)
 	}
 	atlas := got[1]
 	if len(atlas.workers) != 2 || atlas.workers[0].ID != "w1" || atlas.workers[1].ID != "w2" {
 		t.Errorf("workers = %+v, want w1 and w2, the ones still running or waiting", atlas.workers)
-	}
-	if len(atlas.asked) != 2 || atlas.asked[0] != "forge" || atlas.asked[1] != "scout" || atlas.askedAt != msgs[1].At {
-		t.Errorf("asked = %v at %d, want forge and scout from this turn at %d", atlas.asked, atlas.askedAt, msgs[1].At)
-	}
-	if len(got[0].asked) != 0 {
-		t.Errorf("forge asked %v, want nothing: its handoff came before this turn", got[0].asked)
 	}
 }
 
@@ -88,8 +74,7 @@ func TestLiveStepReadsEveryProvidersTool(t *testing.T) {
 }
 
 // Two members at work in a channel draw a block each, at the end of the
-// thread: the step their seat is on, the sessions one opened, and who it
-// asked. Drawn for a look (LICH_SHOT_DIR).
+// thread: the step their seat is on and the sessions one opened. Drawn for a look (LICH_SHOT_DIR).
 func TestChannelBotsWorkingLive(t *testing.T) {
 	now := time.Now()
 	u, r, _ := channelFrames(t,
@@ -124,10 +109,36 @@ func TestChannelBotsWorkingLive(t *testing.T) {
 	for range 3 {
 		r.frame()
 	}
-	for _, want := range []string{"Waiting on 2 sessions", "Launch post draft", "Editing site/blog/launch.md", "Reading site/launch-banner.png", "Asked"} {
+	for _, want := range []string{"Waiting on 2 sessions", "Launch post draft", "Editing site/blog/launch.md", "Reading site/launch-banner.png"} {
 		if !r.shows(want) {
 			t.Errorf("the thread lacks %q:\n%s", want, r.drawn())
 		}
 	}
 	writeShot(t, r, "channel-bots-live.png")
+}
+
+// A woken member's turn ends in a worked line under its face, still; a member
+// that is no bot keeps its provider's mark. Drawn for a look (LICH_SHOT_DIR).
+func TestChannelWorkedLineShowsTheFace(t *testing.T) {
+	now := time.Now()
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "Fix the launch banner.", At: now.Add(-3 * time.Minute).Unix()},
+		api.ChannelMessage{ID: 2, Kind: api.MessageHandoff, Author: "atlas", AuthorLabel: "Atlas", To: "forge", Text: "Fix the banner", At: now.Add(-2 * time.Minute).Unix()},
+		api.ChannelMessage{ID: 3, Kind: api.MessageWorked, Author: "forge", AuthorLabel: "Forge", Seconds: 96, At: now.Add(-time.Minute).Unix()},
+		api.ChannelMessage{ID: 4, Kind: api.MessageWorked, Author: "scout", AuthorLabel: "Scout", Seconds: 6, At: now.Unix()},
+	)
+	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{
+		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "forge", Kind: "codex", Label: "Forge"}, {ID: "scout", Kind: "opencode", Label: "Scout"},
+	}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "atlas", Role: "Team lead", Look: "king"}, {SessionID: "forge", Role: "Builder", Look: "smith"}})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{
+		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge"}, {SessionID: "scout", Label: "Scout"},
+	}}})
+	r.settle(t)
+	for _, want := range []string{"Forge worked 1m in its session", "Scout worked 6s in its session"} {
+		if !r.shows(want) {
+			t.Errorf("the thread lacks %q:\n%s", want, r.drawn())
+		}
+	}
+	writeShot(t, r, "channel-worked-face.png")
 }
