@@ -132,16 +132,38 @@ func (s *Service) stopIdleSeats(now time.Time) {
 	}
 	s.mu.Unlock()
 	for _, seat := range idle {
+		if !s.forgetSeatConversation(seat) {
+			continue
+		}
 		if err := s.term.CloseBy(seat, ""); err != nil {
 			slog.Warn("bots: stop an idle seat", "seat", seat, "err", err)
 		}
-		if _, _, ok, err := s.store.SeatOf(seat); err != nil || !ok {
-			continue
-		}
-		if err := s.term.ForgetConversation(seat); err != nil {
-			slog.Warn("bots: forget an idle seat's conversation", "seat", seat, "err", err)
-		}
 	}
+}
+
+// forgetSeatConversation has a channel seat's next start open a new
+// conversation, before its process stops: a wake restarting it in between
+// would resume the old one. false when it could not, and the seat stays up
+// rather than resume that conversation on its next start.
+func (s *Service) forgetSeatConversation(seat string) bool {
+	_, _, ok, err := s.store.SeatOf(seat)
+	if err != nil {
+		slog.Warn("bots: read whose seat an idle session is", "seat", seat, "err", err)
+		return false
+	}
+	if !ok {
+		return true
+	}
+	if err := s.term.ForgetConversation(seat); err != nil {
+		slog.Warn("bots: forget an idle seat's conversation", "seat", seat, "err", err)
+		return false
+	}
+	// CloseBy reports no exit to seatExited, and the person may reopen the
+	// card on the new conversation before the next wake.
+	s.mu.Lock()
+	delete(s.briefed, seat)
+	s.mu.Unlock()
+	return true
 }
 
 // speaker is the member an agent speaks for, and the one channel it may

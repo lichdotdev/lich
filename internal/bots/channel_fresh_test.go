@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -96,7 +95,6 @@ func TestSeatThreadBriefsAFreshConversationOnce(t *testing.T) {
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: linus, Channel: "launch", Text: text}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	say("#1323 merged")
 	text, commit := r.SeatThread(seat)
@@ -107,5 +105,40 @@ func TestSeatThreadBriefsAFreshConversationOnce(t *testing.T) {
 	say("#1324 merged")
 	if text, _ := r.SeatThread(seat); text == "" || strings.Contains(text, briefMark) {
 		t.Fatalf("second seat thread carries the brief or nothing:\n%s", text)
+	}
+}
+
+// A seat the person reopens after seatIdle runs a new conversation before any
+// wake reaches it, so the next wake still carries the brief.
+func TestSeatReopenedAfterIdleIsBriefedAgain(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada #m1")
+	seat := r.wokeWith(t, c, "ada", "#m1")
+	r.turn(seat, "", stateDone)
+	r.settle(t, c)
+	r.advance(seatIdle)
+	r.f.set(&r.f.down, seat, false)
+	r.post(t, c, "@ada #m2")
+	if text := r.f.sent(r.wokeWith(t, c, "ada", "#m2"))[1]; !strings.Contains(text, briefMark) {
+		t.Fatalf("the reopened seat's first wake lacks the brief:\n%s", text)
+	}
+}
+
+// A seat whose conversation cannot be forgotten keeps running: stopped, its
+// next start would resume the conversation idling meant to drop.
+func TestUnforgottenSeatKeepsRunning(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada #m1")
+	seat := r.wokeWith(t, c, "ada", "#m1")
+	r.turn(seat, "", stateDone)
+	r.settle(t, c)
+	r.f.mu.Lock()
+	r.f.failForget = true
+	r.f.mu.Unlock()
+	r.advance(seatIdle)
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	if slices.Contains(r.f.stopped, seat) {
+		t.Fatal("a seat whose conversation was kept was stopped")
 	}
 }

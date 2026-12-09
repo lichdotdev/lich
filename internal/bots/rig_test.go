@@ -35,7 +35,9 @@ type fakes struct {
 	// file it cannot read.
 	failFiles bool
 	stopped   []string
-	db        *store.Service
+	// failForget refuses to forget a conversation.
+	failForget bool
+	db         *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -78,6 +80,12 @@ func (f *fakes) Emit(name string, _ any) {
 func (f *fakes) Attached() bool { return f.attached }
 
 func (f *fakes) ForgetConversation(id string) error {
+	f.mu.Lock()
+	fail := f.failForget
+	f.mu.Unlock()
+	if fail {
+		return os.ErrPermission
+	}
 	return f.db.SetProviderSession(id, "")
 }
 

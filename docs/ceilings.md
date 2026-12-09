@@ -1453,8 +1453,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
   conversation carries its brief (the files, the conduct, the skills; `Service.briefed`), and a notice the
   relay hands an unbriefed seat carries it instead. That mark is in memory and is dropped when the seat's
-  process exits or a wake has to restart it, so a crash, a closed card or a restarted backend repeats the brief
-  once; a conversation the provider compacts keeps it only as well as its summary does. A routine's own
+  conversation is forgotten, when its process exits on its own or when a wake has to restart it, so a crash, a
+  closed card or a restarted backend repeats the brief once. A conversation the person resets inside the seat
+  (`/clear`) keeps the mark and gets no brief until the seat next idles out, and one the provider compacts keeps
+  it only as well as its summary does. A seat whose conversation cannot be forgotten is left running. A routine's own
   session stops after the same 30 minutes and still resumes. Each seat is a full session and spends from the
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
