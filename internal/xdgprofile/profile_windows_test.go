@@ -58,7 +58,7 @@ func TestProvidersAreOpenCodeAndCursorOnWindows(t *testing.T) {
 	for _, p := range Providers() {
 		ids = append(ids, p.ID)
 	}
-	if !slices.Equal(ids, []string{"opencode", "cursor"}) || Of("kiro") != nil {
+	if !slices.Equal(ids, []string{"opencode", "cursor", "antigravity"}) || Of("kiro") != nil {
 		t.Errorf("Providers = %v", ids)
 	}
 }

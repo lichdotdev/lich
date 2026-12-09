@@ -690,6 +690,14 @@
       "newDesc": "별도의 Kiro 로그인입니다. 만든 뒤 터미널에서 로그인합니다.",
       "renameDesc": "이름만 바뀝니다. 로그인은 그대로입니다.",
       "deleteDesc": "로그인이 삭제되며, 이 프로필에서 시작한 세션은 더 이상 재개할 수 없습니다. 대화는 모든 프로필이 공유하므로 남습니다."
+    },
+    "antigravity": {
+      "profilesDesc": "각 프로필은 자체 대화와 설정을 가진 별도의 Antigravity 로그인입니다. ~/.gemini/config의 플러그인, hook, 스킬, MCP 서버는 모든 프로필에서 같습니다.",
+      "searchAlso": "antigravity agy google 계정 로그인 개인 업무",
+      "profilesAlso": "antigravity agy google 계정 로그인 개인 업무",
+      "newDesc": "자체 대화를 가진 별도의 Antigravity 로그인입니다. 만든 뒤 터미널에서 로그인합니다.",
+      "renameDesc": "이름만 바뀝니다. 로그인과 대화는 그대로입니다.",
+      "deleteDesc": "로그인과 대화 기록이 삭제되며, 이 프로필에서 시작한 세션은 더 이상 재개할 수 없습니다."
     }
   },
   "servicesSettings": {

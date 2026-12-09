@@ -19,6 +19,8 @@ func TestStatusesReadWhatEachCLIPrints(t *testing.T) {
 		{"cursor logged in without details", cursorStatus, `{"status":"authenticated","isAuthenticated":true}`, login{loggedIn: true}},
 		{"kiro logged out", kiroStatus, `{"account":null}`, login{}},
 		{"kiro logged in", kiroStatus, `{"account":{"email":"me@work.example","type":"social"}}`, login{loggedIn: true, email: "me@work.example"}},
+		{"antigravity logged out", antigravityStatus, "Error: Please sign in to view account usage.\n", login{}},
+		{"antigravity logged in", antigravityStatus, `{"conversation_id":"","status":"SUCCESS"}`, login{loggedIn: true}},
 	}
 	for _, c := range cases {
 		got, err := c.status.read(c.out)
@@ -26,7 +28,7 @@ func TestStatusesReadWhatEachCLIPrints(t *testing.T) {
 			t.Errorf("%s: read = %+v, %v; want %+v", c.name, got, err, c.want)
 		}
 	}
-	for _, s := range []statusCommand{opencodeStatus, opencode2Status, cursorStatus, kiroStatus} {
+	for _, s := range []statusCommand{opencodeStatus, opencode2Status, cursorStatus, kiroStatus, antigravityStatus} {
 		if _, err := s.read("error: something went wrong\n"); err == nil {
 			t.Errorf("%v read an error message as an answer", s.args)
 		}

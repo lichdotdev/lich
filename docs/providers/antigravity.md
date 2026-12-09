@@ -19,7 +19,14 @@ screen (measured 2026-10-08); it reports nothing before its first turn, so the s
 to read. It trusts only the exact folders in `~/.gemini/antigravity-cli/settings.json` `trustedWorkspaces`, so
 worktrees and subfolders of a trusted repository asked again (measured on 1.3.5): before each spawn lich adds the
 folder when its checkout's top or main checkout is listed, and every confined folder whatever the list says, so a
-folder once opened confined stays trusted outside the sandbox (`internal/terminal/antigravity_trust.go`).
+folder once opened confined stays trusted outside the sandbox (in the profile's own settings or Personal's,
+`internal/terminal/antigravity_trust.go`).
+
+Interactive spawns also pass `--settings` with a per-session `statusLine` command (`lich antigravity-statusline`,
+forwarding any user-configured `statusLine`) without touching `settings.json`, so `agy` pushes exact
+`context_window.context_window_size` and `cost.total_usd` updates to `/antigravity-status`
+(`internal/terminal/antigravity_statusline.go`). For `--fork`, `lich` branches the conversation via `agy acp`
+`session/fork` (1.5.23+) before spawning `--conversation` on the copy (`internal/terminal/antigravity_fork.go`).
 
 A misspelled effort level starts without a word. On resume 1.1.25 comes back on the saved default its own
 `/model` and `/effort` write (`settings.json`), not on the conversation's, so a model or level lich set at birth
@@ -27,19 +34,21 @@ falls back to that default.
 
 ## Hooks
 
-An Antigravity card sends no reason with a `waiting` and keeps the generic "Waiting on you"
-(`statusRung` in `native/cmd/lich-native/statusrung.go`; the mapping table is in
-[`../hooks/session-state.md`](../hooks/session-state.md)). It does not report `waiting` in the first place: its
-permission prompt raises no lifecycle event that has been measured, so there is nothing to hang a reason on. A
-bare card there means the harness never spoke, not that the block is trivial.
+Antigravity's own hooks do not raise a `waiting` event when a permission prompt or `ask_question` opens, so
+during an open turn `lich` lets Antigravity's built-in OSC 7501 `blocked` / `working` reports surface `waiting`
+with the pending prompt reason (and clear back to `busy`) while keeping hooks authoritative for turn start and
+`Stop` (`internal/terminal/progrecords.go`, `progwire.go`; the mapping table is in
+[`../hooks/session-state.md`](../hooks/session-state.md)).
 
 Antigravity 1.4.0 carries the conversation id on every `PreInvocation` (read in the binary, not run), which is
 what reports a conversation switched inside the app.
 
 ## Transcript & cost
 
-lich reads no usage from it: the conversation is filed as SQLite lich has no reader for, and a reader means one
-for Antigravity's own schema, which is not a contract anybody promised to keep.
+Context occupancy is read from `PLANNER_RESPONSE` lines in
+`brain/<id>/.system_generated/logs/transcript.jsonl` (`input_tokens + cache_read_tokens` and prompt cache counts,
+`internal/terminal/usage_antigravity.go`), refined with exact `context_window_size` and `cost.total_usd`
+reported by `agy`'s per-session `statusLine` (and ACP `usage_update` in chat mode, `internal/chat/acp_compact.go`).
 
 ## Plugin install
 
@@ -72,7 +81,12 @@ environment and the `agy` on lich's PATH, never a configured binary that may be 
 anyway stops being asked until lich restarts. A machine with no `agy` shows no Antigravity plan at all. That run
 takes two to three seconds per reading.
 
-Antigravity cannot have profiles: its `~/.gemini` is fixed by the CLI.
+Antigravity profiles (`internal/xdgprofile/antigravity.go`) use a link home pointing `HOME` (or `USERPROFILE` on
+Windows) at `<lich config dir>/profiles/antigravity/<slug>/` with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, which
+bypasses the OS keyring so each profile holds its own `.gemini/` login, conversations and settings while linking
+`.gemini/config` back to Personal's so plugins, hooks, skills and MCP servers stay shared. Profiles sign in via
+`agy acp --login` in a terminal card, `Continue in` moves `conversations/<id>.db` and `brain/<id>/`, and
+`antigravityPlan` runs with the profile's environment so each account reads its own quota.
 
 ## Sandbox
 

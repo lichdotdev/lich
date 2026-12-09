@@ -6,9 +6,10 @@ import "github.com/lichdotdev/lich/native/backend"
 // them (internal/xdgprofile.Providers): xdgProfileProviders lists the same ones.
 // Each logs in from a terminal card and has no plan gauge per profile.
 const (
-	opencodeKind = "opencode"
-	cursorKind   = "cursor"
-	kiroKind     = "kiro"
+	opencodeKind    = "opencode"
+	cursorKind      = "cursor"
+	kiroKind        = "kiro"
+	antigravityKind = "antigravity"
 )
 
 // xdgProfileProvider is the profile provider of kind, whose service is
@@ -54,6 +55,16 @@ var kiroProfileProvider = xdgProfileProvider(kiroKind, "Kiro CLI", profileWords{
 	newDescKey:      "settings.profilesXdg.kiro.newDesc",
 	renameDescKey:   "settings.profilesXdg.kiro.renameDesc",
 	deleteDescKey:   "settings.profilesXdg.kiro.deleteDesc",
+})
+
+var antigravityProfileProvider = xdgProfileProvider(antigravityKind, "Antigravity", profileWords{
+	profileDescKey:  "settings.profiles.profileDesc",
+	profilesDescKey: "settings.profilesXdg.antigravity.profilesDesc",
+	searchAlsoKey:   "settings.profilesXdg.antigravity.searchAlso",
+	profilesAlsoKey: "settings.profilesXdg.antigravity.profilesAlso",
+	newDescKey:      "settings.profilesXdg.antigravity.newDesc",
+	renameDescKey:   "settings.profilesXdg.antigravity.renameDesc",
+	deleteDescKey:   "settings.profilesXdg.antigravity.deleteDesc",
 })
 
 // xdgProfileProviderOf is the link-home provider of kind on this platform.

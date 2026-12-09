@@ -1,6 +1,11 @@
 agentplugin.Problem(None) PluginProblem
 agentplugin.Retry(None) None
 agentplugin.Status(None) []PluginStatus
+antigravityprofile.CreateProfile(CreateProfileOptions) Profile
+antigravityprofile.DeleteProfile(ProfileSlugOptions) None
+antigravityprofile.LoginCommand(ProfileSlugOptions) string
+antigravityprofile.Profiles(None) []ProfileInfo
+antigravityprofile.UpdateProfile(UpdateProfileOptions) Profile
 appupdate.Apply(None) None
 appupdate.Status(None) AppUpdateStatus
 artifact.Attach(AttachArtifactOptions) DropAttachment
@@ -517,6 +522,41 @@ PluginStatus {
 	updateAvailable bool
 	compatible bool
 	reregister bool
+}
+
+CreateProfileOptions {
+	name string
+}
+
+Profile {
+	slug string
+	name string
+	dir string
+	personal bool
+	copied,omitempty []string
+	color,omitempty string
+	image,omitempty base64
+}
+
+ProfileSlugOptions {
+	slug string
+}
+
+ProfileInfo {
+	...Profile
+	loggedIn bool
+	email,omitempty string
+	orgName,omitempty string
+	plan,omitempty string
+	authMethod,omitempty string
+	plugins int
+	providers,omitempty []string
+	statusError,omitempty string
+}
+
+UpdateProfileOptions {
+	slug string
+	update ProfileUpdate
 }
 
 AppUpdateStatus {
@@ -1173,24 +1213,6 @@ ChatWorkflow {
 	agents []ChatWorkflowAgent
 }
 
-ProfileSlugOptions {
-	slug string
-}
-
-CreateProfileOptions {
-	name string
-}
-
-Profile {
-	slug string
-	name string
-	dir string
-	personal bool
-	copied,omitempty []string
-	color,omitempty string
-	image,omitempty base64
-}
-
 InstallPluginsOptions {
 	slug string
 	keys []string
@@ -1212,23 +1234,6 @@ ProfilePlugin {
 	name string
 	marketplace string
 	version,omitempty string
-}
-
-ProfileInfo {
-	...Profile
-	loggedIn bool
-	email,omitempty string
-	orgName,omitempty string
-	plan,omitempty string
-	authMethod,omitempty string
-	plugins int
-	providers,omitempty []string
-	statusError,omitempty string
-}
-
-UpdateProfileOptions {
-	slug string
-	update ProfileUpdate
 }
 
 AttachDropOptions {
@@ -3142,6 +3147,12 @@ SessionExit {
 	code,omitempty *int
 }
 
+ProfileUpdate {
+	name,omitempty string
+	color,omitempty *string
+	image,omitempty *string
+}
+
 Artifact {
 	name string
 	path string
@@ -3386,12 +3397,6 @@ ChatWorkflowAgent {
 	prompt,omitempty string
 	result,omitempty string
 	error,omitempty string
-}
-
-ProfileUpdate {
-	name,omitempty string
-	color,omitempty *string
-	image,omitempty *string
 }
 
 ExtensionSurface {

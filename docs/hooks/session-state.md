@@ -152,11 +152,12 @@ raises `session.status idle`, each within ~100ms, so the card re-arms itself.
 prompt event: `PreInvocation` fires before every model call, which is the turn's
 own first step, so it carries both the session id and `busy`. Its `PostToolUse`
 is registered for the touched contract only — `PreInvocation` runs again between
-tool calls, so a `busy` there would say what has just been said. Nothing reports
-`waiting`: Antigravity raises no event when it asks for permission that has been
-measured, and an unmeasured event name is a report that silently never fires, so
-an Antigravity card shows the spinner while the agent waits on you. Nothing
-reports `idle` either — there is no event for the CLI leaving.
+tool calls, so a `busy` there would say what has just been said. Its hooks still
+do not emit `waiting`, so during an open turn `lich` accepts Antigravity's own
+OSC 7501 `blocked` / `working` reports (`internal/terminal/progrecords.go`) for
+`waiting` (with the pending command or question as reason) and clearing back to
+`busy`, while hooks still own `done`. Nothing reports `idle` either — there is no
+event for the CLI leaving.
 
 **Antigravity reads a verdict off every hook's stdout**, which is why its
 registration appends one to each command rather than letting the shared scripts

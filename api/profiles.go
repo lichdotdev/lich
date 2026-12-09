@@ -35,9 +35,10 @@ var (
 	// XDGProfiles are the profile services of the providers whose logins a
 	// variable moves (internal/xdgprofile), by provider id.
 	XDGProfiles = map[string]ProfileMethods{
-		"opencode": profileMethods("opencodeprofile"),
-		"cursor":   profileMethods("cursorprofile"),
-		"kiro":     profileMethods("kiroprofile"),
+		"opencode":    profileMethods("opencodeprofile"),
+		"cursor":      profileMethods("cursorprofile"),
+		"kiro":        profileMethods("kiroprofile"),
+		"antigravity": profileMethods("antigravityprofile"),
 	}
 )
 

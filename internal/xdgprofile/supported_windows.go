@@ -6,4 +6,4 @@ package xdgprofile
 // is not one: it finds its data folder, the one holding data.sqlite3 and the
 // login, through the known-folder API, which no variable moves (measured on
 // 2.32.0, docs/providers/kiro.md).
-var providersHere = []*Provider{OpenCode, Cursor}
+var providersHere = []*Provider{OpenCode, Cursor, Antigravity}

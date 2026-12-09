@@ -87,6 +87,9 @@ func (s *Service) Start(_ context.Context, opts api.StartOptions) (api.None, err
 	if err != nil {
 		return api.None{}, err
 	}
+	if err := s.antigravityForkSpawn(&opts, profileDir); err != nil {
+		return api.None{}, err
+	}
 	inheritClaudeTrust(opts.Kind, opts.Cwd, profileDir)
 	inheritCursorTrust(opts.Kind, opts.Cwd)
 	markCrushInitialized(opts.Kind, opts.Cwd)
@@ -186,6 +189,9 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 		card:         l.card,
 		reaped:       make(chan struct{}),
 	}
+	if opts.Kind == providers.Antigravity {
+		sess.prog.setAllowBlocked(true)
+	}
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the
 	// registration so no report can arrive for a session whose kind is unknown.
@@ -214,19 +220,24 @@ type spawnLaunch struct {
 
 // spawnArgs is everything a spawn's argv is decided from.
 type spawnArgs struct {
-	kind, cwd, name, resume, model, effort, lichBin, agent, plugin string
-	lib                                                            library.Delivery
-	card                                                           subagent.Card
-	fork, skipPermissions, ultracode, oc2, confined                bool
-	route                                                          relay.SubagentRoute
-	lang                                                           prompt.Lang
+	kind, cwd, name, resume, model, effort, lichBin, agent, plugin, profileDir string
+	lib                                                                        library.Delivery
+	card                                                                       subagent.Card
+	fork, skipPermissions, ultracode, oc2, confined                            bool
+	route                                                                      relay.SubagentRoute
+	lang                                                                       prompt.Lang
 }
 
 // ptyArgs is the argv of a session's terminal.
 func ptyArgs(a spawnArgs) []string {
-	return slices.Concat(confinedTrustArgs(a.kind, a.cwd, a.confined), codexBriefingArgs(a.kind, a.resume, a.route, a.lang), opencode2Args(a.oc2, providerArgs(
-		a.kind, a.name, a.resume, a.model, a.effort, a.lichBin, a.agent, a.plugin, a.lib, a.card, a.fork, a.skipPermissions, a.ultracode, a.route, a.lang,
-	)))
+	return slices.Concat(
+		confinedTrustArgs(a.kind, a.cwd, a.confined),
+		codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
+		antigravityStatusLineArgs(a.kind, a.lichBin, a.profileDir),
+		opencode2Args(a.oc2, providerArgs(
+			a.kind, a.name, a.resume, a.model, a.effort, a.lichBin, a.agent, a.plugin, a.lib, a.card, a.fork, a.skipPermissions, a.ultracode, a.route, a.lang,
+		)),
+	)
 }
 
 // prepareSpawnLocked works out everything one spawn of session opts.ID runs
@@ -289,18 +300,19 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	if profileDir != "" {
 		env = profileEnv(opts.Kind, env, profileDir)
 	}
+	env = antigravityStatusLineEnv(env, opts.Kind, mcpBin, profileDir)
 	// Decided before the argv, which carries the trust flags a confined spawn
 	// is given (confinedTrustArgs).
 	inSandbox := confined(s.store, opts.ID, opts.Kind, opts.ProjectID, opts.Cwd)
 	// Here rather than beside the other trust writes in Start, before the lock,
 	// because it depends on the sandbox verdict; it reads one small file and
 	// asks git once, and only for an Antigravity spawn.
-	inheritAntigravityTrust(opts.Kind, opts.Cwd, inSandbox)
+	inheritAntigravityTrust(opts.Kind, opts.Cwd, profileDir, inSandbox)
 	spec := ptySpec{
 		bin: resolveCommand(opts.Kind, s.store.ProviderBin(opts.Kind, opts.ProjectID), userShell()),
 		args: argv(spawnArgs{
 			kind: opts.Kind, cwd: opts.Cwd, name: name, resume: opts.Resume, model: model,
-			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, lib: lib,
+			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, profileDir: profileDir, lib: lib,
 			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2,
 			confined: inSandbox, route: route, lang: lang,
 		}),

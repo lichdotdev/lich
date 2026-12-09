@@ -695,6 +695,14 @@
       "newDesc": "専用の Kiro ログインです。作成後にターミナルからログインします。",
       "renameDesc": "変わるのは名前だけです。ログインはそのまま残ります。",
       "deleteDesc": "ログインが削除され、このプロファイルで開始したセッションは再開できなくなります。会話はすべてのプロファイルで共有されているため残ります。"
+    },
+    "antigravity": {
+      "profilesDesc": "各プロファイルは、それぞれ独自の会話と設定を持つ別々の Antigravity ログインです。~/.gemini/config 内のプラグイン、フック、スキル、MCP サーバーはすべてのプロファイルで共通です。",
+      "searchAlso": "antigravity agy google アカウント ログイン 個人 仕事",
+      "profilesAlso": "antigravity agy google アカウント ログイン 個人 仕事",
+      "newDesc": "独自の会話を持つ、専用の Antigravity ログインです。作成後にターミナルからログインします。",
+      "renameDesc": "変わるのは名前だけです。ログインと会話はそのまま残ります。",
+      "deleteDesc": "ログインと会話履歴が削除され、このプロファイルで開始したセッションは再開できなくなります。"
     }
   },
   "servicesSettings": {

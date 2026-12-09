@@ -98,14 +98,22 @@ func cursorTitle(path string) string {
 }
 
 // antigravityConversations reads the conversation index Antigravity keeps
-// beside its conversations, keeping the rows whose conversation database still
-// exists: that file is what antigravityConversationPath resumes from.
+// beside its conversations across Personal and every profile, keeping the rows
+// whose conversation database still exists.
 func antigravityConversations() []store.Conversation {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
+	var out []store.Conversation
+	for _, s := range xdgStates(providers.Antigravity, antigravityStateDir) {
+		out = append(out, antigravityStateConversations(s)...)
 	}
-	index := filepath.Join(home, ".gemini", "antigravity-cli", "conversation_summaries.db")
+	return out
+}
+
+func antigravityStateConversations(s xdgprofile.State) []store.Conversation {
+	profile := s.Slug
+	if s.Personal {
+		profile = ""
+	}
+	index := filepath.Join(s.Dir, "conversation_summaries.db")
 	return queryConversations(index,
 		`SELECT conversation_id, title, preview, workspace_uris FROM conversation_summaries
 		  WHERE parent_conversation_id = ''`,
@@ -114,12 +122,12 @@ func antigravityConversations() []store.Conversation {
 			if rows.Scan(&id, &title, &preview, &workspaces) != nil {
 				return store.Conversation{}, false
 			}
-			db, ok := antigravityConversationPath(id)
+			db, ok := xdgprofile.AntigravityConversation(s.Dir, id)
 			if !ok {
 				return store.Conversation{}, false
 			}
 			c := store.Conversation{
-				Kind: providers.Antigravity, ID: id, Cwd: firstWorkspace(workspaces),
+				Kind: providers.Antigravity, ID: id, Profile: profile, Cwd: firstWorkspace(workspaces),
 				Title: firstNonEmpty(title, promptTitle(preview)), UpdatedAt: modTime(db),
 			}
 			return c, c.Cwd != ""

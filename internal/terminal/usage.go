@@ -197,6 +197,9 @@ func contextUsageFor(src usageSource) (usage contextUsage, ok, supported bool) {
 	case providers.Codex:
 		u, ok := scanCodexContextUsage(src.path)
 		return u, ok, true
+	case providers.Antigravity:
+		u, ok := antigravityContextUsage(src.path)
+		return u, ok, true
 	case providers.Kiro:
 		u, ok := kiroContextUsage(src.path)
 		return u, ok, true
@@ -256,6 +259,23 @@ func (s *Service) sessionCost(id string, src usageSource) (float64, costMiss, bo
 				return 0, miss, false
 			}
 		}
+	case providers.Antigravity:
+		if report, ok := s.usageReports.of(id, src.id); ok && report.CostUSD != nil {
+			if err := s.store.ReplaceConversationCost(id, src.id, *report.CostUSD); err != nil {
+				slog.Warn("terminal: save reported cost", "session", id, "err", err)
+				return 0, costMissUnread, false
+			}
+			break
+		}
+		saved, err := s.store.SessionCost(id)
+		if err != nil {
+			slog.Warn("terminal: read session cost", "session", id, "err", err)
+			return 0, costMissUnread, false
+		}
+		if saved == 0 {
+			return 0, costMissNone, false
+		}
+		return saved, costMissNone, true
 	case providers.OMP:
 		if miss, ok := s.countOMP(id, src); !ok {
 			return 0, miss, false

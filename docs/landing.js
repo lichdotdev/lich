@@ -3,7 +3,7 @@
 var strings = JSON.parse(document.getElementById("strings").textContent);
 var agents = [
   ["claude", "Claude Code", "claude", "yyyyyy", [13, 8], "#d97757"], ["codex", "Codex", "codex", "yyyyyy", [13, 13], "#6e7bff"],
-  ["antigravity", "Antigravity", "agy", "nnynnn", [13, 11], "#4285f4"], ["opencode", "opencode", "opencode", "nypyyy", [9, 12], ""],
+  ["antigravity", "Antigravity", "agy", "yyyyyy", [13, 11], "#4285f4"], ["opencode", "opencode", "opencode", "nypyyy", [9, 12], ""],
   ["omp", "oh-my-pi", "omp", "nynnyn", [13, 13], ""], ["crush", "Crush", "crush", "nynnnn", [11, 10], "#ff5fd2"],
   ["cursor", "Cursor CLI", "cursor-agent", "nnynpn", [13, 15], ""], ["kiro", "Kiro CLI", "kiro-cli", "yynnpn", [11, 13], "#9046ff"]];
 // mark is a provider's pixel mark at 2 css px a pixel: a whole scale keeps its grid sharp.

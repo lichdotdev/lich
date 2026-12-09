@@ -23,6 +23,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/pricing"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/quota"
 	"github.com/lichdotdev/lich/internal/subagent"
 )
@@ -449,6 +450,7 @@ func New(store Store, env []string, hub *events.Hub) *Service {
 		// path output takes when the socket cannot carry it is wired here.
 		ws.setFallback(s.emitData)
 		ws.setTyped(s.programTyped)
+		ws.setAntigravityStatus(s.onAntigravityStatus)
 	}
 	return s
 }
@@ -479,6 +481,17 @@ func (s *Service) onInput(id string, data []byte) {
 	case err != nil:
 		slog.Warn("terminal: input write failed", "session", id, "err", err)
 	}
+}
+
+func (s *Service) onAntigravityStatus(req antigravityStatusRequest) {
+	if req.ConversationID == "" || !s.fromBoundConversation(req.SessionID, req.ConversationID) {
+		return
+	}
+	s.ReportChatUsage(req.SessionID, ChatUsage{
+		Conversation: req.ConversationID,
+		Window:       req.Window,
+		CostUSD:      req.CostUSD,
+	})
 }
 
 // onHookState is the transport's state-report callback, one per hook a
@@ -632,7 +645,13 @@ func (s *Service) onSessionStart(sessionID, providerSessionID, provider string) 
 	// reports `claude` from inside a Cursor session and the card wore
 	// Claude's mark one turn in. What a hook says is a claim; what lich
 	// spawned is a fact.
-	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: sessionID, Agent: s.providerKind(sessionID, provider)})
+	kind := s.providerKind(sessionID, provider)
+	if kind == providers.Antigravity {
+		if sess := s.sessionOf(sessionID); sess != nil {
+			sess.prog.setAllowBlocked(true)
+		}
+	}
+	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: sessionID, Agent: kind})
 	return nil
 }
 

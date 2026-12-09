@@ -34,10 +34,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   put to the user as a toast once the successor's first turn has ended, so its button works when it appears: the
   first turn runs on the caller's account (`internal/terminal/limit_switch.go` `SuggestProfile`, the same offer as
   a usage limit's and the same `TakeProfileOffer`). It reaches the providers whose conversations can change profile where they have
-  profiles: Claude Code, Codex, oh-my-pi, Cursor CLI (Linux and Windows) and Kiro CLI (Linux only). Antigravity and
-  Crush have no profiles and opencode's conversations cannot move, so there the suggestion is dropped and the result
+  profiles: Claude Code, Codex, Antigravity, oh-my-pi, Cursor CLI (Linux and Windows) and Kiro CLI (Linux only). Crush has no profiles and opencode's conversations cannot move, so there the suggestion is dropped and the result
   says why, and the handoff goes on. Whether the profile is logged in is not checked. The toast waits for a `done`
-  with a turn open, whichever turn that is: all five report one through lich's hooks, so a session of any of them
+  with a turn open, whichever turn that is: all six report one through lich's hooks, so a session of any of them
   without its lich plugin or extension installed, or a Codex turn a usage limit ended (Codex reports no end for
   those), never shows it, and the card's Continue in stays available. Unlike a limit's, the offer stands through
   later turns: a click on one that started since is Continue in's own refusal naming the turn, and the offer goes
@@ -67,7 +66,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   profile** (`internal/store/settings.go`, `ProviderModel`): Personal's are the provider's global keys and a named
   profile's are its own (`provider.<id>.model@<slug>`), so a profile with none set starts on the provider's default
   even when Personal names Opus. That is the point: an account on a smaller plan must not inherit a larger one's
-  model. Antigravity has no profiles, so it has only the global value and a project's. The list to pick from is
+  model. The list to pick from is
   one per provider, what its last chat offered under whichever profile, so a smaller account can list a model it
   cannot run. Terminals read none of this.
 - **A model or effort is a birth value, and some providers forget it on resume** (`internal/terminal/command.go`,
@@ -2041,7 +2040,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   restarted reads it back only from Claude Code, whose transcript keeps the refusal; a Codex or ACP turn refused
   before the restart reads back with neither the notice nor its failure mark: Codex's rollout ends such a turn in a
   plain `task_complete` with no error recorded (measured on 0.144.5 with a rejected API key), and lich stores
-  no chat items. Antigravity and Crush have no profiles, so
+  no chat items. Crush has no profiles, so
   there is nothing for the button to log in. The button logs in the profile the session runs in, not the one the
   project would start a new session in; a project's Settings row offers that one.
 
@@ -2401,8 +2400,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Codex with `--device-auth` (its own login waits for a callback on the server's localhost:1455), Kiro CLI with
   `--use-device-flow`, Cursor CLI with `NO_OPEN_BROWSER=1`, which prints the address and waits. oh-my-pi and
   opencode open their own picker of providers, and one whose sign-in page returns to localhost cannot finish
-  there. Antigravity and Crush have no sign-in in lich; they ask on their first run, in the session's terminal on
-  the server, which was not tried. Measured with no browser on Linux, never signed in to the end: codex-cli
+  there. Crush has no sign-in in lich; it asks on its first run, in the session's terminal on
+  the server, which was not tried. Antigravity signs in via `agy acp --login` in a terminal card. Measured with no browser on Linux, never signed in to the end: codex-cli
   0.170.0 prints `https://auth.openai.com/codex/device` and a code, cursor-agent a cursor.com address and a code,
   kiro-cli a code.
 - **The Add dialog's suggestions are read from `~/.ssh/config` by hand** (`sshHosts`): plain `Host` names, with

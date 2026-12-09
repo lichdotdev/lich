@@ -17,8 +17,12 @@ type programStatus struct {
 	seq  uint64
 	// hooked is whether an agent's hooks are reporting the session's state. A
 	// hook outranks a program: while one is, the records are kept and the card
-	// is the hook's.
-	hooked bool
+	// is the hook's — except when allowBlocked is set (for a provider whose
+	// hooks never emit waiting, like Antigravity, while its CLI emits OSC 7501
+	// blocked/working alongside hooks).
+	hooked       bool
+	allowBlocked bool
+	blocked      bool
 	// shown is the last event published from the records, zero before the
 	// first and after a hook took the card over.
 	shown statusEvent
@@ -189,6 +193,14 @@ func (p *programStatus) evictLocked() {
 	delete(p.recs, oldest.id)
 }
 
+// setAllowBlocked lets OSC 7501 blocked/working surface even while hooks hold
+// the card, for providers whose hooks never emit waiting (Antigravity).
+func (p *programStatus) setAllowBlocked(allow bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.allowBlocked = allow
+}
+
 // setHooked records whether a hook speaks for the session. Taking the card
 // over forgets what the records last published, so they are told again once
 // the hook has gone.
@@ -197,15 +209,28 @@ func (p *programStatus) setHooked(hooked bool) {
 	defer p.mu.Unlock()
 	p.hooked = hooked
 	if hooked {
+		p.blocked = false
 		p.shown = statusEvent{}
 	}
 }
 
 func (p *programStatus) next(id string) (statusEvent, bool) {
+	ev, ok, _ := p.nextForTurn(id, true)
+	return ev, ok
+}
+
+// nextForTurn decides the next status event to publish from OSC 7501 records,
+// returning hooked=true when the report supplements an active hook (allowing
+// blocked/working inside an open turn without letting OSC 7501 overwrite done).
+func (p *programStatus) nextForTurn(id string, turnOpen bool) (statusEvent, bool, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.hooked {
-		return statusEvent{}, false
+		if !p.allowBlocked {
+			return statusEvent{}, false, false
+		}
+		ev, ok := p.nextHookedBlockedLocked(id, turnOpen)
+		return ev, ok, true
 	}
 	var ev statusEvent
 	if best, ok := p.summaryLocked(); ok {
@@ -214,10 +239,38 @@ func (p *programStatus) next(id string) (statusEvent, bool) {
 		ev = statusEvent{ID: id, State: statusIdle}
 	}
 	if ev.State == "" || ev == p.shown {
-		return statusEvent{}, false
+		return statusEvent{}, false, false
 	}
 	p.shown = ev
-	return ev, true
+	return ev, true, false
+}
+
+func (p *programStatus) nextHookedBlockedLocked(id string, turnOpen bool) (statusEvent, bool) {
+	best, ok := p.summaryLocked()
+	if ok && best.state == progBlocked {
+		if !turnOpen {
+			return statusEvent{}, false
+		}
+		ev := best.event(id)
+		if ev == p.shown {
+			return statusEvent{}, false
+		}
+		p.blocked = true
+		p.shown = ev
+		return ev, true
+	}
+	if !p.blocked {
+		return statusEvent{}, false
+	}
+	p.blocked = false
+	p.shown = statusEvent{}
+	if !turnOpen {
+		return statusEvent{}, false
+	}
+	if ok && best.state == progWorking {
+		return best.event(id), true
+	}
+	return statusEvent{ID: id, State: statusBusy}, true
 }
 
 // progUrgency orders states for the one record a card shows. working comes

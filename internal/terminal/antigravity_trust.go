@@ -24,31 +24,48 @@ const antigravityTrustKey = "trustedWorkspaces"
 // path, so every worktree and subfolder of a trusted repository asked again
 // (measured on 1.3.5). The entry stays: the folder opens without the question
 // outside lich too. A failure costs the session the question, never its spawn.
-func inheritAntigravityTrust(kind, cwd string, confined bool) {
+func inheritAntigravityTrust(kind, cwd, profileDir string, confined bool) {
 	if kind != providers.Antigravity || cwd == "" {
 		return
 	}
-	if err := trustAntigravityFolder(userHome(), cwd, confined); err != nil {
+	personal := userHome()
+	target := personal
+	if profileDir != "" {
+		target = profileDir
+	}
+	if err := trustAntigravityFolderInto(personal, target, cwd, confined); err != nil {
 		slog.Warn("carry folder trust into Antigravity", "cwd", cwd, "err", err)
 	}
 }
 
 func trustAntigravityFolder(home, cwd string, confined bool) error {
-	if home == "" {
+	return trustAntigravityFolderInto(home, home, cwd, confined)
+}
+
+func trustAntigravityFolderInto(personalHome, targetHome, cwd string, confined bool) error {
+	if targetHome == "" {
 		return errors.New("no home directory to find Antigravity's settings under")
 	}
 	folder, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
 		return err
 	}
-	path := antigravitySettingsFile(home)
+	path := antigravitySettingsFile(targetHome)
 	doc, trusted, err := readAntigravitySettings(path)
 	if err != nil || slices.Contains(trusted, folder) {
 		return err
 	}
+	check := trusted
+	inherited := false
+	if personalHome != "" && personalHome != targetHome {
+		if _, pTrusted, pErr := readAntigravitySettings(antigravitySettingsFile(personalHome)); pErr == nil {
+			inherited = slices.Contains(pTrusted, folder)
+			check = append(slices.Clone(trusted), pTrusted...)
+		}
+	}
 	top, origin := project.CheckoutRoots(folder)
-	inherited := slices.ContainsFunc([]string{top, origin}, func(dir string) bool {
-		return dir != "" && slices.Contains(trusted, filepath.Clean(dir))
+	inherited = inherited || slices.ContainsFunc([]string{top, origin}, func(dir string) bool {
+		return dir != "" && slices.Contains(check, filepath.Clean(dir))
 	})
 	if !confined && !inherited {
 		return nil

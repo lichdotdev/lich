@@ -11,6 +11,7 @@ import (
 	"github.com/lichdotdev/lich/internal/codexprofile"
 	"github.com/lichdotdev/lich/internal/ompprofile"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/internal/xdgprofile"
 )
 
 // globTranscript completes a transcript path under base: the parts lich does not
@@ -78,26 +79,29 @@ func codexTranscriptPath(providerSessionID string) (string, bool) {
 	return path, ok
 }
 
+func antigravityStateDir() (string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	return filepath.Join(home, ".gemini", "antigravity-cli"), true
+}
+
 // antigravityConversationPath is the database Antigravity keeps one
-// conversation in, under its own directory beneath ~/.gemini — the CLI reads
-// that root through no environment variable of its own (1.1.19 falls back to a
-// hardcoded ".gemini" when it cannot resolve the home), so there is nothing to
-// honour here but the home itself.
+// conversation in, under its own directory beneath ~/.gemini — Personal's
+// home, then every Antigravity profile's link home.
 //
 // It is not a transcript: Antigravity files the conversation as SQLite and
 // writes its JSONL beside it under `brain/<id>/` (antigravityTranscriptPath).
 // This resolves the one file whose existence answers "can this id still be
 // reopened".
 func antigravityConversationPath(providerSessionID string) (string, bool) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", false
+	for _, s := range xdgStates(providers.Antigravity, antigravityStateDir) {
+		if path, ok := xdgprofile.AntigravityConversation(s.Dir, providerSessionID); ok {
+			return path, true
+		}
 	}
-	path := filepath.Join(home, ".gemini", "antigravity-cli", "conversations", providerSessionID+".db")
-	if _, err := os.Stat(path); err != nil {
-		return "", false
-	}
-	return path, true
+	return "", false
 }
 
 // antigravityTranscriptPath locates the JSONL Antigravity writes a conversation
@@ -110,16 +114,17 @@ func antigravityConversationPath(providerSessionID string) (string, bool) {
 // nothing elided; the shorter file is the one read, for the same reason every
 // other provider's tail is bounded.
 func antigravityTranscriptPath(providerSessionID string) (string, bool) {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	if providerSessionID == "" || filepath.Base(providerSessionID) != providerSessionID {
 		return "", false
 	}
-	path := filepath.Join(home, ".gemini", "antigravity-cli", "brain", providerSessionID,
-		".system_generated", "logs", "transcript.jsonl")
-	if _, err := os.Stat(path); err != nil {
-		return "", false
+	for _, s := range xdgStates(providers.Antigravity, antigravityStateDir) {
+		path := filepath.Join(s.Dir, "brain", providerSessionID,
+			".system_generated", "logs", "transcript.jsonl")
+		if _, err := os.Stat(path); err == nil {
+			return path, true
+		}
 	}
-	return path, true
+	return "", false
 }
 
 // kiroTranscriptPath is the conversation beside the metadata file

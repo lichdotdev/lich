@@ -117,11 +117,12 @@ func AcceptsMCPServer(id string) bool {
 // untouched — so lich can offer to carry a session's conversation into a new
 // checkout instead of only reopening it where it was.
 //
-// Three of the eight spell it themselves and lich forks through no other route:
+// Four of the eight spell it themselves and lich forks through no other route:
 // Claude Code's `--fork-session` rides its `--resume`, Codex swaps its `resume`
-// subcommand for `fork`, and opencode's `--fork` rides its `--session`
-// (measured on 2.1.261, 0.151.0 and 1.18.23). The other five keep no such verb
-// — oh-my-pi, Crush, Cursor CLI, Kiro CLI and Antigravity offer resume alone —
+// subcommand for `fork`, opencode's `--fork` rides its `--session` (or its API
+// on 2.x), and Antigravity forks via `agy acp` `session/fork` (1.5.23+) before
+// spawning `--conversation` on the copy. The other four keep no such verb
+// — oh-my-pi, Crush, Cursor CLI and Kiro CLI offer resume alone —
 // and lich will not forge one: the copy would have to be written into that
 // harness's own private store (two SQLite schemas with triggers, a blob store
 // keyed on the md5 of the checkout, two JSONL formats carrying the id and cwd
@@ -129,7 +130,7 @@ func AcceptsMCPServer(id string) bool {
 // radius of getting one wrong is the user's real history. The card says so at
 // the dead menu item rather than dropping it (SessionForkItem).
 func SupportsFork(id string) bool {
-	return id == Claude || id == Codex || id == OpenCode
+	return id == Claude || id == Codex || id == OpenCode || id == Antigravity
 }
 
 // DefaultBinary returns a provider's preferred executable name, or "" for an
@@ -288,7 +289,7 @@ func (s *Service) resolve(d Detected, binaries []string) Detected {
 type CostSource string
 
 const (
-	// CostSourceNone: no dollars at all. Antigravity and Cursor CLI file their
+	// CostSourceNone: no dollars at all. Cursor CLI files its
 	// conversations where lich has no reader, and Kiro CLI meters spend in
 	// credits, not money — and a session running the user's shell was never
 	// spawned as a provider, so whatever it ran by hand is on neither rung.
@@ -311,7 +312,7 @@ func CostSourceOf(id string) CostSource {
 	switch id {
 	case Claude, Codex:
 		return CostSourcePriced
-	case OMP, OpenCode, Crush:
+	case OMP, OpenCode, Crush, Antigravity:
 		return CostSourceReported
 	}
 	return CostSourceNone

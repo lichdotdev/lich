@@ -397,3 +397,40 @@ func TestAPromptReleasingTheCardShowsAFinishedRecord(t *testing.T) {
 		t.Fatalf("status = %+v, want the program's done", st)
 	}
 }
+
+func TestAntigravityBlockedSurfacesWaitingOverHooks(t *testing.T) {
+	t.Parallel()
+	svc, sess := programService(t, hookStore{})
+	sess.prog.setAllowBlocked(true)
+	var watched []string
+	var watchMu sync.Mutex
+	svc.SetSessionState(func(id, state string) {
+		watchMu.Lock()
+		watched = append(watched, id+":"+state)
+		watchMu.Unlock()
+	})
+	// Inside an open turn, blocked surfaces as waiting with its reason.
+	svc.onHookState(hookRequest{SessionID: "s1", State: statusBusy})
+	feed(t, svc, sess, "\x1b]7501;state=blocked:msg="+b64("Run ls?")+"\a")
+	if st := svc.Status("s1"); st.State != statusWaiting || st.Reason != "Run ls?" {
+		t.Fatalf("mid-turn blocked = %+v, want waiting Run ls?", st)
+	}
+	// Working clears waiting back to busy; Stop hook still owns done.
+	feed(t, svc, sess, "\x1b]7501;state=working\a")
+	if st := svc.Status("s1"); st.State != statusBusy {
+		t.Fatalf("after working = %+v, want busy", st)
+	}
+	svc.onHookState(hookRequest{SessionID: "s1", State: statusDone})
+	// Idle blocked after the turn ended is dropped while hooks own the session.
+	feed(t, svc, sess, "\x1b]7501;state=blocked:msg="+b64("Idle?")+"\a")
+	if st := svc.Status("s1"); st.State != statusDone {
+		t.Fatalf("idle blocked status = %+v, want done", st)
+	}
+	watchMu.Lock()
+	gotWatch := slices.Clone(watched)
+	watchMu.Unlock()
+	wantWatch := []string{"s1:busy", "s1:waiting", "s1:busy", "s1:done"}
+	if !slices.Equal(gotWatch, wantWatch) {
+		t.Fatalf("state watcher saw %v, want %v", gotWatch, wantWatch)
+	}
+}

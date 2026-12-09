@@ -63,7 +63,7 @@ func (s Spec) build(dir string) ([]string, error) {
 // have written a settings file of its own there before Personal had one, and
 // that file is the profile's now.
 func (s Spec) linkShared(personal, dir string) ([]string, error) {
-	if len(s.Own) > 0 {
+	if len(s.ownEntries()) > 0 {
 		if err := s.tidyHome(dir, ""); err != nil {
 			return nil, err
 		}

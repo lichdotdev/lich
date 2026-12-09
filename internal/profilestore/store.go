@@ -74,8 +74,10 @@ type Spec struct {
 	// Own, when set, makes the profile directory a link home (linkhome.go):
 	// a mirror of Personal's directory in which every entry is a link except
 	// these paths, relative to it, which are the profile's own. SharedFiles and
-	// Shared are then unused: everything else is shared.
-	Own []string
+	// Shared are then unused: everything else is shared. OwnFunc resolves Own
+	// dynamically when the excluded path depends on the runtime environment.
+	Own     []string
+	OwnFunc func() []string
 	// Downloads are directories Personal keeps its plugin downloads in, created
 	// there when absent and linked, so a profile does not fetch them again.
 	Downloads []string
@@ -93,6 +95,10 @@ type Spec struct {
 	// not move (Cursor CLI's config dir on Windows). Only for a provider whose
 	// HomeVar value is that directory.
 	Pinned []PinnedVar
+	// FixedEnv are literal key/value pairs a spawn into a profile sets
+	// alongside HomeVar (for example, forcing file token storage so a profile
+	// never shares the OS keyring).
+	FixedEnv [][2]string
 	// Reserved are slugs a profile cannot take because the provider reads them
 	// as something else ("default" selects oh-my-pi's default profile).
 	Reserved []string
@@ -399,7 +405,11 @@ func (s Spec) remove(dir string) error {
 
 // Unset is every variable a spawn into a profile drops, HomeVar last.
 func (s Spec) Unset() []string {
-	return append(slices.Clone(s.Override), s.HomeVar)
+	unset := append(slices.Clone(s.Override), s.HomeVar)
+	for _, f := range s.FixedEnv {
+		unset = append(unset, f[0])
+	}
+	return unset
 }
 
 // Env is base with HomeVar set to value and the variables that would override
@@ -422,12 +432,13 @@ func (s Spec) Env(base []string, value string) []string {
 }
 
 // assignments is every variable a spawn into the profile at value sets, as
-// name and value: HomeVar, then Pinned.
+// name and value: HomeVar, Pinned, then FixedEnv.
 func (s Spec) assignments(value string) [][2]string {
 	out := [][2]string{{s.HomeVar, value}}
 	for _, p := range s.Pinned {
 		out = append(out, [2]string{p.Name, filepath.Join(value, p.Rel)})
 	}
+	out = append(out, s.FixedEnv...)
 	return out
 }
 

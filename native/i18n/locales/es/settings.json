@@ -695,6 +695,14 @@
       "newDesc": "Un inicio de sesión de Kiro propio. Después de crearlo, inicias sesión desde una terminal.",
       "renameDesc": "Solo cambia el nombre. Su inicio de sesión no se toca.",
       "deleteDesc": "Se elimina su inicio de sesión y las sesiones iniciadas en él ya no pueden reanudarse. Las conversaciones se conservan, porque todos los perfiles las comparten."
+    },
+    "antigravity": {
+      "profilesDesc": "Cada perfil es un inicio de sesión de Antigravity propio, con sus conversaciones y ajustes. Los plugins, hooks, skills y servidores MCP en ~/.gemini/config son los mismos en todos.",
+      "searchAlso": "antigravity agy google cuenta inicio de sesión personal trabajo",
+      "profilesAlso": "antigravity agy google cuentas inicios de sesión personal trabajo iniciar sesión",
+      "newDesc": "Un inicio de sesión de Antigravity propio, con sus conversaciones. Después de crearlo, inicias sesión desde una terminal.",
+      "renameDesc": "Solo cambia el nombre. Su inicio de sesión y sus conversaciones no se tocan.",
+      "deleteDesc": "Se eliminan su inicio de sesión y su historial de conversaciones, y las sesiones iniciadas en él ya no pueden reanudarse."
     }
   },
   "servicesSettings": {

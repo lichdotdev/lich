@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // ACP's compaction updates (schema v1.34.1, stable), which an agent sends only
@@ -87,13 +88,36 @@ func (d *acpDriver) compactionChunk(raw json.RawMessage) {
 	d.c.conv.compaction(func(cc *api.ChatCompaction) { cc.Summary += u.Content.Text })
 }
 
-// usageUpdate reads a usage_update: used is the tokens the context holds.
+// usageUpdate reads a usage_update: used is the tokens the context holds, and
+// size/cost (when present) feed the session's window and reported USD spend.
 func (d *acpDriver) usageUpdate(raw json.RawMessage) {
 	var u struct {
 		Used int `json:"used"`
+		Size int `json:"size"`
+		Cost *struct {
+			Amount   *float64 `json:"amount"`
+			Currency string   `json:"currency"`
+		} `json:"cost"`
 	}
-	if d.decode("usage_update", raw, &u) && u.Used > 0 {
+	if !d.decode("usage_update", raw, &u) {
+		return
+	}
+	if u.Used > 0 {
 		d.c.reading(u.Used)
+	}
+	if d.session == "" {
+		return
+	}
+	var costUSD *float64
+	if u.Cost != nil && u.Cost.Amount != nil && (u.Cost.Currency == "" || u.Cost.Currency == "USD") {
+		costUSD = u.Cost.Amount
+	}
+	if u.Size > 0 || costUSD != nil {
+		d.c.svc.term.ReportChatUsage(d.c.id, terminal.ChatUsage{
+			Conversation: d.session,
+			Window:       u.Size,
+			CostUSD:      costUSD,
+		})
 	}
 }
 

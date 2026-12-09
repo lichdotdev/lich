@@ -695,6 +695,14 @@
       "newDesc": "Um login do Kiro só dele. Você faz o login num terminal depois que ele for criado.",
       "renameDesc": "Só o nome muda: o login continua como está.",
       "deleteDesc": "O login é removido e as sessões iniciadas nele não podem mais ser retomadas. As conversas ficam, porque todos os perfis as compartilham."
+    },
+    "antigravity": {
+      "profilesDesc": "Cada perfil tem o próprio login do Antigravity, com conversas e configurações próprias. Plugins, hooks, skills e servidores MCP em ~/.gemini/config são os mesmos em todos.",
+      "searchAlso": "antigravity agy google conta login pessoal trabalho",
+      "profilesAlso": "antigravity agy google contas logins pessoal trabalho entrar",
+      "newDesc": "Um login do Antigravity só dele, com conversas próprias. Você faz o login num terminal depois que ele for criado.",
+      "renameDesc": "Só o nome muda: o login e as conversas continuam como estão.",
+      "deleteDesc": "O login e o histórico de conversas são removidos, e as sessões iniciadas nele não podem mais ser retomadas."
     }
   },
   "servicesSettings": {

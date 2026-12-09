@@ -2,6 +2,7 @@ package xdgprofile
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/lichdotdev/lich/internal/profilestore"
@@ -22,8 +23,40 @@ func (p *Provider) MoveConversation(conversationID, toSlug string) error {
 		return err
 	case Cursor:
 		return p.store.MoveConversation(conversationID, toSlug, p.inState(CursorChat), p.cursorEntries)
+	case Antigravity:
+		return p.store.MoveConversation(conversationID, toSlug, p.inState(AntigravityConversation), p.antigravityEntries)
 	}
 	return fmt.Errorf("%s: %w", p.store.Label, ErrNoMove)
+}
+
+// AntigravityConversation is the SQLite database Antigravity keeps one
+// conversation in under its state directory.
+func AntigravityConversation(stateDir, conversationID string) (string, bool) {
+	if conversationID == "" || filepath.Base(conversationID) != conversationID {
+		return "", false
+	}
+	path := filepath.Join(stateDir, "conversations", conversationID+".db")
+	if _, err := os.Stat(path); err != nil {
+		return "", false
+	}
+	return path, true
+}
+
+func (p *Provider) antigravityEntries(id, dbPath, fromHome, toHome string) ([]profilestore.Pair, error) {
+	from, err := p.stateOf(fromHome)
+	if err != nil {
+		return nil, err
+	}
+	to, err := p.stateOf(toHome)
+	if err != nil {
+		return nil, err
+	}
+	pairs := []profilestore.Pair{{From: dbPath, To: filepath.Join(to, "conversations", id+".db")}}
+	brain := filepath.Join(from, "brain", id)
+	if _, err := os.Stat(brain); err == nil {
+		pairs = append(pairs, profilestore.Pair{From: brain, To: filepath.Join(to, "brain", id)})
+	}
+	return pairs, nil
 }
 
 // CursorChat is the directory Cursor CLI keeps one chat in under a config dir:

@@ -17,7 +17,7 @@ func TestProvidersAreOpenCodeAloneOnMacOS(t *testing.T) {
 	for _, p := range Providers() {
 		ids = append(ids, p.ID)
 	}
-	if !slices.Equal(ids, []string{"opencode"}) || Of("cursor") != nil || Of("kiro") != nil {
+	if !slices.Equal(ids, []string{"opencode", "antigravity"}) || Of("cursor") != nil || Of("kiro") != nil {
 		t.Errorf("Providers = %v", ids)
 	}
 }
