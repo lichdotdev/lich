@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -248,7 +249,7 @@ func fakeMaster(socket string) int {
 			return 255
 		}
 	}
-	l, err := net.Listen("unix", socket)
+	l, err := listenWhole(socket)
 	if err != nil {
 		return 255
 	}
@@ -277,6 +278,23 @@ func fakeMaster(socket string) int {
 		fmt.Fprintln(c, "ok")
 		_ = c.Close()
 	}
+}
+
+// listenWhole puts a listening socket at path in one step, as ssh's master
+// does (it listens on a temporary path and links it into place, mux.c
+// muxserver_listen): net.Listen binds first, and a client that sees the file
+// before it listens is refused.
+func listenWhole(path string) (net.Listener, error) {
+	tmp := path + ".tmp"
+	l, err := net.Listen("unix", tmp)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = l.Close()
+		return nil, err
+	}
+	return l, nil
 }
 
 // startForward forwards 127.0.0.1:L to 127.0.0.1:R, spec being ssh's
@@ -362,4 +380,42 @@ func fakeRemote(command string) int {
 		return 255
 	}
 	return 0
+}
+
+// The fake master's socket answers as soon as it appears, since dial takes the
+// file for a master that is ready.
+func TestFakeMasterSocketAnswersOnceItAppears(t *testing.T) {
+	// One P keeps the listener goroutine parked between bind and listen, where
+	// the old fake refused about 2.5% of dials.
+	const dials = 300
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	dir := t.TempDir()
+	refused := 0
+	for i := range dials {
+		path := filepath.Join(dir, strconv.Itoa(i))
+		ready := make(chan net.Listener)
+		go func() {
+			l, err := listenWhole(path)
+			if err != nil {
+				t.Error(err)
+			}
+			ready <- l
+		}()
+		for {
+			if _, err := os.Stat(path); err == nil {
+				break
+			}
+		}
+		if c, err := net.Dial("unix", path); err != nil {
+			refused++
+		} else {
+			_ = c.Close()
+		}
+		if l := <-ready; l != nil {
+			_ = l.Close()
+		}
+	}
+	if refused > 0 {
+		t.Fatalf("%d of %d dials were refused by a socket that already existed", refused, dials)
+	}
 }
