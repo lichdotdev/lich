@@ -51,7 +51,7 @@ func descendantsOf(sessions []sessionView, id string) []string {
 	var walk func(up string)
 	walk = func(up string) {
 		for _, sv := range sessions {
-			if sv.OriginSessionID == up && !seen[sv.ID] {
+			if sv.treeMother() == up && !seen[sv.ID] {
 				seen[sv.ID] = true
 				out = append(out, sv.ID)
 				walk(sv.ID)

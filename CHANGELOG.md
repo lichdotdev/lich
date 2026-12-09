@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A session made a bot shows its face in the sidebar, and a bot no longer sits under the session that opened it.** A bot with sessions under it kept the agent's mark, and a bot created by a session that later became a bot hung beneath it; every bot now stands at the top of the Bots list.
 - **A chat no longer stays on "working" after its turn ended.** Stop now closes a card left busy, and the window reads which turns run again when it reconnects.
 - **`/resume` followed by a conversation id opens that conversation in the chat.** It used to reach the agent as a message; `/resume` alone still opens History.
 - **A chat answer that ends in a long table no longer flickers or stops scrolling while it is written.**
