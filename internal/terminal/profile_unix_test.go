@@ -383,7 +383,10 @@ func TestACodexSpawnRunsInItsProfile(t *testing.T) {
 	}
 	log := filepath.Join(t.TempDir(), "spawns")
 	bin := filepath.Join(t.TempDir(), "fake-codex")
-	script := fmt.Sprintf("#!/bin/sh\necho \"${CODEX_HOME:-personal}|${OPENAI_API_KEY:-}|$*\" >> %q\nexec cat\n", log)
+	// The TUI and its hook check append at once: a line past one write() (the
+	// arguments carry lich's instructions, ~2 KB) interleaves on macOS's sh, so
+	// the log keeps only what is checked.
+	script := fmt.Sprintf("#!/bin/sh\necho \"${CODEX_HOME:-personal}|${OPENAI_API_KEY:-}|\" >> %q\nexec cat\n", log)
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
