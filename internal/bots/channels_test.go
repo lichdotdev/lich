@@ -122,14 +122,13 @@ func TestWakeGoesToTheMembersSeat(t *testing.T) {
 	r.settle(t, c)
 	r.post(t, c, "and on Firefox?")
 	r.wokeWith(t, c, "ada", "Firefox")
-	adas := 0
-	for _, id := range r.sp.list(func(sp *seats) []string { return sp.opened }) {
-		if strings.HasPrefix(id, "ada-") {
-			adas++
-		}
-	}
-	if adas != 1 {
-		t.Fatalf("ada opened %d seats, want one reused", adas)
+	r.settle(t, c)
+	opened := r.sp.list(func(sp *seats) []string { return sp.opened })
+	want := []string{r.seat(t, c, "ada"), r.seat(t, c, "linus"), r.seat(t, c, "grace")}
+	slices.Sort(opened)
+	slices.Sort(want)
+	if !slices.Equal(opened, want) {
+		t.Fatalf("opened %v, want one seat per member, reused", opened)
 	}
 }
 
@@ -261,19 +260,37 @@ func TestAgentPostsStopPerRequest(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "ship it")
 	seat := r.wokeWith(t, c, "ada", "ship it")
-	for i := range maxAgentPosts + 3 {
+	send := func(i int) {
+		t.Helper()
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "round " + strconv.Itoa(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	paused := 0
-	for _, m := range r.thread(t, c) {
-		if m.Kind == api.MessagePaused {
-			paused++
+	for i := range maxAgentPosts {
+		send(i)
+	}
+	r.settle(t, c, "ada")
+	sent := map[string]int{}
+	for _, member := range []string{"linus", "grace"} {
+		sent[member] = len(r.f.sent(r.seat(t, c, member)))
+	}
+	for i := maxAgentPosts; i < maxAgentPosts+3; i++ {
+		send(i)
+	}
+	// post wakes synchronously: a wake it started is in the map by now.
+	for member, before := range sent {
+		if n := len(r.f.sent(r.seat(t, c, member))); n != before {
+			t.Errorf("%s got %d wakes past the cap, want none", member, n-before)
 		}
 	}
-	if paused != 1 {
-		t.Fatalf("%d paused lines, want one", paused)
+	r.mu.Lock()
+	held, working := len(r.queued[c.ID]), len(r.wakes)
+	r.mu.Unlock()
+	if held != 0 || working != 1 {
+		t.Errorf("%d held and %d working past the cap, want ada's turn alone", held, working)
+	}
+	if n := r.paused(t, c); n != 1 {
+		t.Fatalf("%d paused lines, want one", n)
 	}
 }
 
@@ -306,13 +323,20 @@ func TestIdleSeatStopsAndResumes(t *testing.T) {
 		t.Fatal("stopped before seatIdle")
 	}
 	r.advance(time.Minute)
-	if !slices.Contains(r.f.stopped, seat) {
-		t.Fatalf("stopped %v, want the seat", r.f.stopped)
+	all := []string{seat, r.seat(t, c, "linus"), r.seat(t, c, "grace")}
+	slices.Sort(all)
+	stopped := slices.Clone(r.f.stopped)
+	slices.Sort(stopped)
+	if !slices.Equal(stopped, all) {
+		t.Fatalf("stopped %v, want every member's seat once", r.f.stopped)
 	}
 	r.post(t, c, "again")
 	r.wokeWith(t, c, "ada", "again")
-	if got := r.sp.list(func(sp *seats) []string { return sp.restarted }); !slices.Contains(got, seat) {
-		t.Fatalf("restarted %v, want the seat resumed", got)
+	r.settle(t, c)
+	restarted := r.sp.list(func(sp *seats) []string { return sp.restarted })
+	slices.Sort(restarted)
+	if !slices.Equal(restarted, all) {
+		t.Fatalf("restarted %v, want every member's seat resumed once", restarted)
 	}
 }
 

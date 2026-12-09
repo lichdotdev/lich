@@ -82,8 +82,13 @@ func slugOf(profile string) string {
 
 // ObserveEvent follows the profile of a bot's chat: what the bot opened (its
 // channel seats and routine sessions) belongs to the profile it was born in,
-// so it closes and is born again in the new one on its next wake.
+// so it closes and is born again in the new one on its next wake. A seat
+// whose process ends gives its channel slot back.
 func (s *Service) ObserveEvent(name string, data any) {
+	if seat, ok := api.TerminalExitEvents.ID(name); ok {
+		s.seatExited(seat)
+		return
+	}
 	moved, ok := data.(api.SessionProfile)
 	if name != api.SessionProfileEvent.Name || !ok {
 		return

@@ -44,11 +44,16 @@ const (
 	// messageLimit bounds one channel message, the relay's own prompt cap.
 	messageLimit     = promptLimit
 	channelNameLimit = 40
+	// wakeStartLimit is how long a wake waits for its turn to be seen
+	// starting before its slot is freed: an agent that reports no status
+	// (Crush before 0.99.0) or a start the hooks lost would otherwise hold
+	// the member's one wake per channel forever.
+	wakeStartLimit = 10 * time.Minute
 )
 
 // wake is a member woken by a channel message, its turn in its seat not over
 // yet. root is the person's message the request started from; addressed
-// whether a message it carries names the member.
+// whether a message it carries names the member; woken when it took its slot.
 type wake struct {
 	channelID string
 	member    string
@@ -58,6 +63,7 @@ type wake struct {
 	addressed bool
 	busy      bool
 	posted    bool
+	woken     time.Time
 	started   time.Time
 }
 
@@ -157,7 +163,8 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 
 // speak posts m for its member from session from, and answers with what the
 // member had not read before it: a bot sees the messages it raced with. They
-// are marked read up to m when they are all it had unread.
+// are marked read up to m when they are all it had unread and no held wake
+// addresses it.
 func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api.ChannelMessage, error) {
 	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
@@ -169,7 +176,9 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) ([]api
 		slog.Warn("bots: read what a poster missed", "err", err)
 		return nil, nil
 	}
-	if len(unread) < readLimit {
+	// A held wake that addresses the member hands its task over after this
+	// turn; marking it read here would leave that wake nothing to carry.
+	if len(unread) < readLimit && !s.heldAddressed(c.ID, m.Author) {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
 			slog.Warn("bots: mark a poster's thread read", "err", err)
 			return nil, nil
@@ -387,6 +396,7 @@ func (s *Service) wakeMember(w *wake) {
 		s.mu.Unlock()
 		return
 	}
+	w.woken = s.now()
 	s.wakes[wakeKey(w.channelID, w.member)] = w
 	s.mu.Unlock()
 	go s.deliverWake(w)
@@ -408,12 +418,14 @@ func (s *Service) workingLocked(channelID string) int {
 }
 
 // holdLocked holds w, joined to the member's held wake when it has one: the
-// newest message and request, addressed if either was.
+// newest message, addressed if either was, and the most recent request of the
+// person. The newest message may answer an older request, nearer its cap.
 func (s *Service) holdLocked(w wake) {
 	held := s.queued[w.channelID]
 	for i := range held {
 		if held[i].member == w.member {
 			w.addressed = w.addressed || held[i].addressed
+			w.root = max(w.root, held[i].root)
 			held[i] = w
 			return
 		}
@@ -471,12 +483,45 @@ func (s *Service) deliverWake(w *wake) {
 	}
 }
 
-// dropWake ends a wake that never reached its member, and sends the next.
+// dropWake ends a wake whose turn is not followed any more, and sends the
+// next. A later wake of the member may hold the slot already: it stays.
 func (s *Service) dropWake(w *wake) {
+	key := wakeKey(w.channelID, w.member)
 	s.mu.Lock()
-	delete(s.wakes, wakeKey(w.channelID, w.member))
+	if s.wakes[key] == w {
+		delete(s.wakes, key)
+	}
 	s.mu.Unlock()
 	s.dequeue(w.channelID)
+}
+
+// endStaleWakes frees the slot of every wake whose turn was not seen starting
+// within wakeStartLimit, or ending within maxRunLength: the next message
+// wakes its member again.
+func (s *Service) endStaleWakes(now time.Time) {
+	s.mu.Lock()
+	var stale []*wake
+	for _, w := range s.wakes {
+		if age := now.Sub(w.woken); !w.busy && age >= wakeStartLimit || age >= maxRunLength {
+			// Not idle: the turn may still run, and its end or exit says so.
+			stale = append(stale, w)
+		}
+	}
+	s.mu.Unlock()
+	for _, w := range stale {
+		s.dropWake(w)
+	}
+}
+
+// seatExited frees the slot of the wake running in seat, whose process ended.
+func (s *Service) seatExited(seat string) {
+	s.mu.Lock()
+	w := s.woken(seat)
+	delete(s.idle, seat)
+	s.mu.Unlock()
+	if w != nil {
+		s.dropWake(w)
+	}
 }
 
 // woken is the wake running in seat, nil for none. Callers hold s.mu.
