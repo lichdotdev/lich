@@ -228,3 +228,25 @@ func TestBotRole(t *testing.T) {
 		t.Fatal("bot roles")
 	}
 }
+
+func TestBotMCPRoundTripAndResume(t *testing.T) {
+	svc := botTestStore(t)
+	if names, err := svc.BotMCP("s1"); err != nil || names != nil {
+		t.Fatalf("new bot mcp = %v %v, want none", names, err)
+	}
+	if err := svc.SetBotMCP("s1", []string{"gockup", "figma"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "s1", ActiveID: "keep"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReopenSession(t.Context(), api.ReopenSessionOptions{SessionID: "s1", NewSessionID: "fresh"}); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := svc.BotMCP("fresh"); err != nil || !slices.Equal(names, []string{"gockup", "figma"}) {
+		t.Fatalf("bot mcp after resume = %v %v", names, err)
+	}
+	if names, err := svc.BotMCP("nobody"); err != nil || names != nil {
+		t.Fatalf("no bot's mcp = %v %v", names, err)
+	}
+}

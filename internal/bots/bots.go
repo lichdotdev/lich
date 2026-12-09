@@ -40,6 +40,8 @@ type Store interface {
 	SetBotHome(sessionID, home string) error
 	BotHomes(projectID string) ([]string, error)
 	SetBotLook(sessionID, look string) error
+	BotMCP(sessionID string) ([]string, error)
+	SetBotMCP(sessionID string, names []string) error
 	MoveBot(from, to string, keepModels bool) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
@@ -138,6 +140,7 @@ type Service struct {
 	pending map[string]int64
 	spawner Spawner
 	forge   Forge
+	library Library
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.
 	looks map[string]look

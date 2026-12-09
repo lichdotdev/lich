@@ -78,7 +78,8 @@ func chatArgs(a spawnArgs, l ChatLaunch) []string {
 		if l.Model != "" {
 			model = modelArgs(a.kind, l.Model, "")
 		}
-		return slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, a.agent), skipPermissionArgs(a.kind, a.skipPermissions),
+		// lich's own agent: the bot's servers ride the protocol (ChatProcess.MCP).
+		return slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, kiroPluginAgent(a.kind)), skipPermissionArgs(a.kind, a.skipPermissions),
 			model, effortArgs(a.kind, a.effort, a.resume))
 	case providers.Antigravity:
 		return slices.Concat([]string{acpSubcmd}, skipPermissionArgs(a.kind, a.skipPermissions))
@@ -181,6 +182,10 @@ type ChatProcess struct {
 	Stdin  io.WriteCloser
 	Stdout io.ReadCloser
 	Birth  ChatBirth
+	// MCP are the bot's own servers an ACP chat hands its session/new and
+	// session/load, the one route Antigravity, oh-my-pi, Cursor CLI and Kiro
+	// CLI take for one session alone.
+	MCP []ACPServer
 	// ProfileDir is the profile's config directory the process runs in, ""
 	// for Personal's.
 	ProfileDir string
@@ -300,6 +305,7 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 		return nil, spawnLaunch{}, fmt.Errorf("failed to start the chat of %q: %w", opts.ID, err)
 	}
 	p.Birth, p.cli = s.chatBirth(opts), l.cli
+	p.MCP = acpServers(l.botMCP)
 	return p, l, nil
 }
 

@@ -11,6 +11,7 @@ var (
 	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
 	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
 	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
+	BotsSetMCP        = define[SetBotMCPOptions, None]("bots.SetMCP")
 	BotsSetRuntime    = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
 	BotsHandOver      = define[SessionIDOptions, None]("bots.HandOver")
 
@@ -69,10 +70,25 @@ type Bot struct {
 	RunState string `json:"runState"`
 }
 
-// BotFiles is what a bot's home holds: its notes, and its skills.
+// BotFiles is what a bot's home holds: its notes, and its skills; and the
+// library's MCP servers, each switched for this bot.
 type BotFiles struct {
-	Files  []Artifact `json:"files"`
-	Skills []BotSkill `json:"skills"`
+	Files  []Artifact     `json:"files"`
+	Skills []BotSkill     `json:"skills"`
+	MCP    []BotMCPServer `json:"mcp"`
+	// MCPChatOnly is whether the bot's provider takes MCP servers per session
+	// only in its chat: a terminal of it gets none of the bot's.
+	MCPChatOnly bool `json:"mcpChatOnly"`
+}
+
+// BotMCPServer is one of the library's MCP servers as a bot has it: On when
+// the bot switched it on, Everywhere when Settings already hands it to every
+// session of the bot's provider and profile, which the bot cannot undo.
+type BotMCPServer struct {
+	Name       string `json:"name"`
+	Command    string `json:"command"`
+	On         bool   `json:"on"`
+	Everywhere bool   `json:"everywhere"`
 }
 
 // BotSkill is a skill a bot keeps, read from its SKILL.md's front matter.
@@ -222,6 +238,14 @@ var Looks = []string{"king", "smith", "mage", "scout", "rogue", "cleric", "bard"
 type SetBotLookOptions struct {
 	SessionID string `json:"sessionId"`
 	Look      string `json:"look"`
+}
+
+// SetBotMCPOptions switches the library's MCP server Name on or off for bot
+// SessionID's sessions born from now on.
+type SetBotMCPOptions struct {
+	SessionID string `json:"sessionId"`
+	Name      string `json:"name"`
+	On        bool   `json:"on"`
 }
 
 type SetBotLimitOptions struct {

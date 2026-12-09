@@ -210,6 +210,8 @@ type spawnLaunch struct {
 	// brings (cardFor).
 	isCard bool
 	card   subagent.Card
+	// botMCP are the bot's own servers its provider takes in a chat over ACP.
+	botMCP map[string]library.Server
 }
 
 // spawnArgs is everything a spawn's argv is decided from.
@@ -263,7 +265,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	env = mcpEnv(env, opts.Kind, mcpBin)
 	plugin, _, _ := agentplugin.BundleDir()
 	env = pluginEnv(env, opts.Kind, plugin)
-	lib := s.libraryFor(opts.Kind, profileSlug(opts.Kind, profileDir), profileDir)
+	lib := s.libraryFor(opts.ID, opts.Kind, profileSlug(opts.Kind, profileDir), profileDir)
 	env = libraryEnv(env, opts.Kind, lib)
 	env = todoToolsEnv(env, opts.Kind)
 	env = cardEnv(env, opts.Kind, card)
@@ -300,7 +302,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 		bin: resolveCommand(opts.Kind, s.store.ProviderBin(opts.Kind, opts.ProjectID), userShell()),
 		args: argv(spawnArgs{
 			kind: opts.Kind, cwd: opts.Cwd, name: name, resume: opts.Resume, model: model,
-			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, lib: lib,
+			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: libraryAgent(opts.Kind, lib), plugin: plugin, lib: lib,
 			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2,
 			confined: inSandbox, route: route, lang: lang,
 		}),
@@ -323,7 +325,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	}
 	cli := spec
 	spec, skippedLinks := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
-	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card}, nil
+	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP}, nil
 }
 
 // providerKind resolves which provider mark a session-start report puts on a

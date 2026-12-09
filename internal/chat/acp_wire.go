@@ -3,6 +3,8 @@ package chat
 import (
 	"encoding/json"
 	"log/slog"
+
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // Every struct here lists its fields in alphabetical JSON key order: the test
@@ -71,9 +73,9 @@ type acpClientInfo struct {
 // acpOpenSession is session/new and, with a SessionID, session/load.
 // MCPServers is required by the schema: send an empty list, never null.
 type acpOpenSession struct {
-	Cwd        string `json:"cwd"`
-	MCPServers []any  `json:"mcpServers"`
-	SessionID  string `json:"sessionId,omitempty"`
+	Cwd        string               `json:"cwd"`
+	MCPServers []terminal.ACPServer `json:"mcpServers"`
+	SessionID  string               `json:"sessionId,omitempty"`
 }
 
 type acpSessionRef struct {

@@ -103,6 +103,13 @@ func (u *window) extensionUpdateToast(pending []backend.Extension) ui.Toast {
 	return t
 }
 
+// showMCPSettings opens Settings on the library's MCP servers.
+func (u *window) showMCPSettings() {
+	tabs, _ := u.model.projectTabs()
+	u.settings.openSection(sectionMCP)
+	u.settings.show("", settingsProjectsOf(tabs))
+}
+
 // showExtensionSettings opens Settings on Extensions.
 func (u *window) showExtensionSettings() {
 	tabs, _ := u.model.projectTabs()

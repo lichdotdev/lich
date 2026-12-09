@@ -79,3 +79,51 @@ func TestLibraryMCPArgsOpensClaudesFlag(t *testing.T) {
 		t.Errorf("args %v, want --mcp-config with the server typed http", got)
 	}
 }
+
+// A bot's own servers reach each provider's session by the route its
+// terminal or chat takes: the argv and inline config for Claude Code, Codex
+// and opencode (library.Delivery.MCP above), Crush's config folder, Kiro's
+// agent in its terminal and ACP in its chat, and ACP alone for the rest.
+func TestBotServerRoutesForEveryProvider(t *testing.T) {
+	lib := library.Delivery{
+		BotMCP:      map[string]library.Server{"gockup": {Command: "gockup", Args: []string{"mcp"}}},
+		CrushConfig: "/lib/crush-config", KiroAgent: "lich-bot-1",
+	}
+	for _, p := range providers.Registry {
+		t.Run(p.ID, func(t *testing.T) {
+			env := strings.Join(libraryEnv(nil, p.ID, lib), " ")
+			if got := strings.Contains(env, crushConfigVar+"=/lib/crush-config"); got != (p.ID == providers.Crush) {
+				t.Errorf("env %q names the composed Crush config: %v", env, got)
+			}
+			agent := libraryAgent(p.ID, lib)
+			if (agent == "lich-bot-1") != (lib.KiroAgent != "") {
+				t.Errorf("agent %q, want the bot's", agent)
+			}
+			chat := strings.Join(chatArgs(spawnArgs{kind: p.ID, agent: agent, lib: lib, lang: prompt.English}, ChatLaunch{}), " ")
+			if strings.Contains(chat, "lich-bot-1") {
+				t.Errorf("chat argv %q runs the bot's agent; its servers ride ACP", chat)
+			}
+		})
+	}
+}
+
+// ACP's schema requires every list of each transport, empty or not, and a
+// remote server names its transport.
+func TestACPServersShape(t *testing.T) {
+	got, err := json.Marshal(acpServers(map[string]library.Server{
+		"gockup": {Command: "gockup", Args: []string{"mcp"}, Env: map[string]string{"B": "2", "A": "1"}},
+		"bare":   {Command: "bare"},
+		"remote": {URL: "https://x.test/mcp"},
+		"stream": {URL: "https://x.test/sse", Type: "sse"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"args":[],"command":"bare","env":[],"name":"bare"},` +
+		`{"args":["mcp"],"command":"gockup","env":[{"name":"A","value":"1"},{"name":"B","value":"2"}],"name":"gockup"},` +
+		`{"headers":[],"name":"remote","type":"http","url":"https://x.test/mcp"},` +
+		`{"headers":[],"name":"stream","type":"sse","url":"https://x.test/sse"}]`
+	if string(got) != want {
+		t.Errorf("acpServers = %s\nwant %s", got, want)
+	}
+}

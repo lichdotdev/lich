@@ -73,7 +73,9 @@ type botTab struct {
 	open       func(projectID, id string)
 	// newBot opens New bot, from the tab with no session open.
 	newBot func()
-	corner func(gtx C, th *ui.Theme, sv *sessionView) D
+	// openMCPSettings opens Settings on the library's MCP servers.
+	openMCPSettings func()
+	corner          func(gtx C, th *ui.Theme, sv *sessionView) D
 
 	id                string
 	list              widget.List
@@ -104,6 +106,8 @@ type botTab struct {
 	providers *providerBook
 	// logins are the logged-in profiles of a provider, one agent row each.
 	logins func(kind string) []backend.Profile
+
+	mcp botMCPState
 
 	mu      sync.Mutex
 	history []api.RoutineRun
@@ -169,6 +173,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 	t.form.open = false
 	t.page = pageRoutines
+	t.mcp = botMCPState{}
 	t.mu.Lock()
 	t.history, t.home, t.seen = nil, api.BotFiles{}, "\x00"
 	t.mu.Unlock()

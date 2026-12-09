@@ -22,6 +22,7 @@ bots.SaveOwnRoutine(SaveOwnRoutineOptions) Routine
 bots.SaveRoutine(SaveRoutineOptions) Routine
 bots.SetLimit(SetBotLimitOptions) None
 bots.SetLook(SetBotLookOptions) None
+bots.SetMCP(SetBotMCPOptions) None
 bots.SetOwnRole(SetOwnRoleOptions) None
 bots.SetRole(SetBotRoleOptions) None
 bots.SetRuntime(SetBotRuntimeOptions) None
@@ -581,6 +582,8 @@ RoutineIDOptions {
 BotFiles {
 	files []Artifact
 	skills []BotSkill
+	mcp []BotMCPServer
+	mcpChatOnly bool
 }
 
 Bot {
@@ -658,6 +661,12 @@ SetBotLimitOptions {
 SetBotLookOptions {
 	sessionId string
 	look string
+}
+
+SetBotMCPOptions {
+	sessionId string
+	name string
+	on bool
 }
 
 SetOwnRoleOptions {
@@ -3152,6 +3161,13 @@ BotSkill {
 	name string
 	description string
 	path string
+}
+
+BotMCPServer {
+	name string
+	command string
+	on bool
+	everywhere bool
 }
 
 RoutineFilter {

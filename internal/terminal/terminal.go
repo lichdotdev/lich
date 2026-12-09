@@ -323,6 +323,9 @@ type Service struct {
 	// botHome is the bot home a spawning session writes (internal/bots), ""
 	// for one that is no bot. Wired at startup.
 	botHome func(sessionID string) string
+	// botMCP are the library servers the bot a spawning session works for
+	// switched on (internal/bots).
+	botMCP func(sessionID string) []string
 	// usageReports is the latest figures each Claude Code chat read off its
 	// stream-json (ReportChatUsage), which the footer's readout prefers to
 	// what lich derives. rateLimitReports is where their rate

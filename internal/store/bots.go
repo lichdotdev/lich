@@ -403,3 +403,33 @@ func (s *Service) BotRole(sessionID string) string {
 	_ = s.db.QueryRow(`SELECT role FROM bots WHERE session_id = ?`, sessionID).Scan(&role) // no row is no role
 	return role
 }
+
+// BotMCP are the library's MCP servers bot sessionID switched on for itself,
+// nil for a session that is no bot.
+func (s *Service) BotMCP(sessionID string) ([]string, error) {
+	var raw string
+	err := s.db.QueryRow(`SELECT mcp FROM bots WHERE session_id = ?`, sessionID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && raw == "") {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read bot mcp: %w", err)
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(raw), &names); err != nil {
+		return nil, fmt.Errorf("read bot mcp: %w", err)
+	}
+	return names, nil
+}
+
+// SetBotMCP replaces the library's MCP servers bot sessionID switched on.
+func (s *Service) SetBotMCP(sessionID string, names []string) error {
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return fmt.Errorf("encode bot mcp: %w", err)
+	}
+	if _, err := s.db.Exec(`UPDATE bots SET mcp = ? WHERE session_id = ?`, string(raw), sessionID); err != nil {
+		return fmt.Errorf("set bot mcp: %w", err)
+	}
+	return nil
+}

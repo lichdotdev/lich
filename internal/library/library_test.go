@@ -265,7 +265,7 @@ func TestSharedDeliveryFollowsTheProvidersSwitch(t *testing.T) {
 		}
 	}
 	codex := filepath.Join(r.home, ".codex")
-	r.Deliver(providers.Codex, "work", codex)
+	r.Deliver(providers.Codex, "work", codex, nil)
 	if _, err := os.Stat(filepath.Join(codex, "skills", "pdf", deliveredMarker)); err != nil {
 		t.Errorf("Codex's shared skills folder lost the skill to a profile's switch: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestDeliverEveryProvider(t *testing.T) {
 				}
 			}
 
-			d := r.Deliver(p.ID, "", filepath.Join(r.home, ".codex"))
+			d := r.Deliver(p.ID, "", filepath.Join(r.home, ".codex"), nil)
 
 			if got := skillsHanded(t, r, p.ID, d); !slices.Equal(got, []string{"pdf"}) {
 				t.Errorf("skills handed %v, want pdf alone", got)
@@ -370,7 +370,7 @@ func TestWrittenSkillsFollowTheSwitch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r.Deliver(providers.Antigravity, "", "")
+	r.Deliver(providers.Antigravity, "", "", nil)
 	dir := filepath.Join(r.home, ".gemini", "skills")
 	if _, err := os.Stat(filepath.Join(dir, "pdf", deliveredMarker)); err != nil {
 		t.Fatalf("pdf not written: %v", err)
@@ -381,7 +381,7 @@ func TestWrittenSkillsFollowTheSwitch(t *testing.T) {
 	if _, err := r.Set(t.Context(), api.LibrarySwitchOptions{Kind: api.LibrarySkill, Name: "pdf", Provider: providers.Antigravity}); err != nil {
 		t.Fatal(err)
 	}
-	r.Deliver(providers.Antigravity, "", "")
+	r.Deliver(providers.Antigravity, "", "", nil)
 	if _, err := os.Stat(filepath.Join(dir, "pdf")); !os.IsNotExist(err) {
 		t.Error("a skill turned off is still written")
 	}
@@ -401,7 +401,7 @@ func TestWrittenServersFollowTheSwitch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r.Deliver(providers.Cursor, "", "")
+	r.Deliver(providers.Cursor, "", "", nil)
 	doc, _ := readDoc(path)
 	servers := doc["mcpServers"].(map[string]any)
 	if servers["postgres"] == nil || servers["notes"].(map[string]any)["command"] != "theirs" {
@@ -410,7 +410,7 @@ func TestWrittenServersFollowTheSwitch(t *testing.T) {
 	if _, err := r.Set(t.Context(), api.LibrarySwitchOptions{Kind: api.LibraryMCP, Name: "postgres", Provider: providers.Cursor}); err != nil {
 		t.Fatal(err)
 	}
-	r.Deliver(providers.Cursor, "", "")
+	r.Deliver(providers.Cursor, "", "", nil)
 	doc, _ = readDoc(path)
 	servers = doc["mcpServers"].(map[string]any)
 	if servers["postgres"] != nil || servers["notes"] == nil {
