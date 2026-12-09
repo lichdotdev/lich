@@ -106,11 +106,19 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	bots, rest := splitBots(visible, func(id string) bool { _, ok := m.bots.of(id); return ok })
 	blocks := sessionBlocks(rest)
 	// A folder's face reads the whole folder, so a search or a phase filter
-	// does not flip it.
-	_, allRest := splitBots(p.Sessions, func(id string) bool { _, ok := m.bots.of(id); return ok })
-	members := map[string][]backend.Session{}
-	for _, b := range sessionBlocks(allRest) {
-		members[b.key] = b.sessions
+	// does not flip it; unfiltered, the blocks are the folder.
+	whole := map[string][]backend.Session{}
+	if f.narrows() {
+		_, allRest := splitBots(p.Sessions, func(id string) bool { _, ok := m.bots.of(id); return ok })
+		for _, b := range sessionBlocks(allRest) {
+			whole[b.key] = b.sessions
+		}
+	}
+	// The chain a worker's origin walks runs through a seat, which the list
+	// above no longer holds.
+	origin := make(map[string]string, len(shown.Sessions))
+	for _, s := range shown.Sessions {
+		origin[s.ID] = s.OriginSessionID
 	}
 	if len(bots) > 0 {
 		blocks = append([]sessionBlock{{key: botsBlockKey, kind: blockBots, sessions: bots}}, blocks...)
@@ -127,7 +135,11 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	pending := m.status.pending()
 	now := time.Now()
 	for _, b := range blocks {
-		v.blocks = append(v.blocks, m.dressBlock(p, b, members[b.key], pending, now))
+		members, ok := whole[b.key]
+		if !ok {
+			members = b.sessions
+		}
+		v.blocks = append(v.blocks, m.dressBlock(p, b, members, origin, pending, now))
 	}
 	m.hangEditors(v.blocks)
 	v.channels = channelsShown(m.channelViews(p.ID), f)
@@ -174,7 +186,7 @@ func (m *model) hangEditors(blocks []blockView) {
 }
 
 // dressBlock reads one block into its view. Callers hold m.mu.
-func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.Session, pending []pendingStatus, now time.Time) blockView {
+func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.Session, origin map[string]string, pending []pendingStatus, now time.Time) blockView {
 	collapsed := m.folds[foldKey(p.ID, b.key)]
 	v := blockView{key: b.key, kind: b.kind, folder: b.folder, path: b.path, collapsed: collapsed}
 	ids := make([]string, 0, len(b.sessions))
@@ -197,7 +209,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.
 	case blockBots:
 		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
-		v.look = m.botOpenedIn(members, p.Sessions)
+		v.look = m.botOpenedIn(members, origin)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -221,17 +233,17 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.
 // bot's when the bot is the nearest ancestor on its origin chain, so a subagent
 // card a worker opened counts for the bot. A bot moved to a new session by a
 // runtime change still owns what its former session opened, the last one only
-// (api.Bot.Former). all is the project's sessions, which the chain walks.
-// Callers hold m.mu.
-func (m *model) botOpenedIn(members, all []backend.Session) string {
-	origin := make(map[string]string, len(all))
-	for _, s := range all {
-		origin[s.ID] = s.OriginSessionID
-	}
+// (api.Bot.Former), and that old chat, left open, counts for nobody. origin is
+// every session's origin, seats included, which the chain walks; a worker
+// closed mid-chain breaks it, its cards then count as nobody's. Callers hold m.mu.
+func (m *model) botOpenedIn(members []backend.Session, origin map[string]string) string {
 	owners := make([]api.Bot, len(members))
 	count := map[string]int{}
 	unowned, best := 0, 0
 	for i, s := range members {
+		if _, moved := m.bots.leftBy(s.ID); moved {
+			continue
+		}
 		bot, ok := m.botAbove(s.OriginSessionID, origin)
 		if !ok {
 			unowned++

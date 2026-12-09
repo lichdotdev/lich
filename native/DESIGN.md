@@ -1719,10 +1719,13 @@ the tray's edges, clipped to its corners, so a lit row fills it to the end. A cl
 alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
 (22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
 the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
-among those tied, and only when it opened more than the sessions no bot opened; a session counts for the nearest bot up
-its origin chain, so a subagent card a worker opened is the bot's; a bot moved by a runtime change keeps the
-folders of its last former session only, a second move drops the first one's; the whole folder is counted, so a
-search or phase filter never flips the face. A folder that fails that keeps the glyph. The face does not give way to the fold's chevron under the pointer.
+among those tied, and only when it opened more than the sessions no bot opened; otherwise it keeps the glyph. A
+session counts for the nearest bot up its origin chain, seats included, so a subagent card a worker opened, or a
+worker a routine seat opened, is the bot's. The chain breaks where a session closed: the cards of a worker closed
+mid-chain count as nobody's. A bot moved by a runtime change keeps the folders of its last former session only (a
+second move drops the first one's), and that old chat, left open, counts for nobody. The whole folder is counted,
+so a search or phase filter never flips the face. The face does not give way to the fold's chevron under the
+pointer.
 A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
 still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
 answered.

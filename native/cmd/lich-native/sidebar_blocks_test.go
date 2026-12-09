@@ -255,14 +255,19 @@ func TestAFolderBotTieAndMovedBot(t *testing.T) {
 		name    string
 		origins []string
 		want    string
+		seat    bool // "S", a routine seat of bot a, is open, and may be an origin
+		oldChat bool // "old", the chat bot "new" left, is open in the folder
 	}{
-		{"tie goes to the first drawn", []string{"a", "b", "b", "a"}, "look-a"},
-		{"most wins", []string{"a", "b", "b"}, "look-b"},
-		{"former session still owns", []string{"old", "old"}, "look-new"},
-		{"one worker among user sessions", []string{"a", "", "", "", ""}, ""},
-		{"a tie with user sessions is no win", []string{"a", "a", "", ""}, ""},
-		{"more than the user sessions wins", []string{"a", "a", "a", "", ""}, "look-a"},
-		{"a subagent card a worker opened is the bot's", []string{"a", "w0", "w0"}, "look-a"},
+		{"tie goes to the first drawn", []string{"a", "b", "b", "a"}, "look-a", false, false},
+		{"most wins", []string{"a", "b", "b"}, "look-b", false, false},
+		{"former session still owns", []string{"old", "old"}, "look-new", false, false},
+		{"one worker among user sessions", []string{"a", "", "", "", ""}, "", false, false},
+		{"a tie with user sessions is no win", []string{"a", "a", "", ""}, "", false, false},
+		{"more than the user sessions wins", []string{"a", "a", "a", "", ""}, "look-a", false, false},
+		{"a subagent card a worker opened is the bot's", []string{"a", "w0", "w0"}, "look-a", false, false},
+		{"workers a routine seat opened are the bot's", []string{"S", "S"}, "look-a", true, false},
+		{"a worker closed mid-chain breaks it", []string{"a", "gone", "gone"}, "", false, false},
+		{"the chat a bot left is nobody's vote", []string{"old"}, "look-new", false, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -273,10 +278,22 @@ func TestAFolderBotTieAndMovedBot(t *testing.T) {
 				sessions = append(sessions, backend.Session{ID: id, Label: id, OriginSessionID: o})
 				ids = append(ids, id)
 			}
-			sessions = filed(append(ss("a", "b", "new"), sessions...), "F", ids...)
+			extra := ss("a", "b", "new")
+			if c.seat {
+				extra = append(extra, backend.Session{ID: "S", Label: "S", OriginSessionID: "a"})
+			}
+			if c.oldChat {
+				extra = append(extra, backend.Session{ID: "old", Label: "old"})
+				ids = append(ids, "old")
+			}
+			sessions = filed(append(extra, sessions...), "F", ids...)
 			m, _ := sidebarModel(t, sessions)
+			a := api.Bot{SessionID: "a", Look: "look-a"}
+			if c.seat {
+				a.Routines = []api.Routine{{Seat: "S"}}
+			}
 			m.bots.set("", []api.Bot{
-				{SessionID: "a", Look: "look-a"}, {SessionID: "b", Look: "look-b"},
+				a, {SessionID: "b", Look: "look-b"},
 				{SessionID: "new", Look: "look-new", Former: "old"},
 			})
 			if got := folderLooks(m.sidebarBlocks(sidebarFilter{})); !slices.Equal(got, []string{c.want}) {
