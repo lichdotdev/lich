@@ -281,7 +281,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 			ui.Gap(1.5),
 			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
 		)
-	}), ui.Gap(1), layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sessionKind(sv), ui.Space(3.5), markPixel) }))
+	}))
 }
 
 // sessionKind is the provider sv runs, the agent it reported over its kind.
