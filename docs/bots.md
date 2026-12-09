@@ -177,6 +177,13 @@ The tools are `list_channels`, `channel_post`, `channel_read` and `channel_hando
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
 tools.
 
+An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
+in or out, a new name, topic or First. Both name sessions as `send_to_session` does, by id or by label in any
+case, and refuse a label two sessions share, a session of another project, a shell and a seat, as the window
+offers none of them. A new channel holds the agent that opened it unless it says `stay_out`, and its First is
+the first session it named; taking First out of the channel leaves it with none unless the edit names another.
+A name another channel of the project has is refused, as in the window.
+
 Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
 is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth
 cannot spend the plan's quota on their own. Removing a member, the channel or a member's bot role closes its

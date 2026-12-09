@@ -14,6 +14,10 @@ var (
 	ChannelsSend    = define[ChannelSendOptions, None]("channels.Send")
 	ChannelsRead    = define[ChannelReadOptions, []ChannelMessage]("channels.Read")
 	ChannelsHandoff = define[ChannelHandoffOptions, None]("channels.Handoff")
+	// CreateOwn opens a channel in the caller's project; EditOwn changes one
+	// the caller is a member of. Both name sessions by label or id.
+	ChannelsCreateOwn = define[CreateOwnChannelOptions, Channel]("channels.CreateOwn")
+	ChannelsEditOwn   = define[EditOwnChannelOptions, Channel]("channels.EditOwn")
 )
 
 // The kinds a channel message is.
@@ -117,4 +121,29 @@ type ChannelHandoffOptions struct {
 	Channel string `json:"channel"`
 	Task    string `json:"task"`
 	To      string `json:"to"`
+}
+
+// CreateOwnChannelOptions is an agent opening a channel in its own project.
+// Members and First name sessions by label or id; the caller joins too unless
+// StayOut, and First "" is the first member named.
+type CreateOwnChannelOptions struct {
+	From    string   `json:"from"`
+	Name    string   `json:"name"`
+	Topic   string   `json:"topic"`
+	First   string   `json:"first"`
+	Members []string `json:"members"`
+	StayOut bool     `json:"stayOut"`
+}
+
+// EditOwnChannelOptions is a member changing its channel, named by Channel as
+// ChannelSendOptions names it. A nil Name, Topic or First keeps it, and First
+// "" leaves the channel with none; Add and Remove name sessions by label or id.
+type EditOwnChannelOptions struct {
+	From    string   `json:"from"`
+	Channel string   `json:"channel"`
+	Name    *string  `json:"name,omitempty"`
+	Topic   *string  `json:"topic,omitempty"`
+	First   *string  `json:"first,omitempty"`
+	Add     []string `json:"add"`
+	Remove  []string `json:"remove"`
 }

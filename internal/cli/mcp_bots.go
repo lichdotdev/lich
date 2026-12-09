@@ -171,6 +171,50 @@ var botTools = []mcpTool{
 		},
 	},
 	{
+		Name: "create_channel",
+		Description: "Open a lich channel in your project: a thread shared with the sessions you name and the " +
+			"person. You join it too unless stay_out. Returns the channel.",
+		Schema: schema(map[string]any{
+			"name":     property("string", "One word, with or without #, that no other channel of the project has."),
+			"topic":    property("string", "What the channel is for, one line."),
+			"members":  listProperty("The sessions to add, by label (as list_sessions names them) or id. No shell."),
+			"first":    property("string", "The member a message from the person that mentions nobody wakes. Omit for the first one named."),
+			"stay_out": property("boolean", "Open it without joining it yourself."),
+		}, "name"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			ch, err := callMethod(ctx, c, api.ChannelsCreateOwn, api.CreateOwnChannelOptions{From: c.sessionID(),
+				Name: args.text("name"), Topic: args.text("topic"), First: args.text("first"),
+				Members: args.list("members"), StayOut: args.flag("stay_out")}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return encodeJSON(ch)
+		},
+	},
+	{
+		Name: "edit_channel",
+		Description: "Change a channel you are a member of: add or remove members, rename it, or change its topic " +
+			"or who answers first. What you leave out stays as it is. Removing the first member leaves the " +
+			"channel with none unless you name another. Returns the channel.",
+		Schema: schema(map[string]any{
+			"channel": property("string", "The channel's name, with or without #."),
+			"name":    property("string", "Its new name, one word."),
+			"topic":   property("string", "Its new topic; empty to clear it."),
+			"first":   property("string", "The member who answers first, by label or id; empty for none."),
+			"add":     listProperty("Sessions to add, by label or id."),
+			"remove":  listProperty("Members to take out, by label or id."),
+		}, "channel"),
+		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
+			ch, err := callMethod(ctx, c, api.ChannelsEditOwn, api.EditOwnChannelOptions{From: c.sessionID(),
+				Channel: args.text("channel"), Name: args.optionalText("name"), Topic: args.optionalText("topic"),
+				First: args.optionalText("first"), Add: args.list("add"), Remove: args.list("remove")}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return encodeJSON(ch)
+		},
+	},
+	{
 		Name: bots.ToolChannelPost,
 		Description: "Write in a channel you are a member of. Your message wakes nobody, mention or not: to get a " +
 			"member working, hand them a task with channel_handoff. Prefer this to send_to_session when the " +
