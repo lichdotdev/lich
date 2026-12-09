@@ -283,6 +283,8 @@ func TestMCPListsEveryTool(t *testing.T) {
 		"delete_routine":      {"id"},
 		"routine_quiet":       {},
 		"list_channels":       {},
+		"create_channel":      {"name"},
+		"edit_channel":        {"channel"},
 		"channel_post":        {"channel", "text"},
 		"channel_read":        {"channel"},
 		"channel_handoff":     {"channel", "to", "task"},

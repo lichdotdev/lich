@@ -37,4 +37,6 @@ func Bots(d *rpc.Handler, s *bots.Service) {
 	rpc.Handle(d, api.ChannelsSend, s.Send)
 	rpc.Handle(d, api.ChannelsRead, s.Read)
 	rpc.Handle(d, api.ChannelsHandoff, s.Handoff)
+	rpc.Handle(d, api.ChannelsCreateOwn, s.CreateOwnChannel)
+	rpc.Handle(d, api.ChannelsEditOwn, s.EditOwnChannel)
 }

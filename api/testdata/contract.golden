@@ -64,7 +64,9 @@ browser.Tabs(SessionIDOptions) []BrowserTab
 browser.Text(BrowserTextOptions) None
 browser.Type(BrowserTypeOptions) None
 browser.Window(BrowserWindowOptions) None
+channels.CreateOwn(CreateOwnChannelOptions) Channel
 channels.Delete(ChannelIDOptions) None
+channels.EditOwn(EditOwnChannelOptions) Channel
 channels.Handoff(ChannelHandoffOptions) None
 channels.List(None) []Channel
 channels.MarkRead(ChannelIDOptions) None
@@ -883,15 +885,13 @@ BrowserWindowOptions {
 	xid uint64
 }
 
-ChannelIDOptions {
-	id string
-}
-
-ChannelHandoffOptions {
+CreateOwnChannelOptions {
 	from string
-	channel string
-	task string
-	to string
+	name string
+	topic string
+	first string
+	members []string
+	stayOut bool
 }
 
 Channel {
@@ -903,6 +903,27 @@ Channel {
 	members []ChannelMember
 	unread int
 	lastAt int64
+}
+
+ChannelIDOptions {
+	id string
+}
+
+EditOwnChannelOptions {
+	from string
+	channel string
+	name,omitempty *string
+	topic,omitempty *string
+	first,omitempty *string
+	add []string
+	remove []string
+}
+
+ChannelHandoffOptions {
+	from string
+	channel string
+	task string
+	to string
 }
 
 ChannelMessagesOptions {

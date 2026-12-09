@@ -1,0 +1,67 @@
+package cli
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+func TestMCPCreateChannelPostsItsArguments(t *testing.T) {
+	t.Parallel()
+	f := newFakeLich(t, `{"id":"c1","name":"launch","members":[]}`)
+
+	replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+		{"name":"create_channel","arguments":{"name":"#launch","topic":"ship","members":["linus","Grace Hopper"],"first":"linus","stay_out":true}}}`)
+
+	if text, failed := textOf(t, replies[0]); failed {
+		t.Fatalf("tool reported a failure: %s", text)
+	}
+	call := f.only(t)
+	if call.method != "channels.CreateOwn" {
+		t.Fatalf("method = %q, want channels.CreateOwn", call.method)
+	}
+	want := api.CreateOwnChannelOptions{From: "s1", Name: "#launch", Topic: "ship", First: "linus", Members: []string{"linus", "Grace Hopper"}, StayOut: true}
+	if got := optionsOf[api.CreateOwnChannelOptions](t, call); !reflect.DeepEqual(got, want) {
+		t.Errorf("options = %+v, want %+v", got, want)
+	}
+}
+
+// What an edit leaves out stays as it is, and an empty first is a real
+// request: the channel with no first.
+func TestMCPEditChannelSendsOnlyWhatItChanges(t *testing.T) {
+	t.Parallel()
+	f := newFakeLich(t, `{"id":"c1","name":"launch","members":[]}`)
+
+	replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+		{"name":"edit_channel","arguments":{"channel":"launch","first":"","add":["hopper"]}}}`)
+
+	if text, failed := textOf(t, replies[0]); failed {
+		t.Fatalf("tool reported a failure: %s", text)
+	}
+	call := f.only(t)
+	if call.method != "channels.EditOwn" {
+		t.Fatalf("method = %q, want channels.EditOwn", call.method)
+	}
+	got := optionsOf[api.EditOwnChannelOptions](t, call)
+	if got.From != "s1" || got.Channel != "launch" || got.Name != nil || got.Topic != nil || got.First == nil || *got.First != "" ||
+		!reflect.DeepEqual(got.Add, []string{"hopper"}) || len(got.Remove) != 0 {
+		t.Errorf("options = %+v, want launch with hopper added, no first and the rest kept", got)
+	}
+}
+
+func TestMCPArgsList(t *testing.T) {
+	cases := []struct {
+		raw  any
+		want []string
+	}{
+		{nil, nil},
+		{[]any{"ada", " linus ", ""}, []string{"ada", "linus"}},
+		{"ada, linus", []string{"ada", "linus"}},
+	}
+	for _, c := range cases {
+		if got := (mcpArgs{"k": c.raw}).list("k"); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("list(%#v) = %#v, want %#v", c.raw, got, c.want)
+		}
+	}
+}
