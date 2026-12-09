@@ -241,7 +241,7 @@ func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) stri
 	dir := s.homeOf(r.SessionID)
 	lang := s.relay.Lang()
 	summary := fmt.Sprintf(prompt.For(lang).RoutineNotice, r.Name, bot.Role,
-		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + skillsNote(dir, lang)
+		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + conductNote(lang) + " " + skillsNote(dir, lang)
 	if late := relay.LateNotice(lang, due.Unix(), now.Unix()); late != "" {
 		summary += " " + late
 	}

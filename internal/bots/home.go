@@ -12,6 +12,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/relay"
 )
 
 // A bot's home is <root>/<project id>/<its dir>: its instructions, memory,
@@ -201,6 +202,11 @@ func frontMatter(doc string) (name, desc string) {
 		}
 	}
 	return name, desc
+}
+
+// conductNote goes in every bot wake, so a new way to wake one carries it too.
+func conductNote(lang prompt.Lang) string {
+	return fmt.Sprintf(prompt.For(lang).BotConduct, ToolChannelPost, ToolChannelHandoff, relay.ToolSend)
 }
 
 // skillsNote tells a bot where its skills are and which it has: one line

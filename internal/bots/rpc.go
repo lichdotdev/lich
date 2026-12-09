@@ -123,7 +123,7 @@ func (s *Service) becameBot(sessionID, role string) {
 		return
 	}
 	lang := s.relay.Lang()
-	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+skillsNote(dir, lang))
+	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+conductNote(lang)+" "+skillsNote(dir, lang))
 	go func() {
 		if err := s.relay.Deliver(sessionID, text, nil); err != nil {
 			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)

@@ -20,8 +20,9 @@ import (
 
 // MCP tools a channel's wake names.
 const (
-	ToolChannelPost = "channel_post"
-	ToolChannelRead = "channel_read"
+	ToolChannelPost    = "channel_post"
+	ToolChannelRead    = "channel_read"
+	ToolChannelHandoff = "channel_handoff"
 )
 
 const (
@@ -279,7 +280,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	}
 	dir := s.notesDir(w.member)
 	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
+		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + conductNote(s.relay.Lang()) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
 	body, older, kept, whole := s.unreadBody(w.member, unread)
 	return relay.Notice(topic, summary+older, body...), kept, whole
 }
