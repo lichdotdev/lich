@@ -213,7 +213,11 @@ that is no bot keeps them in its session's artifacts folder),
 which the first wake of a seat's conversation names and tells the agent to read first and keep current, with the
 member's conduct and skills; later wakes in that conversation carry only a line and the messages. A seat stops 30
 minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
-the member keeps from one to the next is what it wrote in those files.
+the member keeps from one to the next is what it wrote in those files. A busy channel never idles that long, so a
+seat whose conversation holds 120,000 tokens or more also starts a new one at its next wake, once no turn runs in
+it. The first wake of a new conversation hands it, besides the brief, up to 20 messages before the ones it
+carries (the lines saying how long a member worked left out), each as an `<earlier>` line the brief says was
+already handled, in what those leave of the 6,000 characters, so the member keeps the thread it was in.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
 never the whole thread. A wake marks read up to the newest message it carries, the older ones it leaves out

@@ -637,6 +637,32 @@ func (s *Service) ErrandOpen(ticket string) bool {
 	return open
 }
 
+// Owes is whether sessionID holds an errand its asker still waits on: open,
+// queued for it, or lapsed and still answerable by its ticket. Its
+// conversation is the only place that knows the errand and its ticket.
+func (s *Service) Owes(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.errandOpenAtLocked(sessionID) {
+		return true
+	}
+	for _, t := range s.lapsed {
+		if t.targetID == sessionID {
+			return true
+		}
+	}
+	return false
+}
+
+// Working is whether sessionID's hooks last reported a turn running. Unlike
+// Deliverable, it does not read a prompt free once a terminal fell silent or a
+// chat's conversation is open: those take a message mid-turn.
+func (s *Service) Working(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state[sessionID] == stateBusy
+}
+
 // HandSubagent is SendSubagent that waits for nothing: the errand is opened
 // and its task handed over, or held until the worker is at a prompt, and the
 // ticket comes back at once, its outcome reaching the asker as an envelope.

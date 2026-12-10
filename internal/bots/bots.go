@@ -77,6 +77,10 @@ type Store interface {
 type Relay interface {
 	Deliver(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
+	// Working is whether a session's hooks last reported a turn running.
+	Working(sessionID string) bool
+	// Owes is whether a session holds an errand its asker still waits on.
+	Owes(sessionID string) bool
 	Lang() prompt.Lang
 }
 
@@ -88,6 +92,9 @@ type Terminal interface {
 	CloseBy(id, closerID string) error
 	// ForgetConversation has a session's next start open a new conversation.
 	ForgetConversation(id string) error
+	// ContextTokens is how many tokens a session's conversation holds, false
+	// where its provider records none.
+	ContextTokens(id string) (int, bool)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop

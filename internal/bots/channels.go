@@ -42,6 +42,10 @@ const (
 	// carries; channel_read reads the rest. OpenBot gives a turn's transcript
 	// a quarter of its budget; this is a fixed share of the relay's prompt cap.
 	wakeBudget = 6000
+	// seatHistory is how many messages before its unread ones a seat's new
+	// conversation is handed, already read, so a seat started over keeps the
+	// thread (OpenClaw's historyLimit). Under wakeBudget too.
+	seatHistory = 20
 	// messageLimit bounds one channel message, the relay's own prompt cap.
 	messageLimit     = promptLimit
 	channelNameLimit = 40
@@ -352,6 +356,9 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 		summary += " " + s.seatBrief(c, w.member)
 	}
 	body, older, kept := s.unreadBody(unread, cut)
+	if !briefed {
+		body = append(s.earlier(c.ID, kept), body...)
+	}
 	return relay.Notice(topic, summary+older, body...), kept
 }
 
@@ -388,6 +395,39 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 		body = append(body, s.messageElement(m))
 	}
 	return body, older, kept
+}
+
+// earlier is the newest seatHistory messages before kept, the ones a wake
+// carries, as <earlier> lines in what kept leaves of wakeBudget: what a seat's
+// new conversation is handed of the thread before it, read or left out as
+// older. None when kept used the budget up.
+func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.Element {
+	budget := wakeBudget
+	for _, m := range kept {
+		budget -= len(m.Text)
+	}
+	if budget <= 0 {
+		return nil
+	}
+	msgs, err := s.store.Messages(channelID, kept[0].ID, readLimit)
+	if err != nil {
+		slog.Warn("bots: read a channel's earlier messages", "err", err)
+	}
+	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
+	msgs = msgs[max(0, len(msgs)-seatHistory):]
+	start := len(msgs)
+	for start > 0 && len(msgs[start-1].Text) <= budget {
+		budget -= len(msgs[start-1].Text)
+		start--
+	}
+	msgs = msgs[start:]
+	out := make([]relay.Element, 0, len(msgs))
+	for _, m := range msgs {
+		e := s.messageElement(m)
+		e.Tag = "earlier"
+		out = append(out, e)
+	}
+	return out
 }
 
 // heldAddressed is whether member holds a wake in channelID that addresses
@@ -435,6 +475,7 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	briefed := s.isBriefed(sessionID)
 	if !briefed {
 		summary += " " + s.seatBrief(c, member)
+		body = append(s.earlier(channelID, kept), body...)
 	}
 	commit = func() {
 		if !briefed {
