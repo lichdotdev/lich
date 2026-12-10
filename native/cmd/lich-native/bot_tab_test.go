@@ -132,3 +132,33 @@ func TestRoleFieldFollowsTheStoreUnlessEdited(t *testing.T) {
 		t.Fatalf("role field %q while edited, want the person's text kept", got)
 	}
 }
+
+// The daily limit field follows the store the same way: a limit set elsewhere
+// shows in it, unless the person is typing in the field.
+func TestLimitFieldFollowsTheStoreUnlessEdited(t *testing.T) {
+	tab := &botTab{}
+	bot := api.Bot{SessionID: "s1", DailyLimit: 50}
+	tab.follow("s1", bot)
+	focus := false
+	rig := newFrameRig(image.Pt(400, 44), func(gtx C, th *ui.Theme) {
+		if focus {
+			gtx.Execute(key.FocusCmd{Tag: &tab.limit})
+		}
+		tab.syncLimit(gtx, bot.DailyLimit)
+		th.Input(&tab.limit, "").Layout(gtx)
+	})
+	rig.frame()
+	bot.DailyLimit = 80
+	rig.frame()
+	if got := tab.limit.Text(); got != "80" {
+		t.Fatalf("limit field %q after the store changed, want %q", got, "80")
+	}
+	focus = true
+	rig.frame()
+	tab.limit.SetText("12")
+	bot.DailyLimit = 30
+	rig.frame()
+	if got := tab.limit.Text(); got != "12" {
+		t.Fatalf("limit field %q while edited, want the person's text kept", got)
+	}
+}

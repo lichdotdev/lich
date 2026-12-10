@@ -86,6 +86,7 @@ type botTab struct {
 	roleShown         string
 	limit             widget.Editor
 	limitFocused      bool
+	limitShown        int
 	make, resume, add ui.Clickable
 	create, more      ui.Clickable
 	menu              ui.MenuState
@@ -175,6 +176,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.role.SetText(bot.Role)
 	t.roleShown = bot.Role
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
+	t.limitShown = bot.DailyLimit
 	t.form.open = false
 	t.page = pageRoutines
 	t.mcp = botMCPState{}
@@ -307,6 +309,7 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 			t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 		}
 	}
+	t.syncLimit(gtx, bot.DailyLimit)
 	if t.resume.Clicked(gtx) {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.ResumeBot(ctx, id) })
 	}
@@ -342,6 +345,14 @@ func (t *botTab) syncRole(gtx C, role string) {
 	if role != t.roleShown && !gtx.Focused(&t.role) {
 		t.role.SetText(role)
 		t.roleShown = role
+	}
+}
+
+// syncLimit is syncRole for the daily limit field.
+func (t *botTab) syncLimit(gtx C, limit int) {
+	if limit != t.limitShown && !gtx.Focused(&t.limit) {
+		t.limit.SetText(strconv.Itoa(limit))
+		t.limitShown = limit
 	}
 }
 
