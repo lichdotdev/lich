@@ -103,7 +103,7 @@
     "newItem": "频道",
     "open": "打开",
     "delete": "删除频道",
-    "handoff": "{from} 交给了 {to}",
+    "handoff": "{from} 把任务交给了 {to}",
     "paused": "链条太长，已停止唤醒成员。发一条消息即可继续。",
     "waiting": "{name} 在等你",
     "composer": "在 #{name} 发消息，@ 请成员回答",
