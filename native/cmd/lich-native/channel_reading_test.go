@@ -1,11 +1,15 @@
 package main
 
 import (
+	"image"
 	"testing"
 	"time"
 
+	"gioui.org/layout"
+
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A turn has acted from its first step that is not reading until it ends: a
@@ -117,6 +121,28 @@ func TestChannelReadingStaysOffTheThread(t *testing.T) {
 		t.Errorf("a member only reading shows in the thread:\n%s", r.drawn())
 	}
 	writeShot(t, r, "channel-reading-1-reading.png")
+	// Its Members row is then the one sign of its turn.
+	if seat, _ := u.model.sessionViewOf("atlas-seat"); seat.acted {
+		t.Errorf("a seat that only read has acted")
+	} else if mode, ok := cornerWant(&seat); !ok || mode != cornerWork {
+		t.Errorf("the reading seat's Members row corner = %v %v, want it working", mode, ok)
+	}
+	thread := r.draw
+	r.draw = func(gtx C, th *ui.Theme) {
+		layout.Flex{}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { thread(gtx, th); return D{Size: gtx.Constraints.Max} }),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(channelMembersWidth), gtx.Constraints.Max.Y))
+				c, _ := u.model.channels.byID("c1")
+				return u.channelMembers(gtx, th, c)
+			}),
+		)
+	}
+	for range 3 {
+		r.frame()
+	}
+	writeShot(t, r, "channel-reading-1-members.png")
+	r.draw = thread
 
 	report(api.SessionStatus{ID: "atlas-seat", State: statusBusy, Tool: "mcp__lich__open_session"})
 	report(api.SessionStatus{ID: "atlas-seat", State: statusBusy, Tool: "Read", Detail: "/wt/site/brief.md"})
