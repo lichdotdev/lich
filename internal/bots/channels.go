@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -19,8 +21,9 @@ import (
 
 // MCP tools a channel's wake names.
 const (
-	ToolChannelPost = "channel_post"
-	ToolChannelRead = "channel_read"
+	ToolChannelPost    = "channel_post"
+	ToolChannelRead    = "channel_read"
+	ToolChannelHandoff = "channel_handoff"
 )
 
 const (
@@ -28,33 +31,56 @@ const (
 	// next one named waits for one of them to finish. Two keeps a thread a
 	// conversation rather than a pile of answers (OpenBot caps it the same).
 	channelParallel = 2
-	// maxHandoffs is how many tasks one request from the person can be handed
-	// on before the channel stops waking and leaves it to the person: a review
-	// loop between two agents ends here instead of in the plan's quota
+	// maxAgentPosts is how many messages agents can post for one request of
+	// the person before the channel stops waking and leaves it to the person:
+	// two agents answering each other end here instead of in the plan's quota
 	// (OpenBot's channel_assign cap, 8 per root request).
-	maxHandoffs = 8
+	maxAgentPosts = 8
 	// readLimit is the most a read hands back at once.
 	readLimit = 50
 	// wakeBudget is how much of a member's unread thread, newest first, a wake
 	// carries; channel_read reads the rest. OpenBot gives a turn's transcript
 	// a quarter of its budget; this is a fixed share of the relay's prompt cap.
 	wakeBudget = 6000
+	// seatHistory is how many messages before its unread ones a seat's new
+	// conversation is handed, already read, so a seat started over keeps the
+	// thread (OpenClaw's historyLimit). Under wakeBudget too.
+	seatHistory = 20
 	// messageLimit bounds one channel message, the relay's own prompt cap.
 	messageLimit     = promptLimit
 	channelNameLimit = 40
+	// wakeStartLimit is how long a wake waits for its turn to be seen
+	// starting before its slot is freed: an agent that reports no status
+	// (Crush before 0.99.0) or a start the hooks lost would otherwise hold
+	// the member's one wake per channel forever.
+	wakeStartLimit = 10 * time.Minute
+	// wakeDebounce is how long a wake a new message starts waits before it
+	// reads the thread, so messages landing together (a person's follow-up, a
+	// burst of agents' posts) wake each member once with all of them, as
+	// OpenClaw debounces a sender's messages into one turn. Measured on
+	// 2026-12-10's channels: of 380 wakes, 7.6% came within 5s of the same
+	// member's previous one (4.5% within 3s), and 5s is small beside the
+	// turn the person then waits on.
+	wakeDebounce = 5 * time.Second
 )
 
 // wake is a member woken by a channel message, its turn in its seat not over
-// yet. root is the person's message the request started from.
+// yet. root is the person's message the request started from; addressed
+// whether a message it carries names the member; woken when it took its slot.
 type wake struct {
 	channelID string
 	member    string
 	seat      string
 	msg       api.ChannelMessage
 	root      int64
-	busy      bool
-	posted    bool
-	started   time.Time
+	addressed bool
+	// fresh is a wake a new message started, which waits wakeDebounce; a
+	// held one already waited its turn.
+	fresh   bool
+	busy    bool
+	posted  bool
+	woken   time.Time
+	started time.Time
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -117,63 +143,152 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 	return own, nil
 }
 
-// post appends a message and wakes whom it names: the members the person's
-// message mentions, or First when it names nobody, and the member a task went
-// to. An agent's post wakes nobody. root is the person's request it answers,
-// 0 for none.
-func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) error {
+// post appends a message and wakes the members wakeTargets names: the
+// person's in a round, one at a time, an agent's at once. Agents' messages stop
+// waking anyone past maxAgentPosts for one request. root is the person's
+// request it answers, 0 for none. It answers with the message's id.
+func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
 	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0 || len(m.Text) > messageLimit) {
-		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+		return 0, fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
 	id, err := s.store.AddMessage(m)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	m.ID = id
 	events.Send(s.window.Emit, api.ChannelMessageEvent, m)
 	if root == 0 {
 		root = id
 	}
-	targets := wakeTargets(c, m)
-	if len(targets) > 0 && m.Kind == api.MessageHandoff && !s.countHandoff(root) {
-		s.stopChain(c)
-		targets = nil
+	targets, addressed := wakeTargets(c, m)
+	if len(targets) > 0 && m.Author != "" {
+		if n := s.countAgentPost(root); n > maxAgentPosts {
+			if n == maxAgentPosts+1 {
+				s.stopChain(c)
+			}
+			targets = nil
+		}
 	}
-	for _, target := range targets {
-		s.wakeMember(c, target, m, root)
+	if m.Author == "" {
+		s.triageRound(c, round{msg: m, left: targets, addressed: addressed})
+	} else {
+		for _, target := range targets {
+			s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target], fresh: true})
+		}
 	}
 	s.emitChannels()
-	return nil
+	return id, nil
 }
 
-// countHandoff counts a task handed on for root, false past maxHandoffs.
-func (s *Service) countHandoff(root int64) bool {
+// speak posts m for its member from session from, and answers with the
+// newest of what the member had not read before it and no earlier post of
+// its returned: a bot sees the messages it raced with, once. The thread is
+// marked read up to m unless a held wake addresses the member.
+func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.ChannelPosted, error) {
+	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	// Posted: an error from here on would have the agent post it again.
+	unread, older, err := s.unread(c.ID, m.Author)
+	if err != nil {
+		slog.Warn("bots: read what a poster missed", "err", err)
+		return api.ChannelPosted{}, nil
+	}
+	// A held wake that addresses the member hands its task over after this
+	// turn; marking it read here would leave that wake nothing to carry.
+	if !s.heldAddressed(c.ID, m.Author) {
+		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
+			slog.Warn("bots: mark a poster's thread read", "err", err)
+			return api.ChannelPosted{}, nil
+		}
+		s.emitChannels()
+	}
+	s.mu.Lock()
+	key := wakeKey(c.ID, m.Author)
+	since := s.returned[key]
+	s.returned[key] = id
+	s.mu.Unlock()
+	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
+	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, nil
+}
+
+// unread is the newest readLimit of what member has not read in channelID,
+// oldest first, and how many older unread ones it leaves out.
+func (s *Service) unread(channelID, member string) ([]api.ChannelMessage, int, error) {
+	msgs, err := s.store.Unread(channelID, member, readLimit)
+	if err != nil || len(msgs) < readLimit {
+		return msgs, 0, err
+	}
+	n, err := s.store.CountUnread(channelID, member)
+	return msgs, max(0, n-len(msgs)), err
+}
+
+// countAgentPost counts an agent's message for root and answers how many
+// there are now.
+func (s *Service) countAgentPost(root int64) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.handoffs[root]++
-	return s.handoffs[root] <= maxHandoffs
+	s.agentPosts[root]++
+	return s.agentPosts[root]
 }
 
-// wakeTargets is who a message wakes, never its own author.
-func wakeTargets(c api.Channel, m api.ChannelMessage) []string {
-	var out []string
-	switch {
-	case m.Kind == api.MessageHandoff:
-		if m.To != m.Author {
-			out = append(out, m.To)
-		}
-	case m.Kind == api.MessagePost && m.Author == "":
-		for _, member := range c.Members {
-			if member.Label != "" && strings.Contains(strings.ToLower(m.Text), "@"+strings.ToLower(member.Label)) {
-				out = append(out, member.SessionID)
-			}
-		}
-		if len(out) == 0 && c.First != "" {
-			out = append(out, c.First)
+// wakeTargets is the members a message wakes, never its own author, and the
+// ones it addresses: the member a task went to, the ones it names with @, and
+// First for a message of the person's that names nobody. The person's message
+// wakes every member, in the channel's order; a bot's wakes only the ones it
+// addresses, and the rest read it with their next wake.
+func wakeTargets(c api.Channel, m api.ChannelMessage) (all []string, addressed map[string]bool) {
+	if m.Kind != api.MessagePost && m.Kind != api.MessageHandoff {
+		return nil, nil
+	}
+	addressed = mentioned(c, m.Text)
+	if m.Kind == api.MessageHandoff && m.To != "" {
+		addressed[m.To] = true
+	}
+	delete(addressed, m.Author)
+	if m.Author == "" && len(addressed) == 0 && c.First != "" {
+		addressed[c.First] = true
+	}
+	for _, member := range c.Members {
+		if member.SessionID != m.Author && (m.Author == "" || addressed[member.SessionID]) {
+			all = append(all, member.SessionID)
 		}
 	}
-	return out
+	return all, addressed
+}
+
+// mentioned is the members text names with @label. A label may hold spaces,
+// so each @ takes the longest label it starts, ending where a word does:
+// "@Bots Engineer" names Bots Engineer, not a member labelled Bots.
+func mentioned(c api.Channel, text string) map[string]bool {
+	named := map[string]bool{}
+	rest := strings.ToLower(text)
+	for {
+		_, after, ok := strings.Cut(rest, "@")
+		if !ok {
+			return named
+		}
+		best := ""
+		for _, member := range c.Members {
+			label := strings.ToLower(member.Label)
+			if len(label) > len(best) && strings.HasPrefix(after, label) && !startsWord(after[len(label):]) {
+				best = label
+			}
+		}
+		for _, member := range c.Members {
+			if best != "" && strings.ToLower(member.Label) == best {
+				named[member.SessionID] = true
+			}
+		}
+		rest = after
+	}
+}
+
+func startsWord(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func (s *Service) stopChain(c api.Channel) {
@@ -224,41 +339,168 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 	return out
 }
 
-// wakeText is what wakes a member in its seat: the notice, the newest of its
-// unread thread under wakeBudget, and where its files are; kept is the
-// messages it carries, and whole whether they are all it had unread. Nothing
-// is marked read here: the wake may not go.
-func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage, whole bool) {
+// wakeText is what wakes a member in its seat: the notice, the seat's brief
+// on the first wake of its conversation, the newest of its unread thread under
+// wakeBudget, and where its files are; kept is the messages it carries.
+// Nothing is marked read here: the wake may not go. "" when the member has
+// read it all meanwhile (a channel_post answers with what it missed).
+func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
-	unread, err := s.store.Unread(c.ID, w.member, readLimit)
+	unread, cut, err := s.unread(c.ID, w.member)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
-	if !slices.ContainsFunc(unread, func(m api.ChannelMessage) bool { return m.ID == w.msg.ID }) {
-		unread = append(unread, w.msg)
+	if len(unread) == 0 {
+		return "", nil
 	}
-	kept = newestUnder(unread, wakeBudget)
-	author := w.msg.AuthorLabel
-	if w.msg.Author == "" {
-		author = words.ChannelPerson
+	briefed := s.isBriefed(w.seat)
+	notice, addressed := words.ChannelNotice, words.ChannelAddressed
+	if briefed {
+		notice, addressed = words.ChannelAgain, words.ChannelAgainAddressed
 	}
-	summary := fmt.Sprintf(words.ChannelNotice, author, c.Name, ToolChannelPost)
+	summary := fmt.Sprintf(notice, c.Name, ToolChannelPost, api.QuietMarker)
 	topic := relay.TopicChannel
-	if w.msg.Kind == api.MessageHandoff {
-		summary, topic = fmt.Sprintf(words.ChannelHandoff, author, c.Name, ToolChannelPost), relay.TopicChannelTask
+	if w.addressed {
+		summary, topic = fmt.Sprintf(addressed, c.Name, ToolChannelPost), relay.TopicChannelTask
 	}
-	dir := s.notesDir(w.member)
-	summary += " " + fmt.Sprintf(words.ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(w.member, c.Name)) + " " + skillsNote(s.homeOf(w.member), s.relay.Lang())
-	older := len(unread) - len(kept)
-	if older > 0 {
-		summary += " " + fmt.Sprintf(words.ChannelOlder, older, ToolChannelRead)
+	if !briefed {
+		summary += " " + s.seatBrief(c, w.member)
 	}
-	body := make([]relay.Element, 0, len(kept))
+	body, older, kept := s.unreadBody(unread, cut)
+	if !briefed {
+		body = append(s.earlier(c.ID, kept), body...)
+	}
+	return relay.Notice(topic, summary+older, body...), kept
+}
+
+// seatBrief is what a seat's conversation is told once: who it is, its
+// files, the conduct and its skills.
+func (s *Service) seatBrief(c api.Channel, member string) string {
+	lang, dir := s.relay.Lang(), s.notesDir(member)
+	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+}
+
+func (s *Service) isBriefed(seat string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.briefed[seat]
+}
+
+func (s *Service) setBriefed(seat string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.briefed[seat] = true
+}
+
+// unreadBody is the newest of unread under wakeBudget as a member reads them,
+// kept, and what it says of the older ones it left out, cut more than unread
+// holds ("" for none).
+func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay.Element, older string, kept []api.ChannelMessage) {
+	kept = newestUnder(unread, wakeBudget)
+	if n := cut + len(unread) - len(kept); n > 0 {
+		older = " " + fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelOlder, n, ToolChannelRead, kept[0].ID)
+	}
+	body = make([]relay.Element, 0, len(kept))
 	for _, m := range kept {
-		body = append(body, messageElement(m, words.ChannelPerson))
+		body = append(body, s.messageElement(m))
 	}
-	return relay.Notice(topic, summary, body...), kept, older == 0 && len(unread) < readLimit
+	return body, older, kept
+}
+
+// earlier is the newest seatHistory messages before kept, the ones a wake
+// carries, as <earlier> lines in what kept leaves of wakeBudget: what a seat's
+// new conversation is handed of the thread before it, read or left out as
+// older. None when kept used the budget up.
+func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.Element {
+	budget := wakeBudget
+	for _, m := range kept {
+		budget -= len(m.Text)
+	}
+	if budget <= 0 {
+		return nil
+	}
+	msgs, err := s.store.Messages(channelID, kept[0].ID, readLimit)
+	if err != nil {
+		slog.Warn("bots: read a channel's earlier messages", "err", err)
+	}
+	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
+	msgs = msgs[max(0, len(msgs)-seatHistory):]
+	start := len(msgs)
+	for start > 0 && len(msgs[start-1].Text) <= budget {
+		budget -= len(msgs[start-1].Text)
+		start--
+	}
+	msgs = msgs[start:]
+	out := make([]relay.Element, 0, len(msgs))
+	for _, m := range msgs {
+		e := s.messageElement(m)
+		e.Tag = "earlier"
+		out = append(out, e)
+	}
+	return out
+}
+
+// heldAddressed is whether member holds a wake in channelID that addresses
+// it, held, still waiting out wakeDebounce or ahead in the channel's round: that wake hands it the
+// message as one to answer, in a turn the channel follows, and a notice
+// carrying it first would have it act on it twice.
+func (s *Service) heldAddressed(channelID, member string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r := s.rounds[channelID]; r != nil && r.addressed[member] && slices.Contains(r.left, member) {
+		return true
+	}
+	if w := s.wakes[wakeKey(channelID, member)]; w != nil && w.fresh && w.addressed {
+		return true
+	}
+	return slices.ContainsFunc(s.queued[channelID], func(w wake) bool { return w.member == member && w.addressed })
+}
+
+// SeatThread is what sessionID, a member's seat, has not read of its channel,
+// for the relay to add to anything else it hands the seat (a merge, a
+// worker's result, a task): a bot woken by one then knows what the channel
+// already said, and the seat's brief when its conversation has none yet.
+// commit marks it read, up to the newest it carries, once delivered. "" for a
+// session that is no seat or has read it all.
+func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
+	commit = func() {}
+	channelID, member, ok, err := s.store.SeatOf(sessionID)
+	if err != nil {
+		slog.Warn("bots: read whose seat a session is", "err", err)
+	}
+	if !ok || s.heldAddressed(channelID, member) {
+		return "", commit
+	}
+	c, err := s.channel(channelID)
+	if err != nil {
+		slog.Warn("bots: read a seat's channel", "err", err)
+		return "", commit
+	}
+	unread, cut, err := s.unread(channelID, member)
+	if err != nil {
+		slog.Warn("bots: read a seat's unread", "err", err)
+	}
+	if len(unread) == 0 {
+		return "", commit
+	}
+	body, older, kept := s.unreadBody(unread, cut)
+	summary := fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelMissed, c.Name, ToolChannelPost) + older
+	briefed := s.isBriefed(sessionID)
+	if !briefed {
+		summary += " " + s.seatBrief(c, member)
+		body = append(s.earlier(channelID, kept), body...)
+	}
+	commit = func() {
+		if !briefed {
+			s.setBriefed(sessionID)
+		}
+		if err := s.store.MarkRead(channelID, member, kept[len(kept)-1].ID); err != nil {
+			slog.Warn("bots: mark a seat thread read", "err", err)
+		}
+		s.emitChannels()
+	}
+	return relay.Notice(relay.TopicChannel, summary, body...), commit
 }
 
 // newestUnder is the newest of msgs whose text fits in budget, oldest first;
@@ -275,61 +517,122 @@ func newestUnder(msgs []api.ChannelMessage, budget int) []api.ChannelMessage {
 	return msgs[start:]
 }
 
-func messageElement(m api.ChannelMessage, person string) relay.Element {
+// messageElement is m as a member reads it: a task handed on is its author's
+// message to whom it went; the wake says whether it is addressed to the reader.
+func (s *Service) messageElement(m api.ChannelMessage) relay.Element {
 	author := m.AuthorLabel
 	if m.Author == "" {
-		author = person
+		author = prompt.For(s.relay.Lang()).ChannelPerson
 	}
 	if m.Kind == api.MessageHandoff {
-		return relay.Element{Tag: "task", Text: author + ": " + m.Text}
+		author += " → " + s.store.SessionLabel(m.To)
 	}
 	return relay.Element{Tag: "message", Text: author + ": " + m.Text}
 }
 
 // wakeMember delivers a wake, or holds it while the channel has
-// channelParallel members working or the member is already woken there.
-func (s *Service) wakeMember(c api.Channel, member string, m api.ChannelMessage, root int64) {
-	w := &wake{channelID: c.ID, member: member, msg: m, root: root}
+// channelParallel members working or the member is already woken there. A
+// member holds one wake per channel: a later message joins the held one,
+// whose turn reads the whole unread thread, so a bot has one conversation per
+// channel and never two turns at once there.
+func (s *Service) wakeMember(w *wake) {
 	s.mu.Lock()
+	deliver := s.wakeLocked(w)
+	s.mu.Unlock()
+	if deliver {
+		s.delivering.Go(func() { s.deliverWake(w) })
+	}
+}
+
+// wakeLocked takes w's slot, or holds it; true when w is to be delivered.
+func (s *Service) wakeLocked(w *wake) bool {
+	if s.busyLocked(w.channelID, w.member) || s.workingLocked(w.channelID) >= channelParallel {
+		s.holdLocked(*w)
+		return false
+	}
+	w.woken = s.now()
+	s.wakes[wakeKey(w.channelID, w.member)] = w
+	return true
+}
+
+func (s *Service) busyLocked(channelID, member string) bool {
+	_, busy := s.wakes[wakeKey(channelID, member)]
+	return busy
+}
+
+func (s *Service) workingLocked(channelID string) int {
 	working := 0
 	for _, other := range s.wakes {
-		if other.channelID == c.ID {
+		if other.channelID == channelID {
 			working++
 		}
 	}
-	_, busy := s.wakes[wakeKey(c.ID, member)]
-	if busy || working >= channelParallel {
-		s.queued[c.ID] = append(s.queued[c.ID], *w)
-		s.mu.Unlock()
-		return
+	return working
+}
+
+// holdLocked holds w, joined to the member's held wake when it has one: the
+// newest message, addressed if either was, and the most recent request of the
+// person. The newest message may answer an older request, nearer its cap.
+func (s *Service) holdLocked(w wake) {
+	w.fresh = false
+	held := s.queued[w.channelID]
+	for i := range held {
+		if held[i].member == w.member {
+			w.addressed = w.addressed || held[i].addressed
+			w.root = max(w.root, held[i].root)
+			held[i] = w
+			return
+		}
 	}
-	s.wakes[wakeKey(c.ID, member)] = w
-	s.mu.Unlock()
-	go s.deliverWake(c, w)
+	s.queued[w.channelID] = append(held, w)
 }
 
 // sendWake hands seat its wake with the files it carries, or the words alone
 // when the files are refused (a file gone between the copy and the send), and
-// marks read what it carried. A wake that dropped older messages marks
-// nothing: channel_read takes them from the oldest, as the wake says.
+// marks read up to the newest it carried. Older ones it dropped are read too:
+// leaving them unread would have every wake carry the same backlog, and the
+// wake points at channel_read's before for them.
 func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
-	text, kept, whole := s.wakeText(c, w)
+	text, kept := s.wakeText(c, w)
+	if text == "" {
+		return errReadAll
+	}
 	files := s.seatFiles(seat, kept)
 	err := s.relay.Deliver(seat, text, files)
 	if err != nil && len(files) > 0 {
 		slog.Warn("bots: channel wake refused its files, sending the words", "channel", c.Name, "err", err)
 		err = s.relay.Deliver(seat, text, nil)
 	}
-	if err != nil || !whole {
+	if err != nil {
 		return err
 	}
+	s.setBriefed(seat)
 	if err := s.store.MarkRead(c.ID, w.member, kept[len(kept)-1].ID); err != nil {
 		slog.Warn("bots: mark a wake read", "err", err)
 	}
 	return nil
 }
 
-func (s *Service) deliverWake(c api.Channel, w *wake) {
+// errReadAll is a wake with nothing left to carry: its member read the
+// thread meanwhile.
+var errReadAll = errors.New("nothing unread")
+
+func (s *Service) deliverWake(w *wake) {
+	if w.fresh && !s.debounce(w) {
+		s.dropWake(w)
+		return
+	}
+	c, err := s.channel(w.channelID)
+	if err != nil {
+		s.dropWake(w)
+		return
+	}
+	// A member that read everything meanwhile (a round's restart) is passed
+	// over before its seat is started for nothing.
+	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 {
+		s.dropWake(w)
+		return
+	}
 	seat, err := s.seatFor(c, w.member)
 	if err == nil {
 		s.mu.Lock()
@@ -339,11 +642,77 @@ func (s *Service) deliverWake(c api.Channel, w *wake) {
 		err = s.sendWake(c, w, seat)
 	}
 	if err != nil {
-		slog.Warn("bots: channel wake not delivered", "channel", c.Name, "member", w.member, "err", err)
-		s.mu.Lock()
-		delete(s.wakes, wakeKey(w.channelID, w.member))
-		s.mu.Unlock()
-		s.dequeue(w.channelID)
+		if !errors.Is(err, errReadAll) {
+			slog.Warn("bots: channel wake not delivered", "channel", c.Name, "member", w.member, "err", err)
+		}
+		s.dropWake(w)
+	}
+}
+
+// debounce waits wakeDebounce for a fresh wake, then takes into it the wake
+// its member had held in the channel meanwhile: w's turn reads the whole
+// unread thread, so the held one would only wake it again for nothing. w
+// answers as addressed if either was, for the most recent request. false when
+// lich is shutting down.
+func (s *Service) debounce(w *wake) bool {
+	select {
+	case <-s.after(wakeDebounce):
+	case <-s.quit:
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.fresh = false
+	held := s.queued[w.channelID]
+	i := slices.IndexFunc(held, func(h wake) bool { return h.member == w.member })
+	if i < 0 {
+		return true
+	}
+	w.addressed = w.addressed || held[i].addressed
+	w.root = max(w.root, held[i].root)
+	s.queued[w.channelID] = slices.Delete(held, i, i+1)
+	return true
+}
+
+// dropWake ends a wake whose turn is not followed any more, and sends the
+// next. A later wake of the member may hold the slot already: it stays.
+func (s *Service) dropWake(w *wake) {
+	key := wakeKey(w.channelID, w.member)
+	s.mu.Lock()
+	if s.wakes[key] == w {
+		delete(s.wakes, key)
+	}
+	s.mu.Unlock()
+	s.dequeue(w.channelID)
+}
+
+// endStaleWakes frees the slot of every wake whose turn was not seen starting
+// within wakeStartLimit, or ending within maxRunLength: the next message
+// wakes its member again.
+func (s *Service) endStaleWakes(now time.Time) {
+	s.mu.Lock()
+	var stale []*wake
+	for _, w := range s.wakes {
+		if age := now.Sub(w.woken); !w.busy && age >= wakeStartLimit || age >= maxRunLength {
+			// Not idle: the turn may still run, and its end or exit says so.
+			stale = append(stale, w)
+		}
+	}
+	s.mu.Unlock()
+	for _, w := range stale {
+		s.dropWake(w)
+	}
+}
+
+// seatExited frees the slot of the wake running in seat, whose process ended.
+func (s *Service) seatExited(seat string) {
+	s.mu.Lock()
+	w := s.woken(seat)
+	delete(s.idle, seat)
+	delete(s.briefed, seat)
+	s.mu.Unlock()
+	if w != nil {
+		s.dropWake(w)
 	}
 }
 
@@ -357,9 +726,9 @@ func (s *Service) woken(seat string) *wake {
 	return nil
 }
 
-// observeWake ends a woken member's turn in its seat: how long it worked goes
-// to the channel, and what it said when it posted nothing there, then the
-// next held wake goes out.
+// observeWake ends a woken member's turn in its seat: what it said when it
+// posted nothing there and did not end quiet, and before it how long it
+// worked, unless the turn stayed silent; then the next held wake goes out.
 func (s *Service) observeWake(seat, state string) {
 	s.mu.Lock()
 	w := s.woken(seat)
@@ -381,11 +750,15 @@ func (s *Service) observeWake(seat, state string) {
 	delete(s.wakes, wakeKey(w.channelID, w.member))
 	s.idle[seat] = s.now()
 	s.mu.Unlock()
-	if w.busy {
+	final := ""
+	if state == stateDone && !w.posted {
+		final = s.finalOf(w.seat)
+	}
+	if w.busy && (w.posted || final != "") {
 		s.postWorked(*w)
 	}
-	if state == stateDone && !w.posted {
-		s.postFinal(*w)
+	if final != "" {
+		s.postFinal(*w, final)
 	}
 	s.dequeue(w.channelID)
 }
@@ -397,18 +770,24 @@ func (s *Service) postWorked(w wake) {
 	}
 	m := api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessageWorked,
 		Seconds: int64(s.now().Sub(w.started).Seconds())}
-	if err := s.post(c, m, w.root); err != nil {
+	if _, err := s.post(c, m, w.root); err != nil {
 		slog.Warn("bots: note a member's work", "err", err)
 	}
 }
 
+// finalOf is a seat's final message to post for it, "" for none or one that
+// ends quiet: the member chose to stay silent.
+func (s *Service) finalOf(seat string) string {
+	final, ok := s.term.FinalMessage(seat)
+	if !ok || isQuiet(final) {
+		return ""
+	}
+	return strings.TrimSpace(final)
+}
+
 // postFinal posts a woken member's final message for it: the channel works
 // for an agent that cannot reach lich's tools, as a relayed task does.
-func (s *Service) postFinal(w wake) {
-	final, ok := s.term.FinalMessage(w.seat)
-	if !ok || strings.TrimSpace(final) == "" {
-		return
-	}
+func (s *Service) postFinal(w wake, final string) {
 	c, err := s.channel(w.channelID)
 	if err != nil {
 		return
@@ -417,26 +796,32 @@ func (s *Service) postFinal(w wake) {
 		final = final[:messageLimit]
 	}
 	m := api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessagePost, Text: final}
-	if err := s.post(c, m, w.root); err != nil {
+	if _, err := s.post(c, m, w.root); err != nil {
 		slog.Warn("bots: post a final message", "err", err)
 	}
 }
 
+// dequeue sends the next held wake, then hands the round on when the member
+// in its turn is done.
 func (s *Service) dequeue(channelID string) {
+	defer s.advanceRound(channelID)
 	s.mu.Lock()
 	held := s.queued[channelID]
 	if len(held) == 0 {
 		s.mu.Unlock()
 		return
 	}
-	next := held[0]
-	s.queued[channelID] = held[1:]
-	s.mu.Unlock()
-	c, err := s.channel(channelID)
-	if err != nil {
+	// The first held member not in a turn already: one still in its turn
+	// would only be held again and leave the free slot unused.
+	i := slices.IndexFunc(held, func(w wake) bool { return !s.busyLocked(channelID, w.member) })
+	if i < 0 {
+		s.mu.Unlock()
 		return
 	}
-	s.wakeMember(c, next.member, next.msg, next.root)
+	next := held[i]
+	s.queued[channelID] = slices.Delete(held, i, i+1)
+	s.mu.Unlock()
+	s.wakeMember(&next)
 }
 
 // rootOf is the request an agent posting now from seat continues, 0 for one

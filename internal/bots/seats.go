@@ -23,6 +23,7 @@ import (
 type Spawner interface {
 	OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error)
 	OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
+	OpenLeanSeat(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
 	OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
 	Restart(ctx context.Context, id string) error
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
@@ -42,9 +43,19 @@ func (s *Service) SetDrops(d Drops) {
 	s.drops = d
 }
 
-// seatIdle is how long a seat's process outlives its last turn: a resume on
-// the next wake costs less than a process per channel and member held open.
+// seatIdle is how long a seat's process outlives its last turn. The next wake
+// then starts a new conversation: resuming would have every wake re-read the
+// whole history, and the bot keeps what matters in its notes.
 const seatIdle = 30 * time.Minute
+
+// seatContextLimit is the context past which a seat's next wake starts a new
+// conversation, so a busy channel that never idles still starts its seats
+// over. Measured 2026-12-10: busy seats grew to 300-455k tokens overnight and
+// re-read all of it from the provider cache on every call; a seat's first
+// wake reads about 60k. 120k is well under the 200k window most models start
+// compacting near, and replayed on those seats' transcripts it cut the
+// context each wake reads from 255k to 89k on average.
+const seatContextLimit = 120_000
 
 // SetSpawner wires where seats are opened; without one no member is woken.
 func (s *Service) SetSpawner(sp Spawner) {
@@ -63,10 +74,14 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 			seat = m.Seat
 		}
 	}
-	if seat != "" && s.reachable(seat) {
+	if seat != "" && s.reachable(seat) && (!s.full(seat) || !s.stopSeat(seat, "full")) {
 		return seat, nil
 	}
 	if seat != "" {
+		// Restart may start it on a new conversation, one that holds no brief.
+		s.mu.Lock()
+		delete(s.briefed, seat)
+		s.mu.Unlock()
 		// A seat the person closed has no row left open to restart: the
 		// member gets a new one.
 		err := s.spawner.Restart(context.Background(), seat)
@@ -79,7 +94,7 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 }
 
 func (s *Service) openSeat(c api.Channel, member string) (string, error) {
-	label := fmt.Sprintf("%s #%s", s.store.SessionLabel(member), c.Name)
+	label := seatLabel(s.store.SessionLabel(member), c.Name)
 	opened, err := s.spawner.OpenSeat(context.Background(), member, label)
 	if opened.ID == "" {
 		return "", err
@@ -95,6 +110,10 @@ func (s *Service) openSeat(c api.Channel, member string) (string, error) {
 	}
 	s.emitChannels()
 	return opened.ID, nil
+}
+
+func seatLabel(member, channel string) string {
+	return fmt.Sprintf("%s #%s", member, channel)
 }
 
 // channelFile is what member keeps about one channel, beside its
@@ -114,8 +133,8 @@ func (s *Service) closeSeat(seat string) {
 	}
 }
 
-// stopIdleSeats ends the process of every seat idle past seatIdle; the next
-// wake resumes its conversation.
+// stopIdleSeats ends the process of every seat idle past seatIdle. A channel
+// seat's next wake starts a new conversation; a routine's session resumes.
 func (s *Service) stopIdleSeats(now time.Time) {
 	s.mu.Lock()
 	var idle []string
@@ -127,10 +146,59 @@ func (s *Service) stopIdleSeats(now time.Time) {
 	}
 	s.mu.Unlock()
 	for _, seat := range idle {
-		if err := s.term.CloseBy(seat, ""); err != nil {
-			slog.Warn("bots: stop an idle seat", "seat", seat, "err", err)
-		}
+		s.stopSeat(seat, "idle")
 	}
+}
+
+// stopSeat ends a seat's process and its conversation with it, so its next
+// wake starts a new one. false when the conversation could not be forgotten
+// and the seat was left running.
+func (s *Service) stopSeat(seat, why string) bool {
+	if !s.forgetSeatConversation(seat) {
+		return false
+	}
+	if err := s.term.CloseBy(seat, ""); err != nil {
+		slog.Warn("bots: stop a seat", "seat", seat, "why", why, "err", err)
+	}
+	return true
+}
+
+// full is whether a seat's conversation passed seatContextLimit while its hooks
+// report no turn running and it owes no errand, so the wake about to go starts it over. A
+// provider that records no context window (docs/ceilings.md) starts over only
+// after seatIdle. A seat at work is left to finish, and one owing an errand
+// (a task waiting on its reply, even a lapsed one) keeps the conversation
+// that knows the ticket: stopping it would end the errand too. A handoff or an
+// @ to the member needs no such hold: it is a channel message, and the new
+// conversation's first wake carries it.
+func (s *Service) full(seat string) bool {
+	n, ok := s.term.ContextTokens(seat)
+	return ok && n >= seatContextLimit && !s.relay.Working(seat) && !s.relay.Owes(seat)
+}
+
+// forgetSeatConversation has a channel seat's next start open a new
+// conversation, before its process stops: a wake restarting it in between
+// would resume the old one. false when it could not, and the seat stays up
+// rather than resume that conversation on its next start.
+func (s *Service) forgetSeatConversation(seat string) bool {
+	_, _, ok, err := s.store.SeatOf(seat)
+	if err != nil {
+		slog.Warn("bots: read whose seat an idle session is", "seat", seat, "err", err)
+		return false
+	}
+	if !ok {
+		return true
+	}
+	if err := s.term.ForgetConversation(seat); err != nil {
+		slog.Warn("bots: forget an idle seat's conversation", "seat", seat, "err", err)
+		return false
+	}
+	// CloseBy reports no exit to seatExited, and the person may reopen the
+	// card on the new conversation before the next wake.
+	s.mu.Lock()
+	delete(s.briefed, seat)
+	s.mu.Unlock()
+	return true
 }
 
 // speaker is the member an agent speaks for, and the one channel it may

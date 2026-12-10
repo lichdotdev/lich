@@ -70,7 +70,7 @@ var ErrChatView = errors.New("this session is drawn as a chat; switch it to the 
 func chatArgs(a spawnArgs, l ChatLaunch) []string {
 	switch a.kind {
 	case providers.Claude:
-		return slices.Concat(claudeChatArgs, claudeLaunchArgs(l), providerArgs(
+		return slices.Concat(claudeChatArgs, a.lean, claudeLaunchArgs(l), providerArgs(
 			a.kind, a.name, a.resume, a.model, a.effort, a.lichBin, a.agent, a.plugin, a.lib, a.card, false, a.skipPermissions, a.ultracode, a.route, a.lang,
 		))
 	case providers.Kiro:
@@ -86,7 +86,7 @@ func chatArgs(a spawnArgs, l ChatLaunch) []string {
 		// The `-c` overrides are global options and go before the subcommand;
 		// app-server takes neither --model nor the skip-permissions flag, which
 		// the protocol sets (0.170.0).
-		return slices.Concat(confinedTrustArgs(a.kind, a.cwd, a.confined), codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
+		return slices.Concat(a.lean, confinedTrustArgs(a.kind, a.cwd, a.confined), codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
 			libraryMCPArgs(a.kind, mcpArgs(a.kind, a.lichBin), a.lib.MCP), []string{codexAppServerSubcmd})
 	}
 	if srv := openCodeServer(a.kind, a.oc2, l); srv != nil {

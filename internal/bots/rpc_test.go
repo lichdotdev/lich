@@ -94,6 +94,10 @@ func TestDeliveryFailureFailsTheRun(t *testing.T) {
 
 func TestChannelListReadAndDelete(t *testing.T) {
 	r, c := channelRig(t, "")
+	// Unreachable seats: ada's post wakes linus, and a wake would read it first.
+	r.f.mu.Lock()
+	r.f.failSend = true
+	r.f.mu.Unlock()
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "ada", Channel: "launch", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}

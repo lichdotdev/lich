@@ -1311,6 +1311,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not read them without a session), opencode's plugins and oh-my-pi's MCP servers. A card the user takes over
   keeps what it was born with until it is restarted. A Claude Code card no longer reads the user's auto memory
   unless Memory is picked, which a user upgrading has to turn back on.
+- **A bot's channel seats and routine sessions leave the person's setup out only on Claude Code, Codex, opencode
+  and oh-my-pi** (`internal/subagent/cards.go` Seat, `internal/terminal/lean.go`): a session `OpenLeanSeat` opens
+  is marked lean on its row before its agent starts, and every spawn of it, a restart or resume included, runs as a
+  subagent card that brings the library's servers and nothing else of the person's, whatever Settings › Subagents
+  picks; the bot's own servers ride as before. On top of a card's routes, Claude Code gets `--strict-mcp-config`,
+  which drops the claude.ai connectors and a project's `.mcp.json` too (lich's, the library's and the bot's are all on
+  `--mcp-config`), and Codex gets `-c mcp_servers.<name>.enabled=false` for each server of the person's
+  `config.toml` and `-c features.memories=false` (measured on 0.170.0: `-c mcp_servers={}` merges rather than
+  replaces, so each is named). Measured on a replay of a seat's argv (Claude Code 2.1.337, Opus, first call): 51.6k
+  to 53.4k tokens before, 36.7k after; `--strict-mcp-config` and the auto memory alone took it to 33.9k, and turning
+  the person's plugins off cost 2.8k back on that machine, where one plugin's absence grew the prompt by 4.6k.
+  What still comes: on Claude Code the hooks of the person's `settings.json` (`--setting-sources project,local`
+  would drop them and with them their permissions and environment, for 1.9k measured) and their CLAUDE.md
+  (`CLAUDE_CODE_DISABLE_CLAUDE_MDS` drops the project's too); on Codex its plugins and a project's
+  `.codex/config.toml` servers; the rest as a card's, above. Antigravity, Crush, Cursor CLI and Kiro CLI start a
+  seat with everything, as their cards; Crush's composed `CRUSH_GLOBAL_CONFIG` and Kiro CLI's agent copy
+  (`includeMcpJson`) could carry less and are not used for it yet. A bot's chat, its own session, is never lean.
+  A server of the person's own config named like one of the library's or the bot's knocks that one out of a seat:
+  `library.CardItems` lists the person's first, so the seat leaves the name out, and Claude Code's
+  `deniedMcpServers` blocks it on `--mcp-config` too while `cardLibrary` drops it from the delivery
+  (`internal/subagent/cards.go`, `internal/terminal/cards.go`). A Codex server whose name the `-c` dotted path cannot
+  carry (anything outside letters, digits, `_` and `-`) stays on in a seat, with no warning.
 - **Cursor CLI's chat runs no hooks** (docs/hooks/subagent-cards.md, Known ceilings): `cursor-agent acp` runs
   neither Cursor's hooks nor the Claude Code install's, so a Cursor chat's subagent runs natively and never becomes a
   card; in a terminal it does.
@@ -1419,14 +1441,26 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
   routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
   server's clock.
-- **A channel wakes only who the person names or a task goes to, and works through the relay's delivery**
-  (`internal/bots`, `wakeTargets`, `wakeMember`). A mention is `@` plus a member's card label, matched as text,
-  so a label that is a prefix of another's wakes both. An agent's post wakes nobody, mention or not; only
-  `channel_handoff` gets another member working, and one request of the person is handed on at most eight times
-  before a line in the thread stops it. At most two members of a channel work at once; the next one named waits
-  for one to end its turn. A woken member that posts nothing has its final message posted for it, which needs the
-  final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post only by
-  calling `channel_post`. Members are sessions of the channel's project.
+- **The person's channel message wakes every other member one at a time, a member's wakes only those it names,
+  and both work through the relay's delivery** (`internal/bots`, `wakeTargets`, `wakeMember`,
+  `channel_rounds.go`). Each person's message costs a turn per member: a member with nothing to add still spends
+  a short turn deciding so, and since the members take turns in the channel's order, the last one answers after
+  the sum of the turns before it. A round waits on the member in its turn, so one whose start or end is never
+  seen holds every member after it until the deadline below; a new message of the person restarts the round
+  from the top after the member in its turn, and passes over a member that has read everything. A member's post, final
+  message or handoff wakes only the members it names with `@` or hands a task to, so a bot that answers without
+  naming anyone leaves the rest unaware until their next wake or notice; a bot that wants another to act has to
+  name it. A mention is `@` plus a member's card label, the longest label that ends where a word does, so
+  `@Bots Engineer` never also addresses a member labelled Bots. Agents' messages for one
+  request of the person stop waking anyone after eight, with one line in the thread. At most two members of a
+  channel work at once; the others wait, each holding one wake that its turn reads the whole unread thread from.
+  A woken member that posts nothing has its final message posted for it unless it ends with `[[quiet]]`, which
+  needs the final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post
+  only by calling `channel_post`, and stay silent otherwise. A member's turn ends when its seat reports the end
+  after a start, its process exits, or a deadline passes (`endStaleWakes`): 10 minutes with no start seen, 3 hours
+  with no end. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
+  member's slot until that deadline, so messages meanwhile reach it at most once every 10 minutes, and a turn
+  longer than that can be handed the next wake while it still runs. Members are sessions of the channel's project.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
@@ -1435,6 +1469,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
   the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
   its `channel_handoff` lines since the seat went busy.
+- **A member's turn enters a channel's thread only from its first step that is not reading**
+  (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
+  (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
+  read-only tools (`channel_read`, the `list_*` tools, `read_service_output`, `read_check_log`); anything else
+  latches the turn into the thread until it ends, a read after it included. A turn restored after the window
+  reconnects counts as acted, since the steps it ran before are unknown, and a seat whose process exits starts
+  its next turn unacted. An ACP chat (Antigravity, opencode, oh-my-pi, Cursor CLI, Kiro CLI) names an MCP call by
+  its kind, `other`, or Antigravity's `call_mcp_tool`, and lich's read-only tool is recognised only when the
+  call's title names it in one of `lichPrefixes`' spellings or as `lich/<tool>`; how each server titles an MCP
+  call is not measured, so such a chat seat may enter the thread on its first `channel_read`. Codex reads and searches through `Bash`, so a Codex member enters on its first read. Crush
+  names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
+  enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
+  member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
@@ -1444,12 +1491,56 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
   skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
-  line. A seat's process stops 30 minutes after its last turn and the next wake resumes its conversation by the
-  provider's own id, which every provider supports; a conversation lich never learned the id of (no lich plugin)
-  or one the provider pruned starts empty, with only the files. Each seat is a full session and spends from the
+  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`) and lich forgets its
+  conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
+  had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
+  is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
+  conversation carries its brief (the files, the conduct, the skills; `Service.briefed`), and a notice the
+  relay hands an unbriefed seat carries it instead. That mark is in memory and is dropped when the seat's
+  conversation is forgotten, when its process exits on its own or when a wake has to restart it, so a crash, a
+  closed card or a restarted backend repeats the brief once. A conversation the person resets inside the seat
+  (`/clear`) keeps the mark and gets no brief until the seat next idles out, and one the provider compacts keeps
+  it only as well as its summary does. A seat whose conversation cannot be forgotten is left running. A seat
+  whose conversation holds `seatContextLimit` (120k) tokens or more is stopped and started over the same way when
+  its next wake goes out and its hooks report no turn running (`relay.Working`, not `Deliverable`, which a
+  terminal fallen silent mid-turn passes) (`Service.full`). That first wake carries the newest `seatHistory` (20)
+  messages before the ones it delivers as `<earlier>` lines, read or left out as older, each whole and only in
+  what the delivered ones leave of the wake's 6,000 characters, so none when they fill it.
+  The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex and Kiro CLI
+  start over by size: Antigravity, opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
+  and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,
+  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), keeps its
+  conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
+  never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
+  the new conversation's first wake as one to answer. A routine's own
+  session stops after the same 30 minutes and still resumes. The person's message is triaged before its round
+  (`bots/triage.go`): one print-mode call of the addressed member's provider (`commitmsg.Ask`, the commit-message
+  path) decides which untagged members answer, in an empty temporary folder and with `--setting-sources project`,
+  so neither the project's instructions and memory nor the account's hooks, plugins and global CLAUDE.md load:
+  measured on 2.1.337, a plain `-p` ran the account's SessionStart, UserPromptSubmit and Stop hooks (a session
+  another tool records that never was) and read 30k tokens in a checkout, 10k in an empty folder, 6.4k with no
+  user settings. lich's own plugin is never loaded there (it rides `--plugin-dir` on spawns alone), and
+  `PrintCommand` drops the variables its hooks read, so the call reports nothing to lich. Channel text can carry what a web page said, so the call must have no
+  tool to act with: only Claude Code's print mode is measured to (`--tools ""` and `--strict-mcp-config`, 2.1.337,
+  on Haiku). Codex's keeps its shell under `-s read-only` and the person's MCP servers, opencode's title agent
+  allows every permission (`opencode debug agent title`, 1.19.4), oh-my-pi's `--no-tools` leaves its extensions
+  loaded, and Antigravity, Crush, Cursor CLI and Kiro CLI have no print mode lich runs. A channel whose addressed
+  member runs on any of those seven wakes every member, as does a call that fails, runs past `triageTimeout` (30s)
+  or answers neither a member nor `none`. The triage adds its call (about 1 s on Haiku) before the round's first wake. A member it leaves out
+  was wrongly left out only until its next wake, which carries the message unread. A wake a new message starts waits `wakeDebounce`
+  (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
+  answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member
+  again after its turn. An @ a waiting wake carries counts as held (`heldAddressed`), so the member's own post or
+  a notice lich hands its seat during the wait leaves the @ unread for the wake. Shutting lich down ends the wait
+  and drops the wake. Each seat is a full session and spends from the
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.
+- **Renaming a member renames its seats and routine sessions, a name given to one by hand included**
+  (`internal/bots/runtime.go`, `Renamed`). A rename through the store (the window, `rename_session`) names each
+  seat `<member> #<channel>` and each routine session `<member> · <routine>` again, so a seat the person renamed
+  loses that name. The title a provider gives a session it was not named by hand (`SetSessionTitle`) is not a
+  rename: its seats keep the old name until the member is renamed.
 - **A bot changes agent, model or effort by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
   The three are a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
   session born on the new ones, and the chat it leaves stays open as a plain one renamed `<bot> (<agent>)`. Nothing

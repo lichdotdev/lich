@@ -226,9 +226,11 @@ type spawnArgs struct {
 	kind, cwd, name, resume, model, effort, lichBin, agent, plugin, profileDir string
 	lib                                                                        library.Delivery
 	card                                                                       subagent.Card
-	fork, skipPermissions, ultracode, oc2, confined                            bool
-	route                                                                      relay.SubagentRoute
-	lang                                                                       prompt.Lang
+	// lean are the arguments of a lean session (leanArgs), global options.
+	lean                                            []string
+	fork, skipPermissions, ultracode, oc2, confined bool
+	route                                           relay.SubagentRoute
+	lang                                            prompt.Lang
 }
 
 // ptyArgs is the argv of a session's terminal.
@@ -237,6 +239,7 @@ func ptyArgs(a spawnArgs) []string {
 	// takes them only from the agent the library wrote.
 	a.agent = cmp.Or(a.lib.KiroAgent, a.agent)
 	return slices.Concat(
+		a.lean,
 		confinedTrustArgs(a.kind, a.cwd, a.confined),
 		codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
 		antigravityStatusLineArgs(a.kind, a.lichBin, a.profileDir),
@@ -263,7 +266,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	depth := s.store.SessionSubagentDepth(opts.ID)
 	cardsAllowed := s.store.SubagentCards(opts.Kind)
 	cardsOn := subagentCardsOn(opts.Kind, profileDir, depth) && cardsAllowed
-	card := s.cardFor(opts.Kind, depth)
+	card, lean := s.spawnCard(opts.ID, opts.Kind, depth)
 	// The model and effort are read from the row rather than passed in, so every
 	// spawn that starts a conversation of its own gets them: the window's first
 	// view and a restart. A resume leaves them to the provider (modelArgs).
@@ -287,6 +290,10 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	}
 	lib := s.libraryFor(opts.Kind, profileSlug(opts.Kind, profileDir), profileDir, botMCP)
 	env = libraryEnv(env, opts.Kind, lib)
+	var leanFlags []string
+	if lean {
+		leanFlags = leanArgs(opts.Kind, card, lib)
+	}
 	env = todoToolsEnv(env, opts.Kind)
 	env = cardEnv(env, opts.Kind, card)
 	filesKey := s.store.SessionFilesKey(opts.ID)
@@ -325,7 +332,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 			kind: opts.Kind, cwd: opts.Cwd, name: name, resume: opts.Resume, model: model,
 			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, profileDir: profileDir, lib: lib,
 			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2,
-			confined: inSandbox, route: route, lang: lang,
+			confined: inSandbox, route: route, lang: lang, lean: leanFlags,
 		}),
 		dir:  opts.Cwd,
 		env:  env,

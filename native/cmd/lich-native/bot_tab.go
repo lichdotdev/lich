@@ -83,8 +83,10 @@ type botTab struct {
 	list              widget.List
 	role              widget.Editor
 	roleFocused       bool
+	roleShown         string
 	limit             widget.Editor
 	limitFocused      bool
+	limitShown        int
 	make, resume, add ui.Clickable
 	create, more      ui.Clickable
 	menu              ui.MenuState
@@ -172,7 +174,9 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.role.SingleLine, t.role.Submit = true, true
 	t.limit.SingleLine, t.limit.Submit = true, true
 	t.role.SetText(bot.Role)
+	t.roleShown = bot.Role
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
+	t.limitShown = bot.DailyLimit
 	t.form.open = false
 	t.page = pageRoutines
 	t.mcp = botMCPState{}
@@ -294,16 +298,23 @@ func (t *botTab) makeBot(gtx C, th *ui.Theme, id string) D {
 
 // handle runs the tab's clicks and commits its fields.
 func (t *botTab) handle(gtx C, id string, bot api.Bot) {
-	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != bot.Role {
+	// A field left as it was filled sends nothing: what an agent set while it
+	// had the keys stays, and the sync below shows it.
+	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != t.roleShown && role != bot.Role {
+		t.roleShown = role
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, role) })
 	}
+	t.syncRole(gtx, bot.Role)
 	if t.committed(gtx, &t.limit, &t.limitFocused) {
-		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != bot.DailyLimit {
+		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != t.limitShown && n != bot.DailyLimit {
+			t.limitShown = n
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotLimit(ctx, id, n) })
 		} else {
 			t.limit.SetText(strconv.Itoa(bot.DailyLimit))
+			t.limitShown = bot.DailyLimit
 		}
 	}
+	t.syncLimit(gtx, bot.DailyLimit)
 	if t.resume.Clicked(gtx) {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.ResumeBot(ctx, id) })
 	}
@@ -330,6 +341,23 @@ func (t *botTab) handleForm(gtx C, id string) {
 	if r, ok := f.routine(id); f.save.Clicked(gtx) && ok {
 		f.open = false
 		t.do(id, func(ctx context.Context, c *backend.Client) error { _, err := c.SaveRoutine(ctx, r); return err })
+	}
+}
+
+// syncRole fills the role field with a role the store changed, unless the
+// person is typing in it.
+func (t *botTab) syncRole(gtx C, role string) {
+	if role != t.roleShown && !gtx.Focused(&t.role) {
+		t.role.SetText(role)
+		t.roleShown = role
+	}
+}
+
+// syncLimit is syncRole for the daily limit field.
+func (t *botTab) syncLimit(gtx C, limit int) {
+	if limit != t.limitShown && !gtx.Focused(&t.limit) {
+		t.limit.SetText(strconv.Itoa(limit))
+		t.limitShown = limit
 	}
 }
 

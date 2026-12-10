@@ -28,66 +28,139 @@ var (
 	mentionFaceSize = ui.Space(5)
 )
 
-// channelMembers is the panel at the channel's right: who is in it, with
-// their role, First marked, and their session's state; how a message reaches
-// them; and Add member.
+// botRoleGap is where a bot's role ends before its status column, in
+// ui.Space units: the members panel's rows and the sidebar's bot cards.
+const botRoleGap = 3
+
+// channelMembers is the panel at the channel's right: who is in it, in the
+// order they answer the person, with their role, First on the top row, and
+// their session's state; how a message reaches them; and Add member. A row
+// drags to another place in the order.
 func (u *window) channelMembers(gtx C, th *ui.Theme, c api.Channel) D {
 	s := &u.channels
+	before := s.order.Dragging()
+	if d, ok := s.order.Update(gtx); ok && d.ID != d.Over {
+		u.reorderMembers(c, arrayMove(memberIDs(s.shownOrder(c)), d.ID, d.Over))
+	}
+	dragEnded := before != "" && s.order.Dragging() == ""
+	members := s.shownOrder(c)
+	ids := memberIDs(members)
 	rows := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			return th.MenuHeader(gtx, i18n.T("bots.channels.members"), strconv.Itoa(len(c.Members)))
 		}),
 		ui.VGap(1),
-	}
-	for _, m := range c.Members {
-		rows = append(rows, layout.Rigid(func(gtx C) D { return u.memberRow(gtx, th, c, m) }))
-	}
-	rows = append(rows,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return s.order.List(gtx, ui.SortList{Within: true}, ids, func(gtx C, i int) D {
+				return s.order.Item(gtx, ids[i], func(gtx C) D { return u.memberRow(gtx, th, members[i], i == 0 && s.order.Dragging() == "", dragEnded) }, nil)
+			})
+		}),
 		ui.VGap(2),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, th.Footnote(i18n.T("bots.channels.howItWakes")).Layout)
 		}),
 		layout.Flexed(1, layout.Spacer{}.Layout),
 		layout.Rigid(func(gtx C) D { return layout.Center.Layout(gtx, func(gtx C) D { return u.addMember(gtx, th, c) }) }),
-	)
+	}
 	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = gtx.Constraints.Max
-		_ = s
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
 }
 
+func memberIDs(members []api.ChannelMember) []string {
+	ids := make([]string, len(members))
+	for i, m := range members {
+		ids[i] = m.SessionID
+	}
+	return ids
+}
+
+// shownOrder is c's members in the order last dropped on the panel while the
+// backend has not sent it back yet, else as c holds them. A drop the members
+// changed under since is dropped.
+func (s *channelsScreen) shownOrder(c api.Channel) []api.ChannelMember {
+	s.reorderMu.Lock()
+	defer s.reorderMu.Unlock()
+	want, ok := s.reordered[c.ID]
+	if !ok {
+		return c.Members
+	}
+	held := memberIDs(c.Members)
+	if slices.Equal(held, want) || len(held) != len(want) {
+		delete(s.reordered, c.ID)
+		return c.Members
+	}
+	out := make([]api.ChannelMember, 0, len(want))
+	for _, id := range want {
+		i := slices.Index(held, id)
+		if i < 0 {
+			delete(s.reordered, c.ID)
+			return c.Members
+		}
+		out = append(out, c.Members[i])
+	}
+	return out
+}
+
+// reorderMembers sends c's new order, shown on the panel at once.
+func (u *window) reorderMembers(c api.Channel, ids []string) {
+	s := &u.channels
+	s.reorderMu.Lock()
+	s.reordered[c.ID] = ids
+	s.reorderMu.Unlock()
+	opts := api.ReorderChannelOptions{ID: c.ID, Members: ids}
+	go func() {
+		if _, err := u.client.For(c.ID).ReorderChannel(u.ctx, opts); err != nil {
+			// A later drop keeps its own order.
+			s.reorderMu.Lock()
+			if slices.Equal(s.reordered[c.ID], ids) {
+				delete(s.reordered, c.ID)
+			}
+			s.reorderMu.Unlock()
+			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+		}
+	}()
+}
+
 // memberRow is a member as its sidebar row reads: its look or mark, name and
-// role, First after the role, and the corner of the session it answers here
-// from, its seat once it has one. A click opens that session.
-func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember) D {
+// role, First after the top row's role while no row is in the air, and the
+// corner of the session it answers here from, its seat once it has one. A click opens that session;
+// while it is dragged it lifts off the panel.
+func (u *window) memberRow(gtx C, th *ui.Theme, m api.ChannelMember, first, dragEnded bool) D {
 	member, _ := u.model.sessionViewOf(m.SessionID)
 	sv, alive := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 	if !alive {
 		sv, alive = member, member.ID != ""
 	}
 	click := clickable(u.channels.members, m.SessionID)
-	if click.Clicked(gtx) && alive {
+	if click.Clicked(gtx) && alive && !dragEnded {
 		u.openSession(sv.projectID, sv.ID)
 	}
-	role := member.role
-	if m.SessionID == c.First {
-		role = strings.TrimPrefix(role+" · "+i18n.T("bots.channels.first"), " · ")
+	note := ""
+	switch {
+	case first && member.role == "":
+		note = i18n.T("bots.channels.first")
+	case first:
+		note = " · " + i18n.T("bots.channels.first")
 	}
-	return th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
+	lifted := u.channels.order.Dragging() == m.SessionID
+	r := gtx.Dp(ui.RadiusMD)
+	if lifted {
+		ui.ElevationMid.Paint(gtx, th, image.Pt(gtx.Constraints.Max.X, gtx.Dp(memberRowHeight)), r)
+		th = th.On(th.Popover)
+	}
+	d := th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, member.look, sv, gtx.Now) }),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
 			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
-			layout.Rigid(func(gtx C) D {
-				if member.look == "" {
-					return D{}
-				}
-				return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+			layout.Flexed(1, func(gtx C) D {
+				return roleWithNote(gtx, th.Text(ui.TextXS, member.role).Muted().Truncated().Layout, th.Text(ui.TextXS, note).Muted().Layout)
 			}),
-			ui.Gap(1),
+			ui.Gap(botRoleGap),
 			layout.Rigid(func(gtx C) D {
 				if !alive {
 					return D{}
@@ -97,6 +170,25 @@ func (u *window) memberRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMemb
 			}),
 		)
 	})
+	if lifted {
+		ui.InsetBorder(gtx, d.Size, r, th.Border)
+	}
+	return d
+}
+
+// roleWithNote lays role out truncated to the room note leaves, and note
+// right after it, so a long role never hides First.
+func roleWithNote(gtx C, role, note layout.Widget) D {
+	gtx.Constraints.Min.X = 0
+	m := op.Record(gtx.Ops)
+	nd := note(gtx)
+	call := m.Stop()
+	rgtx := gtx
+	rgtx.Constraints.Max.X = max(gtx.Constraints.Max.X-nd.Size.X, 0)
+	rd := role(rgtx)
+	defer op.Offset(image.Pt(rd.Size.X, 0)).Push(gtx.Ops).Pop()
+	call.Add(gtx.Ops)
+	return D{Size: image.Pt(rd.Size.X+nd.Size.X, max(rd.Size.Y, nd.Size.Y)), Baseline: rd.Baseline}
 }
 
 // memberAvatar is a member's look playing the pose of sv, the session it

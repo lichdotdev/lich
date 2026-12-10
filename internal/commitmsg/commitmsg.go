@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,9 +84,9 @@ func (s *Service) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageO
 	}
 	shown, read, total := clipDiff(diff)
 	text := fmt.Sprintf(prompt.For(s.lang()).CommitMessagePrompt, strings.Join(subjects, "\n"), shown)
-	reply, err := s.call(ctx, opts, kind, args, text)
+	reply, err := s.call(ctx, opts.SessionID, opts.ProjectID, opts.Path, kind, args, text)
 	if err != nil {
-		return api.GitWrittenMessage{}, err
+		return api.GitWrittenMessage{}, fmt.Errorf("%s could not write the message: %w", providerName(kind), err)
 	}
 	message := cleanMessage(reply)
 	if message == "" {
@@ -108,11 +109,38 @@ func (s *Service) kind(opts api.GitWriteMessageOptions) string {
 	return providers.Claude
 }
 
+// Ask runs the CLI of session sessionID's provider once, in print mode on its
+// cheapest model with no tool at all, with text on stdin and in cwd, and
+// answers its reply. The text may carry what a web page said, so a call that
+// could act on it is never made: only Claude Code's print mode is measured to
+// run with no tool and no MCP server (--tools "" and --strict-mcp-config,
+// 2.1.337). Codex's keeps its shell under -s read-only and the person's MCP
+// servers, opencode's title agent allows every permission (`opencode debug
+// agent title`, 1.19.4) and oh-my-pi's --no-tools leaves extensions loaded.
+// It also loads no user settings (askArgs): measured on 2.1.337, a plain -p
+// runs the account's SessionStart, UserPromptSubmit and Stop hooks, its
+// plugins' hooks and its global CLAUDE.md, which cost tokens, can sway the
+// answer and record a session that never was. An error for any other
+// provider and for a call that failed: a channel's triage then wakes everyone.
+func (s *Service) Ask(ctx context.Context, sessionID, projectID, cwd, text string) (string, error) {
+	kind := s.store.SessionKind(sessionID)
+	if kind != providers.Claude {
+		return "", fmt.Errorf("%s has no print mode lich runs without tools", providerName(kind))
+	}
+	return s.call(ctx, sessionID, projectID, cwd, kind, askArgs, text)
+}
+
+// askArgs is Claude Code's print mode with no setting source but the
+// project's, which in an empty folder is nothing: no user hooks, plugins or
+// CLAUDE.md. Its sign-in is not a setting and still applies, unlike --bare,
+// which reads no OAuth.
+var askArgs = append(slices.Clone(printArgs[providers.Claude]), "--setting-sources", "project")
+
 // call runs the CLI with text on stdin and answers its reply.
-func (s *Service) call(ctx context.Context, opts api.GitWriteMessageOptions, kind string, args []string, text string) (string, error) {
+func (s *Service) call(ctx context.Context, sessionID, projectID, path, kind string, args []string, text string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, kind, opts.ProjectID, opts.Path, args...)
+	cmd, err := s.run.PrintCommand(ctx, sessionID, kind, projectID, path, args...)
 	if err != nil {
 		return "", err
 	}
@@ -126,12 +154,12 @@ func (s *Service) call(ctx context.Context, opts api.GitWriteMessageOptions, kin
 		reply, session = openCodeReply(out)
 		// Even after a failure: the call may have saved its session first.
 		if session != "" {
-			s.forgetOpenCode(opts, session)
+			s.forgetOpenCode(sessionID, projectID, path, session)
 		}
 	}
 	if runErr != nil {
-		slog.Warn("commitmsg: write a commit message", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
-		return "", fmt.Errorf("%s could not write the message: %s", providerName(kind), failureLine(stderr.String(), runErr))
+		slog.Warn("commitmsg: a print-mode call failed", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
+		return "", errors.New(failureLine(stderr.String(), runErr))
 	}
 	return reply, nil
 }
@@ -175,10 +203,10 @@ func openCodeReply(out []byte) (reply, session string) {
 
 // forgetOpenCode deletes the session a run saved, on a timeout of its own:
 // the call it follows may have been killed by its timeout.
-func (s *Service) forgetOpenCode(opts api.GitWriteMessageOptions, session string) {
+func (s *Service) forgetOpenCode(sessionID, projectID, path, session string) {
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 	defer cancel()
-	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, providers.OpenCode, opts.ProjectID, opts.Path, "session", "delete", session)
+	cmd, err := s.run.PrintCommand(ctx, sessionID, providers.OpenCode, projectID, path, "session", "delete", session)
 	if err == nil {
 		err = cmd.Run()
 	}

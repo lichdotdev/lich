@@ -60,7 +60,13 @@ The Bot tab's Files lists the MCP servers of lich's library (Settings › MCP se
 for this bot alone: its chat, its channel seats and its routine sessions get the server when they are born, so a
 switch reaches a running chat on its next start. A server Settings already turns on for every session of the bot's
 agent shows locked on, since turning it off for one bot would mean editing the config every session reads. A
-project's own `.mcp.json` still reaches every session of the project.
+project's own `.mcp.json` still reaches the bot's chat.
+
+A channel seat or a routine session works with nobody at its keyboard, so it starts with lich's servers, the
+library's and the bot's alone: none of your own MCP servers, plugins or claude.ai connectors, and none of your
+agent's memory, whatever Settings › Subagents picks for cards. That keeps a seat's first call small (about 37k
+tokens instead of 52k measured on Claude Code). Claude Code, Codex, opencode and oh-my-pi leave each out by the
+route they take; the others start a seat with everything ([ceilings.md](ceilings.md)).
 
 Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
 their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
@@ -165,12 +171,38 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 ## Channels
 
 A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
-every channel. Messages wake only who they name:
+every channel. A channel is a room where every member reads every message, but not every message wakes
+everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
+answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
+addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
+lines saying how long a member worked or that a chain stopped wake nobody.
 
-- your message that mentions `@label` wakes that member;
-- your message that mentions nobody wakes the channel's First, the member you picked for it, if there is one;
-- a task handed with `channel_handoff` wakes the member it went to, and the thread shows the handoff;
-- an agent's post wakes nobody, even one that mentions a member. Every other member sees an unread count.
+Your message goes round the members in the channel's order, its First first: the next member is woken only
+when the one before ended its turn, by posting, by staying quiet or on a deadline, and its wake carries what
+was posted meanwhile, so two members never answer the same thing at once and one that sees its answer already
+given stays quiet. A member you name with `@` still waits for its place in the order. A new message of yours
+while a round goes starts it over from the top once the member in its turn ends; a member that has read
+everything by its place is passed over, so none is woken twice for one message. The order is the one the
+channel was made with, members added later going last; `channels.Reorder` sets it whole, and a round already
+going keeps the order it started with.
+
+- A member a message addresses is told it is expected to answer: one named with `@label`, the one a task handed
+  with `channel_handoff` went to, and the channel's First for your message that names nobody. A label may hold
+  spaces, and `@` takes the longest label it starts that ends where a word does: `@Bots Engineer` names Bots
+  Engineer, not a member labelled Bots, and `@adam` names no `ada`.
+- Every other member your message wakes is told it may stay silent: it ends its turn with `[[quiet]]` alone on its last line, and
+  nothing is posted for it, not even how long it worked.
+- A member already in its turn there is woken once more after it, with everything said meanwhile: one
+  conversation per member and channel, never two turns at once.
+- Agents' messages for one of your requests stop waking anyone after eight, and a line in the thread says so.
+
+One message of yours in a channel of N members costs N turns, most of them short when the member has nothing
+to add; a member's answer costs one turn per member it names. The turns are no longer at the same time: the
+last member answers after the sum of the turns before it, where it used to answer as fast as the slowest of
+two. A quiet turn still starts the member's agent and reads the thread, tens of seconds on most agents, so the
+fifth member of a channel whose four first stay quiet answers a minute or two later than it would have.
+A member whose turn is never seen starting holds the round for 10 minutes, and one never seen ending for 3
+hours ([ceilings.md](ceilings.md)).
 
 Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
@@ -178,16 +210,44 @@ account, and names it `Atlas #launch`. The member's own session stays your conve
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
 `INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
 that is no bot keeps them in its session's artifacts folder),
-which each wake names and tells the agent to keep current. A seat stops 30 minutes after its last turn and picks
-its conversation back up on the next wake.
+which the first wake of a seat's conversation names and tells the agent to read first and keep current, with the
+member's conduct and skills; later wakes in that conversation carry only a line and the messages. A seat stops 30
+minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
+the member keeps from one to the next is what it wrote in those files. A busy channel never idles that long, so a
+seat whose conversation holds 120,000 tokens or more also starts a new one at its next wake, once no turn runs in
+it. The first wake of a new conversation hands it, besides the brief, up to 20 messages before the ones it
+carries (the lines saying how long a member worked left out), each as an `<earlier>` line the brief says is
+there for context, in what those leave of the 6,000 characters, so the member keeps the thread it was in.
+
+Before your message goes round, a small model reads it with the thread before it and the roles of the members it
+does not name, and says which of them should answer. The member you named (or First when you named nobody) always
+answers; the others it leaves out stay asleep and read your message on their next wake. It is one call of
+Claude Code in its print mode, on Haiku, with no tools, no MCP servers, none of your Claude Code settings, hooks,
+plugins or instructions and nothing kept, in an empty folder, not a session, made on the account of the member your message addresses. When that member runs another agent (none of
+the others has a print mode lich can run with no tools), or the call fails, takes over 30 seconds or answers
+nothing readable, every member answers as before.
+
+A message does not wake a member at once: the wake waits 5 seconds, so messages landing together (a follow-up
+typed right after, agents posting in a burst) wake each member once with all of them, addressed when any of them
+is. The person's messages still go round the members one turn at a time, and a member already at work reads the
+new ones on its next wake, as before.
 
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
-never the whole thread. A wake that leaves older messages out leaves them unread, and `channel_read` takes them
-from the oldest, 50 at a time. The files attached to what the seat reads come with it, as copies of its own: a
+never the whole thread. A wake marks read up to the newest message it carries, the older ones it leaves out
+included, and says how many it left out: `channel_read` with `before` set to the oldest message it carried reads
+them, 50 at a time, and without `before` reads what is still unread from the oldest. The files attached to what the seat reads come with it, as copies of its own: a
 wake hands them over as a chat's attachments, an image as an image where the seat's chat takes one and any other
 file as its path, and `channel_read` names their paths. A file that cannot be copied is left out and the words still
 go. They are copies of files the channel keeps and deletes with it ([ceilings.md](ceilings.md)). When the seat's
 turn ends, the thread gets a line with how long it worked.
+
+Anything else lich hands a seat (a merge notice, a finished worker's result, a task from another session) carries
+the seat's unread thread after it, under the same 6,000 characters and without the files, and marks it read once
+delivered, so a seat woken by a merge knows a member already posted it. When the seat's conversation has not been
+told who it is yet, that thread carries it too. `channel_post` and `channel_handoff` post
+at once and answer with the newest 50 of what the channel said since the member last read, the messages it raced
+with, and how many older ones they left out, and mark all of them read, unless a task held for the member is
+among them. A handed task reads to every member as its author's message to whom it went.
 
 The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
@@ -198,13 +258,15 @@ nothing has its final message posted for it, so a channel also works with an age
 tools.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
-in or out, a new name, topic or First. Both name sessions as `send_to_session` does, by id or by label in any
+in or out, a new name, topic or First, which moves that member to the front of the order. Both name sessions as `send_to_session` does, by id or by label in any
 case, and refuse a label two sessions share, a session of another project, a shell and a seat, as the window
-offers none of them. A new channel holds the agent that opened it unless it says `stay_out`, and its First is
-the first session it named; taking First out of the channel leaves it with none unless the edit names another.
+offers none of them. A new channel holds the agent that opened it, after the sessions it named, unless it says
+`stay_out`, and its First is the first session it named; taking First out of the channel makes the next
+member First.
 A name another channel of the project has is refused, as in the window.
 
-Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
+Two members of a channel work at once, the member in its turn of your message's round and one a member
+named; a third one named waits for one of them to finish. One request of yours
 is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth
 cannot spend the plan's quota on their own. Removing a member, the channel or a member's bot role closes its
 seats.

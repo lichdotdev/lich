@@ -227,7 +227,11 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	if sv.split != "" && !sv.guest {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
-	row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
+	gap := float32(1)
+	if sv.isBot() {
+		gap = botRoleGap
+	}
+	row = append(row, ui.Gap(gap), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
@@ -281,7 +285,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 			ui.Gap(1.5),
 			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
 		)
-	}), ui.Gap(1), layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sessionKind(sv), ui.Space(3.5), markPixel) }))
+	}))
 }
 
 // sessionKind is the provider sv runs, the agent it reported over its kind.

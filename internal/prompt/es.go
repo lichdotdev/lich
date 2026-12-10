@@ -259,6 +259,13 @@ Responde SOLO con el título: sin comillas, sin punto final, sin explicación.
 
 Mensaje:
 %s`,
+	ChannelTriage: `Varios agentes son miembros del canal #%[1]s. La persona acaba de publicar el último mensaje del hilo de abajo. Decide cuáles de estos miembros deben responderlo: aquel cuyo rol le concierne, o que tiene algo que añadir que los demás no dirán. Miembros:
+%[2]s
+
+Hilo:
+%[3]s
+
+Responde solo con el @nombre de cada miembro que deba responder, uno por línea, o %[4]s si ninguno debe.`,
 	CommitMessagePrompt: `Escribe un mensaje de commit de git para los cambios preparados (staged) de abajo.
 Sigue el estilo de los asuntos de commit recientes del repositorio (Conventional Commits o no) y escríbelo en su idioma; sin asuntos recientes, escríbelo en el idioma de este mensaje.
 Una línea de asunto de 72 caracteres como máximo; después, solo si ayuda, una línea en blanco y un cuerpo ajustado a 72 caracteres que diga el porqué.
@@ -269,16 +276,21 @@ Asuntos recientes:
 
 Diff preparado:
 %s`,
-	RoutineNotice:  "Llegó la hora de la rutina %[1]q. Eres el %[2]s de este proyecto. Lee primero %[3]s (quién eres) y %[4]s (los datos que guardas) y luego haz lo que pide la rutina. %[4]s es tuyo: añade un dato que valga la pena guardar en cuanto lo aprendas y quita el que dejó de ser cierto. Si nada en ella necesita a la persona, llama a %[5]s o termina el turno con %[6]s solo en la última línea: cualquier otro final le llega a la persona como novedad. Ambos valen solo para este turno, el que empezó esta rutina: nunca termines con %[6]s una respuesta a la persona ni un aviso de canal.",
-	RoutineNews:    "Lo que pasó desde la última revisión está en <news>, una línea por cosa, de lo más nuevo a lo más viejo; la rutina te despertó solo porque hay algo nuevo.",
-	BotNotice:      "Ahora eres un bot en lich, con el rol %[1]s. lich te despierta con rutinas, que tú o la persona añaden (%[2]s). Escribe quién eres en %[3]s y los datos que valga la pena guardar, en líneas cortas, en %[4]s, y lee ambos cada vez que una rutina te despierte.",
-	BotHandOver:    "%[1]s ahora trabaja en una sesión nueva en %[2]s, y esta conversación se queda aquí como una normal. Escríbele a %[1]s una nota de traspaso: qué estabas haciendo, qué se decidió, qué sigue abierto y qué hacer después. Envíasela a %[1]s con send_to_session y detente.",
-	ChannelNotice:  "%[1]s te escribió en #%[2]s. Abajo están los mensajes más recientes que no habías leído, del más antiguo al más nuevo. Responde en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
-	ChannelHandoff: "%[1]s te pasó una tarea en #%[2]s. Hazla y avísalo en el canal con %[3]s; si no publicas nada, tu mensaje final se publica allí por ti.",
-	ChannelSeat:    "Esta conversación es tuya solo para #%[1]s; la persona habla contigo en otro lugar. Lee %[2]s (quién eres), %[3]s (lo que guardas en todas tus conversaciones) y %[4]s (lo que guardas sobre #%[1]s), y mantén los dos últimos al día: añade lo que aprendas y quita lo que dejó de ser cierto.",
-	BotSkills:      "Tus skills están en %[1]s, una carpeta cada una con un SKILL.md (nombre y descripción en su cabecera). Lee el SKILL.md de una skill antes de una tarea a la que se aplique. Cuando la persona te pida estandarizar un flujo, escríbelo ahí como una skill nueva. Tus skills:",
-	BotNoSkills:    "Todavía no tienes skills. Cuando la persona te pida estandarizar un flujo, escríbelo como skill en %[1]s: una carpeta con su nombre que contenga un SKILL.md con nombre y descripción en su cabecera.",
-	BotMoreSkills:  "…y %[1]d más en esa carpeta.",
-	ChannelOlder:   "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s los lee.",
-	ChannelPerson:  "la persona",
+	RoutineNotice:         "Llegó la hora de la rutina %[1]q. Eres el %[2]s de este proyecto. Lee primero %[3]s (quién eres) y %[4]s (los datos que guardas) y luego haz lo que pide la rutina. %[4]s es tuyo: añade un dato que valga la pena guardar en cuanto lo aprendas y quita el que dejó de ser cierto. Si nada en ella necesita a la persona, llama a %[5]s o termina el turno con %[6]s solo en la última línea: cualquier otro final le llega a la persona como novedad. Ambos valen solo para este turno, el que empezó esta rutina: nunca termines con %[6]s una respuesta a la persona. Un aviso de canal dice él mismo cuándo su turno puede terminar así.",
+	RoutineNews:           "Lo que pasó desde la última revisión está en <news>, una línea por cosa, de lo más nuevo a lo más viejo; la rutina te despertó solo porque hay algo nuevo.",
+	BotNotice:             "Ahora eres un bot en lich, con el rol %[1]s. lich te despierta con rutinas, que tú o la persona añaden (%[2]s). Escribe quién eres en %[3]s y los datos que valga la pena guardar, en líneas cortas, en %[4]s, y lee ambos cada vez que una rutina te despierte.",
+	BotHandOver:           "%[1]s ahora trabaja en una sesión nueva en %[2]s, y esta conversación se queda aquí como una normal. Escríbele a %[1]s una nota de traspaso: qué estabas haciendo, qué se decidió, qué sigue abierto y qué hacer después. Envíasela a %[1]s con send_to_session y detente.",
+	ChannelNotice:         "Mensajes nuevos en #%[1]s, abajo del más antiguo al más nuevo. Todos los miembros del canal leen todos los mensajes, así que responde solo si uno es para ti o tienes algo que añadir, con %[2]s; si no publicas nada, tu mensaje final se publica allí por ti. Si no, quédate en silencio: termina tu turno con %[3]s solo en la última línea y no se publica nada. Quédate en silencio también cuando un miembro ya dijo lo que dirías.",
+	ChannelAddressed:      "Mensajes nuevos en #%[1]s, abajo del más antiguo al más nuevo, y uno va dirigido a ti: se espera tu respuesta, en el canal con %[2]s. Si no publicas nada, tu mensaje final se publica allí por ti.",
+	ChannelAgain:          "Mensajes nuevos en #%[1]s, abajo del más antiguo al más nuevo. Responde con %[2]s, o termina tu turno con %[3]s solo en la última línea para quedarte en silencio. Quédate en silencio también cuando un miembro ya dijo lo que dirías.",
+	ChannelAgainAddressed: "Mensajes nuevos en #%[1]s, abajo del más antiguo al más nuevo, y uno va dirigido a ti: responde en el canal con %[2]s.",
+	ChannelSeat:           "Esta conversación es tuya solo para #%[1]s; la persona habla contigo en otro lugar. Vuelve a empezar tras un rato sin actividad o cuando se alarga, así que antes que nada lee %[2]s (quién eres), %[3]s (lo que guardas en todas tus conversaciones) y %[4]s (lo que guardas sobre #%[1]s), y mantén los dos últimos al día: añade lo que aprendas y quita lo que dejó de ser cierto. Las líneas <earlier> son el hilo de antes de esta conversación, como contexto: responde a una solo si va dirigida a ti y nadie la ha respondido todavía.",
+	BotConduct:            "Mientras trabajas para un canal, quienes están en él solo ven lo que publicas allí, así que publica avisos breves con %[1]s durante el turno, no solo en tu mensaje final: que te estás ocupando, qué sesión abriste, qué te está bloqueando y el resultado cuando llegue. Habla con otros bots solo en el canal: todos los miembros leen todas las publicaciones, pero solo los que nombras con @ se despiertan ahora y saben que esperas su respuesta; los demás la leen cuando los despierten la próxima vez. %[2]s le pasa una tarea a un miembro. %[3]s nunca es para hablar con un bot, solo para tus propias sesiones de trabajo, y aun así cuentas en el canal qué abriste y qué volvió.",
+	BotSkills:             "Tus skills están en %[1]s, una carpeta cada una con un SKILL.md (nombre y descripción en su cabecera). Lee el SKILL.md de una skill antes de una tarea a la que se aplique. Cuando la persona te pida estandarizar un flujo, escríbelo ahí como una skill nueva. Tus skills:",
+	BotNoSkills:           "Todavía no tienes skills. Cuando la persona te pida estandarizar un flujo, escríbelo como skill en %[1]s: una carpeta con su nombre que contenga un SKILL.md con nombre y descripción en su cabecera.",
+	BotMoreSkills:         "…y %[1]d más en esa carpeta.",
+	ChannelOlder:          "Quedaron fuera %[1]d mensajes sin leer más antiguos; %[2]s con before %[3]d los lee.",
+	ChannelMissed:         "Mientras tanto, #%[1]s recibió mensajes que no leíste; están abajo, del más antiguo al más nuevo. Revísalos antes de escribir ahí con %[2]s, para no repetir lo que ya se dijo.",
+	ChannelPostMissed:     "Lo que se publicó allí desde tu última lectura y aún no habías visto:",
+	ChannelPerson:         "la persona",
 }

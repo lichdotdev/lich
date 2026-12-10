@@ -32,6 +32,8 @@ type fakeSessions struct {
 	projects []store.Project
 	// filesKeys is each session's files key, written by SetSessionFilesKey.
 	filesKeys map[string]string
+	// lean is each session SetSessionLean marked.
+	lean map[string]bool
 	// painted records the color each SetSessionColor wrote, keyed by session id.
 	painted map[string]string
 	loadErr error
@@ -105,6 +107,14 @@ func (f *fakeSessions) SessionFilesKey(id string) string {
 		return key
 	}
 	return id
+}
+
+func (f *fakeSessions) SetSessionLean(id string) error {
+	if f.lean == nil {
+		f.lean = map[string]bool{}
+	}
+	f.lean[id] = true
+	return nil
 }
 
 func (f *fakeSessions) SetSessionFilesKey(id, key string) error {

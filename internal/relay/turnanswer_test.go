@@ -381,3 +381,65 @@ func TestErrandOpenFollowsTheAnswer(t *testing.T) {
 		t.Error("an answered errand still reads open")
 	}
 }
+
+// Owes holds while an errand at the session is open or lapsed and still
+// answerable, and ends with its answer.
+func TestOwesFollowsTheErrand(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s1", "s2")
+	svc := newRelay(workspace(), term, nil)
+	res, err := svc.HandSubagent(context.Background(), SendOptions{From: "s1", Target: "docs", Prompt: "write the docs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.mu.Lock()
+	target := svc.tickets[res.Ticket].targetID
+	svc.mu.Unlock()
+	if !svc.Owes(target) || svc.Owes("s1") {
+		t.Fatalf("Owes(%s) = %v, Owes(s1) = %v, want only the worker owing", target, svc.Owes(target), svc.Owes("s1"))
+	}
+	svc.mu.Lock()
+	tk := svc.tickets[res.Ticket]
+	delete(svc.tickets, res.Ticket)
+	svc.lapseLocked(res.Ticket, tk, "done")
+	svc.mu.Unlock()
+	if !svc.Owes(target) {
+		t.Fatal("a lapsed errand still answerable reads as owed by nobody")
+	}
+	if _, err := svc.Reply(context.Background(), ReplyOptions{From: target, Ticket: res.Ticket, Answer: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	if svc.Owes(target) {
+		t.Error("an answered errand is still owed")
+	}
+}
+
+// Working reads the hooks' report, not the prompt: a terminal fallen silent
+// mid-turn takes a delivery (Deliverable) and is still working, until its
+// turn's end is reported. A compaction mid-turn leaves it working.
+func TestWorkingFollowsTheHooksNotThePrompt(t *testing.T) {
+	t.Parallel()
+	svc := newRelay(workspace(), newFakeTerminal("s1", "s2"), nil)
+	if svc.Working("s2") {
+		t.Fatal("a session that reported nothing reads as working")
+	}
+	for _, step := range []struct {
+		state   string
+		working bool
+	}{
+		{stateBusy, true},
+		{stateCompacting, true},
+		{stateWaiting, true},
+		{stateBusy, true},
+		{stateDone, false},
+	} {
+		svc.Observe("s2", step.state)
+		if got := svc.Working("s2"); got != step.working {
+			t.Fatalf("after %s, Working = %v, want %v", step.state, got, step.working)
+		}
+	}
+	svc.Observe("s2", stateBusy)
+	if free, err := svc.Deliverable("s2"); err != nil || !free || !svc.Working("s2") {
+		t.Fatalf("a silent terminal mid-turn: Deliverable = %v, %v, Working = %v; want true, nil, true", free, err, svc.Working("s2"))
+	}
+}

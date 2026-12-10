@@ -2,6 +2,8 @@ package bots
 
 import (
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +51,35 @@ func (r *rig) wokeWith(t *testing.T, c api.Channel, member, want string) string 
 	return seat
 }
 
+// settle ends, without a word, the turn of every member woken or held in c
+// but keep, until none is left: the members a test is not about stay quiet.
+func (r *rig) settle(t *testing.T, c api.Channel, keep ...string) {
+	t.Helper()
+	eventually(t, "the other members settled", func() bool {
+		r.mu.Lock()
+		var seats []string
+		left := 0
+		for _, w := range r.wakes {
+			if w.channelID == c.ID && !slices.Contains(keep, w.member) {
+				left++
+				if w.seat != "" {
+					seats = append(seats, w.seat)
+				}
+			}
+		}
+		for _, w := range r.queued[c.ID] {
+			if !slices.Contains(keep, w.member) {
+				left++
+			}
+		}
+		r.mu.Unlock()
+		for _, seat := range seats {
+			r.turn(seat, "", stateDone)
+		}
+		return left == 0
+	})
+}
+
 func (r *rig) thread(t *testing.T, c api.Channel) []api.ChannelMessage {
 	t.Helper()
 	msgs, err := r.Messages(t.Context(), api.ChannelMessagesOptions{ID: c.ID})
@@ -88,31 +119,100 @@ func TestWakeGoesToTheMembersSeat(t *testing.T) {
 		t.Fatalf("channel memory not written: %v", err)
 	}
 	r.turn(seat, "", stateDone)
+	r.settle(t, c)
 	r.post(t, c, "and on Firefox?")
 	r.wokeWith(t, c, "ada", "Firefox")
-	if opened := r.sp.list(func(sp *seats) []string { return sp.opened }); len(opened) != 1 {
-		t.Fatalf("opened %v, want one seat reused", opened)
+	r.settle(t, c)
+	opened := r.sp.list(func(sp *seats) []string { return sp.opened })
+	want := []string{r.seat(t, c, "ada"), r.seat(t, c, "linus"), r.seat(t, c, "grace")}
+	slices.Sort(opened)
+	slices.Sort(want)
+	if !slices.Equal(opened, want) {
+		t.Fatalf("opened %v, want one seat per member, reused", opened)
 	}
 }
 
-// Only the person's message wakes by mention: an agent's post wakes nobody,
-// even naming a member (OpenBot's rule), so two agents cannot talk forever.
-func TestOnlyThePersonWakesByMention(t *testing.T) {
+// The person's message wakes every other member, in turn; the ones it
+// addresses (named with @, or First when it names nobody) are told to answer,
+// the rest may stay quiet. A bot's post wakes only the members it names, at
+// once: the rest read it with their next wake. Contract change: the person's
+// message used to wake every member at once.
+func TestPersonWakesEveryMemberBotOnlyWhoItNames(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "status?")
-	seat := r.wokeWith(t, c, "ada", "status?")
-	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "fixed, @grace can you review?"}); err != nil {
-		t.Fatal(err)
+	ada := r.wokeWith(t, c, "ada", "status?")
+	if !strings.Contains(r.f.sent(ada)[0], `topic="channel-task"`) {
+		t.Fatalf("First was not told to answer:\n%s", r.f.sent(ada)[0])
 	}
-	r.turn(seat, "", stateDone)
-	r.post(t, c, "@linus tag it")
-	r.wokeWith(t, c, "linus", "tag it")
-	if opened := r.sp.list(func(sp *seats) []string { return sp.opened }); len(opened) != 2 {
-		t.Fatalf("opened %v, want ada's and linus's seats only", opened)
+	r.say(t, ada, "looking into it")
+	r.say(t, ada, "fixed, @linus can you review?")
+	linus := r.wokeWith(t, c, "linus", "@linus can you review?")
+	if !strings.Contains(r.f.sent(linus)[0], `topic="channel-task"`) {
+		t.Fatalf("linus, named, was not told to answer:\n%v", r.f.sent(linus))
+	}
+	// post wakes synchronously: a wake it started is in the map by now.
+	if n := r.woken(t, c, "grace"); n != 0 {
+		t.Fatalf("grace, not named, got %d wakes from ada's posts", n)
+	}
+	if len(r.f.sent(ada)) != 1 {
+		t.Fatal("ada was woken by its own post")
 	}
 	th := r.thread(t, c)
 	if th[1].Author != "ada" || th[1].AuthorLabel != "ada" {
 		t.Fatalf("a seat's post = %+v, want it authored by its member", th[1])
+	}
+	r.turn(ada, "", stateDone)
+	r.turn(linus, "", stateDone)
+	text := r.f.sent(r.wokeWith(t, c, "grace", "can you review?"))[0]
+	if !strings.Contains(text, `topic="channel"`) || !strings.Contains(text, api.QuietMarker) || !strings.Contains(text, "looking into it") {
+		t.Fatalf("grace's wake lacks ada's posts or the leave to stay quiet:\n%s", text)
+	}
+}
+
+// A label is matched whole after @, the longest one first: "@Bots Engineer"
+// names Bots Engineer, never a member labelled Bots, and "@adam" names no ada.
+func TestMentionMatchesTheLongestLabel(t *testing.T) {
+	c := api.Channel{Members: []api.ChannelMember{
+		{SessionID: "b", Label: "Bots"}, {SessionID: "be", Label: "Bots Engineer"}, {SessionID: "a", Label: "ada"}, {SessionID: "d", Label: "O DESENHISTA"},
+	}}
+	for text, want := range map[string][]string{
+		"@Bots Engineer please look":  {"be"},
+		"@bots, then @bots engineer.": {"b", "be"},
+		"ping @adam":                  nil,
+		"@ada and @o desenhista":      {"a", "d"},
+		"nobody named here":           nil,
+	} {
+		all, _ := wakeTargets(c, api.ChannelMessage{Author: "x", Kind: api.MessagePost, Text: text})
+		slices.Sort(all)
+		if !slices.Equal(all, want) {
+			t.Errorf("%q woke %v, want %v", text, all, want)
+		}
+	}
+	if all, _ := wakeTargets(c, api.ChannelMessage{Author: "x", Kind: api.MessageWorked, Text: "@ada"}); all != nil {
+		t.Errorf("a worked line woke %v", all)
+	}
+}
+
+// A member in its turn gets what the channel says meanwhile in one wake after
+// it, never a second turn at once: one conversation per bot and channel.
+func TestBusyMemberGetsOneWakeAfterItsTurn(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada first")
+	ada := r.wokeWith(t, c, "ada", "first")
+	r.Observe(ada, stateBusy)
+	r.settle(t, c, "ada")
+	r.post(t, c, "@ada second")
+	r.post(t, c, "@ada third")
+	r.settle(t, c, "ada")
+	if n := len(r.f.sent(ada)); n != 1 {
+		t.Fatalf("ada got %d wakes during its turn, want none", n-1)
+	}
+	r.Observe(ada, stateDone)
+	r.wokeWith(t, c, "ada", "third")
+	time.Sleep(20 * time.Millisecond)
+	sent := r.f.sent(ada)
+	if len(sent) != 2 || !strings.Contains(sent[1], "second") {
+		t.Fatalf("ada got %d wakes, want one carrying both:\n%v", len(sent), sent)
 	}
 }
 
@@ -122,6 +222,10 @@ func TestHandoffWakesTheMemberWithTheTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.wokeWith(t, c, "linus", `topic="channel-task"`)
+	// Contract change: the handoff used to wake every member; it wakes its target alone.
+	if opened := r.sp.list(func(sp *seats) []string { return sp.opened }); len(opened) != 1 {
+		t.Fatal("the handoff woke a member it did not go to")
+	}
 	th := r.thread(t, c)
 	if len(th) != 1 || th[0].Kind != api.MessageHandoff || th[0].To != "linus" || th[0].AuthorLabel != "ada" {
 		t.Fatalf("thread = %+v, want the handoff line", th)
@@ -131,11 +235,30 @@ func TestHandoffWakesTheMemberWithTheTask(t *testing.T) {
 	}
 }
 
+// A handoff's text opens with its target's @, once: the thread draws the
+// handoff as that text alone.
+func TestHandoffTextNamesItsTarget(t *testing.T) {
+	for task, want := range map[string]string{
+		"fix the Safari login":        "@linus fix the Safari login",
+		"@linus fix the Safari login": "@linus fix the Safari login",
+		"@Linus fix the Safari login": "@Linus fix the Safari login",
+	} {
+		r, c := channelRig(t, "")
+		if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "ada", Channel: "launch", To: "linus", Task: task}); err != nil {
+			t.Fatal(err)
+		}
+		if th := r.thread(t, c); len(th) != 1 || th[0].Text != want {
+			t.Errorf("handing %q stored %+v, want %q", task, th, want)
+		}
+	}
+}
+
 // A seat's turn leaves how long it worked and, when it posted nothing, its
-// final message, both as its member's; neither wakes anyone.
+// final message, both as its member's; the final message wakes the members it
+// names as any post of a bot does.
 func TestSeatTurnLeavesWorkedAndItsFinalMessage(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.post(t, c, "status?")
+	r.post(t, c, "@ada status?")
 	seat := r.wokeWith(t, c, "ada", "status?")
 	r.Observe(seat, stateBusy)
 	r.now = r.now.Add(3 * time.Minute)
@@ -150,15 +273,29 @@ func TestSeatTurnLeavesWorkedAndItsFinalMessage(t *testing.T) {
 	if list, _ := r.ChannelList(t.Context(), api.None{}); list[0].Unread != 1 {
 		t.Fatalf("unread = %d, want the worked line left out", list[0].Unread)
 	}
-	time.Sleep(20 * time.Millisecond)
-	if len(r.sp.list(func(sp *seats) []string { return sp.opened })) != 1 {
-		t.Fatal("an agent's final message woke the member it named")
+	r.wokeWith(t, c, "linus", "please tag it")
+}
+
+// A turn that ends quiet posts nothing for its member, not even how long it
+// worked: staying silent is how a member passes on a message not for it.
+func TestQuietTurnPostsNothing(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.turn(seat, "Not for me.\n"+api.QuietMarker, stateDone)
+	if th := r.thread(t, c); len(th) != 1 {
+		t.Fatalf("thread = %+v, want the person's message alone", th)
 	}
 }
 
+// Contract change: the person's message wakes members in turn, so a bot's
+// post naming three is what fills the channel's slots.
 func TestChannelHoldsTheThirdWorker(t *testing.T) {
-	r, c := channelRig(t, "")
-	r.post(t, c, "@ada @linus @grace go")
+	r := newRig(t, "ada", "linus", "grace", "hopper")
+	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada", "linus", "grace", "hopper"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.say(t, "ada", "@linus @grace @hopper go")
 	eventually(t, "two woken", func() bool {
 		return len(r.sp.list(func(sp *seats) []string { return sp.opened })) == channelParallel
 	})
@@ -170,31 +307,43 @@ func TestChannelHoldsTheThirdWorker(t *testing.T) {
 	})
 }
 
-// Tasks handed back and forth for one request stop at maxHandoffs, and the
-// thread says so.
-func TestHandoffsStopPerRequest(t *testing.T) {
+// Agents' messages for one request of the person stop waking anyone past
+// maxAgentPosts, and the thread says so once.
+func TestAgentPostsStopPerRequest(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "ship it")
 	seat := r.wokeWith(t, c, "ada", "ship it")
-	pair := map[string]string{"ada": "linus", "linus": "ada"}
-	who := "ada"
-	for range maxHandoffs {
-		if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: seat, Channel: "launch", To: pair[who], Task: "your turn"}); err != nil {
+	send := func(i int) {
+		t.Helper()
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "@linus @grace round " + strconv.Itoa(i)}); err != nil {
 			t.Fatal(err)
 		}
-		r.turn(seat, "", stateDone)
-		who = pair[who]
-		seat = r.wokeWith(t, c, who, "your turn")
-		r.f.mu.Lock()
-		r.f.delivered[seat] = nil
-		r.f.mu.Unlock()
 	}
-	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: seat, Channel: "launch", To: pair[who], Task: "again"}); err != nil {
-		t.Fatal(err)
+	for i := range maxAgentPosts {
+		send(i)
 	}
-	th := r.thread(t, c)
-	if th[len(th)-1].Kind != api.MessagePaused {
-		t.Fatalf("last line = %+v, want the request stopped", th[len(th)-1])
+	r.settle(t, c, "ada")
+	sent := map[string]int{}
+	for _, member := range []string{"linus", "grace"} {
+		sent[member] = len(r.f.sent(r.seat(t, c, member)))
+	}
+	for i := maxAgentPosts; i < maxAgentPosts+3; i++ {
+		send(i)
+	}
+	// post wakes synchronously: a wake it started is in the map by now.
+	for member, before := range sent {
+		if n := len(r.f.sent(r.seat(t, c, member))); n != before {
+			t.Errorf("%s got %d wakes past the cap, want none", member, n-before)
+		}
+	}
+	r.mu.Lock()
+	held, working := len(r.queued[c.ID]), len(r.wakes)
+	r.mu.Unlock()
+	if held != 0 || working != 1 {
+		t.Errorf("%d held and %d working past the cap, want ada's turn alone", held, working)
+	}
+	if n := r.paused(t, c); n != 1 {
+		t.Fatalf("%d paused lines, want one", n)
 	}
 }
 
@@ -216,23 +365,31 @@ func TestSeatSpeaksInItsChannelOnly(t *testing.T) {
 }
 
 // An idle seat's process stops after seatIdle, and the next wake restarts it.
-func TestIdleSeatStopsAndResumes(t *testing.T) {
+func TestIdleSeatStopsAndRestarts(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "hi")
 	seat := r.wokeWith(t, c, "ada", "hi")
 	r.turn(seat, "", stateDone)
+	r.settle(t, c)
 	r.advance(seatIdle - time.Minute)
 	if len(r.f.stopped) != 0 {
 		t.Fatal("stopped before seatIdle")
 	}
 	r.advance(time.Minute)
-	if len(r.f.stopped) != 1 || r.f.stopped[0] != seat {
-		t.Fatalf("stopped %v, want the seat", r.f.stopped)
+	all := []string{seat, r.seat(t, c, "linus"), r.seat(t, c, "grace")}
+	slices.Sort(all)
+	stopped := slices.Clone(r.f.stopped)
+	slices.Sort(stopped)
+	if !slices.Equal(stopped, all) {
+		t.Fatalf("stopped %v, want every member's seat once", r.f.stopped)
 	}
 	r.post(t, c, "again")
 	r.wokeWith(t, c, "ada", "again")
-	if got := r.sp.list(func(sp *seats) []string { return sp.restarted }); len(got) != 1 || got[0] != seat {
-		t.Fatalf("restarted %v, want the seat resumed", got)
+	r.settle(t, c)
+	restarted := r.sp.list(func(sp *seats) []string { return sp.restarted })
+	slices.Sort(restarted)
+	if !slices.Equal(restarted, all) {
+		t.Fatalf("restarted %v, want every member's seat restarted once", restarted)
 	}
 }
 
@@ -242,7 +399,10 @@ func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.bot(t, "ada")
 	r.post(t, c, "@ada @linus hi")
-	ada, linus := r.seat(t, c, "ada"), r.seat(t, c, "linus")
+	ada := r.seat(t, c, "ada")
+	// Contract change: the person's message wakes members in turn.
+	r.settle(t, c)
+	linus := r.seat(t, c, "linus")
 	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "ada"}); err != nil {
 		t.Fatal(err)
 	}

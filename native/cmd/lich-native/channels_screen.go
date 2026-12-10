@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"sync"
 	"time"
 
 	"gioui.org/font"
@@ -22,7 +23,6 @@ import (
 
 var (
 	icChannel      = icons.Lucide("hash")
-	icHandoff      = icons.Lucide("arrow-right")
 	icPaused       = icons.Lucide("octagon-pause")
 	icMemberWaits  = icons.Lucide("clock")
 	icChannelChevr = icons.Lucide("chevron-right")
@@ -47,18 +47,24 @@ type channelsScreen struct {
 	panes, links map[string]*chatPane
 	opens        map[string]*ui.Clickable
 	members      map[string]*ui.Clickable
-	addMember    ui.DropdownPanelState
-	addButton    ui.Clickable
-	search       widget.Editor
-	picks        map[string]*ui.Bool
-	newChannel   channelDialog
+	// order drags the members panel's rows; reordered is a channel's order
+	// dropped there, shown until the channel the backend sends holds it or
+	// the backend refuses it.
+	order      ui.Sortable
+	reorderMu  *sync.Mutex
+	reordered  map[string][]string
+	addMember  ui.DropdownPanelState
+	addButton  ui.Clickable
+	search     widget.Editor
+	picks      map[string]*ui.Bool
+	newChannel channelDialog
 	// loaded is the channels whose thread was read, marked the unread count a
 	// channel was last marked read at.
 	loaded, marked map[string]string
 }
 
 func newChannelsScreen() channelsScreen {
-	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, picks: map[string]*ui.Bool{},
+	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
 		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}}
 	s.search.SingleLine = true
 	return s
@@ -142,6 +148,10 @@ func (u *window) channelsIsland(gtx C) error {
 				p.runToEnd(gtx, len(items))
 				list := th.ScrollArea(&p.list)
 				list.AnchorStrategy = material.Overlay
+				if overflows(p.list.Position, len(items)) {
+					// a message ends in its time at the right, which a bar laid over it hides
+					list.AnchorStrategy = material.Occupy
+				}
 				d := list.Layout(gtx, len(items), func(gtx C, i int) D { return items[i](gtx) })
 				p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
 				return d
@@ -197,14 +207,14 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 	items := []layout.Widget{func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(4)))} }}
 	for i, m := range msgs {
 		gap := ui.Space(5)
-		if i > 0 && m.Kind != api.MessagePost {
+		if i > 0 && m.Kind != api.MessagePost && m.Kind != api.MessageHandoff {
 			gap = ui.Space(2)
 		}
 		items = append(items, func(gtx C) D {
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:i+1]) })
 		})
 	}
-	items = append(items, u.liveItems(th, c, msgs, time.Now())...)
+	items = append(items, u.liveItems(th, c, time.Now())...)
 	for _, m := range c.Members {
 		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 		if !ok || sv.status != statusWaiting {
@@ -221,19 +231,16 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 }
 
 // channelLine is the last of msgs: the person's in a balloon at the right, a
-// member's under its mark, name, role and time, a handoff and a stopped chain
-// as a thread event.
+// member's under its mark, name, role and time, a handoff as its sender's
+// message, a stopped chain as a thread event.
 func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage) D {
 	m := msgs[len(msgs)-1]
 	switch m.Kind {
-	case api.MessageHandoff:
-		text := i18n.T("bots.channels.handoff", i18n.Args{"from": m.AuthorLabel, "to": memberLabel(c, m.To)})
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.To), iconGlyph(icHandoff, th.MutedForeground), th.MutedForeground, text, m.Text)
 	case api.MessagePaused:
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
 	case api.MessageWorked:
 		sv, _ := u.model.sessionViewOf(m.Author)
-		mark := func(gtx C) D { return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel) }
+		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
 	}
@@ -311,7 +318,13 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		row := []layout.FlexChild{
 			layout.Rigid(layout.Spacer{Width: channelMarkColumn}.Layout),
-			layout.Rigid(glyph),
+			layout.Rigid(func(gtx C) D {
+				// One lead width for every event, a worked line's face included, so
+				// their words start at one x.
+				gtx.Constraints.Min.X = gtx.Dp(botFolderLook)
+				gtx.Constraints.Max.X = gtx.Constraints.Min.X
+				return layout.Center.Layout(gtx, glyph)
+			}),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, text).In(tone).Layout),
 			ui.Gap(2),
@@ -334,6 +347,20 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 	return open.Layout(gtx, line)
 }
 
+// workedFace is the look of the member a worked line names, still, or its
+// provider's mark when it is no bot. The face fills the event's lead and takes
+// only the glyph's height: the row stands as tall as the other events.
+func workedFace(gtx C, th *ui.Theme, sv sessionView) D {
+	if sv.look == "" {
+		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+	}
+	glyph, face := gtx.Dp(ui.Space(3.5)), gtx.Dp(botFolderLook)
+	defer op.Offset(image.Pt(0, (glyph-face)/2)).Push(gtx.Ops).Pop()
+	d := drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, botFolderLook)
+	d.Size.Y = glyph
+	return d
+}
+
 // iconGlyph is ic drawn in tone at a thread event's glyph size.
 func iconGlyph(ic *icons.Icon, tone color.NRGBA) layout.Widget {
 	return func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), tone) }
@@ -345,15 +372,6 @@ func seatOf(c api.Channel, id string) string {
 	for _, m := range c.Members {
 		if m.SessionID == id {
 			return cmp.Or(m.Seat, id)
-		}
-	}
-	return id
-}
-
-func memberLabel(c api.Channel, id string) string {
-	for _, m := range c.Members {
-		if m.SessionID == id {
-			return m.Label
 		}
 	}
 	return id

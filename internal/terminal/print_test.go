@@ -39,6 +39,9 @@ func TestPrintCommand(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if cmd.WaitDelay != printWaitDelay {
+				t.Errorf("WaitDelay = %s, want %s: a killed call would wait on its children's pipes", cmd.WaitDelay, printWaitDelay)
+			}
 			if cmd.Dir != cwd || cmd.Args[len(cmd.Args)-1] != "-p" {
 				t.Errorf("dir %q, args %q", cmd.Dir, cmd.Args)
 			}

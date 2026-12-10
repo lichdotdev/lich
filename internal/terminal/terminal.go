@@ -62,6 +62,12 @@ func (s *Service) setConversation(id, providerSessionID string) error {
 	return nil
 }
 
+// ForgetConversation has session id's next start open a new conversation:
+// Restart and a chat's launch resume the one its row names.
+func (s *Service) ForgetConversation(id string) error {
+	return s.setConversation(id, "")
+}
+
 type sandboxEvent = api.SessionSandbox
 
 type mcpEvent = api.SessionMCP
@@ -154,6 +160,7 @@ type Store interface {
 	SessionKind(sessionID string) string
 	SetSessionProfile(sessionID, profile string) error
 	SessionUltracode(sessionID string) bool
+	SessionLean(sessionID string) bool
 	SessionSubagentDepth(sessionID string) int
 	SessionFilesKey(sessionID string) string
 	SessionView(sessionID string) string
@@ -190,6 +197,9 @@ type Service struct {
 	library Librarian
 	// cards is what a card spawn brings (SetCards); nil brings everything.
 	cards func(provider string) subagent.Card
+	// seatCard is what a lean session brings (SetSeatCard); nil leaves it as
+	// any other.
+	seatCard func(provider string) subagent.Card
 	// ensurePlugin sets the plugin up when a spawn finds it missing
 	// (SetPluginEnsure); nil does nothing.
 	ensurePlugin func(kind string)

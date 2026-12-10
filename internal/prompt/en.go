@@ -262,6 +262,13 @@ Reply with ONLY the title: no quotes, no final punctuation, no explanation.
 
 Message:
 %s`,
+	ChannelTriage: `Several agents are members of the channel #%[1]s. The person just posted the last message of the thread below. Decide which of these members should answer it: one whose role it concerns, or who has something to add that the others will not say. Members:
+%[2]s
+
+Thread:
+%[3]s
+
+Answer only with the @name of each member who should answer, one per line, or %[4]s if none should.`,
 	CommitMessagePrompt: `Write a git commit message for the staged changes below.
 Follow the style of the repository's recent commit subjects (Conventional Commits or not) and write it in their language; with no recent subjects, write it in the language of this message.
 A subject line of at most 72 characters; then, only if it helps, a blank line and a body wrapped at 72 characters that says why.
@@ -272,16 +279,21 @@ Recent subjects:
 
 Staged diff:
 %s`,
-	RoutineNotice:  "Routine %[1]q came due. You are this project's %[2]s. Read %[3]s (who you are) and %[4]s (the facts you keep) first, then do what the routine asks. %[4]s is yours to edit: add a fact worth keeping as you learn it and remove one that stopped being true. If nothing in it needs the person, call %[5]s or end your turn with %[6]s alone on its last line: anything else you end with reaches the person as news. Both apply to this turn alone, the one this routine started: never end a reply to the person or a channel wake with %[6]s.",
-	RoutineNews:    "What happened since its last look is in <news>, one line each, newest first; the routine woke you only because there is something new.",
-	BotNotice:      "You are now a bot in lich, with the role %[1]s. lich wakes you on routines, which you or the person add (%[2]s). Write who you are in %[3]s and the facts worth keeping as short lines in %[4]s, and read both whenever a routine wakes you.",
-	BotHandOver:    "%[1]s now runs in a new session on %[2]s, and this conversation stays here as a plain one. Write %[1]s a handoff note: what you were doing, what was decided, what is still open and what to do next. Send it to %[1]s with send_to_session, then stop.",
-	ChannelNotice:  "%[1]s wrote to you in #%[2]s. The newest messages you had not read are below, oldest first. Answer in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
-	ChannelHandoff: "%[1]s handed you a task in #%[2]s. Do it, then say so in the channel with %[3]s; if you post nothing, your final message is posted there for you.",
-	ChannelSeat:    "This conversation is yours for #%[1]s alone; the person talks with you somewhere else. Read %[2]s (who you are), %[3]s (what you keep in all your conversations) and %[4]s (what you keep about #%[1]s), and keep the last two current: add what you learn and remove what stopped being true.",
-	BotSkills:      "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
-	BotNoSkills:    "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
-	BotMoreSkills:  "…and %[1]d more in that folder.",
-	ChannelOlder:   "%[1]d older unread messages were left out; %[2]s reads them.",
-	ChannelPerson:  "the person",
+	RoutineNotice:         "Routine %[1]q came due. You are this project's %[2]s. Read %[3]s (who you are) and %[4]s (the facts you keep) first, then do what the routine asks. %[4]s is yours to edit: add a fact worth keeping as you learn it and remove one that stopped being true. If nothing in it needs the person, call %[5]s or end your turn with %[6]s alone on its last line: anything else you end with reaches the person as news. Both apply to this turn alone, the one this routine started: never end a reply to the person with %[6]s. A channel wake says for itself when its turn may end that way.",
+	RoutineNews:           "What happened since its last look is in <news>, one line each, newest first; the routine woke you only because there is something new.",
+	BotNotice:             "You are now a bot in lich, with the role %[1]s. lich wakes you on routines, which you or the person add (%[2]s). Write who you are in %[3]s and the facts worth keeping as short lines in %[4]s, and read both whenever a routine wakes you.",
+	BotHandOver:           "%[1]s now runs in a new session on %[2]s, and this conversation stays here as a plain one. Write %[1]s a handoff note: what you were doing, what was decided, what is still open and what to do next. Send it to %[1]s with send_to_session, then stop.",
+	ChannelNotice:         "New messages in #%[1]s, below oldest first. Every member of the channel reads every message, so answer only when one is for you or you have something to add, with %[2]s; if you post nothing, your final message is posted there for you. Otherwise stay silent: end your turn with %[3]s alone on its last line, and nothing is posted. Stay silent too when a member already said what you would say.",
+	ChannelAddressed:      "New messages in #%[1]s, below oldest first, and one of them is addressed to you: you are expected to answer, in the channel with %[2]s. If you post nothing, your final message is posted there for you.",
+	ChannelAgain:          "New messages in #%[1]s, below oldest first. Answer with %[2]s, or end your turn with %[3]s alone on its last line to stay silent. Stay silent too when a member already said what you would say.",
+	ChannelAgainAddressed: "New messages in #%[1]s, below oldest first, and one of them is addressed to you: answer in the channel with %[2]s.",
+	ChannelSeat:           "This conversation is yours for #%[1]s alone; the person talks with you somewhere else. It starts over after a quiet spell or once it grows long, so before anything else read %[2]s (who you are), %[3]s (what you keep in all your conversations) and %[4]s (what you keep about #%[1]s), and keep the last two current: add what you learn and remove what stopped being true. The <earlier> lines are the thread before this conversation, there for context: answer one only if it is addressed to you and nobody has answered it yet.",
+	BotConduct:            "While you work for a channel, the people in it only see what you post there, so post short %[1]s updates during the turn, not just your final message: that you are looking into it, which session you opened, what is blocking you, and the result once it lands. Talk to other bots only in the channel: every member reads every post, but only the ones you name with @ are woken now and told you expect their answer; the rest read it on their next wake. %[2]s passes a member a task. %[3]s is never for a bot, only for your own worker sessions, and you still say in the channel what you opened and what came back.",
+	BotSkills:             "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
+	BotNoSkills:           "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
+	BotMoreSkills:         "…and %[1]d more in that folder.",
+	ChannelOlder:          "%[1]d older unread messages were left out; %[2]s with before %[3]d reads them.",
+	ChannelMissed:         "Meanwhile #%[1]s got messages you have not read; they are below, oldest first. Check them before you post there with %[2]s, so you do not repeat what was already said.",
+	ChannelPostMissed:     "Posted there since you last read, which you had not seen:",
+	ChannelPerson:         "the person",
 }

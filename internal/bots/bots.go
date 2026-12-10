@@ -59,11 +59,13 @@ type Store interface {
 
 	Channels() ([]api.Channel, error)
 	SaveChannel(api.SaveChannelOptions) error
+	ReorderChannel(channelID string, members []string) error
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
 	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
 	Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
+	CountUnread(channelID, sessionID string) (int, error)
 	MarkRead(channelID, sessionID string, upTo int64) error
 	MarkPersonRead(channelID string) error
 	SetSeat(channelID, member, seat string) error
@@ -75,6 +77,10 @@ type Store interface {
 type Relay interface {
 	Deliver(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
+	// Working is whether a session's hooks last reported a turn running.
+	Working(sessionID string) bool
+	// Owes is whether a session holds an errand its asker still waits on.
+	Owes(sessionID string) bool
 	Lang() prompt.Lang
 }
 
@@ -84,6 +90,11 @@ type Terminal interface {
 	FinalMessage(id string) (string, bool)
 	// CloseBy ends a session's process and keeps its row: an idle seat.
 	CloseBy(id, closerID string) error
+	// ForgetConversation has a session's next start open a new conversation.
+	ForgetConversation(id string) error
+	// ContextTokens is how many tokens a session's conversation holds, false
+	// where its provider records none.
+	ContextTokens(id string) (int, bool)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop
@@ -134,6 +145,10 @@ type Service struct {
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time
+	// after is the clock a fresh wake waits wakeDebounce on (time.After).
+	after func(time.Duration) <-chan time.Time
+	// quit closes when Run returns, ending a fresh wake's wait.
+	quit chan struct{}
 
 	mu sync.Mutex
 	// runs is the routine run in flight per session.
@@ -152,15 +167,34 @@ type Service struct {
 	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
-	// handoffs counts the tasks handed on per request of the person.
+	// delivering is the wake deliveries running (deliverWake). Shutdown does
+	// not wait for them: one may sit on a seat's spawn or the relay's wait
+	// for its first poll, and quitting must not stall on that.
+	delivering sync.WaitGroup
+	// agentPosts counts the messages agents posted per request of the person.
 	// shortcut: never pruned, a few bytes per request; prune with the thread
 	// if a long-lived lich ever shows it.
-	handoffs map[int64]int
+	agentPosts map[int64]int
+	// returned is the newest post per channel and member (wakeKey) whose
+	// answer handed it what it had unread: a held task keeps the thread
+	// unread, and a later post must not hand the same messages back.
+	returned map[string]int64
 	// idle is when each seat's last turn ended, for stopIdleSeats.
 	idle map[string]time.Time
+	// briefed is the seats whose running conversation was handed the seat's
+	// brief (seatBrief): later wakes there leave it out.
+	briefed map[string]bool
 	// queued is the wakes a channel holds back while channelParallel of its
 	// members work.
 	queued map[string][]wake
+	// asker runs the triage (triage.go); nil wakes every member of a round.
+	asker Asker
+	// triages is the person's messages waiting on their triage, by channel,
+	// present while a triage runs there.
+	triages map[string][]round
+	// rounds is the person's message going round a channel's members, by
+	// channel, until its last member's turn ends.
+	rounds map[string]*round
 }
 
 // New wires the service. notify raises a desktop notification; root is
@@ -169,9 +203,10 @@ type Service struct {
 func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string) *Service {
 	return &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
-		check: runCheck, now: time.Now,
-		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
-		handoffs: map[int64]int{}, idle: map[string]time.Time{},
+		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
+		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
+		briefed: map[string]bool{},
 	}
 }
 
@@ -179,6 +214,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
+	defer close(s.quit)
 	for {
 		select {
 		case <-ctx.Done():

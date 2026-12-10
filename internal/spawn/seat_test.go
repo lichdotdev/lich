@@ -22,6 +22,9 @@ func TestOpenSeatSharesTheMembersFiles(t *testing.T) {
 	if got := sessions.projects[0].Sessions[len(sessions.projects[0].Sessions)-1]; got.ID == opened.ID && got.Label != "Forge #launch" {
 		t.Errorf("stored label %q, want the seat's", got.Label)
 	}
+	if !sessions.lean[opened.ID] {
+		t.Error("the seat was not marked lean, want it born with lich's MCP servers alone")
+	}
 	if len(term.spawns) != 1 || term.spawns[0].cwd != "/wt/bot" || opened.Kind != "codex" {
 		t.Errorf("spawns %+v, kind %q; want one start in the member's checkout on its provider", term.spawns, opened.Kind)
 	}
@@ -66,6 +69,17 @@ func TestOpenSeatOnIsBornOnWhatItNames(t *testing.T) {
 	}
 	if sessions.filesKeys[opened.ID] != "files-of-s1" {
 		t.Errorf("files key %q, want the member's", sessions.filesKeys[opened.ID])
+	}
+	if sessions.lean[opened.ID] {
+		t.Error("a bot's moved chat was marked lean, want it born as the person's own session")
+	}
+	routine, err := svc.OpenLeanSeat(t.Context(), SeatOptions{Member: "s1", Label: "Atlas triage", Model: "haiku"})
+	if err != nil {
+		t.Fatalf("OpenLeanSeat: %v", err)
+	}
+	if !sessions.lean[routine.ID] || sessions.models[routine.ID] != "haiku" || sessions.filesKeys[routine.ID] != "files-of-s1" {
+		t.Errorf("lean %v, model %q, files key %q; want a lean seat on haiku sharing the member's files",
+			sessions.lean[routine.ID], sessions.models[routine.ID], sessions.filesKeys[routine.ID])
 	}
 }
 

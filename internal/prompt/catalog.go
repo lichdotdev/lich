@@ -240,6 +240,11 @@ type Catalog struct {
 	// CommitMessagePrompt asks for a commit message for the staged diff (the
 	// second %s), written like the repository's recent subjects (the first).
 	CommitMessagePrompt string
+	// ChannelTriage asks a small model which members of channel %[1]s answer
+	// the person's newest message: %[2]s the members, one "@label: role" per
+	// line, %[3]s the thread, oldest first, newest last, and %[4]s the word
+	// that means nobody, which is never translated.
+	ChannelTriage string
 
 	// internal/bots: what a bot is told. RoutineNotice is a routine come due:
 	// %[1]s its name, %[2]s the bot's role, %[3]s and %[4]s the paths of its
@@ -255,24 +260,42 @@ type Catalog struct {
 	// BotHandOver asks the chat a bot left for a handoff note: %[1]s the bot,
 	// now in a new session, %[2]s the provider it runs on.
 	BotHandOver string
-	// ChannelNotice wakes a member a channel message names, in the member's
-	// seat: %[1]s the author, %[2]s the channel, %[3]s the post tool.
+	// ChannelNotice wakes a member with a channel's new messages, in the
+	// member's seat: %[1]s the channel, %[2]s the post tool, %[3]s the quiet
+	// marker that keeps a turn silent.
 	ChannelNotice string
-	// ChannelHandoff wakes the member a task was handed to: %[1]s who handed
-	// it, %[2]s the channel, %[3]s the post tool.
-	ChannelHandoff string
-	// ChannelSeat follows either: %[1]s the channel, %[2]s, %[3]s and %[4]s
-	// the instructions, memory and channel memory files.
+	// ChannelAddressed is the same for new messages one of which names the
+	// member, hands it a task, or is the person's to First: %[1]s the
+	// channel, %[2]s the post tool.
+	ChannelAddressed string
+	// ChannelAgain and ChannelAgainAddressed are ChannelNotice and
+	// ChannelAddressed for the later wakes of a seat's conversation, which
+	// read the full rules in its first: same arguments.
+	ChannelAgain          string
+	ChannelAgainAddressed string
+	// ChannelSeat follows the first wake of a seat's conversation: %[1]s the
+	// channel, %[2]s, %[3]s and %[4]s the instructions, memory and channel
+	// memory files.
 	ChannelSeat string
+	// BotConduct is how a bot keeps a channel informed while it works, carried
+	// by every bot notice and the first wake of a seat's conversation: %[1]s
+	// the post tool, %[2]s the handoff tool, %[3]s the private relay tool.
+	BotConduct string
 	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
 	// the directory they live in. BotNoSkills is the same for a bot with none
 	// yet, and BotMoreSkills counts the ones past the list's cap (%[1]d).
 	BotSkills     string
 	BotNoSkills   string
 	BotMoreSkills string
-	// ChannelOlder says how many older unread messages a wake left out: %[1]d
-	// of them, %[2]s the read tool.
+	// ChannelOlder says how many older unread messages a wake or a post left
+	// out: %[1]d of them, %[2]s the read tool, %[3]d the id they precede.
 	ChannelOlder string
+	// ChannelMissed opens the unread thread lich adds to anything else it
+	// hands a member's seat: %[1]s the channel, %[2]s the post tool.
+	ChannelMissed string
+	// ChannelPostMissed opens, after channel_post's or channel_handoff's
+	// result, the messages the poster had not read; a JSON list follows it.
+	ChannelPostMissed string
 	// ChannelPerson names the person as a channel message's author.
 	ChannelPerson string
 }

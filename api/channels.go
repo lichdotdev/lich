@@ -7,13 +7,15 @@ var (
 	ChannelsMessages = define[ChannelMessagesOptions, []ChannelMessage]("channels.Messages")
 	ChannelsPost     = define[ChannelPostOptions, None]("channels.Post")
 	ChannelsMarkRead = define[ChannelIDOptions, None]("channels.MarkRead")
+	ChannelsReorder  = define[ReorderChannelOptions, Channel]("channels.Reorder")
 
 	// The agent's side: From is the calling agent's session, which must be a
-	// member of the channel it names.
+	// member of the channel it names. Send and Handoff answer with what the
+	// caller had not read before its message: a bot sees what it raced with.
 	ChannelsOwn     = define[FromOptions, []Channel]("channels.Own")
-	ChannelsSend    = define[ChannelSendOptions, None]("channels.Send")
+	ChannelsSend    = define[ChannelSendOptions, ChannelPosted]("channels.Send")
 	ChannelsRead    = define[ChannelReadOptions, []ChannelMessage]("channels.Read")
-	ChannelsHandoff = define[ChannelHandoffOptions, None]("channels.Handoff")
+	ChannelsHandoff = define[ChannelHandoffOptions, ChannelPosted]("channels.Handoff")
 	// CreateOwn opens a channel in the caller's project; EditOwn changes one
 	// the caller is a member of. Both name sessions by label or id.
 	ChannelsCreateOwn = define[CreateOwnChannelOptions, Channel]("channels.CreateOwn")
@@ -32,9 +34,11 @@ const (
 	MessageWorked = "worked"
 )
 
-// Channel is a thread shared by sessions of one project and the person. First
-// is the member a message from the person that mentions nobody wakes, "" for
-// none. Unread counts what the person has not seen.
+// Channel is a thread shared by sessions of one project and the person.
+// Members are in the order they answer the person, one at a time; First is the
+// first of them, the one a message from the person that names nobody
+// addresses, "" for a channel with no member. Unread counts what the person
+// has not seen.
 type Channel struct {
 	ID        string          `json:"id"`
 	ProjectID string          `json:"projectId"`
@@ -79,7 +83,8 @@ type ChannelIDOptions struct {
 }
 
 // SaveChannelOptions writes a channel: a new one when its ID is "". Members
-// are session ids.
+// are session ids; the ones already in the channel keep their order, new ones
+// go after them, and First, when set, goes to the front.
 type SaveChannelOptions struct {
 	ID        string   `json:"id"`
 	ProjectID string   `json:"projectId"`
@@ -87,6 +92,13 @@ type SaveChannelOptions struct {
 	Topic     string   `json:"topic"`
 	First     string   `json:"first"`
 	Members   []string `json:"members"`
+}
+
+// ReorderChannelOptions sets the order a channel's members answer the person
+// in: Members is every member's session id, each once.
+type ReorderChannelOptions struct {
+	ID      string   `json:"id"`
+	Members []string `json:"members"`
 }
 
 // ChannelMessagesOptions pages a channel, oldest first, the Limit messages
@@ -113,10 +125,19 @@ type ChannelSendOptions struct {
 	Text    string `json:"text"`
 }
 
-// ChannelReadOptions reads what the calling agent has not read yet.
+// ChannelReadOptions reads what the calling agent has not read yet, or with
+// Before the messages before that id, read or not, marking nothing.
 type ChannelReadOptions struct {
 	From    string `json:"from"`
 	Channel string `json:"channel"`
+	Before  int64  `json:"before,omitempty"`
+}
+
+// ChannelPosted is what an agent's post answers: the newest of what it had
+// not read, and how many older unread ones were left out.
+type ChannelPosted struct {
+	Missed []ChannelMessage `json:"missed,omitempty"`
+	Older  int              `json:"older,omitempty"`
 }
 
 // ChannelHandoffOptions passes a task to a member, who is woken with it.
@@ -128,8 +149,9 @@ type ChannelHandoffOptions struct {
 }
 
 // CreateOwnChannelOptions is an agent opening a channel in its own project.
-// Members and First name sessions by label or id; the caller joins too unless
-// StayOut, and First "" is the first member named.
+// Members and First name sessions by label or id, in the order they answer;
+// the caller joins too, after them, unless StayOut, and First "" is the first
+// member named.
 type CreateOwnChannelOptions struct {
 	From    string   `json:"from"`
 	Name    string   `json:"name"`
@@ -140,8 +162,9 @@ type CreateOwnChannelOptions struct {
 }
 
 // EditOwnChannelOptions is a member changing its channel, named by Channel as
-// ChannelSendOptions names it. A nil Name, Topic or First keeps it, and First
-// "" leaves the channel with none; Add and Remove name sessions by label or id.
+// ChannelSendOptions names it. A nil Name or Topic keeps it; First moves that
+// member to the front, and nil or "" keeps the order. Add and Remove name
+// sessions by label or id, added ones going last.
 type EditOwnChannelOptions struct {
 	From    string   `json:"from"`
 	Channel string   `json:"channel"`

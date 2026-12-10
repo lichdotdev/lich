@@ -123,7 +123,7 @@ func (s *Service) becameBot(sessionID, role string) {
 		return
 	}
 	lang := s.relay.Lang()
-	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+skillsNote(dir, lang))
+	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+conductNote(lang)+" "+skillsNote(dir, lang))
 	go func() {
 		if err := s.relay.Deliver(sessionID, text, nil); err != nil {
 			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)
@@ -389,12 +389,63 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		}
 		o.ID = id
 	}
+	o.Members = s.answerOrder(o)
 	s.closeLeavingSeats(o)
 	if err := s.store.SaveChannel(o); err != nil {
 		return api.Channel{}, err
 	}
 	s.emitChannels()
 	return s.channel(o.ID)
+}
+
+// answerOrder is o's members in the order they answer: the channel's own
+// for the ones it has, then the new ones as o names them, First moved ahead.
+func (s *Service) answerOrder(o api.SaveChannelOptions) []string {
+	var order []string
+	if c, err := s.channel(o.ID); err == nil {
+		for _, m := range c.Members {
+			if slices.Contains(o.Members, m.SessionID) {
+				order = append(order, m.SessionID)
+			}
+		}
+	}
+	for _, id := range o.Members {
+		if !slices.Contains(order, id) {
+			order = append(order, id)
+		}
+	}
+	if i := slices.Index(order, o.First); i > 0 {
+		order = slices.Insert(slices.Delete(order, i, i+1), 0, o.First)
+	}
+	return order
+}
+
+// ReorderChannel sets the order c's members answer the person in. A turn
+// already going round keeps the order it started with.
+func (s *Service) ReorderChannel(_ context.Context, o api.ReorderChannelOptions) (api.Channel, error) {
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return api.Channel{}, err
+	}
+	current := make([]string, 0, len(c.Members))
+	for _, m := range c.Members {
+		current = append(current, m.SessionID)
+	}
+	if !samePeople(current, o.Members) {
+		return api.Channel{}, errors.New("the new order has to name every member of the channel once")
+	}
+	if err := s.store.ReorderChannel(c.ID, o.Members); err != nil {
+		return api.Channel{}, err
+	}
+	s.emitChannels()
+	return s.channel(o.ID)
+}
+
+func samePeople(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // DeleteChannel removes a channel and its thread.
@@ -433,7 +484,8 @@ func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, e
 	if err != nil {
 		return api.None{}, err
 	}
-	return api.None{}, s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: files}, 0)
+	_, err = s.post(c, api.ChannelMessage{Kind: api.MessagePost, Text: o.Text, Files: files}, 0)
+	return api.None{}, err
 }
 
 // MarkRead marks a channel read for the person.
@@ -451,20 +503,21 @@ func (s *Service) Own(_ context.Context, o api.FromOptions) ([]api.Channel, erro
 }
 
 // Send is an agent posting in one of its channels.
-func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.None, error) {
+func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.ChannelPosted, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return api.None{}, err
+		return api.ChannelPosted{}, err
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return api.None{}, err
+		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
-	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+	return s.speak(c, m, o.From)
 }
 
-// Read is what the calling agent has not read in a channel, marked read.
+// Read is what the calling agent has not read in a channel, marked read, or
+// with Before the page before that id, as read.
 func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.ChannelMessage, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
@@ -474,37 +527,56 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	if err != nil {
 		return nil, err
 	}
+	if o.Before > 0 {
+		msgs, err := s.store.Messages(c.ID, o.Before, readLimit)
+		msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
+		return s.withSeatFiles(o.From, msgs), err
+	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
-	// The channel's files lie where a confined seat cannot read them: the
-	// caller gets copies of its own.
+	return s.withSeatFiles(o.From, msgs), err
+}
+
+// withSeatFiles points msgs' files at copies of the caller's own: the
+// channel's lie where a confined seat cannot read them.
+func (s *Service) withSeatFiles(from string, msgs []api.ChannelMessage) []api.ChannelMessage {
 	for i := range msgs {
 		if len(msgs[i].Files) > 0 {
-			msgs[i].Files = filePaths(s.seatFiles(o.From, msgs[i:i+1]))
+			msgs[i].Files = filePaths(s.seatFiles(from, msgs[i:i+1]))
 		}
 	}
-	return msgs, err
+	return msgs
 }
 
 // Handoff passes a task to a member by label, who is woken with it.
-func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.None, error) {
+func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.ChannelPosted, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
-		return api.None{}, err
+		return api.ChannelPosted{}, err
 	}
 	to := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool {
 		return strings.EqualFold(strings.TrimPrefix(o.To, "@"), m.Label) || m.SessionID == o.To
 	})
 	if to < 0 {
-		return api.None{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
+		return api.ChannelPosted{}, fmt.Errorf("%q is not a member of #%s", o.To, c.Name)
 	}
 	member, _, err := s.speaker(o.From)
 	if err != nil {
-		return api.None{}, err
+		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
-		Text: o.Task, To: c.Members[to].SessionID}
-	return api.None{}, s.post(c, m, s.rootOf(o.From, c.ID, true))
+		Text: addressed(o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
+	return s.speak(c, m, o.From)
+}
+
+// addressed is task opening with "@label": the thread draws a handoff as its
+// text alone, so the @ is what tells the person who took it.
+func addressed(task, label string) string {
+	at := "@" + label
+	if len(task) >= len(at) && strings.EqualFold(task[:len(at)], at) {
+		return task
+	}
+	return at + " " + task
 }
 
 func filePaths(files []api.DropAttachment) []string {

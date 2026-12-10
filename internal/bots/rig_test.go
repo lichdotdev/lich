@@ -35,6 +35,16 @@ type fakes struct {
 	// file it cannot read.
 	failFiles bool
 	stopped   []string
+	// failForget refuses to forget a conversation.
+	failForget bool
+	// working is the sessions whose hooks report a turn running.
+	working map[string]bool
+	// owes is the sessions holding an errand their asker waits on.
+	owes map[string]bool
+	// tokens is each session's context; a session missing from it reads as
+	// one whose provider records none.
+	tokens map[string]int
+	db     *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -52,6 +62,18 @@ func (f *fakes) Deliverable(id string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.busy[id], nil
+}
+
+func (f *fakes) Working(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.working[id]
+}
+
+func (f *fakes) Owes(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.owes[id]
 }
 
 func (f *fakes) Lang() prompt.Lang { return prompt.English }
@@ -76,6 +98,23 @@ func (f *fakes) Emit(name string, _ any) {
 
 func (f *fakes) Attached() bool { return f.attached }
 
+func (f *fakes) ForgetConversation(id string) error {
+	f.mu.Lock()
+	fail := f.failForget
+	f.mu.Unlock()
+	if fail {
+		return os.ErrPermission
+	}
+	return f.db.SetProviderSession(id, "")
+}
+
+func (f *fakes) ContextTokens(id string) (int, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n, ok := f.tokens[id]
+	return n, ok
+}
+
 func (f *fakes) CloseBy(id, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -93,10 +132,13 @@ type seats struct {
 	n         int
 	opened    []string
 	restarted []string
-	closed    []string
-	on        []spawn.SeatOptions
-	born      []spawn.SeatOptions
-	f         *fakes
+	// resumed is the conversation each restart found on its seat's row,
+	// the one spawn.Restart resumes ("" starts it empty).
+	resumed []string
+	closed  []string
+	on      []spawn.SeatOptions
+	born    []spawn.SeatOptions
+	f       *fakes
 }
 
 func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
@@ -109,7 +151,7 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
 		return api.OpenedSession{}, err
 	}
-	return api.OpenedSession{ID: id}, nil
+	return api.OpenedSession{ID: id}, sp.db.SetSessionLean(id)
 }
 
 // add inserts a seat the way spawn opens one: from its member, sharing the
@@ -137,6 +179,11 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
 }
 
+func (sp *seats) OpenLeanSeat(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	opened, err := sp.OpenSeatOn(ctx, o)
+	return opened, errors.Join(err, sp.db.SetSessionLean(opened.ID))
+}
+
 func (sp *seats) OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
 	sp.mu.Lock()
 	sp.n++
@@ -154,6 +201,11 @@ func (sp *seats) Restart(_ context.Context, id string) error {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
 	sp.restarted = append(sp.restarted, id)
+	conv, err := sp.db.ProviderSession(id)
+	if err != nil {
+		return err
+	}
+	sp.resumed = append(sp.resumed, conv)
 	sp.f.set(&sp.f.down, id, false)
 	return nil
 }
@@ -219,7 +271,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, working: map[string]bool{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()
@@ -227,8 +279,18 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 		f.mu.Unlock()
 	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
 	r.Service.now = func() time.Time { return r.now }
+	// Every fresh wake still goes through the debounce, with no wait.
+	r.Service.after = func(time.Duration) <-chan time.Time {
+		ch := make(chan time.Time, 1)
+		ch <- time.Time{}
+		return ch
+	}
 	r.sp = &seats{t: t, db: db, f: f}
 	r.SetSpawner(r.sp)
+	// A wake's delivery outlives the test that only waited for one member's:
+	// it still writes the store and the copies (attachTo waits again for its
+	// own folder, removed before this runs).
+	t.Cleanup(r.delivering.Wait)
 	return r
 }
 

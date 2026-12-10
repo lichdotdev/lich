@@ -3,6 +3,7 @@ package bots
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 func attachTo(t *testing.T, r *rig, c api.Channel, name, body string) (*drop.Service, string) {
 	t.Helper()
 	d := drop.New(t.TempDir(), nil)
+	t.Cleanup(r.delivering.Wait)
 	r.SetDrops(d)
 	path, err := d.Save(drop.ChannelKey(c.ID), name, strings.NewReader(body))
 	if err != nil {
@@ -128,33 +130,50 @@ func TestAWakeGoesWithoutTheFilesThatFail(t *testing.T) {
 	}
 }
 
-// A wake that leaves older messages out leaves them unread: channel_read
-// takes them from the oldest, each file as a copy the seat can read.
+// A wake that leaves older messages out marks them read with the rest and
+// names where they end: channel_read with before takes them, each file as a
+// copy the seat can read. (Contract change: they used to stay unread, and a
+// member with a backlog was carried the same one by every wake.)
 func TestOlderMessagesWaitForChannelRead(t *testing.T) {
 	r, c := channelRig(t, "")
 	_, shot := attachTo(t, r, c, "shot.png", "png")
+	// The wakes these two messages start fail, so they stay unread.
+	r.f.mu.Lock()
+	r.f.failSend = true
+	r.f.mu.Unlock()
 	if _, err := r.Post(t.Context(), api.ChannelPostOptions{ID: c.ID, Text: "the shot", Attachments: []api.DropAttachment{{Path: shot}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "linus", Channel: "launch", Text: strings.Repeat("x", wakeBudget+1)}); err != nil {
 		t.Fatal(err)
 	}
+	r.settle(t, c)
+	r.f.mu.Lock()
+	r.f.failSend = false
+	r.f.mu.Unlock()
 	r.post(t, c, "@ada look")
 	seat := r.wokeWith(t, c, "ada", "look")
 	if sent := r.f.sent(seat); !strings.Contains(sent[0], ToolChannelRead) {
 		t.Fatalf("the wake does not point at %s:\n%s", ToolChannelRead, sent[0])
 	}
-	msgs, err := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"})
+	if unread, _ := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"}); len(unread) != 0 {
+		t.Fatalf("channel_read after the wake = %+v, want nothing unread", unread)
+	}
+	thread := r.thread(t, c)
+	look := thread[len(thread)-1]
+	if sent := r.f.sent(seat); !strings.Contains(sent[0], strconv.FormatInt(look.ID, 10)) {
+		t.Fatalf("the wake does not name message %d:\n%s", look.ID, sent[0])
+	}
+	msgs, err := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch", Before: look.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(msgs) != 3 || msgs[0].Text != "the shot" || msgs[2].Text != "@ada look" {
-		t.Fatalf("channel_read = %+v, want the three from the oldest", msgs)
+	if len(msgs) != 2 || msgs[0].Text != "the shot" || msgs[1].Author != "linus" {
+		t.Fatalf("channel_read before %d = %+v, want the two older ones", look.ID, msgs)
 	}
-	if f := msgs[0].Files; len(f) != 1 || f[0] == shot || filepath.Base(f[0]) != "shot.png" {
+	// The failed wakes above left copies too, so this one's name may carry a
+	// suffix: the contract is a copy in the seat's own folder, not its name.
+	if f := msgs[0].Files; len(f) != 1 || f[0] == shot || filepath.Base(filepath.Dir(f[0])) != seat || filepath.Ext(f[0]) != ".png" {
 		t.Errorf("files = %v, want the seat's own copy of shot.png", f)
-	}
-	if again, _ := r.Read(t.Context(), api.ChannelReadOptions{From: seat, Channel: "launch"}); len(again) != 0 {
-		t.Errorf("second channel_read = %+v, want nothing left", again)
 	}
 }

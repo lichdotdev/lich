@@ -91,6 +91,11 @@ func (c *Client) SaveChannel(ctx context.Context, o api.SaveChannelOptions) (api
 	return callMethod(ctx, c, api.ChannelsSave, o)
 }
 
+// ReorderChannel sets the order a channel's members answer the person in.
+func (c *Client) ReorderChannel(ctx context.Context, o api.ReorderChannelOptions) (api.Channel, error) {
+	return callMethod(ctx, c, api.ChannelsReorder, o)
+}
+
 // DeleteChannel removes a channel and its thread.
 func (c *Client) DeleteChannel(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.ChannelsDelete, api.ChannelIDOptions{ID: id})

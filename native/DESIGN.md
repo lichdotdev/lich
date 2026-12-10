@@ -193,7 +193,7 @@ ring is not. Islands are not floating surfaces: they stay flat, their edge the `
 | Elevation | Surfaces |
 | --- | --- |
 | `ElevationLow` | tooltips, the footer's balloons, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
-| `ElevationMid` | menus, dropdown panels and popovers, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
+| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
 The balloons and a layout's drop label stand on their ground with no ring; the dragged tab and the peeks keep the
@@ -311,8 +311,9 @@ flush (see the sidebar).
 
 A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
 own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
-The one exception is a chat's tool panel (`chatTools.scrolled`): its rows end in facts (a running time, a
-count) that a bar over them hides, so while its rows overflow the bar takes its own column (`material.Occupy`).
+Two exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
+own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
+a count, and a channel's thread (`channelsIsland`), whose messages end in their time at the right.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
 the sidebar's hover shape, and keeps what makes it itself: the Settings pane its reading column, the Pulls list
@@ -1668,7 +1669,8 @@ gap (`cardGap` is 0).
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
-  `MutedForeground`, cut before the name is: a word, never a pill. A paused bot carries `pause` with the
+  `MutedForeground`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
+  before the status column, which stays put; a channel's Members row keeps the same gap. A paused bot carries `pause` with the
   shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
   provider's brand color (`markColors`) or `Foreground` for a logo in black and white; a provider with no
@@ -1826,24 +1828,30 @@ member's message under its look, still, in a 40dp column (a member that is no bo
 `SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
 the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
-on a `chatPane` per channel). What is no message is a thread event,
-indented to the text: `arrow-right` "*from* handed *to*" and the task in medium, the member's mark and "*name*
-worked *3m* in its session" when a woken member's turn ends, `octagon-pause` for a handed-on request stopped, and
+on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
+nothing more: the @ in it names who takes the task. What is no message is a thread event,
+indented to the text: the member's look, still, and "*name*
+worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
+so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. A member whose seat is in a turn has a live block at the thread's end, one per member,
+opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
 of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
 work). Under it a 28dp `NavRow` per session the seat opened that still works or waits: the provider's mark, the
 name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
-handed to in this turn closes the block: `at-sign`, "Asked" muted, each face at 22dp (a look scales by whole
-pixels, so 16dp would overflow below 2x), the names in medium, the time of the first handoff muted. The worked
-line replaces the block when the turn ends. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
+handed to is no row: a handoff is the member's own message in the thread. The worked line replaces the block when the
+turn ends. A turn that only reads shows on the member's Members row alone, so a member that reads and stays
+quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
-members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
-state, name, role and "· First", the provider's mark, the seat's corner), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
+members panel: Members and the count (`MenuHeader`), a 36dp row a member, in the order they answer, top first (its look at 32dp playing its seat's
+state, or the provider's mark for a member that is no bot, name, role, "· First" after the top row's role, never
+cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
+drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
+and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
+at once and is sent whole (`channels.Reorder`). Then the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and the First select with its line.
@@ -1858,8 +1866,8 @@ filled, and a failure is a toast with the dialog still open.
 A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
 it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
 no card is dropped into the section or carried out of it.
-A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, then the provider's mark,
-on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
+A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, and no provider mark: its
+look already names it, on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
 holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,

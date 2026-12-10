@@ -150,10 +150,25 @@ func (c *Cards) Card(provider string) Card {
 	if !ok {
 		return Card{}
 	}
+	return c.card(provider, knobs, func(it api.SubagentCardItem) bool { return it.On })
+}
+
+// Seat is what a lean session of provider brings, a channel seat or a
+// routine's session with nobody at its keyboard: the library's servers and
+// nothing of the person's own setup, whatever Settings › Subagents picks. Its
+// Left lists the person's servers on every provider, for the ones that turn
+// them off by another route (internal/terminal, leanArgs).
+func (c *Cards) Seat(provider string) Card {
+	knobs := lean[provider]
+	knobs.kinds = []string{api.SubagentBringMCP, api.SubagentBringPlugin}
+	return c.card(provider, knobs, func(it api.SubagentCardItem) bool { return it.Origin == api.SubagentOriginLibrary })
+}
+
+func (c *Cards) card(provider string, knobs leanKnobs, brings func(api.SubagentCardItem) bool) Card {
 	card := Card{Lean: true, Brought: []string{}}
 	for _, it := range c.listed(provider, knobs) {
 		switch {
-		case it.On:
+		case brings(it):
 			card.Brought = append(card.Brought, it.ID)
 		case it.Kind != api.SubagentBringAlso:
 			card.Left = append(card.Left, it)

@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -241,11 +242,24 @@ func TestTheWheelScrollsThePageByItsCSSPixels(t *testing.T) {
 			c := start(t)
 			c.open("b1", "data:text/html,<body style='height:5000px'>", 400, tc.h, tc.scale)
 			c.must(browserwire.Mouse, browserwire.MouseParams{Page: "b1", Kind: browserwire.MouseWheel, X: 100, Y: 100, DY: 200}, nil)
-			if got := c.eval("b1", "new Promise(r => setTimeout(() => r(scrollY), 300))"); got != "200" {
+			if got := c.eval("b1", scrolledTo(200)); got != "200" {
 				t.Fatalf("the page scrolled to %s, want 200", got)
 			}
 		})
 	}
+}
+
+// scrolledTo is where the page is 300 ms after it reached y, or after half of
+// waitFor. The wheel scrolls smoothly, an animation stepped at the page's
+// frames that took some 210 ms under Xvfb: a read at a set 300 ms catches it
+// halfway wherever frames come slower. The read after reaching y still sees an
+// animation headed past it.
+func scrolledTo(y int) string {
+	return fmt.Sprintf(`new Promise(r => {
+		const end = performance.now() + %d
+		const tick = () => scrollY >= %d || performance.now() > end ? setTimeout(() => r(scrollY), 300) : setTimeout(tick, 20)
+		tick()
+	})`, waitFor.Milliseconds()/2, y)
 }
 
 func TestADialogWaitsForItsAnswer(t *testing.T) {

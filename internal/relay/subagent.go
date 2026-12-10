@@ -22,18 +22,25 @@ import (
 // through.
 func (s *Service) tellNews(fromID string, n news, hasTools bool) error {
 	lang := s.lang()
-	handled, err := s.handToChat(fromID, newsMessage(lang, n.entries, n.results, hasTools), nil)
+	whole, read := s.withThread(fromID, newsMessage(lang, n.entries, n.results, hasTools))
+	handled, err := s.handToChat(fromID, whole, nil)
 	if err != nil {
 		return err
 	}
 	if handled {
+		read()
 		s.announceInbox(fromID)
 		return nil
 	}
 	s.mu.Lock()
 	s.restoreReportsLocked(n.results)
 	s.mu.Unlock()
-	return s.typeIn(fromID, newsMessage(lang, n.entries, nil, hasTools))
+	typed, read := s.withThread(fromID, newsMessage(lang, n.entries, nil, hasTools))
+	if err := s.typeIn(fromID, typed); err != nil {
+		return err
+	}
+	read()
+	return nil
 }
 
 // newsMessage is one envelope per entry, in order, with the result in for each

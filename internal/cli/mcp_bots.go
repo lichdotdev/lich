@@ -7,6 +7,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/bots"
+	"github.com/lichdotdev/lich/internal/prompt"
 )
 
 // weekdays maps the names a routine's days are written with to their numbers.
@@ -177,8 +178,8 @@ var botTools = []mcpTool{
 		Schema: schema(map[string]any{
 			"name":     property("string", "One word, with or without #, that no other channel of the project has."),
 			"topic":    property("string", "What the channel is for, one line."),
-			"members":  listProperty("The sessions to add, by label (as list_sessions names them) or id. No shell."),
-			"first":    property("string", "The member a message from the person that mentions nobody wakes. Omit for the first one named."),
+			"members":  listProperty("The sessions to add, by label (as list_sessions names them) or id, in the order they answer the person. No shell."),
+			"first":    property("string", "The member who answers the person first. Omit for the first one named."),
 			"stay_out": property("boolean", "Open it without joining it yourself."),
 		}, "name"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
@@ -194,13 +195,13 @@ var botTools = []mcpTool{
 	{
 		Name: "edit_channel",
 		Description: "Change a channel you are a member of: add or remove members, rename it, or change its topic " +
-			"or who answers first. What you leave out stays as it is. Removing the first member leaves the " +
-			"channel with none unless you name another. Returns the channel.",
+			"or who answers first. What you leave out stays as it is. Members answer the person one at a time, " +
+			"in order; added ones go last, and removing the first member makes the next one first. Returns the channel.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"name":    property("string", "Its new name, one word."),
 			"topic":   property("string", "Its new topic; empty to clear it."),
-			"first":   property("string", "The member who answers first, by label or id; empty for none."),
+			"first":   property("string", "The member to move to the front of the order, by label or id."),
 			"add":     listProperty("Sessions to add, by label or id."),
 			"remove":  listProperty("Members to take out, by label or id."),
 		}, "channel"),
@@ -216,24 +217,36 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: bots.ToolChannelPost,
-		Description: "Write in a channel you are a member of. Your message wakes nobody, mention or not: to get a " +
-			"member working, hand them a task with channel_handoff. Prefer this to send_to_session when the " +
-			"others in the channel should see the exchange.",
+		Description: "Write in a channel you are a member of. Every other member reads it, but only the ones you " +
+			"name with @ are woken now and told you expect their answer; the rest read it when they next wake. Prefer this to send_to_session when the others in the " +
+			"channel should see the exchange. It answers with what was posted there since you last read: check " +
+			"it, and correct yourself in the channel if it already said what you posted.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"text":    property("string", "The message. Capped at 8 KB."),
 		}, "channel", "text"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			_, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
-			return "Posted.", err
+			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
+			if err != nil {
+				return "", err
+			}
+			return postedOver(c.lang(), "Posted.", missed)
 		},
 	},
 	{
-		Name:        bots.ToolChannelRead,
-		Description: "Read what you have not read in a channel (at most the newest 50), and mark it read.",
-		Schema:      schema(map[string]any{"channel": property("string", "The channel's name, with or without #.")}, "channel"),
+		Name: bots.ToolChannelRead,
+		Description: "Read what you have not read in a channel (at most the oldest 50), and mark it read. " +
+			"With before, read instead the 50 messages before that id, read or not, marking nothing.",
+		Schema: schema(map[string]any{
+			"channel": property("string", "The channel's name, with or without #."),
+			"before":  property("integer", "A message id: read the messages before it."),
+		}, "channel"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			msgs, err := callMethod(ctx, c, api.ChannelsRead, api.ChannelReadOptions{From: c.sessionID(), Channel: args.text("channel")}, shortCall)
+			var before int64
+			if b := args.optionalInt("before"); b != nil {
+				before = int64(*b)
+			}
+			msgs, err := callMethod(ctx, c, api.ChannelsRead, api.ChannelReadOptions{From: c.sessionID(), Channel: args.text("channel"), Before: before}, shortCall)
 			if err != nil {
 				return "", err
 			}
@@ -245,17 +258,39 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "channel_handoff",
-		Description: "Pass a task to another member of a channel. The thread shows that you handed it over, and " +
-			"that member is woken with the task.",
+		Description: "Pass a task to another member of a channel: a message naming them, which every member " +
+			"reads, and that member alone is woken and told you expect it done. It answers with what was posted there since you " +
+			"last read.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"to":      property("string", "The member's label, as list_channels names it."),
 			"task":    property("string", "What they should do."),
 		}, "channel", "to", "task"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			_, err := callMethod(ctx, c, api.ChannelsHandoff, api.ChannelHandoffOptions{From: c.sessionID(),
+			missed, err := callMethod(ctx, c, api.ChannelsHandoff, api.ChannelHandoffOptions{From: c.sessionID(),
 				Channel: args.text("channel"), To: args.text("to"), Task: args.text("task")}, shortCall)
-			return "Handed over.", err
+			if err != nil {
+				return "", err
+			}
+			return postedOver(c.lang(), "Handed over.", missed)
 		},
 	},
+}
+
+// postedOver is what a post answers: done, then what the channel said that
+// the poster had not read, which it may have just repeated.
+func postedOver(lang prompt.Lang, done string, posted api.ChannelPosted) (string, error) {
+	if len(posted.Missed) == 0 {
+		return done, nil
+	}
+	list, err := encodeJSON(posted.Missed)
+	if err != nil {
+		return "", err
+	}
+	words := prompt.For(lang)
+	text := done + " " + words.ChannelPostMissed
+	if posted.Older > 0 {
+		text += " " + fmt.Sprintf(words.ChannelOlder, posted.Older, bots.ToolChannelRead, posted.Missed[0].ID)
+	}
+	return text + "\n" + list, nil
 }

@@ -394,7 +394,8 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	routes.Drop(dispatcher, drops)
 	routes.Artifact(dispatcher, arts)
 	routes.Project(dispatcher, proj)
-	routes.CommitMessage(dispatcher, commitmsg.New(term, db, db.PromptLanguage))
+	commits := commitmsg.New(term, db, db.PromptLanguage)
+	routes.CommitMessage(dispatcher, commits)
 	plugins := agentplugin.New(db)
 	routes.AgentPlugin(dispatcher, plugins)
 	go plugins.RepairRegistrations()
@@ -502,9 +503,6 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 			slog.Warn("notify forfeited schedule", "session", lost.Label, "err", err)
 		}
 	})
-	db.SetSessionRenamed(func(id, label string) {
-		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
-	})
 	db.SetProjectChanged(func(name string, data any) {
 		hub.Emit(name, data)
 		svcs.ProjectChanged(name, data)
@@ -606,8 +604,14 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		}
 	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
 	term.SetBot(botSvc.SpawnOf)
+	db.SetSessionRenamed(func(id, label string) {
+		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
+		botSvc.Renamed(id, label)
+	})
 	botSvc.SetLibrary(lib)
+	botSvc.SetAsker(commits)
 	rl.SetRoles(db.BotRole)
+	rl.SetSeatThread(botSvc.SeatThread)
 	term.SetSessionState(func(id, state string) {
 		rl.Observe(id, state)
 		botSvc.Observe(id, state)
@@ -685,6 +689,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// What a card brings is Settings › Subagents', read at each card's spawn.
 	cardSettings := subagent.NewCards(db, lib, func() { events.Send(hub.Emit, api.SubagentCardsChangedEvent, api.None{}) })
 	term.SetCards(cardSettings.Card)
+	term.SetSeatCard(cardSettings.Seat)
 	routes.SubagentCards(dispatcher, cardSettings)
 	cards := subagent.New(subagent.Workspace{Load: db.LoadState, Depth: db.SessionSubagentDepth, CardsOff: func(kind string) bool { return !cardSettings.On(kind) }},
 		spawner, rl, db.PromptLanguage, func(v api.SubagentVeto) { events.Send(hub.Emit, api.SubagentVetoEvent, v) })
