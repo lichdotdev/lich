@@ -88,6 +88,9 @@ type Terminal interface {
 	CloseBy(id, closerID string) error
 	// ForgetConversation has a session's next start open a new conversation.
 	ForgetConversation(id string) error
+	// ContextTokens is how many tokens a session's conversation holds, false
+	// where its provider records none.
+	ContextTokens(id string) (int, bool)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop

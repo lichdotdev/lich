@@ -37,7 +37,10 @@ type fakes struct {
 	stopped   []string
 	// failForget refuses to forget a conversation.
 	failForget bool
-	db         *store.Service
+	// tokens is each session's context; a session missing from it reads as
+	// one whose provider records none.
+	tokens map[string]int
+	db     *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -87,6 +90,13 @@ func (f *fakes) ForgetConversation(id string) error {
 		return os.ErrPermission
 	}
 	return f.db.SetProviderSession(id, "")
+}
+
+func (f *fakes) ContextTokens(id string) (int, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n, ok := f.tokens[id]
+	return n, ok
 }
 
 func (f *fakes) CloseBy(id, _ string) error {
@@ -245,7 +255,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

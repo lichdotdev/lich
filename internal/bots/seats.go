@@ -48,6 +48,15 @@ func (s *Service) SetDrops(d Drops) {
 // whole history, and the bot keeps what matters in its notes.
 const seatIdle = 30 * time.Minute
 
+// seatContextLimit is the context past which a seat's next wake starts a new
+// conversation, so a busy channel that never idles still starts its seats
+// over. Measured 2026-12-10: busy seats grew to 300-455k tokens overnight and
+// re-read all of it from the provider cache on every call; a seat's first
+// wake reads about 60k. 120k is well under the 200k window most models start
+// compacting near, and replayed on those seats' transcripts it cut the
+// context each wake reads from 255k to 89k on average.
+const seatContextLimit = 120_000
+
 // SetSpawner wires where seats are opened; without one no member is woken.
 func (s *Service) SetSpawner(sp Spawner) {
 	s.spawner = sp
@@ -65,7 +74,7 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 			seat = m.Seat
 		}
 	}
-	if seat != "" && s.reachable(seat) {
+	if seat != "" && s.reachable(seat) && (!s.full(seat) || !s.stopSeat(seat, "full")) {
 		return seat, nil
 	}
 	if seat != "" {
@@ -137,13 +146,34 @@ func (s *Service) stopIdleSeats(now time.Time) {
 	}
 	s.mu.Unlock()
 	for _, seat := range idle {
-		if !s.forgetSeatConversation(seat) {
-			continue
-		}
-		if err := s.term.CloseBy(seat, ""); err != nil {
-			slog.Warn("bots: stop an idle seat", "seat", seat, "err", err)
-		}
+		s.stopSeat(seat, "idle")
 	}
+}
+
+// stopSeat ends a seat's process and its conversation with it, so its next
+// wake starts a new one. false when the conversation could not be forgotten
+// and the seat was left running.
+func (s *Service) stopSeat(seat, why string) bool {
+	if !s.forgetSeatConversation(seat) {
+		return false
+	}
+	if err := s.term.CloseBy(seat, ""); err != nil {
+		slog.Warn("bots: stop a seat", "seat", seat, "why", why, "err", err)
+	}
+	return true
+}
+
+// full is whether a seat's conversation passed seatContextLimit while no turn
+// runs in it, so the wake about to go starts it over. A provider that records
+// no context window (docs/ceilings.md) starts over only after seatIdle, and a
+// seat at work on something lich handed it is left to finish.
+func (s *Service) full(seat string) bool {
+	n, ok := s.term.ContextTokens(seat)
+	if !ok || n < seatContextLimit {
+		return false
+	}
+	free, err := s.relay.Deliverable(seat)
+	return err == nil && free
 }
 
 // forgetSeatConversation has a channel seat's next start open a new
