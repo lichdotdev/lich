@@ -191,7 +191,7 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 		reaped:       make(chan struct{}),
 	}
 	if opts.Kind == providers.Antigravity {
-		sess.prog.setAllowBlocked(true)
+		sess.prog.setAllowBlocked()
 	}
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the

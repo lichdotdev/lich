@@ -8,10 +8,7 @@ import (
 	"github.com/lichdotdev/lich/internal/providers"
 )
 
-const (
-	antigravitySettingsFlag      = "--settings"
-	antigravityUserStatusLineEnv = "LICH_AGY_USER_STATUSLINE"
-)
+const antigravitySettingsFlag = "--settings"
 
 type antigravityStatusLineBlock struct {
 	Type             string `json:"type"`
@@ -62,7 +59,7 @@ func antigravityStatusLineEnv(env []string, kind, lichBin, profileDir string) []
 		home = profileDir
 	}
 	if user, ok := readAntigravityUserStatusLine(home); ok {
-		env = append(env, antigravityUserStatusLineEnv+"="+user.Command)
+		env = append(env, providers.AntigravityUserStatusLineEnv+"="+user.Command)
 	}
 	return env
 }

@@ -401,7 +401,7 @@ func TestAPromptReleasingTheCardShowsAFinishedRecord(t *testing.T) {
 func TestAntigravityBlockedSurfacesWaitingOverHooks(t *testing.T) {
 	t.Parallel()
 	svc, sess := programService(t, hookStore{})
-	sess.prog.setAllowBlocked(true)
+	sess.prog.setAllowBlocked()
 	var watched []string
 	var watchMu sync.Mutex
 	svc.SetSessionState(func(id, state string) {

@@ -661,7 +661,7 @@ func (s *Service) onSessionStart(sessionID, providerSessionID, provider string) 
 	kind := s.providerKind(sessionID, provider)
 	if kind == providers.Antigravity {
 		if sess := s.sessionOf(sessionID); sess != nil {
-			sess.prog.setAllowBlocked(true)
+			sess.prog.setAllowBlocked()
 		}
 	}
 	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: sessionID, Agent: kind})

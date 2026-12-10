@@ -195,10 +195,10 @@ func (p *programStatus) evictLocked() {
 
 // setAllowBlocked lets OSC 7501 blocked/working surface even while hooks hold
 // the card, for providers whose hooks never emit waiting (Antigravity).
-func (p *programStatus) setAllowBlocked(allow bool) {
+func (p *programStatus) setAllowBlocked() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.allowBlocked = allow
+	p.allowBlocked = true
 }
 
 // setHooked records whether a hook speaks for the session. Taking the card

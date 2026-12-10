@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 const (
@@ -45,7 +47,7 @@ func (c *client) antigravityStatusline(args []string) error {
 	raw := c.readStdinBounded(statusLineReadLimit)
 	if len(raw) > 0 {
 		c.forwardAntigravityStatus(raw)
-		if userCmd := c.env("LICH_AGY_USER_STATUSLINE"); userCmd != "" {
+		if userCmd := c.env(providers.AntigravityUserStatusLineEnv); userCmd != "" {
 			c.runUserStatusLine(userCmd, raw)
 		}
 	}

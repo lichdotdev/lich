@@ -30,6 +30,10 @@ const (
 	Kiro        = "kiro"
 )
 
+// AntigravityUserStatusLineEnv carries the user's configured statusLine command
+// into `lich antigravity-statusline` when lich overrides `--settings`.
+const AntigravityUserStatusLineEnv = "LICH_AGY_USER_STATUSLINE"
+
 // Provider is a known harness: a stable id, a display name, the executable
 // names to look for on PATH (in preference order), and the page that documents
 // installing that CLI.

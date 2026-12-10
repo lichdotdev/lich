@@ -180,13 +180,12 @@ func usageSourceFor(providerSessionID, cwd string) (usageSource, bool) {
 }
 
 // contextUsageFor reads how much of the model's context window a conversation
-// occupies. supported is whether this provider records a window at all: only
-// Claude Code, Codex and Kiro CLI do, and for the rest a miss is the standing
-// state rather than a read that has not landed yet (docs/ceilings.md).
-// Antigravity reaches here — its transcript is located for the last-turn recap
-// (said.go) — and falls through with the rest; Cursor CLI never does.
+// occupies. supported is whether this provider records a window at all: Claude
+// Code, Codex, Antigravity and Kiro CLI do, and for the rest a miss is the
+// standing state rather than a read that has not landed yet (docs/ceilings.md).
+// Cursor CLI never reaches here.
 //
-// Kiro is the odd one of the three: it records the percentage and the window but
+// Kiro is the odd one of the four: it records the percentage and the window but
 // no token count, so its arm derives the tokens rather than reading them
 // (usage_kiro.go).
 func contextUsageFor(src usageSource) (usage contextUsage, ok, supported bool) {
@@ -306,13 +305,12 @@ func (s *Service) sessionCost(id string, src usageSource) (float64, costMiss, bo
 // it does not move again afterwards.
 //
 // Only the rung lich prices itself is offset, and that is the whole of the
-// difference between the three providers that fork. Claude Code's copy is a
+// difference between the providers that fork. Claude Code's copy is a
 // transcript of its own carrying every assistant line of the parent's, and a
 // forked Codex rollout copies the parent's token_count records and carries its
 // running total forward — so lich's own scan counts that stretch twice (measured
-// on 2.1.263 and 0.153.4). opencode reports its own figure instead, and its fork
-// starts at zero: the copy inherits the parent's token counters but not its cost
-// (measured on 1.18.29), so subtracting there would hide what the fork spent.
+// on 2.1.263 and 0.153.4). opencode and Antigravity report their own figures
+// instead (`CostSourceReported`), so their forks start unoffset.
 //
 // A failure is logged and dropped rather than failing the spawn: the user is
 // waiting on a session, and a readout that is too high is not worth losing it.

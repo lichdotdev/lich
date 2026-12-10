@@ -403,7 +403,8 @@ func (s Spec) remove(dir string) error {
 	return nil
 }
 
-// Unset is every variable a spawn into a profile drops, HomeVar last.
+// Unset is every variable a spawn into a profile drops: Override, HomeVar and
+// FixedEnv keys.
 func (s Spec) Unset() []string {
 	unset := append(slices.Clone(s.Override), s.HomeVar)
 	for _, f := range s.FixedEnv {

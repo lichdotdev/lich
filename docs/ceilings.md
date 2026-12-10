@@ -166,9 +166,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   start branches its source's conversation, and only the terminal's resume flag does that; the chat resumes a
   conversation, it cannot branch one. The setting decides the birth only: a resumed or restored session keeps
   the view it had.
-- **An agent forks only its own conversation, and only on Claude Code, Codex and opencode** (`internal/spawn/fork.go`):
+- **An agent forks only its own conversation, and only on Claude Code, Codex, opencode and Antigravity** (`internal/spawn/fork.go`):
   `lich open --fork` and `open_session`'s `fork` branch the caller's conversation (`providers.SupportsFork`); the
-  other five are refused, as the window's Fork is. The fork runs the caller's agent on the conversation's own model
+  other four are refused, as the window's Fork is. The fork runs the caller's agent on the conversation's own model
   and effort, so naming a kind, model, effort or ultracode is refused rather than dropped, and so is another
   project. Without a worktree it opens in the caller's checkout, where both agents edit the same files. Into a new
   worktree it starts at the branch's last commit: the window's Fork carries the source's uncommitted work
@@ -397,9 +397,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   suggestion shows only when the agent sends ACP's unstable `prompt_suggestions_update` (schema v1.34.1), which
   lich asks for in initialize (`clientCapabilities.session.promptSuggestions`) and which none sends yet (opencode
   1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.14, Kiro CLI 2.21.0 and Cursor CLI, read in their code, not run). lich
-  makes none for them: opencode and oh-my-pi have `session/fork`, but the fork is saved and listed among their
-  sessions (opencode's ACP closes a session, never deletes it); Antigravity, Kiro CLI and Cursor CLI have no fork,
-  and their one-shot modes (`agy -p --conversation`, `kiro-cli chat --no-interactive --resume-id`, `cursor-agent
+  makes none for them: opencode, oh-my-pi and Antigravity (1.5.23+) have `session/fork`, but the fork is saved and listed among their
+  sessions (opencode's ACP closes a session, never deletes it, and Antigravity has no delete command); Kiro CLI and Cursor CLI have no fork,
+  and their one-shot modes (`kiro-cli chat --no-interactive --resume-id`, `cursor-agent
   -p --resume`) write into the real conversation. Crush has no chat. No suggestion follows a turn lich's relay
   opened (its message is an envelope) or a `!` shell command, and none comes in a worker (a session another
   opened, or a subagent card) until the person writes in it: that mark is the backend's memory, so after lich
@@ -933,7 +933,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the first time it touches it and stops writing the 1.x tables, which it leaves in place (measured on 2.2.5
   over a 1.19.4 database). lich reads a conversation from `session_v2` when it is there and from the 1.x tables
   otherwise, so one continued under 1.x after 2.x copied it (a downgrade) shows its 2.x state.
-- **The session readout is each provider's own record, and only Claude Code and Codex fill it**
+- **The session readout is each provider's own record, and Claude Code, Codex, Antigravity and Kiro CLI fill context**
   (`internal/terminal/usage.go`, `usageSourceFor`; who shows what is README's provider table, and what each records
   is `docs/providers/`, Transcript & cost): which reading a provider gets is decided by what it writes down, not by
   what lich chose to read. The cost-only figures (oh-my-pi, opencode, Crush) are the providers' own arithmetic,
@@ -943,9 +943,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   event carries a zero window, which is what tells the footer to drop the ring (`contextReadout`,
   `native/cmd/lich-native/footer_readout.go`). A zero from any of the three is an answer and not a gap: it is what
   they record for a free model and for a subscription. The last turn's cache line (`api.SessionCache`) sits in the context
-  tooltip on Claude Code and Codex, and in the cost tooltip on oh-my-pi and opencode, which record the split but
+  tooltip on Claude Code, Codex and Antigravity, and in the cost tooltip on oh-my-pi and opencode, which record the split but
   no window. Crush folds its cache counts into the prompt and completion totals, Kiro files every token count as
-  zero, and Cursor and Antigravity have no usage reader, so the four show none. The context tooltip's Cache reads line, the tokens every call of the session read back from the cache, is Claude Code only: it is summed from the transcript and its sub-agents' (`internal/terminal/usage_reread.go`), in memory and not in the cost ledger, so it works with the cost readout off and a restart of lich rescans each transcript once. A conversation branched inside the session's terminal opens with a copy of its parent's responses, and they are summed again. Codex is the one provider lich prices itself, from a slice of
+  zero, and Cursor has no usage reader, so the three show none. The context tooltip's Cache reads line, the tokens every call of the session read back from the cache, is Claude Code only: it is summed from the transcript and its sub-agents' (`internal/terminal/usage_reread.go`), in memory and not in the cost ledger, so it works with the cost readout off and a restart of lich rescans each transcript once. A conversation branched inside the session's terminal opens with a copy of its parent's responses, and they are summed again. Codex is the one provider lich prices itself, from a slice of
   rates baked into the release (`internal/pricing/prices.json`), so an offline Codex session shows a cost at the
   rate that shipped — **stale by however long it has been since the release**, until the refresh
   (`internal/pricing/pricing.go`) lands and overrides it. What is left with no price at all is a model newer than
@@ -964,8 +964,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   nothing in the live footer — the changes outside a git checkout, or an unsupported provider reading.
 - **The card's tooltip names the running model only where the readout above has one**
   (`modelRuns`, `native/cmd/lich-native/sessiontooltip.go`): the line comes from the model the session-usage
-  event carries, which only Claude Code, Codex and Kiro CLI record (`docs/providers/`, Transcript & cost), so
-  oh-my-pi, opencode, Crush, Antigravity and Cursor CLI get no line at all, never the model the session was born
+  event carries, which only Claude Code, Codex, Antigravity and Kiro CLI record (`docs/providers/`, Transcript & cost), so
+  oh-my-pi, opencode, Crush and Cursor CLI get no line at all, never the model the session was born
   on standing in for one nobody read. When that model differs from the birth model (`model` column,
   `SetSessionModel`, which a pick in the session's chat replaces) the line reads "Opened on …, running …". The comparison is a heuristic, not a lookup:
   equal once both are shortened (`formatModel`), or the birth model is the family alias of the running id
@@ -1101,11 +1101,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Relay, errands and subagents
 
-- **Only Claude Code, Codex and Kiro CLI warn a sender that its target's context is large**
+- **Only Claude Code, Codex, Antigravity and Kiro CLI warn a sender that its target's context is large**
   (`internal/relay/largecontext.go`, `largeContextTokens`; `terminal.ContextTokens`): a task handed to a session
   whose context is past 200k tokens is delivered as any other, and the sender's result says how big that context
   is and that an independent task costs less in a new session. The size is the footer's context readout, so the
-  providers that record no window (Antigravity, opencode, oh-my-pi, Crush, Cursor CLI) never warn. It is read
+  providers that record no window (opencode, oh-my-pi, Crush, Cursor CLI) never warn. It is read
   once, when the task is sent: a target that grows past the line while it works, or a task held until the target
   is at a prompt, is not warned again.
 - **A compaction can cost a terminal worker its ticket, and nothing reminds it** (`internal/relay/observe.go`,
@@ -1508,8 +1508,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   terminal fallen silent mid-turn passes) (`Service.full`). That first wake carries the newest `seatHistory` (20)
   messages before the ones it delivers as `<earlier>` lines, read or left out as older, each whole and only in
   what the delivered ones leave of the wake's 6,000 characters, so none when they fill it.
-  The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex and Kiro CLI
-  start over by size: Antigravity, opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
+  The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex, Antigravity and Kiro CLI
+  start over by size: opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
   and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,
   or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), keeps its
   conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
@@ -1561,7 +1561,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and are born again in the new one on their next wake, so a seat's conversation is not carried over. The agent
   picker lists an agent once per logged-in profile and a bot moved onto one is born in it. The usage-limit notice
   offering to move a bot is the profile offer of Claude Code and Codex, the only providers lich reads a limit
-  for; Antigravity and Crush have no profiles, and an opencode chat cannot move to another profile, so there it
+  for; Crush has no profiles, and an opencode chat cannot move to another profile, so there and on Antigravity it
   is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
   is filed in it, which is where its workers go (`spawn.subagentFolder`): a bot the person filed elsewhere, or a
   folder renamed apart from it, loses the face.
