@@ -12,21 +12,24 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// A member works in a channel while its seat is busy: one block each, the
-// earliest woken first, with the sessions it opened still running.
+// A member works in a channel while its seat is busy on a turn that acted:
+// one block each, the earliest woken first, with the sessions it opened still
+// running.
 func TestLiveMembersReadTheirSeats(t *testing.T) {
 	now := time.Unix(10_000, 0)
 	c := api.Channel{ID: "c1", Members: []api.ChannelMember{
 		{SessionID: "atlas", Label: "Atlas", Seat: "atlas-seat"},
 		{SessionID: "forge", Label: "Forge", Seat: "forge-seat"},
 		{SessionID: "scout", Label: "Scout", Seat: "scout-seat"},
+		{SessionID: "quill", Label: "Quill", Seat: "reader"},
 		{SessionID: "idle", Label: "Idle"},
 	}}
 	seats := map[string]sessionView{
-		"atlas-seat": {Session: backend.Session{ID: "atlas-seat"}, status: statusBusy, age: time.Minute, aged: true},
-		"forge-seat": {Session: backend.Session{ID: "forge-seat"}, status: statusBusy, age: 2 * time.Minute, aged: true},
+		"atlas-seat": {Session: backend.Session{ID: "atlas-seat"}, status: statusBusy, acted: true, age: time.Minute, aged: true},
+		"forge-seat": {Session: backend.Session{ID: "forge-seat"}, status: statusBusy, acted: true, age: 2 * time.Minute, aged: true},
 		"scout-seat": {Session: backend.Session{ID: "scout-seat"}, status: statusDone},
-		"idle":       {Session: backend.Session{ID: "idle"}, status: statusBusy, age: time.Hour, aged: true},
+		"reader":     {Session: backend.Session{ID: "reader"}, status: statusBusy, age: 3 * time.Minute, aged: true},
+		"idle":       {Session: backend.Session{ID: "idle"}, status: statusBusy, acted: true, age: time.Hour, aged: true},
 	}
 	kids := map[string][]sessionView{"atlas-seat": {
 		{ID: "w1", status: statusBusy},
@@ -37,7 +40,7 @@ func TestLiveMembersReadTheirSeats(t *testing.T) {
 	view := func(id string) (sessionView, bool) { sv, ok := seats[id]; return sv, ok }
 	got := liveMembers(c, view, func(id string) []sessionView { return kids[id] }, now)
 	if len(got) != 2 || got[0].member.SessionID != "forge" || got[1].member.SessionID != "atlas" {
-		t.Fatalf("live = %+v, want forge then atlas, the seats busy, earliest woken first", got)
+		t.Fatalf("live = %+v, want forge then atlas, the seats busy on a turn that acted, earliest woken first", got)
 	}
 	atlas := got[1]
 	if len(atlas.workers) != 2 || atlas.workers[0].ID != "w1" || atlas.workers[1].ID != "w2" {
@@ -96,6 +99,7 @@ func TestChannelBotsWorkingLive(t *testing.T) {
 	}}})
 	for _, s := range []api.SessionStatus{
 		{ID: "atlas-seat", State: statusBusy, Tool: "mcp__lich__wait_for_answer"},
+		{ID: "forge-seat", State: statusBusy, Tool: "apply_patch", Detail: "/wt/site/banner.svg"},
 		{ID: "forge-seat", State: statusBusy, Tool: "Read", Detail: "/wt/site/launch-banner.png"},
 		{ID: "w1", State: statusBusy, Tool: "Edit", Detail: "/wt/site/blog/launch.md"},
 		{ID: "w2", State: statusBusy, Tool: "Read", Detail: "/wt/research/pricing.md"},

@@ -836,6 +836,7 @@ type sessionView struct {
 	awaiting  []string     // the sessions its turn is blocked on, in one of lich's waits
 	reason    string       // what a waiting session is blocked on, "" for unsaid
 	tool      sessionTool  // what its turn is running, Name "" for nothing
+	acted     bool         // its turn has run a step that is not reading
 	git       backend.DiffStats
 	base      *backend.BaseStatus // nil without a base to stand against
 	// pr is the session's pull request in any state, nil for none: its newest
@@ -897,7 +898,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
 		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
-		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), tool: tool, browser: m.browsers.states[s.ID].Open,
+		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), tool: tool, acted: m.status.acted(s.ID), browser: m.browsers.states[s.ID].Open,
 		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
 		split: split, running: usage.Model,
 	}

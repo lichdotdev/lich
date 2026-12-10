@@ -1832,14 +1832,15 @@ indented to the text: `arrow-right` "*from* handed *to*" and the task in medium,
 worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
 so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn has a live block at the thread's end, one per member,
+opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
 of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
 work). Under it a 28dp `NavRow` per session the seat opened that still works or waits: the provider's mark, the
 name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
 handed to is no row: a handoff is the member's own line in the thread. The worked line replaces the block when the
-turn ends. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
+turn ends. A turn that only reads shows on the member's Members row alone, so a member that reads and stays
+quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The

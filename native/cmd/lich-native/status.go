@@ -81,6 +81,10 @@ type statusEntry struct {
 	// stream is the truth, and a snapshot taken before it is older.
 	heard bool
 	tool  *sessionTool
+	// acted is that the turn ran a step that is not reading (reads), from
+	// that step until the turn ends: a channel's thread shows a seat's turn
+	// only once it acted.
+	acted bool
 }
 
 // statusStore keeps the last reported status of every session. It is not safe
@@ -133,6 +137,9 @@ func (e *statusEntry) applyState(p statusEvent, now time.Time) bool {
 	}
 	first := !e.reported
 	e.reported = true
+	if next == statusDone || next == statusNone {
+		e.acted = false
+	}
 	// A repeat state is no news unless its question changed: a second
 	// permission prompt inside one turn repeats "waiting" with a new reason.
 	if e.status == next && e.reason == reason {
@@ -171,6 +178,7 @@ func (e *statusEntry) applyTool(p statusEvent) bool {
 		return false
 	}
 	e.tool = &next
+	e.acted = e.acted || !reads(next)
 	return true
 }
 
@@ -188,6 +196,11 @@ func (s *statusStore) status(id string) string {
 		return e.status
 	}
 	return statusNone
+}
+
+func (s *statusStore) acted(id string) bool {
+	e, ok := s.entries[id]
+	return ok && e.acted
 }
 
 // turn is the last status change a live report made to the session.
@@ -325,6 +338,9 @@ func (s *statusStore) hydrate(states []backend.TurnState) {
 		e.seen = false
 		e.dismissed = false
 		e.tool = nil
+		// The steps before the snapshot are unknown: a turn shown is better
+		// than one that acted and stays hidden.
+		e.acted = true
 		if next == statusBusy && ts.Tool != "" {
 			e.tool = &sessionTool{Name: ts.Tool, Detail: ts.Detail}
 		}
@@ -342,6 +358,7 @@ func (s *statusStore) exited(id string) bool {
 	e.status = statusNone
 	e.reason = ""
 	e.tool = nil
+	e.acted = false
 	return true
 }
 
