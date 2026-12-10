@@ -246,6 +246,24 @@ func TestHandoffWakesTheMemberWithTheTask(t *testing.T) {
 	}
 }
 
+// A handoff's text opens with its target's @, once: the thread draws the
+// handoff as that text alone.
+func TestHandoffTextNamesItsTarget(t *testing.T) {
+	for task, want := range map[string]string{
+		"fix the Safari login":        "@linus fix the Safari login",
+		"@linus fix the Safari login": "@linus fix the Safari login",
+		"@Linus fix the Safari login": "@Linus fix the Safari login",
+	} {
+		r, c := channelRig(t, "")
+		if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "ada", Channel: "launch", To: "linus", Task: task}); err != nil {
+			t.Fatal(err)
+		}
+		if th := r.thread(t, c); len(th) != 1 || th[0].Text != want {
+			t.Errorf("handing %q stored %+v, want %q", task, th, want)
+		}
+	}
+}
+
 // A seat's turn leaves how long it worked and, when it posted nothing, its
 // final message, both as its member's; the final message wakes the members it
 // names as any post of a bot does.

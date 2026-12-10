@@ -105,7 +105,6 @@
     "newItem": "Canal",
     "open": "Abrir",
     "delete": "Eliminar canal",
-    "handoff": "{from} pasó a {to}",
     "paused": "Se dejó de despertar a los miembros: la cadena fue demasiado larga. Escribe para retomarla.",
     "waiting": "{name} te está esperando",
     "composer": "Mensaje en #{name}, @ pide respuesta a un miembro",
