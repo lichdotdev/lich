@@ -250,6 +250,10 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 	r.Service.now = func() time.Time { return r.now }
 	r.sp = &seats{t: t, db: db, f: f}
 	r.SetSpawner(r.sp)
+	// A wake's delivery outlives the test that only waited for one member's:
+	// it still writes the store and the copies (attachTo waits again for its
+	// own folder, removed before this runs).
+	t.Cleanup(r.delivering.Wait)
 	return r
 }
 
