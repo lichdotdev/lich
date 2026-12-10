@@ -279,6 +279,12 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 		f.mu.Unlock()
 	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
 	r.Service.now = func() time.Time { return r.now }
+	// Every fresh wake still goes through the debounce, with no wait.
+	r.Service.after = func(time.Duration) <-chan time.Time {
+		ch := make(chan time.Time, 1)
+		ch <- time.Time{}
+		return ch
+	}
 	r.sp = &seats{t: t, db: db, f: f}
 	r.SetSpawner(r.sp)
 	// A wake's delivery outlives the test that only waited for one member's:

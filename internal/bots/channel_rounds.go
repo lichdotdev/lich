@@ -52,8 +52,9 @@ func (s *Service) advanceRound(channelID string) {
 		s.mu.Unlock()
 		return
 	}
+	fresh := r.current == ""
 	r.current, r.left = r.left[0], r.left[1:]
-	w := &wake{channelID: channelID, member: r.current, msg: r.msg, root: r.msg.ID, addressed: r.addressed[r.current]}
+	w := &wake{channelID: channelID, member: r.current, msg: r.msg, root: r.msg.ID, addressed: r.addressed[r.current], fresh: fresh}
 	deliver := s.wakeLocked(w)
 	s.mu.Unlock()
 	if deliver {
