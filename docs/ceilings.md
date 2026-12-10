@@ -925,7 +925,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
   Cursor CLI and Kiro CLI). On Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
   `usage_update` nor Antigravity's `statusLine` carries plan rate limits, so Antigravity reports context and cost
-  only.
+  only. On Windows `statusLine` runs `"<lich.exe>" antigravity-statusline`
+  (`internal/terminal/antigravity_statusline_windows.go`), which works under `cmd.exe` but would be parsed as a
+  string without `&` in PowerShell; which shell `agy` uses for `statusLine` on Windows has not been measured.
 - **An opencode database can hold two generations, and each conversation is read from the newer one it is in**
   (`internal/terminal/sessiondb.go`, `opencode2Session`): opencode 2 copies a 1.x conversation into `session_v2`
   the first time it touches it and stops writing the 1.x tables, which it leaves in place (measured on 2.2.5
