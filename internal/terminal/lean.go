@@ -19,11 +19,11 @@ import (
 // wiring, before any spawn; without it a lean session starts as any other.
 func (s *Service) SetSeatCard(fn func(provider string) subagent.Card) { s.seatCard = fn }
 
-// seatCardFor is what lean session id brings, false for a session that is
-// not lean or is a card, whose own settings it keeps.
-func (s *Service) seatCardFor(id, kind string, depth int) (subagent.Card, bool) {
+// spawnCard is what spawn id brings: a lean session's seat card, true, else
+// its card's settings (cardFor).
+func (s *Service) spawnCard(id, kind string, depth int) (subagent.Card, bool) {
 	if depth > 0 || s.seatCard == nil || !s.store.SessionLean(id) {
-		return subagent.Card{}, false
+		return s.cardFor(kind, depth), false
 	}
 	return s.seatCard(kind), true
 }

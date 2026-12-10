@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -143,5 +144,35 @@ func TestUnforgottenSeatKeepsRunning(t *testing.T) {
 	defer r.f.mu.Unlock()
 	if slices.Contains(r.f.stopped, seat) {
 		t.Fatal("a seat whose conversation was kept was stopped")
+	}
+}
+
+// A seat born without the person's own setup still has the bot's: its first
+// wake names the home's instructions, memory, channel file and skills, and its
+// spawn still binds that home writable (SpawnOf).
+func TestALeanSeatKeepsTheBotsOwnFiles(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.bot(t, "ada")
+	home := r.homeOf("ada")
+	if !filepath.IsAbs(home) {
+		t.Fatalf("bot home %q, want an absolute path", home)
+	}
+	writeSkill(t, home, "release", "---\nname: release\ndescription: Cut a release\n---\n")
+	r.post(t, c, "the login test fails on Safari")
+	seat := r.wokeWith(t, c, "ada", "Safari")
+	if !r.db.SessionLean(seat) {
+		t.Fatal("the seat was not born lean")
+	}
+	text := r.f.sent(seat)[0]
+	for _, want := range []string{
+		filepath.Join(home, "INSTRUCTIONS.md"), filepath.Join(home, "MEMORY.md"), filepath.Join(home, "CHANNEL-launch.md"),
+		filepath.Join(home, skillsDir), "release",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the lean seat's first wake lacks %q:\n%s", want, text)
+		}
+	}
+	if got, _ := r.SpawnOf(seat); got != home {
+		t.Errorf("the lean seat's spawn writes %q, want the bot's home %q", got, home)
 	}
 }

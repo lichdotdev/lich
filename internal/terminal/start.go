@@ -254,11 +254,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	depth := s.store.SessionSubagentDepth(opts.ID)
 	cardsAllowed := s.store.SubagentCards(opts.Kind)
 	cardsOn := subagentCardsOn(opts.Kind, profileDir, depth) && cardsAllowed
-	card := s.cardFor(opts.Kind, depth)
-	seat, lean := s.seatCardFor(opts.ID, opts.Kind, depth)
-	if lean {
-		card = seat
-	}
+	card, lean := s.spawnCard(opts.ID, opts.Kind, depth)
 	// The model and effort are read from the row rather than passed in, so every
 	// spawn that starts a conversation of its own gets them: the window's first
 	// view and a restart. A resume leaves them to the provider (modelArgs).
