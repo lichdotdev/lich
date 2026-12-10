@@ -16,7 +16,7 @@ func TestAntigravityProfileIsolatesGeminiAndLinksSharedConfig(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("APPDATA", "")
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	t.Setenv("LICH_DEV", "")
 
 	for _, f := range []string{
@@ -43,8 +43,13 @@ func TestAntigravityProfileIsolatesGeminiAndLinksSharedConfig(t *testing.T) {
 	if !profilestore.IsLink(filepath.Join(p.Dir, ".ssh")) {
 		t.Error(".ssh is not linked in Antigravity profile")
 	}
-	if !profilestore.IsLink(filepath.Join(p.Dir, ".config", "gh")) {
+	// On Linux ~/.config holds lich's own config dir so .config/gh is linked
+	// individually; on macOS and Windows .config itself is linked.
+	if !profilestore.IsLink(filepath.Join(p.Dir, ".config", "gh")) && !profilestore.IsLink(filepath.Join(p.Dir, ".config")) {
 		t.Error(".config/gh is not linked in Antigravity profile")
+	}
+	if _, err := os.Stat(filepath.Join(p.Dir, ".config", "gh", "hosts.yml")); err != nil {
+		t.Errorf(".config/gh/hosts.yml unreachable in Antigravity profile: %v", err)
 	}
 	if !profilestore.IsLink(filepath.Join(p.Dir, ".gemini", "config")) {
 		t.Error(".gemini/config is not linked in Antigravity profile")
@@ -76,7 +81,7 @@ func TestAntigravityMoveConversationCarriesDBAndBrain(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("APPDATA", "")
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	t.Setenv("LICH_DEV", "")
 
 	work, err := Antigravity.Create("Work")
