@@ -61,26 +61,38 @@ var lichReads = []string{
 	"list_services", "list_routines", "read_service_output", "read_check_log",
 }
 
-// reads is whether t only reads: a file read or search, a lookup of the
-// harness's own deferred tools, or a read-only tool of lich's.
+// quietTools only plan or look up: Claude Code loads lich's tools with
+// ToolSearch before a channel's first read, and TodoWrite and think (ACP's
+// kind) touch nothing.
+var quietTools = []string{"toolsearch", "todowrite", "think"}
+
+// reads is whether t only reads: a file read or search, a step that only
+// plans, or a read-only tool of lich's.
 func reads(t sessionTool) bool {
 	switch kindOf(t.Name) {
 	case callRead, callSearched:
 		return true
 	}
+	if slices.Contains(quietTools, strings.ToLower(t.Name)) {
+		return true
+	}
 	name := t.Name
-	// Antigravity calls every MCP tool through call_mcp_tool, naming it
-	// <server>/<tool> in the detail (docs/hooks/session-state.md).
-	if tool, ok := strings.CutPrefix(t.Detail, "lich/"); ok && name == "call_mcp_tool" {
-		name = "lich_" + tool
+	// Antigravity calls every MCP tool through call_mcp_tool, and an ACP chat
+	// names an MCP call by its kind, other: the tool is in the detail, as
+	// <server>/<tool> on Antigravity's hook (docs/hooks/session-state.md) or as
+	// its server titles it.
+	if name == "call_mcp_tool" || name == "other" {
+		name = t.Detail
+		if tool, ok := strings.CutPrefix(name, "lich/"); ok {
+			name = "lich_" + tool
+		}
 	}
 	for _, prefix := range lichPrefixes {
 		if tool, ok := strings.CutPrefix(name, prefix); ok {
 			return slices.Contains(lichReads, tool)
 		}
 	}
-	// Claude Code loads lich's tools with ToolSearch before a channel's first read.
-	return name == "ToolSearch"
+	return false
 }
 
 // liveStep is what seat's turn is on: the tool it runs, said as the chat

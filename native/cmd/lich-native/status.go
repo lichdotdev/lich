@@ -198,7 +198,6 @@ func (s *statusStore) status(id string) string {
 	return statusNone
 }
 
-// acted is whether the session's turn has run a step that is not reading.
 func (s *statusStore) acted(id string) bool {
 	e, ok := s.entries[id]
 	return ok && e.acted
@@ -339,6 +338,9 @@ func (s *statusStore) hydrate(states []backend.TurnState) {
 		e.seen = false
 		e.dismissed = false
 		e.tool = nil
+		// The steps before the snapshot are unknown: a turn shown is better
+		// than one that acted and stays hidden.
+		e.acted = true
 		if next == statusBusy && ts.Tool != "" {
 			e.tool = &sessionTool{Name: ts.Tool, Detail: ts.Detail}
 		}
@@ -356,6 +358,7 @@ func (s *statusStore) exited(id string) bool {
 	e.status = statusNone
 	e.reason = ""
 	e.tool = nil
+	e.acted = false
 	return true
 }
 

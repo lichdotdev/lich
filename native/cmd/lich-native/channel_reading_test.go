@@ -43,6 +43,41 @@ func TestStatusLatchesActedPerTurn(t *testing.T) {
 			t.Errorf("step %d (%s %s): acted = %v, want %v", i, st.state, st.tool, got, st.want)
 		}
 	}
+	// A process that dies after acting leaves its next turn unacted.
+	for _, st := range []api.SessionStatus{{ID: "seat", State: statusBusy, Tool: "Bash"}, {ID: "seat", State: statusBusy, Tool: "Read"}} {
+		if _, err := s.apply(statusEv(t, st), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.exited("seat")
+	if _, err := s.apply(statusEv(t, api.SessionStatus{ID: "seat", State: statusBusy, Tool: "Read"}), now); err != nil {
+		t.Fatal(err)
+	}
+	if s.acted("seat") {
+		t.Error("the turn after an exit starts acted")
+	}
+}
+
+// A turn restored from the backend's snapshot after a reconnect is shown: the
+// steps it ran before are unknown, and a repeat of its tool is no news.
+func TestHydratedTurnHasActed(t *testing.T) {
+	s := newStatusStore()
+	s.hydrate([]backend.TurnState{
+		{ID: "waiting-on-sessions", State: statusBusy, Tool: "mcp__lich__wait_for_answer"},
+		{ID: "reading", State: statusBusy, Tool: "Read", Detail: "/wt/a.go"},
+		{ID: "asking", State: statusWaiting, Reason: "Bash"},
+	})
+	for _, id := range []string{"waiting-on-sessions", "reading", "asking"} {
+		if !s.acted(id) {
+			t.Errorf("%s restored mid-turn: acted = false, want true", id)
+		}
+	}
+	if _, err := s.apply(statusEv(t, api.SessionStatus{ID: "reading", State: statusBusy, Tool: "Read", Detail: "/wt/a.go"}), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !s.acted("reading") {
+		t.Error("a repeat report cleared the restored turn")
+	}
 }
 
 // Reading is a file read, a search or one of lich's read-only tools, in
@@ -81,6 +116,21 @@ func TestReadsEveryProvidersTools(t *testing.T) {
 		{"antigravity", "call_mcp_tool", "lich/channel_read", true},
 		{"antigravity", "call_mcp_tool", "lich/channel_post", false},
 		{"antigravity", "call_mcp_tool", "other/channel_read", false},
+		{"claude", "TodoWrite", "", true},
+		// An ACP chat seat names a call by its kind and the tool in its title.
+		{"opencode chat", "read", "Read a.txt", true},
+		{"opencode chat", "search", "banner", true},
+		{"opencode chat", "think", "", true},
+		{"opencode chat", "edit", "a.go", false},
+		{"opencode chat", "execute", "ls", false},
+		{"opencode chat", "other", "lich_channel_read", true},
+		{"opencode chat", "other", "lich_channel_post", false},
+		{"omp chat", "other", "mcp__lich_channel_read", true},
+		{"cursor chat", "other", "mcp__lich__channel_read", true},
+		{"cursor chat", "other", "mcp__lich__channel_handoff", false},
+		{"antigravity chat", "call_mcp_tool", "lich/channel_read", true},
+		{"kiro chat", "other", "lich/list_sessions", true},
+		{"kiro chat", "other", "Spawning agent crew", false},
 	}
 	for _, tc := range cases {
 		if got := reads(sessionTool{Name: tc.tool, Detail: tc.detail}); got != tc.want {

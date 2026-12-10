@@ -1440,9 +1440,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its `channel_handoff` lines since the seat went busy.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
-  (`kindOf`), Claude Code's `ToolSearch`, and lich's read-only tools (`channel_read`, the `list_*` tools,
-  `read_service_output`, `read_check_log`); anything else latches the turn into the thread until it ends, a read
-  after it included. Codex reads and searches through `Bash`, so a Codex member enters on its first read. Crush
+  (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
+  read-only tools (`channel_read`, the `list_*` tools, `read_service_output`, `read_check_log`); anything else
+  latches the turn into the thread until it ends, a read after it included. A turn restored after the window
+  reconnects counts as acted, since the steps it ran before are unknown, and a seat whose process exits starts
+  its next turn unacted. An ACP chat (Antigravity, opencode, oh-my-pi, Cursor CLI, Kiro CLI) names an MCP call by
+  its kind, `other`, or Antigravity's `call_mcp_tool`, and lich's read-only tool is recognised only when the
+  call's title names it in one of `lichPrefixes`' spellings or as `lich/<tool>`; how each server titles an MCP
+  call is not measured, so such a chat seat may enter the thread on its first `channel_read`. Codex reads and searches through `Bash`, so a Codex member enters on its first read. Crush
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
   member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
