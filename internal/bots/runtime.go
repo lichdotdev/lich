@@ -49,6 +49,10 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 		return api.None{}, nil
 	}
 	label := s.store.SessionLabel(old)
+	// Closed before the relabel below, which would carry the provider's name
+	// to them (Renamed); a failed move has them reborn on the next wake.
+	s.closeSeats(old)
+	s.closeRoutineSeats(old)
 	// The bot keeps its name, which the relay addresses it by: the chat it
 	// leaves takes its provider's beside it, before the new one is born.
 	if err := s.relabel(ctx, old, fmt.Sprintf("%s (%s)", label, providerName(oldKind))); err != nil {
@@ -61,8 +65,6 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	if err != nil {
 		slog.Warn("bots: open a bot's new session", "bot", label, "err", err)
 	}
-	s.closeSeats(old)
-	s.closeRoutineSeats(old)
 	if err := s.store.MoveBot(old, opened.ID, kind == oldKind); err != nil {
 		return api.None{}, err
 	}

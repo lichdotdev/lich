@@ -298,15 +298,20 @@ func (t *botTab) makeBot(gtx C, th *ui.Theme, id string) D {
 
 // handle runs the tab's clicks and commits its fields.
 func (t *botTab) handle(gtx C, id string, bot api.Bot) {
-	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != bot.Role {
+	// A field left as it was filled sends nothing: what an agent set while it
+	// had the keys stays, and the sync below shows it.
+	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != t.roleShown && role != bot.Role {
+		t.roleShown = role
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, role) })
 	}
 	t.syncRole(gtx, bot.Role)
 	if t.committed(gtx, &t.limit, &t.limitFocused) {
-		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != bot.DailyLimit {
+		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != t.limitShown && n != bot.DailyLimit {
+			t.limitShown = n
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotLimit(ctx, id, n) })
 		} else {
 			t.limit.SetText(strconv.Itoa(bot.DailyLimit))
+			t.limitShown = bot.DailyLimit
 		}
 	}
 	t.syncLimit(gtx, bot.DailyLimit)

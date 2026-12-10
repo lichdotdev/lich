@@ -60,3 +60,41 @@ func TestRenamingABotRenamesItsSeats(t *testing.T) {
 		})
 	}
 }
+
+// Moving a bot names the chat it leaves after its provider; the seats that
+// chat opened close first, so none is parked under that name.
+func TestMovingABotLeavesNoSeatUnderTheProviderName(t *testing.T) {
+	for _, kind := range providerKinds() {
+		if kind == "claude" {
+			continue
+		}
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, "ada", "linus")
+			r.db.SetSessionRenamed(r.Renamed)
+			r.bot(t, "ada")
+			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.post(t, c, "hello")
+			seat := r.wokeWith(t, c, "ada", "hello")
+			r.routine(t, "ada", api.Routine{Name: "triage", Every: 30, Model: "small"})
+			r.advance(30 * time.Minute)
+			routineSeat := ""
+			eventually(t, "routine session opened", func() bool {
+				routines, _ := r.db.Routines()
+				routineSeat = routines[0].Seat
+				return routineSeat != ""
+			})
+			if _, err := r.SetRuntime(t.Context(), api.SetBotRuntimeOptions{SessionID: "ada", Kind: kind}); err != nil {
+				t.Fatal(err)
+			}
+			if got := r.db.SessionLabel(seat); got != "ada #launch" {
+				t.Errorf("channel seat parked as %q, want %q", got, "ada #launch")
+			}
+			if got := r.db.SessionLabel(routineSeat); got != "ada · triage" {
+				t.Errorf("routine session parked as %q, want %q", got, "ada · triage")
+			}
+		})
+	}
+}
