@@ -1510,11 +1510,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the new conversation's first wake as one to answer. A routine's own
   session stops after the same 30 minutes and still resumes. The person's message is triaged before its round
   (`bots/triage.go`): one print-mode call of the addressed member's provider (`commitmsg.Ask`, the commit-message
-  path) decides which untagged members answer. Only Claude Code (Haiku), oh-my-pi (`@smol`), opencode (its title
-  agent) and Codex have a print mode lich runs; Codex names no model, so it triages on the account's default at low
-  effort. Antigravity, Crush, Cursor CLI and Kiro CLI have none, and a channel whose addressed member runs on one of
-  them wakes every member, as does a call that fails, runs past `triageTimeout` (30s) or answers neither a member
-  nor `none`. The triage adds its call (about 6 s on Haiku) before the round's first wake. A member it leaves out
+  path) decides which untagged members answer, in an empty temporary folder so no project instructions or memory
+  load (30k tokens against 10k, measured). Channel text can carry what a web page said, so the call must have no
+  tool to act with: only Claude Code's print mode is measured to (`--tools ""` and `--strict-mcp-config`, 2.1.337,
+  on Haiku). Codex's keeps its shell under `-s read-only` and the person's MCP servers, opencode's title agent
+  allows every permission (`opencode debug agent title`, 1.19.4), oh-my-pi's `--no-tools` leaves its extensions
+  loaded, and Antigravity, Crush, Cursor CLI and Kiro CLI have no print mode lich runs. A channel whose addressed
+  member runs on any of those seven wakes every member, as does a call that fails, runs past `triageTimeout` (30s)
+  or answers neither a member nor `none`. The triage adds its call (about 6 s on Haiku) before the round's first wake. A member it leaves out
   was wrongly left out only until its next wake, which carries the message unread. A wake a new message starts waits `wakeDebounce`
   (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
   answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member

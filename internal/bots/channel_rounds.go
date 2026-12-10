@@ -1,6 +1,10 @@
 package bots
 
-import "github.com/lichdotdev/lich/api"
+import (
+	"slices"
+
+	"github.com/lichdotdev/lich/api"
+)
 
 // round is a message of the person going round a channel's members in their
 // order, one turn at a time, so each reads what the ones before it said:
@@ -17,23 +21,37 @@ type round struct {
 // member in its turn ends it, then the new round wakes from the top, and a
 // member that has read everything by then is skipped (deliverWake), so none
 // is woken twice for one message. A member the old round had yet to reach
-// stays addressed if it was, so a later message frees none from answering.
-func (s *Service) startRound(channelID string, r round) {
+// stays in it, addressed, if it was addressed, so a later message frees none
+// from answering, even one whose triage left that member out.
+func (s *Service) startRound(c api.Channel, r round) {
 	if len(r.left) == 0 {
 		return
 	}
 	s.mu.Lock()
-	if old := s.rounds[channelID]; old != nil {
+	if old := s.rounds[c.ID]; old != nil {
 		r.current = old.current
 		for _, m := range old.left {
 			if old.addressed[m] {
 				r.addressed[m] = true
+				r.left = append(r.left, m)
 			}
 		}
+		r.left = inChannelOrder(c, r.left)
 	}
-	s.rounds[channelID] = &r
+	s.rounds[c.ID] = &r
 	s.mu.Unlock()
-	s.advanceRound(channelID)
+	s.advanceRound(c.ID)
+}
+
+// inChannelOrder is the members of c in members, once each, in c's order.
+func inChannelOrder(c api.Channel, members []string) []string {
+	var out []string
+	for _, m := range c.Members {
+		if slices.Contains(members, m.SessionID) {
+			out = append(out, m.SessionID)
+		}
+	}
+	return out
 }
 
 // advanceRound wakes the next member of the channel's round once the one in

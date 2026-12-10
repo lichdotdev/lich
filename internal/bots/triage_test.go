@@ -3,6 +3,7 @@ package bots
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -13,18 +14,24 @@ import (
 // fakeAsker stands in for the print-mode call: it answers reply or err and
 // records who asked what, and how many calls ran at once at most.
 type fakeAsker struct {
-	mu      sync.Mutex
+	mu sync.Mutex
+	// replies answer the calls in order; past them, reply does.
+	replies []string
 	reply   string
 	err     error
 	hold    chan struct{}
 	asked   []string
 	prompts []string
+	// dirty is whether a call ran in a folder with something in it.
+	dirty   bool
 	running int
 	most    int
 }
 
-func (a *fakeAsker) Ask(_ context.Context, sessionID, _, _, text string) (string, error) {
+func (a *fakeAsker) Ask(_ context.Context, sessionID, _, cwd, text string) (string, error) {
+	entries, err := os.ReadDir(cwd)
 	a.mu.Lock()
+	a.dirty = a.dirty || err != nil || len(entries) > 0
 	a.asked = append(a.asked, sessionID)
 	a.prompts = append(a.prompts, text)
 	a.running++
@@ -37,6 +44,11 @@ func (a *fakeAsker) Ask(_ context.Context, sessionID, _, _, text string) (string
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.running--
+	if len(a.replies) > 0 {
+		reply := a.replies[0]
+		a.replies = a.replies[1:]
+		return reply, a.err
+	}
 	return a.reply, a.err
 }
 
@@ -83,6 +95,9 @@ func TestTriageDecidesWhoOfTheUntaggedAnswers(t *testing.T) {
 				}
 				a.mu.Lock()
 				defer a.mu.Unlock()
+				if a.dirty {
+					t.Error("the triage ran in a folder with files in it, not an empty one")
+				}
 				if len(a.asked) != 1 || a.asked[0] != "ada" {
 					t.Fatalf("asked by %v, want one triage on ada's provider", a.asked)
 				}
@@ -190,6 +205,35 @@ func TestTriageSkipLosesNothing(t *testing.T) {
 			defer r.f.mu.Unlock()
 			if len(r.f.stopped) != 0 || r.sp.list(func(sp *seats) []string { return sp.closed }) != nil {
 				t.Fatalf("the triage stopped or closed a seat: %v", r.f.stopped)
+			}
+		})
+	}
+}
+
+// An @ still ahead in the round survives the next message's triage: the
+// person's "@grace deploy it" goes to ada (the triage adds her) then grace,
+// and "hello" lands before grace's turn with a triage that names nobody.
+// grace still answers her task, as one.
+func TestNextTriageKeepsAnAddressedMemberAhead(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			a := &fakeAsker{replies: []string{"@ada"}, reply: triageNone}
+			r, c := triageRig(t, kind, a)
+			r.post(t, c, "@grace deploy it")
+			ada := r.wokeWith(t, c, "ada", "deploy it")
+			r.post(t, c, "hello")
+			eventually(t, "the second triage", func() bool {
+				a.mu.Lock()
+				defer a.mu.Unlock()
+				return len(a.asked) == 2 && a.running == 0
+			})
+			r.turn(ada, "", stateDone)
+			if r.woken(t, c, "grace") == 0 {
+				r.turn(r.wokeWith(t, c, "ada", "hello"), "", stateDone)
+			}
+			sent := r.f.sent(r.wokeWith(t, c, "grace", "deploy it"))
+			if !strings.Contains(sent[len(sent)-1], `topic="channel-task"`) {
+				t.Fatalf("grace's task did not reach her as one:\n%s", sent[len(sent)-1])
 			}
 		})
 	}

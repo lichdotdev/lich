@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -16,7 +17,9 @@ import (
 // which of the members it does not address answer it: most of them used to
 // end such a turn quiet, each after re-reading its whole conversation. The
 // question is one print-mode call (internal/commitmsg, Ask), not a session:
-// nothing to start, show or keep.
+// nothing to start, show or keep. Only Claude Code's print mode runs with no
+// tool, so a channel whose addressed member runs another provider wakes
+// everyone (Ask).
 
 const (
 	// triageTimeout bounds the call; past it everyone wakes, as before.
@@ -45,7 +48,7 @@ func (s *Service) triageRound(c api.Channel, r round) {
 	queue, running := s.triages[c.ID]
 	if !running && (s.asker == nil || len(untagged(r)) == 0) {
 		s.mu.Unlock()
-		s.startRound(c.ID, r)
+		s.startRound(c, r)
 		return
 	}
 	s.triages[c.ID] = append(queue, r)
@@ -67,7 +70,7 @@ func (s *Service) runTriages(c api.Channel) {
 		r := queue[0]
 		s.triages[c.ID] = queue[1:]
 		s.mu.Unlock()
-		s.startRound(c.ID, s.triage(c, r))
+		s.startRound(c, s.triage(c, r))
 	}
 }
 
@@ -86,10 +89,23 @@ func (s *Service) triage(c api.Channel, r round) round {
 	if s.asker == nil || len(quiet) == 0 || asking < 0 {
 		return r
 	}
+	// An empty folder: in the member's checkout the CLI would read the
+	// project's instructions and memory, three times the tokens (measured
+	// 30k against 10k), and could take its side.
+	dir, err := os.MkdirTemp("", "lich-triage-")
+	if err != nil {
+		slog.Warn("bots: make a folder to triage in, waking everyone", "err", err)
+		return r
+	}
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			slog.Warn("bots: remove the folder a triage ran in", "dir", dir, "err", err)
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), triageTimeout)
 	defer cancel()
 	who := r.left[asking]
-	reply, err := s.asker.Ask(ctx, who, c.ProjectID, s.sessionDir(who), s.triagePrompt(c, r.msg, quiet))
+	reply, err := s.asker.Ask(ctx, who, c.ProjectID, dir, s.triagePrompt(c, r.msg, quiet))
 	if err != nil {
 		slog.Warn("bots: triage a channel message, waking everyone", "channel", c.Name, "err", err)
 		return r

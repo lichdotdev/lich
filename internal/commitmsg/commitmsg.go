@@ -109,16 +109,21 @@ func (s *Service) kind(opts api.GitWriteMessageOptions) string {
 }
 
 // Ask runs the CLI of session sessionID's provider once, in print mode on its
-// cheapest model, with text on stdin and in cwd, and answers its reply. An
-// error for a provider with no print mode (printArgs) and for a call that
-// failed: a channel's triage then wakes everyone.
+// cheapest model with no tool at all, with text on stdin and in cwd, and
+// answers its reply. The text may carry what a web page said, so a call that
+// could act on it is never made: only Claude Code's print mode is measured to
+// run with no tool and no MCP server (--tools "" and --strict-mcp-config,
+// 2.1.337). Codex's keeps its shell under -s read-only and the person's MCP
+// servers, opencode's title agent allows every permission (`opencode debug
+// agent title`, 1.19.4) and oh-my-pi's --no-tools leaves extensions loaded.
+// An error for any other provider and for a call that failed: a channel's
+// triage then wakes everyone.
 func (s *Service) Ask(ctx context.Context, sessionID, projectID, cwd, text string) (string, error) {
 	kind := s.store.SessionKind(sessionID)
-	args, ok := printArgs[kind]
-	if !ok {
-		return "", fmt.Errorf("%s has no print mode lich runs", providerName(kind))
+	if kind != providers.Claude {
+		return "", fmt.Errorf("%s has no print mode lich runs without tools", providerName(kind))
 	}
-	return s.call(ctx, sessionID, projectID, cwd, kind, args, text)
+	return s.call(ctx, sessionID, projectID, cwd, kind, printArgs[kind], text)
 }
 
 // call runs the CLI with text on stdin and answers its reply.
@@ -143,7 +148,7 @@ func (s *Service) call(ctx context.Context, sessionID, projectID, path, kind str
 		}
 	}
 	if runErr != nil {
-		slog.Warn("commitmsg: write a commit message", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
+		slog.Warn("commitmsg: a print-mode call failed", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
 		return "", errors.New(failureLine(stderr.String(), runErr))
 	}
 	return reply, nil
