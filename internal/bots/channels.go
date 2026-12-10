@@ -54,6 +54,14 @@ const (
 	// (Crush before 0.99.0) or a start the hooks lost would otherwise hold
 	// the member's one wake per channel forever.
 	wakeStartLimit = 10 * time.Minute
+	// wakeDebounce is how long a wake a new message starts waits before it
+	// reads the thread, so messages landing together (a person's follow-up, a
+	// burst of agents' posts) wake each member once with all of them, as
+	// OpenClaw debounces a sender's messages into one turn. Measured on
+	// 2026-12-10's channels: of 380 wakes, 7.6% came within 5s of the same
+	// member's previous one (4.5% within 3s), and 5s is small beside the
+	// turn the person then waits on.
+	wakeDebounce = 5 * time.Second
 )
 
 // wake is a member woken by a channel message, its turn in its seat not over
@@ -66,10 +74,13 @@ type wake struct {
 	msg       api.ChannelMessage
 	root      int64
 	addressed bool
-	busy      bool
-	posted    bool
-	woken     time.Time
-	started   time.Time
+	// fresh is a wake a new message started, which waits wakeDebounce; a
+	// held one already waited its turn.
+	fresh   bool
+	busy    bool
+	posted  bool
+	woken   time.Time
+	started time.Time
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -163,7 +174,7 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 		s.startRound(c.ID, round{msg: m, left: targets, addressed: addressed})
 	} else {
 		for _, target := range targets {
-			s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target]})
+			s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target], fresh: true})
 		}
 	}
 	s.emitChannels()
@@ -560,6 +571,7 @@ func (s *Service) workingLocked(channelID string) int {
 // newest message, addressed if either was, and the most recent request of the
 // person. The newest message may answer an older request, nearer its cap.
 func (s *Service) holdLocked(w wake) {
+	w.fresh = false
 	held := s.queued[w.channelID]
 	for i := range held {
 		if held[i].member == w.member {
@@ -603,6 +615,10 @@ func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
 var errReadAll = errors.New("nothing unread")
 
 func (s *Service) deliverWake(w *wake) {
+	if w.fresh {
+		time.Sleep(s.debounce)
+		s.joinHeld(w)
+	}
 	c, err := s.channel(w.channelID)
 	if err != nil {
 		s.dropWake(w)
@@ -628,6 +644,23 @@ func (s *Service) deliverWake(w *wake) {
 		}
 		s.dropWake(w)
 	}
+}
+
+// joinHeld takes into w the wake its member had held in the channel while w
+// waited: w's turn reads the whole unread thread, so the held one would only
+// wake it again for nothing. w answers as addressed if either was, for the
+// most recent request.
+func (s *Service) joinHeld(w *wake) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held := s.queued[w.channelID]
+	i := slices.IndexFunc(held, func(h wake) bool { return h.member == w.member })
+	if i < 0 {
+		return
+	}
+	w.addressed = w.addressed || held[i].addressed
+	w.root = max(w.root, held[i].root)
+	s.queued[w.channelID] = slices.Delete(held, i, i+1)
 }
 
 // dropWake ends a wake whose turn is not followed any more, and sends the

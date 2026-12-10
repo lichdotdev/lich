@@ -219,6 +219,11 @@ it. The first wake of a new conversation hands it, besides the brief, up to 20 m
 carries (the lines saying how long a member worked left out), each as an `<earlier>` line the brief says was
 already handled, in what those leave of the 6,000 characters, so the member keeps the thread it was in.
 
+A message does not wake a member at once: the wake waits 5 seconds, so messages landing together (a follow-up
+typed right after, agents posting in a burst) wake each member once with all of them, addressed when any of them
+is. The person's messages still go round the members one turn at a time, and a member already at work reads the
+new ones on its next wake, as before.
+
 A woken seat receives the message that woke it and the newest of what it has unread, up to 6,000 characters,
 never the whole thread. A wake marks read up to the newest message it carries, the older ones it leaves out
 included, and says how many it left out: `channel_read` with `before` set to the oldest message it carried reads

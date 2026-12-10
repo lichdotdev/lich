@@ -279,6 +279,9 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 		f.mu.Unlock()
 	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
 	r.Service.now = func() time.Time { return r.now }
+	// Short enough for the suite, long enough that every fresh wake still
+	// goes through the debounce.
+	r.Service.debounce = 10 * time.Millisecond
 	r.sp = &seats{t: t, db: db, f: f}
 	r.SetSpawner(r.sp)
 	// A wake's delivery outlives the test that only waited for one member's:
