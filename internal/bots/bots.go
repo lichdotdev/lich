@@ -59,6 +59,7 @@ type Store interface {
 
 	Channels() ([]api.Channel, error)
 	SaveChannel(api.SaveChannelOptions) error
+	ReorderChannel(channelID string, members []string) error
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)

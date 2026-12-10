@@ -113,8 +113,11 @@ func (u *window) reorderMembers(c api.Channel, ids []string) {
 	opts := api.ReorderChannelOptions{ID: c.ID, Members: ids}
 	go func() {
 		if _, err := u.client.For(c.ID).ReorderChannel(u.ctx, opts); err != nil {
+			// A later drop keeps its own order.
 			s.reorderMu.Lock()
-			delete(s.reordered, c.ID)
+			if slices.Equal(s.reordered[c.ID], ids) {
+				delete(s.reordered, c.ID)
+			}
 			s.reorderMu.Unlock()
 			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 		}

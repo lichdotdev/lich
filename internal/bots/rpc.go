@@ -434,8 +434,7 @@ func (s *Service) ReorderChannel(_ context.Context, o api.ReorderChannelOptions)
 	if !samePeople(current, o.Members) {
 		return api.Channel{}, errors.New("the new order has to name every member of the channel once")
 	}
-	save := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic, Members: o.Members}
-	if err := s.store.SaveChannel(save); err != nil {
+	if err := s.store.ReorderChannel(c.ID, o.Members); err != nil {
 		return api.Channel{}, err
 	}
 	s.emitChannels()

@@ -189,3 +189,40 @@ func (f *fakes) emitted(name string) int {
 	}
 	return n
 }
+
+// A member the person names while it is in its turn still gets the message as
+// one to answer when the round reaches it: its post in the running turn does
+// not mark read past the request its round still holds.
+func TestReviewAddressedMidTurn(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "status?")
+	r.turn(r.wokeWith(t, c, "ada", "status?"), "", stateDone)
+	linus := r.wokeWith(t, c, "linus", "status?")
+	r.Observe(linus, stateBusy)
+	r.post(t, c, "@linus and the docs?")
+	r.say(t, linus, "status is green")
+	r.Observe(linus, stateDone)
+	r.turn(r.wokeWith(t, c, "ada", "and the docs?"), "", stateDone)
+	r.wokeWith(t, c, "linus", "and the docs?")
+	if got := r.f.sent(linus); !strings.Contains(got[len(got)-1], `topic="channel-task"`) {
+		t.Fatalf("linus, named, was not told to answer:\n%s", got[len(got)-1])
+	}
+}
+
+// A new message of the person mid-round keeps the members the replaced round
+// still had to reach as addressed: "thanks all" does not free the one asked
+// before it from answering.
+func TestReviewReplacedRoundKeepsAddressed(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	r.post(t, c, "@grace review it")
+	ada := r.wokeWith(t, c, "ada", "review it")
+	r.Observe(ada, stateBusy)
+	r.post(t, c, "thanks all")
+	r.Observe(ada, stateDone)
+	r.turn(r.wokeWith(t, c, "ada", "thanks all"), "", stateDone)
+	r.turn(r.wokeWith(t, c, "linus", "thanks all"), "", stateDone)
+	grace := r.wokeWith(t, c, "grace", "thanks all")
+	if got := r.f.sent(grace); len(got) != 1 || !strings.Contains(got[0], `topic="channel-task"`) || !strings.Contains(got[0], "review it") {
+		t.Fatalf("grace, named before the new message, was not told to answer it:\n%v", got)
+	}
+}

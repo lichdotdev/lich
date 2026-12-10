@@ -16,7 +16,8 @@ type round struct {
 // startRound starts r for a channel. A round already going is replaced: the
 // member in its turn ends it, then the new round wakes from the top, and a
 // member that has read everything by then is skipped (deliverWake), so none
-// is woken twice for one message.
+// is woken twice for one message. A member the old round had yet to reach
+// stays addressed if it was, so a later message frees none from answering.
 func (s *Service) startRound(channelID string, r round) {
 	if len(r.left) == 0 {
 		return
@@ -24,6 +25,11 @@ func (s *Service) startRound(channelID string, r round) {
 	s.mu.Lock()
 	if old := s.rounds[channelID]; old != nil {
 		r.current = old.current
+		for _, m := range old.left {
+			if old.addressed[m] {
+				r.addressed[m] = true
+			}
+		}
 	}
 	s.rounds[channelID] = &r
 	s.mu.Unlock()

@@ -100,6 +100,19 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 	})
 }
 
+// ReorderChannel sets the order of channelID's members, members naming each
+// once, and nothing else of the channel.
+func (s *Service) ReorderChannel(channelID string, members []string) error {
+	return s.tx(func(tx *sql.Tx) error {
+		for i, id := range members {
+			if _, err := tx.Exec(`UPDATE channel_members SET position = ? WHERE channel_id = ? AND session_id = ?`, i, channelID, id); err != nil {
+				return fmt.Errorf("reorder channel member: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 // SetSeat records the session member talks in channelID from.
 func (s *Service) SetSeat(channelID, member, seat string) error {
 	if _, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member); err != nil {

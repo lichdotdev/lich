@@ -118,7 +118,7 @@
     },
     "seatTitle": "{name} en #{channel}",
     "seatComposer": "Escribe a {name} en #{channel}",
-    "howItWakes": "Tu mensaje despierta a los miembros de uno en uno, de arriba abajo, cada uno cuando el de arriba ya respondió. Arrastra un miembro para cambiar el orden. El mensaje de un miembro despierta solo a los que nombra con @; los demás lo leen la próxima vez que despiertan.",
+    "howItWakes": "Tu mensaje despierta a los miembros de uno en uno, de arriba abajo, cada uno cuando el de arriba terminó su turno; se espera que respondan el de arriba y los que nombres con @. Arrastra un miembro para cambiar el orden. El mensaje de un miembro despierta solo a los que nombra con @; los demás lo leen la próxima vez que despierten.",
     "addMember": "Añadir miembro",
     "searchSessions": "Buscar sesiones",
     "newTitle": "Nuevo canal",

@@ -39,6 +39,25 @@ func TestChannelKeepsItsMemberOrder(t *testing.T) {
 	}
 }
 
+// A reorder sets the order alone: a rename saved after the caller read the
+// channel stays.
+func TestReorderChannelKeepsTheName(t *testing.T) {
+	svc := linkTestStore(t)
+	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "ship", Topic: "go", Members: []string{"s1", "keep"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReorderChannel("c1", []string{"keep", "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := memberIDs(t, svc); !slices.Equal(got, []string{"keep", "s1"}) {
+		t.Fatalf("members %v, want the new order", got)
+	}
+	chans, err := svc.Channels()
+	if err != nil || chans[0].Name != "ship" || chans[0].Topic != "go" {
+		t.Fatalf("channel %+v (%v), want its name and topic kept", chans, err)
+	}
+}
+
 // The order step keeps every channel as the previous version showed it:
 // First first, then the rest by label.
 func TestOpenOrdersChannelMembersFirstThenByLabel(t *testing.T) {

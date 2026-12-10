@@ -118,7 +118,7 @@
     },
     "seatTitle": "{name} in #{channel}",
     "seatComposer": "Message {name} in #{channel}",
-    "howItWakes": "Your message wakes the members one at a time, top to bottom, each after the one above has answered. Drag a member to change the order. A member's message wakes only the ones it names with @; the rest read it when they next wake.",
+    "howItWakes": "Your message wakes the members one at a time, top to bottom, each once the one above has finished its turn; the top member and any you name with @ are expected to answer. Drag a member to change the order. A member's message wakes only the ones it names with @; the rest read it when they next wake.",
     "addMember": "Add member",
     "searchSessions": "Search sessions",
     "newTitle": "New channel",

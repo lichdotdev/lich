@@ -391,11 +391,15 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 }
 
 // heldAddressed is whether member holds a wake in channelID that addresses
-// it: that wake hands it the message as one to answer, in a turn the channel
-// follows, and a notice carrying it first would have it act on it twice.
+// it, held or still ahead in the channel's round: that wake hands it the
+// message as one to answer, in a turn the channel follows, and a notice
+// carrying it first would have it act on it twice.
 func (s *Service) heldAddressed(channelID, member string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r := s.rounds[channelID]; r != nil && r.addressed[member] && slices.Contains(r.left, member) {
+		return true
+	}
 	return slices.ContainsFunc(s.queued[channelID], func(w wake) bool { return w.member == member && w.addressed })
 }
 
