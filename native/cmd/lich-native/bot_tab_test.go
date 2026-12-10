@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/io/key"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
@@ -99,5 +100,35 @@ func TestBotFilesListNotesThenSkillsAndOpenOne(t *testing.T) {
 	rig.click(t, rig.at(t, "Cut a release"))
 	if want := []string{"/home/bot/skills/release/SKILL.md"}; strings.Join(staged, ",") != strings.Join(want, ",") {
 		t.Fatalf("staged %v, want %v", staged, want)
+	}
+}
+
+// The role field follows the store: a role set elsewhere (set_bot_role, an
+// agent) shows in it, unless the person is typing in the field.
+func TestRoleFieldFollowsTheStoreUnlessEdited(t *testing.T) {
+	tab := &botTab{}
+	bot := api.Bot{SessionID: "s1", Role: "Release Spamer"}
+	tab.follow("s1", bot)
+	focus := false
+	rig := newFrameRig(image.Pt(400, 44), func(gtx C, th *ui.Theme) {
+		if focus {
+			gtx.Execute(key.FocusCmd{Tag: &tab.role})
+		}
+		tab.syncRole(gtx, bot.Role)
+		th.Input(&tab.role, "").Layout(gtx)
+	})
+	rig.frame()
+	bot.Role = "Release manager"
+	rig.frame()
+	if got := tab.role.Text(); got != "Release manager" {
+		t.Fatalf("role field %q after the store changed, want %q", got, "Release manager")
+	}
+	focus = true
+	rig.frame()
+	tab.role.SetText("Release ma")
+	bot.Role = "Someone else"
+	rig.frame()
+	if got := tab.role.Text(); got != "Release ma" {
+		t.Fatalf("role field %q while edited, want the person's text kept", got)
 	}
 }

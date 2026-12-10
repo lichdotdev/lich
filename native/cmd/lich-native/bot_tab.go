@@ -83,6 +83,7 @@ type botTab struct {
 	list              widget.List
 	role              widget.Editor
 	roleFocused       bool
+	roleShown         string
 	limit             widget.Editor
 	limitFocused      bool
 	make, resume, add ui.Clickable
@@ -172,6 +173,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.role.SingleLine, t.role.Submit = true, true
 	t.limit.SingleLine, t.limit.Submit = true, true
 	t.role.SetText(bot.Role)
+	t.roleShown = bot.Role
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 	t.form.open = false
 	t.page = pageRoutines
@@ -297,6 +299,7 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != bot.Role {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, role) })
 	}
+	t.syncRole(gtx, bot.Role)
 	if t.committed(gtx, &t.limit, &t.limitFocused) {
 		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != bot.DailyLimit {
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotLimit(ctx, id, n) })
@@ -330,6 +333,15 @@ func (t *botTab) handleForm(gtx C, id string) {
 	if r, ok := f.routine(id); f.save.Clicked(gtx) && ok {
 		f.open = false
 		t.do(id, func(ctx context.Context, c *backend.Client) error { _, err := c.SaveRoutine(ctx, r); return err })
+	}
+}
+
+// syncRole fills the role field with a role the store changed, unless the
+// person is typing in it.
+func (t *botTab) syncRole(gtx C, role string) {
+	if role != t.roleShown && !gtx.Focused(&t.role) {
+		t.role.SetText(role)
+		t.roleShown = role
 	}
 }
 

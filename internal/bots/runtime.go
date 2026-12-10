@@ -127,6 +127,52 @@ func (s *Service) relabel(ctx context.Context, id, label string) error {
 	return nil
 }
 
+func routineLabel(bot, routine string) string {
+	return fmt.Sprintf("%s · %s", bot, routine)
+}
+
+// Renamed carries a session's new name into the seats named after it at
+// birth, its channel seats and routine sessions, and announces the channels
+// again for the member's own name. A seat renamed by hand is renamed too.
+func (s *Service) Renamed(id, label string) {
+	ctx := context.Background()
+	chans, err := s.store.Channels()
+	if err != nil {
+		slog.Warn("bots: read channels to rename seats", "err", err)
+	}
+	member := false
+	for _, c := range chans {
+		for _, m := range c.Members {
+			if m.SessionID != id {
+				continue
+			}
+			member = true
+			if m.Seat != "" {
+				s.renameSeat(ctx, m.Seat, seatLabel(label, c.Name))
+			}
+		}
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		slog.Warn("bots: read routines to rename their sessions", "err", err)
+	}
+	for _, r := range routines {
+		if r.SessionID == id && r.Seat != "" {
+			s.renameSeat(ctx, r.Seat, routineLabel(label, r.Name))
+		}
+	}
+	if member {
+		s.emitChannels()
+	}
+}
+
+// renameSeat goes through the store, whose rename hook tells the windows.
+func (s *Service) renameSeat(ctx context.Context, seat, label string) {
+	if _, err := s.store.RenameSession(ctx, api.LabelSessionOptions{SessionID: seat, Label: label}); err != nil {
+		slog.Warn("bots: rename a seat", "seat", seat, "err", err)
+	}
+}
+
 func providerName(kind string) string {
 	for _, p := range providers.Registry {
 		if p.ID == kind {
@@ -173,7 +219,7 @@ func (s *Service) routineChat(r store.StoredRoutine) (string, error) {
 		}
 		slog.Warn("bots: restart a routine's session", "routine", r.Name, "err", err)
 	}
-	label := fmt.Sprintf("%s · %s", s.store.SessionLabel(r.SessionID), r.Name)
+	label := routineLabel(s.store.SessionLabel(r.SessionID), r.Name)
 	opened, err := s.spawner.OpenSeatOn(context.Background(), spawn.SeatOptions{Member: r.SessionID, Label: label, Model: r.Model, Effort: r.Effort})
 	if opened.ID == "" {
 		return "", err

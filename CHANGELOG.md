@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A channel member that fell 50 messages behind catches up again.** Each post, wake or notice used to hand it the same old messages and never mark them read; now it gets the newest and is told how many older ones it can read with `channel_read`.
 - **A channel member whose turn lich never saw start answers again.** A bot on an agent that reports no status, or whose turn start was lost, is woken by the next message once 10 minutes pass or its session closes, and a new request is no longer paused early by an older one's replies.
+- **Renaming a bot renames its channel and routine sessions, and a role set by an agent shows in the Bot tab.** A channel session kept the bot's old name, and the Bot tab's role field kept the role it opened with until you switched sessions.
 - **A session made a bot shows its face in the sidebar, and a bot no longer sits under the session that opened it.** A bot with sessions under it kept the agent's mark, and a bot created by a session that later became a bot hung beneath it; every bot now stands at the top of the Bots list.
 - **A chat no longer stays on "working" after its turn ended.** Stop now closes a card left busy, and the window reads which turns run again when it reconnects.
 - **`/resume` followed by a conversation id opens that conversation in the chat.** It used to reach the agent as a message; `/resume` alone still opens History.
