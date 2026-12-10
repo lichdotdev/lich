@@ -45,6 +45,7 @@ var migrations = []func(*sql.Tx) error{
 	addBotMCP,
 	addChannelFiles,
 	orderChannelMembers,
+	addSessionLean,
 }
 
 // orderChannelMembers is the order a channel's members answer the person in,
@@ -60,6 +61,13 @@ UPDATE channel_members SET position = (
           FROM channel_members cm JOIN channels c ON c.id = cm.channel_id LEFT JOIN sessions s ON s.id = cm.session_id)
      WHERE channel = channel_members.channel_id AND member = channel_members.session_id);
 ALTER TABLE channels DROP COLUMN first_member;`)
+	return err
+}
+
+// addSessionLean marks a session born with only what lich hands it, none of
+// the person's own MCP servers or memory (SetSessionLean).
+func addSessionLean(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN lean INTEGER NOT NULL DEFAULT 0`)
 	return err
 }
 

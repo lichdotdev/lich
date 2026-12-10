@@ -47,6 +47,9 @@ func TestRoutineWithItsOwnModelRunsApart(t *testing.T) {
 				t.Fatalf("opened %+v, want one session on the routine's model and effort", r.sp.on)
 			}
 			chat := "atlas-on-1"
+			if !r.db.SessionLean(chat) {
+				t.Error("the routine's session was born with the person's MCP servers and memory, want lich's alone")
+			}
 			if sent := r.f.sent(chat); len(sent) != 1 || !strings.Contains(sent[0], "look around") {
 				t.Fatalf("routine's session got %q, want its notice", sent)
 			}
@@ -91,6 +94,9 @@ func TestSetRuntimeMovesTheBot(t *testing.T) {
 				return
 			}
 			moved := "atlas-on-2"
+			if r.db.SessionLean(moved) {
+				t.Error("the bot's moved chat was born lean, want the person's own MCP servers and memory")
+			}
 			bot, ok, err := r.db.Bot(moved)
 			if err != nil || !ok || bot.Former != "atlas" || bot.Home != before.Home || bot.Role != before.Role {
 				t.Fatalf("bot = %+v, %v, %v; want the bot in its new session, Former atlas, same home", bot, ok, err)

@@ -14,7 +14,7 @@ import (
 // label names it at birth: a rename after the start races the provider's own
 // naming.
 func (s *Service) OpenSeat(ctx context.Context, member, label string) (Session, error) {
-	return s.OpenSeatOn(ctx, SeatOptions{Member: member, Label: label})
+	return s.OpenLeanSeat(ctx, SeatOptions{Member: member, Label: label})
 }
 
 // SeatOptions is one OpenSeatOn call. Kind, Model, Effort and Profile are what
@@ -24,11 +24,21 @@ type SeatOptions struct {
 	Member, Label, Kind, Model, Effort, Profile string
 }
 
-// OpenSeatOn is OpenSeat born on another provider, model or effort: a bot moved
-// to a new runtime, or a routine with a model of its own.
+// OpenSeatOn is a seat born on another provider, model or effort, and not lean:
+// a bot moved to a new runtime, its own chat from then on.
 func (s *Service) OpenSeatOn(ctx context.Context, o SeatOptions) (Session, error) {
 	return s.openSession(ctx, request{
 		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, handoff: true, sharesFiles: true, label: o.Label,
+	})
+}
+
+// OpenLeanSeat is OpenSeatOn for a session that works for a bot with nobody
+// at its keyboard, a channel seat or a routine's session: it is born with only
+// the MCP servers lich hands it and without the person's own memory, where its
+// provider lets that go (internal/terminal, leanArgs).
+func (s *Service) OpenLeanSeat(ctx context.Context, o SeatOptions) (Session, error) {
+	return s.openSession(ctx, request{
+		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, handoff: true, sharesFiles: true, lean: true, label: o.Label,
 	})
 }
 
@@ -50,6 +60,18 @@ func (s *Service) shareFiles(id, label string, req request) error {
 	}
 	if err := s.sessions.SetSessionFilesKey(id, s.sessions.SessionFilesKey(req.fromID)); err != nil {
 		return fmt.Errorf("session %q is open, but it could not share its caller's files: %w", label, err)
+	}
+	return nil
+}
+
+// markLean marks session id lean before its agent starts, the spawn that reads
+// it (OpenLeanSeat).
+func (s *Service) markLean(id, label string, req request) error {
+	if !req.lean {
+		return nil
+	}
+	if err := s.sessions.SetSessionLean(id); err != nil {
+		return fmt.Errorf("session %q is open, but it could not be marked to start with lich's MCP servers alone: %w", label, err)
 	}
 	return nil
 }

@@ -128,6 +128,29 @@ func TestPickedItemsPassThrough(t *testing.T) {
 	}
 }
 
+// A seat brings the library's servers and nothing of the person's own setup,
+// on every provider and whatever the cards pick; also items are left out
+// where the provider has them.
+func TestASeatBringsTheLibraryAlone(t *testing.T) {
+	cards, store, _ := newCards()
+	for _, p := range providers.Registry {
+		t.Run(p.ID, func(t *testing.T) {
+			store.brings[p.ID] = []string{"mcp:ai-memory", "plugin:ponytail@ponytail", api.SubagentAlsoMemory}
+			seat := cards.Seat(p.ID)
+			var left []string
+			for _, it := range seat.Left {
+				left = append(left, it.ID)
+			}
+			if !seat.Lean || !slices.Equal(left, []string{"mcp:ai-memory", "plugin:ponytail@ponytail"}) || !slices.Equal(seat.Brought, []string{"mcp:github"}) {
+				t.Errorf("lean %v, left %v, brought %v; want ai-memory and ponytail left, github brought", seat.Lean, left, seat.Brought)
+			}
+			if seat.Brings(api.SubagentAlsoMemory) {
+				t.Error("the seat brings the person's memory")
+			}
+		})
+	}
+}
+
 func TestListShowsEachProvidersChoices(t *testing.T) {
 	cards, store, _ := newCards()
 	store.off[providers.Codex] = true

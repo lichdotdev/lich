@@ -465,7 +465,7 @@ func skipPermissionArgs(kind string, skip bool) []string {
 // Empty when lich cannot name its own binary, or when the provider has no way
 // to be told on its argv (opencode is told through its environment, mcpEnv) —
 // never --strict-mcp-config, which would drop the user's
-// own MCP servers for the sake of lich's.
+// own MCP servers for the sake of lich's; a lean session adds it (leanArgs).
 func mcpArgs(kind, lichBin string) []string {
 	if lichBin == "" || !providers.AcceptsMCPServer(kind) {
 		return nil

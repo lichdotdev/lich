@@ -112,6 +112,8 @@ type stubBins struct {
 	// until a test cares.
 	cardsOff map[string]bool
 	brought  map[string][]string
+	// lean is what SessionLean answers for every session.
+	lean bool
 }
 
 // stubLedger mirrors one session_costs row.
@@ -157,6 +159,7 @@ func (s stubBins) InheritSubagent(sessionID, forkedFrom string) error {
 	}
 	return nil
 }
+func (s stubBins) SessionLean(string) bool { return s.lean }
 func (s stubBins) SessionUltracode(id string) bool {
 	return s.sessionUltracode || s.inherited[id]
 }
