@@ -141,6 +141,12 @@ type seats struct {
 	f       *fakes
 }
 
+// seatMember is the member a seat OpenSeat opened is for, read from the end
+// of its id so a member name with a hyphen stays whole.
+func seatMember(seat string) string {
+	return seat[:strings.LastIndex(seat, "-seat-")]
+}
+
 func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
 	sp.mu.Lock()
 	sp.n++

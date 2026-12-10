@@ -72,7 +72,7 @@ func TestOnlyAConversationsFirstWakeCarriesTheBrief(t *testing.T) {
 	r.settle(t, c)
 	r.post(t, c, "#m2")
 	for _, seat := range []string{ada, linus} {
-		member, _, _ := strings.Cut(seat, "-")
+		member := seatMember(seat)
 		text := r.f.sent(r.wokeWith(t, c, member, "#m2"))[1]
 		if strings.Contains(text, briefMark) || strings.Contains(text, "during the turn") {
 			t.Fatalf("a later wake carries the brief:\n%s", text)
