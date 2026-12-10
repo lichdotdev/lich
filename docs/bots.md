@@ -222,8 +222,8 @@ there for context, in what those leave of the 6,000 characters, so the member ke
 Before your message goes round, a small model reads it with the thread before it and the roles of the members it
 does not name, and says which of them should answer. The member you named (or First when you named nobody) always
 answers; the others it leaves out stay asleep and read your message on their next wake. It is one call of
-Claude Code in its print mode, on Haiku, with no tools, no MCP servers and nothing kept, in an empty folder, not a
-session, made on the account of the member your message addresses. When that member runs another agent (none of
+Claude Code in its print mode, on Haiku, with no tools, no MCP servers, none of your Claude Code settings, hooks,
+plugins or instructions and nothing kept, in an empty folder, not a session, made on the account of the member your message addresses. When that member runs another agent (none of
 the others has a print mode lich can run with no tools), or the call fails, takes over 30 seconds or answers
 nothing readable, every member answers as before.
 

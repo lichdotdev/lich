@@ -256,7 +256,7 @@ func TestAskOnEveryProvider(t *testing.T) {
 		kind string
 		want string
 	}{
-		{providers.Claude, "--strict-mcp-config"},
+		{providers.Claude, "--setting-sources project"},
 		{providers.Codex, ""},
 		{providers.OMP, ""},
 		{providers.OpenCode, ""},

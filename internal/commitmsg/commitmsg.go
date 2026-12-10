@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,15 +117,24 @@ func (s *Service) kind(opts api.GitWriteMessageOptions) string {
 // 2.1.337). Codex's keeps its shell under -s read-only and the person's MCP
 // servers, opencode's title agent allows every permission (`opencode debug
 // agent title`, 1.19.4) and oh-my-pi's --no-tools leaves extensions loaded.
-// An error for any other provider and for a call that failed: a channel's
-// triage then wakes everyone.
+// It also loads no user settings (askArgs): measured on 2.1.337, a plain -p
+// runs the account's SessionStart, UserPromptSubmit and Stop hooks, its
+// plugins' hooks and its global CLAUDE.md, which cost tokens, can sway the
+// answer and record a session that never was. An error for any other
+// provider and for a call that failed: a channel's triage then wakes everyone.
 func (s *Service) Ask(ctx context.Context, sessionID, projectID, cwd, text string) (string, error) {
 	kind := s.store.SessionKind(sessionID)
 	if kind != providers.Claude {
 		return "", fmt.Errorf("%s has no print mode lich runs without tools", providerName(kind))
 	}
-	return s.call(ctx, sessionID, projectID, cwd, kind, printArgs[kind], text)
+	return s.call(ctx, sessionID, projectID, cwd, kind, askArgs, text)
 }
+
+// askArgs is Claude Code's print mode with no setting source but the
+// project's, which in an empty folder is nothing: no user hooks, plugins or
+// CLAUDE.md. Its sign-in is not a setting and still applies, unlike --bare,
+// which reads no OAuth.
+var askArgs = append(slices.Clone(printArgs[providers.Claude]), "--setting-sources", "project")
 
 // call runs the CLI with text on stdin and answers its reply.
 func (s *Service) call(ctx context.Context, sessionID, projectID, path, kind string, args []string, text string) (string, error) {

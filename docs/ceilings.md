@@ -1510,14 +1510,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the new conversation's first wake as one to answer. A routine's own
   session stops after the same 30 minutes and still resumes. The person's message is triaged before its round
   (`bots/triage.go`): one print-mode call of the addressed member's provider (`commitmsg.Ask`, the commit-message
-  path) decides which untagged members answer, in an empty temporary folder so no project instructions or memory
-  load (30k tokens against 10k, measured). Channel text can carry what a web page said, so the call must have no
+  path) decides which untagged members answer, in an empty temporary folder and with `--setting-sources project`,
+  so neither the project's instructions and memory nor the account's hooks, plugins and global CLAUDE.md load:
+  measured on 2.1.337, a plain `-p` ran the account's SessionStart, UserPromptSubmit and Stop hooks (a session
+  another tool records that never was) and read 30k tokens in a checkout, 10k in an empty folder, 6.4k with no
+  user settings. lich's own plugin is never loaded there (it rides `--plugin-dir` on spawns alone), and
+  `PrintCommand` drops the variables its hooks read, so the call reports nothing to lich. Channel text can carry what a web page said, so the call must have no
   tool to act with: only Claude Code's print mode is measured to (`--tools ""` and `--strict-mcp-config`, 2.1.337,
   on Haiku). Codex's keeps its shell under `-s read-only` and the person's MCP servers, opencode's title agent
   allows every permission (`opencode debug agent title`, 1.19.4), oh-my-pi's `--no-tools` leaves its extensions
   loaded, and Antigravity, Crush, Cursor CLI and Kiro CLI have no print mode lich runs. A channel whose addressed
   member runs on any of those seven wakes every member, as does a call that fails, runs past `triageTimeout` (30s)
-  or answers neither a member nor `none`. The triage adds its call (about 6 s on Haiku) before the round's first wake. A member it leaves out
+  or answers neither a member nor `none`. The triage adds its call (about 1 s on Haiku) before the round's first wake. A member it leaves out
   was wrongly left out only until its next wake, which carries the message unread. A wake a new message starts waits `wakeDebounce`
   (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
   answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member
