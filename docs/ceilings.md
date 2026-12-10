@@ -1508,7 +1508,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
   never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
   the new conversation's first wake as one to answer. A routine's own
-  session stops after the same 30 minutes and still resumes. A wake a new message starts waits `wakeDebounce`
+  session stops after the same 30 minutes and still resumes. The person's message is triaged before its round
+  (`bots/triage.go`): one print-mode call of the addressed member's provider (`commitmsg.Ask`, the commit-message
+  path) decides which untagged members answer. Only Claude Code (Haiku), oh-my-pi (`@smol`), opencode (its title
+  agent) and Codex have a print mode lich runs; Codex names no model, so it triages on the account's default at low
+  effort. Antigravity, Crush, Cursor CLI and Kiro CLI have none, and a channel whose addressed member runs on one of
+  them wakes every member, as does a call that fails, runs past `triageTimeout` (30s) or answers neither a member
+  nor `none`. The triage adds its call (about 6 s on Haiku) before the round's first wake. A member it leaves out
+  was wrongly left out only until its next wake, which carries the message unread. A wake a new message starts waits `wakeDebounce`
   (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
   answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member
   again after its turn. An @ a waiting wake carries counts as held (`heldAddressed`), so the member's own post or

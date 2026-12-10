@@ -187,6 +187,11 @@ type Service struct {
 	// queued is the wakes a channel holds back while channelParallel of its
 	// members work.
 	queued map[string][]wake
+	// asker runs the triage (triage.go); nil wakes every member of a round.
+	asker Asker
+	// triages is the person's messages waiting on their triage, by channel,
+	// present while a triage runs there.
+	triages map[string][]round
 	// rounds is the person's message going round a channel's members, by
 	// channel, until its last member's turn ends.
 	rounds map[string]*round
@@ -199,7 +204,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 	return &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
-		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, looks: map[string]look{},
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{},
 	}

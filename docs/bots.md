@@ -219,6 +219,13 @@ it. The first wake of a new conversation hands it, besides the brief, up to 20 m
 carries (the lines saying how long a member worked left out), each as an `<earlier>` line the brief says is
 there for context, in what those leave of the 6,000 characters, so the member keeps the thread it was in.
 
+Before your message goes round, a small model reads it with the thread before it and the roles of the members it
+does not name, and says which of them should answer. The member you named (or First when you named nobody) always
+answers; the others it leaves out stay asleep and read your message on their next wake. It is one call of the
+named member's agent in its print mode, on its cheapest model, with no tools and nothing kept, not a session. When
+that agent has no print mode, or the call fails, takes over 30 seconds or answers nothing readable, every member
+answers as before.
+
 A message does not wake a member at once: the wake waits 5 seconds, so messages landing together (a follow-up
 typed right after, agents posting in a burst) wake each member once with all of them, addressed when any of them
 is. The person's messages still go round the members one turn at a time, and a member already at work reads the

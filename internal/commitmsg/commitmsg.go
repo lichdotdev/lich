@@ -83,9 +83,9 @@ func (s *Service) GitWriteMessage(ctx context.Context, opts api.GitWriteMessageO
 	}
 	shown, read, total := clipDiff(diff)
 	text := fmt.Sprintf(prompt.For(s.lang()).CommitMessagePrompt, strings.Join(subjects, "\n"), shown)
-	reply, err := s.call(ctx, opts, kind, args, text)
+	reply, err := s.call(ctx, opts.SessionID, opts.ProjectID, opts.Path, kind, args, text)
 	if err != nil {
-		return api.GitWrittenMessage{}, err
+		return api.GitWrittenMessage{}, fmt.Errorf("%s could not write the message: %w", providerName(kind), err)
 	}
 	message := cleanMessage(reply)
 	if message == "" {
@@ -108,11 +108,24 @@ func (s *Service) kind(opts api.GitWriteMessageOptions) string {
 	return providers.Claude
 }
 
+// Ask runs the CLI of session sessionID's provider once, in print mode on its
+// cheapest model, with text on stdin and in cwd, and answers its reply. An
+// error for a provider with no print mode (printArgs) and for a call that
+// failed: a channel's triage then wakes everyone.
+func (s *Service) Ask(ctx context.Context, sessionID, projectID, cwd, text string) (string, error) {
+	kind := s.store.SessionKind(sessionID)
+	args, ok := printArgs[kind]
+	if !ok {
+		return "", fmt.Errorf("%s has no print mode lich runs", providerName(kind))
+	}
+	return s.call(ctx, sessionID, projectID, cwd, kind, args, text)
+}
+
 // call runs the CLI with text on stdin and answers its reply.
-func (s *Service) call(ctx context.Context, opts api.GitWriteMessageOptions, kind string, args []string, text string) (string, error) {
+func (s *Service) call(ctx context.Context, sessionID, projectID, path, kind string, args []string, text string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, kind, opts.ProjectID, opts.Path, args...)
+	cmd, err := s.run.PrintCommand(ctx, sessionID, kind, projectID, path, args...)
 	if err != nil {
 		return "", err
 	}
@@ -126,12 +139,12 @@ func (s *Service) call(ctx context.Context, opts api.GitWriteMessageOptions, kin
 		reply, session = openCodeReply(out)
 		// Even after a failure: the call may have saved its session first.
 		if session != "" {
-			s.forgetOpenCode(opts, session)
+			s.forgetOpenCode(sessionID, projectID, path, session)
 		}
 	}
 	if runErr != nil {
 		slog.Warn("commitmsg: write a commit message", "kind", kind, "err", runErr, "stderr", strings.TrimSpace(stderr.String()))
-		return "", fmt.Errorf("%s could not write the message: %s", providerName(kind), failureLine(stderr.String(), runErr))
+		return "", errors.New(failureLine(stderr.String(), runErr))
 	}
 	return reply, nil
 }
@@ -175,10 +188,10 @@ func openCodeReply(out []byte) (reply, session string) {
 
 // forgetOpenCode deletes the session a run saved, on a timeout of its own:
 // the call it follows may have been killed by its timeout.
-func (s *Service) forgetOpenCode(opts api.GitWriteMessageOptions, session string) {
+func (s *Service) forgetOpenCode(sessionID, projectID, path, session string) {
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 	defer cancel()
-	cmd, err := s.run.PrintCommand(ctx, opts.SessionID, providers.OpenCode, opts.ProjectID, opts.Path, "session", "delete", session)
+	cmd, err := s.run.PrintCommand(ctx, sessionID, providers.OpenCode, projectID, path, "session", "delete", session)
 	if err == nil {
 		err = cmd.Run()
 	}

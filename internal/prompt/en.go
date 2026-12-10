@@ -262,6 +262,13 @@ Reply with ONLY the title: no quotes, no final punctuation, no explanation.
 
 Message:
 %s`,
+	ChannelTriage: `Several agents are members of the channel #%[1]s. The person just posted the last message of the thread below. Decide which of these members should answer it: one whose role it concerns, or who has something to add that the others will not say. Members:
+%[2]s
+
+Thread:
+%[3]s
+
+Answer only with the @name of each member who should answer, one per line, or %[4]s if none should.`,
 	CommitMessagePrompt: `Write a git commit message for the staged changes below.
 Follow the style of the repository's recent commit subjects (Conventional Commits or not) and write it in their language; with no recent subjects, write it in the language of this message.
 A subject line of at most 72 characters; then, only if it helps, a blank line and a body wrapped at 72 characters that says why.
