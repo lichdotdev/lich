@@ -442,13 +442,16 @@ func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.E
 }
 
 // heldAddressed is whether member holds a wake in channelID that addresses
-// it, held or still ahead in the channel's round: that wake hands it the
+// it, held, still waiting out wakeDebounce or ahead in the channel's round: that wake hands it the
 // message as one to answer, in a turn the channel follows, and a notice
 // carrying it first would have it act on it twice.
 func (s *Service) heldAddressed(channelID, member string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r := s.rounds[channelID]; r != nil && r.addressed[member] && slices.Contains(r.left, member) {
+		return true
+	}
+	if w := s.wakes[wakeKey(channelID, member)]; w != nil && w.fresh && w.addressed {
 		return true
 	}
 	return slices.ContainsFunc(s.queued[channelID], func(w wake) bool { return w.member == member && w.addressed })
@@ -615,9 +618,9 @@ func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
 var errReadAll = errors.New("nothing unread")
 
 func (s *Service) deliverWake(w *wake) {
-	if w.fresh {
-		time.Sleep(s.debounce)
-		s.joinHeld(w)
+	if w.fresh && !s.debounce(w) {
+		s.dropWake(w)
+		return
 	}
 	c, err := s.channel(w.channelID)
 	if err != nil {
@@ -646,21 +649,29 @@ func (s *Service) deliverWake(w *wake) {
 	}
 }
 
-// joinHeld takes into w the wake its member had held in the channel while w
-// waited: w's turn reads the whole unread thread, so the held one would only
-// wake it again for nothing. w answers as addressed if either was, for the
-// most recent request.
-func (s *Service) joinHeld(w *wake) {
+// debounce waits wakeDebounce for a fresh wake, then takes into it the wake
+// its member had held in the channel meanwhile: w's turn reads the whole
+// unread thread, so the held one would only wake it again for nothing. w
+// answers as addressed if either was, for the most recent request. false when
+// lich is shutting down.
+func (s *Service) debounce(w *wake) bool {
+	select {
+	case <-s.after(wakeDebounce):
+	case <-s.quit:
+		return false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	w.fresh = false
 	held := s.queued[w.channelID]
 	i := slices.IndexFunc(held, func(h wake) bool { return h.member == w.member })
 	if i < 0 {
-		return
+		return true
 	}
 	w.addressed = w.addressed || held[i].addressed
 	w.root = max(w.root, held[i].root)
 	s.queued[w.channelID] = slices.Delete(held, i, i+1)
+	return true
 }
 
 // dropWake ends a wake whose turn is not followed any more, and sends the

@@ -1509,9 +1509,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
   the new conversation's first wake as one to answer. A routine's own
   session stops after the same 30 minutes and still resumes. A wake a new message starts waits `wakeDebounce`
-  (5s) before it reads the thread and takes in the member's wake held meanwhile (`joinHeld`), so every answer in
-  a channel starts 5 seconds later, and a message landing just after the window still wakes the member again
-  after its turn. Each seat is a full session and spends from the
+  (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
+  answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member
+  again after its turn. An @ a waiting wake carries counts as held (`heldAddressed`), so the member's own post or
+  a notice lich hands its seat during the wait leaves the @ unread for the wake. Shutting lich down ends the wait
+  and drops the wake. Each seat is a full session and spends from the
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.

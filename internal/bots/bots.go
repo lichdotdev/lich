@@ -145,8 +145,10 @@ type Service struct {
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time
-	// debounce is wakeDebounce, shorter in tests.
-	debounce time.Duration
+	// after is the clock a fresh wake waits wakeDebounce on (time.After).
+	after func(time.Duration) <-chan time.Time
+	// quit closes when Run returns, ending a fresh wake's wait.
+	quit chan struct{}
 
 	mu sync.Mutex
 	// runs is the routine run in flight per session.
@@ -196,7 +198,7 @@ type Service struct {
 func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string) *Service {
 	return &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
-		check: runCheck, now: time.Now, debounce: wakeDebounce,
+		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{},
@@ -207,6 +209,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
+	defer close(s.quit)
 	for {
 		select {
 		case <-ctx.Done():
