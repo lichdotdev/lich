@@ -182,7 +182,8 @@ func TestALeanSeatKeepsTheBotsOwnFiles(t *testing.T) {
 // A seat whose conversation passed seatContextLimit starts the next wake on a
 // new one, briefed and handed the thread's tail as <earlier> lines, on every
 // provider that records its context. One under the limit, one whose provider
-// records none and one at work on something else keep their conversation.
+// records none, one at work on something else and one owing an errand keep
+// their conversation.
 func TestFullSeatStartsAFreshConversation(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -195,6 +196,10 @@ func TestFullSeatStartsAFreshConversation(t *testing.T) {
 		{"past the limit, busy", func(f *fakes, seat string) {
 			f.tokens[seat] = seatContextLimit
 			f.busy[seat] = true
+		}, false},
+		{"past the limit, owing an errand", func(f *fakes, seat string) {
+			f.tokens[seat] = seatContextLimit
+			f.owes[seat] = true
 		}, false},
 	}
 	for _, p := range providers.Registry {
@@ -256,5 +261,38 @@ func TestEarlierIsTheThreadsTail(t *testing.T) {
 	}
 	if first := got[0].Text; !strings.HasSuffix(first, "old 5") {
 		t.Fatalf("earlier starts at %q, want old 5", first)
+	}
+}
+
+// A handoff to a member whose seat starts over is not lost with the old
+// conversation: the new one's first wake carries it as the task to answer,
+// not as an <earlier> line.
+func TestFullSeatsNewConversationCarriesTheHandoff(t *testing.T) {
+	for _, p := range providers.Registry {
+		t.Run(p.ID, func(t *testing.T) {
+			r := newRigOf(t, p.ID, "ada", "linus")
+			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.post(t, c, "@ada #m1")
+			seat := r.wokeWith(t, c, "ada", "#m1")
+			r.turn(seat, "", stateDone)
+			r.settle(t, c)
+			r.f.mu.Lock()
+			r.f.tokens[seat] = seatContextLimit
+			r.f.mu.Unlock()
+			linus := r.seatOf(t, c, "linus")
+			if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: linus, Channel: "launch", To: "ada", Task: "review #1341"}); err != nil {
+				t.Fatal(err)
+			}
+			text := r.f.sent(r.wokeWith(t, c, "ada", "review #1341"))[1]
+			if !slices.Contains(r.sp.list(func(sp *seats) []string { return sp.restarted }), seat) {
+				t.Fatal("the full seat was not started over")
+			}
+			if !strings.Contains(text, "<message>") || !strings.Contains(text, "review #1341</message>") || !strings.Contains(text, "channel-task") {
+				t.Fatalf("the new conversation's first wake does not hand the handoff over as a task:\n%s", text)
+			}
+		})
 	}
 }

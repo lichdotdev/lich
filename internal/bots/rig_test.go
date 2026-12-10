@@ -37,6 +37,8 @@ type fakes struct {
 	stopped   []string
 	// failForget refuses to forget a conversation.
 	failForget bool
+	// owes is the sessions holding an errand their asker waits on.
+	owes map[string]bool
 	// tokens is each session's context; a session missing from it reads as
 	// one whose provider records none.
 	tokens map[string]int
@@ -58,6 +60,12 @@ func (f *fakes) Deliverable(id string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.busy[id], nil
+}
+
+func (f *fakes) Owes(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.owes[id]
 }
 
 func (f *fakes) Lang() prompt.Lang { return prompt.English }
@@ -255,7 +263,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

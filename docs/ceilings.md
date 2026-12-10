@@ -1501,8 +1501,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `seatHistory` (20) messages before its unread ones as `<earlier>` lines, under the wake's own 6,000 characters.
   The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex and Kiro CLI
   start over by size: Antigravity, opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
-  and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it
-  keeps its conversation until a later wake finds it free. A routine's own
+  and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,
+  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), keeps its
+  conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
+  never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
+  the new conversation's first wake as one to answer. A routine's own
   session stops after the same 30 minutes and still resumes. Each seat is a full session and spends from the
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
