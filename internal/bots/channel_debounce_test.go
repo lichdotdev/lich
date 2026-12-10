@@ -94,8 +94,7 @@ func TestPersonBurstGoesRoundOnce(t *testing.T) {
 			}
 			r.turn(linus, "", stateDone)
 			grace := r.wokeWith(t, c, "grace", "release?")
-			for _, seat := range []string{ada, linus, grace} {
-				member, _, _ := strings.Cut(seat, "-")
+			for member, seat := range map[string]string{"ada": ada, "linus": linus, "grace": grace} {
 				if sent := r.f.sent(seat); len(sent) != 1 || r.holds(c, member) || !strings.Contains(sent[0], "status?") {
 					t.Fatalf("%s got %d wakes, want one with both messages:\n%s", seat, len(sent), strings.Join(sent, "\n---\n"))
 				}
