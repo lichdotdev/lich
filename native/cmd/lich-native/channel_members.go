@@ -53,7 +53,7 @@ func (u *window) channelMembers(gtx C, th *ui.Theme, c api.Channel) D {
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return s.order.List(gtx, ui.SortList{Within: true}, ids, func(gtx C, i int) D {
-				return s.order.Item(gtx, ids[i], func(gtx C) D { return u.memberRow(gtx, th, members[i], i == 0, dragEnded) }, nil)
+				return s.order.Item(gtx, ids[i], func(gtx C) D { return u.memberRow(gtx, th, members[i], i == 0 && s.order.Dragging() == "", dragEnded) }, nil)
 			})
 		}),
 		ui.VGap(2),
@@ -122,8 +122,8 @@ func (u *window) reorderMembers(c api.Channel, ids []string) {
 }
 
 // memberRow is a member as its sidebar row reads: its look or mark, name and
-// role, First after the top row's role, and the corner of the session it
-// answers here from, its seat once it has one. A click opens that session;
+// role, First after the top row's role while no row is in the air, and the
+// corner of the session it answers here from, its seat once it has one. A click opens that session;
 // while it is dragged it lifts off the panel.
 func (u *window) memberRow(gtx C, th *ui.Theme, m api.ChannelMember, first, dragEnded bool) D {
 	member, _ := u.model.sessionViewOf(m.SessionID)

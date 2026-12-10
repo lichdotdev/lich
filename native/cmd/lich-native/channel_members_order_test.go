@@ -58,6 +58,9 @@ func TestMembersPanelDragsTheTurnOrder(t *testing.T) {
 	if u.channels.order.Dragging() != "cleber" {
 		t.Fatalf("Cleber's row is not in the air")
 	}
+	if r.shows(" · First") {
+		t.Fatalf("a row is marked First while another is in the air:\n%s", r.drawn())
+	}
 	writeShot(t, r, "channel-members-order-dragging.png")
 
 	r.router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: to})
