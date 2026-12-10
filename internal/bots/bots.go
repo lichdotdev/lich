@@ -59,6 +59,7 @@ type Store interface {
 
 	Channels() ([]api.Channel, error)
 	SaveChannel(api.SaveChannelOptions) error
+	ReorderChannel(channelID string, members []string) error
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
@@ -175,6 +176,9 @@ type Service struct {
 	// queued is the wakes a channel holds back while channelParallel of its
 	// members work.
 	queued map[string][]wake
+	// rounds is the person's message going round a channel's members, by
+	// channel, until its last member's turn ends.
+	rounds map[string]*round
 }
 
 // New wires the service. notify raises a desktop notification; root is
@@ -184,7 +188,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 	return &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files,
 		check: runCheck, now: time.Now,
-		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, looks: map[string]look{},
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{},
 	}

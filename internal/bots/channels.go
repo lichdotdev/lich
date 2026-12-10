@@ -128,7 +128,8 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 	return own, nil
 }
 
-// post appends a message and wakes the members wakeTargets names. Agents' messages stop
+// post appends a message and wakes the members wakeTargets names: the
+// person's in a round, one at a time, an agent's at once. Agents' messages stop
 // waking anyone past maxAgentPosts for one request. root is the person's
 // request it answers, 0 for none. It answers with the message's id.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
@@ -154,8 +155,12 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 			targets = nil
 		}
 	}
-	for _, target := range targets {
-		s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target]})
+	if m.Author == "" {
+		s.startRound(c.ID, round{msg: m, left: targets, addressed: addressed})
+	} else {
+		for _, target := range targets {
+			s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target]})
+		}
 	}
 	s.emitChannels()
 	return id, nil
@@ -217,8 +222,8 @@ func (s *Service) countAgentPost(root int64) int {
 // wakeTargets is the members a message wakes, never its own author, and the
 // ones it addresses: the member a task went to, the ones it names with @, and
 // First for a message of the person's that names nobody. The person's message
-// wakes every member; a bot's wakes only the ones it addresses, and the rest
-// read it with their next wake.
+// wakes every member, in the channel's order; a bot's wakes only the ones it
+// addresses, and the rest read it with their next wake.
 func wakeTargets(c api.Channel, m api.ChannelMessage) (all []string, addressed map[string]bool) {
 	if m.Kind != api.MessagePost && m.Kind != api.MessageHandoff {
 		return nil, nil
@@ -386,11 +391,15 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 }
 
 // heldAddressed is whether member holds a wake in channelID that addresses
-// it: that wake hands it the message as one to answer, in a turn the channel
-// follows, and a notice carrying it first would have it act on it twice.
+// it, held or still ahead in the channel's round: that wake hands it the
+// message as one to answer, in a turn the channel follows, and a notice
+// carrying it first would have it act on it twice.
 func (s *Service) heldAddressed(channelID, member string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r := s.rounds[channelID]; r != nil && r.addressed[member] && slices.Contains(r.left, member) {
+		return true
+	}
 	return slices.ContainsFunc(s.queued[channelID], func(w wake) bool { return w.member == member && w.addressed })
 }
 
@@ -473,15 +482,22 @@ func (s *Service) messageElement(m api.ChannelMessage) relay.Element {
 // channel and never two turns at once there.
 func (s *Service) wakeMember(w *wake) {
 	s.mu.Lock()
+	deliver := s.wakeLocked(w)
+	s.mu.Unlock()
+	if deliver {
+		s.delivering.Go(func() { s.deliverWake(w) })
+	}
+}
+
+// wakeLocked takes w's slot, or holds it; true when w is to be delivered.
+func (s *Service) wakeLocked(w *wake) bool {
 	if s.busyLocked(w.channelID, w.member) || s.workingLocked(w.channelID) >= channelParallel {
 		s.holdLocked(*w)
-		s.mu.Unlock()
-		return
+		return false
 	}
 	w.woken = s.now()
 	s.wakes[wakeKey(w.channelID, w.member)] = w
-	s.mu.Unlock()
-	s.delivering.Go(func() { s.deliverWake(w) })
+	return true
 }
 
 func (s *Service) busyLocked(channelID, member string) bool {
@@ -548,6 +564,12 @@ var errReadAll = errors.New("nothing unread")
 func (s *Service) deliverWake(w *wake) {
 	c, err := s.channel(w.channelID)
 	if err != nil {
+		s.dropWake(w)
+		return
+	}
+	// A member that read everything meanwhile (a round's restart) is passed
+	// over before its seat is started for nothing.
+	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 {
 		s.dropWake(w)
 		return
 	}
@@ -694,7 +716,10 @@ func (s *Service) postFinal(w wake, final string) {
 	}
 }
 
+// dequeue sends the next held wake, then hands the round on when the member
+// in its turn is done.
 func (s *Service) dequeue(channelID string) {
+	defer s.advanceRound(channelID)
 	s.mu.Lock()
 	held := s.queued[channelID]
 	if len(held) == 0 {

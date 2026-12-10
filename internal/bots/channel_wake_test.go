@@ -58,6 +58,8 @@ func TestUnstartedTurnFreesItsSlotOnADeadline(t *testing.T) {
 	seat := r.wokeWith(t, c, "ada", "status?")
 	r.Observe(seat, stateDone)
 	r.advance(wakeStartLimit)
+	// Contract change: the person's message wakes members in turn, not at once.
+	r.settle(t, c, "ada")
 	r.post(t, c, "@ada again?")
 	r.wokeWith(t, c, "ada", "again?")
 }
@@ -70,6 +72,8 @@ func TestSeatExitFreesItsSlot(t *testing.T) {
 	seat := r.wokeWith(t, c, "ada", "status?")
 	r.Observe(seat, stateBusy)
 	r.ObserveEvent(api.TerminalExitEvents.Of(seat).Name, api.SessionExit{})
+	// Contract change: the person's message wakes members in turn, not at once.
+	r.settle(t, c, "ada")
 	r.post(t, c, "@ada again?")
 	r.wokeWith(t, c, "ada", "again?")
 }
@@ -79,17 +83,22 @@ func TestSeatExitFreesItsSlot(t *testing.T) {
 // older request would charge the new one's answers to the older one's cap.
 func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
 	r, c := pairRig(t)
-	r.post(t, c, "@linus ship it")
-	ada, linus := r.wokeWith(t, c, "ada", "ship it"), r.wokeWith(t, c, "linus", "ship it")
-	r.Observe(ada, stateBusy)
-	r.Observe(linus, stateBusy)
 	send := func(from, text string) {
 		t.Helper()
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: from, Channel: "launch", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for i := range maxAgentPosts - 1 {
+	r.post(t, c, "@linus ship it")
+	// Contract change: the person's message wakes members in turn, so ada's
+	// turn ends before linus's starts, and linus's first step wakes ada again.
+	r.turn(r.wokeWith(t, c, "ada", "ship it"), "", stateDone)
+	linus := r.wokeWith(t, c, "linus", "ship it")
+	r.Observe(linus, stateBusy)
+	send(linus, "@ada step 0")
+	ada := r.wokeWith(t, c, "ada", "step 0")
+	r.Observe(ada, stateBusy)
+	for i := 1; i < maxAgentPosts-1; i++ {
 		send(linus, "@ada step "+strconv.Itoa(i))
 	}
 	r.post(t, c, "@ada a new question")
@@ -111,23 +120,24 @@ func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
 func TestTwoBotsAnsweringEachOtherStop(t *testing.T) {
 	r, c := pairRig(t)
 	r.post(t, c, "@ada ship it")
-	seats := map[string]string{"ada": r.wokeWith(t, c, "ada", "ship it"), "linus": r.wokeWith(t, c, "linus", "ship it")}
-	r.turn(seats["linus"], "", stateDone)
+	// Contract change: the person's message wakes members in turn, so linus
+	// is first woken by ada's post.
+	seats := map[string]string{"ada": r.wokeWith(t, c, "ada", "ship it")}
 	who, other := "ada", "linus"
 	for i := range maxAgentPosts + 1 {
-		before := len(r.f.sent(seats[other]))
+		before := r.woken(t, c, other)
 		text := "@" + other + " round " + strconv.Itoa(i)
 		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seats[who], Channel: "launch", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 		r.turn(seats[who], "", stateDone)
 		if i < maxAgentPosts {
-			r.wokeWith(t, c, other, text)
+			seats[other] = r.wokeWith(t, c, other, text)
 			who, other = other, who
 			continue
 		}
 		// post wakes synchronously: a wake it started is in the map by now.
-		if n := r.pending(c); n != 0 || len(r.f.sent(seats[other])) != before {
+		if n := r.pending(c); n != 0 || r.woken(t, c, other) != before {
 			t.Fatalf("%s was woken by post %d, past the cap (%d pending)", other, i+1, n)
 		}
 	}
@@ -148,6 +158,8 @@ func TestUnendedTurnFreesItsSlotAfterMaxRunLength(t *testing.T) {
 		t.Fatal("a started turn lost its slot at wakeStartLimit")
 	}
 	r.advance(maxRunLength - wakeStartLimit)
+	// Contract change: the person's message wakes members in turn, not at once.
+	r.settle(t, c, "ada")
 	r.post(t, c, "@ada again?")
 	r.wokeWith(t, c, "ada", "again?")
 }
@@ -172,6 +184,8 @@ func TestLateDropKeepsTheNewerWake(t *testing.T) {
 	r.wokeWith(t, c, "ada", "status?")
 	old := r.wakeOf(c, "ada")
 	r.advance(wakeStartLimit)
+	// Contract change: the person's message wakes members in turn, not at once.
+	r.settle(t, c, "ada")
 	r.post(t, c, "@ada again?")
 	r.wokeWith(t, c, "ada", "again?")
 	newer := r.wakeOf(c, "ada")

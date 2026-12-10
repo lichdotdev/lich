@@ -1414,9 +1414,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
   routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
   server's clock.
-- **The person's channel message wakes every other member, a member's wakes only those it names, and both work
-  through the relay's delivery** (`internal/bots`, `wakeTargets`, `wakeMember`). Each person's message costs a
-  turn per member: a member with nothing to add still spends a short turn deciding so. A member's post, final
+- **The person's channel message wakes every other member one at a time, a member's wakes only those it names,
+  and both work through the relay's delivery** (`internal/bots`, `wakeTargets`, `wakeMember`,
+  `channel_rounds.go`). Each person's message costs a turn per member: a member with nothing to add still spends
+  a short turn deciding so, and since the members take turns in the channel's order, the last one answers after
+  the sum of the turns before it. A round waits on the member in its turn, so one whose start or end is never
+  seen holds every member after it until the deadline below; a new message of the person restarts the round
+  from the top after the member in its turn, and passes over a member that has read everything. A member's post, final
   message or handoff wakes only the members it names with `@` or hands a task to, so a bot that answers without
   naming anyone leaves the rest unaware until their next wake or notice; a bot that wants another to act has to
   name it. A mention is `@` plus a member's card label, the longest label that ends where a word does, so

@@ -83,6 +83,8 @@ func TestHandoffReadsAsItsAuthorsMessage(t *testing.T) {
 	}
 	r.settle(t, c)
 	r.post(t, c, "@grace anything?")
+	// Contract change: the person's message wakes members in turn, not at once.
+	r.settle(t, c, "grace")
 	text := r.f.sent(r.wokeWith(t, c, "grace", "anything?"))[0]
 	if !strings.Contains(text, "ada → linus: @linus review #1325") {
 		t.Fatalf("grace's wake = %s, want the handoff read as ada's message", text)

@@ -132,51 +132,40 @@ func TestWakeGoesToTheMembersSeat(t *testing.T) {
 	}
 }
 
-// The person's message wakes every other member; the ones it addresses (named
-// with @, or First when it names nobody) are told to answer, the rest may stay
-// quiet. A bot's post wakes only the members it names: the rest read it with
-// their next wake. Contract change: a bot's post used to wake every member.
+// The person's message wakes every other member, in turn; the ones it
+// addresses (named with @, or First when it names nobody) are told to answer,
+// the rest may stay quiet. A bot's post wakes only the members it names, at
+// once: the rest read it with their next wake. Contract change: the person's
+// message used to wake every member at once.
 func TestPersonWakesEveryMemberBotOnlyWhoItNames(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "status?")
 	ada := r.wokeWith(t, c, "ada", "status?")
-	grace := r.wokeWith(t, c, "grace", "status?")
 	if !strings.Contains(r.f.sent(ada)[0], `topic="channel-task"`) {
 		t.Fatalf("First was not told to answer:\n%s", r.f.sent(ada)[0])
 	}
-	if text := r.f.sent(grace)[0]; !strings.Contains(text, `topic="channel"`) || !strings.Contains(text, api.QuietMarker) {
-		t.Fatalf("grace was not told it may stay quiet:\n%s", text)
-	}
-	r.settle(t, c, "ada")
-	linus := r.seat(t, c, "linus")
-	before := map[string]int{"ada": len(r.f.sent(ada)), "linus": len(r.f.sent(linus)), "grace": len(r.f.sent(grace))}
-	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: ada, Channel: "launch", Text: "looking into it"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: ada, Channel: "launch", Text: "fixed, @linus can you review?"}); err != nil {
-		t.Fatal(err)
-	}
-	r.turn(ada, "", stateDone)
-	r.wokeWith(t, c, "linus", "@linus can you review?")
-	if !strings.Contains(r.f.sent(linus)[len(r.f.sent(linus))-1], `topic="channel-task"`) {
+	r.say(t, ada, "looking into it")
+	r.say(t, ada, "fixed, @linus can you review?")
+	linus := r.wokeWith(t, c, "linus", "@linus can you review?")
+	if !strings.Contains(r.f.sent(linus)[0], `topic="channel-task"`) {
 		t.Fatalf("linus, named, was not told to answer:\n%v", r.f.sent(linus))
 	}
 	// post wakes synchronously: a wake it started is in the map by now.
-	if n := len(r.f.sent(grace)) - before["grace"]; n != 0 {
+	if n := r.woken(t, c, "grace"); n != 0 {
 		t.Fatalf("grace, not named, got %d wakes from ada's posts", n)
 	}
-	if len(r.f.sent(ada)) != before["ada"] {
+	if len(r.f.sent(ada)) != 1 {
 		t.Fatal("ada was woken by its own post")
 	}
 	th := r.thread(t, c)
 	if th[1].Author != "ada" || th[1].AuthorLabel != "ada" {
 		t.Fatalf("a seat's post = %+v, want it authored by its member", th[1])
 	}
-	r.settle(t, c)
-	r.post(t, c, "anything else?")
-	text := r.f.sent(r.wokeWith(t, c, "grace", "anything else?"))
-	if last := text[len(text)-1]; !strings.Contains(last, "looking into it") || !strings.Contains(last, "can you review?") {
-		t.Fatalf("grace's next wake lacks ada's posts:\n%s", last)
+	r.turn(ada, "", stateDone)
+	r.turn(linus, "", stateDone)
+	text := r.f.sent(r.wokeWith(t, c, "grace", "can you review?"))[0]
+	if !strings.Contains(text, `topic="channel"`) || !strings.Contains(text, api.QuietMarker) || !strings.Contains(text, "looking into it") {
+		t.Fatalf("grace's wake lacks ada's posts or the leave to stay quiet:\n%s", text)
 	}
 }
 
@@ -299,9 +288,14 @@ func TestQuietTurnPostsNothing(t *testing.T) {
 	}
 }
 
+// Contract change: the person's message wakes members in turn, so a bot's
+// post naming three is what fills the channel's slots.
 func TestChannelHoldsTheThirdWorker(t *testing.T) {
-	r, c := channelRig(t, "")
-	r.post(t, c, "@ada @linus @grace go")
+	r := newRig(t, "ada", "linus", "grace", "hopper")
+	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada", "linus", "grace", "hopper"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.say(t, "ada", "@linus @grace @hopper go")
 	eventually(t, "two woken", func() bool {
 		return len(r.sp.list(func(sp *seats) []string { return sp.opened })) == channelParallel
 	})
@@ -406,7 +400,8 @@ func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	r.bot(t, "ada")
 	r.post(t, c, "@ada @linus hi")
 	ada := r.seat(t, c, "ada")
-	r.settle(t, c, "ada")
+	// Contract change: the person's message wakes members in turn.
+	r.settle(t, c)
 	linus := r.seat(t, c, "linus")
 	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "ada"}); err != nil {
 		t.Fatal(err)

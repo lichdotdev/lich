@@ -44,6 +44,23 @@ var migrations = []func(*sql.Tx) error{
 	addBots,
 	addBotMCP,
 	addChannelFiles,
+	orderChannelMembers,
+}
+
+// orderChannelMembers is the order a channel's members answer the person in,
+// its first one replacing first_member: every channel keeps the order the
+// window showed, its first member first, then the rest by label.
+func orderChannelMembers(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+ALTER TABLE channel_members ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+UPDATE channel_members SET position = (
+    SELECT n FROM (
+        SELECT cm.channel_id AS channel, cm.session_id AS member,
+               ROW_NUMBER() OVER (PARTITION BY cm.channel_id ORDER BY cm.session_id != c.first_member, s.label, cm.session_id) AS n
+          FROM channel_members cm JOIN channels c ON c.id = cm.channel_id LEFT JOIN sessions s ON s.id = cm.session_id)
+     WHERE channel = channel_members.channel_id AND member = channel_members.session_id);
+ALTER TABLE channels DROP COLUMN first_member;`)
+	return err
 }
 
 // addChannelFiles is the attachments of a channel message, a JSON array of

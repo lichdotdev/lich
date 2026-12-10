@@ -193,7 +193,7 @@ ring is not. Islands are not floating surfaces: they stay flat, their edge the `
 | Elevation | Surfaces |
 | --- | --- |
 | `ElevationLow` | tooltips, the footer's balloons, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
-| `ElevationMid` | menus, dropdown panels and popovers, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
+| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
 The balloons and a layout's drop label stand on their ground with no ring; the dragged tab and the peeks keep the
@@ -1669,7 +1669,8 @@ gap (`cardGap` is 0).
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
-  `MutedForeground`, cut before the name is: a word, never a pill. A paused bot carries `pause` with the
+  `MutedForeground`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
+  before the status column, which stays put; a channel's Members row keeps the same gap. A paused bot carries `pause` with the
   shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
   provider's brand color (`markColors`) or `Foreground` for a logo in black and white; a provider with no
@@ -1845,9 +1846,12 @@ quiet never flickers in. A seat, a member's own conversation in one channel, is 
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
-members panel: Members and the count (`MenuHeader`), a 36dp row a member (its look at 32dp playing its seat's
-state, or the provider's mark for a member that is no bot, name, role and "· First", the seat's corner, and no
-provider mark beside a bot: its look already names it), the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
+members panel: Members and the count (`MenuHeader`), a 36dp row a member, in the order they answer, top first (its look at 32dp playing its seat's
+state, or the provider's mark for a member that is no bot, name, role, "· First" after the top row's role, never
+cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
+drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
+and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
+at once and is sent whole (`channels.Reorder`). Then the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
 sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and the First select with its line.

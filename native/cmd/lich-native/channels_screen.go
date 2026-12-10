@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"sync"
 	"time"
 
 	"gioui.org/font"
@@ -46,18 +47,24 @@ type channelsScreen struct {
 	panes, links map[string]*chatPane
 	opens        map[string]*ui.Clickable
 	members      map[string]*ui.Clickable
-	addMember    ui.DropdownPanelState
-	addButton    ui.Clickable
-	search       widget.Editor
-	picks        map[string]*ui.Bool
-	newChannel   channelDialog
+	// order drags the members panel's rows; reordered is a channel's order
+	// dropped there, shown until the channel the backend sends holds it or
+	// the backend refuses it.
+	order      ui.Sortable
+	reorderMu  *sync.Mutex
+	reordered  map[string][]string
+	addMember  ui.DropdownPanelState
+	addButton  ui.Clickable
+	search     widget.Editor
+	picks      map[string]*ui.Bool
+	newChannel channelDialog
 	// loaded is the channels whose thread was read, marked the unread count a
 	// channel was last marked read at.
 	loaded, marked map[string]string
 }
 
 func newChannelsScreen() channelsScreen {
-	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, picks: map[string]*ui.Bool{},
+	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
 		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}}
 	s.search.SingleLine = true
 	return s

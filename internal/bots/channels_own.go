@@ -32,7 +32,7 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 	}
 	members := named
 	if !o.StayOut && !slices.Contains(members, member) {
-		members = append([]string{member}, members...)
+		members = append(members, member)
 	}
 	first := ""
 	switch {
@@ -53,7 +53,7 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 }
 
 // EditOwnChannel is a member changing its channel: what o names changes and
-// the rest stays. First leaves with its member unless o names a new one.
+// the rest stays.
 func (s *Service) EditOwnChannel(ctx context.Context, o api.EditOwnChannelOptions) (api.Channel, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
@@ -71,7 +71,7 @@ func (s *Service) EditOwnChannel(ctx context.Context, o api.EditOwnChannelOption
 	if err != nil {
 		return api.Channel{}, err
 	}
-	save := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic, First: c.First}
+	save := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic}
 	for _, m := range c.Members {
 		save.Members = append(save.Members, m.SessionID)
 	}
@@ -87,13 +87,10 @@ func (s *Service) EditOwnChannel(ctx context.Context, o api.EditOwnChannelOption
 	if o.Topic != nil {
 		save.Topic = strings.TrimSpace(*o.Topic)
 	}
-	switch {
-	case o.First != nil && *o.First != "":
+	if o.First != nil && *o.First != "" {
 		if save.First, err = resolve(candidates, *o.First); err != nil {
 			return api.Channel{}, err
 		}
-	case o.First != nil, !slices.Contains(save.Members, save.First):
-		save.First = ""
 	}
 	if err := s.checkOwn(save); err != nil {
 		return api.Channel{}, err

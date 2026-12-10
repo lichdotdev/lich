@@ -55,14 +55,17 @@ func TestIdleSeatStartsAFreshConversation(t *testing.T) {
 func TestOnlyAConversationsFirstWakeCarriesTheBrief(t *testing.T) {
 	r, c := pairRig(t)
 	r.post(t, c, "#m1")
-	ada := r.wokeWith(t, c, "ada", "#m1")
-	linus := r.wokeWith(t, c, "linus", "#m1")
-	for _, seat := range []string{ada, linus} {
+	var seats []string
+	// Contract change: the person's message wakes members in turn, not at once.
+	for _, member := range []string{"ada", "linus"} {
+		seat := r.wokeWith(t, c, member, "#m1")
 		if !strings.Contains(r.f.sent(seat)[0], briefMark) {
 			t.Fatalf("first wake lacks the brief:\n%s", r.f.sent(seat)[0])
 		}
 		r.turn(seat, "", stateDone)
+		seats = append(seats, seat)
 	}
+	ada, linus := seats[0], seats[1]
 	r.settle(t, c)
 	r.post(t, c, "#m2")
 	for _, seat := range []string{ada, linus} {
