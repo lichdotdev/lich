@@ -125,3 +125,72 @@ func TestTriagesRunInOrder(t *testing.T) {
 		t.Fatalf("triages overlapped (%d at once) or out of order: %q", a.most, a.prompts)
 	}
 }
+
+// A member a message names, or hands a task to, is never put to the triage:
+// the person's @ wakes it whatever the triage answers, and an agent's handoff
+// or @ wakes its target with no triage at all.
+func TestTriageNeverDecidesForATarget(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			a := &fakeAsker{reply: triageNone}
+			r, c := triageRig(t, kind, a)
+			r.post(t, c, "@linus is the release ready?")
+			r.turn(r.wokeWith(t, c, "linus", "release ready"), "", stateDone)
+			r.settle(t, c)
+			a.mu.Lock()
+			prompt := a.prompts[0]
+			a.mu.Unlock()
+			_, members, _ := strings.Cut(prompt, "Members:")
+			members, _, _ = strings.Cut(members, "Thread:")
+			if strings.Contains(members, "@linus") || !strings.Contains(members, "@ada") {
+				t.Fatalf("the triage was asked about the member the message names, or not about the rest:\n%s", prompt)
+			}
+			if r.woken(t, c, "ada")+r.woken(t, c, "grace") != 0 {
+				t.Fatal("a member the triage left out was woken")
+			}
+			linus := r.seatOf(t, c, "linus")
+			if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: linus, Channel: "launch", To: "grace", Task: "cut the release"}); err != nil {
+				t.Fatal(err)
+			}
+			r.wokeWith(t, c, "grace", "cut the release")
+			r.say(t, linus, "@ada check the notes")
+			r.wokeWith(t, c, "ada", "check the notes")
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			if len(a.asked) != 1 {
+				t.Fatalf("an agent's handoff or @ went through the triage: %d calls", len(a.asked))
+			}
+		})
+	}
+}
+
+// A member the triage leaves out loses nothing: the message stays unread and
+// its next wake carries it as one to read, and nothing is stopped, so an
+// errand it holds stays open.
+func TestTriageSkipLosesNothing(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c := triageRig(t, kind, &fakeAsker{reply: triageNone})
+			grace := r.seatOf(t, c, "grace")
+			r.f.mu.Lock()
+			r.f.owes[grace] = true
+			r.f.mu.Unlock()
+			r.post(t, c, "the login test fails on Safari")
+			r.turn(r.wokeWith(t, c, "ada", "Safari"), "", stateDone)
+			r.settle(t, c)
+			if n, err := r.store.CountUnread(c.ID, "grace"); err != nil || n != 1 {
+				t.Fatalf("grace has %d unread (%v), want the skipped message", n, err)
+			}
+			r.post(t, c, "@grace can you look?")
+			text := r.f.sent(r.wokeWith(t, c, "grace", "can you look?"))[0]
+			if !strings.Contains(text, "fails on Safari</message>") {
+				t.Fatalf("grace's next wake lacks the skipped message as one to read:\n%s", text)
+			}
+			r.f.mu.Lock()
+			defer r.f.mu.Unlock()
+			if len(r.f.stopped) != 0 || r.sp.list(func(sp *seats) []string { return sp.closed }) != nil {
+				t.Fatalf("the triage stopped or closed a seat: %v", r.f.stopped)
+			}
+		})
+	}
+}
