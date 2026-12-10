@@ -225,21 +225,10 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 
 // channelLine is the last of msgs: the person's in a balloon at the right, a
 // member's under its mark, name, role and time, a handoff as its sender's
-// message over a divider naming who took the task, a stopped chain as a
-// thread event.
+// message, a stopped chain as a thread event.
 func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage) D {
 	m := msgs[len(msgs)-1]
 	switch m.Kind {
-	case api.MessageHandoff:
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return u.channelMemberLine(gtx, th, c, p, m, func() string { return channelMarkdown(msgs) }, len(msgs))
-			}),
-			ui.VGap(2),
-			layout.Rigid(func(gtx C) D {
-				return handoffDivider(gtx, th, i18n.T("bots.channels.handoff", i18n.Args{"from": m.AuthorLabel, "to": memberLabel(c, m.To)}))
-			}),
-		)
 	case api.MessagePaused:
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
 	case api.MessageWorked:
@@ -253,19 +242,6 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		return u.channelPersonLine(gtx, th, p, m, upTo)
 	}
 	return u.channelMemberLine(gtx, th, c, p, m, upTo, len(msgs))
-}
-
-// handoffDivider is a thin rule from the face column to the edge with text
-// centered on it.
-func handoffDivider(gtx C, th *ui.Theme, text string) D {
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(layout.Spacer{Width: channelMarkColumn}.Layout),
-		layout.Flexed(1, th.Separator),
-		ui.Gap(2.5),
-		layout.Rigid(th.Text(ui.TextXS, text).Muted().Layout),
-		ui.Gap(2.5),
-		layout.Flexed(1, th.Separator),
-	)
 }
 
 // channelMemberLine is a member's message under its mark, name, role and
@@ -389,15 +365,6 @@ func seatOf(c api.Channel, id string) string {
 	for _, m := range c.Members {
 		if m.SessionID == id {
 			return cmp.Or(m.Seat, id)
-		}
-	}
-	return id
-}
-
-func memberLabel(c api.Channel, id string) string {
-	for _, m := range c.Members {
-		if m.SessionID == id {
-			return m.Label
 		}
 	}
 	return id

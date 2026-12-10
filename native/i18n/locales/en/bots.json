@@ -105,7 +105,6 @@
     "newItem": "Channel",
     "open": "Open",
     "delete": "Delete channel",
-    "handoff": "{from} handed the task to {to}",
     "paused": "Stopped waking members: the chain ran too long. Write to pick it up.",
     "waiting": "{name} is waiting for you",
     "composer": "Message #{name}, @ asks a member to answer",

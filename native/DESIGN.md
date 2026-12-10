@@ -1827,9 +1827,8 @@ member's message under its look, still, in a 40dp column (a member that is no bo
 `SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
 the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
-on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, then a divider
-(`handoffDivider`) from the face column to the edge: a `Separator`, "*from* handed the task to *to*" in muted `TextXS`,
-a `Separator`, 10dp between them. What is no message is a thread event,
+on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
+nothing more: the @ in it names who takes the task. What is no message is a thread event,
 indented to the text: the member's look, still, and "*name*
 worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
 so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and

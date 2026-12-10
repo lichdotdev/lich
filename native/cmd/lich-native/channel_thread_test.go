@@ -199,12 +199,12 @@ func TestChannelAtListShot(t *testing.T) {
 }
 
 // A handoff reads as its sender's message, whole, under its face and name,
-// and a divider under it names who the task went to. Drawn for a look
+// with nothing more: the @ in it says who the task went to. Drawn for a look
 // (LICH_SHOT_DIR).
-func TestAHandoffIsAMessageAndADivider(t *testing.T) {
+func TestAHandoffIsTheSendersMessage(t *testing.T) {
 	u, r, _ := channelFrames(t,
 		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "Review PR #1336 before the rc.", At: 1},
-		api.ChannelMessage{ID: 2, Kind: api.MessageHandoff, Author: "atlas", AuthorLabel: "Atlas", To: "forge", Text: "Review PR #1336.\n\nLook at the thread changes first.", At: 2},
+		api.ChannelMessage{ID: 2, Kind: api.MessageHandoff, Author: "atlas", AuthorLabel: "Atlas", To: "forge", Text: "@Forge review PR #1336.\n\nLook at the thread changes first.", At: 2},
 		api.ChannelMessage{ID: 3, Kind: api.MessagePost, Author: "forge", AuthorLabel: "Forge", Text: "On it: two findings so far.", At: 3},
 	)
 	u.model.projects[0].Sessions = append(u.model.projects[0].Sessions,
@@ -214,10 +214,11 @@ func TestAHandoffIsAMessageAndADivider(t *testing.T) {
 		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge"},
 	}}})
 	r.settle(t)
-	for _, want := range []string{"Team lead", "Atlas handed the task to Forge"} {
-		if !r.shows(want) {
-			t.Errorf("the thread lacks %q:\n%s", want, r.drawn())
-		}
+	if !r.shows("Team lead") {
+		t.Errorf("the handoff is not drawn as Atlas's message:\n%s", r.drawn())
+	}
+	if strings.Contains(r.drawn(), "handed") {
+		t.Errorf("the handoff still draws a line of its own:\n%s", r.drawn())
 	}
 	writeShot(t, r, "channel-handoff.png")
 }
