@@ -70,20 +70,21 @@ func TestSendReturnsWhatTheAuthorHadNotRead(t *testing.T) {
 // A task handed on reads as its author's message to whom it went, for every
 // member: the wake says whether it is addressed to the reader, so the author
 // never gets its own handoff back as a task. Contract change: the handoff
-// wakes its target alone, so the others read it in their next wake.
+// wakes its target alone, so the others read it in their next wake; and its
+// text opens with the target's @, which the thread shows in place of a line.
 func TestHandoffReadsAsItsAuthorsMessage(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	if _, err := r.Handoff(t.Context(), api.ChannelHandoffOptions{From: "ada", Channel: "launch", To: "linus", Task: "review #1325"}); err != nil {
 		t.Fatal(err)
 	}
-	seat := r.wokeWith(t, c, "linus", "ada → linus: review #1325")
+	seat := r.wokeWith(t, c, "linus", "ada → linus: @linus review #1325")
 	if text := r.f.sent(seat)[0]; strings.Contains(text, "<task>") {
 		t.Fatalf("linus got the handoff as a task:\n%s", text)
 	}
 	r.settle(t, c)
 	r.post(t, c, "@grace anything?")
 	text := r.f.sent(r.wokeWith(t, c, "grace", "anything?"))[0]
-	if !strings.Contains(text, "ada → linus: review #1325") {
+	if !strings.Contains(text, "ada → linus: @linus review #1325") {
 		t.Fatalf("grace's wake = %s, want the handoff read as ada's message", text)
 	}
 }
