@@ -1306,6 +1306,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not read them without a session), opencode's plugins and oh-my-pi's MCP servers. A card the user takes over
   keeps what it was born with until it is restarted. A Claude Code card no longer reads the user's auto memory
   unless Memory is picked, which a user upgrading has to turn back on.
+- **A bot's channel seats and routine sessions leave the person's setup out only on Claude Code, Codex, opencode
+  and oh-my-pi** (`internal/subagent/cards.go` Seat, `internal/terminal/lean.go`): a session `OpenLeanSeat` opens
+  is marked lean on its row before its agent starts, and every spawn of it, a restart or resume included, runs as a
+  subagent card that brings the library's servers and nothing else of the person's, whatever Settings › Subagents
+  picks; the bot's own servers ride as before. On top of a card's routes, Claude Code gets `--strict-mcp-config`,
+  which drops the claude.ai connectors and a project's `.mcp.json` too (lich's, the library's and the bot's are all on
+  `--mcp-config`), and Codex gets `-c mcp_servers.<name>.enabled=false` for each server of the person's
+  `config.toml` and `-c features.memories=false` (measured on 0.170.0: `-c mcp_servers={}` merges rather than
+  replaces, so each is named). Measured on a replay of a seat's argv (Claude Code 2.1.337, Opus, first call): 51.6k
+  to 53.4k tokens before, 36.7k after; `--strict-mcp-config` and the auto memory alone took it to 33.9k, and turning
+  the person's plugins off cost 2.8k back on that machine, where one plugin's absence grew the prompt by 4.6k.
+  What still comes: on Claude Code the hooks of the person's `settings.json` (`--setting-sources project,local`
+  would drop them and with them their permissions and environment, for 1.9k measured) and their CLAUDE.md
+  (`CLAUDE_CODE_DISABLE_CLAUDE_MDS` drops the project's too); on Codex its plugins and a project's
+  `.codex/config.toml` servers; the rest as a card's, above. Antigravity, Crush, Cursor CLI and Kiro CLI start a
+  seat with everything, as their cards; Crush's composed `CRUSH_GLOBAL_CONFIG` and Kiro CLI's agent copy
+  (`includeMcpJson`) could carry less and are not used for it yet. A bot's chat, its own session, is never lean.
+  A server of the person's own config named like one of the library's or the bot's knocks that one out of a seat:
+  `library.CardItems` lists the person's first, so the seat leaves the name out, and Claude Code's
+  `deniedMcpServers` blocks it on `--mcp-config` too while `cardLibrary` drops it from the delivery
+  (`internal/subagent/cards.go`, `internal/terminal/cards.go`). A Codex server whose name the `-c` dotted path cannot
+  carry (anything outside letters, digits, `_` and `-`) stays on in a seat, with no warning.
 - **Cursor CLI's chat runs no hooks** (docs/hooks/subagent-cards.md, Known ceilings): `cursor-agent acp` runs
   neither Cursor's hooks nor the Claude Code install's, so a Cursor chat's subagent runs natively and never becomes a
   card; in a terminal it does.

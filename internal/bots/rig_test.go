@@ -125,7 +125,7 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
 		return api.OpenedSession{}, err
 	}
-	return api.OpenedSession{ID: id}, nil
+	return api.OpenedSession{ID: id}, sp.db.SetSessionLean(id)
 }
 
 // add inserts a seat the way spawn opens one: from its member, sharing the
@@ -151,6 +151,11 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 		return api.OpenedSession{}, err
 	}
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
+}
+
+func (sp *seats) OpenLeanSeat(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {
+	opened, err := sp.OpenSeatOn(ctx, o)
+	return opened, errors.Join(err, sp.db.SetSessionLean(opened.ID))
 }
 
 func (sp *seats) OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error) {

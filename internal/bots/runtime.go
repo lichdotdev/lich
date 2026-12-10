@@ -222,7 +222,7 @@ func (s *Service) routineChat(r store.StoredRoutine) (string, error) {
 		slog.Warn("bots: restart a routine's session", "routine", r.Name, "err", err)
 	}
 	label := routineLabel(s.store.SessionLabel(r.SessionID), r.Name)
-	opened, err := s.spawner.OpenSeatOn(context.Background(), spawn.SeatOptions{Member: r.SessionID, Label: label, Model: r.Model, Effort: r.Effort})
+	opened, err := s.spawner.OpenLeanSeat(context.Background(), spawn.SeatOptions{Member: r.SessionID, Label: label, Model: r.Model, Effort: r.Effort})
 	if opened.ID == "" {
 		return "", err
 	}

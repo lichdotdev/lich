@@ -60,7 +60,13 @@ The Bot tab's Files lists the MCP servers of lich's library (Settings › MCP se
 for this bot alone: its chat, its channel seats and its routine sessions get the server when they are born, so a
 switch reaches a running chat on its next start. A server Settings already turns on for every session of the bot's
 agent shows locked on, since turning it off for one bot would mean editing the config every session reads. A
-project's own `.mcp.json` still reaches every session of the project.
+project's own `.mcp.json` still reaches the bot's chat.
+
+A channel seat or a routine session works with nobody at its keyboard, so it starts with lich's servers, the
+library's and the bot's alone: none of your own MCP servers, plugins or claude.ai connectors, and none of your
+agent's memory, whatever Settings › Subagents picks for cards. That keeps a seat's first call small (about 37k
+tokens instead of 52k measured on Claude Code). Claude Code, Codex, opencode and oh-my-pi leave each out by the
+route they take; the others start a seat with everything ([ceilings.md](ceilings.md)).
 
 Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
 their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
