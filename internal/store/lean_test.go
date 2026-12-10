@@ -1,6 +1,8 @@
 package store
 
 import (
+	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
@@ -41,5 +43,36 @@ func TestReopenWorktreeSessionCarriesLean(t *testing.T) {
 	}
 	if !svc.SessionLean("wt2") {
 		t.Error("resumed session lost its lean mark")
+	}
+}
+
+// A database from before the lean column marks the channel seats and routine
+// sessions it already holds, which a restart reopens on their own row, and
+// nothing else.
+func TestOpenMarksTheSeatsAlreadyRecordedLean(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lich.db")
+	svc, err := open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = svc.Close()
+	seedDB(t, path, `
+ALTER TABLE sessions DROP COLUMN lean;
+INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
+INSERT INTO sessions (id, project_id, label) VALUES ('atlas', 'p1', 'Atlas'), ('seat', 'p1', 'Atlas #launch'),
+    ('triage', 'p1', 'Atlas triage'), ('plain', 'p1', 'Other');
+INSERT INTO channels (id, project_id, name) VALUES ('c1', 'p1', 'launch');
+INSERT INTO channel_members (channel_id, session_id, seat) VALUES ('c1', 'atlas', 'seat'), ('c1', 'plain', '');
+INSERT INTO routines (id, session_id, name, prompt, anchor, seat) VALUES ('r1', 'atlas', 'triage', 'look', 0, 'triage');
+PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addSessionLean)))
+	svc, err = open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Close() })
+	for id, want := range map[string]bool{"seat": true, "triage": true, "atlas": false, "plain": false} {
+		if got := svc.SessionLean(id); got != want {
+			t.Errorf("SessionLean(%s) = %v, want %v", id, got, want)
+		}
 	}
 }

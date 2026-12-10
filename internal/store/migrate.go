@@ -65,9 +65,15 @@ ALTER TABLE channels DROP COLUMN first_member;`)
 }
 
 // addSessionLean marks a session born with only what lich hands it, none of
-// the person's own MCP servers or memory (SetSessionLean).
+// the person's own MCP servers or memory (SetSessionLean), and marks so the
+// channel seats and routine sessions already recorded, which a restart reopens
+// on their own row.
 func addSessionLean(tx *sql.Tx) error {
-	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN lean INTEGER NOT NULL DEFAULT 0`)
+	_, err := tx.Exec(`
+ALTER TABLE sessions ADD COLUMN lean INTEGER NOT NULL DEFAULT 0;
+UPDATE sessions SET lean = 1 WHERE id IN (
+    SELECT seat FROM channel_members WHERE seat != ''
+    UNION SELECT seat FROM routines WHERE seat != '');`)
 	return err
 }
 

@@ -1323,6 +1323,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `.codex/config.toml` servers; the rest as a card's, above. Antigravity, Crush, Cursor CLI and Kiro CLI start a
   seat with everything, as their cards; Crush's composed `CRUSH_GLOBAL_CONFIG` and Kiro CLI's agent copy
   (`includeMcpJson`) could carry less and are not used for it yet. A bot's chat, its own session, is never lean.
+  A server of the person's own config named like one of the library's or the bot's knocks that one out of a seat:
+  `library.CardItems` lists the person's first, so the seat leaves the name out, and Claude Code's
+  `deniedMcpServers` blocks it on `--mcp-config` too while `cardLibrary` drops it from the delivery
+  (`internal/subagent/cards.go`, `internal/terminal/cards.go`). A Codex server whose name the `-c` dotted path cannot
+  carry (anything outside letters, digits, `_` and `-`) stays on in a seat, with no warning.
 - **Cursor CLI's chat runs no hooks** (docs/hooks/subagent-cards.md, Known ceilings): `cursor-agent acp` runs
   neither Cursor's hooks nor the Claude Code install's, so a Cursor chat's subagent runs natively and never becomes a
   card; in a terminal it does.

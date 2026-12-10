@@ -4,6 +4,7 @@ package terminal
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -46,6 +47,7 @@ func spawnEnv(env []string) []string {
 // every route its provider takes, whatever the subagent cards pick, keeps the
 // library's, and a session that is not lean starts exactly as before.
 func TestLeanSessionLeavesOutThePersonsSetup(t *testing.T) {
+	withClaudePlugin(t, "0.23.0")
 	for _, p := range providers.Registry {
 		t.Run(p.ID, func(t *testing.T) {
 			cwd := t.TempDir()
@@ -57,6 +59,14 @@ func TestLeanSessionLeavesOutThePersonsSetup(t *testing.T) {
 				if !slices.Contains(lean.args, claudeStrictMCPFlag) || !slices.Contains(lean.env, claudeDisableMemoryVar+"=1") ||
 					!strings.Contains(settings, `"ai-memory"`) || !strings.Contains(settings, `"ponytail@ponytail":false`) || strings.Contains(settings, "github") {
 					t.Errorf("args %v; want strict MCP, ai-memory denied, ponytail off, github kept and memory off", lean.args)
+				}
+				if !slices.ContainsFunc(lean.args, func(a string) bool {
+					return strings.HasPrefix(a, pluginDirFlag) && strings.HasSuffix(a, filepath.Join("releases", "0.23.0"))
+				}) {
+					t.Errorf("args %v, want lich's plugin on --plugin-dir", lean.args)
+				}
+				if strings.Contains(settings, `"lich`) {
+					t.Errorf("settings %s turn lich's own plugin off", settings)
 				}
 			case providers.Codex:
 				if !strings.Contains(args, "mcp_servers.ai-memory.enabled=false") || !strings.Contains(args, codexNoMemories) ||
