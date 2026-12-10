@@ -77,6 +77,8 @@ type Store interface {
 type Relay interface {
 	Deliver(sessionID, text string, files []api.DropAttachment) error
 	Deliverable(sessionID string) (bool, error)
+	// Working is whether a session's hooks last reported a turn running.
+	Working(sessionID string) bool
 	// Owes is whether a session holds an errand its asker still waits on.
 	Owes(sessionID string) bool
 	Lang() prompt.Lang

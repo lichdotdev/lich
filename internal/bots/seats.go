@@ -163,8 +163,8 @@ func (s *Service) stopSeat(seat, why string) bool {
 	return true
 }
 
-// full is whether a seat's conversation passed seatContextLimit while no turn
-// runs in it and it owes no errand, so the wake about to go starts it over. A
+// full is whether a seat's conversation passed seatContextLimit while its hooks
+// report no turn running and it owes no errand, so the wake about to go starts it over. A
 // provider that records no context window (docs/ceilings.md) starts over only
 // after seatIdle. A seat at work is left to finish, and one owing an errand
 // (a task waiting on its reply, even a lapsed one) keeps the conversation
@@ -173,11 +173,7 @@ func (s *Service) stopSeat(seat, why string) bool {
 // conversation's first wake carries it.
 func (s *Service) full(seat string) bool {
 	n, ok := s.term.ContextTokens(seat)
-	if !ok || n < seatContextLimit || s.relay.Owes(seat) {
-		return false
-	}
-	free, err := s.relay.Deliverable(seat)
-	return err == nil && free
+	return ok && n >= seatContextLimit && !s.relay.Working(seat) && !s.relay.Owes(seat)
 }
 
 // forgetSeatConversation has a channel seat's next start open a new

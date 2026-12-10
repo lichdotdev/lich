@@ -1497,8 +1497,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`/clear`) keeps the mark and gets no brief until the seat next idles out, and one the provider compacts keeps
   it only as well as its summary does. A seat whose conversation cannot be forgotten is left running. A seat
   whose conversation holds `seatContextLimit` (120k) tokens or more is stopped and started over the same way when
-  its next wake goes out and no turn runs in it (`Service.full`), and that first wake carries the newest
-  `seatHistory` (20) messages before its unread ones as `<earlier>` lines, under the wake's own 6,000 characters.
+  its next wake goes out and its hooks report no turn running (`relay.Working`, not `Deliverable`, which a
+  terminal fallen silent mid-turn passes) (`Service.full`). That first wake carries the newest `seatHistory` (20)
+  messages before the ones it delivers as `<earlier>` lines, read or left out as older, each whole and only in
+  what the delivered ones leave of the wake's 6,000 characters, so none when they fill it.
   The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex and Kiro CLI
   start over by size: Antigravity, opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
   and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,

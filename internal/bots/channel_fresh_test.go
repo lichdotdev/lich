@@ -193,10 +193,16 @@ func TestFullSeatStartsAFreshConversation(t *testing.T) {
 		{"past the limit", func(f *fakes, seat string) { f.tokens[seat] = seatContextLimit }, true},
 		{"under the limit", func(f *fakes, seat string) { f.tokens[seat] = seatContextLimit - 1 }, false},
 		{"no context recorded", func(*fakes, string) {}, false},
-		{"past the limit, busy", func(f *fakes, seat string) {
+		// Contract change: mid-turn is the hooks' busy (relay.Working), not a
+		// prompt that takes no delivery, which a silent terminal mid-turn does.
+		{"past the limit, mid-turn", func(f *fakes, seat string) {
+			f.tokens[seat] = seatContextLimit
+			f.working[seat] = true
+		}, false},
+		{"past the limit, prompt busy but no turn", func(f *fakes, seat string) {
 			f.tokens[seat] = seatContextLimit
 			f.busy[seat] = true
-		}, false},
+		}, true},
 		{"past the limit, owing an errand", func(f *fakes, seat string) {
 			f.tokens[seat] = seatContextLimit
 			f.owes[seat] = true
@@ -244,7 +250,9 @@ func TestFullSeatStartsAFreshConversation(t *testing.T) {
 }
 
 // A seat's new conversation is handed at most seatHistory earlier messages,
-// without the lines saying how long a member worked.
+// without the lines saying how long a member worked, and only in what the
+// messages the wake carries leave of wakeBudget: none when they used it up,
+// and never a message that does not fit whole.
 func TestEarlierIsTheThreadsTail(t *testing.T) {
 	r, c := pairRig(t)
 	for i := range seatHistory + 5 {
@@ -255,12 +263,26 @@ func TestEarlierIsTheThreadsTail(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := r.earlier(c.ID, 0)
+	// The messages a wake carries, past every one in the thread.
+	kept := func(text string) []api.ChannelMessage {
+		return []api.ChannelMessage{{ID: 1 << 40, Text: text}}
+	}
+	got := r.earlier(c.ID, kept("new"))
 	if len(got) != seatHistory {
 		t.Fatalf("earlier = %d messages, want %d", len(got), seatHistory)
 	}
 	if first := got[0].Text; !strings.HasSuffix(first, "old 5") {
 		t.Fatalf("earlier starts at %q, want old 5", first)
+	}
+	// "old 24", the newest, is 6 bytes: the budget left holds it alone.
+	if got := r.earlier(c.ID, kept(strings.Repeat("x", wakeBudget-len("old 24")))); len(got) != 1 {
+		t.Fatalf("earlier with 6 bytes left = %d messages, want 1", len(got))
+	}
+	if got := r.earlier(c.ID, kept(strings.Repeat("x", wakeBudget-2))); len(got) != 0 {
+		t.Fatalf("earlier with 2 bytes left = %d messages, want none", len(got))
+	}
+	if got := r.earlier(c.ID, kept(strings.Repeat("x", wakeBudget))); len(got) != 0 {
+		t.Fatalf("earlier with the budget used up = %d messages, want none", len(got))
 	}
 }
 

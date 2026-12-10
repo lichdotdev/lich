@@ -357,7 +357,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	}
 	body, older, kept := s.unreadBody(unread, cut)
 	if !briefed {
-		body = append(s.earlier(c.ID, kept[0].ID), body...)
+		body = append(s.earlier(c.ID, kept), body...)
 	}
 	return relay.Notice(topic, summary+older, body...), kept
 }
@@ -397,16 +397,30 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 	return body, older, kept
 }
 
-// earlier is the newest seatHistory messages before the one with id before,
-// as <earlier> lines: what a seat's new conversation is handed of the thread
-// it already read.
-func (s *Service) earlier(channelID string, before int64) []relay.Element {
-	msgs, err := s.store.Messages(channelID, before, readLimit)
+// earlier is the newest seatHistory messages before kept, the ones a wake
+// carries, as <earlier> lines in what kept leaves of wakeBudget: what a seat's
+// new conversation is handed of the thread before it, read or left out as
+// older. None when kept used the budget up.
+func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.Element {
+	budget := wakeBudget
+	for _, m := range kept {
+		budget -= len(m.Text)
+	}
+	if budget <= 0 {
+		return nil
+	}
+	msgs, err := s.store.Messages(channelID, kept[0].ID, readLimit)
 	if err != nil {
 		slog.Warn("bots: read a channel's earlier messages", "err", err)
 	}
 	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
-	msgs = newestUnder(msgs[max(0, len(msgs)-seatHistory):], wakeBudget)
+	msgs = msgs[max(0, len(msgs)-seatHistory):]
+	start := len(msgs)
+	for start > 0 && len(msgs[start-1].Text) <= budget {
+		budget -= len(msgs[start-1].Text)
+		start--
+	}
+	msgs = msgs[start:]
 	out := make([]relay.Element, 0, len(msgs))
 	for _, m := range msgs {
 		e := s.messageElement(m)
@@ -461,7 +475,7 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	briefed := s.isBriefed(sessionID)
 	if !briefed {
 		summary += " " + s.seatBrief(c, member)
-		body = append(s.earlier(channelID, kept[0].ID), body...)
+		body = append(s.earlier(channelID, kept), body...)
 	}
 	commit = func() {
 		if !briefed {

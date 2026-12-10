@@ -654,6 +654,15 @@ func (s *Service) Owes(sessionID string) bool {
 	return false
 }
 
+// Working is whether sessionID's hooks last reported a turn running. Unlike
+// Deliverable, it does not read a prompt free once a terminal fell silent or a
+// chat's conversation is open: those take a message mid-turn.
+func (s *Service) Working(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state[sessionID] == stateBusy
+}
+
 // HandSubagent is SendSubagent that waits for nothing: the errand is opened
 // and its task handed over, or held until the worker is at a prompt, and the
 // ticket comes back at once, its outcome reaching the asker as an envelope.
