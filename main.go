@@ -502,9 +502,6 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 			slog.Warn("notify forfeited schedule", "session", lost.Label, "err", err)
 		}
 	})
-	db.SetSessionRenamed(func(id, label string) {
-		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
-	})
 	db.SetProjectChanged(func(name string, data any) {
 		hub.Emit(name, data)
 		svcs.ProjectChanged(name, data)
@@ -606,6 +603,10 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		}
 	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
 	term.SetBot(botSvc.SpawnOf)
+	db.SetSessionRenamed(func(id, label string) {
+		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
+		botSvc.Renamed(id, label)
+	})
 	botSvc.SetLibrary(lib)
 	rl.SetRoles(db.BotRole)
 	rl.SetSeatThread(botSvc.SeatThread)

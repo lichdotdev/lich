@@ -84,7 +84,7 @@ func (s *Service) seatFor(c api.Channel, member string) (string, error) {
 }
 
 func (s *Service) openSeat(c api.Channel, member string) (string, error) {
-	label := fmt.Sprintf("%s #%s", s.store.SessionLabel(member), c.Name)
+	label := seatLabel(s.store.SessionLabel(member), c.Name)
 	opened, err := s.spawner.OpenSeat(context.Background(), member, label)
 	if opened.ID == "" {
 		return "", err
@@ -100,6 +100,10 @@ func (s *Service) openSeat(c api.Channel, member string) (string, error) {
 	}
 	s.emitChannels()
 	return opened.ID, nil
+}
+
+func seatLabel(member, channel string) string {
+	return fmt.Sprintf("%s #%s", member, channel)
 }
 
 // channelFile is what member keeps about one channel, beside its

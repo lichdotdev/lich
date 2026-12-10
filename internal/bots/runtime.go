@@ -49,6 +49,10 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 		return api.None{}, nil
 	}
 	label := s.store.SessionLabel(old)
+	// Closed before the relabel below, which would carry the provider's name
+	// to them (Renamed); a failed move has them reborn on the next wake.
+	s.closeSeats(old)
+	s.closeRoutineSeats(old)
 	// The bot keeps its name, which the relay addresses it by: the chat it
 	// leaves takes its provider's beside it, before the new one is born.
 	if err := s.relabel(ctx, old, fmt.Sprintf("%s (%s)", label, providerName(oldKind))); err != nil {
@@ -61,8 +65,6 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	if err != nil {
 		slog.Warn("bots: open a bot's new session", "bot", label, "err", err)
 	}
-	s.closeSeats(old)
-	s.closeRoutineSeats(old)
 	if err := s.store.MoveBot(old, opened.ID, kind == oldKind); err != nil {
 		return api.None{}, err
 	}
@@ -127,6 +129,52 @@ func (s *Service) relabel(ctx context.Context, id, label string) error {
 	return nil
 }
 
+func routineLabel(bot, routine string) string {
+	return fmt.Sprintf("%s · %s", bot, routine)
+}
+
+// Renamed carries a session's new name into the seats named after it at
+// birth, its channel seats and routine sessions, and announces the channels
+// again for the member's own name. A seat renamed by hand is renamed too.
+func (s *Service) Renamed(id, label string) {
+	ctx := context.Background()
+	chans, err := s.store.Channels()
+	if err != nil {
+		slog.Warn("bots: read channels to rename seats", "err", err)
+	}
+	member := false
+	for _, c := range chans {
+		for _, m := range c.Members {
+			if m.SessionID != id {
+				continue
+			}
+			member = true
+			if m.Seat != "" {
+				s.renameSeat(ctx, m.Seat, seatLabel(label, c.Name))
+			}
+		}
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		slog.Warn("bots: read routines to rename their sessions", "err", err)
+	}
+	for _, r := range routines {
+		if r.SessionID == id && r.Seat != "" {
+			s.renameSeat(ctx, r.Seat, routineLabel(label, r.Name))
+		}
+	}
+	if member {
+		s.emitChannels()
+	}
+}
+
+// renameSeat goes through the store, whose rename hook tells the windows.
+func (s *Service) renameSeat(ctx context.Context, seat, label string) {
+	if _, err := s.store.RenameSession(ctx, api.LabelSessionOptions{SessionID: seat, Label: label}); err != nil {
+		slog.Warn("bots: rename a seat", "seat", seat, "err", err)
+	}
+}
+
 func providerName(kind string) string {
 	for _, p := range providers.Registry {
 		if p.ID == kind {
@@ -173,7 +221,7 @@ func (s *Service) routineChat(r store.StoredRoutine) (string, error) {
 		}
 		slog.Warn("bots: restart a routine's session", "routine", r.Name, "err", err)
 	}
-	label := fmt.Sprintf("%s · %s", s.store.SessionLabel(r.SessionID), r.Name)
+	label := routineLabel(s.store.SessionLabel(r.SessionID), r.Name)
 	opened, err := s.spawner.OpenSeatOn(context.Background(), spawn.SeatOptions{Member: r.SessionID, Label: label, Model: r.Model, Effort: r.Effort})
 	if opened.ID == "" {
 		return "", err

@@ -1461,6 +1461,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   plan like one, and with the lich backend restarted the idle clock starts again, so a seat left running stays up
   until its next turn ends. The window hides seats from the sidebar by `ChannelMember.Seat`; the relay, `lich
   sessions` and `list_sessions` still list them.
+- **Renaming a member renames its seats and routine sessions, a name given to one by hand included**
+  (`internal/bots/runtime.go`, `Renamed`). A rename through the store (the window, `rename_session`) names each
+  seat `<member> #<channel>` and each routine session `<member> · <routine>` again, so a seat the person renamed
+  loses that name. The title a provider gives a session it was not named by hand (`SetSessionTitle`) is not a
+  rename: its seats keep the old name until the member is renamed.
 - **A bot changes agent, model or effort by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
   The three are a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
   session born on the new ones, and the chat it leaves stays open as a plain one renamed `<bot> (<agent>)`. Nothing
