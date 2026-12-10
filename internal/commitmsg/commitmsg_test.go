@@ -246,3 +246,45 @@ func TestEveryLocaleAsksForTheMessage(t *testing.T) {
 		}
 	}
 }
+
+// Ask runs Claude Code in the same print mode a commit message does, with no
+// tool and no MCP server, the text on stdin, and answers the reply. Every
+// other provider is refused without a run (contract change: Codex, oh-my-pi
+// and opencode keep tools in print mode), and a failed call is an error.
+func TestAskOnEveryProvider(t *testing.T) {
+	for _, tc := range []struct {
+		kind string
+		want string
+	}{
+		{providers.Claude, "--setting-sources project"},
+		{providers.Codex, ""},
+		{providers.OMP, ""},
+		{providers.OpenCode, ""},
+		{providers.Antigravity, ""},
+		{providers.Cursor, ""},
+		{providers.Kiro, ""},
+		{providers.Crush, ""},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			run := &fakePrinter{t: t, log: filepath.Join(t.TempDir(), "log"), env: []string{fakeReplyEnv + "=@ada"}}
+			s := New(run, fakeStore{kinds: map[string]string{"s1": tc.kind}}, english)
+			got, err := s.Ask(context.Background(), "s1", "p1", t.TempDir(), "who answers?")
+			if tc.want == "" {
+				if err == nil || run.logged() != "" {
+					t.Fatalf("Ask = %q, %v, ran %q; want an error and no run", got, err, run.logged())
+				}
+				return
+			}
+			if err != nil || strings.TrimSpace(got) != "@ada" {
+				t.Fatalf("Ask = %q, %v, want @ada", got, err)
+			}
+			if log := run.logged(); !strings.Contains(log, tc.want) || !strings.Contains(log, "STDIN who answers?") {
+				t.Fatalf("the call lacks %q or the text:\n%s", tc.want, log)
+			}
+			run.env = append(run.env, fakeFailEnv+"=1")
+			if _, err := s.Ask(context.Background(), "s1", "p1", t.TempDir(), "who answers?"); err == nil || !strings.Contains(err.Error(), "usage limit") {
+				t.Fatalf("a failed call answered %v, want its error", err)
+			}
+		})
+	}
+}

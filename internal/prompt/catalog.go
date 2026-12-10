@@ -240,6 +240,11 @@ type Catalog struct {
 	// CommitMessagePrompt asks for a commit message for the staged diff (the
 	// second %s), written like the repository's recent subjects (the first).
 	CommitMessagePrompt string
+	// ChannelTriage asks a small model which members of channel %[1]s answer
+	// the person's newest message: %[2]s the members, one "@label: role" per
+	// line, %[3]s the thread, oldest first, newest last, and %[4]s the word
+	// that means nobody, which is never translated.
+	ChannelTriage string
 
 	// internal/bots: what a bot is told. RoutineNotice is a routine come due:
 	// %[1]s its name, %[2]s the bot's role, %[3]s and %[4]s the paths of its

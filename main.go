@@ -394,7 +394,8 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	routes.Drop(dispatcher, drops)
 	routes.Artifact(dispatcher, arts)
 	routes.Project(dispatcher, proj)
-	routes.CommitMessage(dispatcher, commitmsg.New(term, db, db.PromptLanguage))
+	commits := commitmsg.New(term, db, db.PromptLanguage)
+	routes.CommitMessage(dispatcher, commits)
 	plugins := agentplugin.New(db)
 	routes.AgentPlugin(dispatcher, plugins)
 	go plugins.RepairRegistrations()
@@ -608,6 +609,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		botSvc.Renamed(id, label)
 	})
 	botSvc.SetLibrary(lib)
+	botSvc.SetAsker(commits)
 	rl.SetRoles(db.BotRole)
 	rl.SetSeatThread(botSvc.SeatThread)
 	term.SetSessionState(func(id, state string) {

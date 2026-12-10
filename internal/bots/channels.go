@@ -171,7 +171,7 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 		}
 	}
 	if m.Author == "" {
-		s.startRound(c.ID, round{msg: m, left: targets, addressed: addressed})
+		s.triageRound(c, round{msg: m, left: targets, addressed: addressed})
 	} else {
 		for _, target := range targets {
 			s.wakeMember(&wake{channelID: c.ID, member: target, msg: m, root: root, addressed: addressed[target], fresh: true})

@@ -259,6 +259,13 @@ Responda SÓ com o título: sem aspas, sem ponto final, sem explicação.
 
 Mensagem:
 %s`,
+	ChannelTriage: `Vários agentes são membros do canal #%[1]s. A pessoa acabou de postar a última mensagem da conversa abaixo. Decida quais destes membros devem responder: aquele cujo papel ela envolve, ou que tem algo a acrescentar que os outros não dirão. Membros:
+%[2]s
+
+Conversa:
+%[3]s
+
+Responda só com o @nome de cada membro que deve responder, um por linha, ou %[4]s se nenhum deve.`,
 	CommitMessagePrompt: `Escreva uma mensagem de commit do git para as mudanças staged abaixo.
 Siga o estilo dos assuntos de commit recentes do repositório (Conventional Commits ou não) e escreva no idioma deles; sem assuntos recentes, escreva no idioma desta mensagem.
 Uma linha de assunto de no máximo 72 caracteres; depois, só se ajudar, uma linha em branco e um corpo quebrado em 72 caracteres que diga o porquê.
