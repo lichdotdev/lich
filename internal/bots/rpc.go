@@ -389,12 +389,64 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		}
 		o.ID = id
 	}
+	o.Members = s.answerOrder(o)
 	s.closeLeavingSeats(o)
 	if err := s.store.SaveChannel(o); err != nil {
 		return api.Channel{}, err
 	}
 	s.emitChannels()
 	return s.channel(o.ID)
+}
+
+// answerOrder is o's members in the order they answer: the channel's own
+// for the ones it has, then the new ones as o names them, First moved ahead.
+func (s *Service) answerOrder(o api.SaveChannelOptions) []string {
+	var order []string
+	if c, err := s.channel(o.ID); err == nil {
+		for _, m := range c.Members {
+			if slices.Contains(o.Members, m.SessionID) {
+				order = append(order, m.SessionID)
+			}
+		}
+	}
+	for _, id := range o.Members {
+		if !slices.Contains(order, id) {
+			order = append(order, id)
+		}
+	}
+	if i := slices.Index(order, o.First); i > 0 {
+		order = slices.Insert(slices.Delete(order, i, i+1), 0, o.First)
+	}
+	return order
+}
+
+// ReorderChannel sets the order c's members answer the person in. A turn
+// already going round keeps the order it started with.
+func (s *Service) ReorderChannel(_ context.Context, o api.ReorderChannelOptions) (api.Channel, error) {
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return api.Channel{}, err
+	}
+	current := make([]string, 0, len(c.Members))
+	for _, m := range c.Members {
+		current = append(current, m.SessionID)
+	}
+	if !samePeople(current, o.Members) {
+		return api.Channel{}, errors.New("the new order has to name every member of the channel once")
+	}
+	save := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic, Members: o.Members}
+	if err := s.store.SaveChannel(save); err != nil {
+		return api.Channel{}, err
+	}
+	s.emitChannels()
+	return s.channel(o.ID)
+}
+
+func samePeople(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // DeleteChannel removes a channel and its thread.

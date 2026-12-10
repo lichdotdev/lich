@@ -92,7 +92,8 @@ func TestCreateOwnChannelRefuses(t *testing.T) {
 }
 
 // A member changes its channel: members in and out by label, a new name,
-// topic and First; First taken out with its member falls to none.
+// topic and First; First taken out with its member falls to the next in
+// order. Contract change: First is the first member, never none.
 func TestEditOwnChannel(t *testing.T) {
 	for _, kind := range providerKinds() {
 		t.Run(kind, func(t *testing.T) {
@@ -107,8 +108,8 @@ func TestEditOwnChannel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c.Name != "ship" || c.Topic != "the release" || c.First != "" {
-				t.Fatalf("channel %+v, want #ship, its topic, and no first once grace left", c)
+			if c.Name != "ship" || c.Topic != "the release" || c.First != "ada" {
+				t.Fatalf("channel %+v, want #ship, its topic, and ada first once grace left", c)
 			}
 			if got := memberIDs(c); !slices.Equal(got, []string{"ada", "hopper", "linus"}) {
 				t.Fatalf("members %v, want ada, hopper and linus", got)

@@ -166,10 +166,19 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 
 A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
 every channel. A channel is a room where every member reads every message, but not every message wakes
-everyone: yours wakes every member, which reads the new messages and decides whether to answer, while a
-member's (a post, the final message posted for it, a handoff) wakes only the members it addresses. The rest
-read it with their next wake or notice, which carries what they have unread. The lines saying how long a
-member worked or that a chain stopped wake nobody.
+everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
+answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
+addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
+lines saying how long a member worked or that a chain stopped wake nobody.
+
+Your message goes round the members in the channel's order, its First first: the next member is woken only
+when the one before ended its turn, by posting, by staying quiet or on a deadline, and its wake carries what
+was posted meanwhile, so two members never answer the same thing at once and one that sees its answer already
+given stays quiet. A member you name with `@` still waits for its place in the order. A new message of yours
+while a round goes starts it over from the top once the member in its turn ends; a member that has read
+everything by its place is passed over, so none is woken twice for one message. The order is the one the
+channel was made with, members added later going last; `channels.Reorder` sets it whole, and a round already
+going keeps the order it started with.
 
 - A member a message addresses is told it is expected to answer: one named with `@label`, the one a task handed
   with `channel_handoff` went to, and the channel's First for your message that names nobody. A label may hold
@@ -182,7 +191,12 @@ member worked or that a chain stopped wake nobody.
 - Agents' messages for one of your requests stop waking anyone after eight, and a line in the thread says so.
 
 One message of yours in a channel of N members costs N turns, most of them short when the member has nothing
-to add; a member's answer costs one turn per member it names.
+to add; a member's answer costs one turn per member it names. The turns are no longer at the same time: the
+last member answers after the sum of the turns before it, where it used to answer as fast as the slowest of
+two. A quiet turn still starts the member's agent and reads the thread, tens of seconds on most agents, so the
+fifth member of a channel whose four first stay quiet answers a minute or two later than it would have.
+A member whose turn is never seen starting holds the round for 10 minutes, and one never seen ending for 3
+hours ([ceilings.md](ceilings.md)).
 
 Each member talks in a channel from a session of its own, its seat, the way OpenBot keeps one thread per agent
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
@@ -221,13 +235,15 @@ nothing has its final message posted for it, so a channel also works with an age
 tools.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
-in or out, a new name, topic or First. Both name sessions as `send_to_session` does, by id or by label in any
+in or out, a new name, topic or First, which moves that member to the front of the order. Both name sessions as `send_to_session` does, by id or by label in any
 case, and refuse a label two sessions share, a session of another project, a shell and a seat, as the window
-offers none of them. A new channel holds the agent that opened it unless it says `stay_out`, and its First is
-the first session it named; taking First out of the channel leaves it with none unless the edit names another.
+offers none of them. A new channel holds the agent that opened it, after the sessions it named, unless it says
+`stay_out`, and its First is the first session it named; taking First out of the channel makes the next
+member First.
 A name another channel of the project has is refused, as in the window.
 
-Two members of a channel work at once; a third one named waits for one of them to finish. One request of yours
+Two members of a channel work at once, the member in its turn of your message's round and one a member
+named; a third one named waits for one of them to finish. One request of yours
 is handed on at most eight times, then a line in the thread stops it, so two agents passing work back and forth
 cannot spend the plan's quota on their own. Removing a member, the channel or a member's bot role closes its
 seats.

@@ -15,7 +15,7 @@ import (
 // what the person and each member have not read.
 func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
-		`SELECT c.id, c.project_id, c.name, c.topic, c.first_member,
+		`SELECT c.id, c.project_id, c.name, c.topic,
 		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind != 'worked'),
 		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), 0)
 		   FROM channels c JOIN projects p ON p.id = c.project_id
@@ -26,7 +26,7 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	var out []api.Channel
 	for rows.Next() {
 		var c api.Channel
-		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.First, &c.Unread, &c.LastAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Unread, &c.LastAt); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan channel: %w", err)
 		}
@@ -42,6 +42,9 @@ func (s *Service) Channels() ([]api.Channel, error) {
 		if out[i].Members, err = s.channelMembers(out[i].ID); err != nil {
 			return nil, err
 		}
+		if len(out[i].Members) > 0 {
+			out[i].First = out[i].Members[0].SessionID
+		}
 	}
 	return out, nil
 }
@@ -51,7 +54,7 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 		`SELECT cm.session_id, COALESCE(s.label, ''), cm.seat,
 		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = cm.channel_id AND m.id > cm.read_id AND m.author != cm.session_id AND m.kind != 'worked')
 		   FROM channel_members cm LEFT JOIN sessions s ON s.id = cm.session_id
-		  WHERE cm.channel_id = ? ORDER BY s.label`, channelID)
+		  WHERE cm.channel_id = ? ORDER BY cm.position`, channelID)
 	if err != nil {
 		return nil, fmt.Errorf("query channel members: %w", err)
 	}
@@ -67,14 +70,15 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 	return out, rows.Err()
 }
 
-// SaveChannel writes a channel and sets its members to exactly members,
-// keeping what a member that stays has read.
+// SaveChannel writes a channel and sets its members to exactly members, in
+// that order, keeping what a member that stays has read. First is not stored:
+// it is the first member.
 func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 	return s.tx(func(tx *sql.Tx) error {
 		_, err := tx.Exec(
-			`INSERT INTO channels (id, project_id, name, topic, first_member) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic, first_member = excluded.first_member`,
-			c.ID, c.ProjectID, c.Name, c.Topic, c.First)
+			`INSERT INTO channels (id, project_id, name, topic) VALUES (?, ?, ?, ?)
+			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic`,
+			c.ID, c.ProjectID, c.Name, c.Topic)
 		if err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)
 		}
@@ -82,13 +86,13 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 			c.ID, jsonList(c.Members)); err != nil {
 			return fmt.Errorf("drop channel members: %w", err)
 		}
-		for _, id := range c.Members {
+		for i, id := range c.Members {
 			// A new member starts at the end of the thread: what was said before
 			// it joined is there to read, not news to be woken for.
 			if _, err := tx.Exec(
-				`INSERT INTO channel_members (channel_id, session_id, read_id)
-				 VALUES (?, ?, COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0))
-				 ON CONFLICT DO NOTHING`, c.ID, id, c.ID); err != nil {
+				`INSERT INTO channel_members (channel_id, session_id, read_id, position)
+				 VALUES (?, ?, COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0), ?)
+				 ON CONFLICT DO UPDATE SET position = excluded.position`, c.ID, id, c.ID, i); err != nil {
 				return fmt.Errorf("add channel member: %w", err)
 			}
 		}
