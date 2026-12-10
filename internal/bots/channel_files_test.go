@@ -16,6 +16,7 @@ import (
 func attachTo(t *testing.T, r *rig, c api.Channel, name, body string) (*drop.Service, string) {
 	t.Helper()
 	d := drop.New(t.TempDir(), nil)
+	t.Cleanup(r.delivering.Wait)
 	r.SetDrops(d)
 	path, err := d.Save(drop.ChannelKey(c.ID), name, strings.NewReader(body))
 	if err != nil {

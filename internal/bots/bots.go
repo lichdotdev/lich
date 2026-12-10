@@ -155,6 +155,10 @@ type Service struct {
 	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
+	// delivering is the wake deliveries running (deliverWake). Shutdown does
+	// not wait for them: one may sit on a seat's spawn or the relay's wait
+	// for its first poll, and quitting must not stall on that.
+	delivering sync.WaitGroup
 	// agentPosts counts the messages agents posted per request of the person.
 	// shortcut: never pruned, a few bytes per request; prune with the thread
 	// if a long-lived lich ever shows it.

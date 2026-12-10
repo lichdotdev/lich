@@ -481,7 +481,7 @@ func (s *Service) wakeMember(w *wake) {
 	w.woken = s.now()
 	s.wakes[wakeKey(w.channelID, w.member)] = w
 	s.mu.Unlock()
-	go s.deliverWake(w)
+	s.delivering.Go(func() { s.deliverWake(w) })
 }
 
 func (s *Service) busyLocked(channelID, member string) bool {
