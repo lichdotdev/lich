@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -9,8 +10,19 @@ import (
 )
 
 // burstDebounce is the rig's debounce for the tests about it: long enough for
-// a burst posted back to back to land inside it.
-const burstDebounce = 200 * time.Millisecond
+// a burst posted burstGap apart to land inside it.
+const (
+	burstDebounce = 100 * time.Millisecond
+	burstGap      = burstDebounce / 4
+)
+
+// holds is whether member has a wake held in c: the only way a member woken
+// once is woken again, after its turn.
+func (r *rig) holds(c api.Channel, member string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.queued[c.ID], func(w wake) bool { return w.member == member })
+}
 
 func burstRig(t *testing.T, kind string) (*rig, api.Channel) {
 	t.Helper()
@@ -31,13 +43,12 @@ func TestAgentBurstWakesEachMemberOnce(t *testing.T) {
 			r, c := burstRig(t, kind)
 			linus := r.seatOf(t, c, "linus")
 			r.say(t, linus, "@ada one")
-			time.Sleep(burstDebounce / 4)
+			time.Sleep(burstGap)
 			r.say(t, linus, "@ada two")
 			r.say(t, linus, "@ada three")
 			ada := r.wokeWith(t, c, "ada", "three")
-			time.Sleep(2 * burstDebounce)
 			sent := r.f.sent(ada)
-			if len(sent) != 1 || !strings.Contains(sent[0], "one") || !strings.Contains(sent[0], "two") {
+			if len(sent) != 1 || r.holds(c, "ada") || !strings.Contains(sent[0], "one") || !strings.Contains(sent[0], "two") {
 				t.Fatalf("ada got %d wakes, want one with the whole burst:\n%s", len(sent), strings.Join(sent, "\n---\n"))
 			}
 			if !strings.Contains(sent[0], `topic="channel-task"`) {
@@ -54,24 +65,22 @@ func TestPersonBurstGoesRoundOnce(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			r, c := burstRig(t, kind)
 			r.post(t, c, "status?")
-			time.Sleep(burstDebounce / 4)
+			time.Sleep(burstGap)
 			r.post(t, c, "and the release?")
 			ada := r.wokeWith(t, c, "ada", "release?")
-			time.Sleep(2 * burstDebounce)
 			if n := r.woken(t, c, "linus") + r.woken(t, c, "grace"); n != 0 {
 				t.Fatalf("%d wakes went out before ada's turn ended", n)
 			}
 			r.turn(ada, "", stateDone)
 			linus := r.wokeWith(t, c, "linus", "release?")
-			time.Sleep(2 * burstDebounce)
 			if n := r.woken(t, c, "grace"); n != 0 {
 				t.Fatal("grace was woken during linus's turn")
 			}
 			r.turn(linus, "", stateDone)
 			grace := r.wokeWith(t, c, "grace", "release?")
-			time.Sleep(2 * burstDebounce)
 			for _, seat := range []string{ada, linus, grace} {
-				if sent := r.f.sent(seat); len(sent) != 1 || !strings.Contains(sent[0], "status?") {
+				member, _, _ := strings.Cut(seat, "-")
+				if sent := r.f.sent(seat); len(sent) != 1 || r.holds(c, member) || !strings.Contains(sent[0], "status?") {
 					t.Fatalf("%s got %d wakes, want one with both messages:\n%s", seat, len(sent), strings.Join(sent, "\n---\n"))
 				}
 			}
