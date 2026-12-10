@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
@@ -68,13 +70,14 @@ func TestOpenOrdersChannelMembersFirstThenByLabel(t *testing.T) {
 	}
 	_ = svc.Close()
 	seedDB(t, path, `
+ALTER TABLE sessions DROP COLUMN lean;
 ALTER TABLE channel_members DROP COLUMN position;
 ALTER TABLE channels ADD COLUMN first_member TEXT NOT NULL DEFAULT '';
 INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
 INSERT INTO sessions (id, project_id, label) VALUES ('a', 'p1', 'zed'), ('b', 'p1', 'ada'), ('c', 'p1', 'linus');
 INSERT INTO channels (id, project_id, name, first_member) VALUES ('c1', 'p1', 'launch', 'a');
 INSERT INTO channel_members (channel_id, session_id) VALUES ('c1', 'c'), ('c1', 'a'), ('c1', 'b');
-PRAGMA user_version = `+strconv.Itoa(len(migrations)-1))
+PRAGMA user_version = `+strconv.Itoa(versionBefore(t, orderChannelMembers)))
 	svc, err = open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -83,4 +86,17 @@ PRAGMA user_version = `+strconv.Itoa(len(migrations)-1))
 	if got, want := memberIDs(t, svc), []string{"a", "b", "c"}; !slices.Equal(got, want) {
 		t.Fatalf("members %v, want %v", got, want)
 	}
+}
+
+// versionBefore is the schema version a database stands at just before step
+// runs, wherever later steps put it in the list.
+func versionBefore(t *testing.T, step func(*sql.Tx) error) int {
+	t.Helper()
+	at := slices.IndexFunc(migrations, func(m func(*sql.Tx) error) bool {
+		return reflect.ValueOf(m).Pointer() == reflect.ValueOf(step).Pointer()
+	})
+	if at < 0 {
+		t.Fatal("the step is not among the migrations")
+	}
+	return at
 }
