@@ -31,14 +31,15 @@ type liveMember struct {
 	workers []sessionView
 }
 
-// liveMembers are c's members whose seat is in a turn, the earliest woken
-// first. A member's own session is the person's conversation with it, never a
+// liveMembers are c's members whose seat is in a turn that has acted, the
+// earliest woken first. A turn that only reads shows on the member's row
+// alone. A member's own session is the person's conversation with it, never a
 // channel's wake, so a member without a seat is never live.
 func liveMembers(c api.Channel, view func(string) (sessionView, bool), kids func(string) []sessionView, now time.Time) []liveMember {
 	var out []liveMember
 	for _, m := range c.Members {
 		seat, ok := view(m.Seat)
-		if m.Seat == "" || !ok || !spins(seat.status) {
+		if m.Seat == "" || !ok || !spins(seat.status) || !seat.acted {
 			continue
 		}
 		l := liveMember{member: m, seat: seat}
@@ -51,6 +52,35 @@ func liveMembers(c api.Channel, view func(string) (sessionView, bool), kids func
 	}
 	slices.SortStableFunc(out, func(a, b liveMember) int { return cmp.Compare(b.seat.age, a.seat.age) })
 	return out
+}
+
+// lichReads are lich's tools that only read: like a file read, they keep a
+// channel's seat out of its thread.
+var lichReads = []string{
+	"channel_read", "list_channels", "list_sessions", "list_worktrees", "list_folders",
+	"list_services", "list_routines", "read_service_output", "read_check_log",
+}
+
+// reads is whether t only reads: a file read or search, a lookup of the
+// harness's own deferred tools, or a read-only tool of lich's.
+func reads(t sessionTool) bool {
+	switch kindOf(t.Name) {
+	case callRead, callSearched:
+		return true
+	}
+	name := t.Name
+	// Antigravity calls every MCP tool through call_mcp_tool, naming it
+	// <server>/<tool> in the detail (docs/hooks/session-state.md).
+	if tool, ok := strings.CutPrefix(t.Detail, "lich/"); ok && name == "call_mcp_tool" {
+		name = "lich_" + tool
+	}
+	for _, prefix := range lichPrefixes {
+		if tool, ok := strings.CutPrefix(name, prefix); ok {
+			return slices.Contains(lichReads, tool)
+		}
+	}
+	// Claude Code loads lich's tools with ToolSearch before a channel's first read.
+	return name == "ToolSearch"
 }
 
 // liveStep is what seat's turn is on: the tool it runs, said as the chat
