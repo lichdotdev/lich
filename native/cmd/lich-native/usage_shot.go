@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend) or cost-off")
+	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off or unpriced (the cost on, nothing priced)")
 	flagUsageTab = flag.Int("usage-tab", 0, "the table's tab -usage opens on (0 Provider, 1 Project, 2 Model, 3 Bot)")
 )
 
@@ -21,9 +21,12 @@ func (u *window) usageShot() error {
 	case "":
 		return nil
 	case "live":
-	case "sample", "cost-off":
+	case "sample", "cost-off", "unpriced":
 		report := usageSample()
-		report.Readout = *flagUsage == "sample"
+		if *flagUsage == "unpriced" {
+			report = usageUnpricedSample()
+		}
+		report.Readout = *flagUsage != "cost-off"
 		u.usageView.pinned, u.usageView.read = true, usageRead{report: report, loaded: true}
 		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
 	default:
@@ -78,6 +81,18 @@ func usageSample() api.UsageReport {
 		r.Total.CacheReadTokens += p.CacheReadTokens
 		r.Total.Sessions += p.Sessions
 		r.Total.HandsOnSeconds += p.HandsOnSeconds
+	}
+	return r
+}
+
+// usageUnpricedSample is usageSample with no session priced.
+func usageUnpricedSample() api.UsageReport {
+	r := usageSample()
+	r.Total.CostUSD = 0
+	for _, groups := range [][]api.UsageGroup{r.Providers, r.Projects, r.Models, r.Bots, r.Days} {
+		for i := range groups {
+			groups[i].CostUSD = 0
+		}
 	}
 	return r
 }

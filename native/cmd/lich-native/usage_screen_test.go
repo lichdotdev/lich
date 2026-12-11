@@ -201,7 +201,7 @@ func TestCostOffShowsTheReportByItsTokens(t *testing.T) {
 func TestCostOffTipsSpeakOfTokensAlone(t *testing.T) {
 	day := func(readout bool) *frameRig {
 		return newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-			usageDayTip(th, api.UsageReport{Readout: readout}, api.UsageGroup{Key: "2026-12-09", CostUSD: 3, InputTokens: 10, Sessions: 2})(gtx)
+			usageDayTip(th, api.UsageReport{Readout: readout, Total: api.UsageFigures{CostUSD: 3}}, api.UsageGroup{Key: "2026-12-09", CostUSD: 3, InputTokens: 10, Sessions: 2})(gtx)
 		})
 	}
 	off, on := day(false), day(true)
@@ -257,5 +257,89 @@ func TestCostOffLeavesOutTheNamelessModelWithNoTokens(t *testing.T) {
 	report.Readout, report.Models[0].InputTokens = false, 10
 	if r, _ := usageFrames(t, usageByModel, report); !r.shows(nameless) {
 		t.Errorf("the nameless row has tokens and is left out:\n%s", r.drawn())
+	}
+}
+
+// TestNothingPricedShowsTheReportByItsTokens: with the readout on and no
+// session priced, a "$0.00" would claim the period was free.
+func TestNothingPricedShowsTheReportByItsTokens(t *testing.T) {
+	report := usageUnpricedSample()
+	report.Readout = true
+	report.Projects = []api.UsageGroup{
+		{Key: "many", Name: "many", InputTokens: 10, Sessions: 9},
+		{Key: "busy", Name: "busy", InputTokens: 20, Sessions: 1},
+	}
+	for tab, first := range map[int][2]string{
+		usageByProvider: {"claude", "codex"},
+		usageByProject:  {"busy", "many"},
+		usageByModel:    {"claude-opus-5-5", "gpt-5.5-codex"},
+		usageByBot:      {"Forge", "Atlas"},
+	} {
+		r, _ := usageFrames(t, tab, report)
+		if !r.shows("TOKENS") || r.shows("COST") {
+			t.Errorf("tab %d heads tokens %v and cost %v, want tokens alone", tab, r.shows("TOKENS"), r.shows("COST"))
+		}
+		if strings.Contains(r.drawn(), "$") {
+			t.Errorf("tab %d shows money:\n%s", tab, r.drawn())
+		}
+		if !r.shows("126 sessions unpriced") || r.shows("Count cost") {
+			t.Errorf("tab %d: under Cost, unpriced %v and Count cost %v, want the first alone", tab, r.shows("126 sessions unpriced"), r.shows("Count cost"))
+		}
+		if a, b := r.glyph(t, first[0]).Y, r.glyph(t, first[1]).Y; a >= b {
+			t.Errorf("tab %d: %s at %d and %s at %d, want the one with more tokens on top", tab, first[0], a, first[1], b)
+		}
+		if rest := r.shows("The other 24.9M tokens were used in sessions you opened yourself."); rest != (tab == usageByBot) {
+			t.Errorf("tab %d: says what the bots left out = %v", tab, rest)
+		}
+	}
+}
+
+// TestAnyCostKeepsTheCostOnScreen is the other side: one priced session is
+// enough for the bars, the order and the table to follow the cost.
+func TestAnyCostKeepsTheCostOnScreen(t *testing.T) {
+	dear := api.UsageFigures{CostUSD: 0.02, InputTokens: 10, Sessions: 1}
+	busy := api.UsageFigures{InputTokens: 90, Sessions: 1}
+	report := api.UsageReport{Readout: true, Total: api.UsageFigures{CostUSD: 0.02, InputTokens: 100, Sessions: 2},
+		Bots: []api.UsageGroup{{Key: "busy", UsageFigures: busy}, {Key: "dear", UsageFigures: dear}}}
+	if got := usageWeight(report)(dear); got != 0.02 {
+		t.Errorf("weight = %v, want the cost", got)
+	}
+	r, _ := usageFrames(t, usageByBot, report)
+	if !r.shows("COST") || !r.shows("$0.02") {
+		t.Errorf("the cost is not on screen:\n%s", r.drawn())
+	}
+	if a, b := r.glyph(t, "dear").Y, r.glyph(t, "busy").Y; a >= b {
+		t.Errorf("dear at %d and busy at %d, want the costliest on top", a, b)
+	}
+}
+
+// TestNothingPricedTips covers the day's card and the "—" of every provider
+// with no tokens, which may not speak of a cost the screen says is missing.
+func TestNothingPricedTips(t *testing.T) {
+	report := api.UsageReport{Readout: true, Total: api.UsageFigures{InputTokens: 10, Sessions: 2}}
+	weight := usageWeight(report)(api.UsageFigures{InputTokens: 10})
+	if weight != 10 {
+		t.Errorf("weight = %v, want the tokens", weight)
+	}
+	card := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+		usageDayTip(th, report, api.UsageGroup{Key: "2026-12-09", InputTokens: 10, Sessions: 2})(gtx)
+	})
+	card.settle(t)
+	if card.shows("Cost") || !card.shows("Tokens") || !card.shows("Sessions") {
+		t.Errorf("the day's card with nothing priced:\n%s", card.drawn())
+	}
+	s := new(usageScreen)
+	for key, why := range map[string]string{
+		"opencode":    "Only its hands-on time is counted.",
+		"crush":       "Only its hands-on time is counted.",
+		"antigravity": "Only its hands-on time is counted.",
+		"cursor":      "Only its hands-on time is counted.",
+		"kiro":        "It bills in credits. Only its hands-on time is counted.",
+	} {
+		report.Providers = []api.UsageGroup{{Key: key, Sessions: 1}}
+		row := s.rows(new(ui.Theme), report, usageInput{name: func(string) string { return "P" }})[0]
+		if row.missing != "P reports no tokens or cost" || row.why != why {
+			t.Errorf("%s: %q, %q, want no tokens or cost, %q", key, row.missing, row.why, why)
+		}
 	}
 }

@@ -109,8 +109,11 @@ func (s *usageScreen) noRows() string {
 // stats is the four totals, each with the line that says what it leaves out.
 func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 	cost := usageCostStat(th, r)
-	if !r.Readout {
-		cost = s.costOffStat(th)
+	switch {
+	case !r.Readout:
+		cost = usageNoCostStat(th, func(gtx C) D { return th.HoverLink(gtx, &s.count, i18n.T("usage.costOff.count")) })
+	case !usageCostShown(r):
+		cost = usageNoCostStat(th, th.Text(ui.TextXS, usageUnpricedNote(r)).Muted().Layout)
 	}
 	tokensNote := ""
 	if n := len(usageUncounted(r.Providers)); n > 0 {
@@ -130,20 +133,24 @@ func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 
 // usageCostStat is the cost total: missing unpriced sessions, it is a floor.
 func usageCostStat(th *ui.Theme, r api.UsageReport) layout.Widget {
-	note := ""
-	if n := usageUnpriced(r.Providers); n > 0 {
-		note = i18n.T("usage.stat.unpriced", i18n.Args{"count": n})
-	}
-	return usageStat(th, i18n.T("usage.stat.cost"), usageMoney(r.Total.CostUSD), note)
+	return usageStat(th, i18n.T("usage.stat.cost"), usageMoney(r.Total.CostUSD), usageUnpricedNote(r))
 }
 
-// costOffStat stands in for the cost total while the readout is off, with the
-// way to turn it on where a total's note goes.
-func (s *usageScreen) costOffStat(th *ui.Theme) layout.Widget {
+// usageUnpricedNote says how many sessions the cost leaves out, "" when none.
+func usageUnpricedNote(r api.UsageReport) string {
+	if n := usageUnpriced(r.Providers); n > 0 {
+		return i18n.T("usage.stat.unpriced", i18n.Args{"count": n})
+	}
+	return ""
+}
+
+// usageNoCostStat stands in for the cost total while there is none to show,
+// with under where a total's note goes.
+func usageNoCostStat(th *ui.Theme, under layout.Widget) layout.Widget {
 	return ui.Stack(1,
 		th.Text(ui.TextXS, i18n.T("usage.stat.cost")).Muted().Layout,
 		th.Text(usageStatSize, "—").Weight(font.SemiBold).Muted().Layout,
-		func(gtx C) D { return th.HoverLink(gtx, &s.count, i18n.T("usage.costOff.count")) },
+		under,
 	)
 }
 
@@ -209,12 +216,12 @@ func usageBar(gtx C, weight, top float64, c color.NRGBA) {
 	paint.FillShape(gtx.Ops, c, clip.RRect{Rect: box, NE: r, NW: r}.Op(gtx.Ops))
 }
 
-// usageDayTip is a day's figures: its date, then cost while the readout
-// is on, tokens and sessions.
+// usageDayTip is a day's figures: its date, then cost while there
+// is one to show, tokens and sessions.
 func usageDayTip(th *ui.Theme, r api.UsageReport, d api.UsageGroup) layout.Widget {
 	day, _ := time.Parse(time.DateOnly, d.Key)
 	lines := []layout.Widget{th.Text(ui.TextXS, usageDate(day)).Weight(font.Medium).Layout}
-	if r.Readout {
+	if usageCostShown(r) {
 		lines = append(lines, tipRow(th, contextRow{label: i18n.T("usage.stat.cost"), value: usageMoney(d.CostUSD)}))
 	}
 	lines = append(lines,
@@ -255,8 +262,8 @@ type usageColumn struct {
 	cell  func(usageRow) layout.Widget
 }
 
-// columns is the table's figures: sessions, tokens, and cost while the readout
-// is on.
+// columns is the table's figures: sessions, tokens, and cost while there
+// is one to show.
 func (s *usageScreen) columns(th *ui.Theme, r api.UsageReport) []usageColumn {
 	cols := []usageColumn{
 		{i18n.T("usage.stat.sessions"), usageSessionsW, func(row usageRow) layout.Widget {
@@ -267,7 +274,7 @@ func (s *usageScreen) columns(th *ui.Theme, r api.UsageReport) []usageColumn {
 			return s.figure(th, row, "tokens", n > 0, usageCount(n))
 		}},
 	}
-	if r.Readout {
+	if usageCostShown(r) {
 		cols = append(cols, usageColumn{i18n.T("usage.stat.cost"), usageFigureW, func(row usageRow) layout.Widget {
 			return s.figure(th, row, "cost", row.CostUSD > 0, usageMoney(row.CostUSD))
 		}})
