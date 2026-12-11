@@ -477,6 +477,13 @@ func (s *Service) countCodex(id string, src usageSource, rates rateSource) (cost
 	if !ok {
 		return miss, false
 	}
+	// Before the first model's save, which takes the conversation's mark off.
+	for i := 1; i < len(spends); i++ {
+		if err := s.store.InheritUntracked(id, codexModelRow(src.id, i, spends[i].model), src.id); err != nil {
+			slog.Warn("terminal: inherit the untracked mark", "session", id, "err", err)
+			return costMissUnread, false
+		}
+	}
 	for i, spend := range spends {
 		row := codexModelRow(src.id, i, spend.model)
 		spend.unpriced = spend.unpriced || rates == nil
@@ -569,11 +576,14 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		return costMissUnread, false
 	}
 	from := costLedger{offset: saved.Offset, lastMessage: saved.LastMessage, cost: saved.CostUSD, tokens: saved.Tokens}
+	if saved.Unpriced {
+		from.unpriced, from.blocked = rates != nil, s.blocked.of(id, transcriptID)
+	}
 	// A row holding a reported cost (a chat that has not reported since lich
-	// started) or one read with the readout off, now on, is read again from the
+	// started) or an unpriced one that can be priced now is read again from the
 	// top in its place: resuming it would count its tokens a second time, or
 	// leave its cost unpriced.
-	reread := saved.Reported || rates != nil && saved.Unpriced
+	reread := saved.Reported || from.unpriced && !stillBlocked(rates, from.blocked)
 	if reread {
 		from = costLedger{}
 	}
@@ -603,8 +613,20 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, fromTop, owed); !ok {
 			return miss, false
 		}
+		s.blocked.set(id, transcriptID, ledger.blocked)
 	}
 	return miss, miss == costMissNone
+}
+
+// stillBlocked reports whether the line that left a count unpriced still has no
+// price. A count with no such line on record was read with the readout off, or
+// before lich started, and only a read from the top says what it holds.
+func stillBlocked(rates rateSource, blocked costLine) bool {
+	if blocked == (costLine{}) {
+		return false
+	}
+	_, miss := priceLine(rates, blocked)
+	return miss != costMissNone
 }
 
 // saveTranscriptCount files a Claude Code transcript's count, as a count from

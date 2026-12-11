@@ -184,6 +184,7 @@ type Store interface {
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
 	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error
+	InheritUntracked(sessionID, transcriptID, from string) error
 	OwedTokens(sessionID, transcriptID string) ([]store.Owed, error)
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
 	SaveCostResponses(sessionID, transcriptID string, responseIDs []string) error
@@ -348,6 +349,7 @@ type Service struct {
 	usageReports     usageReports
 	reread           rereadCounts
 	codexScans       codexScans
+	blocked          blockedLines
 	rateLimitsMu     sync.Mutex
 	rateLimitReports func(sessionID string, limits []quota.ReportedLimit)
 	// statuses is the last session-status payload of each live session, which
@@ -983,6 +985,7 @@ func (s *Service) endProcess(id, closerID string) error {
 	s.usageReports.forget(id)
 	s.reread.forget(id)
 	s.codexScans.forget(id)
+	s.blocked.forget(id)
 	var err error
 	if ok {
 		err = sess.pty.Close()

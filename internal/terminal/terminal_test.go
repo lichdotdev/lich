@@ -312,6 +312,8 @@ func (s stubBins) ResetCostLedger(sessionID, transcriptID string, l store.Ledger
 	return s.SaveCostLedger(sessionID, transcriptID, l)
 }
 
+func (s stubBins) InheritUntracked(_, _, _ string) error { return nil }
+
 func (s stubBins) CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error) {
 	if s.countedErr != nil {
 		return false, s.countedErr

@@ -913,7 +913,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   restart of lich lands on the day of the restart, and the spend kept before the ledger existed was filed whole on
   the day its session last counted a turn, with no tokens and no model. A row counted before the ledger had tokens
   takes its tokens from the first count from the top that follows (a whole running total, a Claude Code transcript
-  read again) as where they start, so tokens spent before the migration are never filed; a Claude Code row that
+  read again) as where they start, so tokens spent before the migration are never filed, and the rows a Codex
+  conversation's later models get on that count start there too (`store.InheritUntracked`), though the cost of those
+  models, which no earlier lich counted, is filed on the day of that count; a Claude Code row that
   resumes files the new lines it reads. Tokens come from the Claude Code transcript
   scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
   Claude Code chat with the cost readout on is counted from the cost it reports, which carries no tokens (the row
@@ -933,7 +935,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that cost is filed on their day and taken off the day of the read, and a cost counted while the readout was
   off is filed on its own day when it is turned on. Owed tokens are priced from their total, so a 1-hour cache
   write is priced as a 5-minute one and the difference lands on the day of the read; owed cost of a session that
-  never saves again stays owed. A reread that stops at a model nothing can price saves nothing, so its tokens
+  never saves again stays owed. A Claude Code transcript left unpriced is read again from the top only once the
+  line that had no price has one (`blockedLines` in `internal/terminal/usage_cost.go`), or once per restart of lich,
+  since that line is kept in memory; until then each report resumes where the last one stopped, counting tokens alone.
+  A reread that a read error stops saves nothing, so its tokens
   are not taken back, and nothing negative is ever filed: a count from the top below what its row held (a
   transcript or rollout replaced under the same name) is the row's new starting point, so the replaced file's
   history stays filed and only what the new one gains is added. A fork whose parent was counted with the readout off holds the history's tokens instead of

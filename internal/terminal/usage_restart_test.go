@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"database/sql"
 	"fmt"
 	"maps"
 	"os"
@@ -200,5 +201,89 @@ func TestAForkMadeWithTheCostOffBillsItsHistoryOnce(t *testing.T) {
 				t.Errorf("sessions show $%v + $%v, want $%v between them", parentCost, forkCost, tc.want)
 			}
 		})
+	}
+}
+
+// TestACodexSwitchBeforeTheMigrationFilesNoOldTokens: a conversation that ran
+// two models before the ledger had tokens has one row, counted without them,
+// and the second model gets a row of its own on the first count after the
+// migration. Neither files the history that count reads; the next files what
+// is new under the model that spent it.
+func TestACodexSwitchBeforeTheMigrationFilesNoOldTokens(t *testing.T) {
+	const first, second = "gpt-5.1-codex", "gpt-5.1-codex-mini"
+	writeCodexTranscript(t, "codex-old",
+		codexTurnContextJSON(first)+"\n"+codexTokenLineJSON(1000, 0, 0, 500)+"\n"+
+			codexTurnContextJSON(second)+"\n"+codexTokenLineJSON(1600, 0, 0, 700)+"\n")
+	root := t.TempDir()
+	rows := openUsageStore(t, root)
+	ctx := t.Context()
+	if _, err := rows.AddProject(ctx, api.AddProjectOptions{ID: "p1", Name: "alpha", Path: root}); err != nil {
+		t.Fatal(err)
+	}
+	session := api.AddSessionOptions{ProjectID: "p1", SessionID: "s1", Label: "s1", Kind: providers.Codex, NextSeq: 2}
+	if _, err := rows.AddSession(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	if err := rows.SaveCostLedger("s1", "codex-old", store.Ledger{CostUSD: 1}); err != nil {
+		t.Fatal(err)
+	}
+	_ = rows.Close()
+	markCountedBeforeTokens(t)
+	rows = openUsageStore(t, root)
+	defer func() { _ = rows.Close() }()
+
+	src, _ := usageSourceFor("codex-old", "")
+	svc := New(rows, nil, events.New())
+	svc.prices = codexTestRate
+	filed := func() map[string]int64 {
+		t.Helper()
+		svc.sessionCost("s1", src, "")
+		report, err := rows.UsageReport(ctx, api.UsageReportOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := map[string]int64{}
+		for _, m := range report.Models {
+			if m.InputTokens != 0 {
+				input[m.Key] = m.InputTokens
+			}
+		}
+		return input
+	}
+
+	if got := filed(); len(got) != 0 {
+		t.Errorf("the first count filed %v input tokens, want none: they were spent before the ledger", got)
+	}
+	appendRollout(t, src.path, codexTokenLineJSON(1650, 0, 0, 710)+"\n"+
+		codexTurnContextJSON(first)+"\n"+codexTokenLineJSON(1680, 0, 0, 720)+"\n")
+	if got, want := filed(), (map[string]int64{first: 30, second: 50}); !maps.Equal(got, want) {
+		t.Errorf("the next count filed %v input tokens, want what is new: %v", got, want)
+	}
+	appendRollout(t, src.path, codexTurnContextJSON("gpt-later")+"\n"+codexTokenLineJSON(1690, 0, 0, 720)+"\n")
+	if got := filed()["gpt-later"]; got != 10 {
+		t.Errorf("a model switched to after that filed %d input tokens, want its 10", got)
+	}
+}
+
+// markCountedBeforeTokens leaves every cost row of the closed store as the
+// migration left those counted before the ledger had tokens.
+func markCountedBeforeTokens(t *testing.T) {
+	t.Helper()
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// lich-dev.db under LICH_DEV.
+	paths, err := filepath.Glob(filepath.Join(dir, "lich", "lich*.db"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("databases %v (%v), want one", paths, err)
+	}
+	db, err := sql.Open("sqlite", paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`UPDATE session_costs SET tokens_untracked = 1`); err != nil {
+		t.Fatal(err)
 	}
 }

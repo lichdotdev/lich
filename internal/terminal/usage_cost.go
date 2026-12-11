@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"sync"
 
 	"github.com/lichdotdev/lich/internal/pricing"
 	"github.com/lichdotdev/lich/internal/store"
@@ -57,6 +58,9 @@ type costLedger struct {
 	// unpriced marks a scan that met a line nothing could price: from there on
 	// it counted tokens alone, and the cost it holds is short.
 	unpriced bool
+	// blocked is the first line nothing could price, kept for the next scan
+	// (blockedLines).
+	blocked costLine
 }
 
 // ledgerTokens is a priced line's tokens as the store keeps them.
@@ -172,10 +176,15 @@ func scanTranscriptCost(
 // next turn resumes from the same offset.
 //
 // A line nothing can price withholds the cost, never the tokens: the scan goes
-// on counting them, marks the ledger unpriced and names the miss at the end.
+// on counting them, marks the ledger unpriced and names the miss at the end. A
+// ledger handed over unpriced is resumed that way: pricing only what follows
+// would leave its cost short.
 func accumulate(
 	r *bufio.Reader, ledger costLedger, rates rateSource, billed *billedResponses,
 ) (costLedger, costMiss) {
+	if ledger.unpriced {
+		rates = nil
+	}
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
@@ -211,7 +220,7 @@ func accumulate(
 		}
 		cost, miss := priceLine(rates, entry)
 		if miss != costMissNone {
-			ledger.unpriced, rates = true, nil
+			ledger.unpriced, ledger.blocked, rates = true, entry, nil
 		}
 		ledger.cost += cost
 		ledger.tokens = ledger.plus(entry.tokens)
@@ -220,6 +229,44 @@ func accumulate(
 		ledger.offset += int64(len(line))
 		billed.bill(entry.messageID)
 	}
+}
+
+// blockedLines keeps, per transcript of each session, the line that left its
+// count unpriced, so the transcript is read again from the top only once that
+// line has a price. In memory: a restart of lich reads such a transcript once
+// more and finds the line again.
+type blockedLines struct {
+	mu   sync.Mutex
+	byID map[string]map[string]costLine
+}
+
+func (b *blockedLines) of(id, transcriptID string) costLine {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.byID[id][transcriptID]
+}
+
+// set records what a saved count ended blocked on, the zero line for nothing.
+func (b *blockedLines) set(id, transcriptID string, line costLine) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if line == (costLine{}) {
+		delete(b.byID[id], transcriptID)
+		return
+	}
+	if b.byID == nil {
+		b.byID = map[string]map[string]costLine{}
+	}
+	if b.byID[id] == nil {
+		b.byID[id] = map[string]costLine{}
+	}
+	b.byID[id][transcriptID] = line
+}
+
+func (b *blockedLines) forget(id string) {
+	b.mu.Lock()
+	delete(b.byID, id)
+	b.mu.Unlock()
 }
 
 // priceLine is what one line costs, 0 with a nil rates, which counts tokens

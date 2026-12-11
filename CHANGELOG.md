@@ -111,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Going to a definition in another file works with Vim on,** and saves the file you leave first: `gd`, `gf` or `:edit` opens the other file in the editor instead of hiding it inside Neovim.
 - **A chat whose agent cannot start no longer floods its backend.** With the agent's CLI missing, on this computer or a server, the window asked for the conversation about ten times a second; it now asks once, and again when the session changes.
 - **Inline code keeps its padding when it ends a line.** In some widths the code at the end of a line in a chat lost the room after it, and its background stopped at the last letter.
+- **A Codex conversation that switched models with `/model` shows its cost again.** It used to show `$—` from the switch on; each model's share is now priced at its own rate.
 - **Plan usage that could not be read comes back within about a minute.** One dropped connection, such as lich opening before the network was up, used to blank it for five minutes.
 - **A chat panel opened while another is still loading no longer stays on Loading.** Opening `/permissions` right after `/mcp`, or any two of these panels, loads the second one as soon as the first answers.
 

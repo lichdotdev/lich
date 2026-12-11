@@ -493,3 +493,113 @@ func TestTheReaderPricesWhatWasOwedForItsDay(t *testing.T) {
 		})
 	}
 }
+
+// readCounter counts the billable responses the transcript scans go through:
+// each one is asked about before it is billed.
+type readCounter struct {
+	stubBins
+	read *int
+}
+
+func (c readCounter) CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error) {
+	*c.read++
+	return c.stubBins.CountedElsewhere(sessionID, transcriptID, responseID)
+}
+
+// TestATurnWithNoPriceIsNotReadAgainUntilItHasOne: a transcript holding a turn
+// nothing can price, a sub-agent's included, goes on from where its count
+// stopped on every report, its tokens counted once each, and is read again from
+// the top once, when that turn can be priced.
+func TestATurnWithNoPriceIsNotReadAgainUntilItHasOne(t *testing.T) {
+	const unknown = "model-nobody-priced"
+	turns := costLineJSON("m1", modelOpus, 100, 20, 0, 0) + "\n" +
+		costLineJSON("m2", unknown, 50, 10, 0, 0) + "\n" +
+		costLineJSON("m3", modelOpus, 7, 3, 0, 0) + "\n"
+	for _, tc := range []struct {
+		name, key, row string
+		plant          func(t *testing.T) string
+	}{
+		{"the conversation", "uuid-loop", "uuid-loop", func(t *testing.T) string {
+			writeTranscript(t, "uuid-loop", turns)
+			src, _ := usageSourceFor("uuid-loop", "")
+			return src.path
+		}},
+		{"a sub-agent", "uuid-subloop", "uuid-subloop/agent-a.jsonl", func(t *testing.T) string {
+			writeTranscript(t, "uuid-subloop", "")
+			writeSubagentTranscript(t, "uuid-subloop", "agent-a", turns)
+			return claudeSubagentPaths("uuid-subloop")[0]
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := tc.plant(t)
+			stub := readCounter{newCostStore(tc.key), new(int)}
+			svc := New(stub, nil, events.New())
+			prices := fixedRates{modelOpus: testRate[modelOpus]}
+			svc.prices = prices
+			src, _ := usageSourceFor(tc.key, "")
+			count := func() (cost float64, miss costMiss, read int) {
+				*stub.read = 0
+				cost, miss, _ = svc.sessionCost("s1", src, "")
+				return cost, miss, *stub.read
+			}
+			wantTokens := func(when string, want store.Tokens) {
+				t.Helper()
+				if got := stub.ledgers["s1\x00"+tc.row].tokens; got != want {
+					t.Errorf("%s: tokens = %+v, want %+v", when, got, want)
+				}
+			}
+
+			if _, miss, read := count(); read != 3 || miss != costMissUnpriced {
+				t.Fatalf("the first report read %d turns (miss %q), want 3, unpriced", read, miss)
+			}
+			for range 3 {
+				if _, miss, read := count(); read != 0 || miss != costMissUnpriced {
+					t.Errorf("a report with nothing new read %d turns (miss %q), want none, still unpriced", read, miss)
+				}
+			}
+			appendRollout(t, path, costLineJSON("m4", modelOpus, 1000, 100, 0, 0)+"\n")
+			if _, miss, read := count(); read != 1 || miss != costMissUnpriced {
+				t.Errorf("a report after one new turn read %d (miss %q), want that one, still unpriced", read, miss)
+			}
+			grown := store.Tokens{Input: 1157, Output: 133}
+			wantTokens("grown", grown)
+
+			prices[unknown] = testRate[modelOpus]
+			want := 1157*0.001 + 133*0.01
+			if cost, miss, read := count(); read != 4 || miss != costMissNone || !nearly(cost, want) {
+				t.Errorf("once priced: $%v from %d turns (miss %q), want $%v from all 4", cost, read, miss, want)
+			}
+			wantTokens("priced", grown)
+			if _, _, read := count(); read != 0 {
+				t.Errorf("a report after that read %d turns, want none", read)
+			}
+		})
+	}
+}
+
+// TestAShortenedTranscriptForgetsTheTurnWithNoPrice: the file that held the
+// turn nothing could price is gone, so the one in its place is priced whole,
+// whether the readout was on or off when it was replaced.
+func TestAShortenedTranscriptForgetsTheTurnWithNoPrice(t *testing.T) {
+	for _, costOn := range []bool{true, false} {
+		writeTranscript(t, "uuid-cut", costLineJSON("m1", "model-nobody-priced", 100, 20, 0, 0)+"\n"+
+			costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+		src, _ := usageSourceFor("uuid-cut", "")
+		stub := newCostStore("uuid-cut")
+		svc := New(&stub, nil, events.New())
+		svc.prices = testRate
+		svc.sessionCost("s1", src, "")
+
+		if err := os.WriteFile(src.path, []byte(costLineJSON("m3", modelOpus, 7, 1, 0, 0)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stub.costOn = costOn
+		svc.sessionCost("s1", src, "")
+		stub.costOn = true
+		cost, miss, _ := svc.sessionCost("s1", src, "")
+
+		if want := 7*0.001 + 1*0.01; miss != costMissNone || !nearly(cost, want) {
+			t.Errorf("replaced with the readout on=%v: $%v (miss %q), want $%v", costOn, cost, miss, want)
+		}
+	}
+}
