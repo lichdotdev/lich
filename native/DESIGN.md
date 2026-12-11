@@ -1806,7 +1806,7 @@ happens", then Every few minutes and At a time under "On a schedule"; Cancel at 
 a head of its glyph and title, behind a ghost back chevron while the routine is new (an edit opens on its fields, kind
 fixed), each field a `Label` over it. An event: what the bot does (`Textarea`), Only pull requests (or Only issues) as
 base and label inputs on one row, Skip drafts `Checkbox`, Look every as an 80dp mono minutes field with "minutes"
-muted, the footnote that lich looks without AI. A schedule: Name; Every or At and its 80dp mono value; what it does
+muted, the footnote that lich looks without AI, flush with the fields' left edge (no `Footnote` side inset). A schedule: Name; Every or At and its 80dp mono value; what it does
 each time; then "When and how it runs" with its summary in muted `TextXS` behind a chevron, which unfolds, indented,
 four labelled rows, the labels muted `TextXS` in one fixed 64dp column (`routineLabelW`): Days, the seven `Toggle`s,
 Monday first, on filled and off just the letter; Hours, two 64dp mono fields around an en dash ("09:00 – 18:00");
