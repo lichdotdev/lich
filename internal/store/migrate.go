@@ -87,7 +87,12 @@ CREATE TABLE usage_fork_pending (
     input_tokens       INTEGER NOT NULL,
     output_tokens      INTEGER NOT NULL,
     cache_read_tokens  INTEGER NOT NULL,
-    cache_write_tokens INTEGER NOT NULL
+    cache_write_tokens INTEGER NOT NULL,
+    cost_known         INTEGER NOT NULL DEFAULT 1,
+    history_input_tokens       INTEGER NOT NULL DEFAULT 0,
+    history_output_tokens      INTEGER NOT NULL DEFAULT 0,
+    history_cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
+    history_cache_write_tokens INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE usage_daily (
     day                TEXT    NOT NULL,

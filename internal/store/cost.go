@@ -389,6 +389,10 @@ func restoreCostResponses(tx *sql.Tx, sessionID string, billed []billedResponse)
 // A Codex conversation keeps a row per model past its first, keyed by its id,
 // a "#" and the model (terminal.codexModelRow), and they are inherited too.
 //
+// A parent counted with the cost readout off holds no cost for its history
+// (an unpriced row keeps a stale one), so its tokens are held for the reader to
+// price (ForkHistoryTokens) and the fork's cost is not netted until it does.
+//
 // It is taken once per fork: a spawn that runs again for the same session (a
 // respawn) finds its stretch already recorded and changes nothing, so the
 // offset stays what was true at the fork.
@@ -400,15 +404,19 @@ func (s *Service) SaveForkCostOffset(sessionID, forkedFrom string) error {
 		).Scan(&taken); err != nil || taken {
 			return err
 		}
-		var inherited Ledger
+		var (
+			inherited Ledger
+			costKnown bool
+		)
 		if err := tx.QueryRow(
 			`SELECT COALESCE(SUM(cost_usd), 0), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
-			        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0)
+			        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
+			        COALESCE(MIN(priced), 1)
 			   FROM session_costs
 			  WHERE transcript_id = ? OR substr(transcript_id, 1, ?) = ?`,
 			forkedFrom, len(forkedFrom)+1, forkedFrom+"#",
 		).Scan(&inherited.CostUSD, &inherited.Tokens.Input, &inherited.Tokens.Output,
-			&inherited.Tokens.CacheRead, &inherited.Tokens.CacheWrite); err != nil {
+			&inherited.Tokens.CacheRead, &inherited.Tokens.CacheWrite, &costKnown); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(
@@ -416,7 +424,7 @@ func (s *Service) SaveForkCostOffset(sessionID, forkedFrom string) error {
 		); err != nil {
 			return err
 		}
-		return holdForkStretch(tx, sessionID, inherited)
+		return holdForkStretch(tx, sessionID, inherited, costKnown)
 	})
 	if err != nil {
 		return fmt.Errorf("save fork cost offset for %q: %w", sessionID, err)

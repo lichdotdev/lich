@@ -268,6 +268,7 @@ func (s *Service) sessionCost(id string, src usageSource, model string) (float64
 // nil rates prices nothing, and a chat's reported cost is left for the readout:
 // the transcript is scanned for its tokens instead.
 func (s *Service) countSession(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
+	s.priceForkHistory(id, model, rates)
 	switch src.kind {
 	case providers.Claude:
 		if miss, ok := s.countClaude(id, src, model, rates); !ok {
@@ -396,6 +397,32 @@ func (s *Service) pricedOwed(id string, rates rateSource, transcripts ...string)
 		}
 	}
 	return priced
+}
+
+// priceForkHistory prices the history a fork inherited from a parent counted
+// with the cost readout off (store.ForkHistoryTokens), at the session's model,
+// before the fork's first priced count nets it. Left for the next count when
+// the model has no price: until then the fork's cost is not netted.
+func (s *Service) priceForkHistory(id, model string, rates rateSource) {
+	if rates == nil {
+		return
+	}
+	t, ok, err := s.store.ForkHistoryTokens(id)
+	if err != nil {
+		slog.Warn("terminal: read fork history", "session", id, "err", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	tokens := pricing.Tokens{Input: int(t.Input), Output: int(t.Output), CacheRead: int(t.CacheRead), CacheWrite: int(t.CacheWrite)}
+	cost, miss := priceLine(rates, costLine{model: model, tokens: tokens})
+	if miss != costMissNone {
+		return
+	}
+	if err := s.store.PriceForkHistory(id, cost); err != nil {
+		slog.Warn("terminal: price fork history", "session", id, "err", err)
+	}
 }
 
 // recordForkCost snapshots what the conversation being branched had already
@@ -569,7 +596,11 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		if saved.Unpriced {
 			owed = s.pricedOwed(id, rates, transcriptID)
 		}
-		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, from.offset == 0, owed); !ok {
+		// A scan that ends short of where the row stood started over on a
+		// shortened file (scanTranscriptCost): saved as resumed, a row from
+		// before the ledger would file that history again as new spend.
+		fromTop := from.offset == 0 || ledger.offset < from.offset
+		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, fromTop, owed); !ok {
 			return miss, false
 		}
 	}

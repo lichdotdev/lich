@@ -190,6 +190,8 @@ type Store interface {
 	ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error
 	SessionCost(sessionID string) (float64, error)
 	SaveForkCostOffset(sessionID, forkedFrom string) error
+	ForkHistoryTokens(sessionID string) (store.Tokens, bool, error)
+	PriceForkHistory(sessionID string, cost float64) error
 	AddHandsOn(sessionID string, seconds int64) error
 	HandsOn(sessionID string) (int64, error)
 }

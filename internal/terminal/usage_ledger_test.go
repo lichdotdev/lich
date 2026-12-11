@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"maps"
+	"os"
 	"testing"
 
 	"github.com/lichdotdev/lich/internal/events"
@@ -291,27 +292,40 @@ func TestAWholeTotalIsSavedAsACountFromTheTop(t *testing.T) {
 		name, key string
 		plant     func(t *testing.T) string
 		wantReset bool
+		// then changes the file between a first count and the one checked.
+		then func(t *testing.T, path string)
 	}{
 		{"Claude Code resuming", "uuid-resume", func(t *testing.T) string {
 			writeTranscript(t, "uuid-resume", costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n")
 			return ""
-		}, false},
+		}, false, func(t *testing.T, path string) {
+			appendRollout(t, path, costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+		}},
+		{"Claude Code shortened", "uuid-short", func(t *testing.T) string {
+			writeTranscript(t, "uuid-short", costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n"+
+				costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+			return ""
+		}, true, func(t *testing.T, path string) {
+			if err := os.WriteFile(path, []byte(costLineJSON("m3", modelOpus, 7, 1, 0, 0)+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"Codex", "codex-whole", func(t *testing.T) string {
 			writeCodexTranscript(t, "codex-whole",
 				codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
 			return ""
-		}, true},
+		}, true, nil},
 		{"oh-my-pi", "omp-whole", func(t *testing.T) string {
 			writeOMPSession(t, "omp-whole", ompAssistant("a1", "rig/one", 0.1))
 			return ""
-		}, true},
+		}, true, nil},
 		{"opencode", "ses_whole", func(t *testing.T) string {
 			writeOpenCodeDB(t, sessionRow{id: "ses_whole", cost: 0.03})
 			return ""
-		}, true},
+		}, true, nil},
 		{"Crush", "crush-whole", func(t *testing.T) string {
 			return writeCrushDB(t, sessionRow{id: "crush-whole", cost: 0.05})
-		}, true},
+		}, true, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cwd := tc.plant(t)
@@ -324,11 +338,11 @@ func TestAWholeTotalIsSavedAsACountFromTheTop(t *testing.T) {
 			svc.prices = prices
 			src, _ := usageSourceFor(tc.key, cwd)
 			svc.sessionCost("s1", src, "")
-			if tc.key == "uuid-resume" {
+			if tc.then != nil {
 				// The first count of a new transcript starts at the top; the one
-				// that matters here is the next, resumed.
+				// that matters here is the next.
 				clear(stub.resets)
-				appendRollout(t, src.path, costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+				tc.then(t, src.path)
 				svc.sessionCost("s1", src, "")
 			}
 

@@ -134,13 +134,21 @@ func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 }
 
 // holdForkStretch records the history a fork inherits, for netForkStretch to
-// take off the fork's own counts as they come.
-func holdForkStretch(tx *sql.Tx, sessionID string, inherited Ledger) error {
+// take off the fork's own counts as they come. A history whose cost is not
+// known (costKnown false) nets tokens only until PriceForkHistory prices it.
+func holdForkStretch(tx *sql.Tx, sessionID string, inherited Ledger, costKnown bool) error {
 	t := inherited.Tokens
+	cost := inherited.CostUSD
+	if !costKnown {
+		cost = 0
+	}
 	_, err := tx.Exec(
 		`INSERT INTO usage_fork_pending (session_id, cost_usd, input_tokens, output_tokens,
-		     cache_read_tokens, cache_write_tokens) VALUES (?, ?, ?, ?, ?, ?)`,
-		sessionID, inherited.CostUSD, t.Input, t.Output, t.CacheRead, t.CacheWrite,
+		     cache_read_tokens, cache_write_tokens, cost_known, history_input_tokens,
+		     history_output_tokens, history_cache_read_tokens, history_cache_write_tokens)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sessionID, cost, t.Input, t.Output, t.CacheRead, t.CacheWrite, costKnown,
+		t.Input, t.Output, t.CacheRead, t.CacheWrite,
 	)
 	return err
 }
@@ -150,20 +158,21 @@ func holdForkStretch(tx *sql.Tx, sessionID string, inherited Ledger) error {
 // growth is netted: the copy is billed as the fork's count grows.
 func netForkStretch(tx *sql.Tx, sessionID string, d usageDelta) (usageDelta, error) {
 	var (
-		cost float64
-		left Tokens
+		cost      float64
+		left      Tokens
+		costKnown bool
 	)
 	err := tx.QueryRow(
-		`SELECT cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
+		`SELECT cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_known
 		   FROM usage_fork_pending WHERE session_id = ?`, sessionID,
-	).Scan(&cost, &left.Input, &left.Output, &left.CacheRead, &left.CacheWrite)
+	).Scan(&cost, &left.Input, &left.Output, &left.CacheRead, &left.CacheWrite, &costKnown)
 	if errors.Is(err, sql.ErrNoRows) {
 		return d, nil
 	}
 	if err != nil {
 		return d, fmt.Errorf("read the fork stretch of %q: %w", sessionID, err)
 	}
-	if d.cost > 0 {
+	if costKnown && d.cost > 0 {
 		taken := min(cost, d.cost)
 		cost -= taken
 		d.cost -= taken
@@ -184,6 +193,46 @@ func netForkStretch(tx *sql.Tx, sessionID string, d usageDelta) (usageDelta, err
 		cost, left.Input, left.Output, left.CacheRead, left.CacheWrite, sessionID,
 	)
 	return d, err
+}
+
+// ForkHistoryTokens is the history a fork inherited while its parent's cost
+// was not known (a parent counted with the cost readout off), for the reader
+// to price once it can; ok is false when there is none to price.
+func (s *Service) ForkHistoryTokens(sessionID string) (t Tokens, ok bool, err error) {
+	err = s.db.QueryRow(
+		`SELECT history_input_tokens, history_output_tokens, history_cache_read_tokens, history_cache_write_tokens
+		   FROM usage_fork_pending WHERE session_id = ? AND cost_known = 0`, sessionID,
+	).Scan(&t.Input, &t.Output, &t.CacheRead, &t.CacheWrite)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Tokens{}, false, nil
+	}
+	if err != nil {
+		return Tokens{}, false, fmt.Errorf("read the fork history of %q: %w", sessionID, err)
+	}
+	return t, true, nil
+}
+
+// PriceForkHistory puts the reader's price on a fork's inherited history: it
+// is what the fork's counts net from then on, and the fork's offset.
+func (s *Service) PriceForkHistory(sessionID string, cost float64) error {
+	err := s.tx(func(tx *sql.Tx) error {
+		res, err := tx.Exec(
+			`UPDATE usage_fork_pending SET cost_usd = ?, cost_known = 1 WHERE session_id = ? AND cost_known = 0`,
+			cost, sessionID,
+		)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE sessions SET fork_cost_offset = ? WHERE id = ?`, cost, sessionID)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("price the fork history of %q: %w", sessionID, err)
+	}
+	return nil
 }
 
 type UsageReportOptions = api.UsageReportOptions

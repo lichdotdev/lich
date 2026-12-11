@@ -293,6 +293,12 @@ func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger)
 	return nil
 }
 
+func (s stubBins) ForkHistoryTokens(string) (store.Tokens, bool, error) {
+	return store.Tokens{}, false, nil
+}
+
+func (s stubBins) PriceForkHistory(string, float64) error { return nil }
+
 func (s stubBins) OwedTokens(sessionID, transcriptID string) ([]store.Owed, error) {
 	return s.owed[sessionID+"\x00"+transcriptID], nil
 }
