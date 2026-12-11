@@ -155,6 +155,7 @@ func TestAReplyBeforeTheTurnEndsIsTheAnswer(t *testing.T) {
 
 	results := sendAsync(svc)
 	ticket := waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	if _, err := svc.Reply(context.Background(), ReplyOptions{From: "s2", Ticket: ticket, Answer: "replied by ticket"}); err != nil {
 		t.Fatalf("Reply: %v", err)
@@ -181,7 +182,7 @@ func TestABlankFinalTurnStaysUnanswered(t *testing.T) {
 	svc.finalSettle = 0
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	svc.Observe("s2", stateDone)
 
@@ -202,7 +203,7 @@ func TestAWorkerWithAnErrandOutDoesNotAnswerEarly(t *testing.T) {
 	svc.nudgeDelay = time.Millisecond
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	plant(svc, "own", "s2", "s3", "api")
 	term.say("s2", "I handed it to api.")
@@ -239,7 +240,7 @@ func TestATurnEndingWithBackgroundWorkDoesNotAnswer(t *testing.T) {
 	svc.SetPlugins(fakePlugins{installed: true})
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	term.say("s2", "Gate running; waiting on the result.")
 	term.runInBackground("s2", true)
@@ -270,6 +271,7 @@ func TestBackgroundWorkKeepsATicketErrandOpen(t *testing.T) {
 
 	results := sendAsync(svc)
 	ticket := waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	term.runInBackground("s2", true)
 	svc.Observe("s2", stateDone)
@@ -299,6 +301,7 @@ func TestAReplyDuringBackgroundWorkIsTheAnswer(t *testing.T) {
 
 	results := sendAsync(svc)
 	ticket := waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	term.say("s2", "Gate running.")
 	term.runInBackground("s2", true)
@@ -330,7 +333,7 @@ func TestALateTranscriptStillAnswers(t *testing.T) {
 	svc.SetPlugins(fakePlugins{installed: true})
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	svc.Observe("s2", stateDone)
 	time.Sleep(3 * finalPoll)
