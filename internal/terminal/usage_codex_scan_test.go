@@ -1,3 +1,8 @@
+//go:build !windows
+
+// Unix-tagged with the helpers it reuses (terminal_test.go, usage_cost_test.go),
+// so the package still builds on Windows.
+
 package terminal
 
 import (
