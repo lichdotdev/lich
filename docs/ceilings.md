@@ -1575,13 +1575,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **An event routine looks at the forge on a clock and reads only the newest 30** (`internal/bots/events.go`,
   `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
   5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items
-  between two looks lose the oldest. What a look saw is a set of keys, kept past the look up to the newest 1,000
-  (`seenKept`), so an item that leaves the list and comes back unchanged does not wake the bot again: a pull
-  request closed and reopened is not news to `pr_opened`, and a review asked again is news only on a new head
-  commit. A GitHub run is keyed by its id and attempt; a GitLab pipeline has no attempt, a retry runs in the
+  between two looks lose the oldest. What a look saw is a set of keys, so an item that leaves the list and comes
+  back wakes the bot again. `review_requested` alone keeps its keys past the look, up to the newest 1,000
+  (`seenKept`), so a review asked again is news only on a new head commit. A GitHub run is keyed by its id and attempt; a GitLab pipeline has no attempt, a retry runs in the
   same pipeline, so it is keyed by its id and status and a retry that ends the same way does not wake. A GitLab
   pipeline is named only when its config says so, so a workflow-name filter matches nothing there without one.
-  A run that did not succeed costs one more call, for its failed jobs, made only when it is about to wake a bot
+  A run that did not succeed costs one more call, for its jobs, made only when it is about to wake a bot
   (`Detailed`); a run whose jobs cannot be read wakes it without them, and a GitLab pipeline's jobs past its
   first 100 are not read.
   The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,

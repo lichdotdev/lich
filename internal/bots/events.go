@@ -94,10 +94,11 @@ func (s *Service) saveSeen(r store.StoredRoutine, keys []string) {
 	}
 }
 
-// seenKept is how many keys an event routine remembers: every key of a look,
-// and the newest of the ones before it up to this many, so an item that
-// leaves the list and comes back unchanged (a review asked again on the same
-// head) does not wake the bot again.
+// seenKept is how many keys a review_requested routine remembers: every key
+// of a look, and the newest of the ones before it up to this many, so a
+// review asked again on the same head does not wake the bot again. Other
+// events remember only their last look, so an item that comes back (a pull
+// request reopened) wakes it again.
 const seenKept = 1000
 
 // unseen is the keys r remembers after this look, what its filter lets
@@ -111,6 +112,9 @@ func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh [
 		if !slices.Contains(r.Seen, n.Key) {
 			fresh = append(fresh, n)
 		}
+	}
+	if r.Event != api.EventReviewRequested {
+		return keys, fresh
 	}
 	for _, k := range r.Seen {
 		if len(keys) >= seenKept {

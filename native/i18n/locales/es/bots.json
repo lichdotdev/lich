@@ -163,7 +163,7 @@
     },
     "run_finished": {
       "title": "Termina una ejecución de workflow",
-      "detail": "Con éxito o con fallo, opcionalmente de un solo workflow"
+      "detail": "Cualquier resultado, opcionalmente de un solo workflow"
     },
     "every": {
       "title": "Cada pocos minutos",

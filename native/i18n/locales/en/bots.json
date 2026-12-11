@@ -163,7 +163,7 @@
     },
     "run_finished": {
       "title": "A workflow run ends",
-      "detail": "Passed or failed, optionally one workflow only"
+      "detail": "Any outcome, optionally one workflow only"
     },
     "every": {
       "title": "Every few minutes",

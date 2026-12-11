@@ -160,16 +160,27 @@ func TestEventRoutineValidation(t *testing.T) {
 	}
 }
 
-func TestEventRoutineRemembersWhatLeftTheList(t *testing.T) {
-	r, ff := eventRig(t, api.RoutineFilter{})
-	ff.set(pr(1, "main", false))
-	r.advance(2 * time.Minute)
-	ff.set()
-	r.advance(2 * time.Minute)
-	ff.set(pr(1, "main", false))
-	r.advance(2 * time.Minute)
-	if got := wakes(r); len(got) != 0 {
-		t.Fatalf("an item that left the list and came back unchanged woke the bot: %q", got)
+// A review asked again on the same head is not news; a pull request that
+// leaves the open list and comes back is, as it always was.
+func TestEventRoutineRemembersWhatLeftTheListOnlyForReviews(t *testing.T) {
+	for _, c := range []struct {
+		event string
+		wakes int
+	}{{api.EventReviewRequested, 0}, {api.EventPROpened, 1}} {
+		r := newRig(t, "ada")
+		r.bot(t, "ada")
+		ff := &fakeForge{}
+		r.SetForge(ff)
+		r.routine(t, "ada", api.Routine{Event: c.event, Every: api.EventEveryDefault})
+		ff.set(pr(1, "main", false))
+		r.advance(2 * time.Minute)
+		ff.set()
+		r.advance(2 * time.Minute)
+		ff.set(pr(1, "main", false))
+		r.advance(2 * time.Minute)
+		if got := wakes(r); len(got) != c.wakes {
+			t.Errorf("%s: an item that left the list and came back woke the bot %d times, want %d", c.event, len(got), c.wakes)
+		}
 	}
 }
 
@@ -178,7 +189,7 @@ func TestUnseenKeepsAtMostSeenKept(t *testing.T) {
 	for i := range seen {
 		seen[i] = fmt.Sprint("old", i)
 	}
-	keys, fresh := unseen(store.StoredRoutine{Seen: seen}, []api.ForgeNews{{Key: "new"}})
+	keys, fresh := unseen(store.StoredRoutine{Event: api.EventReviewRequested, Seen: seen}, []api.ForgeNews{{Key: "new"}})
 	if len(fresh) != 1 || len(keys) != seenKept || keys[0] != "new" || keys[seenKept-1] != fmt.Sprint("old", seenKept-2) {
 		t.Fatalf("keys %d (first %q, last %q), fresh %d; want the new key first and the oldest dropped",
 			len(keys), keys[0], keys[len(keys)-1], len(fresh))

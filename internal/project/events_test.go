@@ -56,6 +56,14 @@ func TestGitHubEvents(t *testing.T) {
 	}
 }
 
+// glabFinishedPipelines is `glab ci list -F json` as glab 1.131 prints it:
+// client-go's []PipelineInfo (gitlab.com/gitlab-org/api/client-go,
+// pipelines.go), passed to PrintJSON by internal/commands/ci/list/list.go.
+// Field for field that struct; the values are made up.
+const glabFinishedPipelines = `[{"id":88,"iid":5,"project_id":278964,"status":"failed","source":"push","ref":"main",
+  "sha":"a91957a858320c0e17f3a0eca7cfacbff50ea29a","name":"","web_url":"https://gitlab.com/group/proj/-/pipelines/88",
+  "updated_at":"2026-12-11T11:32:35.169Z","created_at":"2026-12-11T11:28:34.085Z"}]`
+
 func TestGitLabEvents(t *testing.T) {
 	t.Parallel()
 	mrs := `[{"iid":4,"title":"Fix","web_url":"w4","author":{"username":"ada"},"target_branch":"main","labels":["bug"],"draft":false,"sha":"abc"}]`
@@ -64,7 +72,7 @@ func TestGitLabEvents(t *testing.T) {
 		on("mr list --per-page 30 -F json --merged", []byte(mrs)).
 		on("mr list --per-page 30 -F json --reviewer=@me", []byte(mrs)).
 		on("issue list --per-page 30 -F json", []byte(`[{"iid":9,"title":"Bug","web_url":"w9","author":{"username":"bo"},"labels":["p1"]}]`)).
-		on("ci list --per-page 30 -F json --scope finished", []byte(`[{"id":88,"iid":5,"name":"","ref":"main","status":"failed","web_url":"p88"}]`))
+		on("ci list --per-page 30 -F json --scope finished", []byte(glabFinishedPipelines))
 	f := gitlabForge{run: glab.run}
 	mr := api.ForgeNews{Key: "4", Number: 4, Title: "Fix", URL: "w4", Author: "ada", Base: "main", Labels: []string{"bug"}}
 	reviewed := mr
@@ -72,7 +80,7 @@ func TestGitLabEvents(t *testing.T) {
 	for event, want := range map[string]api.ForgeNews{
 		api.EventPROpened: mr, api.EventPRMerged: mr, api.EventReviewRequested: reviewed,
 		api.EventIssueOpened: {Key: "9", Number: 9, Title: "Bug", URL: "w9", Author: "bo", Labels: []string{"p1"}},
-		api.EventRunFinished: {Key: "88:failed", Number: 5, Title: "main", URL: "p88", Conclusion: "failed", Detail: "failed"},
+		api.EventRunFinished: {Key: "88:failed", Number: 5, Title: "main", URL: "https://gitlab.com/group/proj/-/pipelines/88", Conclusion: "failed", Detail: "failed"},
 	} {
 		got, err := f.events("/w", event)
 		if err != nil || len(got) != 1 || !eventEqual(got[0], want) {
