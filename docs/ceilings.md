@@ -1484,6 +1484,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
   member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
+- **A bot's memory is capped by asking, never by cutting** (`internal/bots`, `noteCeiling`, `overCeiling`). A
+  bot's `MEMORY.md` and its `CHANNEL-<name>.md` are read on every wake, so once one passes 6,000 bytes (the
+  thread a seat's wake carries, `wakeBudget`) every channel wake and routine notice names it and how far over,
+  and asks the bot to prune it that turn. lich never truncates or edits the files: a bot that ignores the ask
+  keeps growing them and is asked again on each wake. The text is the relay's, so it reaches every provider
+  alike, the bot's own chat included when a routine with no model of its own runs there (`routineChat`). A turn
+  the person starts by typing in the bot's chat carries no ask, so a bot with no routine and no channel is never
+  asked, and neither is one with no home (`homeOf` empty).
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the

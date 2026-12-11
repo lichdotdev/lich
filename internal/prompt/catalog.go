@@ -277,6 +277,9 @@ type Catalog struct {
 	// channel, %[2]s, %[3]s and %[4]s the instructions, memory and channel
 	// memory files.
 	ChannelSeat string
+	// NoteOverCeiling follows a wake whose bot keeps a file past its ceiling:
+	// %[1]s the file, %[2]d the bytes over, %[3]d the ceiling.
+	NoteOverCeiling string
 	// BotConduct is how a bot keeps a channel informed while it works, carried
 	// by every bot notice and the first wake of a seat's conversation: %[1]s
 	// the post tool, %[2]s the handoff tool, %[3]s the private relay tool.

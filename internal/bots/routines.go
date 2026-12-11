@@ -28,6 +28,10 @@ const (
 const (
 	instructionsFile = "INSTRUCTIONS.md"
 	memoryFile       = "MEMORY.md"
+	// noteCeiling is the bytes a memory or channel file may hold before a wake
+	// asks its bot to prune it. Every wake has the bot read them, so they stay
+	// under the wakeBudget of thread they frame.
+	noteCeiling = 6000
 )
 
 // ToolQuiet is the MCP tool a routine's turn calls to end without news.
@@ -242,7 +246,8 @@ func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) stri
 	dir := s.homeOf(r.SessionID)
 	lang := s.relay.Lang()
 	summary := fmt.Sprintf(prompt.For(lang).RoutineNotice, r.Name, bot.Role,
-		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + conductNote(lang) + " " + skillsNote(dir, lang)
+		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + conductNote(lang) + " " + skillsNote(dir, lang) +
+		overCeiling(lang, filepath.Join(dir, memoryFile))
 	if late := relay.LateNotice(lang, due.Unix(), now.Unix()); late != "" {
 		summary += " " + late
 	}
