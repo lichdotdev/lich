@@ -120,7 +120,7 @@ func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
 	if got[0].Detail != "release success" {
 		t.Errorf("success detail %q", got[0].Detail)
 	}
-	if want := "release failure: test, mac, a, b, c +1"; got[1].Detail != want {
+	if want := "release failure (failure: test, a, c; cancelled: mac; timed_out: b +1)"; got[1].Detail != want {
 		t.Errorf("failure detail %q, want %q", got[1].Detail, want)
 	}
 	if news[1].Detail != "release failure" {
@@ -148,10 +148,10 @@ func TestDetailedLeavesOtherEventsAndUnreadableJobs(t *testing.T) {
 func TestGitLabFailedJobs(t *testing.T) {
 	t.Parallel()
 	glab := newFakeGLab().on("api projects/:id/pipelines/88/jobs?per_page=100",
-		[]byte(`[{"name":"build","status":"success"},{"name":"test","status":"failed"},{"name":"flaky","status":"failed","allow_failure":true}]`))
+		[]byte(`[{"name":"build","status":"success"},{"name":"test","status":"failed"},{"name":"mac","status":"canceled"},{"name":"flaky","status":"failed","allow_failure":true}]`))
 	got, err := gitlabForge{run: glab.run}.failedJobs("/w", "88:failed")
-	if err != nil || !slices.Equal(got, []string{"test"}) {
-		t.Errorf("failed jobs %v, %v; want [test], a job allowed to fail left out", got, err)
+	if want := []failedJob{{"test", "failed"}, {"mac", "canceled"}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("failed jobs %v, %v; want %v, a job allowed to fail left out", got, err, want)
 	}
 	if _, err := (gitlabForge{run: newFakeGLab().on("api projects/:id/pipelines/9/jobs?per_page=100", []byte(`x`)).run}).failedJobs("/w", "9:failed"); err == nil {
 		t.Error("not json read as jobs")
