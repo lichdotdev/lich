@@ -233,3 +233,17 @@ func skillsNote(home string, lang prompt.Lang) string {
 	}
 	return fmt.Sprintf(text.BotSkills, dir) + b.String()
 }
+
+// overCeiling asks the bot to prune each of paths over noteCeiling, one
+// sentence each after a space; "" when none is. lich never edits them itself.
+func overCeiling(lang prompt.Lang, paths ...string) string {
+	var b strings.Builder
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil || info.Size() <= noteCeiling {
+			continue
+		}
+		b.WriteString(" " + fmt.Sprintf(prompt.For(lang).NoteOverCeiling, path, info.Size()-noteCeiling, noteCeiling))
+	}
+	return b.String()
+}

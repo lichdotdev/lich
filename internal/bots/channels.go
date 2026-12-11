@@ -366,6 +366,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	if !briefed {
 		summary += " " + s.seatBrief(c, w.member)
 	}
+	summary += s.notesOver(c, w.member)
 	body, older, kept := s.unreadBody(unread, cut)
 	if !briefed {
 		body = append(s.earlier(c.ID, kept), body...)
@@ -379,6 +380,11 @@ func (s *Service) seatBrief(c api.Channel, member string) string {
 	lang, dir := s.relay.Lang(), s.notesDir(member)
 	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
 		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+}
+
+// notesOver is overCeiling for member's memory and its notes on c.
+func (s *Service) notesOver(c api.Channel, member string) string {
+	return overCeiling(s.relay.Lang(), filepath.Join(s.notesDir(member), memoryFile), s.channelFile(member, c.Name))
 }
 
 func (s *Service) isBriefed(seat string) bool {
@@ -491,6 +497,7 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 		summary += " " + s.seatBrief(c, member)
 		body = append(s.earlier(channelID, kept), body...)
 	}
+	summary += s.notesOver(c, member)
 	commit = func() {
 		if !briefed {
 			s.setBriefed(sessionID)
