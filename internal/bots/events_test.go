@@ -196,11 +196,11 @@ func TestUnseenKeepsAtMostSeenKept(t *testing.T) {
 	}
 }
 
-// A finished run is narrowed by its workflow alone, by name or file: every
-// conclusion wakes the bot, which reads it in the news.
+// A finished run is narrowed by its workflow's name alone: every conclusion
+// wakes the bot, which reads it in the news.
 func TestRunFinishedFilterAndLine(t *testing.T) {
 	run := func(key, workflow, conclusion string) api.ForgeNews {
-		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Labels: []string{workflow, workflow + ".yml"},
+		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Labels: []string{workflow},
 			Conclusion: conclusion, Detail: workflow + " " + conclusion}
 	}
 	for _, c := range []struct {
@@ -209,7 +209,7 @@ func TestRunFinishedFilterAndLine(t *testing.T) {
 	}{
 		{"", []string{"1", "2", "3"}},
 		{"release", []string{"1", "2"}},
-		{"release.yml", []string{"1", "2"}},
+		{"release.yml", nil},
 		{"failure", nil},
 	} {
 		_, fresh := unseen(store.StoredRoutine{Filter: api.RoutineFilter{Label: c.label}},

@@ -177,7 +177,7 @@
     "onlyRuns": "対象の実行",
     "base": "ベースブランチ（すべて）",
     "label": "ラベル（すべて）",
-    "workflow": "ワークフロー（すべて）",
+    "workflow": "ワークフロー名（すべて）",
     "skipDrafts": "ドラフトを除く",
     "lookEvery": "確認の間隔",
     "minutes": "分",

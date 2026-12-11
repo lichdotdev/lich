@@ -177,7 +177,7 @@
     "onlyRuns": "대상 실행",
     "base": "베이스 브랜치, 전체",
     "label": "라벨, 전체",
-    "workflow": "워크플로, 전체",
+    "workflow": "워크플로 이름, 전체",
     "skipDrafts": "초안 제외",
     "lookEvery": "확인 간격",
     "minutes": "분",

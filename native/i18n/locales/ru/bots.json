@@ -186,7 +186,7 @@
     "onlyRuns": "Только запуски",
     "base": "Базовая ветка, любая",
     "label": "Метка, любая",
-    "workflow": "Workflow, любой",
+    "workflow": "Имя workflow, любое",
     "skipDrafts": "Пропускать черновики",
     "lookEvery": "Смотреть каждые",
     "minutes": "минут",

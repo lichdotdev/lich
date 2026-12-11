@@ -180,7 +180,7 @@
     "onlyRuns": "Só execuções",
     "base": "Branch base, qualquer",
     "label": "Rótulo, qualquer",
-    "workflow": "Workflow, qualquer",
+    "workflow": "Nome do workflow, qualquer",
     "skipDrafts": "Ignorar rascunhos",
     "lookEvery": "Olhar a cada",
     "minutes": "minutos",

@@ -160,7 +160,7 @@ const EventEveryMin = 1
 
 // RoutineFilter narrows an event routine. Base (a pull request's target
 // branch) and Label match exactly, "" for any; a finished run is narrowed by
-// Label alone, its workflow's name or file. Drafts lets a draft pull request
+// Label alone, its workflow's name. Drafts lets a draft pull request
 // wake it.
 type RoutineFilter struct {
 	Base   string `json:"base"`

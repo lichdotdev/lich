@@ -180,7 +180,7 @@
     "onlyRuns": "Only runs",
     "base": "Base branch, any",
     "label": "Label, any",
-    "workflow": "Workflow, any",
+    "workflow": "Workflow name, any",
     "skipDrafts": "Skip drafts",
     "lookEvery": "Look every",
     "minutes": "minutes",

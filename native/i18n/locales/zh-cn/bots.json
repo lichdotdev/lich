@@ -177,7 +177,7 @@
     "onlyRuns": "只看这些运行",
     "base": "目标分支，不限",
     "label": "标签，不限",
-    "workflow": "工作流，不限",
+    "workflow": "工作流名称，不限",
     "skipDrafts": "跳过草稿",
     "lookEvery": "查看间隔",
     "minutes": "分钟",

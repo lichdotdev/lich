@@ -180,7 +180,7 @@
     "onlyRuns": "Solo ejecuciones",
     "base": "Rama base, cualquiera",
     "label": "Etiqueta, cualquiera",
-    "workflow": "Workflow, cualquiera",
+    "workflow": "Nombre del workflow, cualquiera",
     "skipDrafts": "Omitir borradores",
     "lookEvery": "Mirar cada",
     "minutes": "minutos",
