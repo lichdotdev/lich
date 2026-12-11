@@ -29,15 +29,18 @@ func (s *Service) Events(path, event string) ([]api.ForgeNews, error) {
 	return s.forgeOf(path).events(path, event)
 }
 
-// failedJobsShown caps the failed jobs one run's line names; the rest are
-// counted.
-const failedJobsShown = 5
+// failedJobsShown caps the jobs one run's line names; the rest are counted.
+const failedJobsShown = 10
 
-// runSucceeded is a run's conclusion when it passed, on both forges.
-const runSucceeded = "success"
+// runSucceeded is a run's conclusion when it passed, and jobSkipped a job's
+// that never ran, on both forges.
+const (
+	runSucceeded = "success"
+	jobSkipped   = "skipped"
+)
 
 // Detailed adds what a look leaves out to the news a routine is about to wake
-// its bot on: a run that did not succeed names its failed jobs. One call per
+// its bot on: a run that did not succeed names its jobs that did not either. One call per
 // such run, and only for news that wakes a bot; a run whose jobs cannot be
 // read wakes it without them.
 func (s *Service) Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews {
@@ -60,8 +63,8 @@ func (s *Service) Detailed(path, event string, news []api.ForgeNews) []api.Forge
 	return out
 }
 
-// failedJob is a job that did not succeed, with the conclusion it ended on:
-// a job cancelled for want of a runner reads apart from one that failed.
+// failedJob is a job that did not succeed, skipped ones included, with the
+// conclusion it ended on.
 type failedJob struct{ name, conclusion string }
 
 // failedJobsLine names the first failedJobsShown jobs grouped by conclusion,
@@ -229,8 +232,9 @@ func (g githubForge) failedJobs(path, key string) ([]failedJob, error) {
 	}
 	var run struct {
 		Jobs []struct {
-			Name       string `json:"name"`
-			Conclusion string `json:"conclusion"`
+			Name       string            `json:"name"`
+			Conclusion string            `json:"conclusion"`
+			Steps      []json.RawMessage `json:"steps"`
 		} `json:"jobs"`
 	}
 	if err := json.Unmarshal(out, &run); err != nil {
@@ -238,11 +242,15 @@ func (g githubForge) failedJobs(path, key string) ([]failedJob, error) {
 	}
 	var failed []failedJob
 	for _, j := range run.Jobs {
-		switch j.Conclusion {
-		case runSucceeded, "skipped", "neutral", "":
+		if j.Conclusion == runSucceeded || j.Conclusion == "" {
 			continue
 		}
-		failed = append(failed, failedJob{j.Name, j.Conclusion})
+		name := j.Name
+		// A job cancelled before a runner took it ran no step; one that failed did.
+		if len(j.Steps) == 0 && j.Conclusion != jobSkipped {
+			name += " (0 steps)"
+		}
+		failed = append(failed, failedJob{name, j.Conclusion})
 	}
 	return failed, nil
 }
@@ -369,7 +377,8 @@ func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
 }
 
 // failedJobs reads the jobs of the pipeline key names ("id:status") that
-// failed and were not allowed to; the first 100 jobs, one page.
+// failed and were not allowed to, or were skipped; the first 100 jobs, one
+// page. GitLab lists no steps, so none is marked as having run none.
 func (g gitlabForge) failedJobs(path, key string) ([]failedJob, error) {
 	id, _, _ := strings.Cut(key, ":")
 	out, err := g.run(prReadTimeout, path, "api", "projects/:id/pipelines/"+id+"/jobs?per_page=100")
@@ -382,7 +391,7 @@ func (g gitlabForge) failedJobs(path, key string) ([]failedJob, error) {
 	}
 	var failed []failedJob
 	for _, j := range jobs {
-		if jobVerdict(j) == checkFailed {
+		if jobVerdict(j) == checkFailed || j.Status == jobSkipped {
 			failed = append(failed, failedJob{j.Name, j.Status})
 		}
 	}

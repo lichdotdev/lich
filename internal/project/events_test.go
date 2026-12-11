@@ -106,9 +106,11 @@ func TestFinishedRunsUnreadable(t *testing.T) {
 
 func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
 	t.Parallel()
-	jobs := `{"jobs":[{"name":"lint","conclusion":"success"},{"name":"test","conclusion":"failure"},{"name":"mac","conclusion":"cancelled"},
-	  {"name":"skip","conclusion":"skipped"},{"name":"a","conclusion":"failure"},{"name":"b","conclusion":"timed_out"},
-	  {"name":"c","conclusion":"failure"},{"name":"d","conclusion":"failure"}]}`
+	jobs := `{"jobs":[{"name":"lint","conclusion":"success","steps":[{}]},{"name":"test","conclusion":"failure","steps":[{},{}]},
+	  {"name":"mac","conclusion":"cancelled","steps":[]},{"name":"win","conclusion":"cancelled","steps":[{}]},
+	  {"name":"brew","conclusion":"skipped","steps":[]},{"name":"aur","conclusion":"skipped"},{"name":"b","conclusion":"timed_out","steps":[{}]},
+	  {"name":"c","conclusion":"failure","steps":[{}]},{"name":"d","conclusion":"failure","steps":[{}]},{"name":"e","conclusion":"failure","steps":[{}]},
+	  {"name":"f","conclusion":"failure","steps":[{}]},{"name":"g","conclusion":"failure","steps":[{}]}]}`
 	gh := &fakeGH{out: []byte(jobs)}
 	news := []api.ForgeNews{
 		runNews("1:1", 1, "ok", "r1", "success", "release"),
@@ -121,7 +123,7 @@ func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
 	if got[0].Detail != "release success" {
 		t.Errorf("success detail %q", got[0].Detail)
 	}
-	if want := "release failure (failure: test, a, c; cancelled: mac; timed_out: b +1)"; got[1].Detail != want {
+	if want := "release failure (failure: test, c, d, e, f; cancelled: mac (0 steps), win; skipped: brew, aur; timed_out: b +1)"; got[1].Detail != want {
 		t.Errorf("failure detail %q, want %q", got[1].Detail, want)
 	}
 	if news[1].Detail != "release failure" {
@@ -149,9 +151,9 @@ func TestDetailedLeavesOtherEventsAndUnreadableJobs(t *testing.T) {
 func TestGitLabFailedJobs(t *testing.T) {
 	t.Parallel()
 	glab := newFakeGLab().on("api projects/:id/pipelines/88/jobs?per_page=100",
-		[]byte(`[{"name":"build","status":"success"},{"name":"test","status":"failed"},{"name":"mac","status":"canceled"},{"name":"flaky","status":"failed","allow_failure":true}]`))
+		[]byte(`[{"name":"build","status":"success"},{"name":"test","status":"failed"},{"name":"mac","status":"canceled"},{"name":"flaky","status":"failed","allow_failure":true},{"name":"deploy","status":"skipped"}]`))
 	got, err := gitlabForge{run: glab.run}.failedJobs("/w", "88:failed")
-	if want := []failedJob{{"test", "failed"}, {"mac", "canceled"}}; err != nil || !slices.Equal(got, want) {
+	if want := []failedJob{{"test", "failed"}, {"mac", "canceled"}, {"deploy", "skipped"}}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("failed jobs %v, %v; want %v, a job allowed to fail left out", got, err, want)
 	}
 	if _, err := (gitlabForge{run: newFakeGLab().on("api projects/:id/pipelines/9/jobs?per_page=100", []byte(`x`)).run}).failedJobs("/w", "9:failed"); err == nil {

@@ -136,8 +136,9 @@ On `run_finished` only the label applies, and it matches the run's workflow by n
 `release.yml`; GitLab: the pipeline's name). Every conclusion wakes the bot, which decides what to do with it.
 What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
 check, the comment's first line, the review's verdict or the run's workflow and conclusion; a run that did not
-succeed also lists its jobs that did not, grouped by their own conclusion (`failure: build-linux; cancelled:
-build-macos`; the first 5, then a count). A GitHub run that is re-run wakes the bot again when it ends; a GitLab
+succeed also lists its jobs that did not, skipped ones included, grouped by their own conclusion (`failure:
+build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, then a count). `(0 steps)` marks a
+GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab
 pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
 one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
 daily limit leaves the news for the next look. An event routine takes no clock and no check.
