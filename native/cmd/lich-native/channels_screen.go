@@ -75,6 +75,7 @@ func (u *window) openChannel(id string) {
 	u.settings.hide()
 	u.pulls.hide()
 	u.extension.hide()
+	u.usageView.hide()
 	u.model.openChannel(id)
 	u.model.invalidate()
 }

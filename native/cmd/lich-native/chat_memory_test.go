@@ -41,7 +41,7 @@ func memoryFrames(t *testing.T, command string) (*window, *frameRig, *chatBacken
 	u, r, f := chatFrames(t, api.ViewChat)
 	f.answers = map[string]any{api.ChatMemory.Name: memoryList, api.ChatAgents.Name: agentList, api.ChatNewAgent.Name: api.ChatNewAgentResult{Path: osPath("/repo/.claude/agents/scout.md")}}
 	u.model.projects[0].Path = osPath("/repo")
-	u.settings, u.pulls, u.extension = new(settingsScreen), new(pullsScreen), new(extensionScreen)
+	u.settings, u.pulls, u.extension, u.usageView = new(settingsScreen), new(pullsScreen), new(extensionScreen), new(usageScreen)
 	u.editors = stageEditors{client: u.client, invalidate: func() {}, dirty: u.model.markEditorDirty, saved: func(string) {}}
 	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 	r.settle(t)

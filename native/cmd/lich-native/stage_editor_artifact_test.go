@@ -17,7 +17,7 @@ import (
 func artifactWindow(t *testing.T) (*window, *model) {
 	t.Helper()
 	m := editorModel(t)
-	u := &window{model: m, settings: new(settingsScreen), pulls: new(pullsScreen), extension: new(extensionScreen)}
+	u := &window{model: m, settings: new(settingsScreen), pulls: new(pullsScreen), extension: new(extensionScreen), usageView: new(usageScreen)}
 	u.editors = stageEditors{client: m.client, invalidate: func() {}, dirty: m.markEditorDirty, saved: func(string) {}, quit: u.closeEditor}
 	u.editors.goTo = u.stageFile
 	return u, m

@@ -346,3 +346,32 @@ func TestAnUnpricedReadOwesItsCost(t *testing.T) {
 		t.Errorf("days = %+v, want the tokens on the first and the cost on the second", days)
 	}
 }
+
+// TestAReportNarrowsToOneProject is the dashboard's project picker: every
+// breakdown, the days included, counts only the project it names.
+func TestAReportNarrowsToOneProject(t *testing.T) {
+	svc := usageWorkspace(t)
+	addSession(t, svc, "p1", "s1", "claude")
+	addSession(t, svc, "p2", "s2", "codex")
+	onDay(t, "2026-12-01")
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 10, CostUSD: 1, Provider: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SaveCostLedger("s2", "uuid-b", Ledger{Offset: 10, CostUSD: 2, Provider: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := svc.UsageReport(t.Context(), UsageReportOptions{Project: "p2"})
+	if err != nil {
+		t.Fatalf("UsageReport: %v", err)
+	}
+	if report.Total.CostUSD != 2 || report.Total.Sessions != 1 {
+		t.Errorf("total = %+v, want p2's 2 over one session", report.Total)
+	}
+	if p := report.Providers; len(p) != 1 || p[0].Key != "codex" {
+		t.Errorf("providers = %+v, want codex alone", p)
+	}
+	if d := report.Days; len(d) != 1 || d[0].CostUSD != 2 {
+		t.Errorf("days = %+v, want one day of 2", d)
+	}
+}

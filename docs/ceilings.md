@@ -940,6 +940,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its stale cost (`store.ForkHistoryTokens`); the first count with prices on prices them at the session's model
   and nets that from then on, so a parent that ran several models is netted at one rate, and until a count can
   price them the fork's cost is not netted.
+- **The Usage screen sums this computer's ledger, read when it opens** (`native/cmd/lich-native/usage_screen.go`):
+  a project on a server files its spend in that server's lich, so it is neither in the totals nor in the project
+  picker, and a turn that ends while the screen is open shows once the screen is opened again or its period or
+  project changes. The cost total names as unpriced the sessions of every provider that filed no dollars in the
+  period (Kiro CLI, Cursor CLI, a terminal), counted by provider: a Claude Code session that ran while the readout
+  was off, in a period where other Claude Code sessions were priced, is in neither the total nor that count.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's

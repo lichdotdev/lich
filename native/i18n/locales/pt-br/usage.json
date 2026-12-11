@@ -1,0 +1,57 @@
+{
+  "title": "Uso",
+  "allProjects": "Todos os projetos",
+  "period": {
+    "lastDays": {
+      "one": "Último {count} dia",
+      "other": "Últimos {count} dias"
+    }
+  },
+  "readFailed": "Não foi possível ler o uso: {error}",
+  "costOff": {
+    "title": "O custo não está sendo contado",
+    "description": "As sessões passam a ter preço a partir do momento em que você liga. O que gastaram antes fica fora da conta.",
+    "count": "Contar custo",
+    "failed": "Não foi possível ligar a contagem de custo: {error}"
+  },
+  "plans": "Planos",
+  "stat": {
+    "cost": "Custo",
+    "tokens": "Tokens",
+    "sessions": "Sessões",
+    "handsOn": "Tempo de interação",
+    "unpriced": {
+      "one": "{count} sessão sem preço",
+      "other": "{count} sessões sem preço"
+    },
+    "uncounted": {
+      "one": "{count} provedor fora da conta",
+      "other": "{count} provedores fora da conta"
+    }
+  },
+  "date": "{day} de {month}",
+  "tab": {
+    "provider": "Provedor",
+    "project": "Projeto",
+    "model": "Modelo",
+    "bot": "Bot"
+  },
+  "empty": "Nada foi contado neste período.",
+  "bots": {
+    "rest": "Os outros {cost} foram gastos em sessões que você mesmo abriu.",
+    "none": "Nenhum bot trabalhou neste período."
+  },
+  "model": {
+    "unnamed": "Modelo sem nome"
+  },
+  "provider": {
+    "shell": "Terminal"
+  },
+  "missing": {
+    "nothing": "{provider} não informa tokens nem custo",
+    "credits": "Ele cobra em créditos. Só o tempo de interação conta.",
+    "handsOnOnly": "Só o tempo de interação conta.",
+    "tokens": "{provider} não informa tokens",
+    "reportedCost": "O custo é o que ele informa a cada turno."
+  }
+}

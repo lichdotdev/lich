@@ -70,9 +70,13 @@ func (u *window) applyTopbar(act topbarAction) {
 	if act.home || act.show != "" {
 		u.pulls.hide()
 		u.extension.hide()
+		u.usageView.hide()
 	}
 	if act.pulls {
 		u.togglePulls()
+	}
+	if act.usage {
+		u.toggleUsage()
 	}
 	if act.services {
 		u.toggleServices()

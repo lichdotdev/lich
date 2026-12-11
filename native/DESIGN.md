@@ -1201,6 +1201,29 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
   on every badge of the session; the same card menu holds Unlink pull request (Unlink merge request on GitLab),
   which hides the branch's own as well, until it is linked again.
 
+### Usage
+
+The top bar's chart icon opens Usage over the stage like Pulls, on the screen's own `Background`
+(`usage_screen.go`, `usage_draw.go`). The head is the title, the project and period pickers as ghost
+`SizeSM` buttons with a chevron, and a ghost ×. Under it the figures run in one scrolling column, with
+the Plans column, 280dp, at its right.
+
+- **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
+  `MutedForeground` (`usageBarRest`), the hovered one `Foreground`, with its date, cost, tokens and sessions
+  in a `TooltipCard`. A table row's share of the cost is a `GaugeBar` in `MutedForeground`. Only the plan
+  gauges take a tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
+- **Four stats, each with the line that says what it leaves out**, muted `TextXS` under the 24sp figure: a
+  cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
+  they miss (a count past one). No line when nothing is left out.
+- **One table, four tabs** (`TabsVariantLine`): Provider, Project, Model, Bot, costliest first. A row is
+  36dp with no fill: the mark (a provider's, a bot's look), the name, the share, then sessions, tokens and
+  cost in mono, right-aligned under `Text2XS` uppercase heads. A figure the provider never reports is a muted
+  "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
+- **Plans** is a `Text2XS` heading and a block per signed-in account: the mark, the name, the plan muted,
+  then a `ui.GaugeRowStyle` per window. It reads the window's quota store; there is no history to chart.
+- **The cost readout off** replaces the figures with an `EmptyState` and its one button, Count cost
+  (`usageScreen.costOff`); a period with nothing counted is an `EmptyState` with no button.
+
 ### The editor
 
 A file opened from the Code tab, a `path:line` in a terminal or an

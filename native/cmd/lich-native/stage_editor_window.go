@@ -223,6 +223,7 @@ func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
 	u.settings.hide()
 	u.pulls.hide()
 	u.extension.hide()
+	u.usageView.hide()
 	u.model.invalidate()
 }
 
@@ -233,6 +234,7 @@ func (u *window) applyEditor(act sidebarAction) {
 		u.settings.hide()
 		u.pulls.hide()
 		u.extension.hide()
+		u.usageView.hide()
 		u.model.showEditor(ref)
 		if f, ok := u.editors.byCheckout[ref.checkout][ref.path]; ok {
 			f.focus = true

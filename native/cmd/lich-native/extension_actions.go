@@ -39,6 +39,7 @@ func (u *window) openTabSurface() {
 func (u *window) toggleExtension(k extensionKey) {
 	if u.extension.isShown(k) {
 		u.extension.hide()
+		u.usageView.hide()
 	} else {
 		u.settings.hide()
 		u.pulls.hide()

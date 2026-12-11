@@ -2645,6 +2645,7 @@ UnmarkViewedOptions {
 UsageReportOptions {
 	from string
 	to string
+	project string
 }
 
 UsageReport {

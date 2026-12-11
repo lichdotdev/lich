@@ -1,0 +1,72 @@
+package main
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+func TestUsageRangeEndsOnTodayAndCountsIt(t *testing.T) {
+	from, to := usageRange(time.Date(2026, 12, 11, 15, 4, 0, 0, time.Local), 30)
+	if got := from.Format(time.DateOnly); got != "2026-11-12" {
+		t.Errorf("from = %s, want 2026-11-12", got)
+	}
+	if got := to.Format(time.DateOnly); got != "2026-12-11" {
+		t.Errorf("to = %s, want 2026-12-11", got)
+	}
+}
+
+func TestUsageDaysFillTheCalendar(t *testing.T) {
+	from, to := usageRange(time.Date(2026, 3, 2, 9, 0, 0, 0, time.Local), 4)
+	days := usageDays([]api.UsageGroup{{Key: "2026-02-28", CostUSD: 2}}, from, to)
+	var keys []string
+	for _, d := range days {
+		keys = append(keys, d.Key)
+	}
+	if want := []string{"2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"}; !slices.Equal(keys, want) {
+		t.Fatalf("days = %v, want %v", keys, want)
+	}
+	if days[1].CostUSD != 2 || days[0].CostUSD != 0 {
+		t.Errorf("days = %+v, want the report's figure on its own day and zero elsewhere", days)
+	}
+}
+
+// TestUsageGapsNameWhatTheTotalsLeaveOut is the floor rule: the sessions of a
+// provider that filed no dollars are unpriced, and a provider with no tokens
+// is named under the tokens, a terminal never.
+func TestUsageGapsNameWhatTheTotalsLeaveOut(t *testing.T) {
+	providers := []api.UsageGroup{
+		{Key: "claude", CostUSD: 3, InputTokens: 10, Sessions: 4},
+		{Key: "opencode", CostUSD: 1, Sessions: 2},
+		{Key: "kiro", Sessions: 5},
+		{Key: shellKind, Sessions: 1, HandsOnSeconds: 60},
+	}
+	if got := usageUnpriced(providers); got != 6 {
+		t.Errorf("unpriced = %d, want Kiro's 5 and the terminal's 1", got)
+	}
+	if got := usageUncounted(providers); !slices.Equal(got, []string{"opencode", "kiro"}) {
+		t.Errorf("uncounted = %v, want opencode and kiro", got)
+	}
+}
+
+func TestUsageShareOfNothingIsZero(t *testing.T) {
+	if got := usageShare(1, 0); got != 0 {
+		t.Errorf("share of a zero total = %d, want 0", got)
+	}
+	if got := usageShare(1, 4); got != 25 {
+		t.Errorf("share = %d, want 25", got)
+	}
+}
+
+// TestUsageTokensNotRecordedAreNotZero: while the ledger records no tokens a
+// count of zero would claim nothing was spent.
+func TestUsageTokensNotRecordedAreNotZero(t *testing.T) {
+	if got := usageTokenText(false, 0); got != "—" {
+		t.Errorf("not recorded = %q, want —", got)
+	}
+	if got := usageTokenText(true, 0); got != "0" {
+		t.Errorf("recorded zero = %q, want 0", got)
+	}
+}

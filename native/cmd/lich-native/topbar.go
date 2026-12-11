@@ -63,6 +63,7 @@ type topbar struct {
 	menu     ui.MenuState
 	menuOpen ui.Clickable
 	pulls    ui.Clickable
+	usage    ui.Clickable
 	services ui.Clickable
 	// tour is the window's guided tour, which points at the menu.
 	tour     *driver.Tour
@@ -101,6 +102,7 @@ type topbarAction struct {
 	tour            string // a guide's id
 	projectSettings string
 	pulls           bool // the Pull requests button
+	usage           bool // the Usage button
 	services        bool // the Services button
 	// extension is the extension surface button clicked, zero for none.
 	extension extensionKey
@@ -125,6 +127,7 @@ type topbarFrame struct {
 	settings   bool // the Settings screen is open
 	guides     []guideItem
 	pulls      bool   // the Pulls screen is open
+	usage      bool   // the Usage screen is open
 	forge      string // the active project's forge, which names the Pulls button
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.
@@ -193,6 +196,8 @@ func (t *topbar) rightSide(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction
 			ui.Gap(1))
 	}
 	children = append(children,
+		layout.Rigid(func(gtx C) D { return t.usageButton(gtx, th, f.usage, act) }),
+		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return t.bellButton(gtx, th, f.pending, act) }),
 		ui.Gap(1),
 	)
@@ -333,6 +338,15 @@ func (t *topbar) pullsButton(gtx C, th *ui.Theme, open bool, forge string, act *
 	return t.tour.Anchor(gtx, tourPullsButton, func(gtx C) D {
 		return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&t.pulls, icPullRequests, open).Layout(gtx) })
 	})
+}
+
+// usageButton opens the Usage screen, and closes it while it is open.
+func (t *topbar) usageButton(gtx C, th *ui.Theme, open bool, act *topbarAction) D {
+	if t.usage.Clicked(gtx) {
+		act.usage = true
+	}
+	tip := th.Tooltip(t.root, t.hint("usage"), i18n.T("usage.title"))
+	return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&t.usage, icUsage, open).Layout(gtx) })
 }
 
 // servicesButton opens the project's Services screen, and closes it while it

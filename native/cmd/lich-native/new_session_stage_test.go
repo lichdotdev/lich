@@ -75,7 +75,7 @@ func newSessionsWindow(t *testing.T) (*window, *sessionsBackend) {
 	u.model.setActive(u.ctx, "a1")
 	u.terms = &terminals{client: client, byID: map[string]*termView{}}
 	u.settings = newSettingsScreen(u.ctx, client, &u.root, func() {})
-	u.pulls = new(pullsScreen)
+	u.pulls, u.usageView = new(pullsScreen), new(usageScreen)
 	u.extension = new(extensionScreen)
 	return u, b
 }

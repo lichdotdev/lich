@@ -180,6 +180,8 @@ type window struct {
 	worktree *worktreeDialog
 	// pulls is the Pulls screen, drawn over the stage while open.
 	pulls *pullsScreen
+	// usageView is the Usage screen, drawn over the stage while open.
+	usageView *usageScreen
 	// extension is an extension's surface, drawn over the stage while open,
 	// and extOutbox what the window sends extensions, in order.
 	extension *extensionScreen
@@ -342,6 +344,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 		return ids
 	}
 	u.pulls.sessionLabel = u.model.sessionLabel
+	u.usageView = newUsageScreen(&u.root, ctx, client.UsageReport, invalidate)
 	u.pulls.threadState = u.model.threadFixes.state
 	u.pulls.onAccount = u.model.accountChanged
 	u.pulls.tour = &u.tour.Tour
@@ -711,6 +714,9 @@ func (u *window) connect() error {
 	u.paletteShot()
 	u.worktreeShot()
 	u.pullsShot()
+	if err := u.usageShot(); err != nil {
+		return err
+	}
 	u.extensionShot()
 	if *flagCustomizeFooter {
 		u.customizeFooter()
@@ -944,6 +950,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 					if u.settings.open {
 						u.pulls.hide()
 						u.extension.hide()
+						u.usageView.hide()
 						u.settings.layout(gtx, u.theme, settingsProjectsOf(v.tabs))
 						return D{Size: gtx.Constraints.Max}
 					}
@@ -958,6 +965,10 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 					}
 					if u.extension.open {
 						u.applyExtension(u.extension.layout(gtx, u.theme, !u.terminalTakesKeys(gtx)))
+						return D{Size: gtx.Constraints.Max}
+					}
+					if u.usageView.open {
+						u.applyUsage(u.usageView.layout(gtx, u.theme, u.usageInput()))
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.pulls.open && !v.home {
@@ -1148,7 +1159,7 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		tabs: v.strip, active: v.stripActive, pending: u.model.notifications(),
 		caption: u.caption.Load().under(u.settings.look.prefs.windowButtons), chrome: u.chrome,
 		windowButtons: u.settings.look.prefs.windowButtons, guides: u.guideItems(),
-		pulls: u.pulls.open && !v.home,
+		pulls: u.pulls.open && !v.home, usage: u.usageView.open,
 	}
 	if path := u.model.projectPath(v.stripActive); path != "" {
 		f.forge = u.model.forgeOf(path)
@@ -1381,6 +1392,7 @@ func (u *window) uncoverStage() {
 	u.settings.hide()
 	u.pulls.hide()
 	u.extension.hide()
+	u.usageView.hide()
 }
 
 func (u *window) apply(act sidebarAction) {
