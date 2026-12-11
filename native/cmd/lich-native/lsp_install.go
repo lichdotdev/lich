@@ -107,6 +107,7 @@ func runLspInstall(in *servers.Install, dir string) error {
 	}
 	for _, args := range lspInstallCommands(in, dir) {
 		cmd := exec.Command(args[0], args[1:]...)
+		hideWindow(cmd)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOBIN="+filepath.Join(dir, "bin"))
 		out, err := cmd.CombinedOutput()

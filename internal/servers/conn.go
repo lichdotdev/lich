@@ -17,6 +17,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/shquote"
 	"github.com/lichdotdev/lich/internal/singleton"
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 const (
@@ -468,6 +469,7 @@ func (s *Service) dial(c *conn) error {
 	args := append(c.muxArgs("no"), "-M", "-N", "-o", "ControlPersist=no",
 		"-o", "ServerAliveInterval="+aliveInterval, "-o", "ServerAliveCountMax="+aliveCount, c.dest)
 	cmd := exec.Command(s.ssh, args...)
+	winexec.Hide(cmd)
 	port, token := s.backend()
 	cmd.Env = append(os.Environ(), "SSH_ASKPASS="+askpass, "SSH_ASKPASS_REQUIRE=force",
 		"LICH_PORT="+strconv.Itoa(port), "LICH_TOKEN="+token, askpassKeyEnv+"="+c.key)
@@ -517,6 +519,7 @@ func sshError(name, stderr string) error {
 func (s *Service) run(c *conn, script string, stdin *progressReader) (string, error) {
 	args := append(c.muxArgs("yes"), "-o", "ControlMaster=no", "-T", c.dest, "sh -c "+shquote.Quote(script))
 	cmd := exec.Command(s.ssh, args...)
+	winexec.Hide(cmd)
 	if stdin != nil {
 		cmd.Stdin = stdin
 	}
@@ -559,7 +562,9 @@ func (s *Service) forward(c *conn, rport int) error {
 func (s *Service) control(c *conn, op string, port, rport int) error {
 	spec := fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", port, rport)
 	args := append(c.muxArgs("yes"), "-O", op, "-L", spec, c.dest)
-	out, err := exec.Command(s.ssh, args...).CombinedOutput()
+	cmd := exec.Command(s.ssh, args...)
+	winexec.Hide(cmd)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ssh -O %s to %s: %s", op, c.cfg.Name, strings.TrimSpace(string(out)))
 	}

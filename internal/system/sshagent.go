@@ -8,6 +8,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/sandbox"
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 // agentListTimeout caps the call to ssh-add. Listing identities is a round trip
@@ -40,7 +41,9 @@ func (s *Service) sSHAgentKeys() []string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), agentListTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ssh-add", "-l").Output()
+	cmd := exec.CommandContext(ctx, "ssh-add", "-l")
+	winexec.Hide(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return nil
 	}

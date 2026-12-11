@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 // probeTimeout bounds the confined spawn. A kernel that refuses the namespace
@@ -69,6 +71,7 @@ func Probe() (string, error) {
 	// rather than a second ruleset written to pass.
 	bin, args := Wrap(layout.spec, reader, []string{layout.reachable, layout.unreachable})
 	cmd := exec.CommandContext(ctx, bin, args...)
+	winexec.Hide(cmd)
 	// The deadline kills the launcher, and WaitDelay bounds the wait for what it
 	// left behind: a namespace request that hangs must not outlive the check.
 	cmd.WaitDelay = probeTimeout

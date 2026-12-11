@@ -5,6 +5,8 @@ package terminal
 import (
 	"context"
 	"os/exec"
+
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 // runShellDump runs cmdStr under shell -l -i with pipe stdio. SHELL is
@@ -15,6 +17,7 @@ import (
 // exec.CommandContext).
 func runShellDump(ctx context.Context, shell, cmdStr, _ string, env []string) (string, <-chan struct{}, error) {
 	cmd := exec.CommandContext(ctx, shell, "-l", "-i", "-c", cmdStr)
+	winexec.Hide(cmd)
 	cmd.Env = env
 	out, err := cmd.Output() // stderr, carrying rc warnings, is discarded
 	// Nothing outlives this call: the read is over pipes the process's exit

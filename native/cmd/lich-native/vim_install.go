@@ -44,6 +44,7 @@ func runInstall(dir, command string) error {
 		return errors.New("no install command")
 	}
 	cmd := exec.Command(args[0], args[1:]...)
+	hideWindow(cmd)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err == nil {
