@@ -182,11 +182,12 @@ func TestTheDedupSurvivesAScanBoundary(t *testing.T) {
 	}
 }
 
-// TestAnUnpricedModelStopsTheCount is the money invariant. A line nothing can
-// price is not skipped: skipping it would report a total that silently misses a
-// turn. The scan stops there, the readout goes absent, and the same line is
-// retried once a price for it lands.
-func TestAnUnpricedModelStopsTheCount(t *testing.T) {
+// TestAnUnpricedModelWithholdsTheCost is the money invariant. A line nothing
+// can price is not skipped: skipping it would report a total that silently
+// misses a turn. The readout goes absent and the ledger comes back unpriced,
+// with the tokens of every line counted, and the transcript is priced from the
+// top once a price for it lands (countTranscript's reread).
+func TestAnUnpricedModelWithholdsTheCost(t *testing.T) {
 	t.Parallel()
 	path := writeFile(t,
 		costLineJSON("m1", modelOpus, 100, 0, 0, 0)+"\n"+
@@ -202,14 +203,14 @@ func TestAnUnpricedModelStopsTheCount(t *testing.T) {
 		t.Errorf("miss = %q, want %q — an unpriced line must withhold the total and name why",
 			miss, costMissUnpriced)
 	}
-	if !nearly(ledger.cost, 0.1) {
-		t.Errorf("cost = %v, want only the priced line before the stop", ledger.cost)
+	if !ledger.unpriced || ledger.tokens.Input != 1100 {
+		t.Errorf("ledger = %+v, want it unpriced with every line's 1100 input tokens", ledger)
 	}
 
-	// The price lands (the miss scheduled the refresh) and the same line is
-	// picked up from where the scan stopped.
+	// The price lands (the miss scheduled the refresh) and the transcript is
+	// priced from the top.
 	taught := fixedRates{modelOpus: testRate[modelOpus], "model-from-the-future": {Input: 0.001}}
-	next, miss, _ := scanTranscriptCost(path, ledger, taught, billedAlone())
+	next, miss, _ := scanTranscriptCost(path, costLedger{}, taught, billedAlone())
 	if miss != costMissNone {
 		t.Errorf("miss = %q after the price landed, want none", miss)
 	}
@@ -518,11 +519,12 @@ func TestCodexTranscriptCostPricesTheRunningTotal(t *testing.T) {
 	path := writeFile(t,
 		codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 400, 25, 10)+"\n")
 
-	spend, _, ok := codexTranscriptCost(path, codexTestRate)
+	spends, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
+	spend := spends[0]
 	want := 575*0.001 + 400*0.0005 + 25*0.002 + 10*0.01
 	if !nearly(spend.cost, want) {
 		t.Errorf("cost = %v, want %v", spend.cost, want)
@@ -541,11 +543,12 @@ func TestCodexTranscriptCostIsCumulativeNotSummed(t *testing.T) {
 			codexTurnContextJSON("gpt-5.1-codex")+"\n"+
 			codexTokenLineJSON(1000, 400, 0, 10)+"\n")
 
-	spend, _, ok := codexTranscriptCost(path, codexTestRate)
+	spends, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
+	spend := spends[0]
 	want := 600*0.001 + 400*0.0005 + 10*0.01
 	if !nearly(spend.cost, want) {
 		t.Errorf("cost = %v, want %v — only the last (cumulative) line counts", spend.cost, want)
@@ -554,27 +557,26 @@ func TestCodexTranscriptCostIsCumulativeNotSummed(t *testing.T) {
 
 // TestCodexTranscriptCostWithholdsForAnUnpricedModel carries the money rule
 // over from the Claude scan: a model nothing can price yields no number,
-// never a guess.
+// never a guess, and its tokens still come back.
 func TestCodexTranscriptCostWithholdsForAnUnpricedModel(t *testing.T) {
 	t.Parallel()
 	path := writeFile(t,
 		codexTurnContextJSON("model-from-the-future")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
 
-	_, miss, ok := codexTranscriptCost(path, codexTestRate)
-	if ok {
-		t.Error("codexTranscriptCost: want a miss for an unpriced model")
+	spends, miss, ok := codexTranscriptCost(path, codexTestRate)
+	if !ok || len(spends) != 1 || !spends[0].unpriced || spends[0].tokens.Input != 1000 {
+		t.Errorf("codexTranscriptCost = %+v (ok %v), want one unpriced ledger with its tokens", spends, ok)
 	}
 	if miss != costMissUnpriced {
 		t.Errorf("miss = %q, want %q", miss, costMissUnpriced)
 	}
 }
 
-// TestCodexTranscriptCostWithholdsAcrossAModelSwitch pins the money rule over a
-// rollout whose conversation ran `/model`: total_token_usage is one running
-// total spanning both models and the rollout never splits it, so pricing it at
-// either rate bills some of those tokens wrong. Absent beats a guess — the same
-// answer an unpriced line gets.
-func TestCodexTranscriptCostWithholdsAcrossAModelSwitch(t *testing.T) {
+// TestCodexTranscriptCostPricesEachModelOfASwitch: total_token_usage is one
+// running total over every model the conversation ran, and each rise in it is
+// billed by the turn that raised it, on that turn's model. A `/model` splits
+// the total there, and each side is priced at its own rate.
+func TestCodexTranscriptCostPricesEachModelOfASwitch(t *testing.T) {
 	t.Parallel()
 	rates := fixedRates{
 		"gpt-5.1-codex":      {Input: 0.001, Output: 0.01, CacheRead: 0.0005, CacheWrite: 0.002},
@@ -586,12 +588,17 @@ func TestCodexTranscriptCostWithholdsAcrossAModelSwitch(t *testing.T) {
 			codexTurnContextJSON("gpt-5.1-codex")+"\n"+
 			codexTokenLineJSON(1000, 400, 0, 10)+"\n")
 
-	spend, miss, ok := codexTranscriptCost(path, rates)
-	if ok {
-		t.Errorf("codexTranscriptCost = %v, want a miss: the total spans two models", spend.cost)
+	spends, miss, ok := codexTranscriptCost(path, rates)
+
+	if !ok || miss != costMissNone || len(spends) != 2 {
+		t.Fatalf("codexTranscriptCost = %+v (ok %v, miss %q), want two priced models", spends, ok, miss)
 	}
-	if miss != costMissMixed {
-		t.Errorf("miss = %q, want %q — the footer has to say the switch happened", miss, costMissMixed)
+	mini, codex := spends[0], spends[1]
+	if mini.model != "gpt-5.1-codex-mini" || !nearly(mini.cost, 500*0.0001+5*0.001) {
+		t.Errorf("first model = %+v, want the mini's 500 input and 5 output", mini)
+	}
+	if codex.model != "gpt-5.1-codex" || !nearly(codex.cost, 100*0.001+400*0.0005+5*0.01) {
+		t.Errorf("second model = %+v, want the rise after the switch: 100 fresh, 400 cached, 5 output", codex)
 	}
 }
 
@@ -609,11 +616,12 @@ func TestCodexTranscriptCostPricesTheWholeTotalForOneModel(t *testing.T) {
 			// total was priced at, so it must not read as a switch.
 			codexTurnContextJSON("gpt-5.1-codex-mini")+"\n")
 
-	spend, _, ok := codexTranscriptCost(path, codexTestRate)
+	spends, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
+	spend := spends[0]
 	want := 600*0.001 + 400*0.0005 + 10*0.01
 	if !nearly(spend.cost, want) {
 		t.Errorf("cost = %v, want %v", spend.cost, want)
@@ -699,23 +707,6 @@ func TestTheUsageEventNamesWhyACostIsMissing(t *testing.T) {
 		rates      rateSource
 		want       string
 	}{
-		{
-			// #427: the conversation ran `/model`, so one running total spans
-			// two models and no rate can attribute it.
-			name: "a Codex conversation that switched models",
-			transcript: func(t *testing.T) {
-				writeCodexTranscript(t, "uuid-cost",
-					codexTurnContextJSON("gpt-5.1-codex-mini")+"\n"+
-						codexTokenLineJSON(500, 0, 0, 5)+"\n"+
-						codexTurnContextJSON("gpt-5.1-codex")+"\n"+
-						codexTokenLineJSON(1000, 400, 0, 10)+"\n")
-			},
-			rates: fixedRates{
-				"gpt-5.1-codex":      {Input: 0.001, Output: 0.01},
-				"gpt-5.1-codex-mini": {Input: 0.0001, Output: 0.001},
-			},
-			want: string(costMissMixed),
-		},
 		{
 			// #428: an offline machine, or a model LiteLLM never priced. Same
 			// silence before, and the same sentence needed.

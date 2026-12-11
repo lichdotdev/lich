@@ -72,6 +72,9 @@ type stubBins struct {
 	ledgers   map[string]stubLedger
 	// resets records the rows saved as a count from the top, when set.
 	resets map[string]bool
+	// owed is what OwedTokens answers per row, and priced what a save handed
+	// back of it (store.Ledger.Owed), when set.
+	owed, priced map[string][]store.Owed
 	// The transcript that billed each response, keyed by session and response,
 	// the shape store.SaveCostResponses writes.
 	responses map[string]string
@@ -278,6 +281,9 @@ func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger)
 		return nil
 	}
 	key := sessionID + "\x00" + transcriptID
+	if s.priced != nil && len(l.Owed) > 0 {
+		s.priced[key] = l.Owed
+	}
 	saved := stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model, l.Unpriced, false}
 	if l.Unpriced {
 		// The store keeps the cost the row had.
@@ -285,6 +291,10 @@ func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger)
 	}
 	s.ledgers[key] = saved
 	return nil
+}
+
+func (s stubBins) OwedTokens(sessionID, transcriptID string) ([]store.Owed, error) {
+	return s.owed[sessionID+"\x00"+transcriptID], nil
 }
 
 // ResetCostLedger is SaveCostLedger here: the stub holds no row counted
@@ -344,6 +354,9 @@ func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, l st
 	}
 	// The store carries the tokens the replaced rows had counted.
 	conversation := sessionID + "\x00" + conversationID
+	if s.priced != nil && len(l.Owed) > 0 {
+		s.priced[conversation] = l.Owed
+	}
 	carried := s.ledgers[conversation].tokens
 	for key, ledger := range s.ledgers {
 		if strings.HasPrefix(key, conversation+"/") {

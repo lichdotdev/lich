@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/pricing"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/store"
 
@@ -289,15 +290,19 @@ func (s *Service) countSession(id string, src usageSource, model string, rates r
 		}
 		return saved, costMissNone, true
 	case providers.OMP:
-		if miss, ok := s.countOMP(id, src, model, rates == nil); !ok {
+		if miss, ok := s.countOMP(id, src, model); !ok {
 			return 0, miss, false
 		}
-	case providers.Codex, providers.OpenCode, providers.Crush:
-		spend, miss, ok := s.wholeCost(id, src, rates)
+	case providers.Codex:
+		if miss, ok := s.countCodex(id, src, rates); !ok {
+			return 0, miss, false
+		}
+	case providers.OpenCode, providers.Crush:
+		cost, ok := sessionDBCost(src.path, queriesFor(src).cost, src.id)
 		if !ok {
-			return 0, miss, false
+			return 0, costMissUnread, false
 		}
-		if miss, ok := s.saveWholeCost(id, src, spend, model, rates == nil); !ok {
+		if miss, ok := s.saveWholeCost(id, src.id, src.kind, costLedger{cost: cost, model: model}, nil); !ok {
 			return 0, miss, false
 		}
 	default:
@@ -314,12 +319,23 @@ func (s *Service) countSession(id string, src usageSource, model string, rates r
 // countClaude files a Claude Code conversation: the cost its chat reported,
 // or its transcript and its sub-agents' counted.
 func (s *Service) countClaude(id string, src usageSource, model string, rates rateSource) (costMiss, bool) {
+	if rates == nil {
+		// A reported cost is left for the readout: the transcript is read for
+		// its tokens instead.
+		return s.countClaudeTranscripts(id, src, rates)
+	}
 	if done, ok := s.replaceReported(id, src, model, rates); done {
 		if !ok {
 			return costMissUnread, false
 		}
 		return costMissNone, true
 	}
+	return s.countClaudeTranscripts(id, src, rates)
+}
+
+// countClaudeTranscripts counts a Claude Code conversation's transcript and its
+// sub-agents'.
+func (s *Service) countClaudeTranscripts(id string, src usageSource, rates rateSource) (costMiss, bool) {
 	if miss, ok := s.countTranscript(id, src.id, src.path, rates); !ok {
 		return miss, false
 	}
@@ -332,19 +348,54 @@ func (s *Service) countClaude(id string, src usageSource, model string, rates ra
 }
 
 // replaceReported files the cost a chat reported for the conversation in place
-// of its transcript's count. done is false when there is no such report, and
-// when nothing is being priced (a nil rates).
+// of its transcript's count. done is false when there is no such report. What
+// the conversation's transcripts owe is priced with rates and filed on its own
+// days (store.Owed); a nil rates prices none of it.
 func (s *Service) replaceReported(id string, src usageSource, model string, rates rateSource) (done, ok bool) {
 	report, reported := s.usageReports.of(id, src.id)
-	if !reported || report.CostUSD == nil || rates == nil {
+	if !reported || report.CostUSD == nil {
 		return false, false
 	}
-	spend := store.Ledger{CostUSD: *report.CostUSD, Provider: src.kind, Model: model}
+	transcripts := []string{src.id}
+	for _, sub := range claudeSubagentPaths(src.id) {
+		transcripts = append(transcripts, src.id+"/"+filepath.Base(sub))
+	}
+	spend := store.Ledger{
+		CostUSD: *report.CostUSD, Provider: src.kind, Model: model,
+		Owed: s.pricedOwed(id, rates, transcripts...),
+	}
 	if err := s.store.ReplaceConversationCost(id, src.id, spend); err != nil {
 		slog.Warn("terminal: save reported cost", "session", id, "err", err)
 		return true, false
 	}
 	return true, true
+}
+
+// pricedOwed prices what the transcripts of session id owe from saves that had
+// no price (store.OwedTokens), for the next priced save to file on the days
+// they were counted. One rates cannot price is left out, and its cost lands on
+// the day it is priced. A nil rates prices nothing.
+func (s *Service) pricedOwed(id string, rates rateSource, transcripts ...string) []store.Owed {
+	if rates == nil {
+		return nil
+	}
+	var priced []store.Owed
+	for _, transcript := range transcripts {
+		owed, err := s.store.OwedTokens(id, transcript)
+		if err != nil {
+			slog.Warn("terminal: read owed usage", "session", id, "err", err)
+			continue
+		}
+		for _, o := range owed {
+			t := o.Tokens
+			tokens := pricing.Tokens{Input: int(t.Input), Output: int(t.Output), CacheRead: int(t.CacheRead), CacheWrite: int(t.CacheWrite)}
+			if cost, miss := priceLine(rates, costLine{model: o.Model, tokens: tokens}); miss == costMissNone {
+				o.CostUSD = cost
+				priced = append(priced, o)
+			}
+		}
+	}
+	return priced
 }
 
 // recordForkCost snapshots what the conversation being branched had already
@@ -390,20 +441,32 @@ func (s *Service) inheritSubagent(id, forkedFrom string) {
 	}
 }
 
-// wholeCost prices one conversation whole, for the providers that report a
-// running total rather than per-turn deltas: each reads its own store, a Codex
-// rollout from where the session's last read of it stopped, and the two
-// database providers say only that the row could not be read.
-func (s *Service) wholeCost(id string, src usageSource, rates rateSource) (costLedger, costMiss, bool) {
-	switch src.kind {
-	case providers.Codex:
-		return s.codexScans.cost(id, src.path, rates)
-	}
-	cost, ok := sessionDBCost(src.path, queriesFor(src).cost, src.id)
+// countCodex files a Codex rollout's running total, read from where the
+// session's last read of it stopped, one row per model that billed part of it:
+// the first model on the conversation's own row, as it always was, and each
+// model a `/model` switched to on a row of its own (codexModelRow).
+func (s *Service) countCodex(id string, src usageSource, rates rateSource) (costMiss, bool) {
+	spends, miss, ok := s.codexScans.cost(id, src.path, rates)
 	if !ok {
-		return costLedger{}, costMissUnread, false
+		return miss, false
 	}
-	return costLedger{cost: cost}, costMissNone, true
+	for i, spend := range spends {
+		row := codexModelRow(src.id, i, spend.model)
+		spend.unpriced = spend.unpriced || rates == nil
+		if saved, ok := s.saveWholeCost(id, row, src.kind, spend, s.pricedOwed(id, rates, row)); !ok {
+			return saved, false
+		}
+	}
+	return miss, miss == costMissNone
+}
+
+// codexModelRow keys the ledger row of the i-th model a rollout ran. "#" and
+// not "/": a slash names a Claude Code sub-agent's row (ReplaceConversationCost).
+func codexModelRow(conversation string, i int, model string) string {
+	if i == 0 {
+		return conversation
+	}
+	return conversation + "#" + model
 }
 
 // saveWholeCost files what one conversation has cost so far, for every provider
@@ -411,12 +474,12 @@ func (s *Service) wholeCost(id string, src usageSource, rates rateSource) (costL
 // countTranscript there is no offset to resume from: each call prices the
 // conversation whole and overwrites the stored row, so a re-read costs a scan
 // and never a double count.
-func (s *Service) saveWholeCost(id string, src usageSource, spend costLedger, model string, unpriced bool) (costMiss, bool) {
-	if spend.model != "" {
-		model = spend.model
+func (s *Service) saveWholeCost(id, transcriptID, kind string, spend costLedger, owed []store.Owed) (costMiss, bool) {
+	ledger := store.Ledger{
+		CostUSD: spend.cost, Tokens: spend.tokens, Provider: kind, Model: spend.model,
+		Unpriced: spend.unpriced, Owed: owed,
 	}
-	ledger := store.Ledger{CostUSD: spend.cost, Tokens: spend.tokens, Provider: src.kind, Model: model, Unpriced: unpriced}
-	if err := s.store.ResetCostLedger(id, src.id, ledger); err != nil {
+	if err := s.store.ResetCostLedger(id, transcriptID, ledger); err != nil {
 		slog.Warn("terminal: save cost ledger", "session", id, "err", err)
 		return costMissUnread, false
 	}
@@ -425,7 +488,7 @@ func (s *Service) saveWholeCost(id string, src usageSource, spend costLedger, mo
 
 // countOMP prices an oh-my-pi conversation whole, as saveWholeCost files the
 // rest, less the turns another of the session's transcripts already billed.
-func (s *Service) countOMP(id string, src usageSource, model string, unpriced bool) (costMiss, bool) {
+func (s *Service) countOMP(id string, src usageSource, model string) (costMiss, bool) {
 	billed := s.billedIn(id, src.id)
 	spend, miss, ok := ompTranscriptCost(src.path, billed)
 	if !ok {
@@ -434,7 +497,13 @@ func (s *Service) countOMP(id string, src usageSource, model string, unpriced bo
 	if miss, ok := s.saveBilled(id, src.id, billed); !ok {
 		return miss, false
 	}
-	return s.saveWholeCost(id, src, spend, model, unpriced)
+	if spend.model == "" {
+		spend.model = model
+	}
+	if saved, ok := s.saveWholeCost(id, src.id, src.kind, spend, nil); !ok {
+		return saved, false
+	}
+	return miss, miss == costMissNone
 }
 
 // billedIn is what one transcript's scan asks of the responses session id has
@@ -486,7 +555,7 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 	if !ok {
 		return miss, false
 	}
-	if reread && miss != costMissNone {
+	if reread && miss == costMissUnread {
 		// Stopped short: saving it would take back tokens the ledger has filed,
 		// so the row waits for a read that gets to the end.
 		return miss, false
@@ -495,7 +564,12 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		return miss, false
 	}
 	if ledger != from {
-		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, from.offset == 0, rates); !ok {
+		ledger.unpriced = ledger.unpriced || rates == nil
+		var owed []store.Owed
+		if saved.Unpriced {
+			owed = s.pricedOwed(id, rates, transcriptID)
+		}
+		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, from.offset == 0, owed); !ok {
 			return miss, false
 		}
 	}
@@ -505,7 +579,7 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 // saveTranscriptCount files a Claude Code transcript's count, as a count from
 // the top when it started at the top (store.ResetCostLedger).
 func (s *Service) saveTranscriptCount(
-	id, transcriptID string, ledger costLedger, fromTop bool, rates rateSource,
+	id, transcriptID string, ledger costLedger, fromTop bool, owed []store.Owed,
 ) (costMiss, bool) {
 	save := s.store.SaveCostLedger
 	if fromTop {
@@ -513,7 +587,7 @@ func (s *Service) saveTranscriptCount(
 	}
 	if err := save(id, transcriptID, store.Ledger{
 		Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost,
-		Tokens: ledger.tokens, Provider: providers.Claude, Model: ledger.model, Unpriced: rates == nil,
+		Tokens: ledger.tokens, Provider: providers.Claude, Model: ledger.model, Unpriced: ledger.unpriced, Owed: owed,
 	}); err != nil {
 		slog.Warn("terminal: save cost ledger", "session", id, "err", err)
 		return costMissUnread, false

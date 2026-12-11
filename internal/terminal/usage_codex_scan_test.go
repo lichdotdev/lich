@@ -26,19 +26,19 @@ func TestACodexScanResumesWhereItStopped(t *testing.T) {
 	var scans codexScans
 
 	first, _, ok := scans.cost("s1", path, codexTestRate)
-	if !ok || first.tokens.Input != 1000 {
+	if !ok || first[0].tokens.Input != 1000 {
 		t.Fatalf("first read = %+v (ok %v), want 1000 input tokens", first, ok)
 	}
 	offset := scans.byID["s1"][path].offset
 	// A line still being written waits for its newline.
 	appendRollout(t, path, codexTokenLineJSON(3000, 0, 0, 30))
-	if got, _, _ := scans.cost("s1", path, codexTestRate); got.tokens.Input != 1000 {
-		t.Errorf("half a line read as %+v, want it left for the next read", got.tokens)
+	if got, _, _ := scans.cost("s1", path, codexTestRate); got[0].tokens.Input != 1000 {
+		t.Errorf("half a line read as %+v, want it left for the next read", got[0].tokens)
 	}
 	appendRollout(t, path, "\n")
 
 	second, _, ok := scans.cost("s1", path, codexTestRate)
-	if !ok || second.tokens.Input != 3000 || second.tokens.Output != 30 {
+	if !ok || second[0].tokens.Input != 3000 || second[0].tokens.Output != 30 {
 		t.Errorf("second read = %+v (ok %v), want the new running total", second, ok)
 	}
 	if scans.byID["s1"][path].offset <= offset {
@@ -46,23 +46,27 @@ func TestACodexScanResumesWhereItStopped(t *testing.T) {
 	}
 }
 
-// TestACodexScanSeesAModelSwitchAcrossReads keeps the mixed-model miss when the
-// switch lands after an earlier read, and ignores a switch no token line has
-// followed yet.
-func TestACodexScanSeesAModelSwitchAcrossReads(t *testing.T) {
+// TestACodexScanSplitsAModelSwitchAcrossReads: a switch that lands after an
+// earlier read bills the rise after it to the new model, and one no token line
+// has followed yet bills nothing.
+func TestACodexScanSplitsAModelSwitchAcrossReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "rollout.jsonl")
 	appendRollout(t, path, codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
 	var scans codexScans
 	scans.cost("s1", path, codexTestRate)
 
 	appendRollout(t, path, codexTurnContextJSON("other-model")+"\n")
-	if _, miss, ok := scans.cost("s1", path, codexTestRate); !ok || miss != costMissNone {
-		t.Fatalf("miss = %q (ok %v), want the total still priced: the new model billed nothing yet", miss, ok)
+	if spends, _, _ := scans.cost("s1", path, codexTestRate); len(spends) != 1 {
+		t.Fatalf("spends = %+v, want the first model alone: the new one billed nothing yet", spends)
 	}
 	appendRollout(t, path, codexTokenLineJSON(2000, 0, 0, 20)+"\n")
 
-	if _, miss, ok := scans.cost("s1", path, codexTestRate); ok || miss != costMissMixed {
-		t.Errorf("miss = %q (ok %v), want the mixed-model miss", miss, ok)
+	spends, miss, ok := scans.cost("s1", path, codexTestRate)
+	if !ok || len(spends) != 2 || spends[1].model != "other-model" || spends[1].tokens.Input != 1000 {
+		t.Errorf("spends = %+v, want the 1000 after the switch on other-model", spends)
+	}
+	if miss != costMissUnpriced || !spends[1].unpriced || spends[0].unpriced {
+		t.Errorf("miss = %q, want only the model no table knows unpriced", miss)
 	}
 }
 
@@ -79,7 +83,7 @@ func TestACodexScanStartsOverOnAShorterFile(t *testing.T) {
 	}
 
 	got, _, ok := scans.cost("s1", path, codexTestRate)
-	if !ok || got.tokens.Input != 10 {
+	if !ok || got[0].tokens.Input != 10 {
 		t.Errorf("read = %+v (ok %v), want the new file's 10 input tokens", got, ok)
 	}
 	scans.forget("s1")

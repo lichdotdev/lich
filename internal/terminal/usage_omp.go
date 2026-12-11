@@ -41,7 +41,8 @@ var ompAssistantMark = []byte(`"assistant"`)
 // ok is false when the file cannot be read at all. costMissUnpriced is a turn
 // omp wrote without a cost of its own: the money rule the rest of the readout
 // follows (usage_cost.go) says a total missing one turn is a wrong number, so
-// it withholds rather than under-reports.
+// it withholds rather than under-reports, and the ledger comes back unpriced
+// with every turn's tokens still in it.
 func ompTranscriptCost(path string, billed *billedResponses) (costLedger, costMiss, bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -58,6 +59,9 @@ func ompTranscriptCost(path string, billed *billedResponses) (costLedger, costMi
 			// turn reads it whole. Any other read error stopped the scan mid-file,
 			// and a total that stops mid-file is a money number that is simply too
 			// small.
+			if err == io.EOF && total.unpriced {
+				return total, costMissUnpriced, true
+			}
 			if err == io.EOF {
 				return total, costMissNone, true
 			}
@@ -78,9 +82,10 @@ func ompTranscriptCost(path string, billed *billedResponses) (costLedger, costMi
 			continue
 		}
 		if turn.cost == nil {
-			return costLedger{}, costMissUnpriced, false
+			total.unpriced = true
+		} else {
+			total.cost += *turn.cost
 		}
-		total.cost += *turn.cost
 		total.tokens = total.plus(turn.tokens)
 		total.model = turn.model
 		billed.bill(turn.responseID)

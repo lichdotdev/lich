@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -39,12 +40,16 @@ type Ledger struct {
 	Model       string
 	Unpriced    bool
 	Reported    bool
+	// Owed is what this save's reader priced of the transcript's owed tokens
+	// (OwedTokens), filed on the days they were counted.
+	Owed []Owed
 	// untracked is a row counted before the ledger had tokens (ResetCostLedger).
 	untracked bool
 }
 
-// usageDelta is one write into usage_daily.
+// usageDelta is one write into usage_daily, on day or, empty, today.
 type usageDelta struct {
+	day      string
 	provider string
 	model    string
 	cost     float64
@@ -118,7 +123,7 @@ func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 		     cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
 		     cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens,
 		     hands_on_seconds = hands_on_seconds + excluded.hands_on_seconds`,
-		usageDay(), d.provider, d.model, d.cost,
+		cmp.Or(d.day, usageDay()), d.provider, d.model, d.cost,
 		d.tokens.Input, d.tokens.Output, d.tokens.CacheRead, d.tokens.CacheWrite, d.handsOn,
 		sessionID,
 	)

@@ -183,11 +183,14 @@ func TestOMPCostWithholdsAnUnpricedTurn(t *testing.T) {
 
 	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
-	if ok {
-		t.Errorf("ompTranscriptCost = %v, want a miss", spend.cost)
+	if !ok || !spend.unpriced {
+		t.Errorf("ompTranscriptCost = %+v (ok %v), want an unpriced ledger", spend, ok)
 	}
 	if miss != costMissUnpriced {
 		t.Errorf("miss = %q, want %q", miss, costMissUnpriced)
+	}
+	if spend.tokens.Input != 1009 {
+		t.Errorf("tokens = %+v, want both turns' 1009 input tokens", spend.tokens)
 	}
 }
 

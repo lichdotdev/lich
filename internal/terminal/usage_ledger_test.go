@@ -338,3 +338,139 @@ func TestAWholeTotalIsSavedAsACountFromTheTop(t *testing.T) {
 		})
 	}
 }
+
+// TestATurnWithNoPriceStillCountsItsTokens: a turn nothing can price (a model no
+// table knows, an oh-my-pi turn written without a cost) withholds the session's
+// cost, and its tokens and those of every turn after it are still filed.
+func TestATurnWithNoPriceStillCountsItsTokens(t *testing.T) {
+	for _, tc := range []struct {
+		name, key string
+		plant     func(t *testing.T)
+		want      store.Tokens
+	}{
+		{"Claude Code", "uuid-noprice", func(t *testing.T) {
+			writeTranscript(t, "uuid-noprice",
+				costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n"+
+					costLineJSON("m2", "model-nobody-priced", 50, 10, 0, 0)+"\n"+
+					costLineJSON("m3", modelOpus, 7, 3, 0, 0)+"\n")
+		}, store.Tokens{Input: 157, Output: 33}},
+		{"Codex", "codex-noprice", func(t *testing.T) {
+			writeCodexTranscript(t, "codex-noprice",
+				codexTurnContextJSON("model-nobody-priced")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
+		}, store.Tokens{Input: 1000, Output: 10}},
+		{"oh-my-pi", "omp-noprice", func(t *testing.T) {
+			writeOMPSession(t, "omp-noprice",
+				ompAssistant("a1", "rig/one", 0.1),
+				`{"type":"message","id":"a2","message":{"role":"assistant","model":"rig/one","usage":{"input":30,"output":5}}}`,
+				ompAssistant("a3", "rig/one", 0.2))
+		}, store.Tokens{Input: 2030, Output: 1005}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.plant(t)
+			stub := newCostStore(tc.key)
+			svc := New(stub, nil, events.New())
+			prices := fixedRates{}
+			maps.Copy(prices, testRate)
+			maps.Copy(prices, codexTestRate)
+			svc.prices = prices
+			src, _ := usageSourceFor(tc.key, "")
+
+			_, miss, shown := svc.sessionCost("s1", src, "")
+
+			if shown || miss != costMissUnpriced {
+				t.Errorf("miss = %q (shown %v), want the cost withheld as unpriced", miss, shown)
+			}
+			if got := stub.ledgers["s1\x00"+tc.key].tokens; got != tc.want {
+				t.Errorf("tokens = %+v, want every turn's %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestACodexModelSwitchFilesEachModelItsShare: a rollout's running total spans
+// every model the conversation ran, and each rise in it belongs to the model of
+// the turn that billed it. After a `/model` the count goes on, under the new
+// model, priced at its own rate.
+func TestACodexModelSwitchFilesEachModelItsShare(t *testing.T) {
+	writeCodexTranscript(t, "codex-switch",
+		codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n"+
+			codexTurnContextJSON("gpt-5.1-codex-mini")+"\n"+codexTokenLineJSON(1600, 0, 0, 30)+"\n")
+	stub := newCostStore("codex-switch")
+	svc := New(stub, nil, events.New())
+	svc.prices = fixedRates{
+		"gpt-5.1-codex":      codexTestRate["gpt-5.1-codex"],
+		"gpt-5.1-codex-mini": {Input: 0.0001, Output: 0.001},
+	}
+	src, _ := usageSourceFor("codex-switch", "")
+
+	cost, miss, shown := svc.sessionCost("s1", src, "")
+
+	want := 1000*0.001 + 10*0.01 + 600*0.0001 + 20*0.001
+	if !shown || !nearly(cost, want) {
+		t.Errorf("sessionCost = %v (shown %v, miss %q), want %v", cost, shown, miss, want)
+	}
+	byModel := map[string]store.Tokens{}
+	for _, l := range stub.ledgers {
+		byModel[l.model] = l.tokens
+	}
+	if byModel["gpt-5.1-codex"] != (store.Tokens{Input: 1000, Output: 10}) ||
+		byModel["gpt-5.1-codex-mini"] != (store.Tokens{Input: 600, Output: 20}) {
+		t.Errorf("tokens by model = %+v, want 1000/10 before the switch and 600/20 after", byModel)
+	}
+}
+
+// TestTheReaderPricesWhatWasOwedForItsDay is the reader's half of filing a
+// later cost on the day of its tokens: once prices are on, what a transcript's
+// unpriced saves counted (store.OwedTokens) is priced at its own model's rate
+// and handed back with the next save, for the store to file on its own day.
+func TestTheReaderPricesWhatWasOwedForItsDay(t *testing.T) {
+	owedTokens := store.Tokens{Input: 150, Output: 30}
+	for _, tc := range []struct {
+		name, key, row, model string
+		plant                 func(t *testing.T, svc *Service)
+		unpricedRow           bool
+	}{
+		{name: "Claude Code", key: "uuid-owed", row: "uuid-owed", model: modelOpus, unpricedRow: true,
+			plant: func(t *testing.T, _ *Service) {
+				writeTranscript(t, "uuid-owed", costLineJSON("m1", modelOpus, 150, 30, 0, 0)+"\n")
+			}},
+		{name: "Claude Code chat", key: "uuid-owedchat", row: "uuid-owedchat", model: modelOpus,
+			plant: func(t *testing.T, svc *Service) {
+				writeTranscript(t, "uuid-owedchat", costLineJSON("m1", modelOpus, 150, 30, 0, 0)+"\n")
+				cost := 0.45
+				svc.usageReports.set("s1", ChatUsage{Conversation: "uuid-owedchat", CostUSD: &cost})
+			}},
+		{name: "Codex", key: "codex-owed", row: "codex-owed", model: "gpt-5.1-codex",
+			plant: func(t *testing.T, _ *Service) {
+				writeCodexTranscript(t, "codex-owed",
+					codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(150, 0, 0, 30)+"\n")
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := newCostStore(tc.key)
+			stub.owed = map[string][]store.Owed{"s1\x00" + tc.row: {
+				{TranscriptID: tc.row, Day: "2026-12-01", Model: tc.model, Tokens: owedTokens},
+			}}
+			stub.priced = map[string][]store.Owed{}
+			if tc.unpricedRow {
+				stub.ledgers["s1\x00"+tc.row] = stubLedger{offset: 1, tokens: owedTokens, unpriced: true}
+			}
+			svc := New(stub, nil, events.New())
+			prices := fixedRates{}
+			maps.Copy(prices, testRate)
+			maps.Copy(prices, codexTestRate)
+			svc.prices = prices
+			tc.plant(t, svc)
+			src, _ := usageSourceFor(tc.key, "")
+
+			svc.sessionCost("s1", src, modelOpus)
+
+			rate := prices[tc.model]
+			want := rate.Input*150 + rate.Output*30
+			got := stub.priced["s1\x00"+tc.row]
+			if len(got) != 1 || got[0].Day != "2026-12-01" || !nearly(got[0].CostUSD, want) {
+				t.Errorf("handed back %+v, want the 2026-12-01 tokens priced at %v", got, want)
+			}
+		})
+	}
+}

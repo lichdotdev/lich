@@ -134,44 +134,38 @@ func codexCache(t codexTokenUsage) *api.SessionCache {
 	return &api.SessionCache{Read: t.Cached, Write: t.CacheWrite, Uncached: max(t.Input-t.Cached-t.CacheWrite, 0)}
 }
 
-// codexTranscriptCost prices a Codex rollout's running total in USD, beside the
-// tokens and the model it was priced from, reading the rollout whole. Unlike a
-// Claude transcript's per-turn deltas, total_token_usage is already the
-// conversation's cumulative cost, so the last token line is the whole answer.
-// ok is false when the rollout carries no cost line yet, when rates cannot
-// price the model that ran it, and when more than one model did (see
-// codexCostScan.mixed) — the last two name themselves through costMiss,
-// because they are standing, not a turn away from healing.
-func codexTranscriptCost(path string, rates rateSource) (costLedger, costMiss, bool) {
+// codexTranscriptCost prices a Codex rollout read whole, one ledger per model
+// that billed part of its running total, in the order they first ran. ok is
+// false when the rollout carries no token line yet; costMissUnpriced names a
+// model rates cannot price, whose ledger comes back unpriced with its tokens.
+func codexTranscriptCost(path string, rates rateSource) ([]costLedger, costMiss, bool) {
 	var scan codexCostScan
 	scan.read(path)
 	return scan.price(rates)
 }
 
-// price is what the scan has read so far, priced. A file that could not be
-// read leaves no token line, which is the same absent answer as none written.
-// A nil rates prices nothing and hands the tokens over alone.
-func (c *codexCostScan) price(rates rateSource) (costLedger, costMiss, bool) {
-	if c.mixed {
-		return costLedger{}, costMissMixed, false
+// price is what the scan has read so far, priced model by model. A file that
+// could not be read leaves no token line, which is the same absent answer as
+// none written. A nil rates prices nothing and hands the tokens over alone.
+func (c *codexCostScan) price(rates rateSource) ([]costLedger, costMiss, bool) {
+	if len(c.models) == 0 {
+		return nil, costMissNone, false
 	}
-	if !c.haveTokens || c.model == "" {
-		return costLedger{}, costMissNone, false
+	miss := costMissNone
+	spends := make([]costLedger, 0, len(c.models))
+	for _, model := range c.models {
+		tokens := c.byModel[model]
+		spend := costLedger{tokens: ledgerTokens(tokens), model: model}
+		if rates != nil {
+			cost, priceMiss := priceLine(rates, costLine{model: model, tokens: tokens})
+			spend.cost, spend.unpriced = cost, priceMiss != costMissNone
+			if spend.unpriced || model == "" {
+				spend.unpriced, miss = true, costMissUnpriced
+			}
+		}
+		spends = append(spends, spend)
 	}
-	spend := costLedger{tokens: ledgerTokens(c.tokens), model: c.model}
-	if rates == nil {
-		return spend, costMissNone, true
-	}
-	rate, ok := rates.Rate(c.model)
-	if !ok {
-		return costLedger{}, costMissUnpriced, false
-	}
-	cost, priced := rate.Cost(c.tokens)
-	if !priced {
-		return costLedger{}, costMissUnpriced, false
-	}
-	spend.cost = cost
-	return spend, costMissNone, true
+	return spends, miss, true
 }
 
 // codexScans keeps each session's rollout scans between reports, so a report
@@ -186,7 +180,7 @@ type codexScans struct {
 
 // cost is codexTranscriptCost resumed from where session id's last read of
 // path stopped.
-func (c *codexScans) cost(id, path string, rates rateSource) (costLedger, costMiss, bool) {
+func (c *codexScans) cost(id, path string, rates rateSource) ([]costLedger, costMiss, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.byID == nil {
@@ -211,24 +205,18 @@ func (c *codexScans) forget(id string) {
 }
 
 // codexCostScan is what pricing a rollout takes from it, read front to back
-// and resumable: the conversation's last cumulative token total, the model that
-// produced it, and how far the file has been read.
+// and resumable: the conversation's running token total, split by the model of
+// the turn that raised it, and how far the file has been read.
 type codexCostScan struct {
-	offset     int64
-	tokens     pricing.Tokens
-	haveTokens bool
-	model      string
-	// pending is the models of the turn_context lines read since the last token
-	// line: a turn that has billed nothing yet names no model the total was
-	// priced at, so they count only once a token line follows them.
-	pending []string
-	// mixed marks a conversation that changed model part-way through (`/model`).
-	// total_token_usage is one running total over both of them and the rollout
-	// does not split it, so pricing it at either rate bills some of the tokens
-	// wrong. The money rule the Claude scan follows for a line it cannot price
-	// (usage_cost.go) applies to a total nothing can attribute: the number stays
-	// absent rather than becoming a guess.
-	mixed bool
+	offset int64
+	// total is the last running total read, which the next token line's rise
+	// is measured from.
+	total pricing.Tokens
+	// current is the model of the latest turn_context: the turn the next token
+	// line bills ran on it. "" before the rollout names one.
+	current string
+	models  []string
+	byModel map[string]pricing.Tokens
 }
 
 // read folds in the complete lines appended since the last read. A trailing
@@ -274,26 +262,32 @@ func (c *codexCostScan) consume(line []byte) {
 		return
 	}
 	if entry.Type == "turn_context" && entry.Payload.Model != "" {
-		c.pending = append(c.pending, entry.Payload.Model)
+		c.current = entry.Payload.Model
 		return
 	}
 	if entry.Type != "event_msg" || entry.Payload.Type != "token_count" ||
 		entry.Payload.Info == nil || entry.Payload.Info.Total == nil {
 		return
 	}
-	for _, model := range c.pending {
-		if c.model == "" {
-			c.model = model
-		}
-		c.mixed = c.mixed || model != c.model
-	}
-	c.pending = c.pending[:0]
 	split := codexCache(*entry.Payload.Info.Total)
-	c.tokens = pricing.Tokens{
+	total := pricing.Tokens{
 		Input:      split.Uncached,
 		CacheRead:  split.Read,
 		CacheWrite: split.Write,
 		Output:     entry.Payload.Info.Total.Output,
 	}
-	c.haveTokens = true
+	if c.byModel == nil {
+		c.byModel = map[string]pricing.Tokens{}
+	}
+	if _, seen := c.byModel[c.current]; !seen {
+		c.models = append(c.models, c.current)
+	}
+	billed := c.byModel[c.current]
+	c.byModel[c.current] = pricing.Tokens{
+		Input:      billed.Input + total.Input - c.total.Input,
+		Output:     billed.Output + total.Output - c.total.Output,
+		CacheRead:  billed.CacheRead + total.CacheRead - c.total.CacheRead,
+		CacheWrite: billed.CacheWrite + total.CacheWrite - c.total.CacheWrite,
+	}
+	c.total = total
 }

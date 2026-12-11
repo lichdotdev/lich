@@ -917,22 +917,24 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   resumes files the new lines it reads. Tokens come from the Claude Code transcript
   scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
   Claude Code chat with the cost readout on is counted from the cost it reports, which carries no tokens (the row
-  keeps the tokens the scan had counted before the report replaced it), a Codex conversation that ran `/model`
-  files nothing from then on, and Kiro CLI and Cursor CLI report no dollars at all, so they file hands-on time
-  alone. The model
-  is the one on the last line a scan counted, so a stretch spanning a `/model` switch is filed under the newer
-  one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
+  keeps the tokens the scan had counted before the report replaced it), and Kiro CLI and Cursor CLI report no
+  dollars at all, so they file hands-on time alone. A Codex conversation that ran `/model` files each model the
+  share of the running total counted under it (one row per model, `conv#model`); elsewhere the model is the one
+  on the last line a scan counted, so a stretch spanning a `/model` switch is filed under the newer one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
   empty where it names none. A fork's inherited history is taken off the
   fork's own counts as they come, figure by figure and once per fork however often its spawn runs, so nothing
   negative is filed and a fork that never counts a turn files nothing. Cost is
   recorded only while the cost readout (`usage.cost`) is on; tokens (`store.TokenLedger`) and hands-on time
   always are, so the transcripts are read on every report whether or not anybody pays per token. With the readout off a scan prices nothing and
   never asks the price table, so no refresh is fetched, and a row it saves keeps the cost it had and is marked
-  unpriced (`store.Ledger.Unpriced`). Once the readout is on, an unpriced Claude Code transcript is read again
-  from the top, and the cost of turns that already had tokens is filed on the day of that read, not the day of
-  the turn; a reread that stops at a model nothing can price saves nothing, so its tokens are not taken back.
-  The providers read whole every report (Codex, oh-my-pi, opencode, Crush) file the cost the next report reads. A
-  fork made while the readout is off is offset by the cost its parent had counted then, so turned on later its
+  unpriced (`store.Ledger.Unpriced`), and so is a row with a turn nothing can price (an oh-my-pi turn with no
+  cost, a model newer than the build): its tokens are filed all the same. The tokens an unpriced save filed are
+  owed their cost (`internal/store/owed.go`, `usage_owed`) on the day they landed: once a read can price them,
+  that cost is filed on their day and taken off the day of the read, and a cost counted while the readout was
+  off is filed on its own day when it is turned on. Owed tokens are priced from their total, so a 1-hour cache
+  write is priced as a 5-minute one and the difference lands on the day of the read; owed cost of a session that
+  never saves again stays owed. A reread that stops at a model nothing can price saves nothing, so its tokens
+  are not taken back. A fork made while the readout is off is offset by the cost its parent had counted then, so turned on later its
   copied history can be billed twice.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
@@ -980,9 +982,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   rates baked into the release (`internal/pricing/prices.json`), so an offline Codex session shows a cost at the
   rate that shipped — **stale by however long it has been since the release**, until the refresh
   (`internal/pricing/pricing.go`) lands and overrides it. What is left with no price at all is a model newer than
-  the build, or one LiteLLM never priced — and with no network the refresh that would settle it never runs — and a
-  Codex conversation that ran `/model` has no cost from that turn on. **Those two absences are spoken; the staleness
-  is not.** A session lich cannot price draws `$—` with a tooltip naming which of the two it is
+  the build, or one LiteLLM never priced — and with no network the refresh that would settle it never runs.
+  **That absence is spoken; the staleness is not.** A session lich cannot price draws `$—` with a tooltip naming why
   (`usageEvent.CostMiss`, `costMissReasonKeys` in `native/cmd/lich-native/footer_cost.go`), while a cost billed at a
   rate the release froze reads as an ordinary figure with nothing beside it. The marker also names the reason and
   never the model or the turn, so a session whose sub-agent alone is unpriced looks like one whose every turn is.

@@ -30,9 +30,6 @@ const (
 	// and the LiteLLM refresh has not landed or cannot (an offline machine, a
 	// model LiteLLM never priced).
 	costMissUnpriced costMiss = "unpriced-model"
-	// A Codex conversation ran `/model`: one running token total over two
-	// models, which the rollout never splits (codexCostScan.mixed).
-	costMissMixed costMiss = "mixed-models"
 	// The scan stopped where it will not stop next time — an unreadable file, a
 	// read error mid-transcript, a ledger row that could not be stored. It
 	// withholds the number like the rest and says nothing: a reason that heals
@@ -43,7 +40,7 @@ const (
 // spoken reports whether a miss is worth putting in front of the user, which is
 // the whole difference between "lich cannot price this" and "there is nothing
 // to show". Only the two standing ones qualify.
-func (m costMiss) spoken() bool { return m == costMissUnpriced || m == costMissMixed }
+func (m costMiss) spoken() bool { return m == costMissUnpriced }
 
 // costLedger is how far one transcript has been accounted for and what that
 // stretch cost, mirroring the row the store keeps (see store.CostLedger). It
@@ -57,6 +54,9 @@ type costLedger struct {
 	// model is the model of the last line this scan counted, which the daily
 	// usage ledger files the stretch under; never read back from the store.
 	model string
+	// unpriced marks a scan that met a line nothing could price: from there on
+	// it counted tokens alone, and the cost it holds is short.
+	unpriced bool
 }
 
 // ledgerTokens is a priced line's tokens as the store keeps them.
@@ -170,16 +170,22 @@ func scanTranscriptCost(
 // somewhere in the middle, and a total that stops in the middle of a transcript
 // is a money number that is simply too small — the caller shows nothing and the
 // next turn resumes from the same offset.
+//
+// A line nothing can price withholds the cost, never the tokens: the scan goes
+// on counting them, marks the ledger unpriced and names the miss at the end.
 func accumulate(
 	r *bufio.Reader, ledger costLedger, rates rateSource, billed *billedResponses,
 ) (costLedger, costMiss) {
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
-			if err == io.EOF {
-				return ledger, costMissNone
+			if err != io.EOF {
+				return ledger, costMissUnread
 			}
-			return ledger, costMissUnread
+			if ledger.unpriced {
+				return ledger, costMissUnpriced
+			}
+			return ledger, costMissNone
 		}
 		entry, ok := parseCostLine(line)
 		// An id is what makes a repeat recognisable; a line carrying none is
@@ -205,7 +211,7 @@ func accumulate(
 		}
 		cost, miss := priceLine(rates, entry)
 		if miss != costMissNone {
-			return ledger, miss
+			ledger.unpriced, rates = true, nil
 		}
 		ledger.cost += cost
 		ledger.tokens = ledger.plus(entry.tokens)

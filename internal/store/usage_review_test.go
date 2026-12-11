@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/lichdotdev/lich/api"
 )
 
 // legacyStore opens a store whose session_costs row for s1 was written before
@@ -20,7 +22,7 @@ func legacyStore(t *testing.T, kind string) *Service {
 	_ = svc.Close()
 	seen := time.Date(2026, 11, 3, 12, 0, 0, 0, time.Local).Unix()
 	seedDB(t, path, `
-DROP TABLE usage_daily; DROP TABLE usage_fork_pending;
+DROP TABLE usage_daily; DROP TABLE usage_fork_pending; DROP TABLE usage_owed;
 ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens;
 ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens;
 ALTER TABLE session_costs DROP COLUMN priced; ALTER TABLE session_costs DROP COLUMN tokens_untracked;
@@ -196,5 +198,62 @@ func TestAUsagePeriodMustBeOne(t *testing.T) {
 	}
 	if _, err := svc.UsageReport(t.Context(), UsageReportOptions{From: "2026-12-01", To: "2026-12-01"}); err != nil {
 		t.Errorf("a one-day period: %v", err)
+	}
+}
+
+// TestCostCountedLaterLandsOnTheDayItsTokensDid: a save with the cost readout
+// off files its tokens that day and owes the cost; once the readout is on, the
+// cost lands on the day of the tokens it prices, not the day it was worked
+// out. A cost lich prices itself (Claude Code, Codex) is priced by the reader
+// (Ledger.Owed); one the provider reported (oh-my-pi, Antigravity) was known
+// all along and is released as it was.
+func TestCostCountedLaterLandsOnTheDayItsTokensDid(t *testing.T) {
+	for _, tc := range []struct {
+		provider string
+		// off is the save with the readout off, on the one after it is on.
+		off, on  Ledger
+		reported bool
+	}{
+		{provider: "claude",
+			off: Ledger{Offset: 100, Tokens: Tokens{Input: 100}, Model: "opus", Unpriced: true},
+			on: Ledger{Offset: 100, CostUSD: 0.5, Tokens: Tokens{Input: 100}, Model: "opus",
+				Owed: []Owed{{TranscriptID: "conv", Day: "2026-12-01", Model: "opus", CostUSD: 0.5}}}},
+		{provider: "codex",
+			off: Ledger{Tokens: Tokens{Input: 100}, Model: "gpt", Unpriced: true},
+			on: Ledger{CostUSD: 0.5, Tokens: Tokens{Input: 100}, Model: "gpt",
+				Owed: []Owed{{TranscriptID: "conv", Day: "2026-12-01", Model: "gpt", CostUSD: 0.5}}}},
+		{provider: "omp",
+			off: Ledger{CostUSD: 0.5, Tokens: Tokens{Input: 100}, Model: "rig"},
+			on:  Ledger{CostUSD: 0.5, Tokens: Tokens{Input: 100}, Model: "rig"}},
+		{provider: "antigravity", reported: true,
+			off: Ledger{CostUSD: 0.5, Model: "gemini"},
+			on:  Ledger{CostUSD: 0.5, Model: "gemini"}},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			svc := costWorkspace(t)
+			addSession(t, svc, "p1", "s1", tc.provider)
+			save := func(l Ledger) {
+				l.Provider = tc.provider
+				err := svc.ResetCostLedger("s1", "conv", l)
+				if tc.reported {
+					err = svc.ReplaceConversationCost("s1", "conv", l)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			onDay(t, "2026-12-01")
+			save(tc.off)
+			onDay(t, "2026-12-03")
+			if _, err := svc.SetSetting(t.Context(), api.SetSettingOptions{Key: costReadoutKey, Value: "true"}); err != nil {
+				t.Fatal(err)
+			}
+			save(tc.on)
+
+			days := usageReport(t, svc, "", "").Days
+			if len(days) != 1 || days[0].Key != "2026-12-01" || !nearly(days[0].CostUSD, 0.5) {
+				t.Errorf("days = %+v, want the 0.5 on 2026-12-01, the day of its tokens", days)
+			}
+		})
 	}
 }

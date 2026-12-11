@@ -52,7 +52,8 @@ var migrations = []func(*sql.Tx) error{
 // addUsageLedger is version 30: the running tokens of each cost ledger and
 // whether its cost covers them (Ledger.Unpriced), every row already there marked
 // as counted before tokens were (ResetCostLedger), what a fork has still to
-// take off its own counts (SaveForkCostOffset), and the
+// take off its own counts (SaveForkCostOffset), the cost a save could not file
+// on the day of its tokens (owed.go), and the
 // daily usage ledger (usage.go), which has no foreign key so a deleted session's
 // spend stays in it. What was spent before it existed is filed whole under the
 // day its session last counted a turn, as CostTotals dated it, with no tokens
@@ -66,6 +67,20 @@ ALTER TABLE session_costs ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT
 ALTER TABLE session_costs ADD COLUMN priced INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE session_costs ADD COLUMN tokens_untracked INTEGER NOT NULL DEFAULT 0;
 UPDATE session_costs SET tokens_untracked = 1;
+CREATE TABLE usage_owed (
+    session_id         TEXT    NOT NULL,
+    transcript_id      TEXT    NOT NULL,
+    day                TEXT    NOT NULL,
+    provider           TEXT    NOT NULL,
+    model              TEXT    NOT NULL,
+    known              INTEGER NOT NULL,
+    cost_usd           REAL    NOT NULL DEFAULT 0,
+    input_tokens       INTEGER NOT NULL DEFAULT 0,
+    output_tokens      INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, transcript_id, day, provider, model, known)
+);
 CREATE TABLE usage_fork_pending (
     session_id         TEXT    NOT NULL PRIMARY KEY,
     cost_usd           REAL    NOT NULL,

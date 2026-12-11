@@ -128,7 +128,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Quantos tokens a sessão leu de volta do cache de prompt em todas as chamadas, no tooltip de contexto | sim | não | não | não | não | não | não | não |
 | O tooltip do card mostra o modelo em uso, e com qual abriu se ele mudou | sim | sim | sim | não | não | não | não | sim |
 | Custo no rodapé | sim | sim | sim | sim | sim | sim | não | créditos |
-| Tokens guardados no histórico de uso do lich, dia a dia | sim; num chat, só com o custo oculto | sim, até uma troca de modelo com `/model` | não | não | sim | não | não | não |
+| Tokens guardados no histórico de uso do lich, dia a dia | sim; num chat, só com o custo oculto | sim | não | não | sim | não | não | não |
 | Uma conversa com fork feito dentro do próprio terminal do agente cobra uma vez só o histórico que copia | sim, a não ser quando o custo é o que o próprio Claude Code mediu | não | não verificado | sim | sim, menos um turno gravado sem id de resposta | não faz fork | sem leitura de custo | sem leitura de custo |
 | Quanto ainda resta do seu plano | sim | sim | sim | só OpenCode Go | não | não | sim | não |
 | Num chat, um aviso na caixa de mensagem diz quanto do limite do seu plano já foi usado quando passa de 80%, com um link para o uso do plano | sim | sim | sim | só OpenCode Go | não | não | não verificado | não |
