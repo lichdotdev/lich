@@ -473,6 +473,9 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 		if err := restoreHandsOn(tx, newSessionID, handsOn); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(`UPDATE usage_daily SET session_id = ? WHERE session_id = ?`, newSessionID, old.ID); err != nil {
+			return fmt.Errorf("move the usage of %q: %w", old.ID, err)
+		}
 		if err := setActiveSession(tx, projectID, newSessionID); err != nil {
 			return err
 		}

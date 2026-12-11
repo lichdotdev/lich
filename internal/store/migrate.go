@@ -46,6 +46,58 @@ var migrations = []func(*sql.Tx) error{
 	addChannelFiles,
 	orderChannelMembers,
 	addSessionLean,
+	addUsageLedger,
+}
+
+// addUsageLedger is version 30: the running tokens of each cost ledger, and the
+// daily usage ledger (usage.go), which has no foreign key so a deleted session's
+// spend stays in it. What was spent before it existed is filed whole under the
+// day its session last counted a turn, as CostTotals dated it, with no tokens
+// and no model; hands-on time under the day the session closed, or today.
+func addUsageLedger(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+ALTER TABLE session_costs ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE session_costs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE session_costs ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE session_costs ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE usage_daily (
+    day                TEXT    NOT NULL,
+    session_id         TEXT    NOT NULL,
+    provider           TEXT    NOT NULL,
+    model              TEXT    NOT NULL,
+    project_id         TEXT    NOT NULL,
+    project_name       TEXT    NOT NULL,
+    bot_id             TEXT    NOT NULL,
+    bot_name           TEXT    NOT NULL,
+    cost_usd           REAL    NOT NULL DEFAULT 0,
+    input_tokens       INTEGER NOT NULL DEFAULT 0,
+    output_tokens      INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+    hands_on_seconds   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, session_id, provider, model)
+);
+INSERT INTO usage_daily (day, session_id, provider, model, project_id, project_name, bot_id, bot_name, cost_usd)
+SELECT date(c.seen, 'unixepoch', 'localtime'), s.id, s.kind, '', s.project_id, p.name,
+       COALESCE(bot.id, ''), COALESCE(bot.label, ''), MAX(c.cost - s.fork_cost_offset, 0)
+  FROM (SELECT session_id, SUM(cost_usd) AS cost, MAX(updated_at) AS seen
+          FROM session_costs GROUP BY session_id) c
+  JOIN sessions s ON s.id = c.session_id
+  JOIN projects p ON p.id = s.project_id
+  LEFT JOIN (SELECT id, label FROM sessions) bot ON bot.id = ` + usageBotOf + `
+ WHERE c.seen > 0;
+INSERT INTO usage_daily (day, session_id, provider, model, project_id, project_name, bot_id, bot_name, hands_on_seconds)
+SELECT date(CASE WHEN s.closed_at > 0 THEN s.closed_at ELSE CAST(strftime('%s', 'now') AS INTEGER) END,
+            'unixepoch', 'localtime'),
+       s.id, s.kind, '', s.project_id, p.name, COALESCE(bot.id, ''), COALESCE(bot.label, ''), h.seconds
+  FROM session_hands_on h
+  JOIN sessions s ON s.id = h.session_id
+  JOIN projects p ON p.id = s.project_id
+  LEFT JOIN (SELECT id, label FROM sessions) bot ON bot.id = ` + usageBotOf + `
+ WHERE true
+ON CONFLICT(day, session_id, provider, model) DO UPDATE SET hands_on_seconds = excluded.hands_on_seconds;
+CREATE INDEX usage_daily_day ON usage_daily (day);`)
+	return err
 }
 
 // orderChannelMembers is the order a channel's members answer the person in,

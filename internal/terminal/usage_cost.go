@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/lichdotdev/lich/internal/pricing"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // rateSource prices a model's tokens. An interface so the cost scan can be
@@ -52,6 +53,30 @@ type costLedger struct {
 	offset      int64
 	lastMessage string
 	cost        float64
+	tokens      store.Tokens
+	// model is the model of the last line this scan counted, which the daily
+	// usage ledger files the stretch under; never read back from the store.
+	model string
+}
+
+// ledgerTokens is a priced line's tokens as the store keeps them.
+func ledgerTokens(t pricing.Tokens) store.Tokens {
+	return store.Tokens{
+		Input:      int64(t.Input),
+		Output:     int64(t.Output),
+		CacheRead:  int64(t.CacheRead),
+		CacheWrite: int64(t.CacheWrite + t.CacheWrite1h),
+	}
+}
+
+func (l costLedger) plus(tokens pricing.Tokens) store.Tokens {
+	add := ledgerTokens(tokens)
+	return store.Tokens{
+		Input:      l.tokens.Input + add.Input,
+		Output:     l.tokens.Output + add.Output,
+		CacheRead:  l.tokens.CacheRead + add.CacheRead,
+		CacheWrite: l.tokens.CacheWrite + add.CacheWrite,
+	}
 }
 
 // billedResponses is how one transcript's scan bills each response once per
@@ -189,6 +214,8 @@ func accumulate(
 			return ledger, costMissUnpriced
 		}
 		ledger.cost += cost
+		ledger.tokens = ledger.plus(entry.tokens)
+		ledger.model = entry.model
 		ledger.lastMessage = entry.messageID
 		ledger.offset += int64(len(line))
 		billed.bill(entry.messageID)

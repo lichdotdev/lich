@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+
+	"github.com/lichdotdev/lich/internal/pricing"
 )
 
 // ompAssistantMark is what a line has to contain before it is worth
@@ -15,7 +17,8 @@ import (
 // bytes the cost never reads.
 var ompAssistantMark = []byte(`"assistant"`)
 
-// ompTranscriptCost adds up what an oh-my-pi conversation has cost, in USD.
+// ompTranscriptCost adds up what an oh-my-pi conversation has cost, in USD, and
+// the tokens behind it, with the model of its last counted turn.
 //
 // omp prices every assistant turn as it writes it — the provider, the model and
 // a cost block sit on the message's own usage — so the total is the sum of
@@ -39,14 +42,14 @@ var ompAssistantMark = []byte(`"assistant"`)
 // omp wrote without a cost of its own: the money rule the rest of the readout
 // follows (usage_cost.go) says a total missing one turn is a wrong number, so
 // it withholds rather than under-reports.
-func ompTranscriptCost(path string, billed *billedResponses) (float64, costMiss, bool) {
+func ompTranscriptCost(path string, billed *billedResponses) (costLedger, costMiss, bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, costMissUnread, false
+		return costLedger{}, costMissUnread, false
 	}
 	defer func() { _ = f.Close() }()
 
-	total := 0.0
+	var total costLedger
 	r := bufio.NewReader(f)
 	for {
 		line, err := r.ReadBytes('\n')
@@ -58,7 +61,7 @@ func ompTranscriptCost(path string, billed *billedResponses) (float64, costMiss,
 			if err == io.EOF {
 				return total, costMissNone, true
 			}
-			return 0, costMissUnread, false
+			return costLedger{}, costMissUnread, false
 		}
 		if !bytes.Contains(line, ompAssistantMark) {
 			continue
@@ -69,15 +72,17 @@ func ompTranscriptCost(path string, billed *billedResponses) (float64, costMiss,
 		}
 		copied, err := billed.copied(turn.responseID)
 		if err != nil {
-			return 0, costMissUnread, false
+			return costLedger{}, costMissUnread, false
 		}
 		if copied {
 			continue
 		}
 		if turn.cost == nil {
-			return 0, costMissUnpriced, false
+			return costLedger{}, costMissUnpriced, false
 		}
-		total += *turn.cost
+		total.cost += *turn.cost
+		total.tokens = total.plus(turn.tokens)
+		total.model = turn.model
 		billed.bill(turn.responseID)
 	}
 }
@@ -87,6 +92,8 @@ func ompTranscriptCost(path string, billed *billedResponses) (float64, costMiss,
 type ompCostTurn struct {
 	responseID string
 	cost       *float64
+	model      string
+	tokens     pricing.Tokens
 }
 
 // parseOMPCostTurn pulls one assistant turn out of a session line. ok is false for
@@ -100,8 +107,13 @@ func parseOMPCostTurn(line []byte) (ompCostTurn, bool) {
 		Message struct {
 			Role       string `json:"role"`
 			ResponseID string `json:"responseId"`
+			Model      string `json:"model"`
 			Usage      *struct {
-				Cost *struct {
+				Input      int `json:"input"`
+				Output     int `json:"output"`
+				CacheRead  int `json:"cacheRead"`
+				CacheWrite int `json:"cacheWrite"`
+				Cost       *struct {
 					Total *float64 `json:"total"`
 				} `json:"cost"`
 			} `json:"usage"`
@@ -113,9 +125,12 @@ func parseOMPCostTurn(line []byte) (ompCostTurn, bool) {
 	if entry.Type != "message" || entry.Message.Role != "assistant" {
 		return ompCostTurn{}, false
 	}
-	turn := ompCostTurn{responseID: entry.Message.ResponseID}
-	if u := entry.Message.Usage; u != nil && u.Cost != nil {
-		turn.cost = u.Cost.Total
+	turn := ompCostTurn{responseID: entry.Message.ResponseID, model: entry.Message.Model}
+	if u := entry.Message.Usage; u != nil {
+		turn.tokens = pricing.Tokens{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}
+		if u.Cost != nil {
+			turn.cost = u.Cost.Total
+		}
 	}
 	return turn, true
 }

@@ -518,14 +518,14 @@ func TestCodexTranscriptCostPricesTheRunningTotal(t *testing.T) {
 	path := writeFile(t,
 		codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 400, 25, 10)+"\n")
 
-	cost, _, ok := codexTranscriptCost(path, codexTestRate)
+	spend, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
 	want := 575*0.001 + 400*0.0005 + 25*0.002 + 10*0.01
-	if !nearly(cost, want) {
-		t.Errorf("cost = %v, want %v", cost, want)
+	if !nearly(spend.cost, want) {
+		t.Errorf("cost = %v, want %v", spend.cost, want)
 	}
 }
 
@@ -541,14 +541,14 @@ func TestCodexTranscriptCostIsCumulativeNotSummed(t *testing.T) {
 			codexTurnContextJSON("gpt-5.1-codex")+"\n"+
 			codexTokenLineJSON(1000, 400, 0, 10)+"\n")
 
-	cost, _, ok := codexTranscriptCost(path, codexTestRate)
+	spend, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
 	want := 600*0.001 + 400*0.0005 + 10*0.01
-	if !nearly(cost, want) {
-		t.Errorf("cost = %v, want %v — only the last (cumulative) line counts", cost, want)
+	if !nearly(spend.cost, want) {
+		t.Errorf("cost = %v, want %v — only the last (cumulative) line counts", spend.cost, want)
 	}
 }
 
@@ -586,9 +586,9 @@ func TestCodexTranscriptCostWithholdsAcrossAModelSwitch(t *testing.T) {
 			codexTurnContextJSON("gpt-5.1-codex")+"\n"+
 			codexTokenLineJSON(1000, 400, 0, 10)+"\n")
 
-	cost, miss, ok := codexTranscriptCost(path, rates)
+	spend, miss, ok := codexTranscriptCost(path, rates)
 	if ok {
-		t.Errorf("codexTranscriptCost = %v, want a miss: the total spans two models", cost)
+		t.Errorf("codexTranscriptCost = %v, want a miss: the total spans two models", spend.cost)
 	}
 	if miss != costMissMixed {
 		t.Errorf("miss = %q, want %q — the footer has to say the switch happened", miss, costMissMixed)
@@ -609,14 +609,14 @@ func TestCodexTranscriptCostPricesTheWholeTotalForOneModel(t *testing.T) {
 			// total was priced at, so it must not read as a switch.
 			codexTurnContextJSON("gpt-5.1-codex-mini")+"\n")
 
-	cost, _, ok := codexTranscriptCost(path, codexTestRate)
+	spend, _, ok := codexTranscriptCost(path, codexTestRate)
 
 	if !ok {
 		t.Fatal("codexTranscriptCost: want ok")
 	}
 	want := 600*0.001 + 400*0.0005 + 10*0.01
-	if !nearly(cost, want) {
-		t.Errorf("cost = %v, want %v", cost, want)
+	if !nearly(spend.cost, want) {
+		t.Errorf("cost = %v, want %v", spend.cost, want)
 	}
 }
 

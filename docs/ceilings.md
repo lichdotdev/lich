@@ -906,6 +906,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   only when the reason is standing (`costMiss.spoken` in `internal/terminal/usage_cost.go`): a transcript that
   merely could not be read this turn says nothing and keeps the last figure, so a reader cannot tell that
   absence from a session still on its first turn.
+- **The daily usage ledger dates spend by the day lich counted it, and takes tokens from four providers only**
+  (`internal/store/usage.go`, `usage_daily`): every save of a cost ledger files what it adds to the last one
+  under the local calendar day of the save, the session, the provider that spent it and a model, with the project
+  and bot copied onto the row so a deleted session, worktree or project keeps its history. A turn counted after a
+  restart of lich lands on the day of the restart, and the spend kept before the ledger existed was filed whole on
+  the day its session last counted a turn, with no tokens and no model. Tokens come from the Claude Code transcript
+  scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
+  Claude Code chat's reported cost carries none (the row keeps the tokens the scan had counted before the report
+  replaced it), and Kiro CLI and Cursor CLI report no dollars at all, so they file hands-on time alone. The model
+  is the one on the last line a scan counted, so a stretch spanning a `/model` switch is filed under the newer
+  one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
+  empty where it names none. A fork's inherited history is taken back off under the parent's last model. Cost and
+  tokens are only counted while the cost readout (`usage.cost`) is on; hands-on time always is.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's
@@ -920,10 +933,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
   scan's place in the transcript, so the scan cannot pick up where the report left off without counting the
   conversation twice.
-- **ACP `usage_update` reports context window and USD cost on every ACP chat provider, without plan rate limits**
+- **ACP `usage_update` reports context window and USD cost on the ACP chat providers that send one, without plan rate limits**
   (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
-  Cursor CLI and Kiro CLI). On Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
+  Cursor CLI and Kiro CLI), but neither Cursor CLI (2026.11.19) nor Kiro CLI (2.21.0) sends a `usage_update` at all:
+  Kiro reports its spend in credits on `_kiro.dev/metadata` (`meteringUsage`), so neither has a cost to file. On
+  Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
   `usage_update` nor Antigravity's `statusLine` carries plan rate limits, so Antigravity reports context and cost
   only. On Windows `statusLine` runs `"<lich.exe>" antigravity-statusline`
   (`internal/terminal/antigravity_statusline_windows.go`), which works under `cmd.exe` but would be parsed as a

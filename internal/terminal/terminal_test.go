@@ -26,6 +26,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/store"
 	"github.com/lichdotdev/lich/internal/subagent"
 )
 
@@ -121,6 +122,9 @@ type stubLedger struct {
 	offset      int64
 	lastMessage string
 	cost        float64
+	tokens      store.Tokens
+	provider    string
+	model       string
 }
 
 // newCostStore is a stubBins with the cost readout on and an empty ledger.
@@ -247,21 +251,19 @@ func (s stubBins) SetSessionUnread(_ context.Context, opts api.SessionUnreadOpti
 
 func (s stubBins) CostReadout() bool { return s.costOn }
 
-func (s stubBins) CostLedger(sessionID, transcriptID string) (int64, string, float64, error) {
+func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, error) {
 	if s.ledgerErr != nil {
-		return 0, "", 0, s.ledgerErr
+		return store.Ledger{}, s.ledgerErr
 	}
 	ledger := s.ledgers[sessionID+"\x00"+transcriptID]
-	return ledger.offset, ledger.lastMessage, ledger.cost, nil
+	return store.Ledger{Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost, Tokens: ledger.tokens}, nil
 }
 
-func (s stubBins) SaveCostLedger(
-	sessionID, transcriptID string, offset int64, lastMessage string, cost float64,
-) error {
+func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
 	}
-	s.ledgers[sessionID+"\x00"+transcriptID] = stubLedger{offset, lastMessage, cost}
+	s.ledgers[sessionID+"\x00"+transcriptID] = stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model}
 	return nil
 }
 
@@ -307,7 +309,7 @@ func (s stubBins) SaveForkCostOffset(sessionID, forkedFrom string) error {
 	return nil
 }
 
-func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, cost float64) error {
+func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
 	}
@@ -316,7 +318,7 @@ func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, cost
 			delete(s.ledgers, key)
 		}
 	}
-	s.ledgers[sessionID+"\x00"+conversationID] = stubLedger{0, "", cost}
+	s.ledgers[sessionID+"\x00"+conversationID] = stubLedger{cost: l.CostUSD, provider: l.Provider, model: l.Model}
 	return nil
 }
 

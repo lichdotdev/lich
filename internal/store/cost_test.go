@@ -24,7 +24,8 @@ func newCostSession(t *testing.T) *Service {
 func TestAnUncountedTranscriptStartsAtZero(t *testing.T) {
 	svc := newCostSession(t)
 
-	offset, lastMessage, cost, err := svc.CostLedger("s1", "uuid-a")
+	ledger, err := svc.CostLedger("s1", "uuid-a")
+	offset, lastMessage, cost := ledger.Offset, ledger.LastMessage, ledger.CostUSD
 
 	if err != nil {
 		t.Fatalf("CostLedger: %v", err)
@@ -39,14 +40,15 @@ func TestAnUncountedTranscriptStartsAtZero(t *testing.T) {
 func TestTheLedgerRoundTrips(t *testing.T) {
 	svc := newCostSession(t)
 
-	if err := svc.SaveCostLedger("s1", "uuid-a", 512, "msg-7", 0.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 512, LastMessage: "msg-7", CostUSD: 0.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
-	if err := svc.SaveCostLedger("s1", "uuid-a", 1024, "msg-9", 0.5); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 1024, LastMessage: "msg-9", CostUSD: 0.5}); err != nil {
 		t.Fatalf("SaveCostLedger (update): %v", err)
 	}
 
-	offset, lastMessage, cost, err := svc.CostLedger("s1", "uuid-a")
+	ledger, err := svc.CostLedger("s1", "uuid-a")
+	offset, lastMessage, cost := ledger.Offset, ledger.LastMessage, ledger.CostUSD
 	if err != nil {
 		t.Fatalf("CostLedger: %v", err)
 	}
@@ -60,10 +62,10 @@ func TestTheLedgerRoundTrips(t *testing.T) {
 // of them.
 func TestSessionCostSumsEveryConversation(t *testing.T) {
 	svc := newCostSession(t)
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 0.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 0.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
-	if err := svc.SaveCostLedger("s1", "uuid-b", 100, "m2", 0.75); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-b", Ledger{Offset: 100, LastMessage: "m2", CostUSD: 0.75}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -98,7 +100,7 @@ func TestASessionWithNothingCountedCostsZero(t *testing.T) {
 // gone.
 func TestClosingASessionForgetsItsCost(t *testing.T) {
 	svc := newCostSession(t)
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 0.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 0.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -121,7 +123,7 @@ func TestClosingASessionForgetsItsCost(t *testing.T) {
 func TestALedgerForAMissingSessionIsDropped(t *testing.T) {
 	svc := newCostSession(t)
 
-	if err := svc.SaveCostLedger("gone", "uuid-a", 100, "m1", 0.25); err != nil {
+	if err := svc.SaveCostLedger("gone", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 0.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -145,7 +147,7 @@ func TestAResumedSessionKeepsWhatItSpent(t *testing.T) {
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s1", Label: "Session 1", Kind: "claude", Path: "/tmp/alpha-wt", NextSeq: 2}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 0.4); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 0.4}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 	if _, err := svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "s1"}); err != nil {
@@ -287,7 +289,7 @@ func TestCostReadoutIsOffUntilAskedFor(t *testing.T) {
 // alone — it spent that money once and still reports it.
 func TestAForkIsNotBilledForTheHistoryItInherits(t *testing.T) {
 	svc := newCostSession(t)
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 1.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 1.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s2", Label: "Session 2", NextSeq: 3}); err != nil {
@@ -298,7 +300,7 @@ func TestAForkIsNotBilledForTheHistoryItInherits(t *testing.T) {
 	}
 	// The fork's own transcript: the parent's 1.25 of history, plus 0.5 of its
 	// own.
-	if err := svc.SaveCostLedger("s2", "uuid-b", 200, "m2", 1.75); err != nil {
+	if err := svc.SaveCostLedger("s2", "uuid-b", Ledger{Offset: 200, LastMessage: "m2", CostUSD: 1.75}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -325,7 +327,7 @@ func TestAForkIsNotBilledForTheHistoryItInherits(t *testing.T) {
 // the same history twice.
 func TestAForkOfAForkOffsetsItsOwnParent(t *testing.T) {
 	svc := newCostSession(t)
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 1.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 1.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 	for _, id := range []string{"s2", "s3"} {
@@ -337,14 +339,14 @@ func TestAForkOfAForkOffsetsItsOwnParent(t *testing.T) {
 	if err := svc.SaveForkCostOffset("s2", "uuid-a"); err != nil {
 		t.Fatalf("SaveForkCostOffset: %v", err)
 	}
-	if err := svc.SaveCostLedger("s2", "uuid-b", 200, "m2", 1.75); err != nil {
+	if err := svc.SaveCostLedger("s2", "uuid-b", Ledger{Offset: 200, LastMessage: "m2", CostUSD: 1.75}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 	// s3 forks s2's, and spends 0.25.
 	if err := svc.SaveForkCostOffset("s3", "uuid-b"); err != nil {
 		t.Fatalf("SaveForkCostOffset: %v", err)
 	}
-	if err := svc.SaveCostLedger("s3", "uuid-c", 300, "m3", 2.0); err != nil {
+	if err := svc.SaveCostLedger("s3", "uuid-c", Ledger{Offset: 300, LastMessage: "m3", CostUSD: 2.0}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -363,7 +365,7 @@ func TestAForkOfAForkOffsetsItsOwnParent(t *testing.T) {
 // a card is worse than a low one.
 func TestAForkNeverReportsMoneyBack(t *testing.T) {
 	svc := newCostSession(t)
-	if err := svc.SaveCostLedger("s1", "uuid-a", 100, "m1", 1.25); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 100, LastMessage: "m1", CostUSD: 1.25}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s2", Label: "Session 2", NextSeq: 3}); err != nil {
@@ -391,7 +393,7 @@ func TestForkingAnUncountedConversationOffsetsNothing(t *testing.T) {
 	if err := svc.SaveForkCostOffset("s1", "uuid-never-counted"); err != nil {
 		t.Fatalf("SaveForkCostOffset: %v", err)
 	}
-	if err := svc.SaveCostLedger("s1", "uuid-b", 200, "m2", 0.75); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-b", Ledger{Offset: 200, LastMessage: "m2", CostUSD: 0.75}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -419,12 +421,12 @@ func TestAReportedCostReplacesTheConversationsScan(t *testing.T) {
 		{"uuid-ab", 1},
 		{"uuid-b/agent-two.jsonl", 2},
 	} {
-		if err := svc.SaveCostLedger("s1", row.transcript, 512, "msg", row.cost); err != nil {
+		if err := svc.SaveCostLedger("s1", row.transcript, Ledger{Offset: 512, LastMessage: "msg", CostUSD: row.cost}); err != nil {
 			t.Fatalf("SaveCostLedger %s: %v", row.transcript, err)
 		}
 	}
 
-	if err := svc.ReplaceConversationCost("s1", "uuid-a", 0.9); err != nil {
+	if err := svc.ReplaceConversationCost("s1", "uuid-a", Ledger{CostUSD: 0.9}); err != nil {
 		t.Fatalf("ReplaceConversationCost: %v", err)
 	}
 
@@ -435,7 +437,8 @@ func TestAReportedCostReplacesTheConversationsScan(t *testing.T) {
 	if want := 0.9 + 1 + 2; total != want {
 		t.Errorf("SessionCost = %v, want %v: uuid-a reported, its sub-agent dropped, the rest kept", total, want)
 	}
-	offset, lastMessage, cost, err := svc.CostLedger("s1", "uuid-a")
+	ledger, err := svc.CostLedger("s1", "uuid-a")
+	offset, lastMessage, cost := ledger.Offset, ledger.LastMessage, ledger.CostUSD
 	if err != nil {
 		t.Fatalf("CostLedger: %v", err)
 	}
@@ -449,7 +452,7 @@ func TestAReportedCostReplacesTheConversationsScan(t *testing.T) {
 func TestAReportedCostForAMissingSessionIsDropped(t *testing.T) {
 	svc := newCostSession(t)
 
-	if err := svc.ReplaceConversationCost("gone", "uuid-a", 0.9); err != nil {
+	if err := svc.ReplaceConversationCost("gone", "uuid-a", Ledger{CostUSD: 0.9}); err != nil {
 		t.Fatalf("ReplaceConversationCost: %v", err)
 	}
 

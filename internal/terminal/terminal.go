@@ -25,6 +25,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/quota"
+	"github.com/lichdotdev/lich/internal/store"
 	"github.com/lichdotdev/lich/internal/subagent"
 )
 
@@ -179,11 +180,11 @@ type Store interface {
 	SetSessionTitle(sessionID, title string) (bool, error)
 	SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error)
 	CostReadout() bool
-	CostLedger(sessionID, transcriptID string) (int64, string, float64, error)
-	SaveCostLedger(sessionID, transcriptID string, offset int64, lastMessage string, cost float64) error
+	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
+	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
 	SaveCostResponses(sessionID, transcriptID string, responseIDs []string) error
-	ReplaceConversationCost(sessionID, conversationID string, cost float64) error
+	ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error
 	SessionCost(sessionID string) (float64, error)
 	SaveForkCostOffset(sessionID, forkedFrom string) error
 	AddHandsOn(sessionID string, seconds int64) error

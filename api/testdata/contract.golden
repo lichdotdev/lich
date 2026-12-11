@@ -373,6 +373,7 @@ store.SetSessionPinned(SessionPinnedOptions) None
 store.SetSessionUnread(SessionUnreadOptions) None
 store.SetSetting(SetSettingOptions) None
 store.UnmarkViewed(UnmarkViewedOptions) None
+store.UsageReport(UsageReportOptions) UsageReport
 store.ViewedFiles(ViewedFilesOptions) []ViewedFile
 subagent.Cards(None) []SubagentCardProvider
 subagent.CardsOn(SessionIDOptions) SubagentCardsState
@@ -2641,6 +2642,21 @@ UnmarkViewedOptions {
 	path string
 }
 
+UsageReportOptions {
+	from string
+	to string
+}
+
+UsageReport {
+	readout bool
+	total UsageFigures
+	providers []UsageGroup
+	projects []UsageGroup
+	models []UsageGroup
+	bots []UsageGroup
+	days []UsageGroup
+}
+
 ViewedFilesOptions {
 	pr string
 }
@@ -3783,6 +3799,22 @@ SessionWatch {
 	runs int
 	pr int
 	seen string
+}
+
+UsageFigures {
+	costUsd float64
+	inputTokens int64
+	outputTokens int64
+	cacheReadTokens int64
+	cacheWriteTokens int64
+	sessions int
+	handsOnSeconds int64
+}
+
+UsageGroup {
+	key string
+	name string
+	...UsageFigures
 }
 
 SubagentCardItem {

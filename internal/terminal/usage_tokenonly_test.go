@@ -161,13 +161,13 @@ func TestOMPCostSumsTheTurnsOMPPriced(t *testing.T) {
 		t.Fatal("ompTranscriptPath: want the planted session file")
 	}
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
 	if !ok || miss != costMissNone {
 		t.Fatalf("ompTranscriptCost ok = %v, miss = %q", ok, miss)
 	}
-	if !nearly(cost, 0.2605) {
-		t.Errorf("cost = %v, want 0.2605", cost)
+	if !nearly(spend.cost, 0.2605) {
+		t.Errorf("cost = %v, want 0.2605", spend.cost)
 	}
 }
 
@@ -181,10 +181,10 @@ func TestOMPCostWithholdsAnUnpricedTurn(t *testing.T) {
 	)
 	path, _ := ompTranscriptPath("omp-1")
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
 	if ok {
-		t.Errorf("ompTranscriptCost = %v, want a miss", cost)
+		t.Errorf("ompTranscriptCost = %v, want a miss", spend.cost)
 	}
 	if miss != costMissUnpriced {
 		t.Errorf("miss = %q, want %q", miss, costMissUnpriced)
@@ -202,13 +202,13 @@ func TestOMPCostSkipsWhatIsNotABilledTurn(t *testing.T) {
 	)
 	path, _ := ompTranscriptPath("omp-1")
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
 	if !ok || miss != costMissNone {
 		t.Fatalf("ompTranscriptCost ok = %v, miss = %q", ok, miss)
 	}
-	if !nearly(cost, 0.125) {
-		t.Errorf("cost = %v, want 0.125 — only the assistant turn is billable", cost)
+	if !nearly(spend.cost, 0.125) {
+		t.Errorf("cost = %v, want 0.125 — only the assistant turn is billable", spend.cost)
 	}
 }
 
@@ -227,10 +227,10 @@ func TestOMPCostIgnoresALineStillBeingWritten(t *testing.T) {
 	}
 	_ = f.Close()
 
-	cost, _, ok := ompTranscriptCost(path, billedAlone())
+	spend, _, ok := ompTranscriptCost(path, billedAlone())
 
-	if !ok || !nearly(cost, 0.4) {
-		t.Errorf("cost = %v (ok %v), want 0.4 — the half-written line waits for its newline", cost, ok)
+	if !ok || !nearly(spend.cost, 0.4) {
+		t.Errorf("cost = %v (ok %v), want 0.4 — the half-written line waits for its newline", spend.cost, ok)
 	}
 }
 
@@ -238,9 +238,9 @@ func TestOMPCostIgnoresALineStillBeingWritten(t *testing.T) {
 // contract as every other transcript read.
 func TestOMPCostOnAMissingFile(t *testing.T) {
 	t.Parallel()
-	cost, miss, ok := ompTranscriptCost(filepath.Join(t.TempDir(), "nope.jsonl"), billedAlone())
+	spend, miss, ok := ompTranscriptCost(filepath.Join(t.TempDir(), "nope.jsonl"), billedAlone())
 	if ok {
-		t.Errorf("ompTranscriptCost = %v, want a miss", cost)
+		t.Errorf("ompTranscriptCost = %v, want a miss", spend.cost)
 	}
 	if miss != costMissUnread {
 		t.Errorf("miss = %q, want %q", miss, costMissUnread)
@@ -483,7 +483,7 @@ func TestTheCostOnlyRungSurvivesAStoreFailure(t *testing.T) {
 		t.Fatalf("sessionUsage = %+v, want no event: no window, and no cost to stand alone", got)
 	}
 	src, _ := usageSourceFor("omp-1", "")
-	cost, miss, ok := svc.sessionCost("s1", src)
+	cost, miss, ok := svc.sessionCost("s1", src, "")
 	if ok {
 		t.Errorf("sessionCost = %v, want a miss", cost)
 	}
@@ -501,7 +501,7 @@ func TestAProviderWithNoRecordsIsPricedByNobody(t *testing.T) {
 	svc := New(newCostStore("agy-1"), nil, events.New())
 	svc.prices = testRate
 
-	cost, miss, ok := svc.sessionCost("s1", usageSource{kind: providers.Antigravity, id: "agy-1"})
+	cost, miss, ok := svc.sessionCost("s1", usageSource{kind: providers.Antigravity, id: "agy-1"}, "")
 
 	if ok {
 		t.Errorf("sessionCost = %v, want a miss", cost)

@@ -76,6 +76,9 @@ Kiro's own percentage against Kiro's own window, and it is what keeps the toolti
 not a token count anybody measured. Its spend never appears at all: `metering_usage` is denominated in
 **credits**, whose dollar value depends on the account's plan, and lich's readout is dollars — so a Kiro session
 shows a context ring and no cost, and the CLI's own footer is the only place that credit figure can be read.
+Its ACP chat is no different: it sends no `usage_update`, and the credits arrive as `meteringUsage` on
+`_kiro.dev/metadata` at a turn's end (measured on 2.21.0), so the daily usage ledger holds hands-on time for it
+and no spend.
 The running model the card's tooltip names is `model_info.model_id`.
 
 Kiro writes `session_created_reason: "subagent"` on every conversation (2.21.0, measured on 15), so it is no

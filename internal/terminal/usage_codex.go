@@ -132,7 +132,8 @@ func codexCache(t codexTokenUsage) *api.SessionCache {
 	return &api.SessionCache{Read: t.Cached, Write: t.CacheWrite, Uncached: max(t.Input-t.Cached-t.CacheWrite, 0)}
 }
 
-// codexTranscriptCost prices a Codex rollout's running total in USD. Unlike a
+// codexTranscriptCost prices a Codex rollout's running total in USD, beside the
+// tokens and the model it was priced from. Unlike a
 // Claude transcript's per-turn deltas, total_token_usage is already the
 // conversation's cumulative cost, so the last line is the whole answer — no
 // ledger walk, no offset to resume from. ok is false when the rollout carries
@@ -144,26 +145,26 @@ func codexCache(t codexTokenUsage) *api.SessionCache {
 // failure: unlike the context readout, which stops at the current turn, this one
 // has to see every turn_context the total covers. A file that cannot be read
 // stops there with no token line, which is the same absent answer.
-func codexTranscriptCost(path string, rates rateSource) (float64, costMiss, bool) {
+func codexTranscriptCost(path string, rates rateSource) (costLedger, costMiss, bool) {
 	var scan codexCostScan
 	codexReverseScan(path, scan.consume)
 	// mixed is checked first: the walk stops the moment it finds the second
 	// model, so it is the reason even though the tokens were read.
 	if scan.mixed {
-		return 0, costMissMixed, false
+		return costLedger{}, costMissMixed, false
 	}
 	if !scan.haveTokens || scan.model == "" {
-		return 0, costMissNone, false
+		return costLedger{}, costMissNone, false
 	}
 	rate, ok := rates.Rate(scan.model)
 	if !ok {
-		return 0, costMissUnpriced, false
+		return costLedger{}, costMissUnpriced, false
 	}
 	cost, priced := rate.Cost(scan.tokens)
 	if !priced {
-		return 0, costMissUnpriced, false
+		return costLedger{}, costMissUnpriced, false
 	}
-	return cost, costMissNone, true
+	return costLedger{cost: cost, tokens: ledgerTokens(scan.tokens), model: scan.model}, costMissNone, true
 }
 
 // codexCostScan is what pricing a rollout takes from a reverse walk: the
