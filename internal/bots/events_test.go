@@ -16,10 +16,11 @@ import (
 // fakeForge is the forge boundary: it answers every look with news and
 // counts the looks.
 type fakeForge struct {
-	mu    sync.Mutex
-	news  []api.ForgeNews
-	err   error
-	looks int
+	mu       sync.Mutex
+	news     []api.ForgeNews
+	err      error
+	looks    int
+	detailed int
 }
 
 func (f *fakeForge) Events(string, string) ([]api.ForgeNews, error) {
@@ -34,6 +35,18 @@ func (f *fakeForge) EventSupported(_, event string) error {
 		return errors.New("GitLab has none")
 	}
 	return nil
+}
+
+// Detailed marks what it was handed, so a test sees which news it filled.
+func (f *fakeForge) Detailed(_, _ string, news []api.ForgeNews) []api.ForgeNews {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.detailed += len(news)
+	out := slices.Clone(news)
+	for i := range out {
+		out[i].Detail = "detailed"
+	}
+	return out
 }
 
 func (f *fakeForge) set(news ...api.ForgeNews) {
@@ -81,8 +94,11 @@ func TestEventRoutineWakesOnlyOnNews(t *testing.T) {
 	ff.set(pr(2, "main", false), pr(1, "main", false))
 	r.advance(2 * time.Minute)
 	got := wakes(r)
-	if len(got) != 1 || !strings.Contains(got[0], "#2 pr (ada) u") || strings.Contains(got[0], "#1 ") {
-		t.Fatalf("delivered %q, want one wake with #2 alone", got)
+	if len(got) != 1 || !strings.Contains(got[0], "#2 pr (ada) u | detailed") || strings.Contains(got[0], "#1 ") {
+		t.Fatalf("delivered %q, want one wake with #2 alone, detailed", got)
+	}
+	if ff.detailed != 1 {
+		t.Fatalf("the forge filled in %d news, want the one that woke the bot", ff.detailed)
 	}
 	r.turn("ada", "reviewed", stateDone)
 	r.advance(2 * time.Minute)

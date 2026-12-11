@@ -102,3 +102,58 @@ func TestFinishedRunsUnreadable(t *testing.T) {
 		t.Error("glab: not json read as pipelines")
 	}
 }
+
+func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
+	t.Parallel()
+	jobs := `{"jobs":[{"name":"lint","conclusion":"success"},{"name":"test","conclusion":"failure"},{"name":"mac","conclusion":"cancelled"},
+	  {"name":"skip","conclusion":"skipped"},{"name":"a","conclusion":"failure"},{"name":"b","conclusion":"timed_out"},
+	  {"name":"c","conclusion":"failure"},{"name":"d","conclusion":"failure"}]}`
+	gh := &fakeGH{out: []byte(jobs)}
+	news := []api.ForgeNews{
+		runNews("1:1", 1, "ok", "r1", "main", "release", "success"),
+		runNews("2:3", 2, "bad", "r2", "main", "release", "failure"),
+	}
+	got := withGH(gh).Detailed("/w", api.EventRunFinished, news)
+	if gh.calls != 1 || strings.Join(gh.args, " ") != "run view 2 --attempt 3 --json jobs" {
+		t.Fatalf("gh calls %d, last %q; want one jobs read, for the failed run", gh.calls, gh.args)
+	}
+	if got[0].Detail != "release success" {
+		t.Errorf("success detail %q", got[0].Detail)
+	}
+	if want := "release failure: test, mac, a, b, c +1"; got[1].Detail != want {
+		t.Errorf("failure detail %q, want %q", got[1].Detail, want)
+	}
+	if news[1].Detail != "release failure" {
+		t.Error("Detailed changed the caller's news")
+	}
+}
+
+func TestDetailedLeavesOtherEventsAndUnreadableJobs(t *testing.T) {
+	t.Parallel()
+	gh := &fakeGH{err: errTest}
+	failed := []api.ForgeNews{runNews("2:1", 2, "bad", "r2", "main", "release", "failure")}
+	if got := withGH(gh).Detailed("/w", api.EventRunFinished, failed); got[0].Detail != "release failure" {
+		t.Errorf("unreadable jobs: detail %q, want the run without them", got[0].Detail)
+	}
+	if got := withGH(&fakeGH{out: []byte(`not json`)}).Detailed("/w", api.EventRunFinished, failed); got[0].Detail != "release failure" {
+		t.Errorf("not json: detail %q", got[0].Detail)
+	}
+	gh = &fakeGH{}
+	withGH(gh).Detailed("/w", api.EventChecksFailed, []api.ForgeNews{{Key: "7:abc:test", Labels: []string{"x", "failure"}}})
+	if gh.calls != 0 {
+		t.Errorf("checks_failed read %d run's jobs", gh.calls)
+	}
+}
+
+func TestGitLabFailedJobs(t *testing.T) {
+	t.Parallel()
+	glab := newFakeGLab().on("api projects/:id/pipelines/88/jobs?per_page=100",
+		[]byte(`[{"name":"build","status":"success"},{"name":"test","status":"failed"},{"name":"flaky","status":"failed","allow_failure":true}]`))
+	got, err := gitlabForge{run: glab.run}.failedJobs("/w", "88:failed")
+	if err != nil || !slices.Equal(got, []string{"test"}) {
+		t.Errorf("failed jobs %v, %v; want [test], a job allowed to fail left out", got, err)
+	}
+	if _, err := (gitlabForge{run: newFakeGLab().on("api projects/:id/pipelines/9/jobs?per_page=100", []byte(`x`)).run}).failedJobs("/w", "9:failed"); err == nil {
+		t.Error("not json read as jobs")
+	}
+}

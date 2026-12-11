@@ -3,6 +3,8 @@ package project
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,6 +26,48 @@ const runEventFields = "databaseId,attempt,number,displayTitle,workflowName,conc
 // which of it is new is the routine's to tell.
 func (s *Service) Events(path, event string) ([]api.ForgeNews, error) {
 	return s.forgeOf(path).events(path, event)
+}
+
+// failedJobsShown caps the failed jobs one run's line names; the rest are
+// counted.
+const failedJobsShown = 5
+
+// runSucceeded is a run's conclusion when it passed, on both forges.
+const runSucceeded = "success"
+
+// Detailed adds what a look leaves out to the news a routine is about to wake
+// its bot on: a run that did not succeed names its failed jobs. One call per
+// such run, and only for news that wakes a bot; a run whose jobs cannot be
+// read wakes it without them.
+func (s *Service) Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews {
+	if event != api.EventRunFinished {
+		return news
+	}
+	f := s.forgeOf(path)
+	out := slices.Clone(news)
+	for i, n := range out {
+		if len(n.Labels) < 2 || n.Labels[1] == runSucceeded {
+			continue
+		}
+		jobs, err := f.failedJobs(path, n.Key)
+		if err != nil {
+			slog.Warn("project: read a finished run's failed jobs", "run", n.URL, "err", err)
+			continue
+		}
+		out[i].Detail += failedJobsLine(jobs)
+	}
+	return out
+}
+
+func failedJobsLine(jobs []string) string {
+	if len(jobs) == 0 {
+		return ""
+	}
+	line := ": " + strings.Join(jobs[:min(len(jobs), failedJobsShown)], ", ")
+	if extra := len(jobs) - failedJobsShown; extra > 0 {
+		line += fmt.Sprintf(" +%d", extra)
+	}
+	return line
 }
 
 // EventSupported refuses an event path's forge cannot be asked for.
@@ -154,6 +198,33 @@ func (g githubForge) finishedRuns(path string, args []string) ([]api.ForgeNews, 
 	return events, nil
 }
 
+// failedJobs reads the jobs of the run attempt key names ("id:attempt").
+func (g githubForge) failedJobs(path, key string) ([]string, error) {
+	id, attempt, _ := strings.Cut(key, ":")
+	out, err := g.s.gh(prReadTimeout, path, "run", "view", id, "--attempt", attempt, "--json", "jobs")
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		Jobs []struct {
+			Name       string `json:"name"`
+			Conclusion string `json:"conclusion"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal(out, &run); err != nil {
+		return nil, errUnreadableAnswer(err)
+	}
+	var names []string
+	for _, j := range run.Jobs {
+		switch j.Conclusion {
+		case runSucceeded, "skipped", "neutral", "":
+			continue
+		}
+		names = append(names, j.Name)
+	}
+	return names, nil
+}
+
 func runNews(key string, number int, title, url, branch, workflow, conclusion string) api.ForgeNews {
 	return api.ForgeNews{Key: key, Number: number, Title: title, URL: url, Base: branch,
 		Labels: []string{workflow, conclusion}, Detail: strings.TrimSpace(workflow + " " + conclusion)}
@@ -270,6 +341,27 @@ func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
 			Author: firstNonEmpty(it.Author.Username, it.Author.Name), Base: it.TargetBranch, Labels: it.Labels, Draft: it.Draft})
 	}
 	return events, nil
+}
+
+// failedJobs reads the jobs of the pipeline key names ("id:status") that
+// failed and were not allowed to; the first 100 jobs, one page.
+func (g gitlabForge) failedJobs(path, key string) ([]string, error) {
+	id, _, _ := strings.Cut(key, ":")
+	out, err := g.run(prReadTimeout, path, "api", "projects/:id/pipelines/"+id+"/jobs?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	var jobs []glabJob
+	if err := json.Unmarshal(out, &jobs); err != nil {
+		return nil, errUnreadableGitLab(err)
+	}
+	var names []string
+	for _, j := range jobs {
+		if jobVerdict(j) == checkFailed {
+			names = append(names, j.Name)
+		}
+	}
+	return names, nil
 }
 
 // finishedPipelines keys a pipeline by its id and status: a retry runs in the

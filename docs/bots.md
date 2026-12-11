@@ -136,7 +136,7 @@ On `run_finished` the branch is the run's, and the label matches its workflow's 
 `release.yml`) or its conclusion as the forge spells it (GitHub `success`, `failure`, `cancelled`; GitLab
 `success`, `failed`, `canceled`). What is new reaches the bot in the notice's `<news>`, a line each: number,
 title, author, link, and the failed check, the comment's first line, the review's verdict or the run's workflow
-and conclusion. A GitHub run that is re-run wakes the bot again when it ends; a GitLab pipeline retried wakes it
+and conclusion, with the names of its failed jobs (the first 5, then a count) when it did not succeed. A GitHub run that is re-run wakes the bot again when it ends; a GitLab pipeline retried wakes it
 again only when it ends another way. A look reads the newest 30 of the list; routines of
 one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
 daily limit leaves the news for the next look. An event routine takes no clock and no check.

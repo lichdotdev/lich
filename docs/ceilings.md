@@ -1581,6 +1581,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   commit. A GitHub run is keyed by its id and attempt; a GitLab pipeline has no attempt, a retry runs in the
   same pipeline, so it is keyed by its id and status and a retry that ends the same way does not wake. A GitLab
   pipeline is named only when its config says so, so a workflow-name filter matches nothing there without one.
+  A run that did not succeed costs one more call, for its failed jobs, made only when it is about to wake a bot
+  (`Detailed`); a run whose jobs cannot be read wakes it without them, and a GitLab pipeline's jobs past its
+  first 100 are not read.
   The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,
   each wake the bot, and nothing dedupes across them. `run_finished` is not in the window's routine picker yet
   (its row and filter wait on a design), so only an agent's `schedule_routine` creates one; the window lists

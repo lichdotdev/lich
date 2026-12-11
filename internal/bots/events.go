@@ -17,6 +17,9 @@ import (
 type Forge interface {
 	Events(path, event string) ([]api.ForgeNews, error)
 	EventSupported(path, event string) error
+	// Detailed fills in what news about to wake a bot needs past the look,
+	// with a call of its own per item that needs one.
+	Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews
 }
 
 // SetForge wires where event routines look; without one they never wake.
@@ -61,6 +64,7 @@ func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now tim
 	}
 	lang := s.relay.Lang()
 	summary := s.routineSummary(r, due, now) + " " + prompt.For(lang).RoutineNews
+	fresh = s.forge.Detailed(s.sessionDir(r.SessionID), r.Event, fresh)
 	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}, {Tag: "news", Text: newsLines(fresh)}}
 	if s.deliverRun(r, summary, now, body) {
 		s.saveSeen(r, keys)
