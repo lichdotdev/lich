@@ -70,3 +70,28 @@ func TestUsageTokensNotRecordedAreNotZero(t *testing.T) {
 		t.Errorf("recorded zero = %q, want 0", got)
 	}
 }
+
+// TestUsageDaysCrossAMidnightClockChange is a zone that moves its clock at
+// midnight: Santiago skips 00:00 on 2026-09-06, which must neither shift the
+// days after it nor drop today.
+func TestUsageDaysCrossAMidnightClockChange(t *testing.T) {
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Skipf("no tz data: %v", err)
+	}
+	from, to := usageRange(time.Date(2026, 10, 1, 15, 0, 0, 0, santiago), 90)
+	days := usageDays(nil, from, to)
+	if len(days) != 90 {
+		t.Fatalf("got %d days, want 90", len(days))
+	}
+	if last := days[len(days)-1].Key; last != "2026-10-01" {
+		t.Errorf("last day = %s, want today, 2026-10-01", last)
+	}
+	seen := map[string]bool{}
+	for _, d := range days {
+		if seen[d.Key] {
+			t.Errorf("day %s twice", d.Key)
+		}
+		seen[d.Key] = true
+	}
+}

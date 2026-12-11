@@ -52,6 +52,8 @@
     "credits": "Cobra en créditos. Solo cuenta su tiempo activo.",
     "handsOnOnly": "Solo cuenta su tiempo activo.",
     "tokens": "{provider} no informa tokens",
-    "reportedCost": "Su costo es el que informa en cada turno."
+    "reportedCost": "Su costo es el que informa en cada turno.",
+    "unpriced": "Sin precio para los tokens de {provider}",
+    "unpricedWhy": "Sus tokens se cuentan; su costo no está en el total."
   }
 }

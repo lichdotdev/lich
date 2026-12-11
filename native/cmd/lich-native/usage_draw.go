@@ -181,7 +181,7 @@ func usageBar(gtx C, cost, top float64, c color.NRGBA) {
 
 // usageDayTip is a day's figures: its date, then cost, tokens and sessions.
 func usageDayTip(th *ui.Theme, d api.UsageGroup, recorded bool) layout.Widget {
-	day, _ := time.ParseInLocation(time.DateOnly, d.Key, time.Local)
+	day, _ := time.Parse(time.DateOnly, d.Key)
 	return func(gtx C) D {
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(usageTipW), gtx.Dp(usageTipW)
 		return ui.Stack(1,
@@ -245,6 +245,11 @@ func (s *usageScreen) rows(th *ui.Theme, r api.UsageReport, in usageInput) []usa
 		}
 	case usageByModel:
 		for _, g := range r.Models {
+			// Hands-on time is filed with no model: a nameless row with
+			// nothing else is that time alone, which this tab is not about.
+			if g.Key == "" && g.CostUSD == 0 && usageTokens(g.UsageFigures) == 0 {
+				continue
+			}
 			rows = append(rows, usageRow{key: g.Key, name: cmp.Or(g.Key, i18n.T("usage.model.unnamed")), UsageFigures: g.UsageFigures})
 		}
 	case usageByBot:
@@ -266,6 +271,8 @@ func usageProviderRow(th *ui.Theme, g api.UsageGroup, name string, recorded bool
 	switch {
 	case g.Key == shellKind:
 		row.name = i18n.T("usage.provider.shell")
+	case g.CostUSD == 0 && usageTokens(g.UsageFigures) > 0:
+		row.missing, row.why = i18n.T("usage.missing.unpriced", i18n.Args{"provider": name}), i18n.T("usage.missing.unpricedWhy")
 	case g.Key == kiroKind:
 		row.missing, row.why = i18n.T("usage.missing.nothing", i18n.Args{"provider": name}), i18n.T("usage.missing.credits")
 	case g.CostUSD == 0:

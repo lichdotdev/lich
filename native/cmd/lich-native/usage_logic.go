@@ -19,10 +19,12 @@ const usageDefaultPeriod = 30
 const shellKind = "shell"
 
 // usageRange is the first and last of the n local days ending on today, as
-// UsageReportOptions names them.
+// UsageReportOptions names them. They are calendar dates, kept in UTC: a
+// local midnight a zone skips (Santiago's in September) would otherwise move
+// the walk off midnight and lose or repeat a day.
 func usageRange(today time.Time, n int) (from, to time.Time) {
 	y, m, d := today.Date()
-	to = time.Date(y, m, d, 0, 0, 0, 0, today.Location())
+	to = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 	return to.AddDate(0, 0, 1-n), to
 }
 

@@ -52,6 +52,8 @@
     "credits": "它按点数计费。只计入实际操作时长。",
     "handsOnOnly": "只计入实际操作时长。",
     "tokens": "{provider} 不报告 Token",
-    "reportedCost": "费用是它每一轮报告的金额。"
+    "reportedCost": "费用是它每一轮报告的金额。",
+    "unpriced": "{provider} 的 Token 没有价格",
+    "unpricedWhy": "Token 已计入，但其费用不在总额中。"
   }
 }

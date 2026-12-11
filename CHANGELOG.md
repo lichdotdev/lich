@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A PDF attached to a chat shows its first page.** Office documents, videos and SVGs show a preview too, with the file's type over it; click the card to see it larger. It uses your system's own thumbnails, so a file the system has none for keeps its name.
 
 - **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
-- **See what your sessions spent, day by day, on the Usage screen.** The chart icon in the top bar opens it: cost, tokens, sessions and hands-on time over the last 7, 30 or 90 days, per day and by provider, project, model or bot, beside every signed-in account's plan. Cursor CLI and Kiro CLI report no cost, and Antigravity, opencode and Crush no tokens.
+- **See what your sessions spent, day by day, on the Usage screen.** The chart icon in the top bar opens it: cost, tokens, sessions and hands-on time over the last 7, 30 or 90 days, per day and by provider, project, model or bot, beside every signed-in account's plan. Cursor CLI and Kiro CLI report neither cost nor tokens, and Antigravity, opencode and Crush no tokens.
 
 ### Changed
 

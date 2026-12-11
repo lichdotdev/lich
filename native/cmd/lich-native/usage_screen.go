@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -231,12 +232,8 @@ func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
 }
 
 func (s *usageScreen) projectPicker(gtx C, th *ui.Theme, projects []projectTab) D {
-	pick := func(id string) func() {
-		return func() {
-			s.project = id
-			s.reload()
-		}
-	}
+	s.dropClosedProject(projects)
+	pick := func(id string) func() { return func() { s.setProject(id) } }
 	label := i18n.T("usage.allProjects")
 	entries := []ui.MenuEntry{{Kind: ui.MenuRadioItem, Label: label, Checked: s.project == "", OnClick: pick("")}}
 	for _, p := range projects {
@@ -251,10 +248,7 @@ func (s *usageScreen) projectPicker(gtx C, th *ui.Theme, projects []projectTab) 
 func (s *usageScreen) periodPicker(gtx C, th *ui.Theme) D {
 	entries := make([]ui.MenuEntry, len(usagePeriods))
 	for i, n := range usagePeriods {
-		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: usagePeriodLabel(n), Checked: n == s.period, OnClick: func() {
-			s.period = n
-			s.reload()
-		}}
+		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: usagePeriodLabel(n), Checked: n == s.period, OnClick: func() { s.setPeriod(n) }}
 	}
 	return s.picker(gtx, th, &s.periodClick, &s.periodMenu, usagePeriodLabel(s.period), entries)
 }
@@ -263,6 +257,32 @@ func (s *usageScreen) picker(gtx C, th *ui.Theme, click *ui.Clickable, menu *ui.
 	b := th.Button(click, label)
 	b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
 	return th.DropdownMenu(s.root, menu, entries).Layout(gtx, b.Layout)
+}
+
+// setProject and setPeriod are the pickers' choices. They write under the
+// lock: Count cost reloads from a goroutine of its own, which reads them.
+func (s *usageScreen) setProject(id string) {
+	s.mu.Lock()
+	s.project = id
+	s.mu.Unlock()
+	s.reload()
+}
+
+func (s *usageScreen) setPeriod(days int) {
+	s.mu.Lock()
+	s.period = days
+	s.mu.Unlock()
+	s.reload()
+}
+
+// dropClosedProject puts the filter back on every project once the one it
+// names is no longer open: the picker could not name it, and would read All
+// projects over figures still narrowed to it.
+func (s *usageScreen) dropClosedProject(projects []projectTab) {
+	if s.project == "" || slices.ContainsFunc(projects, func(p projectTab) bool { return p.ID == s.project }) {
+		return
+	}
+	s.setProject("")
 }
 
 func usagePeriodLabel(days int) string {

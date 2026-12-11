@@ -52,6 +52,8 @@
     "credits": "크레딧으로 청구됩니다. 직접 작업 시간만 집계합니다.",
     "handsOnOnly": "직접 작업 시간만 집계합니다.",
     "tokens": "{provider}은(는) 토큰을 알려 주지 않습니다",
-    "reportedCost": "비용은 매 턴 알려 주는 금액입니다."
+    "reportedCost": "비용은 매 턴 알려 주는 금액입니다.",
+    "unpriced": "{provider} 토큰의 가격이 없습니다",
+    "unpricedWhy": "토큰은 집계되지만 그 비용은 합계에 들어가지 않습니다."
   }
 }

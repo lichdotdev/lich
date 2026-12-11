@@ -52,6 +52,8 @@
     "credits": "It bills in credits. Only its hands-on time is counted.",
     "handsOnOnly": "Only its hands-on time is counted.",
     "tokens": "{provider} reports no tokens",
-    "reportedCost": "Its cost is the one it reports for each turn."
+    "reportedCost": "Its cost is the one it reports for each turn.",
+    "unpriced": "No price for {provider}'s tokens",
+    "unpricedWhy": "Its tokens are counted; their cost is not in the total."
   }
 }

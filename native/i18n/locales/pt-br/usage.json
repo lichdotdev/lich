@@ -52,6 +52,8 @@
     "credits": "Ele cobra em créditos. Só o tempo de interação conta.",
     "handsOnOnly": "Só o tempo de interação conta.",
     "tokens": "{provider} não informa tokens",
-    "reportedCost": "O custo é o que ele informa a cada turno."
+    "reportedCost": "O custo é o que ele informa a cada turno.",
+    "unpriced": "Sem preço para os tokens de {provider}",
+    "unpricedWhy": "Os tokens contam; o custo deles não entra no total."
   }
 }
