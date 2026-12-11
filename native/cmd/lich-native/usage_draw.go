@@ -305,9 +305,10 @@ func (s *usageScreen) rows(th *ui.Theme, r api.UsageReport, in usageInput) []usa
 		}
 	case usageByModel:
 		for _, g := range r.Models {
-			// Hands-on time is filed with no model: a nameless row with
-			// nothing else is that time alone, which this tab is not about.
-			if g.Key == "" && g.CostUSD == 0 && usageTokens(g.UsageFigures) == 0 {
+			// Hands-on time is filed with no model, and so is spend older than
+			// the ledger: a nameless row stays only for a figure on screen.
+			costShown := r.Readout && g.CostUSD != 0
+			if g.Key == "" && !costShown && usageTokens(g.UsageFigures) == 0 {
 				continue
 			}
 			rows = append(rows, usageRow{key: g.Key, name: cmp.Or(g.Key, i18n.T("usage.model.unnamed")), UsageFigures: g.UsageFigures})
@@ -359,8 +360,11 @@ func usageProviderTokensRow(th *ui.Theme, g api.UsageGroup, name string) usageRo
 		return row
 	}
 	row.missing, row.why = i18n.T("usage.missing.tokens", i18n.Args{"provider": name}), i18n.T("usage.missing.handsOnOnly")
-	if g.Key == kiroKind {
+	switch {
+	case g.Key == kiroKind:
 		row.why = i18n.T("usage.missing.credits")
+	case slices.Contains(usageCostOnlyKinds, g.Key):
+		row.why = i18n.T("usage.missing.reportedCost")
 	}
 	return row
 }

@@ -107,7 +107,7 @@ func TestTokensWithoutAPriceAreNotBlamedOnTheProvider(t *testing.T) {
 func TestTheModelTabLeavesOutHandsOnWithNoModel(t *testing.T) {
 	s := new(usageScreen)
 	s.tabs.Selected = usageByModel
-	r := api.UsageReport{Tokens: true, Models: []api.UsageGroup{
+	r := api.UsageReport{Readout: true, Models: []api.UsageGroup{
 		{Key: "", Sessions: 3, HandsOnSeconds: 600},
 		{Key: "opus", CostUSD: 1, Sessions: 1},
 	}}
@@ -146,7 +146,7 @@ func usageFrames(t *testing.T, tab int, report api.UsageReport) (*frameRig, *usa
 // sessions and no model.
 func TestAnEmptyModelTabDoesNotSpeakOfBots(t *testing.T) {
 	handsOn := api.UsageFigures{Sessions: 1, HandsOnSeconds: 600}
-	report := api.UsageReport{Readout: true, Tokens: true, Total: handsOn,
+	report := api.UsageReport{Readout: true, Total: handsOn,
 		Providers: []api.UsageGroup{{Key: "cursor", UsageFigures: handsOn}},
 		Models:    []api.UsageGroup{{UsageFigures: handsOn}}}
 	none := "No bot worked in this period."
@@ -218,7 +218,11 @@ func TestCostOffTipsSpeakOfTokensAlone(t *testing.T) {
 		missing, why string
 	}{
 		{api.UsageGroup{Key: "claude", InputTokens: 1}, "", ""},
-		{api.UsageGroup{Key: "opencode", CostUSD: 2}, "P reports no tokens", "Only its hands-on time is counted."},
+		{api.UsageGroup{Key: "opencode", CostUSD: 2}, "P reports no tokens", "Its cost is the one it reports for each turn."},
+		{api.UsageGroup{Key: "opencode"}, "P reports no tokens", "Its cost is the one it reports for each turn."},
+		{api.UsageGroup{Key: "crush"}, "P reports no tokens", "Its cost is the one it reports for each turn."},
+		{api.UsageGroup{Key: "antigravity"}, "P reports no tokens", "Its cost is the one it reports for each turn."},
+		{api.UsageGroup{Key: "cursor"}, "P reports no tokens", "Only its hands-on time is counted."},
 		{api.UsageGroup{Key: kiroKind}, "P reports no tokens", "It bills in credits. Only its hands-on time is counted."},
 		{api.UsageGroup{Key: shellKind}, "", ""},
 	} {
@@ -234,5 +238,24 @@ func TestAPeriodWithNoSessionsIsEmptyWithTheCostOff(t *testing.T) {
 	r, _ := usageFrames(t, usageByProvider, api.UsageReport{})
 	if !r.shows("Nothing was counted in this period.") || r.shows("Count cost") {
 		t.Errorf("an empty period with the cost off:\n%s", r.drawn())
+	}
+}
+
+// TestCostOffLeavesOutTheNamelessModelWithNoTokens: spend filed before the
+// ledger had models is cost alone, which the screen does not show then.
+func TestCostOffLeavesOutTheNamelessModelWithNoTokens(t *testing.T) {
+	spent := api.UsageFigures{CostUSD: 4, Sessions: 2}
+	report := api.UsageReport{Total: spent, Models: []api.UsageGroup{{UsageFigures: spent}}}
+	none, nameless := "No model was counted in this period.", "Model not named"
+	if r, _ := usageFrames(t, usageByModel, report); r.shows(nameless) || !r.shows(none) {
+		t.Errorf("the Model tab with the cost off:\n%s", r.drawn())
+	}
+	report.Readout = true
+	if r, _ := usageFrames(t, usageByModel, report); !r.shows(nameless) || r.shows(none) {
+		t.Errorf("the Model tab with the cost on:\n%s", r.drawn())
+	}
+	report.Readout, report.Models[0].InputTokens = false, 10
+	if r, _ := usageFrames(t, usageByModel, report); !r.shows(nameless) {
+		t.Errorf("the nameless row has tokens and is left out:\n%s", r.drawn())
 	}
 }

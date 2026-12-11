@@ -276,11 +276,9 @@ type UsageReportOptions struct {
 // UsageReport is the daily usage ledger summed over a period: the whole, then
 // the same figures by provider, project, model, bot and day (Days is in date
 // order, the rest by key). Readout is whether cost is being recorded (the cost
-// readout is on) and Tokens whether tokens are, which they always are now;
-// hands-on time always is.
+// readout is on); tokens and hands-on time always are.
 type UsageReport struct {
 	Readout   bool         `json:"readout"`
-	Tokens    bool         `json:"tokens"`
 	Total     UsageFigures `json:"total"`
 	Providers []UsageGroup `json:"providers"`
 	Projects  []UsageGroup `json:"projects"`

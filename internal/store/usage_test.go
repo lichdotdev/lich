@@ -292,8 +292,8 @@ func TestTheReadoutOffRecordsNoCost(t *testing.T) {
 	_ = svc.AddHandsOn("s1", 30)
 
 	report := usageReport(t, svc, "", "")
-	if report.Readout || !report.Tokens {
-		t.Errorf("readout %v tokens %v, want the readout off and tokens on", report.Readout, report.Tokens)
+	if report.Readout {
+		t.Error("the report says the readout is on, want it off")
 	}
 	if report.Total.CostUSD != 0 || report.Total.InputTokens != 10 || report.Total.HandsOnSeconds != 30 {
 		t.Errorf("total = %+v, want the tokens and hands-on time, no cost", report.Total)

@@ -18,6 +18,10 @@ const usageDefaultPeriod = 30
 // shellKind is the session kind of a plain terminal, which spends no plan.
 const shellKind = "shell"
 
+// usageCostOnlyKinds report a cost of their own and no tokens
+// (docs/ceilings.md, the daily usage ledger).
+var usageCostOnlyKinds = []string{antigravityKind, opencodeKind, "crush"}
+
 // usageRange is the first and last of the n local days ending on today, as
 // UsageReportOptions names them. They are calendar dates, kept in UTC: a
 // local midnight a zone skips (Santiago's in September) would otherwise move
