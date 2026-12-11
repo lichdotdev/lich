@@ -694,6 +694,14 @@
       "newDesc": "独立的 Kiro 登录。创建后需在终端中登录。",
       "renameDesc": "只改名称，登录不变。",
       "deleteDesc": "登录信息会删除，在此配置文件中启动的会话将无法再恢复。对话会保留，因为所有配置文件共享对话。"
+    },
+    "antigravity": {
+      "profilesDesc": "每个配置文件都是独立的 Antigravity 登录，有各自的对话和设置。~/.gemini/config 中的插件、钩子、技能和 MCP 服务器在所有配置文件中都相同。",
+      "searchAlso": "antigravity agy google 账户 登录 个人 工作",
+      "profilesAlso": "antigravity agy google 账户 登录 个人 工作",
+      "newDesc": "独立的 Antigravity 登录，有各自的对话记录。创建后需在终端中登录。",
+      "renameDesc": "只改名称，登录和对话记录都不变。",
+      "deleteDesc": "登录信息和对话历史都会删除，在此配置文件中启动的会话将无法再恢复。"
     }
   },
   "servicesSettings": {

@@ -156,6 +156,9 @@ type transport struct {
 	// editNote answers a /session-touched call with its edit-overlap note
 	// (touched.go). Guarded by mu and wired by SetEditNotes.
 	editNote editNoter
+	// antigravityStatus receives context window and cost updates from
+	// `lich antigravity-statusline`. Guarded by mu.
+	antigravityStatus func(antigravityStatusRequest)
 }
 
 // newTransport starts the listener on a random loopback port. input receives
@@ -208,6 +211,7 @@ func newTransport(
 	mux.HandleFunc("/session-touched", t.sessionTouched)
 	mux.HandleFunc("/restart", t.restartApp)
 	mux.HandleFunc("/subagent", t.subagentHook)
+	mux.HandleFunc("/antigravity-status", t.antigravityStatusPost)
 	t.mux = mux
 	t.srv = &http.Server{Handler: mux}
 	// Serve returning before close is abnormal: the window just lost RPC and
@@ -620,6 +624,47 @@ func parseSessionStart(body []byte) (startRequest, error) {
 	}
 	if !providers.Known(req.Provider) {
 		return startRequest{}, fmt.Errorf("session-start has unknown provider %q", req.Provider)
+	}
+	return req, nil
+}
+
+type antigravityStatusRequest struct {
+	SessionID      string   `json:"session_id"`
+	ConversationID string   `json:"conversation_id"`
+	Window         int      `json:"window"`
+	CostUSD        *float64 `json:"cost_usd"`
+}
+
+func (r antigravityStatusRequest) session() string { return r.SessionID }
+
+func (t *transport) setAntigravityStatus(fn func(antigravityStatusRequest)) {
+	t.mu.Lock()
+	t.antigravityStatus = fn
+	t.mu.Unlock()
+}
+
+func (t *transport) antigravityStatusPost(w http.ResponseWriter, r *http.Request) {
+	servePost(t, w, r, parseAntigravityStatus, func(req antigravityStatusRequest) error {
+		t.mu.Lock()
+		fn := t.antigravityStatus
+		t.mu.Unlock()
+		if fn != nil {
+			fn(req)
+		}
+		return nil
+	})
+}
+
+func parseAntigravityStatus(body []byte) (antigravityStatusRequest, error) {
+	var req antigravityStatusRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		return antigravityStatusRequest{}, fmt.Errorf("invalid antigravity-status body: %w", err)
+	}
+	if req.SessionID == "" {
+		return antigravityStatusRequest{}, errors.New("antigravity-status missing session_id")
+	}
+	if req.ConversationID != "" && !opaqueID(req.ConversationID) {
+		return antigravityStatusRequest{}, fmt.Errorf("antigravity-status has an unusable conversation_id %q", req.ConversationID)
 	}
 	return req, nil
 }

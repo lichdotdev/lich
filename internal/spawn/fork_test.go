@@ -17,7 +17,7 @@ func TestOpenForksTheCallersConversation(t *testing.T) {
 		forks bool
 	}{
 		{providers.Claude, true}, {providers.Codex, true}, {providers.OpenCode, true},
-		{providers.Antigravity, false}, {providers.OMP, false}, {providers.Crush, false},
+		{providers.Antigravity, true}, {providers.OMP, false}, {providers.Crush, false},
 		{providers.Cursor, false}, {providers.Kiro, false},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {

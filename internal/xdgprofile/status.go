@@ -111,6 +111,27 @@ var kiroStatus = statusCommand{
 	},
 }
 
+var antigravityStatus = statusCommand{
+	args: []string{"usage", "--json"},
+	read: func(out string) (login, error) {
+		if obj := jsonObject(out); obj != "" {
+			var status struct {
+				Status string `json:"status"`
+			}
+			if json.Unmarshal([]byte(obj), &status) == nil && status.Status == "SUCCESS" {
+				return login{loggedIn: true}, nil
+			}
+		}
+		lower := strings.ToLower(out)
+		for _, phrase := range []string{"please sign in", "not signed in", "not logged in", "authentication required"} {
+			if strings.Contains(lower, phrase) {
+				return login{}, nil
+			}
+		}
+		return login{}, fmt.Errorf("no usage status in %q", strings.TrimSpace(out))
+	},
+}
+
 // jsonObject is the JSON object in out, from its first line that opens one to
 // the last line that closes one: a CLI may print a notice (an update, a
 // migration) around it, on either stream, and Cursor CLI indents its object over

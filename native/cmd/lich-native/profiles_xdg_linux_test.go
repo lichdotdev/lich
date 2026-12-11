@@ -12,7 +12,7 @@ import (
 // get the Profile and Profiles rows, a book read from their own service, and a
 // login that only ever runs in a terminal card.
 func TestXDGProfilesShowOnTheirOwnScreens(t *testing.T) {
-	for _, kind := range []string{opencodeKind, cursorKind, kiroKind} {
+	for _, kind := range []string{opencodeKind, cursorKind, kiroKind, antigravityKind} {
 		var rows int
 		for _, e := range providerEntries() {
 			if slices.Equal(e.onlyFor, []string{kind}) && (e.titleText() == "Profile" || e.titleText() == "Profiles") {
@@ -27,7 +27,7 @@ func TestXDGProfilesShowOnTheirOwnScreens(t *testing.T) {
 			t.Errorf("%s provider = %+v", kind, prov)
 		}
 	}
-	if !slices.Equal(xdgProfileKinds(), []string{opencodeKind, cursorKind, kiroKind}) {
+	if !slices.Equal(xdgProfileKinds(), []string{opencodeKind, cursorKind, kiroKind, antigravityKind}) {
 		t.Errorf("kinds = %v", xdgProfileKinds())
 	}
 }
@@ -63,10 +63,10 @@ func TestAnXDGProfileLogsInFromATerminal(t *testing.T) {
 func TestContinueInIsOfferedWhereTheConversationCanMove(t *testing.T) {
 	m := newModel(nil, func() {})
 	logged := []backend.Profile{{Slug: personalProfile, Name: "Personal", LoggedIn: true}, {Slug: "work", Name: "Work", LoggedIn: true}}
-	for _, kind := range []string{opencodeKind, cursorKind, kiroKind} {
+	for _, kind := range []string{opencodeKind, cursorKind, kiroKind, antigravityKind} {
 		m.xdgProfiles[kind].list = logged
 	}
-	for kind, want := range map[string]int{opencodeKind: 0, cursorKind: 1, kiroKind: 1} {
+	for kind, want := range map[string]int{opencodeKind: 0, cursorKind: 1, kiroKind: 1, antigravityKind: 1} {
 		if got := len(m.continueTargets(kind, "")); got != want {
 			t.Errorf("%s offers %d profiles to continue in, want %d", kind, got, want)
 		}

@@ -148,7 +148,7 @@ func TestSupportsFork(t *testing.T) {
 		Claude:      true,
 		Codex:       true,
 		OpenCode:    true,
-		Antigravity: false,
+		Antigravity: true,
 		OMP:         false,
 		Crush:       false,
 		Cursor:      false,
@@ -180,7 +180,7 @@ func TestCostSourceOfNamesEveryRung(t *testing.T) {
 		OMP:         CostSourceReported,
 		OpenCode:    CostSourceReported,
 		Crush:       CostSourceReported,
-		Antigravity: CostSourceNone,
+		Antigravity: CostSourceReported,
 		Cursor:      CostSourceNone,
 		Kiro:        CostSourceNone,
 	}

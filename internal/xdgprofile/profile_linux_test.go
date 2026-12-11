@@ -26,9 +26,14 @@ func TestMain(m *testing.M) {
 }
 
 func fakeCLI(args []string) int {
-	data, config := os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME")
-	leaks := map[string]string{"auth list": "OPENCODE_DB", "status --format json": "CURSOR_API_KEY", "whoami --format json": "KIRO_API_KEY"}
-	inProfile := strings.Contains(data+config, "profiles")
+	home, data, config := os.Getenv("HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME")
+	leaks := map[string]string{
+		"auth list":            "OPENCODE_DB",
+		"status --format json": "CURSOR_API_KEY",
+		"whoami --format json": "KIRO_API_KEY",
+		"usage --json":         "GEMINI_API_KEY",
+	}
+	inProfile := strings.Contains(home+data+config, "profiles")
 	if leaked := leaks[strings.Join(args, " ")]; inProfile && os.Getenv(leaked) != "" {
 		fmt.Println(leaked + " leaked into the profile")
 		return 3
@@ -56,6 +61,17 @@ func fakeCLI(args []string) int {
 			return 1
 		}
 		fmt.Println(`{"account":{"email":"me@kiro.example"}}`)
+	case "usage --json":
+		if inProfile && os.Getenv("AGY_CLI_FORCE_FILE_TOKEN_STORAGE") != "1" {
+			fmt.Println("AGY_CLI_FORCE_FILE_TOKEN_STORAGE not set in profile")
+			return 4
+		}
+		if logged(home, filepath.Join(".gemini", "antigravity-cli")) {
+			fmt.Println(`{"status":"SUCCESS"}`)
+		} else {
+			fmt.Println("Error: Please sign in to view account usage.")
+			return 1
+		}
 	default:
 		return 2
 	}
@@ -204,7 +220,7 @@ func TestProvidersAreTheThreeOnLinux(t *testing.T) {
 	for _, p := range Providers() {
 		ids = append(ids, p.ID)
 	}
-	if !slices.Equal(ids, []string{"opencode", "cursor", "kiro"}) || Of("cursor") != Cursor || Of("claude") != nil {
+	if !slices.Equal(ids, []string{"opencode", "cursor", "kiro", "antigravity"}) || Of("cursor") != Cursor || Of("antigravity") != Antigravity || Of("claude") != nil {
 		t.Errorf("Providers = %v", ids)
 	}
 }
@@ -214,6 +230,7 @@ func TestServicesReportWhoIsLoggedInWhere(t *testing.T) {
 	t.Setenv(fakeCLIGuard, "1")
 	t.Setenv("CURSOR_API_KEY", "leak")
 	t.Setenv("KIRO_API_KEY", "leak")
+	t.Setenv("GEMINI_API_KEY", "leak")
 	t.Setenv("OPENCODE_DB", "/leak")
 	for _, prov := range Providers() {
 		s := New(prov, fakeBins{}, func(string, any) {})

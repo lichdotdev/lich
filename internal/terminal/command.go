@@ -52,10 +52,11 @@ const (
 	kiroResumeFlag        = "--resume-id"
 )
 
-// How the three providers that can branch a conversation spell it
-// (providers.SupportsFork). Two of them add a flag to the resume they already
-// take; Codex replaces the subcommand, because its `fork` and `resume` are
-// siblings with the same argument shape — `codex fork <SESSION_ID>` (0.151.0).
+// How the three terminal-flag providers that can branch a conversation spell it
+// (providers.SupportsFork; Antigravity forks over `agy acp` before spawning
+// `--conversation`). Claude Code and opencode add a flag to the resume they
+// already take; Codex replaces the subcommand, because its `fork` and `resume`
+// are siblings with the same argument shape — `codex fork <SESSION_ID>` (0.151.0).
 //
 // A fork asks the provider to copy the conversation into a new one of its own,
 // so the id lich holds names the *parent* for exactly one spawn: the copy gets

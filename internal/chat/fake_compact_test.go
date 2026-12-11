@@ -117,6 +117,14 @@ func (f *fake) acpCompactTurn(id any, text string) bool {
 	case "big":
 		f.update(map[string]any{"sessionUpdate": "usage_update", "used": 182000, "size": 200000})
 		f.update(chunk("agent_message_chunk", "lots"))
+	case "usage":
+		f.update(map[string]any{
+			"sessionUpdate": "usage_update",
+			"used":          42000,
+			"size":          250000,
+			"cost":          map[string]any{"amount": 0.42, "currency": "USD"},
+		})
+		f.update(chunk("agent_message_chunk", "counted"))
 	case "/compact":
 		// opencode: nothing says it compacts, the usage after it does
 		f.update(chunk("agent_message_chunk", "Compaction complete."))

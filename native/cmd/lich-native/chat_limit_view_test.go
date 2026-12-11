@@ -118,7 +118,7 @@ func usageDialogOf(t *testing.T, plan backend.QuotaPlan) (*window, *dialogDriver
 // Escape closes it and lets the reading go.
 func TestTheUsageDialogShowsTheAccountPanel(t *testing.T) {
 	plan := claudePlan(86, time.Hour)(time.Unix(0, 0))
-	plan.Provider, plan.Name, plan.Plan = "antigravity", "Antigravity", "Pro"
+	plan.Provider, plan.Name, plan.Plan = "crush", "Crush", "Pro"
 	u, d := usageDialogOf(t, plan)
 	if !dialogShows(d, planTitle(plan)) {
 		var labels []string

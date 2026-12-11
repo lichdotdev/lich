@@ -26,10 +26,10 @@ func TestForkLabelTakesTheNextFreeNumberOfItsBase(t *testing.T) {
 	}
 }
 
-func TestOnlyTheThreeProvidersThatBranchAConversationFork(t *testing.T) {
+func TestOnlyTheProvidersThatBranchAConversationFork(t *testing.T) {
 	for kind, want := range map[string]bool{
-		"claude": true, "codex": true, "opencode": true,
-		"omp": false, "crush": false, "cursor": false, "kiro": false, "antigravity": false, "shell": false,
+		"claude": true, "codex": true, "opencode": true, "antigravity": true,
+		"omp": false, "crush": false, "cursor": false, "kiro": false, "shell": false,
 	} {
 		if got := canFork(kind); got != want {
 			t.Errorf("canFork(%q) = %v, want %v", kind, got, want)

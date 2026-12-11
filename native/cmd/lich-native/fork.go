@@ -9,11 +9,11 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 )
 
-// forkableKinds are providers.SupportsFork: the providers whose own CLI
-// branches a conversation (`claude --fork-session`, `codex fork`,
-// `opencode --fork`). The other five only resume, and lich forges no fork for
-// them (docs/ceilings.md).
-var forkableKinds = []string{"claude", "codex", "opencode"}
+// forkableKinds are providers.SupportsFork: the providers whose own CLI or
+// protocol branches a conversation (`claude --fork-session`, `codex fork`,
+// `opencode --fork`, `agy acp` `session/fork`). The other four only resume, and
+// lich forges no fork for them (docs/ceilings.md).
+var forkableKinds = []string{"claude", "codex", "opencode", "antigravity"}
 
 func canFork(kind string) bool { return slices.Contains(forkableKinds, kind) }
 

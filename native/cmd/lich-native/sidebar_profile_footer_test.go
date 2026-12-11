@@ -153,12 +153,12 @@ func TestTheAccountRowShowsASingleLoginWithItsUsage(t *testing.T) {
 func TestTheAccountRowFollowsAProviderWithNoProfiles(t *testing.T) {
 	_, m, _ := profileFooterRig(t)
 	m.mu.Lock()
-	m.projects[0].Sessions = append(m.projects[0].Sessions, backend.Session{ID: "ag", Kind: "antigravity"})
-	m.active = "ag"
+	m.projects[0].Sessions = append(m.projects[0].Sessions, backend.Session{ID: "cr", Kind: "crush"})
+	m.active = "cr"
 	m.mu.Unlock()
 	a, ok := m.focusedAccount()
-	if !ok || a.kind != "antigravity" || a.profile.book != nil || a.key != "" || !a.readable {
-		t.Fatalf("an Antigravity card: %+v, %v", a, ok)
+	if !ok || a.kind != "crush" || a.profile.book != nil || a.key != "" || !a.readable {
+		t.Fatalf("a Crush card: %+v, %v", a, ok)
 	}
 }
 

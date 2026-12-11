@@ -24,6 +24,11 @@ func withXDGProfiles(ops map[string]profileOps) map[string]profileOps {
 			op.noMove = true
 		case providers.Cursor:
 			op.owner = func(id string) (profilestore.Profile, string, bool) { return p.Owner(id, xdgprofile.CursorChat) }
+		case providers.Antigravity:
+			op.owner = func(id string) (profilestore.Profile, string, bool) {
+				return p.Owner(id, xdgprofile.AntigravityConversation)
+			}
+			op.list = p.List
 		}
 		ops[p.ID] = op
 	}

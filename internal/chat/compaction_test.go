@@ -3,6 +3,8 @@
 package chat
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -342,6 +344,49 @@ func TestKiroCompactionStatus(t *testing.T) {
 	}
 	if c := *cs[1].Compaction; c.Error != "context overflow" {
 		t.Errorf("the failed one reads %+v", c)
+	}
+}
+
+// TestACPUsageUpdateReportsWindowAndCost: usage_update forwards size and USD
+// cost to ReportChatUsage on every ACP chat provider.
+func TestACPUsageUpdateReportsWindowAndCost(t *testing.T) {
+	for _, kind := range []string{
+		providers.Antigravity,
+		providers.OpenCode,
+		providers.OMP,
+		providers.Cursor,
+		providers.Kiro,
+	} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			if _, err := r.db.SetSetting(t.Context(), api.SetSettingOptions{Key: "usage.cost", Value: "true"}); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(r.home, ".gemini", "antigravity-cli", "brain", "ses-new", ".system_generated", "logs", "transcript.jsonl")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			line := `{"step_index":1,"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":3000,"cache_read_tokens":39000}` + "\n"
+			if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			r.prompt("usage")
+			r.turnEnd(0)
+			r.eventually("session-usage with ACP window and cost", func() bool {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				for _, ev := range r.events {
+					if ev.name != api.SessionUsageEvent.Name {
+						continue
+					}
+					u, ok := ev.data.(api.SessionUsage)
+					if ok && u.Window == 250000 && u.CostUSD != nil && *u.CostUSD == 0.42 {
+						return true
+					}
+				}
+				return false
+			})
+		})
 	}
 }
 

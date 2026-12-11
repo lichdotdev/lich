@@ -18,10 +18,17 @@ import (
 // entry holding the profile itself (lich's config dir, when the base directory
 // is XDG_CONFIG_HOME) is never linked: it would be a cycle.
 
+func (s Spec) ownEntries() []string {
+	if s.OwnFunc != nil {
+		return s.OwnFunc()
+	}
+	return s.Own
+}
+
 // ownership is whether rel, relative to the home, is one of Own's entries or a
 // directory holding one.
 func (s Spec) ownership(rel string) (own, holds bool) {
-	for _, o := range s.Own {
+	for _, o := range s.ownEntries() {
 		if o == rel {
 			return true, false
 		}

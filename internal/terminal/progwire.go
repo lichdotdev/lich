@@ -101,13 +101,20 @@ func (s *Service) publishProgramStatus(id string, sess *session) {
 // not land after the hook's own report.
 func (s *Service) publishProgramOnce(id string, sess *session) (statusEvent, bool) {
 	sess.prog.order.Lock()
-	defer sess.prog.order.Unlock()
-	ev, ok := sess.prog.next(id)
+	ev, ok, hooked := sess.prog.nextForTurn(id, s.turns.busy(id))
 	if !ok {
+		sess.prog.order.Unlock()
 		return statusEvent{}, false
 	}
 	ev.Program = true
 	s.publishStatus(ev)
+	sess.prog.order.Unlock()
+	if hooked {
+		s.beatHandsOn(id, 0)
+		if watch := s.stateWatcher(); watch != nil {
+			watch(id, ev.State)
+		}
+	}
 	return ev, true
 }
 
