@@ -176,7 +176,9 @@ func (c *codexCostScan) price(rates rateSource) (costLedger, costMiss, bool) {
 
 // codexScans keeps each session's rollout scans between reports, so a report
 // reads only what its rollout gained since the last one. In memory: a restart
-// of lich reads each rollout once from the start.
+// of lich reads each rollout once from the start, and counts nothing twice by
+// it, since what the scan hands over is the running total and the store files
+// it against the total it kept (store.ResetCostLedger).
 type codexScans struct {
 	mu   sync.Mutex
 	byID map[string]map[string]*codexCostScan
