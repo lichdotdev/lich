@@ -7,8 +7,7 @@
     "inMinutes": "em {count} min",
     "tomorrow": "amanhã",
     "looks": "Olha a cada {count} min",
-    "into": "para {base}",
-    "onBranch": "em {base}"
+    "into": "para {base}"
   },
   "outcome": {
     "quiet": "quieta",
@@ -163,8 +162,7 @@
       "detail": "Se quiser, só com um rótulo"
     },
     "run_finished": {
-      "title": "Uma execução de workflow termina",
-      "detail": "Com sucesso ou falha, opcionalmente de um workflow só"
+      "title": "Uma execução de workflow termina"
     },
     "every": {
       "title": "A cada poucos minutos",
@@ -178,11 +176,8 @@
     "doesWithIt": "O que o bot faz com isso",
     "onlyPRs": "Só pull requests",
     "onlyIssues": "Só issues",
-    "onlyRuns": "Só execuções",
     "base": "Branch base, qualquer",
     "label": "Rótulo, qualquer",
-    "branch": "Branch, qualquer",
-    "workflow": "Workflow ou resultado, qualquer",
     "skipDrafts": "Ignorar rascunhos",
     "lookEvery": "Olhar a cada",
     "minutes": "minutos",

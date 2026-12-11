@@ -7,8 +7,7 @@
     "inMinutes": "{count} 分钟后",
     "tomorrow": "明天",
     "looks": "每 {count} 分钟查看",
-    "into": "目标 {base}",
-    "onBranch": "分支 {base}"
+    "into": "目标 {base}"
   },
   "outcome": {
     "quiet": "无事",
@@ -160,8 +159,7 @@
       "detail": "可只限一个标签"
     },
     "run_finished": {
-      "title": "工作流运行结束",
-      "detail": "成功或失败均可，可只看一个工作流"
+      "title": "工作流运行结束"
     },
     "every": {
       "title": "每隔几分钟",
@@ -175,11 +173,8 @@
     "doesWithIt": "机器人拿它做什么",
     "onlyPRs": "只看这些拉取请求",
     "onlyIssues": "只看这些议题",
-    "onlyRuns": "只看这些运行",
     "base": "目标分支，不限",
     "label": "标签，不限",
-    "branch": "分支，不限",
-    "workflow": "工作流或结果，不限",
     "skipDrafts": "跳过草稿",
     "lookEvery": "查看间隔",
     "minutes": "分钟",
