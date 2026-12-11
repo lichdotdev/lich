@@ -161,6 +161,10 @@
       "title": "Se abre una issue",
       "detail": "Si quieres, solo con una etiqueta"
     },
+    "run_finished": {
+      "title": "Termina una ejecución de workflow",
+      "detail": "Cualquier resultado, opcionalmente de una rama o un workflow"
+    },
     "every": {
       "title": "Cada pocos minutos",
       "detail": "Un latido, en horario laboral"
@@ -173,8 +177,11 @@
     "doesWithIt": "Qué hace el bot con eso",
     "onlyPRs": "Solo pull requests",
     "onlyIssues": "Solo issues",
+    "onlyRuns": "Solo ejecuciones",
     "base": "Rama base, cualquiera",
     "label": "Etiqueta, cualquiera",
+    "branch": "Rama, cualquiera",
+    "workflow": "Workflow, cualquiera",
     "skipDrafts": "Omitir borradores",
     "lookEvery": "Mirar cada",
     "minutes": "minutos",

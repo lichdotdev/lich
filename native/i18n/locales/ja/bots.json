@@ -158,6 +158,10 @@
       "title": "Issue が開かれた",
       "detail": "特定のラベルだけにも絞れます"
     },
+    "run_finished": {
+      "title": "ワークフローの実行が終わる",
+      "detail": "結果は問わず。ブランチやワークフローで絞り込み可"
+    },
     "every": {
       "title": "数分ごと",
       "detail": "勤務時間内の定期確認"
@@ -170,8 +174,11 @@
     "doesWithIt": "ボットがそれに対してすること",
     "onlyPRs": "対象のプルリクエスト",
     "onlyIssues": "対象の Issue",
+    "onlyRuns": "対象の実行",
     "base": "ベースブランチ（すべて）",
     "label": "ラベル（すべて）",
+    "branch": "ブランチ（すべて）",
+    "workflow": "ワークフロー（すべて）",
     "skipDrafts": "ドラフトを除く",
     "lookEvery": "確認の間隔",
     "minutes": "分",

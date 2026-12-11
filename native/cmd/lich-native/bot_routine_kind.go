@@ -33,6 +33,7 @@ var routineKinds = []routineKind{
 	{api.EventMyPRReviewed, icons.Lucide("check-check")},
 	{api.EventPRMerged, icons.Lucide("git-merge")},
 	{api.EventIssueOpened, icons.Lucide("circle-dot")},
+	{api.EventRunFinished, icons.Lucide("circle-play")},
 	{routineEvery, icRoutine},
 	{routineAt, icRoutineAt},
 }
@@ -132,20 +133,24 @@ func (f *routineForm) eventForm(gtx C, th *ui.Theme, sessionID string) D {
 	area := th.Textarea(&f.prompt, i18n.T("bots.kind.promptPlaceholder"))
 	area.MaxHeight = schedulePromptH
 	only := i18n.T("bots.kind.onlyPRs")
+	base, label := "bots.kind.base", "bots.kind.label"
 	filters := func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
-			layout.Flexed(1, smallInput(th, &f.base, i18n.T("bots.kind.base"), 0)), ui.Gap(2),
-			layout.Flexed(1, smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)))
+			layout.Flexed(1, smallInput(th, &f.base, i18n.T(base), 0)), ui.Gap(2),
+			layout.Flexed(1, smallInput(th, &f.label, i18n.T(label), 0)))
 	}
-	if f.mode == api.EventIssueOpened {
-		only, filters = i18n.T("bots.kind.onlyIssues"), smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)
+	switch f.mode {
+	case api.EventIssueOpened:
+		only, filters = i18n.T("bots.kind.onlyIssues"), smallInput(th, &f.label, i18n.T(label), 0)
+	case api.EventRunFinished:
+		only, base, label = i18n.T("bots.kind.onlyRuns"), "bots.kind.branch", "bots.kind.workflow"
 	}
 	rows := []layout.Widget{
 		f.formHead(th),
 		formField(th, i18n.T("bots.kind.doesWithIt"), area.Layout),
 		formField(th, only, filters),
 	}
-	if f.mode != api.EventIssueOpened {
+	if f.mode != api.EventIssueOpened && f.mode != api.EventRunFinished {
 		rows = append(rows, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Checkbox(&f.skipDrafts).Layout), ui.Gap(2),

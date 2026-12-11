@@ -3,6 +3,8 @@ package project
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,16 +19,83 @@ const eventListLimit = 30
 // prEventFields is what a pull request event reads off gh's list.
 const prEventFields = "number,title,url,author,baseRefName,labels,isDraft"
 
+// finishedRunsPath is GitHub's list of finished runs, read through gh api
+// because gh run list carries no workflow file, the name a filter matches.
+const finishedRunsPath = "repos/{owner}/{repo}/actions/runs?status=completed&per_page="
+
 // Events lists what an event routine looks at on path's forge, newest first;
 // which of it is new is the routine's to tell.
 func (s *Service) Events(path, event string) ([]api.ForgeNews, error) {
 	return s.forgeOf(path).events(path, event)
 }
 
+// failedJobsShown caps the jobs one run's line names; the rest are counted.
+const failedJobsShown = 10
+
+// runSucceeded is a run's conclusion when it passed, and jobSkipped a job's
+// that never ran, on both forges.
+const (
+	runSucceeded = "success"
+	jobSkipped   = "skipped"
+)
+
+// Detailed adds what a look leaves out to the news a routine is about to wake
+// its bot on: a run that did not succeed names its jobs that did not either. One call per
+// such run, and only for news that wakes a bot; a run whose jobs cannot be
+// read wakes it without them.
+func (s *Service) Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews {
+	if event != api.EventRunFinished {
+		return news
+	}
+	f := s.forgeOf(path)
+	out := slices.Clone(news)
+	for i, n := range out {
+		if n.Conclusion == "" || n.Conclusion == runSucceeded {
+			continue
+		}
+		jobs, err := f.failedJobs(path, n.Key)
+		if err != nil {
+			slog.Warn("project: read a finished run's failed jobs", "run", n.URL, "err", err)
+			continue
+		}
+		out[i].Detail += failedJobsLine(jobs)
+	}
+	return out
+}
+
+// failedJob is a job that did not succeed, skipped ones included, with the
+// conclusion it ended on.
+type failedJob struct{ name, conclusion string }
+
+// failedJobsLine names the first failedJobsShown jobs grouped by conclusion,
+// in the order they come, and counts the rest.
+func failedJobsLine(jobs []failedJob) string {
+	if len(jobs) == 0 {
+		return ""
+	}
+	var order []string
+	names := map[string][]string{}
+	for _, j := range jobs[:min(len(jobs), failedJobsShown)] {
+		if _, ok := names[j.conclusion]; !ok {
+			order = append(order, j.conclusion)
+		}
+		names[j.conclusion] = append(names[j.conclusion], j.name)
+	}
+	groups := make([]string, 0, len(order))
+	for _, c := range order {
+		groups = append(groups, c+": "+strings.Join(names[c], ", "))
+	}
+	line := strings.Join(groups, "; ")
+	if extra := len(jobs) - failedJobsShown; extra > 0 {
+		line += fmt.Sprintf(" +%d", extra)
+	}
+	return " (" + line + ")"
+}
+
 // EventSupported refuses an event path's forge cannot be asked for.
 func (s *Service) EventSupported(path, event string) error {
 	if s.forgeOf(path).kind() == api.ForgeGitLab && !gitlabEvents[event] {
-		return fmt.Errorf("GitLab has no %q event in lich: only new merge requests, merged ones, review requests and new issues", event)
+		return fmt.Errorf("GitLab has no %q event in lich: only new merge requests, merged ones, review requests, new issues and finished pipelines", event)
 	}
 	return nil
 }
@@ -80,7 +149,7 @@ func (g githubForge) events(path, event string) ([]api.ForgeNews, error) {
 	case api.EventPRMerged:
 		return g.eventList(path, ghEventItem.whole, append([]string{"pr", "list", "--state", "merged"}, append(limit, prEventFields)...)...)
 	case api.EventReviewRequested:
-		return g.eventList(path, ghEventItem.whole, append([]string{"pr", "list", "--state", "open", "--search", "review-requested:@me"}, append(limit, prEventFields)...)...)
+		return g.eventList(path, ghEventItem.atHead, append([]string{"pr", "list", "--state", "open", "--search", "review-requested:@me"}, append(limit, prEventFields+",headRefOid")...)...)
 	case api.EventIssueOpened:
 		return g.eventList(path, ghEventItem.whole, append([]string{"issue", "list", "--state", "open"}, append(limit, "number,title,url,author,labels")...)...)
 	case api.EventChecksFailed:
@@ -89,6 +158,8 @@ func (g githubForge) events(path, event string) ([]api.ForgeNews, error) {
 		return g.eventList(path, ghEventItem.comments, append([]string{"pr", "list", "--state", "open"}, append(limit, "number,title,url,comments")...)...)
 	case api.EventMyPRReviewed:
 		return g.eventList(path, ghEventItem.reviews, append([]string{"pr", "list", "--state", "open", "--author", "@me"}, append(limit, "number,title,url,latestReviews")...)...)
+	case api.EventRunFinished:
+		return g.finishedRuns(path)
 	}
 	return nil, fmt.Errorf("unknown routine event %q", event)
 }
@@ -111,6 +182,90 @@ func (g githubForge) eventList(path string, read func(ghEventItem) []api.ForgeNe
 }
 
 func (it ghEventItem) whole() []api.ForgeNews { return []api.ForgeNews{it.event()} }
+
+// atHead is the pull request at its head: a push that asks for review again
+// is a new event, the same head asked again is not.
+func (it ghEventItem) atHead() []api.ForgeNews {
+	e := it.event()
+	e.Key = fmt.Sprintf("%d:%s", it.Number, it.HeadRefOid)
+	return []api.ForgeNews{e}
+}
+
+type ghRun struct {
+	ID         int64  `json:"id"`
+	Attempt    int    `json:"run_attempt"`
+	Number     int    `json:"run_number"`
+	Title      string `json:"display_title"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	Conclusion string `json:"conclusion"`
+	URL        string `json:"html_url"`
+	HeadBranch string `json:"head_branch"`
+	HeadSHA    string `json:"head_sha"`
+}
+
+// finishedRuns keys a run by its id and attempt, so a re-run that finishes
+// is news again.
+func (g githubForge) finishedRuns(path string) ([]api.ForgeNews, error) {
+	out, err := g.s.gh(prReadTimeout, path, "api", finishedRunsPath+strconv.Itoa(eventListLimit))
+	if err != nil {
+		return nil, err
+	}
+	var page struct {
+		Runs []ghRun `json:"workflow_runs"`
+	}
+	if err := json.Unmarshal(out, &page); err != nil {
+		return nil, errUnreadableAnswer(err)
+	}
+	events := make([]api.ForgeNews, 0, len(page.Runs))
+	for _, r := range page.Runs {
+		n := runNews(fmt.Sprintf("%d:%d", r.ID, r.Attempt), r.Number, r.Title, r.URL, r.Conclusion,
+			r.Name, r.Path[strings.LastIndex(r.Path, "/")+1:])
+		n.HeadBranch, n.HeadSHA = r.HeadBranch, r.HeadSHA
+		events = append(events, n)
+	}
+	return events, nil
+}
+
+// failedJobs reads the jobs of the run attempt key names ("id:attempt").
+func (g githubForge) failedJobs(path, key string) ([]failedJob, error) {
+	id, attempt, _ := strings.Cut(key, ":")
+	out, err := g.s.gh(prReadTimeout, path, "run", "view", id, "--attempt", attempt, "--json", "jobs")
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		Jobs []struct {
+			Name       string            `json:"name"`
+			Conclusion string            `json:"conclusion"`
+			Steps      []json.RawMessage `json:"steps"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal(out, &run); err != nil {
+		return nil, errUnreadableAnswer(err)
+	}
+	var failed []failedJob
+	for _, j := range run.Jobs {
+		if j.Conclusion == runSucceeded || j.Conclusion == "" {
+			continue
+		}
+		name := j.Name
+		// A job cancelled before a runner took it ran no step; one that failed did.
+		if len(j.Steps) == 0 && j.Conclusion != jobSkipped {
+			name += " (0 steps)"
+		}
+		failed = append(failed, failedJob{name, j.Conclusion})
+	}
+	return failed, nil
+}
+
+// runNews is a finished run; its labels are the names a filter matches it by,
+// the workflow's name and, on GitHub, its file.
+func runNews(key string, number int, title, url, conclusion string, workflows ...string) api.ForgeNews {
+	detail := strings.TrimSpace(firstNonEmpty(workflows...) + " " + conclusion)
+	labels := slices.DeleteFunc(workflows, func(w string) bool { return w == "" })
+	return api.ForgeNews{Key: key, Number: number, Title: title, URL: url, Labels: labels, Conclusion: conclusion, Detail: detail}
+}
 
 // failedChecks is a check that failed on the pull request's head; a new push
 // that fails the same check again is a new event.
@@ -163,6 +318,7 @@ func (it ghEventItem) reviews() []api.ForgeNews {
 // (measured, glab 1.131), which is not a look every few minutes.
 var gitlabEvents = map[string]bool{
 	api.EventPROpened: true, api.EventPRMerged: true, api.EventReviewRequested: true, api.EventIssueOpened: true,
+	api.EventRunFinished: true,
 }
 
 type glabEventItem struct {
@@ -173,6 +329,19 @@ type glabEventItem struct {
 	TargetBranch string   `json:"target_branch"`
 	Labels       []string `json:"labels"`
 	Draft        bool     `json:"draft"`
+	SHA          string   `json:"sha"`
+}
+
+// glabFinished is a pipeline as glab's ci list answers it; GitLab names a
+// pipeline only when its config does, so the name is often "".
+type glabFinished struct {
+	ID     int64  `json:"id"`
+	IID    int    `json:"iid"`
+	Name   string `json:"name"`
+	Ref    string `json:"ref"`
+	SHA    string `json:"sha"`
+	Status string `json:"status"`
+	URL    string `json:"web_url"`
 }
 
 func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
@@ -187,6 +356,8 @@ func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
 		args = append(append([]string{"mr", "list"}, list...), "--reviewer=@me")
 	case api.EventIssueOpened:
 		args = append([]string{"issue", "list"}, list...)
+	case api.EventRunFinished:
+		return g.finishedPipelines(path, append(append([]string{"ci", "list"}, list...), "--scope", "finished"))
 	default:
 		return nil, fmt.Errorf("GitLab has no %q event in lich", event)
 	}
@@ -200,8 +371,54 @@ func (g gitlabForge) events(path, event string) ([]api.ForgeNews, error) {
 	}
 	events := make([]api.ForgeNews, 0, len(items))
 	for _, it := range items {
-		events = append(events, api.ForgeNews{Key: strconv.Itoa(it.IID), Number: it.IID, Title: it.Title, URL: it.URL,
+		key := strconv.Itoa(it.IID)
+		if event == api.EventReviewRequested {
+			key += ":" + it.SHA
+		}
+		events = append(events, api.ForgeNews{Key: key, Number: it.IID, Title: it.Title, URL: it.URL,
 			Author: firstNonEmpty(it.Author.Username, it.Author.Name), Base: it.TargetBranch, Labels: it.Labels, Draft: it.Draft})
+	}
+	return events, nil
+}
+
+// failedJobs reads the jobs of the pipeline key names ("id:status") that
+// failed and were not allowed to, or were skipped; the first 100 jobs, one
+// page. GitLab lists no steps, so none is marked as having run none.
+func (g gitlabForge) failedJobs(path, key string) ([]failedJob, error) {
+	id, _, _ := strings.Cut(key, ":")
+	out, err := g.run(prReadTimeout, path, "api", "projects/:id/pipelines/"+id+"/jobs?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	var jobs []glabJob
+	if err := json.Unmarshal(out, &jobs); err != nil {
+		return nil, errUnreadableGitLab(err)
+	}
+	var failed []failedJob
+	for _, j := range jobs {
+		if jobVerdict(j) == checkFailed || j.Status == jobSkipped {
+			failed = append(failed, failedJob{j.Name, j.Status})
+		}
+	}
+	return failed, nil
+}
+
+// finishedPipelines keys a pipeline by its id and status: a retry runs in the
+// same pipeline, so only one that ends another way is news again.
+func (g gitlabForge) finishedPipelines(path string, args []string) ([]api.ForgeNews, error) {
+	out, err := g.run(prReadTimeout, path, args...)
+	if err != nil {
+		return nil, err
+	}
+	var pipelines []glabFinished
+	if err := json.Unmarshal(out, &pipelines); err != nil {
+		return nil, errUnreadableGitLab(err)
+	}
+	events := make([]api.ForgeNews, 0, len(pipelines))
+	for _, p := range pipelines {
+		n := runNews(fmt.Sprintf("%d:%s", p.ID, p.Status), p.IID, firstNonEmpty(p.Name, p.Ref), p.URL, p.Status, p.Name)
+		n.HeadBranch, n.HeadSHA = p.Ref, p.SHA
+		events = append(events, n)
 	}
 	return events, nil
 }

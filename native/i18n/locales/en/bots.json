@@ -161,6 +161,10 @@
       "title": "An issue opens",
       "detail": "Optionally only with a label"
     },
+    "run_finished": {
+      "title": "A workflow run ends",
+      "detail": "Any outcome, optionally one branch or workflow"
+    },
     "every": {
       "title": "Every few minutes",
       "detail": "A heartbeat, within working hours"
@@ -173,8 +177,11 @@
     "doesWithIt": "What the bot does with it",
     "onlyPRs": "Only pull requests",
     "onlyIssues": "Only issues",
+    "onlyRuns": "Only runs",
     "base": "Base branch, any",
     "label": "Label, any",
+    "branch": "Branch, any",
+    "workflow": "Workflow, any",
     "skipDrafts": "Skip drafts",
     "lookEvery": "Look every",
     "minutes": "minutes",

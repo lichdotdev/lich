@@ -158,6 +158,10 @@
       "title": "有议题被打开",
       "detail": "可只限一个标签"
     },
+    "run_finished": {
+      "title": "工作流运行结束",
+      "detail": "任何结果，可只看一个分支或工作流"
+    },
     "every": {
       "title": "每隔几分钟",
       "detail": "工作时间内的定时查看"
@@ -170,8 +174,11 @@
     "doesWithIt": "机器人拿它做什么",
     "onlyPRs": "只看这些拉取请求",
     "onlyIssues": "只看这些议题",
+    "onlyRuns": "只看这些运行",
     "base": "目标分支，不限",
     "label": "标签，不限",
+    "branch": "分支，不限",
+    "workflow": "工作流，不限",
     "skipDrafts": "跳过草稿",
     "lookEvery": "查看间隔",
     "minutes": "分钟",

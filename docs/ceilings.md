@@ -1584,9 +1584,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
   5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items
   between two looks lose the oldest. What a look saw is a set of keys, so an item that leaves the list and comes
-  back (a review requested again) wakes the bot again. GitLab answers new, merged and review-requested merge
-  requests and new issues only: a failed pipeline, a comment and a review verdict each need a call per merge
-  request, so `checks_failed`, `pr_comment` and `my_pr_reviewed` are refused there when the routine is saved.
+  back wakes the bot again. `review_requested` alone keeps its keys past the look, up to the newest 1,000
+  (`seenKept`), so a review asked again is news only on a new head commit. A GitHub run is keyed by its id and attempt; a GitLab pipeline has no attempt, a retry runs in the
+  same pipeline, so it is keyed by its id and status and a retry that ends the same way does not wake. A GitLab
+  pipeline is named only when its config says so, so a workflow-name filter matches nothing there without one.
+  A run that did not succeed costs one more call, for its jobs, made only when it is about to wake a bot
+  (`Detailed`); a run whose jobs cannot be read wakes it without them, and a GitLab pipeline's jobs past its
+  first 100 are not read.
+  The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,
+  each wake the bot, and nothing dedupes across them.
+  GitLab answers new, merged and review-requested merge requests, new issues and finished pipelines only: a
+  failed pipeline, a comment and a review verdict each need a call per merge request, so `checks_failed`,
+  `pr_comment` and `my_pr_reviewed` are refused there when the routine is saved.
   `pr_comment` leaves out comments the account itself wrote (gh's `viewerDidAuthor`), so a bot answering on a
   pull request does not wake on its own answer; reviews other than on the account's own pull requests are not
   read.

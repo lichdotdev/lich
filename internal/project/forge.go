@@ -44,6 +44,9 @@ type forge interface {
 	refs(path string) ([]api.Ref, error)
 	// events lists what an event routine looks at (Events).
 	events(path, event string) ([]api.ForgeNews, error)
+	// failedJobs is the jobs that did not succeed in the run a run_finished
+	// news keys.
+	failedJobs(path, key string) ([]failedJob, error)
 }
 
 // Forge answers which forge opts.Path's remote points at.

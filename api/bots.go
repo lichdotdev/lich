@@ -142,11 +142,12 @@ const (
 	EventIssueOpened     = "issue_opened"
 	EventPRMerged        = "pr_merged"
 	EventMyPRReviewed    = "my_pr_reviewed"
+	EventRunFinished     = "run_finished"
 )
 
 // RoutineEvents is every event, in the order the window lists them.
 var RoutineEvents = []string{EventPROpened, EventReviewRequested, EventChecksFailed, EventPRComment,
-	EventMyPRReviewed, EventPRMerged, EventIssueOpened}
+	EventMyPRReviewed, EventPRMerged, EventIssueOpened, EventRunFinished}
 
 // EventEveryDefault is the interval, in minutes, a new event routine
 // suggests; the person picks their own.
@@ -157,9 +158,10 @@ const EventEveryDefault = 2
 // an hour per account; one a minute per routine leaves room for dozens.
 const EventEveryMin = 1
 
-// RoutineFilter narrows an event routine. Base (a pull request's target
-// branch) and Label match exactly, "" for any; Drafts lets a draft pull
-// request wake it.
+// RoutineFilter narrows an event routine. Base and Label match exactly, ""
+// for any: on a pull request its target branch and a label, on a finished run
+// the run's own branch (a tag run's tag) and its workflow's name or file.
+// Drafts lets a draft pull request wake it.
 type RoutineFilter struct {
 	Base   string `json:"base"`
 	Label  string `json:"label"`
@@ -168,8 +170,8 @@ type RoutineFilter struct {
 
 // ForgeNews is one thing an event routine found on the forge. Key tells it
 // apart from every other: a pull request's number, or the number with the
-// check, comment or review it is about. Detail is that check, comment or
-// review in a line.
+// head, check, comment or review it is about, or a run's id. Detail is that
+// check, comment, review or run in a line.
 type ForgeNews struct {
 	Key    string   `json:"key"`
 	Number int      `json:"number"`
@@ -180,6 +182,12 @@ type ForgeNews struct {
 	Labels []string `json:"labels"`
 	Draft  bool     `json:"draft"`
 	Detail string   `json:"detail"`
+	// Conclusion is how a finished run ended, as its forge spells it, and
+	// HeadBranch and HeadSHA what it ran on (a tag run's branch is the tag);
+	// "" for anything but a run.
+	Conclusion string `json:"conclusion"`
+	HeadBranch string `json:"headBranch"`
+	HeadSHA    string `json:"headSha"`
 }
 
 // RoutineRun is one time a routine came due.

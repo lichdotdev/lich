@@ -16,7 +16,8 @@ type StoredRoutine struct {
 	api.Routine
 	Anchor  int64
 	LastDue int64
-	// Seen is what an event routine saw on its last look; Looked is false
+	// Seen is what an event routine saw on its last look (review_requested:
+	// and the looks before, internal/bots seenKept); Looked is false
 	// until it first looked.
 	Seen   []string
 	Looked bool
@@ -247,7 +248,7 @@ func (s *Service) DeleteRoutine(id string) error {
 	return nil
 }
 
-// SetRoutineSeen records what an event routine saw on its last look.
+// SetRoutineSeen records the keys an event routine remembers.
 func (s *Service) SetRoutineSeen(id string, keys []string) error {
 	if keys == nil {
 		keys = []string{}

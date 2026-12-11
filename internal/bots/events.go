@@ -17,6 +17,9 @@ import (
 type Forge interface {
 	Events(path, event string) ([]api.ForgeNews, error)
 	EventSupported(path, event string) error
+	// Detailed fills in what news about to wake a bot needs past the look,
+	// with a call of its own per item that needs one.
+	Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews
 }
 
 // SetForge wires where event routines look; without one they never wake.
@@ -61,6 +64,7 @@ func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now tim
 	}
 	lang := s.relay.Lang()
 	summary := s.routineSummary(r, due, now) + " " + prompt.For(lang).RoutineNews
+	fresh = s.forge.Detailed(s.sessionDir(r.SessionID), r.Event, fresh)
 	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}, {Tag: "news", Text: newsLines(fresh)}}
 	if s.deliverRun(r, summary, now, body) {
 		s.saveSeen(r, keys)
@@ -84,17 +88,29 @@ func (s *Service) lookAt(r store.StoredRoutine, now time.Time) ([]api.ForgeNews,
 	return news, err
 }
 
+// saveSeen records keys unless r already holds the same set: a look that
+// changed nothing writes nothing.
 func (s *Service) saveSeen(r store.StoredRoutine, keys []string) {
+	if r.Looked && slices.Equal(slices.Sorted(slices.Values(keys)), slices.Sorted(slices.Values(r.Seen))) {
+		return
+	}
 	if err := s.store.SetRoutineSeen(r.ID, keys); err != nil {
 		slog.Warn("bots: record what a routine saw", "routine", r.Name, "err", err)
 	}
 }
 
-// unseen is every key of what r's filter lets through, and the news among it
-// r did not see on its last look.
+// seenKept is how many keys a review_requested routine remembers: every key
+// of a look, and the newest of the ones before it up to this many, so a
+// review asked again on the same head does not wake the bot again. Other
+// events remember only their last look, so an item that comes back (a pull
+// request reopened) wakes it again.
+const seenKept = 1000
+
+// unseen is the keys r remembers after this look, what its filter lets
+// through first, and the news among it r has not seen.
 func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh []api.ForgeNews) {
 	for _, n := range news {
-		if !passes(r.Filter, n) {
+		if !passes(r.Event, r.Filter, n) {
 			continue
 		}
 		keys = append(keys, n.Key)
@@ -102,12 +118,27 @@ func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh [
 			fresh = append(fresh, n)
 		}
 	}
+	if r.Event != api.EventReviewRequested {
+		return keys, fresh
+	}
+	for _, k := range r.Seen {
+		if len(keys) >= seenKept {
+			break
+		}
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
 	return keys, fresh
 }
 
-func passes(f api.RoutineFilter, n api.ForgeNews) bool {
+func passes(event string, f api.RoutineFilter, n api.ForgeNews) bool {
+	branch := n.Base
+	if event == api.EventRunFinished {
+		branch = n.HeadBranch
+	}
 	switch {
-	case f.Base != "" && n.Base != f.Base:
+	case f.Base != "" && branch != f.Base:
 		return false
 	case f.Label != "" && !slices.Contains(n.Labels, f.Label):
 		return false
@@ -120,7 +151,14 @@ func passes(f api.RoutineFilter, n api.ForgeNews) bool {
 func newsLines(news []api.ForgeNews) string {
 	lines := make([]string, 0, len(news))
 	for _, n := range news {
-		line := fmt.Sprintf("#%d %s (%s) %s", n.Number, n.Title, n.Author, n.URL)
+		line := fmt.Sprintf("#%d %s", n.Number, n.Title)
+		if n.Author != "" {
+			line += " (" + n.Author + ")"
+		}
+		line += " " + n.URL
+		if n.HeadBranch != "" {
+			line += " " + n.HeadBranch + "@" + n.HeadSHA
+		}
 		if n.Detail != "" {
 			line += " | " + n.Detail
 		}

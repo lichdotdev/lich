@@ -123,16 +123,24 @@ finds something it did not see on the last one. The first look only learns what 
 | Event | GitHub | GitLab |
 |---|---|---|
 | `pr_opened`: a pull request opens | yes | yes |
-| `review_requested`: my review is requested | yes | yes |
+| `review_requested`: my review is requested, once per head commit | yes | yes |
 | `checks_failed`: a check fails on an open pull request's head | yes | no |
 | `pr_comment`: a comment on an open pull request, not my own | yes | no |
 | `my_pr_reviewed`: an approval or a request for changes on my open pull request | yes | no |
 | `pr_merged`: a pull request is merged | yes | yes |
 | `issue_opened`: an issue opens | yes | yes |
+| `run_finished`: a workflow run (GitLab: a pipeline) ends, whatever its conclusion | yes | yes |
 
 A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
+On `run_finished` the label matches the workflow's `name:` or its file (`release` or `release.yml`), never the
+conclusion; on GitLab, the pipeline's `workflow:name`. The branch matches the run's own branch (GitLab: the
+pipeline's ref), and a run on a tag by the tag's name. Every conclusion wakes the bot, which decides what to do with it.
 What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
-check, the comment's first line or the review's verdict. A look reads the newest 30 of the list; routines of
+check, the comment's first line, the review's verdict or the run's `branch@sha`, workflow and conclusion; a run that did not
+succeed also lists its jobs that did not, skipped ones included, grouped by their own conclusion (`failure:
+build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, then a count). `(0 steps)` marks a
+GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab
+pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
 one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
 daily limit leaves the news for the next look. An event routine takes no clock and no check.
 
