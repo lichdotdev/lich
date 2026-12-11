@@ -163,7 +163,12 @@ func (f *routineForm) eventForm(gtx C, th *ui.Theme, sessionID string) D {
 				layout.Rigid(smallInput(th, &f.value, strconv.Itoa(api.EventEveryDefault), routineFieldW)), ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.kind.minutes")).Muted().Layout))
 		}),
-		th.Footnote(i18n.T("bots.kind.footnote")).Layout,
+		func(gtx C) D {
+			// Flush with the fields above, unlike ui.Footnote's side inset.
+			l := th.Text(ui.TextXS, i18n.T("bots.kind.footnote")).Muted()
+			l.MaxLines = 0
+			return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(2)}.Layout(gtx, l.Layout)
+		},
 		labelledRow(th, i18n.T("bots.tab.runsOn"), f.runsOn),
 		f.actions(th, ok),
 	)
