@@ -9,8 +9,6 @@
   },
   "readFailed": "No se pudo leer el uso: {error}",
   "costOff": {
-    "title": "El costo no se está contando",
-    "description": "Las sesiones tienen precio desde el momento en que lo activas. Lo que gastaron antes queda sin contar.",
     "count": "Contar costo",
     "failed": "No se pudo activar el conteo de costo: {error}"
   },
@@ -39,10 +37,12 @@
   "empty": "No se contó nada en este período.",
   "bots": {
     "rest": "Los otros {cost} se gastaron en sesiones que abriste tú.",
+    "restTokens": "Los otros {tokens} tokens se usaron en sesiones que abriste tú.",
     "none": "Ningún bot trabajó en este período."
   },
   "model": {
-    "unnamed": "Modelo sin nombre"
+    "unnamed": "Modelo sin nombre",
+    "none": "No se contó ningún modelo en este período."
   },
   "provider": {
     "shell": "Terminal"

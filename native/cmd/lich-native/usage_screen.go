@@ -19,10 +19,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var (
-	icUsage      = icons.Lucide("chart-column")
-	icUsageCoins = icons.Lucide("coins")
-)
+var icUsage = icons.Lucide("chart-column")
 
 var (
 	usageTitleSize = unit.Sp(20)
@@ -184,33 +181,18 @@ func (s *usageScreen) body(gtx C, th *ui.Theme, read usageRead, in usageInput) D
 	return layout.Flex{Alignment: layout.Start}.Layout(gtx, children...)
 }
 
-// figures is the report: nothing while the first one is read, the reason it
-// could not be, or the cost-off state while the readout is off.
+// figures is the report: nothing while the first one is read, or the reason it
+// could not be.
 func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
 	switch {
 	case !read.loaded:
 		return D{Size: gtx.Constraints.Max}
 	case read.err != nil:
 		return th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped().Layout(gtx)
-	case !read.report.Readout:
-		return s.costOff(gtx, th)
 	case read.report.Total.Sessions == 0:
 		return th.EmptyState(icUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
 	}
 	return s.report(gtx, th, read.report, in)
-}
-
-// costOff is the screen while the cost readout is off, when the ledger records
-// no cost. It is the one place that state is drawn: the ledger keeps recording
-// tokens with the cost off, and whether this state shows them waits on a
-// redesign.
-func (s *usageScreen) costOff(gtx C, th *ui.Theme) D {
-	count := func(gtx C) D {
-		b := th.Button(&s.count, i18n.T("usage.costOff.count"))
-		b.Size = ui.SizeSM
-		return b.Layout(gtx)
-	}
-	return th.EmptyState(icUsageCoins, i18n.T("usage.costOff.title"), i18n.T("usage.costOff.description"), count).Layout(gtx)
 }
 
 // header is the title, then the project and period pickers and the close.

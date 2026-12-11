@@ -263,7 +263,7 @@ func (s *Service) UsageReport(_ context.Context, opts UsageReportOptions) (Usage
 		return UsageReport{}, err
 	}
 	// Read before the transaction opens: the store holds a single connection.
-	report := UsageReport{Readout: s.CostReadout(), Tokens: s.TokenLedger()}
+	report := UsageReport{Readout: s.CostReadout()}
 	err := s.tx(func(tx *sql.Tx) error {
 		total, err := usageGroups(tx, `''`, `''`, `1 = 1`, opts)
 		if err != nil {

@@ -23,8 +23,7 @@ func (u *window) toggleUsage() {
 }
 
 // applyUsage carries out what the screen asked for. Count cost turns the
-// readout on, then reads the report again so the screen leaves its cost-off
-// state.
+// readout on, then reads the report again so the screen shows the cost.
 func (u *window) applyUsage(act usageAction) {
 	if act.close {
 		u.usageView.hide()
