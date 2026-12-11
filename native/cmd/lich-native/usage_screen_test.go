@@ -93,7 +93,7 @@ func TestOpeningAnExtensionClosesUsage(t *testing.T) {
 // TestTokensWithoutAPriceAreNotBlamedOnTheProvider: a provider with tokens
 // counted and no cost filed is missing its price, not reporting nothing.
 func TestTokensWithoutAPriceAreNotBlamedOnTheProvider(t *testing.T) {
-	g := api.UsageGroup{Key: "claude", UsageFigures: api.UsageFigures{InputTokens: 100, Sessions: 1}}
+	g := api.UsageGroup{Key: "claude", InputTokens: 100, Sessions: 1}
 	row := usageProviderRow(new(ui.Theme), g, "Claude Code", true)
 	if want := i18n.T("usage.missing.unpriced", i18n.Args{"provider": "Claude Code"}); row.missing != want {
 		t.Errorf("missing = %q, want %q", row.missing, want)
@@ -106,8 +106,8 @@ func TestTheModelTabLeavesOutHandsOnWithNoModel(t *testing.T) {
 	s := new(usageScreen)
 	s.tabs.Selected = usageByModel
 	r := api.UsageReport{Tokens: true, Models: []api.UsageGroup{
-		{Key: "", UsageFigures: api.UsageFigures{Sessions: 3, HandsOnSeconds: 600}},
-		{Key: "opus", UsageFigures: api.UsageFigures{CostUSD: 1, Sessions: 1}},
+		{Key: "", Sessions: 3, HandsOnSeconds: 600},
+		{Key: "opus", CostUSD: 1, Sessions: 1},
 	}}
 	if rows := s.rows(new(ui.Theme), r, usageInput{}); len(rows) != 1 || rows[0].key != "opus" {
 		t.Errorf("rows = %+v, want opus alone", rows)
