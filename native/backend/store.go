@@ -62,3 +62,9 @@ func (c *Client) InstallProvider(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.ProvidersInstall, api.ProviderIDOptions{ID: id})
 	return err
 }
+
+// UsageReport sums the daily usage ledger over the period and project opts
+// name.
+func (c *Client) UsageReport(ctx context.Context, opts api.UsageReportOptions) (api.UsageReport, error) {
+	return callMethod(ctx, c, api.StoreUsageReport, opts)
+}

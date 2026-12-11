@@ -19,6 +19,7 @@ func (u *window) applyService(r serviceRequest) {
 		u.settings.hide()
 		u.pulls.hide()
 		u.extension.hide()
+		u.usageView.hide()
 		u.model.openConsole(r.id)
 		u.model.invalidate()
 	case serviceEdit:

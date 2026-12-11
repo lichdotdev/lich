@@ -48,6 +48,7 @@ func (u *window) showPulls(number int) {
 	}
 	u.settings.hide()
 	u.extension.hide()
+	u.usageView.hide()
 	branch, prNumber := u.checkoutPR(p)
 	if number != 0 {
 		prNumber = number

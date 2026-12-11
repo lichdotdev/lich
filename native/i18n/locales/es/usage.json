@@ -1,0 +1,59 @@
+{
+  "title": "Uso",
+  "allProjects": "Todos los proyectos",
+  "period": {
+    "lastDays": {
+      "one": "Último {count} día",
+      "other": "Últimos {count} días"
+    }
+  },
+  "readFailed": "No se pudo leer el uso: {error}",
+  "costOff": {
+    "title": "El costo no se está contando",
+    "description": "Las sesiones tienen precio desde el momento en que lo activas. Lo que gastaron antes queda sin contar.",
+    "count": "Contar costo",
+    "failed": "No se pudo activar el conteo de costo: {error}"
+  },
+  "plans": "Planes",
+  "stat": {
+    "cost": "Costo",
+    "tokens": "Tokens",
+    "sessions": "Sesiones",
+    "handsOn": "Tiempo activo",
+    "unpriced": {
+      "one": "{count} sesión sin precio",
+      "other": "{count} sesiones sin precio"
+    },
+    "uncounted": {
+      "one": "{count} proveedor sin contar",
+      "other": "{count} proveedores sin contar"
+    }
+  },
+  "date": "{day} de {month}",
+  "tab": {
+    "provider": "Proveedor",
+    "project": "Proyecto",
+    "model": "Modelo",
+    "bot": "Bot"
+  },
+  "empty": "No se contó nada en este período.",
+  "bots": {
+    "rest": "Los otros {cost} se gastaron en sesiones que abriste tú.",
+    "none": "Ningún bot trabajó en este período."
+  },
+  "model": {
+    "unnamed": "Modelo sin nombre"
+  },
+  "provider": {
+    "shell": "Terminal"
+  },
+  "missing": {
+    "nothing": "{provider} no informa tokens ni costo",
+    "credits": "Cobra en créditos. Solo cuenta su tiempo activo.",
+    "handsOnOnly": "Solo cuenta su tiempo activo.",
+    "tokens": "{provider} no informa tokens",
+    "reportedCost": "Su costo es el que informa en cada turno.",
+    "unpriced": "Sin precio para los tokens de {provider}",
+    "unpricedWhy": "Sus tokens se cuentan; su costo no está en el total."
+  }
+}

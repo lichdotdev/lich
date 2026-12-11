@@ -42,6 +42,7 @@ func (u *window) toggleExtension(k extensionKey) {
 	} else {
 		u.settings.hide()
 		u.pulls.hide()
+		u.usageView.hide()
 		u.extension.show(k)
 	}
 	u.model.invalidate()

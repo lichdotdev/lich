@@ -1,0 +1,59 @@
+{
+  "title": "用量",
+  "allProjects": "所有项目",
+  "period": {
+    "lastDays": {
+      "one": "最近 {count} 天",
+      "other": "最近 {count} 天"
+    }
+  },
+  "readFailed": "无法读取用量：{error}",
+  "costOff": {
+    "title": "未计算费用",
+    "description": "从你开启的那一刻起，会话开始计价。之前的花费不会计入。",
+    "count": "计算费用",
+    "failed": "无法开启费用计算：{error}"
+  },
+  "plans": "套餐",
+  "stat": {
+    "cost": "费用",
+    "tokens": "Token",
+    "sessions": "会话",
+    "handsOn": "实际操作时长",
+    "unpriced": {
+      "one": "{count} 个会话未计价",
+      "other": "{count} 个会话未计价"
+    },
+    "uncounted": {
+      "one": "未计入 {count} 个提供方",
+      "other": "未计入 {count} 个提供方"
+    }
+  },
+  "date": "{month}{day}日",
+  "tab": {
+    "provider": "提供方",
+    "project": "项目",
+    "model": "模型",
+    "bot": "机器人"
+  },
+  "empty": "这段时间内没有计入任何内容。",
+  "bots": {
+    "rest": "其余 {cost} 花在你自己打开的会话上。",
+    "none": "这段时间内没有机器人工作。"
+  },
+  "model": {
+    "unnamed": "未命名的模型"
+  },
+  "provider": {
+    "shell": "终端"
+  },
+  "missing": {
+    "nothing": "{provider} 不报告 Token 和费用",
+    "credits": "它按点数计费。只计入实际操作时长。",
+    "handsOnOnly": "只计入实际操作时长。",
+    "tokens": "{provider} 不报告 Token",
+    "reportedCost": "费用是它每一轮报告的金额。",
+    "unpriced": "{provider} 的 Token 没有价格",
+    "unpricedWhy": "Token 已计入，但其费用不在总额中。"
+  }
+}

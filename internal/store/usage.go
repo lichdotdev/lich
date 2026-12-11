@@ -318,10 +318,10 @@ func usageGroups(tx *sql.Tx, key, name, keep string, opts UsageReportOptions) ([
 		        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 		        COUNT(DISTINCT session_id), COALESCE(SUM(hands_on_seconds), 0)
 		   FROM usage_daily
-		  WHERE (? = '' OR day >= ?) AND (? = '' OR day <= ?) AND `+keep+`
+		  WHERE (? = '' OR day >= ?) AND (? = '' OR day <= ?) AND (? = '' OR project_id = ?) AND `+keep+`
 		  GROUP BY `+key+`
 		  ORDER BY `+key,
-		opts.From, opts.From, opts.To, opts.To,
+		opts.From, opts.From, opts.To, opts.To, opts.Project, opts.Project,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("read usage report: %w", err)

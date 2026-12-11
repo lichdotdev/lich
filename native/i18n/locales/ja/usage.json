@@ -1,0 +1,59 @@
+{
+  "title": "使用量",
+  "allProjects": "すべてのプロジェクト",
+  "period": {
+    "lastDays": {
+      "one": "過去 {count} 日間",
+      "other": "過去 {count} 日間"
+    }
+  },
+  "readFailed": "使用量を読み込めませんでした: {error}",
+  "costOff": {
+    "title": "コストは計上されていません",
+    "description": "オンにした時点からセッションに料金が付きます。それ以前の支出は計上されません。",
+    "count": "コストを計上",
+    "failed": "コストの計上をオンにできませんでした: {error}"
+  },
+  "plans": "プラン",
+  "stat": {
+    "cost": "コスト",
+    "tokens": "トークン",
+    "sessions": "セッション",
+    "handsOn": "作業時間",
+    "unpriced": {
+      "one": "料金未確定のセッション {count} 件",
+      "other": "料金未確定のセッション {count} 件"
+    },
+    "uncounted": {
+      "one": "{count} 件のプロバイダーは含まれません",
+      "other": "{count} 件のプロバイダーは含まれません"
+    }
+  },
+  "date": "{month}{day}日",
+  "tab": {
+    "provider": "プロバイダー",
+    "project": "プロジェクト",
+    "model": "モデル",
+    "bot": "ボット"
+  },
+  "empty": "この期間に計上されたものはありません。",
+  "bots": {
+    "rest": "残りの {cost} はご自身で開いたセッションでの支出です。",
+    "none": "この期間に作業したボットはいません。"
+  },
+  "model": {
+    "unnamed": "名前のないモデル"
+  },
+  "provider": {
+    "shell": "ターミナル"
+  },
+  "missing": {
+    "nothing": "{provider} はトークンも費用も報告しません",
+    "credits": "クレジットで課金されます。作業時間だけを計上します。",
+    "handsOnOnly": "作業時間だけを計上します。",
+    "tokens": "{provider} はトークンを報告しません",
+    "reportedCost": "費用は各ターンで報告される額です。",
+    "unpriced": "{provider} のトークンに価格がありません",
+    "unpricedWhy": "トークンは計上されていますが、その費用は合計に含まれていません。"
+  }
+}

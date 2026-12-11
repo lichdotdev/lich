@@ -339,6 +339,7 @@ func (u *window) applyLayoutStage() {
 		u.settings.hide()
 		u.pulls.hide()
 		u.extension.hide()
+		u.usageView.hide()
 		u.showStripTab(id)
 		if carried := u.sidebar.carry.Carrying(); carried != "" {
 			u.model.showOtherThan(u.ctx, carried)

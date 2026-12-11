@@ -265,10 +265,12 @@ type CostTotal struct {
 }
 
 // UsageReportOptions is one UsageReport call: the local days From to To, both
-// included, as YYYY-MM-DD. Either empty leaves that side open.
+// included, as YYYY-MM-DD. Either empty leaves that side open. Project, a
+// project id, narrows every breakdown to that project; empty is all of them.
 type UsageReportOptions struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Project string `json:"project"`
 }
 
 // UsageReport is the daily usage ledger summed over a period: the whole, then

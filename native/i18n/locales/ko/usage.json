@@ -1,0 +1,59 @@
+{
+  "title": "사용량",
+  "allProjects": "모든 프로젝트",
+  "period": {
+    "lastDays": {
+      "one": "최근 {count}일",
+      "other": "최근 {count}일"
+    }
+  },
+  "readFailed": "사용량을 읽지 못했습니다: {error}",
+  "costOff": {
+    "title": "비용을 집계하지 않고 있습니다",
+    "description": "켜는 순간부터 세션에 비용이 매겨집니다. 그 전에 쓴 비용은 집계되지 않습니다.",
+    "count": "비용 집계",
+    "failed": "비용 집계를 켜지 못했습니다: {error}"
+  },
+  "plans": "플랜",
+  "stat": {
+    "cost": "비용",
+    "tokens": "토큰",
+    "sessions": "세션",
+    "handsOn": "직접 작업 시간",
+    "unpriced": {
+      "one": "비용 미산정 세션 {count}개",
+      "other": "비용 미산정 세션 {count}개"
+    },
+    "uncounted": {
+      "one": "프로바이더 {count}개 제외",
+      "other": "프로바이더 {count}개 제외"
+    }
+  },
+  "date": "{month} {day}일",
+  "tab": {
+    "provider": "프로바이더",
+    "project": "프로젝트",
+    "model": "모델",
+    "bot": "봇"
+  },
+  "empty": "이 기간에 집계된 것이 없습니다.",
+  "bots": {
+    "rest": "나머지 {cost}은(는) 직접 연 세션에서 썼습니다.",
+    "none": "이 기간에 일한 봇이 없습니다."
+  },
+  "model": {
+    "unnamed": "이름 없는 모델"
+  },
+  "provider": {
+    "shell": "터미널"
+  },
+  "missing": {
+    "nothing": "{provider}은(는) 토큰도 비용도 알려 주지 않습니다",
+    "credits": "크레딧으로 청구됩니다. 직접 작업 시간만 집계합니다.",
+    "handsOnOnly": "직접 작업 시간만 집계합니다.",
+    "tokens": "{provider}은(는) 토큰을 알려 주지 않습니다",
+    "reportedCost": "비용은 매 턴 알려 주는 금액입니다.",
+    "unpriced": "{provider} 토큰의 가격이 없습니다",
+    "unpricedWhy": "토큰은 집계되지만 그 비용은 합계에 들어가지 않습니다."
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "title": "Usage",
+  "allProjects": "All projects",
+  "period": {
+    "lastDays": {
+      "one": "Last {count} day",
+      "other": "Last {count} days"
+    }
+  },
+  "readFailed": "Couldn't read usage: {error}",
+  "costOff": {
+    "title": "Cost is not counted",
+    "description": "Sessions are priced from the moment you turn it on. What they spent before stays uncounted.",
+    "count": "Count cost",
+    "failed": "Couldn't turn cost counting on: {error}"
+  },
+  "plans": "Plans",
+  "stat": {
+    "cost": "Cost",
+    "tokens": "Tokens",
+    "sessions": "Sessions",
+    "handsOn": "Hands-on",
+    "unpriced": {
+      "one": "{count} session unpriced",
+      "other": "{count} sessions unpriced"
+    },
+    "uncounted": {
+      "one": "{count} provider not counted",
+      "other": "{count} providers not counted"
+    }
+  },
+  "date": "{month} {day}",
+  "tab": {
+    "provider": "Provider",
+    "project": "Project",
+    "model": "Model",
+    "bot": "Bot"
+  },
+  "empty": "Nothing was counted in this period.",
+  "bots": {
+    "rest": "The other {cost} was spent in sessions you opened yourself.",
+    "none": "No bot worked in this period."
+  },
+  "model": {
+    "unnamed": "Model not named"
+  },
+  "provider": {
+    "shell": "Terminal"
+  },
+  "missing": {
+    "nothing": "{provider} reports no tokens or cost",
+    "credits": "It bills in credits. Only its hands-on time is counted.",
+    "handsOnOnly": "Only its hands-on time is counted.",
+    "tokens": "{provider} reports no tokens",
+    "reportedCost": "Its cost is the one it reports for each turn.",
+    "unpriced": "No price for {provider}'s tokens",
+    "unpricedWhy": "Its tokens are counted; their cost is not in the total."
+  }
+}

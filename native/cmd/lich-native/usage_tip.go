@@ -183,6 +183,10 @@ func resetRow(th *ui.Theme, r backend.QuotaReset, use *resetUse) layout.Widget {
 // time zone, with the month spelled in the interface language.
 func shortUntil(t time.Time) string {
 	t = t.In(time.Local)
-	months := strings.Split(i18n.T("shell.planQuota.shortMonths"), ",")
-	return i18n.T("shell.planQuota.resetUntil", i18n.Args{"month": months[int(t.Month())-1], "day": t.Day()})
+	return i18n.T("shell.planQuota.resetUntil", i18n.Args{"month": shortMonth(t.Month()), "day": t.Day()})
+}
+
+// shortMonth is m's short name in the interface language.
+func shortMonth(m time.Month) string {
+	return strings.Split(i18n.T("shell.planQuota.shortMonths"), ",")[int(m)-1]
 }
