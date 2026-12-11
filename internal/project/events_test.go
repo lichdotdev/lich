@@ -22,9 +22,10 @@ func TestGitHubEvents(t *testing.T) {
 		{api.EventReviewRequested, "pr list --state open --search review-requested:@me --limit 30 --json " + prEventFields + ",headRefOid",
 			`[{"number":7,"title":"Add login","url":"u7","author":{"login":"ada"},"baseRefName":"main","labels":[{"name":"bug"}],"isDraft":true,"headRefOid":"abc"}]`,
 			api.ForgeNews{Key: "7:abc", Number: 7, Title: "Add login", URL: "u7", Author: "ada", Base: "main", Labels: []string{"bug"}, Draft: true}},
-		{api.EventRunFinished, "run list --status completed --limit 30 --json " + runEventFields,
-			`[{"databaseId":487,"attempt":2,"number":12,"displayTitle":"v1.2.0","workflowName":"release","conclusion":"failure","headBranch":"v1.2.0","url":"r487"}]`,
-			api.ForgeNews{Key: "487:2", Number: 12, Title: "v1.2.0", URL: "r487", Base: "v1.2.0", Labels: []string{"release", "failure"}, Detail: "release failure"}},
+		{api.EventRunFinished, "api repos/{owner}/{repo}/actions/runs?status=completed&per_page=30",
+			`{"workflow_runs":[{"id":487,"run_attempt":2,"run_number":12,"display_title":"v1.2.0","name":"release","path":".github/workflows/release.yml",
+			  "conclusion":"failure","head_branch":"v1.2.0","html_url":"r487"}]}`,
+			api.ForgeNews{Key: "487:2", Number: 12, Title: "v1.2.0", URL: "r487", Labels: []string{"release", "release.yml"}, Conclusion: "failure", Detail: "release failure"}},
 		{api.EventIssueOpened, "issue list --state open --limit 30 --json number,title,url,author,labels",
 			`[{"number":3,"title":"Crash","url":"u3","author":{"login":"bo"},"labels":[{"name":"p1"}]}]`,
 			api.ForgeNews{Key: "3", Number: 3, Title: "Crash", URL: "u3", Author: "bo", Labels: []string{"p1"}}},
@@ -71,7 +72,7 @@ func TestGitLabEvents(t *testing.T) {
 	for event, want := range map[string]api.ForgeNews{
 		api.EventPROpened: mr, api.EventPRMerged: mr, api.EventReviewRequested: reviewed,
 		api.EventIssueOpened: {Key: "9", Number: 9, Title: "Bug", URL: "w9", Author: "bo", Labels: []string{"p1"}},
-		api.EventRunFinished: {Key: "88:failed", Number: 5, Title: "main", URL: "p88", Base: "main", Labels: []string{"", "failed"}, Detail: "failed"},
+		api.EventRunFinished: {Key: "88:failed", Number: 5, Title: "main", URL: "p88", Conclusion: "failed", Detail: "failed"},
 	} {
 		got, err := f.events("/w", event)
 		if err != nil || len(got) != 1 || !eventEqual(got[0], want) {
@@ -87,7 +88,7 @@ func TestGitLabEvents(t *testing.T) {
 
 func eventEqual(a, b api.ForgeNews) bool {
 	return slices.Equal(a.Labels, b.Labels) && a.Key == b.Key && a.Number == b.Number && a.Title == b.Title &&
-		a.URL == b.URL && a.Author == b.Author && a.Base == b.Base && a.Draft == b.Draft && a.Detail == b.Detail
+		a.URL == b.URL && a.Author == b.Author && a.Base == b.Base && a.Draft == b.Draft && a.Detail == b.Detail && a.Conclusion == b.Conclusion
 }
 
 func TestFinishedRunsUnreadable(t *testing.T) {
@@ -110,8 +111,8 @@ func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
 	  {"name":"c","conclusion":"failure"},{"name":"d","conclusion":"failure"}]}`
 	gh := &fakeGH{out: []byte(jobs)}
 	news := []api.ForgeNews{
-		runNews("1:1", 1, "ok", "r1", "main", "release", "success"),
-		runNews("2:3", 2, "bad", "r2", "main", "release", "failure"),
+		runNews("1:1", 1, "ok", "r1", "success", "release"),
+		runNews("2:3", 2, "bad", "r2", "failure", "release"),
 	}
 	got := withGH(gh).Detailed("/w", api.EventRunFinished, news)
 	if gh.calls != 1 || strings.Join(gh.args, " ") != "run view 2 --attempt 3 --json jobs" {
@@ -131,7 +132,7 @@ func TestDetailedNamesFailedJobsOfFailedRunsOnly(t *testing.T) {
 func TestDetailedLeavesOtherEventsAndUnreadableJobs(t *testing.T) {
 	t.Parallel()
 	gh := &fakeGH{err: errTest}
-	failed := []api.ForgeNews{runNews("2:1", 2, "bad", "r2", "main", "release", "failure")}
+	failed := []api.ForgeNews{runNews("2:1", 2, "bad", "r2", "failure", "release")}
 	if got := withGH(gh).Detailed("/w", api.EventRunFinished, failed); got[0].Detail != "release failure" {
 		t.Errorf("unreadable jobs: detail %q, want the run without them", got[0].Detail)
 	}
@@ -139,7 +140,7 @@ func TestDetailedLeavesOtherEventsAndUnreadableJobs(t *testing.T) {
 		t.Errorf("not json: detail %q", got[0].Detail)
 	}
 	gh = &fakeGH{}
-	withGH(gh).Detailed("/w", api.EventChecksFailed, []api.ForgeNews{{Key: "7:abc:test", Labels: []string{"x", "failure"}}})
+	withGH(gh).Detailed("/w", api.EventChecksFailed, []api.ForgeNews{{Key: "7:abc:test", Conclusion: "failure"}})
 	if gh.calls != 0 {
 		t.Errorf("checks_failed read %d run's jobs", gh.calls)
 	}

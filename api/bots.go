@@ -159,9 +159,9 @@ const EventEveryDefault = 2
 const EventEveryMin = 1
 
 // RoutineFilter narrows an event routine. Base (a pull request's target
-// branch, a run's branch) and Label match exactly, "" for any; a run's labels
-// are its workflow's name and its conclusion. Drafts lets a draft pull
-// request wake it.
+// branch) and Label match exactly, "" for any; a finished run is narrowed by
+// Label alone, its workflow's name or file. Drafts lets a draft pull request
+// wake it.
 type RoutineFilter struct {
 	Base   string `json:"base"`
 	Label  string `json:"label"`
@@ -182,6 +182,9 @@ type ForgeNews struct {
 	Labels []string `json:"labels"`
 	Draft  bool     `json:"draft"`
 	Detail string   `json:"detail"`
+	// Conclusion is how a finished run ended, as its forge spells it; "" for
+	// anything but a run.
+	Conclusion string `json:"conclusion"`
 }
 
 // RoutineRun is one time a routine came due.

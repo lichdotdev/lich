@@ -151,6 +151,7 @@ func TestEventRoutineValidation(t *testing.T) {
 		"a clock":             {Event: api.EventPROpened, Every: 2, Clock: "09:00"},
 		"a check":             {Event: api.EventPROpened, Every: 2, Check: "true"},
 		"forge cannot answer": {Event: api.EventPRComment, Every: 2},
+		"a run by branch":     {Event: api.EventRunFinished, Every: 2, Filter: api.RoutineFilter{Base: "main"}},
 	} {
 		rt.SessionID, rt.Name, rt.Prompt = "ada", "x", "p"
 		if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err == nil {
@@ -184,10 +185,12 @@ func TestUnseenKeepsAtMostSeenKept(t *testing.T) {
 	}
 }
 
+// A finished run is narrowed by its workflow alone, by name or file: every
+// conclusion wakes the bot, which reads it in the news.
 func TestRunFinishedFilterAndLine(t *testing.T) {
 	run := func(key, workflow, conclusion string) api.ForgeNews {
-		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Base: "v1.2.0",
-			Labels: []string{workflow, conclusion}, Detail: workflow + " " + conclusion}
+		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Labels: []string{workflow, workflow + ".yml"},
+			Conclusion: conclusion, Detail: workflow + " " + conclusion}
 	}
 	for _, c := range []struct {
 		label string
@@ -195,7 +198,8 @@ func TestRunFinishedFilterAndLine(t *testing.T) {
 	}{
 		{"", []string{"1", "2", "3"}},
 		{"release", []string{"1", "2"}},
-		{"failure", []string{"2", "3"}},
+		{"release.yml", []string{"1", "2"}},
+		{"failure", nil},
 	} {
 		_, fresh := unseen(store.StoredRoutine{Filter: api.RoutineFilter{Label: c.label}},
 			[]api.ForgeNews{run("1", "release", "success"), run("2", "release", "failure"), run("3", "ci", "failure")})

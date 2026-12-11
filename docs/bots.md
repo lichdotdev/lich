@@ -132,12 +132,13 @@ finds something it did not see on the last one. The first look only learns what 
 | `run_finished`: a workflow run (GitLab: a pipeline) ends, whatever its conclusion | yes | yes |
 
 A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
-On `run_finished` the branch is the run's, and the label matches its workflow's name (`release`, the `name:` of
-`release.yml`) or its conclusion as the forge spells it (GitHub `success`, `failure`, `cancelled`; GitLab
-`success`, `failed`, `canceled`). What is new reaches the bot in the notice's `<news>`, a line each: number,
-title, author, link, and the failed check, the comment's first line, the review's verdict or the run's workflow
-and conclusion, with its jobs that did not succeed, grouped by their own conclusion (`failure: build-linux; cancelled: build-macos`; the first 5, then a count), when it did not succeed. A GitHub run that is re-run wakes the bot again when it ends; a GitLab pipeline retried wakes it
-again only when it ends another way. A look reads the newest 30 of the list; routines of
+On `run_finished` only the label applies, and it matches the run's workflow by name or file (`release` or
+`release.yml`; GitLab: the pipeline's name). Every conclusion wakes the bot, which decides what to do with it.
+What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
+check, the comment's first line, the review's verdict or the run's workflow and conclusion; a run that did not
+succeed also lists its jobs that did not, grouped by their own conclusion (`failure: build-linux; cancelled:
+build-macos`; the first 5, then a count). A GitHub run that is re-run wakes the bot again when it ends; a GitLab
+pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
 one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
 daily limit leaves the news for the next look. An event routine takes no clock and no check.
 

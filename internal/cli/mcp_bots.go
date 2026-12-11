@@ -90,8 +90,8 @@ var botTools = []mcpTool{
 			"check":         property("string", "A shell command run first; see the description."),
 			"event": property("string", "Wake on a forge event instead of a schedule: "+strings.Join(api.RoutineEvents, ", ")+
 				". GitLab answers pr_opened, pr_merged, review_requested, issue_opened and run_finished."),
-			"base":   property("string", "With event: only pull requests into this branch, or runs on it."),
-			"label":  property("string", "With event: only pull requests or issues with this label; for run_finished, only runs of this workflow name or with this conclusion, as the forge spells it (GitHub: success, failure, cancelled; GitLab: success, failed, canceled)."),
+			"base":   property("string", "With event: only pull requests into this branch. Not with run_finished."),
+			"label":  property("string", "With event: only pull requests or issues with this label; for run_finished, only runs of this workflow, by name or file (release.yml). Every conclusion wakes you; it is in the news."),
 			"drafts": property("boolean", "With event: let draft pull requests wake you too."),
 			"model":  property("string", "The model it runs on, in your provider's own spelling. Omit for yours."),
 			"effort": property("string", "The reasoning effort it runs on, in your provider's own spelling. Omit for yours."),
