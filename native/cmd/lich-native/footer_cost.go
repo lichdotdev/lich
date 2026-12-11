@@ -16,7 +16,6 @@ const costReadoutKey = "usage.cost"
 // costMissReasonKeys are the catalog keys of why a session has no cost,
 // keyed by the reason the backend names.
 var costMissReasonKeys = map[string]string{
-	"mixed-models":   "session.cost.mixedModels",
 	"unpriced-model": "session.cost.unpricedModel",
 }
 

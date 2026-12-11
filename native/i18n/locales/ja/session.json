@@ -13,7 +13,6 @@
     "noMatchPhasesQuery": "「{query}」に一致する{phases}のセッションはありません。アクティブなセッションは表示されたままです。"
   },
   "cost": {
-    "mixedModels": "この会話は途中でモデルが切り替わったため、lich は料金を算出できません。",
     "unpricedModel": "このモデルの料金はまだありません。lich が取得するにはネットワーク接続が必要です。"
   },
   "handsOn": {

@@ -78,7 +78,7 @@ func TestFooterUsageCost(t *testing.T) {
 		{`,"costUsd":1.25`, new(1.25), ""},
 		{``, nil, ""},
 		{`,"costUsd":"1.25"`, nil, ""}, // unusable reads as absent
-		{`,"costMiss":"mixed-models"`, nil, "mixed-models"},
+		{`,"costMiss":"unpriced-model"`, nil, "unpriced-model"},
 		{`,"costMiss":"from-the-future"`, nil, ""}, // a reason this build cannot name
 	}
 	for _, c := range cases {

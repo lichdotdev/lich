@@ -13,7 +13,6 @@
     "noMatchPhasesQuery": "“{query}”에 해당하는 {phases} 상태 세션이 없습니다. 활성 세션은 그대로 표시됩니다."
   },
   "cost": {
-    "mixedModels": "이 대화는 도중에 모델이 바뀌어서 lich가 비용을 계산할 수 없습니다.",
     "unpricedModel": "이 모델의 가격 정보가 아직 없습니다. 가격 정보를 가져오려면 네트워크 연결이 필요합니다."
   },
   "handsOn": {
