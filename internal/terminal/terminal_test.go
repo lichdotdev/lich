@@ -70,6 +70,7 @@ type stubBins struct {
 	inherited map[string]bool
 	costOn    bool
 	ledgers   map[string]stubLedger
+	tokensOn  bool
 	// The transcript that billed each response, keyed by session and response,
 	// the shape store.SaveCostResponses writes.
 	responses map[string]string
@@ -250,6 +251,10 @@ func (s stubBins) SetSessionUnread(_ context.Context, opts api.SessionUnreadOpti
 }
 
 func (s stubBins) CostReadout() bool { return s.costOn }
+
+// TokenLedger follows the cost readout, as the store's does, unless a test
+// turns tokens on alone.
+func (s stubBins) TokenLedger() bool { return s.costOn || s.tokensOn }
 
 func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, error) {
 	if s.ledgerErr != nil {

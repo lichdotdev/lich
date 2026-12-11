@@ -2649,6 +2649,7 @@ UsageReportOptions {
 
 UsageReport {
 	readout bool
+	tokens bool
 	total UsageFigures
 	providers []UsageGroup
 	projects []UsageGroup

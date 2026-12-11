@@ -134,3 +134,35 @@ func TestEveryProviderFilesWhoSpentIt(t *testing.T) {
 		})
 	}
 }
+
+// TestTheScanFollowsEitherGate is the terminal side of the split: tokens recorded
+// with the cost readout off still scan and save, and nothing goes on screen.
+// Both off, nothing is read at all.
+func TestTheScanFollowsEitherGate(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		tokensOn  bool
+		wantSaved bool
+	}{
+		{"tokens on, cost off", true, true},
+		{"both off", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeTranscript(t, "uuid-gate", costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n")
+			stub := newCostStore("uuid-gate")
+			stub.costOn, stub.tokensOn = false, tc.tokensOn
+			svc := New(stub, nil, events.New())
+			svc.prices = testRate
+			src, _ := usageSourceFor("uuid-gate", "")
+
+			cost, _, shown := svc.sessionCost("s1", src, "")
+
+			if shown {
+				t.Errorf("sessionCost = %v, want no number with the readout off", cost)
+			}
+			if _, saved := stub.ledgers["s1\x00uuid-gate"]; saved != tc.wantSaved {
+				t.Errorf("saved = %v, want %v", saved, tc.wantSaved)
+			}
+		})
+	}
+}

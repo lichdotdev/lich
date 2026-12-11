@@ -21,6 +21,17 @@ func onDay(t *testing.T, day string) {
 	t.Cleanup(func() { now = previous })
 }
 
+// usageWorkspace is costWorkspace with the cost readout on, which is what has
+// the ledger record cost and tokens at all.
+func usageWorkspace(t *testing.T) *Service {
+	t.Helper()
+	svc := costWorkspace(t)
+	if _, err := svc.SetSetting(t.Context(), api.SetSettingOptions{Key: costReadoutKey, Value: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	return svc
+}
+
 func usageReport(t *testing.T, svc *Service, from, to string) UsageReport {
 	t.Helper()
 	report, err := svc.UsageReport(t.Context(), UsageReportOptions{From: from, To: to})
@@ -41,7 +52,7 @@ func addSession(t *testing.T, svc *Service, projectID, id, kind string) {
 // total saved on two days is sliced by the day each part was counted, with the
 // tokens beside the money.
 func TestTheLedgerFilesEachSaveUnderItsDay(t *testing.T) {
-	svc := costWorkspace(t)
+	svc := usageWorkspace(t)
 	addSession(t, svc, "p1", "s1", "claude")
 	onDay(t, "2026-12-01")
 	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 10, CostUSD: 1, Tokens: Tokens{Input: 100, Output: 10}, Provider: "claude", Model: "opus"}); err != nil {
@@ -110,7 +121,7 @@ func TestTheLedgerOutlivesTheSession(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := costWorkspace(t)
+			svc := usageWorkspace(t)
 			addSession(t, svc, "p1", "s1", "codex")
 			if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{CostUSD: 2, Provider: "codex"}); err != nil {
 				t.Fatal(err)
@@ -136,7 +147,7 @@ func TestTheLedgerOutlivesTheSession(t *testing.T) {
 // billing the scan twice: a report replacing a scanned conversation and its
 // sub-agents files the difference, and the tokens the scan counted stay.
 func TestAReportedFigureFilesOnlyWhatItChanges(t *testing.T) {
-	svc := costWorkspace(t)
+	svc := usageWorkspace(t)
 	addSession(t, svc, "p1", "s1", "claude")
 	_ = svc.SaveCostLedger("s1", "uuid-a", Ledger{CostUSD: 0.5, Tokens: Tokens{Input: 10}, Provider: "claude", Model: "opus"})
 	_ = svc.SaveCostLedger("s1", "uuid-a/agent-1.jsonl", Ledger{CostUSD: 0.2, Tokens: Tokens{Input: 5}, Provider: "claude", Model: "haiku"})
@@ -163,7 +174,7 @@ func nearly(a, b float64) bool { return a-b < 1e-9 && b-a < 1e-9 }
 // TestAForkNetsOutTheHistoryItCopies is the fork offset in the ledger: the copy
 // the fork's first count bills again is taken back off, tokens included.
 func TestAForkNetsOutTheHistoryItCopies(t *testing.T) {
-	svc := costWorkspace(t)
+	svc := usageWorkspace(t)
 	addSession(t, svc, "p1", "parent", "claude")
 	addSession(t, svc, "p1", "fork", "claude")
 	_ = svc.SaveCostLedger("parent", "uuid-parent", Ledger{CostUSD: 1, Tokens: Tokens{Input: 100}, Provider: "claude", Model: "opus"})
@@ -185,7 +196,7 @@ func TestAForkNetsOutTheHistoryItCopies(t *testing.T) {
 // TestAResumeKeepsOneSession is the re-key a resume performs: the spend moves to
 // the new id rather than counting the conversation as two sessions.
 func TestAResumeKeepsOneSession(t *testing.T) {
-	svc := costWorkspace(t)
+	svc := usageWorkspace(t)
 	_, _ = svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "wt1", Label: "wt", Kind: "claude", Path: "/wt/a", NextSeq: 2})
 	_ = svc.SaveCostLedger("wt1", "uuid-a", Ledger{CostUSD: 1, Provider: "claude"})
 	_, _ = svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "wt1"})
@@ -204,7 +215,7 @@ func TestAResumeKeepsOneSession(t *testing.T) {
 // TestABotIsBilledForItsSeats is the bot breakdown: the bot's own session, a
 // session it opened, and its channel and routine seats.
 func TestABotIsBilledForItsSeats(t *testing.T) {
-	svc := costWorkspace(t)
+	svc := usageWorkspace(t)
 	for _, id := range []string{"atlas", "child", "seat", "triage", "plain"} {
 		addSession(t, svc, "p1", id, "claude")
 	}
@@ -269,5 +280,41 @@ PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addUsageLedger)))
 	}
 	if p := report.Providers; len(p) != 1 || p[0].Key != "codex" {
 		t.Errorf("providers = %+v, want codex", p)
+	}
+}
+
+// TestTheReadoutOffRecordsHandsOnAlone is today's gate: with usage.cost off,
+// a save files neither cost nor tokens, and hands-on time is still filed.
+func TestTheReadoutOffRecordsHandsOnAlone(t *testing.T) {
+	svc := costWorkspace(t)
+	addSession(t, svc, "p1", "s1", "claude")
+	_ = svc.SaveCostLedger("s1", "uuid-a", Ledger{CostUSD: 1, Tokens: Tokens{Input: 10}, Provider: "claude"})
+	_ = svc.AddHandsOn("s1", 30)
+
+	report := usageReport(t, svc, "", "")
+	if report.Readout || report.Tokens {
+		t.Errorf("readout %v tokens %v, want both off", report.Readout, report.Tokens)
+	}
+	if report.Total.CostUSD != 0 || report.Total.InputTokens != 0 || report.Total.HandsOnSeconds != 30 {
+		t.Errorf("total = %+v, want hands-on time alone", report.Total)
+	}
+}
+
+// TestEachGateDropsOnlyItsOwnPart keeps the cost write and the token write
+// apart, so either can follow a decision of its own.
+func TestEachGateDropsOnlyItsOwnPart(t *testing.T) {
+	delta := usageDelta{cost: 1, tokens: Tokens{Input: 10}, handsOn: 5}
+	for _, tc := range []struct {
+		gates usageGates
+		want  usageDelta
+	}{
+		{usageGates{cost: true, tokens: true}, delta},
+		{usageGates{cost: true}, usageDelta{cost: 1, handsOn: 5}},
+		{usageGates{tokens: true}, usageDelta{tokens: Tokens{Input: 10}, handsOn: 5}},
+		{usageGates{}, usageDelta{handsOn: 5}},
+	} {
+		if got := tc.gates.apply(delta); got != tc.want {
+			t.Errorf("%+v.apply = %+v, want %+v", tc.gates, got, tc.want)
+		}
 	}
 }

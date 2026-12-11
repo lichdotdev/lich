@@ -238,12 +238,26 @@ func contextUsageFor(src usageSource) (usage contextUsage, ok, supported bool) {
 // included: it is the readout's kill switch (see Service.prices), not a rate
 // lookup, and half a readout is not a state worth having.
 //
+// The scan runs when the ledger records either cost or tokens
+// (store.TokenLedger), and the number goes on screen only with the readout on.
+//
 // model is the one the context readout names, which the daily usage ledger
 // files a stretch under when its own reader names none.
 func (s *Service) sessionCost(id string, src usageSource, model string) (float64, costMiss, bool) {
-	if s.prices == nil || !s.store.CostReadout() {
+	costOn := s.store.CostReadout()
+	if s.prices == nil || !costOn && !s.store.TokenLedger() {
 		return 0, costMissNone, false
 	}
+	cost, miss, ok := s.countSession(id, src, model)
+	if !costOn {
+		return 0, costMissNone, false
+	}
+	return cost, miss, ok
+}
+
+// countSession folds what the session's conversation has spent into the
+// ledger, rung by rung as sessionCost describes, and reads its total back.
+func (s *Service) countSession(id string, src usageSource, model string) (float64, costMiss, bool) {
 	switch src.kind {
 	case providers.Claude:
 		if done, ok := s.replaceReported(id, src, model); done {

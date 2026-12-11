@@ -48,6 +48,31 @@ func (d usageDelta) empty() bool {
 	return d.cost == 0 && d.tokens == (Tokens{}) && d.handsOn == 0
 }
 
+// TokenLedger reports whether the daily usage ledger records tokens: the one
+// place that decides it, apart from usage.cost, which decides the cost. It
+// follows usage.cost while recording tokens with the readout off is undecided;
+// answering otherwise also needs a scan that prices nothing (docs/ceilings.md,
+// the daily usage ledger).
+func (s *Service) TokenLedger() bool { return s.CostReadout() }
+
+// usageGates is which parts of a delta the ledger files, read before the
+// transaction that files it opens: the store holds a single connection.
+type usageGates struct{ cost, tokens bool }
+
+func (s *Service) usageGates() usageGates {
+	return usageGates{cost: s.CostReadout(), tokens: s.TokenLedger()}
+}
+
+func (g usageGates) apply(d usageDelta) usageDelta {
+	if !g.cost {
+		d.cost = 0
+	}
+	if !g.tokens {
+		d.tokens = Tokens{}
+	}
+	return d
+}
+
 // usageDay is the day a delta is filed under: the local calendar day lich counted
 // it on. A turn counted after a restart lands on the day of the restart, since
 // the ledger only learns of a turn when it reads it.
@@ -99,7 +124,7 @@ type UsageReport = api.UsageReport
 // project, model, bot and day. Unlike CostTotals it slices money by the day it
 // was counted, and it still holds the sessions lich deleted.
 func (s *Service) UsageReport(_ context.Context, opts UsageReportOptions) (UsageReport, error) {
-	report := UsageReport{Readout: s.CostReadout()}
+	report := UsageReport{Readout: s.CostReadout(), Tokens: s.TokenLedger()}
 	total, err := s.usageGroups(`''`, `''`, `1 = 1`, opts)
 	if err != nil {
 		return UsageReport{}, err

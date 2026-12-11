@@ -51,6 +51,7 @@ func costLedger(db rowQuerier, sessionID, transcriptID string) (Ledger, error) {
 // the foreign key raise: that is a race, not a failure, and it is the same
 // silent miss SetProviderSession takes.
 func (s *Service) SaveCostLedger(sessionID, transcriptID string, l Ledger) error {
+	gates := s.usageGates()
 	err := s.tx(func(tx *sql.Tx) error {
 		before, err := costLedger(tx, sessionID, transcriptID)
 		if err != nil {
@@ -77,10 +78,10 @@ func (s *Service) SaveCostLedger(sessionID, transcriptID string, l Ledger) error
 		); err != nil {
 			return err
 		}
-		return addUsage(tx, sessionID, usageDelta{
+		return addUsage(tx, sessionID, gates.apply(usageDelta{
 			provider: l.Provider, model: l.Model,
 			cost: l.CostUSD - before.CostUSD, tokens: l.Tokens.minus(before.Tokens),
-		})
+		}))
 	})
 	if err != nil {
 		return fmt.Errorf("save cost ledger for %q: %w", sessionID, err)
@@ -98,6 +99,7 @@ func (s *Service) SaveCostLedger(sessionID, transcriptID string, l Ledger) error
 // nothing for a session whose row is already gone, and files the change in cost
 // in the daily usage ledger.
 func (s *Service) ReplaceConversationCost(sessionID, conversationID string, l Ledger) error {
+	gates := s.usageGates()
 	err := s.tx(func(tx *sql.Tx) error {
 		before, err := conversationLedger(tx, sessionID, conversationID)
 		if err != nil {
@@ -132,9 +134,9 @@ func (s *Service) ReplaceConversationCost(sessionID, conversationID string, l Le
 		); err != nil {
 			return err
 		}
-		return addUsage(tx, sessionID, usageDelta{
+		return addUsage(tx, sessionID, gates.apply(usageDelta{
 			provider: l.Provider, model: l.Model, cost: l.CostUSD - before.CostUSD,
-		})
+		}))
 	})
 	if err != nil {
 		return fmt.Errorf("replace conversation cost for %q: %w", sessionID, err)
@@ -320,6 +322,7 @@ func restoreCostResponses(tx *sql.Tx, sessionID string, billed []billedResponse)
 // on the day it was made, so the copy the fork's first count bills again nets
 // out there.
 func (s *Service) SaveForkCostOffset(sessionID, forkedFrom string) error {
+	gates := s.usageGates()
 	err := s.tx(func(tx *sql.Tx) error {
 		var (
 			inherited Ledger
@@ -344,9 +347,9 @@ func (s *Service) SaveForkCostOffset(sessionID, forkedFrom string) error {
 		); err != nil {
 			return err
 		}
-		return addUsage(tx, sessionID, usageDelta{
+		return addUsage(tx, sessionID, gates.apply(usageDelta{
 			model: model, cost: -inherited.CostUSD, tokens: Tokens{}.minus(inherited.Tokens),
-		})
+		}))
 	})
 	if err != nil {
 		return fmt.Errorf("save fork cost offset for %q: %w", sessionID, err)

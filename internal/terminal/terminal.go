@@ -180,6 +180,7 @@ type Store interface {
 	SetSessionTitle(sessionID, title string) (bool, error)
 	SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error)
 	CostReadout() bool
+	TokenLedger() bool
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
 	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
