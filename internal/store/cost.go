@@ -80,8 +80,12 @@ type tokensSince func(before, l Ledger) (from Tokens, untracked bool)
 
 func resumedCount(before, _ Ledger) (Tokens, bool) { return before.Tokens, before.untracked }
 
+// countFromTop starts a row over at the count it is handed when the row lacks
+// the tokens counted before the ledger, or when the count came out below the
+// row's: a file replaced under the same name, which starts the row anew rather
+// than taking back what was filed.
 func countFromTop(before, l Ledger) (Tokens, bool) {
-	if before.untracked {
+	if before.untracked || l.Tokens.shrank(before.Tokens) {
 		return l.Tokens, false
 	}
 	return before.Tokens, false
@@ -123,7 +127,7 @@ func (s *Service) saveLedger(sessionID, transcriptID string, l Ledger, since tok
 		); err != nil {
 			return err
 		}
-		d := usageDelta{provider: l.Provider, model: l.Model, cost: cost - before.CostUSD, tokens: l.Tokens.minus(from)}
+		d := usageDelta{provider: l.Provider, model: l.Model, cost: cost - before.CostUSD, tokens: l.Tokens.minus(from)}.floored()
 		d, err = settleOwed(tx, sessionID, d, gates, l, `transcript_id = ?`, transcriptID)
 		if err != nil {
 			return err
@@ -161,7 +165,7 @@ func (s *Service) ReplaceConversationCost(sessionID, conversationID string, l Le
 		if err := upsertReported(tx, sessionID, conversationID, l.CostUSD, before); err != nil {
 			return err
 		}
-		d := usageDelta{provider: l.Provider, model: l.Model, cost: l.CostUSD - before.CostUSD}
+		d := usageDelta{provider: l.Provider, model: l.Model, cost: l.CostUSD - before.CostUSD}.floored()
 		d, err = settleOwed(tx, sessionID, d, gates, l,
 			`(transcript_id = ? OR substr(transcript_id, 1, ?) = ?)`,
 			conversationID, len(conversationID)+1, conversationID+"/")

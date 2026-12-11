@@ -934,7 +934,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   off is filed on its own day when it is turned on. Owed tokens are priced from their total, so a 1-hour cache
   write is priced as a 5-minute one and the difference lands on the day of the read; owed cost of a session that
   never saves again stays owed. A reread that stops at a model nothing can price saves nothing, so its tokens
-  are not taken back. A fork whose parent was counted with the readout off holds the history's tokens instead of
+  are not taken back, and nothing negative is ever filed: a count from the top below what its row held (a
+  transcript or rollout replaced under the same name) is the row's new starting point, so the replaced file's
+  history stays filed and only what the new one gains is added. A fork whose parent was counted with the readout off holds the history's tokens instead of
   its stale cost (`store.ForkHistoryTokens`); the first count with prices on prices them at the session's model
   and nets that from then on, so a parent that ran several models is netted at one rate, and until a count can
   price them the fork's cost is not netted.

@@ -61,6 +61,20 @@ func (d usageDelta) empty() bool {
 	return d.cost == 0 && d.tokens == (Tokens{}) && d.handsOn == 0
 }
 
+// floored is the delta with no figure below zero: usage_daily only ever grows.
+// A figure that went down is a file replaced under the same name, or a cost
+// priced below what was released for it; either way nothing is taken back.
+func (d usageDelta) floored() usageDelta {
+	d.cost = max(d.cost, 0)
+	d.tokens = Tokens{max(d.tokens.Input, 0), max(d.tokens.Output, 0), max(d.tokens.CacheRead, 0), max(d.tokens.CacheWrite, 0)}
+	return d
+}
+
+// shrank reports whether any figure of t is below the same figure of o.
+func (t Tokens) shrank(o Tokens) bool {
+	return t.Input < o.Input || t.Output < o.Output || t.CacheRead < o.CacheRead || t.CacheWrite < o.CacheWrite
+}
+
 // TokenLedger reports whether the daily usage ledger records tokens: the one
 // place that decides it, apart from usage.cost, which decides the cost. Always:
 // tokens are counted whether or not anybody pays per token, and with the
@@ -101,6 +115,7 @@ const usageBotOf = `(SELECT b.session_id FROM bots b WHERE b.session_id IN (s.id
 // project and bot it belongs to copied onto the row so it outlives the session.
 // A session already gone writes nothing, the same race SaveCostLedger drops.
 func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
+	d = d.floored()
 	if d.empty() {
 		return nil
 	}
