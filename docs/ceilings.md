@@ -1489,7 +1489,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   thread a seat's wake carries, `wakeBudget`) every channel wake and routine notice names it and how far over,
   and asks the bot to prune it that turn. lich never truncates or edits the files: a bot that ignores the ask
   keeps growing them and is asked again on each wake. The text is the relay's, so it reaches every provider
-  alike; the bot's own chat is not woken by lich and is never asked.
+  alike, the bot's own chat included when a routine with no model of its own runs there (`routineChat`). A turn
+  the person starts by typing in the bot's chat carries no ask, so a bot with no routine and no channel is never
+  asked, and neither is one with no home (`homeOf` empty).
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the

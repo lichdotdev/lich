@@ -3,7 +3,9 @@ package bots
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -236,10 +238,18 @@ func skillsNote(home string, lang prompt.Lang) string {
 
 // overCeiling asks the bot to prune each of paths over noteCeiling, one
 // sentence each after a space; "" when none is. lich never edits them itself.
+// A relative path is a bot with no home (homeOf ""), which Stat would resolve
+// against the backend's working directory.
 func overCeiling(lang prompt.Lang, paths ...string) string {
 	var b strings.Builder
 	for _, path := range paths {
+		if !filepath.IsAbs(path) {
+			continue
+		}
 		info, err := os.Stat(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("bots: read the size of a bot file", "path", path, "err", err)
+		}
 		if err != nil || info.Size() <= noteCeiling {
 			continue
 		}
