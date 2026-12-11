@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -37,6 +38,9 @@ type Ledger struct {
 	Provider    string
 	Model       string
 	Unpriced    bool
+	Reported    bool
+	// untracked is a row counted before the ledger had tokens (ResetCostLedger).
+	untracked bool
 }
 
 // usageDelta is one write into usage_daily.
@@ -95,7 +99,11 @@ func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 	if d.empty() {
 		return nil
 	}
-	_, err := tx.Exec(
+	d, err := netForkStretch(tx, sessionID, d)
+	if err != nil || d.empty() {
+		return err
+	}
+	_, err = tx.Exec(
 		`INSERT INTO usage_daily (day, session_id, provider, model, project_id, project_name, bot_id, bot_name,
 		     cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, hands_on_seconds)
 		 SELECT ?, s.id, COALESCE(NULLIF(?, ''), s.kind), ?, s.project_id, p.name,
@@ -120,44 +128,122 @@ func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 	return nil
 }
 
+// holdForkStretch records the history a fork inherits, for netForkStretch to
+// take off the fork's own counts as they come.
+func holdForkStretch(tx *sql.Tx, sessionID string, inherited Ledger) error {
+	t := inherited.Tokens
+	_, err := tx.Exec(
+		`INSERT INTO usage_fork_pending (session_id, cost_usd, input_tokens, output_tokens,
+		     cache_read_tokens, cache_write_tokens) VALUES (?, ?, ?, ?, ?, ?)`,
+		sessionID, inherited.CostUSD, t.Input, t.Output, t.CacheRead, t.CacheWrite,
+	)
+	return err
+}
+
+// netForkStretch takes what is left of a fork's inherited history off a delta
+// of its own, figure by figure, and keeps the rest for the next one. Only
+// growth is netted: the copy is billed as the fork's count grows.
+func netForkStretch(tx *sql.Tx, sessionID string, d usageDelta) (usageDelta, error) {
+	var (
+		cost float64
+		left Tokens
+	)
+	err := tx.QueryRow(
+		`SELECT cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
+		   FROM usage_fork_pending WHERE session_id = ?`, sessionID,
+	).Scan(&cost, &left.Input, &left.Output, &left.CacheRead, &left.CacheWrite)
+	if errors.Is(err, sql.ErrNoRows) {
+		return d, nil
+	}
+	if err != nil {
+		return d, fmt.Errorf("read the fork stretch of %q: %w", sessionID, err)
+	}
+	if d.cost > 0 {
+		taken := min(cost, d.cost)
+		cost -= taken
+		d.cost -= taken
+	}
+	for _, f := range []struct{ left, delta *int64 }{
+		{&left.Input, &d.tokens.Input}, {&left.Output, &d.tokens.Output},
+		{&left.CacheRead, &d.tokens.CacheRead}, {&left.CacheWrite, &d.tokens.CacheWrite},
+	} {
+		if *f.delta > 0 {
+			taken := min(*f.left, *f.delta)
+			*f.left -= taken
+			*f.delta -= taken
+		}
+	}
+	_, err = tx.Exec(
+		`UPDATE usage_fork_pending SET cost_usd = ?, input_tokens = ?, output_tokens = ?,
+		     cache_read_tokens = ?, cache_write_tokens = ? WHERE session_id = ?`,
+		cost, left.Input, left.Output, left.CacheRead, left.CacheWrite, sessionID,
+	)
+	return d, err
+}
+
 type UsageReportOptions = api.UsageReportOptions
 
 type UsageReport = api.UsageReport
 
 // UsageReport sums the daily ledger over a period, whole and by provider,
 // project, model, bot and day. Unlike CostTotals it slices money by the day it
-// was counted, and it still holds the sessions lich deleted.
+// was counted, and it still holds the sessions lich deleted. Every breakdown is
+// read in one transaction, so they all add up to the same total.
 func (s *Service) UsageReport(_ context.Context, opts UsageReportOptions) (UsageReport, error) {
-	report := UsageReport{Readout: s.CostReadout(), Tokens: s.TokenLedger()}
-	total, err := s.usageGroups(`''`, `''`, `1 = 1`, opts)
-	if err != nil {
+	if err := checkUsagePeriod(opts); err != nil {
 		return UsageReport{}, err
 	}
-	if len(total) == 1 {
-		report.Total = total[0].UsageFigures
-	}
-	for _, g := range []struct {
-		into      *[]api.UsageGroup
-		key, name string
-		keep      string
-	}{
-		{&report.Providers, `provider`, `''`, `1 = 1`},
-		{&report.Projects, `project_id`, `COALESCE((SELECT name FROM projects WHERE id = project_id), MAX(project_name))`, `1 = 1`},
-		{&report.Models, `model`, `''`, `1 = 1`},
-		{&report.Bots, `bot_id`, `COALESCE((SELECT label FROM sessions WHERE id = bot_id), MAX(bot_name))`, `bot_id <> ''`},
-		{&report.Days, `day`, `''`, `1 = 1`},
-	} {
-		if *g.into, err = s.usageGroups(g.key, g.name, g.keep, opts); err != nil {
-			return UsageReport{}, err
+	// Read before the transaction opens: the store holds a single connection.
+	report := UsageReport{Readout: s.CostReadout(), Tokens: s.TokenLedger()}
+	err := s.tx(func(tx *sql.Tx) error {
+		total, err := usageGroups(tx, `''`, `''`, `1 = 1`, opts)
+		if err != nil {
+			return err
 		}
+		if len(total) == 1 {
+			report.Total = total[0].UsageFigures
+		}
+		for _, g := range []struct {
+			into      *[]api.UsageGroup
+			key, name string
+			keep      string
+		}{
+			{&report.Providers, `provider`, `''`, `1 = 1`},
+			{&report.Projects, `project_id`, `COALESCE((SELECT name FROM projects WHERE id = project_id), MAX(project_name))`, `1 = 1`},
+			{&report.Models, `model`, `''`, `1 = 1`},
+			{&report.Bots, `bot_id`, `COALESCE((SELECT label FROM sessions WHERE id = bot_id), MAX(bot_name))`, `bot_id <> ''`},
+			{&report.Days, `day`, `''`, `1 = 1`},
+		} {
+			if *g.into, err = usageGroups(tx, g.key, g.name, g.keep, opts); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return UsageReport{}, err
 	}
 	return report, nil
 }
 
+// checkUsagePeriod refuses a day that is not one and a period that ends before
+// it starts, which would read as a period with nothing spent in it.
+func checkUsagePeriod(opts UsageReportOptions) error {
+	for _, day := range []string{opts.From, opts.To} {
+		if _, err := time.Parse(time.DateOnly, day); day != "" && err != nil {
+			return fmt.Errorf("%q is not a day: write it as YYYY-MM-DD", day)
+		}
+	}
+	if opts.From != "" && opts.To != "" && opts.To < opts.From {
+		return fmt.Errorf("the period ends (%s) before it starts (%s)", opts.To, opts.From)
+	}
+	return nil
+}
+
 // usageGroups reads the ledger grouped by one column. The column and name
 // expressions are the constants UsageReport passes, never caller input.
-func (s *Service) usageGroups(key, name, keep string, opts UsageReportOptions) ([]api.UsageGroup, error) {
-	rows, err := s.db.Query(
+func usageGroups(tx *sql.Tx, key, name, keep string, opts UsageReportOptions) ([]api.UsageGroup, error) {
+	rows, err := tx.Query(
 		`SELECT `+key+`, `+name+`, COALESCE(SUM(cost_usd), 0),
 		        COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 		        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),

@@ -252,9 +252,9 @@ func TestTheMigrationFilesWhatWasSpentBefore(t *testing.T) {
 	seen := time.Date(2026, 11, 3, 12, 0, 0, 0, time.Local).Unix()
 	closed := time.Date(2026, 11, 4, 12, 0, 0, 0, time.Local).Unix()
 	seedDB(t, path, `
-DROP TABLE usage_daily;
+DROP TABLE usage_daily; DROP TABLE usage_fork_pending;
 ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens;
-ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced;
+ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced; ALTER TABLE session_costs DROP COLUMN tokens_untracked;
 INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
 INSERT INTO sessions (id, project_id, label, kind, fork_cost_offset, is_open, closed_at)
     VALUES ('s1', 'p1', 'one', 'codex', 0.5, 0, `+strconv.FormatInt(closed, 10)+`);

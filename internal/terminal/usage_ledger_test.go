@@ -238,3 +238,103 @@ func TestARepriceThatStopsShortWaits(t *testing.T) {
 		t.Errorf("ledger = %+v, want it left as read: %+v", got, read)
 	}
 }
+
+// TestARestartCountsAReportedConversationOnce: a chat's reported cost replaces
+// its transcript's count and keeps the tokens that count had. A lich restarted
+// before the chat reports again has no report in memory and reads the
+// transcript: from the top, in place of the reported row, never on top of it.
+func TestARestartCountsAReportedConversationOnce(t *testing.T) {
+	for _, tc := range []struct {
+		name, key string
+		kind      string
+		plant     func(t *testing.T) usageSource
+	}{
+		{"Claude Code", "uuid-restart", providers.Claude, func(t *testing.T) usageSource {
+			writeTranscript(t, "uuid-restart",
+				costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n"+costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+			src, _ := usageSourceFor("uuid-restart", "")
+			return src
+		}},
+		{"Antigravity", "agy-restart", providers.Antigravity, func(t *testing.T) usageSource {
+			return usageSource{kind: providers.Antigravity, id: "agy-restart"}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := tc.plant(t)
+			stub := newCostStore(tc.key)
+			svc := New(stub, nil, events.New())
+			svc.prices = testRate
+			svc.sessionCost("s1", src, "")
+			counted := stub.ledgers["s1\x00"+tc.key].tokens
+			cost := 0.9
+			svc.usageReports.set("s1", ChatUsage{Conversation: tc.key, CostUSD: &cost})
+			svc.sessionCost("s1", src, "")
+
+			restarted := New(stub, nil, events.New())
+			restarted.prices = testRate
+			restarted.sessionCost("s1", src, "")
+
+			if got := stub.ledgers["s1\x00"+tc.key].tokens; got != counted {
+				t.Errorf("tokens after the restart = %+v, want the %+v counted once", got, counted)
+			}
+		})
+	}
+}
+
+// TestAWholeTotalIsSavedAsACountFromTheTop is what lets the store start a row
+// counted before the ledger had tokens from the first total it is handed
+// (store.ResetCostLedger): every reader that hands over a conversation's whole
+// running total says so, and Claude Code says so only when its count started
+// at the top, never when it resumed.
+func TestAWholeTotalIsSavedAsACountFromTheTop(t *testing.T) {
+	for _, tc := range []struct {
+		name, key string
+		plant     func(t *testing.T) string
+		wantReset bool
+	}{
+		{"Claude Code resuming", "uuid-resume", func(t *testing.T) string {
+			writeTranscript(t, "uuid-resume", costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n")
+			return ""
+		}, false},
+		{"Codex", "codex-whole", func(t *testing.T) string {
+			writeCodexTranscript(t, "codex-whole",
+				codexTurnContextJSON("gpt-5.1-codex")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
+			return ""
+		}, true},
+		{"oh-my-pi", "omp-whole", func(t *testing.T) string {
+			writeOMPSession(t, "omp-whole", ompAssistant("a1", "rig/one", 0.1))
+			return ""
+		}, true},
+		{"opencode", "ses_whole", func(t *testing.T) string {
+			writeOpenCodeDB(t, sessionRow{id: "ses_whole", cost: 0.03})
+			return ""
+		}, true},
+		{"Crush", "crush-whole", func(t *testing.T) string {
+			return writeCrushDB(t, sessionRow{id: "crush-whole", cost: 0.05})
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cwd := tc.plant(t)
+			stub := newCostStore(tc.key)
+			stub.resets = map[string]bool{}
+			svc := New(stub, nil, events.New())
+			prices := fixedRates{}
+			maps.Copy(prices, testRate)
+			maps.Copy(prices, codexTestRate)
+			svc.prices = prices
+			src, _ := usageSourceFor(tc.key, cwd)
+			svc.sessionCost("s1", src, "")
+			if tc.key == "uuid-resume" {
+				// The first count of a new transcript starts at the top; the one
+				// that matters here is the next, resumed.
+				clear(stub.resets)
+				appendRollout(t, src.path, costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+				svc.sessionCost("s1", src, "")
+			}
+
+			if got := stub.resets["s1\x00"+tc.key]; got != tc.wantReset {
+				t.Errorf("saved as a count from the top = %v, want %v", got, tc.wantReset)
+			}
+		})
+	}
+}

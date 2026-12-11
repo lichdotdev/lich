@@ -183,6 +183,7 @@ type Store interface {
 	TokenLedger() bool
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
 	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
+	ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
 	SaveCostResponses(sessionID, transcriptID string, responseIDs []string) error
 	ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error
