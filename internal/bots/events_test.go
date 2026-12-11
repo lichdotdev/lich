@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -228,5 +229,39 @@ func TestRunFinishedFilterAndLine(t *testing.T) {
 	}
 	if got := newsLines(news[1:2]); got != "#12 v1.2.0 r main@abc | release failure" {
 		t.Errorf("line %q: a run has no author to name, and names its branch and commit", got)
+	}
+}
+
+type seenWrites struct {
+	Store
+	n atomic.Int32
+}
+
+func (w *seenWrites) SetRoutineSeen(id string, keys []string) error {
+	w.n.Add(1)
+	return w.Store.SetRoutineSeen(id, keys)
+}
+
+// A look records what it saw only when the set of keys changed: the first
+// look and one an item left write, an unchanged or reordered list does not.
+func TestEventRoutineWritesSeenOnlyWhenItChanges(t *testing.T) {
+	r, ff := eventRig(t, api.RoutineFilter{})
+	w := &seenWrites{Store: r.db}
+	r.Service.store = w
+	for _, c := range []struct {
+		name  string
+		news  []api.ForgeNews
+		write int32
+	}{
+		{"first look", []api.ForgeNews{pr(1, "main", false), pr(2, "main", false)}, 1},
+		{"unchanged", []api.ForgeNews{pr(1, "main", false), pr(2, "main", false)}, 1},
+		{"reordered", []api.ForgeNews{pr(2, "main", false), pr(1, "main", false)}, 1},
+		{"one left", []api.ForgeNews{pr(2, "main", false)}, 2},
+	} {
+		ff.set(c.news...)
+		r.advance(2 * time.Minute)
+		if got := w.n.Load(); got != c.write {
+			t.Fatalf("%s: %d writes so far, want %d", c.name, got, c.write)
+		}
 	}
 }

@@ -88,7 +88,12 @@ func (s *Service) lookAt(r store.StoredRoutine, now time.Time) ([]api.ForgeNews,
 	return news, err
 }
 
+// saveSeen records keys unless r already holds the same set: a look that
+// changed nothing writes nothing.
 func (s *Service) saveSeen(r store.StoredRoutine, keys []string) {
+	if r.Looked && slices.Equal(slices.Sorted(slices.Values(keys)), slices.Sorted(slices.Values(r.Seen))) {
+		return
+	}
 	if err := s.store.SetRoutineSeen(r.ID, keys); err != nil {
 		slog.Warn("bots: record what a routine saw", "routine", r.Name, "err", err)
 	}
