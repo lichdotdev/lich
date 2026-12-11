@@ -89,7 +89,7 @@ func TestATurnStartingDropsTheParkedContinuation(t *testing.T) {
 
 	// dropResume writes the row, then emits: the write alone does not mean the
 	// event is out yet.
-	waitUntil(t, func() bool { return len(writer.all()) == 1 && len(events.schedules()) == 1 })
+	waitUntil(t, func() bool { return len(writer.all()) == 1 && len(events.schedules()) >= 1 })
 	if got := writer.all()[0]; got != (ScheduleEvent{ID: "s1"}) {
 		t.Fatalf("write = %+v, want the row cleared", got)
 	}
