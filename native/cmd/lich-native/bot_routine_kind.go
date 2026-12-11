@@ -133,16 +133,17 @@ func (f *routineForm) eventForm(gtx C, th *ui.Theme, sessionID string) D {
 	area := th.Textarea(&f.prompt, i18n.T("bots.kind.promptPlaceholder"))
 	area.MaxHeight = schedulePromptH
 	only := i18n.T("bots.kind.onlyPRs")
+	base, label := "bots.kind.base", "bots.kind.label"
 	filters := func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
-			layout.Flexed(1, smallInput(th, &f.base, i18n.T("bots.kind.base"), 0)), ui.Gap(2),
-			layout.Flexed(1, smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)))
+			layout.Flexed(1, smallInput(th, &f.base, i18n.T(base), 0)), ui.Gap(2),
+			layout.Flexed(1, smallInput(th, &f.label, i18n.T(label), 0)))
 	}
 	switch f.mode {
 	case api.EventIssueOpened:
-		only, filters = i18n.T("bots.kind.onlyIssues"), smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)
+		only, filters = i18n.T("bots.kind.onlyIssues"), smallInput(th, &f.label, i18n.T(label), 0)
 	case api.EventRunFinished:
-		only, filters = i18n.T("bots.kind.onlyRuns"), smallInput(th, &f.label, i18n.T("bots.kind.workflow"), 0)
+		only, base, label = i18n.T("bots.kind.onlyRuns"), "bots.kind.branch", "bots.kind.workflow"
 	}
 	rows := []layout.Widget{
 		f.formHead(th),

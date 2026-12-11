@@ -132,10 +132,11 @@ finds something it did not see on the last one. The first look only learns what 
 | `run_finished`: a workflow run (GitLab: a pipeline) ends, whatever its conclusion | yes | yes |
 
 A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
-On `run_finished` only the label applies: it matches the workflow's `name:` (`release`, not `release.yml`:
-`gh run list` carries no file), never the conclusion; on GitLab, the pipeline's `workflow:name`. Every conclusion wakes the bot, which decides what to do with it.
+On `run_finished` the label matches the workflow's `name:` or its file (`release` or `release.yml`), never the
+conclusion; on GitLab, the pipeline's `workflow:name`. The branch matches the run's own branch (GitLab: the
+pipeline's ref), and a run on a tag by the tag's name. Every conclusion wakes the bot, which decides what to do with it.
 What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
-check, the comment's first line, the review's verdict or the run's workflow and conclusion; a run that did not
+check, the comment's first line, the review's verdict or the run's `branch@sha`, workflow and conclusion; a run that did not
 succeed also lists its jobs that did not, skipped ones included, grouped by their own conclusion (`failure:
 build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, then a count). `(0 steps)` marks a
 GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab

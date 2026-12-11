@@ -105,7 +105,7 @@ const seenKept = 1000
 // through first, and the news among it r has not seen.
 func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh []api.ForgeNews) {
 	for _, n := range news {
-		if !passes(r.Filter, n) {
+		if !passes(r.Event, r.Filter, n) {
 			continue
 		}
 		keys = append(keys, n.Key)
@@ -127,9 +127,13 @@ func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh [
 	return keys, fresh
 }
 
-func passes(f api.RoutineFilter, n api.ForgeNews) bool {
+func passes(event string, f api.RoutineFilter, n api.ForgeNews) bool {
+	branch := n.Base
+	if event == api.EventRunFinished {
+		branch = n.HeadBranch
+	}
 	switch {
-	case f.Base != "" && n.Base != f.Base:
+	case f.Base != "" && branch != f.Base:
 		return false
 	case f.Label != "" && !slices.Contains(n.Labels, f.Label):
 		return false
@@ -147,6 +151,9 @@ func newsLines(news []api.ForgeNews) string {
 			line += " (" + n.Author + ")"
 		}
 		line += " " + n.URL
+		if n.HeadBranch != "" {
+			line += " " + n.HeadBranch + "@" + n.HeadSHA
+		}
 		if n.Detail != "" {
 			line += " | " + n.Detail
 		}

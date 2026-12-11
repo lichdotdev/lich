@@ -151,7 +151,6 @@ func TestEventRoutineValidation(t *testing.T) {
 		"a clock":             {Event: api.EventPROpened, Every: 2, Clock: "09:00"},
 		"a check":             {Event: api.EventPROpened, Every: 2, Check: "true"},
 		"forge cannot answer": {Event: api.EventPRComment, Every: 2},
-		"a run by branch":     {Event: api.EventRunFinished, Every: 2, Filter: api.RoutineFilter{Base: "main"}},
 	} {
 		rt.SessionID, rt.Name, rt.Prompt = "ada", "x", "p"
 		if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err == nil {
@@ -196,33 +195,38 @@ func TestUnseenKeepsAtMostSeenKept(t *testing.T) {
 	}
 }
 
-// A finished run is narrowed by its workflow's name alone: every conclusion
-// wakes the bot, which reads it in the news.
+// A finished run is narrowed by its workflow, by name or file, and by its own
+// branch, a tag run's tag: every conclusion wakes the bot, which reads it in
+// the news.
 func TestRunFinishedFilterAndLine(t *testing.T) {
-	run := func(key, workflow, conclusion string) api.ForgeNews {
-		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Labels: []string{workflow},
-			Conclusion: conclusion, Detail: workflow + " " + conclusion}
+	run := func(key, workflow, branch, conclusion string) api.ForgeNews {
+		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Labels: []string{workflow, workflow + ".yml"},
+			Conclusion: conclusion, HeadBranch: branch, HeadSHA: "abc", Detail: workflow + " " + conclusion}
 	}
+	news := []api.ForgeNews{run("1", "release", "v1.2.0", "success"), run("2", "release", "main", "failure"), run("3", "ci", "main", "failure")}
 	for _, c := range []struct {
-		label string
-		want  []string
+		filter api.RoutineFilter
+		want   []string
 	}{
-		{"", []string{"1", "2", "3"}},
-		{"release", []string{"1", "2"}},
-		{"release.yml", nil},
-		{"failure", nil},
+		{api.RoutineFilter{}, []string{"1", "2", "3"}},
+		{api.RoutineFilter{Label: "release"}, []string{"1", "2"}},
+		{api.RoutineFilter{Label: "release.yml"}, []string{"1", "2"}},
+		{api.RoutineFilter{Label: "failure"}, nil},
+		{api.RoutineFilter{Base: "main"}, []string{"2", "3"}},
+		{api.RoutineFilter{Base: "v1.2.0"}, []string{"1"}},
+		{api.RoutineFilter{Base: "dev"}, nil},
+		{api.RoutineFilter{Base: "main", Label: "release.yml"}, []string{"2"}},
 	} {
-		_, fresh := unseen(store.StoredRoutine{Filter: api.RoutineFilter{Label: c.label}},
-			[]api.ForgeNews{run("1", "release", "success"), run("2", "release", "failure"), run("3", "ci", "failure")})
+		_, fresh := unseen(store.StoredRoutine{Event: api.EventRunFinished, Filter: c.filter}, news)
 		var got []string
 		for _, n := range fresh {
 			got = append(got, n.Key)
 		}
 		if !slices.Equal(got, c.want) {
-			t.Errorf("label %q: %v, want %v", c.label, got, c.want)
+			t.Errorf("filter %+v: %v, want %v", c.filter, got, c.want)
 		}
 	}
-	if got := newsLines([]api.ForgeNews{run("1", "release", "failure")}); got != "#12 v1.2.0 r | release failure" {
-		t.Errorf("line %q: a run has no author to name", got)
+	if got := newsLines(news[1:2]); got != "#12 v1.2.0 r main@abc | release failure" {
+		t.Errorf("line %q: a run has no author to name, and names its branch and commit", got)
 	}
 }

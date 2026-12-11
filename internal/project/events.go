@@ -19,8 +19,9 @@ const eventListLimit = 30
 // prEventFields is what a pull request event reads off gh's list.
 const prEventFields = "number,title,url,author,baseRefName,labels,isDraft"
 
-// runEventFields is what a finished run reads off gh's run list.
-const runEventFields = "databaseId,attempt,number,displayTitle,workflowName,conclusion,url"
+// finishedRunsPath is GitHub's list of finished runs, read through gh api
+// because gh run list carries no workflow file, the name a filter matches.
+const finishedRunsPath = "repos/{owner}/{repo}/actions/runs?status=completed&per_page="
 
 // Events lists what an event routine looks at on path's forge, newest first;
 // which of it is new is the routine's to tell.
@@ -158,7 +159,7 @@ func (g githubForge) events(path, event string) ([]api.ForgeNews, error) {
 	case api.EventMyPRReviewed:
 		return g.eventList(path, ghEventItem.reviews, append([]string{"pr", "list", "--state", "open", "--author", "@me"}, append(limit, "number,title,url,latestReviews")...)...)
 	case api.EventRunFinished:
-		return g.finishedRuns(path, append([]string{"run", "list", "--status", "completed"}, append(limit, runEventFields)...))
+		return g.finishedRuns(path)
 	}
 	return nil, fmt.Errorf("unknown routine event %q", event)
 }
@@ -191,29 +192,37 @@ func (it ghEventItem) atHead() []api.ForgeNews {
 }
 
 type ghRun struct {
-	ID           int64  `json:"databaseId"`
-	Attempt      int    `json:"attempt"`
-	Number       int    `json:"number"`
-	Title        string `json:"displayTitle"`
-	WorkflowName string `json:"workflowName"`
-	Conclusion   string `json:"conclusion"`
-	URL          string `json:"url"`
+	ID         int64  `json:"id"`
+	Attempt    int    `json:"run_attempt"`
+	Number     int    `json:"run_number"`
+	Title      string `json:"display_title"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	Conclusion string `json:"conclusion"`
+	URL        string `json:"html_url"`
+	HeadBranch string `json:"head_branch"`
+	HeadSHA    string `json:"head_sha"`
 }
 
 // finishedRuns keys a run by its id and attempt, so a re-run that finishes
 // is news again.
-func (g githubForge) finishedRuns(path string, args []string) ([]api.ForgeNews, error) {
-	out, err := g.s.gh(prReadTimeout, path, args...)
+func (g githubForge) finishedRuns(path string) ([]api.ForgeNews, error) {
+	out, err := g.s.gh(prReadTimeout, path, "api", finishedRunsPath+strconv.Itoa(eventListLimit))
 	if err != nil {
 		return nil, err
 	}
-	var runs []ghRun
-	if err := json.Unmarshal(out, &runs); err != nil {
+	var page struct {
+		Runs []ghRun `json:"workflow_runs"`
+	}
+	if err := json.Unmarshal(out, &page); err != nil {
 		return nil, errUnreadableAnswer(err)
 	}
-	events := make([]api.ForgeNews, 0, len(runs))
-	for _, r := range runs {
-		events = append(events, runNews(fmt.Sprintf("%d:%d", r.ID, r.Attempt), r.Number, r.Title, r.URL, r.Conclusion, r.WorkflowName))
+	events := make([]api.ForgeNews, 0, len(page.Runs))
+	for _, r := range page.Runs {
+		n := runNews(fmt.Sprintf("%d:%d", r.ID, r.Attempt), r.Number, r.Title, r.URL, r.Conclusion,
+			r.Name, r.Path[strings.LastIndex(r.Path, "/")+1:])
+		n.HeadBranch, n.HeadSHA = r.HeadBranch, r.HeadSHA
+		events = append(events, n)
 	}
 	return events, nil
 }
@@ -250,15 +259,12 @@ func (g githubForge) failedJobs(path, key string) ([]failedJob, error) {
 	return failed, nil
 }
 
-// runNews is a finished run, labelled with its workflow's name, the one name
-// a filter matches it by: gh run list has no workflow file.
-func runNews(key string, number int, title, url, conclusion, workflow string) api.ForgeNews {
-	var labels []string
-	if workflow != "" {
-		labels = []string{workflow}
-	}
-	return api.ForgeNews{Key: key, Number: number, Title: title, URL: url, Labels: labels, Conclusion: conclusion,
-		Detail: strings.TrimSpace(workflow + " " + conclusion)}
+// runNews is a finished run; its labels are the names a filter matches it by,
+// the workflow's name and, on GitHub, its file.
+func runNews(key string, number int, title, url, conclusion string, workflows ...string) api.ForgeNews {
+	detail := strings.TrimSpace(firstNonEmpty(workflows...) + " " + conclusion)
+	labels := slices.DeleteFunc(workflows, func(w string) bool { return w == "" })
+	return api.ForgeNews{Key: key, Number: number, Title: title, URL: url, Labels: labels, Conclusion: conclusion, Detail: detail}
 }
 
 // failedChecks is a check that failed on the pull request's head; a new push
@@ -333,6 +339,7 @@ type glabFinished struct {
 	IID    int    `json:"iid"`
 	Name   string `json:"name"`
 	Ref    string `json:"ref"`
+	SHA    string `json:"sha"`
 	Status string `json:"status"`
 	URL    string `json:"web_url"`
 }
@@ -409,7 +416,9 @@ func (g gitlabForge) finishedPipelines(path string, args []string) ([]api.ForgeN
 	}
 	events := make([]api.ForgeNews, 0, len(pipelines))
 	for _, p := range pipelines {
-		events = append(events, runNews(fmt.Sprintf("%d:%s", p.ID, p.Status), p.IID, firstNonEmpty(p.Name, p.Ref), p.URL, p.Status, p.Name))
+		n := runNews(fmt.Sprintf("%d:%s", p.ID, p.Status), p.IID, firstNonEmpty(p.Name, p.Ref), p.URL, p.Status, p.Name)
+		n.HeadBranch, n.HeadSHA = p.Ref, p.SHA
+		events = append(events, n)
 	}
 	return events, nil
 }
