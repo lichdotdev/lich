@@ -159,7 +159,8 @@
       "detail": "원하면 한 라벨만"
     },
     "run_finished": {
-      "title": "워크플로 실행이 끝남"
+      "title": "워크플로 실행이 끝남",
+      "detail": "성공이든 실패든, 원하면 워크플로 하나만"
     },
     "every": {
       "title": "몇 분마다",
@@ -173,8 +174,10 @@
     "doesWithIt": "봇이 그걸로 할 일",
     "onlyPRs": "대상 풀 리퀘스트",
     "onlyIssues": "대상 이슈",
+    "onlyRuns": "대상 실행",
     "base": "베이스 브랜치, 전체",
     "label": "라벨, 전체",
+    "workflow": "워크플로, 전체",
     "skipDrafts": "초안 제외",
     "lookEvery": "확인 간격",
     "minutes": "분",

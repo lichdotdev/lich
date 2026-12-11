@@ -159,7 +159,8 @@
       "detail": "特定のラベルだけにも絞れます"
     },
     "run_finished": {
-      "title": "ワークフローの実行が終わる"
+      "title": "ワークフローの実行が終わる",
+      "detail": "成功でも失敗でも。ワークフローで絞り込み可"
     },
     "every": {
       "title": "数分ごと",
@@ -173,8 +174,10 @@
     "doesWithIt": "ボットがそれに対してすること",
     "onlyPRs": "対象のプルリクエスト",
     "onlyIssues": "対象の Issue",
+    "onlyRuns": "対象の実行",
     "base": "ベースブランチ（すべて）",
     "label": "ラベル（すべて）",
+    "workflow": "ワークフロー（すべて）",
     "skipDrafts": "ドラフトを除く",
     "lookEvery": "確認の間隔",
     "minutes": "分",

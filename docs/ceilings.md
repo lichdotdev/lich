@@ -1585,9 +1585,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`Detailed`); a run whose jobs cannot be read wakes it without them, and a GitLab pipeline's jobs past its
   first 100 are not read.
   The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,
-  each wake the bot, and nothing dedupes across them. `run_finished` is not in the window's routine picker yet
-  (its row and filter wait on a design), so only an agent's `schedule_routine` creates one; the window lists
-  and edits it with the pull request fields.
+  each wake the bot, and nothing dedupes across them.
   GitLab answers new, merged and review-requested merge requests, new issues and finished pipelines only: a
   failed pipeline, a comment and a review verdict each need a call per merge request, so `checks_failed`,
   `pr_comment` and `my_pr_reviewed` are refused there when the routine is saved.

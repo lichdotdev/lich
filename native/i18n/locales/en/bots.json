@@ -162,7 +162,8 @@
       "detail": "Optionally only with a label"
     },
     "run_finished": {
-      "title": "A workflow run ends"
+      "title": "A workflow run ends",
+      "detail": "Passed or failed, optionally one workflow only"
     },
     "every": {
       "title": "Every few minutes",
@@ -176,8 +177,10 @@
     "doesWithIt": "What the bot does with it",
     "onlyPRs": "Only pull requests",
     "onlyIssues": "Only issues",
+    "onlyRuns": "Only runs",
     "base": "Base branch, any",
     "label": "Label, any",
+    "workflow": "Workflow, any",
     "skipDrafts": "Skip drafts",
     "lookEvery": "Look every",
     "minutes": "minutes",

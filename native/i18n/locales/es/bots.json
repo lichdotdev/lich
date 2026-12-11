@@ -162,7 +162,8 @@
       "detail": "Si quieres, solo con una etiqueta"
     },
     "run_finished": {
-      "title": "Termina una ejecución de workflow"
+      "title": "Termina una ejecución de workflow",
+      "detail": "Con éxito o con fallo, opcionalmente de un solo workflow"
     },
     "every": {
       "title": "Cada pocos minutos",
@@ -176,8 +177,10 @@
     "doesWithIt": "Qué hace el bot con eso",
     "onlyPRs": "Solo pull requests",
     "onlyIssues": "Solo issues",
+    "onlyRuns": "Solo ejecuciones",
     "base": "Rama base, cualquiera",
     "label": "Etiqueta, cualquiera",
+    "workflow": "Workflow, cualquiera",
     "skipDrafts": "Omitir borradores",
     "lookEvery": "Mirar cada",
     "minutes": "minutos",
