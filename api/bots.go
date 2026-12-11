@@ -142,11 +142,12 @@ const (
 	EventIssueOpened     = "issue_opened"
 	EventPRMerged        = "pr_merged"
 	EventMyPRReviewed    = "my_pr_reviewed"
+	EventRunFinished     = "run_finished"
 )
 
 // RoutineEvents is every event, in the order the window lists them.
 var RoutineEvents = []string{EventPROpened, EventReviewRequested, EventChecksFailed, EventPRComment,
-	EventMyPRReviewed, EventPRMerged, EventIssueOpened}
+	EventMyPRReviewed, EventPRMerged, EventIssueOpened, EventRunFinished}
 
 // EventEveryDefault is the interval, in minutes, a new event routine
 // suggests; the person picks their own.
@@ -158,7 +159,8 @@ const EventEveryDefault = 2
 const EventEveryMin = 1
 
 // RoutineFilter narrows an event routine. Base (a pull request's target
-// branch) and Label match exactly, "" for any; Drafts lets a draft pull
+// branch, a run's branch) and Label match exactly, "" for any; a run's labels
+// are its workflow's name and its conclusion. Drafts lets a draft pull
 // request wake it.
 type RoutineFilter struct {
 	Base   string `json:"base"`
@@ -168,8 +170,8 @@ type RoutineFilter struct {
 
 // ForgeNews is one thing an event routine found on the forge. Key tells it
 // apart from every other: a pull request's number, or the number with the
-// check, comment or review it is about. Detail is that check, comment or
-// review in a line.
+// head, check, comment or review it is about, or a run's id. Detail is that
+// check, comment, review or run in a line.
 type ForgeNews struct {
 	Key    string   `json:"key"`
 	Number int      `json:"number"`

@@ -90,8 +90,14 @@ func (s *Service) saveSeen(r store.StoredRoutine, keys []string) {
 	}
 }
 
-// unseen is every key of what r's filter lets through, and the news among it
-// r did not see on its last look.
+// seenKept is how many keys an event routine remembers: every key of a look,
+// and the newest of the ones before it up to this many, so an item that
+// leaves the list and comes back unchanged (a review asked again on the same
+// head) does not wake the bot again.
+const seenKept = 1000
+
+// unseen is the keys r remembers after this look, what its filter lets
+// through first, and the news among it r has not seen.
 func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh []api.ForgeNews) {
 	for _, n := range news {
 		if !passes(r.Filter, n) {
@@ -100,6 +106,14 @@ func unseen(r store.StoredRoutine, news []api.ForgeNews) (keys []string, fresh [
 		keys = append(keys, n.Key)
 		if !slices.Contains(r.Seen, n.Key) {
 			fresh = append(fresh, n)
+		}
+	}
+	for _, k := range r.Seen {
+		if len(keys) >= seenKept {
+			break
+		}
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
 		}
 	}
 	return keys, fresh
@@ -120,7 +134,11 @@ func passes(f api.RoutineFilter, n api.ForgeNews) bool {
 func newsLines(news []api.ForgeNews) string {
 	lines := make([]string, 0, len(news))
 	for _, n := range news {
-		line := fmt.Sprintf("#%d %s (%s) %s", n.Number, n.Title, n.Author, n.URL)
+		line := fmt.Sprintf("#%d %s", n.Number, n.Title)
+		if n.Author != "" {
+			line += " (" + n.Author + ")"
+		}
+		line += " " + n.URL
 		if n.Detail != "" {
 			line += " | " + n.Detail
 		}

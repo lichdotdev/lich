@@ -7,7 +7,8 @@
     "inMinutes": "через {count} мин",
     "tomorrow": "завтра",
     "looks": "Смотрит каждые {count} мин",
-    "into": "в {base}"
+    "into": "в {base}",
+    "onBranch": "на {base}"
   },
   "outcome": {
     "quiet": "тихо",
@@ -167,6 +168,10 @@
       "title": "Открыта задача",
       "detail": "При желании только с одной меткой"
     },
+    "run_finished": {
+      "title": "Запуск workflow завершился",
+      "detail": "Успешно или с ошибкой, можно только один workflow"
+    },
     "every": {
       "title": "Каждые несколько минут",
       "detail": "Пульс в рабочие часы"
@@ -179,8 +184,11 @@
     "doesWithIt": "Что бот с этим делает",
     "onlyPRs": "Только pull requests",
     "onlyIssues": "Только задачи",
+    "onlyRuns": "Только запуски",
     "base": "Базовая ветка, любая",
     "label": "Метка, любая",
+    "branch": "Ветка, любая",
+    "workflow": "Workflow или итог, любой",
     "skipDrafts": "Пропускать черновики",
     "lookEvery": "Смотреть каждые",
     "minutes": "минут",

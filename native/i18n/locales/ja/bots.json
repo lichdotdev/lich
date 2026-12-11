@@ -7,7 +7,8 @@
     "inMinutes": "{count}分後",
     "tomorrow": "明日",
     "looks": "{count}分ごとに確認",
-    "into": "{base} 向け"
+    "into": "{base} 向け",
+    "onBranch": "{base} で"
   },
   "outcome": {
     "quiet": "静か",
@@ -158,6 +159,10 @@
       "title": "Issue が開かれた",
       "detail": "特定のラベルだけにも絞れます"
     },
+    "run_finished": {
+      "title": "ワークフローの実行が終わる",
+      "detail": "成功でも失敗でも。ワークフローで絞り込み可"
+    },
     "every": {
       "title": "数分ごと",
       "detail": "勤務時間内の定期確認"
@@ -170,8 +175,11 @@
     "doesWithIt": "ボットがそれに対してすること",
     "onlyPRs": "対象のプルリクエスト",
     "onlyIssues": "対象の Issue",
+    "onlyRuns": "対象の実行",
     "base": "ベースブランチ（すべて）",
     "label": "ラベル（すべて）",
+    "branch": "ブランチ（すべて）",
+    "workflow": "ワークフローまたは結果（すべて）",
     "skipDrafts": "ドラフトを除く",
     "lookEvery": "確認の間隔",
     "minutes": "分",

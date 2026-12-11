@@ -33,6 +33,7 @@ var routineKinds = []routineKind{
 	{api.EventMyPRReviewed, icons.Lucide("check-check")},
 	{api.EventPRMerged, icons.Lucide("git-merge")},
 	{api.EventIssueOpened, icons.Lucide("circle-dot")},
+	{api.EventRunFinished, icons.Lucide("circle-play")},
 	{routineEvery, icRoutine},
 	{routineAt, icRoutineAt},
 }
@@ -137,15 +138,23 @@ func (f *routineForm) eventForm(gtx C, th *ui.Theme, sessionID string) D {
 			layout.Flexed(1, smallInput(th, &f.base, i18n.T("bots.kind.base"), 0)), ui.Gap(2),
 			layout.Flexed(1, smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)))
 	}
-	if f.mode == api.EventIssueOpened {
+	switch f.mode {
+	case api.EventIssueOpened:
 		only, filters = i18n.T("bots.kind.onlyIssues"), smallInput(th, &f.label, i18n.T("bots.kind.label"), 0)
+	case api.EventRunFinished:
+		only = i18n.T("bots.kind.onlyRuns")
+		filters = func(gtx C) D {
+			return layout.Flex{}.Layout(gtx,
+				layout.Flexed(1, smallInput(th, &f.base, i18n.T("bots.kind.branch"), 0)), ui.Gap(2),
+				layout.Flexed(1, smallInput(th, &f.label, i18n.T("bots.kind.workflow"), 0)))
+		}
 	}
 	rows := []layout.Widget{
 		f.formHead(th),
 		formField(th, i18n.T("bots.kind.doesWithIt"), area.Layout),
 		formField(th, only, filters),
 	}
-	if f.mode != api.EventIssueOpened {
+	if f.mode != api.EventIssueOpened && f.mode != api.EventRunFinished {
 		rows = append(rows, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Checkbox(&f.skipDrafts).Layout), ui.Gap(2),

@@ -296,7 +296,7 @@ func routineWhen(r api.Routine, by string) string {
 	var parts []string
 	switch {
 	case r.Event != "":
-		parts = append([]string{i18n.T("bots.routine.looks", i18n.Args{"count": r.Every})}, routineFilters(r.Filter)...)
+		parts = append([]string{i18n.T("bots.routine.looks", i18n.Args{"count": r.Every})}, routineFilters(r)...)
 	case r.Clock != "":
 		parts = []string{r.Clock}
 	default:
@@ -326,9 +326,13 @@ func routineMore(r api.Routine) string {
 	return strings.Join(parts, " · ")
 }
 
-func routineFilters(f api.RoutineFilter) []string {
+func routineFilters(r api.Routine) []string {
 	var parts []string
-	if f.Base != "" {
+	f := r.Filter
+	switch {
+	case f.Base != "" && r.Event == api.EventRunFinished:
+		parts = append(parts, i18n.T("bots.routine.onBranch", i18n.Args{"base": f.Base}))
+	case f.Base != "":
 		parts = append(parts, i18n.T("bots.routine.into", i18n.Args{"base": f.Base}))
 	}
 	if f.Label != "" {

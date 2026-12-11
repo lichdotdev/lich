@@ -2,12 +2,15 @@ package bots
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // fakeForge is the forge boundary: it answers every look with news and
@@ -137,5 +140,58 @@ func TestEventRoutineValidation(t *testing.T) {
 		if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err == nil {
 			t.Errorf("%s: saved", name)
 		}
+	}
+}
+
+func TestEventRoutineRemembersWhatLeftTheList(t *testing.T) {
+	r, ff := eventRig(t, api.RoutineFilter{})
+	ff.set(pr(1, "main", false))
+	r.advance(2 * time.Minute)
+	ff.set()
+	r.advance(2 * time.Minute)
+	ff.set(pr(1, "main", false))
+	r.advance(2 * time.Minute)
+	if got := wakes(r); len(got) != 0 {
+		t.Fatalf("an item that left the list and came back unchanged woke the bot: %q", got)
+	}
+}
+
+func TestUnseenKeepsAtMostSeenKept(t *testing.T) {
+	seen := make([]string, seenKept)
+	for i := range seen {
+		seen[i] = fmt.Sprint("old", i)
+	}
+	keys, fresh := unseen(store.StoredRoutine{Seen: seen}, []api.ForgeNews{{Key: "new"}})
+	if len(fresh) != 1 || len(keys) != seenKept || keys[0] != "new" || keys[seenKept-1] != fmt.Sprint("old", seenKept-2) {
+		t.Fatalf("keys %d (first %q, last %q), fresh %d; want the new key first and the oldest dropped",
+			len(keys), keys[0], keys[len(keys)-1], len(fresh))
+	}
+}
+
+func TestRunFinishedFilterAndLine(t *testing.T) {
+	run := func(key, workflow, conclusion string) api.ForgeNews {
+		return api.ForgeNews{Key: key, Number: 12, Title: "v1.2.0", URL: "r", Base: "v1.2.0",
+			Labels: []string{workflow, conclusion}, Detail: workflow + " " + conclusion}
+	}
+	for _, c := range []struct {
+		label string
+		want  []string
+	}{
+		{"", []string{"1", "2", "3"}},
+		{"release", []string{"1", "2"}},
+		{"failure", []string{"2", "3"}},
+	} {
+		_, fresh := unseen(store.StoredRoutine{Filter: api.RoutineFilter{Label: c.label}},
+			[]api.ForgeNews{run("1", "release", "success"), run("2", "release", "failure"), run("3", "ci", "failure")})
+		var got []string
+		for _, n := range fresh {
+			got = append(got, n.Key)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("label %q: %v, want %v", c.label, got, c.want)
+		}
+	}
+	if got := newsLines([]api.ForgeNews{run("1", "release", "failure")}); got != "#12 v1.2.0 r | release failure" {
+		t.Errorf("line %q: a run has no author to name", got)
 	}
 }

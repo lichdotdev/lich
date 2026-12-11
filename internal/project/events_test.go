@@ -19,8 +19,12 @@ func TestGitHubEvents(t *testing.T) {
 			api.ForgeNews{Key: "7", Number: 7, Title: "Add login", URL: "u7", Author: "ada", Base: "main", Labels: []string{"bug"}, Draft: true}},
 		{api.EventPRMerged, "pr list --state merged --limit 30 --json " + prEventFields, prs,
 			api.ForgeNews{Key: "7", Number: 7, Title: "Add login", URL: "u7", Author: "ada", Base: "main", Labels: []string{"bug"}, Draft: true}},
-		{api.EventReviewRequested, "pr list --state open --search review-requested:@me --limit 30 --json " + prEventFields, prs,
-			api.ForgeNews{Key: "7", Number: 7, Title: "Add login", URL: "u7", Author: "ada", Base: "main", Labels: []string{"bug"}, Draft: true}},
+		{api.EventReviewRequested, "pr list --state open --search review-requested:@me --limit 30 --json " + prEventFields + ",headRefOid",
+			`[{"number":7,"title":"Add login","url":"u7","author":{"login":"ada"},"baseRefName":"main","labels":[{"name":"bug"}],"isDraft":true,"headRefOid":"abc"}]`,
+			api.ForgeNews{Key: "7:abc", Number: 7, Title: "Add login", URL: "u7", Author: "ada", Base: "main", Labels: []string{"bug"}, Draft: true}},
+		{api.EventRunFinished, "run list --status completed --limit 30 --json " + runEventFields,
+			`[{"databaseId":487,"attempt":2,"number":12,"displayTitle":"v1.2.0","workflowName":"release","conclusion":"failure","headBranch":"v1.2.0","url":"r487"}]`,
+			api.ForgeNews{Key: "487:2", Number: 12, Title: "v1.2.0", URL: "r487", Base: "v1.2.0", Labels: []string{"release", "failure"}, Detail: "release failure"}},
 		{api.EventIssueOpened, "issue list --state open --limit 30 --json number,title,url,author,labels",
 			`[{"number":3,"title":"Crash","url":"u3","author":{"login":"bo"},"labels":[{"name":"p1"}]}]`,
 			api.ForgeNews{Key: "3", Number: 3, Title: "Crash", URL: "u3", Author: "bo", Labels: []string{"p1"}}},
@@ -53,17 +57,21 @@ func TestGitHubEvents(t *testing.T) {
 
 func TestGitLabEvents(t *testing.T) {
 	t.Parallel()
-	mrs := `[{"iid":4,"title":"Fix","web_url":"w4","author":{"username":"ada"},"target_branch":"main","labels":["bug"],"draft":false}]`
+	mrs := `[{"iid":4,"title":"Fix","web_url":"w4","author":{"username":"ada"},"target_branch":"main","labels":["bug"],"draft":false,"sha":"abc"}]`
 	glab := newFakeGLab().
 		on("mr list --per-page 30 -F json", []byte(mrs)).
 		on("mr list --per-page 30 -F json --merged", []byte(mrs)).
 		on("mr list --per-page 30 -F json --reviewer=@me", []byte(mrs)).
-		on("issue list --per-page 30 -F json", []byte(`[{"iid":9,"title":"Bug","web_url":"w9","author":{"username":"bo"},"labels":["p1"]}]`))
+		on("issue list --per-page 30 -F json", []byte(`[{"iid":9,"title":"Bug","web_url":"w9","author":{"username":"bo"},"labels":["p1"]}]`)).
+		on("ci list --per-page 30 -F json --scope finished", []byte(`[{"id":88,"iid":5,"name":"","ref":"main","status":"failed","web_url":"p88"}]`))
 	f := gitlabForge{run: glab.run}
 	mr := api.ForgeNews{Key: "4", Number: 4, Title: "Fix", URL: "w4", Author: "ada", Base: "main", Labels: []string{"bug"}}
+	reviewed := mr
+	reviewed.Key = "4:abc"
 	for event, want := range map[string]api.ForgeNews{
-		api.EventPROpened: mr, api.EventPRMerged: mr, api.EventReviewRequested: mr,
+		api.EventPROpened: mr, api.EventPRMerged: mr, api.EventReviewRequested: reviewed,
 		api.EventIssueOpened: {Key: "9", Number: 9, Title: "Bug", URL: "w9", Author: "bo", Labels: []string{"p1"}},
+		api.EventRunFinished: {Key: "88:failed", Number: 5, Title: "main", URL: "p88", Base: "main", Labels: []string{"", "failed"}, Detail: "failed"},
 	} {
 		got, err := f.events("/w", event)
 		if err != nil || len(got) != 1 || !eventEqual(got[0], want) {
@@ -80,4 +88,17 @@ func TestGitLabEvents(t *testing.T) {
 func eventEqual(a, b api.ForgeNews) bool {
 	return slices.Equal(a.Labels, b.Labels) && a.Key == b.Key && a.Number == b.Number && a.Title == b.Title &&
 		a.URL == b.URL && a.Author == b.Author && a.Base == b.Base && a.Draft == b.Draft && a.Detail == b.Detail
+}
+
+func TestFinishedRunsUnreadable(t *testing.T) {
+	t.Parallel()
+	for name, gh := range map[string]*fakeGH{"gh fails": {err: errTest}, "not json": {out: []byte(`not json`)}} {
+		if _, err := (githubForge{s: withGH(gh)}).events("/w", api.EventRunFinished); err == nil {
+			t.Errorf("gh: %s read as runs", name)
+		}
+	}
+	glab := newFakeGLab().on("ci list --per-page 30 -F json --scope finished", []byte(`not json`))
+	if _, err := (gitlabForge{run: glab.run}).events("/w", api.EventRunFinished); err == nil {
+		t.Error("glab: not json read as pipelines")
+	}
 }
