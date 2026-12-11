@@ -181,7 +181,7 @@ func TestABlankFinalTurnStaysUnanswered(t *testing.T) {
 	svc.finalSettle = 0
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	svc.Observe("s2", stateDone)
 
@@ -330,7 +330,7 @@ func TestALateTranscriptStillAnswers(t *testing.T) {
 	svc.SetPlugins(fakePlugins{installed: true})
 
 	results := sendAsync(svc)
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 	svc.Observe("s2", stateBusy)
 	svc.Observe("s2", stateDone)
 	time.Sleep(3 * finalPoll)
