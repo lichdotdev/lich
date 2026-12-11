@@ -9,8 +9,6 @@
   },
   "readFailed": "Couldn't read usage: {error}",
   "costOff": {
-    "title": "Cost is not counted",
-    "description": "Sessions are priced from the moment you turn it on. What they spent before stays uncounted.",
     "count": "Count cost",
     "failed": "Couldn't turn cost counting on: {error}"
   },
@@ -39,10 +37,12 @@
   "empty": "Nothing was counted in this period.",
   "bots": {
     "rest": "The other {cost} was spent in sessions you opened yourself.",
+    "restTokens": "The other {tokens} tokens were used in sessions you opened yourself.",
     "none": "No bot worked in this period."
   },
   "model": {
-    "unnamed": "Model not named"
+    "unnamed": "Model not named",
+    "none": "No model was counted in this period."
   },
   "provider": {
     "shell": "Terminal"

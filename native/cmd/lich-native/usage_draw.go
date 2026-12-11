@@ -61,26 +61,29 @@ func (s *usageScreen) report(gtx C, th *ui.Theme, r api.UsageReport, in usageInp
 	from, to := usageRange(time.Now(), s.period)
 	days := usageDays(r.Days, from, to)
 	rows := s.rows(th, r, in)
+	weigh, cols := usageWeight(r), s.columns(th, r)
 	parts := []layout.Widget{
-		func(gtx C) D { return usageStats(gtx, th, r) },
-		func(gtx C) D { return s.bars(gtx, th, days, r.Tokens) },
+		func(gtx C) D { return s.stats(gtx, th, r) },
+		func(gtx C) D { return s.bars(gtx, th, r, days) },
 		func(gtx C) D { return usageAxis(gtx, th, from, to) },
 		func(gtx C) D { return s.tabsList(gtx, th) },
-		func(gtx C) D { return usageColumns(gtx, th) },
+		func(gtx C) D { return usageHeads(gtx, th, cols) },
 	}
 	gaps := []float32{8, 2, 8, 3, 0}
 	for _, row := range rows {
-		parts = append(parts, func(gtx C) D { return s.row(gtx, th, row, r.Total.CostUSD, r.Tokens) })
+		parts = append(parts, func(gtx C) D {
+			return usageRowLine(gtx, th, row, usageShare(weigh(row.UsageFigures), weigh(r.Total)), cols)
+		})
 		gaps = append(gaps, 0)
 	}
 	if len(rows) == 0 {
 		parts = append(parts, func(gtx C) D {
-			return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextSM, i18n.T("usage.bots.none")).Muted().Layout)
+			return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextSM, s.noRows()).Muted().Layout)
 		})
 		gaps = append(gaps, 0)
 	}
-	if other := r.Total.CostUSD - usageBotsCost(r.Bots); s.tabs.Selected == usageByBot && len(rows) > 0 && usageMoney(other) != usageMoney(0) {
-		note := th.Text(ui.TextXS, i18n.T("usage.bots.rest", i18n.Args{"cost": usageMoney(other)})).Muted()
+	if rest := usageBotsRest(r); s.tabs.Selected == usageByBot && len(rows) > 0 && rest != "" {
+		note := th.Text(ui.TextXS, rest).Muted()
 		parts = append(parts, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(2), Left: ui.Space(1.5)}.Layout(gtx, note.Layout)
 		})
@@ -94,26 +97,53 @@ func (s *usageScreen) report(gtx C, th *ui.Theme, r api.UsageReport, in usageInp
 	})
 }
 
-// usageStats is the four totals, each with the line that says what it leaves
-// out: a cost total missing unpriced sessions is a floor.
-func usageStats(gtx C, th *ui.Theme, r api.UsageReport) D {
-	costNote := ""
-	if n := usageUnpriced(r.Providers); n > 0 {
-		costNote = i18n.T("usage.stat.unpriced", i18n.Args{"count": n})
+// noRows is what a tab with no row says. Every session has a provider and a
+// project, so only Model and Bot can be empty in a period with sessions.
+func (s *usageScreen) noRows() string {
+	if s.tabs.Selected == usageByModel {
+		return i18n.T("usage.model.none")
 	}
-	tokens, tokensNote := usageTokenText(r.Tokens, usageTokens(r.Total)), ""
-	if n := len(usageUncounted(r.Providers)); r.Tokens && n > 0 {
+	return i18n.T("usage.bots.none")
+}
+
+// stats is the four totals, each with the line that says what it leaves out.
+func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
+	cost := usageCostStat(th, r)
+	if !r.Readout {
+		cost = s.costOffStat(th)
+	}
+	tokensNote := ""
+	if n := len(usageUncounted(r.Providers)); n > 0 {
 		tokensNote = i18n.T("usage.stat.uncounted", i18n.Args{"count": n})
 	}
 	t := r.Total
 	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(usageStat(th, i18n.T("usage.stat.cost"), usageMoney(t.CostUSD), costNote)),
+		layout.Rigid(cost),
 		ui.Gap(14),
-		layout.Rigid(usageStat(th, i18n.T("usage.stat.tokens"), tokens, tokensNote)),
+		layout.Rigid(usageStat(th, i18n.T("usage.stat.tokens"), usageCount(usageTokens(t)), tokensNote)),
 		ui.Gap(14),
 		layout.Rigid(usageStat(th, i18n.T("usage.stat.sessions"), strconv.Itoa(t.Sessions), "")),
 		ui.Gap(14),
 		layout.Rigid(usageStat(th, i18n.T("usage.stat.handsOn"), usageHandsOn(t.HandsOnSeconds), "")),
+	)
+}
+
+// usageCostStat is the cost total: missing unpriced sessions, it is a floor.
+func usageCostStat(th *ui.Theme, r api.UsageReport) layout.Widget {
+	note := ""
+	if n := usageUnpriced(r.Providers); n > 0 {
+		note = i18n.T("usage.stat.unpriced", i18n.Args{"count": n})
+	}
+	return usageStat(th, i18n.T("usage.stat.cost"), usageMoney(r.Total.CostUSD), note)
+}
+
+// costOffStat stands in for the cost total while the readout is off, with the
+// way to turn it on where a total's note goes.
+func (s *usageScreen) costOffStat(th *ui.Theme) layout.Widget {
+	return ui.Stack(1,
+		th.Text(ui.TextXS, i18n.T("usage.stat.cost")).Muted().Layout,
+		th.Text(usageStatSize, "—").Weight(font.SemiBold).Muted().Layout,
+		func(gtx C) D { return th.HoverLink(gtx, &s.count, i18n.T("usage.costOff.count")) },
 	)
 }
 
@@ -128,17 +158,17 @@ func usageStat(th *ui.Theme, label, value, note string) layout.Widget {
 	return ui.Stack(1, lines...)
 }
 
-// bars is a column per day, as tall as its share of the costliest day; the
+// bars is a column per day, as tall as its share of the heaviest day; the
 // one under the pointer lights and names its day's figures.
-func (s *usageScreen) bars(gtx C, th *ui.Theme, days []api.UsageGroup, recorded bool) D {
+func (s *usageScreen) bars(gtx C, th *ui.Theme, r api.UsageReport, days []api.UsageGroup) D {
 	n := len(days)
 	for len(s.dayClicks) < n {
 		s.dayClicks = append(s.dayClicks, ui.Clickable{})
 		s.dayTips = append(s.dayTips, ui.Tooltip{})
 	}
-	top := 0.0
+	weigh, top := usageWeight(r), 0.0
 	for _, d := range days {
-		top = max(top, d.CostUSD)
+		top = max(top, weigh(d.UsageFigures))
 	}
 	h, full := gtx.Dp(usageBarsH), gtx.Constraints.Max.X
 	gap := min(gtx.Dp(usageBarGap), full/max(n, 1)/4)
@@ -153,11 +183,11 @@ func (s *usageScreen) bars(gtx C, th *ui.Theme, days []api.UsageGroup, recorded 
 		if s.dayClicks[i].Hovered() {
 			ink = th.Foreground
 		}
-		tip := th.TooltipCard(s.root, &s.dayTips[i], usageDayTip(th, d, recorded))
+		tip := th.TooltipCard(s.root, &s.dayTips[i], usageDayTip(th, r, d))
 		at := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
 		tip.Layout(cell, func(gtx C) D {
 			return s.dayClicks[i].Layout(gtx, func(gtx C) D {
-				usageBar(gtx, d.CostUSD, top, ink)
+				usageBar(gtx, weigh(d.UsageFigures), top, ink)
 				return D{Size: gtx.Constraints.Min}
 			})
 		})
@@ -168,28 +198,32 @@ func (s *usageScreen) bars(gtx C, th *ui.Theme, days []api.UsageGroup, recorded 
 
 // usageBar fills a share of gtx's height from its foot, at least a hairline
 // for a day that spent anything.
-func usageBar(gtx C, cost, top float64, c color.NRGBA) {
-	if cost <= 0 || top <= 0 {
+func usageBar(gtx C, weight, top float64, c color.NRGBA) {
+	if weight <= 0 || top <= 0 {
 		return
 	}
 	size := gtx.Constraints.Min
-	bh := max(int(float64(size.Y)*cost/top), gtx.Dp(1))
+	bh := max(int(float64(size.Y)*weight/top), gtx.Dp(1))
 	r := min(gtx.Dp(ui.RadiusSM)/2, bh/2)
 	box := image.Rect(0, size.Y-bh, size.X, size.Y)
 	paint.FillShape(gtx.Ops, c, clip.RRect{Rect: box, NE: r, NW: r}.Op(gtx.Ops))
 }
 
-// usageDayTip is a day's figures: its date, then cost, tokens and sessions.
-func usageDayTip(th *ui.Theme, d api.UsageGroup, recorded bool) layout.Widget {
+// usageDayTip is a day's figures: its date, then cost while the readout
+// is on, tokens and sessions.
+func usageDayTip(th *ui.Theme, r api.UsageReport, d api.UsageGroup) layout.Widget {
 	day, _ := time.Parse(time.DateOnly, d.Key)
+	lines := []layout.Widget{th.Text(ui.TextXS, usageDate(day)).Weight(font.Medium).Layout}
+	if r.Readout {
+		lines = append(lines, tipRow(th, contextRow{label: i18n.T("usage.stat.cost"), value: usageMoney(d.CostUSD)}))
+	}
+	lines = append(lines,
+		tipRow(th, contextRow{label: i18n.T("usage.stat.tokens"), value: usageCount(usageTokens(d.UsageFigures))}),
+		tipRow(th, contextRow{label: i18n.T("usage.stat.sessions"), value: strconv.Itoa(d.Sessions)}),
+	)
 	return func(gtx C) D {
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(usageTipW), gtx.Dp(usageTipW)
-		return ui.Stack(1,
-			th.Text(ui.TextXS, usageDate(day)).Weight(font.Medium).Layout,
-			tipRow(th, contextRow{label: i18n.T("usage.stat.cost"), value: usageMoney(d.CostUSD)}),
-			tipRow(th, contextRow{label: i18n.T("usage.stat.tokens"), value: usageTokenText(recorded, usageTokens(d.UsageFigures))}),
-			tipRow(th, contextRow{label: i18n.T("usage.stat.sessions"), value: strconv.Itoa(d.Sessions)}),
-		)(gtx)
+		return ui.Stack(1, lines...)(gtx)
 	}
 }
 
@@ -214,30 +248,56 @@ func (s *usageScreen) tabsList(gtx C, th *ui.Theme) D {
 	return tabs.Layout(gtx)
 }
 
-// usageColumns heads the table's figures.
-func usageColumns(gtx C, th *ui.Theme) D {
-	head := func(key string) layout.Widget {
-		return ui.AlignEnd(th.Text(ui.Text2XS, strings.ToUpper(i18n.T(key))).Weight(font.SemiBold).Muted().Layout)
+// usageColumn is one figure the table gives every row.
+type usageColumn struct {
+	head  string
+	width unit.Dp
+	cell  func(usageRow) layout.Widget
+}
+
+// columns is the table's figures: sessions, tokens, and cost while the readout
+// is on.
+func (s *usageScreen) columns(th *ui.Theme, r api.UsageReport) []usageColumn {
+	cols := []usageColumn{
+		{i18n.T("usage.stat.sessions"), usageSessionsW, func(row usageRow) layout.Widget {
+			return ui.AlignEnd(th.Text(ui.TextSM, strconv.Itoa(row.Sessions)).Mono().Muted().Layout)
+		}},
+		{i18n.T("usage.stat.tokens"), usageFigureW, func(row usageRow) layout.Widget {
+			n := usageTokens(row.UsageFigures)
+			return s.figure(th, row, "tokens", n > 0, usageCount(n))
+		}},
+	}
+	if r.Readout {
+		cols = append(cols, usageColumn{i18n.T("usage.stat.cost"), usageFigureW, func(row usageRow) layout.Widget {
+			return s.figure(th, row, "cost", row.CostUSD > 0, usageMoney(row.CostUSD))
+		}})
+	}
+	return cols
+}
+
+// usageHeads heads the table's figures.
+func usageHeads(gtx C, th *ui.Theme, cols []usageColumn) D {
+	cells := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} })}
+	for _, c := range cols {
+		head := th.Text(ui.Text2XS, strings.ToUpper(c.head)).Weight(font.SemiBold).Muted()
+		cells = append(cells, ui.Gap(2.5), ui.FixedColumn(c.width, ui.AlignEnd(head.Layout)))
 	}
 	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
-			ui.FixedColumn(usageSessionsW, head("usage.stat.sessions")),
-			ui.Gap(2.5),
-			ui.FixedColumn(usageFigureW, head("usage.stat.tokens")),
-			ui.Gap(2.5),
-			ui.FixedColumn(usageFigureW, head("usage.stat.cost")),
-		)
+		return layout.Flex{}.Layout(gtx, cells...)
 	})
 }
 
-// rows is the tab's breakdown, the costliest first.
+// rows is the tab's breakdown, the heaviest first.
 func (s *usageScreen) rows(th *ui.Theme, r api.UsageReport, in usageInput) []usageRow {
 	var rows []usageRow
 	switch s.tabs.Selected {
 	case usageByProvider:
+		row := usageProviderRow
+		if !r.Readout {
+			row = usageProviderTokensRow
+		}
 		for _, g := range r.Providers {
-			rows = append(rows, usageProviderRow(th, g, in.name(g.Key), r.Tokens))
+			rows = append(rows, row(th, g, in.name(g.Key)))
 		}
 	case usageByProject:
 		for _, g := range r.Projects {
@@ -257,28 +317,50 @@ func (s *usageScreen) rows(th *ui.Theme, r api.UsageReport, in usageInput) []usa
 			rows = append(rows, usageBotRow(g, in.look(g.Key)))
 		}
 	}
+	weigh := usageWeight(r)
 	slices.SortStableFunc(rows, func(a, b usageRow) int {
-		return cmp.Or(cmp.Compare(b.CostUSD, a.CostUSD), cmp.Compare(b.Sessions, a.Sessions))
+		return cmp.Or(cmp.Compare(weigh(b.UsageFigures), weigh(a.UsageFigures)), cmp.Compare(b.Sessions, a.Sessions))
 	})
 	return rows
 }
 
+// usageProviderLine is a provider's mark, name and figures.
+func usageProviderLine(th *ui.Theme, g api.UsageGroup, name string) usageRow {
+	if g.Key == shellKind {
+		name = i18n.T("usage.provider.shell")
+	}
+	return usageRow{key: g.Key, name: name, UsageFigures: g.UsageFigures,
+		lead: func(gtx C) D { return providerGlyph(gtx, th, g.Key, ui.Space(3.5), markPixel) }}
+}
+
 // usageProviderRow is a provider's line. A provider that filed no dollars, or
 // dollars and no tokens, says which and why on the "—".
-func usageProviderRow(th *ui.Theme, g api.UsageGroup, name string, recorded bool) usageRow {
-	row := usageRow{key: g.Key, name: name, UsageFigures: g.UsageFigures,
-		lead: func(gtx C) D { return providerGlyph(gtx, th, g.Key, ui.Space(3.5), markPixel) }}
+func usageProviderRow(th *ui.Theme, g api.UsageGroup, name string) usageRow {
+	row := usageProviderLine(th, g, name)
 	switch {
 	case g.Key == shellKind:
-		row.name = i18n.T("usage.provider.shell")
 	case g.CostUSD == 0 && usageTokens(g.UsageFigures) > 0:
 		row.missing, row.why = i18n.T("usage.missing.unpriced", i18n.Args{"provider": name}), i18n.T("usage.missing.unpricedWhy")
 	case g.Key == kiroKind:
 		row.missing, row.why = i18n.T("usage.missing.nothing", i18n.Args{"provider": name}), i18n.T("usage.missing.credits")
 	case g.CostUSD == 0:
 		row.missing, row.why = i18n.T("usage.missing.nothing", i18n.Args{"provider": name}), i18n.T("usage.missing.handsOnOnly")
-	case recorded && usageTokens(g.UsageFigures) == 0:
+	case usageTokens(g.UsageFigures) == 0:
 		row.missing, row.why = i18n.T("usage.missing.tokens", i18n.Args{"provider": name}), i18n.T("usage.missing.reportedCost")
+	}
+	return row
+}
+
+// usageProviderTokensRow is a provider's line while the cost readout is off: the
+// "—" speaks of its tokens alone.
+func usageProviderTokensRow(th *ui.Theme, g api.UsageGroup, name string) usageRow {
+	row := usageProviderLine(th, g, name)
+	if g.Key == shellKind || usageTokens(g.UsageFigures) > 0 {
+		return row
+	}
+	row.missing, row.why = i18n.T("usage.missing.tokens", i18n.Args{"provider": name}), i18n.T("usage.missing.handsOnOnly")
+	if g.Key == kiroKind {
+		row.why = i18n.T("usage.missing.credits")
 	}
 	return row
 }
@@ -293,13 +375,9 @@ func usageBotRow(g api.UsageGroup, look string) usageRow {
 	return row
 }
 
-// row is one line of the table: its mark, name, share of the cost, then its
-// sessions, tokens and cost; a figure it has none of is a muted "—".
-func (s *usageScreen) row(gtx C, th *ui.Theme, row usageRow, total float64, recorded bool) D {
-	tokens := row
-	if !recorded {
-		tokens.missing = ""
-	}
+// usageRowLine is one line of the table: its mark, name, share in percent, then
+// its figures; one it has none of is a muted "—".
+func usageRowLine(gtx C, th *ui.Theme, row usageRow, share int, cols []usageColumn) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(usageRowH)))
 	cells := []layout.FlexChild{}
 	if row.lead != nil {
@@ -308,14 +386,11 @@ func (s *usageScreen) row(gtx C, th *ui.Theme, row usageRow, total float64, reco
 	cells = append(cells,
 		layout.Flexed(1, th.Text(ui.TextSM, row.name).Truncated().Layout),
 		ui.Gap(2.5),
-		ui.FixedColumn(usageShareW, func(gtx C) D { return th.GaugeBar(gtx, usageShare(row.CostUSD, total), th.MutedForeground) }),
-		ui.Gap(2.5),
-		ui.FixedColumn(usageSessionsW, ui.AlignEnd(th.Text(ui.TextSM, strconv.Itoa(row.Sessions)).Mono().Muted().Layout)),
-		ui.Gap(2.5),
-		ui.FixedColumn(usageFigureW, s.figure(th, tokens, "tokens", recorded && usageTokens(row.UsageFigures) > 0, usageCount(usageTokens(row.UsageFigures)))),
-		ui.Gap(2.5),
-		ui.FixedColumn(usageFigureW, s.figure(th, row, "cost", row.CostUSD > 0, usageMoney(row.CostUSD))),
+		ui.FixedColumn(usageShareW, func(gtx C) D { return th.GaugeBar(gtx, share, th.MutedForeground) }),
 	)
+	for _, c := range cols {
+		cells = append(cells, ui.Gap(2.5), ui.FixedColumn(c.width, c.cell(row)))
+	}
 	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
 	})

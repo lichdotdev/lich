@@ -9,8 +9,6 @@
   },
   "readFailed": "无法读取用量：{error}",
   "costOff": {
-    "title": "未计算费用",
-    "description": "从你开启的那一刻起，会话开始计价。之前的花费不会计入。",
     "count": "计算费用",
     "failed": "无法开启费用计算：{error}"
   },
@@ -39,10 +37,12 @@
   "empty": "这段时间内没有计入任何内容。",
   "bots": {
     "rest": "其余 {cost} 花在你自己打开的会话上。",
+    "restTokens": "其余 {tokens} Token 用在你自己打开的会话上。",
     "none": "这段时间内没有机器人工作。"
   },
   "model": {
-    "unnamed": "未命名的模型"
+    "unnamed": "未命名的模型",
+    "none": "这段时间内没有计入任何模型。"
   },
   "provider": {
     "shell": "终端"

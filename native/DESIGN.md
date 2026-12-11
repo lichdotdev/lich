@@ -1210,7 +1210,7 @@ the Plans column, 280dp, at its right.
 
 - **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
   `MutedForeground` (`usageBarRest`), the hovered one `Foreground`, with its date, cost, tokens and sessions
-  in a `TooltipCard`. A table row's share of the cost is a `GaugeBar` in `MutedForeground`. Only the plan
+  in a `TooltipCard`. A table row's share of the total is a `GaugeBar` in `MutedForeground`. Only the plan
   gauges take a tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
 - **Four stats, each with the line that says what it leaves out**, muted `TextXS` under the 24sp figure: a
   cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
@@ -1221,8 +1221,10 @@ the Plans column, 280dp, at its right.
   "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
 - **Plans** is a `Text2XS` heading and a block per signed-in account: the mark, the name, the plan muted,
   then a `ui.GaugeRowStyle` per window. It reads the window's quota store; there is no history to chart.
-- **The cost readout off** replaces the figures with an `EmptyState` and its one button, Count cost
-  (`usageScreen.costOff`); a period with nothing counted is an `EmptyState` with no button.
+- **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
+  with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
+  tokens, and the day's card and the table have no cost. A period with nothing counted is an `EmptyState` with
+  no button.
 
 ### The editor
 

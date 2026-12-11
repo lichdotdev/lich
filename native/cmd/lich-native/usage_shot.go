@@ -24,7 +24,6 @@ func (u *window) usageShot() error {
 	case "sample", "cost-off":
 		report := usageSample()
 		report.Readout = *flagUsage == "sample"
-		report.Tokens = true
 		u.usageView.pinned, u.usageView.read = true, usageRead{report: report, loaded: true}
 		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
 	default:

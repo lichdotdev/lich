@@ -74,21 +74,37 @@ func usageUncounted(providers []api.UsageGroup) []string {
 	return out
 }
 
-// usageBotsCost is what the bots spent between them.
-func usageBotsCost(bots []api.UsageGroup) float64 {
-	sum := 0.0
-	for _, b := range bots {
-		sum += b.CostUSD
+// usageWeight is the figure the bars, the shares and the order follow: the
+// cost, or the tokens while the readout is off.
+func usageWeight(r api.UsageReport) func(api.UsageFigures) float64 {
+	if r.Readout {
+		return func(f api.UsageFigures) float64 { return f.CostUSD }
 	}
-	return sum
+	return func(f api.UsageFigures) float64 { return float64(usageTokens(f)) }
 }
 
-// usageShare is a row's cost as a whole percent of the total's.
-func usageShare(cost, total float64) int {
+// usageBotsRest says what the sessions of no bot spent, "" when nothing.
+func usageBotsRest(r api.UsageReport) string {
+	weigh := usageWeight(r)
+	rest := weigh(r.Total)
+	for _, b := range r.Bots {
+		rest -= weigh(b.UsageFigures)
+	}
+	switch {
+	case r.Readout && usageMoney(rest) != usageMoney(0):
+		return i18n.T("usage.bots.rest", i18n.Args{"cost": usageMoney(rest)})
+	case !r.Readout && rest > 0:
+		return i18n.T("usage.bots.restTokens", i18n.Args{"tokens": usageCount(int64(rest))})
+	}
+	return ""
+}
+
+// usageShare is a row's weight as a whole percent of the total's.
+func usageShare(weight, total float64) int {
 	if total <= 0 {
 		return 0
 	}
-	return int(math.Round(cost / total * 100))
+	return int(math.Round(weight / total * 100))
 }
 
 // usageMoney is a dollar figure in the interface language's way of writing
@@ -99,15 +115,6 @@ func usageMoney(usd float64) string {
 
 // usageCount is a token count at a glance: "48.2M".
 func usageCount(n int64) string { return compactCount(int(n), i18n.Current()) }
-
-// usageTokenText is a token count, or "—" while the ledger records no tokens
-// (UsageReport.Tokens): a zero then would claim nothing was spent.
-func usageTokenText(recorded bool, n int64) string {
-	if !recorded {
-		return "—"
-	}
-	return usageCount(n)
-}
 
 // usageHandsOn is hands-on time as hours and minutes, "31h 20m".
 func usageHandsOn(seconds int64) string {

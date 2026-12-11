@@ -60,13 +60,10 @@ func TestUsageShareOfNothingIsZero(t *testing.T) {
 	}
 }
 
-// TestUsageTokensNotRecordedAreNotZero: while the ledger records no tokens a
-// count of zero would claim nothing was spent.
-func TestUsageTokensNotRecordedAreNotZero(t *testing.T) {
-	if got := usageTokenText(false, 0); got != "—" {
-		t.Errorf("not recorded = %q, want —", got)
-	}
-	if got := usageTokenText(true, 0); got != "0" {
+// TestUsageTokensOfNothingAreZero: the ledger always records tokens, so a count
+// of zero is one.
+func TestUsageTokensOfNothingAreZero(t *testing.T) {
+	if got := usageCount(0); got != "0" {
 		t.Errorf("recorded zero = %q, want 0", got)
 	}
 }
