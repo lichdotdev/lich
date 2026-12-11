@@ -1184,6 +1184,7 @@ func TestAQueuedRequestIgnoresTheTurnAlreadyRunning(t *testing.T) {
 		done <- got
 	}()
 	ticketID := waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 
 	// The turn that was already running ends. Nothing about this request.
 	svc.Observe("s2", "done")
@@ -1506,6 +1507,7 @@ func TestAnAnsweredTicketIsNotAlsoStalled(t *testing.T) {
 		done <- got
 	}()
 	ticketID := waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 
 	svc.Observe("s2", "busy")
 	if _, err := svc.Reply(t.Context(), ReplyOptions{Ticket: ticketID, Answer: "3 failures"}); err != nil {
@@ -1561,7 +1563,7 @@ func TestAnotherSessionsTurnLeavesTheTicketAlone(t *testing.T) {
 		got, _ := svc.Send(context.Background(), SendOptions{From: "s1", Target: "docs", Prompt: "hello", WaitSeconds: 1})
 		done <- got
 	}()
-	waitForTicket(svc)
+	awaitDelivered(t, svc, 1)
 
 	svc.Observe("s3", "busy")
 	svc.Observe("s3", "done")
