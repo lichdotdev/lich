@@ -919,10 +919,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
   empty where it names none. A fork's inherited history is taken back off under the parent's last model. Cost is
   recorded only while the cost readout (`usage.cost`) is on, and tokens only while `store.TokenLedger` says so,
-  which follows the same setting for now; hands-on time always is. Turning tokens on alone takes more than that
-  switch: the scan that reads them prices every line and asks for a price refresh on an unknown model, which
-  `usage.cost` off promises never happens, and a transcript scanned with the cost off would be past its cost
-  for good once the readout is turned on.
+  which follows the same setting for now; hands-on time always is. With the readout off a scan prices nothing and
+  never asks the price table, so no refresh is fetched, and a row it saves keeps the cost it had and is marked
+  unpriced (`store.Ledger.Unpriced`). Once the readout is on, an unpriced Claude Code transcript is read again
+  from the top, and the cost of turns that already had tokens is filed on the day of that read, not the day of
+  the turn; a reread that stops at a model nothing can price saves nothing, so its tokens are not taken back.
+  The providers read whole every report (Codex, oh-my-pi, opencode, Crush) file the cost the next report reads. A
+  fork made while the readout is off is offset by the cost its parent had counted then, so turned on later its
+  copied history can be billed twice.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's

@@ -254,7 +254,7 @@ func TestTheMigrationFilesWhatWasSpentBefore(t *testing.T) {
 	seedDB(t, path, `
 DROP TABLE usage_daily;
 ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens;
-ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens;
+ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced;
 INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
 INSERT INTO sessions (id, project_id, label, kind, fork_cost_offset, is_open, closed_at)
     VALUES ('s1', 'p1', 'one', 'codex', 0.5, 0, `+strconv.FormatInt(closed, 10)+`);
@@ -316,5 +316,33 @@ func TestEachGateDropsOnlyItsOwnPart(t *testing.T) {
 		if got := tc.gates.apply(delta); got != tc.want {
 			t.Errorf("%+v.apply = %+v, want %+v", tc.gates, got, tc.want)
 		}
+	}
+}
+
+// TestAnUnpricedReadOwesItsCost is a transcript read with the readout off: its
+// tokens are filed on the day they were read and the row keeps the cost it
+// had, so the priced read that follows files the whole cost on its own day
+// and no token twice.
+func TestAnUnpricedReadOwesItsCost(t *testing.T) {
+	svc := usageWorkspace(t)
+	addSession(t, svc, "p1", "s1", "claude")
+	onDay(t, "2026-12-01")
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 50, CostUSD: 7, Tokens: Tokens{Input: 100}, Provider: "claude", Unpriced: true}); err != nil {
+		t.Fatal(err)
+	}
+	if read, _ := svc.CostLedger("s1", "uuid-a"); !read.Unpriced || read.CostUSD != 0 {
+		t.Fatalf("row = %+v, want it unpriced with no cost", read)
+	}
+	onDay(t, "2026-12-02")
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 50, CostUSD: 1, Tokens: Tokens{Input: 100}, Provider: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if read, _ := svc.CostLedger("s1", "uuid-a"); read.Unpriced || read.CostUSD != 1 {
+		t.Errorf("row = %+v, want it priced at 1", read)
+	}
+	days := usageReport(t, svc, "", "").Days
+	if len(days) != 2 || days[0].InputTokens != 100 || days[0].CostUSD != 0 || days[1].InputTokens != 0 || days[1].CostUSD != 1 {
+		t.Errorf("days = %+v, want the tokens on the first and the cost on the second", days)
 	}
 }

@@ -203,15 +203,9 @@ func accumulate(
 			ledger.offset += int64(len(line))
 			continue
 		}
-		rate, priced := rates.Rate(entry.model)
-		if !priced {
-			return ledger, costMissUnpriced
-		}
-		// A rate that cannot price every counter on the line is the same miss as
-		// no rate at all — see Rate.Cost for the counter that can be missing.
-		cost, complete := rate.Cost(entry.tokens)
-		if !complete {
-			return ledger, costMissUnpriced
+		cost, miss := priceLine(rates, entry)
+		if miss != costMissNone {
+			return ledger, miss
 		}
 		ledger.cost += cost
 		ledger.tokens = ledger.plus(entry.tokens)
@@ -220,6 +214,25 @@ func accumulate(
 		ledger.offset += int64(len(line))
 		billed.bill(entry.messageID)
 	}
+}
+
+// priceLine is what one line costs, 0 with a nil rates, which counts tokens
+// alone and asks no price table.
+func priceLine(rates rateSource, entry costLine) (float64, costMiss) {
+	if rates == nil {
+		return 0, costMissNone
+	}
+	rate, priced := rates.Rate(entry.model)
+	if !priced {
+		return 0, costMissUnpriced
+	}
+	// A rate that cannot price every counter on the line is the same miss as
+	// no rate at all — see Rate.Cost for the counter that can be missing.
+	cost, complete := rate.Cost(entry.tokens)
+	if !complete {
+		return 0, costMissUnpriced
+	}
+	return cost, costMissNone
 }
 
 // parseCostLine pulls the billable content out of a transcript line. false for

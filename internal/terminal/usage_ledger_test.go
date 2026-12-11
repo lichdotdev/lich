@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/pricing"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/store"
 )
@@ -164,5 +165,108 @@ func TestTheScanFollowsEitherGate(t *testing.T) {
 				t.Errorf("saved = %v, want %v", saved, tc.wantSaved)
 			}
 		})
+	}
+}
+
+// pricesNobodyAsks fails the test on any price lookup: with the readout off the
+// table is never asked, which is what keeps a refresh from being fetched.
+type pricesNobodyAsks struct{ t *testing.T }
+
+func (p pricesNobodyAsks) Rate(model string) (pricing.Rate, bool) {
+	p.t.Errorf("Rate(%q) asked with the cost readout off", model)
+	return pricing.Rate{}, false
+}
+
+// TestTokensAreReadWithoutPrices is the readout off: Claude Code and Codex, the
+// two providers lich prices itself, still hand their tokens to the ledger, and
+// the price table is never asked.
+func TestTokensAreReadWithoutPrices(t *testing.T) {
+	for _, tc := range []struct {
+		name, key string
+		plant     func(t *testing.T)
+		want      store.Tokens
+	}{
+		{"Claude Code", "uuid-off", func(t *testing.T) {
+			writeTranscript(t, "uuid-off", costLineJSON("m1", "model-nobody-priced", 100, 20, 0, 0)+"\n")
+		}, store.Tokens{Input: 100, Output: 20}},
+		{"Codex", "codex-off", func(t *testing.T) {
+			writeCodexTranscript(t, "codex-off",
+				codexTurnContextJSON("model-nobody-priced")+"\n"+codexTokenLineJSON(1000, 0, 0, 10)+"\n")
+		}, store.Tokens{Input: 1000, Output: 10}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.plant(t)
+			stub := newCostStore(tc.key)
+			stub.costOn, stub.tokensOn = false, true
+			svc := New(stub, nil, events.New())
+			svc.prices = pricesNobodyAsks{t}
+			src, _ := usageSourceFor(tc.key, "")
+
+			if cost, _, shown := svc.sessionCost("s1", src, ""); shown {
+				t.Errorf("sessionCost = %v, want no number with the readout off", cost)
+			}
+			got := stub.ledgers["s1\x00"+tc.key]
+			if got.tokens != tc.want || !got.unpriced {
+				t.Errorf("ledger = %+v, want tokens %+v on an unpriced row", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestTurningTheReadoutOnPricesWhatWasRead is the other half: a transcript read
+// with the readout off is read again from the top once it is on, so the cost of
+// turns that already have tokens is counted, and the tokens stay what they were.
+func TestTurningTheReadoutOnPricesWhatWasRead(t *testing.T) {
+	writeTranscript(t, "uuid-later",
+		costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n"+costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+	off := newCostStore("uuid-later")
+	off.costOn, off.tokensOn = false, true
+	svc := New(off, nil, events.New())
+	svc.prices = testRate
+	src, _ := usageSourceFor("uuid-later", "")
+	svc.sessionCost("s1", src, "")
+	read := off.ledgers["s1\x00uuid-later"]
+
+	on := off
+	on.costOn = true
+	svc = New(on, nil, events.New())
+	svc.prices = testRate
+	cost, _, shown := svc.sessionCost("s1", src, "")
+
+	want := 150*0.001 + 30*0.01
+	if !shown || !nearly(cost, want) {
+		t.Fatalf("sessionCost = %v (shown %v), want %v", cost, shown, want)
+	}
+	got := on.ledgers["s1\x00uuid-later"]
+	if got.unpriced || got.tokens != read.tokens || got.offset != read.offset {
+		t.Errorf("ledger = %+v, want the same read priced: %+v", got, read)
+	}
+}
+
+// TestARepriceThatStopsShortWaits keeps a reprice that meets a model nothing can
+// price from saving less than was read: the tokens already filed would be taken
+// back.
+func TestARepriceThatStopsShortWaits(t *testing.T) {
+	writeTranscript(t, "uuid-short",
+		costLineJSON("m1", "model-nobody-priced", 100, 20, 0, 0)+"\n"+costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
+	off := newCostStore("uuid-short")
+	off.costOn, off.tokensOn = false, true
+	svc := New(off, nil, events.New())
+	svc.prices = testRate
+	src, _ := usageSourceFor("uuid-short", "")
+	svc.sessionCost("s1", src, "")
+	read := off.ledgers["s1\x00uuid-short"]
+
+	on := off
+	on.costOn = true
+	svc = New(on, nil, events.New())
+	svc.prices = testRate
+	_, miss, shown := svc.sessionCost("s1", src, "")
+
+	if shown || miss != costMissUnpriced {
+		t.Errorf("miss = %q (shown %v), want the unpriced model named", miss, shown)
+	}
+	if got := on.ledgers["s1\x00uuid-short"]; got != read {
+		t.Errorf("ledger = %+v, want it left as read: %+v", got, read)
 	}
 }

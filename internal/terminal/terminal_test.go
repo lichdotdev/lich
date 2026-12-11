@@ -126,6 +126,7 @@ type stubLedger struct {
 	tokens      store.Tokens
 	provider    string
 	model       string
+	unpriced    bool
 }
 
 // newCostStore is a stubBins with the cost readout on and an empty ledger.
@@ -261,14 +262,23 @@ func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, erro
 		return store.Ledger{}, s.ledgerErr
 	}
 	ledger := s.ledgers[sessionID+"\x00"+transcriptID]
-	return store.Ledger{Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost, Tokens: ledger.tokens}, nil
+	return store.Ledger{
+		Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost,
+		Tokens: ledger.tokens, Unpriced: ledger.unpriced,
+	}, nil
 }
 
 func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
 	}
-	s.ledgers[sessionID+"\x00"+transcriptID] = stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model}
+	key := sessionID + "\x00" + transcriptID
+	saved := stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model, l.Unpriced}
+	if l.Unpriced {
+		// The store keeps the cost the row had.
+		saved.cost = s.ledgers[key].cost
+	}
+	s.ledgers[key] = saved
 	return nil
 }
 

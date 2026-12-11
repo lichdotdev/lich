@@ -25,7 +25,10 @@ func (t Tokens) minus(o Tokens) Tokens {
 
 // Ledger is one session_costs row: how far a transcript has been read, and the
 // running cost and tokens of that stretch. Provider and Model are not stored on
-// it: they name who spent what this save adds, for the daily ledger.
+// it: they name who spent what this save adds, for the daily ledger. Unpriced
+// is a ledger read without prices, whose cost covers less than it read: saved,
+// the row keeps the cost it had; read back, it says the row still owes that
+// cost.
 type Ledger struct {
 	Offset      int64
 	LastMessage string
@@ -33,6 +36,7 @@ type Ledger struct {
 	Tokens      Tokens
 	Provider    string
 	Model       string
+	Unpriced    bool
 }
 
 // usageDelta is one write into usage_daily.

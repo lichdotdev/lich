@@ -150,12 +150,17 @@ func codexTranscriptCost(path string, rates rateSource) (costLedger, costMiss, b
 
 // price is what the scan has read so far, priced. A file that could not be
 // read leaves no token line, which is the same absent answer as none written.
+// A nil rates prices nothing and hands the tokens over alone.
 func (c *codexCostScan) price(rates rateSource) (costLedger, costMiss, bool) {
 	if c.mixed {
 		return costLedger{}, costMissMixed, false
 	}
 	if !c.haveTokens || c.model == "" {
 		return costLedger{}, costMissNone, false
+	}
+	spend := costLedger{tokens: ledgerTokens(c.tokens), model: c.model}
+	if rates == nil {
+		return spend, costMissNone, true
 	}
 	rate, ok := rates.Rate(c.model)
 	if !ok {
@@ -165,7 +170,8 @@ func (c *codexCostScan) price(rates rateSource) (costLedger, costMiss, bool) {
 	if !priced {
 		return costLedger{}, costMissUnpriced, false
 	}
-	return costLedger{cost: cost, tokens: ledgerTokens(c.tokens), model: c.model}, costMissNone, true
+	spend.cost = cost
+	return spend, costMissNone, true
 }
 
 // codexScans keeps each session's rollout scans between reports, so a report

@@ -49,7 +49,8 @@ var migrations = []func(*sql.Tx) error{
 	addUsageLedger,
 }
 
-// addUsageLedger is version 30: the running tokens of each cost ledger, and the
+// addUsageLedger is version 30: the running tokens of each cost ledger and
+// whether its cost covers them (Ledger.Priced), and the
 // daily usage ledger (usage.go), which has no foreign key so a deleted session's
 // spend stays in it. What was spent before it existed is filed whole under the
 // day its session last counted a turn, as CostTotals dated it, with no tokens
@@ -60,6 +61,7 @@ ALTER TABLE session_costs ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE session_costs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE session_costs ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE session_costs ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE session_costs ADD COLUMN priced INTEGER NOT NULL DEFAULT 1;
 CREATE TABLE usage_daily (
     day                TEXT    NOT NULL,
     session_id         TEXT    NOT NULL,
