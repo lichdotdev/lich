@@ -70,7 +70,6 @@ type stubBins struct {
 	inherited map[string]bool
 	costOn    bool
 	ledgers   map[string]stubLedger
-	tokensOn  bool
 	// The transcript that billed each response, keyed by session and response,
 	// the shape store.SaveCostResponses writes.
 	responses map[string]string
@@ -253,9 +252,7 @@ func (s stubBins) SetSessionUnread(_ context.Context, opts api.SessionUnreadOpti
 
 func (s stubBins) CostReadout() bool { return s.costOn }
 
-// TokenLedger follows the cost readout, as the store's does, unless a test
-// turns tokens on alone.
-func (s stubBins) TokenLedger() bool { return s.costOn || s.tokensOn }
+func (s stubBins) TokenLedger() bool { return true }
 
 func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, error) {
 	if s.ledgerErr != nil {
@@ -268,9 +265,14 @@ func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, erro
 	}, nil
 }
 
+// SaveCostLedger keeps a row the way the store does. A stub with no map
+// records nothing.
 func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
+	}
+	if s.ledgers == nil {
+		return nil
 	}
 	key := sessionID + "\x00" + transcriptID
 	saved := stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model, l.Unpriced}

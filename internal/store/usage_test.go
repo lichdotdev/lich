@@ -283,20 +283,20 @@ PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addUsageLedger)))
 	}
 }
 
-// TestTheReadoutOffRecordsHandsOnAlone is today's gate: with usage.cost off,
-// a save files neither cost nor tokens, and hands-on time is still filed.
-func TestTheReadoutOffRecordsHandsOnAlone(t *testing.T) {
+// TestTheReadoutOffRecordsNoCost is the cost gate alone: with usage.cost off,
+// a save files its tokens and no cost, and hands-on time is filed as always.
+func TestTheReadoutOffRecordsNoCost(t *testing.T) {
 	svc := costWorkspace(t)
 	addSession(t, svc, "p1", "s1", "claude")
 	_ = svc.SaveCostLedger("s1", "uuid-a", Ledger{CostUSD: 1, Tokens: Tokens{Input: 10}, Provider: "claude"})
 	_ = svc.AddHandsOn("s1", 30)
 
 	report := usageReport(t, svc, "", "")
-	if report.Readout || report.Tokens {
-		t.Errorf("readout %v tokens %v, want both off", report.Readout, report.Tokens)
+	if report.Readout || !report.Tokens {
+		t.Errorf("readout %v tokens %v, want the readout off and tokens on", report.Readout, report.Tokens)
 	}
-	if report.Total.CostUSD != 0 || report.Total.InputTokens != 0 || report.Total.HandsOnSeconds != 30 {
-		t.Errorf("total = %+v, want hands-on time alone", report.Total)
+	if report.Total.CostUSD != 0 || report.Total.InputTokens != 10 || report.Total.HandsOnSeconds != 30 {
+		t.Errorf("total = %+v, want the tokens and hands-on time, no cost", report.Total)
 	}
 }
 

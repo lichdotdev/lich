@@ -53,11 +53,11 @@ func (d usageDelta) empty() bool {
 }
 
 // TokenLedger reports whether the daily usage ledger records tokens: the one
-// place that decides it, apart from usage.cost, which decides the cost. It
-// follows usage.cost while recording tokens with the readout off is undecided;
-// answering otherwise also needs a scan that prices nothing (docs/ceilings.md,
-// the daily usage ledger).
-func (s *Service) TokenLedger() bool { return s.CostReadout() }
+// place that decides it, apart from usage.cost, which decides the cost. Always:
+// tokens are counted whether or not anybody pays per token, and with the
+// readout off the scans read them without prices (docs/ceilings.md, the daily
+// usage ledger).
+func (s *Service) TokenLedger() bool { return true }
 
 // usageGates is which parts of a delta the ledger files, read before the
 // transaction that files it opens: the store holds a single connection.

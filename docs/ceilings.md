@@ -913,13 +913,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   restart of lich lands on the day of the restart, and the spend kept before the ledger existed was filed whole on
   the day its session last counted a turn, with no tokens and no model. Tokens come from the Claude Code transcript
   scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
-  Claude Code chat's reported cost carries none (the row keeps the tokens the scan had counted before the report
-  replaced it), and Kiro CLI and Cursor CLI report no dollars at all, so they file hands-on time alone. The model
+  Claude Code chat with the cost readout on is counted from the cost it reports, which carries no tokens (the row
+  keeps the tokens the scan had counted before the report replaced it), a Codex conversation that ran `/model`
+  files nothing from then on, and Kiro CLI and Cursor CLI report no dollars at all, so they file hands-on time
+  alone. The model
   is the one on the last line a scan counted, so a stretch spanning a `/model` switch is filed under the newer
   one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
   empty where it names none. A fork's inherited history is taken back off under the parent's last model. Cost is
-  recorded only while the cost readout (`usage.cost`) is on, and tokens only while `store.TokenLedger` says so,
-  which follows the same setting for now; hands-on time always is. With the readout off a scan prices nothing and
+  recorded only while the cost readout (`usage.cost`) is on; tokens (`store.TokenLedger`) and hands-on time
+  always are, so the transcripts are read on every report whether or not anybody pays per token. With the readout off a scan prices nothing and
   never asks the price table, so no refresh is fetched, and a row it saves keeps the cost it had and is marked
   unpriced (`store.Ledger.Unpriced`). Once the readout is on, an unpriced Claude Code transcript is read again
   from the top, and the cost of turns that already had tokens is filed on the day of that read, not the day of

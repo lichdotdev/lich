@@ -130,6 +130,7 @@ distinto.
 | Cuántos tokens ha releído la sesión de la caché de prompts en todas sus llamadas, en el tooltip de contexto | sí | no | no | no | no | no | no | no |
 | El tooltip de la tarjeta nombra el modelo en uso, y con cuál se abrió si cambió | sí | sí | sí | no | no | no | no | sí |
 | Costo en el pie de ventana | sí | sí | sí | sí | sí | sí | no | créditos |
+| Tokens guardados en el historial de uso de lich, día a día | sí; en un chat, solo con el costo oculto | sí, hasta un cambio de modelo con `/model` | no | no | sí | no | no | no |
 | Una conversación bifurcada dentro de la propia terminal del agente cobra una sola vez el historial que copia | sí, salvo cuando el costo es el que midió el propio Claude Code | no | sin verificar | sí | sí, salvo un turno guardado sin id de respuesta | no se puede bifurcar | sin lectura de costo | sin lectura de costo |
 | Cuánto queda de tu plan | sí | sí | sí | solo OpenCode Go | no | no | sí | no |
 | En un chat, un aviso en el cuadro de mensaje dice cuánto llevas del límite de tu plan cuando pasa del 80%, con un enlace al uso del plan | sí | sí | sí | solo OpenCode Go | no | no | sin verificar | no |

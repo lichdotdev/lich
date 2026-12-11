@@ -136,38 +136,6 @@ func TestEveryProviderFilesWhoSpentIt(t *testing.T) {
 	}
 }
 
-// TestTheScanFollowsEitherGate is the terminal side of the split: tokens recorded
-// with the cost readout off still scan and save, and nothing goes on screen.
-// Both off, nothing is read at all.
-func TestTheScanFollowsEitherGate(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		tokensOn  bool
-		wantSaved bool
-	}{
-		{"tokens on, cost off", true, true},
-		{"both off", false, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			writeTranscript(t, "uuid-gate", costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n")
-			stub := newCostStore("uuid-gate")
-			stub.costOn, stub.tokensOn = false, tc.tokensOn
-			svc := New(stub, nil, events.New())
-			svc.prices = testRate
-			src, _ := usageSourceFor("uuid-gate", "")
-
-			cost, _, shown := svc.sessionCost("s1", src, "")
-
-			if shown {
-				t.Errorf("sessionCost = %v, want no number with the readout off", cost)
-			}
-			if _, saved := stub.ledgers["s1\x00uuid-gate"]; saved != tc.wantSaved {
-				t.Errorf("saved = %v, want %v", saved, tc.wantSaved)
-			}
-		})
-	}
-}
-
 // pricesNobodyAsks fails the test on any price lookup: with the readout off the
 // table is never asked, which is what keeps a refresh from being fetched.
 type pricesNobodyAsks struct{ t *testing.T }
@@ -197,7 +165,7 @@ func TestTokensAreReadWithoutPrices(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.plant(t)
 			stub := newCostStore(tc.key)
-			stub.costOn, stub.tokensOn = false, true
+			stub.costOn = false
 			svc := New(stub, nil, events.New())
 			svc.prices = pricesNobodyAsks{t}
 			src, _ := usageSourceFor(tc.key, "")
@@ -220,7 +188,7 @@ func TestTurningTheReadoutOnPricesWhatWasRead(t *testing.T) {
 	writeTranscript(t, "uuid-later",
 		costLineJSON("m1", modelOpus, 100, 20, 0, 0)+"\n"+costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
 	off := newCostStore("uuid-later")
-	off.costOn, off.tokensOn = false, true
+	off.costOn = false
 	svc := New(off, nil, events.New())
 	svc.prices = testRate
 	src, _ := usageSourceFor("uuid-later", "")
@@ -250,7 +218,7 @@ func TestARepriceThatStopsShortWaits(t *testing.T) {
 	writeTranscript(t, "uuid-short",
 		costLineJSON("m1", "model-nobody-priced", 100, 20, 0, 0)+"\n"+costLineJSON("m2", modelOpus, 50, 10, 0, 0)+"\n")
 	off := newCostStore("uuid-short")
-	off.costOn, off.tokensOn = false, true
+	off.costOn = false
 	svc := New(off, nil, events.New())
 	svc.prices = testRate
 	src, _ := usageSourceFor("uuid-short", "")
