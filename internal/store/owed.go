@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"fmt"
 )
@@ -58,7 +59,7 @@ func oweUsage(tx *sql.Tx, sessionID, transcriptID string, d usageDelta, known bo
 		     output_tokens = output_tokens + excluded.output_tokens,
 		     cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
 		     cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens`,
-		sessionID, transcriptID, usageDay(), d.provider, d.model, known, d.cost,
+		sessionID, transcriptID, cmp.Or(d.day, usageDay()), d.provider, d.model, known, d.cost,
 		d.tokens.Input, d.tokens.Output, d.tokens.CacheRead, d.tokens.CacheWrite,
 	)
 	if err != nil {
@@ -72,16 +73,17 @@ func oweUsage(tx *sql.Tx, sessionID, transcriptID string, d usageDelta, known bo
 // put on it (priced). It returns what the unpriced ones came to, which the
 // save's own cost delta already holds and must not file a second time. An
 // unpriced one the reader could not price stays in that delta, filed today.
-func releaseOwed(tx *sql.Tx, sessionID, where string, args []any, priced []Owed) (float64, error) {
+// history says the tokens of a conversation's history were among them, whose
+// cost is in that delta as well and is not filed.
+func releaseOwed(tx *sql.Tx, sessionID, where string, args []any, priced []Owed) (released float64, history bool, err error) {
 	rows, err := tx.Query(
 		`SELECT transcript_id, day, provider, model, known, cost_usd FROM usage_owed
 		  WHERE session_id = ? AND `+where, append([]any{sessionID}, args...)...,
 	)
 	if err != nil {
-		return 0, fmt.Errorf("read the owed usage of %q: %w", sessionID, err)
+		return 0, false, fmt.Errorf("read the owed usage of %q: %w", sessionID, err)
 	}
 	var due []usageDelta
-	released := 0.0
 	for rows.Next() {
 		var (
 			transcript string
@@ -90,7 +92,11 @@ func releaseOwed(tx *sql.Tx, sessionID, where string, args []any, priced []Owed)
 		)
 		if err := rows.Scan(&transcript, &d.day, &d.provider, &d.model, &known, &d.cost); err != nil {
 			_ = rows.Close()
-			return 0, fmt.Errorf("scan the owed usage of %q: %w", sessionID, err)
+			return 0, false, fmt.Errorf("scan the owed usage of %q: %w", sessionID, err)
+		}
+		if d.day == historyDay {
+			history = true
+			continue
 		}
 		if !known {
 			d.cost = priceOf(priced, transcript, d.day, d.model)
@@ -101,11 +107,11 @@ func releaseOwed(tx *sql.Tx, sessionID, where string, args []any, priced []Owed)
 	_ = rows.Close()
 	for _, d := range due {
 		if err := addUsage(tx, sessionID, d); err != nil {
-			return 0, err
+			return 0, false, err
 		}
 	}
 	_, err = tx.Exec(`DELETE FROM usage_owed WHERE session_id = ? AND `+where, append([]any{sessionID}, args...)...)
-	return released, err
+	return released, history, err
 }
 
 func priceOf(priced []Owed, transcript, day, model string) float64 {
@@ -120,18 +126,24 @@ func priceOf(priced []Owed, transcript, day, model string) float64 {
 // settleOwed squares a save's delta with what its transcripts owe. A delta
 // with no price owes its tokens; one counted with the readout off owes its
 // cost; and a priced one with the readout on files what was owed on its own
-// days and keeps the rest. The first transcript arg is the save's own.
+// days and keeps the rest. History with no price owes its tokens under no day
+// (historyDay), and the save that prices it comes back marked. The first transcript arg is the save's own.
 func settleOwed(
 	tx *sql.Tx, sessionID string, d usageDelta, gates usageGates, l Ledger, where string, args ...any,
 ) (usageDelta, error) {
 	transcript, _ := args[0].(string)
 	switch {
+	case l.Unpriced && d.history:
+		return d, oweUsage(tx, sessionID, transcript, usageDelta{day: historyDay, provider: d.provider, model: d.model, tokens: l.Tokens}, false)
 	case l.Unpriced:
 		return d, oweUsage(tx, sessionID, transcript, usageDelta{provider: d.provider, model: d.model, tokens: d.tokens}, false)
+	case !gates.cost && d.history:
+		return d, nil
 	case !gates.cost:
 		return d, oweUsage(tx, sessionID, transcript, usageDelta{provider: d.provider, model: d.model, cost: d.cost}, true)
 	}
-	released, err := releaseOwed(tx, sessionID, where, args, l.Owed)
+	released, history, err := releaseOwed(tx, sessionID, where, args, l.Owed)
 	d.cost -= released
+	d.history = d.history || history
 	return d, err
 }

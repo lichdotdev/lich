@@ -755,7 +755,10 @@ func TestOperationsOnClosedStoreReturnErrors(t *testing.T) {
 	assertErr("SetSetting", err)
 	assertErr("SetWorktreePort", svc.SetWorktreePort("/wt/foo", 5173))
 	assertErr("SaveCostLedger", svc.SaveCostLedger("s1", "t1", Ledger{Offset: 10, LastMessage: "m1", CostUSD: 0.5}))
-	assertErr("InheritUntracked", svc.InheritUntracked("s1", "t1#m", "t1"))
+	assertErr("HistoryCounted", svc.HistoryCounted("s1", "t1", true))
+	if _, err := svc.CountedBeforeTokens("t1"); err == nil {
+		t.Error("CountedBeforeTokens on closed store = nil error, want error")
+	}
 	assertErr("SaveCostResponses", svc.SaveCostResponses("s1", "t1", []string{"m1"}))
 	if _, err := svc.CountedElsewhere("s1", "t1", "m1"); err == nil {
 		t.Error("CountedElsewhere on closed store = nil error, want error")

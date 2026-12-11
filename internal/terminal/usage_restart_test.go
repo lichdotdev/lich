@@ -265,8 +265,13 @@ func TestACodexSwitchBeforeTheMigrationFilesNoOldTokens(t *testing.T) {
 	}
 }
 
+// historyVersion is the schema before store's addUsageHistory, which marks the
+// conversations that ran before the ledger.
+const historyVersion = 30
+
 // markCountedBeforeTokens leaves every cost row of the closed store as the
-// migration left those counted before the ledger had tokens.
+// migration left those counted before the ledger had tokens, and has the next
+// open run the step that marks their conversations.
 func markCountedBeforeTokens(t *testing.T) {
 	t.Helper()
 	dir, err := os.UserConfigDir()
@@ -283,7 +288,9 @@ func markCountedBeforeTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.Exec(`UPDATE session_costs SET tokens_untracked = 1`); err != nil {
+	if _, err := db.Exec(fmt.Sprintf(
+		`UPDATE session_costs SET tokens_untracked = 1; PRAGMA user_version = %d`, historyVersion,
+	)); err != nil {
 		t.Fatal(err)
 	}
 }

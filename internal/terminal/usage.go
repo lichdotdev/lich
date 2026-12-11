@@ -263,12 +263,39 @@ func (s *Service) sessionCost(id string, src usageSource, model string) (float64
 	return cost, miss, ok
 }
 
-// countSession folds what the session's conversation has spent into the
+// countSession counts the session's conversation and, once the count went
+// through all of it, says so (store.HistoryCounted). A history counted without
+// prices has what is new counted without them too before it is priced
+// (store.HistoryUnpriced).
+func (s *Service) countSession(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
+	if rates != nil && providers.CostSourceOf(src.kind) == providers.CostSourcePriced && s.store.HistoryUnpriced(id, src.id) {
+		s.countConversation(id, src, model, nil)
+	}
+	s.priceForkHistory(id, model, rates)
+	cost, miss, ok := s.countConversation(id, src, model, rates)
+	if miss != costMissUnread && s.countable(id, src) {
+		if err := s.store.HistoryCounted(id, src.id, ok && rates != nil); err != nil {
+			slog.Warn("terminal: end usage count", "session", id, "err", err)
+		}
+	}
+	return cost, miss, ok
+}
+
+// countable is whether the conversation had anything to count now: Antigravity
+// has only what its chat reported since lich started.
+func (s *Service) countable(id string, src usageSource) bool {
+	if src.kind != providers.Antigravity {
+		return true
+	}
+	report, ok := s.usageReports.of(id, src.id)
+	return ok && report.CostUSD != nil
+}
+
+// countConversation folds what the session's conversation has spent into the
 // ledger, rung by rung as sessionCost describes, and reads its total back. A
 // nil rates prices nothing, and a chat's reported cost is left for the readout:
 // the transcript is scanned for its tokens instead.
-func (s *Service) countSession(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
-	s.priceForkHistory(id, model, rates)
+func (s *Service) countConversation(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
 	switch src.kind {
 	case providers.Claude:
 		if miss, ok := s.countClaude(id, src, model, rates); !ok {
@@ -335,17 +362,28 @@ func (s *Service) countClaude(id string, src usageSource, model string, rates ra
 }
 
 // countClaudeTranscripts counts a Claude Code conversation's transcript and its
-// sub-agents'.
+// sub-agents'. One with a turn nothing can price withholds the cost and not the
+// tokens of the rest. One that could not be read stops the count: the
+// sub-agents' rows are settled against what the conversation's filed
+// (store.ResetCostLedger), so they wait for it.
 func (s *Service) countClaudeTranscripts(id string, src usageSource, rates rateSource) (costMiss, bool) {
-	if miss, ok := s.countTranscript(id, src.id, src.path, rates); !ok {
-		return miss, false
+	missed := costMissNone
+	count := func(transcriptID, path string) (read bool) {
+		miss, ok := s.countTranscript(id, transcriptID, path, rates)
+		if !ok {
+			missed = miss
+		}
+		return ok || miss == costMissUnpriced
+	}
+	if !count(src.id, src.path) {
+		return missed, false
 	}
 	for _, sub := range claudeSubagentPaths(src.id) {
-		if miss, ok := s.countTranscript(id, src.id+"/"+filepath.Base(sub), sub, rates); !ok {
-			return miss, false
+		if !count(src.id+"/"+filepath.Base(sub), sub) {
+			return missed, false
 		}
 	}
-	return costMissNone, true
+	return missed, missed == costMissNone
 }
 
 // replaceReported files the cost a chat reported for the conversation in place
@@ -445,9 +483,59 @@ func (s *Service) recordForkCost(id, kind, forkedFrom string) {
 	if providers.CostSourceOf(kind) != providers.CostSourcePriced {
 		return
 	}
-	if err := s.store.SaveForkCostOffset(id, forkedFrom); err != nil {
+	old, err := s.store.CountedBeforeTokens(forkedFrom)
+	if err != nil {
+		slog.Warn("terminal: read fork history", "session", id, "err", err)
+	}
+	var read store.Ledger
+	if old {
+		read, old = s.readHistory(kind, forkedFrom)
+	}
+	if old {
+		err = s.store.SaveForkHistoryOffset(id, forkedFrom, read)
+	} else {
+		err = s.store.SaveForkCostOffset(id, forkedFrom)
+	}
+	if err != nil {
 		slog.Warn("terminal: save fork cost offset", "session", id, "err", err)
 	}
+}
+
+// readHistory counts a conversation's transcript from the top without filing
+// it: what a fork of it copies. A Claude Code fork copies none of the
+// sub-agents' transcripts. ok is false when there is no transcript to read.
+func (s *Service) readHistory(kind, conversation string) (store.Ledger, bool) {
+	var rates rateSource
+	if s.prices != nil && s.store.CostReadout() {
+		rates = s.prices
+	}
+	var spends []costLedger
+	switch kind {
+	case providers.Claude:
+		path, ok := claudeTranscriptPath(conversation)
+		if !ok {
+			return store.Ledger{}, false
+		}
+		billed := &billedResponses{elsewhere: func(string) (bool, error) { return false, nil }}
+		spend, miss, _ := scanTranscriptCost(path, costLedger{}, rates, billed)
+		if miss == costMissUnread {
+			return store.Ledger{}, false
+		}
+		spends = []costLedger{spend}
+	case providers.Codex:
+		path, ok := codexTranscriptPath(conversation)
+		if !ok {
+			return store.Ledger{}, false
+		}
+		spends, _, _ = codexTranscriptCost(path, rates)
+	}
+	read := store.Ledger{Unpriced: rates == nil}
+	for _, spend := range spends {
+		read.CostUSD += spend.cost
+		read.Unpriced = read.Unpriced || spend.unpriced
+		read.Tokens = read.Tokens.Plus(spend.tokens)
+	}
+	return read, len(spends) > 0
 }
 
 // inheritUltracode carries the parent's ultracode onto a fork before it spawns
@@ -476,13 +564,6 @@ func (s *Service) countCodex(id string, src usageSource, rates rateSource) (cost
 	spends, miss, ok := s.codexScans.cost(id, src.path, rates)
 	if !ok {
 		return miss, false
-	}
-	// Before the first model's save, which takes the conversation's mark off.
-	for i := 1; i < len(spends); i++ {
-		if err := s.store.InheritUntracked(id, codexModelRow(src.id, i, spends[i].model), src.id); err != nil {
-			slog.Warn("terminal: inherit the untracked mark", "session", id, "err", err)
-			return costMissUnread, false
-		}
 	}
 	for i, spend := range spends {
 		row := codexModelRow(src.id, i, spend.model)
