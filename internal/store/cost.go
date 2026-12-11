@@ -74,6 +74,23 @@ func (s *Service) ResetCostLedger(sessionID, transcriptID string, l Ledger) erro
 	return s.saveLedger(sessionID, transcriptID, l, countFromTop)
 }
 
+// InheritUntracked starts the row of transcriptID as one counted before the
+// ledger had tokens when from's row still is, so its first count is where its
+// tokens start too (countFromTop). For the row a Codex conversation's later
+// model gets on the first count after the migration, whose history from's row
+// spanned; a row that exists already is left alone.
+func (s *Service) InheritUntracked(sessionID, transcriptID, from string) error {
+	if _, err := s.db.Exec(
+		`INSERT OR IGNORE INTO session_costs (session_id, transcript_id, updated_at, tokens_untracked)
+		 SELECT session_id, ?, updated_at, 1 FROM session_costs
+		  WHERE session_id = ? AND transcript_id = ? AND tokens_untracked = 1`,
+		transcriptID, sessionID, from,
+	); err != nil {
+		return fmt.Errorf("inherit the untracked mark for %q: %w", sessionID, err)
+	}
+	return nil
+}
+
 // tokensSince says what a save's tokens are counted from, and whether the row
 // still lacks the tokens counted before the ledger had any.
 type tokensSince func(before, l Ledger) (from Tokens, untracked bool)
