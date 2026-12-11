@@ -78,10 +78,14 @@ func usageUncounted(providers []api.UsageGroup) []string {
 	return out
 }
 
+// usageCostShown is whether the report has a cost to show: the readout is on and
+// something was priced. A "$0.00" would claim an unpriced period was free.
+func usageCostShown(r api.UsageReport) bool { return r.Readout && r.Total.CostUSD > 0 }
+
 // usageWeight is the figure the bars, the shares and the order follow: the
-// cost, or the tokens while the readout is off.
+// cost, or the tokens while there is none to show.
 func usageWeight(r api.UsageReport) func(api.UsageFigures) float64 {
-	if r.Readout {
+	if usageCostShown(r) {
 		return func(f api.UsageFigures) float64 { return f.CostUSD }
 	}
 	return func(f api.UsageFigures) float64 { return float64(usageTokens(f)) }
@@ -94,10 +98,11 @@ func usageBotsRest(r api.UsageReport) string {
 	for _, b := range r.Bots {
 		rest -= weigh(b.UsageFigures)
 	}
+	shown := usageCostShown(r)
 	switch {
-	case r.Readout && usageMoney(rest) != usageMoney(0):
+	case shown && usageMoney(rest) != usageMoney(0):
 		return i18n.T("usage.bots.rest", i18n.Args{"cost": usageMoney(rest)})
-	case !r.Readout && rest > 0:
+	case !shown && rest > 0:
 		return i18n.T("usage.bots.restTokens", i18n.Args{"tokens": usageCount(int64(rest))})
 	}
 	return ""

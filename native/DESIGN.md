@@ -1223,7 +1223,9 @@ the Plans column, 280dp, at its right.
   then a `ui.GaugeRowStyle` per window. It reads the window's quota store; there is no history to chart.
 - **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
   with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
-  tokens, and the day's card and the table have no cost. A period with nothing counted is an `EmptyState` with
+  tokens, and the day's card and the table have no cost. **Nothing priced** with the readout on
+  (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
+  "$0.00" would read as free. A period with nothing counted is an `EmptyState` with
   no button.
 
 ### The editor
