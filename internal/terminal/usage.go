@@ -296,7 +296,7 @@ func (s *Service) countSession(id string, src usageSource, model string) (float6
 			return 0, miss, false
 		}
 	case providers.Codex, providers.OpenCode, providers.Crush:
-		spend, miss, ok := s.wholeCost(src)
+		spend, miss, ok := s.wholeCost(id, src)
 		if !ok {
 			return 0, miss, false
 		}
@@ -373,12 +373,13 @@ func (s *Service) inheritSubagent(id, forkedFrom string) {
 }
 
 // wholeCost prices one conversation whole, for the providers that report a
-// running total rather than per-turn deltas: each reads its own store, and
-// the two database providers say only that the row could not be read.
-func (s *Service) wholeCost(src usageSource) (costLedger, costMiss, bool) {
+// running total rather than per-turn deltas: each reads its own store, a Codex
+// rollout from where the session's last read of it stopped, and the two
+// database providers say only that the row could not be read.
+func (s *Service) wholeCost(id string, src usageSource) (costLedger, costMiss, bool) {
 	switch src.kind {
 	case providers.Codex:
-		return codexTranscriptCost(src.path, s.prices)
+		return s.codexScans.cost(id, src.path, s.prices)
 	}
 	cost, ok := sessionDBCost(src.path, queriesFor(src).cost, src.id)
 	if !ok {
