@@ -18,25 +18,6 @@ import (
 	"github.com/lichdotdev/lich/internal/providers"
 )
 
-// blankTranscriptDirs points the two transcript readers at empty directories, so
-// a test for one of the token-only providers proves the probe reached it rather
-// than tripping over a real ~/.claude on the machine running the suite.
-func blankTranscriptDirs(t *testing.T) {
-	t.Helper()
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	t.Setenv("CODEX_HOME", t.TempDir())
-}
-
-// ompAssistant is one oh-my-pi assistant line: the shape the reader looks for,
-// with the provider's own USD total on it.
-func ompAssistant(id, model string, cost float64) string {
-	return fmt.Sprintf(
-		`{"type":"message","id":%q,"message":{"role":"assistant","provider":"rig","model":%q,`+
-			`"usage":{"input":1000,"output":500,"cost":{"input":0,"output":0,"total":%v}}}}`,
-		id, model, cost,
-	)
-}
-
 // ompResponse is ompAssistant with the provider's id for the response on it,
 // which a fork copies along with the turn.
 func ompResponse(id, responseID string, cost float64) string {
@@ -45,31 +26,6 @@ func ompResponse(id, responseID string, cost float64) string {
 			`"responseId":%q,"usage":{"input":1000,"output":500,"cost":{"input":0,"output":0,"total":%v}}}}`,
 		id, responseID, cost,
 	)
-}
-
-// writeOMPSession plants an oh-my-pi conversation under a throwaway agent
-// directory, in the sessions/<encoded-cwd>/<timestamp>_<id>.jsonl layout
-// ompTranscriptPath globs for.
-func writeOMPSession(t *testing.T, providerSessionID string, lines ...string) {
-	t.Helper()
-	blankTranscriptDirs(t)
-	base := t.TempDir()
-	dir := filepath.Join(base, "sessions", "-home-user-repo")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	body := ""
-	if len(lines) > 0 {
-		body = strings.Join(lines, "\n") + "\n"
-	}
-	path := filepath.Join(dir, "2026-09-03T12-00-00-000Z_"+providerSessionID+".jsonl")
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// OMP_PROFILE wins outright over the override (see ompAgentDir), so a
-	// profile set on the machine running the suite would send the glob elsewhere.
-	t.Setenv("OMP_PROFILE", "")
-	t.Setenv("PI_CODING_AGENT_DIR", base)
 }
 
 // sessionRow is one row of a provider's own session table: its id, the parent
@@ -161,13 +117,13 @@ func TestOMPCostSumsTheTurnsOMPPriced(t *testing.T) {
 		t.Fatal("ompTranscriptPath: want the planted session file")
 	}
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
 	if !ok || miss != costMissNone {
 		t.Fatalf("ompTranscriptCost ok = %v, miss = %q", ok, miss)
 	}
-	if !nearly(cost, 0.2605) {
-		t.Errorf("cost = %v, want 0.2605", cost)
+	if !nearly(spend.cost, 0.2605) {
+		t.Errorf("cost = %v, want 0.2605", spend.cost)
 	}
 }
 
@@ -181,13 +137,16 @@ func TestOMPCostWithholdsAnUnpricedTurn(t *testing.T) {
 	)
 	path, _ := ompTranscriptPath("omp-1")
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
-	if ok {
-		t.Errorf("ompTranscriptCost = %v, want a miss", cost)
+	if !ok || !spend.unpriced {
+		t.Errorf("ompTranscriptCost = %+v (ok %v), want an unpriced ledger", spend, ok)
 	}
 	if miss != costMissUnpriced {
 		t.Errorf("miss = %q, want %q", miss, costMissUnpriced)
+	}
+	if spend.tokens.Input != 1009 {
+		t.Errorf("tokens = %+v, want both turns' 1009 input tokens", spend.tokens)
 	}
 }
 
@@ -202,13 +161,13 @@ func TestOMPCostSkipsWhatIsNotABilledTurn(t *testing.T) {
 	)
 	path, _ := ompTranscriptPath("omp-1")
 
-	cost, miss, ok := ompTranscriptCost(path, billedAlone())
+	spend, miss, ok := ompTranscriptCost(path, billedAlone())
 
 	if !ok || miss != costMissNone {
 		t.Fatalf("ompTranscriptCost ok = %v, miss = %q", ok, miss)
 	}
-	if !nearly(cost, 0.125) {
-		t.Errorf("cost = %v, want 0.125 — only the assistant turn is billable", cost)
+	if !nearly(spend.cost, 0.125) {
+		t.Errorf("cost = %v, want 0.125 — only the assistant turn is billable", spend.cost)
 	}
 }
 
@@ -227,10 +186,10 @@ func TestOMPCostIgnoresALineStillBeingWritten(t *testing.T) {
 	}
 	_ = f.Close()
 
-	cost, _, ok := ompTranscriptCost(path, billedAlone())
+	spend, _, ok := ompTranscriptCost(path, billedAlone())
 
-	if !ok || !nearly(cost, 0.4) {
-		t.Errorf("cost = %v (ok %v), want 0.4 — the half-written line waits for its newline", cost, ok)
+	if !ok || !nearly(spend.cost, 0.4) {
+		t.Errorf("cost = %v (ok %v), want 0.4 — the half-written line waits for its newline", spend.cost, ok)
 	}
 }
 
@@ -238,9 +197,9 @@ func TestOMPCostIgnoresALineStillBeingWritten(t *testing.T) {
 // contract as every other transcript read.
 func TestOMPCostOnAMissingFile(t *testing.T) {
 	t.Parallel()
-	cost, miss, ok := ompTranscriptCost(filepath.Join(t.TempDir(), "nope.jsonl"), billedAlone())
+	spend, miss, ok := ompTranscriptCost(filepath.Join(t.TempDir(), "nope.jsonl"), billedAlone())
 	if ok {
-		t.Errorf("ompTranscriptCost = %v, want a miss", cost)
+		t.Errorf("ompTranscriptCost = %v, want a miss", spend.cost)
 	}
 	if miss != costMissUnread {
 		t.Errorf("miss = %q, want %q", miss, costMissUnread)
@@ -483,7 +442,7 @@ func TestTheCostOnlyRungSurvivesAStoreFailure(t *testing.T) {
 		t.Fatalf("sessionUsage = %+v, want no event: no window, and no cost to stand alone", got)
 	}
 	src, _ := usageSourceFor("omp-1", "")
-	cost, miss, ok := svc.sessionCost("s1", src)
+	cost, miss, ok := svc.sessionCost("s1", src, "")
 	if ok {
 		t.Errorf("sessionCost = %v, want a miss", cost)
 	}
@@ -501,7 +460,7 @@ func TestAProviderWithNoRecordsIsPricedByNobody(t *testing.T) {
 	svc := New(newCostStore("agy-1"), nil, events.New())
 	svc.prices = testRate
 
-	cost, miss, ok := svc.sessionCost("s1", usageSource{kind: providers.Antigravity, id: "agy-1"})
+	cost, miss, ok := svc.sessionCost("s1", usageSource{kind: providers.Antigravity, id: "agy-1"}, "")
 
 	if ok {
 		t.Errorf("sessionCost = %v, want a miss", cost)

@@ -60,6 +60,9 @@ reader means one for Cursor's own schema, which is not a contract anybody promis
 content-addressed blob store whose order lives in a protobuf index, so neither a transcript walk nor a query
 reaches the last turn's words or a task list in it.
 
+Its ACP chat sends no `usage_update` either (measured on 2026.11.19), so no cost reaches lich from it and the
+daily usage ledger holds hands-on time for it and no spend.
+
 ## Plugin install
 
 lich installs nothing into Cursor beyond its MCP registration. Its version is the release lich hands Claude Code

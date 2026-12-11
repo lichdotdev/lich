@@ -439,7 +439,8 @@ func (s *Service) projectIDForPath(path string) string {
 // on. Global only, and off unless it holds "true": the number means nothing on
 // a subscription, so it is absent until someone billed per token asks for it.
 // A backend setting rather than a UI preference because the flag also gates the
-// work — off, no transcript is summed and no price is ever fetched.
+// work — off, no price is ever looked up or fetched, and transcripts are read
+// for their tokens alone (TokenLedger).
 const costReadoutKey = "usage.cost"
 
 // CostReadout reports whether the session cost readout is on. Any read failure

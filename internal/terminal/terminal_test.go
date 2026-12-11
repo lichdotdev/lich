@@ -26,6 +26,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/store"
 	"github.com/lichdotdev/lich/internal/subagent"
 )
 
@@ -69,6 +70,11 @@ type stubBins struct {
 	inherited map[string]bool
 	costOn    bool
 	ledgers   map[string]stubLedger
+	// resets records the rows saved as a count from the top, when set.
+	resets map[string]bool
+	// owed is what OwedTokens answers per row, and priced what a save handed
+	// back of it (store.Ledger.Owed), when set.
+	owed, priced map[string][]store.Owed
 	// The transcript that billed each response, keyed by session and response,
 	// the shape store.SaveCostResponses writes.
 	responses map[string]string
@@ -121,6 +127,11 @@ type stubLedger struct {
 	offset      int64
 	lastMessage string
 	cost        float64
+	tokens      store.Tokens
+	provider    string
+	model       string
+	unpriced    bool
+	reported    bool
 }
 
 // newCostStore is a stubBins with the cost readout on and an empty ledger.
@@ -247,22 +258,58 @@ func (s stubBins) SetSessionUnread(_ context.Context, opts api.SessionUnreadOpti
 
 func (s stubBins) CostReadout() bool { return s.costOn }
 
-func (s stubBins) CostLedger(sessionID, transcriptID string) (int64, string, float64, error) {
+func (s stubBins) TokenLedger() bool { return true }
+
+func (s stubBins) CostLedger(sessionID, transcriptID string) (store.Ledger, error) {
 	if s.ledgerErr != nil {
-		return 0, "", 0, s.ledgerErr
+		return store.Ledger{}, s.ledgerErr
 	}
 	ledger := s.ledgers[sessionID+"\x00"+transcriptID]
-	return ledger.offset, ledger.lastMessage, ledger.cost, nil
+	return store.Ledger{
+		Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost,
+		Tokens: ledger.tokens, Unpriced: ledger.unpriced, Reported: ledger.reported,
+	}, nil
 }
 
-func (s stubBins) SaveCostLedger(
-	sessionID, transcriptID string, offset int64, lastMessage string, cost float64,
-) error {
+// SaveCostLedger keeps a row the way the store does. A stub with no map
+// records nothing.
+func (s stubBins) SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
 	}
-	s.ledgers[sessionID+"\x00"+transcriptID] = stubLedger{offset, lastMessage, cost}
+	if s.ledgers == nil {
+		return nil
+	}
+	key := sessionID + "\x00" + transcriptID
+	if s.priced != nil && len(l.Owed) > 0 {
+		s.priced[key] = l.Owed
+	}
+	saved := stubLedger{l.Offset, l.LastMessage, l.CostUSD, l.Tokens, l.Provider, l.Model, l.Unpriced, false}
+	if l.Unpriced {
+		// The store keeps the cost the row had.
+		saved.cost = s.ledgers[key].cost
+	}
+	s.ledgers[key] = saved
 	return nil
+}
+
+func (s stubBins) ForkHistoryTokens(string) (store.Tokens, bool, error) {
+	return store.Tokens{}, false, nil
+}
+
+func (s stubBins) PriceForkHistory(string, float64) error { return nil }
+
+func (s stubBins) OwedTokens(sessionID, transcriptID string) ([]store.Owed, error) {
+	return s.owed[sessionID+"\x00"+transcriptID], nil
+}
+
+// ResetCostLedger is SaveCostLedger here: the stub holds no row counted
+// before tokens were.
+func (s stubBins) ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error {
+	if s.resets != nil {
+		s.resets[sessionID+"\x00"+transcriptID] = true
+	}
+	return s.SaveCostLedger(sessionID, transcriptID, l)
 }
 
 func (s stubBins) CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error) {
@@ -307,16 +354,27 @@ func (s stubBins) SaveForkCostOffset(sessionID, forkedFrom string) error {
 	return nil
 }
 
-func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, cost float64) error {
+func (s stubBins) ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error {
 	if s.saveLedgerErr != nil {
 		return s.saveLedgerErr
 	}
-	for key := range s.ledgers {
-		if strings.HasPrefix(key, sessionID+"\x00"+conversationID+"/") {
+	// The store carries the tokens the replaced rows had counted.
+	conversation := sessionID + "\x00" + conversationID
+	if s.priced != nil && len(l.Owed) > 0 {
+		s.priced[conversation] = l.Owed
+	}
+	carried := s.ledgers[conversation].tokens
+	for key, ledger := range s.ledgers {
+		if strings.HasPrefix(key, conversation+"/") {
+			carried = store.Tokens{
+				Input: carried.Input + ledger.tokens.Input, Output: carried.Output + ledger.tokens.Output,
+				CacheRead:  carried.CacheRead + ledger.tokens.CacheRead,
+				CacheWrite: carried.CacheWrite + ledger.tokens.CacheWrite,
+			}
 			delete(s.ledgers, key)
 		}
 	}
-	s.ledgers[sessionID+"\x00"+conversationID] = stubLedger{0, "", cost}
+	s.ledgers[conversation] = stubLedger{cost: l.CostUSD, tokens: carried, provider: l.Provider, model: l.Model, reported: true}
 	return nil
 }
 

@@ -2,6 +2,7 @@ package api
 
 var (
 	StoreCostTotals            = define[CostTotalsOptions, CostReport]("store.CostTotals")
+	StoreUsageReport           = define[UsageReportOptions, UsageReport]("store.UsageReport")
 	StoreLoadState             = define[None, []Project]("store.LoadState")
 	StoreAddProject            = define[AddProjectOptions, None]("store.AddProject")
 	StoreCloseProject          = define[ProjectIDOptions, None]("store.CloseProject")
@@ -261,6 +262,51 @@ type CostTotal struct {
 	Unpriced int     `json:"unpriced"`
 	Source   string  `json:"source"`
 	CostUSD  float64 `json:"costUsd"`
+}
+
+// UsageReportOptions is one UsageReport call: the local days From to To, both
+// included, as YYYY-MM-DD. Either empty leaves that side open.
+type UsageReportOptions struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// UsageReport is the daily usage ledger summed over a period: the whole, then
+// the same figures by provider, project, model, bot and day (Days is in date
+// order, the rest by key). Readout is whether cost is being recorded (the cost
+// readout is on) and Tokens whether tokens are, which they always are now;
+// hands-on time always is.
+type UsageReport struct {
+	Readout   bool         `json:"readout"`
+	Tokens    bool         `json:"tokens"`
+	Total     UsageFigures `json:"total"`
+	Providers []UsageGroup `json:"providers"`
+	Projects  []UsageGroup `json:"projects"`
+	Models    []UsageGroup `json:"models"`
+	Bots      []UsageGroup `json:"bots"`
+	Days      []UsageGroup `json:"days"`
+}
+
+// UsageGroup is one row of a UsageReport breakdown. Key is the provider id,
+// project id, model, bot session id or day; Name is the project's or bot's
+// name, empty for the rest. An empty model is spend no reader named a model for.
+type UsageGroup struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	UsageFigures
+}
+
+// UsageFigures is what a slice of the ledger adds up to. Sessions counts the
+// distinct sessions with any usage in it. Tokens are zero for the providers
+// whose reader takes none (docs/ceilings.md, the daily usage ledger).
+type UsageFigures struct {
+	CostUSD          float64 `json:"costUsd"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CacheReadTokens  int64   `json:"cacheReadTokens"`
+	CacheWriteTokens int64   `json:"cacheWriteTokens"`
+	Sessions         int     `json:"sessions"`
+	HandsOnSeconds   int64   `json:"handsOnSeconds"`
 }
 
 // Project is a persisted project together with its restorable session state.

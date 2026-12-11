@@ -1,10 +1,12 @@
 package terminal
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
 	"os"
+	"sync"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/pricing"
@@ -132,99 +134,160 @@ func codexCache(t codexTokenUsage) *api.SessionCache {
 	return &api.SessionCache{Read: t.Cached, Write: t.CacheWrite, Uncached: max(t.Input-t.Cached-t.CacheWrite, 0)}
 }
 
-// codexTranscriptCost prices a Codex rollout's running total in USD. Unlike a
-// Claude transcript's per-turn deltas, total_token_usage is already the
-// conversation's cumulative cost, so the last line is the whole answer — no
-// ledger walk, no offset to resume from. ok is false when the rollout carries
-// no cost line yet, when rates cannot price the model that ran it, and when
-// more than one model did (see codexCostScan.mixed) — the last two name themselves
-// through costMiss, because they are standing, not a turn away from healing.
-//
-// The scan reaching the start of the file is the ordinary end of it, not a
-// failure: unlike the context readout, which stops at the current turn, this one
-// has to see every turn_context the total covers. A file that cannot be read
-// stops there with no token line, which is the same absent answer.
-func codexTranscriptCost(path string, rates rateSource) (float64, costMiss, bool) {
+// codexTranscriptCost prices a Codex rollout read whole, one ledger per model
+// that billed part of its running total, in the order they first ran. ok is
+// false when the rollout carries no token line yet; costMissUnpriced names a
+// model rates cannot price, whose ledger comes back unpriced with its tokens.
+func codexTranscriptCost(path string, rates rateSource) ([]costLedger, costMiss, bool) {
 	var scan codexCostScan
-	codexReverseScan(path, scan.consume)
-	// mixed is checked first: the walk stops the moment it finds the second
-	// model, so it is the reason even though the tokens were read.
-	if scan.mixed {
-		return 0, costMissMixed, false
-	}
-	if !scan.haveTokens || scan.model == "" {
-		return 0, costMissNone, false
-	}
-	rate, ok := rates.Rate(scan.model)
-	if !ok {
-		return 0, costMissUnpriced, false
-	}
-	cost, priced := rate.Cost(scan.tokens)
-	if !priced {
-		return 0, costMissUnpriced, false
-	}
-	return cost, costMissNone, true
+	scan.read(path)
+	return scan.price(rates)
 }
 
-// codexCostScan is what pricing a rollout takes from a reverse walk: the
-// conversation's last cumulative token total, and the model that produced it.
+// price is what the scan has read so far, priced model by model. A file that
+// could not be read leaves no token line, which is the same absent answer as
+// none written. A nil rates prices nothing and hands the tokens over alone.
+func (c *codexCostScan) price(rates rateSource) ([]costLedger, costMiss, bool) {
+	if len(c.models) == 0 {
+		return nil, costMissNone, false
+	}
+	miss := costMissNone
+	spends := make([]costLedger, 0, len(c.models))
+	for _, model := range c.models {
+		tokens := c.byModel[model]
+		spend := costLedger{tokens: ledgerTokens(tokens), model: model}
+		if rates != nil {
+			cost, priceMiss := priceLine(rates, costLine{model: model, tokens: tokens})
+			spend.cost, spend.unpriced = cost, priceMiss != costMissNone
+			if spend.unpriced || model == "" {
+				spend.unpriced, miss = true, costMissUnpriced
+			}
+		}
+		spends = append(spends, spend)
+	}
+	return spends, miss, true
+}
+
+// codexScans keeps each session's rollout scans between reports, so a report
+// reads only what its rollout gained since the last one. In memory: a restart
+// of lich reads each rollout once from the start, and counts nothing twice by
+// it, since what the scan hands over is the running total and the store files
+// it against the total it kept (store.ResetCostLedger).
+type codexScans struct {
+	mu   sync.Mutex
+	byID map[string]map[string]*codexCostScan
+}
+
+// cost is codexTranscriptCost resumed from where session id's last read of
+// path stopped.
+func (c *codexScans) cost(id, path string, rates rateSource) ([]costLedger, costMiss, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byID == nil {
+		c.byID = map[string]map[string]*codexCostScan{}
+	}
+	if c.byID[id] == nil {
+		c.byID[id] = map[string]*codexCostScan{}
+	}
+	scan := c.byID[id][path]
+	if scan == nil {
+		scan = &codexCostScan{}
+		c.byID[id][path] = scan
+	}
+	scan.read(path)
+	return scan.price(rates)
+}
+
+func (c *codexScans) forget(id string) {
+	c.mu.Lock()
+	delete(c.byID, id)
+	c.mu.Unlock()
+}
+
+// codexCostScan is what pricing a rollout takes from it, read front to back
+// and resumable: the conversation's running token total, split by the model of
+// the turn that raised it, and how far the file has been read.
 type codexCostScan struct {
-	tokens     pricing.Tokens
-	haveTokens bool
-	model      string
-	// mixed marks a conversation that changed model part-way through (`/model`).
-	// total_token_usage is one running total over both of them and the rollout
-	// does not split it, so pricing it at either rate bills some of the tokens
-	// wrong. The money rule the Claude scan follows for a line it cannot price
-	// (usage_cost.go) applies to a total nothing can attribute: the number stays
-	// absent rather than becoming a guess.
-	mixed bool
+	offset int64
+	// total is the last running total read, which the next token line's rise
+	// is measured from.
+	total pricing.Tokens
+	// current is the model of the latest turn_context: the turn the next token
+	// line bills ran on it. "" before the rollout names one.
+	current string
+	models  []string
+	byModel map[string]pricing.Tokens
 }
 
-// consume mirrors consumeCodexUsageLine's two-phase reverse walk, gathering the
-// running token total and the model ids that priced it instead of the window and
-// effort the context readout needs. Done only once a second, different model is
-// found — otherwise the walk runs out the file, which is what proves there was
-// only one.
-func (c *codexCostScan) consume(line []byte) bool {
-	// Every line of the conversation passes through here, so the two records
-	// that matter are picked out by a byte scan rather than by unmarshalling
-	// each of them.
+// read folds in the complete lines appended since the last read. A trailing
+// line with no newline is left for the next read, and a file shorter than what
+// was read is not the file that was read: the scan starts over.
+func (c *codexCostScan) read(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return
+	}
+	if info.Size() < c.offset {
+		*c = codexCostScan{}
+	}
+	if _, err := f.Seek(c.offset, io.SeekStart); err != nil {
+		return
+	}
+	r := bufio.NewReaderSize(f, int(codexScanBlockBytes))
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+		c.offset += int64(len(line))
+		c.consume(line)
+	}
+}
+
+// consume folds one rollout line in. Every line of the conversation passes
+// through here, so the two records that matter are picked out by a byte scan
+// rather than by unmarshalling each of them.
+func (c *codexCostScan) consume(line []byte) {
 	if !bytes.Contains(line, []byte(`"token_count"`)) &&
 		!bytes.Contains(line, []byte(`"turn_context"`)) {
-		return false
+		return
 	}
 	var entry codexRolloutEntry
 	if json.Unmarshal(line, &entry) != nil {
-		return false
+		return
 	}
-	if !c.haveTokens {
-		// turn_context lines below the last token_count belong to a turn that has
-		// billed nothing yet, so they name no model this total was priced at.
-		if entry.Type != "event_msg" || entry.Payload.Type != "token_count" ||
-			entry.Payload.Info == nil || entry.Payload.Info.Total == nil {
-			return false
-		}
-		split := codexCache(*entry.Payload.Info.Total)
-		c.tokens = pricing.Tokens{
-			Input:      split.Uncached,
-			CacheRead:  split.Read,
-			CacheWrite: split.Write,
-			Output:     entry.Payload.Info.Total.Output,
-		}
-		c.haveTokens = true
-		return false
+	if entry.Type == "turn_context" && entry.Payload.Model != "" {
+		c.current = entry.Payload.Model
+		return
 	}
-	if entry.Type != "turn_context" || entry.Payload.Model == "" {
-		return false
+	if entry.Type != "event_msg" || entry.Payload.Type != "token_count" ||
+		entry.Payload.Info == nil || entry.Payload.Info.Total == nil {
+		return
 	}
-	if c.model == "" {
-		c.model = entry.Payload.Model
-		return false
+	split := codexCache(*entry.Payload.Info.Total)
+	total := pricing.Tokens{
+		Input:      split.Uncached,
+		CacheRead:  split.Read,
+		CacheWrite: split.Write,
+		Output:     entry.Payload.Info.Total.Output,
 	}
-	if entry.Payload.Model != c.model {
-		c.mixed = true
-		return true
+	if c.byModel == nil {
+		c.byModel = map[string]pricing.Tokens{}
 	}
-	return false
+	if _, seen := c.byModel[c.current]; !seen {
+		c.models = append(c.models, c.current)
+	}
+	billed := c.byModel[c.current]
+	c.byModel[c.current] = pricing.Tokens{
+		Input:      billed.Input + total.Input - c.total.Input,
+		Output:     billed.Output + total.Output - c.total.Output,
+		CacheRead:  billed.CacheRead + total.CacheRead - c.total.CacheRead,
+		CacheWrite: billed.CacheWrite + total.CacheWrite - c.total.CacheWrite,
+	}
+	c.total = total
 }

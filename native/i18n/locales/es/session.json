@@ -13,7 +13,6 @@
     "noMatchPhasesQuery": "Ninguna sesión {phases} coincide con “{query}”. La sesión activa se mantiene."
   },
   "cost": {
-    "mixedModels": "Esta conversación cambió de modelo, así que lich no puede calcular su precio.",
     "unpricedModel": "Aún no hay precio para este modelo. lich necesita conexión a la red para obtenerlo."
   },
   "handsOn": {

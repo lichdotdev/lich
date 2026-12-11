@@ -12,6 +12,7 @@ func Store(d *rpc.Handler, s *store.Service) {
 	storeSessions(d, s)
 	storeSessionMarks(d, s)
 	rpc.Handle(d, api.StoreCostTotals, s.CostTotals)
+	rpc.Handle(d, api.StoreUsageReport, s.UsageReport)
 	rpc.Handle(d, api.StoreGetSetting, s.GetSetting)
 	rpc.Handle(d, api.StoreSetSetting, s.SetSetting)
 	rpc.Handle(d, api.StoreViewedFiles, s.ViewedFiles)

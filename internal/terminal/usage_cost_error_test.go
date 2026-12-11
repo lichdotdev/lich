@@ -89,7 +89,7 @@ func TestAStoreFailureShowsNoCost(t *testing.T) {
 			if !ok {
 				t.Fatal("usageSourceFor: want the planted transcript")
 			}
-			cost, miss, ok := svc.sessionCost("s1", src)
+			cost, miss, ok := svc.sessionCost("s1", src, "")
 			if ok {
 				t.Errorf("sessionCost = %v, want a miss", cost)
 			}

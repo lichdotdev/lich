@@ -25,6 +25,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/quota"
+	"github.com/lichdotdev/lich/internal/store"
 	"github.com/lichdotdev/lich/internal/subagent"
 )
 
@@ -179,13 +180,18 @@ type Store interface {
 	SetSessionTitle(sessionID, title string) (bool, error)
 	SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error)
 	CostReadout() bool
-	CostLedger(sessionID, transcriptID string) (int64, string, float64, error)
-	SaveCostLedger(sessionID, transcriptID string, offset int64, lastMessage string, cost float64) error
+	TokenLedger() bool
+	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
+	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
+	ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error
+	OwedTokens(sessionID, transcriptID string) ([]store.Owed, error)
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
 	SaveCostResponses(sessionID, transcriptID string, responseIDs []string) error
-	ReplaceConversationCost(sessionID, conversationID string, cost float64) error
+	ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error
 	SessionCost(sessionID string) (float64, error)
 	SaveForkCostOffset(sessionID, forkedFrom string) error
+	ForkHistoryTokens(sessionID string) (store.Tokens, bool, error)
+	PriceForkHistory(sessionID string, cost float64) error
 	AddHandsOn(sessionID string, seconds int64) error
 	HandsOn(sessionID string) (int64, error)
 }
@@ -341,6 +347,7 @@ type Service struct {
 	// limits go, wired by SetRateLimitReports and guarded by rateLimitsMu.
 	usageReports     usageReports
 	reread           rereadCounts
+	codexScans       codexScans
 	rateLimitsMu     sync.Mutex
 	rateLimitReports func(sessionID string, limits []quota.ReportedLimit)
 	// statuses is the last session-status payload of each live session, which
@@ -975,6 +982,7 @@ func (s *Service) endProcess(id, closerID string) error {
 	s.hands.forget(id)
 	s.usageReports.forget(id)
 	s.reread.forget(id)
+	s.codexScans.forget(id)
 	var err error
 	if ok {
 		err = sess.pty.Close()

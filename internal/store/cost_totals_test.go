@@ -32,7 +32,7 @@ func bill(t *testing.T, svc *Service, projectID, sessionID, kind string, cost fl
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: projectID, SessionID: sessionID, Label: sessionID, Kind: kind, NextSeq: 2}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := svc.SaveCostLedger(sessionID, "uuid-"+sessionID, 10, "m1", cost); err != nil {
+	if err := svc.SaveCostLedger(sessionID, "uuid-"+sessionID, Ledger{Offset: 10, LastMessage: "m1", CostUSD: cost}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 }
@@ -45,7 +45,7 @@ func TestCostTotalsSumsPerProject(t *testing.T) {
 	bill(t, svc, "p1", "s2", "codex", 0.75)
 	bill(t, svc, "p2", "s3", "claude", 0.50)
 	// A second conversation under the same session, the `/clear` case.
-	if err := svc.SaveCostLedger("s1", "uuid-second", 10, "m2", 0.50); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-second", Ledger{Offset: 10, LastMessage: "m2", CostUSD: 0.50}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -230,7 +230,7 @@ func TestCostTotalsCarriesTheReadoutFlag(t *testing.T) {
 func TestSavingALedgerStampsIt(t *testing.T) {
 	svc := newCostSession(t)
 	before := time.Now().Unix()
-	if err := svc.SaveCostLedger("s1", "uuid-a", 10, "m1", 1.00); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-a", Ledger{Offset: 10, LastMessage: "m1", CostUSD: 1.00}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -379,7 +379,7 @@ func TestCostTotalsCountsAReportedClaudeCostAsReported(t *testing.T) {
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s2", Label: "s2", Kind: providers.Claude, NextSeq: 3}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := svc.ReplaceConversationCost("s2", "uuid-s2", 2.00); err != nil {
+	if err := svc.ReplaceConversationCost("s2", "uuid-s2", Ledger{CostUSD: 2.00}); err != nil {
 		t.Fatalf("ReplaceConversationCost: %v", err)
 	}
 
@@ -403,10 +403,10 @@ func TestARescannedConversationIsPricedAgain(t *testing.T) {
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s1", Label: "s1", Kind: providers.Claude, NextSeq: 2}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := svc.ReplaceConversationCost("s1", "uuid-s1", 2.00); err != nil {
+	if err := svc.ReplaceConversationCost("s1", "uuid-s1", Ledger{CostUSD: 2.00}); err != nil {
 		t.Fatalf("ReplaceConversationCost: %v", err)
 	}
-	if err := svc.SaveCostLedger("s1", "uuid-s1", 10, "m1", 1.50); err != nil {
+	if err := svc.SaveCostLedger("s1", "uuid-s1", Ledger{Offset: 10, LastMessage: "m1", CostUSD: 1.50}); err != nil {
 		t.Fatalf("SaveCostLedger: %v", err)
 	}
 
@@ -426,7 +426,7 @@ func TestAResumedSessionKeepsItsReportedRung(t *testing.T) {
 	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s1", Label: "Session 1", Kind: providers.Claude, Path: "/tmp/alpha-wt", NextSeq: 2}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := svc.ReplaceConversationCost("s1", "uuid-a", 0.4); err != nil {
+	if err := svc.ReplaceConversationCost("s1", "uuid-a", Ledger{CostUSD: 0.4}); err != nil {
 		t.Fatalf("ReplaceConversationCost: %v", err)
 	}
 	if _, err := svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "s1"}); err != nil {

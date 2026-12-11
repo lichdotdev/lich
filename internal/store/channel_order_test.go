@@ -70,6 +70,7 @@ func TestOpenOrdersChannelMembersFirstThenByLabel(t *testing.T) {
 	}
 	_ = svc.Close()
 	seedDB(t, path, `
+DROP TABLE usage_daily; DROP TABLE usage_fork_pending; DROP TABLE usage_owed; ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens; ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced; ALTER TABLE session_costs DROP COLUMN tokens_untracked;
 ALTER TABLE sessions DROP COLUMN lean;
 ALTER TABLE channel_members DROP COLUMN position;
 ALTER TABLE channels ADD COLUMN first_member TEXT NOT NULL DEFAULT '';

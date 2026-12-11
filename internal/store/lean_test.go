@@ -57,6 +57,7 @@ func TestOpenMarksTheSeatsAlreadyRecordedLean(t *testing.T) {
 	}
 	_ = svc.Close()
 	seedDB(t, path, `
+DROP TABLE usage_daily; DROP TABLE usage_fork_pending; DROP TABLE usage_owed; ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens; ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced; ALTER TABLE session_costs DROP COLUMN tokens_untracked;
 ALTER TABLE sessions DROP COLUMN lean;
 INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
 INSERT INTO sessions (id, project_id, label) VALUES ('atlas', 'p1', 'Atlas'), ('seat', 'p1', 'Atlas #launch'),

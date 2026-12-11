@@ -754,12 +754,12 @@ func TestOperationsOnClosedStoreReturnErrors(t *testing.T) {
 	_, err = svc.SetSetting(t.Context(), api.SetSettingOptions{Key: "k", Value: "v"})
 	assertErr("SetSetting", err)
 	assertErr("SetWorktreePort", svc.SetWorktreePort("/wt/foo", 5173))
-	assertErr("SaveCostLedger", svc.SaveCostLedger("s1", "t1", 10, "m1", 0.5))
+	assertErr("SaveCostLedger", svc.SaveCostLedger("s1", "t1", Ledger{Offset: 10, LastMessage: "m1", CostUSD: 0.5}))
 	assertErr("SaveCostResponses", svc.SaveCostResponses("s1", "t1", []string{"m1"}))
 	if _, err := svc.CountedElsewhere("s1", "t1", "m1"); err == nil {
 		t.Error("CountedElsewhere on closed store = nil error, want error")
 	}
-	if _, _, _, err := svc.CostLedger("s1", "t1"); err == nil {
+	if _, err := svc.CostLedger("s1", "t1"); err == nil {
 		t.Error("CostLedger on closed store = nil error, want error")
 	}
 	// WorktreePorts answers with an empty map rather than an error: a read that
@@ -1126,7 +1126,7 @@ func TestOpenDropsTheTerminalThemeSetting(t *testing.T) {
 	_, _ = before.SetSetting(t.Context(), api.SetSettingOptions{Key: "appearance.terminalTheme", ProjectID: "p1", Value: "emerald"})
 	_, _ = before.SetSetting(t.Context(), api.SetSettingOptions{Key: "appearance.theme", Value: "rose-pine"})
 	_ = before.Close()
-	seedDB(t, path, `ALTER TABLE sessions DROP COLUMN lean; ALTER TABLE sessions DROP COLUMN chat_mode; ALTER TABLE sessions DROP COLUMN view; ALTER TABLE sessions DROP COLUMN files_id; ALTER TABLE sessions DROP COLUMN scheduled_by; ALTER TABLE sessions DROP COLUMN watch_on; ALTER TABLE sessions DROP COLUMN watch_prompt; ALTER TABLE sessions DROP COLUMN watch_by; ALTER TABLE sessions DROP COLUMN watch_runs; ALTER TABLE sessions DROP COLUMN watch_pr; ALTER TABLE sessions DROP COLUMN watch_seen; ALTER TABLE sessions DROP COLUMN effort; ALTER TABLE sessions DROP COLUMN ultracode; ALTER TABLE sessions DROP COLUMN subagent; ALTER TABLE session_costs DROP COLUMN reported; ALTER TABLE sessions DROP COLUMN color; ALTER TABLE sessions DROP COLUMN profile; ALTER TABLE sessions DROP COLUMN forked; DROP TABLE provider_session_tombstones; DROP TRIGGER sessions_tombstone_ad; DROP TRIGGER sessions_tombstone_ai; DROP TRIGGER sessions_tombstone_au; DROP TABLE project_services; DROP TABLE thread_fixes; DROP TABLE session_cost_responses; DROP TABLE viewed_files; DROP TABLE session_pull_requests; ALTER TABLE sessions DROP COLUMN brought; DROP TABLE servers; DROP TABLE channel_messages; DROP TABLE channel_members; DROP TABLE channels; DROP TABLE routine_runs; DROP TABLE routines; DROP TABLE bots; PRAGMA user_version = 0`)
+	seedDB(t, path, `DROP TABLE usage_daily; DROP TABLE usage_fork_pending; DROP TABLE usage_owed; ALTER TABLE session_costs DROP COLUMN input_tokens; ALTER TABLE session_costs DROP COLUMN output_tokens; ALTER TABLE session_costs DROP COLUMN cache_read_tokens; ALTER TABLE session_costs DROP COLUMN cache_write_tokens; ALTER TABLE session_costs DROP COLUMN priced; ALTER TABLE session_costs DROP COLUMN tokens_untracked; ALTER TABLE sessions DROP COLUMN lean; ALTER TABLE sessions DROP COLUMN chat_mode; ALTER TABLE sessions DROP COLUMN view; ALTER TABLE sessions DROP COLUMN files_id; ALTER TABLE sessions DROP COLUMN scheduled_by; ALTER TABLE sessions DROP COLUMN watch_on; ALTER TABLE sessions DROP COLUMN watch_prompt; ALTER TABLE sessions DROP COLUMN watch_by; ALTER TABLE sessions DROP COLUMN watch_runs; ALTER TABLE sessions DROP COLUMN watch_pr; ALTER TABLE sessions DROP COLUMN watch_seen; ALTER TABLE sessions DROP COLUMN effort; ALTER TABLE sessions DROP COLUMN ultracode; ALTER TABLE sessions DROP COLUMN subagent; ALTER TABLE session_costs DROP COLUMN reported; ALTER TABLE sessions DROP COLUMN color; ALTER TABLE sessions DROP COLUMN profile; ALTER TABLE sessions DROP COLUMN forked; DROP TABLE provider_session_tombstones; DROP TRIGGER sessions_tombstone_ad; DROP TRIGGER sessions_tombstone_ai; DROP TRIGGER sessions_tombstone_au; DROP TABLE project_services; DROP TABLE thread_fixes; DROP TABLE session_cost_responses; DROP TABLE viewed_files; DROP TABLE session_pull_requests; ALTER TABLE sessions DROP COLUMN brought; DROP TABLE servers; DROP TABLE channel_messages; DROP TABLE channel_members; DROP TABLE channels; DROP TABLE routine_runs; DROP TABLE routines; DROP TABLE bots; PRAGMA user_version = 0`)
 
 	after, err := open(path)
 	if err != nil {

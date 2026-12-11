@@ -126,6 +126,7 @@ what lich can read back out of it, since each CLI records different things.
 | How many tokens the session has read back from the prompt cache across all its calls, in the context tooltip | yes | no | no | no | no | no | no | no |
 | The card's tooltip names the model running, and the one it opened on if it changed | yes | yes | yes | no | no | no | no | yes |
 | Cost in the footer | yes | yes | yes | yes | yes | yes | no | credits |
+| Tokens recorded in lich's usage history, day by day | yes; in a chat, only while the cost is hidden | yes | no | no | yes | no | no | no |
 | A conversation branched inside the agent's own terminal is billed once for the history it copies | yes, unless the cost is the one Claude Code measured itself | no | not verified | yes | yes, except a turn saved without a response id | cannot branch | no cost readout | no cost readout |
 | How much of your plan is left | yes | yes | yes | OpenCode Go only | no | no | yes | no |
 | In a chat, a notice in the message box says how much of your plan's limit is spent once it passes 80%, with a link to your plan usage | yes | yes | yes | OpenCode Go only | no | no | not verified | no |

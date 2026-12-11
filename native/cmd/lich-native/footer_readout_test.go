@@ -70,8 +70,8 @@ func TestCostReadout(t *testing.T) {
 	if _, ok := costReadout(sessionUsage{}, 0); ok {
 		t.Error("no figure and no reason drew a readout")
 	}
-	miss, ok := costReadout(sessionUsage{CostMiss: "mixed-models"}, 10)
-	if !ok || miss.Text != "$—" || miss.Label != "Cost unavailable" || miss.Detail[0] != "This conversation switched models, so lich cannot price it." {
+	miss, ok := costReadout(sessionUsage{CostMiss: "unpriced-model"}, 10)
+	if !ok || miss.Text != "$—" || miss.Label != "Cost unavailable" || miss.Detail[0] != "No price for this model yet. lich needs the network to fetch one." {
 		t.Errorf("cost miss: %+v, %v", miss, ok)
 	}
 	r, _ := costReadout(sessionUsage{CostUSD: new(float64(9))}, 10)

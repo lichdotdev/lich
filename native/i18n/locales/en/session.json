@@ -13,7 +13,6 @@
     "noMatchPhasesQuery": "No {phases} sessions match “{query}”. The active session stays."
   },
   "cost": {
-    "mixedModels": "This conversation switched models, so lich cannot price it.",
     "unpricedModel": "No price for this model yet. lich needs the network to fetch one."
   },
   "handsOn": {

@@ -7,7 +7,7 @@ import (
 )
 
 // AddHandsOn folds another stretch of hands-on time into a session's total, in
-// whole seconds. The accumulator that measures it holds no absolute figure of
+// whole seconds, and into today's row of the daily usage ledger. The accumulator that measures it holds no absolute figure of
 // its own (internal/terminal.handsOn), so this adds rather than sets: a lich
 // that restarts resumes counting onto what the last one wrote instead of
 // starting the session over at zero.
@@ -19,12 +19,17 @@ func (s *Service) AddHandsOn(sessionID string, seconds int64) error {
 	if seconds <= 0 {
 		return nil
 	}
-	_, err := s.db.Exec(
-		`INSERT INTO session_hands_on (session_id, seconds)
-		 SELECT ?, ? WHERE EXISTS (SELECT 1 FROM sessions WHERE id = ?)
-		 ON CONFLICT(session_id) DO UPDATE SET seconds = seconds + excluded.seconds`,
-		sessionID, seconds, sessionID,
-	)
+	err := s.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(
+			`INSERT INTO session_hands_on (session_id, seconds)
+			 SELECT ?, ? WHERE EXISTS (SELECT 1 FROM sessions WHERE id = ?)
+			 ON CONFLICT(session_id) DO UPDATE SET seconds = seconds + excluded.seconds`,
+			sessionID, seconds, sessionID,
+		); err != nil {
+			return err
+		}
+		return addUsage(tx, sessionID, usageDelta{handsOn: seconds})
+	})
 	if err != nil {
 		return fmt.Errorf("add hands-on time for %q: %w", sessionID, err)
 	}

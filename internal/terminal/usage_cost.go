@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/lichdotdev/lich/internal/pricing"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // rateSource prices a model's tokens. An interface so the cost scan can be
@@ -29,9 +30,6 @@ const (
 	// and the LiteLLM refresh has not landed or cannot (an offline machine, a
 	// model LiteLLM never priced).
 	costMissUnpriced costMiss = "unpriced-model"
-	// A Codex conversation ran `/model`: one running token total over two
-	// models, which the rollout never splits (codexCostScan.mixed).
-	costMissMixed costMiss = "mixed-models"
 	// The scan stopped where it will not stop next time — an unreadable file, a
 	// read error mid-transcript, a ledger row that could not be stored. It
 	// withholds the number like the rest and says nothing: a reason that heals
@@ -42,7 +40,7 @@ const (
 // spoken reports whether a miss is worth putting in front of the user, which is
 // the whole difference between "lich cannot price this" and "there is nothing
 // to show". Only the two standing ones qualify.
-func (m costMiss) spoken() bool { return m == costMissUnpriced || m == costMissMixed }
+func (m costMiss) spoken() bool { return m == costMissUnpriced }
 
 // costLedger is how far one transcript has been accounted for and what that
 // stretch cost, mirroring the row the store keeps (see store.CostLedger). It
@@ -52,6 +50,33 @@ type costLedger struct {
 	offset      int64
 	lastMessage string
 	cost        float64
+	tokens      store.Tokens
+	// model is the model of the last line this scan counted, which the daily
+	// usage ledger files the stretch under; never read back from the store.
+	model string
+	// unpriced marks a scan that met a line nothing could price: from there on
+	// it counted tokens alone, and the cost it holds is short.
+	unpriced bool
+}
+
+// ledgerTokens is a priced line's tokens as the store keeps them.
+func ledgerTokens(t pricing.Tokens) store.Tokens {
+	return store.Tokens{
+		Input:      int64(t.Input),
+		Output:     int64(t.Output),
+		CacheRead:  int64(t.CacheRead),
+		CacheWrite: int64(t.CacheWrite + t.CacheWrite1h),
+	}
+}
+
+func (l costLedger) plus(tokens pricing.Tokens) store.Tokens {
+	add := ledgerTokens(tokens)
+	return store.Tokens{
+		Input:      l.tokens.Input + add.Input,
+		Output:     l.tokens.Output + add.Output,
+		CacheRead:  l.tokens.CacheRead + add.CacheRead,
+		CacheWrite: l.tokens.CacheWrite + add.CacheWrite,
+	}
 }
 
 // billedResponses is how one transcript's scan bills each response once per
@@ -145,16 +170,22 @@ func scanTranscriptCost(
 // somewhere in the middle, and a total that stops in the middle of a transcript
 // is a money number that is simply too small — the caller shows nothing and the
 // next turn resumes from the same offset.
+//
+// A line nothing can price withholds the cost, never the tokens: the scan goes
+// on counting them, marks the ledger unpriced and names the miss at the end.
 func accumulate(
 	r *bufio.Reader, ledger costLedger, rates rateSource, billed *billedResponses,
 ) (costLedger, costMiss) {
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
-			if err == io.EOF {
-				return ledger, costMissNone
+			if err != io.EOF {
+				return ledger, costMissUnread
 			}
-			return ledger, costMissUnread
+			if ledger.unpriced {
+				return ledger, costMissUnpriced
+			}
+			return ledger, costMissNone
 		}
 		entry, ok := parseCostLine(line)
 		// An id is what makes a repeat recognisable; a line carrying none is
@@ -178,21 +209,36 @@ func accumulate(
 			ledger.offset += int64(len(line))
 			continue
 		}
-		rate, priced := rates.Rate(entry.model)
-		if !priced {
-			return ledger, costMissUnpriced
-		}
-		// A rate that cannot price every counter on the line is the same miss as
-		// no rate at all — see Rate.Cost for the counter that can be missing.
-		cost, complete := rate.Cost(entry.tokens)
-		if !complete {
-			return ledger, costMissUnpriced
+		cost, miss := priceLine(rates, entry)
+		if miss != costMissNone {
+			ledger.unpriced, rates = true, nil
 		}
 		ledger.cost += cost
+		ledger.tokens = ledger.plus(entry.tokens)
+		ledger.model = entry.model
 		ledger.lastMessage = entry.messageID
 		ledger.offset += int64(len(line))
 		billed.bill(entry.messageID)
 	}
+}
+
+// priceLine is what one line costs, 0 with a nil rates, which counts tokens
+// alone and asks no price table.
+func priceLine(rates rateSource, entry costLine) (float64, costMiss) {
+	if rates == nil {
+		return 0, costMissNone
+	}
+	rate, priced := rates.Rate(entry.model)
+	if !priced {
+		return 0, costMissUnpriced
+	}
+	// A rate that cannot price every counter on the line is the same miss as
+	// no rate at all — see Rate.Cost for the counter that can be missing.
+	cost, complete := rate.Cost(entry.tokens)
+	if !complete {
+		return 0, costMissUnpriced
+	}
+	return cost, costMissNone
 }
 
 // parseCostLine pulls the billable content out of a transcript line. false for

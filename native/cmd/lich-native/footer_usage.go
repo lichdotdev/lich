@@ -13,7 +13,7 @@ import (
 // costMisses are the named absences of a cost figure this build has a
 // sentence for (internal/terminal/usage_cost.go). One from a newer backend
 // reads as no reason.
-var costMisses = []string{"mixed-models", "unpriced-model"}
+var costMisses = []string{"unpriced-model"}
 
 // sessionUsage is a session's context-window occupancy and what it has cost.
 // CostUSD is nil whenever the backend sent no number; CostMiss names the one

@@ -906,6 +906,40 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   only when the reason is standing (`costMiss.spoken` in `internal/terminal/usage_cost.go`): a transcript that
   merely could not be read this turn says nothing and keeps the last figure, so a reader cannot tell that
   absence from a session still on its first turn.
+- **The daily usage ledger dates spend by the day lich counted it, and takes tokens from four providers only**
+  (`internal/store/usage.go`, `usage_daily`): every save of a cost ledger files what it adds to the last one
+  under the local calendar day of the save, the session, the provider that spent it and a model, with the project
+  and bot copied onto the row so a deleted session, worktree or project keeps its history. A turn counted after a
+  restart of lich lands on the day of the restart, and the spend kept before the ledger existed was filed whole on
+  the day its session last counted a turn, with no tokens and no model. A row counted before the ledger had tokens
+  takes its tokens from the first count from the top that follows (a whole running total, a Claude Code transcript
+  read again) as where they start, so tokens spent before the migration are never filed; a Claude Code row that
+  resumes files the new lines it reads. Tokens come from the Claude Code transcript
+  scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
+  Claude Code chat with the cost readout on is counted from the cost it reports, which carries no tokens (the row
+  keeps the tokens the scan had counted before the report replaced it), and Kiro CLI and Cursor CLI report no
+  dollars at all, so they file hands-on time alone. A Codex conversation that ran `/model` files each model the
+  share of the running total counted under it (one row per model, `conv#model`); elsewhere the model is the one
+  on the last line a scan counted, so a stretch spanning a `/model` switch is filed under the newer one; opencode, Crush, Antigravity and a reported Claude Code figure take the model the context readout names,
+  empty where it names none. A fork's inherited history is taken off the
+  fork's own counts as they come, figure by figure and once per fork however often its spawn runs, so nothing
+  negative is filed and a fork that never counts a turn files nothing. Cost is
+  recorded only while the cost readout (`usage.cost`) is on; tokens (`store.TokenLedger`) and hands-on time
+  always are, so the transcripts are read on every report whether or not anybody pays per token. With the readout off a scan prices nothing and
+  never asks the price table, so no refresh is fetched, and a row it saves keeps the cost it had and is marked
+  unpriced (`store.Ledger.Unpriced`), and so is a row with a turn nothing can price (an oh-my-pi turn with no
+  cost, a model newer than the build): its tokens are filed all the same. The tokens an unpriced save filed are
+  owed their cost (`internal/store/owed.go`, `usage_owed`) on the day they landed: once a read can price them,
+  that cost is filed on their day and taken off the day of the read, and a cost counted while the readout was
+  off is filed on its own day when it is turned on. Owed tokens are priced from their total, so a 1-hour cache
+  write is priced as a 5-minute one and the difference lands on the day of the read; owed cost of a session that
+  never saves again stays owed. A reread that stops at a model nothing can price saves nothing, so its tokens
+  are not taken back, and nothing negative is ever filed: a count from the top below what its row held (a
+  transcript or rollout replaced under the same name) is the row's new starting point, so the replaced file's
+  history stays filed and only what the new one gains is added. A fork whose parent was counted with the readout off holds the history's tokens instead of
+  its stale cost (`store.ForkHistoryTokens`); the first count with prices on prices them at the session's model
+  and nets that from then on, so a parent that ran several models is netted at one rate, and until a count can
+  price them the fork's cost is not netted.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's
@@ -915,15 +949,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   of its own (the tokens stay the transcript's), and when the session's model alias matches no `modelUsage` key
   and several models ran it names no window, so the readout keeps the one named from the model. The reports live
   in memory: a lich restarted before a chat's next turn scans that conversation's transcript again until one
-  lands. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
+  lands, from the top and in place of the reported figure, so until then the footer shows the scan's figure, which
+  leaves out what no transcript records. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
   its cost is the transcript scan. A chat switched to its terminal keeps the last cost its chat reported, frozen
   while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
   scan's place in the transcript, so the scan cannot pick up where the report left off without counting the
   conversation twice.
-- **ACP `usage_update` reports context window and USD cost on every ACP chat provider, without plan rate limits**
+- **ACP `usage_update` reports context window and USD cost on the ACP chat providers that send one, without plan rate limits**
   (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
-  Cursor CLI and Kiro CLI). On Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
+  Cursor CLI and Kiro CLI), but neither Cursor CLI (2026.11.19) nor Kiro CLI (2.21.0) sends a `usage_update` at all:
+  Kiro reports its spend in credits on `_kiro.dev/metadata` (`meteringUsage`), so neither has a cost to file. On
+  Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
   `usage_update` nor Antigravity's `statusLine` carries plan rate limits, so Antigravity reports context and cost
   only. On Windows `statusLine` runs `"<lich.exe>" antigravity-statusline`
   (`internal/terminal/antigravity_statusline_windows.go`), which works under `cmd.exe` but would be parsed as a
@@ -949,9 +986,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   rates baked into the release (`internal/pricing/prices.json`), so an offline Codex session shows a cost at the
   rate that shipped — **stale by however long it has been since the release**, until the refresh
   (`internal/pricing/pricing.go`) lands and overrides it. What is left with no price at all is a model newer than
-  the build, or one LiteLLM never priced — and with no network the refresh that would settle it never runs — and a
-  Codex conversation that ran `/model` has no cost from that turn on. **Those two absences are spoken; the staleness
-  is not.** A session lich cannot price draws `$—` with a tooltip naming which of the two it is
+  the build, or one LiteLLM never priced — and with no network the refresh that would settle it never runs.
+  **That absence is spoken; the staleness is not.** A session lich cannot price draws `$—` with a tooltip naming why
   (`usageEvent.CostMiss`, `costMissReasonKeys` in `native/cmd/lich-native/footer_cost.go`), while a cost billed at a
   rate the release froze reads as an ordinary figure with nothing beside it. The marker also names the reason and
   never the model or the turn, so a session whose sub-agent alone is unpriced looks like one whose every turn is.
