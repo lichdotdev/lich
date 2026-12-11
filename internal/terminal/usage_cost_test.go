@@ -13,40 +13,12 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
-	"github.com/lichdotdev/lich/internal/pricing"
 )
-
-// fixedRates prices only what it was given, so a test states its own economy
-// and an unpriced model is a deliberate case rather than a table lookup.
-type fixedRates map[string]pricing.Rate
-
-func (f fixedRates) Rate(model string) (pricing.Rate, bool) {
-	rate, ok := f[model]
-	return rate, ok
-}
 
 // billedAlone is a scan whose session has no other transcript: nothing it reads
 // was billed elsewhere.
 func billedAlone() *billedResponses {
 	return &billedResponses{elsewhere: func(string) (bool, error) { return false, nil }}
-}
-
-// testRate is round enough to read totals off by eye: 1 unit of anything is
-// $0.001, except output at $0.01 and the hour-long cache write at $0.002 — the
-// two cache writes are deliberately different, so a total billed at one rate for
-// both is visible in the number.
-var testRate = fixedRates{
-	modelOpus: {Input: 0.001, Output: 0.01, CacheRead: 0.001, CacheWrite: 0.001, CacheWrite1h: 0.002},
-}
-
-// costLine renders an assistant transcript line with an explicit message id and
-// the four counters the bill is built from.
-func costLineJSON(id, model string, input, output, cacheRead, cacheCreate int) string {
-	return `{"type":"assistant","message":{"id":"` + id + `","model":"` + model +
-		`","usage":{"input_tokens":` + itoa(input) +
-		`,"output_tokens":` + itoa(output) +
-		`,"cache_read_input_tokens":` + itoa(cacheRead) +
-		`,"cache_creation_input_tokens":` + itoa(cacheCreate) + `}}}`
 }
 
 // cacheLineJSON renders an assistant line whose whole bill is one cache write,
@@ -58,17 +30,6 @@ func cacheLineJSON(id, model string, cacheCreate, hour int) string {
 		`,"cache_creation_input_tokens":` + itoa(cacheCreate) +
 		`,"cache_creation":{"ephemeral_5m_input_tokens":` + itoa(cacheCreate-hour) +
 		`,"ephemeral_1h_input_tokens":` + itoa(hour) + `}}}}`
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	digits := ""
-	for ; n > 0; n /= 10 {
-		digits = string(rune('0'+n%10)) + digits
-	}
-	return digits
 }
 
 // writeFile plants a transcript at a throwaway path and returns it.
@@ -471,40 +432,6 @@ func TestCostAccumulatesAcrossConversations(t *testing.T) {
 	if got.CostUSD == nil || !nearly(*got.CostUSD, 0.4) {
 		t.Errorf("CostUSD = %v, want 0.4 — the cleared conversation still counts", got.CostUSD)
 	}
-}
-
-// nearly compares two dollar amounts built from float multiplications, where
-// the last bits of a sum are not worth asserting on.
-func nearly(got, want float64) bool {
-	diff := got - want
-	return diff < 1e-9 && diff > -1e-9
-}
-
-// codexTestRate prices the one model the Codex cost tests use, with a
-// distinct rate per counter so a total billed at the wrong one is visible.
-var codexTestRate = fixedRates{
-	"gpt-5.1-codex": {Input: 0.001, Output: 0.01, CacheRead: 0.0005, CacheWrite: 0.002},
-}
-
-// codexTokenLineJSON renders the token_count record a Codex rollout writes:
-// the cumulative total the whole conversation stands at so far, not a delta.
-// last_token_usage and model_context_window ride along beside it in a real
-// rollout, so sessionUsage's context-window read (which needs those two) is
-// satisfied by the same line the cost tests use.
-func codexTokenLineJSON(input, cached, cacheWrite, output int) string {
-	total := input + output
-	return `{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{` +
-		`"input_tokens":` + itoa(input) +
-		`,"cached_input_tokens":` + itoa(cached) +
-		`,"cache_write_input_tokens":` + itoa(cacheWrite) +
-		`,"output_tokens":` + itoa(output) +
-		`,"reasoning_output_tokens":0,"total_tokens":` + itoa(total) + `}` +
-		`,"last_token_usage":{"total_tokens":` + itoa(total) + `}` +
-		`,"model_context_window":258400}}}`
-}
-
-func codexTurnContextJSON(model string) string {
-	return `{"type":"turn_context","payload":{"model":"` + model + `"}}`
 }
 
 // TestCodexTranscriptCostPricesTheRunningTotal is the shape a Codex rollout

@@ -17,39 +17,6 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 )
 
-// writeTranscript plants a Claude transcript for providerSessionID under a
-// throwaway CLAUDE_CONFIG_DIR, the way claudeTranscriptPath expects to find one.
-func writeTranscript(t *testing.T, providerSessionID, body string) {
-	t.Helper()
-	dir := t.TempDir()
-	projects := filepath.Join(dir, "projects", "-home-user-repo")
-	if err := os.MkdirAll(projects, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(projects, providerSessionID+".jsonl")
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-}
-
-// writeCodexTranscript plants a rollout under CODEX_HOME and keeps the Claude
-// lookup empty, proving sessionUsage falls through to the Codex reader.
-func writeCodexTranscript(t *testing.T, providerSessionID, body string) {
-	t.Helper()
-	dir := t.TempDir()
-	sessions := filepath.Join(dir, "sessions", "2026", "08", "18")
-	if err := os.MkdirAll(sessions, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(sessions, "rollout-now-"+providerSessionID+".jsonl")
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CODEX_HOME", dir)
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-}
-
 // writeSubagentTranscript plants the transcript of one sub-agent beside the
 // conversation that spawned it. It writes into the directory writeTranscript
 // pointed CLAUDE_CONFIG_DIR at, so the parent is planted first.

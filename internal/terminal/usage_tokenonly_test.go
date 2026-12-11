@@ -18,25 +18,6 @@ import (
 	"github.com/lichdotdev/lich/internal/providers"
 )
 
-// blankTranscriptDirs points the two transcript readers at empty directories, so
-// a test for one of the token-only providers proves the probe reached it rather
-// than tripping over a real ~/.claude on the machine running the suite.
-func blankTranscriptDirs(t *testing.T) {
-	t.Helper()
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	t.Setenv("CODEX_HOME", t.TempDir())
-}
-
-// ompAssistant is one oh-my-pi assistant line: the shape the reader looks for,
-// with the provider's own USD total on it.
-func ompAssistant(id, model string, cost float64) string {
-	return fmt.Sprintf(
-		`{"type":"message","id":%q,"message":{"role":"assistant","provider":"rig","model":%q,`+
-			`"usage":{"input":1000,"output":500,"cost":{"input":0,"output":0,"total":%v}}}}`,
-		id, model, cost,
-	)
-}
-
 // ompResponse is ompAssistant with the provider's id for the response on it,
 // which a fork copies along with the turn.
 func ompResponse(id, responseID string, cost float64) string {
@@ -45,31 +26,6 @@ func ompResponse(id, responseID string, cost float64) string {
 			`"responseId":%q,"usage":{"input":1000,"output":500,"cost":{"input":0,"output":0,"total":%v}}}}`,
 		id, responseID, cost,
 	)
-}
-
-// writeOMPSession plants an oh-my-pi conversation under a throwaway agent
-// directory, in the sessions/<encoded-cwd>/<timestamp>_<id>.jsonl layout
-// ompTranscriptPath globs for.
-func writeOMPSession(t *testing.T, providerSessionID string, lines ...string) {
-	t.Helper()
-	blankTranscriptDirs(t)
-	base := t.TempDir()
-	dir := filepath.Join(base, "sessions", "-home-user-repo")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	body := ""
-	if len(lines) > 0 {
-		body = strings.Join(lines, "\n") + "\n"
-	}
-	path := filepath.Join(dir, "2026-09-03T12-00-00-000Z_"+providerSessionID+".jsonl")
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// OMP_PROFILE wins outright over the override (see ompAgentDir), so a
-	// profile set on the machine running the suite would send the glob elsewhere.
-	t.Setenv("OMP_PROFILE", "")
-	t.Setenv("PI_CODING_AGENT_DIR", base)
 }
 
 // sessionRow is one row of a provider's own session table: its id, the parent
