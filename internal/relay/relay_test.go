@@ -2176,9 +2176,10 @@ func TestTicketIDsAreDistinct(t *testing.T) {
 	}
 }
 
-// waitForTicket blocks until Send has registered its ticket and returns its id.
-// Send delivers the message before it starts waiting, so a test that replies
-// has to let it get that far first.
+// waitForTicket blocks until Send has registered its ticket and returns its id,
+// enough for a test that only replies by ticket. The ticket exists before its
+// task is delivered, and a turn reported in between is not about the task, so
+// a test that reports a turn waits with awaitDelivered.
 func waitForTicket(svc *Service) string {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
