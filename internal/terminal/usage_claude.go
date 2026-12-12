@@ -49,6 +49,8 @@ type contextUsage struct {
 	model   string
 	effort  string
 	cache   *api.SessionCache
+	// compacted is a compaction newer than tokens, with no count of what it left.
+	compacted bool
 }
 
 // claudeContextUsage reads the context-window usage of a Claude conversation

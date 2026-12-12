@@ -23,6 +23,7 @@ func antigravityContextUsage(path string) (contextUsage, bool) {
 
 func parseAntigravityContextUsage(tail []byte) (contextUsage, bool) {
 	lines := bytes.Split(tail, []byte("\n"))
+	compacted := false
 	for _, line := range slices.Backward(lines) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
@@ -34,7 +35,12 @@ func parseAntigravityContextUsage(tail []byte) (contextUsage, bool) {
 			InputTokens     int    `json:"input_tokens"`
 			CacheReadTokens int    `json:"cache_read_tokens"`
 		}
-		if json.Unmarshal(line, &entry) != nil || entry.Type != "PLANNER_RESPONSE" {
+		if json.Unmarshal(line, &entry) != nil {
+			continue
+		}
+		// What a compaction leaves behind. Its own counts are the summary call's.
+		compacted = compacted || entry.Type == "CHECKPOINT"
+		if entry.Type != "PLANNER_RESPONSE" {
 			continue
 		}
 		if entry.InputTokens <= 0 && entry.CacheReadTokens <= 0 {
@@ -51,6 +57,7 @@ func parseAntigravityContextUsage(tail []byte) (contextUsage, bool) {
 				Read:     entry.CacheReadTokens,
 				Uncached: entry.InputTokens,
 			},
+			compacted: compacted,
 		}, true
 	}
 	return contextUsage{}, false

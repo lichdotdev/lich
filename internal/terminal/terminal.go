@@ -533,6 +533,7 @@ func (s *Service) onAntigravityStatus(req antigravityStatusRequest) {
 	s.ReportChatUsage(req.SessionID, ChatUsage{
 		Conversation: req.ConversationID,
 		Window:       req.Window,
+		Context:      req.Context,
 		CostUSD:      req.CostUSD,
 	})
 }

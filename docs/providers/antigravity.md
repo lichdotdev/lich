@@ -24,7 +24,7 @@ folder once opened confined stays trusted outside the sandbox (in the profile's 
 
 Interactive spawns also pass `--settings` with a per-session `statusLine` command (`lich antigravity-statusline`,
 forwarding any user-configured `statusLine`) without touching `settings.json`, so `agy` pushes exact
-`context_window.context_window_size` and `cost.total_usd` updates to `/antigravity-status`
+`context_window` (its size and `used_percentage`) and `cost.total_usd` updates to `/antigravity-status`
 (`internal/terminal/antigravity_statusline.go`). For `--fork`, `lich` branches the conversation via `agy acp`
 `session/fork` (1.5.23+) before spawning `--conversation` on the copy (`internal/terminal/antigravity_fork.go`).
 
@@ -49,6 +49,20 @@ Context occupancy is read from `PLANNER_RESPONSE` lines in
 `brain/<id>/.system_generated/logs/transcript.jsonl` (`input_tokens + cache_read_tokens` and prompt cache counts,
 `internal/terminal/usage_antigravity.go`), refined with exact `context_window_size` and `cost.total_usd`
 reported by `agy`'s per-session `statusLine` (and ACP `usage_update` in chat mode, `internal/chat/acp_compact.go`).
+
+In a terminal the percent is the CLI's own from 1.5.30 on (measured on it, 2026-12-12, Gemini 4 Hydrogen).
+`context_window.used_percentage` is a fraction over the auto-compaction limit, 512,000 tokens there against a
+`context_window_size` of 1,048,576, so the whole window reads about half of it: 11.63 where the window gives
+5. The limit is in no field: it is `total_input_tokens * 100 / used_percentage`, and `total_input_tokens` runs
+2,000 to 5,000 over the newest answer's `input_tokens + cache_read_tokens`, which `current_usage` repeats. It
+passes 100 (119.7 under a lowered `AGY_CLI_AUTO_COMPACT_OVERRIDE`) while the app draws `ctx 100%`, and the app
+rounds to the nearest. Before the first answer it is 0 with a null `current_usage`; a resumed conversation
+reports its last percent within a second, before any turn; a `/model` switch posts again at once (measured
+between effort levels, the only switch the free plan allows). 1.5.29 sends the same fields with the percent
+over the whole window, which is why `lich antigravity-statusline` reads the payload's `version`. lich applies
+the reported percent while the transcript's newest answer is the one it was measured on, and reads a newer
+answer against the same limit until the next post, some 300 ms later (`reportedContext`,
+`internal/terminal/chatusage.go`).
 
 ## Plugin install
 

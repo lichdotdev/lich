@@ -639,10 +639,11 @@ func parseSessionStart(body []byte) (startRequest, error) {
 }
 
 type antigravityStatusRequest struct {
-	SessionID      string   `json:"session_id"`
-	ConversationID string   `json:"conversation_id"`
-	Window         int      `json:"window"`
-	CostUSD        *float64 `json:"cost_usd"`
+	SessionID      string           `json:"session_id"`
+	ConversationID string           `json:"conversation_id"`
+	Window         int              `json:"window"`
+	Context        *reportedContext `json:"context"`
+	CostUSD        *float64         `json:"cost_usd"`
 }
 
 func (r antigravityStatusRequest) session() string { return r.SessionID }
