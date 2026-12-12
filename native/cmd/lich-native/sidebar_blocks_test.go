@@ -126,6 +126,20 @@ func TestFoldIsReadStoredAndMarked(t *testing.T) {
 	}
 }
 
+// Up to 0.93 the main checkout had a header that folded it. The list that took
+// its key has none, so a fold stored back then would hide it for good.
+func TestAFoldStoredByAnOlderVersionDoesNotHideTheSessionsFiledNowhere(t *testing.T) {
+	m, f := sidebarModel(t, ss("s1", "s2"))
+	f.settings["lich.sidebar.collapsed."+rootBlockKey+"@p"] = "true"
+	if err := m.loadFolds(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	b := m.sidebarBlocks(sidebarFilter{}).blocks[0]
+	if rows := foldedRows(b, blockRows(b, b.sessions)); len(rows) != 2 {
+		t.Fatalf("%d rows drawn, want both sessions", len(rows))
+	}
+}
+
 func TestCommitDragOrderStoresTheWholeList(t *testing.T) {
 	m, f := sidebarModel(t, pin(filed(ss("p1", "r1", "a1"), "Apps", "a1"), "p1"))
 	if err := m.commitDragOrder(context.Background(), []string{folderKey("Apps"), rootBlockKey}); err != nil {
