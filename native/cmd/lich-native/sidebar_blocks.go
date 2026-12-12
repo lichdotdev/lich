@@ -296,7 +296,11 @@ func (m *model) loadFolds(ctx context.Context) error {
 	var unread []string
 	keys := []string{botsBlockKey, channelsSectionKey, sessionsSectionKey}
 	for _, b := range sessionBlocks(shown.Sessions) {
-		keys = append(keys, b.key)
+		// Up to 0.93 this key's block had a header and could be folded; with no
+		// header now, that stored fold would hide its sessions for good.
+		if b.kind != blockLoose {
+			keys = append(keys, b.key)
+		}
 	}
 	for _, s := range shown.Sessions {
 		if s.OriginSessionID != "" {
