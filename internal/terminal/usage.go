@@ -1,8 +1,13 @@
 package terminal
 
 import (
+	"bufio"
+	"fmt"
+	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/pricing"
@@ -263,12 +268,39 @@ func (s *Service) sessionCost(id string, src usageSource, model string) (float64
 	return cost, miss, ok
 }
 
-// countSession folds what the session's conversation has spent into the
+// countSession counts the session's conversation and says how far the count
+// went: through all of it (store.HistoryCounted), and with a price on all of it
+// (store.RecountPriced).
+func (s *Service) countSession(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
+	s.priceForkHistory(id, model, rates)
+	cost, miss, ok := s.countConversation(id, src, model, rates)
+	if miss != costMissUnread && s.countable(id, src) {
+		err := s.store.HistoryCounted(src.id)
+		if err == nil && ok && rates != nil {
+			err = s.store.RecountPriced(id, src.id)
+		}
+		if err != nil {
+			slog.Warn("terminal: end usage count", "session", id, "err", err)
+		}
+	}
+	return cost, miss, ok
+}
+
+// countable is whether the conversation had anything to count now: Antigravity
+// has only what its chat reported since lich started.
+func (s *Service) countable(id string, src usageSource) bool {
+	if src.kind != providers.Antigravity {
+		return true
+	}
+	report, ok := s.usageReports.of(id, src.id)
+	return ok && report.CostUSD != nil
+}
+
+// countConversation folds what the session's conversation has spent into the
 // ledger, rung by rung as sessionCost describes, and reads its total back. A
 // nil rates prices nothing, and a chat's reported cost is left for the readout:
 // the transcript is scanned for its tokens instead.
-func (s *Service) countSession(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
-	s.priceForkHistory(id, model, rates)
+func (s *Service) countConversation(id string, src usageSource, model string, rates rateSource) (float64, costMiss, bool) {
 	switch src.kind {
 	case providers.Claude:
 		if miss, ok := s.countClaude(id, src, model, rates); !ok {
@@ -335,23 +367,46 @@ func (s *Service) countClaude(id string, src usageSource, model string, rates ra
 }
 
 // countClaudeTranscripts counts a Claude Code conversation's transcript and its
-// sub-agents'.
+// sub-agents'. One with a turn nothing can price withholds the cost and not the
+// tokens of the rest. One that could not be read stops the count: the
+// sub-agents' rows are settled against what the conversation's filed
+// (store.ResetCostLedger), so they wait for it. History counted without prices
+// has what is new counted without them too before it is priced
+// (store.HistoryUnpriced).
 func (s *Service) countClaudeTranscripts(id string, src usageSource, rates rateSource) (costMiss, bool) {
-	if miss, ok := s.countTranscript(id, src.id, src.path, rates); !ok {
-		return miss, false
+	missed := costMissNone
+	count := func(transcriptID, path string) (read bool) {
+		if rates != nil && s.store.HistoryUnpriced(id, transcriptID) && !stillBlocked(rates, s.blocked.of(id, transcriptID)) {
+			s.countTranscript(id, transcriptID, path, nil)
+		}
+		miss, ok := s.countTranscript(id, transcriptID, path, rates)
+		if !ok {
+			missed = miss
+		}
+		return ok || miss == costMissUnpriced
 	}
-	for _, sub := range claudeSubagentPaths(src.id) {
-		if miss, ok := s.countTranscript(id, src.id+"/"+filepath.Base(sub), sub, rates); !ok {
-			return miss, false
+	subagents, err := claudeSubagents(src.id)
+	if err != nil {
+		slog.Warn("terminal: list sub-agent transcripts", "session", id, "err", err)
+		return costMissUnread, false
+	}
+	if !count(src.id, src.path) {
+		return missed, false
+	}
+	for _, sub := range subagents {
+		if !count(src.id+"/"+filepath.Base(sub), sub) {
+			return missed, false
 		}
 	}
-	return costMissNone, true
+	return missed, missed == costMissNone
 }
 
 // replaceReported files the cost a chat reported for the conversation in place
 // of its transcript's count. done is false when there is no such report. What
 // the conversation's transcripts owe is priced with rates and filed on its own
-// days (store.Owed); a nil rates prices none of it.
+// days (store.Owed); a nil rates prices none of it. A report carries no tokens
+// and covers whatever ran before it, so what has to be told apart from history
+// is counted first (owesCount).
 func (s *Service) replaceReported(id string, src usageSource, model string, rates rateSource) (done, ok bool) {
 	report, reported := s.usageReports.of(id, src.id)
 	if !reported || report.CostUSD == nil {
@@ -360,6 +415,11 @@ func (s *Service) replaceReported(id string, src usageSource, model string, rate
 	transcripts := []string{src.id}
 	for _, sub := range claudeSubagentPaths(src.id) {
 		transcripts = append(transcripts, src.id+"/"+filepath.Base(sub))
+	}
+	if src.kind == providers.Claude && s.owesCount(id, transcripts) {
+		if miss, _ := s.countClaudeTranscripts(id, src, nil); miss == costMissUnread {
+			return true, false
+		}
 	}
 	spend := store.Ledger{
 		CostUSD: *report.CostUSD, Provider: src.kind, Model: model,
@@ -370,6 +430,17 @@ func (s *Service) replaceReported(id string, src usageSource, model string, rate
 		return true, false
 	}
 	return true, true
+}
+
+// owesCount reports whether a conversation from before the ledger has to have
+// its transcripts counted before a figure replaces their rows: lich has not
+// counted it yet, or has with no price on its history.
+func (s *Service) owesCount(id string, transcripts []string) bool {
+	old, err := s.store.CountedBeforeTokens(transcripts[0])
+	if err != nil {
+		slog.Warn("terminal: read history mark", "session", id, "err", err)
+	}
+	return old || slices.ContainsFunc(transcripts, func(row string) bool { return s.store.HistoryUnpriced(id, row) })
 }
 
 // pricedOwed prices what the transcripts of session id owe from saves that had
@@ -399,57 +470,6 @@ func (s *Service) pricedOwed(id string, rates rateSource, transcripts ...string)
 	return priced
 }
 
-// priceForkHistory prices the history a fork inherited from a parent counted
-// with the cost readout off (store.ForkHistoryTokens), at the session's model,
-// before the fork's first priced count nets it. Left for the next count when
-// the model has no price: until then the fork's cost is not netted.
-func (s *Service) priceForkHistory(id, model string, rates rateSource) {
-	if rates == nil {
-		return
-	}
-	t, ok, err := s.store.ForkHistoryTokens(id)
-	if err != nil {
-		slog.Warn("terminal: read fork history", "session", id, "err", err)
-		return
-	}
-	if !ok {
-		return
-	}
-	tokens := pricing.Tokens{Input: int(t.Input), Output: int(t.Output), CacheRead: int(t.CacheRead), CacheWrite: int(t.CacheWrite)}
-	cost, miss := priceLine(rates, costLine{model: model, tokens: tokens})
-	if miss != costMissNone {
-		return
-	}
-	if err := s.store.PriceForkHistory(id, cost); err != nil {
-		slog.Warn("terminal: price fork history", "session", id, "err", err)
-	}
-}
-
-// recordForkCost snapshots what the conversation being branched had already
-// cost, so the copy is not billed a second time for the history it inherits.
-// Called once, from the spawn that forks (Start): the offset is what was true at
-// the fork, and a stretch the ledger has already counted is never re-priced, so
-// it does not move again afterwards.
-//
-// Only the rung lich prices itself is offset, and that is the whole of the
-// difference between the providers that fork. Claude Code's copy is a
-// transcript of its own carrying every assistant line of the parent's, and a
-// forked Codex rollout copies the parent's token_count records and carries its
-// running total forward — so lich's own scan counts that stretch twice (measured
-// on 2.1.263 and 0.153.4). opencode and Antigravity report their own figures
-// instead (`CostSourceReported`), so their forks start unoffset.
-//
-// A failure is logged and dropped rather than failing the spawn: the user is
-// waiting on a session, and a readout that is too high is not worth losing it.
-func (s *Service) recordForkCost(id, kind, forkedFrom string) {
-	if providers.CostSourceOf(kind) != providers.CostSourcePriced {
-		return
-	}
-	if err := s.store.SaveForkCostOffset(id, forkedFrom); err != nil {
-		slog.Warn("terminal: save fork cost offset", "session", id, "err", err)
-	}
-}
-
 // inheritUltracode carries the parent's ultracode onto a fork before it spawns
 // (store.InheritUltracode). A failure is logged and dropped for recordForkCost's
 // reason: the fork still starts, without ultracode.
@@ -477,15 +497,16 @@ func (s *Service) countCodex(id string, src usageSource, rates rateSource) (cost
 	if !ok {
 		return miss, false
 	}
-	// Before the first model's save, which takes the conversation's mark off.
-	for i := 1; i < len(spends); i++ {
-		if err := s.store.InheritUntracked(id, codexModelRow(src.id, i, spends[i].model), src.id); err != nil {
-			slog.Warn("terminal: inherit the untracked mark", "session", id, "err", err)
-			return costMissUnread, false
-		}
-	}
 	for i, spend := range spends {
 		row := codexModelRow(src.id, i, spend.model)
+		if rates != nil && !spend.unpriced && s.store.HistoryUnpriced(id, row) {
+			// What is new is owed before the history is priced, as Claude Code's is.
+			owed := spend
+			owed.unpriced = true
+			if saved, ok := s.saveWholeCost(id, row, src.kind, owed, nil); !ok {
+				return saved, false
+			}
+		}
 		spend.unpriced = spend.unpriced || rates == nil
 		if saved, ok := s.saveWholeCost(id, row, src.kind, spend, s.pricedOwed(id, rates, row)); !ok {
 			return saved, false
@@ -575,24 +596,18 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		slog.Warn("terminal: read cost ledger", "session", id, "err", err)
 		return costMissUnread, false
 	}
-	from := costLedger{offset: saved.Offset, lastMessage: saved.LastMessage, cost: saved.CostUSD, tokens: saved.Tokens}
-	if saved.Unpriced {
-		from.unpriced, from.blocked = rates != nil, s.blocked.of(id, transcriptID)
-	}
-	// A row holding a reported cost (a chat that has not reported since lich
-	// started) or an unpriced one that can be priced now is read again from the
-	// top in its place: resuming it would count its tokens a second time, or
-	// leave its cost unpriced.
-	reread := saved.Reported || from.unpriced && !stillBlocked(rates, from.blocked)
-	if reread {
-		from = costLedger{}
-	}
 	billed := s.billedIn(id, transcriptID)
+	start, err := s.scanStart(id, transcriptID, path, saved, rates, billed)
+	if err != nil {
+		slog.Warn("terminal: read counted stretch", "session", id, "err", err)
+		return costMissUnread, false
+	}
+	from := start.from
 	ledger, miss, ok := scanTranscriptCost(path, from, rates, billed)
 	if !ok {
 		return miss, false
 	}
-	if reread && miss == costMissUnread {
+	if start.reread && miss == costMissUnread {
 		// Stopped short: saving it would take back tokens the ledger has filed,
 		// so the row waits for a read that gets to the end.
 		return miss, false
@@ -600,7 +615,7 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 	if miss, ok := s.saveBilled(id, transcriptID, billed); !ok {
 		return miss, false
 	}
-	if ledger != from {
+	if ledger != from || start.resumed != nil || saved.Reported {
 		ledger.unpriced = ledger.unpriced || rates == nil
 		var owed []store.Owed
 		if saved.Unpriced {
@@ -610,12 +625,48 @@ func (s *Service) countTranscript(id, transcriptID, path string, rates rateSourc
 		// shortened file (scanTranscriptCost): saved as resumed, a row from
 		// before the ledger would file that history again as new spend.
 		fromTop := from.offset == 0 || ledger.offset < from.offset
-		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, fromTop, owed); !ok {
+		if miss, ok := s.saveTranscriptCount(id, transcriptID, ledger, fromTop, start.resumed, owed); !ok {
 			return miss, false
 		}
 		s.blocked.set(id, transcriptID, ledger.blocked)
 	}
 	return miss, miss == costMissNone
+}
+
+// scanStart is where a transcript's count begins.
+type scanStart struct {
+	from costLedger
+	// reread is a count that takes the place of what the row holds.
+	reread bool
+	// resumed is the tokens of the stretch before from, where the row does not
+	// hold them (store.Ledger.Resumed).
+	resumed *store.Tokens
+}
+
+// scanStart decides where the count of a transcript whose row is saved begins.
+// A row holding a reported cost (a chat that has not reported since lich
+// started) or an unpriced one that can be priced now is read again from the top
+// in its place: resuming it would count its tokens a second time, or leave its
+// cost unpriced.
+func (s *Service) scanStart(
+	id, transcriptID, path string, saved store.Ledger, rates rateSource, billed *billedResponses,
+) (scanStart, error) {
+	from := costLedger{offset: saved.Offset, lastMessage: saved.LastMessage, cost: saved.CostUSD, tokens: saved.Tokens}
+	if saved.Unpriced {
+		from.unpriced, from.blocked = rates != nil, s.blocked.of(id, transcriptID)
+	}
+	if saved.Reported || from.unpriced && !stillBlocked(rates, from.blocked) {
+		return scanStart{reread: true}, nil
+	}
+	if !saved.Untracked() || from.offset == 0 {
+		return scanStart{from: from}, nil
+	}
+	resumed, err := readStretch(path, from.offset, billed)
+	if err != nil {
+		return scanStart{}, err
+	}
+	from.tokens = *resumed
+	return scanStart{from: from, resumed: resumed}, nil
 }
 
 // stillBlocked reports whether the line that left a count unpriced still has no
@@ -629,10 +680,25 @@ func stillBlocked(rates rateSource, blocked costLine) bool {
 	return miss != costMissNone
 }
 
+// readStretch counts the tokens of the part of a transcript a row from before
+// the ledger covers, which the row does not hold (store.Ledger.Untracked).
+func readStretch(path string, offset int64, billed *billedResponses) (*store.Tokens, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	counted, miss := accumulate(bufio.NewReader(io.LimitReader(f, offset)), costLedger{}, nil, &billedResponses{elsewhere: billed.elsewhere})
+	if miss != costMissNone {
+		return nil, fmt.Errorf("count the first %d bytes of %s", offset, path)
+	}
+	return &counted.tokens, nil
+}
+
 // saveTranscriptCount files a Claude Code transcript's count, as a count from
 // the top when it started at the top (store.ResetCostLedger).
 func (s *Service) saveTranscriptCount(
-	id, transcriptID string, ledger costLedger, fromTop bool, owed []store.Owed,
+	id, transcriptID string, ledger costLedger, fromTop bool, resumed *store.Tokens, owed []store.Owed,
 ) (costMiss, bool) {
 	save := s.store.SaveCostLedger
 	if fromTop {
@@ -640,7 +706,8 @@ func (s *Service) saveTranscriptCount(
 	}
 	if err := save(id, transcriptID, store.Ledger{
 		Offset: ledger.offset, LastMessage: ledger.lastMessage, CostUSD: ledger.cost,
-		Tokens: ledger.tokens, Provider: providers.Claude, Model: ledger.model, Unpriced: ledger.unpriced, Owed: owed,
+		Tokens: ledger.tokens, Provider: providers.Claude, Model: ledger.model, Unpriced: ledger.unpriced,
+		Owed: owed, Resumed: resumed,
 	}); err != nil {
 		slog.Warn("terminal: save cost ledger", "session", id, "err", err)
 		return costMissUnread, false

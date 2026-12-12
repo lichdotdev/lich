@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"fmt"
 )
@@ -58,7 +59,7 @@ func oweUsage(tx *sql.Tx, sessionID, transcriptID string, d usageDelta, known bo
 		     output_tokens = output_tokens + excluded.output_tokens,
 		     cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,
 		     cache_write_tokens = cache_write_tokens + excluded.cache_write_tokens`,
-		sessionID, transcriptID, usageDay(), d.provider, d.model, known, d.cost,
+		sessionID, transcriptID, cmp.Or(d.day, usageDay()), d.provider, d.model, known, d.cost,
 		d.tokens.Input, d.tokens.Output, d.tokens.CacheRead, d.tokens.CacheWrite,
 	)
 	if err != nil {
@@ -67,45 +68,52 @@ func oweUsage(tx *sql.Tx, sessionID, transcriptID string, d usageDelta, known bo
 	return nil
 }
 
-// releaseOwed files what the transcripts matching where owed on the days it was
-// counted: a known cost as it was kept, an unpriced one at the price the reader
-// put on it (priced). It returns what the unpriced ones came to, which the
-// save's own cost delta already holds and must not file a second time. An
-// unpriced one the reader could not price stays in that delta, filed today.
-func releaseOwed(tx *sql.Tx, sessionID, where string, args []any, priced []Owed) (float64, error) {
+// releaseOwed settles what the save's transcripts owed. A known cost is filed as
+// it was kept, on the day it was counted. The unpriced ones come back in due at
+// the price the reader put on them, oldest first, to be filed on theirs: the
+// save's own cost delta holds them too. One the reader could not price stays in
+// that delta, filed today. history says the save's own row was counted with
+// history, and before is what that of all of them cost.
+func releaseOwed(tx *sql.Tx, s ledgerSave) (due []usageDelta, history bool, before float64, err error) {
 	rows, err := tx.Query(
 		`SELECT transcript_id, day, provider, model, known, cost_usd FROM usage_owed
-		  WHERE session_id = ? AND `+where, append([]any{sessionID}, args...)...,
+		  WHERE session_id = ? AND `+s.where+` ORDER BY day`, append([]any{s.sessionID}, s.args...)...,
 	)
 	if err != nil {
-		return 0, fmt.Errorf("read the owed usage of %q: %w", sessionID, err)
+		return nil, false, 0, fmt.Errorf("read the owed usage of %q: %w", s.sessionID, err)
 	}
-	var due []usageDelta
-	released := 0.0
+	var known []usageDelta
 	for rows.Next() {
 		var (
 			transcript string
 			d          usageDelta
-			known      bool
+			isKnown    bool
 		)
-		if err := rows.Scan(&transcript, &d.day, &d.provider, &d.model, &known, &d.cost); err != nil {
+		if err := rows.Scan(&transcript, &d.day, &d.provider, &d.model, &isKnown, &d.cost); err != nil {
 			_ = rows.Close()
-			return 0, fmt.Errorf("scan the owed usage of %q: %w", sessionID, err)
+			return nil, false, 0, fmt.Errorf("scan the owed usage of %q: %w", s.sessionID, err)
 		}
-		if !known {
-			d.cost = priceOf(priced, transcript, d.day, d.model)
-			released += d.cost
+		if !isKnown {
+			d.cost = priceOf(s.ledger.Owed, transcript, d.day, d.model)
 		}
-		due = append(due, d)
+		switch {
+		case d.day == historyDay:
+			history = history || transcript == s.transcriptID
+			before += d.cost
+		case isKnown:
+			known = append(known, d)
+		default:
+			due = append(due, d)
+		}
 	}
 	_ = rows.Close()
-	for _, d := range due {
-		if err := addUsage(tx, sessionID, d); err != nil {
-			return 0, err
+	for _, d := range known {
+		if err := addUsage(tx, s.sessionID, d); err != nil {
+			return nil, false, 0, err
 		}
 	}
-	_, err = tx.Exec(`DELETE FROM usage_owed WHERE session_id = ? AND `+where, append([]any{sessionID}, args...)...)
-	return released, err
+	_, err = tx.Exec(`DELETE FROM usage_owed WHERE session_id = ? AND `+s.where, append([]any{s.sessionID}, s.args...)...)
+	return due, history, before, err
 }
 
 func priceOf(priced []Owed, transcript, day, model string) float64 {
@@ -117,21 +125,90 @@ func priceOf(priced []Owed, transcript, day, model string) float64 {
 	return 0
 }
 
-// settleOwed squares a save's delta with what its transcripts owe. A delta
-// with no price owes its tokens; one counted with the readout off owes its
-// cost; and a priced one with the readout on files what was owed on its own
-// days and keeps the rest. The first transcript arg is the save's own.
-func settleOwed(
-	tx *sql.Tx, sessionID string, d usageDelta, gates usageGates, l Ledger, where string, args ...any,
-) (usageDelta, error) {
-	transcript, _ := args[0].(string)
-	switch {
-	case l.Unpriced:
-		return d, oweUsage(tx, sessionID, transcript, usageDelta{provider: d.provider, model: d.model, tokens: d.tokens}, false)
-	case !gates.cost:
-		return d, oweUsage(tx, sessionID, transcript, usageDelta{provider: d.provider, model: d.model, cost: d.cost}, true)
+// ledgerSave is one save of a cost row, to be filed in the daily usage ledger.
+type ledgerSave struct {
+	sessionID string
+	// transcriptID is the row's, which what the save owes is kept under.
+	transcriptID string
+	ledger       Ledger
+	gates        usageGates
+	delta        usageDelta
+	// where and args match the transcripts whose owed usage the save settles.
+	where string
+	args  []any
+	// recount is the conversation's, and take how the save's cost is squared
+	// with it.
+	recount recount
+	take    func(*recount, float64) float64
+}
+
+// fileSave files what a save adds, squared with what its transcripts owe and
+// what its conversation filed before. A save with no price owes its tokens; one
+// counted with the readout off owes its cost; and a priced one with the readout
+// on files what was owed on its own days and keeps the rest. History is not
+// filed: with no price its tokens are owed under no day (historyDay), and the
+// save that prices them drops what is left of its cost. What the conversation
+// filed before is taken off today's part first, then off what was owed, oldest
+// first: a reported figure may hold the cost of tokens read only later.
+func fileSave(tx *sql.Tx, s ledgerSave) error {
+	d := s.delta
+	var (
+		due []usageDelta
+		// short is how much of what is due a report from before it lacks.
+		short float64
+	)
+	if s.gates.cost && !s.ledger.Unpriced {
+		var (
+			history bool
+			before  float64
+			err     error
+		)
+		if due, history, before, err = releaseOwed(tx, s); err != nil {
+			return err
+		}
+		for _, o := range due {
+			d.cost -= o.cost
+		}
+		if history {
+			d.history, short = true, max(before-d.cost, 0)
+		}
 	}
-	released, err := releaseOwed(tx, sessionID, where, args, l.Owed)
-	d.cost -= released
-	return d, err
+	d.cost = s.take(&s.recount, d.cost)
+	for _, o := range due {
+		o.cost = s.take(&s.recount, o.cost)
+		if err := addUsage(tx, s.sessionID, o); err != nil {
+			return err
+		}
+	}
+	s.take(&s.recount, -short)
+	if err := s.recount.save(tx, s.sessionID, conversationOf(s.transcriptID)); err != nil {
+		return err
+	}
+	if d.history {
+		d.cost = 0
+	}
+	d = d.floored()
+	if err := s.owe(tx, d); err != nil {
+		return err
+	}
+	return addUsage(tx, s.sessionID, s.gates.apply(d))
+}
+
+// owe keeps the part of a save's delta that cannot be filed yet.
+func (s ledgerSave) owe(tx *sql.Tx, d usageDelta) error {
+	owed := usageDelta{provider: d.provider, model: d.model}
+	switch {
+	case s.ledger.Unpriced && d.history:
+		owed.day, owed.tokens = historyDay, s.ledger.Tokens
+		if s.ledger.Resumed != nil {
+			owed.tokens = owed.tokens.minus(*s.ledger.Resumed)
+		}
+	case s.ledger.Unpriced:
+		owed.tokens = d.tokens
+	case !s.gates.cost:
+		owed.cost = d.cost
+	default:
+		return nil
+	}
+	return oweUsage(tx, s.sessionID, s.transcriptID, owed, !s.ledger.Unpriced)
 }

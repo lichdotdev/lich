@@ -184,13 +184,17 @@ type Store interface {
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
 	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error
-	InheritUntracked(sessionID, transcriptID, from string) error
+	HistoryCounted(conversation string) error
+	RecountPriced(sessionID, conversation string) error
+	HistoryUnpriced(sessionID, transcriptID string) bool
+	CountedBeforeTokens(conversation string) (bool, error)
 	OwedTokens(sessionID, transcriptID string) ([]store.Owed, error)
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)
 	SaveCostResponses(sessionID, transcriptID string, responseIDs []string) error
 	ReplaceConversationCost(sessionID, conversationID string, l store.Ledger) error
 	SessionCost(sessionID string) (float64, error)
 	SaveForkCostOffset(sessionID, forkedFrom string) error
+	SaveForkHistoryOffset(sessionID, forkedFrom string, read store.Ledger) error
 	ForkHistoryTokens(sessionID string) (store.Tokens, bool, error)
 	PriceForkHistory(sessionID string, cost float64) error
 	AddHandsOn(sessionID string, seconds int64) error

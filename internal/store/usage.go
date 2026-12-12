@@ -25,6 +25,11 @@ func (t Tokens) minus(o Tokens) Tokens {
 	return Tokens{t.Input - o.Input, t.Output - o.Output, t.CacheRead - o.CacheRead, t.CacheWrite - o.CacheWrite}
 }
 
+// Plus adds two counts figure by figure.
+func (t Tokens) Plus(o Tokens) Tokens {
+	return Tokens{t.Input + o.Input, t.Output + o.Output, t.CacheRead + o.CacheRead, t.CacheWrite + o.CacheWrite}
+}
+
 // Ledger is one session_costs row: how far a transcript has been read, and the
 // running cost and tokens of that stretch. Provider and Model are not stored on
 // it: they name who spent what this save adds, for the daily ledger. Unpriced
@@ -43,9 +48,18 @@ type Ledger struct {
 	// Owed is what this save's reader priced of the transcript's owed tokens
 	// (OwedTokens), filed on the days they were counted.
 	Owed []Owed
+	// Resumed is what a count that resumed an Untracked row found its stretch
+	// to hold, which Tokens includes: nil where the row knew.
+	Resumed *Tokens
 	// untracked is a row counted before the ledger had tokens (ResetCostLedger).
 	untracked bool
+	// history is a row lich had not counted up to the ledger (historyMark).
+	history bool
 }
+
+// Untracked reports whether the row was counted before the ledger had tokens,
+// and so does not hold those of the stretch it covers.
+func (l Ledger) Untracked() bool { return l.untracked }
 
 // usageDelta is one write into usage_daily, on day or, empty, today.
 type usageDelta struct {
@@ -55,6 +69,8 @@ type usageDelta struct {
 	cost     float64
 	tokens   Tokens
 	handsOn  int64
+	// history says the cost is of turns from before the ledger.
+	history bool
 }
 
 func (d usageDelta) empty() bool {

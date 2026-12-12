@@ -312,7 +312,14 @@ func (s stubBins) ResetCostLedger(sessionID, transcriptID string, l store.Ledger
 	return s.SaveCostLedger(sessionID, transcriptID, l)
 }
 
-func (s stubBins) InheritUntracked(_, _, _ string) error { return nil }
+// No conversation of the stub's ran before the ledger.
+func (s stubBins) HistoryCounted(_ string) error              { return nil }
+func (s stubBins) RecountPriced(_, _ string) error            { return nil }
+func (s stubBins) HistoryUnpriced(_, _ string) bool           { return false }
+func (s stubBins) CountedBeforeTokens(_ string) (bool, error) { return false, nil }
+func (s stubBins) SaveForkHistoryOffset(sessionID, forkedFrom string, _ store.Ledger) error {
+	return s.SaveForkCostOffset(sessionID, forkedFrom)
+}
 
 func (s stubBins) CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error) {
 	if s.countedErr != nil {
