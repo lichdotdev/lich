@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strings"
@@ -24,7 +25,7 @@ func browserFrames(t *testing.T, logins api.BrowserLogins, pages ...string) (*se
 	logins.ID, logins.Supported = "p", true
 	b.setAnswer(api.BrowserLoginsOf.Name, logins)
 	var s *settingsScreen
-	projects := []settingsProject{{id: "p", name: "repo"}}
+	projects := []settingsProject{{id: "p", name: "repo"}, {id: "q", name: "another"}}
 	r := newFrameRig(rigSettingsSize, func(gtx C, th *ui.Theme) {
 		s.layoutLoginsDialog(gtx, th)
 		s.layout(gtx, th, projects)
@@ -178,6 +179,67 @@ func TestAFailedDeletionSaysSoAndOffersRetry(t *testing.T) {
 			eventually(t, "the dialog to close", func() bool { return !s.browser.current().open })
 		})
 	}
+}
+
+// A turn off nobody was asked about runs with no dialog, and the person can
+// go on to another project: its end is not an answer to anything there.
+func TestATurnOffEndsInItsOwnProject(t *testing.T) {
+	for _, fails := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fails=%v", fails), func(t *testing.T) {
+			s, r, b := browserFrames(t, api.BrowserLogins{Keep: true})
+			s.browser.store.set(api.BrowserLogins{ID: "q", Supported: true, Keep: true, Saved: true})
+			hold := make(chan struct{})
+			b.holds.Store(api.BrowserForgetLogins.Name, hold)
+			if fails {
+				b.failing.Store(api.BrowserForgetLogins.Name, true)
+			}
+			r.settle(t)
+			r.click(t, r.controlOf(t, keepLine))
+			s.scope = "q"
+			r.settle(t)
+			r.clickLabel(t, "Delete")
+			r.settle(t)
+			if d := s.browser.current(); d.open || !d.running || d.project != "p" {
+				t.Fatalf("dialog = %+v, want p's turn off alone", d)
+			}
+			close(hold)
+			eventually(t, "it to end", func() bool { return !s.browser.current().running })
+			r.settle(t)
+			if r.shows(failedLine) || r.shows("Retry") {
+				t.Fatalf("q hears of p's:\n%s", r.drawn())
+			}
+			if fails {
+				s.scope = "p"
+				r.settle(t)
+				if !r.shows(failedLine) {
+					t.Fatalf("p does not hear of its own failure:\n%s", r.drawn())
+				}
+				s.scope = "q"
+				r.settle(t)
+			}
+			r.clickLabel(t, "Delete")
+			if d := s.browser.current(); !d.open || d.failed || d.project != "q" || d.ask != askDelete {
+				t.Fatalf("dialog = %+v, want q's question", d)
+			}
+		})
+	}
+}
+
+func TestAFailedTurnOnSaysSoAndOffersRetry(t *testing.T) {
+	s, r, b := browserFrames(t, api.BrowserLogins{})
+	b.failing.Store(api.BrowserKeepLogins.Name, true)
+	r.settle(t)
+	r.click(t, r.controlOf(t, keepLine))
+	r.settle(t)
+	s.runLogins()
+	eventually(t, "it to end", func() bool { return !s.browser.current().running })
+	r.settle(t)
+	if !r.shows("Couldn't turn this on.") || r.shows(failedLine) || !r.shows("Retry") || s.browser.keep.Value {
+		t.Fatalf("the failure is not told:\n%s", r.drawn())
+	}
+	b.failing.Delete(api.BrowserKeepLogins.Name)
+	r.clickLabel(t, "Retry")
+	eventually(t, "the dialog to close", func() bool { return !s.browser.current().open })
 }
 
 func TestTheDialogsCountThePagesTheyTouch(t *testing.T) {

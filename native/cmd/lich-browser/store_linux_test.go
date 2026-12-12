@@ -169,12 +169,11 @@ func TestABlankedPageLetsGoOfItsStoreAndComesBackWithout(t *testing.T) {
 	c.must(browserwire.NewTab, browserwire.PageParams{Page: "a"}, nil)
 	c.goTo("a", site+"/second")
 	c.openOn("b", site+"/", store)
-	for _, page := range []string{"a", "b"} {
-		c.must(browserwire.Blank, browserwire.PageParams{Page: page}, nil)
-	}
-	if got := c.eval("a", "location.href"); got != `"about:blank"` {
-		t.Fatalf("a blanked page shows %s", got)
-	}
+	from := c.mark()
+	c.blank(store, "a", "b")
+	c.tabsWhere(from, func(tabs []browserwire.Tab) bool {
+		return len(tabs) == 2 && tabs[0].URL == "about:blank" && tabs[1].URL == "about:blank"
+	})
 	// The network process still writes its cache for a moment.
 	gone(t, store)
 	var kept browserwire.KeptResult
@@ -199,6 +198,90 @@ func TestABlankedPageLetsGoOfItsStoreAndComesBackWithout(t *testing.T) {
 	if err := c.call(browserwire.Restore, browserwire.RestoreParams{Page: "a"}, nil); err == nil {
 		t.Error("restoring a page that is not blank answered")
 	}
+}
+
+func (c *client) blank(store string, pages ...string) {
+	c.t.Helper()
+	c.must(browserwire.Blank, browserwire.BlankParams{Store: store, Pages: pages}, nil)
+}
+
+// What the backend does not name is a page whose open or close it gave up
+// on: left there, it writes its login back into the store.
+func TestBlankingAStoreClosesThePagesNobodyNames(t *testing.T) {
+	site, dir := loginSite(t), t.TempDir()
+	store := filepath.Join(dir, "project")
+	c, other := start(t), start(t)
+	c.openOn("named", site+"/", store)
+	c.openOn("lost", site+"/login", store)
+	c.openOn("elsewhere", site+"/login", filepath.Join(dir, "another"))
+	c.openOn("none", site+"/login", "")
+	c.blank(store, "named")
+	if err := c.call(browserwire.Eval, browserwire.EvalParams{Page: "lost", Script: "1"}, nil); err == nil {
+		t.Error("the page nobody named is still open")
+	}
+	for _, page := range []string{"elsewhere", "none"} {
+		if got := c.eval(page, cookiesScript); got != `"lasting,session"` {
+			t.Errorf("page %s, on no store blanked, sends the cookies %s", page, got)
+		}
+	}
+	for deadline := time.Now().Add(waitFor); !other.openOn("probe", site+"/", store); {
+		other.must(browserwire.Close, browserwire.PageParams{Page: "probe"}, nil)
+		if time.Now().After(deadline) {
+			t.Fatal("the process still holds the store")
+		}
+	}
+}
+
+// Answered on the blank tabs, these would be lost as the page comes back.
+func TestABlankedPageRefusesWhatActsOnIt(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/first", store)
+	c.blank(store, "a")
+	to := browserwire.NavigateParams{Page: "a", URL: site + "/second"}
+	for method, params := range map[string]any{
+		browserwire.Navigate: to,
+		browserwire.Eval:     browserwire.EvalParams{Page: "a", Script: "1"},
+		browserwire.Snapshot: browserwire.SnapshotParams{Page: "a"},
+		browserwire.NewTab:   browserwire.PageParams{Page: "a"},
+		browserwire.Key:      browserwire.KeyParams{Page: "a", Kind: browserwire.KeyDown, Key: "a"},
+	} {
+		if err := c.call(method, params, nil); err == nil {
+			t.Errorf("%s on a blanked page answered success", method)
+		}
+	}
+	c.must(browserwire.Size, browserwire.SizeParams{Page: "a", W: 500, H: 400}, nil)
+	c.must(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, nil)
+	c.must(browserwire.Navigate, to, nil)
+	c.showing("a", to.URL)
+}
+
+func TestANavigationUnderWayAsThePageIsBlankedIsWhereItComesBack(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/first", store)
+	c.must(browserwire.Navigate, browserwire.NavigateParams{Page: "a", URL: site + "/second"}, nil)
+	c.blank(store, "a")
+	c.must(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, nil)
+	c.showing("a", site+"/second")
+}
+
+// A deletion run again can reach a page still on its way back from the last.
+func TestAPageBlankedAgainStillKnowsWhatItShowed(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/login", store)
+	c.goTo("a", site+"/first")
+	c.blank(store, "a")
+	from, restored := c.mark(), make(chan error, 1)
+	go func() {
+		restored <- c.call(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, nil)
+	}()
+	c.tabsWhere(from, func(tabs []browserwire.Tab) bool { return len(tabs) == 1 })
+	c.blank(store, "a")
+	<-restored
+	c.must(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, nil)
+	c.showing("a", site+"/first")
 }
 
 // gone removes dir until nothing comes back to it.

@@ -313,6 +313,7 @@
     "delete": "Borrar",
     "retry": "Reintentar",
     "failed": "No se pudo borrar todo. Puede que aún queden inicios de sesión guardados.",
+    "keepFailed": "No se pudo activar.",
     "keepDialog": {
       "title": "¿Mantener la sesión iniciada en este proyecto?",
       "description": "Los inicios de sesión se guardan en esta computadora sin cifrar. Cualquier agente fuera del sandbox, en cualquier proyecto, puede usar las cuentas en las que entres y actuar en ellas en tu nombre. Las sesiones en el sandbox no los reciben.",

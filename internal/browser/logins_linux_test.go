@@ -133,6 +133,82 @@ func TestDeletingLoginsLeavesNoFileAndPutsThePagesBack(t *testing.T) {
 	}
 }
 
+// A page whose open or close went unanswered is lich-browser's alone, and
+// would write its login back.
+func TestDeletingLoginsTakesAPageTheBackendLostOffTheStore(t *testing.T) {
+	for _, open := range []string{"a", ""} {
+		t.Run("open="+open, func(t *testing.T) {
+			s, f, _, dir := loginsService(t)
+			openAt(t, s, "other")
+			if open != "" {
+				openAt(t, s, open)
+			}
+			f.mu.Lock()
+			f.pages["lost"] = &fakeWirePage{store: dir}
+			f.mu.Unlock()
+			if _, err := s.ForgetLogins(t.Context(), p1()); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.storesOpen(); len(got) != 0 {
+				t.Fatalf("pages are still on %v", got)
+			}
+		})
+	}
+}
+
+// The lock is what says another lich-browser has pages on the store: one
+// that hung as its lich ended, or another lich's on the same data.
+func TestAStoreAnotherProcessHoldsIsNotDeleted(t *testing.T) {
+	s, _, _, dir := loginsService(t)
+	s.swap = 100 * time.Millisecond
+	login := filepath.Join(dir, "session-cookies")
+	write(t, login)
+	unlock, err := lockStore(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(filepath.Join(dir, lockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ForgetLogins(t.Context(), p1()); err == nil {
+		t.Fatal("deleted the logins under a process that holds them")
+	}
+	if _, err := os.Stat(login); err != nil {
+		t.Fatalf("the login the other process has: %v", err)
+	}
+	want := api.BrowserLogins{ID: "p1", Supported: true, Keep: true, Saved: true}
+	if got, _ := s.LoginsOf(t.Context(), p1()); got != want {
+		t.Fatalf("logins = %+v, want %+v", got, want)
+	}
+	unlock()
+	if _, err := s.ForgetLogins(t.Context(), p1()); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(filepath.Join(dir, lockFile))
+	if err != nil || !os.SameFile(before, after) {
+		t.Fatalf("the lock file was replaced: %v", err)
+	}
+}
+
+// LoginsOf may have told the window of a login no event did.
+func TestTheWindowHearsOfADeletionItReadTheLoginsOf(t *testing.T) {
+	s, _, out, dir := loginsService(t)
+	for range 2 {
+		write(t, filepath.Join(dir, "session-cookies"))
+		if got, _ := s.LoginsOf(t.Context(), p1()); !got.Saved {
+			t.Fatal("no login to delete")
+		}
+		if _, err := s.DeleteLogins(t.Context(), p1()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := api.BrowserLogins{ID: "p1", Supported: true, Keep: true}
+	if got := out.logins(); !slices.Equal(got, []api.BrowserLogins{want, want}) {
+		t.Fatalf("the window heard %+v, want each deletion", got)
+	}
+}
+
 // What WebKit writes after the first removal is what the second is for.
 func TestAFileWrittenAfterTheFirstRemovalIsDeletedToo(t *testing.T) {
 	s, _, _, dir := loginsService(t)
@@ -292,6 +368,7 @@ func TestSavedIsWhatASiteLeft(t *testing.T) {
 		{"no cookie", cookies(), false},
 		{"a cookie", cookies(`INSERT INTO moz_cookies VALUES ('visit')`), true},
 		{"a cookie file that is no database", file("cookies.sqlite"), true},
+		{"its lock", file("lock"), false},
 		{"a session cookie", file("session-cookies"), true},
 		{"localStorage", file("data/localstorage/x.localstorage"), true},
 		{"IndexedDB", file("data/databases/indexeddb/v1/x/IndexedDB.sqlite3"), true},

@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -202,6 +203,8 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 		Store  string `json:"store"`
 		Tab    string `json:"tab"`
 		Script string `json:"script"`
+		// Pages are blank's.
+		Pages []string `json:"pages"`
 	}
 	_ = json.Unmarshal(req.Params, &pp)
 	switch req.Method {
@@ -240,7 +243,7 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 		}
 		return nil, errText
 	case browserwire.Blank:
-		f.putOn(pp.Page, "")
+		f.blank(pp.Store, pp.Pages)
 	case browserwire.Restore:
 		return f.putOn(pp.Page, pp.Store), ""
 	case browserwire.Navigate, browserwire.Reload, browserwire.Back, browserwire.Forward:
@@ -258,6 +261,19 @@ func (f *fakeLichBrowser) putOn(id, store string) browserwire.KeptResult {
 		p.store = store
 	}
 	return browserwire.KeptResult{Kept: store != ""}
+}
+
+// blank takes every page off store, closing the ones not in pages.
+func (f *fakeLichBrowser) blank(store string, pages []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, p := range f.pages {
+		if slices.Contains(pages, id) {
+			p.store = ""
+		} else if p.store == store {
+			delete(f.pages, id)
+		}
+	}
 }
 
 // storesOpen are the stores its pages are on.

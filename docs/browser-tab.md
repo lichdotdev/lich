@@ -63,9 +63,11 @@ lich-browser writes those to `session-cookies` beside it, mode 0600 (`store_linu
 
 Turning it off, or Delete, deletes the store (`emptyStore`). WebKit's call to clear a store answers true whatever
 happened, so lich does not ask it: every page on the store goes blank on a context that keeps nothing (`blank`),
-which has the engine let go of the files; lich deletes them, deletes again 2 seconds later what the engine still
-wrote, and reads the directory; then the pages come back (`restore`). A file left, a directory that cannot be
-read, or a browser that does not answer within 10 seconds is a failure: the pages come back on the store, the
+and one the backend lost track of closes, which has the engine let go of the files; lich takes the store's `lock`,
+which says no lich-browser is on it, deletes the files, deletes again 2 seconds later what the engine still
+wrote, and reads the directory; then the pages come back (`restore`). Until then what the agent asks of them fails,
+to be tried again. A file left, a directory that cannot be
+read, a `lock` still held or a browser that does not answer within 10 seconds is a failure: the pages come back on the store, the
 setting stays on and the reason goes to the log, without the sites' names. A mark beside the store
 (`<project id>.deleting`) has it read as saved until a deletion succeeds, a restart included.
 

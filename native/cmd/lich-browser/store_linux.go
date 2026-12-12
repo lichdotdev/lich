@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"errors"
 	"runtime/cgo"
+	"slices"
 	"unsafe"
 
 	"github.com/lichdotdev/lich/browserwire"
@@ -21,12 +22,6 @@ import (
 // again.
 
 var errNotBlank = errors.New("the page was not blanked")
-
-// shownTab is a tab of a blanked page: what it goes back to showing.
-type shownTab struct {
-	url   string
-	front bool
-}
 
 func init() {
 	handlers[browserwire.Open] = later((*browser).openKept)
@@ -50,19 +45,23 @@ func (b *browser) openKept(o browserwire.OpenParams, done func(any, error)) {
 	b.move(b.pages[o.Page], o.Store, []shownTab{{url: url, front: true}}, done)
 }
 
-// blank puts every tab of the page on a blank one that keeps nothing, which
-// lets go of the page's store, and remembers what they showed.
-func (b *browser) blank(o browserwire.PageParams) (any, error) {
-	p, err := b.page(o.Page)
-	if err != nil {
-		return nil, err
-	}
-	if p.blanked == nil {
-		for _, t := range p.tabs {
-			p.blanked = append(p.blanked, shownTab{url: C.GoString(C.lich_tab_uri(t.c)), front: t == p.front})
+// blank takes every page off o.Store: the backend's have every tab put on a
+// blank one that keeps nothing, and remember what they showed.
+func (b *browser) blank(o browserwire.BlankParams) (any, error) {
+	for id, p := range b.pages {
+		if !slices.Contains(o.Pages, id) {
+			if p.store == o.Store {
+				b.close(browserwire.PageParams{Page: id})
+			}
+			continue
 		}
+		if p.blanked == nil {
+			for _, t := range p.tabs {
+				p.blanked = append(p.blanked, shownTab{url: C.GoString(C.lich_tab_uri(t.c)), front: t == p.front})
+			}
+		}
+		b.remake(p, "", p.blanked)
 	}
-	b.remake(p, "", p.blanked)
 	return nil, nil
 }
 
@@ -77,27 +76,30 @@ func (b *browser) restore(o browserwire.RestoreParams, done func(any, error)) {
 		done(nil, errNotBlank)
 		return
 	}
-	shown := p.blanked
-	p.blanked = nil
-	b.move(p, o.Store, shown, done)
+	b.move(p, o.Store, p.blanked, done)
 }
 
 // move remakes p's tabs on store, loads shown in them once the store has its
 // cookies back, and answers whether the page is on it.
 func (b *browser) move(p *page, store string, shown []shownTab, done func(any, error)) {
 	b.remake(p, store, shown)
-	id := p.id
+	id, moves := p.id, p.moves
 	C.lich_page_when_ready(p.c, C.uintptr_t(cgo.NewHandle(func() {
 		if b.pages[id] != p {
 			done(nil, errors.New("the page closed before its store was ready"))
 			return
 		}
+		if p.moves != moves {
+			done(nil, errors.New("the page was blanked again before its store was ready"))
+			return
+		}
+		p.blanked = nil
 		for i, s := range shown {
 			if i < len(p.tabs) && s.url != blankPage {
 				p.tabs[i].navigate(s.url)
 			}
 		}
-		done(browserwire.KeptResult{Kept: C.lich_page_kept(p.c) != 0}, nil)
+		done(browserwire.KeptResult{Kept: p.store != ""}, nil)
 	})))
 }
 
@@ -112,6 +114,11 @@ func (b *browser) remake(p *page, store string, shown []shownTab) {
 	dir := C.CString(store)
 	from := C.lich_page_move(p.c, dir)
 	C.free(unsafe.Pointer(dir))
+	p.moves++
+	p.store = ""
+	if C.lich_page_kept(p.c) != 0 {
+		p.store = store
+	}
 	p.tabs = nil
 	for range shown {
 		b.addTab(p, blankPage)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -159,21 +160,15 @@ func bwrapArgs(spec Spec, roots []root) []string {
 	}
 	// Over what Read brought in, and under everything this session owns there:
 	// its hook scripts and drops (Session), its profile (Write), its checkout.
-	for _, path := range spec.Hidden {
+	for _, path := range shownBy(append(slices.Clone(spec.Hidden), spec.Read...), spec.Hidden) {
 		args = append(args, "--tmpfs", path)
 	}
-	for _, path := range spec.Session {
-		args = append(args, "--ro-bind", path, path)
+	args = appendOwn(args, spec.Session, spec.writable())
+	hidden, session, writable := spec.hideAgain()
+	for _, path := range hidden {
+		args = append(args, "--tmpfs", path)
 	}
-	for _, path := range spec.Write {
-		args = append(args, "--bind", path, path)
-	}
-	if spec.GitCommon != "" {
-		args = append(args, "--bind", spec.GitCommon, spec.GitCommon)
-	}
-	// Last of the mounts: the checkout is the one place the session is here to
-	// change, and nothing may land on top of it.
-	args = append(args, "--bind", spec.Cwd, spec.Cwd)
+	args = appendOwn(args, session, writable)
 	return append(args,
 		"--setenv", "HOME", spec.Home,
 		"--chdir", spec.Cwd,
@@ -190,6 +185,17 @@ func bwrapArgs(spec Spec, roots []root) []string {
 		// lich is reading.
 		"--die-with-parent",
 	)
+}
+
+// appendOwn mounts what is the session's own over what is hidden from it.
+func appendOwn(args, session, writable []string) []string {
+	for _, path := range session {
+		args = append(args, "--ro-bind", path, path)
+	}
+	for _, path := range writable {
+		args = append(args, "--bind", path, path)
+	}
+	return args
 }
 
 // resolvedLink returns the destination of path when it is a symlink pointing

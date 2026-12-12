@@ -14,8 +14,10 @@ import (
 
 // osPage is what the Linux engine adds to a page.
 type osPage struct {
-	// blanked is what the tabs of a blanked page go back to, nil otherwise.
-	blanked []shownTab
+	// store is the directory the page is kept in, "" for none, and moves
+	// counts the times it changed.
+	store string
+	moves int
 	// chooser is the file chooser the page waits on an answer for.
 	chooser *C.LichChooser
 	// buttons are the mouse buttons held down, GDK's state bits.

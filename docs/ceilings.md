@@ -2386,7 +2386,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   directory under it (`~/.config/lich`: the launch token in `runtime.json`, the database, every account's
   profile) and the worktrees of every other session (`~/.local/share/lich/worktrees`) are taken back out:
   an empty directory sits over each, and only what the session owns is mounted back on top (its profile and
-  plugin store, the hook scripts under `plugin/`, its dropped files, its own checkout). The two paths are
+  plugin store, the hook scripts under `plugin/`, its dropped files, its own checkout). A checkout that holds
+  them, a project opened on the home or on `~/.config`, uncovers them, so they are covered once more after it
+  (`Spec.hideAgain`): the rest of that checkout the session reads and writes. The two paths are
   spelled in `internal/sandbox` as well as where lich creates them, and a lich directory moved elsewhere by
   `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is followed, a symlinked one to its target. A confined session is also
   handed a token of its own instead of the launch-wide `LICH_TOKEN` (`internal/terminal`, `scoped.go`): it
@@ -3174,7 +3176,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   IndexedDB (31 kills, WebKitGTK 2.54). Saved means a site left a cookie or stored something, so only visiting one
   counts. A deletion leaves the cache's empty directories behind: without them WebKit made them again some 8
   seconds later to write an empty index in. It is a plain delete, not an overwrite, and copies in a backup or a
-  filesystem snapshot are out of its reach.
+  filesystem snapshot are out of its reach. One waits for the `lock` no page of any lich-browser may hold, which
+  stays as an empty file, so it fails while another lich on the same data has the store; meanwhile the pages refuse
+  what the agent and the toolbar ask of them, rather than do it on a blank page and lose it. Closing a project
+  deletes nothing, and Settings lists only open projects: its logins stay on disk until it is opened again and they
+  are deleted there. With the project's folder gone no screen reaches them, and `<config>/lich/browser/<project id>`
+  is deleted by hand.
 - **A page in lich-browser has no pause for the agent to hear** (`internal/browser/webkit*.go`,
   `docs/lich-browser.md`): every page lives there, and DevTools is the engine's inspector, a tab of the pane's.
   Nothing on the wire says the page stopped in its debugger, so the agent's tools do not fail naming the pause: a

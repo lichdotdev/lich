@@ -141,7 +141,7 @@ import; this table is what each one does.
 | `text` | `page`, `text` | | commits `text` as an input method does |
 | `snapshot` | `page`, `bare` | `png`, `w`, `h` | what the front tab shows, at `scale` image pixels per CSS pixel; `w`, `h` its viewport. `bare` leaves the window's layer out (the element `LayerID`, which `draw` draws in) |
 | `draw` | `page`, `script` | | runs `script` in the front tab's world to draw the window's layer over the page (notes, sketch, the agent's cursor), answered at once: while one runs, the next waits and a newer one takes its place |
-| `blank` | `page` | | every tab on a blank page that keeps nothing, remembering what it showed: once every page of a store is blanked, lich-browser holds nothing of its directory |
+| `blank` | `store`, `pages` | | every page off `store`, so that lich-browser holds nothing of its directory: each of `pages` has its tabs on a blank page that keeps nothing and remembers what they showed, and any other page on the store, one the backend gave up on, closes. Until `restore` answers, a blanked page refuses the requests that act on what it shows (`acts`, `browser.go`) |
 | `restore` | `page`, `store` | `kept` | a blanked page back on what its tabs showed, on `store` as in `open`; their history is gone |
 | `zoom` | `page`, `scale` | | device pixels per CSS pixel |
 | `size` | `page`, `w`, `h` | | the layout size while no window shows it |

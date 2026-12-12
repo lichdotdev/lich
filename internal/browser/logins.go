@@ -183,7 +183,8 @@ func (s *Service) keptPages(project string) []*session {
 	return out
 }
 
-// deleteStore deletes what dir holds and checks that nothing is left. Until
+// deleteStore deletes what dir holds, once no page of any lich-browser is on
+// it, and checks that nothing is left. Until
 // that check passes dir is marked, so that it reads as saved whatever a half
 // deletion took, and after a restart too.
 func (s *Service) deleteStore(dir string, pages []*session) error {
@@ -195,11 +196,18 @@ func (s *Service) deleteStore(dir string, pages []*session) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), s.swap)
 	defer cancel()
+	ids := make([]string, 0, len(pages))
 	for _, sess := range pages {
-		if err := sess.page.(*webkitPage).blank(ctx); err != nil && sess.alive() {
-			return err
-		}
+		ids = append(ids, sess.page.(*webkitPage).id)
 	}
+	if err := s.wk.blank(ctx, dir, ids); err != nil {
+		return err
+	}
+	unlock, err := lockStore(ctx, dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	_ = removeFiles(dir) // the second run meets again whatever stopped this one
 	time.Sleep(s.regrow)
 	if err := errors.Join(removeFiles(dir), leftIn(dir)); err != nil {
@@ -230,6 +238,11 @@ const deletingSuffix = ".deleting"
 // (measured 2026-12-12).
 const cacheDir = "cache"
 
+// lockFile is what a lich-browser holds a lock on while a page of it is on
+// the store (store_linux.c). It is never deleted: two processes could then
+// each lock a file of that name.
+const lockFile = "lock"
+
 func removeFiles(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -238,19 +251,26 @@ func removeFiles(dir string) error {
 	errs := []error{pathless(err)}
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
-		if e.Name() != cacheDir {
+		switch e.Name() {
+		case lockFile:
+		case cacheDir:
+			errs = append(errs, eachFile(path, func(file string) error { return pathless(os.Remove(file)) }))
+		default:
 			errs = append(errs, pathless(os.RemoveAll(path)))
-			continue
 		}
-		errs = append(errs, eachFile(path, func(file string) error { return pathless(os.Remove(file)) }))
 	}
 	return errors.Join(errs...)
 }
 
-// leftIn is an error unless dir surely holds no file.
+// leftIn is an error unless dir surely holds no file but its lock.
 func leftIn(dir string) error {
 	left := 0
-	err := eachFile(dir, func(string) error { left++; return nil })
+	err := eachFile(dir, func(path string) error {
+		if path != filepath.Join(dir, lockFile) {
+			left++
+		}
+		return nil
+	})
 	if err == nil && left > 0 {
 		err = fmt.Errorf("%d files are still there", left)
 	}
@@ -285,29 +305,35 @@ func pathless(err error) error {
 	return err
 }
 
-// tellLogins tells the window project's logins when they changed.
+// tellLogins tells the window project's logins, the same as last time too:
+// it may have read others since (LoginsOf).
 func (s *Service) tellLogins(project string) {
 	s.telling.Lock()
 	defer s.telling.Unlock()
 	now := s.loginsOf(project)
 	s.mu.Lock()
-	told, ok := s.toldLogins[project]
 	s.toldLogins[project] = now
 	s.mu.Unlock()
-	if !ok || told != now {
-		events.Send(s.emit, api.BrowserLoginsEvent, now)
-	}
+	events.Send(s.emit, api.BrowserLoginsEvent, now)
 }
 
 // lookForLogins tells the window once sess's page saved something in a store
 // that held nothing.
 func (s *Service) lookForLogins(sess *session) {
-	s.mu.Lock()
-	known := sess.project == "" || s.toldLogins[sess.project].Saved
-	s.mu.Unlock()
-	if !known {
-		time.AfterFunc(savedAfter, func() { s.tellLogins(sess.project) })
+	if sess.project == "" || s.toldSaved(sess.project) {
+		return
 	}
+	time.AfterFunc(savedAfter, func() {
+		if !s.toldSaved(sess.project) && s.loginsOf(sess.project).Saved {
+			s.tellLogins(sess.project)
+		}
+	})
+}
+
+func (s *Service) toldSaved(project string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.toldLogins[project].Saved
 }
 
 // saved says whether a site left anything in the store at dir: a cookie or

@@ -54,9 +54,10 @@ const (
 	PopIn     = "popIn"
 	Raise     = "raise"
 	Draw      = "draw"
-	// Blank and Restore take a page out of the store it opened on and back
-	// in, while the backend deletes the store; only an engine that keeps
-	// stores answers them and OpenParams.Store.
+	// Blank takes every page off a store, for the backend to delete it, and
+	// Restore puts one back; only an engine that keeps stores answers them
+	// and OpenParams.Store. In between, a request that acts on what the page
+	// shows is refused.
 	Blank   = "blank"
 	Restore = "restore"
 	// Screencast and StopScreencast start and stop a page's frames, where
@@ -106,6 +107,13 @@ type OpenParams struct {
 	// Store is the directory the page's cookies and storage are kept in,
 	// shared by every page opened on it; "" for a page that keeps nothing.
 	Store string `json:"store,omitempty"`
+}
+
+// BlankParams empties a store: Pages are blanked, and any other page on Store,
+// one the backend gave up on, is closed.
+type BlankParams struct {
+	Store string   `json:"store"`
+	Pages []string `json:"pages"`
 }
 
 // RestoreParams is a blanked page coming back, on Store as OpenParams has it.

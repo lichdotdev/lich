@@ -120,11 +120,14 @@ func (s *settingsScreen) browserRow(gtx C, th *ui.Theme, e settingEntry, r setti
 			return th.Switch(&b.keep).Layout(gtx)
 		}), true
 	case savedSitesKey:
-		if b.remove.Clicked(gtx) {
+		if b.remove.Clicked(gtx) && !d.running {
 			s.askLogins(askDelete)
 		}
 		r.description = i18n.T("settings.browserSettings.savedDescription")
 		return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
+			if d.running {
+				gtx = gtx.Disabled()
+			}
 			del := th.Button(&b.remove, i18n.T("settings.browserSettings.delete"))
 			del.Variant, del.Size = ui.VariantDestructive, ui.SizeSM
 			return del.Layout(gtx)
@@ -153,8 +156,9 @@ func (s *settingsScreen) askLogins(ask loginsAsk) {
 	s.invalidate() // the dialog was laid out before the row that opens it
 }
 
-// runLogins does what the dialog asks. A deletion that fails is up after it,
-// in its failed state, a turn off nobody was asked about included.
+// runLogins does what the dialog asks. One that fails is up after it, in its
+// failed state, a turn off nobody was asked about included. Nothing else is
+// asked while it runs (browserRow), so its end finds its own question.
 func (s *settingsScreen) runLogins() {
 	b := &s.browser
 	d := b.current()
@@ -172,24 +176,25 @@ func (s *settingsScreen) runLogins() {
 		if err != nil {
 			log.Printf("settings: browser logins: %v", err)
 		}
-		failed := err != nil && d.ask != askKeep
-		b.with(func(d *loginsDialog) { d.running, d.failed, d.open = false, failed, failed })
+		b.with(func(d *loginsDialog) { d.running, d.failed, d.open = false, err != nil, err != nil })
 		s.invalidate()
 	}()
 }
 
 // layoutLoginsDialog draws the page's question over the window, as every
-// dialog is.
+// dialog is. A turn off nobody was asked about can fail with another project
+// on screen: its question waits for its own.
 func (s *settingsScreen) layoutLoginsDialog(gtx C, th *ui.Theme) {
 	b := &s.browser
 	d := b.current()
+	d.open = d.open && d.project == s.scope
 	if !d.open && !b.dialog.Animating(gtx) {
 		return
 	}
 	cancelled := b.cancel.Clicked(gtx)
 	if b.confirm.Clicked(gtx) && d.open && !d.running {
 		s.runLogins()
-		d = b.current()
+		d.running, d.failed = true, false
 	}
 	if cancelled && !d.running {
 		s.closeLogins()
@@ -207,7 +212,11 @@ func (s *settingsScreen) layoutLoginsDialog(gtx C, th *ui.Theme) {
 	dlg := th.Dialog(&b.dialog, d.open, title, desc)
 	dlg.HideClose, dlg.Held = true, d.running
 	if d.failed {
-		dlg.Body = on.Text(ui.TextXS, i18n.T("settings.browserSettings.failed")).In(on.Destructive).Wrapped().Layout
+		failed := i18n.T("settings.browserSettings.failed")
+		if d.ask == askKeep {
+			failed = i18n.T("settings.browserSettings.keepFailed")
+		}
+		dlg.Body = on.Text(ui.TextXS, failed).In(on.Destructive).Wrapped().Layout
 	}
 	dlg.Actions = []layout.Widget{cancel.Layout, confirm.Layout}
 	if dlg.Layout(gtx) {

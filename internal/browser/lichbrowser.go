@@ -146,6 +146,22 @@ func (b *lichBrowser) launch(headed bool, scale float64, store string) (Page, er
 	return p, nil
 }
 
+// blank takes every page of the running process off store: pages, which
+// restore puts back, and any it still has that the backend gave up on.
+func (b *lichBrowser) blank(ctx context.Context, store string, pages []string) error {
+	b.mu.Lock()
+	c := b.conn
+	b.mu.Unlock()
+	if c == nil {
+		return nil
+	}
+	err := c.call(ctx, browserwire.Blank, browserwire.BlankParams{Store: store, Pages: pages}, nil)
+	if !c.alive() {
+		return nil
+	}
+	return err
+}
+
 // downloadsFor is the folder a page's downloads land in, the system's
 // Downloads; "" when there is none, which leaves them to lich-browser.
 func downloadsFor() string {

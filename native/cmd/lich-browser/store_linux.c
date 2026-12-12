@@ -47,6 +47,15 @@ static void unref(LichStore *s) {
 	g_free(s);
 }
 
+static gboolean unref_now(gpointer store) {
+	unref(store);
+	return G_SOURCE_REMOVE;
+}
+
+// answered drops the ref of a call WebKit answered, once its task let go of
+// the cookie manager: one that outlives its data manager crashes as it goes.
+static void answered(LichStore *s) { g_idle_add_full(G_PRIORITY_DEFAULT, unref_now, s, NULL); }
+
 // WebKit's cookie file leaves out the cookies with no expiry date, which end
 // with a browser's session and which many sites sign a person in with: they
 // go to a file of lich's own beside it. Nothing here logs a cookie.
@@ -103,7 +112,7 @@ static void saved(GObject *cookies, GAsyncResult *result, gpointer store) {
 	if (s->changed) {
 		save(s);
 	}
-	unref(s);
+	answered(s);
 }
 
 static void save(LichStore *s) {
@@ -137,7 +146,7 @@ static void restored(GObject *cookies, GAsyncResult *result, gpointer store) {
 		}
 		g_array_set_size(s->waiting, 0);
 	}
-	unref(s);
+	answered(s);
 }
 
 static void restore(LichStore *s) {

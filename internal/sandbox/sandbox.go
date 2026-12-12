@@ -57,7 +57,8 @@ type Spec struct {
 	// an empty directory: lich's own config directory (the launch token in
 	// runtime.json, the database, every account's profile) and the worktrees
 	// of every other session. Applied after Read and before Session, Write,
-	// GitCommon and Cwd, which mount back the parts of it this session owns.
+	// GitCommon and Cwd, which mount back the parts of it this session owns,
+	// and once more over the ones of those that hold it whole (hideAgain).
 	Hidden []string
 	// Session is this session's own read-only paths: the binaries it runs, its
 	// dropped files, the hook scripts. After Hidden, because some of them live
@@ -316,6 +317,64 @@ func hidden(home string) []string {
 		}
 	}
 	return out
+}
+
+// shownBy is where paths, once mounted, show the hidden directories: a mount
+// of a directory above one brings it back, under the name the mount is given.
+func shownBy(paths, hidden []string) []string {
+	var out []string
+	for _, path := range paths {
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			real = path
+		}
+		for _, dir := range hidden {
+			rel, err := filepath.Rel(real, dir)
+			if path == "" || err != nil || !filepath.IsLocal(rel) {
+				continue
+			}
+			if at := filepath.Join(path, rel); !slices.Contains(out, at) {
+				out = append(out, at)
+			}
+		}
+	}
+	return out
+}
+
+// below keeps the paths that are inside one of dirs.
+func below(paths, dirs []string) []string {
+	var out []string
+	for _, path := range paths {
+		if slices.ContainsFunc(dirs, func(dir string) bool {
+			return strings.HasPrefix(path, dir+string(filepath.Separator))
+		}) {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+// writable is every path the session may write, in the order they are given
+// to it: the checkout is last, because nothing may land on top of it but what
+// hides lich's own directories again.
+func (s Spec) writable() []string {
+	out := slices.Clone(s.Write)
+	if s.GitCommon != "" {
+		out = append(out, s.GitCommon)
+	}
+	return append(out, s.Cwd)
+}
+
+// hideAgain is the spec's second pass, for a checkout opened on the home or
+// on ~/.config: giving it to the session uncovers what Hidden covered. It
+// answers those directories, to hide once more, and the session's own paths
+// in them, to give back over that. Seatbelt matches a path by its real name
+// and bubblewrap by the one it was mounted under, so it answers both.
+func (s Spec) hideAgain() (hidden, session, writable []string) {
+	if shown := shownBy(append(slices.Clone(s.Session), s.writable()...), s.Hidden); len(shown) > 0 {
+		hidden = shownBy(append(slices.Clone(s.Hidden), shown...), s.Hidden)
+	}
+	return hidden, below(s.Session, hidden), below(s.writable(), hidden)
 }
 
 // Backend names what confines a session on this machine, or "" when nothing can.

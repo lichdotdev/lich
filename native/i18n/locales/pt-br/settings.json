@@ -313,6 +313,7 @@
     "delete": "Apagar",
     "retry": "Tentar de novo",
     "failed": "Não deu para apagar tudo. Ainda pode haver logins salvos.",
+    "keepFailed": "Não deu para ativar.",
     "keepDialog": {
       "title": "Manter logins neste projeto?",
       "description": "Os logins ficam salvos neste computador sem criptografia. Qualquer agente fora do sandbox, em qualquer projeto, pode usar as contas em que você entrar e agir nelas como você. As sessões no sandbox não recebem esses logins.",
