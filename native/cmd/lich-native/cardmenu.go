@@ -25,6 +25,7 @@ var (
 	icMenuFork   = icons.Lucide("git-fork")
 	icMenuCopy   = icons.Lucide("copy")
 	icMenuUnlink = icons.Lucide("unlink")
+	icMenuResume = icons.Lucide("play")
 )
 
 // cardMenu is the session card's right-click menu, cut to what this window
@@ -39,6 +40,9 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		pin = ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.unpin"), Icon: icMenuUnpin, OnClick: func() { act.pin, act.pinTo = sv.ID, false }}
 	}
 	var entries []ui.MenuEntry
+	if sv.Cut {
+		entries = append(entries, ui.MenuEntry{Label: i18n.T("shell.cutTurns.continue"), Icon: icMenuResume, OnClick: func() { act.resume = sv.ID }})
+	}
 	if startRename != nil {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.rename"), Icon: icMenuRename, OnClick: startRename})
 	}

@@ -169,6 +169,13 @@
       "other": "サービスも {count} 件実行中で、lich を終了すると停止します。"
     }
   },
+  "cutTurns": {
+    "title": {
+      "other": "{count} 件のセッションがターンの途中で停止しました"
+    },
+    "continue": "続ける",
+    "continueAll": "すべて続ける"
+  },
   "uncleanExitGate": {
     "title": "前回の lich は予期せず終了しました",
     "description": "セッションは復元されましたが、実行中だった処理はそのときに停止しています。",

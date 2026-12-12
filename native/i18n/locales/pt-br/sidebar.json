@@ -142,6 +142,7 @@
   },
   "sessionTooltip": {
     "working": "Trabalhando",
+    "cut": "Parou no meio do turno",
     "done": "Concluída",
     "idle": "Ociosa",
     "notMounted": "Não montados (symlinks): {paths}",

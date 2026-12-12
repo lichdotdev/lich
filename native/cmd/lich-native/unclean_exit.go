@@ -15,14 +15,23 @@ func uncleanExitToast(openLog func()) ui.Toast {
 		Duration: ui.ToastForever}
 }
 
-// warnUncleanExit is UncleanExitGate: one ask at start.
+// warnUncleanExit is UncleanExitGate: one ask at start. The turns lich ended
+// under take its place, saying what the exit cost.
 func (u *window) warnUncleanExit() {
 	unclean, err := u.client.TakeUncleanExit(u.ctx)
 	if err != nil {
 		log.Printf("unclean exit: %v", err)
 		return
 	}
+	var openLog func()
 	if unclean {
-		u.toaster.Show(uncleanExitToast(u.settings.revealLog))
+		openLog = u.settings.revealLog
+	}
+	if cut := u.model.cutSessions(); len(cut) > 0 {
+		u.toaster.Show(cutToast(len(cut), func() { go u.continueTurns(u.model.cutSessions()) }, openLog))
+		return
+	}
+	if unclean {
+		u.toaster.Show(uncleanExitToast(openLog))
 	}
 }

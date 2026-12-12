@@ -30,6 +30,8 @@ func statusWord(th *ui.Theme, sv *sessionView) (word string, ink color.NRGBA, ag
 		return i18n.T("sidebar.sessionTooltip.working"), th.MutedForeground, sv.age, sv.aged
 	case sv.unread:
 		return i18n.T("sidebar.sessionTooltip.done"), th.TonePass, sv.idle, sv.idled
+	case sv.Cut && sv.status == statusNone:
+		return i18n.T("sidebar.sessionTooltip.cut"), th.MutedForeground, 0, false
 	case sv.Kind == "shell" && sv.status == "":
 		return "", th.MutedForeground, 0, false
 	}

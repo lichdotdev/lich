@@ -166,6 +166,13 @@
       "other": "서비스도 {count}개 실행 중이며, lich를 종료하면 중지됩니다."
     }
   },
+  "cutTurns": {
+    "title": {
+      "other": "세션 {count}개가 턴 도중에 중단되었습니다"
+    },
+    "continue": "계속",
+    "continueAll": "모두 계속"
+  },
   "uncleanExitGate": {
     "title": "lich의 이전 실행이 예기치 않게 종료되었습니다",
     "description": "세션은 복원되었지만, 세션에서 실행 중이던 작업은 함께 중단되었습니다.",

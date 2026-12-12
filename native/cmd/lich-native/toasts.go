@@ -57,6 +57,7 @@ func demoToasts() map[string]ui.Toast {
 		"warning": {Variant: ui.ToastWarning, Title: i18n.T("shell.uncleanExitGate.title")},
 		"error":   {Variant: ui.ToastError, Title: i18n.T("sidebar.sessionCard.openFolderFailed", i18n.Args{"error": "no file manager found"})},
 		"action":  uncleanExitToast(func() {}),
+		"cut":     cutToast(3, func() {}, nil),
 		"attention": needsInputToast(statusReport{label: "Claude 3", project: "skipo", host: "dev-box",
 			reason: "Claude needs your permission to use Bash"}, func(string, string) {}),
 		"undo": {Title: "Closed Claude 3", Action: &ui.ToastButton{Label: "Undo"}},

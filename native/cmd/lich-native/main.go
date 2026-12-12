@@ -436,7 +436,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.editorTouched = u.editors.touched
 	u.model.focusSession = u.focusSession
 	u.model.reviewHooks = u.reviewHooks
-	u.model.showToast = u.showToast
+	u.model.showToast, u.model.dismissToast = u.showToast, u.toaster.Dismiss
 	u.model.raise = func() { w.Activate("") }
 	u.model.leave = u.leave
 	u.model.remotesChanged = func() { go u.syncServers() }
@@ -1414,6 +1414,9 @@ func (u *window) apply(act sidebarAction) {
 	}
 	if act.forkHere != "" {
 		go u.forkHere(act.forkHere)
+	}
+	if act.resume != "" {
+		go u.continueTurn(act.resume)
 	}
 	if act.schedule != "" {
 		if sv, ok := u.model.sessionViewOf(act.schedule); ok {

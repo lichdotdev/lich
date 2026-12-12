@@ -142,6 +142,7 @@
   },
   "sessionTooltip": {
     "working": "作業中",
+    "cut": "ターンの途中で停止",
     "done": "完了",
     "idle": "アイドル",
     "notMounted": "マウントされていません（シンボリックリンク）: {paths}",
