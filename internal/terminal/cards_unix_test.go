@@ -45,7 +45,7 @@ func spawned(t *testing.T, bins stubBins, kind string, picks cardPicks) ptySpec 
 	svc.SetCards(subagent.NewCards(picks, cardSetup{}, nil).Card)
 	svc.mu.Lock()
 	defer svc.mu.Unlock()
-	l, err := svc.prepareSpawnLocked(api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: t.TempDir(), Kind: kind}, "", "", false, ptyArgs)
+	l, err := svc.prepareSpawnLocked(api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: t.TempDir(), Kind: kind}, "", "", false, false, ptyArgs)
 	if err != nil {
 		t.Fatalf("prepare %s: %v", kind, err)
 	}

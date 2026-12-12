@@ -9,6 +9,21 @@ these sit under are in [`../ceilings.md`](../ceilings.md).
 
 ## Spawn
 
+**Kiro CLI 3 is held on its V2 engine** (`internal/terminal/kiro_engine.go`): from 3.0.0 on the terminal is
+`kiro-cli chat --v2 …` and the chat `kiro-cli acp --agent-engine v2 …`, the flag right after the subcommand. Below
+3.0.0, or when `--version` cannot be read, the argv carries neither. Measured on 3.0.0 and 3.10.2, logged out in a
+container:
+
+- both flags parse ahead of every other flag lich passes, `--resume-id` included, where an invented one exits 2;
+- `acp` runs V2 even with `acp.agentEngine` saved as `v3`: it takes `--agent`, which V3 refuses by name, and refuses
+  `--auth-method` as V3's alone (the saved setting and `--auth-method` were tried on 3.10.2 only);
+- `chat --v2` conflicts with `--v3`, and stops at the login screen before an engine starts, so the engine it runs
+  past the login is Kiro's own description of the flag, not a measurement;
+- `~/.kiro/agents/lich.json` was left as written by every V2 run, up to the login. A V3 ACP session rewrote it with
+  its hooks as arrays and left a `lich.json.bak` (3.10.2).
+
+Kiro's docs say V2 cannot open a V3 conversation. What staying on V2 costs is in [`../ceilings.md`](../ceilings.md).
+
 **A lich-spawned Kiro session runs lich's agent, not the user's** (`internal/agentplugin/kiro.go`,
 `internal/terminal/command.go`, `agentArgs`). Kiro keeps its hooks inside an *agent config*, and its built-in
 `kiro_default` cannot be shadowed: a `kiro_default.json` in the agents directory is ignored outright (measured on
