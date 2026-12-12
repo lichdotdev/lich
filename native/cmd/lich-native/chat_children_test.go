@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/key"
 
@@ -83,6 +84,36 @@ func TestASessionThatOpenedNoneHasNoChip(t *testing.T) {
 	r.settle(t)
 	if r.shows(i18n.T("chat.children.count", i18n.Args{"count": 0})) {
 		t.Errorf("a chip with no children:\n%s", r.drawn())
+	}
+}
+
+// A bot is nobody's child, whatever session created it and whatever provider
+// it runs: neither the chat's chip nor the layout's delegates list it, and
+// what it opens is its own.
+func TestABotIsNoChildOfTheSessionThatCreatedIt(t *testing.T) {
+	for _, kind := range []string{"claude", "codex", "antigravity", "opencode", "omp", "crush", "cursor", "kiro"} {
+		t.Run(kind, func(t *testing.T) {
+			m := newModel(nil, func() {})
+			m.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{
+				{ID: "creator", Kind: kind},
+				{ID: "bot", Kind: kind, OriginSessionID: "creator"},
+				{ID: "worker", Kind: kind, OriginSessionID: "creator"},
+				{ID: "bots-worker", Kind: kind, OriginSessionID: "bot"},
+			}}}
+			m.bots.set("", []api.Bot{{SessionID: "creator", Role: "CTO"}, {SessionID: "bot", Role: "Researcher"}})
+			for mother, want := range map[string][]string{"creator": {"worker"}, "bot": {"bots-worker"}} {
+				var kids []string
+				for _, k := range m.childrenOf(mother, time.Now()) {
+					kids = append(kids, k.ID)
+				}
+				if !slices.Equal(kids, want) {
+					t.Errorf("%s's children = %v, want %v", mother, kids, want)
+				}
+				if got := m.delegatesOf(mother); !slices.Equal(got, want) {
+					t.Errorf("%s's delegates = %v, want %v", mother, got, want)
+				}
+			}
+		})
 	}
 }
 

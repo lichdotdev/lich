@@ -12,6 +12,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -31,6 +32,13 @@ var (
 	chatChildSlot   = ui.Space(4)
 )
 
+// childOf is whether session id opened s as work of its own: a bot it created
+// is nobody's child (treeMother). Callers hold m.mu.
+func (m *model) childOf(s backend.Session, id string) bool {
+	_, bot := m.bots.of(s.ID)
+	return s.OriginSessionID == id && s.ID != id && !bot
+}
+
 // childrenOf are the open sessions session id opened, in every project, in
 // childRank's order.
 func (m *model) childrenOf(id string, now time.Time) []sessionView {
@@ -39,7 +47,7 @@ func (m *model) childrenOf(id string, now time.Time) []sessionView {
 	var out []sessionView
 	for _, p := range m.projects {
 		for _, s := range p.Sessions {
-			if s.OriginSessionID == id {
+			if m.childOf(s, id) {
 				out = append(out, m.viewOf(p, s, now))
 			}
 		}

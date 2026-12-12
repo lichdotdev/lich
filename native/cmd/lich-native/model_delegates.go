@@ -6,7 +6,7 @@ import (
 )
 
 // The delegates of a session are the sessions it opened, in any project:
-// the backend keeps the opener on each one (OriginSessionID).
+// the backend keeps the opener on each one (OriginSessionID, childOf).
 
 // delegatesOf is every live session orchestrator opened, in project order
 // and each project's own session order.
@@ -20,7 +20,7 @@ func (m *model) delegatesLocked(orchestrator string) []string {
 	var ids []string
 	for _, p := range m.projects {
 		for _, s := range p.Sessions {
-			if s.OriginSessionID == orchestrator && s.ID != orchestrator {
+			if m.childOf(s, orchestrator) {
 				ids = append(ids, s.ID)
 			}
 		}

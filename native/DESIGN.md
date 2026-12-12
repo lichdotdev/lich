@@ -1753,7 +1753,8 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 - A bot is never a child: it stands at the top of its block whoever opened it, and its row leads with its
   look (`lookSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
   box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
-  sessions and a folder's count leave them out (`sessionView.treeMother`).
+  sessions, a folder's count (`sessionView.treeMother`), the chat's chip of children and the layout's delegates
+  (`model.childOf`) leave them out.
 
 ### The folder tray
 
