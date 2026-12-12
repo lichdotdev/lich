@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	flagToasts         = flag.String("toasts", "", "comma-separated toasts to raise at start, the last in front, for -shot: default, success, info, warning, error, action, attention, undo, update, theme-update, progress, idle")
+	flagToasts         = flag.String("toasts", "", "comma-separated toasts to raise at start, the last in front, for -shot: default, success, info, warning, error, action, attention, undo, update, theme-update, progress, idle, cut")
 	flagToastsExpanded = flag.Bool("toasts-expanded", false, "draw the toast stack expanded, as a hover would, for -shot")
 )
 
@@ -57,7 +57,7 @@ func demoToasts() map[string]ui.Toast {
 		"warning": {Variant: ui.ToastWarning, Title: i18n.T("shell.uncleanExitGate.title")},
 		"error":   {Variant: ui.ToastError, Title: i18n.T("sidebar.sessionCard.openFolderFailed", i18n.Args{"error": "no file manager found"})},
 		"action":  uncleanExitToast(func() {}),
-		"cut":     cutToast(3, func() {}, nil),
+		"cut":     cutToast([]string{"Fix the LSP hover", "Queue messages", "Review the queue"}, func() {}, nil),
 		"attention": needsInputToast(statusReport{label: "Claude 3", project: "skipo", host: "dev-box",
 			reason: "Claude needs your permission to use Bash"}, func(string, string) {}),
 		"undo": {Title: "Closed Claude 3", Action: &ui.ToastButton{Label: "Undo"}},

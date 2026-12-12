@@ -167,6 +167,8 @@
     }
   },
   "cutTurns": {
+    "two": "{first}, {second}",
+    "more": "{first}, {second} 외 {count}개",
     "title": {
       "other": "세션 {count}개가 턴 도중에 중단되었습니다"
     },

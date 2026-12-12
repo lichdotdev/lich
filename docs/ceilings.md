@@ -743,7 +743,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that died alone while lich kept running leaves its terminal's turn open, and the next start marks it. A turn
   that ended with work still running in the background (a shell, a subagent, an answer another session owes) is
   over and is never marked: a dev server left running would otherwise bring its session back as cut every time,
-  so a session that was only waiting on another one comes back with nothing to say it was.
+  so a session that was only waiting on another one comes back with nothing to say it was. The notice at start
+  speaks for this computer's sessions: a server's are marked on their cards alone, since its backend may have
+  restarted at any time.
 - **The sidebar's state chips read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
   Waiting, Running and Unread are the card's amber, spinning and unread green ring, and Idle is everything
   else, a read turn included. A provider that cannot raise a state cannot be filtered into it: Crush

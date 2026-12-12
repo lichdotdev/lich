@@ -182,6 +182,8 @@
     }
   },
   "cutTurns": {
+    "two": "{first} и {second}",
+    "more": "{first}, {second} и ещё {count}",
     "title": {
       "one": "{count} сессия остановилась посреди хода",
       "few": "{count} сессии остановились посреди хода",

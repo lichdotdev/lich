@@ -27,8 +27,8 @@ func (u *window) warnUncleanExit() {
 	if unclean {
 		openLog = u.settings.revealLog
 	}
-	if cut := u.model.cutSessions(); len(cut) > 0 {
-		u.toaster.Show(cutToast(len(cut), func() { go u.continueTurns(u.model.cutSessions()) }, openLog))
+	if _, cut := u.model.cutSessions(); len(cut) > 0 {
+		u.toaster.Show(cutToast(cut, func() { go u.continueAll() }, openLog))
 		return
 	}
 	if unclean {

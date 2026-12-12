@@ -170,6 +170,8 @@
     }
   },
   "cutTurns": {
+    "two": "{first} e {second}",
+    "more": "{first}, {second} e mais {count}",
     "title": {
       "one": "{count} sessão parou no meio do turno",
       "other": "{count} sessões pararam no meio do turno"

@@ -170,6 +170,8 @@
     }
   },
   "cutTurns": {
+    "two": "{first}、{second}",
+    "more": "{first}、{second}、ほか {count} 件",
     "title": {
       "other": "{count} 件のセッションがターンの途中で停止しました"
     },

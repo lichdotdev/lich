@@ -7,6 +7,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // A session marked Cut had a turn running when lich ended. Nothing goes on by
@@ -14,43 +15,79 @@ import (
 
 const cutToastID = "cut-turns"
 
-// cutToast is the notice of count sessions whose turn was cut. openLog is for
-// a lich that crashed, nil for one that closed.
-func cutToast(count int, resume, openLog func()) ui.Toast {
+// icCut is the mark of a cut turn in a card's corner slot.
+var icCut = icons.Lucide("circle-dashed")
+
+const cutMarkSize = 14
+
+// cutToast is the notice of the sessions whose turn was cut. openLog is for a
+// lich that crashed, nil for one that closed.
+func cutToast(names []string, resume, openLog func()) ui.Toast {
 	label := i18n.T("shell.cutTurns.continueAll")
-	if count == 1 {
+	if len(names) == 1 {
 		label = i18n.T("shell.cutTurns.continue")
 	}
-	t := ui.Toast{ID: cutToastID, Title: i18n.T("shell.cutTurns.title", i18n.Args{"count": count}),
+	t := ui.Toast{ID: cutToastID, Variant: ui.ToastInfo, Title: i18n.T("shell.cutTurns.title", i18n.Args{"count": len(names)}), Description: cutNames(names),
 		Action:   &ui.ToastButton{Label: label, OnClick: resume},
 		Cancel:   &ui.ToastButton{Label: i18n.T("shell.uncleanExitGate.dismiss")},
 		Duration: ui.ToastForever}
 	if openLog != nil {
-		t.Variant = ui.ToastWarning
 		t.Secondary = &ui.ToastButton{Label: i18n.T("shell.uncleanExitGate.openLogFolder"), OnClick: openLog}
 	}
 	return t
 }
 
-// cutSessions is every session whose turn was cut, in the projects' order.
-func (m *model) cutSessions() []string {
+// cutNames is names on one line: two of them, and how many more.
+func cutNames(names []string) string {
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return names[0]
+	case 2:
+		return i18n.T("shell.cutTurns.two", i18n.Args{"first": names[0], "second": names[1]})
+	}
+	return i18n.T("shell.cutTurns.more", i18n.Args{"first": names[0], "second": names[1], "count": len(names) - 2})
+}
+
+// continueTurnEntries lead the menu of a card whose turn was cut.
+func continueTurnEntries(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
+	if !sv.Cut {
+		return nil
+	}
+	return []ui.MenuEntry{{Label: i18n.T("shell.cutTurns.continue"), Icon: icMenuResume, OnClick: func() { act.resume = sv.ID }}, {Kind: ui.MenuSeparator}}
+}
+
+// cutSessions is every session whose turn was cut and what its card is
+// called, in the projects' order.
+func (m *model) cutSessions() (ids, names []string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var ids []string
 	for _, p := range m.projects {
 		for _, s := range p.Sessions {
-			if s.Cut {
-				ids = append(ids, s.ID)
+			if !s.Cut {
+				continue
 			}
+			name := s.Label
+			if name == "" {
+				name = i18n.T("shell.projectEvents.unlabeledSession")
+			}
+			ids, names = append(ids, s.ID), append(names, name)
 		}
 	}
-	return ids
+	return ids, names
+}
+
+// continueAll continues every turn still cut.
+func (u *window) continueAll() {
+	ids, _ := u.model.cutSessions()
+	u.continueTurns(ids)
 }
 
 // cutEvent takes a session's cut mark, and the notice down with the last one.
 func (m *model) cutEvent(c api.SessionCut) {
 	m.editSession(c.ID, func(s *backend.Session) { s.Cut = c.Cut })
-	if len(m.cutSessions()) == 0 && m.dismissToast != nil {
+	if ids, _ := m.cutSessions(); len(ids) == 0 && m.dismissToast != nil {
 		m.dismissToast(cutToastID)
 	}
 }

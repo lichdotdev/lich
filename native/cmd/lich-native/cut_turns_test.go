@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -112,7 +113,7 @@ func TestNothingIsSentWhereThereIsNothingToContinue(t *testing.T) {
 func TestContinueAllGoesInOrderPastOneThatFails(t *testing.T) {
 	u, b := cutWindow(t, "claude", api.ViewChat, "a", "b", "c")
 	b.failing.Store("relay.Request", true)
-	u.continueTurns(u.model.cutSessions())
+	u.continueAll()
 	if got := continued(t, b.sent("relay.Request")); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("asked %v, want a, b and c in order", got)
 	}
@@ -121,7 +122,7 @@ func TestContinueAllGoesInOrderPastOneThatFails(t *testing.T) {
 func TestTheCutNoticeGoesWithTheLastMark(t *testing.T) {
 	u, _ := cutWindow(t, "claude", api.ViewChat, "a", "b")
 	u.model.dismissToast = u.toaster.Dismiss
-	u.toaster.Show(cutToast(2, func() {}, nil))
+	u.toaster.Show(cutToast([]string{"a", "b"}, func() {}, nil))
 	u.model.cutEvent(api.SessionCut{ID: "a"})
 	if !u.toaster.Live(cutToastID) {
 		t.Error("the notice left with a session still cut")
@@ -133,25 +134,50 @@ func TestTheCutNoticeGoesWithTheLastMark(t *testing.T) {
 }
 
 func TestTheCutNotice(t *testing.T) {
-	quit, crash := cutToast(1, func() {}, nil), cutToast(3, func() {}, func() {})
-	if quit.Title != "1 session stopped mid-turn" || quit.Action.Label != "Continue" || quit.Secondary != nil {
-		t.Errorf("after a quit: %q, %q", quit.Title, quit.Action.Label)
+	quit, crash := cutToast([]string{"Docs"}, func() {}, nil), cutToast([]string{"Docs", "Queue", "Hover", "Review"}, func() {}, func() {})
+	if quit.Title != "1 session stopped mid-turn" || quit.Description != "Docs" || quit.Action.Label != "Continue" || quit.Secondary != nil {
+		t.Errorf("after a quit: %q, %q, %q", quit.Title, quit.Description, quit.Action.Label)
 	}
-	if crash.Title != "3 sessions stopped mid-turn" || crash.Action.Label != "Continue all" || crash.Secondary == nil {
-		t.Errorf("after a crash: %q, %q, want the log offered too", crash.Title, crash.Action.Label)
+	if crash.Title != "4 sessions stopped mid-turn" || crash.Description != "Docs, Queue and 2 more" || crash.Action.Label != "Continue all" || crash.Secondary == nil {
+		t.Errorf("after a crash: %q, %q, %q, want the log offered too", crash.Title, crash.Description, crash.Action.Label)
 	}
 }
 
 func TestOnlyACutCardOffersContinue(t *testing.T) {
 	var act sidebarAction
-	menu := func(sv *sessionView) []ui.MenuEntry { return cardMenu(sv, nil, &act, func() {}, func() {}) }
-	sv := &sessionView{ID: "s1", Kind: "claude"}
-	if slices.Contains(labels(menu(sv)), "Continue") {
-		t.Error("a session with nothing cut offers Continue")
+	sv := &sessionView{Session: backend.Session{ID: "s1", Kind: "claude"}}
+	if got := continueTurnEntries(sv, &act); len(got) != 0 {
+		t.Errorf("a session with nothing cut offers %v", labels(got))
 	}
 	sv.Cut = true
-	entry(t, menu(sv), "Continue").OnClick()
+	entry(t, continueTurnEntries(sv, &act), "Continue").OnClick()
 	if act.resume != "s1" {
 		t.Errorf("Continue picked %q", act.resume)
+	}
+}
+
+// What a session does now comes before the mark of the turn it lost, and the
+// mark before the pin.
+func TestTheCornerMarksACutTurn(t *testing.T) {
+	drawn := func(sv sessionView) string {
+		s := newSidebar(&ui.Root{})
+		r := newFrameRig(image.Pt(32, 32), func(gtx C, th *ui.Theme) { s.cardSlot(gtx, th, &sv, nil, false) })
+		out, _ := r.frame()
+		return out
+	}
+	card := func(cut, pinned bool, status string) sessionView {
+		return sessionView{Session: backend.Session{ID: "a", Cut: cut, Pinned: pinned}, status: status, unread: status == statusDone}
+	}
+	mark := drawn(card(true, false, ""))
+	if mark == drawn(card(false, false, "")) {
+		t.Error("a cut turn draws nothing in the corner")
+	}
+	if drawn(card(true, true, "")) != mark || drawn(card(false, true, "")) == mark {
+		t.Error("the pin draws over the mark of a cut turn")
+	}
+	for _, status := range []string{statusBusy, statusWaiting, statusDone} {
+		if drawn(card(true, false, status)) != drawn(card(false, false, status)) {
+			t.Errorf("the mark of a cut turn draws over %q", status)
+		}
 	}
 }

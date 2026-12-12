@@ -1725,8 +1725,9 @@ The header is one row of `railHeaderRow` (32): New, its `+` in the node column a
 then the filter and collapse, each a 28px square.
 
 The corner slot (`cardSlotSize`, 22px, the mark's box) is always reserved, so nothing on the line moves when
-it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else a pin on a
-pinned session, else nothing. The status is pixel art, 11x11 at `soulsSize` (16dp, under the mark's box), each
+it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else the mark of a
+turn lich ended under, else a pin on a pinned session, else nothing. That mark is `circle-dashed` at 14px in
+`MutedForeground`, still: the session is at rest, and Continue leads its menu. The status is pixel art, 11x11 at `soulsSize` (16dp, under the mark's box), each
 cell's edges on whole device pixels, each status in a palette of its own: while the session runs, three souls
 diving to the center and back (`sidebar_spinner.go`, 20 frames of 70ms) in the theme's `Primary`, heads full and
 tails fading over the row's surface; while it waits on you, an hourglass in gray wood whose `ToneWait` sand runs

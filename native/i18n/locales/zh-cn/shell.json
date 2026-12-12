@@ -170,6 +170,8 @@
     }
   },
   "cutTurns": {
+    "two": "{first}、{second}",
+    "more": "{first}、{second}，另有 {count} 个",
     "title": {
       "other": "{count} 个会话在回合中途停止"
     },
