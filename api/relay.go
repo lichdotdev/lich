@@ -27,6 +27,9 @@ const (
 	RequestReviewComments = "review-comments"
 	RequestBrowserNotes   = "browser-notes"
 	RequestIssue          = "issue"
+	// RequestResume continues a turn lich ended under (Session.Cut). It is sent
+	// once: a session with no cut turn left is told nothing.
+	RequestResume = "resume"
 )
 
 // RequestOptions is an action the person took in the window, which lich hands

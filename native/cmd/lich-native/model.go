@@ -107,6 +107,10 @@ type model struct {
 	reviewHooks func(projectID, id string)
 	// showToast puts a toast up.
 	showToast func(ui.Toast)
+	// dismissToast takes down the toast of an id.
+	dismissToast func(id string)
+	// cutListed is the sessions the cut turns' notice named.
+	cutListed []string
 	// raise brings the window forward, as the tray asks.
 	raise func()
 	// leave closes the window.
@@ -316,6 +320,7 @@ func (m *model) settleProjects() {
 	if pruned {
 		m.saveLayouts()
 	}
+	m.settleCutNotice()
 }
 
 // launchProject is the project the window opens on: the one the last screen
@@ -547,6 +552,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.SessionBroughtEvent.Name:
 			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
 				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })
+			}
+		case api.SessionCutEvent.Name:
+			if c, err := backend.Decode(ev, api.SessionCutEvent); err == nil {
+				m.cutEvent(c)
 			}
 		case api.SubagentVetoEvent.Name:
 			if v, err := backend.Decode(ev, api.SubagentVetoEvent); err == nil {
@@ -1047,6 +1056,7 @@ func (m *model) project() (backend.Project, bool) {
 // it. It returns the project and the session now active, and false when no open
 // session has that id.
 func (m *model) closeSession(id string) (projectID, active string, ok bool) {
+	defer m.settleCutNotice()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p, i := m.sessionAt(id)

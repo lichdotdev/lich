@@ -176,6 +176,11 @@ type Sessions interface {
 	SetAgentSchedule(sessionID string, at int64, prompt string) error
 	// SetSessionWatch writes a session's watch as it now stands (watch.go).
 	SetSessionWatch(sessionID string, w api.SessionWatch) error
+	// TakeCut takes down the mark of a turn lich ended under and reports
+	// whether it was up, and PutCut puts it back and reports whether it did
+	// (continueCut).
+	TakeCut(sessionID string) (bool, error)
+	PutCut(sessionID string) (bool, error)
 	// SessionBranch is the branch of the checkout a session runs in, "" when
 	// git cannot name one. A subagent's report names it (subagentReport).
 	SessionBranch(sessionID string) string

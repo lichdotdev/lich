@@ -47,7 +47,7 @@ of the contract.
 | `image` | `request` with topic `browser-notes` | the path of the sketch the person drew on the page, when there is one |
 | `issue`, `title` | `request` with topic `issue` | the issue's number and title |
 | `title` | `notice` with topic `routine` | the routine's name |
-| `topic` | `notice`, `request` | what the notice is: `checks-failed`, `checks-passed`, `review`, `scheduled`, `usage-reset`, `compacted`, `unanswered`, `loop`, `handoff`, `edit-overlap`, `merge-conflict`, `routine`, `bot`, `channel`, `channel-task`; what the request is: `conflicts`, `checks`, `review-thread`, `review-comments`, `browser-notes`, `issue` |
+| `topic` | `notice`, `request` | what the notice is: `checks-failed`, `checks-passed`, `review`, `scheduled`, `usage-reset`, `compacted`, `unanswered`, `loop`, `handoff`, `edit-overlap`, `merge-conflict`, `routine`, `bot`, `channel`, `channel-task`; what the request is: `conflicts`, `checks`, `review-thread`, `review-comments`, `browser-notes`, `issue`, `resume` |
 
 ### Kinds
 
@@ -65,7 +65,8 @@ of the contract.
 
 `request` is what lich writes when the person clicks an action in the window:
 resolve a pull request's conflicts, fix its failing checks, address review
-threads, send a batch of review comments or browser notes, start on an issue.
+threads, send a batch of review comments or browser notes, start on an issue,
+continue a turn lich ended under (`resume`, sent once however often it is asked).
 It starts the person's turn, and no ticket or answer is owed. The window sends
 what was asked (`relay.Request`); the backend words it in the prompt language,
 so one composer writes every envelope. Each `<item>` carries its row in
@@ -79,6 +80,7 @@ attributes and its excerpt as text, and is self-closing when it has none:
 | `review-comments` | `path`, `line` | the comment |
 | `browser-notes` | `label`, `url`, `selector` | the person's note, none for an element they only marked |
 | `issue` | (no items) | |
+| `resume` | (no items) | |
 
 A checks request names at most eight checks; the rest are counted, in the
 summary and the prompt alike, and only the named checks are items. A

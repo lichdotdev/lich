@@ -48,6 +48,19 @@ var migrations = []func(*sql.Tx) error{
 	addSessionLean,
 	addUsageLedger,
 	addUsageHistory,
+	addSessionTurn,
+}
+
+// addSessionTurn is version 32: where a session's turn stands, ” with none
+// open, 'open' while one runs, 'cut' once lich ended under it (turns.go). A
+// row already holding the column keeps what it says, as the steps beside it
+// leave a table they find.
+func addSessionTurn(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN turn TEXT NOT NULL DEFAULT ''`)
+	if err != nil && migrationApplied(err) {
+		return nil
+	}
+	return err
 }
 
 // addUsageHistory is version 31: the conversations that ran before the daily

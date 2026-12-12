@@ -28,6 +28,7 @@ var (
 		api.RequestReviewComments: icons.Lucide("pencil"),
 		api.RequestBrowserNotes:   icons.Lucide("crosshair"),
 		api.RequestIssue:          icons.Lucide("circle-dot"),
+		api.RequestResume:         icMenuResume,
 	}
 	icRequestFailed = icons.Lucide("circle-x")
 )

@@ -37,7 +37,7 @@ var serverEvents = map[string]keyNames{
 	api.SessionStatusEvent.Name: sessionKeys, api.SessionUsageEvent.Name: sessionKeys,
 	api.SessionTitleEvent.Name: sessionKeys, api.SessionTouchedEvent.Name: sessionKeys,
 	api.SessionAgentEvent.Name: sessionKeys, api.SessionConversationEvent.Name: sessionKeys,
-	api.SessionSandboxEvent.Name: sessionKeys, api.SessionMCPEvent.Name: sessionKeys,
+	api.SessionCutEvent.Name: sessionKeys, api.SessionSandboxEvent.Name: sessionKeys, api.SessionMCPEvent.Name: sessionKeys,
 	api.SessionBroughtEvent.Name: sessionKeys, api.SessionLimitEvent.Name: sessionKeys,
 	api.SessionProfileOfferEvent.Name: sessionKeys, api.SessionProfileEvent.Name: sessionKeys,
 	api.SessionTodoEvent.Name: sessionKeys, api.SessionFocusEvent.Name: sessionKeys,

@@ -54,10 +54,19 @@ type agentEvent = api.SessionAgent
 type conversationEvent = api.SessionConversation
 
 // setConversation writes the conversation session id's row names, then tells
-// the window.
+// the window. A cut turn belongs to the conversation it ran in: another one has
+// nothing of it to continue, while a resume reports the id it was given and
+// keeps the mark.
 func (s *Service) setConversation(id, providerSessionID string) error {
+	was, err := s.store.ProviderSession(id)
+	if err != nil {
+		return err
+	}
 	if err := s.store.SetProviderSession(id, providerSessionID); err != nil {
 		return err
+	}
+	if was != providerSessionID {
+		s.dropCut(id)
 	}
 	events.Send(s.hub.Emit, api.SessionConversationEvent, conversationEvent{ID: id, ProviderSessionID: providerSessionID})
 	return nil
@@ -179,6 +188,8 @@ type Store interface {
 	GHAccountForPath(path string) string
 	SetSessionTitle(sessionID, title string) (bool, error)
 	SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error)
+	MarkTurn(sessionID string, open bool) (cut bool, err error)
+	TakeCut(sessionID string) (bool, error)
 	CostReadout() bool
 	TokenLedger() bool
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
@@ -301,6 +312,12 @@ type Service struct {
 	// nothing else about a report needs mu, and a hook must never queue behind a
 	// PTY spawn.
 	turns turnLog
+	// turnRows is which sessions' rows say a turn is open (markTurn): busy is
+	// reported once per tool, and only the first of a turn is a write.
+	turnRows struct {
+		mu   sync.Mutex
+		open map[string]bool
+	}
 	// unread is the last unread mark written for each session, so the `busy`
 	// reported per tool call never reaches the database (see noteUnread). Not
 	// under mu for the reason spawns is not: it is read on every hook report,
@@ -570,6 +587,12 @@ func (s *Service) applyState(req hookRequest) {
 			Reason: req.Reason,
 		})
 	}
+	switch {
+	case req.State == statusBusy:
+		s.markTurn(req.SessionID, true)
+	case req.State == statusDone && !req.cut:
+		s.markTurn(req.SessionID, false)
+	}
 	if turnEnded {
 		s.showHeldOffer(req.SessionID)
 	}
@@ -636,6 +659,72 @@ func (s *Service) noteUnread(id string, unread bool) {
 	s.unread.Store(id, unread)
 	if _, err := s.store.SetSessionUnread(context.Background(), api.SessionUnreadOptions{SessionID: id, Unread: unread}); err != nil {
 		slog.Warn("terminal: record unread", "session", id, "err", err)
+	}
+}
+
+// markTurn persists whether a turn is open in session id, so the next start
+// knows which ones lich ended under (store.CutOpenTurns). `idle` is left out
+// on purpose: with a turn open it is the CLI being killed, at a logout say,
+// and that turn was cut too. Reports race, so each writes only what the turn
+// log still says.
+func (s *Service) markTurn(id string, open bool) {
+	s.turnRows.mu.Lock()
+	defer s.turnRows.mu.Unlock()
+	if s.turns.busy(id) != open || s.turnRows.open[id] == open {
+		return
+	}
+	if s.turnRows.open == nil {
+		s.turnRows.open = map[string]bool{}
+	}
+	if open {
+		s.turnRows.open[id] = true
+	} else {
+		delete(s.turnRows.open, id)
+	}
+	cut, err := s.store.MarkTurn(id, open)
+	if err != nil {
+		slog.Warn("terminal: record a turn", "session", id, "err", err)
+		return
+	}
+	if cut {
+		events.Send(s.hub.Emit, api.SessionCutEvent, api.SessionCut{ID: id})
+	}
+}
+
+// TurnStopped is the person's Stop on the turn of session id's chat: lich may
+// end before the agent confirms it, and a turn the person stopped was not cut.
+// Only the row closes, and the busy reports still to come do not open it
+// again: the turn itself goes on until its `done`.
+func (s *Service) TurnStopped(id string) {
+	s.turnRows.mu.Lock()
+	defer s.turnRows.mu.Unlock()
+	if !s.turns.busy(id) {
+		return
+	}
+	if s.turnRows.open == nil {
+		s.turnRows.open = map[string]bool{}
+	}
+	s.turnRows.open[id] = true
+	if _, err := s.store.MarkTurn(id, false); err != nil {
+		slog.Warn("terminal: record a stopped turn", "session", id, "err", err)
+	}
+}
+
+// dropTurn forgets the turn a session started fresh left behind: the new
+// conversation has nothing of it to continue.
+func (s *Service) dropTurn(id string) {
+	s.markTurn(id, false)
+	s.dropCut(id)
+}
+
+func (s *Service) dropCut(id string) {
+	cut, err := s.store.TakeCut(id)
+	if err != nil {
+		slog.Warn("terminal: drop a cut turn", "session", id, "err", err)
+		return
+	}
+	if cut {
+		events.Send(s.hub.Emit, api.SessionCutEvent, api.SessionCut{ID: id})
 	}
 }
 
@@ -755,6 +844,7 @@ func (s *Service) noteInterrupt(id string) {
 	if !s.turns.interrupt(id) {
 		return
 	}
+	s.markTurn(id, false)
 	s.publishStatus(statusEvent{ID: id, State: statusInterrupted})
 	// The relay keeps its own turn accounting off the same stream, and a turn
 	// that ended has to read as ended there too — a queued delivery waits on the
@@ -980,6 +1070,7 @@ func (s *Service) endProcess(id, closerID string) error {
 	// A turn dies with its session, and an open one left behind would keep the
 	// machine awake for a card that no longer exists.
 	s.forgetTurn(id)
+	s.markTurn(id, false)
 
 	s.recap.cursors.forget(id)
 	s.todos.cursors.forget(id)

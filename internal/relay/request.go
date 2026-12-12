@@ -2,10 +2,12 @@ package relay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/prompt"
 )
 
@@ -29,7 +31,38 @@ func (s *Service) Request(ctx context.Context, opts api.RequestOptions) (api.Non
 	if err != nil {
 		return api.None{}, err
 	}
-	return s.Submit(ctx, api.SubmitOptions{SessionID: opts.SessionID, Message: env.String()})
+	submit := api.SubmitOptions{SessionID: opts.SessionID, Message: env.String()}
+	if opts.Topic == api.RequestResume {
+		return api.None{}, s.continueCut(ctx, submit)
+	}
+	return s.Submit(ctx, submit)
+}
+
+// continueCut submits the continuation of a turn lich ended under, once: the
+// mark comes down before the write, so a second click finds none and sends
+// nothing. One that never reached the session puts it back; an agent that took
+// it and died after opened a turn of its own, and has none to put back.
+func (s *Service) continueCut(ctx context.Context, submit api.SubmitOptions) error {
+	id := submit.SessionID
+	taken, err := s.sessions.TakeCut(id)
+	if err != nil || !taken {
+		return err
+	}
+	s.emitCut(id, false)
+	if _, err := s.Submit(ctx, submit); err != nil {
+		put, putErr := s.sessions.PutCut(id)
+		if put {
+			s.emitCut(id, true)
+		}
+		return errors.Join(err, putErr)
+	}
+	return nil
+}
+
+func (s *Service) emitCut(id string, cut bool) {
+	if s.events != nil {
+		events.Send(s.events.Emit, api.SessionCutEvent, api.SessionCut{ID: id, Cut: cut})
+	}
 }
 
 // requestEnvelope is opts as the envelope the session reads.
@@ -71,6 +104,8 @@ func requestEnvelope(lang prompt.Lang, opts api.RequestOptions) (Envelope, error
 	case api.RequestIssue:
 		env.Issue, env.URL, env.Title = opts.Issue, opts.URL, opts.Title
 		summary, task = fmt.Sprintf(text.RequestIssueSummary, opts.Issue), issueText(text, opts)
+	case api.RequestResume:
+		summary, task = text.RequestResumeSummary, text.ResumePrompt
 	default:
 		return Envelope{}, fmt.Errorf("unknown request topic %q", opts.Topic)
 	}

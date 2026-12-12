@@ -169,6 +169,15 @@
       "other": "另有 {count} 个服务正在运行，退出 lich 会停止它们。"
     }
   },
+  "cutTurns": {
+    "two": "{first}、{second}",
+    "more": "{first}、{second}，另有 {count} 个",
+    "title": {
+      "other": "{count} 个会话在回合中途停止"
+    },
+    "continue": "继续",
+    "continueAll": "全部继续"
+  },
   "uncleanExitGate": {
     "title": "lich 上次运行意外结束",
     "description": "会话已恢复，但当时正在运行的任务都已中断。",

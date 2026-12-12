@@ -711,10 +711,12 @@ func (s *Service) updatedIDs(query string, args ...any) ([]string, error) {
 // user looked at.
 //
 // A session whose row is gone matches nothing, which is not an error: a card
-// closed between a turn ending and this write has no mark left to carry.
+// closed between a turn ending and this write has no mark left to carry. Nor
+// does one whose turn was cut: the lich a restart replaces still reports its
+// chats' ends after its successor marked them, and a cut turn never finished.
 func (s *Service) SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error) {
 	if _, err := s.db.Exec(
-		`UPDATE sessions SET unread = ? WHERE id = ?`, opts.Unread, opts.SessionID,
+		`UPDATE sessions SET unread = ? WHERE id = ? AND NOT (? AND turn = 'cut')`, opts.Unread, opts.SessionID, opts.Unread,
 	); err != nil {
 		return api.None{}, fmt.Errorf("set session %q unread: %w", opts.SessionID, err)
 	}

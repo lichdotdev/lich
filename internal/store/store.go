@@ -615,7 +615,7 @@ func (s *Service) sessionsOf(projectID string) ([]Session, error) {
 	rows, err := s.db.Query(
 		`SELECT id, label, kind, path, provider_session_id, sandbox, pinned,
 		        folder, color, profile, model, effort, origin_session_id, origin_label, forked, scheduled_at, scheduled_prompt, scheduled_by, unread,
-		        mcp_servers, sandbox_links, watch_on, watch_prompt, watch_by, watch_runs, watch_pr, watch_seen, view, brought
+		        mcp_servers, sandbox_links, watch_on, watch_prompt, watch_by, watch_runs, watch_pr, watch_seen, view, brought, turn = 'cut'
 		   FROM sessions WHERE project_id = ? AND is_open = 1 ORDER BY position, rowid`,
 		projectID,
 	)
@@ -633,7 +633,7 @@ func (s *Service) sessionsOf(projectID string) ([]Session, error) {
 			&sess.Sandbox, &sess.Pinned, &sess.Folder, &sess.Color, &sess.Profile, &sess.Model, &sess.Effort,
 			&sess.OriginSessionID, &sess.OriginLabel, &sess.Forked,
 			&sess.ScheduledAt, &sess.ScheduledPrompt, &sess.ScheduledBy, &sess.Unread, &servers, &links,
-			&sess.Watch.On, &sess.Watch.Prompt, &sess.Watch.By, &sess.Watch.Runs, &sess.Watch.PR, &sess.Watch.Seen, &sess.View, &brought,
+			&sess.Watch.On, &sess.Watch.Prompt, &sess.Watch.By, &sess.Watch.Runs, &sess.Watch.PR, &sess.Watch.Seen, &sess.View, &brought, &sess.Cut,
 		); err != nil {
 			return nil, fmt.Errorf("scan session: %w", err)
 		}

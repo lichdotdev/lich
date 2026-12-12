@@ -78,6 +78,7 @@ var es = Catalog{
 	RequestNotesSummary:      Plural{One: "%d nota en la página", Other: "%d notas en la página"},
 	RequestSketchSummary:     "Un dibujo en la página",
 	RequestIssueSummary:      "Issue #%d",
+	RequestResumeSummary:     "lich se cerró a mitad de tu turno.",
 	PRConflicts:              "El pull request #%[1]d (%[2]s) tiene conflictos de fusión con %[3]s. Resuélvelos.",
 	PRConflictsGitLab:        "El merge request !%[1]d (%[2]s) tiene conflictos de fusión con %[3]s. Resuélvelos.",
 	PRConflictsListed:        "El pull request #%[1]d (%[2]s) tiene conflictos de fusión con %[3]s en estos archivos. Resuélvelos:\n\n%[4]s",

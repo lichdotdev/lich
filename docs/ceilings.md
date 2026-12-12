@@ -743,6 +743,25 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Session state and hooks
 
+- **A turn lich ended under waits for a click, and some sessions never offer one** (`internal/store/turns.go`,
+  `internal/relay/request.go`): a turn's row opens with it and closes with it, and one still open when the
+  backend wins its port was cut, by a crash, a quit, a restart or an update alike. Nothing is sent on its own:
+  the agent's last step may have gone through, and only the person knows whether to run it again. A bot's
+  channel seats and routine sessions are left out (their next wake is their own), and so are a session with no
+  conversation on record yet, since there is nothing to continue in, and a shell. A turn the person
+  interrupted is closed, on the Stop itself in a chat, whether or not the agent confirmed it. The mark goes with
+  the conversation it was made in: another one, `/clear` and `/new` included, takes it down, except one switched
+  inside Cursor CLI or opencode, which report no switch; there it stays until the next message. The mark follows what the provider reports, on all eight: Crush before 0.99.0 reports no
+  state, and a terminal whose plugin hooks are missing reports none either, so neither is ever marked. An agent
+  that died alone while lich kept running leaves its terminal's turn open, and the next start marks it. A turn
+  that ends in the seconds between lich letting its port go and the process exiting is marked as well: a terminal's
+  hook has nowhere to report by then, and a chat's end lands after a quick relaunch read the row. A restart ends
+  the chats first. A turn
+  that ended with work still running in the background (a shell, a subagent, an answer another session owes) is
+  over and is never marked: a dev server left running would otherwise bring its session back as cut every time,
+  so a session that was only waiting on another one comes back with nothing to say it was. The notice at start
+  speaks for this computer's sessions: a server's are marked on their cards alone, since its backend may have
+  restarted at any time.
 - **The sidebar's state chips read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
   Waiting, Running and Unread are the card's amber, spinning and unread green ring, and Idle is everything
   else, a read turn included. A provider that cannot raise a state cannot be filtered into it: Crush
@@ -1186,6 +1205,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Relay, errands and subagents
 
+- **An errand between sessions does not outlive the backend** (`internal/relay/relay.go`): tickets, waits and
+  the results not collected yet live in memory, so a crash, a quit or an update drops them. Continue picks up the
+  worker's turn, but its answer goes to nobody: the session that asked is not told, and has to ask again.
 - **Only Claude Code, Codex, Antigravity and Kiro CLI warn a sender that its target's context is large**
   (`internal/relay/largecontext.go`, `largeContextTokens`; `terminal.ContextTokens`): a task handed to a session
   whose context is past 200k tokens is delivered as any other, and the sender's result says how big that context

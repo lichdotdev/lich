@@ -261,6 +261,9 @@ func (s *Service) StartChat(_ context.Context, opts api.StartOptions, launch Cha
 		return nil, err
 	}
 	p.ProfileDir = profileDir
+	if opts.Resume == "" {
+		s.dropTurn(opts.ID)
+	}
 	s.publishCwd(cwdEvent{ID: opts.ID, Cwd: opts.Cwd})
 	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: opts.ID, Agent: opts.Kind})
 	s.reportProfileMove(opts.ID, bornIn)
@@ -402,6 +405,13 @@ func (s *Service) StopTerminal(id string) error {
 // provider still fires are dropped (onHookState).
 func (s *Service) ReportChatState(id, state, tool, detail string) {
 	s.applyState(hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail})
+}
+
+// ReportChatCut is the `done` of a turn the chat's process ended under. The
+// window and the relay hear a turn end, and its row stays open: lich quitting
+// kills the process too, and that turn was cut, not finished.
+func (s *Service) ReportChatCut(id string) {
+	s.applyState(hookRequest{SessionID: id, State: statusDone, cut: true})
 }
 
 // BindConversation records the conversation session id's chat runs, which is

@@ -25,6 +25,7 @@ var (
 	icMenuFork   = icons.Lucide("git-fork")
 	icMenuCopy   = icons.Lucide("copy")
 	icMenuUnlink = icons.Lucide("unlink")
+	icMenuResume = icons.Lucide("play")
 )
 
 // cardMenu is the session card's right-click menu, cut to what this window

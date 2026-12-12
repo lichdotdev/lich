@@ -186,12 +186,29 @@ func app() {
 
 	bootServices := servicesBoot(svcs)
 	boot := func() {
+		if err := db.CutOpenTurns(); err != nil {
+			slog.Warn("read the turns the last run left open", "err", err)
+		}
 		bootServices()
 		reconnectServers()
 		exts.Boot()
 		exts.WatchUpdates()
 	}
-	run(term, configDir, coord, boot, startWindow(sys, noWindow), closeWindow(hub))
+	run(term, configDir, coord, boot, startWindow(sys, noWindow), handOver(closeWindow(hub), chats.Shutdown, coord.Restarting))
+}
+
+// handOver is closeNative, and on a restart the chats ended too while the port
+// is still held. The successor reads every turn still open as cut
+// (store.CutOpenTurns) once it has the port, so a turn that ended after that
+// would come back as cut. A quit leaves them to the teardown: a relaunch gives
+// up on the port sooner than a chat may take to stop.
+func handOver(closeNative, endChats func(), restarting func() bool) func() {
+	return func() {
+		closeNative()
+		if restarting() {
+			endChats()
+		}
+	}
 }
 
 func shutdownServices(svcs *services.Service, coord *restart.Coordinator) {

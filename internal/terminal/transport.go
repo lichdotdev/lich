@@ -518,6 +518,9 @@ type hookRequest struct {
 	// harness measured for it, both or neither.
 	Model  string `json:"model"`
 	Window int    `json:"window"`
+	// cut marks the `done` of a turn a chat's process ended under
+	// (ReportChatCut).
+	cut bool
 }
 
 // hookTextLimit bounds the free text a report may carry, in runes.

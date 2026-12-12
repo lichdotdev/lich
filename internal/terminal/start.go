@@ -111,6 +111,9 @@ func (s *Service) Start(_ context.Context, opts api.StartOptions) (api.None, err
 	// Emitted outside s.mu: Emit blocks on a stalled /events client, which
 	// would freeze every session's I/O. Both are unconditional so a respawn
 	// overwrites whatever the previous PTY left in the window's stores.
+	if opts.Resume == "" {
+		s.dropTurn(opts.ID)
+	}
 	s.publishCwd(cwdEvent{ID: opts.ID, Cwd: cwd})
 	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: opts.ID, Agent: ""})
 	s.reportProfileMove(opts.ID, bornIn)

@@ -169,6 +169,16 @@
       "other": "También hay {count} servicios en marcha, que se detendrán al salir de lich."
     }
   },
+  "cutTurns": {
+    "two": "{first} y {second}",
+    "more": "{first}, {second} y {count} más",
+    "title": {
+      "one": "{count} sesión se detuvo a mitad de turno",
+      "other": "{count} sesiones se detuvieron a mitad de turno"
+    },
+    "continue": "Continuar",
+    "continueAll": "Continuar todas"
+  },
   "uncleanExitGate": {
     "title": "La ejecución anterior de lich terminó de forma inesperada",
     "description": "Tus sesiones se restauraron, pero lo que estaban ejecutando se detuvo con el cierre.",

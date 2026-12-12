@@ -169,6 +169,16 @@
       "other": "{count} serviços também estão rodando e param quando você encerrar o lich."
     }
   },
+  "cutTurns": {
+    "two": "{first} e {second}",
+    "more": "{first}, {second} e mais {count}",
+    "title": {
+      "one": "{count} sessão parou no meio do turno",
+      "other": "{count} sessões pararam no meio do turno"
+    },
+    "continue": "Continuar",
+    "continueAll": "Continuar todas"
+  },
   "uncleanExitGate": {
     "title": "A execução anterior do lich terminou de forma inesperada",
     "description": "Suas sessões foram restauradas, mas o que elas estavam executando parou junto.",

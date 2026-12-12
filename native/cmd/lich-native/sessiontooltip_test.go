@@ -74,6 +74,8 @@ func TestTheTooltipSaysWhatTheSessionIsDoing(t *testing.T) {
 		{sessionView{status: statusDone, unread: true, idle: time.Minute, idled: true}, "Done", time.Minute},
 		{sessionView{status: statusDone, idle: 2 * time.Hour, idled: true}, "Idle", 2 * time.Hour},
 		{sessionView{}, "Idle", 0},
+		{sessionView{Cut: true}, "Stopped mid-turn", 0},
+		{sessionView{Cut: true, status: statusBusy, age: time.Second, aged: true}, "Working", time.Second},
 		{shell, "", 0},
 	} {
 		word, _, age, aged := statusWord(th, &c.sv)

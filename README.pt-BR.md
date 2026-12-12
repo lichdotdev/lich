@@ -138,6 +138,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Usar um reset de limite que o seu plano dá, pelo painel do perfil na barra lateral | sim | não | não | não | não | não | não | não |
 | Os resets sob demanda que a sua conta tem, no tooltip de uso | não | sim | não | não | não | não | não | não |
 | Um turno interrompido pelo limite de uso do plano continua quando o limite renova | sim | sim | não | retenta sozinho | retenta sozinho | não | não | não |
+| Se o lich fecha ou cai no meio de um turno, a sessão avisa e Continuar retoma o turno | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | Se outro perfil seu ainda tem cota, um aviso oferece continuar nele na hora | sim | sim | não | não | não | não | não | não |
 | Ao passar o trabalho, um agente pode sugerir um perfil seu para a sucessora, e um aviso deixa você decidir se ela muda | sim | sim | sim | não | sim | não | Linux e Windows | só Linux |
 | As sessões de canal e as rotinas de um bot rodam no login do chat dele e o acompanham quando você move o chat; o seletor de agente lista cada login | sim | sim | sim | nasce nesse login, mas o chat dele não muda de login | sim | não | sim | sim |

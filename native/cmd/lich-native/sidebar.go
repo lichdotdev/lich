@@ -159,6 +159,7 @@ type sidebarAction struct {
 	worktree                               bool // the + menu asked for a worktree session
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
+	resume                 string // the session whose Continue was picked
 	schedule               string // the session whose Schedule prompt… was picked
 	bot                    string // the session whose Bot tab was picked
 	channel                string // the channel row picked

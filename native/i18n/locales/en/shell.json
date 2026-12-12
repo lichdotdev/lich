@@ -169,6 +169,16 @@
       "other": "{count} services are running too, and quitting lich stops them."
     }
   },
+  "cutTurns": {
+    "two": "{first} and {second}",
+    "more": "{first}, {second} and {count} more",
+    "title": {
+      "one": "{count} session stopped mid-turn",
+      "other": "{count} sessions stopped mid-turn"
+    },
+    "continue": "Continue",
+    "continueAll": "Continue all"
+  },
   "uncleanExitGate": {
     "title": "lich's previous run ended unexpectedly",
     "description": "Your sessions were restored, but whatever they were running stopped with it.",
