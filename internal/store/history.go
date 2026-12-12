@@ -152,6 +152,27 @@ const newestOfItsConversation = `(s.provider_session_id = '' OR NOT EXISTS (
 	 WHERE o.provider_session_id = s.provider_session_id AND o.id <> s.id
 	   AND (o.is_open = 1 OR o.closed_at > s.closed_at OR (o.closed_at = s.closed_at AND o.rowid > s.rowid))))`
 
+// ClosedSessionsByPath counts the sessions of projectID the history lists, by
+// the path they ran in: the ones PurgeWorktreeSessions takes out of it.
+func (s *Service) ClosedSessionsByPath(projectID string) (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT s.path, COUNT(*) FROM sessions s
+		 WHERE s.is_open = 0 AND s.project_id = ? AND `+newestOfItsConversation+` GROUP BY s.path`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("count closed sessions: %w", err)
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var path string
+		var n int
+		if err := rows.Scan(&path, &n); err != nil {
+			return nil, fmt.Errorf("scan closed session count: %w", err)
+		}
+		counts[path] = n
+	}
+	return counts, rows.Err()
+}
+
 // closedSessionsMatch is the OR the search is built around, as SQL: every word
 // in the name half, or the conversation in the index. An empty term is no
 // condition at all beyond the row being parked.

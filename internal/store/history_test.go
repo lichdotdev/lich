@@ -51,6 +51,32 @@ func TestClosedSessionsOrdersByCloseNotByInsert(t *testing.T) {
 	}
 }
 
+// TestClosedSessionsByPathCountsWhatAPurgeTakes holds the count a worktree's
+// removal confirms against the purge it confirms.
+func TestClosedSessionsByPathCountsWhatAPurgeTakes(t *testing.T) {
+	svc := newTestStore(t)
+	for _, p := range []string{"p1", "p2"} {
+		_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: p, Name: p, Path: "/tmp/" + p})
+		for _, id := range []string{"keep", "one", "two"} {
+			_, _ = svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: p, SessionID: p + id, Label: id, Kind: "claude", Path: "/wt/a", NextSeq: 2})
+		}
+		for _, id := range []string{"one", "two"} {
+			_, _ = svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: p, SessionID: p + id, ActiveID: p + "keep"})
+		}
+	}
+	counts, err := svc.ClosedSessionsByPath("p1")
+	if err != nil || len(counts) != 1 || counts["/wt/a"] != 2 {
+		t.Fatalf("counts = %v, %v, want two at /wt/a", counts, err)
+	}
+	before := len(mustClosed(t, svc, ""))
+	if _, err := svc.PurgeWorktreeSessions(t.Context(), api.WorktreeSessionsOptions{ProjectID: "p1", Path: "/wt/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if gone := before - len(mustClosed(t, svc, "")); gone != counts["/wt/a"] {
+		t.Errorf("the purge took %d sessions out of the history, the count said %d", gone, counts["/wt/a"])
+	}
+}
+
 // TestClosedSessionsIdentifiesEachRow pins what a history row carries, since
 // that is what makes a closed session findable at all: nothing here is derivable
 // from the session id the row is keyed by.

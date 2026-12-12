@@ -37,6 +37,9 @@ var (
 	ProjectRemoveWorktree           = define[RemoveWorktreeOptions, None]("project.RemoveWorktree")
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
+	ProjectWorktrees                = define[WorktreeFactsOptions, []WorktreeFacts]("project.Worktrees")
+	ProjectWorktreeSize             = define[PathOptions, int64]("project.WorktreeSize")
+	ProjectMergedPullRequests       = define[CommitsOptions, map[string]PullRequest]("project.MergedPullRequests")
 	ProjectGitHubAccounts           = define[None, []string]("project.GitHubAccounts")
 	ProjectGitLabAccounts           = define[None, []string]("project.GitLabAccounts")
 	ProjectGlobalCommitIdentity     = define[None, CommitIdentity]("project.GlobalCommitIdentity")
@@ -202,6 +205,19 @@ type RemoveWorktreeOptions struct {
 	WorktreePath string `json:"worktreePath"`
 	Force        bool   `json:"force"`
 	AdoptedAck   bool   `json:"adoptedAck"`
+}
+
+// WorktreeFactsOptions names project ProjectID at Path, whose worktrees are read.
+type WorktreeFactsOptions struct {
+	ProjectID string `json:"projectId"`
+	Path      string `json:"path"`
+}
+
+// CommitsOptions names Commits of the checkout at Path's repository, each by
+// its full id.
+type CommitsOptions struct {
+	Path    string   `json:"path"`
+	Commits []string `json:"commits"`
 }
 
 // NumberOptions names issue or pull request Number of the checkout at Path's
@@ -817,6 +833,33 @@ type Worktree struct {
 	// of starting one at the base it was given — the one case where the base
 	// the caller picked decided nothing. Always false on a listed worktree.
 	Reused bool `json:"reused,omitempty"`
+}
+
+// WorktreeFacts is what is in a worktree, for someone deciding whether to
+// remove it.
+type WorktreeFacts struct {
+	Path string `json:"path"`
+	// Branch is "" for a worktree on no branch.
+	Branch string `json:"branch"`
+	Head   string `json:"head"`
+	// Base is the branch Ahead is counted against: the remote's default one
+	// ("origin/main"), else the main checkout's.
+	Base  string `json:"base"`
+	Dirty bool   `json:"dirty"`
+	// Ahead counts the commits Base does not have, Unreached the ones that no
+	// branch or tag has either, which go with the worktree.
+	Ahead     int `json:"ahead"`
+	Unreached int `json:"unreached"`
+	// MovedAt is when Head last changed, in unix seconds.
+	MovedAt int64 `json:"movedAt"`
+	// Adopted is a worktree lich did not create.
+	Adopted bool `json:"adopted"`
+	// ClosedSessions is how many sessions of the history ran here: a removal
+	// takes them out of it.
+	ClosedSessions int `json:"closedSessions"`
+	// Error is why Dirty, Ahead or Unreached could not be read, "" once they
+	// were.
+	Error string `json:"error,omitempty"`
 }
 
 // Branches groups everything the base-branch picker offers: local and remote

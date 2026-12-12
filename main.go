@@ -287,6 +287,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// Relocating a project is the one flow that can point two rows at the same
 	// directory, so it validates the picked one against the workspace.
 	proj.SetProjects(db.ProjectAt)
+	proj.SetClosedSessions(db.ClosedSessionsByPath)
 	proj.SetEmit(hub.Emit)
 	proj.SetSessionCheckout(func(id string) string {
 		dir, _ := term.SessionCheckout(id)

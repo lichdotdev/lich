@@ -362,6 +362,7 @@ func (s *Service) CreateWorktree(_ context.Context, opts api.CreateWorktreeOptio
 		return nil, discardUnreadableWorktree(opts.ProjectPath, wtPath)
 	}
 	seedWorktree(opts.ProjectPath, cmp.Or(opts.SeedFrom, opts.ProjectPath), wtPath)
+	s.reportWorktrees(opts.ProjectPath)
 	return &Worktree{Name: opts.Name, Path: canonicalPath(wtPath), Reused: reused}, nil
 }
 
@@ -460,6 +461,7 @@ func (s *Service) CreateWorktreeFromPR(_ context.Context, opts api.CreateWorktre
 		return nil, err
 	}
 	seedWorktree(opts.ProjectPath, opts.ProjectPath, wtPath)
+	s.reportWorktrees(opts.ProjectPath)
 	return &Worktree{Name: head.RefName, Path: canonicalPath(wtPath)}, nil
 }
 
@@ -529,8 +531,11 @@ func (s *Service) RemoveWorktree(ctx context.Context, opts api.RemoveWorktreeOpt
 	}
 	// "--": same guard CreateWorktree uses — the path is unvalidated here too.
 	args = append(args, "--", opts.WorktreePath)
-	_, err := runGit(opts.ProjectPath, args...)
-	return api.None{}, err
+	if _, err := runGit(opts.ProjectPath, args...); err != nil {
+		return api.None{}, err
+	}
+	s.reportWorktrees(opts.ProjectPath)
+	return api.None{}, nil
 }
 
 // WorktreeDirty reports whether the worktree at opts.Path has uncommitted changes

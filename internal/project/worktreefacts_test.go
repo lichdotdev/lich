@@ -1,0 +1,208 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+func factsByName(t *testing.T, s *Service, repo string) map[string]api.WorktreeFacts {
+	t.Helper()
+	list, err := s.Worktrees(t.Context(), api.WorktreeFactsOptions{ProjectID: "pid", Path: repo})
+	if err != nil {
+		t.Fatalf("Worktrees: %v", err)
+	}
+	byName := map[string]api.WorktreeFacts{}
+	for _, wt := range list {
+		byName[filepath.Base(wt.Path)] = wt
+	}
+	return byName
+}
+
+func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	s := New(nil)
+	add := func(name string) (string, func(args ...string) string) {
+		wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: name, Base: "main"})
+		if err != nil {
+			t.Fatalf("CreateWorktree(%s): %v", name, err)
+		}
+		return wt.Path, gitIn(t, wt.Path)
+	}
+	clean, _ := add("clean")
+	dirty, _ := add("dirty")
+	if err := os.WriteFile(filepath.Join(dirty, "new.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, aheadGit := add("ahead")
+	aheadGit("commit", "--allow-empty", "-m", "kept by its branch")
+	_, looseGit := add("loose")
+	looseGit("checkout", "--detach")
+	looseGit("commit", "--allow-empty", "-m", "on no branch")
+	gone, _ := add("gone")
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	adopted := filepath.Join(t.TempDir(), "adopted")
+	git("worktree", "add", "-b", "adopted", adopted)
+	s.SetClosedSessions(func(id string) (map[string]int, error) {
+		return map[string]int{clean: 3, "": 9}, nil
+	})
+
+	got := factsByName(t, s, repo)
+	if len(got) != 5 {
+		t.Fatalf("worktrees = %v, want the five on disk and not the project itself", got)
+	}
+	for name, want := range map[string]api.WorktreeFacts{
+		"clean":   {Branch: "clean", ClosedSessions: 3},
+		"dirty":   {Branch: "dirty", Dirty: true},
+		"ahead":   {Branch: "ahead", Ahead: 1},
+		"loose":   {Ahead: 1, Unreached: 1},
+		"adopted": {Branch: "adopted", Adopted: true},
+	} {
+		wt := got[name]
+		if wt.Head == "" || wt.MovedAt == 0 || wt.Base != "origin/main" {
+			t.Errorf("%s = %+v, want a head, a date and the base origin/main", name, wt)
+		}
+		want.Path, want.Head, want.Base, want.MovedAt = wt.Path, wt.Head, wt.Base, wt.MovedAt
+		if wt != want {
+			t.Errorf("%s = %+v, want %+v", name, wt, want)
+		}
+	}
+}
+
+// A project with no remote compares with what its main checkout is on.
+func TestWorktreesCompareWithTheMainCheckoutWithoutARemote(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, _ := initRepo(t)
+	s := New(nil)
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "solo", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, wt.Path)("commit", "--allow-empty", "-m", "work")
+	if got := factsByName(t, s, repo)["solo"]; got.Base != "main" || got.Ahead != 1 || got.Error != "" {
+		t.Errorf("facts = %+v, want one commit outside main", got)
+	}
+	// Opened as the project, the worktree leaves itself out of its own list.
+	if got := factsByName(t, s, wt.Path); len(got) != 0 {
+		t.Errorf("worktrees of the worktree = %v, want none", got)
+	}
+}
+
+// Zero values read as "nothing to lose", so a read that failed has to say so.
+func TestWorktreesReportAWorktreeGitCannotRead(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, _ := initRepo(t)
+	s := New(nil)
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "broken", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt.Path, ".git"), []byte("gitdir: /nowhere\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := factsByName(t, s, repo)["broken"]; got.Error == "" {
+		t.Errorf("facts = %+v, want the error said", got)
+	}
+	s.SetClosedSessions(func(string) (map[string]int, error) { return nil, errors.New("locked") })
+	if _, err := s.Worktrees(t.Context(), api.WorktreeFactsOptions{Path: repo}); err == nil {
+		t.Error("an unread history answered the list, which would count its sessions as none")
+	}
+}
+
+func TestWorktreeSize(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "a", "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, size := range map[string]int{"x": 10, "a/y": 200, "a/b/z": 3000} {
+		if err := os.WriteFile(filepath.Join(dir, name), make([]byte, size), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := New(nil)
+	if n, err := s.WorktreeSize(t.Context(), api.PathOptions{Path: dir}); err != nil || n != 3210 {
+		t.Errorf("WorktreeSize = %d, %v, want 3210", n, err)
+	}
+	if _, err := s.WorktreeSize(t.Context(), api.PathOptions{Path: filepath.Join(dir, "gone")}); err == nil {
+		t.Error("a missing directory has a size")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.WorktreeSize(ctx, api.PathOptions{Path: dir}); !errors.Is(err, context.Canceled) {
+		t.Errorf("a cancelled walk answered %v", err)
+	}
+}
+
+func TestMergedPullRequestsAreFoundByCommit(t *testing.T) {
+	t.Parallel()
+	merged, open, unpushed := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+	gh := &fakeGH{out: []byte(`{"data":{"repository":{
+		"c0":{"oid":"` + merged + `","associatedPullRequests":{"nodes":[
+			{"number":6,"state":"CLOSED","baseRefName":"main"},
+			{"number":7,"state":"MERGED","baseRefName":"reborn","title":"feat: x","url":"u"}]}},
+		"c1":{"oid":"` + open + `","associatedPullRequests":{"nodes":[{"number":8,"state":"OPEN"}]}},
+		"c2":null}}}`)}
+	got, err := withGH(gh).MergedPullRequests(t.Context(), api.CommitsOptions{Path: "/repo", Commits: []string{merged, open, unpushed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[merged].Number != 7 || got[merged].BaseRefName != "reborn" {
+		t.Errorf("merged = %+v, want #7 alone", got)
+	}
+	if !slices.Contains(gh.args, "owner={owner}") || strings.Count(gh.args[len(gh.args)-1], "object(oid:") != 3 {
+		t.Errorf("args = %q, want every commit in one query on the checkout's repository", gh.args)
+	}
+
+	if _, err := withGH(gh).MergedPullRequests(t.Context(), api.CommitsOptions{Path: "/repo", Commits: []string{`"){x}`}}); err == nil {
+		t.Error("a commit that is no id reached the query")
+	}
+	failing := withGH(&fakeGH{err: errors.New("no gh")})
+	if _, err := failing.MergedPullRequests(t.Context(), api.CommitsOptions{Path: "/repo", Commits: []string{merged}}); err == nil {
+		t.Error("a failed lookup answered as no pull request")
+	}
+	if got, err := failing.MergedPullRequests(t.Context(), api.CommitsOptions{Path: "/repo"}); err != nil || len(got) != 0 {
+		t.Errorf("no commits = %v, %v, want no gh call", got, err)
+	}
+}
+
+func TestWorktreeChangesAreAnnouncedOnceTrue(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, _ := initRepo(t)
+	s := New(nil)
+	var seen []int
+	s.SetEmit(func(name string, data any) {
+		if name != api.WorktreesEvent.Name || data.(api.PathOptions).Path != repo {
+			t.Errorf("emitted %s %v", name, data)
+		}
+		seen = append(seen, len(factsByName(t, s, repo)))
+	})
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "one", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt.Path, "new.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	remove := api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path}
+	if _, err := s.RemoveWorktree(t.Context(), remove); err == nil {
+		t.Fatal("a dirty worktree was removed without force")
+	}
+	remove.Force = true
+	if _, err := s.RemoveWorktree(t.Context(), remove); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(seen, []int{1, 0}) {
+		t.Errorf("worktrees at each event = %v, want one after the create and none after the removal", seen)
+	}
+}
