@@ -31,7 +31,8 @@ the agent is the same, and answers with the bot's label and id. A model or effor
 refused before anything opens.
 
 Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
-home is left on disk for you to delete.
+home is left on disk for you to delete. Asked in a channel, a bot changes its own role but does not remove it, which
+would close the conversation it is answering from: ask in its own chat, or use the Bot tab.
 
 ## Skills
 

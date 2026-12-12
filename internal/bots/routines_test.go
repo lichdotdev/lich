@@ -324,15 +324,8 @@ func TestChannelSeatManagesItsBotsRoutines(t *testing.T) {
 // A bot's routine runs in the bot's session while a person talks to its
 // channel seat: quiet called from the seat is not about that run.
 func TestChannelSeatDoesNotQuietItsBotsRun(t *testing.T) {
-	r := newRig(t, "atlas", "atlas-seat")
+	r := seatedRig(t)
 	r.bot(t, "atlas")
-	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"atlas"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := r.db.SetSeat(c.ID, "atlas", "atlas-seat"); err != nil {
-		t.Fatal(err)
-	}
 	r.routine(t, "atlas", api.Routine{Every: 30})
 	r.advance(30 * time.Minute)
 	if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas-seat"}); err == nil {

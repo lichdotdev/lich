@@ -2,6 +2,7 @@ package bots
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -135,4 +136,58 @@ func TestRunCheckReadsTheExitStatus(t *testing.T) {
 			t.Errorf("%q = %+v, want verdict %d", command, got, want)
 		}
 	}
+}
+
+// A role set from a channel seat is its member's: the bot is renamed, or the
+// member becomes one, and the seat never turns into a bot of its own.
+func TestOwnRoleFromAChannelSeatIsItsMembers(t *testing.T) {
+	for _, isBot := range []bool{true, false} {
+		t.Run(fmt.Sprintf("member is a bot: %t", isBot), func(t *testing.T) {
+			r := seatedRig(t)
+			if isBot {
+				r.bot(t, "atlas")
+			}
+			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "atlas-seat", Role: "Scout"}); err != nil {
+				t.Fatal(err)
+			}
+			bots, err := r.List(t.Context(), api.None{})
+			if err != nil || len(bots) != 1 || bots[0].SessionID != "atlas" || bots[0].Role != "Scout" {
+				t.Fatalf("bots = %+v %v, want atlas alone, as Scout", bots, err)
+			}
+		})
+	}
+}
+
+// Dropping the role deletes the routines and closes every seat, the caller
+// included, so a seat is refused and nothing of the bot's is touched.
+func TestChannelSeatCannotDropItsBotsRole(t *testing.T) {
+	r := seatedRig(t)
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	for _, role := range []string{"", "  "} {
+		if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "atlas-seat", Role: role}); err == nil {
+			t.Fatalf("a seat dropped its bot's role with %q", role)
+		}
+	}
+	bots, err := r.List(t.Context(), api.None{})
+	if err != nil || len(bots) != 1 || bots[0].Role != "Team lead" || len(bots[0].Routines) != 1 {
+		t.Fatalf("bots after the refusal = %+v %v", bots, err)
+	}
+	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+		t.Fatalf("closed %v after a refusal", closed)
+	}
+}
+
+// seatedRig is atlas in #launch, talking there from atlas-seat.
+func seatedRig(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t, "atlas", "atlas-seat")
+	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"atlas"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.db.SetSeat(c.ID, "atlas", "atlas-seat"); err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
