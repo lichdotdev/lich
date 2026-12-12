@@ -59,36 +59,32 @@ type closeWorktreeConfirm struct {
 	project        backend.Project
 	path           string
 	adopted, dirty bool
-	// waiting puts up, in order, the questions asked while one was open.
-	waiting         []func()
+	// picked are the worktrees of Settings' list the question is about, nil
+	// for the closed toast's one.
+	picked          []worktreeRemoval
 	cancel, confirm ui.Clickable
 }
 
 func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted, dirty bool) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	put := func() { c.open, c.project, c.path, c.adopted, c.dirty = true, project, path, adopted, dirty }
-	if c.open {
-		c.waiting = append(c.waiting, put)
-		return
-	}
-	put()
+	c.open, c.project, c.path, c.adopted, c.dirty, c.picked = true, project, path, adopted, dirty, nil
+	c.mu.Unlock()
 }
 
-// next closes the question answered and opens the one waiting behind it.
-func (c *closeWorktreeConfirm) next() {
-	c.open = false
-	if len(c.waiting) > 0 {
-		put := c.waiting[0]
-		c.waiting = c.waiting[1:]
-		put()
-	}
+// askPicked is the question about the worktrees picked in Settings.
+func (c *closeWorktreeConfirm) askPicked(picked []worktreeRemoval) {
+	c.mu.Lock()
+	c.open, c.picked = true, picked
+	c.mu.Unlock()
 }
 
 // copy is the dialog's title, description and action for what the checkout
 // holds. A dirty one is removed with force, and the adopted sentence leads
 // when both apply, so the directory is named as the user's before it goes.
 func (c *closeWorktreeConfirm) copy() (title, desc, action string) {
+	if len(c.picked) > 0 {
+		return pickedCopy(c.picked)
+	}
 	title, action = i18n.T("sidebar.worktreeCloseDialogs.closeTitle"), i18n.T("sidebar.worktreeCloseDialogs.remove")
 	if c.adopted {
 		desc = i18n.T("sidebar.closeWorktree.adopted", i18n.Args{"path": c.path})
@@ -110,16 +106,15 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 		return
 	}
 	if c.confirm.Clicked(gtx) && c.open {
-		project, path, force := c.project, c.path, c.dirty
-		c.next()
-		go func() {
-			if !u.keptInUse(path) {
-				u.removeCheckout(project, path, force, true)
-			}
-		}()
+		c.open = false
+		if project, path, force := c.project, c.path, c.dirty; len(c.picked) == 0 {
+			go u.removeCheckout(project, path, force, true)
+		} else {
+			go u.takeWorktrees(c.picked)
+		}
 	}
 	if c.cancel.Clicked(gtx) {
-		c.next()
+		c.open = false
 	}
 	title, desc, action := c.copy()
 	on := th.On(th.Popover)
@@ -130,6 +125,6 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}
 	if d.Layout(gtx) {
-		c.next()
+		c.open = false
 	}
 }

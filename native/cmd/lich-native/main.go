@@ -402,7 +402,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.services.store = &u.model.services
 	u.settings.library.store = &u.model.library
 	u.settings.subagents.store = &u.model.subagentCards
-	u.settings.worktrees = worktreesSettings{store: newWorktreesStore(ctx, client, invalidate), inUse: u.model.checkoutInUse, take: u.takeWorktree}
+	u.settings.worktrees = worktreesSettings{store: newWorktreesStore(ctx, client, u.model.forgeOf, invalidate), inUse: u.model.checkoutInUse, ask: u.closeWorktree.askPicked}
 	u.settings.worktrees.fail = func(text string) { u.showToast(ui.Toast{Variant: ui.ToastError, Title: text}) }
 	u.settings.services.home = u.model.homeProject
 	u.settings.services.dirOf = u.model.projectDir
@@ -817,7 +817,6 @@ func (u *window) layout(gtx C) error {
 		}
 		u.sidebar.linkPR.layout(u.ctx, gtx, u.theme, &u.root, u.client, u.model.invalidate)
 		u.layoutRemoveConfirm(gtx, u.theme)
-		u.settings.layoutWorktreesDialog(gtx, u.theme)
 		u.layoutCloseWorktreeConfirm(gtx, u.theme)
 		u.layoutCloseAllConfirm(gtx, u.theme)
 		u.layoutSubmitDialog(gtx, u.theme)

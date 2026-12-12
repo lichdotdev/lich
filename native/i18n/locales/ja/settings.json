@@ -31,7 +31,6 @@
       "updates": "アップデート",
       "help": "ヘルプ",
       "services": "サービス",
-      "worktrees": "ワークツリー",
       "extensions": "拡張機能",
       "chat": "チャット",
       "skills": "スキル",
@@ -707,14 +706,15 @@
     }
   },
   "worktrees": {
+    "title": "ワークツリー",
     "searchWords": "ワークツリー worktree 整理 削除 ディスク容量 サイズ ブランチ",
     "sessionOpen": "セッションが開いています",
     "notChecked": "確認できませんでした",
     "changes": {
-      "one": "未コミットのファイル {count} 個",
-      "other": "未コミットのファイル {count} 個"
+      "one": "未コミット {count} 件",
+      "other": "未コミット {count} 件"
     },
-    "merged": "#{number} でマージ済み",
+    "merged": "{number} でマージ済み",
     "ahead": {
       "one": "{base} にないコミット {count} 件",
       "other": "{base} にないコミット {count} 件"
@@ -734,15 +734,16 @@
       "other": "ブランチは残ります。"
     },
     "ignoredDeleted": ".env やビルド成果物など、無視されているファイルは削除されます。",
-    "commitsLost": {
-      "one": "どのブランチにもないコミット {count} 件が失われます。",
-      "other": "どのブランチにもないコミット {count} 件が失われます。"
-    },
     "sessionsLeave": {
       "one": "終了したセッション {count} 件が履歴から消えます。",
       "other": "終了したセッション {count} 件が履歴から消えます。"
     },
-    "kept": "{name} は残しました: セッションが開いています"
+    "kept": "{name} は残しました: 確認後に変更がありました",
+    "notCreated": "lich が作成したものではありません",
+    "loose": {
+      "one": "どのブランチにもありません。削除するとコミット {count} 件が失われます",
+      "other": "どのブランチにもありません。削除するとコミット {count} 件が失われます"
+    }
   },
   "servicesSettings": {
     "title": "サービス",

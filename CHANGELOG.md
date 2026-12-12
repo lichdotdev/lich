@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
 - **See what your sessions spent, day by day, on the Usage screen.** The chart icon in the top bar opens it: cost, tokens, sessions and hands-on time over the last 7, 30 or 90 days, per day and by provider, project, model or bot, beside every signed-in account's plan. Cursor CLI and Kiro CLI report neither cost nor tokens, and Antigravity, opencode and Crush no tokens.
-- **Clean up the worktrees left behind, from one list.** Settings › Worktrees shows each one with its size, when it was last used, and whether it has a session open, uncommitted work, commits outside the main branch or a merged pull request. Pick the ones to go and click Remove: their branches stay, and their closed sessions leave the history. On GitLab the list does not say which ones were merged.
+- **Clean up the worktrees left behind, from one list.** A project's Settings › Version Control shows each one with its size, when it was last used, and whether it has a session open, uncommitted files, commits outside the main branch or a merged pull request. Pick the ones to go and click Remove: their branches stay, and their closed sessions leave the history.
 
 ### Changed
 

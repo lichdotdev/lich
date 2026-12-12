@@ -17,6 +17,7 @@ import (
 type worktreesStore struct {
 	ctx        context.Context
 	client     *backend.Client
+	forge      func(path string) string
 	invalidate func()
 
 	mu    sync.Mutex
@@ -48,8 +49,8 @@ type worktreesSeen struct {
 	merged map[string]backend.PullRequest
 }
 
-func newWorktreesStore(ctx context.Context, c *backend.Client, invalidate func()) *worktreesStore {
-	return &worktreesStore{ctx: ctx, client: c, invalidate: invalidate, reads: map[string]*worktreesRead{}}
+func newWorktreesStore(ctx context.Context, c *backend.Client, forge func(path string) string, invalidate func()) *worktreesStore {
+	return &worktreesStore{ctx: ctx, client: c, forge: forge, invalidate: invalidate, reads: map[string]*worktreesRead{}}
 }
 
 // follow is called each frame with the projects whose worktrees are on screen:

@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -20,7 +19,10 @@ import (
 // its whole tree, and a project can hold dozens.
 const worktreeReads = 8
 
-var errWorktreeUnread = errors.New("git could not read this worktree")
+var (
+	errWorktreeUnread = errors.New("git could not read this worktree")
+	errNoWorktreeBase = errors.New("this repository has no default branch of origin to compare with")
+)
 
 // SetClosedSessions wires a project's closed sessions by the path they ran in,
 // which a removal takes out of the history.
@@ -40,16 +42,10 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 	if err != nil {
 		return nil, err
 	}
-	base, list := parseWorktreeFacts(out)
-	if oid, ok := gitQuietContext(ctx, opts.Path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}"); ok {
-		base.Head = strings.TrimSpace(oid)
-		name, _ := gitQuietContext(ctx, opts.Path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-		base.Branch = strings.TrimSpace(name)
-	}
-	// A main checkout on no branch is named by its commit.
-	if base.Branch == "" && base.Head != "" {
-		base.Branch = base.Head[:7]
-	}
+	// The base BaseStatus reads a checkout against.
+	base, _ := gitQuietContext(ctx, opts.Path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD")
+	baseName, _ := gitQuietContext(ctx, opts.Path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+	base, baseName = strings.TrimSpace(base), strings.TrimSpace(baseName)
 	var closed map[string]api.ClosedSessionsAt
 	if s.closedSessions != nil {
 		if closed, err = s.closedSessions(opts.ProjectID); err != nil {
@@ -57,13 +53,13 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 		}
 	}
 	own := canonicalPath(opts.Path)
-	facts := make([]api.WorktreeFacts, 0, len(list))
-	for _, wt := range list {
+	facts := []api.WorktreeFacts{}
+	for _, wt := range parseWorktreeFacts(out) {
 		// git keeps listing a worktree whose directory is gone until it prunes.
 		if wt.Path == own || !s.exists(wt.Path) {
 			continue
 		}
-		wt.Adopted, wt.ClosedSessions, wt.Base = s.worktreeAdopted(wt.Path), closed[wt.Path].Count, base.Branch
+		wt.Adopted, wt.ClosedSessions, wt.Base = s.worktreeAdopted(wt.Path), closed[wt.Path].Count, baseName
 		wt.UsedAt = closed[wt.Path].ClosedAt
 		facts = append(facts, wt)
 	}
@@ -73,7 +69,7 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			if err := readWorktreeFacts(ctx, &facts[i], base.Head); err != nil {
+			if err := readWorktreeFacts(ctx, &facts[i], base); err != nil {
 				facts[i].Error = err.Error()
 			}
 		})
@@ -82,10 +78,10 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 	return facts, ctx.Err()
 }
 
-// parseWorktreeFacts reads `git worktree list --porcelain`, the main checkout
-// apart from the linked ones.
-func parseWorktreeFacts(out string) (main api.WorktreeFacts, linked []api.WorktreeFacts) {
-	first := true
+// parseWorktreeFacts reads the linked worktrees off `git worktree list
+// --porcelain`, whose first block is the main checkout.
+func parseWorktreeFacts(out string) []api.WorktreeFacts {
+	var linked []api.WorktreeFacts
 	for block := range strings.SplitSeq(strings.TrimSpace(out), "\n\n") {
 		var wt api.WorktreeFacts
 		for line := range strings.SplitSeq(block, "\n") {
@@ -99,13 +95,9 @@ func parseWorktreeFacts(out string) (main api.WorktreeFacts, linked []api.Worktr
 				wt.Branch = strings.TrimPrefix(value, "refs/heads/")
 			}
 		}
-		if first {
-			main, first = wt, false
-			continue
-		}
 		linked = append(linked, wt)
 	}
-	return main, linked
+	return linked[1:]
 }
 
 // readWorktreeFacts fills what git has to walk the worktree or its history for.
@@ -117,28 +109,13 @@ func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) 
 	}
 	wt.Changes = len(splitLines(status))
 	if base == "" {
-		return errors.New("the project has no commit to compare this worktree with")
+		return errNoWorktreeBase
 	}
-	var err error
-	if wt.Ahead, err = countCommits(ctx, wt.Path, wt.Head, "^"+base); err != nil {
-		return err
+	// The other way round: what the worktree has and the base does not.
+	if wt.Ahead, ok = commitsBehind(wt.Path, wt.Head, base); !ok {
+		return errWorktreeUnread
 	}
-	if wt.Branch == "" && wt.Ahead > 0 {
-		wt.Unreached, err = countCommits(ctx, wt.Path, wt.Head, "--not", "--branches", "--remotes", "--tags")
-	}
-	return err
-}
-
-func countCommits(ctx context.Context, path string, revs ...string) (int, error) {
-	out, ok := gitQuietContext(ctx, path, append([]string{"rev-list", "--count"}, revs...)...)
-	if !ok {
-		return 0, errWorktreeUnread
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(out))
-	if err != nil {
-		return 0, errWorktreeUnread
-	}
-	return n, nil
+	return nil
 }
 
 // worktreeMovedAt is when the worktree's HEAD last moved (its creation, a
@@ -186,8 +163,8 @@ func (s *Service) WorktreeSize(ctx context.Context, opts api.PathOptions) (int64
 
 // MergedPullRequests finds the merged pull request each of opts.Commits belongs
 // to, by commit: a branch's name is used again by later work, and a commit is
-// not. One with none is absent, and so is every commit on GitLab.
-func (s *Service) MergedPullRequests(_ context.Context, opts api.CommitsOptions) (map[string]PullRequest, error) {
+// not. One with none is absent.
+func (s *Service) MergedPullRequests(ctx context.Context, opts api.CommitsOptions) (map[string]PullRequest, error) {
 	for _, c := range opts.Commits {
 		if !isOID(c) {
 			return nil, fmt.Errorf("invalid commit %q", c)
@@ -196,18 +173,44 @@ func (s *Service) MergedPullRequests(_ context.Context, opts api.CommitsOptions)
 	if len(opts.Commits) == 0 {
 		return map[string]PullRequest{}, nil
 	}
-	return s.forgeOf(opts.Path).mergedPullRequests(opts.Path, opts.Commits)
+	return s.forgeOf(opts.Path).mergedPullRequests(ctx, opts.Path, opts.Commits)
 }
 
-// GitLab has no tested lookup by commit here (docs/ceilings.md).
-func (g gitlabForge) mergedPullRequests(string, []string) (map[string]PullRequest, error) {
-	return map[string]PullRequest{}, nil
+// mergedPullRequests asks GitLab commit by commit: it has no call for several.
+// Only a merge request whose head is the commit counts, which is exactly what
+// was merged; whether GitLab still names one a force push took it out of is not
+// known here.
+func (g gitlabForge) mergedPullRequests(ctx context.Context, path string, commits []string) (map[string]PullRequest, error) {
+	merged := map[string]PullRequest{}
+	for _, c := range commits {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		out, err := g.run(prReadTimeout, path, "api", "projects/:id/repository/commits/"+c+"/merge_requests")
+		if errors.Is(err, errCommitNotOnForge) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		var mrs []glabMR
+		if err := json.Unmarshal(out, &mrs); err != nil {
+			return nil, errUnreadableGitLab(err)
+		}
+		for _, mr := range mrs {
+			if pr := mr.pullRequest(); mr.SHA == c && pr.State == prMerged {
+				merged[c] = *pr
+				break
+			}
+		}
+	}
+	return merged, nil
 }
 
 // mergedPullRequests asks for every commit in one query. GitHub drops a commit
 // from a pull request a force push took it out of, so an answer covers the
 // commit's whole history.
-func (g githubForge) mergedPullRequests(path string, commits []string) (map[string]PullRequest, error) {
+func (g githubForge) mergedPullRequests(_ context.Context, path string, commits []string) (map[string]PullRequest, error) {
 	var query strings.Builder
 	query.WriteString("query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){")
 	for i, c := range commits {

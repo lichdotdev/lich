@@ -31,7 +31,6 @@
       "updates": "Actualizaciones",
       "help": "Ayuda",
       "services": "Servicios",
-      "worktrees": "Worktrees",
       "extensions": "Extensiones",
       "chat": "Chat",
       "skills": "Skills",
@@ -707,14 +706,15 @@
     }
   },
   "worktrees": {
+    "title": "Worktrees",
     "searchWords": "worktree limpiar limpieza eliminar espacio en disco tamaño rama",
     "sessionOpen": "Sesión abierta",
     "notChecked": "No se pudo comprobar",
     "changes": {
-      "one": "{count} archivo sin confirmar",
-      "other": "{count} archivos sin confirmar"
+      "one": "{count} sin confirmar",
+      "other": "{count} sin confirmar"
     },
-    "merged": "Fusionada en #{number}",
+    "merged": "Fusionada en {number}",
     "ahead": {
       "one": "{count} commit fuera de {base}",
       "other": "{count} commits fuera de {base}"
@@ -734,15 +734,16 @@
       "other": "Las ramas se conservan."
     },
     "ignoredDeleted": "Se borran los archivos ignorados, como .env y los resultados de compilación.",
-    "commitsLost": {
-      "one": "Se pierde {count} commit que no está en ninguna rama.",
-      "other": "Se pierden {count} commits que no están en ninguna rama."
-    },
     "sessionsLeave": {
       "one": "{count} sesión cerrada sale del historial.",
       "other": "{count} sesiones cerradas salen del historial."
     },
-    "kept": "{name} se conservó: tiene una sesión abierta"
+    "kept": "{name} se conservó: cambió después de la pregunta",
+    "notCreated": "No la creó lich",
+    "loose": {
+      "one": "Sin ninguna rama: al eliminarla se perdería {count} commit",
+      "other": "Sin ninguna rama: al eliminarla se perderían {count} commits"
+    }
   },
   "servicesSettings": {
     "title": "Servicios",

@@ -31,7 +31,6 @@
       "updates": "更新",
       "help": "帮助",
       "services": "服务",
-      "worktrees": "工作树",
       "extensions": "扩展",
       "chat": "聊天",
       "skills": "技能",
@@ -706,14 +705,15 @@
     }
   },
   "worktrees": {
+    "title": "工作树",
     "searchWords": "工作树 worktree 清理 删除 磁盘空间 大小 分支",
     "sessionOpen": "有打开的会话",
     "notChecked": "无法检查",
     "changes": {
-      "one": "{count} 个未提交的文件",
-      "other": "{count} 个未提交的文件"
+      "one": "{count} 个未提交",
+      "other": "{count} 个未提交"
     },
-    "merged": "已在 #{number} 中合并",
+    "merged": "已在 {number} 中合并",
     "ahead": {
       "one": "{count} 个提交不在 {base} 中",
       "other": "{count} 个提交不在 {base} 中"
@@ -733,15 +733,16 @@
       "other": "分支会保留。"
     },
     "ignoredDeleted": "被忽略的文件（如 .env 和构建产物）会被删除。",
-    "commitsLost": {
-      "one": "{count} 个不在任何分支上的提交将会丢失。",
-      "other": "{count} 个不在任何分支上的提交将会丢失。"
-    },
     "sessionsLeave": {
       "one": "{count} 个已关闭的会话将从历史记录中移除。",
       "other": "{count} 个已关闭的会话将从历史记录中移除。"
     },
-    "kept": "已保留 {name}：其中有打开的会话"
+    "kept": "已保留 {name}：确认之后它有了变化",
+    "notCreated": "不是由 lich 创建的",
+    "loose": {
+      "one": "不在任何分支上：删除会丢失 {count} 个提交",
+      "other": "不在任何分支上：删除会丢失 {count} 个提交"
+    }
   },
   "servicesSettings": {
     "title": "服务",

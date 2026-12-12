@@ -347,9 +347,6 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	if sec.id == sectionServers && s.serverRows != nil {
 		return append(rows, s.serverRows(th)...)
 	}
-	if sec.id == sectionWorktrees {
-		return append(rows, s.worktreesPaneRows(th, sec.label())...)
-	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
 		rows = append(rows, s.providerHeader(th, p)...)
 	} else if sec.id == sectionExtensions {
@@ -393,6 +390,11 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 		}
 		if i == s.scrollTo {
 			s.pane.ScrollTo(len(rows))
+		}
+		if e.key == worktreesKey {
+			rows = append(rows, s.worktreesPaneRows(th)...)
+			shown++
+			continue
 		}
 		first := shown == 0
 		shown++

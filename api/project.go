@@ -842,15 +842,13 @@ type WorktreeFacts struct {
 	// Branch is "" for a worktree on no branch.
 	Branch string `json:"branch"`
 	Head   string `json:"head"`
-	// Base is the branch Ahead is counted against: the remote's default one
-	// ("origin/main"), else the main checkout's.
+	// Base is the branch Ahead is counted against, as BaseStatus names it
+	// ("origin/main"), "" when origin has no default one.
 	Base string `json:"base"`
 	// Changes counts the files with uncommitted work, untracked ones included.
 	Changes int `json:"changes"`
-	// Ahead counts the commits Base does not have, Unreached the ones that no
-	// branch or tag has either, which go with the worktree.
-	Ahead     int `json:"ahead"`
-	Unreached int `json:"unreached"`
+	// Ahead counts the commits Base does not have.
+	Ahead int `json:"ahead"`
 	// UsedAt is the last commit or checkout here, or the last session closed
 	// here when that is later, in unix seconds.
 	UsedAt int64 `json:"usedAt"`
@@ -859,8 +857,7 @@ type WorktreeFacts struct {
 	// ClosedSessions is how many sessions of the history ran here: a removal
 	// takes them out of it.
 	ClosedSessions int `json:"closedSessions"`
-	// Error is why Changes, Ahead or Unreached could not be read, "" once they
-	// were.
+	// Error is why Changes or Ahead could not be read, "" once both were.
 	Error string `json:"error,omitempty"`
 }
 

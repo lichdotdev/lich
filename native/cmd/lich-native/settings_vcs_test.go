@@ -75,10 +75,16 @@ func TestIdentityLineSaysWhereTheEmailComesFrom(t *testing.T) {
 
 func TestVersionControlRowsFollowTheScope(t *testing.T) {
 	sec := sectionByID(sectionVersionControl)
-	if len(sec.rows) != 2 {
+	if len(sec.rows) != 3 {
 		t.Fatalf("rows = %v", sec.rows)
 	}
-	tools, account := sec.rows[0], sec.rows[1]
+	tools, account, worktrees := sec.rows[0], sec.rows[1], sec.rows[2]
+	if got := rowKindOf(worktrees, "", openTabs, nil); got != rowHidden {
+		t.Errorf("worktrees from Global = %d, want hidden", got)
+	}
+	if got := rowKindOf(worktrees, "pg", openTabs, nil); got != rowProjectOnly {
+		t.Errorf("worktrees from a project = %d, want project only", got)
+	}
 	if got := rowKindOf(tools, "pg", openTabs, nil); got != rowGlobalOnly {
 		t.Errorf("tools from a project = %d, want global only", got)
 	}

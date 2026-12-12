@@ -42,9 +42,15 @@ func glabFailure(args []string, report string, runErr, ctxErr error) error {
 	if strings.Contains(strings.ToLower(report), "no open merge request") {
 		return errNoPullRequest
 	}
+	if strings.Contains(strings.ToLower(report), "404 commit not found") {
+		return errCommitNotOnForge
+	}
 	logToolFailure("glab", args, report, runErr)
 	return errors.New(glabMessage(report, runErr, ctxErr))
 }
+
+// errCommitNotOnForge is a commit GitLab does not hold: never pushed there.
+var errCommitNotOnForge = errors.New("GitLab does not have this commit.")
 
 const glabSignedOut = "glab is not signed in to GitLab. Run `glab auth login` in a terminal."
 

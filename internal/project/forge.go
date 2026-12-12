@@ -27,7 +27,7 @@ type forge interface {
 	listPullRequests(path, state string) ([]PRSummary, error)
 	// mergedPullRequests finds the merged pull request of each commit that has
 	// one.
-	mergedPullRequests(path string, commits []string) (map[string]PullRequest, error)
+	mergedPullRequests(ctx context.Context, path string, commits []string) (map[string]PullRequest, error)
 	pullRequestDiff(path string, number int) (string, error)
 	// commitRangeDiff asks the forge for a range of commits this clone does
 	// not hold.

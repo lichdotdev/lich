@@ -1533,15 +1533,14 @@ pointer again, every frame, and the cursor flickers with no click landing.
   thing it has to say (how many sessions end, or that every session there does), Cancel ghost and Stop lich
   `Destructive`; Remove only drops the row and leaves lich running there. Connect and Stop are dead where Add
   server is.
-- **Worktrees** (Workspace group, `settings_worktrees.go`) is a list to pick from: a row of 36px with its checkbox,
-  the folder's name in `TextSM` medium, the state in muted `TextXS` from a column of its own, the size in muted mono
-  and the day it was last used at the end, the last used first. The state takes no tone and no glyph: none of them
-  calls for an act. A row that has to stay (a session open, git could not read it) keeps its box dimmed. Nothing
-  starts picked and there is no select all. The branch, the path and the reason git gave are the row's tooltip. A
-  size still being measured is a skeleton bar in its column, and the row can be picked before it lands. Remove stands
-  at the title's right, `VariantDestructive` `SizeSM`, dead until a row is picked and then counting them ("Remove 2");
-  its dialog says what goes with them, each sentence only when it is true. Global lists every open project's, each
-  under its name (`groupHeading`).
+- **Worktrees** (Version Control, a project's scope only, `settings_worktrees.go`) is a group to pick from: a row of
+  36px with its checkbox, the folder's name in `TextSM` medium, the state in muted `TextXS` from a column of its own,
+  the size in muted mono and the day it was last used at the end, the last used first. The state takes no tone and
+  no glyph: none of them calls for an act. A row that has to stay keeps its box dimmed, and its tooltip says why
+  where the state does not, under the branch and the path. Nothing starts picked and there is no select all. A size
+  still being measured is a skeleton bar in its column, and the row can be picked before it lands. Remove stands at
+  the group heading's right, `VariantDestructive` `SizeSM`, dead until a row is picked and then counting them
+  ("Remove 2"); it asks in the closed session's own Remove worktree dialog, each sentence only when it is true.
 - **Services and Extensions** carry no line under their title.
 - The diff layouts are Unified and Split.
 

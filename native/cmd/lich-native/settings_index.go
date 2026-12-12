@@ -169,9 +169,7 @@ var settingsSections = []settingsSection{
 	{id: sectionVersionControl, labelKey: "settings.settings.section.versionControl", icon: icons.Lucide("git-branch"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.vcsToolsSetting.title", alsoKey: "settings.vcsToolsSetting.searchWords", key: vcsToolsKey},
 		{titleKey: "settings.versionControlSettings.account", alsoKey: "settings.versionControlSettings.accountSearchWords", key: vcsAccountKey, scope: scopeProjectOnly},
-	}},
-	{id: sectionWorktrees, labelKey: "settings.settings.section.worktrees", icon: icWorktrees, navGroupKey: navGroupWorkspace, rows: []settingEntry{
-		{titleKey: "settings.settings.section.worktrees", alsoKey: "settings.worktrees.searchWords", key: worktreesKey, scope: scopeProjectOnly},
+		{titleKey: "settings.worktrees.title", alsoKey: "settings.worktrees.searchWords", key: worktreesKey, scope: scopeProjectOnly},
 	}},
 	{id: sectionServices, labelKey: "settings.settings.section.services", icon: icons.Lucide("server"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.servicesSettings.title", alsoKey: "settings.servicesSettings.searchWords", key: servicesKey, scope: scopeProjectOnly},

@@ -31,7 +31,6 @@
       "updates": "Updates",
       "help": "Help",
       "services": "Services",
-      "worktrees": "Worktrees",
       "extensions": "Extensions",
       "chat": "Chat",
       "skills": "Skills",
@@ -707,14 +706,15 @@
     }
   },
   "worktrees": {
+    "title": "Worktrees",
     "searchWords": "worktree clean up remove disk space size branch checkout",
     "sessionOpen": "Session open",
     "notChecked": "Could not check",
     "changes": {
-      "one": "{count} uncommitted file",
-      "other": "{count} uncommitted files"
+      "one": "{count} uncommitted",
+      "other": "{count} uncommitted"
     },
-    "merged": "Merged in #{number}",
+    "merged": "Merged in {number}",
     "ahead": {
       "one": "{count} commit outside {base}",
       "other": "{count} commits outside {base}"
@@ -734,15 +734,16 @@
       "other": "The branches are kept."
     },
     "ignoredDeleted": "Ignored files, such as .env and build output, are deleted.",
-    "commitsLost": {
-      "one": "{count} commit on no branch is lost.",
-      "other": "{count} commits on no branch are lost."
-    },
     "sessionsLeave": {
       "one": "{count} closed session leaves the history.",
       "other": "{count} closed sessions leave the history."
     },
-    "kept": "{name} was kept: a session is open in it"
+    "kept": "{name} was kept: it changed since you asked",
+    "notCreated": "Not created by lich",
+    "loose": {
+      "one": "Not on any branch: removing it would lose {count} commit",
+      "other": "Not on any branch: removing it would lose {count} commits"
+    }
   },
   "servicesSettings": {
     "title": "Services",

@@ -68,7 +68,7 @@ func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
 		"clean":   {Branch: "clean", ClosedSessions: 3},
 		"dirty":   {Branch: "dirty", Changes: 1},
 		"ahead":   {Branch: "ahead", Ahead: 1},
-		"loose":   {Ahead: 1, Unreached: 1},
+		"loose":   {Ahead: 1},
 		"adopted": {Branch: "adopted", Adopted: true},
 	} {
 		wt := got[name]
@@ -82,22 +82,76 @@ func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
 	}
 }
 
-// A project with no remote compares with what its main checkout is on.
-func TestWorktreesCompareWithTheMainCheckoutWithoutARemote(t *testing.T) {
+// Without origin/HEAD there is no base, and a count of zero would read as
+// nothing outside it.
+func TestWorktreesWithNoBaseSaySo(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	repo, _ := initRepo(t)
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	git("remote", "set-head", "origin", "--delete")
 	s := New(nil)
 	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "solo", Base: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, wt.Path)("commit", "--allow-empty", "-m", "work")
-	if got := factsByName(t, s, repo)["solo"]; got.Base != "main" || got.Ahead != 1 || got.Error != "" {
-		t.Errorf("facts = %+v, want one commit outside main", got)
+	if got := factsByName(t, s, repo)["solo"]; got.Base != "" || got.Error == "" {
+		t.Errorf("facts = %+v, want no base and the error said", got)
 	}
 	// Opened as the project, the worktree leaves itself out of its own list.
 	if got := factsByName(t, s, wt.Path); len(got) != 0 {
 		t.Errorf("worktrees of the worktree = %v, want none", got)
+	}
+}
+
+// A squash puts the work on the base under another commit, and a branch name
+// comes back for new work: only the commit tells the two apart.
+func TestMergedIsTheCommitsAndNotTheBranchsName(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	s := New(nil)
+	head := func(name, base string) string {
+		wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: name, Base: base})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gitIn(t, wt.Path)("commit", "--allow-empty", "-m", name)
+		return factsByName(t, s, repo)[name].Head
+	}
+	squashed, reused := head("squashed", "main"), head("reused", "main")
+	git("update-ref", "refs/remotes/origin/main", strings.TrimSpace(git("commit-tree", "main^{tree}", "-p", "main", "-m", "squashed (#7)")))
+	facts := factsByName(t, s, repo)
+	if facts["squashed"].Ahead != 1 || facts["reused"].Ahead != 1 {
+		t.Fatalf("facts = %+v, want git to see one commit outside the base in each", facts)
+	}
+	// The forge knows a merged pull request from a branch called reused, and
+	// not this commit of it.
+	gh := &fakeGH{out: []byte(`{"data":{"repository":{"c0":{"oid":"` + squashed + `","associatedPullRequests":{"nodes":[{"number":7,"state":"MERGED","headRefName":"reused"}]}},"c1":null}}}`)}
+	got, err := withGH(gh).MergedPullRequests(t.Context(), api.CommitsOptions{Path: repo, Commits: []string{squashed, reused}})
+	if err != nil || len(got) != 1 || got[squashed].Number != 7 {
+		t.Errorf("merged = %+v, %v, want the squashed commit alone", got, err)
+	}
+	if query := gh.args[len(gh.args)-1]; strings.Contains(query, "headRefName:") {
+		t.Errorf("the lookup filters by branch name: %s", query)
+	}
+}
+
+// commit-mrs.json is glab 1.131's own answer for the head of gitlab-org/cli's
+// merged !4733, its description left out.
+func TestMergedMergeRequestsAreFoundByCommit(t *testing.T) {
+	t.Parallel()
+	merged, behind, unpushed := "ce76f96915144e94fd1ef50b99d50e80c27d1510", strings.Repeat("b", 40), strings.Repeat("c", 40)
+	call := func(c string) string { return "api projects/:id/repository/commits/" + c + "/merge_requests" }
+	glab := newFakeGLab().on(call(merged), fixture(t, "commit-mrs.json")).on(call(behind), fixture(t, "commit-mrs.json"))
+	glab.fail(call(unpushed), glabFailure(nil, `{"message":"404 Commit Not Found"}glab: 404 Commit Not Found (HTTP 404)`, errors.New("exit status 1"), nil))
+	g := gitlabForge{run: glab.run}
+	got, err := g.mergedPullRequests(t.Context(), "/repo", []string{merged, behind, unpushed})
+	if err != nil || len(got) != 1 || got[merged].Number != 4733 {
+		t.Errorf("merged = %+v, %v, want !4733 for its own head alone", got, err)
+	}
+	glab.fail(call(merged), errors.New(glabSignedOut))
+	if _, err := g.mergedPullRequests(t.Context(), "/repo", []string{merged}); err == nil {
+		t.Error("a failed lookup answered as no merge request")
 	}
 }
 
@@ -111,7 +165,8 @@ func TestWorktreesOfAFolderThatIsNoRepository(t *testing.T) {
 // Zero values read as "nothing to lose", so a read that failed has to say so.
 func TestWorktreesReportAWorktreeGitCannotRead(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	repo, _ := initRepo(t)
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
 	s := New(nil)
 	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "broken", Base: "main"})
 	if err != nil {
@@ -211,6 +266,9 @@ func TestWorktreeChangesAreAnnouncedOnceTrue(t *testing.T) {
 	remove.Force = true
 	if _, err := s.RemoveWorktree(t.Context(), remove); err != nil {
 		t.Fatal(err)
+	}
+	if !branchExists(repo, "one") {
+		t.Error("the removal took the branch")
 	}
 	if !slices.Equal(seen, []int{1, 0}) {
 		t.Errorf("worktrees at each event = %v, want one after the create and none after the removal", seen)

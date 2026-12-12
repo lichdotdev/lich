@@ -1983,7 +1983,6 @@ WorktreeFacts {
 	base string
 	changes int
 	ahead int
-	unreached int
 	usedAt int64
 	adopted bool
 	closedSessions int

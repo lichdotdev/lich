@@ -31,7 +31,6 @@
       "updates": "Atualizações",
       "help": "Ajuda",
       "services": "Serviços",
-      "worktrees": "Worktrees",
       "extensions": "Extensões",
       "chat": "Chat",
       "skills": "Skills",
@@ -707,14 +706,15 @@
     }
   },
   "worktrees": {
+    "title": "Worktrees",
     "searchWords": "worktree limpar limpeza remover espaço em disco tamanho branch",
     "sessionOpen": "Sessão aberta",
     "notChecked": "Não foi possível verificar",
     "changes": {
-      "one": "{count} arquivo não commitado",
-      "other": "{count} arquivos não commitados"
+      "one": "{count} não commitado",
+      "other": "{count} não commitados"
     },
-    "merged": "Merge feito em #{number}",
+    "merged": "Merge feito em {number}",
     "ahead": {
       "one": "{count} commit fora de {base}",
       "other": "{count} commits fora de {base}"
@@ -734,15 +734,16 @@
       "other": "As branches são mantidas."
     },
     "ignoredDeleted": "Arquivos ignorados, como .env e resultados de build, são apagados.",
-    "commitsLost": {
-      "one": "{count} commit fora de qualquer branch se perde.",
-      "other": "{count} commits fora de qualquer branch se perdem."
-    },
     "sessionsLeave": {
       "one": "{count} sessão fechada sai do histórico.",
       "other": "{count} sessões fechadas saem do histórico."
     },
-    "kept": "{name} foi mantida: há uma sessão aberta nela"
+    "kept": "{name} foi mantida: mudou depois da pergunta",
+    "notCreated": "Não foi criada pelo lich",
+    "loose": {
+      "one": "Sem nenhuma branch: removê-la perderia {count} commit",
+      "other": "Sem nenhuma branch: removê-la perderia {count} commits"
+    }
   },
   "servicesSettings": {
     "title": "Serviços",
