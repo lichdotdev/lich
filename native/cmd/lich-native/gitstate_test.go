@@ -66,9 +66,28 @@ func (f *fakeForge) read(path string, hold chan struct{}) {
 	}
 	f.mu.Lock()
 	pr, m := f.prs[f.head], f.m
-	f.answered++
 	f.mu.Unlock()
 	send(m, api.BranchPullRequestEvent.Name, api.BranchPullRequest{Path: path, PR: pr})
+	f.mu.Lock()
+	f.answered++
+	f.mu.Unlock()
+}
+
+// awaitRead waits for the first read to land. A card with no PR draws the
+// same before it, and a read still out would land on what the test does next.
+func (f *fakeForge) awaitRead(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		f.mu.Lock()
+		answered := f.answered
+		f.mu.Unlock()
+		if answered > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the PR was never read")
+		}
+	}
 }
 
 func (f *fakeForge) client(t *testing.T) *backend.Client {
@@ -131,6 +150,7 @@ func TestCardFollowsThePullRequestOfItsBranch(t *testing.T) {
 	forge.set("feat", "c1")
 	m := forge.watch(newTestModel(forge.client(t)))
 	prOnCard(t, m, 0)
+	forge.awaitRead(t)
 	if b := standingOf(cardOf(t, m).base); b != (baseStanding{count: 2}) {
 		t.Fatalf("base %+v, want 2 behind", b)
 	}
@@ -180,17 +200,7 @@ func TestCardFindsThePullRequestItsTurnOpened(t *testing.T) {
 	forge.set("feat", "c1")
 	m := forge.watch(newTestModel(forge.client(t)))
 	prOnCard(t, m, 0)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		forge.mu.Lock()
-		answered := forge.answered
-		forge.mu.Unlock()
-		if answered > 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the PR at c1 was never read")
-		}
-	}
+	forge.awaitRead(t)
 
 	forge.mu.Lock()
 	forge.prs["c1"] = &backend.PullRequest{Number: 5, State: "OPEN"}
