@@ -126,6 +126,11 @@ type SessionUsage struct {
 	// call, and this is what that adds up to. Claude Code only, and omitted
 	// while zero.
 	CacheReadTotal int `json:"cacheReadTotal,omitempty"`
+	// CompactsAt is the count at which the provider compacts the conversation by
+	// itself. When set, Percent is Tokens over it rather than over Window, and
+	// Tokens is the provider's own total. Omitted when no limit below the window
+	// was reported; Antigravity in a terminal alone reports one.
+	CompactsAt int `json:"compactsAt,omitempty"`
 }
 
 // SessionCache splits one turn's input tokens three ways: Read came from the

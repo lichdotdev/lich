@@ -52,6 +52,7 @@
     "handsOnFailed": "직접 작업 시간을 읽을 수 없습니다.",
     "context": "컨텍스트",
     "tokens": "토큰",
+    "compactsAt": "{limit}에서 압축",
     "modelWindow": "모델 윈도우",
     "cache": "캐시",
     "cacheHitShort": "적중 {percent}%",

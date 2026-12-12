@@ -68,6 +68,35 @@ func TestTheContextTooltipHasLinesOnlyForWhatItKnows(t *testing.T) {
 	}
 }
 
+func TestTheTokensLineNamesTheLimitTheProviderCompactsAt(t *testing.T) {
+	limited := sessionUsage{Percent: 12, Tokens: 59555, Window: 1_048_576, CompactsAt: 512_000}
+	tests := []struct {
+		name   string
+		locale i18n.Locale
+		usage  sessionUsage
+		value  string
+		rest   string
+	}{
+		{"reported", i18n.EN, limited, "59.6K", " · compacts at 512K"},
+		{"reported, in Portuguese", i18n.PtBR, limited, "59,6K", " · compacta em 512K"},
+		{"no limit", i18n.EN, sessionUsage{Percent: 5, Tokens: 57604, Window: 1_048_576}, "57.6K", " / 1M"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			before := i18n.Current()
+			i18n.SetCurrent(tt.locale)
+			t.Cleanup(func() { i18n.SetCurrent(before) })
+			rows := contextRows(tt.usage, tt.locale)
+			if rows[0].value != tt.value || rows[0].rest != tt.rest {
+				t.Errorf("tokens line = %q + %q, want %q + %q", rows[0].value, rows[0].rest, tt.value, tt.rest)
+			}
+			if rows[1].value != "1M" {
+				t.Errorf("model window = %q, want the real one", rows[1].value)
+			}
+		})
+	}
+}
+
 // hoverRing brings the pointer to the context ring and waits for its tooltip.
 func hoverRing(t *testing.T, r *frameRig) {
 	t.Helper()

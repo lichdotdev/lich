@@ -3233,6 +3233,7 @@ SessionUsage {
 	costMiss,omitempty string
 	cache,omitempty *SessionCache
 	cacheReadTotal,omitempty int
+	compactsAt,omitempty int
 }
 
 SessionView {

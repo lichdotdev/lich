@@ -473,8 +473,11 @@ card with "Context" at the left and the share used at the right in medium, a bar
 (`SegmentedBar`; `WaveBar` is its form for work with no share to tell) whose lit ones are `Foreground` up to 70%, `ToneWait` up to 90% and `Destructive` past it, then
 lines of a muted label at the left and its value at the right: Tokens (compact, "585.7K", the window muted after
 it), Model window, Cache with its hit rate and Session cost, each only when the report has it. Numbers are
-compact with the locale's decimal mark. There is no line for compactions or for what is left before one: lich
-keeps no count of the first and no provider tells it the threshold of the second.
+compact with the locale's decimal mark. When the share is over the limit the provider compacts at rather than the
+window, Tokens names that limit in the window's place, in the same muted ink ("59.6K · compacts at 512K"), and
+Model window stays the real one; only Antigravity in a terminal reports it. The limit never goes on Model window's
+line, where it cuts the longer labels, and gets no line of its own. There is no line for compactions: lich keeps
+no count of them.
 
 ### The usage menu
 

@@ -73,8 +73,8 @@ func TestAntigravityStatuslineForwardsTheCompactionPercent(t *testing.T) {
 		name, payload string
 		want          *antigravityContextPost
 	}{
-		{"first turn", payload("1.5.30", first), &antigravityContextPost{Percent: 2.97734375, Tokens: 10590, Limit: 512000}},
-		{"cached turn", payload("1.5.30", cached), &antigravityContextPost{Percent: 11.6318359375, Tokens: 57604, Limit: 512000}},
+		{"first turn", payload("1.5.30", first), &antigravityContextPost{Percent: 2.97734375, Tokens: 10590, Total: 15244, Limit: 512000}},
+		{"cached turn", payload("1.5.30", cached), &antigravityContextPost{Percent: 11.6318359375, Tokens: 57604, Total: 59555, Limit: 512000}},
 		{"before the first turn", payload("1.5.30", beforeTurn), nil},
 		{"null percent", payload("1.5.30", `{"context_window_size":1048576,"used_percentage":null}`), nil},
 		{"1.5.29 counts the whole window", payload("1.5.29", wholeWindow), nil},

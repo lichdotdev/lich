@@ -111,6 +111,69 @@ func TestAntigravityPercentIsTheOneTheCLIShows(t *testing.T) {
 	}
 }
 
+// TestAntigravityNamesTheLimitItCompactsAt: the limit goes out, with the CLI's
+// own total, only beside the percent that is over it.
+func TestAntigravityNamesTheLimitItCompactsAt(t *testing.T) {
+	t.Parallel()
+	const (
+		line      = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":16213,"cache_read_tokens":41391}` + "\n"
+		newer     = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":90000,"cache_read_tokens":57600}` + "\n"
+		compacted = `{"type":"CHECKPOINT","input_tokens":59312,"cache_read_tokens":0,"output_tokens":804}` + "\n"
+	)
+	measured := reportedContext{Percent: 11.6318359375, Tokens: 57604, Total: 59555, Limit: 512000}
+	wholeWindow := reportedContext{Percent: 29.7775, Tokens: 57604, Total: 59555, Limit: 200000}
+	noTotal := reportedContext{Percent: 11.6318359375, Tokens: 57604, Limit: 512000}
+	tests := []struct {
+		name, transcript, conversation string
+		window                         int
+		context                        *reportedContext
+		percent, tokens, compactsAt    int
+	}{
+		{"reported", line, "agy-conv", 1048576, &measured, 12, 59555, 512000},
+		{"an answer newer than the report", line + newer, "agy-conv", 1048576, &measured, 29, 147600, 512000},
+		{"a report with no total", line, "agy-conv", 1048576, &noTotal, 12, 57604, 512000},
+		{"a limit that is the window", line, "agy-conv", 200000, &wholeWindow, 30, 57604, 0},
+		{"after a compaction", line + compacted, "agy-conv", 1048576, &measured, 5, 57604, 0},
+		{"a chat or an older agy", line, "agy-conv", 1048576, nil, 5, 57604, 0},
+		{"no report for this conversation", line, "agy-other", 1048576, &measured, 5, 57604, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "transcript.jsonl")
+			if err := os.WriteFile(path, []byte(tt.transcript), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			svc := New(newCostStore("agy-conv"), nil, events.New())
+			svc.onAntigravityStatus(antigravityStatusRequest{
+				SessionID: "s1", ConversationID: tt.conversation, Window: tt.window, Context: tt.context,
+			})
+			got, ok := svc.usageFrom("s1", usageSource{kind: providers.Antigravity, path: path, id: "agy-conv"})
+			if !ok || got.Percent != tt.percent || got.Tokens != tt.tokens || got.CompactsAt != tt.compactsAt {
+				t.Fatalf("usageFrom = (%d%%, %d tokens, compacts at %d, %v), want (%d%%, %d, %d)",
+					got.Percent, got.Tokens, got.CompactsAt, ok, tt.percent, tt.tokens, tt.compactsAt)
+			}
+		})
+	}
+}
+
+// TestNoOtherProviderNamesACompactionLimit: Claude Code and Codex go out as
+// tokens over the window, reported or not.
+func TestNoOtherProviderNamesACompactionLimit(t *testing.T) {
+	t.Parallel()
+	u := contextUsage{tokens: 420_000, percent: 42, window: 1_000_000}
+	for name, report := range map[string]ChatUsage{
+		"claude chat or codex":    {Window: 1_000_000},
+		"claude terminal's hooks": {Model: "claude-opus-5-5", Window: 1_000_000},
+		"no window":               {},
+	} {
+		u.model = report.Model
+		if got := reportedContextUsage(u, report); got != u {
+			t.Errorf("%s: %+v, want %+v", name, got, u)
+		}
+	}
+}
+
 // TestAntigravityPercentIsReplacedByTheNextReport: a model switch posts again
 // with the new model's limit and no new turn, and a chat's report names none.
 func TestAntigravityPercentIsReplacedByTheNextReport(t *testing.T) {

@@ -51,6 +51,8 @@ type contextUsage struct {
 	cache   *api.SessionCache
 	// compacted is a compaction newer than tokens, with no count of what it left.
 	compacted bool
+	// compactsAt is the limit percent is over, 0 when that is the window.
+	compactsAt int
 }
 
 // claudeContextUsage reads the context-window usage of a Claude conversation

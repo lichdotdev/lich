@@ -62,7 +62,8 @@ between effort levels, the only switch the free plan allows). 1.5.29 sends the s
 over the whole window, which is why `lich antigravity-statusline` reads the payload's `version`. lich applies
 the reported percent while the transcript's newest answer is the one it was measured on, and reads a newer
 answer against the same limit until the next post, some 300 ms later (`reportedContext`,
-`internal/terminal/chatusage.go`).
+`internal/terminal/chatusage.go`). When the limit is below the window it goes to the context tooltip with
+`total_input_tokens` as the count (`compactsAt`, `SessionUsage` in `api/terminal.go`).
 
 ## Plugin install
 

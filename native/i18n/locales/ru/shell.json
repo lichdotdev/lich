@@ -54,6 +54,7 @@
     "handsOnFailed": "Не удалось прочитать время за работой.",
     "context": "Контекст",
     "tokens": "Токены",
+    "compactsAt": "сжатие при {limit}",
     "modelWindow": "Окно модели",
     "cache": "Кэш",
     "cacheHitShort": "{percent}% попаданий",

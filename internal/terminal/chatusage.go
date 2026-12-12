@@ -27,9 +27,11 @@ type ChatUsage struct {
 
 // reportedContext is a context percent the CLI measured: on Tokens, the input of
 // the conversation's newest answer, and over Limit, where it compacts by itself.
+// Total is what the CLI counts against Limit, more than the answer's input.
 type reportedContext struct {
 	Percent float64 `json:"percent"`
 	Tokens  int     `json:"tokens"`
+	Total   int     `json:"total"`
 	Limit   int     `json:"limit"`
 }
 
@@ -117,7 +119,8 @@ func sameModel(a, b string) bool {
 // and so is one the tokens no longer fit: it was measured before a switch to a
 // larger variant of the same model. A report with a Context keeps its window
 // there: its CLI posts again on every model switch, so tokens past it are a
-// conversation over a smaller model's limit.
+// conversation over a smaller model's limit. One whose limit is below the window
+// also gives the tokens, which are then the CLI's total.
 func reportedContextUsage(u contextUsage, r ChatUsage) contextUsage {
 	outgrown := r.Context == nil && u.tokens > r.Window
 	if r.Window <= 0 || outgrown || r.Model != "" && !sameModel(r.Model, u.model) {
@@ -127,8 +130,21 @@ func reportedContextUsage(u contextUsage, r ChatUsage) contextUsage {
 	u.percent = min(u.tokens*100/u.window, 100)
 	if r.Context != nil && r.Context.Limit > 0 && !u.compacted {
 		u.percent = r.Context.percentOf(u.tokens)
+		if r.Context.Limit < r.Window {
+			u.compactsAt = r.Context.Limit
+			u.tokens = r.Context.countOf(u.tokens)
+		}
 	}
 	return u
+}
+
+// countOf is the count percentOf is the percent of: the CLI's total, or tokens
+// while the transcript is an answer ahead of it.
+func (c reportedContext) countOf(tokens int) int {
+	if tokens != c.Tokens || c.Total <= 0 {
+		return tokens
+	}
+	return c.Total
 }
 
 // percentOf is the percent the CLI shows for a conversation whose newest answer
