@@ -33,6 +33,7 @@
     "forward": "Forward",
     "reload": "Reload",
     "openInWindow": "Open in a window",
+    "loginsKept": "Logins are kept",
     "openDevTools": "Open DevTools",
     "devtools": "DevTools",
     "paused": "Paused in the debugger",

@@ -444,7 +444,7 @@ func TestOpenReplacesABrowserWhosePageDied(t *testing.T) {
 }
 
 func TestLaunchFailureLeavesNoBrowser(t *testing.T) {
-	s := newService(func(bool, float64) (Page, error) {
+	s := newService(func(bool, float64, string) (Page, error) {
 		return nil, errors.New("no lich-browser")
 	}, func(string, string) (string, error) {
 		return t.TempDir(), nil

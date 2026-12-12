@@ -33,6 +33,7 @@
     "forward": "Adelante",
     "reload": "Recargar",
     "openInWindow": "Abrir en una ventana",
+    "loginsKept": "Los inicios de sesión se guardan",
     "openDevTools": "Abrir DevTools",
     "devtools": "DevTools",
     "paused": "En pausa en el depurador",

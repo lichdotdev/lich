@@ -31,6 +31,7 @@
     "forward": "進む",
     "reload": "再読み込み",
     "openInWindow": "ウィンドウで開く",
+    "loginsKept": "ログイン状態を保持しています",
     "openDevTools": "DevTools を開く",
     "devtools": "DevTools",
     "paused": "デバッガーで一時停止中",

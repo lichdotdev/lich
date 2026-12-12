@@ -27,6 +27,7 @@
       "hotkeys": "Atalhos",
       "providers": "Provedores",
       "sandbox": "Sandbox",
+      "browser": "Navegador",
       "versionControl": "Controle de versão",
       "updates": "Atualizações",
       "help": "Ajuda",
@@ -301,6 +302,43 @@
     "emptyDescription": "Um PNG, JPEG ou GIF, em pontos, atrás de cada painel.",
     "unreadable": "Não deu para ler esta imagem: {error}",
     "reading": "Lendo a imagem…"
+  },
+  "browserSettings": {
+    "keepTitle": "Manter logins",
+    "keepSearchWords": "manter logins navegador entrar conta cookies sessão keep login browser",
+    "keepDescription": "Continue conectado aos sites depois que o navegador fechar, nas sessões deste projeto fora do sandbox.",
+    "savedTitle": "Dados salvos dos sites",
+    "savedSearchWords": "dados salvos sites apagar limpar logins cookies navegador delete",
+    "savedDescription": "Podem incluir logins que qualquer agente fora do sandbox consegue usar.",
+    "delete": "Apagar",
+    "retry": "Tentar de novo",
+    "failed": "Não deu para apagar tudo. Ainda pode haver logins salvos.",
+    "keepDialog": {
+      "title": "Manter logins neste projeto?",
+      "description": "Os logins ficam salvos neste computador sem criptografia. Qualquer agente fora do sandbox, em qualquer projeto, pode usar as contas em que você entrar e agir nelas como você. As sessões no sandbox não recebem esses logins.",
+      "descriptionPages": {
+        "one": "Os logins ficam salvos neste computador sem criptografia. Qualquer agente fora do sandbox, em qualquer projeto, pode usar as contas em que você entrar e agir nelas como você. As sessões no sandbox não recebem esses logins. A página aberta em {session} passa a manter os logins quando o navegador dela for reaberto.",
+        "other": "Os logins ficam salvos neste computador sem criptografia. Qualquer agente fora do sandbox, em qualquer projeto, pode usar as contas em que você entrar e agir nelas como você. As sessões no sandbox não recebem esses logins. As páginas abertas em {count} sessões passam a manter os logins quando os navegadores forem reabertos."
+      },
+      "action": "Manter logins"
+    },
+    "deleteDialog": {
+      "title": "Apagar os dados salvos dos sites?",
+      "description": "Todo site em que você entrou vai pedir login de novo.",
+      "descriptionPages": {
+        "one": "Todo site em que você entrou vai pedir login de novo. A página aberta em {session} recarrega sem esses dados.",
+        "other": "Todo site em que você entrou vai pedir login de novo. As páginas abertas em {count} sessões recarregam sem esses dados."
+      }
+    },
+    "stopDialog": {
+      "title": "Parar de manter logins?",
+      "description": "Isso apaga os dados salvos dos sites. Todo site em que você entrou vai pedir login de novo.",
+      "descriptionPages": {
+        "one": "Isso apaga os dados salvos dos sites. Todo site em que você entrou vai pedir login de novo. A página aberta em {session} recarrega sem esses dados.",
+        "other": "Isso apaga os dados salvos dos sites. Todo site em que você entrou vai pedir login de novo. As páginas abertas em {count} sessões recarregam sem esses dados."
+      },
+      "action": "Parar e apagar"
+    }
   },
   "chatVerbsSetting": {
     "title": "Palavras do turno",

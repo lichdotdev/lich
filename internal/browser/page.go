@@ -181,5 +181,7 @@ type Page interface {
 	Close() error
 }
 
-// Launcher opens a page drawing at scale, in a window of its own when headed.
-type Launcher func(headed bool, scale float64) (Page, error)
+// Launcher opens a page drawing at scale, in a window of its own when headed,
+// its cookies and storage kept in the directory store, "" for a page that
+// keeps none.
+type Launcher func(headed bool, scale float64, store string) (Page, error)

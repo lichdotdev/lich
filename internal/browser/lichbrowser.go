@@ -120,8 +120,9 @@ func (b *lichBrowser) stop() {
 }
 
 // launch is the Launcher of a page in lich-browser, in a window of its own
-// when headed. Each page's context is lich-browser's own and ends with it.
-func (b *lichBrowser) launch(headed bool, scale float64) (Page, error) {
+// when headed. What a page keeps is lich-browser's own and ends with it,
+// except in store.
+func (b *lichBrowser) launch(headed bool, scale float64, store string) (Page, error) {
 	c, err := b.connect()
 	if err != nil {
 		return nil, err
@@ -130,11 +131,13 @@ func (b *lichBrowser) launch(headed bool, scale float64) (Page, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), pageWait)
 	defer cancel()
 	c.add(p)
-	open := browserwire.OpenParams{Page: p.id, URL: "about:blank", Scale: scale, W: layoutW, H: layoutH, Downloads: downloadsFor()}
-	if err := c.call(ctx, browserwire.Open, open, nil); err != nil {
+	open := browserwire.OpenParams{Page: p.id, URL: "about:blank", Scale: scale, W: layoutW, H: layoutH, Downloads: downloadsFor(), Store: store}
+	var on browserwire.KeptResult
+	if err := c.call(ctx, browserwire.Open, open, &on); err != nil {
 		c.remove(p)
 		return nil, err
 	}
+	p.kept.Store(on.Kept)
 	if headed {
 		if err := p.PopOut(ctx); err != nil {
 			return nil, errors.Join(err, p.Close())

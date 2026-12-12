@@ -31,6 +31,7 @@
     "forward": "前进",
     "reload": "重新加载",
     "openInWindow": "在窗口中打开",
+    "loginsKept": "登录状态会保留",
     "openDevTools": "打开 DevTools",
     "devtools": "DevTools",
     "paused": "已在调试器中暂停",

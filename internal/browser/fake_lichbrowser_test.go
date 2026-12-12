@@ -33,6 +33,8 @@ type fakeLichBrowser struct {
 	// snapW and snapH are the snapshot's viewport, drawn at snapScale.
 	snapW, snapH int
 	snapScale    float64
+	// unanswered is a method the fake never answers.
+	unanswered string
 	// icon is every tab's icon.
 	icon []byte
 	// lateLoads sends a load after the answer to the request that started
@@ -61,6 +63,8 @@ type fakeLichBrowser struct {
 type fakeWirePage struct {
 	tabs  []browserwire.Tab
 	front int
+	// store is the one it is on, "" for none.
+	store string
 	// out: the page is in a window of its own, its tabs embedded nowhere.
 	out bool
 }
@@ -123,11 +127,14 @@ func (f *fakeLichBrowser) serve(in io.Reader, out io.WriteCloser) {
 		}
 		f.mu.Lock()
 		f.calls = append(f.calls, req)
-		held := f.held
+		held, unanswered := f.held, req.Method == f.unanswered
 		f.held = nil
 		f.mu.Unlock()
 		for _, send := range held {
 			send()
+		}
+		if unanswered {
+			continue
 		}
 		result, errText := f.answer(out, req)
 		reply := map[string]any{"id": req.ID}
@@ -192,6 +199,7 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 	var pp struct {
 		Page   string `json:"page"`
 		URL    string `json:"url"`
+		Store  string `json:"store"`
 		Tab    string `json:"tab"`
 		Script string `json:"script"`
 	}
@@ -227,13 +235,42 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 			f.held, f.later = f.later, nil
 			f.mu.Unlock()
 		}
+		if req.Method == browserwire.Open && errText == "" {
+			return f.putOn(pp.Page, pp.Store), ""
+		}
 		return nil, errText
+	case browserwire.Blank:
+		f.putOn(pp.Page, "")
+	case browserwire.Restore:
+		return f.putOn(pp.Page, pp.Store), ""
 	case browserwire.Navigate, browserwire.Reload, browserwire.Back, browserwire.Forward:
 		f.loadPage(out, pp.Page, pp.URL)
 	case browserwire.Dialog:
 		f.write(out, map[string]any{"event": browserwire.EventDialog, "params": browserwire.DialogEvent{Page: pp.Page}})
 	}
 	return nil, ""
+}
+
+func (f *fakeLichBrowser) putOn(id, store string) browserwire.KeptResult {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p := f.pages[id]; p != nil {
+		p.store = store
+	}
+	return browserwire.KeptResult{Kept: store != ""}
+}
+
+// storesOpen are the stores its pages are on.
+func (f *fakeLichBrowser) storesOpen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, p := range f.pages {
+		if p.store != "" {
+			out = append(out, p.store)
+		}
+	}
+	return out
 }
 
 // place is the page's front tab's URL and title, as the page has them.

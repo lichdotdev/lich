@@ -298,6 +298,11 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		return previews.URL(dir, port, raw)
 	})
 	brows.SetPicker(project.ZenityPicker{}.PickFile, project.ZenityPicker{}.PickFiles)
+	// Beside lich's database: the sandbox hides this directory from a confined
+	// session.
+	brows.SetLogins(browser.Logins{
+		Dir: filepath.Join(configDir, "lich", "browser"), Project: db.LoginsProject, Keeps: db.KeepsLogins, SetKeep: db.SetKeepsLogins,
+	})
 	proj := project.New(project.ZenityPicker{})
 	// gh has one active account per host; a project can name a different one.
 	proj.SetAccounts(db.GHAccountForPath)

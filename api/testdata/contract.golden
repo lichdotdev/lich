@@ -38,18 +38,22 @@ browser.Back(SessionIDOptions) None
 browser.Click(BrowserClickOptions) BrowserPageInfo
 browser.Close(SessionIDOptions) None
 browser.DefaultView(BrowserDefaultViewOptions) None
+browser.DeleteLogins(ProjectIDOptions) None
 browser.Detach(SessionIDOptions) None
 browser.DevTools(SessionIDOptions) None
 browser.Draw(BrowserDrawOptions) None
 browser.ElementAt(BrowserPointOptions) BrowserElement
 browser.Eval(BrowserEvalOptions) string
+browser.ForgetLogins(ProjectIDOptions) None
 browser.Forward(SessionIDOptions) None
 browser.Icon(BrowserIconOptions) base64
 browser.Info(BrowserInfoOptions) BrowserPageInfo
 browser.Keep(SessionIDOptions) None
+browser.KeepLogins(ProjectIDOptions) None
 browser.Key(BrowserKeyOptions) None
 browser.List(SessionIDOptions) []BrowserHandle
 browser.Locate(BrowserLocateOptions) []BrowserRect
+browser.Logins(ProjectIDOptions) BrowserLogins
 browser.Mouse(BrowserMouseOptions) None
 browser.Nav(BrowserNavOptions) None
 browser.Navigate(BrowserOpenOptions) BrowserHandle
@@ -438,6 +442,7 @@ event bots []Bot
 event branch-pull-request BranchPullRequest
 event browser-agent BrowserAgentAct
 event browser-download BrowserDownload
+event browser-logins BrowserLogins
 event browser-state BrowserState
 event browser:frame:<id> BrowserFrame
 event channel.message ChannelMessage
@@ -791,6 +796,10 @@ BrowserDefaultViewOptions {
 	window float64
 }
 
+ProjectIDOptions {
+	id string
+}
+
 BrowserDrawOptions {
 	id string
 	script string
@@ -850,6 +859,13 @@ BrowserRect {
 	h int
 }
 
+BrowserLogins {
+	id string
+	supported bool
+	keep bool
+	saved bool
+}
+
 BrowserMouseOptions {
 	id string
 	type string
@@ -897,6 +913,7 @@ BrowserState {
 	tabs,omitempty []BrowserTab
 	idle,omitempty bool
 	reloads,omitempty int
+	keepsLogins,omitempty bool
 }
 
 BrowserScreenshotOptions {
@@ -1875,10 +1892,6 @@ Ref {
 	url string
 	author string
 	updatedAt string
-}
-
-ProjectIDOptions {
-	id string
 }
 
 RelocateOptions {

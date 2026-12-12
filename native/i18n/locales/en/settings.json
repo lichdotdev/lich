@@ -27,6 +27,7 @@
       "hotkeys": "Hotkeys",
       "providers": "Providers",
       "sandbox": "Sandbox",
+      "browser": "Browser",
       "versionControl": "Version Control",
       "updates": "Updates",
       "help": "Help",
@@ -301,6 +302,43 @@
     "emptyDescription": "A PNG, JPEG or GIF, dithered behind every pane.",
     "unreadable": "This picture could not be read: {error}",
     "reading": "Reading the picture…"
+  },
+  "browserSettings": {
+    "keepTitle": "Keep logins",
+    "keepSearchWords": "keep logins browser sign in signed cookies session accounts",
+    "keepDescription": "Stay signed in to sites after the browser closes, in this project's sessions outside the sandbox.",
+    "savedTitle": "Saved site data",
+    "savedSearchWords": "saved site data delete clear logins cookies browser",
+    "savedDescription": "May include logins that any agent outside the sandbox can use.",
+    "delete": "Delete",
+    "retry": "Retry",
+    "failed": "Couldn't delete everything. Logins may still be saved.",
+    "keepDialog": {
+      "title": "Keep logins in this project?",
+      "description": "Logins are saved on this computer without encryption. Any agent outside the sandbox, in any project, can use the accounts you sign in to and act as you in them. Sessions in the sandbox don't get these logins.",
+      "descriptionPages": {
+        "one": "Logins are saved on this computer without encryption. Any agent outside the sandbox, in any project, can use the accounts you sign in to and act as you in them. Sessions in the sandbox don't get these logins. The page open in {session} starts keeping logins once its browser is reopened.",
+        "other": "Logins are saved on this computer without encryption. Any agent outside the sandbox, in any project, can use the accounts you sign in to and act as you in them. Sessions in the sandbox don't get these logins. The pages open in {count} sessions start keeping logins once their browsers are reopened."
+      },
+      "action": "Keep logins"
+    },
+    "deleteDialog": {
+      "title": "Delete saved site data?",
+      "description": "Any site you signed in to will ask you to sign in again.",
+      "descriptionPages": {
+        "one": "Any site you signed in to will ask you to sign in again. The page open in {session} reloads without this data.",
+        "other": "Any site you signed in to will ask you to sign in again. The pages open in {count} sessions reload without this data."
+      }
+    },
+    "stopDialog": {
+      "title": "Stop keeping logins?",
+      "description": "This deletes the saved site data. Any site you signed in to will ask you to sign in again.",
+      "descriptionPages": {
+        "one": "This deletes the saved site data. Any site you signed in to will ask you to sign in again. The page open in {session} reloads without this data.",
+        "other": "This deletes the saved site data. Any site you signed in to will ask you to sign in again. The pages open in {count} sessions reload without this data."
+      },
+      "action": "Stop and delete"
+    }
   },
   "chatVerbsSetting": {
     "title": "Working words",

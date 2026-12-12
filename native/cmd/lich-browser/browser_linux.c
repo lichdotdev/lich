@@ -72,13 +72,18 @@ void lich_browser_main(void) { gtk_main(); }
 
 void lich_browser_quit(void) { gtk_main_quit(); }
 
+static WebKitWebContext *new_context(void) {
+	WebKitWebContext *context = webkit_web_context_new_ephemeral();
+	// An ephemeral context keeps its icons in memory; enabling them on its
+	// data manager alone never loaded one (WebKitGTK 2.54).
+	webkit_web_context_set_favicon_database_directory(context, NULL);
+	return context;
+}
+
 LichPage *lich_page_new(uintptr_t key, const char *script) {
 	LichPage *page = calloc(1, sizeof(LichPage));
 	page->key = key;
-	page->context = webkit_web_context_new_ephemeral();
-	// An ephemeral context keeps its icons in memory; enabling them on its
-	// data manager alone never loaded one (WebKitGTK 2.54).
-	webkit_web_context_set_favicon_database_directory(page->context, NULL);
+	page->context = new_context();
 	page->content = webkit_user_content_manager_new();
 	WebKitUserScript *s = webkit_user_script_new(script, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
 	                                             WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
@@ -97,12 +102,49 @@ void lich_free(void *p) { g_free(p); }
 
 uint64_t lich_tab_xid(LichTab *tab) { return tab->xid; }
 
+void lich_events_connect_context(LichPage *page);
+
+static void leave(LichPage *page) {
+	g_object_unref(page->context);
+	if (page->store) {
+		lich_store_close(page->store);
+	}
+}
+
+// lich_page_move puts the tabs page opens from now on in the store at dir,
+// "" for one that keeps nothing, and answers what its tabs so far are in,
+// which lich_page_moved lets go of once they closed.
+LichPage *lich_page_move(LichPage *page, const char *dir) {
+	LichPage *from = g_new0(LichPage, 1);
+	from->context = page->context;
+	from->store = page->store;
+	g_signal_handlers_disconnect_by_data(page->context, page);
+	page->context = NULL;
+	page->store = *dir ? lich_store_open(dir, &page->context) : NULL;
+	if (!page->context) {
+		page->context = new_context();
+	}
+	lich_events_connect_context(page);
+	return from;
+}
+
+void lich_page_moved(LichPage *from) {
+	leave(from);
+	g_free(from);
+}
+
+int lich_page_kept(LichPage *page) { return page->store != NULL; }
+
+// lich_page_when_ready calls lichStoreReady with handle once page's store has
+// its cookies back, at once for a page without one.
+void lich_page_when_ready(LichPage *page, uintptr_t handle) { lich_store_when_ready(page->store, handle); }
+
 void lich_page_free(LichPage *page) {
 	g_signal_handlers_disconnect_by_data(page->context, page);
 	g_signal_handlers_disconnect_by_data(page->content, page);
 	g_object_unref(page->settings);
 	g_object_unref(page->content);
-	g_object_unref(page->context);
+	leave(page);
 	free(page);
 }
 

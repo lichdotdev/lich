@@ -408,6 +408,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.services.dirOf = u.model.projectDir
 	u.settings.extensions.store = &u.model.extensions
 	u.settings.extensions.catalog = u.model.catalog
+	u.settings.browser.store, u.settings.browser.pages = &u.model.logins, u.model.loginPages
 	u.settings.promptUpdate = u.promptAppUpdate
 	u.footer = newFooter(ctx, client, &u.root, u.model.usage, u.model.quota, invalidate)
 	u.footer.tour = &u.tour.Tour
@@ -832,6 +833,7 @@ func (u *window) layout(gtx C) error {
 		u.commentEdit.layout(gtx, u.theme, &u.comments)
 		u.settings.layoutThemesDialogs(gtx, u.theme)
 		u.settings.layoutExtensionDialogs(gtx, u.theme)
+		u.settings.layoutLoginsDialog(gtx, u.theme)
 		u.settings.layoutFontReplication(gtx, u.theme)
 		u.layoutWelcome(gtx, u.theme)
 		u.settings.layoutSandboxDialog(gtx, u.theme)

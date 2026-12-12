@@ -295,8 +295,9 @@ func (s *settingsScreen) chatWidthControl(gtx C, th *ui.Theme) D {
 }
 
 // rowApplies drops a row that has nothing to set: the spend ceiling while
-// the footer shows no cost, as FooterSettings mounts it, and the sandbox
-// grants on a machine that cannot confine.
+// the footer shows no cost, as FooterSettings mounts it, the sandbox
+// grants on a machine that cannot confine, and the saved site data while
+// there is none.
 func (s *settingsScreen) rowApplies(e settingEntry) bool {
 	switch e.key {
 	case costBudgetKey:
@@ -304,6 +305,9 @@ func (s *settingsScreen) rowApplies(e settingEntry) bool {
 		return l.has("cost")
 	case sshAgentKey, ghTokenKey:
 		return s.sandbox.canConfine()
+	case savedSitesKey:
+		l, _ := s.browser.store.of(s.scope)
+		return l.Saved
 	}
 	return true
 }

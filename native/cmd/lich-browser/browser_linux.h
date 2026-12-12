@@ -16,10 +16,16 @@ typedef WebKitFileChooserRequest LichChooser;
 // downloads. key is the Go page's, which a callback names it by.
 typedef struct LichTab LichTab;
 
+// LichStore is a directory that keeps cookies and storage, shared by the
+// pages on it.
+typedef struct LichStore LichStore;
+
 typedef struct {
 	WebKitWebContext *context;
 	WebKitUserContentManager *content;
 	WebKitSettings *settings;
+	// store is NULL for a page that keeps nothing.
+	LichStore *store;
 	uintptr_t key;
 	// popped is the page's own window while it is popped out, showing
 	// shown's view.
@@ -45,6 +51,10 @@ struct LichTab {
 	int inspector;
 };
 
+LichStore *lich_store_open(const char *dir, WebKitWebContext **context);
+void lich_store_close(LichStore *store);
+void lich_store_when_ready(LichStore *store, uintptr_t handle);
+
 void lich_browser_invoke(uintptr_t handle);
 int lich_browser_init(void);
 int lich_browser_offscreen(void);
@@ -54,6 +64,10 @@ void lich_browser_set_app(uint64_t xid);
 
 LichPage *lich_page_new(uintptr_t key, const char *script);
 void lich_page_free(LichPage *page);
+LichPage *lich_page_move(LichPage *page, const char *dir);
+void lich_page_moved(LichPage *from);
+int lich_page_kept(LichPage *page);
+void lich_page_when_ready(LichPage *page, uintptr_t handle);
 int lich_page_popped(LichPage *page);
 void lich_free(void *p);
 

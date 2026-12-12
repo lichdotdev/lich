@@ -257,10 +257,16 @@ static void download_started(WebKitWebContext *context, WebKitDownload *d, gpoin
 	g_signal_connect(d, "finished", G_CALLBACK(finished), f);
 }
 
+void lich_events_connect_context(LichPage *page);
+
 void lich_events_connect_page(LichPage *page) {
 	webkit_user_content_manager_register_script_message_handler(page->content, "lich");
 	g_signal_connect(page->content, "script-message-received::lich", G_CALLBACK(console_message), page);
 	webkit_user_content_manager_register_script_message_handler(page->content, "lichInput");
 	g_signal_connect(page->content, "script-message-received::lichInput", G_CALLBACK(input_seen), page);
+	lich_events_connect_context(page);
+}
+
+void lich_events_connect_context(LichPage *page) {
 	g_signal_connect(page->context, "download-started", G_CALLBACK(download_started), page);
 }

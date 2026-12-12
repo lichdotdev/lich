@@ -127,7 +127,7 @@ import; this table is what each one does.
 |---|---|---|---|
 | `hello` | | `version`, `frames` | first request; a version the backend does not know ends the process. `frames`: pages draw off screen and the window draws their frames (Wayland without XWayland) |
 | `window` | `xid` | | the window's X window, 0 once it closed |
-| `open` | `page`, `url`, `scale`, `w`, `h`, `downloads` | | a page with one tab on `url`, laid out at `w`×`h` CSS pixels drawn at `scale` while no window shows it. Its cookies and storage are its own and end with it. Downloads land in the `downloads` directory under the name the server suggests, made unique there the way browsers do (`name (1).ext`) |
+| `open` | `page`, `url`, `scale`, `w`, `h`, `downloads`, `store` | `kept` | a page with one tab on `url`, laid out at `w`×`h` CSS pixels drawn at `scale` while no window shows it. Its cookies and storage are its own and end with it, unless `store` names a directory to keep them in (Linux only), shared by every page opened on it; `kept` says whether it is on it, false when another lich-browser holds that directory. Downloads land in the `downloads` directory under the name the server suggests, made unique there the way browsers do (`name (1).ext`) |
 | `close` | `page` | | ends the page and its tabs |
 | `newTab` | `page` | | a blank tab in front |
 | `selectTab` | `page`, `tab` | | brings `tab` to the front |
@@ -141,6 +141,8 @@ import; this table is what each one does.
 | `text` | `page`, `text` | | commits `text` as an input method does |
 | `snapshot` | `page`, `bare` | `png`, `w`, `h` | what the front tab shows, at `scale` image pixels per CSS pixel; `w`, `h` its viewport. `bare` leaves the window's layer out (the element `LayerID`, which `draw` draws in) |
 | `draw` | `page`, `script` | | runs `script` in the front tab's world to draw the window's layer over the page (notes, sketch, the agent's cursor), answered at once: while one runs, the next waits and a newer one takes its place |
+| `blank` | `page` | | every tab on a blank page that keeps nothing, remembering what it showed: once every page of a store is blanked, lich-browser holds nothing of its directory |
+| `restore` | `page`, `store` | `kept` | a blanked page back on what its tabs showed, on `store` as in `open`; their history is gone |
 | `zoom` | `page`, `scale` | | device pixels per CSS pixel |
 | `size` | `page`, `w`, `h` | | the layout size while no window shows it |
 | `dialog` | `page`, `accept`, `text` | | answers the open JavaScript dialog |

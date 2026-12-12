@@ -6,3 +6,7 @@ package browser
 func findLichBrowser(logDir string) (*lichBrowser, error) {
 	return lichBrowserBeside(logDir, "build it from native/")
 }
+
+// keepsStores says whether this system's lich-browser takes
+// browserwire.OpenParams.Store.
+const keepsStores = false

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -24,6 +25,8 @@ type webkitPage struct {
 	gate     dialogGate
 	loads    loadTrack
 	requests fetches
+	// kept: the page is on a store that outlives it (OpenParams.Store).
+	kept atomic.Bool
 
 	mu           sync.Mutex
 	dead, closed bool
@@ -342,3 +345,19 @@ func awaitAction(done <-chan error, held <-chan struct{}) error {
 // alert can see the dialog first, which lost the call's result on every
 // Windows CI run, never on Linux (2026-10-29).
 const dialogGrace = 250 * time.Millisecond
+
+// blank takes the page off its store, which nothing writes to once every
+// page on it is off, and restore puts it on store, "" for none, showing what
+// it showed.
+func (p *webkitPage) blank(ctx context.Context) error {
+	return p.do(ctx, browserwire.Blank, browserwire.PageParams{Page: p.id}, nil)
+}
+
+func (p *webkitPage) restore(ctx context.Context, store string) error {
+	var on browserwire.KeptResult
+	if err := p.do(ctx, browserwire.Restore, browserwire.RestoreParams{Page: p.id, Store: store}, &on); err != nil {
+		return err
+	}
+	p.kept.Store(on.Kept)
+	return nil
+}

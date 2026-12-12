@@ -123,11 +123,13 @@ type settingsScreen struct {
 	library     librarySettings
 	subagents   subagentSettings
 	extensions  extensionsSettings
+	browser     browserSettings
 }
 
 func newSettingsScreen(ctx context.Context, c *backend.Client, root *ui.Root, invalidate func()) *settingsScreen {
 	s := &settingsScreen{ctx: ctx, client: c, root: root, invalidate: invalidate, section: defaultSection,
 		resets: map[string]*ui.Clickable{}, scrollTo: -1}
+	s.browser.store = &loginsStore{}
 	s.providers.book = newProviderBook(c, invalidate)
 	s.editor.nvim.invalidate = invalidate
 	s.look.font = fontPicker{find: fonts.MonoFamilies, faces: gioterm.Faces, system: fonts.SystemMono}
@@ -172,6 +174,7 @@ func (s *settingsScreen) refresh() {
 	projects := s.projects
 	s.loadSandbox()
 	go func() {
+		s.loadLogins(projects)
 		values, err := loadScopedValues(s.ctx, s.client, projects)
 		if err != nil {
 			log.Printf("settings: %v", err)
@@ -204,7 +207,7 @@ func (s *settingsScreen) openSection(id string) { s.openPage(id, "") }
 // choose opens a search result's section on the page that holds its row, in
 // this computer's Global when the scope has no such page, and lights the row.
 func (s *settingsScreen) choose(gtx C, h settingHit) {
-	if !shownIn(h.section, s.scope) {
+	if !s.shows(h.section, s.scope) {
 		s.scope = ""
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
@@ -253,6 +256,7 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	if server := backend.ServerOf(s.scope); server != s.shownServer {
 		s.showMachine(server)
 	}
+	s.leaveBrowser()
 	if s.close.Clicked(gtx) || !s.escapeTaken(th) && escapePressed(gtx) {
 		s.open = false
 		s.invalidate() // the window read open before laying Settings out
@@ -475,6 +479,9 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 		return s.grantRow(gtx, th, e, r, first)
 	}
 	if d, ok := s.appearanceRow(gtx, th, e, r, first); ok {
+		return d
+	}
+	if d, ok := s.browserRow(gtx, th, e, r, first); ok {
 		return d
 	}
 	if d, ok := s.vcsRow(gtx, th, e, r, first); ok {

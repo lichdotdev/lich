@@ -27,6 +27,7 @@
       "hotkeys": "快捷键",
       "providers": "提供商",
       "sandbox": "沙箱",
+      "browser": "浏览器",
       "versionControl": "版本控制",
       "updates": "更新",
       "help": "帮助",
@@ -301,6 +302,43 @@
     "emptyDescription": "PNG、JPEG 或 GIF，转成点阵显示在每个面板后面。",
     "unreadable": "无法读取这张图片：{error}",
     "reading": "正在读取图片…"
+  },
+  "browserSettings": {
+    "keepTitle": "保留登录状态",
+    "keepSearchWords": "保留 登录 浏览器 账号 cookie keep logins browser",
+    "keepDescription": "关闭浏览器后仍保持网站的登录状态，适用于此项目中沙箱外的会话。",
+    "savedTitle": "已保存的网站数据",
+    "savedSearchWords": "已保存 网站 数据 删除 清除 登录 cookie 浏览器 delete",
+    "savedDescription": "可能包含登录信息，沙箱外的任何代理都能使用。",
+    "delete": "删除",
+    "retry": "重试",
+    "failed": "未能全部删除，可能仍有登录信息留存。",
+    "keepDialog": {
+      "title": "在此项目中保留登录状态？",
+      "description": "登录信息会以未加密的形式保存在这台电脑上。任何项目中沙箱外的代理都能使用你登录的账号，并以你的身份操作。沙箱内的会话不会获得这些登录信息。",
+      "descriptionPages": {
+        "one": "登录信息会以未加密的形式保存在这台电脑上。任何项目中沙箱外的代理都能使用你登录的账号，并以你的身份操作。沙箱内的会话不会获得这些登录信息。{session} 中打开的页面要在重新打开浏览器后才会开始保留登录状态。",
+        "other": "登录信息会以未加密的形式保存在这台电脑上。任何项目中沙箱外的代理都能使用你登录的账号，并以你的身份操作。沙箱内的会话不会获得这些登录信息。{count} 个会话中打开的页面要在重新打开浏览器后才会开始保留登录状态。"
+      },
+      "action": "保留登录状态"
+    },
+    "deleteDialog": {
+      "title": "删除已保存的网站数据？",
+      "description": "你登录过的网站都会要求重新登录。",
+      "descriptionPages": {
+        "one": "你登录过的网站都会要求重新登录。{session} 中打开的页面会重新加载，不再带有这些数据。",
+        "other": "你登录过的网站都会要求重新登录。{count} 个会话中打开的页面会重新加载，不再带有这些数据。"
+      }
+    },
+    "stopDialog": {
+      "title": "停止保留登录状态？",
+      "description": "这会删除已保存的网站数据。你登录过的网站都会要求重新登录。",
+      "descriptionPages": {
+        "one": "这会删除已保存的网站数据。你登录过的网站都会要求重新登录。{session} 中打开的页面会重新加载，不再带有这些数据。",
+        "other": "这会删除已保存的网站数据。你登录过的网站都会要求重新登录。{count} 个会话中打开的页面会重新加载，不再带有这些数据。"
+      },
+      "action": "停止并删除"
+    }
   },
   "chatVerbsSetting": {
     "title": "工作中提示词",

@@ -166,6 +166,10 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.chatWidthSetting.title", alsoKey: "settings.chatWidthSetting.searchWords", key: chatWidthKey},
 		{titleKey: "settings.chatVerbsSetting.title", alsoKey: "settings.chatVerbsSetting.searchWords", key: chatVerbsKey},
 	}},
+	{id: sectionBrowser, labelKey: "settings.settings.section.browser", icon: icons.Lucide("globe"), navGroupKey: navGroupAgents, rows: []settingEntry{
+		{titleKey: "settings.browserSettings.keepTitle", alsoKey: "settings.browserSettings.keepSearchWords", key: keepLoginsKey, scope: scopeProjectOnly},
+		{titleKey: "settings.browserSettings.savedTitle", alsoKey: "settings.browserSettings.savedSearchWords", key: savedSitesKey, scope: scopeProjectOnly},
+	}},
 	{id: sectionVersionControl, labelKey: "settings.settings.section.versionControl", icon: icons.Lucide("git-branch"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.vcsToolsSetting.title", alsoKey: "settings.vcsToolsSetting.searchWords", key: vcsToolsKey},
 		{titleKey: "settings.versionControlSettings.account", alsoKey: "settings.versionControlSettings.accountSearchWords", key: vcsAccountKey, scope: scopeProjectOnly},

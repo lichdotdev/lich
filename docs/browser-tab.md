@@ -49,6 +49,26 @@ in a graphical session, or build lich-browser from `native/`. The card's
 Browser item opens an empty pane, and the window only logs the error. A lich-browser that does not start names its log file, which
 on Windows says WebView2 is missing.
 
+## Saved logins
+
+A page keeps nothing past its close unless its project says so: Settings › Browser in a project's scope, off at
+first, Linux only (`keepsStores`, `internal/browser/logins.go`). The pages its sessions open from then on share one
+store, `<config>/lich/browser/<project id>`, mode 0700, and wear a key in the toolbar. A session in the sandbox
+gets none (`store.LoginsProject`), and the sandbox hides that directory from it. The setting is the project's
+`browser.keepLogins`; `api.BrowserLogins` is what the window reads, from `browser.Logins` and the `browser-logins`
+event.
+
+WebKit's own cookie file leaves out the cookies with no expiry date, the ones many sites sign a person in with, so
+lich-browser writes those to `session-cookies` beside it, mode 0600 (`store_linux.c`).
+
+Turning it off, or Delete, deletes the store (`emptyStore`). WebKit's call to clear a store answers true whatever
+happened, so lich does not ask it: every page on the store goes blank on a context that keeps nothing (`blank`),
+which has the engine let go of the files; lich deletes them, deletes again 2 seconds later what the engine still
+wrote, and reads the directory; then the pages come back (`restore`). A file left, a directory that cannot be
+read, or a browser that does not answer within 10 seconds is a failure: the pages come back on the store, the
+setting stays on and the reason goes to the log, without the sites' names. A mark beside the store
+(`<project id>.deleting`) has it read as saved until a deletion succeeds, a restart included.
+
 ## One browser per card
 
 - the card's Browser item → its page beside its terminal, starting a

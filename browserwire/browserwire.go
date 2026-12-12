@@ -7,7 +7,7 @@ import "encoding/json"
 
 // Version is what hello answers; a lich-browser answering another one was
 // built from another commit and the backend does not start it.
-const Version = 2
+const Version = 3
 
 // Request is one call from the backend; ID pairs it with its Response.
 type Request struct {
@@ -54,6 +54,11 @@ const (
 	PopIn     = "popIn"
 	Raise     = "raise"
 	Draw      = "draw"
+	// Blank and Restore take a page out of the store it opened on and back
+	// in, while the backend deletes the store; only an engine that keeps
+	// stores answers them and OpenParams.Store.
+	Blank   = "blank"
+	Restore = "restore"
 	// Screencast and StopScreencast start and stop a page's frames, where
 	// HelloResult.Frames says pages draw off screen.
 	Screencast     = "screencast"
@@ -98,6 +103,21 @@ type OpenParams struct {
 	H     int     `json:"h"`
 	// Downloads is the directory the page's downloads land in.
 	Downloads string `json:"downloads"`
+	// Store is the directory the page's cookies and storage are kept in,
+	// shared by every page opened on it; "" for a page that keeps nothing.
+	Store string `json:"store,omitempty"`
+}
+
+// RestoreParams is a blanked page coming back, on Store as OpenParams has it.
+type RestoreParams struct {
+	Page  string `json:"page"`
+	Store string `json:"store,omitempty"`
+}
+
+// KeptResult answers open and restore: Kept is false for a page that keeps
+// nothing, one whose Store another lich-browser holds among them.
+type KeptResult struct {
+	Kept bool `json:"kept"`
 }
 
 type TabParams struct {

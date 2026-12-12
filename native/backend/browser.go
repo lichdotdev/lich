@@ -151,3 +151,27 @@ func (c *Client) BrowserLocate(ctx context.Context, id string, selectors []strin
 func (c *Client) BrowserIcon(ctx context.Context, key string) ([]byte, error) {
 	return callMethod(ctx, c, api.BrowserIcon, api.BrowserIconOptions{Key: key})
 }
+
+// BrowserLogins is what project's browser pages keep.
+func (c *Client) BrowserLogins(ctx context.Context, project string) (api.BrowserLogins, error) {
+	return callMethod(ctx, c, api.BrowserLoginsOf, api.ProjectIDOptions{ID: project})
+}
+
+// KeepBrowserLogins has project's pages opened from now on keep their logins.
+func (c *Client) KeepBrowserLogins(ctx context.Context, project string) error {
+	_, err := callMethod(ctx, c, api.BrowserKeepLogins, api.ProjectIDOptions{ID: project})
+	return err
+}
+
+// ForgetBrowserLogins deletes what project's pages kept and has them keep
+// nothing more.
+func (c *Client) ForgetBrowserLogins(ctx context.Context, project string) error {
+	_, err := callMethod(ctx, c, api.BrowserForgetLogins, api.ProjectIDOptions{ID: project})
+	return err
+}
+
+// DeleteBrowserLogins deletes what project's pages kept.
+func (c *Client) DeleteBrowserLogins(ctx context.Context, project string) error {
+	_, err := callMethod(ctx, c, api.BrowserDeleteLogins, api.ProjectIDOptions{ID: project})
+	return err
+}

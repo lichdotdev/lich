@@ -25,6 +25,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/internal/webview"
@@ -39,6 +40,7 @@ var (
 	icBrowserBack    = icons.Lucide("arrow-left")
 	icBrowserForward = icons.Lucide("arrow-right")
 	icBrowserReload  = icons.Lucide("rotate-cw")
+	icBrowserLogins  = icons.Lucide("key-round")
 )
 
 // agentHold is how long the agent's cursor stays up after the agent's last
@@ -55,7 +57,7 @@ const doubleClick = 400 * time.Millisecond
 // backend, kept across frames by session.
 type browserPaneUI struct {
 	back, forward, reload          ui.IconActionState
-	devtools                       ui.IconActionState
+	devtools, logins               ui.IconActionState
 	pageZoom                       browserZoomState
 	zoom, minimize, close          ui.Clickable
 	zoomTip, minimizeTip, closeTip ui.Tooltip
@@ -255,7 +257,8 @@ func (u *window) browserHeader(gtx C, p *browserPaneUI, session string, st api.B
 	})
 }
 
-// browserToolbar is back, forward, reload, the address, the zoom and
+// browserToolbar is back, forward, reload, the address, the key while the
+// page keeps its logins, the zoom and
 // DevTools. On DevTools, the notes' tools go off and the rest acts on the
 // page.
 func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
@@ -276,6 +279,9 @@ func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.
 	if !notesOnPage(st) && (p.notes.picking || p.notes.drawing) {
 		p.notes.setPicking(false)
 		p.notes.setDrawing(false)
+	}
+	if p.logins.Click.Clicked(gtx) {
+		u.openLogins(session)
 	}
 	if p.devtools.Click.Clicked(gtx) {
 		u.openDevTools(session)
@@ -310,6 +316,12 @@ func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.
 			ui.Gap(1.5),
 			layout.Flexed(1, func(gtx C) D { return u.spot(gtx, tourBrowserAddr, u.addressPill(field)) }),
 			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D {
+				if !st.KeepsLogins || backend.ServerOf(session) != "" {
+					return D{}
+				}
+				return th.IconAction(&u.root, &p.logins, icBrowserLogins, i18n.T("layouts.browser.loginsKept"), false).Layout(gtx)
+			}),
 			layout.Rigid(func(gtx C) D { return u.browserZoomControl(gtx, &p.pageZoom) }),
 			layout.Rigid(func(gtx C) D {
 				return th.IconAction(&u.root, &p.devtools, icDevTools, i18n.T("layouts.browser.openDevTools"), devtools).Layout(gtx)

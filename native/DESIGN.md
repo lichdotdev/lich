@@ -1066,7 +1066,9 @@ to the chrome takes the same gap rather than a number of its own.
   pane and `MutedForeground` in the others. A tab behind has no fill until hovered. There is no pane title and
   no globe.
 - **The toolbar** is back, forward and reload as icons in `MutedForeground`, the address, then the zoom (its
-  percentage shows only off 100%; its panel's reset wears the chord in a key cap) and DevTools. The address is a pill, `Accent` fill, `RadiusMD`, no border, in
+  percentage shows only off 100%; its panel's reset wears the chord in a key cap) and DevTools. While the page keeps
+  its logins a `key-round` stands before the zoom, "Logins are kept" in its tooltip, and a click opens the project's
+  Settings › Browser; a page that keeps none shows nothing there. The address is a pill, `Accent` fill, `RadiusMD`, no border, in
   the interface font: at rest the page's host and path with no scheme (`shortURL`), while edited the whole URL,
   selected; on a blank page and on the new-tab page the placeholder. What a button says lives in its tooltip: the Select tool's is
   "Click an element to leave a note". Open in a window is not here: it is an item of the browser row's menu in
@@ -1545,6 +1547,14 @@ pointer again, every frame, and the cursor flickers with no click landing.
   the group heading's right, `VariantDestructive` `SizeSM`, dead until a row is picked and then counting them
   ("Remove 2"); it asks in the closed session's own Remove worktree dialog, each sentence only when it is true.
 - **Services and Extensions** carry no line under their title.
+- **Browser** (`settings_browser.go`) is a page of a project's scope alone, its rows with no "only in this project"
+  line: Keep logins, a switch, and under it Saved site data with Delete (`Destructive`, `SizeSM`) only while there is
+  some. The switch moves once the work is done, never on the click: turning it on asks in a dialog, the one place the
+  whole risk is said, and so does turning it off with something saved. A sentence about the open pages ends the
+  description only when there are any, naming the session when it is one.
+- **A dialog whose action takes seconds and can fail** (the Browser page's) stays up while it runs: the action `Busy`,
+  Cancel disabled, Escape and the scrim ignored (`DialogStyle.Held`). It closes on success. On failure one `TextXS`
+  `Destructive` line says what is true now, not why, and the action reads Retry; the line goes while it runs again.
 - The diff layouts are Unified and Split.
 
 ### Loading
