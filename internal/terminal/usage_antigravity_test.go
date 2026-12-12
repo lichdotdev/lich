@@ -69,7 +69,9 @@ func TestAntigravityPercentIsTheOneTheCLIShows(t *testing.T) {
 		newer     = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":90000,"cache_read_tokens":57600}` + "\n"
 		compacted = `{"type":"CHECKPOINT","input_tokens":59312,"cache_read_tokens":0,"output_tokens":804}` + "\n"
 		afterward = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-low","input_tokens":11603,"cache_read_tokens":0}` + "\n"
+		over      = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":10000,"cache_read_tokens":240000}` + "\n"
 		window    = `"window":1048576`
+		smaller   = `"window":200000,"context":{"percent":125,"tokens":250000,"limit":200000}`
 		reported  = window + `,"context":{"percent":11.6318359375,"tokens":57604,"limit":512000}`
 	)
 	tests := []struct {
@@ -84,6 +86,9 @@ func TestAntigravityPercentIsTheOneTheCLIShows(t *testing.T) {
 		{"measured before a compaction", line + compacted, "agy-conv", reported, 5, 57604},
 		{"compacted and answered since", line + compacted + afterward, "agy-conv", reported, 2, 11603},
 		{"another conversation", line, "agy-other", reported, 5, 57604},
+		{"past a smaller model's window", over, "agy-conv", smaller, 100, 250000},
+		{"past a smaller model's window, then compacted", over + compacted, "agy-conv", smaller, 100, 250000},
+		{"past the window with no percent", over, "agy-conv", `"window":200000`, 25, 250000},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -115,9 +115,12 @@ func sameModel(a, b string) bool {
 // records. The tokens stay the transcript's, which moves mid-turn. A window
 // measured on another model than the transcript's last line names is left out,
 // and so is one the tokens no longer fit: it was measured before a switch to a
-// larger variant of the same model.
+// larger variant of the same model. A report with a Context keeps its window
+// there: its CLI posts again on every model switch, so tokens past it are a
+// conversation over a smaller model's limit.
 func reportedContextUsage(u contextUsage, r ChatUsage) contextUsage {
-	if r.Window <= 0 || u.tokens > r.Window || r.Model != "" && !sameModel(r.Model, u.model) {
+	outgrown := r.Context == nil && u.tokens > r.Window
+	if r.Window <= 0 || outgrown || r.Model != "" && !sameModel(r.Model, u.model) {
 		return u
 	}
 	u.window = r.Window
