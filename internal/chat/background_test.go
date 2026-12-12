@@ -33,6 +33,11 @@ func TestBackgroundWorkIsToldUntilItStops(t *testing.T) {
 				r.t.Fatalf("StopShell: %v", err)
 			}
 		},
+		"the person opens a new conversation": func(r *rig) {
+			if _, err := r.svc.New(r.t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+				r.t.Fatalf("New: %v", err)
+			}
+		},
 		"the chat's process ends": func(r *rig) { r.svc.Shutdown() },
 	} {
 		t.Run(name, func(t *testing.T) {

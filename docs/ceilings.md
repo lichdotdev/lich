@@ -750,9 +750,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   channel seats and routine sessions are left out (their next wake is their own), and so are a session with no
   conversation on record yet, since there is nothing to continue in, and a shell. A turn the person
   interrupted is closed, on the Stop itself in a chat, whether or not the agent confirmed it. The mark goes with
-  the conversation it was made in: another one, `/clear` and `/new` included, takes it down, except one switched
-  inside Cursor CLI or opencode, which report no switch; there it stays until the next message. The mark follows what the provider reports, on all eight: Crush before 0.99.0 reports no
-  state, and a terminal whose plugin hooks are missing reports none either, so neither is ever marked. An agent
+  the conversation it was made in: another one, `/clear` and `/new` included, takes it down as soon as lich hears
+  of it. A chat and the terminals of Claude Code, oh-my-pi and Kiro CLI tell at once. In the other five terminals
+  the mark stays until the next message: Codex, Crush and Antigravity name the new conversation only with that
+  message, and Cursor CLI and opencode report no switch at all. Whoever switches there and clicks Continue before
+  writing anything continues the conversation now on screen, not the one that was cut. The mark follows what the
+  provider reports, on all eight: Crush before 0.99.0 reports no state, and a terminal whose plugin hooks are
+  missing reports none either, so neither is ever marked. An agent
   that died alone while lich kept running leaves its terminal's turn open, and the next start marks it. A turn
   that ends in the seconds between lich letting its port go and the process exiting is marked as well: a terminal's
   hook has nowhere to report by then, and a chat's end lands after a quick relaunch read the row. A restart ends
