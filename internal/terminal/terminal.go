@@ -184,8 +184,9 @@ type Store interface {
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
 	SaveCostLedger(sessionID, transcriptID string, l store.Ledger) error
 	ResetCostLedger(sessionID, transcriptID string, l store.Ledger) error
-	HistoryCounted(sessionID, conversation string, priced bool) error
-	HistoryUnpriced(sessionID, conversation string) bool
+	HistoryCounted(conversation string) error
+	RecountPriced(sessionID, conversation string) error
+	HistoryUnpriced(sessionID, transcriptID string) bool
 	CountedBeforeTokens(conversation string) (bool, error)
 	OwedTokens(sessionID, transcriptID string) ([]store.Owed, error)
 	CountedElsewhere(sessionID, transcriptID, responseID string) (bool, error)

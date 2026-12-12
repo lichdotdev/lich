@@ -911,18 +911,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   under the local calendar day of the save, the session, the provider that spent it and a model, with the project
   and bot copied onto the row so a deleted session, worktree or project keeps its history. A turn counted after a
   restart of lich lands on the day of the restart, and the spend kept before the ledger existed was filed whole on
-  the day its session last counted a turn, with no tokens and no model. A row counted before the ledger had tokens
-  takes its tokens from the first count from the top that follows (a whole running total, a Claude Code transcript
-  read again) as where they start, so tokens spent before the migration are never filed, a Claude Code row that
-  resumes files the new lines it reads. What lich never counted of a conversation from before the ledger (the whole of it
-  with the readout always off, a Codex conversation's later models, a sub-agent's transcript) starts the same way, its
-  cost included: the migration marks every conversation a session held (`usage_untracked`, `internal/store/recount.go`),
-  its first count files neither the tokens nor the cost it reads, and the mark goes once that count went through all of
-  it. The footer and `lich cost` still show the whole conversation's cost. Three things follow: a turn that ended before
-  that first count is taken for history; a conversation no session held at the update, opened in lich later, is not
-  marked and files its history on the day of its first count; and the cost that a history counted without prices turns
-  out to have is dropped with whatever pricing its owed tokens from their total misses, a 1-hour cache write's
-  difference for one. Tokens come from the Claude Code transcript
+  the day its session last counted a turn, with no tokens and no model. A conversation that ran before
+  the ledger files nothing lich had missed of it: the update marks every conversation a session held
+  (`usage_untracked`, `internal/store/recount.go`), and the first count that goes through all of one takes the mark
+  off. A transcript with no row (the readout always off, a Codex conversation's later models, a sub-agent's) starts at
+  what that count reads, tokens and cost. So does a row that stopped part way, where the readout was off at the
+  update; where it was on the row was up to date, and the cost that count adds is new. The tokens such a row lacks
+  are counted then and not filed (`readStretch` for a Claude Code row, which goes on from its offset). The footer and
+  `lich cost` still show the whole conversation's cost. What follows: a turn that ended after the update and before that
+  first count is taken for history, which for Antigravity, counted only by its reports, is its first turn; a row the
+  readout left behind when it was turned off and on again before the update, and not since used, files that stretch
+  on the day of its first count; a conversation no session held at the update, opened in lich later, is not marked and
+  files its history on the day of its first count; and the save that first prices a history drops all its cost but that
+  of the tokens owed since, so it drops as well what pricing those from their total misses (a 1-hour cache write's
+  difference) and, under a reported figure, a turn after the update that nothing can price. Tokens come from the Claude Code transcript
   scan, the Codex rollout total and the oh-my-pi session file; Antigravity, opencode and Crush give dollars only, a
   Claude Code chat with the cost readout on is counted from the cost it reports, which carries no tokens (the row
   keeps the tokens the scan had counted before the report replaced it), and Kiro CLI and Cursor CLI report no
@@ -932,8 +934,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   empty where it names none. A fork's inherited history is taken off the
   fork's own counts as they come, figure by figure and once per fork however often its spawn runs, so nothing
   negative is filed and a fork that never counts a turn files nothing. A fork of a conversation from before the ledger
-  reads that history off the parent's transcript when it spawns (`readHistory`), since the parent's row does not hold its
-  tokens. Cost is
+  that lich has not counted since reads that history off the parent's transcript when it spawns (`readHistory`); one
+  made with the readout off has it priced later, whole, whatever the parent's row shows. Cost is
   recorded only while the cost readout (`usage.cost`) is on; tokens (`store.TokenLedger`) and hands-on time
   always are, so the transcripts are read on every report whether or not anybody pays per token. With the readout off a scan prices nothing and
   never asks the price table, so no refresh is fetched, and a row it saves keeps the cost it had and is marked
@@ -944,8 +946,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   off is filed on its own day when it is turned on. Owed tokens are priced from their total, so a 1-hour cache
   write is priced as a 5-minute one and the difference lands on the day of the read; owed cost of a session that
   never saves again stays owed. A Claude Code transcript left unpriced is read again from the top only once the
-  line that had no price has one (`blockedLines` in `internal/terminal/usage_cost.go`), or once per restart of lich,
-  since that line is kept in memory; until then each report resumes where the last one stopped, counting tokens alone.
+  line that had no price has one (`blockedLines` in `internal/terminal/usage_cost.go`), or once each time
+  lich restarts or the session's process ends, since that line is kept in memory; until then each report resumes where the last one stopped, counting tokens alone.
   A reread that a read error stops saves nothing, so its tokens
   are not taken back, and nothing negative is ever filed: a count from the top below what its row held (a
   transcript or rollout replaced under the same name) is the row's new starting point, so the replaced file's
@@ -969,9 +971,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and several models ran it names no window, so the readout keeps the one named from the model. The reports live
   in memory: a lich restarted before a chat's next turn scans that conversation's transcript again until one
   lands, from the top and in place of the reported figure, so until then the footer shows the scan's figure, which
-  leaves out what no transcript records. The daily usage ledger files none of that again: what the reported figure had
-  filed is held (`usage_recount`, `internal/store/recount.go`) and taken off the scan's counts, and what is left once the
-  scan went through is taken off the next report. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
+  leaves out what no transcript records. The daily usage ledger files none of that again
+  (`internal/store/recount.go`): the tokens each transcript had counted are kept apart when a report takes their place
+  (`usage_covered`), and the cost filed beyond what the rows add up to (`usage_recount`) is taken off the scan and then
+  off the next report, today's part first and then the days owed, oldest first. So a turn the report held and no price
+  was on when its transcript was read may land on the day of the report. A report below what the scan came to leaves
+  the larger figure filed, and one above it with no new turn, the spend no transcript records, files the difference on
+  the day it lands, the first time only. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
   its cost is the transcript scan. A chat switched to its terminal keeps the last cost its chat reported, frozen
   while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
   scan's place in the transcript, so the scan cannot pick up where the report left off without counting the

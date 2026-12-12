@@ -48,12 +48,18 @@ type Ledger struct {
 	// Owed is what this save's reader priced of the transcript's owed tokens
 	// (OwedTokens), filed on the days they were counted.
 	Owed []Owed
+	// Resumed is what a count that resumed an Untracked row found its stretch
+	// to hold, which Tokens includes: nil where the row knew.
+	Resumed *Tokens
 	// untracked is a row counted before the ledger had tokens (ResetCostLedger).
 	untracked bool
-	// history is no row yet, for a conversation that ran before the ledger
-	// (HistoryCounted).
+	// history is a row lich had not counted up to the ledger (historyMark).
 	history bool
 }
+
+// Untracked reports whether the row was counted before the ledger had tokens,
+// and so does not hold those of the stretch it covers.
+func (l Ledger) Untracked() bool { return l.untracked }
 
 // usageDelta is one write into usage_daily, on day or, empty, today.
 type usageDelta struct {

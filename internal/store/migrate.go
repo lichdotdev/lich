@@ -51,31 +51,39 @@ var migrations = []func(*sql.Tx) error{
 }
 
 // addUsageHistory is version 31: the conversations that ran before the daily
-// usage ledger and what a conversation counted again after its reported figure
-// has filed already (recount.go). Every conversation a session holds or held is
-// marked, counted or not: a row it has answers for itself, and the mark covers
-// the rows it lacks.
+// usage ledger, and what a conversation counted again after its reported figure
+// has filed already: its cost whole, its tokens per transcript (recount.go).
+// Every conversation a session holds or held is marked, stale when the cost
+// readout is off, as it was while nothing was counted.
 func addUsageHistory(tx *sql.Tx) error {
 	_, err := tx.Exec(`
 CREATE TABLE IF NOT EXISTS usage_untracked (
-    conversation TEXT NOT NULL PRIMARY KEY
+    conversation TEXT    NOT NULL PRIMARY KEY,
+    stale        INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usage_covered (
+    session_id         TEXT    NOT NULL,
+    transcript_id      TEXT    NOT NULL,
+    input_tokens       INTEGER NOT NULL DEFAULT 0,
+    output_tokens      INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+    untracked          INTEGER NOT NULL,
+    PRIMARY KEY (session_id, transcript_id)
 );
 CREATE TABLE IF NOT EXISTS usage_recount (
-    session_id         TEXT    NOT NULL,
-    conversation       TEXT    NOT NULL,
-    cost_usd           REAL    NOT NULL,
-    kept_usd           REAL    NOT NULL,
-    input_tokens       INTEGER NOT NULL,
-    output_tokens      INTEGER NOT NULL,
-    cache_read_tokens  INTEGER NOT NULL,
-    cache_write_tokens INTEGER NOT NULL,
-    closed             INTEGER NOT NULL,
+    session_id   TEXT    NOT NULL,
+    conversation TEXT    NOT NULL,
+    cost_usd     REAL    NOT NULL,
+    kept_usd     REAL    NOT NULL,
+    closed       INTEGER NOT NULL,
     PRIMARY KEY (session_id, conversation)
 );
-INSERT OR IGNORE INTO usage_untracked
-SELECT provider_session_id FROM sessions WHERE provider_session_id <> ''
+INSERT OR IGNORE INTO usage_untracked (conversation, stale)
+SELECT conversation, NOT EXISTS (SELECT 1 FROM settings WHERE key = 'usage.cost' AND project_id = '' AND value = 'true') FROM (
+SELECT provider_session_id AS conversation FROM sessions WHERE provider_session_id <> ''
 UNION SELECT provider_session_id FROM provider_session_tombstones
-UNION SELECT transcript_id FROM session_costs WHERE instr(transcript_id, '/') = 0 AND instr(transcript_id, '#') = 0;`)
+UNION SELECT transcript_id FROM session_costs WHERE instr(transcript_id, '/') = 0 AND instr(transcript_id, '#') = 0);`)
 	return err
 }
 

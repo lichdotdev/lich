@@ -45,8 +45,13 @@ func costLedger(db rowQuerier, sessionID, transcriptID string) (Ledger, error) {
 		&l.Tokens.Input, &l.Tokens.Output, &l.Tokens.CacheRead, &l.Tokens.CacheWrite, &priced,
 		&l.Reported, &l.untracked)
 	if errors.Is(err, sql.ErrNoRows) {
-		marked, err := isHistory(db, conversationOf(transcriptID))
-		return Ledger{untracked: marked, history: marked}, err
+		mark, err := historyMarkOf(db, conversationOf(transcriptID))
+		return Ledger{untracked: mark.set, history: mark.set}, err
+	}
+	if err == nil {
+		var mark historyMark
+		mark, err = historyMarkOf(db, conversationOf(transcriptID))
+		l.history = mark.stale
 	}
 	l.Unpriced = !priced
 	return l, err
@@ -55,10 +60,10 @@ func costLedger(db rowQuerier, sessionID, transcriptID string) (Ledger, error) {
 // SaveCostLedger records the position and running totals of one transcript's
 // accounting, resumed from where the row stood, stamped with the moment it was
 // written, and files what it adds to the last save in the daily usage ledger
-// under l's provider and model. A row that is the first of a conversation from
-// before the ledger (HistoryCounted) starts at what it holds and files none of
-// it, and one its provider had reported files only what was not filed already
-// (recount).
+// under l's provider and model. The first count of a conversation from before
+// the ledger files none of what lich had missed of it (historyMark), and one
+// its provider had reported files only what was not filed already (recount,
+// coverRows).
 // An unpriced l (read with the cost readout off) leaves the row the cost it
 // had and marks it, so the cost of what it read is counted once the readout is
 // on and the transcript is read again.
@@ -82,7 +87,16 @@ func (s *Service) ResetCostLedger(sessionID, transcriptID string, l Ledger) erro
 // still lacks the tokens counted before the ledger had any.
 type tokensSince func(before, l Ledger) (from Tokens, untracked bool)
 
-func resumedCount(before, _ Ledger) (Tokens, bool) { return before.Tokens, before.untracked }
+func resumedCount(before, l Ledger) (Tokens, bool) {
+	from, untracked := before.Tokens, before.untracked
+	if l.Resumed != nil {
+		from, untracked = *l.Resumed, false
+	}
+	if before.history {
+		from = l.Tokens
+	}
+	return from, untracked
+}
 
 // countFromTop starts a row over at the count it is handed when the row lacks
 // the tokens counted before the ledger, or when the count came out below the
@@ -98,48 +112,31 @@ func countFromTop(before, l Ledger) (Tokens, bool) {
 func (s *Service) saveLedger(sessionID, transcriptID string, l Ledger, since tokensSince) error {
 	gates := s.usageGates()
 	err := s.tx(func(tx *sql.Tx) error {
-		before, err := costLedger(tx, sessionID, transcriptID)
+		before, err := countedBefore(tx, sessionID, transcriptID)
 		if err != nil {
 			return err
 		}
-		conversation := conversationOf(transcriptID)
-		filed, err := readRecount(tx, sessionID, conversation)
+		left, err := readRecount(tx, sessionID, conversationOf(transcriptID))
 		if err != nil {
 			return err
 		}
-		left := filed
-		if before.Reported {
-			if before, err = recountReported(tx, conversation, before, &left); err != nil {
-				return err
-			}
-		}
-		cost, spent := l.CostUSD, l.CostUSD-before.CostUSD
-		if transcriptID == conversation {
-			spent += left.kept
-		}
-		if l.Unpriced {
-			cost, spent = before.CostUSD, 0
-		} else if transcriptID == conversation {
-			left.kept = 0
+		cost, spent := before.CostUSD, 0.0
+		billed := left.billed(transcriptID, before, l.Unpriced)
+		if !l.Unpriced {
+			cost, spent = l.CostUSD, l.CostUSD-billed
 		}
 		from, untracked := since(before, l)
 		if err := upsertCounted(tx, sessionID, transcriptID, l, cost, untracked); err != nil {
 			return err
 		}
-		d := usageDelta{
-			provider: l.Provider, model: l.Model, cost: spent, tokens: l.Tokens.minus(from), history: before.history,
-		}.floored()
-		if !left.closed {
-			d.tokens = left.takeTokens(d.tokens)
-		}
-		d, err = settleOwed(tx, sessionID, d, gates, l, `transcript_id = ?`, transcriptID)
-		if err != nil {
-			return err
-		}
-		if !left.closed {
-			d.cost = left.takeCost(d.cost)
-		}
-		return fileSpend(tx, sessionID, conversation, gates.apply(d), filed, left)
+		return fileSave(tx, ledgerSave{
+			sessionID: sessionID, transcriptID: transcriptID, ledger: l, gates: gates,
+			delta: usageDelta{
+				provider: l.Provider, model: l.Model, cost: spent, tokens: l.Tokens.minus(from), history: before.history,
+			},
+			where: `transcript_id = ?`, args: []any{transcriptID},
+			recount: left, take: (*recount).scanned,
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("save cost ledger for %q: %w", sessionID, err)
@@ -174,42 +171,13 @@ func upsertCounted(tx *sql.Tx, sessionID, transcriptID string, l Ledger, cost fl
 	return err
 }
 
-// recountReported opens a recount over a reported row and returns the row as
-// the count finds it, with no tokens. One from before the ledger has its
-// conversation marked again: the sub-agents' rows that report dropped come back
-// without knowing their tokens are from before.
-func recountReported(tx *sql.Tx, conversation string, reported Ledger, left *recount) (Ledger, error) {
-	left.open(reported)
-	reported.Tokens = Tokens{}
-	if !reported.untracked {
-		return reported, nil
-	}
-	_, err := tx.Exec(`INSERT OR IGNORE INTO usage_untracked VALUES (?)`, conversation)
-	return reported, err
-}
-
-// fileSpend files a settled delta and what the save took off its
-// conversation's recount, from before to left. What history cost is not filed:
-// it is taken off the recount, which a reported figure filed it into, and
-// dropped.
-func fileSpend(tx *sql.Tx, sessionID, conversation string, d usageDelta, before, left recount) error {
-	if d.history {
-		d.cost = 0
-	}
-	if left != before {
-		if err := left.save(tx, sessionID, conversation); err != nil {
-			return err
-		}
-	}
-	return addUsage(tx, sessionID, d)
-}
-
 // ReplaceConversationCost records l.CostUSD as the whole of what one
 // conversation has cost, for a provider that reported the figure itself: its
 // row is written with no offset to resume from, and the rows of its sub-agents'
 // transcripts (keyed by the conversation id, a slash and the file) are dropped,
 // since the reported figure already counts them. The row keeps the tokens those
-// rows had counted, since a report carries none. It is marked reported, which
+// rows had counted, since a report carries none, and what each had is kept apart
+// for the count that reads them again (coverRows). It is marked reported, which
 // puts the session on that rung in CostTotals. Like SaveCostLedger it writes
 // nothing for a session whose row is already gone, and files the change in cost
 // in the daily usage ledger.
@@ -220,12 +188,13 @@ func (s *Service) ReplaceConversationCost(sessionID, conversationID string, l Le
 		if err != nil {
 			return err
 		}
-		filed, err := readRecount(tx, sessionID, conversationID)
+		left, err := readRecount(tx, sessionID, conversationID)
 		if err != nil {
 			return err
 		}
-		left := filed
-		left.kept = 0
+		if err := coverRows(tx, sessionID, conversationID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(
 			`DELETE FROM session_costs WHERE session_id = ? AND substr(transcript_id, 1, ?) = ?`,
 			sessionID, len(conversationID)+1, conversationID+"/",
@@ -235,15 +204,15 @@ func (s *Service) ReplaceConversationCost(sessionID, conversationID string, l Le
 		if err := upsertReported(tx, sessionID, conversationID, l.CostUSD, before); err != nil {
 			return err
 		}
-		d := usageDelta{provider: l.Provider, model: l.Model, cost: l.CostUSD - (before.CostUSD - filed.kept), history: before.history}.floored()
-		d, err = settleOwed(tx, sessionID, d, gates, l,
-			`(transcript_id = ? OR substr(transcript_id, 1, ?) = ?)`,
-			conversationID, len(conversationID)+1, conversationID+"/")
-		if err != nil {
-			return err
-		}
-		d.cost = left.takeCost(d.cost)
-		return fileSpend(tx, sessionID, conversationID, gates.apply(d), filed, left)
+		return fileSave(tx, ledgerSave{
+			sessionID: sessionID, transcriptID: conversationID, ledger: l, gates: gates,
+			delta: usageDelta{
+				provider: l.Provider, model: l.Model, cost: l.CostUSD - left.unkeep(before.CostUSD), history: before.history,
+			},
+			where:   `(transcript_id = ? OR substr(transcript_id, 1, ?) = ?)`,
+			args:    []any{conversationID, len(conversationID) + 1, conversationID + "/"},
+			recount: left, take: (*recount).reported,
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("replace conversation cost for %q: %w", sessionID, err)
@@ -294,11 +263,15 @@ func conversationLedger(tx *sql.Tx, sessionID, conversationID string) (Ledger, e
 		  WHERE session_id = ? AND (transcript_id = ? OR substr(transcript_id, 1, ?) = ?)`,
 		sessionID, conversationID, len(conversationID)+1, conversationID+"/",
 	).Scan(&rows, &l.CostUSD, &l.Tokens.Input, &l.Tokens.Output, &l.Tokens.CacheRead, &l.Tokens.CacheWrite, &l.untracked)
-	if err != nil || rows > 0 {
+	if err != nil {
 		return l, err
 	}
-	l.history, err = isHistory(tx, conversationID)
-	l.untracked = l.history
+	mark, err := historyMarkOf(tx, conversationID)
+	if rows > 0 {
+		l.history = mark.stale
+		return l, err
+	}
+	l.untracked, l.history = mark.set, mark.set
 	return l, err
 }
 
@@ -487,7 +460,8 @@ func (s *Service) SaveForkCostOffset(sessionID, forkedFrom string) error {
 // before the ledger (CountedBeforeTokens), whose rows do not hold what the fork
 // copies: read is its transcript counted from the top. Its cost is the larger
 // of the two: a row may lack a model the read priced, and the read what only a
-// reported figure holds.
+// reported figure holds. A read with no price leaves it to be priced later
+// (PriceForkHistory): the row may have stopped short of what the fork copies.
 func (s *Service) SaveForkHistoryOffset(sessionID, forkedFrom string, read Ledger) error {
 	return s.saveForkOffset(sessionID, forkedFrom, &read)
 }
@@ -503,25 +477,23 @@ func (s *Service) saveForkOffset(sessionID, forkedFrom string, read *Ledger) err
 		var (
 			inherited Ledger
 			costKnown bool
-			rows      int
 		)
 		if err := tx.QueryRow(
 			`SELECT COALESCE(SUM(cost_usd), 0), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 			        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
-			        COALESCE(MIN(priced), 1), COUNT(*)
+			        COALESCE(MIN(priced), 1)
 			   FROM session_costs
 			  WHERE transcript_id = ? OR substr(transcript_id, 1, ?) = ?`,
 			forkedFrom, len(forkedFrom)+1, forkedFrom+"#",
 		).Scan(&inherited.CostUSD, &inherited.Tokens.Input, &inherited.Tokens.Output,
-			&inherited.Tokens.CacheRead, &inherited.Tokens.CacheWrite, &costKnown, &rows); err != nil {
+			&inherited.Tokens.CacheRead, &inherited.Tokens.CacheWrite, &costKnown); err != nil {
 			return err
 		}
 		if read != nil {
 			inherited.Tokens = read.Tokens
-			if read.Unpriced {
-				costKnown = costKnown && rows > 0
-			} else {
-				inherited.CostUSD, costKnown = max(inherited.CostUSD, read.CostUSD), true
+			costKnown = !read.Unpriced
+			if costKnown {
+				inherited.CostUSD = max(inherited.CostUSD, read.CostUSD)
 			}
 		}
 		if _, err := tx.Exec(

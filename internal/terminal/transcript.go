@@ -2,7 +2,9 @@ package terminal
 
 import (
 	"crypto/md5"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,17 +59,23 @@ func claudeTranscriptPath(providerSessionID string) (string, bool) {
 // billed to the same account. Empty for a conversation that spawned none, which
 // is most of them.
 func claudeSubagentPaths(providerSessionID string) []string {
+	paths, _ := claudeSubagents(providerSessionID)
+	return paths
+}
+
+// claudeSubagents is claudeSubagentPaths telling a conversation that ran no
+// sub-agent from one whose folder of them cannot be listed, which a glob does
+// not.
+func claudeSubagents(providerSessionID string) ([]string, error) {
 	transcript, ok := claudeTranscriptPath(providerSessionID)
 	if !ok {
-		return nil
+		return nil, nil
 	}
-	matches, err := filepath.Glob(
-		filepath.Join(filepath.Dir(transcript), providerSessionID, "subagents", "*.jsonl"),
-	)
-	if err != nil {
-		return nil
+	dir := filepath.Join(filepath.Dir(transcript), providerSessionID, "subagents")
+	if _, err := os.ReadDir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
 	}
-	return matches
+	return filepath.Glob(filepath.Join(dir, "*.jsonl"))
 }
 
 // codexTranscriptPath locates a Codex rollout by its UUID in whichever Codex

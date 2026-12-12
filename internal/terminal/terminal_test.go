@@ -313,7 +313,8 @@ func (s stubBins) ResetCostLedger(sessionID, transcriptID string, l store.Ledger
 }
 
 // No conversation of the stub's ran before the ledger.
-func (s stubBins) HistoryCounted(_, _ string, _ bool) error   { return nil }
+func (s stubBins) HistoryCounted(_ string) error              { return nil }
+func (s stubBins) RecountPriced(_, _ string) error            { return nil }
 func (s stubBins) HistoryUnpriced(_, _ string) bool           { return false }
 func (s stubBins) CountedBeforeTokens(_ string) (bool, error) { return false, nil }
 func (s stubBins) SaveForkHistoryOffset(sessionID, forkedFrom string, _ store.Ledger) error {

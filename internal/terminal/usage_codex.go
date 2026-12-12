@@ -137,16 +137,17 @@ func codexCache(t codexTokenUsage) *api.SessionCache {
 // codexTranscriptCost prices a Codex rollout read whole, one ledger per model
 // that billed part of its running total, in the order they first ran. ok is
 // false when the rollout carries no token line yet; costMissUnpriced names a
-// model rates cannot price, whose ledger comes back unpriced with its tokens.
+// model rates cannot price, whose ledger comes back unpriced with its tokens,
+// and costMissUnread a rollout that could not be read to its end.
 func codexTranscriptCost(path string, rates rateSource) ([]costLedger, costMiss, bool) {
 	var scan codexCostScan
-	scan.read(path)
+	if !scan.read(path) {
+		return nil, costMissUnread, false
+	}
 	return scan.price(rates)
 }
 
-// price is what the scan has read so far, priced model by model. A file that
-// could not be read leaves no token line, which is the same absent answer as
-// none written. A nil rates prices nothing and hands the tokens over alone.
+// price is what the scan has read so far, priced model by model. A nil rates prices nothing and hands the tokens over alone.
 func (c *codexCostScan) price(rates rateSource) ([]costLedger, costMiss, bool) {
 	if len(c.models) == 0 {
 		return nil, costMissNone, false
@@ -194,7 +195,9 @@ func (c *codexScans) cost(id, path string, rates rateSource) ([]costLedger, cost
 		scan = &codexCostScan{}
 		c.byID[id][path] = scan
 	}
-	scan.read(path)
+	if !scan.read(path) {
+		return nil, costMissUnread, false
+	}
 	return scan.price(rates)
 }
 
@@ -221,28 +224,29 @@ type codexCostScan struct {
 
 // read folds in the complete lines appended since the last read. A trailing
 // line with no newline is left for the next read, and a file shorter than what
-// was read is not the file that was read: the scan starts over.
-func (c *codexCostScan) read(path string) {
+// was read is not the file that was read: the scan starts over. ok is false when
+// it did not get to the end, and the next read goes on from where it stopped.
+func (c *codexCostScan) read(path string) (ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return
+		return false
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return
+		return false
 	}
 	if info.Size() < c.offset {
 		*c = codexCostScan{}
 	}
 	if _, err := f.Seek(c.offset, io.SeekStart); err != nil {
-		return
+		return false
 	}
 	r := bufio.NewReaderSize(f, int(codexScanBlockBytes))
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
-			return
+			return err == io.EOF
 		}
 		c.offset += int64(len(line))
 		c.consume(line)

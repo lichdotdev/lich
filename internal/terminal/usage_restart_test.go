@@ -271,7 +271,7 @@ const historyVersion = 30
 
 // markCountedBeforeTokens leaves every cost row of the closed store as the
 // migration left those counted before the ledger had tokens, and has the next
-// open run the step that marks their conversations.
+// open run the step that marks their conversations, on none of its tables.
 func markCountedBeforeTokens(t *testing.T) {
 	t.Helper()
 	dir, err := os.UserConfigDir()
@@ -289,7 +289,9 @@ func markCountedBeforeTokens(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 	if _, err := db.Exec(fmt.Sprintf(
-		`UPDATE session_costs SET tokens_untracked = 1; PRAGMA user_version = %d`, historyVersion,
+		`UPDATE session_costs SET tokens_untracked = 1;
+		 DROP TABLE IF EXISTS usage_untracked; DROP TABLE IF EXISTS usage_recount; DROP TABLE IF EXISTS usage_covered;
+		 PRAGMA user_version = %d`, historyVersion,
 	)); err != nil {
 		t.Fatal(err)
 	}
