@@ -46,7 +46,7 @@ func (wiredSessions) SetLichSchedule(string, int64, string) error { return nil }
 
 func (wiredSessions) TakeCut(string) (bool, error) { return false, nil }
 
-func (wiredSessions) PutCut(string) error { return nil }
+func (wiredSessions) PutCut(string) (bool, error) { return false, nil }
 
 func (wiredSessions) SetAgentSchedule(string, int64, string) error { return nil }
 

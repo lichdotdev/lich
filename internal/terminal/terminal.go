@@ -54,10 +54,19 @@ type agentEvent = api.SessionAgent
 type conversationEvent = api.SessionConversation
 
 // setConversation writes the conversation session id's row names, then tells
-// the window.
+// the window. A cut turn belongs to the conversation it ran in: another one has
+// nothing of it to continue, while a resume reports the id it was given and
+// keeps the mark.
 func (s *Service) setConversation(id, providerSessionID string) error {
+	was, err := s.store.ProviderSession(id)
+	if err != nil {
+		return err
+	}
 	if err := s.store.SetProviderSession(id, providerSessionID); err != nil {
 		return err
+	}
+	if was != providerSessionID {
+		s.dropCut(id)
 	}
 	events.Send(s.hub.Emit, api.SessionConversationEvent, conversationEvent{ID: id, ProviderSessionID: providerSessionID})
 	return nil
@@ -682,10 +691,33 @@ func (s *Service) markTurn(id string, open bool) {
 	}
 }
 
+// TurnStopped is the person's Stop on the turn of session id's chat: lich may
+// end before the agent confirms it, and a turn the person stopped was not cut.
+// Only the row closes, and the busy reports still to come do not open it
+// again: the turn itself goes on until its `done`.
+func (s *Service) TurnStopped(id string) {
+	s.turnRows.mu.Lock()
+	defer s.turnRows.mu.Unlock()
+	if !s.turns.busy(id) {
+		return
+	}
+	if s.turnRows.open == nil {
+		s.turnRows.open = map[string]bool{}
+	}
+	s.turnRows.open[id] = true
+	if _, err := s.store.MarkTurn(id, false); err != nil {
+		slog.Warn("terminal: record a stopped turn", "session", id, "err", err)
+	}
+}
+
 // dropTurn forgets the turn a session started fresh left behind: the new
 // conversation has nothing of it to continue.
 func (s *Service) dropTurn(id string) {
 	s.markTurn(id, false)
+	s.dropCut(id)
+}
+
+func (s *Service) dropCut(id string) {
 	cut, err := s.store.TakeCut(id)
 	if err != nil {
 		slog.Warn("terminal: drop a cut turn", "session", id, "err", err)

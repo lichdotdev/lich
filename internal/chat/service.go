@@ -427,6 +427,7 @@ func (s *Service) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None
 	c.mu.Lock()
 	c.stopping = true
 	c.mu.Unlock()
+	s.term.TurnStopped(opts.ID)
 	c.dismissPermissions()
 	return api.None{}, c.drv.cancel()
 }

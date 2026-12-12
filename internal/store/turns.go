@@ -27,10 +27,10 @@ func (s *Service) TakeCut(sessionID string) (bool, error) {
 	return s.setTurn(sessionID, "cut", "")
 }
 
-// PutCut puts back the mark TakeCut took, unless a turn opened since.
-func (s *Service) PutCut(sessionID string) error {
-	_, err := s.setTurn(sessionID, "", "cut")
-	return err
+// PutCut puts back the mark TakeCut took, unless a turn opened since, and
+// reports whether it did.
+func (s *Service) PutCut(sessionID string) (bool, error) {
+	return s.setTurn(sessionID, "", "cut")
 }
 
 func (s *Service) setTurn(sessionID, from, to string) (bool, error) {

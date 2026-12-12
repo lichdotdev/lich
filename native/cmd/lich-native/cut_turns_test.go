@@ -113,7 +113,8 @@ func TestNothingIsSentWhereThereIsNothingToContinue(t *testing.T) {
 func TestContinueAllGoesInOrderPastOneThatFails(t *testing.T) {
 	u, b := cutWindow(t, "claude", api.ViewChat, "a", "b", "c")
 	b.failing.Store("relay.Request", true)
-	u.continueAll()
+	u.model.listCut()
+	u.continueTurns(u.model.stillCut())
 	if got := continued(t, b.sent("relay.Request")); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("asked %v, want a, b and c in order", got)
 	}
@@ -122,6 +123,7 @@ func TestContinueAllGoesInOrderPastOneThatFails(t *testing.T) {
 func TestTheCutNoticeGoesWithTheLastMark(t *testing.T) {
 	u, _ := cutWindow(t, "claude", api.ViewChat, "a", "b")
 	u.model.dismissToast = u.toaster.Dismiss
+	u.model.listCut()
 	u.toaster.Show(cutToast([]string{"a", "b"}, func() {}, nil))
 	u.model.cutEvent(api.SessionCut{ID: "a"})
 	if !u.toaster.Live(cutToastID) {
@@ -178,6 +180,55 @@ func TestTheCornerMarksACutTurn(t *testing.T) {
 	for _, status := range []string{statusBusy, statusWaiting, statusDone} {
 		if drawn(card(true, false, status)) != drawn(card(false, false, status)) {
 			t.Errorf("the mark of a cut turn draws over %q", status)
+		}
+	}
+}
+
+// Continue all speaks for the sessions the notice named, and the notice lasts
+// as long as they do: a session of a server attached later, and one cut since,
+// neither go on with that click nor hold the notice up.
+func TestTheCutNoticeSpeaksForTheSessionsItNamed(t *testing.T) {
+	u, b := cutWindow(t, "claude", api.ViewChat, "a", "b", "later")
+	u.model.dismissToast = u.toaster.Dismiss
+	u.model.projects[0].Sessions[2].Cut = false
+	far := backend.Key("box", "far")
+	u.model.projects = append(u.model.projects, backend.Project{ID: backend.Key("box", "p"), Sessions: []backend.Session{{ID: far, Kind: "claude", Cut: true}}})
+	if names := u.model.listCut(); len(names) != 2 {
+		t.Fatalf("the notice names %v, want this computer's two", names)
+	}
+	u.toaster.Show(cutToast([]string{"a", "b"}, func() {}, nil))
+	u.model.cutEvent(api.SessionCut{ID: "later", Cut: true})
+	u.model.cutEvent(api.SessionCut{ID: "a"})
+
+	u.continueTurns(u.model.stillCut())
+	if got := continued(t, b.sent("relay.Request")); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("Continue all reached %v, want b, the one named and still cut", got)
+	}
+	if !u.toaster.Live(cutToastID) {
+		t.Error("the notice left with b still cut")
+	}
+	u.model.closeSession("b")
+	if u.toaster.Live(cutToastID) {
+		t.Error("the notice stayed for sessions it never named")
+	}
+}
+
+// A chat whose conversation or checkout is gone comes up on screen, as a
+// terminal does: opening it behind the click would drop the mark unseen.
+func TestContinueOpensASessionWithNothingToContinue(t *testing.T) {
+	for _, view := range []string{api.ViewChat, api.ViewTerminal} {
+		for method, gone := range map[string]bool{"terminal.ResumeAvailable": false, "terminal.WorkdirMissing": true} {
+			t.Run(view+"/"+method, func(t *testing.T) {
+				u, b := cutWindow(t, "claude", view, "a", "b")
+				b.setAnswer(method, gone)
+				u.continueTurn("b")
+				if got := b.sent("relay.Request"); len(got) != 0 {
+					t.Errorf("sent %v", got)
+				}
+				if p, _ := u.model.project(); p.ID != "p" || u.model.active != "b" {
+					t.Errorf("on screen: %q, want b", u.model.active)
+				}
+			})
 		}
 	}
 }

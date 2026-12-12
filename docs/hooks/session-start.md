@@ -120,7 +120,9 @@ scripted run would have said this contract could not be closed.
 - **Conversation push**: `Service.setConversation` emits `session-conversation`
   (`{id, providerSessionId}`) once the row is written, so the window's copy of
   the row names the conversation a card's exit offers to resume
-  (`native/cmd/lich-native/exit_toast.go`) without a reload.
+  (`native/cmd/lich-native/exit_toast.go`) without a reload. An id other than the row's also
+  takes down the mark of a turn lich ended under (`session-cut`): a resume must
+  report the id it was given, or Continue would find nothing to continue.
 - **UI push** — after persisting, the same closure (`internal/terminal/terminal.go`,
   `New`) emits the global app event `session-agent` (`{id, agent: <provider>}`):
   a report is proof that provider's CLI runs in this PTY, so a shell card wears

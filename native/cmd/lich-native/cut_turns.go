@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -58,38 +59,53 @@ func continueTurnEntries(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
 	return []ui.MenuEntry{{Label: i18n.T("shell.cutTurns.continue"), Icon: icMenuResume, OnClick: func() { act.resume = sv.ID }}, {Kind: ui.MenuSeparator}}
 }
 
-// cutSessions is every session whose turn was cut and what its card is
-// called, in the projects' order.
-func (m *model) cutSessions() (ids, names []string) {
+// listCut takes the sessions of this computer whose turn was cut as the ones
+// the notice names, and answers what their cards are called, in the projects'
+// order. A server's are marked on their cards alone.
+func (m *model) listCut() (names []string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.cutListed = nil
 	for _, p := range m.projects {
 		for _, s := range p.Sessions {
-			if !s.Cut {
+			if !s.Cut || backend.ServerOf(s.ID) != "" {
 				continue
 			}
 			name := s.Label
 			if name == "" {
 				name = i18n.T("shell.projectEvents.unlabeledSession")
 			}
-			ids, names = append(ids, s.ID), append(names, name)
+			m.cutListed, names = append(m.cutListed, s.ID), append(names, name)
 		}
 	}
-	return ids, names
+	return names
 }
 
-// continueAll continues every turn still cut.
-func (u *window) continueAll() {
-	ids, _ := u.model.cutSessions()
-	u.continueTurns(ids)
+// stillCut is the sessions the notice named whose turn is still cut.
+func (m *model) stillCut() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []string
+	for _, id := range m.cutListed {
+		if p, i := m.sessionAt(id); p != nil && p.Sessions[i].Cut {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
-// cutEvent takes a session's cut mark, and the notice down with the last one.
-func (m *model) cutEvent(c api.SessionCut) {
-	m.editSession(c.ID, func(s *backend.Session) { s.Cut = c.Cut })
-	if ids, _ := m.cutSessions(); len(ids) == 0 && m.dismissToast != nil {
+// settleCutNotice takes the notice down once none of the sessions it named is
+// cut any more, continued or closed.
+func (m *model) settleCutNotice() {
+	if m.dismissToast != nil && len(m.stillCut()) == 0 {
 		m.dismissToast(cutToastID)
 	}
+}
+
+// cutEvent takes a session's cut mark.
+func (m *model) cutEvent(c api.SessionCut) {
+	m.editSession(c.ID, func(s *backend.Session) { s.Cut = c.Cut })
+	m.settleCutNotice()
 }
 
 // continueTurns continues the turns of ids one after the other: each is an
@@ -108,19 +124,29 @@ func (u *window) continueTurn(id string) {
 	if !ok || !s.Cut {
 		return
 	}
+	resume, ok := u.gate.resume(u.ctx, s)
+	if !ok {
+		u.focusSession(s.projectID, id)
+		return
+	}
 	if s.View != api.ViewChat {
-		resume, ok := u.gate.resume(u.ctx, s)
-		if !ok {
-			u.focusSession(s.projectID, id)
-			return
-		}
 		if err := u.terms.start(u.ctx, s, resume, 0, 0); err != nil {
 			u.logErr("start session off screen", err)
 			u.focusSession(s.projectID, id)
 			return
 		}
 	}
-	if err := u.handOff(id, api.RequestOptions{Topic: api.RequestResume}); err != nil {
+	err := errors.New(i18n.T("sidebar.worktreeDialog.neverPrompted"))
+	if u.awaitPrompt(id) {
+		// The agent may have opened another conversation than the one asked for,
+		// which took the mark: there is nothing to send, and its view says why.
+		if now, ok := u.model.sessionViewOf(id); ok && !now.Cut {
+			u.focusSession(s.projectID, id)
+			return
+		}
+		err = u.client.For(id).Request(u.ctx, api.RequestOptions{SessionID: id, Topic: api.RequestResume})
+	}
+	if err != nil {
 		t := handoffLostToast(err)
 		t.Action = u.openPRButton(s.projectID, id)
 		u.toaster.Show(t)

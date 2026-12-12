@@ -109,6 +109,8 @@ type model struct {
 	showToast func(ui.Toast)
 	// dismissToast takes down the toast of an id.
 	dismissToast func(id string)
+	// cutListed is the sessions the cut turns' notice named.
+	cutListed []string
 	// raise brings the window forward, as the tray asks.
 	raise func()
 	// leave closes the window.
@@ -318,6 +320,7 @@ func (m *model) settleProjects() {
 	if pruned {
 		m.saveLayouts()
 	}
+	m.settleCutNotice()
 }
 
 // launchProject is the project the window opens on: the one the last screen
@@ -1053,6 +1056,7 @@ func (m *model) project() (backend.Project, bool) {
 // it. It returns the project and the session now active, and false when no open
 // session has that id.
 func (m *model) closeSession(id string) (projectID, active string, ok bool) {
+	defer m.settleCutNotice()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p, i := m.sessionAt(id)

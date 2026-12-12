@@ -40,7 +40,8 @@ func (s *Service) Request(ctx context.Context, opts api.RequestOptions) (api.Non
 
 // continueCut submits the continuation of a turn lich ended under, once: the
 // mark comes down before the write, so a second click finds none and sends
-// nothing. One that never reached the session puts it back.
+// nothing. One that never reached the session puts it back; an agent that took
+// it and died after opened a turn of its own, and has none to put back.
 func (s *Service) continueCut(ctx context.Context, submit api.SubmitOptions) error {
 	id := submit.SessionID
 	taken, err := s.sessions.TakeCut(id)
@@ -49,11 +50,11 @@ func (s *Service) continueCut(ctx context.Context, submit api.SubmitOptions) err
 	}
 	s.emitCut(id, false)
 	if _, err := s.Submit(ctx, submit); err != nil {
-		if put := s.sessions.PutCut(id); put != nil {
-			return errors.Join(err, put)
+		put, putErr := s.sessions.PutCut(id)
+		if put {
+			s.emitCut(id, true)
 		}
-		s.emitCut(id, true)
-		return err
+		return errors.Join(err, putErr)
 	}
 	return nil
 }

@@ -133,12 +133,12 @@ func TestACutMarkComesDownOnce(t *testing.T) {
 	if taken, _ := svc.TakeCut("s1"); taken {
 		t.Error("a second TakeCut got the mark too")
 	}
-	if err := svc.PutCut("s1"); err != nil || !rowOf(t, svc, "s1").Cut {
-		t.Errorf("PutCut = %v, want the mark back", err)
+	if put, err := svc.PutCut("s1"); err != nil || !put || !rowOf(t, svc, "s1").Cut {
+		t.Errorf("PutCut = %v %v, want the mark back", put, err)
 	}
 	_, _ = svc.MarkTurn("s1", true)
-	if _ = svc.PutCut("s1"); rowOf(t, svc, "s1").Cut {
-		t.Error("PutCut marked a session whose turn is running")
+	if put, _ := svc.PutCut("s1"); put || rowOf(t, svc, "s1").Cut {
+		t.Error("PutCut marked, or said it marked, a session whose turn is running")
 	}
 }
 

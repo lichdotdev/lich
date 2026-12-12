@@ -2,6 +2,7 @@ package relay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -203,6 +204,8 @@ type cutRow struct {
 	fakeSessions
 	mu  *sync.Mutex
 	cut *bool
+	// opened has PutCut find the turn its message opened.
+	opened bool
 }
 
 func (r cutRow) TakeCut(string) (bool, error) {
@@ -213,11 +216,14 @@ func (r cutRow) TakeCut(string) (bool, error) {
 	return was, nil
 }
 
-func (r cutRow) PutCut(string) error {
+func (r cutRow) PutCut(string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.opened {
+		return false, nil
+	}
 	*r.cut = true
-	return nil
+	return true, nil
 }
 
 // cutChanges collects the cut marks announced.
@@ -241,7 +247,7 @@ func TestACutTurnIsContinuedOnce(t *testing.T) {
 	t.Parallel()
 	term := newFakeTerminal("s2")
 	cut, marks := true, &cutChanges{}
-	svc := newRelay(cutRow{workspace(), &sync.Mutex{}, &cut}, term, marks)
+	svc := newRelay(cutRow{fakeSessions: workspace(), mu: &sync.Mutex{}, cut: &cut}, term, marks)
 	opts := api.RequestOptions{SessionID: "s2", Topic: api.RequestResume}
 
 	var clicks sync.WaitGroup
@@ -267,7 +273,7 @@ func TestACutTurnIsContinuedOnce(t *testing.T) {
 func TestAContinuationThatDidNotLandPutsTheMarkBack(t *testing.T) {
 	t.Parallel()
 	cut, marks := true, &cutChanges{}
-	svc := newRelay(cutRow{workspace(), &sync.Mutex{}, &cut}, newFakeTerminal(), marks)
+	svc := newRelay(cutRow{fakeSessions: workspace(), mu: &sync.Mutex{}, cut: &cut}, newFakeTerminal(), marks)
 
 	if _, err := svc.Request(context.Background(), api.RequestOptions{SessionID: "s2", Topic: api.RequestResume}); err == nil {
 		t.Fatal("Request reached a session with no process")
@@ -277,5 +283,21 @@ func TestAContinuationThatDidNotLandPutsTheMarkBack(t *testing.T) {
 	}
 	if want := []api.SessionCut{{ID: "s2"}, {ID: "s2", Cut: true}}; !slices.Equal(marks.got, want) {
 		t.Errorf("announced %+v, want %+v", marks.got, want)
+	}
+}
+
+// An agent that took the continuation and died right after opened a turn of
+// its own: there is no mark to put back, and none is announced.
+func TestAContinuationTheAgentDiedOnAnnouncesNoMark(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s2")
+	term.writeErr = errors.New("the agent went away")
+	cut, marks := true, &cutChanges{}
+	svc := newRelay(cutRow{fakeSessions: workspace(), mu: &sync.Mutex{}, cut: &cut, opened: true}, term, marks)
+	if _, err := svc.Request(context.Background(), api.RequestOptions{SessionID: "s2", Topic: api.RequestResume}); err == nil {
+		t.Fatal("Request reported a continuation that failed as sent")
+	}
+	if want := []api.SessionCut{{ID: "s2"}}; !slices.Equal(marks.got, want) {
+		t.Errorf("announced %v, want the mark down and never up again", marks.got)
 	}
 }

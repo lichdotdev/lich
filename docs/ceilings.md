@@ -738,9 +738,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the agent's last step may have gone through, and only the person knows whether to run it again. A bot's
   channel seats and routine sessions are left out (their next wake is their own), and so are a session with no
   conversation on record yet, since there is nothing to continue in, and a shell. A turn the person
-  interrupted is closed. The mark follows what the provider reports, on all eight: Crush before 0.99.0 reports no
+  interrupted is closed, on the Stop itself in a chat, whether or not the agent confirmed it. The mark goes with
+  the conversation it was made in: another one, `/clear` and `/new` included, takes it down, except one switched
+  inside Cursor CLI or opencode, which report no switch; there it stays until the next message. The mark follows what the provider reports, on all eight: Crush before 0.99.0 reports no
   state, and a terminal whose plugin hooks are missing reports none either, so neither is ever marked. An agent
   that died alone while lich kept running leaves its terminal's turn open, and the next start marks it. A turn
+  that ends in the seconds between lich letting its port go and the process exiting is marked as well: a terminal's
+  hook has nowhere to report by then, and a chat's end lands after a quick relaunch read the row. A restart ends
+  the chats first. A turn
   that ended with work still running in the background (a shell, a subagent, an answer another session owes) is
   over and is never marked: a dev server left running would otherwise bring its session back as cut every time,
   so a session that was only waiting on another one comes back with nothing to say it was. The notice at start

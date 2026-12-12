@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,5 +63,19 @@ func TestCloseWindowWithoutAWindowReturnsAtOnce(t *testing.T) {
 	closeWindow(events.New())()
 	if waited := time.Since(start); waited >= windowLeaveWait {
 		t.Fatalf("closeWindow with no window waited %v", waited)
+	}
+}
+
+func TestARestartEndsTheChatsBeforeItLetsThePortGo(t *testing.T) {
+	for _, restarting := range []bool{true, false} {
+		var did []string
+		handOver(func() { did = append(did, "window") }, func() { did = append(did, "chats") }, func() bool { return restarting })()
+		want := []string{"window"}
+		if restarting {
+			want = append(want, "chats")
+		}
+		if !slices.Equal(did, want) {
+			t.Errorf("restarting %v: ended %v, want %v", restarting, did, want)
+		}
 	}
 }

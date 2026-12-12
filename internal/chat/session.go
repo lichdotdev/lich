@@ -278,7 +278,7 @@ func (c *chatSession) endTurn(reason string) {
 	c.running = false
 	took := time.Since(c.since).Milliseconds()
 	followed := len(c.next) > 0
-	stopping, cut := c.stopping, c.ending
+	stopping, cut := c.stopping, c.ending && !c.stopping
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)
