@@ -174,7 +174,7 @@ distinto.
 | Las sesiones que se pasan mensajes sin trabajar entre ellos, dos o en un ciclo de varias, se detienen | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | **Último turno** de la pestaña Revisión, con el resumen del agente | sí | sí | sí | sí | sí | no | sí | sí |
 | Buscar en la conversación desde la paleta | sí | sí | sí | sí | sí | sí | no | sí |
-| Reanudar una conversación iniciada fuera de lich, desde la pestaña Historial de la paleta | sí | sí | sí | sí | sí | Linux; macOS y Windows sin probar | sí | sí |
+| Reanudar una conversación iniciada fuera de lich, desde la pestaña Historial de la paleta | sí | sí | sí | sí | sí | Linux; macOS y Windows sin probar | sí | sí; no una iniciada en el motor V3 de Kiro |
 | Un pegado largo puede llegar como texto editable en vez de un marcador plegado (Ajustes › Proveedores, desactivado por defecto) | sí | no | no | sí | no medido | no, se convierte en un adjunto `paste_N.txt` | no | sí |
 | Bifurcar una conversación en un nuevo worktree, o en su propio checkout | sí | sí | sí | sí | no | no | no | no |
 | Un agente bifurca su propia conversación (`lich open --fork`); en un worktree nuevo empieza en el último commit, sin los cambios sin commitear | sí | sí | sí | sí | no | no | no | no |

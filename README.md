@@ -170,7 +170,7 @@ what lich can read back out of it, since each CLI records different things.
 | Sessions trading messages with no work in between, two of them or round a loop of several, are stopped | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | Review tab's **Last turn**, with the agent's recap | yes | yes | yes | yes | yes | no | yes | yes |
 | Search the conversation from the palette | yes | yes | yes | yes | yes | yes | no | yes |
-| Resume a conversation started outside lich, from the palette's History tab | yes | yes | yes | yes | yes | Linux; macOS and Windows untested | yes | yes |
+| Resume a conversation started outside lich, from the palette's History tab | yes | yes | yes | yes | yes | Linux; macOS and Windows untested | yes | yes; not one started on Kiro's V3 engine |
 | A long paste can land as editable text instead of a folded placeholder (Settings › Providers, off by default) | yes | no | no | yes | not measured | no, it becomes a `paste_N.txt` attachment | no | yes |
 | Fork a conversation into a new worktree, or in its own checkout | yes | yes | yes | yes | no | no | no | no |
 | An agent forks its own conversation (`lich open --fork`); into a new worktree it starts at the last commit, without the uncommitted changes | yes | yes | yes | yes | no | no | no | no |
