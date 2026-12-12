@@ -16,10 +16,12 @@ const (
 	defaultWindow = 1_000_000
 )
 
-// windowForModel resolves the context window the percent is taken against. The
-// transcript records the model but not its window, so it is named: Haiku is the
-// only Claude model still on 200k, everything else is 1M — naming the exception
-// rather than the rule is what lets a model released after this build read right.
+// windowForModel guesses the context window the percent is taken against until
+// the CLI reports it (reportedContextUsage), which Claude Code before 2.1.345
+// never does in a terminal. The transcript records the model but not its window,
+// so it is named: Haiku is read as 200k, everything else as 1M. Naming the
+// exception rather than the rule is what lets a model released after this build
+// read right.
 // A count past 200k disproves the guess (a window cannot hold more than its size),
 // so it widens. Matched by substring: a dated id ("…-4-5-20251001") still hits.
 func windowForModel(model string, tokens int) int {

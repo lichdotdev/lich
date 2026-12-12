@@ -17,6 +17,9 @@
 {"name":"a reason outside waiting names nothing","body":{"session_id":"s1","state":"busy","reason":"Claude needs your permission to use Bash"},"accept":{"session_id":"s1","state":"busy","reason":""}}
 {"name":"names the conversation that reported","body":{"session_id":"s1","state":"busy","provider_session_id":"018f9c5a-0000-7000-9a3b-1c2d3e4f5c01"},"accept":{"session_id":"s1","state":"busy","provider_session_id":"018f9c5a-0000-7000-9a3b-1c2d3e4f5c01"}}
 {"name":"a plugin older than the conversation id","body":{"session_id":"s1","state":"idle"},"accept":{"session_id":"s1","state":"idle","provider_session_id":""}}
+{"name":"names the model and the window the harness measured","body":{"session_id":"s1","state":"busy","provider_session_id":"018f9c5a-0000-7000-9a3b-1c2d3e4f5c01","model":"claude-haiku-4-5","window":200000},"accept":{"session_id":"s1","state":"busy","model":"claude-haiku-4-5","window":200000}}
+{"name":"a window with no model is dropped","body":{"session_id":"s1","state":"done","window":200000},"accept":{"session_id":"s1","state":"done","model":"","window":0}}
+{"name":"a model with no window is dropped","body":{"session_id":"s1","state":"done","model":"claude-haiku-4-5"},"accept":{"session_id":"s1","state":"done","model":"","window":0}}
 {"name":"missing session_id","body":{"state":"busy"},"reject":"session_id is required"}
 {"name":"empty session_id","body":{"session_id":"","state":"busy"},"reject":"session_id is required"}
 {"name":"unknown state","body":{"session_id":"s1","state":"cooking"},"reject":"state must be one of busy, done, waiting, idle, compacting"}

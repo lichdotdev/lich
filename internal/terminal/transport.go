@@ -514,6 +514,10 @@ type hookRequest struct {
 	// Background is a `done` saying the agent left work running in the
 	// background, which starts a turn of its own when it ends.
 	Background bool `json:"background"`
+	// Model and Window are the conversation's model and the context window its
+	// harness measured for it, both or neither.
+	Model  string `json:"model"`
+	Window int    `json:"window"`
 }
 
 // hookTextLimit bounds the free text a report may carry, in runes.
@@ -564,6 +568,9 @@ func parseHookRequest(body []byte) (hookRequest, error) {
 		req.Reason = ""
 	}
 	req.Background = req.Background && req.State == statusDone
+	if req.Model == "" || req.Window <= 0 {
+		req.Model, req.Window = "", 0
+	}
 	return req, nil
 }
 
