@@ -68,13 +68,16 @@ func Available() bool {
 // the unconfined spawn when bubblewrap is not installed, which is the same
 // answer Available gives — a session must open either way, and a card that
 // never appears is worse than one that is not confined.
-func Wrap(spec Spec, bin string, args []string) (string, []string) {
+func Wrap(spec Spec, bin string, args []string) (string, []string, error) {
 	path, err := exec.LookPath(bwrapBin)
 	if err != nil {
-		return bin, args
+		return bin, args, nil
+	}
+	if err := spec.refuse(); err != nil {
+		return "", nil, err
 	}
 	argv := append(bwrapArgs(spec, hostRoots()), "--", bin)
-	return path, append(argv, args...)
+	return path, append(argv, args...), nil
 }
 
 // root is one entry of the read-only base filesystem: a bind of a host

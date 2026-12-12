@@ -34,7 +34,10 @@ func confinedHome(t *testing.T) (home, cwd string) {
 func runConfined(t *testing.T, home, cwd, script string) string {
 	t.Helper()
 	spec := Describe(providers.Claude, home, cwd, "", nil, false)
-	bin, args := Wrap(spec, "/bin/sh", []string{"-c", script})
+	bin, args, err := Wrap(spec, "/bin/sh", []string{"-c", script})
+	if err != nil {
+		t.Fatal(err)
+	}
 	out, err := exec.Command(bin, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("confined run failed: %v\n%s", err, out)
@@ -150,7 +153,10 @@ func TestAnAgentInstalledAsASymlinkRuns(t *testing.T) {
 	t.Setenv("PATH", filepath.Join(home, ".local", "bin")+":"+os.Getenv("PATH"))
 
 	spec := Describe(providers.Claude, home, cwd, "", BinaryDirs("agent"), false)
-	bin, args := Wrap(spec, link, nil)
+	bin, args, err := Wrap(spec, link, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	out, err := exec.Command(bin, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("a confined spawn of a symlinked agent failed: %v\n%s", err, out)

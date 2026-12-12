@@ -96,7 +96,10 @@ func TestWrapPassesTheProfileAndTheCommand(t *testing.T) {
 	if !Available() {
 		t.Skip("sandbox-exec is not installed")
 	}
-	bin, args := Wrap(testSpec(), "claude", []string{"--model", "opus"})
+	bin, args, err := Wrap(testSpec(), "claude", []string{"--model", "opus"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if bin != seatbeltBin {
 		t.Fatalf("Wrap ran %q, want %q", bin, seatbeltBin)
 	}

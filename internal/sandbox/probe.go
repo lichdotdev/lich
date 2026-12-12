@@ -67,7 +67,10 @@ func Probe() (string, error) {
 	defer cancel()
 	// The spec is a real one, so what is probed is the sandbox a session gets
 	// rather than a second ruleset written to pass.
-	bin, args := Wrap(layout.spec, reader, []string{layout.reachable, layout.unreachable})
+	bin, args, err := Wrap(layout.spec, reader, []string{layout.reachable, layout.unreachable})
+	if err != nil {
+		return backendName, err
+	}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	// The deadline kills the launcher, and WaitDelay bounds the wait for what it
 	// left behind: a namespace request that hangs must not outlive the check.

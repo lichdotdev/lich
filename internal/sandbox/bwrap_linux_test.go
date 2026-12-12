@@ -156,7 +156,10 @@ func TestWrapSeparatesBubblewrapFromTheCommand(t *testing.T) {
 	if !Available() {
 		t.Skip("bubblewrap is not installed")
 	}
-	bin, args := Wrap(testSpec(), "claude", []string{"--resume", "abc", "--model", "opus"})
+	bin, args, err := Wrap(testSpec(), "claude", []string{"--resume", "abc", "--model", "opus"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.HasSuffix(bin, "bwrap") {
 		t.Fatalf("Wrap ran %q, want bubblewrap", bin)
 	}
@@ -290,7 +293,7 @@ func TestConfinedSessionCannotReadLich(t *testing.T) {
 	cwd := lichOnDisk(t, home)
 	drops := filepath.Join(home, ".config", "lich", "dropped", "sess")
 	spec := Describe(providers.Claude, home, cwd, "", []string{drops}, false)
-	bin, args := Wrap(spec, "/bin/sh", []string{"-c", strings.Join([]string{
+	bin, args, err := Wrap(spec, "/bin/sh", []string{"-c", strings.Join([]string{
 		`echo "runtime: $(test -e "$HOME/.config/lich/runtime.json" && echo readable || echo gone)"`,
 		`echo "db: $(test -e "$HOME/.config/lich/lich.db" && echo readable || echo gone)"`,
 		`echo "profiles: $(test -e "$HOME/.config/lich/profiles" && echo readable || echo gone)"`,
@@ -299,6 +302,9 @@ func TestConfinedSessionCannotReadLich(t *testing.T) {
 		`echo "theirs: $(test -e "$HOME/.local/share/lich/worktrees/abc/theirs" && echo readable || echo gone)"`,
 		`echo "mine: $(touch ./probe 2>/dev/null && echo writable || echo denied)"`,
 	}, "; ")})
+	if err != nil {
+		t.Fatal(err)
+	}
 	out, err := exec.Command(bin, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("confined run failed: %v\n%s", err, out)

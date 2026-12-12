@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 - **The system's app menu lists Lich with a capital L, like the apps around it.** The `lich` command keeps its name.
 - **Services have a screen of their own, opened from the top bar.** The `server` button beside the bell lists the project's services with their command and the address each one prints, beside the console of the one you pick; its color says how they stand. The foot of the sidebar is now the account alone.
+- **A session in the sandbox no longer opens in a project inside lich's own config directory.** Move the project somewhere else, or turn the sandbox off for it.
 
 ### Removed
 

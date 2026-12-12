@@ -2388,7 +2388,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   an empty directory sits over each, and only what the session owns is mounted back on top (its profile and
   plugin store, the hook scripts under `plugin/`, its dropped files, its own checkout). A checkout that holds
   them, a project opened on the home or on `~/.config`, uncovers them, so they are covered once more after it
-  (`Spec.hideAgain`): the rest of that checkout the session reads and writes. The two paths are
+  (`Spec.hideAgain`): the rest of that checkout the session reads and writes. A confined session is refused,
+  never opened without the sandbox, when its checkout or the repository's common git directory resolves inside
+  lich's own config directory (`Spec.refuse`, in `sandbox.Wrap`); lich's worktrees and bots' homes open wherever
+  they are, one directory for `XDG_CONFIG_HOME` and `XDG_DATA_HOME` included. The two paths are
   spelled in `internal/sandbox` as well as where lich creates them, and a lich directory moved elsewhere by
   `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is followed, a symlinked one to its target. A confined session is also
   handed a token of its own instead of the launch-wide `LICH_TOKEN` (`internal/terminal`, `scoped.go`): it

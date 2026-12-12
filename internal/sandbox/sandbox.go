@@ -20,6 +20,9 @@
 package sandbox
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -314,6 +317,68 @@ func hidden(home string) []string {
 		}
 		if info, err := os.Stat(resolved); err == nil && info.IsDir() {
 			out = append(out, resolved)
+		}
+	}
+	return out
+}
+
+// ErrLichDir refuses a confined spawn whose checkout would hand the session
+// what the sandbox hides from it.
+var ErrLichDir = errors.New("the sandbox does not open a session inside lich's own config directory")
+
+// refuse is an error when the checkout or its common git directory resolves
+// to lich's config directory, or inside it: mounted, it would be the
+// session's to read and write whatever Hidden says. One that does not exist
+// is the backend's to report.
+func (s Spec) refuse() error {
+	lich, err := os.Stat(lichConfigDir(s.Home))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("the sandbox cannot read lich's config directory: %w", err)
+	}
+	for _, path := range []string{s.Cwd, s.GitCommon} {
+		real, err := filepath.EvalSymlinks(path)
+		if path == "" || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("the sandbox cannot resolve the session's checkout: %w", err)
+		}
+		if inLichDir(real, lich, checkoutRoots(s.Home)) {
+			return fmt.Errorf("%w: %s", ErrLichDir, path)
+		}
+	}
+	return nil
+}
+
+// inLichDir reports whether path, its links resolved, is lich or inside it,
+// and not inside one of roots. Directories are compared as files: a name can
+// differ from the one on disk where the file system ignores case.
+func inLichDir(path string, lich os.FileInfo, roots []os.FileInfo) bool {
+	for dir := path; ; dir = filepath.Dir(dir) {
+		info, err := os.Stat(dir)
+		if err == nil && os.SameFile(info, lich) {
+			return true
+		}
+		if err == nil && dir != path && slices.ContainsFunc(roots, func(root os.FileInfo) bool { return os.SameFile(info, root) }) {
+			return false
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
+}
+
+// checkoutRoots are where lich itself puts checkouts (internal/project,
+// dataDir), which XDG directories set to one path put inside its config
+// directory.
+func checkoutRoots(home string) []os.FileInfo {
+	var out []os.FileInfo
+	for _, dir := range []string{worktreesDir(home), filepath.Join(dataHome(home), "lich", "bots")} {
+		if info, err := os.Stat(dir); err == nil {
+			out = append(out, info)
 		}
 	}
 	return out

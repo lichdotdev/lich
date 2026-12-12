@@ -81,7 +81,10 @@ func TestACheckoutAroundLichsDirectoriesKeepsThemHidden(t *testing.T) {
 				cwd := filepath.Join(home, checkout.cwd)
 				spec := Describe(provider.ID, home, cwd, "", nil, false)
 				spec.Write = append(spec.Write, filepath.Join(home, ".config/lich/artifacts/s1"))
-				bin, args := Wrap(spec, "/bin/sh", []string{"-c", readAll + writeOwn})
+				bin, args, err := Wrap(spec, "/bin/sh", []string{"-c", readAll + writeOwn})
+				if err != nil {
+					t.Fatal(err)
+				}
 				out, err := exec.Command(bin, args...).CombinedOutput()
 				if err != nil {
 					t.Fatalf("confined run failed: %v\n%s", err, out)
@@ -168,7 +171,10 @@ func TestNoMountBringsBackWhatIsHidden(t *testing.T) {
 			home := lichHome(t)
 			spec := Describe(providers.Claude, home, filepath.Join(home, ".local/share/lich/worktrees/r/mine"), "", nil, false)
 			uncover(&spec, filepath.Join(home, ".config"))
-			bin, args := Wrap(spec, "/bin/sh", []string{"-c", `find "$HOME/" -type f -exec cat {} +`})
+			bin, args, err := Wrap(spec, "/bin/sh", []string{"-c", `find "$HOME/" -type f -exec cat {} +`})
+			if err != nil {
+				t.Fatal(err)
+			}
 			out, err := exec.Command(bin, args...).CombinedOutput()
 			if err != nil {
 				t.Fatalf("confined run failed: %v\n%s", err, out)

@@ -26,12 +26,15 @@ func Available() bool {
 // The profile goes in on the command line rather than through a file, so
 // nothing has to be written to disk for a spawn and nothing has to be cleaned
 // up after one.
-func Wrap(spec Spec, bin string, args []string) (string, []string) {
+func Wrap(spec Spec, bin string, args []string) (string, []string, error) {
 	if !Available() {
-		return bin, args
+		return bin, args, nil
+	}
+	if err := spec.refuse(); err != nil {
+		return "", nil, err
 	}
 	argv := []string{"-p", seatbeltProfile(spec), bin}
-	return seatbeltBin, append(argv, args...)
+	return seatbeltBin, append(argv, args...), nil
 }
 
 // seatbeltProfile is the sandbox itself, in Apple's own policy language. Order
