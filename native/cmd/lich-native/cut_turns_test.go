@@ -145,7 +145,7 @@ func TestTheCutNotice(t *testing.T) {
 
 func TestOnlyACutCardOffersContinue(t *testing.T) {
 	var act sidebarAction
-	sv := &sessionView{Session: backend.Session{ID: "s1", Kind: "claude"}}
+	sv := &sessionView{ID: "s1", Kind: "claude"}
 	if got := continueTurnEntries(sv, &act); len(got) != 0 {
 		t.Errorf("a session with nothing cut offers %v", labels(got))
 	}
@@ -166,7 +166,7 @@ func TestTheCornerMarksACutTurn(t *testing.T) {
 		return out
 	}
 	card := func(cut, pinned bool, status string) sessionView {
-		return sessionView{Session: backend.Session{ID: "a", Cut: cut, Pinned: pinned}, status: status, unread: status == statusDone}
+		return sessionView{ID: "a", Cut: cut, Pinned: pinned, status: status, unread: status == statusDone}
 	}
 	mark := drawn(card(true, false, ""))
 	if mark == drawn(card(false, false, "")) {
