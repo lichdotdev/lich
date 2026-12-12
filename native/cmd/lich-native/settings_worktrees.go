@@ -182,6 +182,12 @@ func worktreeRows(th *ui.Theme, s *settingsScreen, seen worktreesSeen) []layout.
 	return rows
 }
 
+func (p *worktreesSettings) isReading() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.reading
+}
+
 func (s *settingsScreen) worktreesTitle(gtx C, th *ui.Theme, title string) D {
 	p := &s.worktrees
 	count := 0
@@ -192,10 +198,7 @@ func (s *settingsScreen) worktreesTitle(gtx C, th *ui.Theme, title string) D {
 			count++
 		}
 	}
-	p.mu.Lock()
-	reading := p.reading
-	p.mu.Unlock()
-	if p.remove.Clicked(gtx) && count > 0 && !reading {
+	if p.remove.Clicked(gtx) && count > 0 && !p.isReading() {
 		s.askWorktrees()
 	}
 	label := i18n.T("settings.worktrees.removeNone")
@@ -203,7 +206,7 @@ func (s *settingsScreen) worktreesTitle(gtx C, th *ui.Theme, title string) D {
 		label = i18n.T("settings.worktrees.remove", i18n.Args{"count": count})
 	}
 	b := th.Button(&p.remove, label)
-	b.Variant, b.Size, b.Disabled = ui.VariantDestructive, ui.SizeSM, count == 0 || reading
+	b.Variant, b.Size, b.Disabled = ui.VariantDestructive, ui.SizeSM, count == 0 || p.isReading()
 	return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, th.Text(settingsTitle, title).Weight(font.SemiBold).Leading(32).Layout),

@@ -134,6 +134,8 @@ func TestWorktreesPageRemovesOnlyWhatWasPickedAndConfirmed(t *testing.T) {
 	b := &worktreesBackend{list: pageWorktrees()}
 	u, r := worktreesWindow(t, b)
 	r.waitFor(t, "Merged in #1274")
+	// Every size, so none lands between a click's frame and the next.
+	waitFor(t, "the sizes", func() bool { return len(u.settings.worktrees.store.of("/repo").sizes) == len(b.list) })
 	r.waitFor(t, "2.1 GB")
 	for _, want := range []string{"Session open", "Nothing outside main", "4 uncommitted files", "1 commit outside main", "Could not check"} {
 		if !r.shows(want) {
