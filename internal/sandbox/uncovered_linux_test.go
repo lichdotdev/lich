@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,6 +102,50 @@ func TestACheckoutAroundLichsDirectoriesKeepsThemHidden(t *testing.T) {
 				} {
 					if got, _ := os.ReadFile(path); string(got) != want {
 						t.Errorf("%s holds %q after the run, want %q", path, got, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// mountOver is the flag of the mount a confined session finds path in: the
+// last one laid on a directory that holds it.
+func mountOver(args []string, path string) string {
+	over := ""
+	for i, arg := range args {
+		if slices.Contains([]string{"--tmpfs", "--bind", "--ro-bind"}, arg) {
+			at := args[i+1]
+			if arg != "--tmpfs" {
+				at = args[i+2]
+			}
+			if path == at || strings.HasPrefix(path, at+"/") {
+				over = arg
+			}
+		}
+	}
+	return over
+}
+
+// The same, read off the mounts alone, for a machine with no bubblewrap.
+func TestTheMountsHideLichsDirectoriesAfterACheckoutAroundThem(t *testing.T) {
+	for _, provider := range providers.Registry {
+		for _, checkout := range []string{".", ".config"} {
+			t.Run(provider.ID+"/"+checkout, func(t *testing.T) {
+				home := lichHome(t)
+				spec := Describe(provider.ID, home, filepath.Join(home, checkout), "", nil, false)
+				spec.Write = append(spec.Write, filepath.Join(home, ".config/lich/artifacts/s1"))
+				args := bwrapArgs(spec, fakeRoots)
+				for path, want := range map[string]string{
+					".config/lich/lich.db":                   "--tmpfs",
+					".config/lich/runtime.json":              "--tmpfs",
+					".config/lich/browser/p1/cookies.sqlite": "--tmpfs",
+					".config/lich/plugin/hook.sh":            "--ro-bind",
+					".config/lich/artifacts/s1/page.html":    "--bind",
+					".config/app/settings":                   "--bind",
+				} {
+					if got := mountOver(args, filepath.Join(home, path)); got != want {
+						t.Errorf("%s is in a %s, want a %s", path, got, want)
 					}
 				}
 			})

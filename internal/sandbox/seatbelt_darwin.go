@@ -61,7 +61,11 @@ func seatbeltProfile(spec Spec) string {
 	writeRule(&b, "(allow file-read*", spec.Read)
 	writeRule(&b, "(deny file-read* file-write*", spec.Hidden)
 	writeRule(&b, "(allow file-read*", spec.Session)
-	writeRule(&b, "(allow file-read* file-write*", spec.writable())
+	writable := append([]string{spec.Cwd}, spec.Write...)
+	if spec.GitCommon != "" {
+		writable = append(writable, spec.GitCommon)
+	}
+	writeRule(&b, "(allow file-read* file-write*", writable)
 	hidden, session, writable := spec.hideAgain()
 	writeRule(&b, "(deny file-read* file-write*", hidden)
 	writeRule(&b, "(allow file-read*", session)
