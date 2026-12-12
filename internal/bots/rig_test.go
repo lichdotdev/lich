@@ -346,13 +346,16 @@ func (r *rig) turn(id, final string, end string) {
 	r.Observe(id, end)
 }
 
+// eventuallyLimit is far past any wake's delivery: a loaded Windows machine,
+// slow to create a seat's notes folder, has taken 3.5 seconds over one.
+const eventuallyLimit = 10 * time.Second
+
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for range 200 {
+	for deadline := time.Now().Add(eventuallyLimit); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		if ok() {
 			return
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("never: %s", what)
 }
