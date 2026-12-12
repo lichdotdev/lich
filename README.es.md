@@ -140,6 +140,7 @@ distinto.
 | Usar un restablecimiento de límite que da tu plan, desde el panel del perfil en la barra lateral | sí | no | no | no | no | no | no | no |
 | Los restablecimientos a demanda que tiene tu cuenta, en el tooltip de uso | no | sí | no | no | no | no | no | no |
 | Un turno que el límite de uso de tu plan detuvo se reanuda cuando el límite se restablece | sí | sí | no | sus propios reintentos | sus propios reintentos | no | no | no |
+| Si lich se cierra o falla a mitad de un turno, la sesión lo indica y Continuar lo retoma | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | Si otro de tus perfiles aún tiene cuota, un aviso ofrece continuar allí al momento | sí | sí | no | no | no | no | no | no |
 | Al traspasar su trabajo, un agente puede sugerir uno de tus perfiles para su sucesora, y un aviso te deja decidir si moverla | sí | sí | sí | no | sí | no | Linux y Windows | solo Linux |
 | Las sesiones de canal y las rutinas de un bot corren en el login de su chat y lo siguen cuando mueves el chat; el selector de agente lista cada login | sí | sí | sí | nace en ese login, pero su chat no puede pasar a otro | sí | no | sí | sí |
