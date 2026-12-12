@@ -20,7 +20,8 @@ Content-Type: application/json
  "tool": "<tool name>", "detail": "<what it acts on>",
  "reason": "<what the agent is blocked on>",
  "provider_session_id": "<the conversation that reported>",
- "background": true}
+ "background": true,
+ "model": "<the model the conversation runs>", "window": 1000000}
 ```
 
 States: `busy`, `done`, `waiting`, `idle`, `compacting`. lich rejects anything else — the
@@ -56,6 +57,22 @@ that fired the hook, the same id `/session-start` reports (the stdin payload's
 `session_id`, or Antigravity's `conversationId`). lich drops a report whose id
 names a conversation other than the one bound to the session, and still answers
 `204`. A report without it is taken as before (see Nested agent CLIs below).
+
+`model` and `window` are optional and travel together: the model the conversation
+runs, as the harness names it, and the size of its context window in tokens, as
+the harness measured it. They may ride any state. lich reads the context percent
+against that window instead of the one it names from the model
+(`internal/terminal/chatusage.go`), and only for the conversation in
+`provider_session_id` while its transcript still names that model, compared
+without the `-YYYYMMDD` a transcript may pin and the `[1m]` a 1M variant may
+carry. A pair with either half missing or a window of zero or less is dropped,
+and neither is a reason to refuse the report. Only Claude Code sends it: from
+2.1.345 the payloads of `PreToolUse`, `PostToolUse`, `Stop` and `StopFailure` carry
+`model` and `context_window.context_window_size` (measured on 2.1.346), while
+`SessionStart`, `UserPromptSubmit` and `SessionEnd` do not. A subagent's tool
+events carry the subagent's own pair, which the client never sends (Nested agent
+CLIs below). The model alone does not say the window: the same Opus 5.5 reports
+1000000, and 200000 under `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`.
 
 Responses: `204` ok (a dropped report included) · `401` invalid token · `400`
 invalid body.
@@ -442,7 +459,9 @@ it. The limits and the record lifetime are in `docs/ceilings.md`.
   dropped before anything else reads it (`fromBoundConversation`,
   `internal/terminal/nested.go`); only the hands-on beat sees it. The free text is trimmed and
   capped there, and each field is dropped on the states it does not belong to:
-  `detail` with no `tool`, `reason` on anything but `waiting`.
+  `detail` with no `tool`, `reason` on anything but `waiting`, `model` and `window`
+  without each other. The window goes to the session's usage report
+  (`usageReports`, `internal/terminal/chatusage.go`), in memory.
 - **UI push** — `internal/terminal/terminal.go`: emits the global app event
   `session-status` (`{id, state, tool, detail, reason, program}`). Global rather than
   per-session because its consumers outlive any one card.

@@ -161,3 +161,76 @@ func TestAClosedSessionDropsItsReport(t *testing.T) {
 		t.Error("the report outlived its session")
 	}
 }
+
+// TestAHooksWindowReplacesTheGuess covers a Claude Code session in its
+// terminal: the window its hooks measured is the one the percent is read
+// against, for the conversation and the model it was measured on and no other.
+func TestAHooksWindowReplacesTheGuess(t *testing.T) {
+	const conversation = "uuid-abc"
+	report := func(conversation, model string, window int) hookRequest {
+		return hookRequest{SessionID: "s1", State: statusBusy, ProviderSessionID: conversation, Model: model, Window: window}
+	}
+	tests := []struct {
+		name       string
+		transcript string
+		reports    []hookRequest
+		want       int
+	}{
+		{"a 1M Haiku the name says is 200k", "claude-haiku-5-5",
+			[]hookRequest{report(conversation, "claude-haiku-5-5", 1_000_000)}, 1_000_000},
+		{"a 200k Opus the name says is 1M", modelOpus,
+			[]hookRequest{report(conversation, modelOpus, 200_000)}, 200_000},
+		{"the transcript dates the model", "claude-sonnet-4-5-20250929",
+			[]hookRequest{report(conversation, "claude-sonnet-4-5", 200_000)}, 200_000},
+		{"the hook marks the 1M variant", "claude-haiku-4-5-20251001",
+			[]hookRequest{report(conversation, "claude-haiku-4-5[1m]", 1_000_000)}, 1_000_000},
+		{"the model changed since", modelOpus,
+			[]hookRequest{report(conversation, "claude-haiku-4-5", 200_000)}, 1_000_000},
+		{"a model whose name only starts the same", "claude-opus-4-8",
+			[]hookRequest{report(conversation, "claude-opus-4", 200_000)}, 1_000_000},
+		{"a model change reported", modelOpus,
+			[]hookRequest{report(conversation, "claude-haiku-4-5", 200_000), report(conversation, modelOpus, 500_000)}, 500_000},
+		{"the conversation before a /clear", modelOpus,
+			[]hookRequest{report("uuid-before-clear", modelOpus, 200_000)}, 1_000_000},
+		{"no window reported", modelHaiku,
+			[]hookRequest{report(conversation, "", 0)}, 200_000},
+		{"a report with no window keeps the last one", modelOpus,
+			[]hookRequest{report(conversation, modelOpus, 200_000), report(conversation, "", 0)}, 200_000},
+		{"no conversation named", modelOpus,
+			[]hookRequest{report("", modelOpus, 200_000)}, 1_000_000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			writeTranscript(t, conversation, assistantLine(tt.transcript, 0, 100_000, 0)+"\n")
+			svc := New(stubBins{providerSession: conversation}, nil, events.New())
+			for _, r := range tt.reports {
+				svc.onHookState(r)
+			}
+
+			got, ok := svc.sessionUsage("s1")
+
+			if !ok {
+				t.Fatal("sessionUsage: want ok")
+			}
+			if got.Window != tt.want || got.Percent != 100_000*100/tt.want {
+				t.Errorf("usage = %d%% of %d, want %d%% of %d", got.Percent, got.Window, 100_000*100/tt.want, tt.want)
+			}
+		})
+	}
+}
+
+// TestAHooksWindowKeepsTheChatsCost covers a chat switched to its terminal: the
+// hooks measure the window and not the spend, and dropping the reported cost
+// would count the conversation's transcript again.
+func TestAHooksWindowKeepsTheChatsCost(t *testing.T) {
+	t.Parallel()
+	svc := New(stubBins{providerSession: "c1"}, nil, events.New())
+	svc.usageReports.set("s1", ChatUsage{Conversation: "c1", Window: 1_000_000, CostUSD: new(2.5)})
+
+	svc.onHookState(hookRequest{SessionID: "s1", State: statusBusy, ProviderSessionID: "c1", Model: modelOpus, Window: 200_000})
+
+	r, ok := svc.usageReports.of("s1", "c1")
+	if !ok || r.Window != 200_000 || r.CostUSD == nil || *r.CostUSD != 2.5 {
+		t.Errorf("report = %+v, %v; want the hook's window over the chat's cost", r, ok)
+	}
+}

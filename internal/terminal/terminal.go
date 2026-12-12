@@ -346,9 +346,9 @@ type Service struct {
 	// the bot it works for (internal/bots), nothing for one of no bot. Wired at
 	// startup.
 	bot func(sessionID string) (home string, mcp []string)
-	// usageReports is the latest figures each Claude Code chat read off its
-	// stream-json (ReportChatUsage), which the footer's readout prefers to
-	// what lich derives. rateLimitReports is where their rate
+	// usageReports is the latest figures each session's CLI gave, off a chat's
+	// own protocol (ReportChatUsage) or a terminal's hooks (applyState), which
+	// the footer's readout prefers to what lich derives. rateLimitReports is where their rate
 	// limits go, wired by SetRateLimitReports and guarded by rateLimitsMu.
 	usageReports     usageReports
 	reread           rereadCounts
@@ -542,6 +542,9 @@ func (s *Service) applyState(req hookRequest) {
 	s.beatHandsOn(req.SessionID, 0)
 	if !s.fromBoundConversation(req.SessionID, req.ProviderSessionID) {
 		return
+	}
+	if req.Window > 0 && req.ProviderSessionID != "" {
+		s.usageReports.setWindow(req.SessionID, req.ProviderSessionID, req.Model, req.Window)
 	}
 	// Dropped before the turn log and the relay see it: one ending told
 	// twice is still one turn.

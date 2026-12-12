@@ -961,7 +961,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project changes. The cost total names as unpriced the sessions of every provider that filed no dollars in the
   period (Kiro CLI, Cursor CLI, a terminal), counted by provider: a Claude Code session that ran while the readout
   was off, in a period where other Claude Code sessions were priced, is in neither the total nor that count.
-- **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session not at all**
+- **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session its window alone**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's
   `contextWindow` in its `result`, and the plan's five-hour and seven-day windows in a `rate_limit_event` sent once
@@ -977,11 +977,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   off the next report, today's part first and then the days owed, oldest first. So a turn the report held and no price
   was on when its transcript was read may land on the day of the report. A report below what the scan came to leaves
   the larger figure filed, and one above it with no new turn, the spend no transcript records, files the difference on
-  the day it lands, the first time only. A Claude Code session in its terminal reports nothing, so its window is guessed from the model name and
-  its cost is the transcript scan. A chat switched to its terminal keeps the last cost its chat reported, frozen
-  while the terminal works on, until the chat reports again or lich restarts: the reported row replaced the
-  scan's place in the transcript, so the scan cannot pick up where the report left off without counting the
-  conversation twice.
+  the day it lands, the first time only. A Claude Code session in its terminal names its window through
+  lich-plugin's hooks (`model` and `window`, `docs/hooks/session-state.md`) and nothing else, so its cost is the
+  transcript scan. That takes Claude Code 2.1.345 and lich-plugin 0.24, and the window is kept in memory for one
+  conversation and one model: after a `/clear`, a model change or a restart of lich, and on an older CLI or
+  plugin, the window is guessed from the model's name (`windowForModel`: 200k for Haiku up to that use, 1M for the
+  rest) until the next tool call or turn end reports it, since no prompt or session start carries it. The guess is
+  wrong on Haiku 5.5 (1M) and under `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` (200k), both measured on 2.1.346. A model
+  id the hook and the transcript spell differently beyond a release date or a `[1m]` mark keeps the guess. The
+  other terminals: Codex, Antigravity and Kiro CLI have their measured window already (the rollout, the
+  `statusLine`, Kiro's own session file); opencode, oh-my-pi, Crush and Cursor CLI record none lich reads, so they
+  show no context percent. A chat switched to its terminal keeps the last cost its chat reported, frozen while the
+  terminal works on, until the chat reports again or lich restarts: the reported row replaced the scan's place in
+  the transcript, so the scan cannot pick up where the report left off without counting the conversation twice.
 - **ACP `usage_update` reports context window and USD cost on the ACP chat providers that send one, without plan rate limits**
   (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
