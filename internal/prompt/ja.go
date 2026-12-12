@@ -78,6 +78,7 @@ var ja = Catalog{
 	RequestNotesSummary:      Plural{One: "ページ上のメモ %d 件", Other: "ページ上のメモ %d 件"},
 	RequestSketchSummary:     "ページ上のスケッチ",
 	RequestIssueSummary:      "Issue #%d",
+	RequestResumeSummary:     "ターンの途中で lich が終了しました。",
 	PRConflicts:              "プルリクエスト #%[1]d（%[2]s）に %[3]s とのマージコンフリクトがあります。解決してください。",
 	PRConflictsGitLab:        "マージリクエスト !%[1]d（%[2]s）に %[3]s とのマージコンフリクトがあります。解決してください。",
 	PRConflictsListed:        "プルリクエスト #%[1]d（%[2]s）の次のファイルに %[3]s とのマージコンフリクトがあります。解決してください:\n\n%[4]s",

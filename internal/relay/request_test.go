@@ -3,7 +3,9 @@ package relay
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
@@ -44,6 +46,7 @@ func requestCases() map[string]api.RequestOptions {
 				{Label: `h2 "Profile"`, URL: "http://localhost:5173/settings", Selector: "main > h2", HTML: "<h2>Profile</h2>"}}},
 		"request: start on an issue": {Topic: api.RequestIssue, Issue: 1173, Title: "Relay handshake races on reconnect",
 			URL: "https://github.com/lichdotdev/lich/issues/1173", Body: "Reconnecting mid-handshake drops the session."},
+		"request: continue a turn lich ended under": {Topic: api.RequestResume},
 		"request: escaping, attributes escaped and item text verbatim": {Topic: api.RequestReviewComments, Items: []api.RequestItem{
 			{Path: `a "b" & <c>.go`, Lines: "3", Text: "Use a && b, then check that </item> stays text."}}},
 	}
@@ -192,5 +195,87 @@ func TestChecksAndConflictsText(t *testing.T) {
 	env, _ := requestEnvelope(prompt.English, many)
 	if !strings.HasSuffix(env.Body[1].Text, "…and 1 more failing check not listed.") || len(env.Items) != namedChecks {
 		t.Errorf("past the named checks: %+v", env)
+	}
+}
+
+// cutRow is a session's cut mark as the store keeps it.
+type cutRow struct {
+	fakeSessions
+	mu  *sync.Mutex
+	cut *bool
+}
+
+func (r cutRow) TakeCut(string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	was := *r.cut
+	*r.cut = false
+	return was, nil
+}
+
+func (r cutRow) PutCut(string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	*r.cut = true
+	return nil
+}
+
+// cutChanges collects the cut marks announced.
+type cutChanges struct {
+	mu  sync.Mutex
+	got []api.SessionCut
+}
+
+func (c *cutChanges) Emit(name string, data any) {
+	if name != api.SessionCutEvent.Name {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.got = append(c.got, data.(api.SessionCut))
+}
+
+// However many clicks continue a cut turn at once, its agent is told once,
+// and a session with none is told nothing.
+func TestACutTurnIsContinuedOnce(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s2")
+	cut, marks := true, &cutChanges{}
+	svc := newRelay(cutRow{workspace(), &sync.Mutex{}, &cut}, term, marks)
+	opts := api.RequestOptions{SessionID: "s2", Topic: api.RequestResume}
+
+	var clicks sync.WaitGroup
+	for range 4 {
+		clicks.Go(func() {
+			if _, err := svc.Request(context.Background(), opts); err != nil {
+				t.Errorf("Request: %v", err)
+			}
+		})
+	}
+	clicks.Wait()
+
+	want, _ := requestEnvelope(prompt.English, opts)
+	if typed := term.written("s2"); strings.Count(typed, want.String()) != 1 {
+		t.Errorf("typed %q, want the continuation once", typed)
+	}
+	if want := []api.SessionCut{{ID: "s2"}}; !slices.Equal(marks.got, want) {
+		t.Errorf("announced %+v, want %+v", marks.got, want)
+	}
+}
+
+// A continuation that reached no session leaves the turn to be continued.
+func TestAContinuationThatDidNotLandPutsTheMarkBack(t *testing.T) {
+	t.Parallel()
+	cut, marks := true, &cutChanges{}
+	svc := newRelay(cutRow{workspace(), &sync.Mutex{}, &cut}, newFakeTerminal(), marks)
+
+	if _, err := svc.Request(context.Background(), api.RequestOptions{SessionID: "s2", Topic: api.RequestResume}); err == nil {
+		t.Fatal("Request reached a session with no process")
+	}
+	if !cut {
+		t.Error("the mark stayed down with nothing sent")
+	}
+	if want := []api.SessionCut{{ID: "s2"}, {ID: "s2", Cut: true}}; !slices.Equal(marks.got, want) {
+		t.Errorf("announced %+v, want %+v", marks.got, want)
 	}
 }

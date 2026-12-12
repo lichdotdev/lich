@@ -115,6 +115,7 @@ type Catalog struct {
 	RequestNotesSummary      Plural // %d notes
 	RequestSketchSummary     string
 	RequestIssueSummary      string // %d is the issue
+	RequestResumeSummary     string // carries ResumePrompt
 	// %[1]d is the pull request, %[2]s its branch, %[3]s the base, and
 	// %[4]s the list of files.
 	PRConflicts              string

@@ -122,6 +122,10 @@ type chatSession struct {
 	// ready closes once the handshake ended, openErr saying how (waitOpen).
 	ready   chan struct{}
 	openErr error
+	// ending is set once the process is on its way out, by stop or by its own
+	// death: a turn that ends then was cut, whatever the agent says of it as it
+	// goes.
+	ending bool
 	// transcript is set when lich read the conversation from Claude Code's
 	// transcript, which History shows before the handshake ends.
 	transcript bool
@@ -182,6 +186,7 @@ func (c *chatSession) read() {
 func (c *chatSession) died() {
 	c.mu.Lock()
 	running := c.running
+	c.ending = true
 	c.mu.Unlock()
 	if running {
 		c.failure(exitNotice(c.proc.Stderr()))
@@ -273,7 +278,7 @@ func (c *chatSession) endTurn(reason string) {
 	c.running = false
 	took := time.Since(c.since).Milliseconds()
 	followed := len(c.next) > 0
-	stopping := c.stopping
+	stopping, cut := c.stopping, c.ending
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)
@@ -287,7 +292,11 @@ func (c *chatSession) endTurn(reason string) {
 			end.Withdrawn = &it
 		}
 	}
-	c.svc.term.ReportChatState(c.id, stateDone, "", "")
+	if cut {
+		c.svc.term.ReportChatCut(c.id)
+	} else {
+		c.svc.term.ReportChatState(c.id, stateDone, "", "")
+	}
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, end)
 	c.mu.Lock()
 	var next *pending
@@ -468,6 +477,9 @@ func (c *chatSession) bind(providerID, expected string) {
 
 // stop ends the process and waits for the chat to close.
 func (c *chatSession) stop() {
+	c.mu.Lock()
+	c.ending = true
+	c.mu.Unlock()
 	c.proc.Close()
 	<-c.exited
 }

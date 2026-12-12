@@ -186,6 +186,9 @@ func app() {
 
 	bootServices := servicesBoot(svcs)
 	boot := func() {
+		if err := db.CutOpenTurns(); err != nil {
+			slog.Warn("read the turns the last run left open", "err", err)
+		}
 		bootServices()
 		reconnectServers()
 		exts.Boot()

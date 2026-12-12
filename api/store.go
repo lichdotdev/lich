@@ -383,6 +383,9 @@ type Session struct {
 	// restart: the window holds it while it is up, and this row is what it comes
 	// back to (see SetSessionUnread).
 	Unread bool `json:"unread"`
+	// Cut is whether lich ended, by a crash or a quit, with a turn running here
+	// that nobody has continued since (SessionCutEvent).
+	Cut bool `json:"cut"`
 	// MCPServers names the MCP servers this session's provider could reach when
 	// it was spawned. It rides the row for the reason Sandbox does: the spawn is
 	// what resolved it — from the provider's own config documents and this

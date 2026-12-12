@@ -115,6 +115,12 @@ var (
 	// session's process exits.
 	SessionConversationEvent = defineEvent[SessionConversation]("session-conversation")
 
+	// SessionCutEvent carries a change to a session's cut mark ({id, cut}): down
+	// when the person continues the turn or any other turn opens there, up again
+	// when the continuation never reached the session. The marks a start finds
+	// ride the session rows (store.Session's Cut).
+	SessionCutEvent = defineEvent[SessionCut]("session-cut")
+
 	// SessionSandboxEvent carries whether a session's PTY runs confined ({id,
 	// confined, skippedLinks}), emitted by every spawn. The card marks a confined
 	// session, and the answer is the spawn's own — it takes the provider's rung,

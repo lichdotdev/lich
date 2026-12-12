@@ -256,6 +256,8 @@ func (s stubBins) SetSessionUnread(_ context.Context, opts api.SessionUnreadOpti
 	return api.None{}, nil
 }
 
+func (s stubBins) MarkTurn(string, bool) (bool, error) { return false, nil }
+
 func (s stubBins) CostReadout() bool { return s.costOn }
 
 func (s stubBins) TokenLedger() bool { return true }

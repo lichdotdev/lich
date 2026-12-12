@@ -404,6 +404,13 @@ func (s *Service) ReportChatState(id, state, tool, detail string) {
 	s.applyState(hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail})
 }
 
+// ReportChatCut is the `done` of a turn the chat's process ended under. The
+// window and the relay hear a turn end, and its row stays open: lich quitting
+// kills the process too, and that turn was cut, not finished.
+func (s *Service) ReportChatCut(id string) {
+	s.applyState(hookRequest{SessionID: id, State: statusDone, cut: true})
+}
+
 // BindConversation records the conversation session id's chat runs, which is
 // what its terminal resumes.
 func (s *Service) BindConversation(id, providerSessionID string) error {

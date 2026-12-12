@@ -44,6 +44,13 @@ type SessionConversation struct {
 	ProviderSessionID string `json:"providerSessionId"`
 }
 
+// SessionCut is the payload of SessionCutEvent: whether the session holds a
+// turn lich ended under.
+type SessionCut struct {
+	ID  string `json:"id"`
+	Cut bool   `json:"cut"`
+}
+
 // SessionSandbox is the payload of SessionSandboxEvent: the session, whether its PTY
 // is confined, and the home paths that sandbox skipped for being symlinks,
 // relative to the home (nil for an unconfined spawn and for one that skipped

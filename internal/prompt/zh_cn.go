@@ -74,6 +74,7 @@ var zhCN = Catalog{
 	RequestNotesSummary:      Plural{One: "页面上的 %d 条备注", Other: "页面上的 %d 条备注"},
 	RequestSketchSummary:     "页面上的一幅草图",
 	RequestIssueSummary:      "Issue #%d",
+	RequestResumeSummary:     "lich 在你的回合中途关闭了。",
 	PRConflicts:              "拉取请求 #%[1]d（%[2]s）与 %[3]s 存在合并冲突。请解决这些冲突。",
 	PRConflictsGitLab:        "合并请求 !%[1]d（%[2]s）与 %[3]s 存在合并冲突。请解决这些冲突。",
 	PRConflictsListed:        "拉取请求 #%[1]d（%[2]s）的以下文件与 %[3]s 存在合并冲突。请解决这些冲突：\n\n%[4]s",

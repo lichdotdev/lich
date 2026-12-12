@@ -33,6 +33,10 @@ func (f fakeSessions) LoadState(_ context.Context, _ api.None) ([]store.Project,
 
 func (f fakeSessions) SessionBranch(sessionID string) string { return f.branches[sessionID] }
 
+func (fakeSessions) TakeCut(string) (bool, error) { return false, nil }
+
+func (fakeSessions) PutCut(string) error { return nil }
+
 // Nobody here was opened as a subagent.
 func (fakeSessions) SessionSubagentDepth(string) int { return 0 }
 

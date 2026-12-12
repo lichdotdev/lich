@@ -107,6 +107,7 @@ var ru = Catalog{
 	},
 	RequestSketchSummary:    "Рисунок на странице",
 	RequestIssueSummary:     "Issue #%d",
+	RequestResumeSummary:    "lich закрылся посреди вашего хода.",
 	PRConflicts:             "У pull request #%[1]d (%[2]s) есть конфликты слияния с %[3]s. Разрешите их.",
 	PRConflictsGitLab:       "У merge request !%[1]d (%[2]s) есть конфликты слияния с %[3]s. Разрешите их.",
 	PRConflictsListed:       "У pull request #%[1]d (%[2]s) есть конфликты слияния с %[3]s в этих файлах. Разрешите их:\n\n%[4]s",

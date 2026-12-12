@@ -470,6 +470,7 @@ event session-awaiting SessionAwaiting
 event session-brought SessionBrought
 event session-closed SessionClosed
 event session-conversation SessionConversation
+event session-cut SessionCut
 event session-cwd SessionCwd
 event session-duplicate SessionDuplicate
 event session-focus SessionFocus
@@ -2585,6 +2586,7 @@ Session {
 	scheduledBy string
 	watch SessionWatch
 	unread bool
+	cut bool
 	mcpServers []string
 	sandboxSkippedLinks []string
 	brought,omitempty []string
@@ -3059,6 +3061,11 @@ SessionClosed {
 SessionConversation {
 	id string
 	providerSessionId string
+}
+
+SessionCut {
+	id string
+	cut bool
 }
 
 SessionCwd {

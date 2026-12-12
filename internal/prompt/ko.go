@@ -76,6 +76,7 @@ var ko = Catalog{
 	RequestNotesSummary:      Plural{One: "페이지의 메모 %d개", Other: "페이지의 메모 %d개"},
 	RequestSketchSummary:     "페이지 위의 스케치",
 	RequestIssueSummary:      "이슈 #%d",
+	RequestResumeSummary:     "턴 도중에 lich가 종료되었습니다.",
 	PRConflicts:              "풀 리퀘스트 #%[1]d(%[2]s)에 %[3]s와(과)의 병합 충돌이 있습니다. 충돌을 해결하세요.",
 	PRConflictsGitLab:        "병합 요청 !%[1]d(%[2]s)에 %[3]s와(과)의 병합 충돌이 있습니다. 충돌을 해결하세요.",
 	PRConflictsListed:        "풀 리퀘스트 #%[1]d(%[2]s)의 다음 파일에 %[3]s와(과)의 병합 충돌이 있습니다. 충돌을 해결하세요:\n\n%[4]s",
