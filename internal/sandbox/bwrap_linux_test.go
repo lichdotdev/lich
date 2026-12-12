@@ -167,8 +167,11 @@ func TestWrapSeparatesBubblewrapFromTheCommand(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("no separator in %v", args)
 	}
+	if got := args[at+1 : at+3]; !slices.Equal(got, []string{runnerPath, runChecked}) {
+		t.Errorf("the command is run by %v, want lich's own check", got)
+	}
 	want := []string{"claude", "--resume", "abc", "--model", "opus"}
-	if got := args[at+1:]; !slices.Equal(got, want) {
+	if got := args[at+4:]; !slices.Equal(got, want) {
 		t.Errorf("command after the separator = %v, want %v", got, want)
 	}
 }

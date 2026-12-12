@@ -371,12 +371,16 @@ func inLichDir(path string, lich os.FileInfo, roots []os.FileInfo) bool {
 	}
 }
 
-// checkoutRoots are where lich itself puts checkouts (internal/project,
+// checkoutDirs are where lich itself puts checkouts (internal/project,
 // dataDir), which XDG directories set to one path put inside its config
 // directory.
+func checkoutDirs(home string) []string {
+	return []string{worktreesDir(home), filepath.Join(dataHome(home), "lich", "bots")}
+}
+
 func checkoutRoots(home string) []os.FileInfo {
 	var out []os.FileInfo
-	for _, dir := range []string{worktreesDir(home), filepath.Join(dataHome(home), "lich", "bots")} {
+	for _, dir := range checkoutDirs(home) {
 		if info, err := os.Stat(dir); err == nil {
 			out = append(out, info)
 		}

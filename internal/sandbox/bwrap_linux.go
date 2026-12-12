@@ -3,6 +3,8 @@
 package sandbox
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -73,10 +75,19 @@ func Wrap(spec Spec, bin string, args []string) (string, []string, error) {
 	if err != nil {
 		return bin, args, nil
 	}
-	if err := spec.refuse(); err != nil {
+	want, err := spec.checked()
+	if err != nil {
 		return "", nil, err
 	}
-	argv := append(bwrapArgs(spec, hostRoots()), "--", bin)
+	raw, err := json.Marshal(want)
+	if err != nil {
+		return "", nil, err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return "", nil, fmt.Errorf("the sandbox cannot find lich's binary: %w", err)
+	}
+	argv := append(bwrapArgs(spec, hostRoots()), "--ro-bind", self, runnerPath, "--", runnerPath, runChecked, string(raw), bin)
 	return path, append(argv, args...), nil
 }
 

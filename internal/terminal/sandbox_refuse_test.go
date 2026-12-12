@@ -25,7 +25,9 @@ func withSandbox(t *testing.T) {
 		return
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift\nexec \"$@\"\n"
+	// After the separator come lich's check of the sandbox, which there is
+	// none of here, and then the command.
+	script := "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 4\nexec \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "bwrap"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
