@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -63,50 +64,60 @@ type closeWorktreeConfirm struct {
 	// picked are the worktrees of Settings' list the question is about, nil
 	// for the closed toast's one.
 	picked []worktreeRemoval
+	// waiting puts up, in order, the questions asked while another was on
+	// screen.
+	waiting []func()
 	// cancel and confirm are this question's alone, so a press begun on the one
 	// before it answers nothing here; shown is when it was first drawn.
 	cancel, confirm *ui.Clickable
 	shown           time.Time
 }
 
-// unreadAnswer is how long a question is up before a click on it counts: the
+// unreadAnswer is how long a question is up before an answer to it counts: the
 // longest gap between the halves of a double click, Windows' default.
 const unreadAnswer = 500 * time.Millisecond
 
-// fresh readies the dialog for another question. Call it under mu.
-func (c *closeWorktreeConfirm) fresh() {
-	c.open, c.cancel, c.confirm, c.shown = true, new(ui.Clickable), new(ui.Clickable), time.Time{}
-}
-
-// answered is a yes to the question on screen, from a click that began once it
-// had been there long enough to be read.
-func (c *closeWorktreeConfirm) answered(gtx C) bool {
-	if c.shown.IsZero() {
-		c.shown = gtx.Now
-	}
-	if !c.confirm.Clicked(gtx) || !c.open {
-		return false
-	}
-	began := gtx.Now
-	if presses := c.confirm.History(); len(presses) > 0 {
-		began = presses[len(presses)-1].Start
-	}
-	return began.Sub(c.shown) >= unreadAnswer
-}
-
 func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted, dirty bool) {
 	c.mu.Lock()
-	c.fresh()
-	c.project, c.path, c.adopted, c.dirty, c.picked = project, path, adopted, dirty, nil
+	c.waiting = append(c.waiting, func() {
+		c.project, c.path, c.adopted, c.dirty, c.picked = project, path, adopted, dirty, nil
+	})
 	c.mu.Unlock()
 }
 
 // askPicked is the question about the worktrees picked in Settings.
 func (c *closeWorktreeConfirm) askPicked(picked []worktreeRemoval) {
 	c.mu.Lock()
-	c.fresh()
-	c.picked = picked
+	c.waiting = append(c.waiting, func() { c.picked = picked })
 	c.mu.Unlock()
+}
+
+// next puts up the question waiting first, once the one before has left the
+// screen, and answers whether there is one to draw. Call it under mu.
+func (c *closeWorktreeConfirm) next(gtx C) bool {
+	if c.open || c.dialog.Animating(gtx) {
+		return true
+	}
+	if len(c.waiting) == 0 {
+		return false
+	}
+	c.waiting[0]()
+	c.waiting = c.waiting[1:]
+	c.open, c.cancel, c.confirm, c.shown = true, new(ui.Clickable), new(ui.Clickable), gtx.Now
+	return true
+}
+
+// clicked is a click on b, one of the question's buttons, that began once the
+// question had been up long enough to be read.
+func (c *closeWorktreeConfirm) clicked(gtx C, b *ui.Clickable) bool {
+	if !b.Clicked(gtx) || !c.open {
+		return false
+	}
+	began := gtx.Now
+	if presses := b.History(); len(presses) > 0 {
+		began = presses[len(presses)-1].Start
+	}
+	return began.Sub(c.shown) >= unreadAnswer
 }
 
 // copy is the dialog's title, description and action for what the checkout
@@ -133,10 +144,10 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	c := &u.closeWorktree
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.open && !c.dialog.Animating(gtx) {
+	if !c.next(gtx) {
 		return
 	}
-	if c.answered(gtx) {
+	if c.clicked(gtx, c.confirm) {
 		c.open = false
 		if project, path, force := c.project, c.path, c.dirty; len(c.picked) == 0 {
 			go u.removeCheckout(project, path, force, true)
@@ -144,7 +155,7 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 			go u.takeWorktrees(c.picked)
 		}
 	}
-	if c.cancel.Clicked(gtx) {
+	if c.clicked(gtx, c.cancel) {
 		c.open = false
 	}
 	title, desc, action := c.copy()
@@ -155,7 +166,10 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	remove.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}
-	if d.Layout(gtx) {
+	if d.Layout(gtx) && gtx.Now.Sub(c.shown) >= unreadAnswer {
 		c.open = false
+	}
+	if !c.open && len(c.waiting) > 0 {
+		gtx.Execute(op.InvalidateCmd{})
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/io/pointer"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 )
 
@@ -60,8 +61,20 @@ func TestAClickAnswersOnlyTheQuestionItBeganOn(t *testing.T) {
 			t.Errorf("removed %v, want %v", got, want)
 		}
 	}
+	// The next question comes up once the one before is off the screen, and
+	// takes an answer of its own.
+	thenSecond := func(t *testing.T, u *window, r *frameRig, b *worktreesBackend) {
+		t.Helper()
+		kept(t, b, first)
+		r.settle(t)
+		if _, desc, _ := u.closeWorktree.copy(); !strings.Contains(desc, second) || !r.shows(desc) {
+			t.Fatalf("the question about %s was lost; asked: %q", second, desc)
+		}
+		r.clickLabel(t, "Remove worktree")
+		kept(t, b, first, second)
+	}
 	t.Run("held while the next comes up", func(t *testing.T) {
-		_, r, b, ask := setup(t)
+		u, r, b, ask := setup(t)
 		at := r.at(t, "Remove worktree")
 		r.hover(at)
 		r.router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: at})
@@ -69,27 +82,58 @@ func TestAClickAnswersOnlyTheQuestionItBeganOn(t *testing.T) {
 		ask(second)
 		r.frames(2)
 		r.router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: at})
-		r.frames(2)
-		kept(t, b)
+		r.frame()
+		thenSecond(t, u, r, b)
 	})
 	t.Run("queued before the next is drawn", func(t *testing.T) {
-		_, r, b, ask := setup(t)
+		u, r, b, ask := setup(t)
 		r.queueClick(r.at(t, "Remove worktree"))
 		ask(second)
-		r.frames(2)
-		kept(t, b)
+		r.frame()
+		thenSecond(t, u, r, b)
 	})
 	t.Run("the second half of a double click", func(t *testing.T) {
-		_, r, b, ask := setup(t)
+		u, r, b, ask := setup(t)
 		at := r.at(t, "Remove worktree")
-		r.click(t, at)
 		ask(second)
-		r.frame()
-		r.now = r.now.Add(doubleClick)
-		r.frame()
 		r.click(t, at)
-		kept(t, b, first)
+		// The first question fades out and the next one comes up meanwhile.
+		for range 3 {
+			r.now = r.now.Add(doubleClick / 3)
+			r.frame()
+		}
+		r.click(t, at)
+		thenSecond(t, u, r, b)
+	})
+	t.Run("a double click on Cancel", func(t *testing.T) {
+		u, r, b, ask := setup(t)
+		at := r.at(t, "Cancel")
+		ask(second)
+		r.click(t, at)
+		for range 3 {
+			r.now = r.now.Add(doubleClick / 3)
+			r.frame()
+		}
+		r.click(t, at)
+		r.settle(t)
+		if _, desc, _ := u.closeWorktree.copy(); !strings.Contains(desc, second) || !r.shows(desc) {
+			t.Errorf("the question about %s was lost; asked: %q", second, desc)
+		}
+		kept(t, b)
+	})
+	t.Run("a question set aside brings up the next", func(t *testing.T) {
+		u, r, b, ask := setup(t)
+		u.closeWorktree.askPicked([]worktreeRemoval{{project: settingsProject{id: "pg", path: "/repo"}, facts: api.WorktreeFacts{Path: "/wt/picked", Branch: "picked"}}})
+		ask(second)
+		r.clickLabel(t, "Cancel")
+		r.settle(t)
+		if title, _, _ := u.closeWorktree.copy(); title != "Remove 1 worktree?" || !r.shows(title) {
+			t.Fatalf("after the first, asked %q", title)
+		}
+		r.clickLabel(t, "Remove 1")
+		kept(t, b, "/wt/picked")
+		r.settle(t)
 		r.clickLabel(t, "Remove worktree")
-		kept(t, b, first, second)
+		kept(t, b, "/wt/picked", second)
 	})
 }
