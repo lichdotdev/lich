@@ -6,13 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/relpath"
 )
 
 // worktreeReads bounds the worktrees read at once: each costs a git status over
@@ -26,42 +27,32 @@ var (
 
 // SetClosedSessions wires a project's closed sessions by the path they ran in,
 // which a removal takes out of the history.
-func (s *Service) SetClosedSessions(count func(projectID string) (map[string]api.ClosedSessionsAt, error)) {
+func (s *Service) SetClosedSessions(count func(projectID string) (map[string]int, error)) {
 	s.closedSessions = count
+}
+
+// SetOpenCheckouts wires the directories open projects and sessions sit in,
+// none of which CleanUpWorktree removes.
+func (s *Service) SetOpenCheckouts(list func() ([]string, error)) {
+	s.openCheckouts = list
 }
 
 // Worktrees reads every linked worktree of the project at opts.Path, one with
 // no branch included. The main checkout and the project's own directory are not
 // listed: neither is removable from the project.
 func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) ([]api.WorktreeFacts, error) {
-	// A project that is no repository has none, which is no failure.
-	if GitCommonDir(opts.Path) == "" {
-		return []api.WorktreeFacts{}, nil
-	}
-	out, err := runGit(opts.Path, "worktree", "list", "--porcelain")
+	facts, base, err := s.linkedWorktrees(ctx, opts.Path)
 	if err != nil {
 		return nil, err
 	}
-	// The base BaseStatus reads a checkout against.
-	base, _ := gitQuietContext(ctx, opts.Path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD")
-	baseName, _ := gitQuietContext(ctx, opts.Path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-	base, baseName = strings.TrimSpace(base), strings.TrimSpace(baseName)
-	var closed map[string]api.ClosedSessionsAt
 	if s.closedSessions != nil {
-		if closed, err = s.closedSessions(opts.ProjectID); err != nil {
+		closed, err := s.closedSessions(opts.ProjectID)
+		if err != nil {
 			return nil, err
 		}
-	}
-	own := canonicalPath(opts.Path)
-	facts := []api.WorktreeFacts{}
-	for _, wt := range parseWorktreeFacts(out) {
-		// git keeps listing a worktree whose directory is gone until it prunes.
-		if wt.Path == own || !s.exists(wt.Path) {
-			continue
+		for i := range facts {
+			facts[i].ClosedSessions = closed[facts[i].Path]
 		}
-		wt.Adopted, wt.ClosedSessions, wt.Base = s.worktreeAdopted(wt.Path), closed[wt.Path].Count, baseName
-		wt.UsedAt = closed[wt.Path].ClosedAt
-		facts = append(facts, wt)
 	}
 	slots := make(chan struct{}, worktreeReads)
 	var wg sync.WaitGroup
@@ -69,13 +60,108 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			if err := readWorktreeFacts(ctx, &facts[i], base); err != nil {
-				facts[i].Error = err.Error()
-			}
+			readWorktreeFacts(ctx, &facts[i], base)
 		})
 	}
 	wg.Wait()
 	return facts, ctx.Err()
+}
+
+// linkedWorktrees lists the worktrees of the project at path with what git
+// keeps of them in the repository, and the commit of the base to read them
+// against, "" for none.
+func (s *Service) linkedWorktrees(ctx context.Context, path string) (facts []api.WorktreeFacts, base string, err error) {
+	facts = []api.WorktreeFacts{}
+	// A project that is no repository has none, which is no failure.
+	if GitCommonDir(path) == "" {
+		return facts, "", nil
+	}
+	out, err := runGit(path, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, "", err
+	}
+	// The base BaseStatus reads a checkout against.
+	base, _ = gitQuietContext(ctx, path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD")
+	baseName, _ := gitQuietContext(ctx, path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+	own := canonicalPath(path)
+	for _, wt := range parseWorktreeFacts(out) {
+		// git keeps listing a worktree whose directory is gone until it prunes.
+		if wt.Path == own || !s.exists(wt.Path) {
+			continue
+		}
+		wt.Adopted, wt.Base = s.worktreeAdopted(wt.Path), strings.TrimSpace(baseName)
+		facts = append(facts, wt)
+	}
+	return facts, strings.TrimSpace(base), nil
+}
+
+// CleanUpWorktree removes a worktree picked off the list, its branch kept, once
+// it read it again: what the list said may no longer hold. Anything a removal
+// would lose refuses it, and nothing forces it.
+func (s *Service) CleanUpWorktree(ctx context.Context, opts api.CleanUpWorktreeOptions) (api.None, error) {
+	if err := s.worktreeKept(ctx, opts); err != nil {
+		return api.None{}, fmt.Errorf("%s was kept: %w", filepath.Base(opts.WorktreePath), err)
+	}
+	return s.RemoveWorktree(ctx, api.RemoveWorktreeOptions{ProjectPath: opts.ProjectPath, WorktreePath: opts.WorktreePath})
+}
+
+// worktreeKept is why the worktree has to stay, nil when it can go.
+func (s *Service) worktreeKept(ctx context.Context, opts api.CleanUpWorktreeOptions) error {
+	list, base, err := s.linkedWorktrees(ctx, opts.ProjectPath)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(list, func(wt api.WorktreeFacts) bool { return wt.Path == canonicalPath(opts.WorktreePath) })
+	if i < 0 {
+		return errors.New("it is not one of this project's worktrees")
+	}
+	wt := list[i]
+	open, err := s.openUnder(wt.Path)
+	if err != nil {
+		return err
+	}
+	readWorktreeFacts(ctx, &wt, base)
+	switch {
+	case open:
+		return errors.New("a session or a project is open in it")
+	case wt.Changes > 0:
+		return errors.New("it has uncommitted files")
+	case wt.Error != "":
+		return errors.New(wt.Error)
+	case wt.Head != opts.Head:
+		return errors.New("its commit changed since it was listed")
+	case wt.Branch == "" && wt.Ahead > 0:
+		return s.looseCommitsMerged(ctx, opts.ProjectPath, wt.Head)
+	}
+	return nil
+}
+
+// openUnder is whether an open project or session sits in path.
+func (s *Service) openUnder(path string) (bool, error) {
+	if s.openCheckouts == nil {
+		return false, nil
+	}
+	open, err := s.openCheckouts()
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(open, func(dir string) bool {
+		rel, err := filepath.Rel(path, canonicalPath(dir))
+		return err == nil && !relpath.Escapes(rel)
+	}), nil
+}
+
+// looseCommitsMerged fails unless head, which no branch holds, is in a merged
+// pull request: nothing else would reach it once its worktree is gone.
+func (s *Service) looseCommitsMerged(ctx context.Context, path, head string) error {
+	merged, err := s.MergedPullRequests(ctx, api.CommitsOptions{Path: path, Commits: []string{head}})
+	if err != nil {
+		return err
+	}
+	if _, ok := merged[head]; !ok {
+		return errors.New("its commits are on no branch and in no merged pull request")
+	}
+	return nil
 }
 
 // parseWorktreeFacts reads the linked worktrees off `git worktree list
@@ -100,36 +186,23 @@ func parseWorktreeFacts(out string) []api.WorktreeFacts {
 	return linked[1:]
 }
 
-// readWorktreeFacts fills what git has to walk the worktree or its history for.
-func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) error {
-	wt.UsedAt = max(wt.UsedAt, worktreeMovedAt(ctx, wt.Path))
+// readWorktreeFacts fills what git has to walk the worktree or its history for,
+// and Error when it could not.
+func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) {
 	status, ok := gitQuietContext(ctx, wt.Path, "status", "--porcelain")
 	if !ok {
-		return errWorktreeUnread
+		wt.Error = errWorktreeUnread.Error()
+		return
 	}
 	wt.Changes = len(splitLines(status))
 	if base == "" {
-		return errNoWorktreeBase
+		wt.Error = errNoWorktreeBase.Error()
+		return
 	}
 	// The other way round: what the worktree has and the base does not.
 	if wt.Ahead, ok = commitsBehind(wt.Path, wt.Head, base); !ok {
-		return errWorktreeUnread
+		wt.Error = errWorktreeUnread.Error()
 	}
-	return nil
-}
-
-// worktreeMovedAt is when the worktree's HEAD last moved (its creation, a
-// commit, a checkout), in unix seconds: the last write to its reflog, or to its
-// directory when git keeps none.
-func worktreeMovedAt(ctx context.Context, path string) int64 {
-	reflog, _ := gitQuietContext(ctx, path, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD")
-	info, err := os.Stat(strings.TrimSpace(reflog))
-	if err != nil {
-		if info, err = os.Stat(path); err != nil {
-			return 0
-		}
-	}
-	return info.ModTime().Unix()
 }
 
 // WorktreeSize adds up the files under opts.Path, ignored ones included. It

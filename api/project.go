@@ -38,6 +38,7 @@ var (
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
 	ProjectWorktrees                = define[WorktreeFactsOptions, []WorktreeFacts]("project.Worktrees")
+	ProjectCleanUpWorktree          = define[CleanUpWorktreeOptions, None]("project.CleanUpWorktree")
 	ProjectWorktreeSize             = define[PathOptions, int64]("project.WorktreeSize")
 	ProjectMergedPullRequests       = define[CommitsOptions, map[string]PullRequest]("project.MergedPullRequests")
 	ProjectGitHubAccounts           = define[None, []string]("project.GitHubAccounts")
@@ -849,9 +850,6 @@ type WorktreeFacts struct {
 	Changes int `json:"changes"`
 	// Ahead counts the commits Base does not have.
 	Ahead int `json:"ahead"`
-	// UsedAt is the last commit or checkout here, or the last session closed
-	// here when that is later, in unix seconds.
-	UsedAt int64 `json:"usedAt"`
 	// Adopted is a worktree lich did not create.
 	Adopted bool `json:"adopted"`
 	// ClosedSessions is how many sessions of the history ran here: a removal
@@ -861,11 +859,12 @@ type WorktreeFacts struct {
 	Error string `json:"error,omitempty"`
 }
 
-// ClosedSessionsAt is the sessions of the history that ran at one path: how many,
-// and when the last one was closed, in unix seconds.
-type ClosedSessionsAt struct {
-	Count    int
-	ClosedAt int64
+// CleanUpWorktreeOptions is a worktree picked off the list. Head is the commit
+// it was listed at: one that moved since is not removed.
+type CleanUpWorktreeOptions struct {
+	ProjectPath  string `json:"projectPath"`
+	WorktreePath string `json:"worktreePath"`
+	Head         string `json:"head"`
 }
 
 // Branches groups everything the base-branch picker offers: local and remote

@@ -736,7 +736,6 @@
     "nothing": "Всё есть в {base}",
     "none": "Нет ни одного worktree",
     "noBranch": "Без ветки",
-    "lastUsed": "Последнее использование: {day}",
     "removeNone": "Удалить",
     "remove": "Удалить: {count}",
     "removeTitle": {

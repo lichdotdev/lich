@@ -717,7 +717,6 @@
     "nothing": "모두 {base}에 있음",
     "none": "worktree가 없습니다",
     "noBranch": "브랜치 없음",
-    "lastUsed": "마지막 사용: {day}",
     "removeNone": "삭제",
     "remove": "{count}개 삭제",
     "removeTitle": {

@@ -722,7 +722,6 @@
     "nothing": "すべて {base} にあります",
     "none": "ワークツリーはありません",
     "noBranch": "ブランチなし",
-    "lastUsed": "最終使用: {day}",
     "removeNone": "削除",
     "remove": "{count} 件を削除",
     "removeTitle": {

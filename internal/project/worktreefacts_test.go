@@ -53,16 +53,13 @@ func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
 	}
 	adopted := filepath.Join(t.TempDir(), "adopted")
 	git("worktree", "add", "-b", "adopted", adopted)
-	s.SetClosedSessions(func(id string) (map[string]api.ClosedSessionsAt, error) {
-		return map[string]api.ClosedSessionsAt{clean: {Count: 3, ClosedAt: 1 << 40}, "": {Count: 9}}, nil
+	s.SetClosedSessions(func(id string) (map[string]int, error) {
+		return map[string]int{clean: 3, "": 9}, nil
 	})
 
 	got := factsByName(t, s, repo)
 	if len(got) != 5 {
 		t.Fatalf("worktrees = %v, want the five on disk and not the project itself", got)
-	}
-	if got["clean"].UsedAt != 1<<40 || got["dirty"].UsedAt >= 1<<40 {
-		t.Errorf("used at %d and %d, want the last closed session to count", got["clean"].UsedAt, got["dirty"].UsedAt)
 	}
 	for name, want := range map[string]api.WorktreeFacts{
 		"clean":   {Branch: "clean", ClosedSessions: 3},
@@ -72,10 +69,10 @@ func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
 		"adopted": {Branch: "adopted", Adopted: true},
 	} {
 		wt := got[name]
-		if wt.Head == "" || wt.UsedAt == 0 || wt.Base != "origin/main" {
-			t.Errorf("%s = %+v, want a head, a date and the base origin/main", name, wt)
+		if wt.Head == "" || wt.Base != "origin/main" {
+			t.Errorf("%s = %+v, want a head and the base origin/main", name, wt)
 		}
-		want.Path, want.Head, want.Base, want.UsedAt = wt.Path, wt.Head, wt.Base, wt.UsedAt
+		want.Path, want.Head, want.Base = wt.Path, wt.Head, wt.Base
 		if wt != want {
 			t.Errorf("%s = %+v, want %+v", name, wt, want)
 		}
@@ -178,7 +175,7 @@ func TestWorktreesReportAWorktreeGitCannotRead(t *testing.T) {
 	if got := factsByName(t, s, repo)["broken"]; got.Error == "" {
 		t.Errorf("facts = %+v, want the error said", got)
 	}
-	s.SetClosedSessions(func(string) (map[string]api.ClosedSessionsAt, error) { return nil, errors.New("locked") })
+	s.SetClosedSessions(func(string) (map[string]int, error) { return nil, errors.New("locked") })
 	if _, err := s.Worktrees(t.Context(), api.WorktreeFactsOptions{Path: repo}); err == nil {
 		t.Error("an unread history answered the list, which would count its sessions as none")
 	}
@@ -272,5 +269,113 @@ func TestWorktreeChangesAreAnnouncedOnceTrue(t *testing.T) {
 	}
 	if !slices.Equal(seen, []int{1, 0}) {
 		t.Errorf("worktrees at each event = %v, want one after the create and none after the removal", seen)
+	}
+}
+
+// The list is a moment old by the time of the yes, so the removal goes by what
+// it reads then.
+func TestCleanUpRefusesWhatARemovalWouldLose(t *testing.T) {
+	merged := func(number string) *fakeGH {
+		return &fakeGH{out: []byte(`{"data":{"repository":{"c0":` + number + `}}}`)}
+	}
+	detach := func(t *testing.T, _ *Service, _, wt string) {
+		git := gitIn(t, wt)
+		git("checkout", "--detach")
+		git("commit", "--allow-empty", "-m", "on no branch")
+	}
+	for name, tt := range map[string]struct {
+		gh      *fakeGH
+		then    func(t *testing.T, s *Service, repo, wt string)
+		stale   bool
+		refusal string
+	}{
+		"nothing to lose": {},
+		"commits on its branch": {then: func(t *testing.T, _ *Service, _, wt string) {
+			gitIn(t, wt)("commit", "--allow-empty", "-m", "kept by its branch")
+		}},
+		"on no branch, merged":     {gh: merged(`{"oid":"HEAD","associatedPullRequests":{"nodes":[{"number":7,"state":"MERGED"}]}}`), then: detach},
+		"on no branch, not merged": {gh: merged("null"), then: detach, refusal: "on no branch"},
+		"on no branch, gh fails":   {gh: &fakeGH{err: errors.New("no gh")}, then: detach, refusal: "no gh"},
+		"an uncommitted file": {refusal: "uncommitted", then: func(t *testing.T, _ *Service, _, wt string) {
+			if err := os.WriteFile(filepath.Join(wt, "new.txt"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"a session open in a folder of it": {refusal: "open in it", then: func(_ *testing.T, s *Service, _, wt string) {
+			s.SetOpenCheckouts(func() ([]string, error) { return []string{"/elsewhere", filepath.Join(wt, "api")}, nil })
+		}},
+		"a session open beside it": {then: func(_ *testing.T, s *Service, _, wt string) {
+			s.SetOpenCheckouts(func() ([]string, error) { return []string{wt + "-2"}, nil })
+		}},
+		"sessions unread": {refusal: "locked", then: func(_ *testing.T, s *Service, _, _ string) {
+			s.SetOpenCheckouts(func() ([]string, error) { return nil, errors.New("locked") })
+		}},
+		"no base": {refusal: "no default branch", then: func(t *testing.T, _ *Service, repo, _ string) {
+			gitIn(t, repo)("remote", "set-head", "origin", "--delete")
+		}},
+		"git cannot read it": {refusal: "could not read", then: func(t *testing.T, _ *Service, _, wt string) {
+			if err := os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: /nowhere\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"a commit since the list": {stale: true, refusal: "changed since", then: func(t *testing.T, _ *Service, _, wt string) {
+			gitIn(t, wt)("commit", "--allow-empty", "-m", "since")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			repo, git := initRepo(t)
+			addLocalOrigin(t, git)
+			s := New(nil)
+			if tt.gh != nil {
+				s = withGH(tt.gh)
+			}
+			wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "one", Base: "main"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := api.CleanUpWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path, Head: factsByName(t, s, repo)["one"].Head}
+			if tt.then != nil {
+				tt.then(t, s, repo, wt.Path)
+			}
+			if now := factsByName(t, s, repo)["one"].Head; !tt.stale {
+				opts.Head = now
+				if tt.gh != nil {
+					tt.gh.out = []byte(strings.ReplaceAll(string(tt.gh.out), "HEAD", now))
+				}
+			}
+			_, err = s.CleanUpWorktree(t.Context(), opts)
+			_, statErr := os.Stat(wt.Path)
+			if tt.refusal == "" {
+				if err != nil || statErr == nil {
+					t.Errorf("err = %v, directory %v, want it removed", err, statErr)
+				}
+				if !branchExists(repo, "one") {
+					t.Error("the removal took the branch")
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.refusal) || statErr != nil {
+				t.Errorf("err = %v, directory %v, want it kept for %q", err, statErr, tt.refusal)
+			}
+		})
+	}
+}
+
+func TestCleanUpTakesOnlyAWorktreeOfTheProjectThatLichCreated(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	s := New(nil)
+	adopted := filepath.Join(t.TempDir(), "adopted")
+	git("worktree", "add", "-b", "adopted", adopted)
+	for _, path := range []string{adopted, repo, t.TempDir()} {
+		opts := api.CleanUpWorktreeOptions{ProjectPath: repo, WorktreePath: path, Head: strings.TrimSpace(git("rev-parse", "HEAD"))}
+		if _, err := s.CleanUpWorktree(t.Context(), opts); err == nil {
+			t.Errorf("%s was removed", path)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s is gone: %v", path, err)
+		}
 	}
 }

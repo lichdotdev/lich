@@ -185,6 +185,7 @@ project.BranchRules(PathBranchOptions) *BranchRules
 project.BranchesOf(PathsOptions) map[string]string
 project.CarryUncommitted(CarryUncommittedOptions) None
 project.CheckLog(CheckLogOptions) CheckLog
+project.CleanUpWorktree(CleanUpWorktreeOptions) None
 project.CommentOnPullRequest(PRBodyOptions) None
 project.CommitIdentity(PathOptions) CommitIdentity
 project.CommitRangeDiff(CommitRangeOptions) CommitRangeDiff
@@ -1451,6 +1452,12 @@ CheckLog {
 	failed,omitempty []FailedCheck
 }
 
+CleanUpWorktreeOptions {
+	projectPath string
+	worktreePath string
+	head string
+}
+
 PRBodyOptions {
 	path string
 	number int
@@ -1983,7 +1990,6 @@ WorktreeFacts {
 	base string
 	changes int
 	ahead int
-	usedAt int64
 	adopted bool
 	closedSessions int
 	error,omitempty string

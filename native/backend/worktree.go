@@ -70,6 +70,13 @@ func (c *Client) Worktrees(ctx context.Context, projectID, path string) ([]api.W
 	return callMethod(ctx, c, api.ProjectWorktrees, api.WorktreeFactsOptions{ProjectID: projectID, Path: path})
 }
 
+// CleanUpWorktree removes the worktree at path, listed at commit head, unless
+// something in it would be lost.
+func (c *Client) CleanUpWorktree(ctx context.Context, projectPath, path, head string) error {
+	_, err := callMethod(ctx, c, api.ProjectCleanUpWorktree, api.CleanUpWorktreeOptions{ProjectPath: projectPath, WorktreePath: path, Head: head})
+	return err
+}
+
 // WorktreeSize walks the worktree at path and adds up its files.
 func (c *Client) WorktreeSize(ctx context.Context, path string) (int64, error) {
 	return callMethod(ctx, c, api.ProjectWorktreeSize, api.PathOptions{Path: path})

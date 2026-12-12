@@ -722,7 +722,6 @@
     "nothing": "Nothing outside {base}",
     "none": "No worktrees",
     "noBranch": "No branch",
-    "lastUsed": "Last used: {day}",
     "removeNone": "Remove",
     "remove": "Remove {count}",
     "removeTitle": {
@@ -730,8 +729,8 @@
       "other": "Remove {count} worktrees?"
     },
     "branchesKept": {
-      "one": "The branch is kept.",
-      "other": "The branches are kept."
+      "one": "Its branch is kept.",
+      "other": "Their branches are kept."
     },
     "ignoredDeleted": "Ignored files, such as .env and build output, are deleted.",
     "sessionsLeave": {

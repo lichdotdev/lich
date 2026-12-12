@@ -288,6 +288,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// directory, so it validates the picked one against the workspace.
 	proj.SetProjects(db.ProjectAt)
 	proj.SetClosedSessions(db.ClosedSessionsByPath)
+	proj.SetOpenCheckouts(db.OpenCheckouts)
 	proj.SetEmit(hub.Emit)
 	proj.SetSessionCheckout(func(id string) string {
 		dir, _ := term.SessionCheckout(id)

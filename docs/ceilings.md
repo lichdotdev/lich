@@ -1758,7 +1758,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read and one
     with a session open in it (of any open project) cannot be picked; nor can one on no branch whose commits are in
     no merged pull request, since nothing else would reach them. A locked worktree, or one with submodules, can be
-    picked, and git refuses it.
+    picked, and git refuses it. The backend reads all of it again on the yes (`CleanUpWorktree`) except where a shell
+    moved to, which only the window knows.
   - Commits "outside main" are counted against `origin/HEAD` as it is on disk, with no fetch: a branch merged on the
     forge reads as outside until something fetches. A repository with no `origin/HEAD` has nothing to compare with,
     so none of its worktrees can be picked (`git remote set-head origin --auto` gives it one).
@@ -1770,8 +1771,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   - A size is the sum of the files' lengths, ignored ones included: files shared by hard links or copy-on-write
     (pnpm's store, a btrfs or APFS clone) count whole, so a removal may free less. Leaving the page ends the walk; a
     forge lookup already running ends on its own timeout (`prReadTimeout`).
-  - "Last used" is the last commit or checkout there, or the last session closed there. Files edited and never
-    committed do not move it.
+  - No date says when one was last used, since nothing records it: a session's close is not its last use, and the
+    reflog's own date moves with every `git gc`.
   - A service and a program outside lich running in a worktree are not looked for.
   - Its event (`api.WorktreesEvent`) follows what lich creates and removes; a `git worktree` command typed in a
     terminal shows at the page's next visit.

@@ -65,15 +65,37 @@ func TestClosedSessionsByPathCountsWhatAPurgeTakes(t *testing.T) {
 		}
 	}
 	counts, err := svc.ClosedSessionsByPath("p1")
-	if err != nil || len(counts) != 1 || counts["/wt/a"].Count != 2 || counts["/wt/a"].ClosedAt == 0 {
+	if err != nil || len(counts) != 1 || counts["/wt/a"] != 2 {
 		t.Fatalf("counts = %v, %v, want two at /wt/a", counts, err)
 	}
 	before := len(mustClosed(t, svc, ""))
 	if _, err := svc.PurgeWorktreeSessions(t.Context(), api.WorktreeSessionsOptions{ProjectID: "p1", Path: "/wt/a"}); err != nil {
 		t.Fatal(err)
 	}
-	if gone := before - len(mustClosed(t, svc, "")); gone != counts["/wt/a"].Count {
-		t.Errorf("the purge took %d sessions out of the history, the count said %d", gone, counts["/wt/a"].Count)
+	if gone := before - len(mustClosed(t, svc, "")); gone != counts["/wt/a"] {
+		t.Errorf("the purge took %d sessions out of the history, the count said %d", gone, counts["/wt/a"])
+	}
+}
+
+func TestOpenCheckoutsAreTheOpenProjectsAndTheirOpenSessions(t *testing.T) {
+	svc := newTestStore(t)
+	for _, p := range []string{"open", "shut"} {
+		_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: p, Name: p, Path: "/tmp/" + p})
+		for _, id := range []string{"root", "live", "parked"} {
+			path := "/wt/" + p + "-" + id
+			if id == "root" {
+				path = ""
+			}
+			_, _ = svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: p, SessionID: p + id, Label: id, Kind: "claude", Path: path, NextSeq: 2})
+		}
+		_, _ = svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: p, SessionID: p + "parked", ActiveID: p + "live"})
+	}
+	if _, err := svc.CloseProject(t.Context(), api.ProjectIDOptions{ID: "shut"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.OpenCheckouts()
+	if err != nil || !slices.Equal(got, []string{"/tmp/open", "/wt/open-live"}) {
+		t.Errorf("open checkouts = %v, %v", got, err)
 	}
 }
 

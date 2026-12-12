@@ -722,7 +722,6 @@
     "nothing": "Nada fora de {base}",
     "none": "Nenhuma worktree",
     "noBranch": "Sem branch",
-    "lastUsed": "Último uso: {day}",
     "removeNone": "Remover",
     "remove": "Remover {count}",
     "removeTitle": {

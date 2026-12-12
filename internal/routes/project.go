@@ -97,6 +97,7 @@ func projectBranches(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectWorktreeDirty, s.WorktreeDirty)
 	rpc.Handle(d, api.ProjectWorktreeAdopted, s.WorktreeAdopted)
 	rpc.Handle(d, api.ProjectWorktrees, s.Worktrees)
+	rpc.Handle(d, api.ProjectCleanUpWorktree, s.CleanUpWorktree)
 	rpc.Handle(d, api.ProjectWorktreeSize, s.WorktreeSize)
 }
 

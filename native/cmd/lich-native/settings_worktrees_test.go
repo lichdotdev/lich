@@ -25,7 +25,7 @@ type worktreesBackend struct {
 	list    []api.WorktreeFacts
 	refuse  bool
 	removed []string
-	asked   []api.RemoveWorktreeOptions
+	asked   []api.CleanUpWorktreeOptions
 	purged  []string
 	prFails bool
 	// sizing holds a size's answer until it is closed, nil for at once.
@@ -48,11 +48,11 @@ func (b *worktreesBackend) answer(method string, args []json.RawMessage) (any, i
 			return failing("gh is not installed")
 		}
 		return map[string]backend.PullRequest{"merged": {Number: 1274, State: "MERGED"}}, http.StatusOK
-	case "project.RemoveWorktree":
+	case "project.RemoveWorktree", "project.CleanUpWorktree":
 		if b.refuse {
 			return failing("fatal: cannot remove a locked working tree")
 		}
-		var opts api.RemoveWorktreeOptions
+		var opts api.CleanUpWorktreeOptions
 		_ = json.Unmarshal(args[0], &opts)
 		b.asked = append(b.asked, opts)
 		b.removed = append(b.removed, opts.WorktreePath)
@@ -72,15 +72,14 @@ func (b *worktreesBackend) gone() []string {
 }
 
 func pageWorktrees() []api.WorktreeFacts {
-	now := time.Now().Unix()
 	return []api.WorktreeFacts{
-		{Path: "/wt/open", Branch: "open", Head: "a", Base: "origin/main", UsedAt: now},
-		{Path: "/wt/clean", Branch: "clean", Head: "b", Base: "origin/main", UsedAt: now - 1, ClosedSessions: 3},
-		{Path: "/wt/dirty", Branch: "dirty", Head: "c", Base: "origin/main", UsedAt: now - 2, Changes: 4},
-		{Path: "/wt/merged", Head: "merged", Base: "origin/main", UsedAt: now - 3, Ahead: 2, ClosedSessions: 2},
-		{Path: "/wt/loose", Head: "d", Base: "origin/main", UsedAt: now - 4, Ahead: 1},
-		{Path: "/wt/unread", Branch: "unread", Head: "e", Base: "origin/main", UsedAt: now - 5, Error: "git could not read this worktree"},
-		{Path: "/elsewhere/adopted", Branch: "adopted", Head: "f", Base: "origin/main", UsedAt: now - 6, Adopted: true},
+		{Path: "/wt/open", Branch: "open", Head: "a", Base: "origin/main"},
+		{Path: "/wt/clean", Branch: "clean", Head: "b", Base: "origin/main", ClosedSessions: 3},
+		{Path: "/wt/dirty", Branch: "dirty", Head: "c", Base: "origin/main", Changes: 4},
+		{Path: "/wt/merged", Head: "merged", Base: "origin/main", Ahead: 2, ClosedSessions: 2},
+		{Path: "/wt/loose", Head: "d", Base: "origin/main", Ahead: 1},
+		{Path: "/wt/unread", Branch: "unread", Head: "e", Base: "origin/main", Error: "git could not read this worktree"},
+		{Path: "/elsewhere/adopted", Branch: "adopted", Head: "f", Base: "origin/main", Adopted: true},
 	}
 }
 
@@ -170,7 +169,7 @@ func TestWorktreesListRemovesOnlyWhatWasPickedAndConfirmed(t *testing.T) {
 	r.clickLabel(t, "merged")
 	r.clickLabel(t, "Remove 2")
 	r.waitFor(t, "Remove 2 worktrees?")
-	want := "The branch is kept. 5 closed sessions leave the history. Ignored files, such as .env and build output, are deleted."
+	want := "Their branches are kept. Ignored files, such as .env and build output, are deleted. 5 closed sessions leave the history."
 	if _, got, _ := u.closeWorktree.copy(); got != want {
 		t.Errorf("warning = %q, want %q", got, want)
 	}
@@ -185,36 +184,39 @@ func TestWorktreesListRemovesOnlyWhatWasPickedAndConfirmed(t *testing.T) {
 	}
 }
 
-// Everything is read again on the yes, and nothing is forced.
-func TestAWorktreeThatChangedSinceTheQuestionIsKept(t *testing.T) {
+// What else may have changed is the backend's to read again
+// (TestCleanUpRefusesWhatARemovalWouldLose).
+func TestAWorktreeInUseSinceTheQuestionIsKept(t *testing.T) {
 	asked := pageWorktrees()[1]
-	for name, now := range map[string]func(u *window, wt *api.WorktreeFacts){
-		"a file changed":   func(_ *window, wt *api.WorktreeFacts) { wt.Changes = 1 },
-		"its commit moved": func(_ *window, wt *api.WorktreeFacts) { wt.Head = "new" },
-		"unread":           func(_ *window, wt *api.WorktreeFacts) { wt.Error = "x" },
-		"a session opened": func(u *window, wt *api.WorktreeFacts) { u.model.projects[0].Sessions[0].Path = wt.Path },
-		"a shell moved in": func(u *window, wt *api.WorktreeFacts) { u.model.cwd["s"] = sessionCwd{ID: "s", Cwd: wt.Path + "/src"} },
-		"opened as project": func(u *window, wt *api.WorktreeFacts) {
-			u.model.projects = append(u.model.projects, backend.Project{ID: "o", Path: wt.Path})
+	yes := []worktreeRemoval{{project: settingsProject{id: "pg", path: "/repo"}, facts: asked}}
+	for name, now := range map[string]func(u *window){
+		"a session opened": func(u *window) { u.model.projects[0].Sessions[0].Path = asked.Path },
+		"a shell moved in": func(u *window) { u.model.cwd["s"] = sessionCwd{ID: "s", Cwd: asked.Path + "/src"} },
+		"opened as project": func(u *window) {
+			u.model.projects = append(u.model.projects, backend.Project{ID: "o", Path: asked.Path})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := &worktreesBackend{}
 			u, _ := worktreesWindow(t, b)
-			changed := asked
-			now(u, &changed)
-			b.list = []api.WorktreeFacts{changed}
-			u.takeWorktrees([]worktreeRemoval{{project: settingsProject{id: "pg", path: "/repo"}, facts: asked}})
+			now(u)
+			u.takeWorktrees(yes)
 			if len(b.asked) != 0 || len(b.purged) != 0 {
 				t.Errorf("asked to remove %v, purged %v", b.asked, b.purged)
 			}
 		})
 	}
-	b := &worktreesBackend{list: []api.WorktreeFacts{asked}}
+	b := &worktreesBackend{list: []api.WorktreeFacts{asked}, refuse: true}
 	u, _ := worktreesWindow(t, b)
-	u.takeWorktrees([]worktreeRemoval{{project: settingsProject{id: "pg", path: "/repo"}, facts: asked}})
-	if len(b.asked) != 1 || b.asked[0].Force || b.asked[0].AdoptedAck {
-		t.Errorf("asked to remove %+v, want it once and unforced", b.asked)
+	u.takeWorktrees(yes)
+	if len(b.purged) != 0 {
+		t.Errorf("purged %v of a worktree the backend kept", b.purged)
+	}
+	b.refuse = false
+	u.takeWorktrees(yes)
+	want := api.CleanUpWorktreeOptions{ProjectPath: "/repo", WorktreePath: asked.Path, Head: asked.Head}
+	if !slices.Equal(b.asked, []api.CleanUpWorktreeOptions{want}) || !slices.Equal(b.purged, []string{asked.Path}) {
+		t.Errorf("asked to remove %+v, purged %v, want %+v", b.asked, b.purged, want)
 	}
 }
 
@@ -297,7 +299,7 @@ func TestWorktreesShots(t *testing.T) {
 	}
 	list := pageWorktrees()
 	for i, name := range []string{"lsp-hover", "usage-ledger", "queue-messages", "browser-notes", "old-spike", "calm-dune", "by-hand"} {
-		list[i].Path, list[i].UsedAt = "/home/ana/.local/share/lich/worktrees/4f1c/"+name, time.Now().AddDate(0, 0, -3*i).Unix()
+		list[i].Path = "/home/ana/.local/share/lich/worktrees/4f1c/" + name
 	}
 	u, r := worktreesWindow(t, &worktreesBackend{list: list})
 	u.model.projects[0].Sessions[0].Path = list[0].Path

@@ -63,46 +63,41 @@ func (p *worktreesSettings) removable(project settingsProject) ([]api.WorktreeFa
 // pickedCopy is the question about the picked worktrees: what stays, and what
 // goes with them.
 func pickedCopy(picked []worktreeRemoval) (title, desc, action string) {
-	branches, closed := 0, 0
+	branch, closed := false, 0
 	for _, t := range picked {
-		if t.facts.Branch != "" {
-			branches++
-		}
+		branch = branch || t.facts.Branch != ""
 		closed += t.facts.ClosedSessions
 	}
 	var text []string
-	if branches > 0 {
-		text = append(text, i18n.T("settings.worktrees.branchesKept", i18n.Args{"count": branches}))
+	if branch {
+		text = append(text, i18n.T("settings.worktrees.branchesKept", i18n.Args{"count": len(picked)}))
 	}
+	text = append(text, i18n.T("settings.worktrees.ignoredDeleted"))
 	if closed > 0 {
 		text = append(text, i18n.T("settings.worktrees.sessionsLeave", i18n.Args{"count": closed}))
 	}
-	text = append(text, i18n.T("settings.worktrees.ignoredDeleted"))
 	count := i18n.Args{"count": len(picked)}
 	return i18n.T("settings.worktrees.removeTitle", count), strings.Join(text, " "), i18n.T("settings.worktrees.remove", count)
 }
 
-// takeWorktrees removes the confirmed worktrees, each read again first: one
-// that changed since the question was asked is kept, and so is one git refuses,
-// since nothing here forces it.
+// takeWorktrees removes the confirmed worktrees, the backend reading each again
+// first; where a shell moved to is the one thing only the window knows. A
+// worktree that is kept keeps its sessions in the history.
 func (u *window) takeWorktrees(picked []worktreeRemoval) {
-	project := picked[0].project
 	fail := func(title string) { u.showToast(ui.Toast{Variant: ui.ToastError, Title: title}) }
-	removable, err := u.settings.worktrees.removable(project)
-	if err != nil {
-		fail(i18n.T("pulls.pulls.removeFailed", i18n.Args{"error": backend.ErrorText(err)}))
-		return
-	}
 	for _, t := range picked {
-		same := func(wt api.WorktreeFacts) bool { return wt.Path == t.facts.Path && wt.Head == t.facts.Head }
-		if !slices.ContainsFunc(removable, same) || u.model.checkoutInUse(t.facts.Path) {
+		if u.model.checkoutInUse(t.facts.Path) {
 			fail(i18n.T("settings.worktrees.kept", i18n.Args{"name": filepath.Base(t.facts.Path)}))
 			continue
 		}
-		if err := u.takeCheckout(backend.Project{ID: project.id, Path: project.path}, t.facts.Path, false, false); err != nil {
+		if err := u.client.For(t.project.path).CleanUpWorktree(u.ctx, t.project.path, t.facts.Path, t.facts.Head); err != nil {
+			u.settings.worktrees.store.changed(t.project.path)
 			fail(i18n.T("pulls.pulls.removeFailed", i18n.Args{"error": backend.ErrorText(err)}))
+			continue
 		}
+		u.logErr("purge worktree sessions", u.client.For(t.project.id).PurgeWorktreeSessions(u.ctx, t.project.id, t.facts.Path))
 	}
+	u.model.invalidate()
 }
 
 // checkoutInUse is whether an open session of any project runs in path or has

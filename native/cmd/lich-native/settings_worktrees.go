@@ -1,13 +1,11 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -31,13 +29,12 @@ const (
 	worktreeSkeletonRows = 6
 )
 
-// A row's height, and its columns after the box: the name, the size and the
-// date, the state taking the rest.
+// A row's height, and its columns after the box: the name and the size, the
+// state taking the rest.
 var (
 	worktreeRowHeight = ui.Space(9)
 	worktreeNameWidth = ui.Space(50)
 	worktreeSizeWidth = ui.Space(16)
-	worktreeDateWidth = ui.Space(22)
 	worktreeBarWidth  = ui.Space(11)
 )
 
@@ -110,7 +107,7 @@ func sizeLabel(n int64) string {
 }
 
 // worktreesPaneRows is the group: its heading with Remove, then the project's
-// worktrees, the last used first.
+// worktrees, by name.
 func (s *settingsScreen) worktreesPaneRows(th *ui.Theme) []layout.Widget {
 	p := &s.worktrees
 	projects := s.worktreeProjects()
@@ -140,7 +137,7 @@ func (s *settingsScreen) worktreesPaneRows(th *ui.Theme) []layout.Widget {
 		return append(rows, note(th.Text(ui.TextXS, i18n.T("settings.worktrees.none")).Muted()))
 	}
 	list := slices.Clone(seen.list)
-	slices.SortStableFunc(list, func(a, b api.WorktreeFacts) int { return cmp.Compare(b.UsedAt, a.UsedAt) })
+	slices.SortStableFunc(list, func(a, b api.WorktreeFacts) int { return strings.Compare(filepath.Base(a.Path), filepath.Base(b.Path)) })
 	for _, wt := range list {
 		size, measured := seen.sizes[wt.Path]
 		merged := seen.merged[wt.Head]
@@ -175,7 +172,7 @@ func (s *settingsScreen) worktreesHeading(gtx C, th *ui.Theme) D {
 }
 
 // worktreeRow is one worktree, a click that picks it: its folder's name, its
-// state, its size once measured and the day it was last used.
+// state and its size once measured.
 func (s *settingsScreen) worktreeRow(gtx C, th *ui.Theme, wt api.WorktreeFacts, merged backend.PullRequest, forge string, size int64, measured bool) D {
 	p := &s.worktrees
 	if p.picks == nil {
@@ -190,16 +187,10 @@ func (s *settingsScreen) worktreeRow(gtx C, th *ui.Theme, wt api.WorktreeFacts, 
 		tip = new(ui.Tooltip)
 		p.tips[wt.Path] = tip
 	}
-	inUse := p.inUse(wt.Path)
-	state, pickable := worktreeState(wt, inUse, merged, forge)
+	state, pickable := worktreeState(wt, p.inUse(wt.Path), merged, forge)
 	if !pickable {
 		pick.Value = false
 	}
-	used := gtx.Now
-	if !inUse {
-		used = time.Unix(wt.UsedAt, 0).In(gtx.Now.Location())
-	}
-	day := dayLabel(used, gtx.Now)
 	bar := layout.Widget(th.SkeletonText(ui.TextXS, worktreeBarWidth).Layout)
 	if measured {
 		bar = th.Text(ui.TextXS, sizeLabel(size)).Mono().Muted().Layout
@@ -209,10 +200,9 @@ func (s *settingsScreen) worktreeRow(gtx C, th *ui.Theme, wt api.WorktreeFacts, 
 	row := func(gtx C) D {
 		return worktreeColumns(gtx, box.Layout,
 			th.Text(ui.TextSM, filepath.Base(wt.Path)).Weight(font.Medium).Truncated().Layout,
-			th.Text(ui.TextXS, state).Muted().Truncated().Layout, bar,
-			th.Text(ui.TextXS, day).Muted().Layout)
+			th.Text(ui.TextXS, state).Muted().Truncated().Layout, bar)
 	}
-	return th.TooltipCard(s.root, tip, func(gtx C) D { return worktreeTip(gtx, th.On(th.Popover), wt, merged.Number != 0, day) }).Layout(gtx, func(gtx C) D {
+	return th.TooltipCard(s.root, tip, func(gtx C) D { return worktreeTip(gtx, th.On(th.Popover), wt, merged.Number != 0) }).Layout(gtx, func(gtx C) D {
 		if !pickable {
 			return row(gtx)
 		}
@@ -222,7 +212,7 @@ func (s *settingsScreen) worktreeRow(gtx C, th *ui.Theme, wt api.WorktreeFacts, 
 
 // worktreeColumns lays a row's pieces out, loaded or not, so nothing moves when
 // the list arrives.
-func worktreeColumns(gtx C, box, name, state, size, date layout.Widget) D {
+func worktreeColumns(gtx C, box, name, state, size layout.Widget) D {
 	h := gtx.Dp(worktreeRowHeight)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
@@ -232,7 +222,6 @@ func worktreeColumns(gtx C, box, name, state, size, date layout.Widget) D {
 			ui.FixedColumn(worktreeNameWidth, name),
 			layout.Flexed(1, ui.Spanning(state)),
 			ui.FixedColumn(worktreeSizeWidth, ui.AlignEnd(size)),
-			ui.FixedColumn(worktreeDateWidth, ui.AlignEnd(date)),
 		)
 	})
 }
@@ -241,7 +230,7 @@ func worktreeSkeleton(gtx C, th *ui.Theme) D {
 	box := th.Checkbox(new(ui.Bool))
 	box.Disabled = true
 	return worktreeColumns(gtx, box.Layout, th.SkeletonText(ui.TextSM, ui.Space(24)).Layout, th.SkeletonText(ui.TextXS, ui.Space(32)).Layout,
-		th.SkeletonText(ui.TextXS, worktreeBarWidth).Layout, th.SkeletonText(ui.TextXS, ui.Space(12)).Layout)
+		th.SkeletonText(ui.TextXS, worktreeBarWidth).Layout)
 }
 
 // worktreeStays is why wt cannot be picked, where its state does not say it.
@@ -259,9 +248,9 @@ func worktreeStays(wt api.WorktreeFacts, merged bool) []string {
 	return reasons
 }
 
-// worktreeTip is what the row left off its line: the branch, the path, when it
-// was last used and why it stays where the state does not say it.
-func worktreeTip(gtx C, th *ui.Theme, wt api.WorktreeFacts, merged bool, day string) D {
+// worktreeTip is what the row left off its line: the branch, the path, and
+// why it stays where the state does not say it.
+func worktreeTip(gtx C, th *ui.Theme, wt api.WorktreeFacts, merged bool) D {
 	branch := wt.Branch
 	if branch == "" {
 		branch = i18n.T("settings.worktrees.noBranch")
@@ -270,8 +259,6 @@ func worktreeTip(gtx C, th *ui.Theme, wt api.WorktreeFacts, merged bool, day str
 		layout.Rigid(th.Text(ui.TextXS, branch).Mono().Wrapped().Layout),
 		ui.VGap(0.5),
 		layout.Rigid(th.Text(ui.TextXS, displayPath(wt.Path)).Mono().Muted().Wrapped().Layout),
-		ui.VGap(0.5),
-		layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.worktrees.lastUsed", i18n.Args{"day": day})).Muted().Layout),
 	}
 	for _, reason := range worktreeStays(wt, merged) {
 		lines = append(lines, ui.VGap(0.5), layout.Rigid(th.Text(ui.TextXS, reason).Wrapped().Layout))

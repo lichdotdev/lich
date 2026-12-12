@@ -721,7 +721,6 @@
     "nothing": "内容都在 {base} 中",
     "none": "没有工作树",
     "noBranch": "无分支",
-    "lastUsed": "最近使用：{day}",
     "removeNone": "删除",
     "remove": "删除 {count} 个",
     "removeTitle": {
