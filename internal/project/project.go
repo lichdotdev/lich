@@ -66,6 +66,12 @@ type Service struct {
 	sessionCheckout func(id string) string
 	// emit reports a pull request write (prchanged.go); nil reports nothing.
 	emit func(name string, data any)
+	// closedSessions counts a project's closed sessions by the path they ran in
+	// (worktreefacts.go); nil counts none.
+	closedSessions func(projectID string) (map[string]int, error)
+	// openCheckouts lists the directories open projects and sessions sit in
+	// (worktreefacts.go); nil knows none.
+	openCheckouts func() ([]string, error)
 	// fixes keeps the review threads handed to a session (threadfix.go); nil
 	// keeps nothing.
 	fixes threadFixStore

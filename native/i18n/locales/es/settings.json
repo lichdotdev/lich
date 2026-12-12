@@ -705,6 +705,46 @@
       "deleteDesc": "Se eliminan su inicio de sesión y su historial de conversaciones, y las sesiones iniciadas en él ya no pueden reanudarse."
     }
   },
+  "worktrees": {
+    "title": "Worktrees",
+    "searchWords": "worktree limpiar limpieza eliminar espacio en disco tamaño rama",
+    "sessionOpen": "Sesión abierta",
+    "notChecked": "No se pudo comprobar",
+    "changes": {
+      "one": "{count} sin confirmar",
+      "other": "{count} sin confirmar"
+    },
+    "merged": "Fusionada en {number}",
+    "ahead": {
+      "one": "{count} commit fuera de {base}",
+      "other": "{count} commits fuera de {base}"
+    },
+    "nothing": "Nada fuera de {base}",
+    "none": "No hay worktrees",
+    "noBranch": "Sin rama",
+    "removeNone": "Eliminar",
+    "remove": "Eliminar {count}",
+    "removeTitle": {
+      "one": "¿Eliminar {count} worktree?",
+      "other": "¿Eliminar {count} worktrees?"
+    },
+    "branchesKept": {
+      "one": "La rama se conserva.",
+      "other": "Las ramas se conservan."
+    },
+    "ignoredDeleted": "Se borran los archivos ignorados, como .env y los resultados de compilación.",
+    "sessionsLeave": {
+      "one": "{count} sesión cerrada sale del historial.",
+      "other": "{count} sesiones cerradas salen del historial."
+    },
+    "kept": "{name} se conservó: cambió después de la pregunta",
+    "contains": "Contiene la worktree {name}",
+    "notCreated": "No la creó lich",
+    "loose": {
+      "one": "Sin ninguna rama: al eliminarla se perdería {count} commit",
+      "other": "Sin ninguna rama: al eliminarla se perderían {count} commits"
+    }
+  },
   "servicesSettings": {
     "title": "Servicios",
     "searchWords": "servicios comandos docker contenedor túnel servidor de desarrollo iniciar con lich services",

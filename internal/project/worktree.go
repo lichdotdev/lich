@@ -362,6 +362,7 @@ func (s *Service) CreateWorktree(_ context.Context, opts api.CreateWorktreeOptio
 		return nil, discardUnreadableWorktree(opts.ProjectPath, wtPath)
 	}
 	seedWorktree(opts.ProjectPath, cmp.Or(opts.SeedFrom, opts.ProjectPath), wtPath)
+	s.reportWorktrees(opts.ProjectPath)
 	return &Worktree{Name: opts.Name, Path: canonicalPath(wtPath), Reused: reused}, nil
 }
 
@@ -460,6 +461,7 @@ func (s *Service) CreateWorktreeFromPR(_ context.Context, opts api.CreateWorktre
 		return nil, err
 	}
 	seedWorktree(opts.ProjectPath, opts.ProjectPath, wtPath)
+	s.reportWorktrees(opts.ProjectPath)
 	return &Worktree{Name: head.RefName, Path: canonicalPath(wtPath)}, nil
 }
 
@@ -508,9 +510,8 @@ func (s *Service) worktreeAdopted(wtPath string) bool {
 	return relpath.Escapes(rel)
 }
 
-// RemoveWorktree removes a worktree checkout. Without opts.Force git refuses to
-// delete a dirty worktree, which is the safety net the close-session flow
-// relies on; opts.Force discards uncommitted changes after the user has confirmed.
+// RemoveWorktree removes a worktree checkout. Without opts.Force a dirty
+// worktree is refused, which is the safety net the close-session flow relies on; opts.Force discards uncommitted changes after the user has confirmed.
 // The branch is never deleted either way.
 //
 // An adopted checkout is the user's own directory, made outside lich and only
@@ -523,24 +524,68 @@ func (s *Service) RemoveWorktree(ctx context.Context, opts api.RemoveWorktreeOpt
 	if !opts.AdoptedAck && s.worktreeAdopted(opts.WorktreePath) {
 		return api.None{}, fmt.Errorf("The worktree at %s was not created by lich, so lich will not delete it.", opts.WorktreePath)
 	}
+	// A worktree whose directory is already gone is only a registration to drop.
+	if s.exists(opts.WorktreePath) {
+		if err := s.refuseLoss(opts); err != nil {
+			return api.None{}, err
+		}
+	}
 	args := []string{"worktree", "remove"}
 	if opts.Force {
 		args = append(args, "--force")
 	}
 	// "--": same guard CreateWorktree uses — the path is unvalidated here too.
 	args = append(args, "--", opts.WorktreePath)
-	_, err := runGit(opts.ProjectPath, args...)
-	return api.None{}, err
+	if _, err := runGit(opts.ProjectPath, args...); err != nil {
+		return api.None{}, err
+	}
+	s.reportWorktrees(opts.ProjectPath)
+	return api.None{}, nil
+}
+
+// refuseLoss fails when the removal would delete work git does not stop it at:
+// another worktree inside this one, which no answer allows, and without
+// opts.Force uncommitted files.
+func (s *Service) refuseLoss(opts api.RemoveWorktreeOptions) error {
+	nested, err := s.NestedWorktree(context.Background(), api.PathOptions{Path: opts.WorktreePath})
+	if err != nil {
+		return err
+	}
+	if nested != "" {
+		return fmt.Errorf("The worktree at %s has another worktree inside it, at %s. Remove that one first.", opts.WorktreePath, nested)
+	}
+	if opts.Force {
+		return nil
+	}
+	changes, err := uncommitted(opts.WorktreePath)
+	if err != nil {
+		return err
+	}
+	if changes > 0 {
+		return fmt.Errorf("The worktree at %s has uncommitted files, so lich will not delete it.", opts.WorktreePath)
+	}
+	return nil
+}
+
+// NestedWorktree is the path of another worktree registered inside the one at
+// opts.Path, "" for none.
+func (s *Service) NestedWorktree(_ context.Context, opts api.PathOptions) (string, error) {
+	// One whose directory is gone holds nothing, and git has nowhere to run.
+	if !s.exists(opts.Path) {
+		return "", nil
+	}
+	out, err := runGit(opts.Path, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	return nestedIn(canonicalPath(opts.Path), s.registeredWorktrees(out)), nil
 }
 
 // WorktreeDirty reports whether the worktree at opts.Path has uncommitted changes
 // (modified or untracked files) — the state that makes a plain remove fail.
 func (s *Service) WorktreeDirty(_ context.Context, opts api.PathOptions) (bool, error) {
-	out, err := readGit(opts.Path, "status", "--porcelain")
-	if err != nil {
-		return false, err
-	}
-	return strings.TrimSpace(out) != "", nil
+	n, err := uncommitted(opts.Path)
+	return n > 0, err
 }
 
 // branchExists reports whether refs/heads/<name> exists in the repository. A

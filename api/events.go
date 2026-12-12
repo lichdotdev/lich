@@ -342,6 +342,10 @@ var (
 	// asked for a recheck hears its answer here.
 	BranchPullRequestEvent = defineEvent[BranchPullRequest]("branch-pull-request")
 
+	// WorktreesEvent names a project, by its path, one of whose worktrees lich
+	// created or removed.
+	WorktreesEvent = defineEvent[PathOptions]("worktrees")
+
 	// ForgeEvent is a checkout's forge once the backend's answer for it
 	// changes: a host glab signs in to later turns a checkout GitLab, and
 	// nothing else would tell the window.

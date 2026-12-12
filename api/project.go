@@ -37,6 +37,11 @@ var (
 	ProjectRemoveWorktree           = define[RemoveWorktreeOptions, None]("project.RemoveWorktree")
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
+	ProjectNestedWorktree           = define[PathOptions, string]("project.NestedWorktree")
+	ProjectWorktrees                = define[WorktreeFactsOptions, []WorktreeFacts]("project.Worktrees")
+	ProjectCleanUpWorktree          = define[CleanUpWorktreeOptions, None]("project.CleanUpWorktree")
+	ProjectWorktreeSize             = define[PathOptions, int64]("project.WorktreeSize")
+	ProjectMergedPullRequests       = define[CommitsOptions, map[string]PullRequest]("project.MergedPullRequests")
 	ProjectGitHubAccounts           = define[None, []string]("project.GitHubAccounts")
 	ProjectGitLabAccounts           = define[None, []string]("project.GitLabAccounts")
 	ProjectGlobalCommitIdentity     = define[None, CommitIdentity]("project.GlobalCommitIdentity")
@@ -202,6 +207,19 @@ type RemoveWorktreeOptions struct {
 	WorktreePath string `json:"worktreePath"`
 	Force        bool   `json:"force"`
 	AdoptedAck   bool   `json:"adoptedAck"`
+}
+
+// WorktreeFactsOptions names project ProjectID at Path, whose worktrees are read.
+type WorktreeFactsOptions struct {
+	ProjectID string `json:"projectId"`
+	Path      string `json:"path"`
+}
+
+// CommitsOptions names Commits of the checkout at Path's repository, each by
+// its full id.
+type CommitsOptions struct {
+	Path    string   `json:"path"`
+	Commits []string `json:"commits"`
 }
 
 // NumberOptions names issue or pull request Number of the checkout at Path's
@@ -817,6 +835,40 @@ type Worktree struct {
 	// of starting one at the base it was given — the one case where the base
 	// the caller picked decided nothing. Always false on a listed worktree.
 	Reused bool `json:"reused,omitempty"`
+}
+
+// WorktreeFacts is what is in a worktree, for someone deciding whether to
+// remove it.
+type WorktreeFacts struct {
+	Path string `json:"path"`
+	// Branch is "" for a worktree on no branch.
+	Branch string `json:"branch"`
+	Head   string `json:"head"`
+	// Base is the branch Ahead is counted against, as BaseStatus names it
+	// ("origin/main"), "" when origin has no default one.
+	Base string `json:"base"`
+	// Changes counts the files with uncommitted work, untracked ones included.
+	Changes int `json:"changes"`
+	// Ahead counts the commits Base does not have.
+	Ahead int `json:"ahead"`
+	// Adopted is a worktree lich did not create.
+	Adopted bool `json:"adopted"`
+	// ClosedSessions is how many sessions of the history ran here: a removal
+	// takes them out of it.
+	ClosedSessions int `json:"closedSessions"`
+	// Contains is another worktree registered inside this one, "" for none: a
+	// removal would take it along.
+	Contains string `json:"contains,omitempty"`
+	// Error is why Changes or Ahead could not be read, "" once both were.
+	Error string `json:"error,omitempty"`
+}
+
+// CleanUpWorktreeOptions is a worktree picked off the list. Head is the commit
+// it was listed at: one that moved since is not removed.
+type CleanUpWorktreeOptions struct {
+	ProjectPath  string `json:"projectPath"`
+	WorktreePath string `json:"worktreePath"`
+	Head         string `json:"head"`
 }
 
 // Branches groups everything the base-branch picker offers: local and remote

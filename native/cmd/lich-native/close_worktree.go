@@ -4,8 +4,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -54,24 +56,77 @@ func (u *window) removeClosedWorktree(project backend.Project, path string, park
 type closeWorktreeConfirm struct {
 	dialog ui.DialogState
 	// mu guards the question, which the removal asks off the frame.
-	mu              sync.Mutex
-	open            bool
-	project         backend.Project
-	path            string
-	adopted, dirty  bool
-	cancel, confirm ui.Clickable
+	mu             sync.Mutex
+	open           bool
+	project        backend.Project
+	path           string
+	adopted, dirty bool
+	// picked are the worktrees of Settings' list the question is about, nil
+	// for the closed toast's one.
+	picked []worktreeRemoval
+	// waiting puts up, in order, the questions asked while another was on
+	// screen.
+	waiting []func()
+	// cancel and confirm are this question's alone, so a press begun on the one
+	// before it answers nothing here; shown is when it was first drawn.
+	cancel, confirm *ui.Clickable
+	shown           time.Time
 }
+
+// unreadAnswer is how long a question is up before an answer to it counts: the
+// longest gap between the halves of a double click, Windows' default.
+const unreadAnswer = 500 * time.Millisecond
 
 func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted, dirty bool) {
 	c.mu.Lock()
-	c.open, c.project, c.path, c.adopted, c.dirty = true, project, path, adopted, dirty
+	c.waiting = append(c.waiting, func() {
+		c.project, c.path, c.adopted, c.dirty, c.picked = project, path, adopted, dirty, nil
+	})
 	c.mu.Unlock()
+}
+
+// askPicked is the question about the worktrees picked in Settings.
+func (c *closeWorktreeConfirm) askPicked(picked []worktreeRemoval) {
+	c.mu.Lock()
+	c.waiting = append(c.waiting, func() { c.picked = picked })
+	c.mu.Unlock()
+}
+
+// next puts up the question waiting first, once the one before has left the
+// screen, and answers whether there is one to draw. Call it under mu.
+func (c *closeWorktreeConfirm) next(gtx C) bool {
+	if c.open || c.dialog.Animating(gtx) {
+		return true
+	}
+	if len(c.waiting) == 0 {
+		return false
+	}
+	c.waiting[0]()
+	c.waiting = c.waiting[1:]
+	c.open, c.cancel, c.confirm, c.shown = true, new(ui.Clickable), new(ui.Clickable), gtx.Now
+	return true
+}
+
+// clicked is a click on b, one of the question's buttons, that began once the
+// question had been up long enough to be read.
+func (c *closeWorktreeConfirm) clicked(gtx C, b *ui.Clickable) bool {
+	if !b.Clicked(gtx) || !c.open {
+		return false
+	}
+	began := gtx.Now
+	if presses := b.History(); len(presses) > 0 {
+		began = presses[len(presses)-1].Start
+	}
+	return began.Sub(c.shown) >= unreadAnswer
 }
 
 // copy is the dialog's title, description and action for what the checkout
 // holds. A dirty one is removed with force, and the adopted sentence leads
 // when both apply, so the directory is named as the user's before it goes.
 func (c *closeWorktreeConfirm) copy() (title, desc, action string) {
+	if len(c.picked) > 0 {
+		return pickedCopy(c.picked)
+	}
 	title, action = i18n.T("sidebar.worktreeCloseDialogs.closeTitle"), i18n.T("sidebar.worktreeCloseDialogs.remove")
 	if c.adopted {
 		desc = i18n.T("sidebar.closeWorktree.adopted", i18n.Args{"path": c.path})
@@ -89,26 +144,32 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	c := &u.closeWorktree
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.open && !c.dialog.Animating(gtx) {
+	if !c.next(gtx) {
 		return
 	}
-	if c.confirm.Clicked(gtx) && c.open {
+	if c.clicked(gtx, c.confirm) {
 		c.open = false
-		project, path, force := c.project, c.path, c.dirty
-		go u.removeCheckout(project, path, force, true)
+		if project, path, force := c.project, c.path, c.dirty; len(c.picked) == 0 {
+			go u.removeCheckout(project, path, force, true)
+		} else {
+			go u.takeWorktrees(c.picked)
+		}
 	}
-	if c.cancel.Clicked(gtx) {
+	if c.clicked(gtx, c.cancel) {
 		c.open = false
 	}
 	title, desc, action := c.copy()
 	on := th.On(th.Popover)
-	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
+	cancel := on.Button(c.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant = ui.VariantOutline
-	remove := on.Button(&c.confirm, action)
+	remove := on.Button(c.confirm, action)
 	remove.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}
-	if d.Layout(gtx) {
+	if d.Layout(gtx) && gtx.Now.Sub(c.shown) >= unreadAnswer {
 		c.open = false
+	}
+	if !c.open && len(c.waiting) > 0 {
+		gtx.Execute(op.InvalidateCmd{})
 	}
 }

@@ -65,6 +65,35 @@ func (c *Client) AddSessionWithSandbox(ctx context.Context, projectID, sessionID
 	return err
 }
 
+// Worktrees reads the linked worktrees of the project at path.
+func (c *Client) Worktrees(ctx context.Context, projectID, path string) ([]api.WorktreeFacts, error) {
+	return callMethod(ctx, c, api.ProjectWorktrees, api.WorktreeFactsOptions{ProjectID: projectID, Path: path})
+}
+
+// NestedWorktree is the path of another worktree inside the one at path, ""
+// for none.
+func (c *Client) NestedWorktree(ctx context.Context, path string) (string, error) {
+	return callMethod(ctx, c, api.ProjectNestedWorktree, api.PathOptions{Path: path})
+}
+
+// CleanUpWorktree removes the worktree at path, listed at commit head, unless
+// something in it would be lost.
+func (c *Client) CleanUpWorktree(ctx context.Context, projectPath, path, head string) error {
+	_, err := callMethod(ctx, c, api.ProjectCleanUpWorktree, api.CleanUpWorktreeOptions{ProjectPath: projectPath, WorktreePath: path, Head: head})
+	return err
+}
+
+// WorktreeSize walks the worktree at path and adds up its files.
+func (c *Client) WorktreeSize(ctx context.Context, path string) (int64, error) {
+	return callMethod(ctx, c, api.ProjectWorktreeSize, api.PathOptions{Path: path})
+}
+
+// MergedPullRequests is the merged pull request of each commit that has one, by
+// commit.
+func (c *Client) MergedPullRequests(ctx context.Context, path string, commits []string) (map[string]PullRequest, error) {
+	return callMethod(ctx, c, api.ProjectMergedPullRequests, api.CommitsOptions{Path: path, Commits: commits})
+}
+
 // Ready reports whether session id sits at a prompt that can take input.
 func (c *Client) Ready(ctx context.Context, id string) (bool, error) {
 	return callMethod(ctx, c, api.TerminalReady, api.SessionIDOptions{ID: id})

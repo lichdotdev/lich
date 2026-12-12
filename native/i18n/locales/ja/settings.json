@@ -705,6 +705,46 @@
       "deleteDesc": "ログインと会話履歴が削除され、このプロファイルで開始したセッションは再開できなくなります。"
     }
   },
+  "worktrees": {
+    "title": "ワークツリー",
+    "searchWords": "ワークツリー worktree 整理 削除 ディスク容量 サイズ ブランチ",
+    "sessionOpen": "セッションが開いています",
+    "notChecked": "確認できませんでした",
+    "changes": {
+      "one": "未コミット {count} 件",
+      "other": "未コミット {count} 件"
+    },
+    "merged": "{number} でマージ済み",
+    "ahead": {
+      "one": "{base} にないコミット {count} 件",
+      "other": "{base} にないコミット {count} 件"
+    },
+    "nothing": "すべて {base} にあります",
+    "none": "ワークツリーはありません",
+    "noBranch": "ブランチなし",
+    "removeNone": "削除",
+    "remove": "{count} 件を削除",
+    "removeTitle": {
+      "one": "{count} 件のワークツリーを削除しますか？",
+      "other": "{count} 件のワークツリーを削除しますか？"
+    },
+    "branchesKept": {
+      "one": "ブランチは残ります。",
+      "other": "ブランチは残ります。"
+    },
+    "ignoredDeleted": ".env やビルド成果物など、無視されているファイルは削除されます。",
+    "sessionsLeave": {
+      "one": "終了したセッション {count} 件が履歴から消えます。",
+      "other": "終了したセッション {count} 件が履歴から消えます。"
+    },
+    "kept": "{name} は残しました: 確認後に変更がありました",
+    "contains": "ワークツリー {name} を含みます",
+    "notCreated": "lich が作成したものではありません",
+    "loose": {
+      "one": "どのブランチにもありません。削除するとコミット {count} 件が失われます",
+      "other": "どのブランチにもありません。削除するとコミット {count} 件が失われます"
+    }
+  },
   "servicesSettings": {
     "title": "サービス",
     "searchWords": "サービス コマンド docker コンテナ トンネル 開発サーバー lich と一緒に開始 services",

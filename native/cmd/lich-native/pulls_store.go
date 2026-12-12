@@ -240,6 +240,15 @@ func (s *pullsStore) checkoutsOf(path string) []backend.Worktree {
 	}).val
 }
 
+// checkoutsChanged owes path's checkouts a newer answer.
+func (s *pullsStore) checkoutsChanged(path string) {
+	s.mu.Lock()
+	if e := s.checkouts[path]; e != nil {
+		e.stale = true
+	}
+	s.mu.Unlock()
+}
+
 // freshCheckouts reads path's checkouts now, for an action that must not act
 // on a directory removed since the screen was drawn.
 func (s *pullsStore) freshCheckouts(path string) ([]backend.Worktree, error) {

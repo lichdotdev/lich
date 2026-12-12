@@ -119,6 +119,7 @@ type settingsScreen struct {
 	// sessionView is the view new sessions open in, on the Providers page.
 	sessionView sessionViewSetting
 	services    servicesSettings
+	worktrees   worktreesSettings
 	library     librarySettings
 	subagents   subagentSettings
 	extensions  extensionsSettings
@@ -389,6 +390,11 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 		}
 		if i == s.scrollTo {
 			s.pane.ScrollTo(len(rows))
+		}
+		if e.key == worktreesKey {
+			rows = append(rows, s.worktreesPaneRows(th)...)
+			shown++
+			continue
 		}
 		first := shown == 0
 		shown++

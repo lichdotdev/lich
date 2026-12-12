@@ -185,6 +185,7 @@ project.BranchRules(PathBranchOptions) *BranchRules
 project.BranchesOf(PathsOptions) map[string]string
 project.CarryUncommitted(CarryUncommittedOptions) None
 project.CheckLog(CheckLogOptions) CheckLog
+project.CleanUpWorktree(CleanUpWorktreeOptions) None
 project.CommentOnPullRequest(PRBodyOptions) None
 project.CommitIdentity(PathOptions) CommitIdentity
 project.CommitRangeDiff(CommitRangeOptions) CommitRangeDiff
@@ -245,7 +246,9 @@ project.ListCheckouts(PathOptions) []Worktree
 project.ListPullRequests(ListPullRequestsOptions) []PRSummary
 project.MarkThreadFixed(MarkThreadFixedOptions) None
 project.MergePullRequest(MergePullRequestOptions) None
+project.MergedPullRequests(CommitsOptions) map[string]PullRequest
 project.Missing(PathsOptions) []string
+project.NestedWorktree(PathOptions) string
 project.Open(None) *OpenedProject
 project.PickDirectory(PickFileOptions) string
 project.PickFile(PickFileOptions) string
@@ -278,6 +281,8 @@ project.Tree(PathOptions) FileListing
 project.UnlinkPullRequest(UnlinkPullRequestOptions) None
 project.WorktreeAdopted(PathOptions) bool
 project.WorktreeDirty(PathOptions) bool
+project.WorktreeSize(PathOptions) int64
+project.Worktrees(WorktreeFactsOptions) []WorktreeFacts
 project.WriteFile(WriteFileOptions) None
 providers.Detect(None) []DetectedProvider
 providers.Install(ProviderIDOptions) None
@@ -508,6 +513,7 @@ event theme-updates None
 event thread-fixes []ThreadFix
 event window-close None
 event window-raise None
+event worktrees PathOptions
 
 None {
 }
@@ -1448,6 +1454,12 @@ CheckLog {
 	failed,omitempty []FailedCheck
 }
 
+CleanUpWorktreeOptions {
+	projectPath string
+	worktreePath string
+	head string
+}
+
 PRBodyOptions {
 	path string
 	number int
@@ -1773,6 +1785,21 @@ MergePullRequestOptions {
 	admin bool
 }
 
+CommitsOptions {
+	path string
+	commits []string
+}
+
+PullRequest {
+	number int
+	url string
+	title string
+	state string
+	isDraft bool
+	headRefName string
+	baseRefName string
+}
+
 PickFileOptions {
 	title string
 }
@@ -1951,6 +1978,24 @@ FileListing {
 UnlinkPullRequestOptions {
 	session string
 	url string
+}
+
+WorktreeFactsOptions {
+	projectId string
+	path string
+}
+
+WorktreeFacts {
+	path string
+	branch string
+	head string
+	base string
+	changes int
+	ahead int
+	adopted bool
+	closedSessions int
+	contains,omitempty string
+	error,omitempty string
 }
 
 WriteFileOptions {
@@ -3692,16 +3737,6 @@ SearchMatch {
 	path string
 	line int
 	text string
-}
-
-PullRequest {
-	number int
-	url string
-	title string
-	state string
-	isDraft bool
-	headRefName string
-	baseRefName string
 }
 
 ReviewComment {

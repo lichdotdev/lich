@@ -656,6 +656,8 @@ conversation back up.
 - **`--force` is needed to remove a checkout with uncommitted work**, which is
   the second question the window asks. What it discards is in no commit and on no
   remote.
+- **A checkout with another worktree inside it is never removed**, `--force` or not:
+  the inner one's work would go with it. Remove that one first.
 - A session sharing its checkout with another, or living in the project's own
   directory, has nothing at stake and closes on the spot — parked like every
   other close, so the palette's History tab still finds it and a resume still

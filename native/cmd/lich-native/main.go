@@ -359,6 +359,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	}
 	u.model.extensionUpdate = func(string) { go u.offerExtensionUpdates() }
 	u.model.prChanged = u.prChanged
+	u.model.worktreesChanged = u.worktreesChanged
 	u.model.themeSelection = u.appearance.applySelection
 	u.model.themeUpdates = u.themeUpdatesChanged
 	u.model.exited = u.sessionExited
@@ -401,6 +402,8 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.services.store = &u.model.services
 	u.settings.library.store = &u.model.library
 	u.settings.subagents.store = &u.model.subagentCards
+	u.settings.worktrees = worktreesSettings{store: newWorktreesStore(ctx, client, u.model.forgeOf, invalidate), inUse: u.model.checkoutInUse, ask: u.closeWorktree.askPicked}
+	u.settings.worktrees.fail = func(text string) { u.showToast(ui.Toast{Variant: ui.ToastError, Title: text}) }
 	u.settings.services.home = u.model.homeProject
 	u.settings.services.dirOf = u.model.projectDir
 	u.settings.extensions.store = &u.model.extensions
@@ -851,6 +854,7 @@ func (u *window) layout(gtx C) error {
 		return D{Size: gtx.Constraints.Max}
 	}
 	u.root.Layout(gtx, func(gtx C) D { return u.tour.Layout(gtx, content) })
+	u.settings.worktrees.store.follow(u.settings.worktreeProjects())
 	u.extension.settle()
 	pointerArea.Pop()
 	u.endStrandedDrag(gtx)

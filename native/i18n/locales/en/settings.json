@@ -705,6 +705,46 @@
       "deleteDesc": "Its login and conversation history are removed, and sessions started in it can no longer be resumed."
     }
   },
+  "worktrees": {
+    "title": "Worktrees",
+    "searchWords": "worktree clean up remove disk space size branch checkout",
+    "sessionOpen": "Session open",
+    "notChecked": "Could not check",
+    "changes": {
+      "one": "{count} uncommitted",
+      "other": "{count} uncommitted"
+    },
+    "merged": "Merged in {number}",
+    "ahead": {
+      "one": "{count} commit outside {base}",
+      "other": "{count} commits outside {base}"
+    },
+    "nothing": "Nothing outside {base}",
+    "none": "No worktrees",
+    "noBranch": "No branch",
+    "removeNone": "Remove",
+    "remove": "Remove {count}",
+    "removeTitle": {
+      "one": "Remove {count} worktree?",
+      "other": "Remove {count} worktrees?"
+    },
+    "branchesKept": {
+      "one": "Its branch is kept.",
+      "other": "Their branches are kept."
+    },
+    "ignoredDeleted": "Ignored files, such as .env and build output, are deleted.",
+    "sessionsLeave": {
+      "one": "{count} closed session leaves the history.",
+      "other": "{count} closed sessions leave the history."
+    },
+    "kept": "{name} was kept: it changed since you asked",
+    "contains": "Contains worktree {name}",
+    "notCreated": "Not created by lich",
+    "loose": {
+      "one": "Not on any branch: removing it would lose {count} commit",
+      "other": "Not on any branch: removing it would lose {count} commits"
+    }
+  },
   "servicesSettings": {
     "title": "Services",
     "searchWords": "services commands docker container tunnel dev server start with lich",

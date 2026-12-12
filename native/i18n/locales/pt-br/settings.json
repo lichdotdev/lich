@@ -705,6 +705,46 @@
       "deleteDesc": "O login e o histórico de conversas são removidos, e as sessões iniciadas nele não podem mais ser retomadas."
     }
   },
+  "worktrees": {
+    "title": "Worktrees",
+    "searchWords": "worktree limpar limpeza remover espaço em disco tamanho branch",
+    "sessionOpen": "Sessão aberta",
+    "notChecked": "Não foi possível verificar",
+    "changes": {
+      "one": "{count} não commitado",
+      "other": "{count} não commitados"
+    },
+    "merged": "Merge feito em {number}",
+    "ahead": {
+      "one": "{count} commit fora de {base}",
+      "other": "{count} commits fora de {base}"
+    },
+    "nothing": "Nada fora de {base}",
+    "none": "Nenhuma worktree",
+    "noBranch": "Sem branch",
+    "removeNone": "Remover",
+    "remove": "Remover {count}",
+    "removeTitle": {
+      "one": "Remover {count} worktree?",
+      "other": "Remover {count} worktrees?"
+    },
+    "branchesKept": {
+      "one": "A branch é mantida.",
+      "other": "As branches são mantidas."
+    },
+    "ignoredDeleted": "Arquivos ignorados, como .env e resultados de build, são apagados.",
+    "sessionsLeave": {
+      "one": "{count} sessão fechada sai do histórico.",
+      "other": "{count} sessões fechadas saem do histórico."
+    },
+    "kept": "{name} foi mantida: mudou depois da pergunta",
+    "contains": "Contém a worktree {name}",
+    "notCreated": "Não foi criada pelo lich",
+    "loose": {
+      "one": "Sem nenhuma branch: removê-la perderia {count} commit",
+      "other": "Sem nenhuma branch: removê-la perderia {count} commits"
+    }
+  },
   "servicesSettings": {
     "title": "Serviços",
     "searchWords": "serviços comandos docker container túnel servidor de desenvolvimento iniciar com o lich services",

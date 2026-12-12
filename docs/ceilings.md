@@ -1785,6 +1785,38 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   which may be behind without anything saying so. The create reuses that fetch for `baseRefReuse` (15s,
   `internal/project/worktree.go`) instead of fetching again, so a commit pushed in between is not in the
   worktree.
+- **The Worktrees list removes a checkout and never its branch** (a project's Settings › Version Control;
+  `internal/project/worktreefacts.go`, `native/cmd/lich-native/settings_worktrees.go`): cleaning up leaves a branch
+  per worktree behind, deleted one by one in the Git panel. What else it does not say or do:
+  - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read, one with
+    another worktree inside it and one with a session or a project open in it cannot be picked; nor can one on no branch whose commits are in
+    no merged pull request, since nothing else would reach them. A locked worktree, or one with submodules, can be
+    picked, and git refuses it. The backend reads all of it again on the yes (`CleanUpWorktree`) except where a shell
+    moved to, which only the window knows.
+  - Another worktree inside one (an agent's own `.claude/worktrees`, usually ignored) stops its removal everywhere,
+    forced or not (`project.RemoveWorktree`): git deletes the inner one's files without a word. Only worktrees
+    registered in the same repository are seen; a clone of something else in an ignored folder goes as any ignored
+    file does.
+  - Uncommitted files are counted with `--untracked-files=normal` whatever the user's `status.showUntrackedFiles` says,
+    before any unforced removal: git's own refusal follows that setting and deletes the files it hides.
+  - Commits "outside main" are counted against `origin/HEAD` as it is on disk, with no fetch: a branch merged on the
+    forge reads as outside until something fetches. A repository with no `origin/HEAD` has nothing to compare with,
+    so none of its worktrees can be picked (`git remote set-head origin --auto` gives it one).
+  - A merged pull request is looked up by the worktree's commit, never by its branch's name, which later work uses
+    again. It is asked only of commits outside the base, since every commit of the base belongs to the pull request
+    that brought it in. Merged means into whatever it targeted, which may not be the base. GitLab is asked once per
+    commit, and only a merge request whose head is that commit counts, so a worktree behind its merged branch reads
+    as outside. With no gh or glab, or a failed read, the row says what git says.
+  - A size is the sum of the files' lengths, ignored ones included: files shared by hard links or copy-on-write
+    (pnpm's store, a btrfs or APFS clone) count whole, so a removal may free less. Leaving the page ends the walk; a
+    forge lookup already running ends on its own timeout (`prReadTimeout`).
+  - No date says when one was last used, since nothing records it: a session's close is not its last use, and the
+    reflog's own date moves with every `git gc`.
+  - A service and a program outside lich running in a worktree are not looked for.
+  - Its event (`api.WorktreesEvent`) follows what lich creates and removes; a `git worktree` command typed in a
+    terminal shows at the page's next visit.
+  - `native/slice.sh` moves the config and not the data directory, so a rig's worktrees are the installed lich's own
+    (`worktreesRoot`): a removal there is a real one.
 - **A working-tree row carries what git can name, and nothing else**
   (`internal/project/carry.go`): the copy is `git diff HEAD --binary` applied to the new checkout plus the
   untracked files `--exclude-standard` lists. What `.gitignore` covers is not carried from the forked

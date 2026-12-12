@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
 - **See what your sessions spent, day by day, on the Usage screen.** The chart icon in the top bar opens it: cost, tokens, sessions and hands-on time over the last 7, 30 or 90 days, per day and by provider, project, model or bot, beside every signed-in account's plan. Cursor CLI and Kiro CLI report neither cost nor tokens, and Antigravity, opencode and Crush no tokens.
+- **Clean up the worktrees left behind, from one list.** A project's Settings › Version Control shows each one with its size and whether it has a session open, uncommitted files, commits outside the main branch or a merged pull request. Pick the ones to go and click Remove: their branches stay, and their closed sessions leave the history.
 
 ### Changed
 
@@ -117,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The context percent of a Claude Code session in its terminal uses the window Claude Code reports.** lich used to guess it from the model's name, and counted Haiku 5.5 against 200k tokens instead of its 1M. It needs Claude Code 2.1.345 or later and the updated lich plugin, and reads right from the first tool call or finished turn.
 - **Plan usage that could not be read comes back within about a minute.** One dropped connection, such as lich opening before the network was up, used to blank it for five minutes.
 - **A chat panel opened while another is still loading no longer stays on Loading.** Opening `/permissions` right after `/mcp`, or any two of these panels, loads the second one as soon as the first answers.
+- **Removing a worktree no longer deletes another worktree inside it, or new files your git settings hide.** With one inside it, lich refuses and names it; with new files hidden by `status.showUntrackedFiles`, it asks as it does for any uncommitted change.
+- **A worktree that could not be removed keeps its sessions in the history.** A locked worktree, or any other git refused to remove, used to stay on disk while its conversations were already gone.
 - **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
 
 ## [0.94.0] - 2026-11-29

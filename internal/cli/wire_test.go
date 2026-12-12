@@ -469,6 +469,8 @@ func (g *spawnGit) WorktreeDirty(_ context.Context, opts api.PathOptions) (bool,
 	return g.dirty, nil
 }
 
+func (*spawnGit) NestedWorktree(context.Context, api.PathOptions) (string, error) { return "", nil }
+
 func (*spawnGit) WorktreeAdopted(_ context.Context, opts api.PathOptions) (bool, error) {
 	return false, nil
 }

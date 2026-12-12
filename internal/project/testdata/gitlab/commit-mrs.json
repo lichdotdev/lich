@@ -1,0 +1,182 @@
+[
+  {
+    "id": 586686742,
+    "iid": 4733,
+    "project_id": 34675721,
+    "title": "docs(artifact-central): apply the publish --go help-text wording",
+    "description": "",
+    "state": "merged",
+    "created_at": "2026-12-11T16:52:38.165Z",
+    "updated_at": "2026-12-11T17:16:55.164Z",
+    "merged_by": {
+      "id": 15455058,
+      "username": "lyspin",
+      "public_email": "",
+      "name": "Lysanne Pinto",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/15455058/avatar.png?v=1797040211",
+      "web_url": "https://gitlab.com/lyspin"
+    },
+    "merge_user": {
+      "id": 15455058,
+      "username": "lyspin",
+      "public_email": "",
+      "name": "Lysanne Pinto",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/15455058/avatar.png?v=1797040211",
+      "web_url": "https://gitlab.com/lyspin"
+    },
+    "merged_at": "2026-12-11T17:16:55.586Z",
+    "closed_by": null,
+    "closed_at": null,
+    "target_branch": "main",
+    "source_branch": "daniel-prause/8861-publish-help-wording",
+    "user_notes_count": 4,
+    "upvotes": 0,
+    "downvotes": 0,
+    "author": {
+      "id": 7406980,
+      "username": "daniel-prause",
+      "public_email": "",
+      "name": "Daniel Prause",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/7406980/avatar.png?v=1797033621",
+      "web_url": "https://gitlab.com/daniel-prause",
+      "bot": false
+    },
+    "assignees": [
+      {
+        "id": 1786152,
+        "username": "gitlab-bot",
+        "public_email": "",
+        "name": "\ud83e\udd16 GitLab Bot \ud83e\udd16",
+        "state": "active",
+        "locked": false,
+        "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/1786152/avatar.png?v=1797054440",
+        "web_url": "https://gitlab.com/gitlab-bot"
+      },
+      {
+        "id": 7406980,
+        "username": "daniel-prause",
+        "public_email": "",
+        "name": "Daniel Prause",
+        "state": "active",
+        "locked": false,
+        "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/7406980/avatar.png?v=1797033621",
+        "web_url": "https://gitlab.com/daniel-prause"
+      }
+    ],
+    "assignee": {
+      "id": 1786152,
+      "username": "gitlab-bot",
+      "public_email": "",
+      "name": "\ud83e\udd16 GitLab Bot \ud83e\udd16",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/1786152/avatar.png?v=1797054440",
+      "web_url": "https://gitlab.com/gitlab-bot"
+    },
+    "reviewers": [
+      {
+        "id": 1786152,
+        "username": "gitlab-bot",
+        "public_email": "",
+        "name": "\ud83e\udd16 GitLab Bot \ud83e\udd16",
+        "state": "active",
+        "locked": false,
+        "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/1786152/avatar.png?v=1797054440",
+        "web_url": "https://gitlab.com/gitlab-bot"
+      },
+      {
+        "id": 15455058,
+        "username": "lyspin",
+        "public_email": "",
+        "name": "Lysanne Pinto",
+        "state": "active",
+        "locked": false,
+        "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/15455058/avatar.png?v=1797040211",
+        "web_url": "https://gitlab.com/lyspin"
+      },
+      {
+        "id": 21826781,
+        "username": "GitLabDuo",
+        "public_email": null,
+        "name": "GitLab Duo",
+        "state": "active",
+        "locked": false,
+        "avatar_url": "https://gitlab.com/uploads/-/system/user/avatar/21826781/duo-bot.png?v=1795174401",
+        "web_url": "https://gitlab.com/GitLabDuo"
+      }
+    ],
+    "source_project_id": 34675721,
+    "target_project_id": 34675721,
+    "labels": [
+      "Technical Writing",
+      "category:gitlab cli",
+      "code-risk::low",
+      "devops::ai clients",
+      "docs-risk::low",
+      "documentation",
+      "gitlab-bot::auto-approve",
+      "gitlab-bot::category::project-rules",
+      "gitlab-bot::risk::low",
+      "group::developer clients",
+      "section::ai",
+      "type::maintenance"
+    ],
+    "draft": false,
+    "imported": false,
+    "imported_from": "none",
+    "work_in_progress": false,
+    "milestone": {
+      "id": 7324674,
+      "iid": 145,
+      "group_id": 9970,
+      "title": "19.7",
+      "description": "",
+      "state": "active",
+      "created_at": "2026-03-03T22:59:11.413Z",
+      "updated_at": "2026-03-03T22:59:11.413Z",
+      "due_date": "2026-12-11",
+      "start_date": "2026-11-14",
+      "expired": true,
+      "web_url": "https://gitlab.com/groups/gitlab-org/-/milestones/145"
+    },
+    "merge_when_pipeline_succeeds": true,
+    "merge_status": "can_be_merged",
+    "detailed_merge_status": "not_open",
+    "merge_after": null,
+    "sha": "ce76f96915144e94fd1ef50b99d50e80c27d1510",
+    "merge_commit_sha": "7b8d72b7faab5e740842fc50d48425279a33e0bf",
+    "squash_commit_sha": "a48016d622eeaefed0b0c85c22a4f9b9c3515c0e",
+    "discussion_locked": null,
+    "should_remove_source_branch": true,
+    "force_remove_source_branch": true,
+    "prepared_at": "2026-12-11T16:52:41.720Z",
+    "reference": "!4733",
+    "references": {
+      "short": "!4733",
+      "relative": "!4733",
+      "full": "gitlab-org/cli!4733"
+    },
+    "web_url": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4733",
+    "time_stats": {
+      "time_estimate": 0,
+      "total_time_spent": 0,
+      "human_time_estimate": null,
+      "human_total_time_spent": null
+    },
+    "squash": true,
+    "squash_on_merge": true,
+    "task_completion_status": {
+      "count": 0,
+      "completed_count": 0
+    },
+    "has_conflicts": false,
+    "blocking_discussions_resolved": true,
+    "approvals_before_merge": null
+  }
+]

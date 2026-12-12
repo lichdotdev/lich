@@ -119,6 +119,8 @@ type model struct {
 	// once its tab is already gone: the window stops the terminals and moves
 	// the screen.
 	projectClosed func(closedProject)
+	// worktreesChanged hears a project whose worktrees changed, by its path.
+	worktreesChanged func(path string)
 	// prChanged hears a pull request write land (PRChangedEvent).
 	prChanged func()
 	// themeSelection hears the stored theme selection change
@@ -634,6 +636,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.PullRequestChangedEvent.Name:
 			if m.prChanged != nil {
 				m.prChanged()
+			}
+		case api.WorktreesEvent.Name:
+			if p, err := backend.Decode(ev, api.WorktreesEvent); err == nil && m.worktreesChanged != nil {
+				m.worktreesChanged(p.Path)
 			}
 		case api.BranchPullRequestEvent.Name:
 			if b, err := backend.Decode(ev, api.BranchPullRequestEvent); err == nil {
