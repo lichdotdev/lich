@@ -350,18 +350,12 @@ func outputTail(text string, cut bool) string {
 func (d *claudeDriver) backgroundTasks(n int) {
 	idle := !d.c.turnRunning()
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if n < d.bgTasks && idle {
 		d.wake = true
 	}
 	d.bgTasks = n
-}
-
-// backgroundWork is whether tasks still run in the background.
-func (d *claudeDriver) backgroundWork() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.bgTasks > 0
+	d.mu.Unlock()
+	d.c.setBackground(n > 0)
 }
 
 // claudeWake opens the turn Claude Code starts on its own when a background

@@ -26,6 +26,12 @@ type SessionTitle struct {
 	Label string `json:"label"`
 }
 
+// SessionBackground is the payload of SessionBackgroundEvent.
+type SessionBackground struct {
+	ID      string `json:"id"`
+	Running bool   `json:"running"`
+}
+
 // SessionTouched is the payload of SessionTouchedEvent: the session whose files
 // likely changed.
 type SessionTouched struct {

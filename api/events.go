@@ -121,6 +121,12 @@ var (
 	// ride the session rows (store.Session's Cut).
 	SessionCutEvent = defineEvent[SessionCut]("session-cut")
 
+	// SessionBackgroundEvent carries whether a session's agent has work of its
+	// own running in the background ({id, running}): a command or a subagent
+	// that outlives the turn. Sent on a change, by a chat whose provider says
+	// when that work stops; a process that exits takes its work with it.
+	SessionBackgroundEvent = defineEvent[SessionBackground]("session-background")
+
 	// SessionSandboxEvent carries whether a session's PTY runs confined ({id,
 	// confined, skippedLinks}), emitted by every spawn. The card marks a confined
 	// session, and the answer is the spawn's own — it takes the provider's rung,

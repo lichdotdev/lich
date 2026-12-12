@@ -143,6 +143,7 @@
   "sessionTooltip": {
     "working": "工作中",
     "cut": "回合中途停止",
+    "background": "后台任务运行中",
     "done": "已完成",
     "idle": "空闲",
     "notMounted": "未挂载（符号链接）：{paths}",

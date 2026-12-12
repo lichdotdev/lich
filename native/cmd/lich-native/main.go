@@ -575,6 +575,9 @@ func (u *window) readLive() error {
 	if err := u.model.threadFixes.load(u.ctx, u.client); err != nil {
 		return err
 	}
+	if err := u.model.loadBackgroundWork(u.ctx, u.client); err != nil {
+		u.logErr("read the sessions working in the background", err)
+	}
 	if err := u.model.loadSessionPRs(u.ctx, u.client); err != nil {
 		u.logErr("read the linked pull requests", err)
 	}

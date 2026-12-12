@@ -26,6 +26,9 @@ var (
 	// ChatRunning is the sessions whose chat has a turn in flight: what a
 	// window that missed a ChatTurn event reads to learn where it stands.
 	ChatRunning = define[None, []string]("chat.Running")
+	// ChatBackgroundWork is the sessions whose agent has work running in the
+	// background, what SessionBackgroundEvent told the windows before this one.
+	ChatBackgroundWork = define[None, []SessionBackground]("chat.BackgroundWork")
 	// ChatCancel stops the turn in flight.
 	ChatCancel = define[SessionIDOptions, None]("chat.Cancel")
 	// ChatAnswer answers a permission item with one of its options.

@@ -86,6 +86,7 @@ channels.Send(ChannelSendOptions) ChannelPosted
 chat.Agents(SessionIDOptions) ChatAgentList
 chat.Answer(ChatAnswerOptions) None
 chat.Background(SessionIDOptions) None
+chat.BackgroundWork(None) []SessionBackground
 chat.Cancel(SessionIDOptions) None
 chat.Commands(SessionIDOptions) []ChatCommand
 chat.CreateMemory(ChatPathOptions) None
@@ -472,6 +473,7 @@ event service-reveal ServiceIDOptions
 event services []Service
 event session-agent SessionAgent
 event session-awaiting SessionAwaiting
+event session-background SessionBackground
 event session-brought SessionBrought
 event session-closed SessionClosed
 event session-conversation SessionConversation
@@ -1051,6 +1053,11 @@ ChatAnswerOptions {
 	id string
 	itemId string
 	optionId string
+}
+
+SessionBackground {
+	id string
+	running bool
 }
 
 ChatCommand {

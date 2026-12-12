@@ -19,8 +19,6 @@ const cutToastID = "cut-turns"
 // icCut is the mark of a cut turn in a card's corner slot.
 var icCut = icons.Lucide("circle-dashed")
 
-const cutMarkSize = 14
-
 // cutToast is the notice of the sessions whose turn was cut. openLog is for a
 // lich that crashed, nil for one that closed.
 func cutToast(names []string, resume, openLog func()) ui.Toast {

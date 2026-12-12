@@ -762,6 +762,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   so a session that was only waiting on another one comes back with nothing to say it was. The notice at start
   speaks for this computer's sessions: a server's are marked on their cards alone, since its backend may have
   restarted at any time.
+- **Only Claude Code's chat marks the work it left in the background** (`internal/chat/background.go`,
+  `api.SessionBackgroundEvent`): the mark needs the provider to say when that work stops, or it would stay on the
+  card for good. The chat's `background_tasks_changed` says it at once, whoever stopped it. In its terminal only
+  the `Stop` hook lists the work, and a shell the person stops from `/tasks` starts no turn and fires no hook
+  (measured on 2.1.346), so that card is not marked; Antigravity's terminal says as much, at a turn's end alone.
+  oh-my-pi's terminal and Cursor CLI's chat keep the turn running until such work ends, and the card shows it
+  working. Codex, opencode, Crush, Kiro CLI and Cursor CLI's terminal report none of it. The mark comes after
+  the unread one and changes neither it nor the notification, so a server left running says nothing new, and a
+  session waiting on another session's answer is not marked: the tooltip names that one.
 - **The sidebar's state chips read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
   Waiting, Running and Unread are the card's amber, spinning and unread green ring, and Idle is everything
   else, a read turn included. A provider that cannot raise a state cannot be filtered into it: Crush
