@@ -29,7 +29,7 @@ func leanSpawn(t *testing.T, kind, cwd string, lean bool) ptySpec {
 	svc.SetSeatCard(cards.Seat)
 	svc.mu.Lock()
 	defer svc.mu.Unlock()
-	l, err := svc.prepareSpawnLocked(api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: cwd, Kind: kind}, "", "", false, ptyArgs)
+	l, err := svc.prepareSpawnLocked(api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: cwd, Kind: kind}, "", "", false, false, ptyArgs)
 	if err != nil {
 		t.Fatalf("prepare %s: %v", kind, err)
 	}

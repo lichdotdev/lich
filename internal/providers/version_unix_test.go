@@ -66,3 +66,17 @@ func TestIsOpencode2SeesAnUpgradeInPlace(t *testing.T) {
 		t.Error("the upgraded binary still read as 1.x")
 	}
 }
+
+// What 3.0.0, 3.10.2 and 2.21.0 print for --version.
+func TestIsKiro3ReadsTheVersion(t *testing.T) {
+	for printed, want := range map[string]bool{
+		"kiro-cli 3.0.0": true, "kiro-cli 3.10.2": true, "kiro-cli 2.21.0": false, "kiro-cli nightly": false,
+	} {
+		if got := IsKiro3(fakeVersionBin(t, printed)); got != want {
+			t.Errorf("IsKiro3(%q) = %v, want %v", printed, got, want)
+		}
+	}
+	if IsKiro3(filepath.Join(t.TempDir(), "absent")) {
+		t.Error("a binary that is not there read as Kiro CLI 3")
+	}
+}

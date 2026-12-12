@@ -151,38 +151,60 @@ func ProbeVersion(ctx context.Context, path string) (string, error) {
 // profile, inline config or MCP server would reach it only by luck.
 const OpenCode2StandaloneFlag = "--standalone"
 
-const openCode2Major = 2
+const (
+	openCode2Major = 2
+	kiro3Major     = 3
 
-// openCode2Verdicts caches each opencode binary's major by path, size and
-// modification time: the --version probe runs once per install rather than per
-// spawn (1.19.4 takes about 0.4s to answer), and again after an upgrade
-// rewrites the file.
-var openCode2Verdicts sync.Map
+	// kiroProbeTimeout bounds what a Kiro CLI that hangs on --version adds to a
+	// spawn: 2.21.0, 3.0.0 and 3.10.2 answer in under 25ms.
+	kiroProbeTimeout = 2 * time.Second
+)
+
+// binaryMajors caches each binary's major by path, size and modification time:
+// the --version probe runs once per install rather than per spawn (opencode
+// 1.19.4 takes about 0.4s to answer), and again after an upgrade rewrites the
+// file.
+var binaryMajors sync.Map
 
 // IsOpencode2 reports whether bin, resolved on PATH, is opencode 2 or later,
 // which shares the 1.x binary name, config and database but not its argv.
 // False whenever that cannot be told, which keeps the 1.x argv every opencode
 // before 2.0 accepts.
 func IsOpencode2(bin string) bool {
+	return binaryMajor(context.Background(), bin) >= openCode2Major
+}
+
+// IsKiro3 reports whether bin, resolved on PATH, is Kiro CLI 3 or later, whose
+// sessions run the V3 engine unless the spawn names another. False whenever
+// that cannot be told: an engine flag a CLI does not know kills its spawn.
+func IsKiro3(bin string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), kiroProbeTimeout)
+	defer cancel()
+	return binaryMajor(ctx, bin) >= kiro3Major
+}
+
+// binaryMajor is the major version of bin, resolved on PATH, 0 when it cannot
+// be told.
+func binaryMajor(ctx context.Context, bin string) int {
 	path, err := exec.LookPath(bin)
 	if err != nil {
-		return false
+		return 0
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return false
+		return 0
 	}
 	key := fmt.Sprintf("%s\x00%d\x00%d", path, info.Size(), info.ModTime().UnixNano())
-	if v2, ok := openCode2Verdicts.Load(key); ok {
-		return v2.(bool)
+	if major, ok := binaryMajors.Load(key); ok {
+		return major.(int)
 	}
-	version, err := ProbeVersion(context.Background(), path)
+	version, err := ProbeVersion(ctx, path)
 	if err != nil {
-		return false
+		return 0
 	}
-	v2 := versionMajor(version) >= openCode2Major
-	openCode2Verdicts.Store(key, v2)
-	return v2
+	major := versionMajor(version)
+	binaryMajors.Store(key, major)
+	return major
 }
 
 // versionMajor is the leading number of a version, 0 when there is none.

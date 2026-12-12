@@ -119,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A chat panel opened while another is still loading no longer stays on Loading.** Opening `/permissions` right after `/mcp`, or any two of these panels, loads the second one as soon as the first answers.
 - **Removing a worktree no longer deletes another worktree inside it, or new files your git settings hide.** With one inside it, lich refuses and names it; with new files hidden by `status.showUntrackedFiles`, it asks as it does for any uncommitted change.
 - **A worktree that could not be removed keeps its sessions in the history.** A locked worktree, or any other git refused to remove, used to stay on disk while its conversations were already gone.
+- **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
 
 ## [0.94.0] - 2026-11-29
 

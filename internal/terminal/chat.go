@@ -78,8 +78,8 @@ func chatArgs(a spawnArgs, l ChatLaunch) []string {
 		if l.Model != "" {
 			model = modelArgs(a.kind, l.Model, "")
 		}
-		return slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, a.agent), skipPermissionArgs(a.kind, a.skipPermissions),
-			model, effortArgs(a.kind, a.effort, a.resume))
+		return kiroEngineArgs(a.kiro3, kiroACPV2Args, slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, a.agent),
+			skipPermissionArgs(a.kind, a.skipPermissions), model, effortArgs(a.kind, a.effort, a.resume)))
 	case providers.Antigravity:
 		return slices.Concat([]string{acpSubcmd}, skipPermissionArgs(a.kind, a.skipPermissions))
 	case providers.Codex:
@@ -256,7 +256,7 @@ func (s *Service) StartChat(_ context.Context, opts api.StartOptions, launch Cha
 	inheritCursorTrust(opts.Kind, opts.Cwd)
 	s.reenablePlugin(opts.Kind, opts.ProjectID, profileDir)
 	s.ensurePluginFor(opts.Kind)
-	p, l, err := s.spawnChat(opts, launch, profileDir, name, oc2)
+	p, l, err := s.spawnChat(opts, launch, profileDir, name, oc2, s.runsKiro3(opts))
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +271,7 @@ func (s *Service) StartChat(_ context.Context, opts api.StartOptions, launch Cha
 }
 
 // spawnChat is the locked half of StartChat, spawnSession's counterpart.
-func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir, name string, oc2 bool) (*ChatProcess, spawnLaunch, error) {
+func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir, name string, oc2, kiro3 bool) (*ChatProcess, spawnLaunch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, running := s.sessions[opts.ID]; running {
@@ -285,7 +285,7 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 		}
 		opts.Cwd = home
 	}
-	l, err := s.prepareSpawnLocked(opts, profileDir, name, oc2, func(a spawnArgs) []string { return chatArgs(a, launch) })
+	l, err := s.prepareSpawnLocked(opts, profileDir, name, oc2, kiro3, func(a spawnArgs) []string { return chatArgs(a, launch) })
 	if err != nil {
 		return nil, spawnLaunch{}, err
 	}
