@@ -28,6 +28,7 @@ type dialogRig struct {
 	under   Clickable
 	confirm Clickable
 	open    bool
+	held    bool
 }
 
 // frame lays the window out once, dialog first as Layout asks, and reports
@@ -47,6 +48,7 @@ func (r *dialogRig) frame() (dismissed, underClicked bool) {
 	gtx := r.gtx()
 	d := r.th.Dialog(&r.state, r.open, "Discard changes?", "The worktree keeps uncommitted work.")
 	d.Actions = []layout.Widget{r.th.Button(&r.confirm, "Discard").Layout}
+	d.Held = r.held
 	dismissed = d.Layout(gtx)
 	underClicked = r.under.Clicked(gtx)
 	r.under.Layout(gtx, func(gtx C) D { return Fill(gtx, color.NRGBA{B: 0xff, A: 0xff}, 0) })
@@ -330,5 +332,19 @@ func TestOverlayCountBoxesTheSettledPanel(t *testing.T) {
 	r.frame()
 	if boxes := r.th.Overlays.Boxes(); len(boxes) != 0 {
 		t.Errorf("a faded dialog still boxes %v", boxes)
+	}
+}
+
+func TestAHeldDialogIgnoresEscapeAndTheScrim(t *testing.T) {
+	r := newDialogRig()
+	r.held = true
+	r.settle()
+	r.click(image.Pt(5, 5))
+	if dismissed, under := r.frame(); dismissed || under {
+		t.Errorf("a press on the scrim: dismissed %v, reached the content %v", dismissed, under)
+	}
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	if dismissed, _ := r.frame(); dismissed {
+		t.Error("Escape dismissed it")
 	}
 }

@@ -96,7 +96,10 @@ func TestWrapPassesTheProfileAndTheCommand(t *testing.T) {
 	if !Available() {
 		t.Skip("sandbox-exec is not installed")
 	}
-	bin, args := Wrap(testSpec(), "claude", []string{"--model", "opus"})
+	bin, args, err := Wrap(testSpec(), "claude", []string{"--model", "opus"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if bin != seatbeltBin {
 		t.Fatalf("Wrap ran %q, want %q", bin, seatbeltBin)
 	}
@@ -127,5 +130,25 @@ func TestProfileHidesBetweenReadAndTheSessionsOwn(t *testing.T) {
 	}
 	if !(read < hidden && hidden < own && hidden < writable) {
 		t.Errorf("rules out of order (read %d, hidden %d, own %d, writable %d):\n%s", read, hidden, own, writable, profile)
+	}
+}
+
+// A checkout on the home allows everything under it, so what Hidden denied is
+// denied again after it, and the session's own paths in there allowed again.
+func TestProfileHidesAgainAfterACheckoutAroundIt(t *testing.T) {
+	spec := testSpec()
+	spec.Cwd = "/Users/u"
+	spec.Hidden = []string{"/Users/u/.config/lich"}
+	spec.Session = []string{"/Users/u/.config/lich/plugin"}
+	spec.Write = append(spec.Write, "/Users/u/.config/lich/artifacts/s1")
+	lines := strings.Split(strings.TrimSpace(seatbeltProfile(spec)), "\n")
+
+	want := []string{
+		`(deny file-read* file-write* (subpath "/Users/u/.config/lich"))`,
+		`(allow file-read* (subpath "/Users/u/.config/lich/plugin"))`,
+		`(allow file-read* file-write* (subpath "/Users/u/.config/lich/artifacts/s1"))`,
+	}
+	if got := lines[len(lines)-len(want):]; !slices.Equal(got, want) {
+		t.Errorf("the profile ends on\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -2386,8 +2386,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   directory under it (`~/.config/lich`: the launch token in `runtime.json`, the database, every account's
   profile) and the worktrees of every other session (`~/.local/share/lich/worktrees`) are taken back out:
   an empty directory sits over each, and only what the session owns is mounted back on top (its profile and
-  plugin store, the hook scripts under `plugin/`, its dropped files, its own checkout). The two paths are
-  spelled in `internal/sandbox` as well as where lich creates them, and a lich directory moved elsewhere by
+  plugin store, the hook scripts under `plugin/`, its dropped files, its own checkout). A checkout that holds
+  them, a project opened on the home or on `~/.config`, uncovers them, so they are covered once more after it
+  (`Spec.hideAgain`): the rest of that checkout the session reads and writes. A confined session is refused,
+  never opened without the sandbox, when its checkout or the repository's common git directory resolves inside
+  lich's own config directory (`Spec.refuse`, in `sandbox.Wrap`). On Linux the sandbox runs the agent only in the
+  checkout it checked: lich's own binary, mounted at `/.lich-sandbox`, compares both directories and every mount
+  with what `Wrap` judged before it becomes the agent, and exits 1 without it when they differ or cannot be read
+  (`checked_linux.go`). A checkout that also holds lich's config directory under another name, where that is a
+  mount, is refused the same way. lich's worktrees and bots' homes open wherever they are, one directory for
+  `XDG_CONFIG_HOME` and `XDG_DATA_HOME` included. The two paths are spelled in `internal/sandbox` as well as where
+  lich creates them, and a lich directory moved elsewhere by
   `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is followed, a symlinked one to its target. A confined session is also
   handed a token of its own instead of the launch-wide `LICH_TOKEN` (`internal/terminal`, `scoped.go`): it
   reaches the hook endpoints for its own session only, and the RPC through `internal/scope`'s allowlist, deny
@@ -3158,7 +3167,28 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   page and x and y are read off it. An annotated screenshot draws its index labels into the page itself, so the
   person's pane shows them for the capture, and a label covers the start of its element's text; a dialog
   opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. It is not a
-  sandbox: the page runs as the user, its cookies and storage its own and gone when it closes.
+  sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
+  keeps its logins (below).
+- **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,
+  `docs/browser-tab.md` › Saved logins). Off until a project turns it on in Settings › Browser; the page is not there
+  in Global, in Home, in a server's project, or on Windows and macOS, whose lich-browser takes no
+  `OpenParams.Store`. The files are readable by anything that runs as the user: an agent of any project outside the
+  sandbox can read them, or open the project's browser and act as the person. A session in the sandbox opens pages
+  that keep nothing, whatever its project says, and so does one whose verdict is not on its row yet
+  (`store.LoginsProject`); this is the browser's, so it is the same for every provider. The store is under
+  `<config>/lich` because the sandbox hides that directory: moved to the data or cache directory, a confined session
+  reads it. Only pages opened after the switch keep anything. A store is one lich-browser's: a second one finds its
+  `lock` taken and its pages keep nothing. The pages it blanks to delete come back without their history, what was
+  typed in them or their `sessionStorage`. A crash loses up to the last second of `localStorage`, no cookie and no
+  IndexedDB (31 kills, WebKitGTK 2.54). Saved means a site left a cookie or stored something, so only visiting one
+  counts. A deletion leaves the cache's empty directories behind: without them WebKit made them again some 8
+  seconds later to write an empty index in. It is a plain delete, not an overwrite, and copies in a backup or a
+  filesystem snapshot are out of its reach. One waits for the `lock` no page of any lich-browser may hold, which
+  stays as an empty file, so it fails while another lich on the same data has the store; meanwhile the pages refuse
+  what the agent and the toolbar ask of them, rather than do it on a blank page and lose it. Closing a project
+  deletes nothing, and Settings lists only open projects: its logins stay on disk until it is opened again and they
+  are deleted there. With the project's folder gone no screen reaches them, and `<config>/lich/browser/<project id>`
+  is deleted by hand.
 - **A page in lich-browser has no pause for the agent to hear** (`internal/browser/webkit*.go`,
   `docs/lich-browser.md`): every page lives there, and DevTools is the engine's inspector, a tab of the pane's.
   Nothing on the wire says the page stopped in its debugger, so the agent's tools do not fail naming the pause: a

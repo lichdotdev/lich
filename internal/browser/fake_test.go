@@ -448,7 +448,7 @@ type fakeLauncher struct {
 	gate func()
 }
 
-func (f *fakeLauncher) launch(headed bool, scale float64) (Page, error) {
+func (f *fakeLauncher) launch(headed bool, scale float64, _ string) (Page, error) {
 	if f.gate != nil {
 		f.gate()
 	}

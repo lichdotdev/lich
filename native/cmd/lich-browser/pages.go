@@ -45,7 +45,16 @@ type page struct {
 	drawing latest
 	// inspecting: the pane shows the front tab's inspector in its place.
 	inspecting bool
+	// blanked is what the tabs of a page off its store go back to (blank), nil
+	// otherwise: what it shows meanwhile is not the page.
+	blanked []shownTab
 	osPage
+}
+
+// shownTab is a tab of a blanked page: what it goes back to showing.
+type shownTab struct {
+	url   string
+	front bool
 }
 
 type tab struct {

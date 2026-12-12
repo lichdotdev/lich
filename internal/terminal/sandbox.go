@@ -51,9 +51,9 @@ import (
 // its own ~/.gitconfig is owed the reason.
 func wrapSandbox(
 	spec ptySpec, kind, home string, reads, writes []string, profileDir string, confined bool, creds sandboxCreds,
-) (ptySpec, []string) {
+) (ptySpec, []string, error) {
 	if !confined || home == "" || !sandbox.Available() {
-		return spec, nil
+		return spec, nil, nil
 	}
 	read := append(executables(spec.bin), reads...)
 	sb := sandbox.Describe(kind, home, spec.dir, project.GitCommonDir(spec.dir), read, creds.sshAgent)
@@ -71,7 +71,10 @@ func wrapSandbox(
 			sb.Write = append(sb.Write, store)
 		}
 	}
-	spec.bin, spec.args = sandbox.Wrap(sb, spec.bin, spec.args)
+	var err error
+	if spec.bin, spec.args, err = sandbox.Wrap(sb, spec.bin, spec.args); err != nil {
+		return ptySpec{}, nil, err
+	}
 	if setting, ok := confinedEnv[kind]; ok {
 		spec.env = append(spec.env, setting)
 	}
@@ -81,7 +84,7 @@ func wrapSandbox(
 	if creds.ghEnv != "" {
 		spec.env = append(spec.env, creds.ghEnv)
 	}
-	return spec, sb.SkippedLinks
+	return spec, sb.SkippedLinks, nil
 }
 
 // confinedEnv is what a provider is told in a confined spawn so it does not

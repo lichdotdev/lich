@@ -72,6 +72,9 @@ type DialogStyle struct {
 	MaxWidth unit.Dp
 	// HideClose drops the corner ×, showCloseButton={false}.
 	HideClose bool
+	// Held ignores Escape, the scrim and the ×: what the dialog started is
+	// still running.
+	Held bool
 	// Raw, when set, is the whole panel: no padding, header or footer, no ×.
 	// Top, when set, then places the panel that share of the window's height
 	// from the top instead of centering it, and Scrim is its backdrop's
@@ -103,7 +106,7 @@ func (th *Theme) Dialog(state *DialogState, open bool, title, description string
 // then closes it by passing Open false from the next frame on.
 func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 	s := d.State
-	dismissed = d.Open && s.dismissed(gtx)
+	dismissed = d.Open && s.dismissed(gtx) && !d.Held
 	if s.shown.set(gtx, d.Open && !dismissed) && s.shown.open {
 		gtx.Execute(key.FocusCmd{Tag: &s.panel})
 	}

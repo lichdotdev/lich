@@ -353,7 +353,10 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
 	writes := []string{artifacts, botHome}
 	cli := spec
-	spec, skippedLinks := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
+	spec, skippedLinks, err := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
+	if err != nil {
+		return spawnLaunch{}, err
+	}
 	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP}, nil
 }
 

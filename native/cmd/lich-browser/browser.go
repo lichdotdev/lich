@@ -10,9 +10,11 @@ import "C"
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"runtime/cgo"
+	"slices"
 	"time"
 
 	"github.com/lichdotdev/lich/browserwire"
@@ -59,7 +61,35 @@ func (b *browser) handle(req browserwire.Request) {
 		b.wire.reply(req.ID, nil, fmt.Errorf("no method %q", req.Method))
 		return
 	}
+	if err := b.refuse(req); err != nil {
+		b.wire.reply(req.ID, nil, err)
+		return
+	}
 	h(b, req, func(result any, err error) { b.wire.reply(req.ID, result, err) })
+}
+
+// acts are the requests on what a page shows, which a blanked one refuses:
+// done on its blank tabs they would answer success and be lost with them.
+var acts = []string{
+	browserwire.Navigate, browserwire.Reload, browserwire.Back, browserwire.Forward,
+	browserwire.NewTab, browserwire.SelectTab, browserwire.CloseTab, browserwire.Inspect,
+	browserwire.Eval, browserwire.Snapshot, browserwire.Mouse, browserwire.Key, browserwire.Text,
+}
+
+var errBlanked = errors.New("the page is away while its project's saved logins are deleted: try again in a few seconds")
+
+func (b *browser) refuse(req browserwire.Request) error {
+	if !slices.Contains(acts, req.Method) {
+		return nil
+	}
+	var of browserwire.PageParams
+	if err := json.Unmarshal(req.Params, &of); err != nil {
+		return err
+	}
+	if p := b.pages[of.Page]; p != nil && p.blanked != nil {
+		return errBlanked
+	}
+	return nil
 }
 
 // now is a handler that answers as soon as do returns, its params P.

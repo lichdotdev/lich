@@ -57,7 +57,7 @@ func shownIn(id, scope string) bool {
 // book holds them: an agent installed by hand on a server since shows.
 func (s *settingsScreen) showMachine(server string) {
 	s.bindMachine(server)
-	if !shownIn(s.section, s.scope) {
+	if !s.shows(s.section, s.scope) {
 		s.section, s.page = defaultSection, ""
 	}
 	s.providers.open = ""

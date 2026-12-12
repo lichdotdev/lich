@@ -49,4 +49,8 @@ func Browser(d *rpc.Handler, s *browser.Service) {
 	rpc.Handle(d, api.BrowserLocate, s.LocateElements)
 	rpc.Handle(d, api.BrowserDraw, s.Draw)
 	rpc.Handle(d, api.BrowserSnapshot, s.Snapshot)
+	rpc.Handle(d, api.BrowserLoginsOf, s.LoginsOf)
+	rpc.Handle(d, api.BrowserKeepLogins, s.KeepLogins)
+	rpc.Handle(d, api.BrowserForgetLogins, s.ForgetLogins)
+	rpc.Handle(d, api.BrowserDeleteLogins, s.DeleteLogins)
 }

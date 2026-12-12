@@ -3,9 +3,12 @@
 package sandbox
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -67,13 +70,25 @@ func Available() bool {
 // the unconfined spawn when bubblewrap is not installed, which is the same
 // answer Available gives — a session must open either way, and a card that
 // never appears is worse than one that is not confined.
-func Wrap(spec Spec, bin string, args []string) (string, []string) {
+func Wrap(spec Spec, bin string, args []string) (string, []string, error) {
 	path, err := exec.LookPath(bwrapBin)
 	if err != nil {
-		return bin, args
+		return bin, args, nil
 	}
-	argv := append(bwrapArgs(spec, hostRoots()), "--", bin)
-	return path, append(argv, args...)
+	want, err := spec.checked()
+	if err != nil {
+		return "", nil, err
+	}
+	raw, err := json.Marshal(want)
+	if err != nil {
+		return "", nil, err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return "", nil, fmt.Errorf("the sandbox cannot find lich's binary: %w", err)
+	}
+	argv := append(bwrapArgs(spec, hostRoots()), "--ro-bind", self, runnerPath, "--", runnerPath, runChecked, string(raw), bin)
+	return path, append(argv, args...), nil
 }
 
 // root is one entry of the read-only base filesystem: a bind of a host
@@ -159,21 +174,15 @@ func bwrapArgs(spec Spec, roots []root) []string {
 	}
 	// Over what Read brought in, and under everything this session owns there:
 	// its hook scripts and drops (Session), its profile (Write), its checkout.
-	for _, path := range spec.Hidden {
+	for _, path := range shownBy(append(slices.Clone(spec.Hidden), spec.Read...), spec.Hidden) {
 		args = append(args, "--tmpfs", path)
 	}
-	for _, path := range spec.Session {
-		args = append(args, "--ro-bind", path, path)
+	args = appendOwn(args, spec.Session, spec.writable())
+	hidden, session, writable := spec.hideAgain()
+	for _, path := range hidden {
+		args = append(args, "--tmpfs", path)
 	}
-	for _, path := range spec.Write {
-		args = append(args, "--bind", path, path)
-	}
-	if spec.GitCommon != "" {
-		args = append(args, "--bind", spec.GitCommon, spec.GitCommon)
-	}
-	// Last of the mounts: the checkout is the one place the session is here to
-	// change, and nothing may land on top of it.
-	args = append(args, "--bind", spec.Cwd, spec.Cwd)
+	args = appendOwn(args, session, writable)
 	return append(args,
 		"--setenv", "HOME", spec.Home,
 		"--chdir", spec.Cwd,
@@ -190,6 +199,17 @@ func bwrapArgs(spec Spec, roots []root) []string {
 		// lich is reading.
 		"--die-with-parent",
 	)
+}
+
+// appendOwn mounts what is the session's own over what is hidden from it.
+func appendOwn(args, session, writable []string) []string {
+	for _, path := range session {
+		args = append(args, "--ro-bind", path, path)
+	}
+	for _, path := range writable {
+		args = append(args, "--bind", path, path)
+	}
+	return args
 }
 
 // resolvedLink returns the destination of path when it is a symlink pointing

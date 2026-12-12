@@ -214,6 +214,7 @@ type model struct {
 	// hears one the agent started, and browserIdle one the backend starts or
 	// stops asking about (State.Idle).
 	browsers      browserStore
+	logins        loginsStore
 	browserOpened func(api.BrowserState)
 	browserIdle   func(api.BrowserState)
 	// showCode hears an agent point at lines of its checkout.
@@ -671,6 +672,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 		case api.BrowserStateEvent.Name:
 			if st, err := backend.Decode(ev, api.BrowserStateEvent); err == nil {
 				m.applyBrowserState(st)
+			}
+		case api.BrowserLoginsEvent.Name:
+			if l, err := backend.Decode(ev, api.BrowserLoginsEvent); err == nil {
+				m.logins.set(l)
 			}
 		case api.BrowserAgentEvent.Name:
 			if a, err := backend.Decode(ev, api.BrowserAgentEvent); err == nil {

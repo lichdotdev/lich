@@ -86,6 +86,15 @@ var (
 	// BrowserSnapshot is the PNG of what such a page shows, the window's
 	// layer left out, for the sketch's picture.
 	BrowserSnapshot = define[SessionIDOptions, []byte]("browser.Snapshot")
+	// BrowserLoginsOf is what a project's pages keep between one browser and
+	// the next. BrowserKeepLogins has the pages opened from then on keep it;
+	// BrowserForgetLogins stops that and deletes what was kept, and
+	// BrowserDeleteLogins only deletes. The last two fail when anything may
+	// be left on disk, and change nothing else then.
+	BrowserLoginsOf     = define[ProjectIDOptions, BrowserLogins]("browser.Logins")
+	BrowserKeepLogins   = define[ProjectIDOptions, None]("browser.KeepLogins")
+	BrowserForgetLogins = define[ProjectIDOptions, None]("browser.ForgetLogins")
+	BrowserDeleteLogins = define[ProjectIDOptions, None]("browser.DeleteLogins")
 )
 
 var (
@@ -106,7 +115,21 @@ var (
 	// BrowserDownloadEvent is emitted when a file a session's page downloaded
 	// is complete on disk, so the person learns where it went.
 	BrowserDownloadEvent = defineEvent[BrowserDownload]("browser-download")
+
+	// BrowserLoginsEvent is emitted when a project's BrowserLogins change.
+	BrowserLoginsEvent = defineEvent[BrowserLogins]("browser-logins")
 )
+
+// BrowserLogins is whether project ID's pages keep their logins. Supported is
+// false where the browser cannot keep any. Saved is whether a site left
+// anything, signed in or only visited; it stays true after a deletion that
+// failed, until one succeeds.
+type BrowserLogins struct {
+	ID        string `json:"id"`
+	Supported bool   `json:"supported"`
+	Keep      bool   `json:"keep"`
+	Saved     bool   `json:"saved"`
+}
 
 // Download states, lich-browser's (browserwire), and DownloadFailed, lich's
 // own for a download that ended without its file, which no engine sends.
@@ -153,6 +176,9 @@ type BrowserState struct {
 	// opening that URL again. The window's own page follows only a URL that
 	// changed, so it loads again when this rises.
 	Reloads int `json:"reloads,omitempty"`
+	// KeepsLogins: what the page signs in to is there for its project's next
+	// browser too (BrowserLogins).
+	KeepsLogins bool `json:"keepsLogins,omitempty"`
 }
 
 // BrowserFrame is one screencast frame: Data is the base64 JPEG, Tab the

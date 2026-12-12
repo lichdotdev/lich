@@ -405,6 +405,7 @@ func (s *Service) infoSink(sess *session) func(url, title string) {
 		s.mu.Unlock()
 		if registered {
 			s.emitState(sess, true)
+			s.lookForLogins(sess)
 		}
 		if s.newTab.Visit != nil && url != "" {
 			s.newTab.Visit(sess.owner, url, title)
@@ -461,7 +462,7 @@ func (s *Service) agentPoint(owner string) *point {
 func (s *session) stateLocked(open bool) api.BrowserState {
 	state := api.BrowserState{
 		Owner: s.owner, Open: open, Headed: s.headed, ByAgent: s.byAgent, URL: s.url, Title: s.title,
-		Dialog: s.dialog, Tabs: slices.Clone(s.paneTabs), Idle: s.asked, Reloads: s.reloadsAsked,
+		Dialog: s.dialog, Tabs: slices.Clone(s.paneTabs), Idle: s.asked, Reloads: s.reloadsAsked, KeepsLogins: s.keepsLogins(),
 	}
 	if s.isNewTab == nil {
 		return state

@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A message you stop before the agent answers goes back to the message box.** Stop or Esc after sending, before any reply or tool call, takes the message out of the chat so you can fix it and send it again.
 - **See what your sessions spent, day by day, on the Usage screen.** The chart icon in the top bar opens it: cost, tokens, sessions and hands-on time over the last 7, 30 or 90 days, per day and by provider, project, model or bot, beside every signed-in account's plan. Cursor CLI and Kiro CLI report neither cost nor tokens, and Antigravity, opencode and Crush no tokens.
 - **Clean up the worktrees left behind, from one list.** A project's Settings › Version Control shows each one with its size and whether it has a session open, uncommitted files, commits outside the main branch or a merged pull request. Pick the ones to go and click Remove: their branches stay, and their closed sessions leave the history.
+- **Stay signed in to sites in the browser beside a session.** Turn on Keep logins in a project's Settings › Browser and its sessions' pages share logins that outlive the browser; the same page deletes them. Linux only, and saved without encryption: any agent outside the sandbox can use them, and sessions in the sandbox don't get them.
 
 ### Changed
 
@@ -78,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The window reconnects to lich on its own when the connection drops, instead of saying lich was lost.** It shows Reconnecting while it tries, for up to two minutes; it still stops when lich restarted or another lich window took over.
 - **The system's app menu lists Lich with a capital L, like the apps around it.** The `lich` command keeps its name.
 - **Services have a screen of their own, opened from the top bar.** The `server` button beside the bell lists the project's services with their command and the address each one prints, beside the console of the one you pick; its color says how they stand. The foot of the sidebar is now the account alone.
+- **A session in the sandbox no longer opens in a project inside lich's own config directory.** Move the project somewhere else, or turn the sandbox off for it.
 
 ### Removed
 

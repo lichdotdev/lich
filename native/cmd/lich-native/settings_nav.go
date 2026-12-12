@@ -99,7 +99,7 @@ func (s *settingsScreen) on(e navEntry) bool {
 // field, the sections (or the results while searching), and the footer group.
 func (s *settingsScreen) navLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	n := &s.nav
-	hits := searchSettings(n.query.Text(), s.providers.snapshot().launchEnabled()...)
+	hits := s.searchHits()
 	if q := n.query.Text(); q != n.searched {
 		n.searched, n.cursor = q, 0
 	}
@@ -201,7 +201,7 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 	var children []layout.Widget
 	heading := ""
 	for _, e := range navEntries(footer) {
-		if !shownIn(e.section, s.scope) {
+		if !s.shows(e.section, s.scope) {
 			continue
 		}
 		if g := e.sec.navGroupKey; g != heading {

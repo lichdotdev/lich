@@ -12,8 +12,8 @@ func Available() bool { return false }
 
 // Wrap returns the spawn unchanged. It exists so the caller has one seam on
 // every platform rather than a build tag of its own.
-func Wrap(_ Spec, bin string, args []string) (string, []string) {
-	return bin, args
+func Wrap(_ Spec, bin string, args []string) (string, []string, error) {
+	return bin, args, nil
 }
 
 // backendName is unused here: Backend answers "" before it is read.

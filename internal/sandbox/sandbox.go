@@ -20,6 +20,9 @@
 package sandbox
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,7 +60,8 @@ type Spec struct {
 	// an empty directory: lich's own config directory (the launch token in
 	// runtime.json, the database, every account's profile) and the worktrees
 	// of every other session. Applied after Read and before Session, Write,
-	// GitCommon and Cwd, which mount back the parts of it this session owns.
+	// GitCommon and Cwd, which mount back the parts of it this session owns,
+	// and once more over the ones of those that hold it whole (hideAgain).
 	Hidden []string
 	// Session is this session's own read-only paths: the binaries it runs, its
 	// dropped files, the hook scripts. After Hidden, because some of them live
@@ -316,6 +320,130 @@ func hidden(home string) []string {
 		}
 	}
 	return out
+}
+
+// ErrLichDir refuses a confined spawn whose checkout would hand the session
+// what the sandbox hides from it.
+var ErrLichDir = errors.New("the sandbox does not open a session inside lich's own config directory")
+
+// refuse is an error when the checkout or its common git directory resolves
+// to lich's config directory, or inside it: mounted, it would be the
+// session's to read and write whatever Hidden says. One that does not exist
+// is the backend's to report.
+func (s Spec) refuse() error {
+	lich, err := os.Stat(lichConfigDir(s.Home))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("the sandbox cannot read lich's config directory: %w", err)
+	}
+	for _, path := range []string{s.Cwd, s.GitCommon} {
+		real, err := filepath.EvalSymlinks(path)
+		if path == "" || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("the sandbox cannot resolve the session's checkout: %w", err)
+		}
+		if inLichDir(real, lich, checkoutRoots(s.Home)) {
+			return fmt.Errorf("%w: %s", ErrLichDir, path)
+		}
+	}
+	return nil
+}
+
+// inLichDir reports whether path, its links resolved, is lich or inside it,
+// and not inside one of roots. Directories are compared as files: a name can
+// differ from the one on disk where the file system ignores case.
+func inLichDir(path string, lich os.FileInfo, roots []os.FileInfo) bool {
+	for dir := path; ; dir = filepath.Dir(dir) {
+		info, err := os.Stat(dir)
+		if err == nil && os.SameFile(info, lich) {
+			return true
+		}
+		if err == nil && dir != path && slices.ContainsFunc(roots, func(root os.FileInfo) bool { return os.SameFile(info, root) }) {
+			return false
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
+}
+
+// checkoutDirs are where lich itself puts checkouts (internal/project,
+// dataDir), which XDG directories set to one path put inside its config
+// directory.
+func checkoutDirs(home string) []string {
+	return []string{worktreesDir(home), filepath.Join(dataHome(home), "lich", "bots")}
+}
+
+func checkoutRoots(home string) []os.FileInfo {
+	var out []os.FileInfo
+	for _, dir := range checkoutDirs(home) {
+		if info, err := os.Stat(dir); err == nil {
+			out = append(out, info)
+		}
+	}
+	return out
+}
+
+// shownBy is where paths, once mounted, show the hidden directories: a mount
+// of a directory above one brings it back, under the name the mount is given.
+func shownBy(paths, hidden []string) []string {
+	var out []string
+	for _, path := range paths {
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			real = path
+		}
+		for _, dir := range hidden {
+			rel, err := filepath.Rel(real, dir)
+			if path == "" || err != nil || !filepath.IsLocal(rel) {
+				continue
+			}
+			if at := filepath.Join(path, rel); !slices.Contains(out, at) {
+				out = append(out, at)
+			}
+		}
+	}
+	return out
+}
+
+// below keeps the paths that are inside one of dirs.
+func below(paths, dirs []string) []string {
+	var out []string
+	for _, path := range paths {
+		if slices.ContainsFunc(dirs, func(dir string) bool {
+			return strings.HasPrefix(path, dir+string(filepath.Separator))
+		}) {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+// writable is every path the session may write, in the order they are given
+// to it: the checkout is last, because nothing may land on top of it but what
+// hides lich's own directories again.
+func (s Spec) writable() []string {
+	out := slices.Clone(s.Write)
+	if s.GitCommon != "" {
+		out = append(out, s.GitCommon)
+	}
+	return append(out, s.Cwd)
+}
+
+// hideAgain is the spec's second pass, for a checkout opened on the home or
+// on ~/.config: giving it to the session uncovers what Hidden covered. It
+// answers those directories, to hide once more, and the session's own paths
+// in them, to give back over that. Seatbelt matches a path by its real name
+// and bubblewrap by the one it was mounted under, so it answers both.
+func (s Spec) hideAgain() (hidden, session, writable []string) {
+	if shown := shownBy(append(slices.Clone(s.Session), s.writable()...), s.Hidden); len(shown) > 0 {
+		hidden = shownBy(append(slices.Clone(s.Hidden), shown...), s.Hidden)
+	}
+	return hidden, below(s.Session, hidden), below(s.writable(), hidden)
 }
 
 // Backend names what confines a session on this machine, or "" when nothing can.

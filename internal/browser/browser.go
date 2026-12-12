@@ -77,12 +77,23 @@ type Service struct {
 	// wk is the lich-browser every page lives in, nil where there is none and
 	// so no browser.
 	wk *lichBrowser
+	// logins is SetLogins's; stores and toldLogins are by project, the last
+	// one under mu.
+	logins     Logins
+	stores     map[string]*sync.RWMutex
+	toldLogins map[string]api.BrowserLogins
+	// telling orders the events of toldLogins; regrow and swap are
+	// regrowWait and swapWait, which the suite shortens.
+	telling      sync.Mutex
+	regrow, swap time.Duration
 }
 
 type session struct {
 	id, owner, dir string
-	url, title     string
-	headed         bool
+	// project is the one whose store the page opened on, "" for none.
+	project    string
+	url, title string
+	headed     bool
 	// byAgent: the agent started it, not the window. watching: a pane shows
 	// it, so the reaper leaves it alone like a headed window. asked: the
 	// reaper asked the window whether to close it, and nobody has answered or
@@ -143,7 +154,7 @@ func New(emit func(name string, data any), logDir string) *Service {
 // noBrowser is the Launcher where lich-browser does not run: every page fails
 // with why.
 func noBrowser(why error) Launcher {
-	return func(bool, float64) (Page, error) { return nil, why }
+	return func(bool, float64, string) (Page, error) { return nil, why }
 }
 
 // useLichBrowser opens every page in b.
@@ -167,16 +178,20 @@ func (s *Service) buryDead() {
 
 func newService(launch Launcher, mkTmp func(string, string) (string, error), now func() time.Time, idle time.Duration) *Service {
 	return &Service{
-		launch:   launch,
-		mkTmp:    mkTmp,
-		now:      now,
-		idle:     idle,
-		textWait: maxTextWait,
-		byOwner:  make(map[string]*session),
-		byID:     make(map[string]*session),
-		owners:   make(map[string]*sync.Mutex),
-		stop:     make(chan struct{}),
-		emit:     func(string, any) {},
+		launch:     launch,
+		mkTmp:      mkTmp,
+		now:        now,
+		idle:       idle,
+		textWait:   maxTextWait,
+		byOwner:    make(map[string]*session),
+		byID:       make(map[string]*session),
+		owners:     make(map[string]*sync.Mutex),
+		stores:     make(map[string]*sync.RWMutex),
+		regrow:     regrowWait,
+		swap:       swapWait,
+		toldLogins: make(map[string]api.BrowserLogins),
+		stop:       make(chan struct{}),
+		emit:       func(string, any) {},
 	}
 }
 
@@ -267,6 +282,7 @@ func (s *Service) Close(id string) error {
 	}
 	err := sess.destroy()
 	s.emitState(sess, false)
+	s.lookForLogins(sess)
 	return err
 }
 
@@ -312,12 +328,14 @@ func (s *Service) launchFresh(owner, u string, headed, byAgent bool) (Handle, er
 	s.mu.Lock()
 	scale := launchScale(s.defaultView.Scale)
 	s.mu.Unlock()
-	page, err := s.launch(headed, scale)
+	project, store, opened := s.holdStore(owner)
+	defer opened()
+	page, err := s.launch(headed, scale, store)
 	if err != nil {
 		return Handle{}, errors.Join(err, os.RemoveAll(dir))
 	}
 	sess := &session{
-		id: newID(), owner: owner, dir: dir, url: u, headed: headed,
+		id: newID(), owner: owner, dir: dir, project: project, url: u, headed: headed,
 		byAgent: byAgent, page: page, lastUsed: s.now(), isNewTab: s.newTab.Is,
 	}
 	page.OnFileChooser(s.fileSink(sess))
