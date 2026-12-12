@@ -104,6 +104,7 @@ type Worktrees interface {
 	RemoveWorktree(_ context.Context, opts api.RemoveWorktreeOptions) (api.None, error)
 	WorktreeDirty(_ context.Context, opts api.PathOptions) (bool, error)
 	WorktreeAdopted(_ context.Context, opts api.PathOptions) (bool, error)
+	NestedWorktree(_ context.Context, opts api.PathOptions) (string, error)
 }
 
 // Terminal is the PTY side: the same spawn the window asks for when a card is

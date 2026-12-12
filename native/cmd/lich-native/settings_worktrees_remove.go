@@ -101,13 +101,13 @@ func (u *window) takeWorktrees(picked []worktreeRemoval) {
 }
 
 // checkoutInUse is whether an open session of any project runs in path or has
-// its shell there, or path is an open project itself.
+// its shell there, or an open project sits in it.
 func (m *model) checkoutInUse(path string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.ContainsFunc(m.projects, func(p backend.Project) bool {
-		return p.Path == path || slices.ContainsFunc(p.Sessions, func(s backend.Session) bool {
-			return sessionPath(p, s) == path || under(path, m.shownPath(p, s))
+		return under(path, p.Path) || slices.ContainsFunc(p.Sessions, func(s backend.Session) bool {
+			return under(path, sessionPath(p, s)) || under(path, m.shownPath(p, s))
 		})
 	})
 }

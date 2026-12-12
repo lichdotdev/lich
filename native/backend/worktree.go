@@ -70,6 +70,12 @@ func (c *Client) Worktrees(ctx context.Context, projectID, path string) ([]api.W
 	return callMethod(ctx, c, api.ProjectWorktrees, api.WorktreeFactsOptions{ProjectID: projectID, Path: path})
 }
 
+// NestedWorktree is the path of another worktree inside the one at path, ""
+// for none.
+func (c *Client) NestedWorktree(ctx context.Context, path string) (string, error) {
+	return callMethod(ctx, c, api.ProjectNestedWorktree, api.PathOptions{Path: path})
+}
+
 // CleanUpWorktree removes the worktree at path, listed at commit head, unless
 // something in it would be lost.
 func (c *Client) CleanUpWorktree(ctx context.Context, projectPath, path, head string) error {

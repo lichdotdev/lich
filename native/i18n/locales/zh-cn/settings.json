@@ -737,6 +737,7 @@
       "other": "{count} 个已关闭的会话将从历史记录中移除。"
     },
     "kept": "已保留 {name}：确认之后它有了变化",
+    "contains": "包含工作树 {name}",
     "notCreated": "不是由 lich 创建的",
     "loose": {
       "one": "不在任何分支上：删除会丢失 {count} 个提交",

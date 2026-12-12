@@ -733,6 +733,7 @@
       "other": "닫힌 세션 {count}개가 기록에서 사라집니다."
     },
     "kept": "{name} worktree는 남겨 두었습니다: 확인하는 동안 변경되었습니다",
+    "contains": "안에 {name} worktree가 있음",
     "notCreated": "lich가 만들지 않음",
     "loose": {
       "one": "어떤 브랜치에도 없어 삭제하면 커밋 {count}개가 사라집니다",

@@ -117,6 +117,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The context percent of a Claude Code session in its terminal uses the window Claude Code reports.** lich used to guess it from the model's name, and counted Haiku 5.5 against 200k tokens instead of its 1M. It needs Claude Code 2.1.345 or later and the updated lich plugin, and reads right from the first tool call or finished turn.
 - **Plan usage that could not be read comes back within about a minute.** One dropped connection, such as lich opening before the network was up, used to blank it for five minutes.
 - **A chat panel opened while another is still loading no longer stays on Loading.** Opening `/permissions` right after `/mcp`, or any two of these panels, loads the second one as soon as the first answers.
+- **Removing a worktree no longer deletes another worktree inside it, or new files your git settings hide.** With one inside it, lich refuses and names it; with new files hidden by `status.showUntrackedFiles`, it asks as it does for any uncommitted change.
+- **A worktree that could not be removed keeps its sessions in the history.** A locked worktree, or any other git refused to remove, used to stay on disk while its conversations were already gone.
 
 ## [0.94.0] - 2026-11-29
 

@@ -163,16 +163,14 @@ func sharesCallersCheckout(worker located) bool {
 // the last one in it.
 //
 // The order is the window's, and it is load-bearing: the PTY dies before git is
-// asked to remove the directory it is running in, and the parked rows go before
-// the checkout does — one left behind would offer a resume into a directory that
-// no longer exists.
+// asked to remove the directory it is running in, and the rows go only once it
+// did, since a refusal leaves a checkout whose conversations can still be resumed.
 func (s *Service) removeCheckout(found located, active, closerID string, force bool) error {
 	// The window offers this removal behind a confirmation naming the directory;
 	// here there is nobody to show it to, so an adopted checkout stays the user's.
 	// Asked before anything is taken apart, not after: the removal itself is
-	// refused too (project.RemoveWorktree), but by then the terminal is closed
-	// and the rows are gone, and the session would be lost to keep a directory
-	// that was never at risk.
+	// refused too (project.RemoveWorktree), but by then the terminal is closed,
+	// and the agent would be stopped to keep a directory that was never at risk.
 	adopted, err := s.worktrees.WorktreeAdopted(context.Background(), api.PathOptions{Path: found.session.Path})
 	if err != nil {
 		return err
@@ -185,10 +183,20 @@ func (s *Service) removeCheckout(found located, active, closerID string, force b
 			found.session.Path, KeepWorktree,
 		)
 	}
-	// A check that cannot answer costs the message, never the work: `git worktree
-	// remove` without --force refuses a dirty checkout on its own
-	// (project.RemoveWorktree), so an unreadable status ends in git's own refusal
-	// instead of the sentence written for this case.
+	nested, err := s.worktrees.NestedWorktree(context.Background(), api.PathOptions{Path: found.session.Path})
+	if err != nil {
+		return err
+	}
+	if nested != "" {
+		return fmt.Errorf(
+			"the worktree %s has another worktree inside it, at %s, which removing it would delete. "+
+				"Remove that one first, or say %q to keep this checkout",
+			found.session.Path, nested, KeepWorktree,
+		)
+	}
+	// A check that cannot answer costs the message, never the work: without force
+	// project.RemoveWorktree reads the checkout again and refuses a dirty or an
+	// unreadable one itself.
 	dirty, err := s.worktrees.WorktreeDirty(context.Background(), api.PathOptions{Path: found.session.Path})
 	if err == nil && dirty && !force {
 		return fmt.Errorf(
@@ -200,13 +208,13 @@ func (s *Service) removeCheckout(found located, active, closerID string, force b
 	if err := s.term.CloseBy(found.session.ID, closerID); err != nil {
 		return fmt.Errorf("close the session's terminal: %w", err)
 	}
+	if _, err := s.worktrees.RemoveWorktree(context.Background(), api.RemoveWorktreeOptions{ProjectPath: found.project.Path, WorktreePath: found.session.Path, Force: force}); err != nil {
+		return err
+	}
 	if err := s.sessions.DeleteSession(found.project.ID, found.session.ID, active); err != nil {
 		return err
 	}
 	if _, err := s.sessions.PurgeWorktreeSessions(context.Background(), api.WorktreeSessionsOptions{ProjectID: found.project.ID, Path: found.session.Path}); err != nil {
-		return err
-	}
-	if _, err := s.worktrees.RemoveWorktree(context.Background(), api.RemoveWorktreeOptions{ProjectPath: found.project.Path, WorktreePath: found.session.Path, Force: force}); err != nil {
 		return err
 	}
 	return nil

@@ -738,6 +738,7 @@
       "other": "{count} sesiones cerradas salen del historial."
     },
     "kept": "{name} se conservó: cambió después de la pregunta",
+    "contains": "Contiene la worktree {name}",
     "notCreated": "No la creó lich",
     "loose": {
       "one": "Sin ninguna rama: al eliminarla se perdería {count} commit",

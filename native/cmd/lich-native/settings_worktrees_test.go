@@ -24,6 +24,7 @@ type worktreesBackend struct {
 	mu      sync.Mutex
 	list    []api.WorktreeFacts
 	refuse  bool
+	nested  string
 	removed []string
 	asked   []api.CleanUpWorktreeOptions
 	purged  []string
@@ -48,6 +49,8 @@ func (b *worktreesBackend) answer(method string, args []json.RawMessage) (any, i
 			return failing("gh is not installed")
 		}
 		return map[string]backend.PullRequest{"merged": {Number: 1274, State: "MERGED"}}, http.StatusOK
+	case "project.NestedWorktree":
+		return b.nested, http.StatusOK
 	case "project.RemoveWorktree", "project.CleanUpWorktree":
 		if b.refuse {
 			return failing("fatal: cannot remove a locked working tree")
@@ -127,6 +130,7 @@ func TestWorktreeStateKeepsWhatARemovalWouldLose(t *testing.T) {
 		{"in use", api.WorktreeFacts{}, true, merged, "", "Session open", false},
 		{"dirty, its base unknown", api.WorktreeFacts{Changes: 1, Error: "x"}, false, merged, "", "1 uncommitted", false},
 		{"unread", api.WorktreeFacts{Error: "x"}, false, merged, "", "Could not check", false},
+		{"holds another", api.WorktreeFacts{Contains: "/wt/a/.claude/worktrees/inner"}, false, merged, "", "Contains worktree inner", false},
 		{"merged", ahead, false, merged, "", "Merged in #7", true},
 		{"merged on GitLab", ahead, false, merged, api.ForgeGitLab, "Merged in !7", true},
 		{"merged, on no branch", loose, false, merged, "", "Merged in #7", true},
@@ -195,6 +199,10 @@ func TestAWorktreeInUseSinceTheQuestionIsKept(t *testing.T) {
 		"opened as project": func(u *window) {
 			u.model.projects = append(u.model.projects, backend.Project{ID: "o", Path: asked.Path})
 		},
+		"a folder of it opened as project": func(u *window) {
+			u.model.projects = append(u.model.projects, backend.Project{ID: "o", Path: asked.Path + "/web"})
+		},
+		"a session opened in a folder of it": func(u *window) { u.model.projects[0].Sessions[0].Path = asked.Path + "/web" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := &worktreesBackend{}
@@ -234,6 +242,19 @@ func TestARefusedRemovalKeepsTheHistory(t *testing.T) {
 	b.refuse = false
 	if err := u.takeCheckout(backend.Project{ID: "pg", Path: "/repo"}, "/wt/clean", false, false); err != nil || !slices.Equal(b.purged, []string{"/wt/clean"}) {
 		t.Errorf("err %v, purged %v", err, b.purged)
+	}
+}
+
+// The refusal comes before the sessions in the worktree are closed for nothing.
+func TestAWorktreeHoldingAnotherKeepsItsSessionsOpen(t *testing.T) {
+	b := &worktreesBackend{nested: "/wt/open/.claude/worktrees/inner"}
+	u, _ := worktreesWindow(t, b)
+	err := u.takeCheckout(backend.Project{ID: "pg", Path: "/repo"}, "/wt/open", true, true)
+	if err == nil || !strings.Contains(err.Error(), "inner") {
+		t.Errorf("err = %v, want the worktree inside named", err)
+	}
+	if ids, _, _ := u.model.sessionsAt("pg", "/wt/open"); len(ids) != 1 || len(b.asked) != 0 {
+		t.Errorf("sessions left %v, asked to remove %v", ids, b.asked)
 	}
 }
 

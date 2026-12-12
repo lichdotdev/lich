@@ -76,8 +76,9 @@ func (s *settingsScreen) worktreeProjects() []settingsProject {
 
 // worktreeState is what a row says of wt, and whether it can be picked. What
 // stays is what a removal would lose or is not lich's to delete: a session at
-// work, uncommitted files, commits on no branch and in no merged pull request,
-// a worktree git could not read, and one lich did not create.
+// work, uncommitted files, another worktree inside it, commits on no branch and
+// in no merged pull request, a worktree git could not read, and one lich did not
+// create.
 func worktreeState(wt api.WorktreeFacts, inUse bool, merged backend.PullRequest, forge string) (text string, pickable bool) {
 	base := strings.TrimPrefix(wt.Base, remoteBranchPrefix)
 	switch {
@@ -87,6 +88,8 @@ func worktreeState(wt api.WorktreeFacts, inUse bool, merged backend.PullRequest,
 		return i18n.T("settings.worktrees.changes", i18n.Args{"count": wt.Changes}), false
 	case wt.Error != "":
 		return i18n.T("settings.worktrees.notChecked"), false
+	case wt.Contains != "":
+		return i18n.T("settings.worktrees.contains", i18n.Args{"name": filepath.Base(wt.Contains)}), false
 	case merged.Number != 0:
 		return i18n.T("settings.worktrees.merged", i18n.Args{"number": changeRef(forge, merged.Number)}), !wt.Adopted
 	case wt.Ahead > 0:

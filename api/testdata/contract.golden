@@ -248,6 +248,7 @@ project.MarkThreadFixed(MarkThreadFixedOptions) None
 project.MergePullRequest(MergePullRequestOptions) None
 project.MergedPullRequests(CommitsOptions) map[string]PullRequest
 project.Missing(PathsOptions) []string
+project.NestedWorktree(PathOptions) string
 project.Open(None) *OpenedProject
 project.PickDirectory(PickFileOptions) string
 project.PickFile(PickFileOptions) string
@@ -1992,6 +1993,7 @@ WorktreeFacts {
 	ahead int
 	adopted bool
 	closedSessions int
+	contains,omitempty string
 	error,omitempty string
 }
 

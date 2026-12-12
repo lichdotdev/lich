@@ -83,13 +83,14 @@ func (s *Service) linkedWorktrees(ctx context.Context, path string) (facts []api
 	// The base BaseStatus reads a checkout against.
 	base, _ = gitQuietContext(ctx, path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD")
 	baseName, _ := gitQuietContext(ctx, path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-	own := canonicalPath(path)
+	own, registered := canonicalPath(path), s.registeredWorktrees(out)
 	for _, wt := range parseWorktreeFacts(out) {
 		// git keeps listing a worktree whose directory is gone until it prunes.
 		if wt.Path == own || !s.exists(wt.Path) {
 			continue
 		}
 		wt.Adopted, wt.Base = s.worktreeAdopted(wt.Path), strings.TrimSpace(baseName)
+		wt.Contains = nestedIn(wt.Path, registered)
 		facts = append(facts, wt)
 	}
 	return facts, strings.TrimSpace(base), nil
@@ -145,10 +146,44 @@ func (s *Service) openUnder(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(open, func(dir string) bool {
-		rel, err := filepath.Rel(path, canonicalPath(dir))
-		return err == nil && !relpath.Escapes(rel)
-	}), nil
+	return slices.ContainsFunc(open, func(dir string) bool { return holds(path, canonicalPath(dir)) }), nil
+}
+
+// holds is whether path is root or under it, both canonical.
+func holds(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && !relpath.Escapes(rel)
+}
+
+// registeredWorktrees reads the directories that exist off `git worktree list
+// --porcelain`, the main checkout's included.
+func (s *Service) registeredWorktrees(out string) []string {
+	var paths []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if path, ok := strings.CutPrefix(line, "worktree "); ok && s.exists(path) {
+			paths = append(paths, canonicalPath(path))
+		}
+	}
+	return paths
+}
+
+// nestedIn is the first of paths inside the worktree at root, "" for none.
+func nestedIn(root string, paths []string) string {
+	if i := slices.IndexFunc(paths, func(p string) bool { return p != root && holds(root, p) }); i >= 0 {
+		return paths[i]
+	}
+	return ""
+}
+
+// uncommitted counts the files with uncommitted work in the checkout at path,
+// new ones included whatever status.showUntrackedFiles says: git's own check
+// before a removal follows that setting, and deletes what it hides.
+func uncommitted(path string) (int, error) {
+	out, err := readGit(path, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return 0, err
+	}
+	return len(splitLines(out)), nil
 }
 
 // looseCommitsMerged fails unless head, which no branch holds, is in a merged
@@ -189,17 +224,20 @@ func parseWorktreeFacts(out string) []api.WorktreeFacts {
 // readWorktreeFacts fills what git has to walk the worktree or its history for,
 // and Error when it could not.
 func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) {
-	status, ok := gitQuietContext(ctx, wt.Path, "status", "--porcelain")
-	if !ok {
+	if ctx.Err() != nil {
+		return
+	}
+	var err error
+	if wt.Changes, err = uncommitted(wt.Path); err != nil {
 		wt.Error = errWorktreeUnread.Error()
 		return
 	}
-	wt.Changes = len(splitLines(status))
 	if base == "" {
 		wt.Error = errNoWorktreeBase.Error()
 		return
 	}
 	// The other way round: what the worktree has and the base does not.
+	var ok bool
 	if wt.Ahead, ok = commitsBehind(wt.Path, wt.Head, base); !ok {
 		wt.Error = errWorktreeUnread.Error()
 	}

@@ -1755,11 +1755,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **The Worktrees list removes a checkout and never its branch** (a project's Settings › Version Control;
   `internal/project/worktreefacts.go`, `native/cmd/lich-native/settings_worktrees.go`): cleaning up leaves a branch
   per worktree behind, deleted one by one in the Git panel. What else it does not say or do:
-  - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read and one
-    with a session open in it (of any open project) cannot be picked; nor can one on no branch whose commits are in
+  - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read, one with
+    another worktree inside it and one with a session or a project open in it cannot be picked; nor can one on no branch whose commits are in
     no merged pull request, since nothing else would reach them. A locked worktree, or one with submodules, can be
     picked, and git refuses it. The backend reads all of it again on the yes (`CleanUpWorktree`) except where a shell
     moved to, which only the window knows.
+  - Another worktree inside one (an agent's own `.claude/worktrees`, usually ignored) stops its removal everywhere,
+    forced or not (`project.RemoveWorktree`): git deletes the inner one's files without a word. Only worktrees
+    registered in the same repository are seen; a clone of something else in an ignored folder goes as any ignored
+    file does.
+  - Uncommitted files are counted with `--untracked-files=normal` whatever the user's `status.showUntrackedFiles` says,
+    before any unforced removal: git's own refusal follows that setting and deletes the files it hides.
   - Commits "outside main" are counted against `origin/HEAD` as it is on disk, with no fetch: a branch merged on the
     forge reads as outside until something fetches. A repository with no `origin/HEAD` has nothing to compare with,
     so none of its worktrees can be picked (`git remote set-head origin --auto` gives it one).

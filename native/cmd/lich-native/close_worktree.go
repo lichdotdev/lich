@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"gioui.org/layout"
 
@@ -61,20 +62,50 @@ type closeWorktreeConfirm struct {
 	adopted, dirty bool
 	// picked are the worktrees of Settings' list the question is about, nil
 	// for the closed toast's one.
-	picked          []worktreeRemoval
-	cancel, confirm ui.Clickable
+	picked []worktreeRemoval
+	// cancel and confirm are this question's alone, so a press begun on the one
+	// before it answers nothing here; shown is when it was first drawn.
+	cancel, confirm *ui.Clickable
+	shown           time.Time
+}
+
+// unreadAnswer is how long a question is up before a click on it counts: the
+// longest gap between the halves of a double click, Windows' default.
+const unreadAnswer = 500 * time.Millisecond
+
+// fresh readies the dialog for another question. Call it under mu.
+func (c *closeWorktreeConfirm) fresh() {
+	c.open, c.cancel, c.confirm, c.shown = true, new(ui.Clickable), new(ui.Clickable), time.Time{}
+}
+
+// answered is a yes to the question on screen, from a click that began once it
+// had been there long enough to be read.
+func (c *closeWorktreeConfirm) answered(gtx C) bool {
+	if c.shown.IsZero() {
+		c.shown = gtx.Now
+	}
+	if !c.confirm.Clicked(gtx) || !c.open {
+		return false
+	}
+	began := gtx.Now
+	if presses := c.confirm.History(); len(presses) > 0 {
+		began = presses[len(presses)-1].Start
+	}
+	return began.Sub(c.shown) >= unreadAnswer
 }
 
 func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted, dirty bool) {
 	c.mu.Lock()
-	c.open, c.project, c.path, c.adopted, c.dirty, c.picked = true, project, path, adopted, dirty, nil
+	c.fresh()
+	c.project, c.path, c.adopted, c.dirty, c.picked = project, path, adopted, dirty, nil
 	c.mu.Unlock()
 }
 
 // askPicked is the question about the worktrees picked in Settings.
 func (c *closeWorktreeConfirm) askPicked(picked []worktreeRemoval) {
 	c.mu.Lock()
-	c.open, c.picked = true, picked
+	c.fresh()
+	c.picked = picked
 	c.mu.Unlock()
 }
 
@@ -105,7 +136,7 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	if !c.open && !c.dialog.Animating(gtx) {
 		return
 	}
-	if c.confirm.Clicked(gtx) && c.open {
+	if c.answered(gtx) {
 		c.open = false
 		if project, path, force := c.project, c.path, c.dirty; len(c.picked) == 0 {
 			go u.removeCheckout(project, path, force, true)
@@ -118,9 +149,9 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	}
 	title, desc, action := c.copy()
 	on := th.On(th.Popover)
-	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
+	cancel := on.Button(c.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant = ui.VariantOutline
-	remove := on.Button(&c.confirm, action)
+	remove := on.Button(c.confirm, action)
 	remove.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}

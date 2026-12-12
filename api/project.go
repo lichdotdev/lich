@@ -37,6 +37,7 @@ var (
 	ProjectRemoveWorktree           = define[RemoveWorktreeOptions, None]("project.RemoveWorktree")
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
+	ProjectNestedWorktree           = define[PathOptions, string]("project.NestedWorktree")
 	ProjectWorktrees                = define[WorktreeFactsOptions, []WorktreeFacts]("project.Worktrees")
 	ProjectCleanUpWorktree          = define[CleanUpWorktreeOptions, None]("project.CleanUpWorktree")
 	ProjectWorktreeSize             = define[PathOptions, int64]("project.WorktreeSize")
@@ -855,6 +856,9 @@ type WorktreeFacts struct {
 	// ClosedSessions is how many sessions of the history ran here: a removal
 	// takes them out of it.
 	ClosedSessions int `json:"closedSessions"`
+	// Contains is another worktree registered inside this one, "" for none: a
+	// removal would take it along.
+	Contains string `json:"contains,omitempty"`
 	// Error is why Changes or Ahead could not be read, "" once both were.
 	Error string `json:"error,omitempty"`
 }

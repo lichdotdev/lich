@@ -379,3 +379,119 @@ func TestCleanUpTakesOnlyAWorktreeOfTheProjectThatLichCreated(t *testing.T) {
 		}
 	}
 }
+
+// An ignored folder hides the worktree inside it from git status, and git
+// removes the outer one with everything in the inner.
+func TestAWorktreeHoldingAnotherIsNotRemoved(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	repo, git := initRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".claude/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".gitignore")
+	git("commit", "-m", "ignore .claude")
+	addLocalOrigin(t, git)
+	s := New(nil)
+	add := func(name string) string {
+		wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: name, Base: "main"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wt.Path
+	}
+	outer, beside := add("outer"), add("outer-2")
+	inner := filepath.Join(outer, ".claude", "worktrees", "inner")
+	git("worktree", "add", "-b", "inner", inner)
+	work := filepath.Join(inner, "work.txt")
+	if err := os.WriteFile(work, []byte("in no commit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := factsByName(t, s, repo); got["outer"].Contains != canonicalPath(inner) || got["outer-2"].Contains != "" || got["inner"].Contains != "" {
+		t.Errorf("contains = %q, %q, %q, want the inner one in outer alone", got["outer"].Contains, got["outer-2"].Contains, got["inner"].Contains)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(outer, link); err != nil {
+		t.Logf("no symlink here: %v", err)
+		link = outer
+	}
+	for _, opts := range []api.RemoveWorktreeOptions{
+		{WorktreePath: outer},
+		{WorktreePath: outer, Force: true},
+		{WorktreePath: link, Force: true, AdoptedAck: true},
+	} {
+		opts.ProjectPath = repo
+		if _, err := s.RemoveWorktree(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "inner") {
+			t.Errorf("RemoveWorktree(%+v) = %v, want it refused by the one inside", opts, err)
+		}
+		if _, err := os.Stat(work); err != nil {
+			t.Fatalf("RemoveWorktree(%+v) took the inner worktree's work: %v", opts, err)
+		}
+	}
+	if got, err := s.NestedWorktree(t.Context(), api.PathOptions{Path: link}); err != nil || got != canonicalPath(inner) {
+		t.Errorf("NestedWorktree = %q, %v", got, err)
+	}
+
+	if _, err := s.RemoveWorktree(t.Context(), api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: beside}); err != nil {
+		t.Errorf("the one beside it, its name a prefix longer: %v", err)
+	}
+	git("worktree", "remove", "--force", inner)
+	if _, err := s.RemoveWorktree(t.Context(), api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: outer}); err != nil {
+		t.Errorf("with the inner one gone: %v", err)
+	}
+}
+
+// status.showUntrackedFiles=no hides new files from git status, and from the
+// check git worktree remove makes too.
+func TestNewFilesAreSeenWhateverTheUsersStatusHides(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	git("config", "status.showUntrackedFiles", "no")
+	s := New(nil)
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "one", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(wt.Path, "new.txt")
+	if err := os.WriteFile(work, []byte("in no commit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if dirty, err := s.WorktreeDirty(t.Context(), api.PathOptions{Path: wt.Path}); err != nil || !dirty {
+		t.Errorf("WorktreeDirty = %v, %v, want the new file seen", dirty, err)
+	}
+	if got := factsByName(t, s, repo)["one"].Changes; got != 1 {
+		t.Errorf("changes = %d, want the new file", got)
+	}
+	if _, err := s.RemoveWorktree(t.Context(), api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path}); err == nil {
+		t.Error("an unforced removal was not refused")
+	}
+	if _, err := os.Stat(work); err != nil {
+		t.Errorf("the new file is gone: %v", err)
+	}
+}
+
+// The checks before a removal run in the worktree, and one deleted by hand
+// still has its registration to drop.
+func TestAWorktreeWhoseDirectoryIsGoneIsStillRemoved(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	s := New(nil)
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "leftover", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(wt.Path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.NestedWorktree(t.Context(), api.PathOptions{Path: wt.Path}); got != "" || err != nil {
+		t.Errorf("NestedWorktree = %q, %v, want none", got, err)
+	}
+	if _, err := s.RemoveWorktree(t.Context(), api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path}); err != nil {
+		t.Error(err)
+	}
+	if list := git("worktree", "list"); strings.Contains(list, "leftover") {
+		t.Errorf("still registered: %s", list)
+	}
+}

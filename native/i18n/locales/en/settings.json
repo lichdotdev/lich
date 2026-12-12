@@ -738,6 +738,7 @@
       "other": "{count} closed sessions leave the history."
     },
     "kept": "{name} was kept: it changed since you asked",
+    "contains": "Contains worktree {name}",
     "notCreated": "Not created by lich",
     "loose": {
       "one": "Not on any branch: removing it would lose {count} commit",

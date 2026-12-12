@@ -404,6 +404,8 @@ type fakeWorktrees struct {
 	removeErr error
 	// adopted names the checkouts the fixture says lich did not create.
 	adopted map[string]bool
+	// nested is the worktree inside each checkout that holds one.
+	nested map[string]string
 }
 
 type removedWorktree struct {
@@ -421,6 +423,10 @@ func (f *fakeWorktrees) WorktreeDirty(_ context.Context, opts api.PathOptions) (
 
 func (f *fakeWorktrees) WorktreeAdopted(_ context.Context, opts api.PathOptions) (bool, error) {
 	return f.adopted[opts.Path], nil
+}
+
+func (f *fakeWorktrees) NestedWorktree(_ context.Context, opts api.PathOptions) (string, error) {
+	return f.nested[opts.Path], nil
 }
 
 func (f *fakeWorktrees) RemoveWorktree(_ context.Context, opts api.RemoveWorktreeOptions) (api.None, error) {

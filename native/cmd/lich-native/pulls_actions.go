@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"errors"
 	"flag"
 	"fmt"
 	"path/filepath"
@@ -395,9 +396,17 @@ func (u *window) removeCheckout(project backend.Project, path string, force, ado
 
 // takeCheckout parks the sessions rooted in path, removes the worktree, then
 // discards them, so none survives to offer a resume in a directory that is
-// gone. A removal git refuses leaves them in the history. force and adoptedAck
-// are RemoveWorktree's.
+// gone. A removal git refuses leaves them in the history, and one another
+// worktree inside path forbids leaves them open. force and adoptedAck are
+// RemoveWorktree's.
 func (u *window) takeCheckout(project backend.Project, path string, force, adoptedAck bool) error {
+	nested, err := u.client.For(path).NestedWorktree(u.ctx, path)
+	if err != nil {
+		return err
+	}
+	if nested != "" {
+		return errors.New(i18n.T("settings.worktrees.contains", i18n.Args{"name": filepath.Base(nested)}))
+	}
 	ids, _, _ := u.model.sessionsAt(project.ID, path)
 	for _, id := range ids {
 		u.parkSession(id)

@@ -1,7 +1,9 @@
 package spawn
 
 import (
+	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -188,7 +190,7 @@ func TestCloseRemovingAWorktreeTakesTheCheckoutWithIt(t *testing.T) {
 // A checkout the user made by hand is theirs: lich lists it and runs sessions in
 // it, but the close that would delete it is refused before the session is taken
 // apart — the removal itself is refused too (project.RemoveWorktree), and by
-// then the row would already be gone in exchange for nothing.
+// then its agent would already be stopped in exchange for nothing.
 func TestCloseRefusesToRemoveAnAdoptedCheckout(t *testing.T) {
 	svc, sessions, worktrees, term, _ := closer(t)
 	worktrees.adopted = map[string]bool{"/wt/alone": true}
@@ -448,8 +450,8 @@ func TestCloseReportsAnUnreadableWorkspace(t *testing.T) {
 	}
 }
 
-// git's refusal is the caller's answer: the session is already gone from the
-// workspace, and only git can say why the directory stayed.
+// git's refusal is the caller's answer: only git can say why the directory
+// stayed.
 func TestCloseReportsAWorktreeGitWouldNotRemove(t *testing.T) {
 	svc, _, worktrees, _, _ := closer(t)
 	worktrees.removeErr = errors.New("worktree is locked")
@@ -492,5 +494,89 @@ func TestAConfinedCallerCannotForceAClose(t *testing.T) {
 	}
 	if _, err := svc.Close(scoped, CloseOptions{From: "s1", Target: "alone", Worktree: KeepWorktree}); err != nil {
 		t.Errorf("a plain close from the sandbox: %v", err)
+	}
+}
+
+// A worktree inside this one goes with its directory, forced or not, and is
+// refused before the session is taken apart.
+func TestCloseRefusesToRemoveACheckoutHoldingAnother(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		svc, sessions, worktrees, term, _ := closer(t)
+		worktrees.nested = map[string]string{"/wt/alone": "/wt/alone/.claude/worktrees/inner"}
+
+		_, err := svc.Close(t.Context(), CloseOptions{From: "s1", Target: "alone", Worktree: RemoveWorktree, Force: force})
+		if err == nil || !strings.Contains(err.Error(), "/wt/alone/.claude/worktrees/inner") {
+			t.Errorf("force %v: error = %v, want it to name the worktree inside", force, err)
+		}
+		if len(worktrees.removed) != 0 || len(sessions.deleted) != 0 || len(sessions.purged) != 0 || len(term.closed) != 0 {
+			t.Errorf("force %v: a refused removal still took something down", force)
+		}
+	}
+}
+
+// removalWatch is the project service, telling before each removal.
+type removalWatch struct {
+	*project.Service
+	before func()
+}
+
+func (w removalWatch) RemoveWorktree(ctx context.Context, opts api.RemoveWorktreeOptions) (api.None, error) {
+	w.before()
+	return w.Service.RemoveWorktree(ctx, opts)
+}
+
+// Only a removal that happened takes the conversations with it.
+func TestARemovalGitRefusesKeepsTheSessionsAndTheirHistory(t *testing.T) {
+	rows := realStore(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v (%s)", args, err, out)
+		}
+	}
+	git("init", "-b", "main")
+	git("commit", "--allow-empty", "-m", "init")
+	worktrees := project.New(nil)
+	wt, err := worktrees.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "p1", Name: "alone", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	git("worktree", "lock", wt.Path)
+	_, _ = rows.AddProject(t.Context(), api.AddProjectOptions{ID: "p1", Name: "repo", Path: repo})
+	for id, path := range map[string]string{"caller": "", "open": wt.Path, "parked": wt.Path} {
+		if _, err := rows.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: id, Label: id, Kind: "claude", Path: path, NextSeq: 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = rows.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: "p1", SessionID: "parked", ActiveID: "open"})
+	term := &fakeTerminal{}
+	svc := New(rows, removalWatch{worktrees, func() {
+		if len(term.closed) == 0 || term.closed[0] != "open" {
+			t.Errorf("closed = %v, want the terminal down before git removes its directory", term.closed)
+		}
+	}}, term, nil)
+	remove := CloseOptions{From: "caller", Target: "open", Worktree: RemoveWorktree}
+
+	if _, err := svc.Close(t.Context(), remove); err == nil {
+		t.Fatal("git removed a locked worktree")
+	}
+	if open, _ := listed(t, rows, "open"); !open {
+		t.Error("the session is gone from a worktree still there")
+	}
+	if _, history := listed(t, rows, "parked"); !history {
+		t.Error("the closed session is gone from the history of a worktree still there")
+	}
+
+	git("worktree", "unlock", wt.Path)
+	if _, err := svc.Close(t.Context(), remove); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"open", "parked"} {
+		if open, history := listed(t, rows, id); open || history {
+			t.Errorf("%s outlived its worktree: open %v, history %v", id, open, history)
+		}
 	}
 }
