@@ -145,7 +145,7 @@ func TestTheCutNotice(t *testing.T) {
 func TestOnlyACutCardOffersContinue(t *testing.T) {
 	var act sidebarAction
 	menu := func(sv *sessionView) []ui.MenuEntry { return cardMenu(sv, nil, &act, func() {}, func() {}) }
-	sv := &sessionView{Session: backend.Session{ID: "s1", Kind: "claude"}}
+	sv := &sessionView{ID: "s1", Kind: "claude"}
 	if slices.Contains(labels(menu(sv)), "Continue") {
 		t.Error("a session with nothing cut offers Continue")
 	}
