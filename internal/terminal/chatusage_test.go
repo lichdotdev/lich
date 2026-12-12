@@ -234,3 +234,67 @@ func TestAHooksWindowKeepsTheChatsCost(t *testing.T) {
 		t.Errorf("report = %+v, %v; want the hook's window over the chat's cost", r, ok)
 	}
 }
+
+// TestAWindowSmallerThanTheContextIsNotApplied covers a switch to the 1M variant
+// of the same model, which the transcript names no differently: until the next
+// report, the 200k measured before it cannot be what holds 230k tokens.
+func TestAWindowSmallerThanTheContextIsNotApplied(t *testing.T) {
+	const model = "claude-sonnet-4-6"
+	writeTranscript(t, "uuid-abc", assistantLine(model, 0, 230_000, 0)+"\n")
+	svc := New(stubBins{providerSession: "uuid-abc"}, nil, events.New())
+	svc.usageReports.setWindow("s1", "uuid-abc", model, 200_000)
+
+	got, ok := svc.sessionUsage("s1")
+
+	if !ok || got.Window != 1_000_000 || got.Percent != 23 {
+		t.Errorf("usage = %d%% of %d, %v; want 23%% of 1000000", got.Percent, got.Window, ok)
+	}
+}
+
+// TestAChatsCostStaysWithItsConversation covers the same chat after a /clear in
+// its terminal: the new conversation's first hook must not file the old one's
+// cost under it, which would also stop its transcript from being counted.
+func TestAChatsCostStaysWithItsConversation(t *testing.T) {
+	writeTranscript(t, "after-clear", costLineJSON("m1", modelOpus, 100, 0, 0, 0)+"\n")
+	svc := New(newCostStore("after-clear"), nil, events.New())
+	svc.prices = testRate
+	svc.usageReports.set("s1", ChatUsage{Conversation: "before-clear", Window: 1_000_000, CostUSD: new(2.5)})
+
+	svc.usageReports.setWindow("s1", "after-clear", modelOpus, 200_000)
+
+	got, ok := svc.sessionUsage("s1")
+	if !ok || got.CostUSD == nil || !nearly(*got.CostUSD, 0.1) {
+		t.Errorf("CostUSD = %v, %v; want the new conversation's own 0.1", got.CostUSD, ok)
+	}
+	if got.Window != 200_000 {
+		t.Errorf("Window = %d, want the hook's 200000", got.Window)
+	}
+}
+
+// TestAHookFiredByTheClosingProcessLeavesNoReport covers the hooks a CLI still
+// runs while its terminal is being closed.
+func TestAHookFiredByTheClosingProcessLeavesNoReport(t *testing.T) {
+	t.Parallel()
+	svc := New(stubBins{}, nil, events.New())
+	svc.sessions["s1"] = &session{done: make(chan struct{}), pty: &closingPTY{onClose: func() {
+		svc.usageReports.setWindow("s1", "c1", modelOpus, 200_000)
+	}}}
+
+	if _, err := svc.Close(t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := svc.usageReports.of("s1", "c1"); ok {
+		t.Error("a hook fired while closing left a report for a closed session")
+	}
+}
+
+type closingPTY struct {
+	shortWritePTY
+	onClose func()
+}
+
+func (p *closingPTY) Close() error {
+	p.onClose()
+	return nil
+}

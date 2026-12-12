@@ -56,8 +56,16 @@ func (u *usageReports) set(id string, r ChatUsage) {
 // setWindow keeps the window a session's hooks measured for model. The cost a
 // chat reported for the same conversation stays: the hooks say nothing of it.
 func (u *usageReports) setWindow(id, conversation, model string, window int) {
-	r, _ := u.of(id, conversation)
-	u.set(id, ChatUsage{Conversation: conversation, Model: model, Window: window, CostUSD: r.CostUSD})
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	r := ChatUsage{Conversation: conversation, Model: model, Window: window}
+	if last := u.byID[id]; last.Conversation == conversation {
+		r.CostUSD = last.CostUSD
+	}
+	if u.byID == nil {
+		u.byID = map[string]ChatUsage{}
+	}
+	u.byID[id] = r
 }
 
 // of is session id's latest report, if it is about conversation.
@@ -94,9 +102,11 @@ func sameModel(a, b string) bool {
 // reportedContextUsage reads what the transcript says about a conversation's
 // context against the window its CLI reported, which no Claude transcript
 // records. The tokens stay the transcript's, which moves mid-turn. A window
-// measured on another model than the transcript's last line names is left out.
+// measured on another model than the transcript's last line names is left out,
+// and so is one the tokens no longer fit: it was measured before a switch to a
+// larger variant of the same model.
 func reportedContextUsage(u contextUsage, r ChatUsage) contextUsage {
-	if r.Window <= 0 || r.Model != "" && !sameModel(r.Model, u.model) {
+	if r.Window <= 0 || u.tokens > r.Window || r.Model != "" && !sameModel(r.Model, u.model) {
 		return u
 	}
 	u.window = r.Window

@@ -989,7 +989,6 @@ func (s *Service) endProcess(id, closerID string) error {
 	// this is the last chance a closed card gets to keep what it was worked.
 	s.FlushHandsOn()
 	s.hands.forget(id)
-	s.usageReports.forget(id)
 	s.reread.forget(id)
 	s.codexScans.forget(id)
 	s.blocked.forget(id)
@@ -998,6 +997,7 @@ func (s *Service) endProcess(id, closerID string) error {
 		err = sess.pty.Close()
 	}
 	// After the process is gone: until then its hooks may still report.
+	s.usageReports.forget(id)
 	if s.ws != nil {
 		s.ws.plugins.forget(id)
 		s.ws.revokeScoped(id)

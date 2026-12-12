@@ -65,7 +65,7 @@ against that window instead of the one it names from the model
 (`internal/terminal/chatusage.go`), and only for the conversation in
 `provider_session_id` while its transcript still names that model, compared
 without the `-YYYYMMDD` a transcript may pin and the `[1m]` a 1M variant may
-carry. A pair with either half missing or a window of zero or less is dropped,
+carry. A window the conversation's tokens no longer fit is not used either. A pair with either half missing or a window of zero or less is dropped,
 and neither is a reason to refuse the report. Only Claude Code sends it: from
 2.1.345 the payloads of `PreToolUse`, `PostToolUse`, `Stop` and `StopFailure` carry
 `model` and `context_window.context_window_size` (measured on 2.1.346), while

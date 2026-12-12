@@ -983,13 +983,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   conversation and one model: after a `/clear`, a model change or a restart of lich, and on an older CLI or
   plugin, the window is guessed from the model's name (`windowForModel`: 200k for Haiku up to that use, 1M for the
   rest) until the next tool call or turn end reports it, since no prompt or session start carries it. The guess is
-  wrong on Haiku 5.5 (1M) and under `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` (200k), both measured on 2.1.346. A model
-  id the hook and the transcript spell differently beyond a release date or a `[1m]` mark keeps the guess. The
-  other terminals: Codex, Antigravity and Kiro CLI have their measured window already (the rollout, the
-  `statusLine`, Kiro's own session file); opencode, oh-my-pi, Crush and Cursor CLI record none lich reads, so they
-  show no context percent. A chat switched to its terminal keeps the last cost its chat reported, frozen while the
-  terminal works on, until the chat reports again or lich restarts: the reported row replaced the scan's place in
-  the transcript, so the scan cannot pick up where the report left off without counting the conversation twice.
+  wrong on Haiku 5.5 (1M) and under `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` (200k), both measured on 2.1.346. A switch
+  between the 200k and the 1M variant of one model (`[1m]`) is no model change here, since the transcript names
+  both the same: the percent stays against the window measured before it until the next report, or until the
+  tokens pass that window, which drops it for the guess. A model id the hook and the transcript spell differently
+  beyond a release date or a `[1m]` mark keeps the guess. The other terminals: Codex, Antigravity and Kiro CLI
+  have their measured window already (the rollout, the `statusLine`, Kiro's own session file); opencode, oh-my-pi,
+  Crush and Cursor CLI record none lich reads, so they show no context percent. A chat switched to its terminal
+  keeps the last cost its chat reported, frozen while the terminal works on, until the chat reports again or lich
+  restarts: the reported row replaced the scan's place in the transcript, so the scan cannot pick up where the
+  report left off without counting the conversation twice.
 - **ACP `usage_update` reports context window and USD cost on the ACP chat providers that send one, without plan rate limits**
   (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
