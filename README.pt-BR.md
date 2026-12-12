@@ -172,7 +172,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Sessões trocando mensagens sem trabalho entre elas, duas ou num ciclo de várias, são paradas | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | **Último turno** na aba Revisão, com o resumo do agente | sim | sim | sim | sim | sim | não | sim | sim |
 | Buscar na conversa pela paleta | sim | sim | sim | sim | sim | sim | não | sim |
-| Retomar, pela aba Histórico da paleta, uma conversa iniciada fora do lich | sim | sim | sim | sim | sim | Linux; macOS e Windows sem teste | sim | sim |
+| Retomar, pela aba Histórico da paleta, uma conversa iniciada fora do lich | sim | sim | sim | sim | sim | Linux; macOS e Windows sem teste | sim | sim; não uma iniciada no motor V3 do Kiro |
 | Um paste longo pode entrar como texto editável em vez de um placeholder recolhido (Configurações › Provedores, desligado por padrão) | sim | não | não | sim | não medido | não, vira o anexo `paste_N.txt` | não | sim |
 | Fazer fork de uma conversa para uma nova worktree, ou no mesmo checkout | sim | sim | sim | sim | não | não | não | não |
 | Um agente faz fork da própria conversa (`lich open --fork`); numa worktree nova ele começa no último commit, sem as mudanças não commitadas | sim | sim | sim | sim | não | não | não | não |

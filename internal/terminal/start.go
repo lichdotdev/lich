@@ -91,6 +91,7 @@ func (s *Service) Start(_ context.Context, opts api.StartOptions) (api.None, err
 	if err := s.antigravityForkSpawn(&opts, profileDir); err != nil {
 		return api.None{}, err
 	}
+	kiro3 := s.runsKiro3(opts)
 	inheritClaudeTrust(opts.Kind, opts.Cwd, profileDir)
 	inheritCursorTrust(opts.Kind, opts.Cwd)
 	markCrushInitialized(opts.Kind, opts.Cwd)
@@ -98,7 +99,7 @@ func (s *Service) Start(_ context.Context, opts api.StartOptions) (api.None, err
 	s.ensurePluginFor(opts.Kind)
 	reports := s.awaitsStart(opts.Kind, profileDir)
 	awaits := reports && !trustAnswered(opts.Kind, opts.Cwd, profileDir)
-	sess, cwd, err := s.spawnSession(opts, profileDir, name, oc2)
+	sess, cwd, err := s.spawnSession(opts, profileDir, name, oc2, kiro3)
 	if err != nil || sess == nil {
 		return api.None{}, err
 	}
@@ -124,7 +125,7 @@ func (s *Service) Start(_ context.Context, opts api.StartOptions) (api.None, err
 // registration. A nil session with a nil error means opts.ID was already running.
 // The returned cwd is the effective start directory (opts.Cwd, or the
 // resolved home when it was empty).
-func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, oc2 bool) (*session, string, error) {
+func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, oc2, kiro3 bool) (*session, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -144,7 +145,7 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 		opts.Cwd = home
 	}
 
-	l, err := s.prepareSpawnLocked(opts, profileDir, name, oc2, ptyArgs)
+	l, err := s.prepareSpawnLocked(opts, profileDir, name, oc2, kiro3, ptyArgs)
 	if err != nil {
 		return nil, "", err
 	}
@@ -227,10 +228,10 @@ type spawnArgs struct {
 	lib                                                                        library.Delivery
 	card                                                                       subagent.Card
 	// lean are the arguments of a lean session (leanArgs), global options.
-	lean                                            []string
-	fork, skipPermissions, ultracode, oc2, confined bool
-	route                                           relay.SubagentRoute
-	lang                                            prompt.Lang
+	lean                                                   []string
+	fork, skipPermissions, ultracode, oc2, kiro3, confined bool
+	route                                                  relay.SubagentRoute
+	lang                                                   prompt.Lang
 }
 
 // ptyArgs is the argv of a session's terminal.
@@ -243,9 +244,9 @@ func ptyArgs(a spawnArgs) []string {
 		confinedTrustArgs(a.kind, a.cwd, a.confined),
 		codexBriefingArgs(a.kind, a.resume, a.route, a.lang),
 		antigravityStatusLineArgs(a.kind, a.lichBin, a.profileDir),
-		opencode2Args(a.oc2, providerArgs(
+		opencode2Args(a.oc2, kiroEngineArgs(a.kiro3, kiroChatV2Args, providerArgs(
 			a.kind, a.name, a.resume, a.model, a.effort, a.lichBin, a.agent, a.plugin, a.lib, a.card, a.fork, a.skipPermissions, a.ultracode, a.route, a.lang,
-		)),
+		))),
 	)
 }
 
@@ -253,7 +254,7 @@ func ptyArgs(a spawnArgs) []string {
 // with but its argv, which argv decides: the environment, the profile, the
 // tokens and the sandbox are the same whichever mode the provider runs in.
 // opts.Cwd is already resolved. Called with s.mu held, which guards s.env.
-func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name string, oc2 bool, argv func(spawnArgs) []string) (spawnLaunch, error) {
+func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name string, oc2, kiro3 bool, argv func(spawnArgs) []string) (spawnLaunch, error) {
 	// The MCP registration is withheld without a transport for the same reason
 	// the hook coordinates are: the server it points at would have nothing to
 	// talk to, so the session would carry tools that can only fail.
@@ -331,7 +332,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 		args: argv(spawnArgs{
 			kind: opts.Kind, cwd: opts.Cwd, name: name, resume: opts.Resume, model: model,
 			effort: s.store.SessionEffort(opts.ID), lichBin: mcpBin, agent: kiroPluginAgent(opts.Kind), plugin: plugin, profileDir: profileDir, lib: lib,
-			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2,
+			card: card, fork: opts.Fork, skipPermissions: skipPermissions, ultracode: ultracode, oc2: oc2, kiro3: kiro3,
 			confined: inSandbox, route: route, lang: lang, lean: leanFlags,
 		}),
 		dir:  opts.Cwd,
