@@ -261,6 +261,9 @@ func (s *Service) StartChat(_ context.Context, opts api.StartOptions, launch Cha
 		return nil, err
 	}
 	p.ProfileDir = profileDir
+	if opts.Resume == "" {
+		s.dropTurn(opts.ID)
+	}
 	s.publishCwd(cwdEvent{ID: opts.ID, Cwd: opts.Cwd})
 	events.Send(s.hub.Emit, api.SessionAgentEvent, agentEvent{ID: opts.ID, Agent: opts.Kind})
 	s.reportProfileMove(opts.ID, bornIn)

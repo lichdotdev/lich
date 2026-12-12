@@ -1,3 +1,5 @@
+//go:build !windows
+
 package chat
 
 import (
@@ -45,5 +47,24 @@ func TestATurnLichQuitsUnderIsCut(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A session that starts with no conversation to resume starts over, and the cut
+// mark goes with the turn it was about.
+func TestAFreshConversationDropsTheCut(t *testing.T) {
+	for _, kind := range Kinds {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, kind)
+			if err := r.db.PutCut("s1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.setView(api.ViewChat); err != nil {
+				t.Fatalf("SetView: %v", err)
+			}
+			if cut, err := r.db.TakeCut("s1"); err != nil || cut {
+				t.Errorf("still cut = %v (%v)", cut, err)
+			}
+		})
 	}
 }

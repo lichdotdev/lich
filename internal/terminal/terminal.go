@@ -180,6 +180,7 @@ type Store interface {
 	SetSessionTitle(sessionID, title string) (bool, error)
 	SetSessionUnread(_ context.Context, opts api.SessionUnreadOptions) (api.None, error)
 	MarkTurn(sessionID string, open bool) (cut bool, err error)
+	TakeCut(sessionID string) (bool, error)
 	CostReadout() bool
 	TokenLedger() bool
 	CostLedger(sessionID, transcriptID string) (store.Ledger, error)
@@ -674,6 +675,20 @@ func (s *Service) markTurn(id string, open bool) {
 	cut, err := s.store.MarkTurn(id, open)
 	if err != nil {
 		slog.Warn("terminal: record a turn", "session", id, "err", err)
+		return
+	}
+	if cut {
+		events.Send(s.hub.Emit, api.SessionCutEvent, api.SessionCut{ID: id})
+	}
+}
+
+// dropTurn forgets the turn a session started fresh left behind: the new
+// conversation has nothing of it to continue.
+func (s *Service) dropTurn(id string) {
+	s.markTurn(id, false)
+	cut, err := s.store.TakeCut(id)
+	if err != nil {
+		slog.Warn("terminal: drop a cut turn", "session", id, "err", err)
 		return
 	}
 	if cut {

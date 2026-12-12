@@ -282,6 +282,8 @@ func (hookStore) SetSessionUnread(_ context.Context, opts api.SessionUnreadOptio
 
 func (hookStore) MarkTurn(string, bool) (bool, error) { return false, nil }
 
+func (hookStore) TakeCut(string) (bool, error) { return false, nil }
+
 func (hookStore) ConversationHolder(string, string) (string, error) { return "", nil }
 
 // postHook reports one state the way the companion plugin does, and fails the
