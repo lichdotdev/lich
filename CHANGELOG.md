@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A bot you talk to in a channel can manage its own routines.** Ask it there to add, list, change or delete one; it used to be refused, or to answer that it had none.
 - **A channel member that fell 50 messages behind catches up again.** Each post, wake or notice used to hand it the same old messages and never mark them read; now it gets the newest and is told how many older ones it can read with `channel_read`.
 - **A channel member whose turn lich never saw start answers again.** A bot on an agent that reports no status, or whose turn start was lost, is woken by the next message once 10 minutes pass or its session closes, and a new request is no longer paused early by an older one's replies.
 - **Renaming a bot renames its channel and routine sessions, and a role or daily limit set elsewhere shows in the Bot tab.** A channel session kept the bot's old name, and the Bot tab's role and limit fields kept what they opened with until you switched sessions.

@@ -162,7 +162,11 @@ func (s *Service) SaveRoutine(_ context.Context, o api.SaveRoutineOptions) (api.
 // SaveOwnRoutine is a bot writing one of its own routines. What the person
 // wrote stays until they change it.
 func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions) (api.Routine, error) {
-	o.Routine.SessionID = o.From
+	bot, err := s.routineOwner(o.From)
+	if err != nil {
+		return api.Routine{}, err
+	}
+	o.Routine.SessionID = bot
 	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
 }
 
@@ -206,6 +210,16 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 	return withNext(stored, s.now()), nil
 }
 
+// routineOwner is the bot from acts for on routines: a channel seat's member,
+// else from itself. A session a bot merely opened is not the bot.
+func (s *Service) routineOwner(from string) (string, error) {
+	_, member, seat, err := s.store.SeatOf(from)
+	if err != nil || !seat {
+		return from, err
+	}
+	return member, nil
+}
+
 // ownedRoutine is routine id when the caller may change it: the person any
 // routine, a bot its own session's, the person's included, so it can keep
 // one the person set current; the edit keeps By (SaveRoutine).
@@ -227,7 +241,11 @@ func (s *Service) DeleteRoutine(_ context.Context, o api.RoutineIDOptions) (api.
 
 // DeleteOwnRoutine is a bot removing a routine it wrote.
 func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions) (api.None, error) {
-	return api.None{}, s.deleteRoutine(o.ID, o.From, api.ScheduledByAgent)
+	bot, err := s.routineOwner(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	return api.None{}, s.deleteRoutine(o.ID, bot, api.ScheduledByAgent)
 }
 
 func (s *Service) deleteRoutine(id, sessionID, by string) error {
@@ -250,13 +268,17 @@ func (s *Service) deleteRoutine(id, sessionID, by string) error {
 
 // OwnRoutines is the calling bot's routines.
 func (s *Service) OwnRoutines(_ context.Context, o api.FromOptions) ([]api.Routine, error) {
+	bot, err := s.routineOwner(o.From)
+	if err != nil {
+		return nil, err
+	}
 	routines, err := s.store.Routines()
 	if err != nil {
 		return nil, err
 	}
 	var out []api.Routine
 	for _, r := range routines {
-		if r.SessionID == o.From {
+		if r.SessionID == bot {
 			out = append(out, withNext(r, s.now()))
 		}
 	}
