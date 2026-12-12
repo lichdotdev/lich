@@ -222,10 +222,13 @@ func TestNextTriageKeepsAnAddressedMemberAhead(t *testing.T) {
 			r.post(t, c, "@grace deploy it")
 			ada := r.wokeWith(t, c, "ada", "deploy it")
 			r.post(t, c, "hello")
+			// Out of the queue, not just answered: hello joins the round after
+			// the asker returns, and ada's turn ending in between wakes grace first.
 			eventually(t, "the second triage", func() bool {
-				a.mu.Lock()
-				defer a.mu.Unlock()
-				return len(a.asked) == 2 && a.running == 0
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				_, running := r.triages[c.ID]
+				return !running
 			})
 			r.turn(ada, "", stateDone)
 			if r.woken(t, c, "grace") == 0 {
