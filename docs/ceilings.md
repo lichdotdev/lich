@@ -1046,6 +1046,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   only. On Windows `statusLine` runs `"<lich.exe>" antigravity-statusline`
   (`internal/terminal/antigravity_statusline_windows.go`), which works under `cmd.exe` but would be parsed as a
   string without `&` in PowerShell; which shell `agy` uses for `statusLine` on Windows has not been measured.
+- **Antigravity's context percent is the one it shows only in a terminal, from 1.5.30**
+  (`internal/cli/antigravity_statusline.go`, `internal/terminal/chatusage.go`): that release counts the percent over
+  the limit it compacts at, 512,000 tokens on Gemini 4 Hydrogen against a window of 1,048,576, and only its
+  `statusLine` says so. In the chat, `usage_update` carries the tokens and the raw window alone (measured on 1.5.30,
+  where `size` was 1048576), so a chat's percent is over the whole window and reads about 49% when Antigravity
+  compacts. A terminal before its first report, after a restart of lich, or on an older `agy` reads the same way.
+  Tokens and window stay the real ones, so beside the percent in the context tooltip they do not divide into it
+  (11.6% there is 57.6k of 1.05M). After a `/compact` typed in the terminal neither side gives the new count until
+  the next answer: the payload repeats the percent from before it and the transcript's `CHECKPOINT` counts the
+  summary call, so lich drops the percent and reads the tokens from before the compaction over the whole window.
+  Antigravity showed 3% there and the card 5%. An automatic compaction closes that gap with the answer that
+  follows it, a second or so later. Kiro CLI's percent is its own as well; Claude Code and Codex are read as tokens
+  over the window, and the rest show none.
 - **An opencode database can hold two generations, and each conversation is read from the newer one it is in**
   (`internal/terminal/sessiondb.go`, `opencode2Session`): opencode 2 copies a 1.x conversation into `session_v2`
   the first time it touches it and stops writing the 1.x tables, which it leaves in place (measured on 2.2.5

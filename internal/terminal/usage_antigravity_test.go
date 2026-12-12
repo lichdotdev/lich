@@ -59,6 +59,88 @@ func TestAntigravityContextUsageAndReportedCost(t *testing.T) {
 	}
 }
 
+// TestAntigravityPercentIsTheOneTheCLIShows drives the figures measured on agy
+// 1.5.30, whose percent is over its 512k auto-compaction limit, through the
+// door its statusLine posts to.
+func TestAntigravityPercentIsTheOneTheCLIShows(t *testing.T) {
+	t.Parallel()
+	const (
+		line      = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":16213,"cache_read_tokens":41391}` + "\n"
+		newer     = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":90000,"cache_read_tokens":57600}` + "\n"
+		compacted = `{"type":"CHECKPOINT","input_tokens":59312,"cache_read_tokens":0,"output_tokens":804}` + "\n"
+		afterward = `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-low","input_tokens":11603,"cache_read_tokens":0}` + "\n"
+		window    = `"window":1048576`
+		reported  = window + `,"context":{"percent":11.6318359375,"tokens":57604,"limit":512000}`
+	)
+	tests := []struct {
+		name, transcript, conversation, report string
+		percent, tokens                        int
+	}{
+		{"reported", line, "agy-conv", reported, 12, 57604},
+		{"not reported", line, "agy-conv", window, 5, 57604},
+		{"past the limit", line, "agy-conv", window + `,"context":{"percent":113.672,"tokens":57604,"limit":50676}`, 100, 57604},
+		{"a limit of zero", line, "agy-conv", window + `,"context":{"percent":12,"tokens":1,"limit":0}`, 5, 57604},
+		{"measured before the newest answer", line + newer, "agy-conv", reported, 29, 147600},
+		{"measured before a compaction", line + compacted, "agy-conv", reported, 5, 57604},
+		{"compacted and answered since", line + compacted + afterward, "agy-conv", reported, 2, 11603},
+		{"another conversation", line, "agy-other", reported, 5, 57604},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "transcript.jsonl")
+			if err := os.WriteFile(path, []byte(tt.transcript), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			req, err := parseAntigravityStatus([]byte(`{"session_id":"s1","conversation_id":"` + tt.conversation + `",` + tt.report + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc := New(newCostStore(tt.conversation), nil, events.New())
+			svc.onAntigravityStatus(req)
+			got, ok := svc.usageFrom("s1", usageSource{kind: providers.Antigravity, path: path, id: "agy-conv"})
+			if !ok || got.Percent != tt.percent || got.Tokens != tt.tokens {
+				t.Fatalf("usageFrom = (%d%%, %d tokens, %v), want (%d%%, %d tokens)", got.Percent, got.Tokens, ok, tt.percent, tt.tokens)
+			}
+		})
+	}
+}
+
+// TestAntigravityPercentIsReplacedByTheNextReport: a model switch posts again
+// with the new model's limit and no new turn, and a chat's report names none.
+func TestAntigravityPercentIsReplacedByTheNextReport(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "transcript.jsonl")
+	line := `{"type":"PLANNER_RESPONSE","model":"gemini-4-hydrogen-high","input_tokens":2279,"cache_read_tokens":9554}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc := New(newCostStore("agy-conv"), nil, events.New())
+	percent := func() int {
+		t.Helper()
+		got, ok := svc.usageFrom("s1", usageSource{kind: providers.Antigravity, path: path, id: "agy-conv"})
+		if !ok {
+			t.Fatal("usageFrom = false")
+		}
+		return got.Percent
+	}
+	report := func(c *reportedContext) {
+		svc.onAntigravityStatus(antigravityStatusRequest{SessionID: "s1", ConversationID: "agy-conv", Window: 1048576, Context: c})
+	}
+	report(&reportedContext{Percent: 3.2490234375, Tokens: 11833, Limit: 512000})
+	if got := percent(); got != 3 {
+		t.Fatalf("percent = %d, want 3", got)
+	}
+	report(&reportedContext{Percent: 41.5875, Tokens: 11833, Limit: 40000})
+	if got := percent(); got != 42 {
+		t.Fatalf("percent under the new limit = %d, want 42", got)
+	}
+	svc.ReportChatUsage("s1", ChatUsage{Conversation: "agy-conv", Window: 1048576})
+	if got := percent(); got != 1 {
+		t.Fatalf("percent after a report with none = %d, want 1", got)
+	}
+}
+
 func TestAntigravityStatusLineSettingsAndForwarding(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

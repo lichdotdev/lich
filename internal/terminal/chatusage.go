@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"math"
 	"regexp"
 	"sync"
 
@@ -13,13 +14,23 @@ import (
 // to Conversation and are applied to no other; a report without one carries
 // rate limits alone. Zero and nil mean not said. Model is the one Window was
 // measured on, named by a terminal session's hooks alone (setWindow): a chat's
-// window is already picked for the model it runs.
+// window is already picked for the model it runs. Context is the percent the CLI
+// shows, which Antigravity's statusLine alone reports.
 type ChatUsage struct {
 	Conversation string
 	Model        string
 	Window       int
+	Context      *reportedContext
 	CostUSD      *float64
 	RateLimits   []quota.ReportedLimit
+}
+
+// reportedContext is a context percent the CLI measured: on Tokens, the input of
+// the conversation's newest answer, and over Limit, where it compacts by itself.
+type reportedContext struct {
+	Percent float64 `json:"percent"`
+	Tokens  int     `json:"tokens"`
+	Limit   int     `json:"limit"`
 }
 
 // ReportChatUsage keeps a chat's figures for the footer's readout, passes its
@@ -111,5 +122,21 @@ func reportedContextUsage(u contextUsage, r ChatUsage) contextUsage {
 	}
 	u.window = r.Window
 	u.percent = min(u.tokens*100/u.window, 100)
+	if r.Context != nil && r.Context.Limit > 0 && !u.compacted {
+		u.percent = r.Context.percentOf(u.tokens)
+	}
 	return u
+}
+
+// percentOf is the percent the CLI shows for a conversation whose newest answer
+// read tokens, rounded as it rounds. The transcript gets an answer some 300 ms
+// before the CLI reports it, and until then the tokens are read against the
+// limit, so the readout neither holds the last answer's percent nor falls back
+// to the whole window's.
+func (c reportedContext) percentOf(tokens int) int {
+	percent := c.Percent
+	if tokens != c.Tokens {
+		percent = float64(tokens) * 100 / float64(c.Limit)
+	}
+	return min(int(math.Round(percent)), 100)
 }
