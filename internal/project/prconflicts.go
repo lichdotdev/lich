@@ -124,7 +124,7 @@ func remoteRepo(remoteURL string) string {
 func fetchPRPair(path string, number int, base, head, baseRef, remote string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), prConflictBudget)
 	defer cancel()
-	args := []string{"-C", path, "fetch", "--quiet", "--no-tags", "--force", remote,
+	args := []string{"-C", path, "fetch", "--quiet", "--no-tags", "--force", "--", remote,
 		fmt.Sprintf("refs/pull/%d/head:%s", number, head),
 		"refs/heads/" + base + ":" + baseRef,
 	}
