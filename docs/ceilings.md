@@ -22,15 +22,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (the plugin reinstalled while it started) stays unready until the delivery runs out: on Claude Code and Cursor
   CLI only in a folder not trusted yet, on oh-my-pi and Kiro CLI always. Codex, Antigravity, Crush and opencode
   report nothing before their first turn, so a quiet screen is still all lich has for them.
-- **Kiro CLI 3 runs on its V2 engine, and a V3 conversation does not open in lich** (`internal/terminal/kiro_engine.go`):
-  3.x opens V3 unless told otherwise, and V3 files its conversations under `~/.kiro/sessions/<hash>/`, while lich
-  reads `~/.kiro/sessions/cli/` for resume, context and search. So from 3.0.0 on a terminal gets `--v2` and a chat
-  `--agent-engine v2`, over any engine saved in Kiro's own settings. What is lost: a conversation started on V3, in
-  a shell or by an earlier lich, cannot be resumed from a card (`kiro-cli chat --v3 --resume-id <id>` in a shell
-  opens it), V2 gets no new features from Kiro, and the hooks only V3 has (`PermissionRequest`, `SessionEnd`,
-  `SubagentStop`, `PreCompact`, `PostCompact`), which would report waiting, idle and compaction, stay unused. The
-  version comes from `kiro-cli --version`: one that cannot be read, or takes over two seconds, gets no flag, and a
-  3.x then opens on the engine Kiro picks. Kiro CLI only: no other provider has a second engine to choose.
+- **Kiro CLI 3 runs on its V2 engine, and a V3 conversation does not open in lich**
+  (`internal/terminal/kiro_engine.go`): 3.x opens V3 unless told otherwise, and V3 files its conversations under
+  `~/.kiro/sessions/<hash>/`, while lich reads `~/.kiro/sessions/cli/` for resume, context and search. So from 3.0.0
+  on a terminal gets `--v2` and a chat `--agent-engine v2`, **even for someone who chose V3 in Kiro's settings**:
+  the choice still holds for a Kiro started in a shell, and lich has no setting to follow it while it cannot read
+  V3's conversations. What is lost: a conversation started on V3, in a shell or by an earlier lich, cannot be
+  resumed from a card (`kiro-cli chat --v3 --resume-id <id>` in a shell opens it), V2 gets no new features from
+  Kiro, and the hooks only V3 has (`PermissionRequest`, `SessionEnd`, `SubagentStop`, `PreCompact`, `PostCompact`),
+  which would report waiting, idle and compaction, stay unused. The version comes from `kiro-cli --version`: one
+  that cannot be read, or takes over two seconds, gets no flag, and a 3.x then opens on the engine Kiro picks. Kiro
+  CLI only: no other provider has a second engine to choose.
 - **A handoff leaves two sessions in one checkout** (`internal/spawn/handoff.go`, `internal/cli/handoff.go`):
   `handoff_session` and `lich handoff` never close the caller, so until the user does, both agents can edit the
   same files; the caller is only told to stop. The note is the caller's own account of its work, checked against
