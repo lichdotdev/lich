@@ -35,7 +35,8 @@ var botTools = []mcpTool{
 		Name: "set_bot_role",
 		Description: "Make the session you run in a bot with a role (\"Team lead\", \"Builder\"), rename that role, " +
 			"or with an empty role stop being one. A bot is woken by routines (schedule_routine) and keeps " +
-			"INSTRUCTIONS.md and MEMORY.md in its own home folder.",
+			"INSTRUCTIONS.md and MEMORY.md in its own home folder. Called from a channel, it sets the role of the " +
+			"member you answer as, and cannot empty it.",
 		Schema: schema(map[string]any{"role": property("string", "The role, one line. Empty to stop being a bot.")}, "role"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsSetOwnRole, api.SetOwnRoleOptions{From: c.sessionID(), Role: args.text("role")}, shortCall)

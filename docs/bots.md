@@ -31,7 +31,8 @@ the agent is the same, and answers with the bot's label and id. A model or effor
 refused before anything opens.
 
 Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
-home is left on disk for you to delete.
+home is left on disk for you to delete. Asked in a channel, a bot changes its own role but does not remove it, which
+would close the conversation it is answering from: ask in its own chat, or use the Bot tab.
 
 ## Skills
 
@@ -94,7 +95,8 @@ environment. A check that asks `gh` whether anything new came in costs no turn o
 
 The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
 It can also change a routine you wrote, so asking it to keep one working (a new prompt, a fixed check, other
-hours) is enough; the routine still reads "added by" you. Only you can delete it.
+hours) is enough; the routine still reads "added by" you. Only you can delete it. All of it works from the bot's
+channel conversations too, and a routine added there is the bot's.
 
 A routine with a **model or effort** of its own (the chip by Save, or `model` and `effort` in
 `schedule_routine`) runs in a session of its own, born on them and hidden from the sidebar: a cheap model for a

@@ -263,3 +263,75 @@ func TestStaleRunEndsAsFailure(t *testing.T) {
 		t.Fatalf("runs = %+v, want the stale one failed and the next one running", runs)
 	}
 }
+
+// A bot's channel seat manages the bot's routines as the bot does, and they
+// stay the bot's; no other session does, one the bot opened or another bot's
+// seat included.
+func TestChannelSeatManagesItsBotsRoutines(t *testing.T) {
+	r := newRig(t, "atlas", "other", "plain")
+	r.bot(t, "atlas")
+	r.bot(t, "other")
+	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"atlas", "other"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range []struct{ bot, seat string }{{"atlas", "atlas-seat"}, {"other", "other-seat"}, {"atlas", "atlas-child"}} {
+		if err := r.sp.add(t.Context(), s.bot, s.seat, s.seat, "claude", 50+i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bot := range []string{"atlas", "other"} {
+		if err := r.db.SetSeat(c.ID, bot, bot+"-seat"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	saved, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas-seat", Routine: api.Routine{Name: "standup", Clock: "09:00", Prompt: "p"}})
+	if err != nil {
+		t.Fatalf("a seat could not add its bot's routine: %v", err)
+	}
+	if saved.SessionID != "atlas" || saved.By != api.ScheduledByAgent {
+		t.Fatalf("saved = %+v, want it atlas's, added by the agent", saved)
+	}
+	person := r.routine(t, "atlas", api.Routine{Every: 30})
+
+	for from, want := range map[string]int{"atlas": 2, "atlas-seat": 2, "other": 0, "other-seat": 0, "plain": 0, "atlas-child": 0, "": 0} {
+		if own, err := r.OwnRoutines(t.Context(), api.FromOptions{From: from}); err != nil || len(own) != want {
+			t.Errorf("%q lists %d routines (%v), want %d", from, len(own), err, want)
+		}
+	}
+	for _, from := range []string{"other", "other-seat", "plain", "atlas-child", ""} {
+		if _, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: from, Routine: saved}); err == nil {
+			t.Errorf("%q edited atlas's routine", from)
+		}
+		if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: from, ID: saved.ID}); err == nil {
+			t.Errorf("%q deleted atlas's routine", from)
+		}
+	}
+
+	saved.Clock = "10:00"
+	if got, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas-seat", Routine: saved}); err != nil || got.Clock != "10:00" || got.SessionID != "atlas" {
+		t.Fatalf("edit from the seat = %+v %v", got, err)
+	}
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas-seat", ID: person.ID}); err == nil {
+		t.Fatal("a seat deleted a routine the person set")
+	}
+	if _, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: "atlas-seat", ID: saved.ID}); err != nil {
+		t.Fatalf("a seat could not delete its bot's routine: %v", err)
+	}
+}
+
+// A bot's routine runs in the bot's session while a person talks to its
+// channel seat: quiet called from the seat is not about that run.
+func TestChannelSeatDoesNotQuietItsBotsRun(t *testing.T) {
+	r := seatedRig(t)
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas-seat"}); err == nil {
+		t.Fatal("a seat quieted the run in its bot's session")
+	}
+	if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas"}); err != nil {
+		t.Fatal(err)
+	}
+}

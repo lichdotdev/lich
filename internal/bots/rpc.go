@@ -73,9 +73,27 @@ func (s *Service) SetRole(_ context.Context, o api.SetBotRoleOptions) (api.None,
 	return api.None{}, s.setRole(o.SessionID, o.Role)
 }
 
-// SetOwnRole is SetRole for the calling agent's own session.
+// SetOwnRole is SetRole for the bot the calling agent is. A channel seat may
+// not drop the role: that closes every seat, its own turn with them.
 func (s *Service) SetOwnRole(_ context.Context, o api.SetOwnRoleOptions) (api.None, error) {
-	return api.None{}, s.setRole(o.From, o.Role)
+	bot, err := s.actsFor(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	if bot != o.From && strings.TrimSpace(o.Role) == "" {
+		return api.None{}, errors.New("a role is not removed from a channel: ask for it in the bot's own chat, or remove it in its Bot tab")
+	}
+	return api.None{}, s.setRole(bot, o.Role)
+}
+
+// actsFor is the session a caller's role and routines are: a channel seat's
+// member, else from itself. A session a bot merely opened is not the bot.
+func (s *Service) actsFor(from string) (string, error) {
+	_, member, seat, err := s.store.SeatOf(from)
+	if err != nil || !seat {
+		return from, err
+	}
+	return member, nil
 }
 
 func (s *Service) setRole(sessionID, role string) error {
@@ -162,7 +180,11 @@ func (s *Service) SaveRoutine(_ context.Context, o api.SaveRoutineOptions) (api.
 // SaveOwnRoutine is a bot writing one of its own routines. What the person
 // wrote stays until they change it.
 func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions) (api.Routine, error) {
-	o.Routine.SessionID = o.From
+	bot, err := s.actsFor(o.From)
+	if err != nil {
+		return api.Routine{}, err
+	}
+	o.Routine.SessionID = bot
 	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
 }
 
@@ -227,7 +249,11 @@ func (s *Service) DeleteRoutine(_ context.Context, o api.RoutineIDOptions) (api.
 
 // DeleteOwnRoutine is a bot removing a routine it wrote.
 func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions) (api.None, error) {
-	return api.None{}, s.deleteRoutine(o.ID, o.From, api.ScheduledByAgent)
+	bot, err := s.actsFor(o.From)
+	if err != nil {
+		return api.None{}, err
+	}
+	return api.None{}, s.deleteRoutine(o.ID, bot, api.ScheduledByAgent)
 }
 
 func (s *Service) deleteRoutine(id, sessionID, by string) error {
@@ -250,13 +276,17 @@ func (s *Service) deleteRoutine(id, sessionID, by string) error {
 
 // OwnRoutines is the calling bot's routines.
 func (s *Service) OwnRoutines(_ context.Context, o api.FromOptions) ([]api.Routine, error) {
+	bot, err := s.actsFor(o.From)
+	if err != nil {
+		return nil, err
+	}
 	routines, err := s.store.Routines()
 	if err != nil {
 		return nil, err
 	}
 	var out []api.Routine
 	for _, r := range routines {
-		if r.SessionID == o.From {
+		if r.SessionID == bot {
 			out = append(out, withNext(r, s.now()))
 		}
 	}
