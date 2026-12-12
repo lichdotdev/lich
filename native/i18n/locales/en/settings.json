@@ -31,6 +31,7 @@
       "updates": "Updates",
       "help": "Help",
       "services": "Services",
+      "worktrees": "Worktrees",
       "extensions": "Extensions",
       "chat": "Chat",
       "skills": "Skills",
@@ -704,6 +705,44 @@
       "renameDesc": "Only its name changes: its login and conversations stay as they are.",
       "deleteDesc": "Its login and conversation history are removed, and sessions started in it can no longer be resumed."
     }
+  },
+  "worktrees": {
+    "searchWords": "worktree clean up remove disk space size branch checkout",
+    "sessionOpen": "Session open",
+    "notChecked": "Could not check",
+    "changes": {
+      "one": "{count} uncommitted file",
+      "other": "{count} uncommitted files"
+    },
+    "merged": "Merged in #{number}",
+    "ahead": {
+      "one": "{count} commit outside {base}",
+      "other": "{count} commits outside {base}"
+    },
+    "nothing": "Nothing outside {base}",
+    "none": "No worktrees",
+    "noBranch": "No branch",
+    "lastUsed": "Last used: {day}",
+    "removeNone": "Remove",
+    "remove": "Remove {count}",
+    "removeTitle": {
+      "one": "Remove {count} worktree?",
+      "other": "Remove {count} worktrees?"
+    },
+    "branchesKept": {
+      "one": "The branch is kept.",
+      "other": "The branches are kept."
+    },
+    "ignoredDeleted": "Ignored files, such as .env and build output, are deleted.",
+    "commitsLost": {
+      "one": "{count} commit on no branch is lost.",
+      "other": "{count} commits on no branch are lost."
+    },
+    "sessionsLeave": {
+      "one": "{count} closed session leaves the history.",
+      "other": "{count} closed sessions leave the history."
+    },
+    "kept": "{name} was kept: a session is open in it"
   },
   "servicesSettings": {
     "title": "Services",

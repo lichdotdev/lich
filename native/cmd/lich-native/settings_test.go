@@ -80,7 +80,7 @@ func TestOnlyProjectScopedSectionsStayLitInAProject(t *testing.T) {
 			lit = append(lit, s.id)
 		}
 	}
-	if !slices.Equal(lit, []string{sectionProviders, sectionMCP, sectionPlugins, sectionSandbox, sectionVersionControl, sectionServices}) {
+	if !slices.Equal(lit, []string{sectionProviders, sectionMCP, sectionPlugins, sectionSandbox, sectionVersionControl, sectionWorktrees, sectionServices}) {
 		t.Fatalf("lit in a project: %v", lit)
 	}
 }

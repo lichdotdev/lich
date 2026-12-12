@@ -65,15 +65,15 @@ func TestClosedSessionsByPathCountsWhatAPurgeTakes(t *testing.T) {
 		}
 	}
 	counts, err := svc.ClosedSessionsByPath("p1")
-	if err != nil || len(counts) != 1 || counts["/wt/a"] != 2 {
+	if err != nil || len(counts) != 1 || counts["/wt/a"].Count != 2 || counts["/wt/a"].ClosedAt == 0 {
 		t.Fatalf("counts = %v, %v, want two at /wt/a", counts, err)
 	}
 	before := len(mustClosed(t, svc, ""))
 	if _, err := svc.PurgeWorktreeSessions(t.Context(), api.WorktreeSessionsOptions{ProjectID: "p1", Path: "/wt/a"}); err != nil {
 		t.Fatal(err)
 	}
-	if gone := before - len(mustClosed(t, svc, "")); gone != counts["/wt/a"] {
-		t.Errorf("the purge took %d sessions out of the history, the count said %d", gone, counts["/wt/a"])
+	if gone := before - len(mustClosed(t, svc, "")); gone != counts["/wt/a"].Count {
+		t.Errorf("the purge took %d sessions out of the history, the count said %d", gone, counts["/wt/a"].Count)
 	}
 }
 

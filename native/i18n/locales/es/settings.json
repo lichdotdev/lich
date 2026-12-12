@@ -31,6 +31,7 @@
       "updates": "Actualizaciones",
       "help": "Ayuda",
       "services": "Servicios",
+      "worktrees": "Worktrees",
       "extensions": "Extensiones",
       "chat": "Chat",
       "skills": "Skills",
@@ -704,6 +705,44 @@
       "renameDesc": "Solo cambia el nombre. Su inicio de sesión y sus conversaciones no se tocan.",
       "deleteDesc": "Se eliminan su inicio de sesión y su historial de conversaciones, y las sesiones iniciadas en él ya no pueden reanudarse."
     }
+  },
+  "worktrees": {
+    "searchWords": "worktree limpiar limpieza eliminar espacio en disco tamaño rama",
+    "sessionOpen": "Sesión abierta",
+    "notChecked": "No se pudo comprobar",
+    "changes": {
+      "one": "{count} archivo sin confirmar",
+      "other": "{count} archivos sin confirmar"
+    },
+    "merged": "Fusionada en #{number}",
+    "ahead": {
+      "one": "{count} commit fuera de {base}",
+      "other": "{count} commits fuera de {base}"
+    },
+    "nothing": "Nada fuera de {base}",
+    "none": "No hay worktrees",
+    "noBranch": "Sin rama",
+    "lastUsed": "Último uso: {day}",
+    "removeNone": "Eliminar",
+    "remove": "Eliminar {count}",
+    "removeTitle": {
+      "one": "¿Eliminar {count} worktree?",
+      "other": "¿Eliminar {count} worktrees?"
+    },
+    "branchesKept": {
+      "one": "La rama se conserva.",
+      "other": "Las ramas se conservan."
+    },
+    "ignoredDeleted": "Se borran los archivos ignorados, como .env y los resultados de compilación.",
+    "commitsLost": {
+      "one": "Se pierde {count} commit que no está en ninguna rama.",
+      "other": "Se pierden {count} commits que no están en ninguna rama."
+    },
+    "sessionsLeave": {
+      "one": "{count} sesión cerrada sale del historial.",
+      "other": "{count} sesiones cerradas salen del historial."
+    },
+    "kept": "{name} se conservó: tiene una sesión abierta"
   },
   "servicesSettings": {
     "title": "Servicios",

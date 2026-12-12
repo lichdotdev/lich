@@ -68,7 +68,7 @@ type Service struct {
 	emit func(name string, data any)
 	// closedSessions counts a project's closed sessions by the path they ran in
 	// (worktreefacts.go); nil counts none.
-	closedSessions func(projectID string) (map[string]int, error)
+	closedSessions func(projectID string) (map[string]api.ClosedSessionsAt, error)
 	// fixes keeps the review threads handed to a session (threadfix.go); nil
 	// keeps nothing.
 	fixes threadFixStore

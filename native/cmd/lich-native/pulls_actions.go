@@ -384,25 +384,32 @@ func (u *window) removePRWorktree(project backend.Project, path string) {
 	u.removeCheckout(project, path, false, false)
 }
 
-// removeCheckout discards the sessions rooted in path, so none survives to
-// offer a resume in a directory that is gone, then removes the worktree.
-// force and adoptedAck are RemoveWorktree's.
+// removeCheckout is takeCheckout, its outcome said in a toast.
 func (u *window) removeCheckout(project backend.Project, path string, force, adoptedAck bool) {
+	if err := u.takeCheckout(project, path, force, adoptedAck); err != nil {
+		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.removeFailed", i18n.Args{"error": backend.ErrorText(err)})})
+		return
+	}
+	u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pulls.removed", i18n.Args{"name": filepath.Base(path)})})
+}
+
+// takeCheckout parks the sessions rooted in path, removes the worktree, then
+// discards them, so none survives to offer a resume in a directory that is
+// gone. A removal git refuses leaves them in the history. force and adoptedAck
+// are RemoveWorktree's.
+func (u *window) takeCheckout(project backend.Project, path string, force, adoptedAck bool) error {
 	ids, _, _ := u.model.sessionsAt(project.ID, path)
 	for _, id := range ids {
 		u.parkSession(id)
 		u.terms.drop(id)
 		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}
-	u.logErr("purge worktree sessions", u.client.For(project.ID).PurgeWorktreeSessions(u.ctx, project.ID, path))
+	defer u.model.invalidate()
 	if err := u.client.For(project.Path).RemoveWorktree(u.ctx, project.Path, path, force, adoptedAck); err != nil {
-		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.removeFailed", i18n.Args{"error": backend.ErrorText(err)})})
-	} else {
-		u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pulls.removed", i18n.Args{"name": filepath.Base(path)})})
+		return err
 	}
-	_, err := u.pulls.store.freshCheckouts(project.Path)
-	u.logErr("list checkouts", err)
-	u.model.invalidate()
+	u.logErr("purge worktree sessions", u.client.For(project.ID).PurgeWorktreeSessions(u.ctx, project.ID, path))
+	return nil
 }
 
 // sessionsAt is the project's open sessions rooted in path, whether any is

@@ -154,18 +154,18 @@ const newestOfItsConversation = `(s.provider_session_id = '' OR NOT EXISTS (
 
 // ClosedSessionsByPath counts the sessions of projectID the history lists, by
 // the path they ran in: the ones PurgeWorktreeSessions takes out of it.
-func (s *Service) ClosedSessionsByPath(projectID string) (map[string]int, error) {
-	rows, err := s.db.Query(`SELECT s.path, COUNT(*) FROM sessions s
+func (s *Service) ClosedSessionsByPath(projectID string) (map[string]api.ClosedSessionsAt, error) {
+	rows, err := s.db.Query(`SELECT s.path, COUNT(*), MAX(s.closed_at) FROM sessions s
 		 WHERE s.is_open = 0 AND s.project_id = ? AND `+newestOfItsConversation+` GROUP BY s.path`, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("count closed sessions: %w", err)
 	}
 	defer rows.Close()
-	counts := map[string]int{}
+	counts := map[string]api.ClosedSessionsAt{}
 	for rows.Next() {
 		var path string
-		var n int
-		if err := rows.Scan(&path, &n); err != nil {
+		var n api.ClosedSessionsAt
+		if err := rows.Scan(&path, &n.Count, &n.ClosedAt); err != nil {
 			return nil, fmt.Errorf("scan closed session count: %w", err)
 		}
 		counts[path] = n

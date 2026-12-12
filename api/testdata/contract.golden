@@ -1981,10 +1981,10 @@ WorktreeFacts {
 	branch string
 	head string
 	base string
-	dirty bool
+	changes int
 	ahead int
 	unreached int
-	movedAt int64
+	usedAt int64
 	adopted bool
 	closedSessions int
 	error,omitempty string

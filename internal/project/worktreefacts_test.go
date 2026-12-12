@@ -53,26 +53,29 @@ func TestWorktreesSayWhatARemovalWouldLose(t *testing.T) {
 	}
 	adopted := filepath.Join(t.TempDir(), "adopted")
 	git("worktree", "add", "-b", "adopted", adopted)
-	s.SetClosedSessions(func(id string) (map[string]int, error) {
-		return map[string]int{clean: 3, "": 9}, nil
+	s.SetClosedSessions(func(id string) (map[string]api.ClosedSessionsAt, error) {
+		return map[string]api.ClosedSessionsAt{clean: {Count: 3, ClosedAt: 1 << 40}, "": {Count: 9}}, nil
 	})
 
 	got := factsByName(t, s, repo)
 	if len(got) != 5 {
 		t.Fatalf("worktrees = %v, want the five on disk and not the project itself", got)
 	}
+	if got["clean"].UsedAt != 1<<40 || got["dirty"].UsedAt >= 1<<40 {
+		t.Errorf("used at %d and %d, want the last closed session to count", got["clean"].UsedAt, got["dirty"].UsedAt)
+	}
 	for name, want := range map[string]api.WorktreeFacts{
 		"clean":   {Branch: "clean", ClosedSessions: 3},
-		"dirty":   {Branch: "dirty", Dirty: true},
+		"dirty":   {Branch: "dirty", Changes: 1},
 		"ahead":   {Branch: "ahead", Ahead: 1},
 		"loose":   {Ahead: 1, Unreached: 1},
 		"adopted": {Branch: "adopted", Adopted: true},
 	} {
 		wt := got[name]
-		if wt.Head == "" || wt.MovedAt == 0 || wt.Base != "origin/main" {
+		if wt.Head == "" || wt.UsedAt == 0 || wt.Base != "origin/main" {
 			t.Errorf("%s = %+v, want a head, a date and the base origin/main", name, wt)
 		}
-		want.Path, want.Head, want.Base, want.MovedAt = wt.Path, wt.Head, wt.Base, wt.MovedAt
+		want.Path, want.Head, want.Base, want.UsedAt = wt.Path, wt.Head, wt.Base, wt.UsedAt
 		if wt != want {
 			t.Errorf("%s = %+v, want %+v", name, wt, want)
 		}
@@ -98,6 +101,13 @@ func TestWorktreesCompareWithTheMainCheckoutWithoutARemote(t *testing.T) {
 	}
 }
 
+func TestWorktreesOfAFolderThatIsNoRepository(t *testing.T) {
+	t.Parallel()
+	if got := factsByName(t, New(nil), t.TempDir()); len(got) != 0 {
+		t.Errorf("worktrees = %v, want none", got)
+	}
+}
+
 // Zero values read as "nothing to lose", so a read that failed has to say so.
 func TestWorktreesReportAWorktreeGitCannotRead(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
@@ -113,7 +123,7 @@ func TestWorktreesReportAWorktreeGitCannotRead(t *testing.T) {
 	if got := factsByName(t, s, repo)["broken"]; got.Error == "" {
 		t.Errorf("facts = %+v, want the error said", got)
 	}
-	s.SetClosedSessions(func(string) (map[string]int, error) { return nil, errors.New("locked") })
+	s.SetClosedSessions(func(string) (map[string]api.ClosedSessionsAt, error) { return nil, errors.New("locked") })
 	if _, err := s.Worktrees(t.Context(), api.WorktreeFactsOptions{Path: repo}); err == nil {
 		t.Error("an unread history answered the list, which would count its sessions as none")
 	}

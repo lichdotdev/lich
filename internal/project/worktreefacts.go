@@ -22,9 +22,9 @@ const worktreeReads = 8
 
 var errWorktreeUnread = errors.New("git could not read this worktree")
 
-// SetClosedSessions wires the count of a project's closed sessions by the path
-// they ran in, which a removal takes out of the history.
-func (s *Service) SetClosedSessions(count func(projectID string) (map[string]int, error)) {
+// SetClosedSessions wires a project's closed sessions by the path they ran in,
+// which a removal takes out of the history.
+func (s *Service) SetClosedSessions(count func(projectID string) (map[string]api.ClosedSessionsAt, error)) {
 	s.closedSessions = count
 }
 
@@ -32,6 +32,10 @@ func (s *Service) SetClosedSessions(count func(projectID string) (map[string]int
 // no branch included. The main checkout and the project's own directory are not
 // listed: neither is removable from the project.
 func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) ([]api.WorktreeFacts, error) {
+	// A project that is no repository has none, which is no failure.
+	if GitCommonDir(opts.Path) == "" {
+		return []api.WorktreeFacts{}, nil
+	}
 	out, err := runGit(opts.Path, "worktree", "list", "--porcelain")
 	if err != nil {
 		return nil, err
@@ -42,7 +46,11 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 		name, _ := gitQuietContext(ctx, opts.Path, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
 		base.Branch = strings.TrimSpace(name)
 	}
-	var closed map[string]int
+	// A main checkout on no branch is named by its commit.
+	if base.Branch == "" && base.Head != "" {
+		base.Branch = base.Head[:7]
+	}
+	var closed map[string]api.ClosedSessionsAt
 	if s.closedSessions != nil {
 		if closed, err = s.closedSessions(opts.ProjectID); err != nil {
 			return nil, err
@@ -55,7 +63,8 @@ func (s *Service) Worktrees(ctx context.Context, opts api.WorktreeFactsOptions) 
 		if wt.Path == own || !s.exists(wt.Path) {
 			continue
 		}
-		wt.Adopted, wt.ClosedSessions, wt.Base = s.worktreeAdopted(wt.Path), closed[wt.Path], base.Branch
+		wt.Adopted, wt.ClosedSessions, wt.Base = s.worktreeAdopted(wt.Path), closed[wt.Path].Count, base.Branch
+		wt.UsedAt = closed[wt.Path].ClosedAt
 		facts = append(facts, wt)
 	}
 	slots := make(chan struct{}, worktreeReads)
@@ -101,12 +110,12 @@ func parseWorktreeFacts(out string) (main api.WorktreeFacts, linked []api.Worktr
 
 // readWorktreeFacts fills what git has to walk the worktree or its history for.
 func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) error {
-	wt.MovedAt = worktreeMovedAt(ctx, wt.Path)
+	wt.UsedAt = max(wt.UsedAt, worktreeMovedAt(ctx, wt.Path))
 	status, ok := gitQuietContext(ctx, wt.Path, "status", "--porcelain")
 	if !ok {
 		return errWorktreeUnread
 	}
-	wt.Dirty = strings.TrimSpace(status) != ""
+	wt.Changes = len(splitLines(status))
 	if base == "" {
 		return errors.New("the project has no commit to compare this worktree with")
 	}

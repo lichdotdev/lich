@@ -844,22 +844,31 @@ type WorktreeFacts struct {
 	Head   string `json:"head"`
 	// Base is the branch Ahead is counted against: the remote's default one
 	// ("origin/main"), else the main checkout's.
-	Base  string `json:"base"`
-	Dirty bool   `json:"dirty"`
+	Base string `json:"base"`
+	// Changes counts the files with uncommitted work, untracked ones included.
+	Changes int `json:"changes"`
 	// Ahead counts the commits Base does not have, Unreached the ones that no
 	// branch or tag has either, which go with the worktree.
 	Ahead     int `json:"ahead"`
 	Unreached int `json:"unreached"`
-	// MovedAt is when Head last changed, in unix seconds.
-	MovedAt int64 `json:"movedAt"`
+	// UsedAt is the last commit or checkout here, or the last session closed
+	// here when that is later, in unix seconds.
+	UsedAt int64 `json:"usedAt"`
 	// Adopted is a worktree lich did not create.
 	Adopted bool `json:"adopted"`
 	// ClosedSessions is how many sessions of the history ran here: a removal
 	// takes them out of it.
 	ClosedSessions int `json:"closedSessions"`
-	// Error is why Dirty, Ahead or Unreached could not be read, "" once they
+	// Error is why Changes, Ahead or Unreached could not be read, "" once they
 	// were.
 	Error string `json:"error,omitempty"`
+}
+
+// ClosedSessionsAt is the sessions of the history that ran at one path: how many,
+// and when the last one was closed, in unix seconds.
+type ClosedSessionsAt struct {
+	Count    int
+	ClosedAt int64
 }
 
 // Branches groups everything the base-branch picker offers: local and remote

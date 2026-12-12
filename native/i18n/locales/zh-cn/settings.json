@@ -31,6 +31,7 @@
       "updates": "更新",
       "help": "帮助",
       "services": "服务",
+      "worktrees": "工作树",
       "extensions": "扩展",
       "chat": "聊天",
       "skills": "技能",
@@ -703,6 +704,44 @@
       "renameDesc": "只改名称，登录和对话记录都不变。",
       "deleteDesc": "登录信息和对话历史都会删除，在此配置文件中启动的会话将无法再恢复。"
     }
+  },
+  "worktrees": {
+    "searchWords": "工作树 worktree 清理 删除 磁盘空间 大小 分支",
+    "sessionOpen": "有打开的会话",
+    "notChecked": "无法检查",
+    "changes": {
+      "one": "{count} 个未提交的文件",
+      "other": "{count} 个未提交的文件"
+    },
+    "merged": "已在 #{number} 中合并",
+    "ahead": {
+      "one": "{count} 个提交不在 {base} 中",
+      "other": "{count} 个提交不在 {base} 中"
+    },
+    "nothing": "内容都在 {base} 中",
+    "none": "没有工作树",
+    "noBranch": "无分支",
+    "lastUsed": "最近使用：{day}",
+    "removeNone": "删除",
+    "remove": "删除 {count} 个",
+    "removeTitle": {
+      "one": "删除 {count} 个工作树？",
+      "other": "删除 {count} 个工作树？"
+    },
+    "branchesKept": {
+      "one": "分支会保留。",
+      "other": "分支会保留。"
+    },
+    "ignoredDeleted": "被忽略的文件（如 .env 和构建产物）会被删除。",
+    "commitsLost": {
+      "one": "{count} 个不在任何分支上的提交将会丢失。",
+      "other": "{count} 个不在任何分支上的提交将会丢失。"
+    },
+    "sessionsLeave": {
+      "one": "{count} 个已关闭的会话将从历史记录中移除。",
+      "other": "{count} 个已关闭的会话将从历史记录中移除。"
+    },
+    "kept": "已保留 {name}：其中有打开的会话"
   },
   "servicesSettings": {
     "title": "服务",

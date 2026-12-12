@@ -54,18 +54,35 @@ func (u *window) removeClosedWorktree(project backend.Project, path string, park
 type closeWorktreeConfirm struct {
 	dialog ui.DialogState
 	// mu guards the question, which the removal asks off the frame.
-	mu              sync.Mutex
-	open            bool
-	project         backend.Project
-	path            string
-	adopted, dirty  bool
+	mu             sync.Mutex
+	open           bool
+	project        backend.Project
+	path           string
+	adopted, dirty bool
+	// waiting puts up, in order, the questions asked while one was open.
+	waiting         []func()
 	cancel, confirm ui.Clickable
 }
 
 func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted, dirty bool) {
 	c.mu.Lock()
-	c.open, c.project, c.path, c.adopted, c.dirty = true, project, path, adopted, dirty
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	put := func() { c.open, c.project, c.path, c.adopted, c.dirty = true, project, path, adopted, dirty }
+	if c.open {
+		c.waiting = append(c.waiting, put)
+		return
+	}
+	put()
+}
+
+// next closes the question answered and opens the one waiting behind it.
+func (c *closeWorktreeConfirm) next() {
+	c.open = false
+	if len(c.waiting) > 0 {
+		put := c.waiting[0]
+		c.waiting = c.waiting[1:]
+		put()
+	}
 }
 
 // copy is the dialog's title, description and action for what the checkout
@@ -93,12 +110,16 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 		return
 	}
 	if c.confirm.Clicked(gtx) && c.open {
-		c.open = false
 		project, path, force := c.project, c.path, c.dirty
-		go u.removeCheckout(project, path, force, true)
+		c.next()
+		go func() {
+			if !u.keptInUse(path) {
+				u.removeCheckout(project, path, force, true)
+			}
+		}()
 	}
 	if c.cancel.Clicked(gtx) {
-		c.open = false
+		c.next()
 	}
 	title, desc, action := c.copy()
 	on := th.On(th.Popover)
@@ -109,6 +130,6 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}
 	if d.Layout(gtx) {
-		c.open = false
+		c.next()
 	}
 }

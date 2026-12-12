@@ -65,6 +65,22 @@ func (c *Client) AddSessionWithSandbox(ctx context.Context, projectID, sessionID
 	return err
 }
 
+// Worktrees reads the linked worktrees of the project at path.
+func (c *Client) Worktrees(ctx context.Context, projectID, path string) ([]api.WorktreeFacts, error) {
+	return callMethod(ctx, c, api.ProjectWorktrees, api.WorktreeFactsOptions{ProjectID: projectID, Path: path})
+}
+
+// WorktreeSize walks the worktree at path and adds up its files.
+func (c *Client) WorktreeSize(ctx context.Context, path string) (int64, error) {
+	return callMethod(ctx, c, api.ProjectWorktreeSize, api.PathOptions{Path: path})
+}
+
+// MergedPullRequests is the merged pull request of each commit that has one, by
+// commit.
+func (c *Client) MergedPullRequests(ctx context.Context, path string, commits []string) (map[string]PullRequest, error) {
+	return callMethod(ctx, c, api.ProjectMergedPullRequests, api.CommitsOptions{Path: path, Commits: commits})
+}
+
 // Ready reports whether session id sits at a prompt that can take input.
 func (c *Client) Ready(ctx context.Context, id string) (bool, error) {
 	return callMethod(ctx, c, api.TerminalReady, api.SessionIDOptions{ID: id})

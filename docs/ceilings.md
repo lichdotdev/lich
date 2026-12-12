@@ -1752,6 +1752,26 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   which may be behind without anything saying so. The create reuses that fetch for `baseRefReuse` (15s,
   `internal/project/worktree.go`) instead of fetching again, so a commit pushed in between is not in the
   worktree.
+- **The Worktrees page removes a checkout and never its branch** (Settings › Worktrees;
+  `internal/project/worktreefacts.go`, `native/cmd/lich-native/settings_worktrees.go`): cleaning up leaves a branch
+  per worktree behind, deleted one by one in the Git panel. What else it does not say:
+  - The commits "outside main" are counted from the refs on disk, with no fetch: against `origin/HEAD`, else what the
+    main checkout is on. A branch merged on the forge reads as outside until something fetches.
+  - A merged pull request is looked up by the worktree's commit, never by its branch's name, which later work uses
+    again. It is asked only of the commits outside the base, since every commit of the base belongs to the pull
+    request that brought it in. Merged means merged into whatever that pull request targeted, which may not be the
+    base. With no gh, on a failed read and on GitLab (its lookup by commit could not be tested signed in) the row says
+    what git says: nothing outside the base, or so many commits outside it.
+  - A size is the sum of the files' lengths, ignored ones included: files shared by hard links or copy-on-write
+    (pnpm's store, a btrfs or APFS clone) count whole, so a removal may free less. Leaving the page ends the walk; the
+    gh lookup already running ends on its own timeout (`prReadTimeout`).
+  - "Last used" is the last commit or checkout there, or the last session closed there. Files edited and never
+    committed do not move it.
+  - A worktree with a session open in it, in any open project, or whose directory an open project is, cannot be
+    picked. A session of a project whose tab is closed, a service and a program outside lich are not looked for. One
+    git could not read cannot be picked either. A locked worktree can, and git refuses it.
+  - Its event (`api.WorktreesEvent`) follows what lich creates and removes; a `git worktree` command typed in a
+    terminal shows at the page's next visit.
 - **A working-tree row carries what git can name, and nothing else**
   (`internal/project/carry.go`): the copy is `git diff HEAD --binary` applied to the new checkout plus the
   untracked files `--exclude-standard` lists. What `.gitignore` covers is not carried from the forked
