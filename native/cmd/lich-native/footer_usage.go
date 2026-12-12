@@ -30,6 +30,9 @@ type sessionUsage struct {
 	// CacheReads is the tokens every call of the session read from the prompt
 	// cache; 0 when the provider does not report it.
 	CacheReads int
+	// CompactsAt is the count Percent is over when the provider reports where it
+	// compacts; 0 when Percent is over Window.
+	CompactsAt int
 }
 
 // usageEvent is the session-usage payload (internal/terminal usageEvent).
@@ -46,6 +49,7 @@ type usageEvent struct {
 	CostMiss   json.RawMessage `json:"costMiss"`
 	Cache      json.RawMessage `json:"cache"`
 	CacheReads json.RawMessage `json:"cacheReadTotal"`
+	CompactsAt json.RawMessage `json:"compactsAt"`
 }
 
 // footerUsage keeps the last usage report of every session: retained while the
@@ -182,6 +186,10 @@ func decodeUsage(data json.RawMessage) (id string, u sessionUsage, ok bool, err 
 	var reads int
 	if json.Unmarshal(e.CacheReads, &reads) == nil && reads > 0 {
 		u.CacheReads = reads
+	}
+	var limit int
+	if json.Unmarshal(e.CompactsAt, &limit) == nil && limit > 0 {
+		u.CompactsAt = limit
 	}
 	return e.ID, u, true, nil
 }

@@ -52,6 +52,7 @@
     "handsOnFailed": "No se pudo leer el tiempo activo.",
     "context": "Contexto",
     "tokens": "Tokens",
+    "compactsAt": "se compacta a los {limit}",
     "modelWindow": "Ventana del modelo",
     "cache": "Caché",
     "cacheHitShort": "{percent}% de aciertos",

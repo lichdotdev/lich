@@ -52,10 +52,12 @@ type antigravityStatusPost struct {
 }
 
 // antigravityContextPost is the percent Antigravity shows, the input tokens of
-// the answer it was measured on and the compaction limit it is over.
+// the answer it was measured on, the total it counted there and the compaction
+// limit that total is over.
 type antigravityContextPost struct {
 	Percent float64 `json:"percent"`
 	Tokens  int     `json:"tokens"`
+	Total   int     `json:"total"`
 	Limit   int     `json:"limit"`
 }
 
@@ -70,6 +72,7 @@ func (in antigravityStatusLineInput) compactionContext() *antigravityContextPost
 	return &antigravityContextPost{
 		Percent: cw.UsedPercent,
 		Tokens:  cw.CurrentUsage.Input + cw.CurrentUsage.CacheRead,
+		Total:   cw.TotalInput,
 		Limit:   int(math.Round(float64(cw.TotalInput) * 100 / cw.UsedPercent)),
 	}
 }

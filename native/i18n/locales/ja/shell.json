@@ -52,6 +52,7 @@
     "handsOnFailed": "作業時間を取得できませんでした。",
     "context": "コンテキスト",
     "tokens": "トークン",
+    "compactsAt": "{limit} で圧縮",
     "modelWindow": "モデルのウィンドウ",
     "cache": "キャッシュ",
     "cacheHitShort": "ヒット率 {percent}%",

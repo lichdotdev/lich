@@ -52,6 +52,7 @@
     "handsOnFailed": "Could not read hands-on time.",
     "context": "Context",
     "tokens": "Tokens",
+    "compactsAt": "compacts at {limit}",
     "modelWindow": "Model window",
     "cache": "Cache",
     "cacheHitShort": "{percent}% hit",

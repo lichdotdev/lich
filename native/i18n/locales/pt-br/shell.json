@@ -52,6 +52,7 @@
     "handsOnFailed": "Não foi possível ler o tempo de interação.",
     "context": "Contexto",
     "tokens": "Tokens",
+    "compactsAt": "compacta em {limit}",
     "modelWindow": "Janela do modelo",
     "cache": "Cache",
     "cacheHitShort": "{percent}% de acerto",

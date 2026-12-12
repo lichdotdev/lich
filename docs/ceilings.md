@@ -1052,10 +1052,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `statusLine` says so. In the chat, `usage_update` carries the tokens and the raw window alone (measured on 1.5.30,
   where `size` was 1048576), so a chat's percent is over the whole window and reads about 49% when Antigravity
   compacts. A terminal before its first report, after a restart of lich, or on an older `agy` reads the same way.
-  Tokens and window stay the real ones, so beside the percent in the context tooltip they do not divide into it
-  (11.6% there is 57.6k of 1.05M). After a `/compact` typed in the terminal neither side gives the new count until
-  the next answer: the payload repeats the percent from before it and the transcript's `CHECKPOINT` counts the
-  summary call, so lich drops the percent and reads the tokens from before the compaction over the whole window.
+  Beside that percent the context tooltip says "59.6K · compacts at 512K": the count is Antigravity's own total,
+  2,000 to 5,000 over the newest answer's input, and the two divide into the percent. For the 300 ms or so in which
+  the transcript is an answer ahead of the report, the count is that answer's input instead. Everywhere else,
+  the other seven providers included, the line stays tokens over the window: lich reads a compaction limit from
+  none of them. After a `/compact` typed in the terminal neither side gives the new count until the next answer:
+  the payload repeats the percent from before it and the transcript's `CHECKPOINT` counts the summary call, so lich drops the percent and reads the tokens from before the compaction over the whole window.
   Antigravity showed 3% there and the card 5%. An automatic compaction closes that gap with the answer that
   follows it, a second or so later. Kiro CLI's percent is its own as well; Claude Code and Codex are read as tokens
   over the window, and the rest show none.

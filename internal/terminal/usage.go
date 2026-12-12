@@ -109,13 +109,14 @@ func (s *Service) usageFrom(id string, src usageSource) (usageEvent, bool) {
 		return usageEvent{}, false
 	}
 	event := usageEvent{
-		ID:      id,
-		Percent: u.percent,
-		Tokens:  u.tokens,
-		Window:  u.window,
-		Model:   u.model,
-		Effort:  u.effort,
-		Cache:   u.cache,
+		ID:         id,
+		Percent:    u.percent,
+		Tokens:     u.tokens,
+		Window:     u.window,
+		Model:      u.model,
+		Effort:     u.effort,
+		Cache:      u.cache,
+		CompactsAt: u.compactsAt,
 	}
 	if !supported {
 		event.Cache = lastTurnCache(src)

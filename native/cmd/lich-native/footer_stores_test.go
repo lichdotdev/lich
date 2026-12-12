@@ -43,6 +43,18 @@ func TestFooterUsageKeepsTheLastReportPerSession(t *testing.T) {
 	}
 }
 
+func TestFooterUsageReadsTheCompactionLimit(t *testing.T) {
+	for extra, want := range map[string]int{
+		`,"compactsAt":512000`: 512000, ``: 0, `,"compactsAt":"512000"`: 0, `,"compactsAt":-1`: 0,
+	} {
+		f := newFooterUsage()
+		_, _ = f.apply(footerEvent("session-usage", strings.TrimSuffix(opusReport, "}")+extra+"}"))
+		if u, ok := f.get("s1"); !ok || u.CompactsAt != want {
+			t.Errorf("%q: limit %d (%v), want %d", extra, u.CompactsAt, ok, want)
+		}
+	}
+}
+
 func TestFooterUsageClearsWhenTheProviderChangesOrLeaves(t *testing.T) {
 	clears := []backend.Event{
 		footerEvent("session-agent", `{"id":"s1","agent":"codex"}`),
