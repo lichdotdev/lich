@@ -143,6 +143,7 @@
   "sessionTooltip": {
     "working": "Trabajando",
     "cut": "Detenida a mitad de turno",
+    "background": "Trabajo en segundo plano",
     "done": "Lista",
     "idle": "Inactiva",
     "notMounted": "No montado (enlaces simbólicos): {paths}",

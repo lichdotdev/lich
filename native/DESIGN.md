@@ -1734,8 +1734,9 @@ then the filter and collapse, each a 28px square.
 
 The corner slot (`cardSlotSize`, 22px, the mark's box) is always reserved, so nothing on the line moves when
 it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else the mark of a
-turn lich ended under, else a pin on a pinned session, else nothing. That mark is `circle-dashed` at 14px in
-`MutedForeground`, still: the session is at rest, and Continue leads its menu. The status is pixel art, 11x11 at `soulsSize` (16dp, under the mark's box), each
+turn lich ended under, else the mark of work its agent left running in the background, else a pin on a pinned
+session, else nothing. The two marks are still glyphs at `cornerMarkSize` (14px) in `MutedForeground`, since the
+session is at rest: `circle-dashed` for the cut turn, whose menu Continue leads, and `activity` for the work. The status is pixel art, 11x11 at `soulsSize` (16dp, under the mark's box), each
 cell's edges on whole device pixels, each status in a palette of its own: while the session runs, three souls
 diving to the center and back (`sidebar_spinner.go`, 20 frames of 70ms) in the theme's `Primary`, heads full and
 tails fading over the row's surface; while it waits on you, an hourglass in gray wood whose `ToneWait` sand runs

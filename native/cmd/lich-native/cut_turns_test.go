@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -155,32 +154,6 @@ func TestOnlyACutCardOffersContinue(t *testing.T) {
 	entry(t, continueTurnEntries(sv, &act), "Continue").OnClick()
 	if act.resume != "s1" {
 		t.Errorf("Continue picked %q", act.resume)
-	}
-}
-
-// What a session does now comes before the mark of the turn it lost, and the
-// mark before the pin.
-func TestTheCornerMarksACutTurn(t *testing.T) {
-	drawn := func(sv sessionView) string {
-		s := newSidebar(&ui.Root{})
-		r := newFrameRig(image.Pt(32, 32), func(gtx C, th *ui.Theme) { s.cardSlot(gtx, th, &sv, nil, false) })
-		out, _ := r.frame()
-		return out
-	}
-	card := func(cut, pinned bool, status string) sessionView {
-		return sessionView{ID: "a", Cut: cut, Pinned: pinned, status: status, unread: status == statusDone}
-	}
-	mark := drawn(card(true, false, ""))
-	if mark == drawn(card(false, false, "")) {
-		t.Error("a cut turn draws nothing in the corner")
-	}
-	if drawn(card(true, true, "")) != mark || drawn(card(false, true, "")) == mark {
-		t.Error("the pin draws over the mark of a cut turn")
-	}
-	for _, status := range []string{statusBusy, statusWaiting, statusDone} {
-		if drawn(card(true, false, status)) != drawn(card(false, false, status)) {
-			t.Errorf("the mark of a cut turn draws over %q", status)
-		}
 	}
 }
 

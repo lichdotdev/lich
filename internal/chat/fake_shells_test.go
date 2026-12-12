@@ -51,6 +51,24 @@ func (f *fake) claudeWakeTurn(msg func(string, map[string]any)) {
 	f.claudeResult(false, "completed", "Gate green.")
 }
 
+// claudeStoppedTurn is a turn that ends with a command still in the
+// background, which the person then stops: 2.1.346 says the list emptied and
+// starts no turn (measured).
+func (f *fake) claudeStoppedTurn(msg func(string, map[string]any)) {
+	msg("m2", map[string]any{"type": "tool_use", "id": "toolu_dev", "name": "Bash", "input": map[string]any{"command": "npm run dev", "run_in_background": true}})
+	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{map[string]any{"task_id": "bdev", "task_type": "local_bash", "description": "Run the server"}}})
+	f.send(map[string]any{"type": "system", "subtype": "task_started", "task_id": "bdev", "tool_use_id": "toolu_dev", "description": "Run the server", "is_backgrounded": true, "task_type": "local_bash"})
+	f.claudeResult(false, "completed", "")
+	m := f.next()
+	if str(m, "request", "subtype") != "stop_task" {
+		return
+	}
+	f.send(map[string]any{"type": "system", "subtype": "task_updated", "task_id": "bdev", "patch": map[string]any{"status": "killed"}})
+	f.send(map[string]any{"type": "system", "subtype": "task_notification", "task_id": "bdev", "status": "stopped"})
+	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{}})
+	f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id"), "response": map[string]any{}}})
+}
+
 // claudeMovedTurn is a foreground command the person moves to the
 // background, as 2.1.330 wrote it (measured): its task_started once it has
 // run 2s, and on background_tasks the patch, the answer, the call's result

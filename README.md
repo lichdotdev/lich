@@ -137,6 +137,7 @@ what lich can read back out of it, since each CLI records different things.
 | The on-demand resets your account holds, in the usage tooltip | no | yes | no | no | no | no | no | no |
 | A turn your plan's usage limit stopped picks up again once the limit resets | yes | yes | no | its own retries | its own retries | no | no | no |
 | After lich closes or crashes mid-turn, the session says so and Continue picks the turn up | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
+| The card marks a session whose agent left work running in the background | in a chat | no | no | no | shows as working, in a terminal | no | shows as working, in a chat | no |
 | When another of your profiles still has quota, a notice offers to continue there at once | yes | yes | no | no | no | no | no | no |
 | When handing off, an agent can suggest one of your profiles for its successor, and a notice lets you choose to move it | yes | yes | yes | no | yes | no | Linux and Windows | Linux only |
 | A bot's channel seats and routines run in the login its chat runs in, and follow it when you move the chat; the agent picker lists each login | yes | yes | yes | born in the login, but its chat cannot move to another | yes | no | yes | yes |

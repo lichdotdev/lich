@@ -143,6 +143,7 @@
   "sessionTooltip": {
     "working": "Working",
     "cut": "Stopped mid-turn",
+    "background": "Background work",
     "done": "Done",
     "idle": "Idle",
     "notMounted": "Not mounted (symlinks): {paths}",

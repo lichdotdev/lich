@@ -181,6 +181,9 @@ func (m *model) readServer(ctx context.Context, client *backend.Client) error {
 // readServerExtras reads the facts whose absence only leaves a badge or a
 // list empty: a failure is logged, as connect does.
 func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
+	if err := m.loadBackgroundWork(ctx, client); err != nil {
+		log.Printf("lich server %s: read the sessions working in the background: %v", client.Server(), err)
+	}
 	if err := m.loadSessionPRs(ctx, client); err != nil {
 		log.Printf("lich server %s: read the linked pull requests: %v", client.Server(), err)
 	}

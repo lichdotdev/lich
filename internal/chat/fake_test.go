@@ -280,6 +280,8 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.claudeShellTurn(msg)
 	case "wait":
 		f.claudeMovedTurn(msg)
+	case "background":
+		f.claudeStoppedTurn(msg)
 	case "wake":
 		f.claudeWakeTurn(msg)
 	case "subagents":

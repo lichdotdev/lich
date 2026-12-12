@@ -53,6 +53,12 @@ func (c *Client) ChatSteer(ctx context.Context, id, text string, files []Attachm
 	return err
 }
 
+// ChatBackgroundWork is the sessions whose agent has work running in the
+// background.
+func (c *Client) ChatBackgroundWork(ctx context.Context) ([]api.SessionBackground, error) {
+	return callMethod(ctx, c, api.ChatBackgroundWork, api.None{})
+}
+
 // ChatRunning is the sessions whose chat has a turn in flight.
 func (c *Client) ChatRunning(ctx context.Context) ([]string, error) {
 	return callMethod(ctx, c, api.ChatRunning, api.None{})

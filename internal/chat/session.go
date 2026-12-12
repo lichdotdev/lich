@@ -126,6 +126,8 @@ type chatSession struct {
 	// death: a turn that ends then was cut, whatever the agent says of it as it
 	// goes.
 	ending bool
+	// background is whether the agent has work running in the background.
+	background bool
 	// transcript is set when lich read the conversation from Claude Code's
 	// transcript, which History shows before the handshake ends.
 	transcript bool
@@ -205,6 +207,7 @@ func (c *chatSession) died() {
 	if hadSubagents {
 		c.setSubagents([]api.ChatSubagent{})
 	}
+	c.setBackground(false)
 	// forgotten before exited closes: stop returns on exited, and End's caller
 	// must find the chat gone
 	c.svc.forget(c)

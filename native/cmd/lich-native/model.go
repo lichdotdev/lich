@@ -54,6 +54,7 @@ type model struct {
 	agent        map[string]string              // session id -> provider CLI live in its PTY
 	sandbox      map[string]sandboxEvent        // session id -> how its spawn was confined
 	relay        map[string]sessionRelay        // session id -> request open with another
+	background   map[string]bool                // session id -> its agent left work running
 	awaiting     map[string][]string            // session id -> sessions its turn is blocked on
 	git          map[string]backend.DiffStats   // shown path -> its branch and changes
 	base         map[string]*backend.BaseStatus // shown path -> where it stands against its base
@@ -237,7 +238,7 @@ type sessionCwd = api.SessionCwd
 func newModel(client *backend.Client, invalidate func()) *model {
 	quota := newPlanQuota(quotaReader(client), invalidate)
 	m := &model{client: client, invalidate: invalidate, status: newStatusStore(), usage: newFooterUsage(), quota: quota, cwd: map[string]sessionCwd{},
-		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, awaiting: map[string][]string{}, git: map[string]backend.DiffStats{},
+		agent: map[string]string{}, sandbox: map[string]sandboxEvent{}, relay: map[string]sessionRelay{}, awaiting: map[string][]string{}, background: map[string]bool{}, git: map[string]backend.DiffStats{},
 		base: map[string]*backend.BaseStatus{}, prs: map[string]prLookup{}, forges: newForgeStore(client, invalidate), folds: map[string]bool{},
 		profiles:      newProfileBook(claudeProfileProvider, client, invalidate, quota),
 		codexProfiles: newProfileBook(codexProfileProvider, client, invalidate, quota),
@@ -555,6 +556,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 			if b, err := backend.Decode(ev, api.SessionBroughtEvent); err == nil {
 				m.editSession(b.ID, func(s *backend.Session) { s.Brought = b.Brought })
 			}
+		case api.SessionBackgroundEvent.Name:
+			if b, err := backend.Decode(ev, api.SessionBackgroundEvent); err == nil {
+				m.backgroundEvent(b)
+			}
 		case api.SessionCutEvent.Name:
 			if c, err := backend.Decode(ev, api.SessionCutEvent); err == nil {
 				m.cutEvent(c)
@@ -848,12 +853,14 @@ type sessionView struct {
 	browser   bool         // a browser of this session runs
 	web       webView      // what that browser shows, and where
 	relay     sessionRelay // Direction "" for none
-	awaiting  []string     // the sessions its turn is blocked on, in one of lich's waits
-	reason    string       // what a waiting session is blocked on, "" for unsaid
-	tool      sessionTool  // what its turn is running, Name "" for nothing
-	acted     bool         // its turn has run a step that is not reading
-	git       backend.DiffStats
-	base      *backend.BaseStatus // nil without a base to stand against
+	// background is that its agent has work running in the background.
+	background bool
+	awaiting   []string    // the sessions its turn is blocked on, in one of lich's waits
+	reason     string      // what a waiting session is blocked on, "" for unsaid
+	tool       sessionTool // what its turn is running, Name "" for nothing
+	acted      bool        // its turn has run a step that is not reading
+	git        backend.DiffStats
+	base       *backend.BaseStatus // nil without a base to stand against
 	// pr is the session's pull request in any state, nil for none: its newest
 	// hand link (prLink), else its shown path's branch's unless unlinked.
 	// prOthers are the rest, branchPR the branch's whatever was unlinked.
@@ -913,7 +920,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
 		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
-		relay: m.relay[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), tool: tool, acted: m.status.acted(s.ID), browser: m.browsers.states[s.ID].Open,
+		relay: m.relay[s.ID], background: m.background[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), tool: tool, acted: m.status.acted(s.ID), browser: m.browsers.states[s.ID].Open,
 		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
 		split: split, running: usage.Model,
 	}
