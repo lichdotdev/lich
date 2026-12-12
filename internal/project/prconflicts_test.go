@@ -3,7 +3,9 @@ package project
 import (
 	"fmt"
 	"github.com/lichdotdev/lich/api"
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -102,6 +104,28 @@ func TestPullRequestConflictsFetchesTheRemoteTheURLNames(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"a.txt"}) {
 		t.Fatalf("conflicts = %v, want [a.txt] — the fetch has to reach the remote the URL names", got)
+	}
+}
+
+// A remote's name comes out of .git/config, so one spelled like an option must
+// reach git as the remote, not as a flag: --upload-pack would run its value.
+func TestPullRequestConflictsFetchesAHostileRemoteNameAsARemote(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("--upload-pack runs its value through sh")
+	}
+	clone, origin, _ := pullRequestOrigin(t, 7)
+	planted := filepath.Join(t.TempDir(), "planted")
+	hostile := "--upload-pack=touch " + filepath.ToSlash(planted) + ";"
+	git := gitIn(t, clone)
+	git("remote", "remove", "origin")
+	git("config", "remote."+hostile+".url", origin)
+	parts := strings.Split(filepath.ToSlash(origin), "/")
+	prURL := fmt.Sprintf("https://github.com/%s/%s/pull/7", parts[len(parts)-2], parts[len(parts)-1])
+
+	_, _ = New(nil).PullRequestConflicts(t.Context(), api.PRConflictsOptions{Path: clone, Number: 7, Base: "main", PRURL: prURL})
+	if _, err := os.Stat(planted); err == nil {
+		t.Fatal("the remote's name ran as git's --upload-pack option")
 	}
 }
 
