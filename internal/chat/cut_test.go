@@ -84,10 +84,9 @@ func TestATurnThePersonStoppedIsNeverCut(t *testing.T) {
 				if err := r.setView(api.ViewChat); err != nil {
 					t.Fatalf("SetView: %v", err)
 				}
-				r.prompt("slow")
+				r.prompt("deaf")
 				r.mustItem(api.ItemAgent, "counting")
 				c := r.svc.running("s1")
-				c.drv = deafToStop{c.drv}
 				r.cancel()
 				c.toolStarted("Bash", "still going")
 				quit(r)
@@ -101,11 +100,6 @@ func TestATurnThePersonStoppedIsNeverCut(t *testing.T) {
 		}
 	}
 }
-
-// deafToStop is a driver whose agent never confirms a Stop.
-type deafToStop struct{ driver }
-
-func (deafToStop) cancel() error { return nil }
 
 // A new conversation in a chat takes the mark of the turn cut in the old one.
 func TestANewChatConversationDropsTheCut(t *testing.T) {
@@ -132,10 +126,9 @@ func TestANewChatConversationDropsTheCut(t *testing.T) {
 func TestTheTurnAfterAStoppedOneIsStillCut(t *testing.T) {
 	r := newChat(t, providers.Claude)
 	r.writeClaudeTranscript("claude-new", `{"type":"user","uuid":"u1","message":{"role":"user","content":"hi"}}`)
-	r.prompt("slow")
+	r.prompt("deaf")
 	r.mustItem(api.ItemAgent, "counting")
 	c := r.svc.running("s1")
-	c.drv = deafToStop{c.drv}
 	r.cancel()
 	c.stop()
 	r.turnEnd(0)
