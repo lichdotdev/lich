@@ -259,7 +259,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 	if sv.Forked {
 		row = append(row, layout.Rigid(func(gtx C) D { return icMenuFork.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
 	}
-	if sv.browser && sv.place.folded {
+	if (sv.browser || len(sv.seatPages) > 0) && sv.place.folded {
 		row = append(row, layout.Rigid(func(gtx C) D { return icBrowser.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
 	}
 	if mark := scheduleMark(sv); mark != nil {

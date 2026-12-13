@@ -142,6 +142,7 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 		v.blocks = append(v.blocks, m.dressBlock(p, b, members, origin, pending, now))
 	}
 	m.hangEditors(v.blocks)
+	m.hangSeatPages(*shown, v.blocks, now)
 	v.channels = channelsShown(m.channelViews(p.ID), f)
 	v.channelsFolded = m.folds[foldKey(p.ID, channelsSectionKey)]
 	v.sessionsFolded = m.folds[foldKey(p.ID, sessionsSectionKey)]
@@ -181,6 +182,29 @@ func (m *model) hangEditors(blocks []blockView) {
 				b.editors = map[string][]editorNode{}
 			}
 			b.editors[sv.ID] = nodes
+		}
+	}
+}
+
+// hangSeatPages hangs the browser of each channel seat and routine session of
+// p, which the sidebar lists nowhere, under the member or bot it works for.
+// Callers hold m.mu.
+func (m *model) hangSeatPages(p backend.Project, blocks []blockView, now time.Time) {
+	pages := map[string][]seatPage{}
+	for _, s := range p.Sessions {
+		if !m.browsers.states[s.ID].Open {
+			continue
+		}
+		if c, member, ok := m.channels.seatOf(s.ID); ok {
+			title := i18n.T("bots.channels.seatTitle", i18n.Args{"name": member.Label, "channel": c.Name})
+			pages[member.SessionID] = append(pages[member.SessionID], seatPage{sv: m.viewOf(p, s, now), from: "#" + c.Name, title: title})
+		} else if r, ok := m.bots.ofRoutineSeat(s.ID); ok {
+			pages[r.SessionID] = append(pages[r.SessionID], seatPage{sv: m.viewOf(p, s, now), from: r.Name, title: r.Name})
+		}
+	}
+	for _, b := range blocks {
+		for i := range b.sessions {
+			b.sessions[i].seatPages = pages[b.sessions[i].ID]
 		}
 	}
 }

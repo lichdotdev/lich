@@ -3153,7 +3153,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   session (`sidebar_browser_row.go`), named by the page's host and muted while minimized or in a window of its
   own, so the name does not say which of the two; the tooltip does. The row is no session: it files nowhere,
   a drag leaves it where it was, a folded mother hides it behind a globe on her own row, and the collapsed
-  sidebar does not draw it at all. Closing the card, or the session's process ending, closes the browser;
+  sidebar does not draw it at all. A channel seat's or a routine session's row hangs under the member or bot it
+  works for (`hangSeatPages`), so it goes when lich stops the idle seat, 30 minutes after its last turn, the
+  person having seen the page or not. Closing the card, or the session's process ending, closes the browser;
   Continue in, which ends the process and spawns it again in the same card, keeps it. Closing a popped-out
   page's window ends the page, not the session. A browser no pane shows and no one used for five minutes is
   only asked about, in a toast, and closes only on Close: an unanswered one stays open until the person answers
