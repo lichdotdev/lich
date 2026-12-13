@@ -29,6 +29,14 @@ type webView struct {
 	shown, focused, headed bool
 }
 
+// seatPage is the browser of a session with no card, a member's seat in a
+// channel or a routine's own: from is where it works, #channel or the
+// routine's name, and title names it whole.
+type seatPage struct {
+	sv          sessionView
+	from, title string
+}
+
 // label is the row's name: the page's title, as the editor's row names its
 // file, else its host, or Browser on a blank page.
 func (w webView) label() string {
@@ -69,8 +77,9 @@ func browserMenu(session string, w webView, act *sidebarAction) []ui.MenuEntry {
 }
 
 // browserTooltip is what the row's line cuts: the page's title, its address,
-// and where the browser is when it is not on the stage.
-func browserTooltip(th *ui.Theme, w webView) layout.Widget {
+// the seat it is of, if any, and where the browser is when it is not on the
+// stage.
+func browserTooltip(th *ui.Theme, w webView, seat string) layout.Widget {
 	th = th.On(th.Popover)
 	var sections []layout.Widget
 	if w.title != "" {
@@ -78,6 +87,9 @@ func browserTooltip(th *ui.Theme, w webView) layout.Widget {
 	}
 	if address := displayURL(w.url); address != "" {
 		sections = append(sections, para(th.Text(ui.TextXS, address).Muted().Mono()).Layout)
+	}
+	if seat != "" {
+		sections = append(sections, para(th.Text(ui.TextXS, seat).Muted()).Layout)
 	}
 	if state := w.state(); state != "" {
 		sections = append(sections, th.Text(ui.TextXS, state).Muted().Layout)
@@ -89,7 +101,8 @@ func browserTooltip(th *ui.Theme, w webView) layout.Widget {
 }
 
 // browserRow is a session's browser in the tree: the globe in a neutral
-// ring and the page's host, muted while the browser is off the stage. A
+// ring and the page's title, muted while the browser is off the stage, then
+// where it is from when its session has no card. A
 // click shows the page; active is its session on screen.
 func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act *sidebarAction, tree, active, dragEnded bool) D {
 	session, web := r.sv.ID, r.sv.web
@@ -98,7 +111,7 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 		tip = new(ui.Tooltip)
 		s.tips[r.key] = tip
 	}
-	tooltip := th.TooltipCard(s.root, tip, browserTooltip(th, web))
+	tooltip := th.TooltipCard(s.root, tip, browserTooltip(th, web, r.seat.title))
 	tooltip.Side = ui.SideRight
 	entries := func() []ui.MenuEntry { return browserMenu(session, web, act) }
 	menu := s.menuState(s.menus, r.key)
@@ -121,7 +134,16 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 		row := append(treeLead(p),
 			layout.Rigid(func(gtx C) D { return checkoutNode(gtx, onGround(th, p.ground), icBrowser, p.entry) }),
 			ui.Gap(1.5),
-			layout.Flexed(1, name.Layout),
+			layout.Flexed(1, func(gtx C) D {
+				if r.seat.from == "" {
+					return name.Layout(gtx)
+				}
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+					layout.Rigid(name.Truncated().Layout),
+					ui.Gap(1.5),
+					layout.Flexed(1, th.Text(ui.TextXS, r.seat.from).Muted().Truncated().Layout),
+				)
+			}),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				size := gtx.Dp(cardSlotSize)

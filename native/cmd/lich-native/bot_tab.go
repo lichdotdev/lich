@@ -226,8 +226,8 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	if _, m, ok := t.seatOf(id); ok {
 		id = m.SessionID
 	}
-	if bot, ok := t.bots.ofRoutineSeat(id); ok {
-		id = bot
+	if r, ok := t.bots.ofRoutineSeat(id); ok {
+		id = r.SessionID
 	}
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)

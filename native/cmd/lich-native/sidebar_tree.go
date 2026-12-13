@@ -72,7 +72,8 @@ type sessionRowKind int
 
 const (
 	rowCard sessionRowKind = iota
-	// rowBrowser is a session's running browser, the first row under it.
+	// rowBrowser is a running browser, first under its session or, for a
+	// session with no card, under the one it works for.
 	rowBrowser
 	// rowEditor is a file open in the stage editor, under the session of its
 	// checkout after its browser.
@@ -86,6 +87,7 @@ type sessionRow struct {
 	kind    sessionRowKind
 	key     string
 	sv      sessionView // rowCard, and rowBrowser's session
+	seat    seatPage    // rowBrowser of a session with no card, else zero
 	path    string      // rowEditor: the checkout
 	editor  editorNode  // rowEditor
 	channel channelView // rowChannel
@@ -145,18 +147,22 @@ func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 }
 
-// withoutCarriedBrowser is rows without the browser of the session in the
+// withoutCarriedBrowser is rows without the browsers under the session in the
 // air, so its card moves alone in the list as a mother folded over her
-// children does; the browser opens under it again where it lands.
+// children does; they open under it again where it lands.
 func withoutCarriedBrowser(rows []sessionRow, carried string) []sessionRow {
-	at := slices.IndexFunc(rows, func(r sessionRow) bool { return r.kind == rowBrowser && carried != "" && r.sv.ID == carried })
+	at := slices.IndexFunc(rows, func(r sessionRow) bool { return r.kind == rowCard && r.sv.ID == carried })
 	if at < 0 {
 		return rows
 	}
-	if at > 0 && rows[at].tail {
-		rows[at-1].stub = false
+	end := at + 1
+	for end < len(rows) && rows[end].kind == rowBrowser {
+		end++
 	}
-	return slices.Delete(rows, at, at+1)
+	if rows[end-1].kind == rowBrowser && rows[end-1].tail {
+		rows[at].stub = false
+	}
+	return slices.Delete(rows, at+1, end)
 }
 
 // tree builds sessionRows' rows depth first.
@@ -180,7 +186,7 @@ func (t *tree) descendants(id string, seen map[string]bool) []*sessionView {
 	return out
 }
 
-// walk adds sv at depth and, unless it is folded, its browser and its group
+// walk adds sv at depth and, unless it is folded, its browsers and its group
 // under it. seen guards against an origin cycle.
 func (t *tree) walk(sv *sessionView, depth int, lanes []bool, tail bool, seen map[string]bool) {
 	if seen[sv.ID] {
@@ -194,15 +200,26 @@ func (t *tree) walk(sv *sessionView, depth int, lanes []bool, tail bool, seen ma
 		row.mark = treeMark(all)
 	}
 	open := len(all) > 0 && !row.folded
-	browser := sv.browser && !row.folded
+	var browsers []sessionRow
+	if sv.browser {
+		browsers = append(browsers, sessionRow{sv: *sv})
+	}
+	for _, p := range sv.seatPages {
+		browsers = append(browsers, sessionRow{sv: p.sv, seat: p})
+	}
+	if row.folded {
+		browsers = nil
+	}
 	var files []editorNode
 	if !row.folded {
 		files = t.editors[sv.ID]
 	}
-	row.stub = open || browser || len(files) > 0
+	row.stub = open || len(browsers) > 0 || len(files) > 0
 	t.rows = append(t.rows, row)
-	if browser {
-		t.rows = append(t.rows, sessionRow{kind: rowBrowser, key: browserRowKey(sv.ID), sv: *sv, depth: depth + 1, lanes: childLanes(row), tail: !open && len(files) == 0})
+	for i, r := range browsers {
+		r.kind, r.key, r.depth, r.lanes = rowBrowser, browserRowKey(r.sv.ID), depth+1, childLanes(row)
+		r.tail = !open && len(files) == 0 && i == len(browsers)-1
+		t.rows = append(t.rows, r)
 	}
 	for i, n := range files {
 		t.rows = append(t.rows, sessionRow{kind: rowEditor, key: editorRowPrefix + sv.ID + ":" + n.path, path: sv.path, editor: n,

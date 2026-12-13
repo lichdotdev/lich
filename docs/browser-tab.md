@@ -124,6 +124,8 @@ its session, the globe in a ring and the page's host: a minimized browser is
 seen there, its name muted. A click on the row shows the page, and its menu
 holds Show or Minimize, Open in a window (the toolbar has no button for it) and Close
 the browser.
+A channel seat or a routine's own session has no card, so its browser's row sits under the member or bot it works
+for, with the channel or the routine after the title.
 
 An earlier build gave each page a locked layout tab holding only the session
 and its page. The same session then showed in two tabs, that one and its

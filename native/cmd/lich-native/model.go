@@ -857,6 +857,7 @@ type sessionView struct {
 	sandbox   sandboxEvent
 	browser   bool         // a browser of this session runs
 	web       webView      // what that browser shows, and where
+	seatPages []seatPage   // the browsers of its seats and routines, which have no card
 	relay     sessionRelay // Direction "" for none
 	// background is that its agent has work running in the background.
 	background bool
