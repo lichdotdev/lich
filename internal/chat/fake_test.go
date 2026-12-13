@@ -349,6 +349,11 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 			f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
 		}
 		f.claudeResult(true, "aborted_streaming", "")
+	case "deaf":
+		// a turn that never confirms a Stop
+		msg("m5", map[string]any{"type": "text", "text": "counting"})
+		for f.next() != nil {
+		}
 	case "fail":
 		f.claudeResult(true, "", "API Error: 401 key expired")
 	case "noauth":
@@ -518,6 +523,11 @@ func (f *fake) acpTurn(id any, text string) {
 			}
 		}
 		f.result(id, map[string]any{"stopReason": "cancelled"})
+		return
+	case "deaf":
+		f.update(chunk("agent_message_chunk", "counting"))
+		for f.next() != nil {
+		}
 		return
 	case "permslow":
 		f.send(map[string]any{"jsonrpc": "2.0", "id": 7, "method": "session/request_permission", "params": map[string]any{
