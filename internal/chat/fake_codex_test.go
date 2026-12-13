@@ -287,6 +287,14 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 				return "interrupted", ""
 			}
 		}
+	case "deaf":
+		// the interrupt is taken, and the turn never ends
+		c.notify("item/agentMessage/delta", map[string]any{"itemId": "slow1", "delta": "counting"})
+		for m := c.next(); m != nil; m = c.next() {
+			if str(m, "method") == "turn/interrupt" {
+				c.reply(m["id"], map[string]any{})
+			}
+		}
 	case "fail":
 		return "failed", "The model is not supported"
 	case "noauth":

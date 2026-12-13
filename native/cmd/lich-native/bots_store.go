@@ -74,19 +74,20 @@ func (s *botsStore) among(sessions []backend.Session) []backend.Session {
 }
 
 // running is whether session id has a routine run in flight.
-// ofRoutineSeat is the bot whose routine runs in session id, false for a
-// session that runs none.
-func (s *botsStore) ofRoutineSeat(id string) (string, bool) {
+// ofRoutineSeat is the routine that runs in session id, its SessionID the
+// bot's, false for a session that runs none.
+func (s *botsStore) ofRoutineSeat(id string) (api.Routine, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, b := range s.list {
 		for _, r := range b.Routines {
 			if r.Seat == id {
-				return b.SessionID, true
+				r.SessionID = b.SessionID
+				return r, true
 			}
 		}
 	}
-	return "", false
+	return api.Routine{}, false
 }
 
 // routineSeats are the sessions bots' routines run in, which the sidebar never

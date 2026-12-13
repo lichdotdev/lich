@@ -1726,6 +1726,9 @@ gap (`cardGap` is 0).
 - **A browser row**: a session's running browser, under it: the globe, the page's title as its name (its host
   while it has none), the corner slot. The name is `MutedForeground` while the page is off the stage. A
   folded mother shows a globe on her own row instead.
+  A channel seat's or a routine session's browser has no card to hang from: its row goes under the member or bot it
+  works for, after that session's own, a child indented as its sessions are, with where it is from after the
+  title (`#channel`, the routine's name) as a bot's role follows its name. The tooltip says it whole.
 - **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row. Its name is `MutedForeground`
   until it is the one on the stage.
