@@ -174,12 +174,12 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "create_channel",
-		Description: "Open a lich channel in your project: a thread shared with the sessions you name and the " +
-			"person. You join it too unless stay_out. Returns the channel.",
+		Description: "Open a lich channel in your project: a thread shared with the bots you name and the " +
+			"person. Only bots can be members. You join it too unless stay_out, which you must set while you are no bot. Returns the channel.",
 		Schema: schema(map[string]any{
 			"name":     property("string", "One word, with or without #, that no other channel of the project has."),
 			"topic":    property("string", "What the channel is for, one line."),
-			"members":  listProperty("The sessions to add, by label (as list_sessions names them) or id, in the order they answer the person. No shell."),
+			"members":  listProperty("The bots to add, by label (as list_sessions names them, each with its role) or id, in the order they answer the person."),
 			"first":    property("string", "The member who answers the person first. Omit for the first one named."),
 			"stay_out": property("boolean", "Open it without joining it yourself."),
 		}, "name"),
@@ -203,7 +203,7 @@ var botTools = []mcpTool{
 			"name":    property("string", "Its new name, one word."),
 			"topic":   property("string", "Its new topic; empty to clear it."),
 			"first":   property("string", "The member to move to the front of the order, by label or id."),
-			"add":     listProperty("Sessions to add, by label or id."),
+			"add":     listProperty("Bots to add, by label or id."),
 			"remove":  listProperty("Members to take out, by label or id."),
 		}, "channel"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {

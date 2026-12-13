@@ -294,6 +294,21 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 	return r
 }
 
+// newChannelRig is newRig with every session a bot, as a channel's members are.
+func newChannelRig(t *testing.T, sessions ...string) *rig {
+	t.Helper()
+	return newChannelRigOf(t, "claude", sessions...)
+}
+
+func newChannelRigOf(t *testing.T, kind string, sessions ...string) *rig {
+	t.Helper()
+	r := newRigOf(t, kind, sessions...)
+	for _, id := range sessions {
+		r.bot(t, id)
+	}
+	return r
+}
+
 func (r *rig) bot(t *testing.T, id string) {
 	t.Helper()
 	before := len(r.f.sent(id))

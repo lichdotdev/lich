@@ -140,8 +140,8 @@ type Service struct {
 	notify func(summary, detail string)
 	// root is where bots keep their homes (home.go), "" for none.
 	root string
-	// files is a session's artifacts folder, where a channel member that is
-	// no bot keeps its notes.
+	// files is a session's artifacts folder, where a bot with no home
+	// keeps its notes.
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time

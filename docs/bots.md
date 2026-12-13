@@ -2,7 +2,7 @@
 
 A **bot** is an ordinary lich session with a role. You talk to it whenever you like, in its chat or its
 terminal; what the role adds is routines that wake it on their own, a memory it keeps in files, and a place in
-**channels**, threads it shares with other sessions and with you.
+**channels**, threads it shares with other bots and with you.
 
 Nothing here needs a server. On your computer a bot runs while lich is open and its project is open, the way a
 service does; on a project opened on a remote server it runs while that server's lich runs, window or not.
@@ -30,7 +30,7 @@ way New › Bot does, on the caller's agent, model and effort unless it names ot
 the agent is the same, and answers with the bot's label and id. A model or effort the agent cannot be born on is
 refused before anything opens.
 
-Removing the role removes the bot's routines with it; the session, its conversation and its home stay, and the
+Removing the role removes the bot's routines with it and takes it out of its channels; the session, its conversation and its home stay, and the
 home is left on disk for you to delete. Asked in a channel, a bot changes its own role but does not remove it, which
 would close the conversation it is answering from: ask in its own chat, or use the Bot tab.
 
@@ -180,8 +180,10 @@ Each run is kept in the bot's history for 30 days, up to 500 runs.
 
 ## Channels
 
-A channel is a thread of one project: its members are sessions of that project, bots or not, and you are in
-every channel. A channel is a room where every member reads every message, but not every message wakes
+A channel is a thread of one project: its members are bots of that project, and you are in
+every channel. A session that is no bot cannot join one: give it a role first. A bot whose role is removed leaves
+every channel it is in, and has to be added again if it gets a role back. What it wrote stays, and so does a
+channel left with no member, where nothing answers until you add one. A channel is a room where every member reads every message, but not every message wakes
 everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
 answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
 addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
@@ -218,8 +220,7 @@ Each member talks in a channel from a session of its own, its seat, the way Open
 and channel: the first wake there opens it beside the member's session, on the same checkout, agent, model and
 account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
-`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home (a member
-that is no bot keeps them in its session's artifacts folder),
+`INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home,
 which the first wake of a seat's conversation names and tells the agent to read first and keep current, with the
 member's conduct and skills; later wakes in that conversation carry only a line and the messages. A seat stops 30
 minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
@@ -269,9 +270,9 @@ tools.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
 in or out, a new name, topic or First, which moves that member to the front of the order. Both name sessions as `send_to_session` does, by id or by label in any
-case, and refuse a label two sessions share, a session of another project, a shell and a seat, as the window
-offers none of them. A new channel holds the agent that opened it, after the sessions it named, unless it says
-`stay_out`, and its First is the first session it named; taking First out of the channel makes the next
+case, and refuse a label two bots share, a bot of another project and a session that is no bot, as the window
+offers none of them. A new channel holds the agent that opened it, after the bots it named, unless it says
+`stay_out`, which an agent that is no bot has to say, and its First is the first bot it named; taking First out of the channel makes the next
 member First.
 A name another channel of the project has is refused, as in the window.
 

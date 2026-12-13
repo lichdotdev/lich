@@ -49,6 +49,18 @@ var migrations = []func(*sql.Tx) error{
 	addUsageLedger,
 	addUsageHistory,
 	addSessionTurn,
+	dropMembersNoBot,
+}
+
+// dropMembersNoBot takes out of every channel the members that are no bot, from
+// before a channel held bots only, and parks the seats they held, which would
+// otherwise turn into cards of the sidebar. The threads stay.
+func dropMembersNoBot(tx *sql.Tx) error {
+	_, err := tx.Exec(`
+UPDATE sessions SET is_open = 0, closed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE is_open = 1 AND id IN (
+    SELECT seat FROM channel_members WHERE seat != '' AND session_id NOT IN (SELECT session_id FROM bots));
+DELETE FROM channel_members WHERE session_id NOT IN (SELECT session_id FROM bots);`)
+	return err
 }
 
 // addSessionTurn is version 32: where a session's turn stands, ” with none

@@ -119,7 +119,7 @@ func (s *Service) checkOwn(o api.SaveChannelOptions) error {
 }
 
 // candidates are the sessions of project a channel can hold, as the window
-// lists them: no shell and no seat.
+// lists them: its bots, no shell.
 func (s *Service) candidates(project string) ([]api.Session, error) {
 	projects, err := s.store.LoadState(context.Background(), api.None{})
 	if err != nil {
@@ -131,13 +131,13 @@ func (s *Service) candidates(project string) ([]api.Session, error) {
 	}
 	var out []api.Session
 	for _, sess := range projects[i].Sessions {
-		if sess.Kind == "shell" {
-			continue
+		_, isBot, err := s.store.Bot(sess.ID)
+		if err != nil {
+			return nil, err
 		}
-		if _, _, seat, err := s.store.SeatOf(sess.ID); err != nil || seat {
-			continue
+		if isBot && sess.Kind != "shell" {
+			out = append(out, sess)
 		}
-		out = append(out, sess)
 	}
 	return out, nil
 }
@@ -177,7 +177,7 @@ func resolve(candidates []api.Session, target string) (string, error) {
 		for _, c := range candidates {
 			labels = append(labels, strconv.Quote(c.Label))
 		}
-		return "", fmt.Errorf("no session %q in this project can join a channel; these can: %s", target, strings.Join(labels, ", "))
+		return "", fmt.Errorf("no bot %q in this project: only bots can be a channel's members, and a session becomes one when it gets a role. The project's bots: %s", target, strings.Join(labels, ", "))
 	default:
 		return "", fmt.Errorf("%q names %d sessions (%s): name one by its id", target, len(ids), strings.Join(ids, ", "))
 	}

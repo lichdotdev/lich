@@ -100,9 +100,11 @@ func TestSeatsLeaveTheList(t *testing.T) {
 	if got := seatOf(api.Channel{Members: []api.ChannelMember{{SessionID: "b"}}}, "b"); got != "b" {
 		t.Fatalf("seatOf before a seat = %q, want the member's own session", got)
 	}
-	sessions := []backend.Session{{ID: "a", Kind: "claude"}, {ID: "sa", Kind: "claude"}, {ID: "sh", Kind: "shell"}}
-	if got := channelCandidates(sessions, s.seats()); len(got) != 1 || got[0].ID != "a" {
-		t.Fatalf("candidates = %+v, want a alone: no seat, no shell", got)
+	// Contract change: a channel holds bots only.
+	bots := botsStore{list: []api.Bot{{SessionID: "a", Role: "Lead"}, {SessionID: "sh", Role: "Lead"}}}
+	sessions := []backend.Session{{ID: "a", Kind: "claude"}, {ID: "plain", Kind: "codex"}, {ID: "sa", Kind: "claude"}, {ID: "sh", Kind: "shell"}}
+	if got := bots.among(sessions); len(got) != 1 || got[0].ID != "a" {
+		t.Fatalf("candidates = %+v, want a alone: no other session, no seat, no shell", got)
 	}
 }
 

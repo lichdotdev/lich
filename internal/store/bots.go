@@ -78,7 +78,8 @@ func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 }
 
 // SetBotRole makes a session a bot, or renames its role, and reports whether
-// it was a bot already. An empty role ends it being one, routines included.
+// it was a bot already. An empty role ends it being one: its routines go, and
+// it leaves its channels, whose members are bots only.
 func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, error) {
 	_, was, err := s.Bot(sessionID)
 	if err != nil {
@@ -88,6 +89,9 @@ func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, erro
 		return was, s.tx(func(tx *sql.Tx) error {
 			if _, err := tx.Exec(`DELETE FROM routines WHERE session_id = ?`, sessionID); err != nil {
 				return fmt.Errorf("drop routines: %w", err)
+			}
+			if _, err := tx.Exec(`DELETE FROM channel_members WHERE session_id = ?`, sessionID); err != nil {
+				return fmt.Errorf("leave channels: %w", err)
 			}
 			_, err := tx.Exec(`DELETE FROM bots WHERE session_id = ?`, sessionID)
 			return err

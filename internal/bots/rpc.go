@@ -106,13 +106,14 @@ func (s *Service) setRole(sessionID, role string) error {
 	}
 	if role == "" {
 		s.closeRoutineSeats(sessionID)
+		s.closeSeats(sessionID)
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
 		return err
 	}
 	if role == "" && was {
-		s.closeSeats(sessionID)
+		s.emitChannels()
 	}
 	if role != "" && !was {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {

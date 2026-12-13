@@ -16,34 +16,40 @@ import (
 // channelFirstWidth is the First select, the dialog's width.
 var channelFirstWidth = ui.Space(100)
 
+// channelPicksMax is six bots and a half: the cut row says the list goes on.
+var channelPicksMax = memberRowHeight*13/2 + ui.Space(2)
+
 // channelDialog is New channel: its name, topic, members and First.
 type channelDialog struct {
 	projectID    string
 	open         bool
 	dialog       ui.DialogState
 	name, topic  widget.Editor
-	sessions     []backend.Session
+	bots         []backend.Session
+	list         widget.List
 	member       map[string]*ui.Bool
 	first        string
 	firstMenu    ui.MenuState
 	cancel, save ui.Clickable
+	newBot       ui.Clickable
 }
 
-func (d *channelDialog) show(projectID string, sessions []backend.Session) {
+func (d *channelDialog) show(projectID string, bots []backend.Session) {
 	d.projectID, d.open, d.first = projectID, true, ""
 	d.name.SingleLine, d.topic.SingleLine = true, true
 	d.name.SetText("")
 	d.topic.SetText("")
-	d.sessions = sessions
+	d.bots = bots
+	d.list = widget.List{Axis: layout.Vertical}
 	d.member = map[string]*ui.Bool{}
-	for _, s := range d.sessions {
+	for _, s := range d.bots {
 		d.member[s.ID] = new(ui.Bool)
 	}
 }
 
 func (d *channelDialog) members() []string {
 	var ids []string
-	for _, s := range d.sessions {
+	for _, s := range d.bots {
 		if d.member[s.ID].Value {
 			ids = append(ids, s.ID)
 		}
@@ -70,6 +76,10 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 	if d.cancel.Clicked(gtx) {
 		d.open = false
 	}
+	if d.newBot.Clicked(gtx) {
+		d.open = false
+		u.newBotHere()
+	}
 	members := d.members()
 	if !slices.Contains(members, d.first) {
 		d.first = ""
@@ -94,12 +104,19 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	dialog := th.Dialog(&d.dialog, d.open, i18n.T("bots.channels.newTitle"), i18n.T("bots.channels.newDescription"))
-	dialog.Body = func(gtx C) D { return u.channelDialogBody(gtx, on, taken) }
 	cancel := on.Button(&d.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
-	save := on.Button(&d.save, i18n.T("common.action.create"))
-	save.Size, save.Disabled = ui.SizeSM, !ok
-	dialog.Actions = []layout.Widget{cancel.Layout, save.Layout}
+	if len(d.bots) == 0 {
+		newBot := on.Button(&d.newBot, i18n.T("bots.tab.newBot"))
+		newBot.Size = ui.SizeSM
+		dialog.Description = i18n.T("bots.channels.noBots")
+		dialog.Actions = []layout.Widget{cancel.Layout, newBot.Layout}
+	} else {
+		save := on.Button(&d.save, i18n.T("common.action.create"))
+		save.Size, save.Disabled = ui.SizeSM, !ok
+		dialog.Body = func(gtx C) D { return u.channelDialogBody(gtx, on, taken) }
+		dialog.Actions = []layout.Widget{cancel.Layout, save.Layout}
+	}
 	if dialog.Layout(gtx) {
 		d.open = false
 	}
@@ -119,7 +136,7 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 		children = append(children, ui.VGap(1.5), layout.Rigid(th.Text(ui.TextXS, text).In(th.Destructive).Layout))
 	}
 	members := d.members()
-	count := i18n.T("bots.channels.picked", i18n.Args{"count": len(members), "total": len(d.sessions)})
+	count := i18n.T("bots.channels.picked", i18n.Args{"count": len(members), "total": len(d.bots)})
 	children = append(children, ui.VGap(4),
 		layout.Rigid(th.Label(i18n.T("bots.channels.topic")).Layout), ui.VGap(1.5),
 		layout.Rigid(th.Input(&d.topic, i18n.T("bots.channels.topicPlaceholder")).Layout), ui.VGap(4),
@@ -130,7 +147,7 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 		}), ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return u.dialogPicks(gtx, th) }),
 	)
-	if len(members) > 0 {
+	if len(members) > 1 {
 		children = append(children, ui.VGap(4),
 			layout.Rigid(th.Label(i18n.T("bots.channels.first")).Layout), ui.VGap(1.5),
 			layout.Rigid(func(gtx C) D { return u.firstSelect(gtx, th, members) }), ui.VGap(1.5),
@@ -140,20 +157,19 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// dialogPicks is the project's sessions in a bordered list, each with its box
-// and First marked.
+// dialogPicks is the project's bots in a bordered list, each with its box and
+// First marked; past channelPicksMax it scrolls.
 func (u *window) dialogPicks(gtx C, th *ui.Theme) D {
 	d := &u.channels.newChannel
-	rows := make([]layout.FlexChild, 0, len(d.sessions))
-	for _, s := range d.sessions {
-		note := ""
-		if s.ID == d.first {
-			note = i18n.T("bots.channels.first")
-		}
-		rows = append(rows, layout.Rigid(func(gtx C) D { return u.memberPick(gtx, th, d.member[s.ID], s, note) }))
-	}
+	gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(channelPicksMax))
 	dims := layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+		return th.ScrollArea(&d.list).Layout(gtx, len(d.bots), func(gtx C, i int) D {
+			s, note := d.bots[i], ""
+			if s.ID == d.first {
+				note = i18n.T("bots.channels.first")
+			}
+			return u.memberPick(gtx, th, d.member[s.ID], s, note)
+		})
 	})
 	ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusMD), th.Border)
 	return dims
@@ -165,8 +181,8 @@ func (u *window) firstSelect(gtx C, th *ui.Theme, members []string) D {
 	entries := make([]ui.MenuEntry, 0, len(members))
 	label := ""
 	for _, id := range members {
-		i := slices.IndexFunc(d.sessions, func(s backend.Session) bool { return s.ID == id })
-		s := d.sessions[i]
+		i := slices.IndexFunc(d.bots, func(s backend.Session) bool { return s.ID == id })
+		s := d.bots[i]
 		if id == d.first {
 			label = s.Label
 		}
@@ -178,6 +194,6 @@ func (u *window) firstSelect(gtx C, th *ui.Theme, members []string) D {
 // newChannelHere opens New channel on the shown project.
 func (u *window) newChannelHere() {
 	if p, ok := u.model.project(); ok {
-		u.channels.newChannel.show(p.ID, channelCandidates(p.Sessions, u.model.channels.seats()))
+		u.channels.newChannel.show(p.ID, u.model.bots.among(p.Sessions))
 	}
 }

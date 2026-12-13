@@ -214,7 +214,7 @@ func (s *Service) speaker(from string) (member, channelID string, err error) {
 	return member, channelID, nil
 }
 
-// closeSeats parks every seat member holds: it is no bot any more.
+// closeSeats parks every seat member holds.
 func (s *Service) closeSeats(member string) {
 	seats, err := s.store.Seats(member)
 	if err != nil {

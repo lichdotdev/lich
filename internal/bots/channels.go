@@ -868,6 +868,13 @@ func (s *Service) validChannel(o api.SaveChannelOptions) error {
 		if !ok || project != o.ProjectID {
 			return fmt.Errorf("session %q is not in this project", id)
 		}
+		_, isBot, err := s.store.Bot(id)
+		if err != nil {
+			return err
+		}
+		if !isBot {
+			return fmt.Errorf("%q is not a bot: only bots can be a channel's members, and a session becomes one when it gets a role", s.store.SessionLabel(id))
+		}
 	}
 	return nil
 }
