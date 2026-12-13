@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -46,6 +47,22 @@ func TestCreateOwnChannel(t *testing.T) {
 				t.Fatalf("members %v first %q, want grace and linus, grace first", got, out.First)
 			}
 		})
+	}
+}
+
+// A routine with a model of its own runs in a session of its own: the channel
+// it opens holds the bot, not that session.
+func TestARoutinesSessionOpensAChannelAsItsBot(t *testing.T) {
+	r := newChannelRig(t, "ada")
+	r.routine(t, "ada", api.Routine{Every: 30, Model: "opus"})
+	r.advance(30 * time.Minute)
+	routines, err := r.db.Routines()
+	if err != nil || len(routines) != 1 || routines[0].Seat == "" {
+		t.Fatalf("routines %+v (%v), want one with a session", routines, err)
+	}
+	c, err := r.CreateOwnChannel(t.Context(), api.CreateOwnChannelOptions{From: routines[0].Seat, Name: "launch"})
+	if err != nil || !slices.Equal(memberIDs(c), []string{"ada"}) {
+		t.Fatalf("channel %+v (%v), want ada its member", c, err)
 	}
 }
 

@@ -18,6 +18,9 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 	if err != nil {
 		return api.Channel{}, err
 	}
+	if member, err = s.routineBot(member); err != nil {
+		return api.Channel{}, err
+	}
 	project, ok := s.store.SessionProject(member)
 	if !ok {
 		return api.Channel{}, fmt.Errorf("no session %q", member)
@@ -50,6 +53,20 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 		return api.Channel{}, err
 	}
 	return s.SaveChannel(ctx, save)
+}
+
+// routineBot is the bot whose routine runs in session id, or id itself.
+func (s *Service) routineBot(id string) (string, error) {
+	routines, err := s.store.Routines()
+	if err != nil {
+		return "", err
+	}
+	for _, r := range routines {
+		if r.Seat == id {
+			return r.SessionID, nil
+		}
+	}
+	return id, nil
 }
 
 // EditOwnChannel is a member changing its channel: what o names changes and

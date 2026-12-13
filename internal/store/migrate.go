@@ -54,10 +54,16 @@ var migrations = []func(*sql.Tx) error{
 
 // dropMembersNoBot takes out of every channel the members that are no bot, from
 // before a channel held bots only, and parks the seats they held, which would
-// otherwise turn into cards of the sidebar. The threads stay.
+// otherwise turn into cards of the sidebar. A project showing one of them shows
+// its member instead, or the first session open. The threads stay.
 func dropMembersNoBot(tx *sql.Tx) error {
 	_, err := tx.Exec(`
 UPDATE sessions SET is_open = 0, closed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE is_open = 1 AND id IN (
+    SELECT seat FROM channel_members WHERE seat != '' AND session_id NOT IN (SELECT session_id FROM bots));
+UPDATE projects SET active_session_id = COALESCE(
+    (SELECT s.id FROM channel_members cm JOIN sessions s ON s.id = cm.session_id WHERE cm.seat = active_session_id AND s.is_open = 1),
+    (SELECT id FROM sessions WHERE project_id = projects.id AND is_open = 1 ORDER BY position LIMIT 1), '')
+WHERE active_session_id IN (
     SELECT seat FROM channel_members WHERE seat != '' AND session_id NOT IN (SELECT session_id FROM bots));
 DELETE FROM channel_members WHERE session_id NOT IN (SELECT session_id FROM bots);`)
 	return err

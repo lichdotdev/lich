@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -419,6 +420,55 @@ func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	}
 	if _, err := r.DeleteChannel(t.Context(), api.ChannelIDOptions{ID: c.ID}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// leaves are the ways a member goes out of #launch.
+var leaves = map[string]func(t *testing.T, r *rig, c api.Channel, member string){
+	"its role removed": func(t *testing.T, r *rig, _ api.Channel, member string) {
+		if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: member}); err != nil {
+			t.Error(err)
+		}
+	},
+	"taken out of the channel": func(t *testing.T, r *rig, c api.Channel, member string) {
+		stay := slices.DeleteFunc(answerOrderOf(c), func(id string) bool { return id == member })
+		if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ID: c.ID, ProjectID: "p1", Name: c.Name, Members: stay}); err != nil {
+			t.Error(err)
+		}
+	},
+}
+
+// A member leaving while its seat opens leaves nothing open: the seat belongs
+// to no channel by the time it is born.
+func TestASeatBornAfterItsMemberLeftIsClosed(t *testing.T) {
+	for name, leave := range leaves {
+		t.Run(name, func(t *testing.T) {
+			r, c := channelRig(t, "ada")
+			var once sync.Once
+			r.sp.opening = func() { once.Do(func() { leave(t, r, c, "ada") }) }
+			r.post(t, c, "@ada hi")
+			eventually(t, "ada's late seat closed", func() bool {
+				return slices.Contains(r.sp.list(func(sp *seats) []string { return sp.closed }), "ada-seat-1")
+			})
+			if sent := r.f.sent("ada-seat-1"); len(sent) != 0 {
+				t.Fatalf("the late seat was woken with %v", sent)
+			}
+			r.wokeWith(t, c, "linus", "hi")
+		})
+	}
+}
+
+// A member leaving in its turn gives the turn to the next one: nothing is
+// left to say its own ended.
+func TestAMemberLeavingInItsTurnHandsTheRoundOn(t *testing.T) {
+	for name, leave := range leaves {
+		t.Run(name, func(t *testing.T) {
+			r, c := channelRig(t, "ada")
+			r.post(t, c, "status?")
+			r.Observe(r.wokeWith(t, c, "ada", "status?"), stateBusy)
+			leave(t, r, c, "ada")
+			r.wokeWith(t, c, "linus", "status?")
+		})
 	}
 }
 

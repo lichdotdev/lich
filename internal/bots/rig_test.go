@@ -136,6 +136,8 @@ type seats struct {
 	// the one spawn.Restart resumes ("" starts it empty).
 	resumed []string
 	closed  []string
+	// opening runs before a channel seat's opening answers.
+	opening func()
 	on      []spawn.SeatOptions
 	born    []spawn.SeatOptions
 	f       *fakes
@@ -150,6 +152,9 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	sp.mu.Unlock()
 	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
 		return api.OpenedSession{}, err
+	}
+	if sp.opening != nil {
+		sp.opening()
 	}
 	return api.OpenedSession{ID: id}, sp.db.SetSessionLean(id)
 }

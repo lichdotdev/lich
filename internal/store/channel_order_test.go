@@ -103,6 +103,7 @@ func TestOpenTakesTheMembersThatAreNoBotsOut(t *testing.T) {
 INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
 INSERT INTO sessions (id, project_id, label) VALUES ('plain', 'p1', 'Fix login'), ('ada', 'p1', 'ada'),
     ('plain-seat', 'p1', 'Fix login #launch'), ('ada-seat', 'p1', 'ada #launch');
+UPDATE projects SET active_session_id = 'plain-seat';
 INSERT INTO bots (session_id, role, daily_limit) VALUES ('ada', 'Lead', 48);
 INSERT INTO channels (id, project_id, name) VALUES ('c1', 'p1', 'launch');
 INSERT INTO channel_members (channel_id, session_id, seat, position) VALUES ('c1', 'plain', 'plain-seat', 0), ('c1', 'ada', 'ada-seat', 1);
@@ -130,6 +131,9 @@ PRAGMA user_version = `+strconv.Itoa(versionBefore(t, dropMembersNoBot)))
 	slices.Sort(open)
 	if !slices.Equal(open, []string{"ada", "ada-seat", "plain"}) {
 		t.Fatalf("open sessions %v, want the seat of the member that left parked", open)
+	}
+	if got := projects[0].ActiveSessionID; got != "plain" {
+		t.Fatalf("the project shows %q, want the member whose seat was on screen", got)
 	}
 }
 

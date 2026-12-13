@@ -36,7 +36,8 @@ var botTools = []mcpTool{
 		Description: "Make the session you run in a bot with a role (\"Team lead\", \"Builder\"), rename that role, " +
 			"or with an empty role stop being one. A bot is woken by routines (schedule_routine) and keeps " +
 			"INSTRUCTIONS.md and MEMORY.md in its own home folder. Called from a channel, it sets the role of the " +
-			"member you answer as, and cannot empty it.",
+			"member you answer as, and cannot empty it. Without a role you leave every channel you are in, and a " +
+			"role taken again does not bring you back.",
 		Schema: schema(map[string]any{"role": property("string", "The role, one line. Empty to stop being a bot.")}, "role"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsSetOwnRole, api.SetOwnRoleOptions{From: c.sessionID(), Role: args.text("role")}, shortCall)
@@ -157,7 +158,7 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "list_channels",
-		Description: "The lich channels you are a member of: threads shared with other sessions and the person, " +
+		Description: "The lich channels you are a member of: threads shared with other bots and the person, " +
 			"each with its members (by label) and how many messages each has not read.",
 		Schema:   schema(map[string]any{}),
 		ReadOnly: true,
