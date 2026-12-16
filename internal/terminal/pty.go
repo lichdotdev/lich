@@ -1,9 +1,9 @@
 package terminal
 
 import (
-	"path/filepath"
-	"strings"
 	"time"
+
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 // closeGrace is how long a close waits for the signalled child to leave on
@@ -60,8 +60,7 @@ type ptyHandle interface {
 // ComposeCommandLine — stay in pty_windows.go.
 func wrapArgv(path string, args []string) []string {
 	argv := append([]string{path}, args...)
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".cmd", ".bat":
+	if winexec.IsBatch(path) {
 		argv = append([]string{"cmd.exe", "/c"}, argv...)
 	}
 	return argv

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"golang.org/x/sys/windows"
+	"github.com/lichdotdev/lich/internal/winexec/winexectest"
 )
 
 func TestShellDumpCommandHidesConsoleWindow(t *testing.T) {
@@ -16,13 +16,5 @@ func TestShellDumpCommandHidesConsoleWindow(t *testing.T) {
 	if !slices.Equal(cmd.Env, env) {
 		t.Errorf("Env = %v, want %v", cmd.Env, env)
 	}
-	if cmd.SysProcAttr == nil {
-		t.Fatal("shellDumpCommand left SysProcAttr nil on Windows")
-	}
-	if cmd.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW == 0 {
-		t.Fatalf("CREATE_NO_WINDOW not set: flags=%#x", cmd.SysProcAttr.CreationFlags)
-	}
-	if !cmd.SysProcAttr.HideWindow {
-		t.Fatal("HideWindow not set")
-	}
+	winexectest.AssertHidden(t, cmd)
 }

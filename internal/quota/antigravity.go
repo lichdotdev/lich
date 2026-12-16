@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -245,14 +244,7 @@ func runAgy(env []string, args ...string) ([]byte, error) {
 }
 
 func agyCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".cmd", ".bat":
-		args = append([]string{"/c", path}, args...)
-		path = "cmd.exe"
-	}
-	cmd := exec.CommandContext(ctx, path, args...)
-	winexec.Hide(cmd)
-	return cmd
+	return winexec.CommandContext(ctx, path, args...)
 }
 
 // environ is the account's environment as a process takes it; nil, which

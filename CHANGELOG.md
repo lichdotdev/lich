@@ -87,7 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Background tools on Windows no longer flash console windows on the desktop.** Plan usage checks, bot routine checks, SSH connections, shell setup, Neovim checks and editor plugin installs used to pop brief command windows because lich runs without a console of its own.
+- **Background tools on Windows no longer flash console windows on the desktop.** Plan usage checks, bot routine checks, shell setup, Neovim, language servers and editor plugin installs used to pop brief command windows because lich runs without a console of its own.
 - **A page a bot opens from a channel or a routine can be found again.** The browser shows under the bot in the sidebar, with the channel or the routine after its title; click it to see the page beside that conversation.
 - **A bot you talk to in a channel can manage its own routines and change its role.** Ask it there to add, list, change or delete a routine, or to take another role; it used to answer that it had no routines, and a new role made a second bot out of that channel conversation.
 - **Sessions missing from a project's sidebar since an update are listed again.** If you had folded the main checkout on 0.93 or earlier, its sessions stayed hidden with nothing left to unfold them; they come back once you update.

@@ -7,19 +7,25 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lichdotdev/godemirror/lsp"
 	"github.com/lichdotdev/godemirror/lsp/servers"
 )
 
-// lspStartTimeout bounds a server's start and its initialize handshake.
-const lspStartTimeout = 30 * time.Second
+const (
+	// lspStartTimeout bounds a server's start and its initialize handshake.
+	lspStartTimeout = 30 * time.Second
+	// lspShutdownWait bounds how long Close waits after sending exit before killing the server.
+	lspShutdownWait = 2 * time.Second
+)
 
 type lspHost struct {
 	invalidate func()
@@ -82,7 +88,7 @@ func (h *lspHost) start(srv *lspServer, root string, s servers.Server, command [
 	stderr := new(lspFirstLine)
 	ctx, cancel := context.WithTimeout(context.Background(), lspStartTimeout)
 	defer cancel()
-	c, err := lsp.Start(ctx, lsp.Config{Command: command, RootDir: root, InitializationOptions: s.InitOptions,
+	c, p, err := startLSP(ctx, lsp.Config{Command: command, RootDir: root, InitializationOptions: s.InitOptions,
 		Settings: s.Settings, Stderr: stderr, Env: []string{"PATH=" + lspPath()}})
 	srv.mu.Lock()
 	srv.client, srv.err, srv.reason = c, err, stderr.String()
@@ -92,10 +98,55 @@ func (h *lspHost) start(srv *lspServer, root string, s servers.Server, command [
 		return
 	}
 	<-c.Done()
+	_ = p.close(lspShutdownWait)
 	srv.mu.Lock()
 	srv.client, srv.err, srv.reason = nil, errors.New("exited"), stderr.String()
 	srv.mu.Unlock()
 	h.invalidate()
+}
+
+type lspStdio struct {
+	*pipeProcess
+	connected atomic.Bool
+}
+
+func (s *lspStdio) Read(b []byte) (int, error)  { return s.stdout.Read(b) }
+func (s *lspStdio) Write(b []byte) (int, error) { return s.stdin.Write(b) }
+func (s *lspStdio) Close() error {
+	// Before Initialize succeeds the server has not spoken LSP yet, so kill
+	// promptly on failure instead of waiting lspShutdownWait.
+	if !s.connected.Load() {
+		return s.pipeProcess.close(0)
+	}
+	return s.pipeProcess.close(lspShutdownWait)
+}
+
+func startLSP(ctx context.Context, cfg lsp.Config) (*lsp.Client, *pipeProcess, error) {
+	if len(cfg.Command) == 0 {
+		return nil, nil, errors.New("lsp: no command")
+	}
+	cmd := lspServerCommand(cfg.RootDir, cfg.Env, cfg.Command)
+	cmd.Stderr = cfg.Stderr
+	p, err := startPipeProcess(cmd)
+	if err != nil {
+		return nil, nil, fmt.Errorf("lsp: starting %s: %w", cfg.Command[0], err)
+	}
+	stdio := &lspStdio{pipeProcess: p}
+	c, err := lsp.Connect(ctx, stdio, cfg)
+	if err != nil {
+		_ = stdio.Close()
+		return nil, nil, err
+	}
+	stdio.connected.Store(true)
+	return c, p, nil
+}
+
+func lspServerCommand(dir string, env, command []string) *exec.Cmd {
+	cmd := exec.Command(command[0], command[1:]...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	hideConsoleWindow(cmd)
+	return cmd
 }
 
 // lspCommand is s's command with its program found on the PATH or among the
