@@ -43,9 +43,7 @@ func runInstall(dir, command string) error {
 	if len(args) == 0 {
 		return errors.New("no install command")
 	}
-	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := vimInstallCommand(dir, args).CombinedOutput()
 	if err == nil {
 		return nil
 	}
@@ -55,4 +53,11 @@ func runInstall(dir, command string) error {
 		return errors.New(last)
 	}
 	return err
+}
+
+func vimInstallCommand(dir string, args []string) *exec.Cmd {
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = dir
+	hideConsoleWindow(cmd)
+	return cmd
 }

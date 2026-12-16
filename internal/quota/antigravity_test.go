@@ -213,3 +213,19 @@ func TestPlansNeverReadsADisabledProvider(t *testing.T) {
 		t.Error("agy never ran with Antigravity on")
 	}
 }
+
+func TestAgyCommandWrapsBatchScripts(t *testing.T) {
+	ctx := context.Background()
+	cmd := agyCommand(ctx, `C:\Users\me\bin\agy.cmd`, "--version")
+	if !slices.Equal(cmd.Args, []string{"cmd.exe", "/c", `C:\Users\me\bin\agy.cmd`, "--version"}) {
+		t.Errorf("Args for .cmd = %q, want cmd.exe /c wrapper", cmd.Args)
+	}
+	cmdBat := agyCommand(ctx, `C:\Users\me\bin\agy.BAT`, "-p", "/usage")
+	if !slices.Equal(cmdBat.Args, []string{"cmd.exe", "/c", `C:\Users\me\bin\agy.BAT`, "-p", "/usage"}) {
+		t.Errorf("Args for .BAT = %q, want cmd.exe /c wrapper", cmdBat.Args)
+	}
+	cmdExe := agyCommand(ctx, `C:\Users\me\bin\agy.exe`, "--version")
+	if !slices.Equal(cmdExe.Args, []string{`C:\Users\me\bin\agy.exe`, "--version"}) {
+		t.Errorf("Args for .exe = %q, want direct binary", cmdExe.Args)
+	}
+}

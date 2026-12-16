@@ -165,7 +165,7 @@ func vimAvailable() error {
 	if _, err := exec.LookPath(nvim.BinaryName); err != nil {
 		return err
 	}
-	out, err := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", fmt.Sprintf("echo has('%s')", vimMinVersion), "-c", "qa!").CombinedOutput()
+	out, err := vimHeadlessCommand(fmt.Sprintf("echo has('%s')", vimMinVersion)).CombinedOutput()
 	if err != nil {
 		return err
 	}
@@ -542,7 +542,7 @@ func (h *vimHost) inConfig(path string) bool {
 // init.vim in Neovim's config folder, the one that exists, init.lua when
 // neither does.
 func vimConfigFile() (string, error) {
-	out, err := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", "echo stdpath('config')", "-c", "qa!").CombinedOutput()
+	out, err := vimHeadlessCommand("echo stdpath('config')").CombinedOutput()
 	if err != nil {
 		return "", err
 	}
@@ -553,4 +553,10 @@ func vimConfigFile() (string, error) {
 		}
 	}
 	return filepath.Join(dir, "init.lua"), nil
+}
+
+func vimHeadlessCommand(expr string) *exec.Cmd {
+	cmd := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", expr, "-c", "qa!")
+	hideConsoleWindow(cmd)
+	return cmd
 }

@@ -6,9 +6,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"syscall"
-
-	"golang.org/x/sys/windows"
 )
 
 // winThumbScript writes a file's picture: a PDF's first page drawn by
@@ -51,6 +48,6 @@ func writeThumb(ctx context.Context, path, dir string) error {
 		"LICH_THUMB_OUT="+filepath.Join(dir, "thumb"),
 		"LICH_THUMB_EDGE="+strconv.Itoa(thumbEdge),
 	)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	hideConsoleWindow(cmd)
 	return cmd.Run()
 }

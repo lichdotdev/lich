@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/internal/winexec"
 )
 
 // Antigravity keeps its Google credential in the OS keyring and mints its own
@@ -232,7 +234,7 @@ func runAgy(env []string, args ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), agyTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := agyCommand(ctx, path, args...)
 	cmd.Env = env
 	cmd.WaitDelay = agyWaitDelay
 	out, err := cmd.CombinedOutput()
@@ -240,6 +242,17 @@ func runAgy(env []string, args ...string) ([]byte, error) {
 		return out, ctx.Err()
 	}
 	return out, err
+}
+
+func agyCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".cmd", ".bat":
+		args = append([]string{"/c", path}, args...)
+		path = "cmd.exe"
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	winexec.Hide(cmd)
+	return cmd
 }
 
 // environ is the account's environment as a process takes it; nil, which
