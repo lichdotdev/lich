@@ -179,6 +179,31 @@ func TestTheChannelAtListOffersMembersThenFiles(t *testing.T) {
 	}
 }
 
+// A member's label may hold a space: the @ list keeps filtering across it
+// while a label still holds what was typed, and shuts once none does.
+func TestTheChannelAtListFiltersAcrossASpace(t *testing.T) {
+	u, r, _ := channelFrames(t)
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch",
+		Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}, {SessionID: "s2", Label: "Da Vinci"}}}})
+	p := u.channels.pane("c1")
+	r.settle(t)
+	r.router.Source().Execute(key.FocusCmd{Tag: &p.editor})
+	typeIn(r, p, "ask @da v")
+	if !r.shows("Da Vinci") || r.shows("Atlas") {
+		t.Fatalf("@da v lists no Da Vinci or more than it:\n%s", r.drawn())
+	}
+	r.settle(t)
+	writeShot(t, r, "channel-at-list-space.png")
+	r.press(key.NameReturn)
+	if got := p.editor.Text(); got != "ask @Da Vinci " {
+		t.Errorf("Enter on the member left %q", got)
+	}
+	typeIn(r, p, "ask @da x")
+	if r.shows("Da Vinci") {
+		t.Errorf("@da x still lists Da Vinci:\n%s", r.drawn())
+	}
+}
+
 // The @ list of a channel with a bot and an agent, drawn for a look
 // (LICH_SHOT_DIR); it fails only on a frame that cannot draw.
 func TestChannelAtListShot(t *testing.T) {
