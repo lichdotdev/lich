@@ -112,6 +112,9 @@ func (s *Service) setRole(sessionID, role string) error {
 			return err
 		}
 		s.closeLeft(left)
+		if len(left) > 0 {
+			s.emitChannels()
+		}
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
