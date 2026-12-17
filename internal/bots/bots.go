@@ -51,6 +51,7 @@ type Store interface {
 	SetRoutineDue(id string, due int64) error
 	SetRoutineSeen(id string, keys []string) error
 	SetRoutineSeat(id, seat string) error
+	RoutineSeatOf(seat string) (bot string, ok bool, err error)
 	StartRun(api.RoutineRun) (int64, error)
 	EndRun(id, ended int64, outcome, summary string) error
 	Runs(sessionID string, limit int) ([]api.RoutineRun, error)
