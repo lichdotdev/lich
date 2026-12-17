@@ -111,13 +111,13 @@ func (s *Service) setRole(sessionID, role string) error {
 		if left, err = s.store.LeaveChannels(sessionID); err != nil {
 			return err
 		}
+		s.closeLeft(left)
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
 		return err
 	}
 	if role == "" && was {
-		s.closeLeft(left)
 		s.emitChannels()
 	}
 	if role != "" && !was {
@@ -426,8 +426,8 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		o.ID = id
 	}
 	o.Members = s.answerOrder(o)
-	left := s.leavingSeats(o)
-	if err := s.store.SaveChannel(o); err != nil {
+	left, err := s.store.SaveChannel(o)
+	if err != nil {
 		return api.Channel{}, err
 	}
 	s.closeLeft(left)
