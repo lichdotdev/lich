@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -231,24 +230,6 @@ func (s *Service) closeSeats(member string) {
 		}
 	}
 	s.emitChannels()
-}
-
-// leavingSeats are the seats of the members a save takes out of o.
-func (s *Service) leavingSeats(o api.SaveChannelOptions) []string {
-	if o.ID == "" {
-		return nil
-	}
-	c, err := s.channel(o.ID)
-	if err != nil {
-		return nil
-	}
-	var left []string
-	for _, m := range c.Members {
-		if m.Seat != "" && !slices.Contains(o.Members, m.SessionID) {
-			left = append(left, m.Seat)
-		}
-	}
-	return left
 }
 
 // closeLeft parks the seats of members already out of their channels, and
