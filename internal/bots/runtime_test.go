@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -145,5 +146,63 @@ func TestHandOverAsksTheChatTheBotLeft(t *testing.T) {
 	}
 	if _, err := r.HandOver(t.Context(), api.SessionIDOptions{ID: "other"}); err == nil {
 		t.Fatal("a session no bot left was asked for a handoff")
+	}
+}
+
+// The session a routine runs in on a model of its own is its bot's to act
+// for: a routine or a role it sets is the bot's, and it may not drop the role,
+// which would close it mid-turn. A provider born on no model has no such
+// session.
+func TestRoutineSessionActsForItsBot(t *testing.T) {
+	for _, kind := range providerKinds() {
+		if !providers.TakesModel(kind) {
+			continue
+		}
+		t.Run(kind, func(t *testing.T) {
+			r := newRigOf(t, kind, "atlas")
+			r.bot(t, "atlas")
+			own, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: api.Routine{Name: "triage", Every: 30, Prompt: "look around", Model: "small"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.advance(30 * time.Minute)
+			chat := "atlas-on-1"
+			if len(r.f.sent(chat)) != 1 {
+				t.Fatalf("routine's session got %q, want its notice", r.f.sent(chat))
+			}
+			saved, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: chat, Routine: api.Routine{Name: "standup", Clock: "09:00", Prompt: "p"}})
+			if err != nil || saved.SessionID != "atlas" {
+				t.Fatalf("saved %+v, %v; want a routine of atlas", saved, err)
+			}
+			for name, call := range map[string]func() error{
+				"delete": func() error {
+					_, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: chat, ID: own.ID})
+					return err
+				},
+				"change its model": func() error {
+					edit := own
+					edit.Model = "big"
+					_, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: chat, Routine: edit})
+					return err
+				},
+			} {
+				if err := call(); !errors.Is(err, errFromRoutineSeat) {
+					t.Fatalf("%s from the routine's own session: %v, want it refused", name, err)
+				}
+			}
+			if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+				t.Fatalf("closed %v after a refusal", closed)
+			}
+			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: chat, Role: "Scout"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: chat, Role: ""}); err == nil {
+				t.Fatal("a routine's session dropped its bot's role")
+			}
+			bots, err := r.List(t.Context(), api.None{})
+			if err != nil || len(bots) != 1 || bots[0].SessionID != "atlas" || bots[0].Role != "Scout" || len(bots[0].Routines) != 2 {
+				t.Fatalf("bots = %+v %v, want atlas alone, as Scout, with both routines", bots, err)
+			}
+		})
 	}
 }

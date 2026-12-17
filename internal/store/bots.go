@@ -280,6 +280,21 @@ func (s *Service) SetRoutineSeat(id, seat string) error {
 	return nil
 }
 
+// RoutineSeatOf is the bot whose routine runs in session seat, if one does.
+func (s *Service) RoutineSeatOf(seat string) (bot string, ok bool, err error) {
+	if seat == "" {
+		return "", false, nil
+	}
+	err = s.db.QueryRow(`SELECT session_id FROM routines WHERE seat = ? LIMIT 1`, seat).Scan(&bot)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read routine seat: %w", err)
+	}
+	return bot, true, nil
+}
+
 // MoveBot carries a bot from session from to session to, which it runs in from
 // now on: its role, routines, history and channels, as a resume does
 // (moveBotRows), and from becomes its Former. The seats it held belong to the
