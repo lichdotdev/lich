@@ -54,7 +54,7 @@ func (a *fakeAsker) Ask(_ context.Context, sessionID, _, cwd, text string) (stri
 
 func triageRig(t *testing.T, kind string, a *fakeAsker) (*rig, api.Channel) {
 	t.Helper()
-	r := newRigOf(t, kind, "ada", "linus", "grace")
+	r := newChannelRigOf(t, kind, "ada", "linus", "grace")
 	r.SetAsker(a)
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada", "linus", "grace"}})
 	if err != nil {

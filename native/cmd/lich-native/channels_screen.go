@@ -349,7 +349,7 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 }
 
 // workedFace is the look of the member a worked line names, still, or its
-// provider's mark when it is no bot. The face fills the event's lead and takes
+// provider's mark when it is a bot no more. The face fills the event's lead and takes
 // only the glyph's height: the row stands as tall as the other events.
 func workedFace(gtx C, th *ui.Theme, sv sessionView) D {
 	if sv.look == "" {

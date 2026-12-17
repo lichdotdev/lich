@@ -65,6 +65,14 @@ func (s *botsStore) of(id string) (api.Bot, bool) {
 	return s.list[i], true
 }
 
+// among is the bots of sessions, the ones a channel may hold.
+func (s *botsStore) among(sessions []backend.Session) []backend.Session {
+	return slices.DeleteFunc(slices.Clone(sessions), func(sess backend.Session) bool {
+		_, isBot := s.of(sess.ID)
+		return !isBot || sess.Kind == "shell"
+	})
+}
+
 // running is whether session id has a routine run in flight.
 // ofRoutineSeat is the routine that runs in session id, its SessionID the
 // bot's, false for a session that runs none.

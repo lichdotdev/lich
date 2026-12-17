@@ -36,7 +36,8 @@ var botTools = []mcpTool{
 		Description: "Make the session you run in a bot with a role (\"Team lead\", \"Builder\"), rename that role, " +
 			"or with an empty role stop being one. A bot is woken by routines (schedule_routine) and keeps " +
 			"INSTRUCTIONS.md and MEMORY.md in its own home folder. Called from a channel, it sets the role of the " +
-			"member you answer as, and cannot empty it.",
+			"member you answer as, and cannot empty it. Without a role you leave every channel you are in, and a " +
+			"role taken again does not bring you back.",
 		Schema: schema(map[string]any{"role": property("string", "The role, one line. Empty to stop being a bot.")}, "role"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			_, err := callMethod(ctx, c, api.BotsSetOwnRole, api.SetOwnRoleOptions{From: c.sessionID(), Role: args.text("role")}, shortCall)
@@ -157,7 +158,7 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "list_channels",
-		Description: "The lich channels you are a member of: threads shared with other sessions and the person, " +
+		Description: "The lich channels you are a member of: threads shared with other bots and the person, " +
 			"each with its members (by label) and how many messages each has not read.",
 		Schema:   schema(map[string]any{}),
 		ReadOnly: true,
@@ -174,12 +175,12 @@ var botTools = []mcpTool{
 	},
 	{
 		Name: "create_channel",
-		Description: "Open a lich channel in your project: a thread shared with the sessions you name and the " +
-			"person. You join it too unless stay_out. Returns the channel.",
+		Description: "Open a lich channel in your project: a thread shared with the bots you name and the " +
+			"person. Only bots can be members. You join it too unless stay_out, which you must set while you are no bot. Returns the channel.",
 		Schema: schema(map[string]any{
 			"name":     property("string", "One word, with or without #, that no other channel of the project has."),
 			"topic":    property("string", "What the channel is for, one line."),
-			"members":  listProperty("The sessions to add, by label (as list_sessions names them) or id, in the order they answer the person. No shell."),
+			"members":  listProperty("The bots to add, by label (as list_sessions names them, each with its role) or id, in the order they answer the person."),
 			"first":    property("string", "The member who answers the person first. Omit for the first one named."),
 			"stay_out": property("boolean", "Open it without joining it yourself."),
 		}, "name"),
@@ -203,7 +204,7 @@ var botTools = []mcpTool{
 			"name":    property("string", "Its new name, one word."),
 			"topic":   property("string", "Its new topic; empty to clear it."),
 			"first":   property("string", "The member to move to the front of the order, by label or id."),
-			"add":     listProperty("Sessions to add, by label or id."),
+			"add":     listProperty("Bots to add, by label or id."),
 			"remove":  listProperty("Members to take out, by label or id."),
 		}, "channel"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {

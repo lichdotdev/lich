@@ -1630,7 +1630,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
-  member's files key, so the sandbox binds it the member's home (or artifacts folder, for a member that is no bot),
+  member's files key, so the sandbox binds it the member's home,
   and names it `<member> #<channel>`; the member's own session never gets a channel
   wake again. A seat carries what it was woken with and the newest of its unread thread under 6,000 characters,
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and

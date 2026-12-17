@@ -40,7 +40,7 @@ func TestPersonMessageWakesMembersInTurn(t *testing.T) {
 }
 
 func wakesMembersInTurn(t *testing.T, kind string) {
-	r := newRigOf(t, kind, "ada", "linus", "grace")
+	r := newChannelRigOf(t, kind, "ada", "linus", "grace")
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada", "linus", "grace"}})
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +146,7 @@ func TestChannelOrderIsSavedAndReordered(t *testing.T) {
 		t.Fatalf("order %v, want First ahead of the members as named", got)
 	}
 	r.addSession(t, "p1", "hopper", "hopper", "claude")
+	r.bot(t, "hopper")
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ID: c.ID, ProjectID: "p1", Name: "launch", Members: []string{"hopper", "grace", "ada", "linus"}})
 	if err != nil || !slices.Equal(answerOrderOf(c), []string{"linus", "ada", "grace", "hopper"}) {
 		t.Fatalf("order %v (%v), want the old order kept and hopper last", answerOrderOf(c), err)

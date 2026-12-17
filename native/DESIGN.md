@@ -891,7 +891,7 @@ never makes the Latest pill show.
   its 15 best; Enter puts `@path ` in, Tab first puts in what every path shown shares and keeps the list open on
   it, and Escape shuts it until the word changes. An `@` mid-word, as in an email, opens nothing. In a channel
   the same list leads with the channel's members, their label matched anywhere: the face (a look still at
-  `Space(5)`, or the provider's mark), the label in medium and the role muted; a pick puts `@label `, the word
+  `Space(5)`, or the provider's mark while its chat is closed), the label in medium and the role muted; a pick puts `@label `, the word
   the channel wakes a member on, and Tab picks while members are shown.
   `#` at the start of a word opens the repository's issues and pull requests touched last, the same way
   (`chat_refpick.go`): the state's glyph in its tone, the number in mono medium, the title truncated on the rest of
@@ -1878,7 +1878,7 @@ node column, the name in medium, up to three members' marks and the person's unr
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
 (`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
-member's message under its look, still, in a 40dp column (a member that is no bot keeps its mark), the name
+member's message under its look, still, in a 40dp column (one that is a bot no more has its provider's mark), the name
 `SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
 the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
@@ -1886,7 +1886,7 @@ on a `chatPane` per channel). A handoff is its sender's message, whole, like any
 nothing more: the @ in it names who takes the task. What is no message is a thread event,
 indented to the text: the member's look, still, and "*name*
 worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
-so the row stays as tall as the others; a member that is no bot keeps its mark), `octagon-pause` for a handed-on request stopped, and
+so the row stays as tall as the others; one that is a bot no more has its provider's mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
 opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
@@ -1901,14 +1901,18 @@ from those chevrons, the members panel and the Bot tab, titled "*name* in #*chan
 in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member, in the order they answer, top first (its look at 32dp playing its seat's
-state, or the provider's mark for a member that is no bot, name, role, "· First" after the top row's role, never
+state, name, role, "· First" after the top row's role, never
 cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
 drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
 and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
-at once and is sent whole (`channels.Reorder`). Then the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's agent
-sessions and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
-ring and line), topic, the project's agent sessions as checks in a bordered list with "First" at the right of the
-one that is, *n* of *total*, and the First select with its line.
+at once and is sent whole (`channels.Reorder`). Then the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's bots
+and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
+ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
+one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 36dp row
+in both: its box, its look at 32dp, still, name and role, no provider mark. The list stops at six rows and a half
+(`channelPicksMax`) and scrolls inside its border on the plain `ScrollArea`, since the thin one's bar would cover
+"First". With no bot in the project the dialog has no field: its description says so, and New bot stands in
+Create's place and opens that dialog.
 
 New bot is New's last item (`bot_dialog.go`), and the Bot tab's empty state with no session open offers it as an
 outline **New bot** under its line. The dialog: the chosen look at 64dp beside Name, Role, the Agent select (the

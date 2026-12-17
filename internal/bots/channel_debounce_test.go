@@ -14,7 +14,7 @@ import (
 // what lands during the debounce does not depend on the machine's speed.
 func burstRig(t *testing.T, kind string) (r *rig, c api.Channel, release func()) {
 	t.Helper()
-	r = newRigOf(t, kind, "ada", "linus", "grace")
+	r = newChannelRigOf(t, kind, "ada", "linus", "grace")
 	gate := make(chan time.Time)
 	r.after = func(time.Duration) <-chan time.Time { return gate }
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada", "linus", "grace"}})

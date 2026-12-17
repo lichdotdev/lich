@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 
 func channelRig(t *testing.T, first string) (*rig, api.Channel) {
 	t.Helper()
-	r := newRig(t, "ada", "linus", "grace")
+	r := newChannelRig(t, "ada", "linus", "grace")
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: first, Members: []string{"ada", "linus", "grace"}})
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +102,7 @@ func (r *rig) post(t *testing.T, c api.Channel, text string) {
 // named after the member and the channel, and told where the files are.
 func TestWakeGoesToTheMembersSeat(t *testing.T) {
 	r, c := channelRig(t, "ada")
+	own := len(r.f.sent("ada"))
 	r.post(t, c, "the login test fails on Safari")
 	seat := r.wokeWith(t, c, "ada", "Safari")
 	text := r.f.sent(seat)[0]
@@ -109,7 +111,7 @@ func TestWakeGoesToTheMembersSeat(t *testing.T) {
 			t.Errorf("wake lacks %q:\n%s", want, text)
 		}
 	}
-	if len(r.f.sent("ada")) != 0 {
+	if len(r.f.sent("ada")) != own {
 		t.Fatal("the member's own session was woken")
 	}
 	if label := r.db.SessionLabel(seat); label != "ada #launch" {
@@ -291,7 +293,7 @@ func TestQuietTurnPostsNothing(t *testing.T) {
 // Contract change: the person's message wakes members in turn, so a bot's
 // post naming three is what fills the channel's slots.
 func TestChannelHoldsTheThirdWorker(t *testing.T) {
-	r := newRig(t, "ada", "linus", "grace", "hopper")
+	r := newChannelRig(t, "ada", "linus", "grace", "hopper")
 	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada", "linus", "grace", "hopper"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +399,6 @@ func TestIdleSeatStopsAndRestarts(t *testing.T) {
 // taken out of a channel loses its seat there.
 func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.bot(t, "ada")
 	r.post(t, c, "@ada @linus hi")
 	ada := r.seat(t, c, "ada")
 	// Contract change: the person's message wakes members in turn.
@@ -406,7 +407,11 @@ func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "ada"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ID: c.ID, ProjectID: "p1", Name: "launch", Members: []string{"ada", "grace"}}); err != nil {
+	// Contract change: a member whose role is removed leaves its channels.
+	if got, err := r.channel(c.ID); err != nil || !slices.Equal(memberIDs(got), []string{"grace", "linus"}) || got.First != "linus" {
+		t.Fatalf("channel %+v (%v), want ada out and linus first", got, err)
+	}
+	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ID: c.ID, ProjectID: "p1", Name: "launch", Members: []string{"grace"}}); err != nil {
 		t.Fatal(err)
 	}
 	closed := r.sp.list(func(sp *seats) []string { return sp.closed })
@@ -415,6 +420,55 @@ func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {
 	}
 	if _, err := r.DeleteChannel(t.Context(), api.ChannelIDOptions{ID: c.ID}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// leaves are the ways a member goes out of #launch.
+var leaves = map[string]func(t *testing.T, r *rig, c api.Channel, member string){
+	"its role removed": func(t *testing.T, r *rig, _ api.Channel, member string) {
+		if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: member}); err != nil {
+			t.Error(err)
+		}
+	},
+	"taken out of the channel": func(t *testing.T, r *rig, c api.Channel, member string) {
+		stay := slices.DeleteFunc(answerOrderOf(c), func(id string) bool { return id == member })
+		if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ID: c.ID, ProjectID: "p1", Name: c.Name, Members: stay}); err != nil {
+			t.Error(err)
+		}
+	},
+}
+
+// A member leaving while its seat opens leaves nothing open: the seat belongs
+// to no channel by the time it is born.
+func TestASeatBornAfterItsMemberLeftIsClosed(t *testing.T) {
+	for name, leave := range leaves {
+		t.Run(name, func(t *testing.T) {
+			r, c := channelRig(t, "ada")
+			var once sync.Once
+			r.sp.opening = func() { once.Do(func() { leave(t, r, c, "ada") }) }
+			r.post(t, c, "@ada hi")
+			eventually(t, "ada's late seat closed", func() bool {
+				return slices.Contains(r.sp.list(func(sp *seats) []string { return sp.closed }), "ada-seat-1")
+			})
+			if sent := r.f.sent("ada-seat-1"); len(sent) != 0 {
+				t.Fatalf("the late seat was woken with %v", sent)
+			}
+			r.wokeWith(t, c, "linus", "hi")
+		})
+	}
+}
+
+// A member leaving in its turn gives the turn to the next one: nothing is
+// left to say its own ended.
+func TestAMemberLeavingInItsTurnHandsTheRoundOn(t *testing.T) {
+	for name, leave := range leaves {
+		t.Run(name, func(t *testing.T) {
+			r, c := channelRig(t, "ada")
+			r.post(t, c, "status?")
+			r.Observe(r.wokeWith(t, c, "ada", "status?"), stateBusy)
+			leave(t, r, c, "ada")
+			r.wokeWith(t, c, "linus", "status?")
+		})
 	}
 }
 
@@ -434,7 +488,9 @@ func TestChannelValidation(t *testing.T) {
 		{ProjectID: "p1", Name: "two words", Members: []string{"ada"}},
 		{ProjectID: "p1", Name: "x", First: "linus", Members: []string{"ada"}},
 		{ProjectID: "p1", Name: "y", Members: []string{"ghost"}},
+		{ProjectID: "p1", Name: "z", Members: []string{"ada", "plain"}},
 	}
+	r.addSession(t, "p1", "plain", "plain", "claude")
 	for _, o := range bad {
 		if _, err := r.SaveChannel(t.Context(), o); err == nil {
 			t.Errorf("saved %+v", o)

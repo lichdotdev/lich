@@ -104,15 +104,21 @@ func (s *Service) setRole(sessionID, role string) error {
 	if _, ok := s.store.SessionProject(sessionID); !ok {
 		return fmt.Errorf("no session %q", sessionID)
 	}
+	var left []string
 	if role == "" {
 		s.closeRoutineSeats(sessionID)
+		var err error
+		if left, err = s.store.LeaveChannels(sessionID); err != nil {
+			return err
+		}
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
 		return err
 	}
 	if role == "" && was {
-		s.closeSeats(sessionID)
+		s.closeLeft(left)
+		s.emitChannels()
 	}
 	if role != "" && !was {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
@@ -420,10 +426,11 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		o.ID = id
 	}
 	o.Members = s.answerOrder(o)
-	s.closeLeavingSeats(o)
+	left := s.leavingSeats(o)
 	if err := s.store.SaveChannel(o); err != nil {
 		return api.Channel{}, err
 	}
+	s.closeLeft(left)
 	s.emitChannels()
 	return s.channel(o.ID)
 }

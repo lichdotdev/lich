@@ -113,12 +113,38 @@ func (s *Service) ReorderChannel(channelID string, members []string) error {
 	})
 }
 
-// SetSeat records the session member talks in channelID from.
+// SetSeat records the session member talks in channelID from. It fails for a
+// session that is no member: its seat would belong to nobody.
 func (s *Service) SetSeat(channelID, member, seat string) error {
-	if _, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member); err != nil {
+	res, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member)
+	if err != nil {
 		return fmt.Errorf("set channel seat: %w", err)
 	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, fmt.Errorf("session %q is no member of channel %q", member, channelID))
+	}
 	return nil
+}
+
+// LeaveChannels takes member out of every channel and returns the seats it
+// held there, read as it leaves so none opened meanwhile is missed.
+func (s *Service) LeaveChannels(member string) ([]string, error) {
+	rows, err := s.db.Query(`DELETE FROM channel_members WHERE session_id = ? RETURNING seat`, member)
+	if err != nil {
+		return nil, fmt.Errorf("leave channels: %w", err)
+	}
+	defer rows.Close()
+	var seats []string
+	for rows.Next() {
+		var seat string
+		if err := rows.Scan(&seat); err != nil {
+			return nil, fmt.Errorf("leave channels: %w", err)
+		}
+		if seat != "" {
+			seats = append(seats, seat)
+		}
+	}
+	return seats, rows.Err()
 }
 
 // SeatOf is the channel and member seat talks for, false for a session that

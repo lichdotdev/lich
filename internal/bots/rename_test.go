@@ -15,9 +15,8 @@ import (
 func TestRenamingABotRenamesItsSeats(t *testing.T) {
 	for _, kind := range providerKinds() {
 		t.Run(kind, func(t *testing.T) {
-			r := newRigOf(t, kind, "ada", "linus")
+			r := newChannelRigOf(t, kind, "ada", "linus")
 			r.db.SetSessionRenamed(r.Renamed)
-			r.bot(t, "ada")
 			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 			if err != nil {
 				t.Fatal(err)
@@ -69,9 +68,8 @@ func TestMovingABotLeavesNoSeatUnderTheProviderName(t *testing.T) {
 			continue
 		}
 		t.Run(kind, func(t *testing.T) {
-			r := newRig(t, "ada", "linus")
+			r := newChannelRig(t, "ada", "linus")
 			r.db.SetSessionRenamed(r.Renamed)
-			r.bot(t, "ada")
 			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 			if err != nil {
 				t.Fatal(err)

@@ -60,6 +60,7 @@ type Store interface {
 	Channels() ([]api.Channel, error)
 	SaveChannel(api.SaveChannelOptions) error
 	ReorderChannel(channelID string, members []string) error
+	LeaveChannels(member string) ([]string, error)
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
@@ -140,8 +141,8 @@ type Service struct {
 	notify func(summary, detail string)
 	// root is where bots keep their homes (home.go), "" for none.
 	root string
-	// files is a session's artifacts folder, where a channel member that is
-	// no bot keeps its notes.
+	// files is a session's artifacts folder, where a bot with no home
+	// keeps its notes.
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time

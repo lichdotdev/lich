@@ -40,7 +40,7 @@ func TestSetRuntimeBornInTheProfileItNames(t *testing.T) {
 // their next wake. A session that is no bot's chat moves alone.
 func TestBotsSeatsAndRoutineSessionsFollowItsChatsProfile(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.bot(t, "ada")
+	r.addSession(t, "p1", "plain", "plain", "claude")
 	r.post(t, c, "the login test fails on Safari")
 	seat := r.wokeWith(t, c, "ada", "Safari")
 	r.routine(t, "ada", api.Routine{Every: 30, Model: "opus"})
@@ -48,7 +48,7 @@ func TestBotsSeatsAndRoutineSessionsFollowItsChatsProfile(t *testing.T) {
 	routines, _ := r.db.Routines()
 	routineChat := routines[0].Seat
 
-	r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "linus", Profile: "work"})
+	r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "plain", Profile: "work"})
 	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
 		t.Fatalf("closed %v when a session that is no bot's moved", closed)
 	}

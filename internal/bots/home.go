@@ -87,7 +87,7 @@ func (s *Service) homeOf(sessionID string) string {
 }
 
 // notesDir is where member keeps its instructions, memory and channel notes:
-// its home as a bot, else its artifacts folder.
+// its home, or its artifacts folder while it has none.
 func (s *Service) notesDir(member string) string {
 	if home := s.homeOf(member); home != "" {
 		return home

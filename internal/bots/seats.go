@@ -103,6 +103,8 @@ func (s *Service) openSeat(c api.Channel, member string) (string, error) {
 		slog.Warn("bots: open a channel seat", "channel", c.Name, "err", err)
 	}
 	if err := s.store.SetSeat(c.ID, member, opened.ID); err != nil {
+		// The member left while its seat opened.
+		s.closeSeat(opened.ID)
 		return "", err
 	}
 	if err := writeIfMissing(s.channelFile(member, c.Name), "# #"+c.Name+"\n"); err != nil {
@@ -214,7 +216,7 @@ func (s *Service) speaker(from string) (member, channelID string, err error) {
 	return member, channelID, nil
 }
 
-// closeSeats parks every seat member holds: it is no bot any more.
+// closeSeats parks every seat member holds.
 func (s *Service) closeSeats(member string) {
 	seats, err := s.store.Seats(member)
 	if err != nil {
@@ -231,18 +233,29 @@ func (s *Service) closeSeats(member string) {
 	s.emitChannels()
 }
 
-// closeLeavingSeats parks the seats of the members a save takes out of o.
-func (s *Service) closeLeavingSeats(o api.SaveChannelOptions) {
+// leavingSeats are the seats of the members a save takes out of o.
+func (s *Service) leavingSeats(o api.SaveChannelOptions) []string {
 	if o.ID == "" {
-		return
+		return nil
 	}
 	c, err := s.channel(o.ID)
 	if err != nil {
-		return
+		return nil
 	}
+	var left []string
 	for _, m := range c.Members {
-		if !slices.Contains(o.Members, m.SessionID) {
-			s.closeSeat(m.Seat)
+		if m.Seat != "" && !slices.Contains(o.Members, m.SessionID) {
+			left = append(left, m.Seat)
 		}
+	}
+	return left
+}
+
+// closeLeft parks the seats of members already out of their channels, and
+// hands on the turn one was in: a seat closed by lich reports no exit.
+func (s *Service) closeLeft(seats []string) {
+	for _, seat := range seats {
+		s.closeSeat(seat)
+		s.seatExited(seat)
 	}
 }

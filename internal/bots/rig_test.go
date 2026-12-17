@@ -136,6 +136,8 @@ type seats struct {
 	// the one spawn.Restart resumes ("" starts it empty).
 	resumed []string
 	closed  []string
+	// opening runs before a channel seat's opening answers.
+	opening func()
 	on      []spawn.SeatOptions
 	born    []spawn.SeatOptions
 	f       *fakes
@@ -150,6 +152,9 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	sp.mu.Unlock()
 	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
 		return api.OpenedSession{}, err
+	}
+	if sp.opening != nil {
+		sp.opening()
 	}
 	return api.OpenedSession{ID: id}, sp.db.SetSessionLean(id)
 }
@@ -291,6 +296,21 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 	// it still writes the store and the copies (attachTo waits again for its
 	// own folder, removed before this runs).
 	t.Cleanup(r.delivering.Wait)
+	return r
+}
+
+// newChannelRig is newRig with every session a bot, as a channel's members are.
+func newChannelRig(t *testing.T, sessions ...string) *rig {
+	t.Helper()
+	return newChannelRigOf(t, "claude", sessions...)
+}
+
+func newChannelRigOf(t *testing.T, kind string, sessions ...string) *rig {
+	t.Helper()
+	r := newRigOf(t, kind, sessions...)
+	for _, id := range sessions {
+		r.bot(t, id)
+	}
 	return r
 }
 

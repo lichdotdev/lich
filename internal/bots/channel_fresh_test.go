@@ -154,7 +154,6 @@ func TestUnforgottenSeatKeepsRunning(t *testing.T) {
 // spawn still binds that home writable (SpawnOf).
 func TestALeanSeatKeepsTheBotsOwnFiles(t *testing.T) {
 	r, c := channelRig(t, "ada")
-	r.bot(t, "ada")
 	home := r.homeOf("ada")
 	if !filepath.IsAbs(home) {
 		t.Fatalf("bot home %q, want an absolute path", home)
@@ -211,7 +210,7 @@ func TestFullSeatStartsAFreshConversation(t *testing.T) {
 	for _, p := range providers.Registry {
 		for _, tc := range cases {
 			t.Run(p.ID+"/"+tc.name, func(t *testing.T) {
-				r := newRigOf(t, p.ID, "ada", "linus")
+				r := newChannelRigOf(t, p.ID, "ada", "linus")
 				c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 				if err != nil {
 					t.Fatal(err)
@@ -292,7 +291,7 @@ func TestEarlierIsTheThreadsTail(t *testing.T) {
 func TestFullSeatsNewConversationCarriesTheHandoff(t *testing.T) {
 	for _, p := range providers.Registry {
 		t.Run(p.ID, func(t *testing.T) {
-			r := newRigOf(t, p.ID, "ada", "linus")
+			r := newChannelRigOf(t, p.ID, "ada", "linus")
 			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 			if err != nil {
 				t.Fatal(err)

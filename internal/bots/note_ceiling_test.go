@@ -43,7 +43,6 @@ func TestChannelWakeAsksToPruneFilesOverTheCeiling(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, c := channelRig(t, "ada")
-			r.bot(t, "ada")
 			home := r.homeOf("ada")
 			memory, channel := filepath.Join(home, memoryFile), filepath.Join(home, "CHANNEL-launch.md")
 			writeSized(t, memory, tc.memory)

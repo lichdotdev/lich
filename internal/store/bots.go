@@ -78,7 +78,7 @@ func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 }
 
 // SetBotRole makes a session a bot, or renames its role, and reports whether
-// it was a bot already. An empty role ends it being one, routines included.
+// it was a bot already. An empty role ends it being one: its routines go.
 func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, error) {
 	_, was, err := s.Bot(sessionID)
 	if err != nil {
