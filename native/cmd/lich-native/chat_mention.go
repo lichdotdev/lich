@@ -103,6 +103,28 @@ func mentionQuery(text string, caret int) (query string, from, to int, ok bool) 
 	return string(runes[from+1 : to]), from, to, true
 }
 
+// mentionMemberQuery is what is typed at the caret of text after the last @
+// that starts a word, spaces included, while some member's label holds it.
+func mentionMemberQuery(text string, caret int, members []mentionMember) (query string, from, to int, ok bool) {
+	if len(members) == 0 {
+		return "", 0, 0, false
+	}
+	runes := []rune(text)
+	caret = min(max(caret, 0), len(runes))
+	from = caret - 1
+	for from >= 0 && runes[from] != '@' {
+		from--
+	}
+	if from < 0 || from > 0 && !mentionBoundary(runes[from-1]) {
+		return "", 0, 0, false
+	}
+	query = string(runes[from+1 : caret])
+	if len(mentionMembers(members, query)) == 0 {
+		return "", 0, 0, false
+	}
+	return query, from, caret, true
+}
+
 // mentionPathRune is what Claude Code reads as part of an @ path.
 func mentionPathRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || strings.ContainsRune(`_-./\()[]~:`, r)
@@ -144,6 +166,12 @@ func (m *chatMention) refresh(gtx C, ed *widget.Editor, files *chatFiles, member
 	m.people, m.shown = nil, nil
 	_, caret := ed.Selection()
 	query, from, to, ok := mentionQuery(ed.Text(), caret)
+	if !ok {
+		// A space ends a path but not a member's label, so the list keeps
+		// filtering members past it; paths no longer apply.
+		query, from, to, ok = mentionMemberQuery(ed.Text(), caret, members)
+		files = nil
+	}
 	if !ok {
 		m.dismissed = ""
 	}
