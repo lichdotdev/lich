@@ -41,12 +41,11 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 	return nil
 }
 
-// Bots returns every bot whose session is open, without routines.
+// Bots returns every bot, its session open or closed, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
-		   FROM bots b JOIN sessions s ON s.id = b.session_id
-		  WHERE s.is_open = 1 ORDER BY s.label`)
+		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
+		   FROM bots b JOIN sessions s ON s.id = b.session_id ORDER BY s.label, s.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("query bots: %w", err)
 	}
@@ -54,7 +53,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		out = append(out, b)

@@ -647,6 +647,8 @@ BotFiles {
 
 Bot {
 	sessionId string
+	label string
+	projectId string
 	role string
 	dailyLimit int
 	pausedUntil int64

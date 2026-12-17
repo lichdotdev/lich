@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Add member lists every bot of the project, closed ones too.** A bot whose chat you closed is still a bot, so it can join a channel from Add member and New channel.
 - **A task handed to a bot whose name another bot's name extends reaches the right one.** Handing a task to Ana no longer opens it as if it already named Ana when it starts with `@Ana2`; the thread shows `@Ana` and Ana is the one woken.
 - **A page a bot opens from a channel or a routine can be found again.** The browser shows under the bot in the sidebar, with the channel or the routine after its title; click it to see the page beside that conversation.
 - **A bot you talk to in a channel can manage its own routines and change its role.** Ask it there to add, list, change or delete a routine, or to take another role; it used to answer that it had no routines, and a new role made a second bot out of that channel conversation.
