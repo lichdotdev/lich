@@ -42,10 +42,26 @@ func TestASeatIsClosedWhenItsMemberLeftButKeptItsRole(t *testing.T) {
 	r.post(t, c, "@ada hi")
 	ada := r.seat(t, c, "ada")
 	r.store = unroledStore{r.db}
+	before := r.f.emitted(api.ChannelsEvent.Name)
 	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "ada"}); err == nil {
 		t.Fatal("the role came off a store that failed")
 	}
 	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); !slices.Contains(closed, ada) {
 		t.Fatalf("closed %v, want the seat of ada, out of #launch", closed)
+	}
+	if r.f.emitted(api.ChannelsEvent.Name) == before {
+		t.Fatal("no window was told ada left #launch")
+	}
+}
+
+func TestAWindowHearsAnUnwokenMemberLeftButKeptItsRole(t *testing.T) {
+	r, _ := channelRig(t, "ada")
+	r.store = unroledStore{r.db}
+	before := r.f.emitted(api.ChannelsEvent.Name)
+	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "ada"}); err == nil {
+		t.Fatal("the role came off a store that failed")
+	}
+	if r.f.emitted(api.ChannelsEvent.Name) == before {
+		t.Fatal("no window was told ada, never woken, left #launch")
 	}
 }
