@@ -143,7 +143,7 @@ func (s *Service) TakeProfileOffer(ctx context.Context, opts api.ContinueInOptio
 		return api.None{}, errOfferGone
 	}
 	_, err = s.ContinueIn(ctx, opts)
-	if errors.Is(err, errMidTurn) && offer.handoff {
+	if errors.Is(err, ErrMidTurn) && offer.handoff {
 		offer.held = true
 		s.storeOffer(opts.ID, offer)
 	}

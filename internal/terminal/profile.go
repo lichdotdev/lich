@@ -19,7 +19,11 @@ import (
 
 type profileEvent = api.SessionProfile
 
-var errMidTurn = errors.New("the session is mid-turn; continue it in another profile once the turn ends")
+var ErrMidTurn = errors.New("the session is mid-turn; continue it in another profile once the turn ends")
+
+// ErrNoConversation is Continue in refused to a session with no conversation
+// yet: a new one started in the target profile loses nothing.
+var ErrNoConversation = errors.New("this session has no conversation to continue yet")
 
 // profileOps is what the service asks of one provider's profiles: the packages
 // that keep them (internal/claudeprofile, internal/codexprofile,
@@ -215,7 +219,7 @@ func (s *Service) ContinueIn(ctx context.Context, opts api.ContinueInOptions) (a
 		return api.None{}, err
 	}
 	if conversation == "" {
-		return api.None{}, errors.New("this session has no conversation to continue yet")
+		return api.None{}, ErrNoConversation
 	}
 	started := s.spawnOf(opts.ID)
 	kind := sessionKind(started.kind, s.store.SessionKind(opts.ID))
@@ -226,7 +230,7 @@ func (s *Service) ContinueIn(ctx context.Context, opts api.ContinueInOptions) (a
 		return api.None{}, fmt.Errorf("a %s conversation cannot move to another profile; start a new session there", kind)
 	}
 	if s.turns.busy(opts.ID) {
-		return api.None{}, errMidTurn
+		return api.None{}, ErrMidTurn
 	}
 	if _, err := profilestores[kind].configDir(opts.Profile); err != nil {
 		return api.None{}, err

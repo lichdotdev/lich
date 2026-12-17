@@ -114,7 +114,8 @@ write the bot a note with what it was doing, Open new chat opens the bot.
 A bot runs in the profile (login) of its chat: its channel seats and routine sessions are born in it, and the
 picker lists an agent once for each login it has. When the chat moves to another profile, from the card's
 Continue in or the notice a usage limit raises, its seats and routine sessions continue in the new one on their
-own conversations. A seat in the middle of a turn, or with no conversation yet, stays where it was.
+own conversations. A seat in the middle of a turn moves when that turn ends; an opencode seat, whose
+conversation cannot move, stays where it was.
 
 ### Event routines
 

@@ -1,12 +1,14 @@
 package bots
 
 import (
+	"os"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // A bot is moved to a login of its own: its new session is born in it, on any
@@ -64,29 +66,91 @@ func TestBotsSeatsAndRoutineSessionsContinueInItsChatsProfile(t *testing.T) {
 	}
 }
 
-// A seat Continue in refuses (a turn in progress, a conversation its provider
-// cannot move) stays where it is, with its conversation, rather than being born
-// again; one already in the profile is not moved.
+// A seat whose conversation cannot move (an opencode one) stays where it is,
+// with its conversation, rather than being born again; one already in the
+// profile is not moved.
 func TestBotsSeatThatCannotMoveIsKept(t *testing.T) {
-	r, c, seat, routineChat := botWithSeats(t, "claude")
-	r.f.mu.Lock()
-	r.f.failMove[seat] = true
-	r.f.mu.Unlock()
-	if err := r.db.SetSessionProfile(routineChat, "work"); err != nil {
-		t.Fatal(err)
-	}
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c, seat, routineChat := botWithSeats(t, kind)
+			r.refuseMove(seat, os.ErrPermission)
+			if routineChat != "" {
+				if err := r.db.SetSessionProfile(routineChat, "work"); err != nil {
+					t.Fatal(err)
+				}
+			}
 
-	r.followProfile("ada", "work")
+			r.followProfile("ada", "work")
+			if moved := r.moved(); len(moved) != 0 {
+				t.Fatalf("moved %v, want neither the refused seat nor the one already in work", moved)
+			}
+			if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+				t.Fatalf("closed %v, want a seat that cannot move kept", closed)
+			}
+			assertSeatsKept(t, r, c, seat, routineChat)
+		})
+	}
+}
+
+// A seat with no conversation yet has nothing to lose: it closes, and its
+// channel forgets it, so its next wake is born in the bot's new profile.
+func TestBotsSeatWithNoConversationIsBornAgain(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c, seat, routineChat := botWithSeats(t, kind)
+			r.refuseMove(seat, terminal.ErrNoConversation)
+			r.refuseMove(routineChat, terminal.ErrNoConversation)
+
+			r.followProfile("ada", "work")
+			closed := r.sp.list(func(sp *seats) []string { return sp.closed })
+			if !slices.Contains(closed, seat) || routineChat != "" && !slices.Contains(closed, routineChat) {
+				t.Fatalf("closed %v, want the seat %q and the routine's session %q", closed, seat, routineChat)
+			}
+			if got, _ := r.channel(c.ID); got.Members[0].Seat != "" {
+				t.Fatalf("channel member = %+v, want the seat forgotten", got.Members[0])
+			}
+			if routines, _ := r.db.Routines(); routineChat != "" && routines[0].Seat != "" {
+				t.Fatalf("routines = %+v, want the routine's session forgotten", routines)
+			}
+		})
+	}
+}
+
+// A seat mid-turn when its bot moves is kept for that turn, and follows the bot
+// once the turn ends.
+func TestBotsSeatMidTurnFollowsWhenItsTurnEnds(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c, seat, routineChat := botWithSeats(t, kind)
+			r.refuseMove(seat, terminal.ErrMidTurn)
+
+			r.followProfile("ada", "work")
+			if moved := r.moved(); slices.Contains(moved, seat+">work") {
+				t.Fatalf("moved %v mid-turn", moved)
+			}
+			if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+				t.Fatalf("closed %v, want the seat mid-turn kept", closed)
+			}
+			r.refuseMove(seat, nil)
+			r.Observe(seat, stateDone)
+			eventually(t, "the seat moved once its turn ended", func() bool {
+				return slices.Contains(r.moved(), seat+">work")
+			})
+			assertSeatsKept(t, r, c, seat, routineChat)
+		})
+	}
+}
+
+func (r *rig) refuseMove(id string, err error) {
 	r.f.mu.Lock()
-	moved := append([]string(nil), r.f.moved...)
-	r.f.mu.Unlock()
-	if len(moved) != 0 {
-		t.Fatalf("moved %v, want neither the refused seat nor the one already in work", moved)
-	}
-	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
-		t.Fatalf("closed %v, want a seat that cannot move kept", closed)
-	}
-	assertSeatsKept(t, r, c, seat, routineChat)
+	defer r.f.mu.Unlock()
+	r.f.failMove[id] = err
+}
+
+func (r *rig) moved() []string {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	return append([]string(nil), r.f.moved...)
 }
 
 // botWithSeats is a channel rig of kind where the bot ada holds a channel seat and

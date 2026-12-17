@@ -199,6 +199,9 @@ type Service struct {
 	// rounds is the person's message going round a channel's members, by
 	// channel, until its last member's turn ends.
 	rounds map[string]*round
+	// followAfterTurn is the profile each seat moves to once its turn ends:
+	// its bot moved while it worked, and Continue in refuses a turn in progress.
+	followAfterTurn map[string]string
 }
 
 // New wires the service. notify raises a desktop notification; root is
@@ -210,7 +213,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
-		briefed: map[string]bool{},
+		briefed: map[string]bool{}, followAfterTurn: map[string]string{},
 	}
 }
 
@@ -233,6 +236,7 @@ func (s *Service) Run(ctx context.Context) {
 func (s *Service) Observe(sessionID, state string) {
 	s.observeRun(sessionID, state)
 	s.observeWake(sessionID, state)
+	s.followAfter(sessionID, state)
 }
 
 // emitBots sends every bot as it now stands.

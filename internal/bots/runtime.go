@@ -19,6 +19,7 @@ import (
 	"github.com/lichdotdev/lich/internal/relay"
 	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // A provider, a model and an effort are a session's from its birth
@@ -236,9 +237,7 @@ func (s *Service) routineChat(r store.StoredRoutine) (string, error) {
 }
 
 // followProfile moves the channel seats and routine sessions of bot into
-// profile, each on its own conversation (Continue in). A seat Continue in refuses
-// (a turn in progress, a conversation its provider cannot move) stays where it
-// is: a seat born again would lose its conversation.
+// profile (followSeat).
 func (s *Service) followProfile(bot, profile string) {
 	seats, err := s.store.Seats(bot)
 	if err != nil {
@@ -254,11 +253,66 @@ func (s *Service) followProfile(bot, profile string) {
 		}
 	}
 	for _, seat := range seats {
-		if now, err := s.store.SessionProfile(seat); err == nil && slugOf(now) == slugOf(profile) {
-			continue
+		s.followSeat(seat, profile)
+	}
+}
+
+// followSeat moves seat into profile on its own conversation (Continue in). A
+// seat with no conversation yet closes instead, to be born in profile on its
+// next wake with nothing lost; one mid-turn moves when that turn ends
+// (followAfter). Any other refusal, such as a conversation its provider cannot
+// move, leaves it where it is: born again it would lose its conversation.
+func (s *Service) followSeat(seat, profile string) {
+	if now, err := s.store.SessionProfile(seat); err == nil && slugOf(now) == slugOf(profile) {
+		return
+	}
+	_, err := s.term.ContinueIn(context.Background(), api.ContinueInOptions{ID: seat, Profile: profile})
+	switch {
+	case err == nil:
+	case errors.Is(err, terminal.ErrNoConversation):
+		s.dropSeat(seat)
+	case errors.Is(err, terminal.ErrMidTurn):
+		s.mu.Lock()
+		s.followAfterTurn[seat] = profile
+		s.mu.Unlock()
+	default:
+		slog.Warn("bots: move a seat with its bot's profile", "seat", seat, "profile", profile, "err", err)
+	}
+}
+
+// followAfter moves a seat its bot left behind mid-turn, now that turn ended.
+func (s *Service) followAfter(seat, state string) {
+	if state != stateDone && state != stateInterrupted {
+		return
+	}
+	s.mu.Lock()
+	profile, ok := s.followAfterTurn[seat]
+	delete(s.followAfterTurn, seat)
+	s.mu.Unlock()
+	if ok {
+		go s.followSeat(seat, profile)
+	}
+}
+
+// dropSeat closes seat and forgets it in its channel or routine, whose next
+// wake opens another.
+func (s *Service) dropSeat(seat string) {
+	s.closeSeat(seat)
+	if channelID, member, ok, err := s.store.SeatOf(seat); err == nil && ok {
+		if err := s.store.SetSeat(channelID, member, ""); err != nil {
+			slog.Warn("bots: forget a seat", "err", err)
 		}
-		if _, err := s.term.ContinueIn(context.Background(), api.ContinueInOptions{ID: seat, Profile: profile}); err != nil {
-			slog.Warn("bots: move a seat with its bot's profile", "seat", seat, "profile", profile, "err", err)
+		s.emitChannels()
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		slog.Warn("bots: read routines to forget a session", "err", err)
+	}
+	for _, r := range routines {
+		if r.Seat == seat {
+			if err := s.store.SetRoutineSeat(r.ID, ""); err != nil {
+				slog.Warn("bots: forget a routine's session", "routine", r.Name, "err", err)
+			}
 		}
 	}
 }

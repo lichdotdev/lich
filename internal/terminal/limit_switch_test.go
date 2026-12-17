@@ -396,7 +396,7 @@ func TestAMidTurnRefusalKeepsTheOfferAndShowsItAgain(t *testing.T) {
 	opts := api.ContinueInOptions{ID: "s1", Profile: "work"}
 
 	r.svc.onHookState(hookRequest{SessionID: "s1", State: statusBusy})
-	if _, err := r.svc.TakeProfileOffer(t.Context(), opts); !errors.Is(err, errMidTurn) {
+	if _, err := r.svc.TakeProfileOffer(t.Context(), opts); !errors.Is(err, ErrMidTurn) {
 		t.Fatalf("click mid-turn = %v, want the turn named", err)
 	}
 	if len(r.moved) != 0 || r.inWork() {
