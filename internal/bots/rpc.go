@@ -603,18 +603,19 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.C
 		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
-		Text: addressed(o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
+		Text: addressed(c.Members, o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
 	return s.speak(c, m, o.From)
 }
 
 // addressed is task opening with "@label": the thread draws a handoff as its
-// text alone, so the @ is what tells the person who took it.
-func addressed(task, label string) string {
-	at := "@" + label
-	if len(task) >= len(at) && strings.EqualFold(task[:len(at)], at) {
+// text alone, so the @ is what tells the person who took it. The opening @ is
+// read the way mentioned reads it: "@Ana2" or "@Bots Engineer" does not
+// already name Ana or Bots.
+func addressed(members []api.ChannelMember, task, label string) string {
+	if rest, ok := strings.CutPrefix(task, "@"); ok && labelAt(members, strings.ToLower(rest)) == strings.ToLower(label) {
 		return task
 	}
-	return at + " " + task
+	return "@" + label + " " + task
 }
 
 func filePaths(files []api.DropAttachment) []string {
