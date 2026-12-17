@@ -135,25 +135,17 @@ func (s *Service) checkOwn(o api.SaveChannelOptions) error {
 	return nil
 }
 
-// candidates are the sessions of project a channel can hold, as the window
-// lists them: its bots, no shell.
+// candidates are the bots of project a channel can hold, open or closed, as
+// the window lists them: no shell.
 func (s *Service) candidates(project string) ([]api.Session, error) {
-	projects, err := s.store.LoadState(context.Background(), api.None{})
+	bots, err := s.store.Bots()
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(projects, func(p api.Project) bool { return p.ID == project })
-	if i < 0 {
-		return nil, fmt.Errorf("no open project %q", project)
-	}
 	var out []api.Session
-	for _, sess := range projects[i].Sessions {
-		_, isBot, err := s.store.Bot(sess.ID)
-		if err != nil {
-			return nil, err
-		}
-		if isBot && sess.Kind != "shell" {
-			out = append(out, sess)
+	for _, b := range bots {
+		if b.ProjectID == project && s.store.SessionKind(b.SessionID) != "shell" {
+			out = append(out, api.Session{ID: b.SessionID, Label: b.Label})
 		}
 	}
 	return out, nil
