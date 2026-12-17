@@ -50,7 +50,11 @@ const QuietMarker = "[[quiet]]"
 // Bot is a session with a role: a session lich wakes on its routines.
 // PausedUntil is unix seconds, 0 for a bot whose routines run.
 type Bot struct {
-	SessionID    string `json:"sessionId"`
+	SessionID string `json:"sessionId"`
+	// Label and ProjectID are the bot's session's: a bot is listed while that
+	// session is closed too.
+	Label        string `json:"label"`
+	ProjectID    string `json:"projectId"`
 	Role         string `json:"role"`
 	DailyLimit   int    `json:"dailyLimit"`
 	PausedUntil  int64  `json:"pausedUntil"`

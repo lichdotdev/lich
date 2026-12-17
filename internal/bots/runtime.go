@@ -166,6 +166,11 @@ func (s *Service) Renamed(id, label string) {
 	if member {
 		s.emitChannels()
 	}
+	if _, isBot, err := s.store.Bot(id); err != nil {
+		slog.Warn("bots: read a renamed session's bot", "err", err)
+	} else if isBot {
+		s.emitBots()
+	}
 }
 
 // renameSeat goes through the store, whose rename hook tells the windows.

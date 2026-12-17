@@ -96,3 +96,34 @@ func TestMovingABotLeavesNoSeatUnderTheProviderName(t *testing.T) {
 		})
 	}
 }
+
+// Renaming a bot announces the bots again, so Add member lists its new name.
+func TestRenamingABotAnnouncesBots(t *testing.T) {
+	r := newRig(t, "ada", "plain")
+	r.bot(t, "ada")
+	r.db.SetSessionRenamed(r.Renamed)
+	count := func() (n int) {
+		r.f.mu.Lock()
+		defer r.f.mu.Unlock()
+		for _, e := range r.f.events {
+			if e == api.BotsEvent.Name {
+				n++
+			}
+		}
+		return n
+	}
+	before := count()
+	if _, err := r.db.RenameSession(t.Context(), api.LabelSessionOptions{SessionID: "ada", Label: "Edvaldo"}); err != nil {
+		t.Fatal(err)
+	}
+	if count() == before {
+		t.Fatal("renaming a bot announced no bots")
+	}
+	before = count()
+	if _, err := r.db.RenameSession(t.Context(), api.LabelSessionOptions{SessionID: "plain", Label: "Other"}); err != nil {
+		t.Fatal(err)
+	}
+	if count() != before {
+		t.Fatal("renaming a session that is no bot announced bots")
+	}
+}

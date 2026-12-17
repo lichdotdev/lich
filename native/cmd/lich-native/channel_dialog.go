@@ -194,6 +194,6 @@ func (u *window) firstSelect(gtx C, th *ui.Theme, members []string) D {
 // newChannelHere opens New channel on the shown project.
 func (u *window) newChannelHere() {
 	if p, ok := u.model.project(); ok {
-		u.channels.newChannel.show(p.ID, u.model.bots.among(p.Sessions))
+		u.channels.newChannel.show(p.ID, u.model.bots.among(p.ID))
 	}
 }

@@ -241,7 +241,7 @@ func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	if !ok {
 		return D{}
 	}
-	candidates := u.model.bots.among(p.Sessions)
+	candidates := u.model.bots.among(p.ID)
 	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberPicks(gtx, th, c, candidates)
 	}).Above()

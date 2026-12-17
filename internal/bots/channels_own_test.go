@@ -145,6 +145,24 @@ func TestEditOwnChannel(t *testing.T) {
 	}
 }
 
+// A bot whose chat is closed is still a bot a member can add by name.
+func TestEditOwnChannelAddsAClosedBot(t *testing.T) {
+	r := newChannelRigOf(t, "claude", "ada", "hopper")
+	if _, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.db.CloseSession(t.Context(), api.ParkSessionOptions{SessionID: "hopper"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := r.EditOwnChannel(t.Context(), api.EditOwnChannelOptions{From: "ada", Channel: "launch", Add: []string{"hopper"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := memberIDs(c); !slices.Equal(got, []string{"ada", "hopper"}) {
+		t.Fatalf("members %v, want ada and the closed hopper", got)
+	}
+}
+
 func TestEditOwnChannelRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name string

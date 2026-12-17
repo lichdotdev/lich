@@ -383,14 +383,14 @@ func (s *Service) SetLook(_ context.Context, o api.SetBotLookOptions) (api.None,
 
 // freeLook is the look sessionID's project uses least among its other bots.
 func (s *Service) freeLook(sessionID string) string {
-	project, _ := s.store.SessionProject(sessionID)
 	bots, err := s.store.Bots()
 	if err != nil {
 		slog.Warn("bots: read bots for a look", "err", err)
 	}
+	project, _ := s.store.SessionProject(sessionID)
 	var taken []string
 	for _, b := range bots {
-		if p, _ := s.store.SessionProject(b.SessionID); p == project && b.SessionID != sessionID {
+		if b.ProjectID == project && b.SessionID != sessionID {
 			taken = append(taken, b.Look)
 		}
 	}

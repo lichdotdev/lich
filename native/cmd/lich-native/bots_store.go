@@ -65,12 +65,18 @@ func (s *botsStore) of(id string) (api.Bot, bool) {
 	return s.list[i], true
 }
 
-// among is the bots of sessions, the ones a channel may hold.
-func (s *botsStore) among(sessions []backend.Session) []backend.Session {
-	return slices.DeleteFunc(slices.Clone(sessions), func(sess backend.Session) bool {
-		_, isBot := s.of(sess.ID)
-		return !isBot || sess.Kind == "shell"
-	})
+// among is the bots of project projectID, open or closed, the ones a channel
+// may hold.
+func (s *botsStore) among(projectID string) []backend.Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []backend.Session
+	for _, b := range s.list {
+		if b.ProjectID == projectID {
+			out = append(out, backend.Session{ID: b.SessionID, Label: b.Label})
+		}
+	}
+	return out
 }
 
 // running is whether session id has a routine run in flight.
