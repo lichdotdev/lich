@@ -500,3 +500,38 @@ func TestChannelValidation(t *testing.T) {
 		t.Fatal("a non-member posted")
 	}
 }
+
+// A handoff reaches the member it names and nobody whose label only extends
+// that one: a task opening with "@Ana2" handed to Ana still says "@Ana", and
+// wakes no Ana2.
+func TestHandoffNamesOnlyItsMember(t *testing.T) {
+	for _, tc := range []struct {
+		name, to, task string
+		labels         []string
+		want           []string
+	}{
+		{"longer label, only the shorter one a member", "Ana", "@Ana2 fix the login", []string{"Ana"}, []string{"Ana"}},
+		{"longer label also a member", "Ana", "@Ana2 fix the login", []string{"Ana", "Ana2"}, []string{"Ana", "Ana2"}},
+		{"shorter label handed the task", "Ana", "@Ana fix the login", []string{"Ana", "Ana2"}, []string{"Ana"}},
+		{"label with spaces", "Bots", "@Bots Engineer review it", []string{"Bots", "Bots Engineer"}, []string{"Bots", "Bots Engineer"}},
+		{"label with spaces handed the task", "Bots Engineer", "@bots engineer review it", []string{"Bots", "Bots Engineer"}, []string{"Bots Engineer"}},
+		{"CJK label", "アナ", "@アナ2 ログインを直して", []string{"アナ", "アナ2"}, []string{"アナ", "アナ2"}},
+		{"CJK label handed the task", "アナ", "@アナ。ログインを直して", []string{"アナ", "アナ2"}, []string{"アナ"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := api.Channel{}
+			for _, l := range tc.labels {
+				c.Members = append(c.Members, api.ChannelMember{SessionID: l, Label: l})
+			}
+			text := addressed(c.Members, tc.task, tc.to)
+			all, _ := wakeTargets(c, api.ChannelMessage{Author: "x", Kind: api.MessageHandoff, Text: text, To: tc.to})
+			slices.Sort(all)
+			if !slices.Equal(all, tc.want) {
+				t.Errorf("handoff to %q with %q (text %q) woke %v, want %v", tc.to, tc.task, text, all, tc.want)
+			}
+			if named := mentioned(c, text); !named[tc.to] {
+				t.Errorf("handoff text %q does not name %q", text, tc.to)
+			}
+		})
+	}
+}
