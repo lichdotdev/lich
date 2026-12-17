@@ -83,9 +83,9 @@ func slugOf(profile string) string {
 }
 
 // ObserveEvent follows the profile of a bot's chat: what the bot opened (its
-// channel seats and routine sessions) belongs to the profile it was born in,
-// so it closes and is born again in the new one on its next wake. A seat
-// whose process ends gives its channel slot back.
+// channel seats and routine sessions) runs in the bot's profile, so it moves
+// there too, off the event's goroutine since each move respawns a session. A
+// seat whose process ends gives its channel slot back.
 func (s *Service) ObserveEvent(name string, data any) {
 	if seat, ok := api.TerminalExitEvents.ID(name); ok {
 		s.seatExited(seat)
@@ -98,8 +98,7 @@ func (s *Service) ObserveEvent(name string, data any) {
 	if _, isBot, err := s.store.Bot(moved.ID); err != nil || !isBot {
 		return
 	}
-	s.closeSeats(moved.ID)
-	s.closeRoutineSeats(moved.ID)
+	go s.followProfile(moved.ID, moved.Profile)
 }
 
 // HandOver asks the chat a bot left (its Former) to write the bot a handoff
@@ -234,6 +233,34 @@ func (s *Service) routineChat(r store.StoredRoutine) (string, error) {
 	}
 	s.emitBots()
 	return opened.ID, nil
+}
+
+// followProfile moves the channel seats and routine sessions of bot into
+// profile, each on its own conversation (Continue in). A seat Continue in refuses
+// (a turn in progress, a conversation its provider cannot move) stays where it
+// is: a seat born again would lose its conversation.
+func (s *Service) followProfile(bot, profile string) {
+	seats, err := s.store.Seats(bot)
+	if err != nil {
+		slog.Warn("bots: read a bot's seats to move them", "err", err)
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		slog.Warn("bots: read routines to move their sessions", "err", err)
+	}
+	for _, r := range routines {
+		if r.SessionID == bot && r.Seat != "" {
+			seats = append(seats, r.Seat)
+		}
+	}
+	for _, seat := range seats {
+		if now, err := s.store.SessionProfile(seat); err == nil && slugOf(now) == slugOf(profile) {
+			continue
+		}
+		if _, err := s.term.ContinueIn(context.Background(), api.ContinueInOptions{ID: seat, Profile: profile}); err != nil {
+			slog.Warn("bots: move a seat with its bot's profile", "seat", seat, "profile", profile, "err", err)
+		}
+	}
 }
 
 // closeRoutineSeats parks the sessions bot's routines run in.

@@ -96,6 +96,9 @@ type Terminal interface {
 	// ContextTokens is how many tokens a session's conversation holds, false
 	// where its provider records none.
 	ContextTokens(id string) (int, bool)
+	// ContinueIn moves a session's conversation to another profile and carries
+	// on there.
+	ContinueIn(context.Context, api.ContinueInOptions) (api.None, error)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop

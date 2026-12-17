@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 // A bot is moved to a login of its own: its new session is born in it, on any
@@ -36,33 +37,95 @@ func TestSetRuntimeBornInTheProfileItNames(t *testing.T) {
 }
 
 // A bot's chat changing profile takes what the bot opened with it: its channel
-// seats and routine sessions close and are born again, in the new profile, on
-// their next wake. A session that is no bot's chat moves alone.
-func TestBotsSeatsAndRoutineSessionsFollowItsChatsProfile(t *testing.T) {
-	r, c := channelRig(t, "ada")
-	r.addSession(t, "p1", "plain", "plain", "claude")
+// seats and routine sessions continue in the new profile on the conversation
+// they had, and keep their channel slot and routine. A session that is no bot's
+// chat moves alone.
+func TestBotsSeatsAndRoutineSessionsContinueInItsChatsProfile(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c, seat, routineChat := botWithSeats(t, kind)
+
+			r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "plain", Profile: "work"})
+			r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "ada", Profile: "work"})
+			want := []string{seat + ">work"}
+			if routineChat != "" {
+				want = append(want, routineChat+">work")
+			}
+			eventually(t, "every seat continued in work", func() bool {
+				r.f.mu.Lock()
+				defer r.f.mu.Unlock()
+				return len(r.f.moved) == len(want) && !slices.ContainsFunc(want, func(m string) bool { return !slices.Contains(r.f.moved, m) })
+			})
+			if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+				t.Fatalf("closed %v, want every seat carried on", closed)
+			}
+			assertSeatsKept(t, r, c, seat, routineChat)
+		})
+	}
+}
+
+// A seat Continue in refuses (a turn in progress, a conversation its provider
+// cannot move) stays where it is, with its conversation, rather than being born
+// again; one already in the profile is not moved.
+func TestBotsSeatThatCannotMoveIsKept(t *testing.T) {
+	r, c, seat, routineChat := botWithSeats(t, "claude")
+	r.f.mu.Lock()
+	r.f.failMove[seat] = true
+	r.f.mu.Unlock()
+	if err := r.db.SetSessionProfile(routineChat, "work"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.followProfile("ada", "work")
+	r.f.mu.Lock()
+	moved := append([]string(nil), r.f.moved...)
+	r.f.mu.Unlock()
+	if len(moved) != 0 {
+		t.Fatalf("moved %v, want neither the refused seat nor the one already in work", moved)
+	}
+	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+		t.Fatalf("closed %v, want a seat that cannot move kept", closed)
+	}
+	assertSeatsKept(t, r, c, seat, routineChat)
+}
+
+// botWithSeats is a channel rig of kind where the bot ada holds a channel seat and
+// a routine session, beside plain, a session that is no bot.
+func botWithSeats(t *testing.T, kind string) (r *rig, c api.Channel, seat, routineChat string) {
+	t.Helper()
+	r = newChannelRigOf(t, kind, "ada", "linus", "grace")
+	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus", "grace"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.addSession(t, "p1", "plain", "plain", kind)
 	r.post(t, c, "the login test fails on Safari")
-	seat := r.wokeWith(t, c, "ada", "Safari")
-	r.routine(t, "ada", api.Routine{Every: 30, Model: "opus"})
+	seat = r.wokeWith(t, c, "ada", "Safari")
+	rt := api.Routine{Every: 30}
+	if providers.TakesModel(kind) {
+		rt.Model = "small"
+	}
+	if providers.TakesEffort(kind) {
+		rt.Effort = "low"
+	}
+	if rt.Model == "" && rt.Effort == "" {
+		return r, c, seat, ""
+	}
+	r.routine(t, "ada", rt)
 	r.advance(30 * time.Minute)
 	routines, _ := r.db.Routines()
-	routineChat := routines[0].Seat
+	if len(routines) != 1 || routines[0].Seat == "" {
+		t.Fatalf("routines = %+v, want one with a session of its own", routines)
+	}
+	return r, c, seat, routines[0].Seat
+}
 
-	r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "plain", Profile: "work"})
-	if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
-		t.Fatalf("closed %v when a session that is no bot's moved", closed)
+func assertSeatsKept(t *testing.T, r *rig, c api.Channel, seat, routineChat string) {
+	t.Helper()
+	if routines, _ := r.db.Routines(); routineChat != "" && (len(routines) != 1 || routines[0].Seat != routineChat) {
+		t.Fatalf("routines = %+v, want the routine's session %q kept", routines, routineChat)
 	}
-
-	r.ObserveEvent(api.SessionProfileEvent.Name, api.SessionProfile{ID: "ada", Profile: "work"})
-	closed := r.sp.list(func(sp *seats) []string { return sp.closed })
-	if !slices.Contains(closed, seat) || !slices.Contains(closed, routineChat) {
-		t.Fatalf("closed %v, want the channel seat %q and the routine's session %q", closed, seat, routineChat)
-	}
-	routines, _ = r.db.Routines()
-	if len(routines) != 1 || routines[0].Seat != "" {
-		t.Fatalf("routines = %+v, want the routine's session forgotten", routines)
-	}
-	if got, _ := r.channel(c.ID); got.Members[0].Seat != "" {
-		t.Fatalf("channel member = %+v, want the seat forgotten", got.Members[0])
+	if got, _ := r.channel(c.ID); got.Members[0].Seat != seat {
+		t.Fatalf("channel member = %+v, want the seat %q kept", got.Members[0], seat)
 	}
 }
