@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -160,7 +161,10 @@ func TestRoutineSessionActsForItsBot(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			r := newRigOf(t, kind, "atlas")
 			r.bot(t, "atlas")
-			r.routine(t, "atlas", api.Routine{Every: 30, Model: "small"})
+			own, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: api.Routine{Name: "triage", Every: 30, Prompt: "look around", Model: "small"}})
+			if err != nil {
+				t.Fatal(err)
+			}
 			r.advance(30 * time.Minute)
 			chat := "atlas-on-1"
 			if len(r.f.sent(chat)) != 1 {
@@ -169,6 +173,25 @@ func TestRoutineSessionActsForItsBot(t *testing.T) {
 			saved, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: chat, Routine: api.Routine{Name: "standup", Clock: "09:00", Prompt: "p"}})
 			if err != nil || saved.SessionID != "atlas" {
 				t.Fatalf("saved %+v, %v; want a routine of atlas", saved, err)
+			}
+			for name, call := range map[string]func() error{
+				"delete": func() error {
+					_, err := r.DeleteOwnRoutine(t.Context(), api.OwnRoutineIDOptions{From: chat, ID: own.ID})
+					return err
+				},
+				"change its model": func() error {
+					edit := own
+					edit.Model = "big"
+					_, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: chat, Routine: edit})
+					return err
+				},
+			} {
+				if err := call(); !errors.Is(err, errFromRoutineSeat) {
+					t.Fatalf("%s from the routine's own session: %v, want it refused", name, err)
+				}
+			}
+			if closed := r.sp.list(func(sp *seats) []string { return sp.closed }); len(closed) != 0 {
+				t.Fatalf("closed %v after a refusal", closed)
 			}
 			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: chat, Role: "Scout"}); err != nil {
 				t.Fatal(err)

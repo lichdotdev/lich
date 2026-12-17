@@ -198,7 +198,20 @@ func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions)
 		return api.Routine{}, err
 	}
 	o.Routine.SessionID = bot
+	if old, ok := s.runsIn(o.Routine.ID, o.From); ok && (old.Model != o.Routine.Model || old.Effort != o.Routine.Effort) {
+		return api.Routine{}, errFromRoutineSeat
+	}
 	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
+}
+
+// errFromRoutineSeat refuses what would close a routine's session while its
+// own turn asks for it.
+var errFromRoutineSeat = errors.New("a routine is not deleted, nor its model or effort changed, from its own session: ask for it in the bot's own chat, or in its Bot tab")
+
+// runsIn is routine id when it runs in session from.
+func (s *Service) runsIn(id, from string) (store.StoredRoutine, bool) {
+	old, ok, err := s.store.Routine(id)
+	return old, err == nil && ok && old.Seat != "" && old.Seat == from
 }
 
 func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
@@ -265,6 +278,9 @@ func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions)
 	bot, err := s.actsFor(o.From)
 	if err != nil {
 		return api.None{}, err
+	}
+	if _, ok := s.runsIn(o.ID, o.From); ok {
+		return api.None{}, errFromRoutineSeat
 	}
 	return api.None{}, s.deleteRoutine(o.ID, bot, api.ScheduledByAgent)
 }
