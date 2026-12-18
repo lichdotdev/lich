@@ -31,6 +31,7 @@ func TestAntigravityIsPinnedStandaloneOnlyWhereTheFileTurnsSharingOn(t *testing.
 		t.Run(c.name, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			if c.file != "" {
 				dir := filepath.Join(home, ".gemini", "antigravity-cli")
 				if err := os.MkdirAll(dir, 0o755); err != nil {
