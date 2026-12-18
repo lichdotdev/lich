@@ -3,6 +3,7 @@
 package chat
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -88,7 +89,7 @@ func TestRewindRefusesWhereTheProviderCannot(t *testing.T) {
 }
 
 // Going back to message 2 of 3 takes the newest out first, then message 2,
-// puts the files back first when asked, hands message 2 back and starts the
+// then puts the files back when asked, hands message 2 back and starts the
 // chat again for the window to read.
 func TestClaudeRewindGoesBackNewestFirst(t *testing.T) {
 	for _, files := range []bool{false, true} {
@@ -111,6 +112,9 @@ func TestClaudeRewindGoesBackNewestFirst(t *testing.T) {
 			}
 			if put := r.fakeRequests("rewind_files", "user_message_id"); !slices.Equal(put, want) {
 				t.Errorf("rewind_files = %v, want %v", put, want)
+			}
+			if log := r.fakeLog(); files && strings.LastIndex(log, `"rewind_conversation"`) > strings.Index(log, `"rewind_files"`) {
+				t.Error("the files went back before the conversation")
 			}
 			if r.spawns() != before+1 {
 				t.Errorf("spawns = %d, want the chat started again once after %d", r.spawns(), before)
@@ -142,9 +146,9 @@ func TestClaudeRewindRefused(t *testing.T) {
 		files    bool
 		restarts int
 	}{
-		"the newest message":       {ids: []string{"u1", "stale-2"}},
-		"part way":                 {ids: []string{"u1", "stale-2", "u3"}, restarts: 1},
-		"files with no checkpoint": {ids: []string{"u1", "nocheck-2"}, files: true},
+		"the newest message":             {ids: []string{"u1", "stale-2"}},
+		"the newest message, with files": {ids: []string{"u1", "stale-2"}, files: true},
+		"part way":                       {ids: []string{"u1", "stale-2", "u3"}, restarts: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRewindChat(t, tc.ids...)
@@ -155,7 +159,96 @@ func TestClaudeRewindRefused(t *testing.T) {
 			if got := r.spawns() - before; got != tc.restarts {
 				t.Errorf("restarts = %d, want %d", got, tc.restarts)
 			}
+			if put := r.fakeRequests("rewind_files", "user_message_id"); len(put) != 0 {
+				t.Errorf("the files went back with the conversation where it was: %v", put)
+			}
 		})
+	}
+}
+
+// Files that cannot come back once the conversation went back do not take the
+// message with them: it comes back for the box, with what failed.
+func TestClaudeRewindHandsTheMessageBackWhenFilesStay(t *testing.T) {
+	r := newRewindChat(t, "u1", "nocheck-2")
+	got, err := r.rewind(2, true)
+	if err != nil {
+		t.Fatalf("Rewind: %v", err)
+	}
+	if got.Text != "message 2" || !strings.Contains(got.Failed, "did not put the files back") {
+		t.Errorf("rewound = %+v, want message 2 and the files' failure", got)
+	}
+}
+
+// Claude Code takes back more lines than open a turn of the chat's: a slash
+// command's, a meta line, a message sent during a turn and an interrupt's
+// marker. A rewind walks them all, newest first, and a message sent during a
+// turn is a turn of its own, read back and taken back.
+func TestClaudeRewindWalksEveryLineClaudeCodeTakes(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r", append(rewindTranscript("u1", "u2"),
+		`{"type":"attachment","uuid":"q3","parentUuid":"a2","attachment":{"type":"queued_command","prompt":"sent mid-turn","commandMode":"prompt"}}`,
+		`{"type":"user","uuid":"r3","parentUuid":"q3","message":{"content":[{"type":"tool_result","tool_use_id":"x","content":"ok"}]}}`,
+		`{"type":"user","uuid":"m4","parentUuid":"r3","isMeta":true,"message":{"content":"<local-command-caveat>Caveat</local-command-caveat>"}}`,
+		`{"type":"user","uuid":"c4","parentUuid":"m4","message":{"content":"<command-name>/effort</command-name>\n<command-message>effort</command-message>\n<command-args>low</command-args>"}}`,
+		`{"type":"user","uuid":"x5","parentUuid":"c4","message":{"content":"never answered"}}`,
+		`{"type":"user","uuid":"i5","parentUuid":"x5","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}`,
+	)...)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	third := r.mustItem(api.ItemUser, "sent mid-turn")
+	if third.Turn != 3 {
+		t.Fatalf("the message sent mid-turn is turn %d, want 3", third.Turn)
+	}
+	if _, err := r.rewind(2, false); err != nil {
+		t.Fatalf("Rewind: %v", err)
+	}
+	want := []string{"i5", "x5", "c4", "m4", "q3", "u2"}
+	if steps := r.fakeRequests("rewind_conversation", "target_message_uuid"); !slices.Equal(steps, want) {
+		t.Errorf("rewind_conversation targets = %v, want %v", steps, want)
+	}
+}
+
+// A user line of several text blocks opens a turn for each, all of them named
+// by that line.
+func TestClaudeRewindToATurnOfAManyBlockLine(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r",
+		`{"type":"user","uuid":"u1","parentUuid":null,"message":{"content":[{"type":"text","text":"first block"},{"type":"text","text":"second block"}]}}`,
+		`{"type":"assistant","uuid":"a1","parentUuid":"u1","message":{"id":"m1","content":[{"type":"text","text":"answer"}]}}`)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	r.mustItem(api.ItemUser, "second block")
+	if _, err := r.rewind(1, false); err != nil {
+		t.Fatalf("Rewind to the line's first turn: %v", err)
+	}
+	if steps := r.fakeRequests("rewind_conversation", "target_message_uuid"); !slices.Equal(steps, []string{"u1"}) {
+		t.Errorf("rewind_conversation targets = %v, want [u1]", steps)
+	}
+}
+
+// No message reaches the agent while the chat is being taken back or started
+// again: it would land in a conversation cut part way, or a process on its way
+// out.
+func TestNoMessageWhileTheChatSwitches(t *testing.T) {
+	r := newChat(t, providers.Claude)
+	release, err := r.svc.claim("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	for name, send := range map[string]func(context.Context, api.ChatPromptOptions) (api.None, error){
+		"Prompt": r.svc.Prompt, "Steer": r.svc.Steer,
+	} {
+		if _, err := send(t.Context(), api.ChatPromptOptions{ID: "s1", Text: "hi"}); !errors.Is(err, errBusy) {
+			t.Errorf("%s while switching = %v, want %v", name, err, errBusy)
+		}
+	}
+	if _, err := r.svc.RunShell(t.Context(), api.ChatRunShellOptions{ID: "s1", Command: "ls"}); !errors.Is(err, errBusy) {
+		t.Errorf("RunShell while switching = %v, want %v", err, errBusy)
 	}
 }
 
@@ -250,4 +343,48 @@ func (r *rig) viewSends() int {
 		}
 	}
 	return n
+}
+
+// A rewind of the first message names no leaf: everything is out.
+func TestClaudeHistoryAfterTheFirstMessageWentBack(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r", append(rewindTranscript("u1", "u2"),
+		`{"type":"last-prompt","leafUuid":null,"rewound":true,"cutUuid":"u1"}`)...)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	for _, it := range r.history() {
+		if it.Kind == api.ItemUser || it.Kind == api.ItemAgent {
+			t.Errorf("read back %s %q from a conversation taken back to its start", it.Kind, it.Text)
+		}
+	}
+}
+
+// A turn's parallel tool calls branch off the answer that made them; a rewind
+// of a later message leaves their results in the chat read back.
+func TestClaudeHistoryKeepsParallelToolsAfterARewind(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r",
+		`{"type":"user","uuid":"u1","parentUuid":null,"message":{"content":"message 1"}}`,
+		`{"type":"assistant","uuid":"t1","parentUuid":"u1","message":{"id":"m1","content":[{"type":"tool_use","id":"x","name":"Read","input":{"file_path":"/a"}}]}}`,
+		`{"type":"assistant","uuid":"t2","parentUuid":"t1","message":{"id":"m1","content":[{"type":"tool_use","id":"y","name":"Read","input":{"file_path":"/b"}}]}}`,
+		`{"type":"user","uuid":"r1","parentUuid":"t1","message":{"content":[{"type":"tool_result","tool_use_id":"x","content":"read a"}]}}`,
+		`{"type":"user","uuid":"r2","parentUuid":"t2","message":{"content":[{"type":"tool_result","tool_use_id":"y","content":"read b"}]}}`,
+		`{"type":"assistant","uuid":"a1","parentUuid":"r2","message":{"id":"m2","content":[{"type":"text","text":"answer 1"}]}}`,
+		`{"type":"user","uuid":"u2","parentUuid":"a1","message":{"content":"message 2"}}`,
+		`{"type":"last-prompt","leafUuid":"a1","rewound":true,"cutUuid":"u2"}`)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	r.mustItem(api.ItemAgent, "answer 1")
+	for _, it := range r.history() {
+		if it.Kind == api.ItemTool && (it.Tool == nil || it.Tool.State != api.ToolDone) {
+			t.Errorf("tool %s read back without its result: %+v", it.ID, it.Tool)
+		}
+		if it.Kind == api.ItemUser && it.Text == "message 2" {
+			t.Error("the message the rewind took out was read back")
+		}
+	}
 }

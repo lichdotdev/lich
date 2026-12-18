@@ -18,10 +18,10 @@ var (
 // earlier message.
 type rewindDriver interface {
 	// rewind takes the conversation back to before the person's message
-	// turn, first putting back the files the agent edited since when files
-	// is set. It reports how many of the messages from turn on it took out:
-	// fewer than all, with an error, left the conversation cut part way.
-	rewind(ctx context.Context, turn int, files bool) (int, error)
+	// turn, then puts back the files the agent edited since when files is
+	// set. It reports how many lines it took out, and whether the
+	// conversation reached turn: false, with an error, left it cut part way.
+	rewind(ctx context.Context, turn int, files bool) (cut int, whole bool, err error)
 	// rewindFiles is what rewind with files would put back.
 	rewindFiles(ctx context.Context, turn int) (api.ChatRewindPreview, error)
 }
@@ -46,7 +46,7 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 		return api.ChatRewound{}, err
 	}
 	msg, _ := c.conv.get(userItem(opts.Turn))
-	cut, err := d.rewind(ctx, opts.Turn, opts.Files)
+	cut, whole, err := d.rewind(ctx, opts.Turn, opts.Files)
 	if cut == 0 {
 		return api.ChatRewound{}, err
 	}
@@ -54,10 +54,16 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 	if serr == nil {
 		_, serr = s.restart(ctx, c, conversation)
 	}
-	if err := errors.Join(err, serr); err != nil {
-		return api.ChatRewound{}, err
+	if !whole {
+		return api.ChatRewound{}, errors.Join(err, serr)
 	}
-	return api.ChatRewound{Text: msg.Text, Files: msg.Files}, nil
+	// The conversation went back: the message goes back to the box whatever
+	// failed after, which an error would not carry.
+	got := api.ChatRewound{Text: msg.Text, Files: msg.Files}
+	if err := errors.Join(err, serr); err != nil {
+		got.Failed = err.Error()
+	}
+	return got, nil
 }
 
 // RewindFiles answers api.ChatRewindFiles.
@@ -121,18 +127,10 @@ func (c *conversation) setKey(turn int, key string) {
 	c.keys[turn] = key
 }
 
-// keysFrom is the provider's ids of the messages from turn on, oldest first;
-// false when one of them is not known.
-func (c *conversation) keysFrom(turn int) ([]string, bool) {
+// key is the provider's id of the message turn opened with, "" where lich did
+// not read it.
+func (c *conversation) key(turn int) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var keys []string
-	for t := turn; t <= c.turn; t++ {
-		k := c.keys[t]
-		if k == "" {
-			return nil, false
-		}
-		keys = append(keys, k)
-	}
-	return keys, len(keys) > 0
+	return c.keys[turn]
 }

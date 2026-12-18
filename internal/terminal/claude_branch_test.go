@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 // linked is a transcript line with its place in the conversation.
@@ -48,45 +50,106 @@ func writeBranchTranscript(t *testing.T, lines ...string) string {
 	return path
 }
 
-// The branch Claude Code resumes after a rewind: the marker names it until a
-// new message hangs from it, a compaction is crossed by its logical parent,
-// and a transcript with no rewind, or whose branch lich cannot follow to the
-// start, counts every line.
-func TestClaudeBranch(t *testing.T) {
+func rewoundFirst(cut string) string {
+	return `{"type":"last-prompt","leafUuid":null,"rewound":true,"cutUuid":"` + cut + `"}`
+}
+
+// parallelTools is a turn whose two tool calls branch off the answer that made
+// them, as Claude Code files parallel calls: the second result hangs from the
+// second call, the first from the first, and the conversation goes on from the
+// second.
+var parallelTools = []string{
+	linkedUser("u1", "", "one"),
+	linked("t1", "u1", `"type":"assistant","message":{"content":[{"type":"tool_use","id":"x"}]}`),
+	linked("t2", "t1", `"type":"assistant","message":{"content":[{"type":"tool_use","id":"y"}]}`),
+	linked("r1", "t1", `"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"x"}]}`),
+	linked("r2", "t2", `"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"y"}]}`),
+	linkedAnswer("a1", "r2", "first answer", 1000),
+	linkedUser("u2", "a1", "two"),
+	linkedAnswer("a2", "u2", "second answer", 5000),
+}
+
+// What a rewind took out is the line it cut and what hangs from it, and only
+// that: a parallel tool call off the branch stays, a new message after the
+// rewind stays, a cut of the first message takes everything (its marker names
+// no leaf), and a transcript with no rewind has nothing cut.
+func TestClaudeCut(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		lines []string
 		want  []string
 	}{
-		"no rewind": {lines: twoTurns},
-		"rewound, nothing after": {
-			lines: append(slices.Clone(twoTurns), rewoundTo("a1", "u2")),
-			want:  []string{"a1", "u1"},
-		},
+		"no rewind":              {lines: twoTurns},
+		"rewound, nothing after": {lines: append(slices.Clone(twoTurns), rewoundTo("a1", "u2")), want: []string{"a2", "u2"}},
 		"rewound, then a new message": {
 			lines: append(slices.Clone(twoTurns), rewoundTo("a1", "u2"), linkedUser("u3", "a1", "two again")),
-			want:  []string{"a1", "u1", "u3"},
+			want:  []string{"a2", "u2"},
 		},
+		"parallel tool calls before the cut": {
+			lines: append(slices.Clone(parallelTools), rewoundTo("a1", "u2")),
+			want:  []string{"a2", "u2"},
+		},
+		"the first message": {lines: append(slices.Clone(twoTurns), rewoundFirst("u1")), want: []string{"a1", "a2", "u1", "u2"}},
 		"across a compaction": {
 			lines: []string{
 				linkedUser("u1", "", "one"),
-				linked("c1", "", `"type":"system","subtype":"compact_boundary","logicalParentUuid":"u1"`),
-				linkedUser("u2", "c1", "two"),
-				rewoundTo("c1", "u2"),
+				linkedUser("u2", "u1", "two"),
+				linked("c1", "", `"type":"system","subtype":"compact_boundary","logicalParentUuid":"u2"`),
+				linkedUser("u3", "c1", "three"),
+				rewoundTo("u1", "u2"),
 			},
-			want: []string{"c1", "u1"},
-		},
-		"a parent the file does not hold": {
-			lines: append([]string{linkedUser("u2", "gone", "two")}, rewoundTo("u2", "x")),
+			want: []string{"c1", "u2", "u3"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := ClaudeBranch(writeBranchTranscript(t, tc.lines...))
+			got := ClaudeCut(writeBranchTranscript(t, tc.lines...))
 			if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, tc.want) {
-				t.Errorf("branch = %v, want %v", keys, tc.want)
+				t.Errorf("cut = %v, want %v", keys, tc.want)
 			}
 		})
+	}
+}
+
+// The context readout reads a tail; a rewind whose cut line is behind it is
+// read from the whole file rather than leaving the answers it took out, or
+// dropping every line of the tail.
+func TestContextUsageFollowsARewindBehindTheTail(t *testing.T) {
+	t.Parallel()
+	pad := `{"type":"progress","data":"` + strings.Repeat("x", 1024) + `"}`
+	lines := slices.Clone(twoTurns)
+	for range usageTailBytes/len(pad) + 1 {
+		lines = append(lines, pad)
+	}
+	lines = append(lines, linkedAnswer("a3", "a2", "third answer", 9000), rewoundTo("a1", "u2"))
+	got, ok := claudeContextUsage(writeBranchTranscript(t, lines...))
+	if !ok || got.tokens != 1000 {
+		t.Errorf("context = %+v, %v; want the first answer's 1000 tokens", got, ok)
+	}
+}
+
+// The card's task list after a rewind is the last one left in the
+// conversation: the list of a turn the rewind took out goes with it.
+func TestTodoFollowsARewind(t *testing.T) {
+	t.Parallel()
+	todo := func(uuid, parent string, items ...string) string {
+		line := todoLine(items...)
+		return linked(uuid, parent, line[1:len(line)-1])
+	}
+	path := writeBranchTranscript(t,
+		linkedUser("u1", "", "one"),
+		todo("a1", "u1", todoItemJSON("pending")),
+		linkedUser("u2", "a1", "two"),
+		todo("a2", "u2", todoItemJSON("completed"), todoItemJSON("pending")),
+	)
+	src := usageSource{kind: providers.Claude, path: path, id: "x"}
+	var cursors todoCursors
+	if list, _ := cursors.read("s1", src); list != (todoList{done: 1, total: 2}) {
+		t.Fatalf("list = %+v, want the second turn's", list)
+	}
+	appendTranscript(t, path, rewoundTo("a1", "u2"))
+	if list, changed := cursors.read("s1", src); !changed || list != (todoList{done: 0, total: 1}) {
+		t.Errorf("list after the rewind = %+v, changed %v; want the first turn's, changed", list, changed)
 	}
 }
 

@@ -34,7 +34,7 @@ func (s *Service) RunShell(ctx context.Context, opts api.ChatRunShellOptions) (a
 	if !ok || !d.runsShell() {
 		return s.Prompt(ctx, api.ChatPromptOptions{ID: opts.ID, Text: shellMark + opts.Command})
 	}
-	if s.term.TurnOpen(opts.ID) && !c.turnRunning() {
+	if s.term.TurnOpen(opts.ID) && !c.turnRunning() || s.switchingNow(opts.ID) {
 		return api.None{}, errBusy
 	}
 	if err := c.beginTurn(); err != nil {

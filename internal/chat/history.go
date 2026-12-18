@@ -25,9 +25,9 @@ func readClaudeHistory(c *chatSession, id string) {
 		return
 	}
 	defer f.Close()
-	// The messages a rewind took out stay in the file; Claude Code resumes
-	// the branch left, and so does the chat.
-	branch := terminal.ClaudeBranch(path)
+	// The messages a rewind took out stay in the file, out of the
+	// conversation Claude Code resumes, and out of the chat.
+	cut := terminal.ClaudeCut(path)
 	c.conv.setQuiet(true)
 	defer c.conv.setQuiet(false)
 	r := bufio.NewReader(f)
@@ -35,7 +35,7 @@ func readClaudeHistory(c *chatSession, id string) {
 		raw, err := r.ReadBytes('\n')
 		if raw := strings.TrimSpace(string(raw)); raw != "" {
 			var line claudeLine
-			if json.Unmarshal([]byte(raw), &line) == nil && (branch == nil || line.UUID == "" || branch[line.UUID]) {
+			if json.Unmarshal([]byte(raw), &line) == nil && !cut[line.UUID] {
 				readClaudeMessage(c, line, true)
 			}
 		}

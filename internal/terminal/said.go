@@ -153,7 +153,7 @@ func (c *saidCursors) walk(id, path string, read turnReader) string {
 		rewound := bytes.Contains(lines, claudeRewound)
 		if rewound {
 			lines, end = readLines(f, 0, info.Size())
-			lines = claudeLiveLines(lines)
+			lines, _ = claudeLiveLines(lines)
 			cur.value = ""
 		}
 		text, found := lastSaid(lines, read)

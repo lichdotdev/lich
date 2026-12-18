@@ -64,7 +64,7 @@ func claudeContextUsage(path string) (contextUsage, bool) {
 	if !ok {
 		return contextUsage{}, false
 	}
-	return parseContextUsage(claudeLiveLines(tail))
+	return parseContextUsage(claudeLiveTail(path, tail))
 }
 
 // readTail returns up to the last max bytes of a file. false when it can't be

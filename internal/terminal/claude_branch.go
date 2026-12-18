@@ -3,7 +3,6 @@ package terminal
 import (
 	"bufio"
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"iter"
 	"os"
@@ -11,75 +10,71 @@ import (
 
 // claudeRewound marks the line Claude Code writes when a conversation goes back
 // to an earlier message (rewind_conversation, measured on 2.1.352):
-// {"type":"last-prompt","leafUuid":...,"rewound":true,"cutUuid":...}. The
-// transcript stays append-only: the messages it took out stay in the file, and
-// what follows hangs from leafUuid by parentUuid.
+// {"type":"last-prompt","leafUuid":...,"rewound":true,"cutUuid":...}, leafUuid
+// null when the first message went. The transcript stays append-only: the line
+// cutUuid names and every line that hangs from it stay in the file, out of the
+// conversation, and what follows hangs from leafUuid.
 var claudeRewound = []byte(`"rewound":true`)
 
 // claudeLink is what a transcript line says of its place in the conversation.
 type claudeLink struct {
-	Type      string `json:"type"`
-	UUID      string `json:"uuid"`
-	Parent    string `json:"parentUuid"`
-	Logical   string `json:"logicalParentUuid"`
-	Sidechain bool   `json:"isSidechain"`
-	Rewound   bool   `json:"rewound"`
-	Leaf      string `json:"leafUuid"`
+	Type    string `json:"type"`
+	UUID    string `json:"uuid"`
+	Parent  string `json:"parentUuid"`
+	Logical string `json:"logicalParentUuid"`
+	Rewound bool   `json:"rewound"`
+	Cut     string `json:"cutUuid"`
 }
 
-// claudeChained is whether a line of this type is a step of the conversation,
-// the newest of which is where Claude Code resumes.
-func claudeChained(kind string) bool {
-	switch kind {
-	case roleUser, roleAssistant, "system", "attachment":
-		return true
-	}
-	return false
-}
-
-// claudeBranch is the uuids of the branch Claude Code resumes: from the newest
-// step back by parentUuid, across a compaction by logicalParentUuid, where the
-// newest step is the one a later rewind marker names. rooted is false when the
-// walk stopped at a parent the lines do not hold, which a tail always does.
-// nil when no rewind marker is among the lines: every line is then on the
-// branch, and nothing is parsed.
-func claudeBranch(lines iter.Seq[[]byte]) (live map[string]bool, rooted bool) {
-	var rewound bool
-	links := map[string]claudeLink{}
-	var leaf string
+// claudeCut is the uuids rewinds took out of a conversation: the line each
+// rewind marker cut and every line that hangs from it, by parentUuid, or by
+// logicalParentUuid across a compaction. Only those: a step that branched off
+// before the cut, as parallel tool calls do, stays. complete is false when a cut
+// line is not among the lines, as a tail's can be, and its descendants beyond
+// the tail's first lines cannot be told. nil when no marker is among them.
+func claudeCut(lines iter.Seq[[]byte]) (cut map[string]bool, complete bool) {
+	children := map[string][]string{}
+	seen := map[string]bool{}
+	var cuts []string
 	for line := range lines {
 		var l claudeLink
 		if json.Unmarshal(line, &l) != nil {
 			continue
 		}
-		switch {
-		case l.Type == "last-prompt" && l.Rewound && l.Leaf != "":
-			leaf, rewound = l.Leaf, true
-		case l.UUID != "" && !l.Sidechain && claudeChained(l.Type):
-			links[l.UUID] = l
-			leaf = l.UUID
+		if l.Type == "last-prompt" && l.Rewound && l.Cut != "" {
+			cuts = append(cuts, l.Cut)
+			continue
+		}
+		if l.UUID == "" {
+			continue
+		}
+		seen[l.UUID] = true
+		for _, parent := range []string{l.Parent, l.Logical} {
+			if parent != "" {
+				children[parent] = append(children[parent], l.UUID)
+			}
 		}
 	}
-	if !rewound {
-		return nil, false
+	if len(cuts) == 0 {
+		return nil, true
 	}
-	live = map[string]bool{}
-	for id := leaf; id != "" && !live[id]; {
-		l, ok := links[id]
-		if !ok {
-			return live, false
+	cut, complete = map[string]bool{}, true
+	for len(cuts) > 0 {
+		id := cuts[len(cuts)-1]
+		cuts = cuts[:len(cuts)-1]
+		if cut[id] {
+			continue
 		}
-		live[id] = true
-		id = cmp.Or(l.Parent, l.Logical)
+		cut[id] = true
+		complete = complete && seen[id]
+		cuts = append(cuts, children[id]...)
 	}
-	return live, true
+	return cut, complete
 }
 
-// ClaudeBranch is claudeBranch over transcript path, for a reader that walks
-// it line by line. nil, every line counting, when the transcript holds no
-// rewind or its branch does not reach the conversation's start: a chain lich
-// cannot follow is shown whole rather than cut short.
-func ClaudeBranch(path string) map[string]bool {
+// ClaudeCut is claudeCut over transcript path, for a reader that walks it line
+// by line. nil when the transcript holds no rewind.
+func ClaudeCut(path string) map[string]bool {
 	if !fileHolds(path, claudeRewound) {
 		return nil
 	}
@@ -88,30 +83,42 @@ func ClaudeBranch(path string) map[string]bool {
 		return nil
 	}
 	defer f.Close()
-	live, rooted := claudeBranch(scanLines(f))
-	if !rooted {
-		return nil
-	}
-	return live
+	cut, _ := claudeCut(scanLines(f))
+	return cut
 }
 
-// claudeLiveLines drops from a run of transcript lines the messages a rewind
-// took out, keeping every line that names no uuid. A run with no rewind marker
-// comes back as it was.
-func claudeLiveLines(lines []byte) []byte {
+// claudeLiveLines drops from a run of transcript lines the ones a rewind took
+// out. complete is false when it could not tell them all from these lines
+// alone (claudeCut): a reader of a tail then reads the whole file. A run with
+// no rewind marker comes back as it was.
+func claudeLiveLines(lines []byte) (live []byte, complete bool) {
 	if !bytes.Contains(lines, claudeRewound) {
-		return lines
+		return lines, true
 	}
-	live, _ := claudeBranch(bytes.Lines(lines))
-	var out []byte
+	cut, complete := claudeCut(bytes.Lines(lines))
 	for line := range bytes.Lines(lines) {
 		var l claudeLink
-		if json.Unmarshal(line, &l) == nil && l.UUID != "" && !live[l.UUID] {
+		if json.Unmarshal(line, &l) == nil && cut[l.UUID] {
 			continue
 		}
-		out = append(out, line...)
+		live = append(live, line...)
 	}
-	return out
+	return live, complete
+}
+
+// claudeLiveTail is claudeLiveLines over a tail of transcript path, read whole
+// when the tail cannot tell what a rewind in it took out.
+func claudeLiveTail(path string, tail []byte) []byte {
+	live, complete := claudeLiveLines(tail)
+	if complete {
+		return live
+	}
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		return tail
+	}
+	live, _ = claudeLiveLines(whole)
+	return live
 }
 
 // fileHolds reports whether the file at path contains needle, reading it line

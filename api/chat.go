@@ -132,10 +132,13 @@ type ChatRewindOptions struct {
 }
 
 // ChatRewound is the message a rewind took out of the conversation, which
-// goes back to the person's box.
+// goes back to the person's box. Failed says what went wrong once the
+// conversation was back: the files staying as they were, or the chat not
+// starting again.
 type ChatRewound struct {
-	Text  string   `json:"text"`
-	Files []string `json:"files,omitempty"`
+	Text   string   `json:"text"`
+	Files  []string `json:"files,omitempty"`
+	Failed string   `json:"failed,omitempty"`
 }
 
 // ChatRewindPreview is what a rewind with Files would put back. Restorable
