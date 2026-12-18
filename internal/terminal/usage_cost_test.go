@@ -806,3 +806,28 @@ func TestAForkWhoseOffsetCannotBeSavedStillStarts(t *testing.T) {
 		t.Errorf("an offset of %v was recorded through a store that refused it", store.forkOffsets["fork"])
 	}
 }
+
+// TestCostKeepsWhatARewindTookOut pins the ledger across a rewind: the answers
+// a rewind took out were billed, so they stay counted, and the scan that
+// resumes after the rewind counts only what came after it, never them again.
+// Only what the chat shows follows the branch Claude Code resumes
+// (claude_branch.go); the ledger reads the file whole.
+func TestCostKeepsWhatARewindTookOut(t *testing.T) {
+	t.Parallel()
+	before := costLineJSON("m1", modelOpus, 100, 0, 0, 0) + "\n" + costLineJSON("m2", modelOpus, 100, 0, 0, 0) + "\n"
+	path := writeFile(t, before)
+	ledger, _, _ := scanTranscriptCost(path, costLedger{}, testRate, billedAlone())
+
+	after := rewoundTo("m1", "m2") + "\n" + costLineJSON("m3", modelOpus, 100, 0, 0, 0) + "\n"
+	if err := os.WriteFile(path, []byte(before+after), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	next, _, _ := scanTranscriptCost(path, ledger, testRate, billedAlone())
+	if !nearly(next.cost, 0.3) {
+		t.Errorf("cost = %v, want 0.3: every answer once, the two a rewind took out included", next.cost)
+	}
+	whole, _, _ := scanTranscriptCost(path, costLedger{}, testRate, billedAlone())
+	if !nearly(whole.cost, next.cost) {
+		t.Errorf("a count from the top = %v, the resumed one %v; want the same", whole.cost, next.cost)
+	}
+}

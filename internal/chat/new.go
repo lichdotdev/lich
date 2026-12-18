@@ -50,15 +50,23 @@ func (s *Service) reopen(ctx context.Context, id, conversation string) (api.None
 	if c.turnRunning() || s.term.TurnOpen(c.id) {
 		return api.None{}, errBusy
 	}
+	_, err = s.restart(ctx, c, conversation)
+	return api.None{}, err
+}
+
+// restart stops chat c and starts it again on conversation, on the settings
+// it ran, and returns the chat that replaced it. The caller holds the claim.
+func (s *Service) restart(ctx context.Context, c *chatSession, conversation string) (*chatSession, error) {
 	carry := c.currents()
 	c.stop()
 	if err := s.term.BindConversation(c.id, conversation); err != nil {
-		return api.None{}, err
+		return nil, err
 	}
-	if _, err := s.start(ctx, c.id, c.projectID, c.kind, c.cwd, carry); err != nil {
-		return api.None{}, err
+	next, err := s.start(ctx, c.id, c.projectID, c.kind, c.cwd, carry)
+	if err != nil {
+		return nil, err
 	}
 	// The window reads the conversation again.
 	events.Send(s.hub.Emit, api.SessionViewEvent, api.SessionView{ID: c.id, View: api.ViewChat})
-	return api.None{}, nil
+	return next, nil
 }

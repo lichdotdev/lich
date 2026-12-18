@@ -111,6 +111,8 @@ chat.Plugins(SessionIDOptions) ChatPluginList
 chat.Prompt(ChatPromptOptions) None
 chat.Reply(ChatReplyOptions) None
 chat.Resume(ChatResumeOptions) None
+chat.Rewind(ChatRewindOptions) ChatRewound
+chat.RewindFiles(ChatRewindOptions) ChatRewindPreview
 chat.RunShell(ChatRunShellOptions) None
 chat.Running(None) []string
 chat.SetMemory(ChatSetMemoryOptions) None
@@ -1223,6 +1225,26 @@ ChatReplyOptions {
 ChatResumeOptions {
 	id string
 	conversation string
+}
+
+ChatRewindOptions {
+	id string
+	turn int
+	files,omitempty bool
+}
+
+ChatRewound {
+	text string
+	files,omitempty []string
+	failed,omitempty string
+}
+
+ChatRewindPreview {
+	restorable bool
+	files,omitempty []string
+	insertions int
+	deletions int
+	reason,omitempty string
 }
 
 ChatRunShellOptions {

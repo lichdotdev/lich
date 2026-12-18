@@ -56,6 +56,48 @@ lich held no row for, and the 49 left had no title at all, which is a plain `cla
 longer spawned under a name (`nameArgs`), so the name only tells apart the conversations born before that; the
 tombstones cover every row deleted since.
 
+## Chat rewind
+
+`chat.Rewind` (`internal/chat/rewind.go`, `claude_rewind.go`) uses two control requests of stream-json, measured
+on 2.1.352. `rewind_conversation {target_message_uuid}` takes only the newest line left that it counts as a
+message (`stale_target` for an older one, `target_splits_tool_call` for a tool's result), so going back is one call
+per line, newest first; for a moment after a turn's `result` it answers `turn_running`, which lich waits out for up
+to 2 s. It counts more lines than open a turn of the chat's: every user line but a tool's result, a slash
+command's own lines (the `isMeta` caveat included), an interrupt's `[Request interrupted by user]` and the
+message it stopped, and the `queued_command` attachment Claude Code writes in place of a user line for a message
+sent during a turn, which a finished background task's notice also queues as (`commandMode` `task-notification`
+rather than `prompt`: no message of the person's in the chat, still a line to take back). lich walks every one of
+them from the chosen message on (`claudeTarget`). A user line of several text blocks is a message of the chat's
+per block and goes back whole, so going back to a later block hands back the blocks before it too. Then, when the files
+are asked back, `rewind_files {user_message_id}` puts them as they were before that message: it still finds the
+message once the conversation lost it, so a refused cut leaves the files alone. With `dry_run` it lists them
+(`filesChanged`, `insertions`, `deletions`). Once the conversation went back, the message comes back for the box
+even when the files or the restart failed, with what failed (`ChatRewound.Failed`): an RPC error would carry no
+text. While a rewind runs, the chat takes no message, `!` command or steer.
+
+Files come back only from checkpoints: the chat is spawned with `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true`
+(without it, "File rewinding is not enabled."), and only Write and Edit are checkpointed, so an edit made
+through Bash, or before the variable was set, answers "No file checkpoint found for this message." With it a
+chat writes the `file-history-snapshot` lines and the copies under `~/.claude/file-history/<session>` that a
+terminal session's TUI writes. Measured on one machine: 21 MB over 273 sessions, no copy over 1 MB, none older
+than 30 days while its transcripts went back 79. Nothing else about the spawn changes, a terminal's
+`--resume` included: the variable only reaches the chat's process.
+
+The transcript stays append-only. A rewind writes `{"type":"last-prompt","leafUuid":…,"rewound":true,
+"cutUuid":…}` (`leafUuid` null when the first message went), and the next message hangs from `leafUuid`;
+`claude --resume` resumes without what was cut. What a rewind took out is the line `cutUuid` names and every line
+that hangs from it, by `parentUuid`, or by `logicalParentUuid` across a compaction (`terminal.ClaudeCut`): only
+that, since parallel tool calls branch off the answer that made them and stay. Every reader that shows the
+conversation leaves those lines out: the chat read back, the last-turn recap, the card's task list and the
+context readout, which reads the whole file when the cut line is behind its tail. A transcript with no rewind
+marker is read as before. The cost and token ledger reads every line once, by offset, so what a rewind took out
+stays counted and nothing is counted twice.
+
+The person's messages are numbered by the chat (`ChatItem.Turn`), a message sent during a turn included. The
+lines rewind needs are read from the transcript afresh at the time, under the same rules (`claudeDriver.targets`):
+a message sent in this process is never read back otherwise. A transcript that counts another number of messages
+than the chat shows is refused.
+
 ## Plugin install
 
 Driven through Claude Code's own plugin CLI (`internal/agentplugin`), so lich writes none of the files itself

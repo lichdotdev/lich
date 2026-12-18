@@ -161,6 +161,15 @@ func (s *Service) resumeTerminal(id, projectID, kind, cwd string) error {
 }
 
 // running is session id's chat, nil when its process is not running.
+// switchingNow reports whether session id's chat is being started again or
+// taken back (claim): a message sent then would reach a process on its way
+// out, or a conversation cut part way.
+func (s *Service) switchingNow(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.switching[id]
+}
+
 func (s *Service) running(id string) *chatSession {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -356,7 +365,7 @@ func (s *Service) Prompt(ctx context.Context, opts api.ChatPromptOptions) (api.N
 	if err != nil {
 		return api.None{}, err
 	}
-	if s.term.TurnOpen(opts.ID) && !c.turnRunning() {
+	if s.term.TurnOpen(opts.ID) && !c.turnRunning() || s.switchingNow(opts.ID) {
 		return api.None{}, errBusy
 	}
 	s.typedIn(c)
@@ -388,6 +397,9 @@ func (s *Service) Steer(ctx context.Context, opts api.ChatPromptOptions) (api.No
 	m, err := compose(opts.Text, opts.Attachments)
 	if err != nil {
 		return api.None{}, err
+	}
+	if s.switchingNow(opts.ID) {
+		return api.None{}, errBusy
 	}
 	s.typedIn(c)
 	c.conv.userMessage(opts.Text, filePaths(opts.Attachments))

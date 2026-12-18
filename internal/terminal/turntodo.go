@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
@@ -172,13 +173,20 @@ func (c *todoCursors) read(id string, src usageSource) (todoList, bool) {
 	var list todoList
 	var changed bool
 	c.cursors.under(id, info, func(cur *transcriptCursor[todoList], _ bool) {
+		was := cur.value
 		lines, end := readLines(f, cur.offset, info.Size())
-		found, ok := lastTodo(lines, reader)
-		cur.info, cur.offset = info, end
-		if ok {
-			changed = found != cur.value
+		// A rewind may have taken the list on record out with its turn: the
+		// list is the last one left in the conversation, read from the top.
+		if bytes.Contains(lines, claudeRewound) {
+			lines, end = readLines(f, 0, info.Size())
+			lines, _ = claudeLiveLines(lines)
+			cur.value = todoList{}
+		}
+		if found, ok := lastTodo(lines, reader); ok {
 			cur.value = found
 		}
+		cur.info, cur.offset = info, end
+		changed = cur.value != was
 		list = cur.value
 	})
 	return list, changed

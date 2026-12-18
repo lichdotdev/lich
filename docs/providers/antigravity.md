@@ -28,6 +28,22 @@ forwarding any user-configured `statusLine`) without touching `settings.json`, s
 (`internal/terminal/antigravity_statusline.go`). For `--fork`, `lich` branches the conversation via `agy acp`
 `session/fork` (1.5.23+) before spawning `--conversation` on the copy (`internal/terminal/antigravity_fork.go`).
 
+Antigravity 1.6.0 added a shared local server (`agy server`, `--server`, `--no-server`, and a `Shared Server`
+setting in `/config` that is `off`, `attach` or `auto-start`). It is off unless the person turned it on (measured
+2026-12-18: two terminals in one project were two processes with their own ports and `agy server status`
+read `inactive`; `agy acp` started no server even with the setting on `auto-start`). With `auto-start` the first terminal starts
+`agy server run` in its own session and process group, a second terminal attaches to it, and closing the first
+(SIGTERM, as lich closes a card) leaves the server and the second terminal running with no one to stop the
+server; it was still up a minute after the last terminal closed. Which environment and sandbox an attached
+session's tools run in was not measured. A server is found in the HOME's
+`.gemini/antigravity-cli/daemon/`, so a profile's link home would have a server of its own (inferred, not run).
+
+When the home's `settings.json` has `sharedServer` as `attach` or `auto-start`, lich adds `"sharedServer": "off"` to
+the per-session `--settings` (`docs/ceilings.md` › the Shared Server). It adds it only then: `--settings` refuses a
+key the agy does not know (1.6.0 answers an unknown one with `unknown setting` and exit 1), so sending it
+to every session would stop an older agy at start. `--settings` beats the file, as does `--no-server` (both measured
+with the file on `auto-start`), and `agy -p` never starts a server.
+
 A misspelled effort level starts without a word. On resume 1.1.25 comes back on the saved default its own
 `/model` and `/effort` write (`settings.json`), not on the conversation's, so a model or level lich set at birth
 falls back to that default.
