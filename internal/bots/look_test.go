@@ -47,3 +47,21 @@ func TestSetLookRefusesAnUnknownLookAndANonBot(t *testing.T) {
 		t.Fatal("a session that is no bot was given a look")
 	}
 }
+
+// A bot whose session is closed is still a bot, and is listed with its
+// project and label: a channel may hold it while it is closed.
+func TestClosedBotIsListed(t *testing.T) {
+	r := newRig(t, "a", "b")
+	r.bot(t, "a")
+	r.bot(t, "b")
+	if _, err := r.db.CloseSession(t.Context(), api.ParkSessionOptions{SessionID: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	bots, err := r.db.Bots()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bots) != 2 || bots[1].SessionID != "b" || bots[1].Label != "b" || bots[1].ProjectID != "p1" {
+		t.Fatalf("bots = %+v, want a and the closed b with its label and project", bots)
+	}
+}

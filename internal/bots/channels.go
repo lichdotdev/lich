@@ -270,13 +270,7 @@ func mentioned(c api.Channel, text string) map[string]bool {
 		if !ok {
 			return named
 		}
-		best := ""
-		for _, member := range c.Members {
-			label := strings.ToLower(member.Label)
-			if len(label) > len(best) && strings.HasPrefix(after, label) && !startsWord(after[len(label):]) {
-				best = label
-			}
-		}
+		best := labelAt(c.Members, after)
 		for _, member := range c.Members {
 			if best != "" && strings.ToLower(member.Label) == best {
 				named[member.SessionID] = true
@@ -284,6 +278,19 @@ func mentioned(c api.Channel, text string) map[string]bool {
 		}
 		rest = after
 	}
+}
+
+// labelAt is the longest member label, lowercased, that lowered text opens
+// with as a whole word, or "" for none.
+func labelAt(members []api.ChannelMember, text string) string {
+	best := ""
+	for _, member := range members {
+		label := strings.ToLower(member.Label)
+		if len(label) > len(best) && strings.HasPrefix(text, label) && !startsWord(text[len(label):]) {
+			best = label
+		}
+	}
+	return best
 }
 
 func startsWord(s string) bool {
@@ -867,6 +874,13 @@ func (s *Service) validChannel(o api.SaveChannelOptions) error {
 		project, ok := s.store.SessionProject(id)
 		if !ok || project != o.ProjectID {
 			return fmt.Errorf("session %q is not in this project", id)
+		}
+		_, isBot, err := s.store.Bot(id)
+		if err != nil {
+			return err
+		}
+		if !isBot {
+			return fmt.Errorf("%q is not a bot: only bots can be a channel's members, and a session becomes one when it gets a role", s.store.SessionLabel(id))
 		}
 	}
 	return nil

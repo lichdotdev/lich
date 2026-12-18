@@ -51,6 +51,7 @@ type Store interface {
 	SetRoutineDue(id string, due int64) error
 	SetRoutineSeen(id string, keys []string) error
 	SetRoutineSeat(id, seat string) error
+	RoutineSeatOf(seat string) (bot string, ok bool, err error)
 	StartRun(api.RoutineRun) (int64, error)
 	EndRun(id, ended int64, outcome, summary string) error
 	Runs(sessionID string, limit int) ([]api.RoutineRun, error)
@@ -58,8 +59,9 @@ type Store interface {
 	PruneRuns(sessionID string, before int64, keep int) error
 
 	Channels() ([]api.Channel, error)
-	SaveChannel(api.SaveChannelOptions) error
+	SaveChannel(api.SaveChannelOptions) ([]string, error)
 	ReorderChannel(channelID string, members []string) error
+	LeaveChannels(member string) ([]string, error)
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
@@ -95,6 +97,9 @@ type Terminal interface {
 	// ContextTokens is how many tokens a session's conversation holds, false
 	// where its provider records none.
 	ContextTokens(id string) (int, bool)
+	// ContinueIn moves a session's conversation to another profile and carries
+	// on there.
+	ContinueIn(context.Context, api.ContinueInOptions) (api.None, error)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop
@@ -140,8 +145,8 @@ type Service struct {
 	notify func(summary, detail string)
 	// root is where bots keep their homes (home.go), "" for none.
 	root string
-	// files is a session's artifacts folder, where a channel member that is
-	// no bot keeps its notes.
+	// files is a session's artifacts folder, where a bot with no home
+	// keeps its notes.
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time
@@ -195,6 +200,9 @@ type Service struct {
 	// rounds is the person's message going round a channel's members, by
 	// channel, until its last member's turn ends.
 	rounds map[string]*round
+	// followAfterTurn is the profile each seat moves to once its turn ends:
+	// its bot moved while it worked, and Continue in refuses a turn in progress.
+	followAfterTurn map[string]string
 }
 
 // New wires the service. notify raises a desktop notification; root is
@@ -206,7 +214,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
-		briefed: map[string]bool{},
+		briefed: map[string]bool{}, followAfterTurn: map[string]string{},
 	}
 }
 
@@ -229,6 +237,7 @@ func (s *Service) Run(ctx context.Context) {
 func (s *Service) Observe(sessionID, state string) {
 	s.observeRun(sessionID, state)
 	s.observeWake(sessionID, state)
+	s.followAfter(sessionID, state)
 }
 
 // emitBots sends every bot as it now stands.

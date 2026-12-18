@@ -1630,7 +1630,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the
-  member's files key, so the sandbox binds it the member's home (or artifacts folder, for a member that is no bot),
+  member's files key, so the sandbox binds it the member's home,
   and names it `<member> #<channel>`; the member's own session never gets a channel
   wake again. A seat carries what it was woken with and the newest of its unread thread under 6,000 characters,
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
@@ -1700,11 +1700,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Providers), so an agent never opened as a chat lists none and runs on its default.
 - **A bot's profile is its chat's, and what it opens follows it** (`internal/bots/runtime.go`, `ObserveEvent`;
   `internal/spawn/seat.go`, `SeatOptions.Profile`). A channel seat and a routine's own session are born in the
-  profile of the bot's chat (`inheritCaller`), and when the chat changes profile (`session-profile`) they close
-  and are born again in the new one on their next wake, so a seat's conversation is not carried over. The agent
-  picker lists an agent once per logged-in profile and a bot moved onto one is born in it. The usage-limit notice
-  offering to move a bot is the profile offer of Claude Code and Codex, the only providers lich reads a limit
-  for; Crush has no profiles, and an opencode chat cannot move to another profile, so there and on Antigravity it
+  profile of the bot's chat (`inheritCaller`), and when the chat changes profile (`session-profile`) each moves
+  there through Continue in, keeping its conversation (`followSeat`). A seat mid-turn moves when that turn ends,
+  and one with no conversation yet closes and is born in the new profile on its next wake. An opencode seat,
+  whose conversation cannot move, stays in the profile it was in until it closes on its own: born again it would
+  lose what it was doing. The agent picker lists an agent once per logged-in profile and a bot moved onto one is
+  born in it. The usage-limit notice offering to move a bot is the profile offer of Claude Code and Codex, the
+  only providers lich reads a limit for; Crush has no profiles, and an opencode chat cannot move to another profile, so there and on Antigravity it
   is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
   is filed in it, which is where its workers go (`spawn.subagentFolder`): a bot the person filed elsewhere, or a
   folder renamed apart from it, loses the face.

@@ -37,6 +37,10 @@ type fakes struct {
 	stopped   []string
 	// failForget refuses to forget a conversation.
 	failForget bool
+	// moved is every Continue in asked, as "session>profile".
+	moved []string
+	// failMove refuses Continue in for these sessions with its error.
+	failMove map[string]error
 	// working is the sessions whose hooks report a turn running.
 	working map[string]bool
 	// owes is the sessions holding an errand their asker waits on.
@@ -115,6 +119,16 @@ func (f *fakes) ContextTokens(id string) (int, bool) {
 	return n, ok
 }
 
+func (f *fakes) ContinueIn(_ context.Context, o api.ContinueInOptions) (api.None, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.failMove[o.ID]; err != nil {
+		return api.None{}, err
+	}
+	f.moved = append(f.moved, o.ID+">"+o.Profile)
+	return api.None{}, f.db.SetSessionProfile(o.ID, o.Profile)
+}
+
 func (f *fakes) CloseBy(id, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -136,6 +150,8 @@ type seats struct {
 	// the one spawn.Restart resumes ("" starts it empty).
 	resumed []string
 	closed  []string
+	// opening runs before a channel seat's opening answers.
+	opening func()
 	on      []spawn.SeatOptions
 	born    []spawn.SeatOptions
 	f       *fakes
@@ -150,6 +166,9 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 	sp.mu.Unlock()
 	if err := sp.add(ctx, member, id, label, "claude", 100+n); err != nil {
 		return api.OpenedSession{}, err
+	}
+	if sp.opening != nil {
+		sp.opening()
 	}
 	return api.OpenedSession{ID: id}, sp.db.SetSessionLean(id)
 }
@@ -271,7 +290,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, working: map[string]bool{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()
@@ -291,6 +310,21 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 	// it still writes the store and the copies (attachTo waits again for its
 	// own folder, removed before this runs).
 	t.Cleanup(r.delivering.Wait)
+	return r
+}
+
+// newChannelRig is newRig with every session a bot, as a channel's members are.
+func newChannelRig(t *testing.T, sessions ...string) *rig {
+	t.Helper()
+	return newChannelRigOf(t, "claude", sessions...)
+}
+
+func newChannelRigOf(t *testing.T, kind string, sessions ...string) *rig {
+	t.Helper()
+	r := newRigOf(t, kind, sessions...)
+	for _, id := range sessions {
+		r.bot(t, id)
+	}
 	return r
 }
 

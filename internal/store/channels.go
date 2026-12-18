@@ -72,9 +72,11 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 
 // SaveChannel writes a channel and sets its members to exactly members, in
 // that order, keeping what a member that stays has read. First is not stored:
-// it is the first member.
-func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
-	return s.tx(func(tx *sql.Tx) error {
+// it is the first member. It returns the seats of the members it took out,
+// read as they leave so none opened meanwhile is missed.
+func (s *Service) SaveChannel(c api.SaveChannelOptions) ([]string, error) {
+	var left []string
+	err := s.tx(func(tx *sql.Tx) error {
 		_, err := tx.Exec(
 			`INSERT INTO channels (id, project_id, name, topic) VALUES (?, ?, ?, ?)
 			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic`,
@@ -82,9 +84,8 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 		if err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)
 		}
-		if _, err := tx.Exec(`DELETE FROM channel_members WHERE channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?))`,
-			c.ID, jsonList(c.Members)); err != nil {
-			return fmt.Errorf("drop channel members: %w", err)
+		if left, err = dropMembers(tx, c.ID, c.Members); err != nil {
+			return err
 		}
 		for i, id := range c.Members {
 			// A new member starts at the end of the thread: what was said before
@@ -98,6 +99,32 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) error {
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return left, nil
+}
+
+// dropMembers takes out of channelID every member not in stay and returns the
+// seats they held.
+func dropMembers(tx *sql.Tx, channelID string, stay []string) ([]string, error) {
+	rows, err := tx.Query(`DELETE FROM channel_members WHERE channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?)) RETURNING seat`,
+		channelID, jsonList(stay))
+	if err != nil {
+		return nil, fmt.Errorf("drop channel members: %w", err)
+	}
+	defer rows.Close()
+	var seats []string
+	for rows.Next() {
+		var seat string
+		if err := rows.Scan(&seat); err != nil {
+			return nil, fmt.Errorf("drop channel members: %w", err)
+		}
+		if seat != "" {
+			seats = append(seats, seat)
+		}
+	}
+	return seats, rows.Err()
 }
 
 // ReorderChannel sets the order of channelID's members, members naming each
@@ -113,12 +140,38 @@ func (s *Service) ReorderChannel(channelID string, members []string) error {
 	})
 }
 
-// SetSeat records the session member talks in channelID from.
+// SetSeat records the session member talks in channelID from. It fails for a
+// session that is no member: its seat would belong to nobody.
 func (s *Service) SetSeat(channelID, member, seat string) error {
-	if _, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member); err != nil {
+	res, err := s.db.Exec(`UPDATE channel_members SET seat = ? WHERE channel_id = ? AND session_id = ?`, seat, channelID, member)
+	if err != nil {
 		return fmt.Errorf("set channel seat: %w", err)
 	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, fmt.Errorf("session %q is no member of channel %q", member, channelID))
+	}
 	return nil
+}
+
+// LeaveChannels takes member out of every channel and returns the seats it
+// held there, read as it leaves so none opened meanwhile is missed.
+func (s *Service) LeaveChannels(member string) ([]string, error) {
+	rows, err := s.db.Query(`DELETE FROM channel_members WHERE session_id = ? RETURNING seat`, member)
+	if err != nil {
+		return nil, fmt.Errorf("leave channels: %w", err)
+	}
+	defer rows.Close()
+	var seats []string
+	for rows.Next() {
+		var seat string
+		if err := rows.Scan(&seat); err != nil {
+			return nil, fmt.Errorf("leave channels: %w", err)
+		}
+		if seat != "" {
+			seats = append(seats, seat)
+		}
+	}
+	return seats, rows.Err()
 }
 
 // SeatOf is the channel and member seat talks for, false for a session that

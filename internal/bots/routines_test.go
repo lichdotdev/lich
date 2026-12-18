@@ -325,7 +325,6 @@ func TestChannelSeatManagesItsBotsRoutines(t *testing.T) {
 // channel seat: quiet called from the seat is not about that run.
 func TestChannelSeatDoesNotQuietItsBotsRun(t *testing.T) {
 	r := seatedRig(t)
-	r.bot(t, "atlas")
 	r.routine(t, "atlas", api.Routine{Every: 30})
 	r.advance(30 * time.Minute)
 	if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas-seat"}); err == nil {

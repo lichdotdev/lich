@@ -73,27 +73,33 @@ func (s *Service) SetRole(_ context.Context, o api.SetBotRoleOptions) (api.None,
 	return api.None{}, s.setRole(o.SessionID, o.Role)
 }
 
-// SetOwnRole is SetRole for the bot the calling agent is. A channel seat may
-// not drop the role: that closes every seat, its own turn with them.
+// SetOwnRole is SetRole for the bot the calling agent is. A channel seat or a
+// routine's session may not drop the role: that closes every seat, its own
+// turn with them.
 func (s *Service) SetOwnRole(_ context.Context, o api.SetOwnRoleOptions) (api.None, error) {
 	bot, err := s.actsFor(o.From)
 	if err != nil {
 		return api.None{}, err
 	}
 	if bot != o.From && strings.TrimSpace(o.Role) == "" {
-		return api.None{}, errors.New("a role is not removed from a channel: ask for it in the bot's own chat, or remove it in its Bot tab")
+		return api.None{}, errors.New("a role is not removed from a channel or a routine's session: ask for it in the bot's own chat, or remove it in its Bot tab")
 	}
 	return api.None{}, s.setRole(bot, o.Role)
 }
 
 // actsFor is the session a caller's role and routines are: a channel seat's
-// member, else from itself. A session a bot merely opened is not the bot.
+// member, the bot of the routine running in it, else from itself. A session a
+// bot merely opened is not the bot.
 func (s *Service) actsFor(from string) (string, error) {
 	_, member, seat, err := s.store.SeatOf(from)
-	if err != nil || !seat {
-		return from, err
+	if err != nil || seat {
+		return member, err
 	}
-	return member, nil
+	bot, ok, err := s.store.RoutineSeatOf(from)
+	if err != nil || ok {
+		return bot, err
+	}
+	return from, nil
 }
 
 func (s *Service) setRole(sessionID, role string) error {
@@ -104,15 +110,22 @@ func (s *Service) setRole(sessionID, role string) error {
 	if _, ok := s.store.SessionProject(sessionID); !ok {
 		return fmt.Errorf("no session %q", sessionID)
 	}
+	var left []string
 	if role == "" {
 		s.closeRoutineSeats(sessionID)
+		var err error
+		if left, err = s.store.LeaveChannels(sessionID); err != nil {
+			return err
+		}
+		s.closeLeft(left)
+		s.emitChannels()
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
 	if err != nil {
 		return err
 	}
 	if role == "" && was {
-		s.closeSeats(sessionID)
+		s.emitChannels()
 	}
 	if role != "" && !was {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
@@ -185,7 +198,20 @@ func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions)
 		return api.Routine{}, err
 	}
 	o.Routine.SessionID = bot
+	if old, ok := s.runsIn(o.Routine.ID, o.From); ok && (old.Model != o.Routine.Model || old.Effort != o.Routine.Effort) {
+		return api.Routine{}, errFromRoutineSeat
+	}
 	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
+}
+
+// errFromRoutineSeat refuses what would close a routine's session while its
+// own turn asks for it.
+var errFromRoutineSeat = errors.New("a routine is not deleted, nor its model or effort changed, from its own session: ask for it in the bot's own chat, or in its Bot tab")
+
+// runsIn is routine id when it runs in session from.
+func (s *Service) runsIn(id, from string) (store.StoredRoutine, bool) {
+	old, ok, err := s.store.Routine(id)
+	return old, err == nil && ok && old.Seat != "" && old.Seat == from
 }
 
 func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
@@ -252,6 +278,9 @@ func (s *Service) DeleteOwnRoutine(_ context.Context, o api.OwnRoutineIDOptions)
 	bot, err := s.actsFor(o.From)
 	if err != nil {
 		return api.None{}, err
+	}
+	if _, ok := s.runsIn(o.ID, o.From); ok {
+		return api.None{}, errFromRoutineSeat
 	}
 	return api.None{}, s.deleteRoutine(o.ID, bot, api.ScheduledByAgent)
 }
@@ -354,14 +383,14 @@ func (s *Service) SetLook(_ context.Context, o api.SetBotLookOptions) (api.None,
 
 // freeLook is the look sessionID's project uses least among its other bots.
 func (s *Service) freeLook(sessionID string) string {
-	project, _ := s.store.SessionProject(sessionID)
 	bots, err := s.store.Bots()
 	if err != nil {
 		slog.Warn("bots: read bots for a look", "err", err)
 	}
+	project, _ := s.store.SessionProject(sessionID)
 	var taken []string
 	for _, b := range bots {
-		if p, _ := s.store.SessionProject(b.SessionID); p == project && b.SessionID != sessionID {
+		if b.ProjectID == project && b.SessionID != sessionID {
 			taken = append(taken, b.Look)
 		}
 	}
@@ -420,10 +449,11 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		o.ID = id
 	}
 	o.Members = s.answerOrder(o)
-	s.closeLeavingSeats(o)
-	if err := s.store.SaveChannel(o); err != nil {
+	left, err := s.store.SaveChannel(o)
+	if err != nil {
 		return api.Channel{}, err
 	}
+	s.closeLeft(left)
 	s.emitChannels()
 	return s.channel(o.ID)
 }
@@ -595,18 +625,19 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.C
 		return api.ChannelPosted{}, err
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
-		Text: addressed(o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
+		Text: addressed(c.Members, o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
 	return s.speak(c, m, o.From)
 }
 
 // addressed is task opening with "@label": the thread draws a handoff as its
-// text alone, so the @ is what tells the person who took it.
-func addressed(task, label string) string {
-	at := "@" + label
-	if len(task) >= len(at) && strings.EqualFold(task[:len(at)], at) {
+// text alone, so the @ is what tells the person who took it. The opening @ is
+// read the way mentioned reads it: "@Ana2" or "@Bots Engineer" does not
+// already name Ana or Bots.
+func addressed(members []api.ChannelMember, task, label string) string {
+	if rest, ok := strings.CutPrefix(task, "@"); ok && labelAt(members, strings.ToLower(rest)) == strings.ToLower(label) {
 		return task
 	}
-	return at + " " + task
+	return "@" + label + " " + task
 }
 
 func filePaths(files []api.DropAttachment) []string {

@@ -34,7 +34,7 @@ const (
 	MessageWorked = "worked"
 )
 
-// Channel is a thread shared by sessions of one project and the person.
+// Channel is a thread shared by bots of one project and the person.
 // Members are in the order they answer the person, one at a time; First is the
 // first of them, the one a message from the person that names nobody
 // addresses, "" for a channel with no member. Unread counts what the person
@@ -50,7 +50,7 @@ type Channel struct {
 	LastAt    int64           `json:"lastAt"`
 }
 
-// ChannelMember is a session in a channel. Unread counts the messages it has
+// ChannelMember is a bot in a channel. Unread counts the messages it has
 // not read, the number its wake envelope carries.
 type ChannelMember struct {
 	SessionID string `json:"sessionId"`

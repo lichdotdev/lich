@@ -137,7 +137,7 @@ func TestBotRowsFollowResume(t *testing.T) {
 	if _, err := svc.StartRun(api.RoutineRun{RoutineID: "r1", SessionID: "s1", Started: 5, Outcome: api.RunQuiet}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", First: "s1", Members: []string{"s1", "keep"}}); err != nil {
+	if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", First: "s1", Members: []string{"s1", "keep"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.SetSeat("c1", "keep", "s1"); err != nil {
@@ -178,7 +178,7 @@ func TestBotRowsFollowResume(t *testing.T) {
 
 func TestChannelThreadAndReads(t *testing.T) {
 	svc := botTestStore(t)
-	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1", "keep"}}); err != nil {
+	if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1", "keep"}}); err != nil {
 		t.Fatal(err)
 	}
 	post := func(author, text string) {
@@ -225,7 +225,7 @@ func TestChannelThreadAndReads(t *testing.T) {
 	if err := svc.MarkPersonRead("c1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
+	if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
 		t.Fatal(err)
 	}
 	chans, _ = svc.Channels()
@@ -267,7 +267,7 @@ func TestBotMCPRoundTripAndResume(t *testing.T) {
 // which keeps a cleanup off its files.
 func TestChannelFiles(t *testing.T) {
 	svc := botTestStore(t)
-	if err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
+	if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", Kind: api.MessagePost, Files: []string{"/d/channel-c1/a.png"}}); err != nil {

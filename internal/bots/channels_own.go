@@ -18,6 +18,9 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 	if err != nil {
 		return api.Channel{}, err
 	}
+	if member, err = s.routineBot(member); err != nil {
+		return api.Channel{}, err
+	}
 	project, ok := s.store.SessionProject(member)
 	if !ok {
 		return api.Channel{}, fmt.Errorf("no session %q", member)
@@ -50,6 +53,20 @@ func (s *Service) CreateOwnChannel(ctx context.Context, o api.CreateOwnChannelOp
 		return api.Channel{}, err
 	}
 	return s.SaveChannel(ctx, save)
+}
+
+// routineBot is the bot whose routine runs in session id, or id itself.
+func (s *Service) routineBot(id string) (string, error) {
+	routines, err := s.store.Routines()
+	if err != nil {
+		return "", err
+	}
+	for _, r := range routines {
+		if r.Seat == id {
+			return r.SessionID, nil
+		}
+	}
+	return id, nil
 }
 
 // EditOwnChannel is a member changing its channel: what o names changes and
@@ -118,26 +135,18 @@ func (s *Service) checkOwn(o api.SaveChannelOptions) error {
 	return nil
 }
 
-// candidates are the sessions of project a channel can hold, as the window
-// lists them: no shell and no seat.
+// candidates are the bots of project a channel can hold, open or closed, as
+// the window lists them: no shell.
 func (s *Service) candidates(project string) ([]api.Session, error) {
-	projects, err := s.store.LoadState(context.Background(), api.None{})
+	bots, err := s.store.Bots()
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(projects, func(p api.Project) bool { return p.ID == project })
-	if i < 0 {
-		return nil, fmt.Errorf("no open project %q", project)
-	}
 	var out []api.Session
-	for _, sess := range projects[i].Sessions {
-		if sess.Kind == "shell" {
-			continue
+	for _, b := range bots {
+		if b.ProjectID == project && s.store.SessionKind(b.SessionID) != "shell" {
+			out = append(out, api.Session{ID: b.SessionID, Label: b.Label})
 		}
-		if _, _, seat, err := s.store.SeatOf(sess.ID); err != nil || seat {
-			continue
-		}
-		out = append(out, sess)
 	}
 	return out, nil
 }
@@ -177,7 +186,7 @@ func resolve(candidates []api.Session, target string) (string, error) {
 		for _, c := range candidates {
 			labels = append(labels, strconv.Quote(c.Label))
 		}
-		return "", fmt.Errorf("no session %q in this project can join a channel; these can: %s", target, strings.Join(labels, ", "))
+		return "", fmt.Errorf("no bot %q in this project: only bots can be a channel's members, and a session becomes one when it gets a role. The project's bots: %s", target, strings.Join(labels, ", "))
 	default:
 		return "", fmt.Errorf("%q names %d sessions (%s): name one by its id", target, len(ids), strings.Join(ids, ", "))
 	}

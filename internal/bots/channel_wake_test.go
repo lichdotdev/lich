@@ -10,7 +10,7 @@ import (
 // pairRig is a channel of ada and linus alone, First ada.
 func pairRig(t *testing.T) (*rig, api.Channel) {
 	t.Helper()
-	r := newRig(t, "ada", "linus")
+	r := newChannelRig(t, "ada", "linus")
 	c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 	if err != nil {
 		t.Fatal(err)

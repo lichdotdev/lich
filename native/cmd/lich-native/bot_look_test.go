@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -100,9 +99,15 @@ func TestSeatsLeaveTheList(t *testing.T) {
 	if got := seatOf(api.Channel{Members: []api.ChannelMember{{SessionID: "b"}}}, "b"); got != "b" {
 		t.Fatalf("seatOf before a seat = %q, want the member's own session", got)
 	}
-	sessions := []backend.Session{{ID: "a", Kind: "claude"}, {ID: "sa", Kind: "claude"}, {ID: "sh", Kind: "shell"}}
-	if got := channelCandidates(sessions, s.seats()); len(got) != 1 || got[0].ID != "a" {
-		t.Fatalf("candidates = %+v, want a alone: no seat, no shell", got)
+	// Contract change: a channel holds bots only, open or closed.
+	bots := botsStore{list: []api.Bot{
+		{SessionID: "a", Label: "A", ProjectID: "p1", Role: "Lead"},
+		{SessionID: "closed", Label: "C", ProjectID: "p1", Role: "Lead"},
+		{SessionID: "other", Label: "O", ProjectID: "p2", Role: "Lead"},
+	}}
+	got := bots.among("p1")
+	if len(got) != 2 || got[0].ID != "a" || got[0].Label != "A" || got[1].ID != "closed" {
+		t.Fatalf("candidates = %+v, want the project's bots a and closed, no other project's", got)
 	}
 }
 

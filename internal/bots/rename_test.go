@@ -15,9 +15,8 @@ import (
 func TestRenamingABotRenamesItsSeats(t *testing.T) {
 	for _, kind := range providerKinds() {
 		t.Run(kind, func(t *testing.T) {
-			r := newRigOf(t, kind, "ada", "linus")
+			r := newChannelRigOf(t, kind, "ada", "linus")
 			r.db.SetSessionRenamed(r.Renamed)
-			r.bot(t, "ada")
 			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 			if err != nil {
 				t.Fatal(err)
@@ -69,9 +68,8 @@ func TestMovingABotLeavesNoSeatUnderTheProviderName(t *testing.T) {
 			continue
 		}
 		t.Run(kind, func(t *testing.T) {
-			r := newRig(t, "ada", "linus")
+			r := newChannelRig(t, "ada", "linus")
 			r.db.SetSessionRenamed(r.Renamed)
-			r.bot(t, "ada")
 			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "#launch", First: "ada", Members: []string{"ada", "linus"}})
 			if err != nil {
 				t.Fatal(err)
@@ -96,5 +94,36 @@ func TestMovingABotLeavesNoSeatUnderTheProviderName(t *testing.T) {
 				t.Errorf("routine session parked as %q, want %q", got, "ada · triage")
 			}
 		})
+	}
+}
+
+// Renaming a bot announces the bots again, so Add member lists its new name.
+func TestRenamingABotAnnouncesBots(t *testing.T) {
+	r := newRig(t, "ada", "plain")
+	r.bot(t, "ada")
+	r.db.SetSessionRenamed(r.Renamed)
+	count := func() (n int) {
+		r.f.mu.Lock()
+		defer r.f.mu.Unlock()
+		for _, e := range r.f.events {
+			if e == api.BotsEvent.Name {
+				n++
+			}
+		}
+		return n
+	}
+	before := count()
+	if _, err := r.db.RenameSession(t.Context(), api.LabelSessionOptions{SessionID: "ada", Label: "Edvaldo"}); err != nil {
+		t.Fatal(err)
+	}
+	if count() == before {
+		t.Fatal("renaming a bot announced no bots")
+	}
+	before = count()
+	if _, err := r.db.RenameSession(t.Context(), api.LabelSessionOptions{SessionID: "plain", Label: "Other"}); err != nil {
+		t.Fatal(err)
+	}
+	if count() != before {
+		t.Fatal("renaming a session that is no bot announced bots")
 	}
 }

@@ -41,12 +41,11 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 	return nil
 }
 
-// Bots returns every bot whose session is open, without routines.
+// Bots returns every bot, its session open or closed, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
-		   FROM bots b JOIN sessions s ON s.id = b.session_id
-		  WHERE s.is_open = 1 ORDER BY s.label`)
+		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
+		   FROM bots b JOIN sessions s ON s.id = b.session_id ORDER BY s.label, s.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("query bots: %w", err)
 	}
@@ -54,7 +53,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		out = append(out, b)
@@ -78,7 +77,7 @@ func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 }
 
 // SetBotRole makes a session a bot, or renames its role, and reports whether
-// it was a bot already. An empty role ends it being one, routines included.
+// it was a bot already. An empty role ends it being one: its routines go.
 func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, error) {
 	_, was, err := s.Bot(sessionID)
 	if err != nil {
@@ -278,6 +277,21 @@ func (s *Service) SetRoutineSeat(id, seat string) error {
 		return fmt.Errorf("record routine seat: %w", err)
 	}
 	return nil
+}
+
+// RoutineSeatOf is the bot whose routine runs in session seat, if one does.
+func (s *Service) RoutineSeatOf(seat string) (bot string, ok bool, err error) {
+	if seat == "" {
+		return "", false, nil
+	}
+	err = s.db.QueryRow(`SELECT session_id FROM routines WHERE seat = ? LIMIT 1`, seat).Scan(&bot)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read routine seat: %w", err)
+	}
+	return bot, true, nil
 }
 
 // MoveBot carries a bot from session from to session to, which it runs in from

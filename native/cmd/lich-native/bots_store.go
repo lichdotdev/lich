@@ -65,6 +65,20 @@ func (s *botsStore) of(id string) (api.Bot, bool) {
 	return s.list[i], true
 }
 
+// among is the bots of project projectID, open or closed, the ones a channel
+// may hold.
+func (s *botsStore) among(projectID string) []backend.Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []backend.Session
+	for _, b := range s.list {
+		if b.ProjectID == projectID {
+			out = append(out, backend.Session{ID: b.SessionID, Label: b.Label})
+		}
+	}
+	return out
+}
+
 // running is whether session id has a routine run in flight.
 // ofRoutineSeat is the routine that runs in session id, its SessionID the
 // bot's, false for a session that runs none.

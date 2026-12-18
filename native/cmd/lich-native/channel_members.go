@@ -21,7 +21,6 @@ import (
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
 	memberRowHeight    = ui.Space(9)
-	memberPickHeight   = ui.Space(8)
 	addMemberWidth     = ui.Space(74)
 	addMemberMaxHeight = ui.Space(90)
 	// mentionFaceSize keeps a look inside a row of the @ list.
@@ -192,7 +191,8 @@ func roleWithNote(gtx C, role, note layout.Widget) D {
 }
 
 // memberAvatar is a member's look playing the pose of sv, the session it
-// answers from, or its provider's mark when it is no bot.
+// answers from, or its provider's mark for one that wrote here as a bot and is
+// none now.
 func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
 	if look == "" {
 		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
@@ -201,7 +201,8 @@ func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Tim
 }
 
 // mentionMembers is c's members as the @ list offers them, each with its
-// look standing still, as the thread draws it, or its provider's mark when it is no bot.
+// look standing still, as the thread draws it, or a provider's mark while its
+// chat is closed and tells none.
 func (u *window) mentionMembers(c api.Channel) []mentionMember {
 	out := make([]mentionMember, 0, len(c.Members))
 	for _, m := range c.Members {
@@ -224,13 +225,7 @@ func (u *window) mentionMembers(c api.Channel) []mentionMember {
 	return out
 }
 
-// channelCandidates are the sessions of projectID a channel may hold: every
-// agent, no shell and no member's seat.
-func channelCandidates(sessions []backend.Session, seats map[string]bool) []backend.Session {
-	return slices.DeleteFunc(slices.Clone(sessions), func(s backend.Session) bool { return s.Kind == "shell" || seats[s.ID] })
-}
-
-// addMember is Add member and its popover: the project's sessions to search,
+// addMember is Add member and its popover: the project's bots to search,
 // each checked while it is a member. A check saves the channel at once.
 func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	s := &u.channels
@@ -246,7 +241,7 @@ func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	if !ok {
 		return D{}
 	}
-	candidates := channelCandidates(p.Sessions, u.model.channels.seats())
+	candidates := u.model.bots.among(p.ID)
 	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberPicks(gtx, th, c, candidates)
 	}).Above()
@@ -269,7 +264,7 @@ func pick(m map[string]*ui.Bool, id string) *ui.Bool {
 func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []backend.Session) D {
 	s := &u.channels
 	query := strings.ToLower(strings.TrimSpace(s.search.Text()))
-	search := th.Input(&s.search, i18n.T("bots.channels.searchSessions"))
+	search := th.Input(&s.search, i18n.T("bots.channels.searchBots"))
 	search.Leading, search.Height, search.TextSize = icSearch, ui.Space(8), ui.TextXS
 	rows := []layout.FlexChild{layout.Rigid(search.Layout), ui.VGap(1)}
 	changed := false
@@ -316,26 +311,23 @@ func (u *window) saveMembers(c api.Channel, candidates []backend.Session) {
 	}()
 }
 
-// memberPick is a session to check: its box, mark, name and role, and note at
-// the right (First, in the New channel dialog).
+// memberPick is a bot to check: its box, look, name and role, and note at the
+// right (First, in the New channel dialog).
 func (u *window) memberPick(gtx C, th *ui.Theme, b *ui.Bool, sess backend.Session, note string) D {
-	role := ""
-	if bot, ok := u.model.bots.of(sess.ID); ok {
-		role = bot.Role
-	}
+	bot, _ := u.model.bots.of(sess.ID)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return b.Layout(gtx, func(gtx C) D {
-		h := gtx.Dp(memberPickHeight)
+		h := gtx.Dp(memberRowHeight)
 		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Checkbox(b).Layout),
 				ui.Gap(2),
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sess.Kind, ui.Space(3.5), markPixel) }),
+				layout.Rigid(lookWidget(bot.Look, botPose{name: poseIdle, still: true}, lookSize)),
 				ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextSM, sess.Label).Weight(font.Medium).Truncated().Layout),
 				ui.Gap(1.5),
-				layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout),
+				layout.Flexed(1, th.Text(ui.TextXS, bot.Role).Muted().Truncated().Layout),
 				layout.Rigid(th.Text(ui.TextXS, note).Muted().Layout),
 			)
 		})
