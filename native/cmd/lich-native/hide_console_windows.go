@@ -9,8 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// hideConsoleWindow sets CREATE_NO_WINDOW and HideWindow so console children
-// spawned by lich-native's GUI-subsystem binary do not pop a console window.
+// lich-native links as a GUI-subsystem binary with no console, so console children pop windows unless suppressed.
 func hideConsoleWindow(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}

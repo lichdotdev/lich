@@ -2,11 +2,15 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -25,8 +29,17 @@ func TestPipeProcessHelper(t *testing.T) {
 		_ = os.Stdin.Close()
 		_, _ = os.Stdout.WriteString("ready\n")
 		time.Sleep(10 * time.Second)
-	case "lsp-hang":
+	case "lsp-hang", "sleep":
 		time.Sleep(10 * time.Second)
+	case "lingering-stderr":
+		child := exec.Command(os.Args[0], "-test.run=^TestPipeProcessHelper$")
+		child.Env = append(os.Environ(), pipeHelperEnv+"=sleep")
+		child.Stderr = os.Stderr
+		hideConsoleWindow(child)
+		if err := child.Start(); err != nil {
+			os.Exit(1)
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "%d\n", child.Process.Pid)
 	}
 	os.Exit(0)
 }
@@ -113,4 +126,52 @@ func TestPipeProcessWaitExitKillsAfterGrace(t *testing.T) {
 	if p.cmd.ProcessState == nil || p.cmd.ProcessState.Success() {
 		t.Fatalf("ProcessState = %v, want killed non-zero exit", p.cmd.ProcessState)
 	}
+}
+
+func TestPipeProcessWaitDelayBoundsLingeringStderr(t *testing.T) {
+	defaultCmd := pipeHelperCmd(t, "echo-exit")
+	pDefault, err := startPipeProcess(defaultCmd)
+	if err != nil {
+		t.Fatalf("startPipeProcess(default): %v", err)
+	}
+	if defaultCmd.WaitDelay != pipeWaitDelay {
+		_ = pDefault.close(50 * time.Millisecond)
+		t.Fatalf("default WaitDelay = %v, want %v", defaultCmd.WaitDelay, pipeWaitDelay)
+	}
+	_ = pDefault.close(2 * time.Second)
+
+	var stderr bytes.Buffer
+	cmd := pipeHelperCmd(t, "lingering-stderr")
+	cmd.Stderr = &stderr
+	cmd.WaitDelay = 50 * time.Millisecond
+	p, err := startPipeProcess(cmd)
+	if err != nil {
+		t.Fatalf("startPipeProcess(lingering-stderr): %v", err)
+	}
+	line, err := bufio.NewReader(p.stdout).ReadString('\n')
+	if err != nil {
+		_ = p.close(50 * time.Millisecond)
+		t.Fatalf("read grandchild pid: %v", err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(line))
+	if err != nil {
+		_ = p.close(50 * time.Millisecond)
+		t.Fatalf("parse grandchild pid %q: %v", line, err)
+	}
+	t.Cleanup(func() {
+		if proc, err := os.FindProcess(pid); err == nil {
+			_ = proc.Kill()
+		}
+	})
+
+	start := time.Now()
+	select {
+	case <-p.exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("exited did not close when grandchild kept stderr pipe open")
+	}
+	if elapsed := time.Since(start); elapsed >= 2*time.Second {
+		t.Fatalf("Wait took %v, expected WaitDelay (50ms) bound", elapsed)
+	}
+	_ = p.close(50 * time.Millisecond)
 }

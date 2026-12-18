@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+// pipeWaitDelay bounds cmd.Wait when cmd.Stderr is an io.Writer and a
+// grandchild inherited the pipe and outlives the server.
+const pipeWaitDelay = time.Second
+
 // pipeProcess runs cmd over OS pipes so waiting on exit never races stdout reads.
 type pipeProcess struct {
 	stdin  *os.File
@@ -31,6 +35,9 @@ func startPipeProcess(cmd *exec.Cmd) (*pipeProcess, error) {
 		return nil, err
 	}
 	cmd.Stdin, cmd.Stdout = inR, outW
+	if cmd.WaitDelay == 0 {
+		cmd.WaitDelay = pipeWaitDelay
+	}
 	if err := cmd.Start(); err != nil {
 		for _, f := range []*os.File{inR, inW, outR, outW} {
 			_ = f.Close()
@@ -47,8 +54,7 @@ func startPipeProcess(cmd *exec.Cmd) (*pipeProcess, error) {
 	return &pipeProcess{stdin: inW, stdout: outR, cmd: cmd, exited: exited}, nil
 }
 
-// close ends the process by closing stdin, kills it if it outstays grace, and
-// closes stdout once the process has exited.
+// close closes stdout only after exit so readers see EOF before the handle closes.
 func (p *pipeProcess) close(grace time.Duration) error {
 	p.closeOnce.Do(func() {
 		err := p.stdin.Close()
@@ -58,7 +64,6 @@ func (p *pipeProcess) close(grace time.Duration) error {
 	return p.closeErr
 }
 
-// waitExit waits up to grace for cmd to exit, killing it if it does not.
 func (p *pipeProcess) waitExit(grace time.Duration) {
 	t := time.AfterFunc(grace, func() { _ = p.cmd.Process.Kill() })
 	<-p.exited

@@ -244,7 +244,9 @@ func runAgy(env []string, args ...string) ([]byte, error) {
 }
 
 func agyCommand(ctx context.Context, path string, args ...string) *exec.Cmd {
-	return winexec.CommandContext(ctx, path, args...)
+	cmd := exec.CommandContext(ctx, path, args...)
+	winexec.Hide(cmd)
+	return cmd
 }
 
 // environ is the account's environment as a process takes it; nil, which

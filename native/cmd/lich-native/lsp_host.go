@@ -23,7 +23,7 @@ import (
 const (
 	// lspStartTimeout bounds a server's start and its initialize handshake.
 	lspStartTimeout = 30 * time.Second
-	// lspShutdownWait bounds how long Close waits after sending exit before killing the server.
+	// lspShutdownWait bounds how long close waits after closing stdin before killing the server.
 	lspShutdownWait = 2 * time.Second
 )
 
