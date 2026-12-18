@@ -148,13 +148,21 @@ func (c *saidCursors) walk(id, path string, read turnReader) string {
 	var answer string
 	c.cursors.under(id, info, func(cur *transcriptCursor[string], fresh bool) {
 		lines, end := readLines(f, cur.offset, info.Size())
+		// A rewind took the answer on record out of the conversation: the
+		// closing words are the last ones left on its branch, read from the top.
+		rewound := bytes.Contains(lines, claudeRewound)
+		if rewound {
+			lines, end = readLines(f, 0, info.Size())
+			lines, _ = claudeLiveLines(lines)
+			cur.value = ""
+		}
 		text, found := lastSaid(lines, read)
 		// A tail holding no prose at all is the one case worth a full walk: it
 		// takes a single tool result larger than the bound, and the words behind
 		// it are exactly the turn the band exists to catch up on. Once per
 		// session: the cursor lands at the end of the file either way, and the
 		// panel this pays for is one somebody just opened.
-		if !found && fresh && cur.offset > 0 {
+		if !found && fresh && cur.offset > 0 && !rewound {
 			lines, end = readLines(f, 0, info.Size())
 			text, found = lastSaid(lines, read)
 		}

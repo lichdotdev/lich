@@ -57,6 +57,16 @@ var (
 	// conversations. It refuses while the agent works, and a conversation the
 	// provider no longer has.
 	ChatResume = define[ChatResumeOptions, None]("chat.Resume")
+	// ChatRewind takes a chat session back to before the person's message
+	// Turn: that message and every one after it leave the conversation, and
+	// the answer hands the message back for the box. With Files the files the
+	// agent edited since go back too, where the provider keeps them. It
+	// refuses while the agent works, in the foreground or the background, and
+	// on a provider that cannot go back.
+	ChatRewind = define[ChatRewindOptions, ChatRewound]("chat.Rewind")
+	// ChatRewindFiles is what ChatRewind with Files would put back, read
+	// without changing anything.
+	ChatRewindFiles = define[ChatRewindOptions, ChatRewindPreview]("chat.RewindFiles")
 
 	// ChatItemEvent carries one item of a chat, whole, each time it changes:
 	// the window replaces the item with the same id, or appends a new one.
@@ -111,6 +121,35 @@ type ChatRunShellOptions struct {
 type ChatResumeOptions struct {
 	ID           string `json:"id"`
 	Conversation string `json:"conversation"`
+}
+
+// ChatRewindOptions names the person's message Turn of session ID's chat
+// (ChatItem.Turn); Files asks for the files back too.
+type ChatRewindOptions struct {
+	ID    string `json:"id"`
+	Turn  int    `json:"turn"`
+	Files bool   `json:"files,omitempty"`
+}
+
+// ChatRewound is the message a rewind took out of the conversation, which
+// goes back to the person's box. Failed says what went wrong once the
+// conversation was back: the files staying as they were, or the chat not
+// starting again.
+type ChatRewound struct {
+	Text   string   `json:"text"`
+	Files  []string `json:"files,omitempty"`
+	Failed string   `json:"failed,omitempty"`
+}
+
+// ChatRewindPreview is what a rewind with Files would put back. Restorable
+// is false where the provider has no copy of them, and Reason says why when
+// it says.
+type ChatRewindPreview struct {
+	Restorable bool     `json:"restorable"`
+	Files      []string `json:"files,omitempty"`
+	Insertions int      `json:"insertions"`
+	Deletions  int      `json:"deletions"`
+	Reason     string   `json:"reason,omitempty"`
 }
 
 // ChatAnswerOptions answers permission item ItemID of session ID with the

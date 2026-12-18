@@ -122,10 +122,34 @@ type claudeLine struct {
 	ToolResult  json.RawMessage `json:"tool_use_result"`
 	SavedResult json.RawMessage `json:"toolUseResult"`
 	// transcript
-	Sidechain bool   `json:"isSidechain"`
-	Meta      bool   `json:"isMeta"`
-	Timestamp string `json:"timestamp"`
+	UUID       string           `json:"uuid"`
+	Attachment claudeAttachment `json:"attachment"`
+	Sidechain  bool             `json:"isSidechain"`
+	Meta       bool             `json:"isMeta"`
+	Timestamp  string           `json:"timestamp"`
 }
+
+// claudeQueued is the attachment Claude Code writes, in place of a user line,
+// for a message that reached it during a turn: one lich steered in, or sent
+// while the agent waited on its questions (seen in sdk-cli transcripts and
+// measured on 2.1.352). In claudeQueuedPrompt mode it is a message of the
+// person's like any other; a finished background task's notice queues in its
+// own mode and is none. rewind_conversation takes either back.
+const (
+	claudeQueued       = "queued_command"
+	claudeQueuedPrompt = "prompt"
+)
+
+// claudeAttachment is the attachment line's own record. Prompt is a string,
+// or the API's blocks when the message carried an image.
+type claudeAttachment struct {
+	Type   string          `json:"type"`
+	Mode   string          `json:"commandMode"`
+	Prompt json.RawMessage `json:"prompt"`
+}
+
+// text is a queued message's text.
+func (a claudeAttachment) text() string { return blockText(a.Prompt) }
 
 type claudeMessage struct {
 	ID      string          `json:"id"`
@@ -339,6 +363,15 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 		return
 	}
 	d, _ := c.drv.(*claudeDriver)
+	// Read back, each message that opened a turn names the line Claude Code
+	// goes back to (claudeDriver.targets).
+	if turn := c.conv.turns(); history {
+		defer func() {
+			for now := turn + 1; now <= c.conv.turns(); now++ {
+				c.conv.setKey(now, line.UUID)
+			}
+		}()
+	}
 	switch line.Type {
 	case "stream_event":
 		if d != nil {
@@ -356,6 +389,11 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 		readClaudeAssistant(c, d, line, history)
 	case "user":
 		readClaudeUser(c, line, history)
+	case "attachment":
+		// Live, a message sent during a turn is already an item: lich wrote it.
+		if history && line.Attachment.Type == claudeQueued && line.Attachment.Mode == claudeQueuedPrompt {
+			readClaudeUserText(c, line.Attachment.text(), stamp(line.Timestamp))
+		}
 	case "system":
 		if history && line.Subtype == claudeCompactBound {
 			readClaudeBoundary(c, line, true)

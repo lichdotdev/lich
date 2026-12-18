@@ -25,6 +25,9 @@ type conversation struct {
 	index   map[string]int
 	turn    int
 	notices int
+	// keys is the provider's own id of the message each turn opened with,
+	// where lich read it (setKey).
+	keys map[int]string
 	// command is the notice of the last local command, which its output
 	// completes if it comes next; any other item ends it.
 	command string
@@ -99,6 +102,7 @@ func (c *conversation) withdraw() (api.ChatItem, bool) {
 	c.items = c.items[:i]
 	delete(c.index, id)
 	delete(c.sent, id)
+	delete(c.keys, c.turn)
 	c.turn--
 	return it, true
 }
