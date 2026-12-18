@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -45,7 +46,7 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 	if err := s.rewindable(c); err != nil {
 		return api.ChatRewound{}, err
 	}
-	msg, _ := c.conv.get(userItem(opts.Turn))
+	msg := c.conv.lineFrom(opts.Turn)
 	cut, whole, err := d.rewind(ctx, opts.Turn, opts.Files)
 	if cut == 0 {
 		return api.ChatRewound{}, err
@@ -59,7 +60,7 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 	}
 	// The conversation went back: the message goes back to the box whatever
 	// failed after, which an error would not carry.
-	got := api.ChatRewound{Text: msg.Text, Files: msg.Files}
+	got := msg
 	if err := errors.Join(err, serr); err != nil {
 		got.Failed = err.Error()
 	}
@@ -133,4 +134,25 @@ func (c *conversation) key(turn int) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.keys[turn]
+}
+
+// lineFrom is the person's message turn as the provider took it back: a
+// message of several text blocks opens a turn for each, all named by its key,
+// and goes back whole, so a later one of them carries the ones before.
+func (c *conversation) lineFrom(turn int) api.ChatRewound {
+	c.mu.Lock()
+	key, first := c.keys[turn], turn
+	for key != "" && first > 1 && c.keys[first-1] == key {
+		first--
+	}
+	c.mu.Unlock()
+	var got api.ChatRewound
+	var texts []string
+	for t := first; t <= turn; t++ {
+		msg, _ := c.get(userItem(t))
+		texts = append(texts, msg.Text)
+		got.Files = append(got.Files, msg.Files...)
+	}
+	got.Text = strings.Join(texts, "\n")
+	return got
 }

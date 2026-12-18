@@ -55,16 +55,19 @@ func (s *Service) Opened(id string) bool {
 // Take sends text as session id's next message: now when no turn runs, after
 // the turns before it otherwise (terminal.ChatSink). A chat not running is
 // started first: a merge notice or a window handoff has no poll that would
-// wake it. Its receipt is acked when the turn carrying it starts.
+// wake it. A switch (claim) is waited out and held meanwhile: the message
+// would land in a conversation cut part way, or a process on its way out. Its
+// receipt is acked when the turn carrying it starts.
 func (s *Service) Take(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error) {
-	c, err := s.ensure(context.Background(), id)
-	if err != nil {
-		return relay.HandedPrompt{}, err
-	}
 	m, err := compose(text, files)
 	if err != nil {
 		return relay.HandedPrompt{}, err
 	}
+	c, release, err := s.takeHold(id)
+	if err != nil {
+		return relay.HandedPrompt{}, err
+	}
+	defer release()
 	c.conv.userMessage(text, filePaths(files))
 	began, err := c.take(m)
 	if err != nil {
@@ -82,6 +85,26 @@ func (s *Service) Take(id, text string, files []api.DropAttachment) (relay.Hande
 			}
 		},
 	}, nil
+}
+
+// takeHold is session id's running chat, started when it does not run, with
+// no switch under way until release: a switch started meanwhile may have
+// replaced it, or stopped it.
+func (s *Service) takeHold(id string) (*chatSession, func(), error) {
+	for {
+		c, err := s.ensure(context.Background(), id)
+		if err != nil {
+			return nil, nil, err
+		}
+		release, err := s.claimWhenFree(context.Background(), id)
+		if err != nil {
+			return nil, nil, err
+		}
+		if s.running(id) == c {
+			return c, release, nil
+		}
+		release()
+	}
 }
 
 // LastAnswer is the final message of session id's last turn, "" when that

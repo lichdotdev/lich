@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -210,6 +211,32 @@ func TestClaudeRewindWalksEveryLineClaudeCodeTakes(t *testing.T) {
 	}
 }
 
+// A background task's notice Claude Code queued during a turn is no message
+// of the person's, yet a line rewind_conversation takes back (measured on
+// 2.1.352).
+func TestClaudeTaskNotificationIsNoMessage(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r", append(rewindTranscript("u1", "u2"),
+		`{"type":"attachment","uuid":"n3","parentUuid":"a2","attachment":{"type":"queued_command","prompt":"<task-notification>\n<status>completed</status>\n</task-notification>","commandMode":"task-notification","origin":{"kind":"task-notification"}}}`,
+		`{"type":"assistant","uuid":"a3","parentUuid":"n3","message":{"id":"m3","content":[{"type":"text","text":"the task ended"}]}}`,
+	)...)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	r.mustItem(api.ItemAgent, "the task ended")
+	if it, ok := r.item(api.ItemUser, "task-notification"); ok {
+		t.Fatalf("the task's notice reads as the person's message %d", it.Turn)
+	}
+	if _, err := r.rewind(2, false); err != nil {
+		t.Fatalf("Rewind: %v", err)
+	}
+	want := []string{"n3", "u2"}
+	if steps := r.fakeRequests("rewind_conversation", "target_message_uuid"); !slices.Equal(steps, want) {
+		t.Errorf("rewind_conversation targets = %v, want %v", steps, want)
+	}
+}
+
 // A user line of several text blocks opens a turn for each, all of them named
 // by that line.
 func TestClaudeRewindToATurnOfAManyBlockLine(t *testing.T) {
@@ -227,6 +254,27 @@ func TestClaudeRewindToATurnOfAManyBlockLine(t *testing.T) {
 	}
 	if steps := r.fakeRequests("rewind_conversation", "target_message_uuid"); !slices.Equal(steps, []string{"u1"}) {
 		t.Errorf("rewind_conversation targets = %v, want [u1]", steps)
+	}
+}
+
+// Going back to a later turn of a line of several text blocks takes the whole
+// line out, so every message of it goes back to the box, not the last alone.
+func TestClaudeRewindToALaterTurnOfAManyBlockLine(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	_ = r.db.SetProviderSession("s1", "conv-r")
+	r.writeClaudeTranscript("conv-r",
+		`{"type":"user","uuid":"u1","parentUuid":null,"message":{"content":[{"type":"text","text":"first block"},{"type":"text","text":"second block"}]}}`,
+		`{"type":"assistant","uuid":"a1","parentUuid":"u1","message":{"id":"m1","content":[{"type":"text","text":"answer"}]}}`)
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	r.mustItem(api.ItemUser, "second block")
+	got, err := r.rewind(2, false)
+	if err != nil {
+		t.Fatalf("Rewind: %v", err)
+	}
+	if got.Text != "first block\nsecond block" {
+		t.Errorf("rewound text = %q, want both blocks of the line", got.Text)
 	}
 }
 
@@ -386,5 +434,69 @@ func TestClaudeHistoryKeepsParallelToolsAfterARewind(t *testing.T) {
 		if it.Kind == api.ItemUser && it.Text == "message 2" {
 			t.Error("the message the rewind took out was read back")
 		}
+	}
+}
+
+// A message steered into a turn waits for no switch: it is refused while the
+// chat is taken back or started again, as a prompt is.
+func TestNoSteerWhileTheChatSwitches(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.Codex, providers.OMP} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			r.prompt("slow")
+			r.mustItem(api.ItemAgent, "counting")
+			release, err := r.svc.claim("s1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = r.svc.Steer(t.Context(), api.ChatPromptOptions{ID: "s1", Text: "steered while switching"})
+			release()
+			if !errors.Is(err, errBusy) {
+				t.Errorf("Steer during a turn while switching = %v, want %v", err, errBusy)
+			}
+			if _, ok := r.item(api.ItemUser, "steered while switching"); ok {
+				t.Error("the refused message is in the chat")
+			}
+			if _, err := r.svc.Cancel(t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+				t.Fatalf("Cancel: %v", err)
+			}
+			r.turnEnd(0)
+		})
+	}
+}
+
+// A message the relay hands over while the chat is taken back or started
+// again waits for the switch to end, then reaches the agent.
+func TestRelayedMessageWaitsOutTheSwitch(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.Codex, providers.OMP} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			if err := r.svc.Open(t.Context(), "s1"); err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			release, err := r.svc.claim("s1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := r.svc.Take("s1", "relayed while switching", nil)
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				release()
+				t.Fatalf("Take returned during the switch: %v", err)
+			case <-time.After(300 * time.Millisecond):
+			}
+			if strings.Contains(r.fakeLog(), "relayed while switching") {
+				t.Error("the message reached the agent during the switch")
+			}
+			release()
+			if err := <-done; err != nil {
+				t.Fatalf("Take: %v", err)
+			}
+			r.eventually("the relayed message at the agent", func() bool { return strings.Contains(r.fakeLog(), "relayed while switching") })
+		})
 	}
 }

@@ -132,14 +132,19 @@ type claudeLine struct {
 // claudeQueued is the attachment Claude Code writes, in place of a user line,
 // for a message that reached it during a turn: one lich steered in, or sent
 // while the agent waited on its questions (seen in sdk-cli transcripts and
-// measured on 2.1.352). It is a message of the person's like any other, and
-// one rewind_conversation takes back.
-const claudeQueued = "queued_command"
+// measured on 2.1.352). In claudeQueuedPrompt mode it is a message of the
+// person's like any other; a finished background task's notice queues in its
+// own mode and is none. rewind_conversation takes either back.
+const (
+	claudeQueued       = "queued_command"
+	claudeQueuedPrompt = "prompt"
+)
 
 // claudeAttachment is the attachment line's own record. Prompt is a string,
 // or the API's blocks when the message carried an image.
 type claudeAttachment struct {
 	Type   string          `json:"type"`
+	Mode   string          `json:"commandMode"`
 	Prompt json.RawMessage `json:"prompt"`
 }
 
@@ -386,7 +391,7 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 		readClaudeUser(c, line, history)
 	case "attachment":
 		// Live, a message sent during a turn is already an item: lich wrote it.
-		if history && line.Attachment.Type == claudeQueued {
+		if history && line.Attachment.Type == claudeQueued && line.Attachment.Mode == claudeQueuedPrompt {
 			readClaudeUserText(c, line.Attachment.text(), stamp(line.Timestamp))
 		}
 	case "system":

@@ -65,7 +65,10 @@ per line, newest first; for a moment after a turn's `result` it answers `turn_ru
 to 2 s. It counts more lines than open a turn of the chat's: every user line but a tool's result, a slash
 command's own lines (the `isMeta` caveat included), an interrupt's `[Request interrupted by user]` and the
 message it stopped, and the `queued_command` attachment Claude Code writes in place of a user line for a message
-sent during a turn. lich walks every one of them from the chosen message on (`claudeTarget`). Then, when the files
+sent during a turn, which a finished background task's notice also queues as (`commandMode` `task-notification`
+rather than `prompt`: no message of the person's in the chat, still a line to take back). lich walks every one of
+them from the chosen message on (`claudeTarget`). A user line of several text blocks is a message of the chat's
+per block and goes back whole, so going back to a later block hands back the blocks before it too. Then, when the files
 are asked back, `rewind_files {user_message_id}` puts them as they were before that message: it still finds the
 message once the conversation lost it, so a refused cut leaves the files alone. With `dry_run` it lists them
 (`filesChanged`, `insertions`, `deletions`). Once the conversation went back, the message comes back for the box
