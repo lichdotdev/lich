@@ -44,8 +44,9 @@ type vimHost struct {
 	// args start Neovim; tests add --clean to leave the person's config out.
 	args []string
 
-	mu sync.Mutex
-	nv *nvim.Nvim
+	mu     sync.Mutex
+	nv     *nvim.Nvim
+	stopNv func()
 	// gen counts the processes started: a buffer opened in an older one is
 	// gone, and its editor opens it again.
 	gen    int
@@ -68,6 +69,9 @@ type vimHost struct {
 // vimBlockedPoll is how often a call Neovim has not answered asks whether
 // it waits for the rest of a typed command.
 const vimBlockedPoll = 20 * time.Millisecond
+
+// vimCloseGrace bounds how long Neovim may linger after stdin closes before being killed.
+const vimCloseGrace = 10 * time.Second
 
 // vimEvent is what Neovim reported of one buffer: its lines from first to
 // last replaced by lines, at tick; its cursor and mode; a :w; or a :q.
@@ -165,7 +169,7 @@ func vimAvailable() error {
 	if _, err := exec.LookPath(nvim.BinaryName); err != nil {
 		return err
 	}
-	out, err := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", fmt.Sprintf("echo has('%s')", vimMinVersion), "-c", "qa!").CombinedOutput()
+	out, err := vimHeadlessCommand(fmt.Sprintf("echo has('%s')", vimMinVersion)).CombinedOutput()
 	if err != nil {
 		return err
 	}
@@ -259,23 +263,46 @@ func (h *vimHost) running() (*nvim.Nvim, int, error) {
 	if v != nil {
 		return v, gen, nil
 	}
-	v, err := h.start()
+	v, stop, err := h.start()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.failed = err
 	if err != nil {
 		return nil, 0, err
 	}
-	h.nv = v
+	h.nv, h.stopNv = v, stop
 	h.gen++
 	return v, h.gen, nil
 }
 
-func (h *vimHost) start() (*nvim.Nvim, error) {
-	v, err := nvim.NewChildProcess(nvim.ChildProcessArgs(h.args...))
+func (h *vimHost) start() (*nvim.Nvim, func(), error) {
+	p, err := startPipeProcess(vimEmbedCommand(h.args))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	v, err := nvim.New(p.stdout, p.stdin, p.stdin, log.Printf)
+	if err != nil {
+		_ = p.close(vimCloseGrace)
+		return nil, nil, err
+	}
+	served := make(chan struct{})
+	go func() {
+		_ = v.Serve()
+		close(served)
+	}()
+	stop := sync.OnceFunc(func() {
+		_ = v.Close()
+		_ = p.close(vimCloseGrace)
+		<-served
+	})
+	if err := h.attach(v); err != nil {
+		stop()
+		return nil, nil, err
+	}
+	return v, stop, nil
+}
+
+func (h *vimHost) attach(v *nvim.Nvim) error {
 	handlers := map[string]any{
 		"redraw":         h.redraw,
 		"lich_lines":     h.onLines,
@@ -289,58 +316,59 @@ func (h *vimHost) start() (*nvim.Nvim, error) {
 	}
 	for name, fn := range handlers {
 		if err := v.RegisterHandler(name, fn); err != nil {
-			_ = v.Close()
-			return nil, err
+			return err
 		}
 	}
 	h.mu.Lock()
 	rows, cols := h.rows, h.cols
 	h.mu.Unlock()
 	if err := v.AttachUI(cols, rows, map[string]any{"ext_linegrid": true, "ext_messages": true, "ext_cmdline": true, "ext_popupmenu": true, "rgb": true}); err != nil {
-		_ = v.Close()
-		return nil, err
+		return err
 	}
 	if err := v.ExecLua(vimLua, nil, v.ChannelID()); err != nil {
-		_ = v.Close()
-		return nil, err
+		return err
 	}
 	if err := fitUI(v, rows, cols); err != nil {
-		_ = v.Close()
-		return nil, err
+		return err
 	}
 	var dir string
 	if err := v.ExecLua("return vim.fn.stdpath('config')", &dir); err != nil {
-		_ = v.Close()
-		return nil, err
+		return err
 	}
 	h.mu.Lock()
 	h.configDir = dir
 	h.mu.Unlock()
-	return v, nil
+	return nil
 }
 
 // drop forgets v once a call on it failed, and every buffer it held.
 func (h *vimHost) drop(v *nvim.Nvim) {
+	var stop func()
 	h.mu.Lock()
 	if h.nv == v {
-		h.nv, h.events, h.ui = nil, map[int][]vimEvent{}, vimUI{}
+		stop = h.stopNv
+		h.nv, h.stopNv, h.events, h.ui = nil, nil, map[int][]vimEvent{}, vimUI{}
 	}
 	h.mu.Unlock()
-	_ = v.Close()
+	if stop != nil {
+		stop()
+	} else {
+		_ = v.Close()
+	}
 	h.invalidate()
 }
 
 // close ends the Neovim, as the window closes or Vim is turned off.
 func (h *vimHost) close() {
 	h.mu.Lock()
-	v := h.nv
-	h.nv, h.events, h.ui = nil, map[int][]vimEvent{}, vimUI{}
+	stop := h.stopNv
+	h.nv, h.stopNv, h.events, h.ui = nil, nil, map[int][]vimEvent{}, vimUI{}
 	h.failed, h.told = nil, false
 	h.mu.Unlock()
-	if v != nil {
-		// Close waits for the process, up to its kill timer: never on the
+	if stop != nil {
+		// Stop waits for the process, up to its kill timer: never on the
 		// window's goroutine.
-		go func() { _ = v.Close() }()
+		go stop()
 		h.invalidate()
 	}
 }
@@ -542,7 +570,7 @@ func (h *vimHost) inConfig(path string) bool {
 // init.vim in Neovim's config folder, the one that exists, init.lua when
 // neither does.
 func vimConfigFile() (string, error) {
-	out, err := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", "echo stdpath('config')", "-c", "qa!").CombinedOutput()
+	out, err := vimHeadlessCommand("echo stdpath('config')").CombinedOutput()
 	if err != nil {
 		return "", err
 	}
@@ -553,4 +581,16 @@ func vimConfigFile() (string, error) {
 		}
 	}
 	return filepath.Join(dir, "init.lua"), nil
+}
+
+func vimHeadlessCommand(expr string) *exec.Cmd {
+	cmd := exec.Command(nvim.BinaryName, "--headless", "--clean", "-c", expr, "-c", "qa!")
+	hideConsoleWindow(cmd)
+	return cmd
+}
+
+func vimEmbedCommand(args []string) *exec.Cmd {
+	cmd := exec.Command(nvim.BinaryName, args...)
+	hideConsoleWindow(cmd)
+	return cmd
 }

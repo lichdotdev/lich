@@ -106,16 +106,21 @@ func runLspInstall(in *servers.Install, dir string) error {
 		return err
 	}
 	for _, args := range lspInstallCommands(in, dir) {
-		cmd := exec.Command(args[0], args[1:]...)
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "GOBIN="+filepath.Join(dir, "bin"))
-		out, err := cmd.CombinedOutput()
+		out, err := lspInstallCommand(dir, args).CombinedOutput()
 		if err != nil {
 			log.Printf("lsp: install %s: %s: %v\n%s", in.Mason, strings.Join(args, " "), err, out)
 			return lastLineOr(out, err)
 		}
 	}
 	return nil
+}
+
+func lspInstallCommand(dir string, args []string) *exec.Cmd {
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOBIN="+filepath.Join(dir, "bin"))
+	hideConsoleWindow(cmd)
+	return cmd
 }
 
 // lastLineOr is the output's last line as an error, err when it is empty.

@@ -646,11 +646,11 @@ func vimCloseNow(h *vimHost) {
 	h.jobs <- func() {
 		defer close(done)
 		h.mu.Lock()
-		v := h.nv
-		h.nv = nil
+		stop := h.stopNv
+		h.nv, h.stopNv = nil, nil
 		h.mu.Unlock()
-		if v != nil {
-			_ = v.Close()
+		if stop != nil {
+			stop()
 		}
 	}
 	<-done
