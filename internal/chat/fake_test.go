@@ -45,6 +45,7 @@ func runFake(args []string) {
 	if path := os.Getenv(fakeLogEnv); path != "" {
 		f.log, _ = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		fmt.Fprintf(f.log, "argv %s\n", strings.Join(args, " "))
+		fmt.Fprintf(f.log, "checkpoints=%s\n", os.Getenv("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"))
 	}
 	if len(args) > 1 && args[0] == "plugin" {
 		f.claudePluginCLI(args)

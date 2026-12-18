@@ -184,6 +184,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project. Without a worktree it opens in the caller's checkout, where both agents edit the same files. Into a new
   worktree it starts at the branch's last commit: the window's Fork carries the source's uncommitted work
   (`seedWorktree`), and this does not. A caller with no conversation yet, or one its provider pruned, is refused.
+- **A chat goes back to an earlier message only on Claude Code, and puts files back only for edits its Write
+  and Edit tools made in a chat spawned with checkpoints** (`internal/chat/rewind.go`, `claude_rewind.go`,
+  `docs/providers/claude.md` › Chat rewind): `chat.Rewind` takes the message and every one after it out, then
+  starts the chat again on the conversation, so the window reads what Claude Code resumes. The other providers
+  refuse it for now. It is refused while a turn runs or the agent has work in the background, since only ACP's
+  draft promises to stop the work of the messages it takes out. Claude Code takes back one message per call,
+  newest first: a refusal part way leaves the conversation cut there, and the chat restarts on it and says so.
+  An edit made through Bash, or by a chat spawned before lich turned checkpoints on, never comes back. The
+  conversation read back follows the branch a rewind left, but the cost and token ledger keeps what it took out:
+  those answers were billed. Crush has no chat.
 - **A session drawn as a chat takes the relay's tasks and notes as its next message, and nothing that needs its
   terminal** (`internal/chat/relay.go`, `internal/terminal/chatprompt.go`): `ChatPrompt` hands the text to the
   chat, which sends it at once or queues it, oldest first, behind the turn running; the receipt is acked when its

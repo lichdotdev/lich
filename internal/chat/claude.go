@@ -122,6 +122,7 @@ type claudeLine struct {
 	ToolResult  json.RawMessage `json:"tool_use_result"`
 	SavedResult json.RawMessage `json:"toolUseResult"`
 	// transcript
+	UUID      string `json:"uuid"`
 	Sidechain bool   `json:"isSidechain"`
 	Meta      bool   `json:"isMeta"`
 	Timestamp string `json:"timestamp"`
@@ -355,7 +356,13 @@ func readClaudeMessage(c *chatSession, line claudeLine, history bool) {
 		}
 		readClaudeAssistant(c, d, line, history)
 	case "user":
+		turn := c.conv.turns()
 		readClaudeUser(c, line, history)
+		// Read back, a message that opened a turn names the line Claude Code
+		// goes back to (claudeDriver.rewind).
+		if now := c.conv.turns(); history && now > turn {
+			c.conv.setKey(now, line.UUID)
+		}
 	case "system":
 		if history && line.Subtype == claudeCompactBound {
 			readClaudeBoundary(c, line, true)

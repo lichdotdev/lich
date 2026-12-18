@@ -39,6 +39,12 @@ var claudeChatArgs = []string{
 	"--permission-prompt-tool", "stdio",
 }
 
+// claudeCheckpointEnv has Claude Code keep a copy of each file before its
+// Write or Edit tools change it, which a chat's rewind puts back: off in
+// stream-json mode unless set (measured on 2.1.352, "File rewinding is not
+// enabled.").
+const claudeCheckpointEnv = "CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"
+
 // acpSubcmd starts the Agent Client Protocol server of every provider whose
 // chat speaks it.
 const acpSubcmd = "acp"
@@ -294,6 +300,9 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 	}
 	if srv := openCodeServer(opts.Kind, oc2, launch); srv != nil {
 		l.spec.env = append(l.spec.env, openCodeQuestionEnv+"=1", openCodePasswordEnv+"="+srv.Password)
+	}
+	if opts.Kind == providers.Claude {
+		l.spec.env = append(l.spec.env, claudeCheckpointEnv+"=true")
 	}
 	started := spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), chat: true, plugin: l.plugin}
 	// Dropped before Done closes, so whoever waited the process out can start

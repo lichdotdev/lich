@@ -56,6 +56,36 @@ lich held no row for, and the 49 left had no title at all, which is a plain `cla
 longer spawned under a name (`nameArgs`), so the name only tells apart the conversations born before that; the
 tombstones cover every row deleted since.
 
+## Chat rewind
+
+`chat.Rewind` (`internal/chat/rewind.go`, `claude_rewind.go`) uses two control requests of stream-json, measured
+on 2.1.352. `rewind_conversation {target_message_uuid}` takes only the newest of the person's messages left on
+the branch (`stale_target` for an older one), so going back several messages is one call each, newest first; for
+a moment after a turn's `result` it answers `turn_running`, which lich waits out for up to 2 s. Its answer is
+`rewound`, `prefillText` and the uuids it took out. `rewind_files {user_message_id, dry_run}` puts back the
+files as they were before that message, or with `dry_run` lists them (`filesChanged`, `insertions`,
+`deletions`); it must run while the message is still on the branch, so lich runs it first.
+
+Files come back only from checkpoints: the chat is spawned with `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true`
+(without it, "File rewinding is not enabled."), and only Write and Edit are checkpointed, so an edit made
+through Bash, or before the variable was set, answers "No file checkpoint found for this message." With it a
+chat writes the `file-history-snapshot` lines and the copies under `~/.claude/file-history/<session>` that a
+terminal session's TUI writes. Measured on one machine: 21 MB over 273 sessions, no copy over 1 MB, none older
+than 30 days while its transcripts went back 79. Nothing else about the spawn changes, a terminal's
+`--resume` included: the variable only reaches the chat's process.
+
+The transcript stays append-only. A rewind writes `{"type":"last-prompt","leafUuid":…,"rewound":true,
+"cutUuid":…}`, and the next message hangs from `leafUuid`; `claude --resume` resumes that branch. Every reader
+that shows the conversation follows it (`terminal.ClaudeBranch`: the chat read back, the last-turn recap and
+the context readout), from the newest step back by `parentUuid`, and across a compaction by
+`logicalParentUuid`. A transcript with no rewind marker is read whole as before, and so is one whose branch
+does not reach its start. The cost and token ledger reads every line once, by offset, so what a rewind took out
+stays counted and nothing is counted twice.
+
+The person's messages are numbered by the chat (`ChatItem.Turn`). The ids rewind needs are read from the
+transcript afresh at the time, under the same rules (`claudeDriver.keys`): a message sent in this process is
+never read back otherwise. A transcript that counts another number of messages than the chat shows is refused.
+
 ## Plugin install
 
 Driven through Claude Code's own plugin CLI (`internal/agentplugin`), so lich writes none of the files itself
