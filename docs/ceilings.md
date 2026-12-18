@@ -22,6 +22,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (the plugin reinstalled while it started) stays unready until the delivery runs out: on Claude Code and Cursor
   CLI only in a folder not trusted yet, on oh-my-pi and Kiro CLI always. Codex, Antigravity, Crush and opencode
   report nothing before their first turn, so a quiet screen is still all lich has for them.
+- **Antigravity's Shared Server is off in every lich session, whatever its settings say**
+  (`antigravityStatusLineArgs`, `internal/terminal/antigravity_statusline.go`; measured on 1.6.0, 2026-12-18): the
+  per-session `--settings` carries `"sharedServer": "off"`, so someone who set Shared Server to `attach` or
+  `auto-start` in `/config` still gets one `agy` per card. Left on, a second terminal attaches to the server the
+  first one started, and that server outlives the card that started it: closing that card with SIGTERM, as lich
+  does, left the server and the second terminal running, and nothing stopped the server afterwards. Not measured
+  (it needs a turn): whose environment and sandbox the attached session's tools run in, which would be the
+  server's own, with the first session's hook coordinates. The chat (`agy acp`) never attaches, whatever the
+  setting. The setting is a key rather than `--no-server` because an agy before 1.6.0 would reject the unknown
+  flag. What is lost: `/detach`, and a turn that keeps running after its card closes. The other seven providers
+  start nothing shared at idle; oh-my-pi's daemon (`omp ps`) comes up only when a turn asks for a named
+  background service, shared by design, and was not measured.
 - **Kiro CLI 3 runs on its V2 engine, and a V3 conversation does not open in lich**
   (`internal/terminal/kiro_engine.go`): 3.x opens V3 unless told otherwise, and V3 files its conversations under
   `~/.kiro/sessions/<hash>/`, while lich reads `~/.kiro/sessions/cli/` for resume, context and search. So from 3.0.0

@@ -216,14 +216,14 @@ func TestAntigravityStatusLineSettingsAndForwarding(t *testing.T) {
 	if len(args) != 2 || args[0] != "--settings" {
 		t.Fatalf("antigravityStatusLineArgs = %v", args)
 	}
-	var doc map[string]map[string]any
+	var doc struct{ StatusLine map[string]any }
 	if err := json.Unmarshal([]byte(args[1]), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc["statusLine"]["stack_with_default"] != true {
-		t.Fatalf("statusLine = %+v, want stack_with_default=true", doc["statusLine"])
+	if doc.StatusLine["stack_with_default"] != true {
+		t.Fatalf("statusLine = %+v, want stack_with_default=true", doc.StatusLine)
 	}
-	cmd, _ := doc["statusLine"]["command"].(string)
+	cmd, _ := doc.StatusLine["command"].(string)
 	if !strings.Contains(cmd, "/usr/local/bin/lich") || !strings.Contains(cmd, "antigravity-statusline") {
 		t.Fatalf("statusLine.command = %q, want absolute lichBin path", cmd)
 	}
@@ -247,8 +247,8 @@ func TestAntigravityStatusLineSettingsAndForwarding(t *testing.T) {
 	if err := json.Unmarshal([]byte(args[1]), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc["statusLine"]["stack_with_default"] != false || doc["statusLine"]["padding"] != float64(1) {
-		t.Fatalf("preserved statusLine = %+v", doc["statusLine"])
+	if doc.StatusLine["stack_with_default"] != false || doc.StatusLine["padding"] != float64(1) {
+		t.Fatalf("preserved statusLine = %+v", doc.StatusLine)
 	}
 	env := antigravityStatusLineEnv(nil, providers.Antigravity, "/usr/local/bin/lich", "")
 	if !slices.Contains(env, "LICH_AGY_USER_STATUSLINE=echo custom") {

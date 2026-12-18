@@ -20,10 +20,26 @@ type antigravityStatusLineBlock struct {
 
 // antigravityStatusLineArgs returns the per-session `--settings` override that
 // wires lich's statusLine collector into Antigravity without touching settings.json.
+//
+// It also pins `sharedServer` to off: 1.6.0 lets the person's own settings attach
+// every terminal to one server that outlives the card that started it. It is a key,
+// not `--no-server`, which an agy before 1.6.0 would reject.
 func antigravityStatusLineArgs(kind, lichBin, profileDir string) []string {
-	if kind != providers.Antigravity || lichBin == "" {
+	if kind != providers.Antigravity {
 		return nil
 	}
+	payload := map[string]any{"sharedServer": "off"}
+	if lichBin != "" {
+		payload["statusLine"] = antigravityStatusLine(lichBin, profileDir)
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil
+	}
+	return []string{antigravitySettingsFlag, string(raw)}
+}
+
+func antigravityStatusLine(lichBin, profileDir string) map[string]any {
 	home := userHome()
 	if profileDir != "" {
 		home = profileDir
@@ -33,19 +49,12 @@ func antigravityStatusLineArgs(kind, lichBin, profileDir string) []string {
 	if user.StackWithDefault != nil {
 		stack = *user.StackWithDefault
 	}
-	payload := map[string]any{
-		"statusLine": map[string]any{
-			"type":               "command",
-			"command":            antigravityStatusLineCommand(lichBin),
-			"padding":            user.Padding,
-			"stack_with_default": stack,
-		},
+	return map[string]any{
+		"type":               "command",
+		"command":            antigravityStatusLineCommand(lichBin),
+		"padding":            user.Padding,
+		"stack_with_default": stack,
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return nil
-	}
-	return []string{antigravitySettingsFlag, string(raw)}
 }
 
 // antigravityStatusLineEnv forwards the user's configured statusLine command so
