@@ -88,7 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Antigravity's Shared Server no longer ties your cards together.** If you turned it on in Antigravity's `/config`, each card still runs its own Antigravity, so closing one cannot leave a server behind.
+- **Antigravity's Shared Server no longer ties your cards together.** If you turned it on in Antigravity's `/config`, each card still runs its own Antigravity, so a server started by one card cannot be left running after the cards close.
 - **Add member lists every bot of the project, closed ones too.** A bot whose chat you closed is still a bot, so it can join a channel from Add member and New channel.
 - **A task handed to a bot whose name another bot's name extends reaches the right one.** Handing a task to Ana no longer opens it as if it already named Ana when it starts with `@Ana2`; the thread shows `@Ana` and Ana is the one woken.
 - **A channel member whose name has a space can be picked by typing it after @.** The @ list in a channel's composer keeps filtering past the space, as in `@Da Vinci`, and closes once no member matches.

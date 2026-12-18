@@ -22,18 +22,23 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (the plugin reinstalled while it started) stays unready until the delivery runs out: on Claude Code and Cursor
   CLI only in a folder not trusted yet, on oh-my-pi and Kiro CLI always. Codex, Antigravity, Crush and opencode
   report nothing before their first turn, so a quiet screen is still all lich has for them.
-- **Antigravity's Shared Server is off in every lich session, whatever its settings say**
-  (`antigravityStatusLineArgs`, `internal/terminal/antigravity_statusline.go`; measured on 1.6.0, 2026-12-18): the
-  per-session `--settings` carries `"sharedServer": "off"`, so someone who set Shared Server to `attach` or
-  `auto-start` in `/config` still gets one `agy` per card. Left on, a second terminal attaches to the server the
-  first one started, and that server outlives the card that started it: closing that card with SIGTERM, as lich
-  does, left the server and the second terminal running, and nothing stopped the server afterwards. Not measured
-  (it needs a turn): whose environment and sandbox the attached session's tools run in, which would be the
-  server's own, with the first session's hook coordinates. The chat (`agy acp`) never attaches, whatever the
-  setting. The setting is a key rather than `--no-server` because an agy before 1.6.0 would reject the unknown
-  flag. What is lost: `/detach`, and a turn that keeps running after its card closes. The other seven providers
-  start nothing shared at idle; oh-my-pi's daemon (`omp ps`) comes up only when a turn asks for a named
-  background service, shared by design, and was not measured.
+- **A card whose Antigravity settings turn the Shared Server on is pinned off, and only then**
+  (`antigravityStatusLineArgs`, `internal/terminal/antigravity_statusline.go`; measured on 1.6.0, 2026-12-18): when
+  the home's `settings.json` carries `sharedServer` as `attach` or `auto-start`, the per-session `--settings` adds
+  `"sharedServer": "off"`, so each card still gets its own `agy`. Left on, a terminal from another project attaches
+  to the server the first one started, and that server outlives every card: closing the first with SIGTERM, as
+  lich does, left the server and the second terminal running, and nothing stopped the server afterwards. Not
+  measured (it needs a turn on a signed-in home): whose environment and sandbox an attached session's tools run
+  in. If they are the server's, a confined card could run unconfined and its hooks could report to the wrong
+  card. The key goes out only where the file already has it because an agy that does not know a `--settings` key
+  exits at start (measured on 1.6.0 with an unknown key; 1.5.15 refused plugin keys the same way), and one that
+  wrote the key knows it; without it the setting is off, and `--no-server` would fail the same way on an older
+  agy. A session lich starts without its binary gets no `--settings` at all. The chat (`agy acp`) never
+  attaches, whatever the setting. What is lost: `/detach`, and a turn that keeps running after its card closes.
+  On the other seven providers nothing shared starts at idle. oh-my-pi's daemon (`omp ps`) comes up only when a
+  turn starts a named service, and each service carries a lifetime (`persist`, `session` or `detached`) that the
+  agent or the person sets, so one that outlives its card is what they asked for; lich signals only the `omp`
+  process of the card. That a service survives its card was read in omp 19.1.1's help and strings, not run.
 - **Kiro CLI 3 runs on its V2 engine, and a V3 conversation does not open in lich**
   (`internal/terminal/kiro_engine.go`): 3.x opens V3 unless told otherwise, and V3 files its conversations under
   `~/.kiro/sessions/<hash>/`, while lich reads `~/.kiro/sessions/cli/` for resume, context and search. So from 3.0.0
