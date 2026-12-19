@@ -644,6 +644,7 @@ RoutineIDOptions {
 }
 
 BotFiles {
+	home string
 	files []Artifact
 	skills []BotSkill
 	mcp []BotMCPServer

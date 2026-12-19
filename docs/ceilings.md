@@ -1684,8 +1684,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   The switches hold in the bot's chat, seats, routine sessions and every session an
   agent of theirs opened, recorded at its spawn (`sessions.git_bot`); not in a session the person opened from
   the bot's card (a fork), one an agent opened before this lich, nor one that existed before and is only sent a
-  task. A held bot cannot drop its own role through `set_bot_role` (the person can, in its Bot tab), and a
-  session it opened that takes a role keeps the bot's switches. An agent outside the sandbox holds lich's own
+  task. A held bot that drops its own role through `set_bot_role` keeps its switches on that session
+  (`sessions.git_kept`) until the person changes them or removes the role, and a session it opened that takes a role
+  starts with all three off. An agent outside the sandbox holds lich's own
   token, so it could call `bots.SetGit` or the window's merge itself; only a confined one is kept from it
   (`internal/scope`). Cursor CLI's chat runs no hook, and its terminal runs Claude Code's, so a Cursor bot is
   held only in a terminal on a machine where Claude Code has the plugin; a session on a plugin older than 0.25.0

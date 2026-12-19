@@ -10,10 +10,16 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
+// mcpRig draws the Access sub-tab of a bot with every git switch on, where
+// the library's servers moved from Files (mockup "Bot – permissions and
+// memory diff").
 func mcpRig(tab *botTab) *frameRig {
-	var root ui.Root
-	return newFrameRig(image.Pt(440, 320), func(gtx C, th *ui.Theme) {
-		rows := tab.homeRows(th, &root, "s1")
+	if tab.bots == nil {
+		tab.bots = new(botsStore)
+	}
+	bot := api.Bot{SessionID: "s1", Git: api.BotGit{Push: true, Tag: true, Merge: true}}
+	return newFrameRig(image.Pt(440, 420), func(gtx C, th *ui.Theme) {
+		rows := tab.accessRows(th, "s1", bot)
 		children := make([]layout.FlexChild, len(rows))
 		for i, r := range rows {
 			children[i] = layout.Rigid(r)
@@ -22,10 +28,10 @@ func mcpRig(tab *botTab) *frameRig {
 	})
 }
 
-// The Files sub-tab lists the library's servers under their label, a
+// The Access sub-tab lists the library's servers under their label, a
 // Settings-wide one saying so, and the chat-only line for a provider whose
 // terminal takes none.
-func TestBotFilesListMCPServers(t *testing.T) {
+func TestBotAccessListsMCPServers(t *testing.T) {
 	tab := &botTab{
 		id: "s1", artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
 		session: func(string) (sessionView, bool) {
@@ -45,7 +51,7 @@ func TestBotFilesListMCPServers(t *testing.T) {
 
 // With no server in the library the section points to Settings, and the
 // link opens it.
-func TestBotFilesMCPNoneOpensSettings(t *testing.T) {
+func TestBotAccessMCPNoneOpensSettings(t *testing.T) {
 	opened := 0
 	tab := &botTab{
 		id: "s1", artifacts: newArtifactsTab(new(artifactStore)),
@@ -63,7 +69,7 @@ func TestBotFilesMCPNoneOpensSettings(t *testing.T) {
 }
 
 // A provider that takes none of the bot's servers on this system says so.
-func TestBotFilesMCPNoneHere(t *testing.T) {
+func TestBotAccessMCPNoneHere(t *testing.T) {
 	tab := &botTab{
 		id: "s1", artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
 		session: func(string) (sessionView, bool) { return sessionView{Kind: "crush"}, true },

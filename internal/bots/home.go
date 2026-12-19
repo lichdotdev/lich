@@ -138,7 +138,7 @@ func (s *Service) Files(_ context.Context, o api.SessionIDOptions) (api.BotFiles
 	if err != nil && !os.IsNotExist(err) {
 		return api.BotFiles{}, fmt.Errorf("read the bot's home: %w", err)
 	}
-	out := api.BotFiles{Files: []api.Artifact{}, Skills: readSkills(home)}
+	out := api.BotFiles{Home: home, Files: []api.Artifact{}, Skills: readSkills(home)}
 	s.botMCP(o.ID, &out)
 	for _, e := range entries {
 		info, err := e.Info()
