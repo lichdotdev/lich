@@ -17,6 +17,7 @@ var (
 	icBotTag   = icons.Lucide("tag")
 	icBotMerge = icons.Lucide("git-merge")
 	icBotGap   = icons.Lucide("triangle-alert")
+	icBotGone  = icons.Lucide("file-x")
 )
 
 // botGitSwitch is one of the Access sub-tab's git switches: its words, the

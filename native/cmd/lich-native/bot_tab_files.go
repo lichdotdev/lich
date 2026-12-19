@@ -11,6 +11,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // homeEntry is a row of the Files sub-tab: one of the bot's notes, or a
@@ -107,7 +108,7 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(inNodeColumn(func(gtx C) D { return artifactIcon(e.path).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
+					layout.Rigid(inNodeColumn(func(gtx C) D { return homeIcon(e).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
 					ui.Gap(1.5),
 					layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, diff, changed) }),
 					ui.Gap(1),
@@ -132,6 +133,14 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 	})
 }
 
+// homeIcon is a row's glyph: the file's own, file-x for one the bot deleted.
+func homeIcon(e homeEntry) *icons.Icon {
+	if e.gone {
+		return icBotGone
+	}
+	return artifactIcon(e.path)
+}
+
 // homeLabel is a note's name and age, or a skill's name and description,
 // with the lines it changed since the person last opened it.
 func homeLabel(gtx C, th *ui.Theme, e homeEntry, diff api.BotFileDiff, changed bool) D {
@@ -147,6 +156,10 @@ func homeLabel(gtx C, th *ui.Theme, e homeEntry, diff api.BotFileDiff, changed b
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, name), layout.Rigid(stat), ui.Gap(1.5),
 			layout.Rigid(func(gtx C) D { return artifactAge(gtx, th, e.modified) }))
+	}
+	if e.gone {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, th.Text(ui.TextSM, e.name).Muted().Truncated().Layout), layout.Rigid(stat))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(th.Text(ui.TextSM, e.name).Truncated().Layout), layout.Rigid(stat), ui.Gap(1.5),
