@@ -336,17 +336,22 @@ func (u *window) sentCards(gtx C, th *ui.Theme, p *chatPane, item string, paths 
 		return D{}
 	}
 	return layout.E.Layout(gtx, func(gtx C) D {
-		children := make([]layout.FlexChild, 0, 2*len(paths))
-		for i, path := range paths {
-			if i > 0 {
-				children = append(children, layout.Rigid(layout.Spacer{Width: chatCardGap}.Layout))
-			}
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return u.fileCard(gtx, th, p.card(item+"\x00"+path), path, th.Accent, false)
-			}))
-		}
-		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.Flex{}.Layout(gtx, children...) })
+		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRow(gtx, th, p, item, paths) })
 	})
+}
+
+// cardRow is one card per path, side by side, each opening its preview.
+func (u *window) cardRow(gtx C, th *ui.Theme, p *chatPane, item string, paths []string) D {
+	children := make([]layout.FlexChild, 0, 2*len(paths))
+	for i, path := range paths {
+		if i > 0 {
+			children = append(children, layout.Rigid(layout.Spacer{Width: chatCardGap}.Layout))
+		}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			return u.fileCard(gtx, th, p.card(item+"\x00"+path), path, th.Accent, false)
+		}))
+	}
+	return layout.Flex{}.Layout(gtx, children...)
 }
 
 // fileCard is one file's card on fill, and its × while the pointer is on it

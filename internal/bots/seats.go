@@ -32,6 +32,7 @@ type Spawner interface {
 // dropped files' directory (internal/drop).
 type Drops interface {
 	ChannelFile(id, path string) bool
+	CopyToChannel(id, path string) (string, error)
 	CopyTo(sessionID, path string) (api.DropAttachment, error)
 	PurgeChannel(id string)
 }

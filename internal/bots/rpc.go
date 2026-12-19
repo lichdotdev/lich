@@ -572,7 +572,11 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err != nil {
 		return api.ChannelPosted{}, err
 	}
-	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
+	files, err := s.agentFiles(c.ID, o.Files)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text, Files: files}
 	return s.speak(c, m, o.From)
 }
 

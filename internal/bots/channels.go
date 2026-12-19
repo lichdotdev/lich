@@ -325,6 +325,31 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 	return paths, nil
 }
 
+// MaxAgentFiles bounds the files one agent post carries: a few screenshots are
+// the use, and a longer list is a loop rather than a message.
+const MaxAgentFiles = 10
+
+// agentFiles copies the files an agent posts with into channelID's folder,
+// the paths its message keeps. A copy made before a later file is refused
+// stays in the folder until the channel goes.
+func (s *Service) agentFiles(channelID string, paths []string) ([]string, error) {
+	if len(paths) > MaxAgentFiles {
+		return nil, fmt.Errorf("a channel message carries at most %d files", MaxAgentFiles)
+	}
+	if len(paths) > 0 && s.drops == nil {
+		return nil, errors.New("this lich keeps no channel attachments")
+	}
+	copies := make([]string, 0, len(paths))
+	for _, path := range paths {
+		copied, err := s.drops.CopyToChannel(channelID, path)
+		if err != nil {
+			return nil, err
+		}
+		copies = append(copies, copied)
+	}
+	return copies, nil
+}
+
 // seatFiles are the attachments of msgs, each copied where seat reads it: a
 // confined seat sees no other session's copies. A file that cannot be copied
 // is left out, so the words still reach the seat.

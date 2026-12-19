@@ -284,6 +284,40 @@ func (s *Service) CopyTo(sessionID, path string) (Attachment, error) {
 	return Attachment{Path: copied, Notice: copyNotice(s.lang(), filepath.Base(path))}, nil
 }
 
+// CopyToChannel copies the file an agent names at path into channel id's
+// folder and answers with the copy's path, which the message keeps: the
+// agent's own file may change or go once the post is made. Only a regular file
+// is taken, named by an absolute path, never through a symlink (one at the
+// last element would copy whatever it points to), and no bigger than an
+// upload. The caller is an unconfined session, which reads the same files
+// itself: channels.Send is not on a scoped token's list (internal/scope).
+func (s *Service) CopyToChannel(id, path string) (string, error) {
+	key, name := ChannelKey(id), element(path)
+	if key == "" || name == "" || !filepath.IsAbs(path) {
+		return "", fmt.Errorf("%q is not an absolute path to a file", path)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file (a folder, a symlink or a device is refused)", path)
+	}
+	if info.Size() > maxUpload {
+		return "", fmt.Errorf("%s is over the %dMB a channel attachment can be", name, maxUpload>>20)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", path, err)
+	}
+	defer file.Close()
+	// The path may have been swapped for a link between the Lstat and the Open.
+	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) {
+		return "", fmt.Errorf("%s changed while it was being read", path)
+	}
+	return s.Save(key, name, io.LimitReader(file, maxUpload))
+}
+
 // under reports whether path is inside root. Both are cleaned but neither is
 // resolved through symlinks: a link answering "outside" costs a copy, and a
 // wrong "inside" costs the session the file altogether.

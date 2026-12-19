@@ -247,3 +247,30 @@ func TestAHandoffIsTheSendersMessage(t *testing.T) {
 	}
 	writeShot(t, r, "channel-handoff.png")
 }
+
+// A member's message draws the files it attached as cards under its text, as
+// the person's are, and drawn for a look (LICH_SHOT_DIR).
+func TestAMembersFilesAreDrawnUnderItsMessage(t *testing.T) {
+	shot := filepath.Join(t.TempDir(), "mockup.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 48))
+	for i := range img.Pix {
+		img.Pix[i] = byte(i)
+	}
+	out, err := os.Create(shot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(out, img); err != nil {
+		t.Fatal(err)
+	}
+	out.Close()
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "@Atlas show me the mockup", At: 1},
+		api.ChannelMessage{ID: 2, Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "Here it is.", Files: []string{shot}, At: 2},
+	)
+	r.settle(t)
+	if _, ok := u.channels.pane("c1").fileCards["2\x00"+shot]; !ok {
+		t.Errorf("Atlas's message drew no card for its file:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-member-files.png")
+}

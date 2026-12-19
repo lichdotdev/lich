@@ -1062,6 +1062,7 @@ ChannelSendOptions {
 	from string
 	channel string
 	text string
+	files,omitempty []string
 }
 
 ChatAgentList {
