@@ -1,7 +1,6 @@
 package bots
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -87,10 +86,10 @@ func (s *Service) SetOwnRole(_ context.Context, o api.SetOwnRoleOptions) (api.No
 		return api.None{}, errors.New("a role is not removed from a channel or a routine's session: ask for it in the bot's own chat, or remove it in its Bot tab")
 	}
 	if strings.TrimSpace(o.Role) == "" {
-		// Without its row the bot would answer to no switch, push, and take the
-		// role back: only the person drops a held bot's role.
-		if b, ok, err := s.store.Bot(bot); err != nil || ok && len(gitOff(b.Git)) > 0 {
-			return api.None{}, cmp.Or(err, errors.New("a bot with a git action switched off does not remove its own role: the person removes it in its Bot tab"))
+		// Its switches stay on the session: a bot that drops its role to push
+		// is still held (docs/hooks/bot-access.md).
+		if err := s.store.KeepBotGit(bot); err != nil {
+			return api.None{}, err
 		}
 	}
 	return api.None{}, s.setRole(bot, o.Role)

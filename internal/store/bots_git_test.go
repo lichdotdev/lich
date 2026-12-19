@@ -6,9 +6,9 @@ import (
 	"github.com/lichdotdev/lich/api"
 )
 
-// A bot keeps every git action until the person turns one off, the one of an
-// older lich included; a session a held bot opened takes the bot's switches
-// when it becomes a bot itself.
+// A bot of an older lich keeps every git action and a new one starts with
+// none; a session a held bot opened takes the bot's switches when it becomes
+// a bot itself.
 func TestBotGitDefaults(t *testing.T) {
 	svc := linkTestStore(t)
 	if _, err := svc.db.Exec(`ALTER TABLE bots DROP COLUMN git_off; ALTER TABLE sessions DROP COLUMN git_bot`); err != nil {
@@ -23,11 +23,11 @@ func TestBotGitDefaults(t *testing.T) {
 	if _, err := svc.SetBotRole("s1", "New", 48); err != nil {
 		t.Fatal(err)
 	}
-	all := api.BotGit{Push: true, Tag: true, Merge: true}
-	for _, id := range []string{"keep", "s1"} {
-		if b, _, _ := svc.Bot(id); b.Git != all {
-			t.Errorf("%s's git = %+v, want every action", id, b.Git)
-		}
+	if b, _, _ := svc.Bot("keep"); b.Git != (api.BotGit{Push: true, Tag: true, Merge: true}) {
+		t.Errorf("a migrated bot's git = %+v, want every action", b.Git)
+	}
+	if b, _, _ := svc.Bot("s1"); b.Git != (api.BotGit{}) {
+		t.Errorf("a new bot's git = %+v, want none", b.Git)
 	}
 	if err := svc.SetBotGit("s1", api.BotGit{Tag: true}); err != nil {
 		t.Fatal(err)

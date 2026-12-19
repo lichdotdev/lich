@@ -56,13 +56,17 @@ func (s *Service) SetBotGit(sessionID string, git api.BotGit) error {
 	return nil
 }
 
+// newBotGitOff is what a new bot may not run: none of the three until the
+// person turns one on in its Access tab.
+const newBotGitOff = `["merge","push","tag"]`
+
 // inheritedGitOff is what a session becoming a bot may not run: what the bot
 // it works for may not, so a session a held bot opened cannot free itself by
-// taking a role of its own.
+// taking a role of its own, and newBotGitOff for any other.
 func (s *Service) inheritedGitOff(sessionID string) (string, error) {
 	_, git, ok, err := s.GitBotOf(sessionID)
 	if err != nil || !ok {
-		return "", err
+		return newBotGitOff, err
 	}
 	return gitOffOf(git)
 }
@@ -81,6 +85,16 @@ func (s *Service) SetSessionGitBot(sessionID, from string) error {
 	return nil
 }
 
+// KeepBotGit keeps bot sessionID's switches on its session, for when its role
+// goes: an agent that removes its own role stays held, until the person
+// gives it the role back and changes them, or never.
+func (s *Service) KeepBotGit(sessionID string) error {
+	if _, err := s.db.Exec(`UPDATE sessions SET git_kept = (SELECT git_off FROM bots WHERE session_id = ?1) WHERE id = ?1 AND EXISTS (SELECT 1 FROM bots WHERE session_id = ?1)`, sessionID); err != nil {
+		return fmt.Errorf("keep the git switches of %q: %w", sessionID, err)
+	}
+	return nil
+}
+
 // GitBotOf is the bot whose git switches hold for session sessionID: the bot
 // itself, a channel seat or routine session of it, or a session one of those
 // opened, at any depth, as recorded at its spawn (SetSessionGitBot); false for
@@ -95,11 +109,29 @@ func (s *Service) GitBotOf(sessionID string) (bot string, git api.BotGit, ok boo
 		     OR b.session_id = (SELECT git_bot FROM sessions WHERE id = ?1)
 		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID).Scan(&bot, &off)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", api.BotGit{}, false, nil
+		return s.keptGit(sessionID)
 	}
 	if err != nil {
 		return "", api.BotGit{}, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
 	}
 	git, err = gitOf(off)
+	return bot, git, err == nil, err
+}
+
+// keptGit is the switches a session kept when its agent removed its role
+// (KeepBotGit), or the one that opened it kept, that session standing for the
+// bot it was.
+func (s *Service) keptGit(sessionID string) (string, api.BotGit, bool, error) {
+	var bot, kept string
+	err := s.db.QueryRow(
+		`SELECT k.id, k.git_kept FROM sessions me JOIN sessions k ON k.id IN (me.id, me.git_bot)
+		  WHERE me.id = ? AND k.git_kept != '' ORDER BY k.id = me.id DESC LIMIT 1`, sessionID).Scan(&bot, &kept)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", api.BotGit{}, false, nil
+	}
+	if err != nil {
+		return "", api.BotGit{}, false, fmt.Errorf("read the kept git of %q: %w", sessionID, err)
+	}
+	git, err := gitOf(kept)
 	return bot, git, err == nil, err
 }

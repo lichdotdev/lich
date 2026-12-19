@@ -78,8 +78,9 @@ carries it (`moveBotRows`). A session the person opens from a bot's card in the
 window, a fork included, records none. A session that existed before and is only
 sent a task (`send_to_session`) answers to its own bot, or to none, and so does
 one an agent opened before this lich. A session a held bot opened that takes a
-role becomes a bot with that bot's switches, and a held bot cannot remove its
-own role (`set_bot_role` with none): only the person can.
+role becomes a bot with that bot's switches. A bot whose agent removes its own
+role (`set_bot_role` with none) keeps its switches on the session
+(`sessions.git_kept`, `KeepBotGit`); only the person frees it.
 
 ### What counts as each action
 
@@ -174,8 +175,8 @@ matcher can pick out; the script asks only for the two kinds above.
 - `internal/bots` (`Access`) answers: `store.GitBotOf` finds the bot, and
   `gitActions` and `mcpActions` read the call.
 - The switches live on the bot's row (`bots.git_off`) and change only through
-  `bots.SetGit`, which no agent tool reaches. Every bot starts with all three
-  on; until the window's Access tab ships, nothing turns one off.
+  `bots.SetGit`, which no agent tool reaches: the Bot tab's Access. A new bot
+  starts with all three off, and a bot from before the switches with all on.
 - `api.Bot.GitUnheld` lists the bot's own session, channel seats and routine
   sessions where the switches do not hold, and `bots` is emitted again when one
   of them reports another plugin release.
