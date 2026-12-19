@@ -130,9 +130,9 @@ client waits 5 seconds.
   written to a new file in that directory (opened exclusively, never through a
   symlink) and renamed over the old one. A release that moves this path
   reads only its own: right after a plugin update, a call lich does not answer
-  finds no lock and is allowed until lich answers once, and the old
-  `${TMPDIR:-/tmp}/lich-bot-access/` of a release before 0.25.0 is left on
-  disk.
+  finds no lock and is allowed until lich answers once, and the directory the
+  release before wrote is left on disk (`${TMPDIR:-/tmp}/lich-bot-access/` for
+  a build of #116 from before this path).
 - When lich does not answer (no listener, a timeout, any status but `200`) and
   that file exists, deny a call that may run a held action: a command any of
   whose commands starts with `git`, `gh` or `glab`, read as lich reads them
