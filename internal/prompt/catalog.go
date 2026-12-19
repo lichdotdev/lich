@@ -299,6 +299,9 @@ type Catalog struct {
 	BotGitTag    string
 	BotGitMerge  string
 	BotGitJoin   string
+	// BotGitUnreachable is the reason the plugin's hook gives, kept from lich's
+	// last answer, when it denies a git command because lich does not answer.
+	BotGitUnreachable string
 	// ChannelOlder says how many older unread messages a wake or a post left
 	// out: %[1]d of them, %[2]s the read tool, %[3]d the id they precede.
 	ChannelOlder string

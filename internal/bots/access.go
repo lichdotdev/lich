@@ -36,7 +36,7 @@ func (s *Service) Access(_ context.Context, req api.BotAccessRequest) api.BotAcc
 	if !ok || len(off) == 0 {
 		return allow
 	}
-	allow.Locked = true
+	allow.Locked, allow.OfflineReason = true, prompt.For(s.relay.Lang()).BotGitUnreachable
 	actions := mcpActions(req.MCPTool)
 	if req.Command != "" {
 		actions = append(actions, gitActions(req.Command, req.Cwd, s.refs)...)
@@ -45,7 +45,8 @@ func (s *Service) Access(_ context.Context, req api.BotAccessRequest) api.BotAcc
 	if len(blocked) == 0 {
 		return allow
 	}
-	return api.BotAccessAnswer{Decision: api.BotAccessDeny, Reason: s.deniedReason(blocked), Locked: true}
+	allow.Decision, allow.Reason = api.BotAccessDeny, s.deniedReason(blocked)
+	return allow
 }
 
 // gitOff are the actions git leaves off, in api.GitMerge, api.GitPush,

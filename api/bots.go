@@ -178,12 +178,13 @@ const (
 )
 
 // BotAccessAnswer is lich's decision on a BotAccessRequest. Locked is whether
-// the session works for a bot with a git switch off, which the client keeps
-// for when lich does not answer.
+// the session works for a bot with a git switch off, which the client keeps,
+// with OfflineReason, for when lich does not answer.
 type BotAccessAnswer struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason,omitempty"`
-	Locked   bool   `json:"locked"`
+	Decision      string `json:"decision"`
+	Reason        string `json:"reason,omitempty"`
+	Locked        bool   `json:"locked"`
+	OfflineReason string `json:"offline_reason,omitempty"`
 }
 
 // BotFiles is what a bot's home holds: its notes, and its skills; and the

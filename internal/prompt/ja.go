@@ -290,6 +290,7 @@ task ブロックがあなたのプロンプトに届いたら、あなたがワ
 	BotGitTag:             "タグの push とリリースの作成",
 	BotGitMerge:           "プルリクエストのマージ",
 	BotGitJoin:            "、",
+	BotGitUnreachable:     "lich が応答しないため、この bot の git アクセスを確認できません。lich が戻るまで git、gh、glab を実行せず、人に伝えてください。",
 	ChannelOlder:          "それより古い未読メッセージ %[1]d 件は省きました。%[2]s に before %[3]d を渡すと読めます。",
 	ChannelMissed:         "その間に #%[1]s に未読のメッセージが届いています。下に古い順で並べました。すでに言われたことを繰り返さないよう、%[2]s で投稿する前に目を通してください。",
 	ChannelPostMissed:     "前回読んだあとにそこへ投稿され、まだ見ていなかったメッセージ:",

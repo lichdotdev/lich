@@ -299,6 +299,7 @@ Staged diff:
 	BotGitTag:             "pushing tags and creating releases",
 	BotGitMerge:           "merging pull requests",
 	BotGitJoin:            ", ",
+	BotGitUnreachable:     "lich is not answering, so this bot's git access cannot be checked. Do not run git, gh or glab until it is back; tell the person.",
 	ChannelOlder:          "%[1]d older unread messages were left out; %[2]s with before %[3]d reads them.",
 	ChannelMissed:         "Meanwhile #%[1]s got messages you have not read; they are below, oldest first. Check them before you post there with %[2]s, so you do not repeat what was already said.",
 	ChannelPostMissed:     "Posted there since you last read, which you had not seen:",

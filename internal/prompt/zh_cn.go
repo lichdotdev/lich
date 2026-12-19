@@ -285,6 +285,7 @@ lich 交给本会话的一切都以 lich-notification 块的形式到达，其 k
 	BotGitTag:             "标签推送和发布创建",
 	BotGitMerge:           "合并拉取请求",
 	BotGitJoin:            "、",
+	BotGitUnreachable:     "lich 没有响应，无法确认这个 bot 的 git 权限。在它恢复前不要运行 git、gh 或 glab；告诉人。",
 	ChannelOlder:          "还有 %[1]d 条更早的未读消息没有放进来；用 %[2]s 并传 before %[3]d 读取。",
 	ChannelMissed:         "与此同时，#%[1]s 有你还没读的消息，按从旧到新列在下面。用 %[2]s 在那里发言前先看一遍，免得重复别人已经说过的话。",
 	ChannelPostMissed:     "你上次读过之后那里发的、你还没看到的消息：",

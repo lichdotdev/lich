@@ -287,6 +287,7 @@ task 블록이 당신의 프롬프트에 도착하면, 당신이 워커입니다
 	BotGitTag:             "태그 push와 릴리스 생성",
 	BotGitMerge:           "풀 리퀘스트 병합",
 	BotGitJoin:            ", ",
+	BotGitUnreachable:     "lich가 응답하지 않아 이 봇의 git 접근 권한을 확인할 수 없습니다. lich가 돌아올 때까지 git, gh, glab을 실행하지 말고 사람에게 알리세요.",
 	ChannelOlder:          "그보다 오래된 읽지 않은 메시지 %[1]d개는 뺐습니다. %[2]s에 before %[3]d를 주면 읽을 수 있습니다.",
 	ChannelMissed:         "그사이 #%[1]s에 읽지 않은 메시지가 왔습니다. 아래에 오래된 순서로 있습니다. 이미 나온 말을 되풀이하지 않도록 %[2]s로 글을 올리기 전에 확인하세요.",
 	ChannelPostMissed:     "마지막으로 읽은 뒤 그곳에 올라왔지만 아직 보지 못한 메시지:",

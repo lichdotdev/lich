@@ -46,7 +46,8 @@ A request carries `command` or `mcp_tool`, or both. The body is held to 64 KiB.
 ```
 {"decision": "deny",
  "reason": "lich blocked this: the person turned off pushing tags and creating releases for this bot. Do not try another way to do it; say what you would have run and leave it to the person.",
- "locked": true}
+ "locked": true,
+ "offline_reason": "lich is not answering, so this bot's git access cannot be checked. Do not run git, gh or glab until it is back; tell the person."}
 ```
 
 ```
@@ -59,6 +60,9 @@ A request carries `command` or `mcp_tool`, or both. The body is held to 64 KiB.
 - `allow`: lich found nothing it holds.
 - `locked`: the session works for a bot with at least one switch off. The
   client keeps it for when lich does not answer (Client rules).
+- `offline_reason`: present with `locked`, the reason the client gives when it
+  denies a call lich did not answer, in the session's prompt language, which
+  the plugin has no way to read itself.
 
 Other responses: `401` invalid token · `403` the token is another session's ·
 `400` invalid body · `405` not a POST.
@@ -100,16 +104,15 @@ client waits 5 seconds.
 
 - Ask only for a shell tool (with its command line) and an MCP tool. Every
   other tool is allowed without a request.
-- After every answer, write `locked` to
-  `${TMPDIR:-/tmp}/lich-bot-access/<LICH_SESSION_ID>`: the file exists while the
-  last answer said `true`, and is removed when it said `false`, which is how
-  turning a switch back on clears it.
+- After every answer, keep `locked` in
+  `${TMPDIR:-/tmp}/lich-bot-access/<LICH_SESSION_ID>`: the file exists, holding
+  `offline_reason`, while the last answer said `true`, and is removed when it
+  said `false`, which is how turning a switch back on clears it.
 - When lich does not answer (no listener, a timeout, any status but `200`) and
   that file exists, deny a call that may run a held action: a command any of
   whose commands starts with `git`, `gh` or `glab` (after the same prefixes
   lich skips), or an MCP tool whose name holds `merge_pull_request` or
-  `merge_merge_request`. The reason is the plugin's own, in the prompt
-  language: lich is not answering, so this bot's git access cannot be checked.
+  `merge_merge_request`. The reason is the `offline_reason` the file holds.
   Anything else is allowed, and with no file everything is.
 - Outside lich (`LICH_PORT` unset) the hook allows everything and exits 0.
 
@@ -120,14 +123,19 @@ The refusal each provider takes is the one the subagent veto uses
 
 | Provider | Hook | Shell tool → `command` | MCP tool → `mcp_tool` |
 |---|---|---|---|
-| Claude Code | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`: the tool name |
-| Codex | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`: the tool name |
-| opencode | plugin `tool.execute.before` | `bash`: `args.command` | `<server>_<tool>`: the tool name |
-| oh-my-pi | extension `tool_call` | `bash`: `input.command` | `mcp__<server>_<tool>`: the tool name |
-| Antigravity | `PreToolUse` | `run_command`: `CommandLine` | `call_mcp_tool`: `ToolName` |
-| Kiro CLI | `preToolUse`, every tool | `shell`: `command` | the tool name |
-| Crush | `PreToolUse`, every tool | `bash`: `command` | the tool name |
-| Cursor CLI | the Claude Code install's `PreToolUse`, terminal only | `Shell`: `command` | the tool name |
+| Claude Code | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>` |
+| Codex 0.170.0 | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`, which reaches the hook |
+| opencode 1.19.4 | plugin `tool.execute.before` | `bash`: `args.command` | `<server>_<tool>`, which nothing marks as MCP: the client asks for every tool name with `_` but `apply_patch` |
+| oh-my-pi 19.1.1 | extension `tool_call` | `bash`: `input.command` | `mcp__<server>_<tool>` |
+| Antigravity 1.6.1 | `PreToolUse` | `run_command`: `toolCall.args.CommandLine` | `call_mcp_tool`: `ToolName`, without the server |
+| Kiro CLI 2.21.0 | `preToolUse`, every tool | `shell` (`execute_bash` with `--no-interactive`): `tool_input.command` | `@<server>/<tool>` |
+| Crush 0.100.0 | `PreToolUse`, every tool | `bash`: `tool_input.command` | `mcp_<server>_<tool>` |
+| Cursor CLI 2026.11.19 | the Claude Code install's `PreToolUse`, terminal only | `Shell`: `tool_input.command` | `MCP:<tool>` |
+
+Measured on 2026-12-19 against a stub MCP server and a hook that recorded the
+payload; Kiro's ACP chat and Windows were not measured. Every MCP name holds the
+tool's own name, so `merge_pull_request` and `merge_merge_request` match it
+whatever the prefix. `cursor-agent -p` runs no tool hook.
 
 Cursor CLI's chat (ACP) runs no hook, so a bot's switches do not hold there,
 and a Cursor CLI terminal holds them only on a machine where Claude Code has

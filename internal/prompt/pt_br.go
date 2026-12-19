@@ -296,6 +296,7 @@ Diff staged:
 	BotGitTag:             "o push de tags e a criação de releases",
 	BotGitMerge:           "o merge de pull requests",
 	BotGitJoin:            ", ",
+	BotGitUnreachable:     "O lich não está respondendo, então não dá para conferir o acesso git deste bot. Não rode git, gh nem glab até ele voltar; avise a pessoa.",
 	ChannelOlder:          "%[1]d mensagens não lidas mais antigas ficaram de fora; %[2]s com before %[3]d lê essas.",
 	ChannelMissed:         "Enquanto isso, #%[1]s recebeu mensagens que você não leu; elas estão abaixo, da mais antiga para a mais nova. Confira antes de postar lá com %[2]s, para não repetir o que já foi dito.",
 	ChannelPostMissed:     "O que foi postado lá desde a sua última leitura e você ainda não tinha visto:",
