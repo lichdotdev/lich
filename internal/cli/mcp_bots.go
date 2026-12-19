@@ -222,13 +222,16 @@ var botTools = []mcpTool{
 		Description: "Write in a channel you are a member of. Every other member reads it, but only the ones you " +
 			"name with @ are woken now and told you expect their answer; the rest read it when they next wake. Prefer this to send_to_session when the others in the " +
 			"channel should see the exchange. It answers with what was posted there since you last read: check " +
-			"it, and correct yourself in the channel if it already said what you posted.",
+			"it, and correct yourself in the channel if it already said what you posted. Attach screenshots and other " +
+			"files with files: the channel shows them as it shows the person's, so post them there rather than pasting their paths.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"text":    property("string", "The message. Capped at 8 KB."),
+			"files":   listProperty(fmt.Sprintf("Absolute paths of files to attach, at most %d regular files. They are copied into the channel.", bots.MaxAgentFiles)),
 		}, "channel", "text"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"), Text: args.text("text")}, shortCall)
+			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"),
+				Text: args.text("text"), Files: args.list("files")}, shortCall)
 			if err != nil {
 				return "", err
 			}

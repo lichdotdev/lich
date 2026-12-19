@@ -265,7 +265,9 @@ The message box is a chat's: paste, drop or attach files with the "+", quote a s
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
 answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 
-The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
+The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. `channel_post` takes files
+too, absolute paths the agent attaches as the person does: lich copies them into the channel, and the thread draws
+them under the member's message. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
 tools.
 

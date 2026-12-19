@@ -148,8 +148,10 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 // waking anyone past maxAgentPosts for one request. root is the person's
 // request it answers, 0 for none. It answers with the message's id.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
-	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0 || len(m.Text) > messageLimit) {
-		return 0, fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+	if m.Kind != api.MessageWorked {
+		if err := checkText(m.Text, len(m.Files)); err != nil {
+			return 0, err
+		}
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
 	id, err := s.store.AddMessage(m)
@@ -323,6 +325,15 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 		paths = append(paths, f.Path)
 	}
 	return paths, nil
+}
+
+// checkText refuses a message's text past messageLimit, or empty with no
+// files to carry it.
+func checkText(text string, files int) error {
+	if strings.TrimSpace(text) == "" && files == 0 || len(text) > messageLimit {
+		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+	}
+	return nil
 }
 
 // seatFiles are the attachments of msgs, each copied where seat reads it: a

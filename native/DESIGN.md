@@ -1880,7 +1880,8 @@ deletes it. Opening it puts the channel on the stage in the session's place and 
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
 member's message under its look, still, in a 40dp column (one that is a bot no more has its provider's mark), the name
 `SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
-the images they name, `chatShots`), and the copy button with the time under it on hover. Both take the chat's
+the images they name, `chatShots`), the file cards it attached under the text at the left (`memberCards`, the
+person's cards on the other side), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
 on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
 nothing more: the @ in it names who takes the task. What is no message is a thread event,

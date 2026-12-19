@@ -584,7 +584,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an
   image reaches it as a path whatever the provider, and Crush, which has no chat, always gets the path.
   `channels.Post` refuses a path outside the channel's copies: any agent holds the token that reaches it, and a path
-  it named would otherwise be copied into a sandbox. The copies go with the channel, and only with it: a file
+  it named would otherwise be copied into a sandbox. An agent attaches its own files with `channel_post`'s `files`:
+  absolute paths of regular files, never a symlink, at most 10 a message and 32 MB each, copied into the channel's
+  folder before the message is kept, so the thread never names the agent's own file and a later change to it does
+  not reach the channel. Any file type goes, as the person's do, and every copy is readable by the user alone.
+  A refused message, for its text or for any one file, leaves no copy behind.
+- **An agent's attachment crosses into confined seats, so lich's own files are refused**
+  (`internal/bots/agent_files.go`): `channels.Send` is not on a confined session's token, so the poster already
+  reads the file itself, but every member the message wakes gets a copy, a confined seat included. A file under
+  lich's config folder (the database, tokens, provider logins, every session's copies and artifacts) or under the
+  bots' homes is refused, followed through any link in its folders; the poster's own bot folder and its own
+  artifacts folder, where its prints and mockups live, still post. Anything else the poster reads, `~/.ssh`
+  included, is not refused: an unconfined agent could paste those bytes into the channel as text all the same. The
+  copies go with the channel, and only with it: a file
   attached and never sent (a card taken off, a draft the window closed on) stays in the channel's folder until
   the channel is deleted, since the cleanup keeps a live channel's folder whole rather than read its thread.
 - **A document's card is a picture only where the OS makes one** (`native/cmd/lich-native/attach_thumb*.go`): a

@@ -275,6 +275,7 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 						layout.Rigid(func(gtx C) D { return u.memberLineHead(gtx, th, sv, m.AuthorLabel, stamp) }),
 						ui.VGap(1),
 						layout.Rigid(func(gtx C) D { return u.channelAnswer(gtx, th, c, p, sv, key, m.Text, n) }),
+						layout.Rigid(func(gtx C) D { return u.memberCards(gtx, th, p, key, m.Files) }),
 						ui.VGap(1),
 						layout.Rigid(func(gtx C) D {
 							return u.chatStampRow(gtx, th, cp, m.Text, th.Text(ui.TextXS, stamp).Muted().Layout, over, false)
@@ -284,6 +285,15 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 			})
 		}),
 	)
+}
+
+// memberCards is the cards a member's message attached, under its text at
+// the column's left.
+func (u *window) memberCards(gtx C, th *ui.Theme, p *chatPane, item string, paths []string) D {
+	if len(paths) == 0 {
+		return D{}
+	}
+	return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRows(gtx, th, p, item, paths, ui.JustifyStart) })
 }
 
 // memberLineHead is the line over a member's message: name, role, mark and
