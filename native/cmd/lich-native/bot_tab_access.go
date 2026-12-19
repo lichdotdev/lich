@@ -1,12 +1,9 @@
 package main
 
 import (
-	"context"
-
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -126,19 +123,44 @@ func (t *botTab) shownGit(stored api.BotGit) api.BotGit {
 	return *t.gitWant
 }
 
-// switchGit tells the backend; the switches show git until the bots event it
-// emits, or a refusal puts them back.
+// gitCall is one switch change of bot id, waiting its turn.
+type gitCall struct {
+	id  string
+	git api.BotGit
+}
+
+// switchGit tells the backend, after the changes clicked before it; the
+// switches show git until the bots event it emits, or a refusal puts them
+// back.
 func (t *botTab) switchGit(id string, git api.BotGit) {
 	t.mu.Lock()
 	t.gitWant = &git
+	t.gitQueue = append(t.gitQueue, gitCall{id: id, git: git})
+	start := !t.gitSending
+	t.gitSending = true
 	t.mu.Unlock()
-	t.do(id, func(ctx context.Context, c *backend.Client) error {
-		err := c.SetBotGit(ctx, id, git)
-		if err != nil {
+	if start {
+		go t.sendGit()
+	}
+}
+
+// sendGit sends the queued switch changes in order until none is left.
+func (t *botTab) sendGit() {
+	for {
+		t.mu.Lock()
+		if len(t.gitQueue) == 0 {
+			t.gitSending = false
+			t.mu.Unlock()
+			return
+		}
+		call := t.gitQueue[0]
+		t.gitQueue = t.gitQueue[1:]
+		t.mu.Unlock()
+		if err := t.client(call.id).SetBotGit(t.ctx, call.id, call.git); err != nil {
 			t.mu.Lock()
 			t.gitWant = nil
 			t.mu.Unlock()
+			t.fail(err)
 		}
-		return err
-	})
+	}
 }

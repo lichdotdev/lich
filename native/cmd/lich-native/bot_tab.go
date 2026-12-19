@@ -119,6 +119,11 @@ type botTab struct {
 	// gitWant is the switches as last clicked, until the bots event says so
 	// or the call fails: two quick clicks build on each other. Under mu.
 	gitWant *api.BotGit
+	// gitQueue is the switch changes not sent yet, in click order, and
+	// gitSending whether a goroutine is sending them: one at a time, so the
+	// last click is the last the backend applies. Under mu.
+	gitQueue   []gitCall
+	gitSending bool
 	// memory is what the bot's notes changed; codeFont the editors' font its
 	// diffs are drawn in.
 	memory   botMemoryState
