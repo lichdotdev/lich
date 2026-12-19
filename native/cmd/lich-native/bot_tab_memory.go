@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -10,6 +13,13 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
+)
+
+// skillsDir and skillFile are where a bot's skill lives in its home, as
+// internal/bots lays it out: skills/<name>/SKILL.md.
+const (
+	skillsDir = "skills/"
+	skillFile = "SKILL.md"
 )
 
 // botMemoryState is what the Files sub-tab knows of the bot's notes beside
@@ -20,14 +30,6 @@ type botMemoryState struct {
 	open  map[string]*chatEditDiff
 	cells chatDiffCells
 	gen   int
-}
-
-// homeDir is the bot's home, the folder its notes are in; "" with none.
-func homeDir(home api.BotFiles) string {
-	if len(home.Files) == 0 {
-		return ""
-	}
-	return filepath.Dir(home.Files[0].Path)
 }
 
 // relOf is path from the bot's home, slash-separated, as its diff names it.
@@ -66,6 +68,29 @@ func (t *botTab) readMemory(c *backend.Client, id string) {
 		t.memory.diffs = diffs
 	}
 	t.mu.Unlock()
+}
+
+// removedNotes are the notes and skills the bot deleted since the person last
+// looked, which its home no longer lists, in path order, skills apart.
+func (t *botTab) removedNotes(home api.BotFiles) (notes, skills []homeEntry) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, d := range t.memory.diffs {
+		if d.Status != api.BotFileRemoved {
+			continue
+		}
+		e := homeEntry{name: path.Base(d.Path), path: filepath.Join(home.Home, filepath.FromSlash(d.Path)), rel: d.Path, gone: true}
+		if skill, ok := strings.CutPrefix(d.Path, skillsDir); ok {
+			e.name = strings.TrimSuffix(skill, "/"+skillFile)
+			skills = append(skills, e)
+			continue
+		}
+		notes = append(notes, e)
+	}
+	byRel := func(a, b homeEntry) int { return strings.Compare(a.rel, b.rel) }
+	slices.SortFunc(notes, byRel)
+	slices.SortFunc(skills, byRel)
+	return notes, skills
 }
 
 // diffOf is what the file at rel changed, false when it did not.
@@ -116,7 +141,7 @@ func (t *botTab) memoryDiff(gtx C, th *ui.Theme, rel string) D {
 	if err != nil || view.fail {
 		return D{}
 	}
-	return layout.Inset{Left: rowInset, Right: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowInset, Right: rowInset, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return view.layout(gtx, th, th.Code, cell)
 	})
 }

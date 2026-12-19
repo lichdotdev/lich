@@ -87,12 +87,12 @@ func (t *botTab) kindOf(id string) string {
 // gitRow is one git switch: what it lets the bot do, the command it stands
 // for, and the switch.
 func (t *botTab) gitRow(gtx C, th *ui.Theme, id string, bot api.Bot, sw *ui.SwitchState, s botGitSwitch) D {
+	git := t.shownGit(bot.Git)
 	if sw.Update(gtx) {
-		git := bot.Git
 		s.set(&git, sw.Value)
 		t.switchGit(id, git)
 	} else {
-		sw.Value = s.on(bot.Git)
+		sw.Value = s.on(git)
 	}
 	e := homeEntry{name: i18n.T(s.key), detail: s.command}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -110,10 +110,34 @@ func (t *botTab) gitRow(gtx C, th *ui.Theme, id string, bot api.Bot, sw *ui.Swit
 	})
 }
 
-// switchGit tells the backend; the switch follows the bots event it emits,
-// which a refusal leaves where it was.
+// shownGit is the switches to draw: the ones last clicked until the store
+// holds them.
+func (t *botTab) shownGit(stored api.BotGit) api.BotGit {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.gitWant == nil {
+		return stored
+	}
+	if *t.gitWant == stored {
+		t.gitWant = nil
+		return stored
+	}
+	return *t.gitWant
+}
+
+// switchGit tells the backend; the switches show git until the bots event it
+// emits, or a refusal puts them back.
 func (t *botTab) switchGit(id string, git api.BotGit) {
+	t.mu.Lock()
+	t.gitWant = &git
+	t.mu.Unlock()
 	t.do(id, func(ctx context.Context, c *backend.Client) error {
-		return c.SetBotGit(ctx, id, git)
+		err := c.SetBotGit(ctx, id, git)
+		if err != nil {
+			t.mu.Lock()
+			t.gitWant = nil
+			t.mu.Unlock()
+		}
+		return err
 	})
 }

@@ -265,6 +265,43 @@ func TestAHeldBotCannotFreeItself(t *testing.T) {
 	}
 }
 
+// The person frees a session whose agent dropped its role held: by changing
+// its switches once the role is back, or by removing the role in the window.
+func TestThePersonFreesAKeptBot(t *testing.T) {
+	for _, way := range []string{"switches", "role"} {
+		t.Run(way, func(t *testing.T) {
+			r := newRig(t, "bot")
+			r.refs = checkout
+			r.bot(t, "bot")
+			if _, err := r.db.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Label: "child", Kind: "claude", NextSeq: 10, OriginID: "bot"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.db.SetSessionGitBot("child", "bot"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err != nil {
+				t.Fatal(err)
+			}
+			if way == "switches" {
+				if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "bot", Role: "Back"}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Push: true, Tag: true, Merge: true}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "bot", Role: ""}); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"bot", "child"} {
+				if a := r.Access(t.Context(), api.BotAccessRequest{SessionID: id, Tool: "Bash", Command: "git push origin main"}); a.Decision != api.BotAccessAllow {
+					t.Errorf("%s is still held once the person freed it: %+v", id, a)
+				}
+			}
+		})
+	}
+}
+
 // The window is told where a switch does not hold: a Cursor CLI chat runs no
 // hook, and a plugin release before the hook has none to ask.
 func TestGitUnheld(t *testing.T) {

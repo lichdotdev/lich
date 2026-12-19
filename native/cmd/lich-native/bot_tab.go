@@ -116,6 +116,9 @@ type botTab struct {
 	mcp botMCPState
 	// git is the Access sub-tab's switches, push, tag and merge.
 	git [3]ui.SwitchState
+	// gitWant is the switches as last clicked, until the bots event says so
+	// or the call fails: two quick clicks build on each other. Under mu.
+	gitWant *api.BotGit
 	// memory is what the bot's notes changed; codeFont the editors' font its
 	// diffs are drawn in.
 	memory   botMemoryState
@@ -188,9 +191,9 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.form.open = false
 	t.page = pageRoutines
 	t.mcp = botMCPState{}
-	t.memory = botMemoryState{gen: t.bots.memoryGeneration(id)}
 	t.mu.Lock()
-	t.history, t.home, t.seen = nil, api.BotFiles{}, "\x00"
+	t.memory = botMemoryState{gen: t.bots.memoryGeneration(id)}
+	t.history, t.home, t.seen, t.gitWant = nil, api.BotFiles{}, "\x00", nil
 	t.mu.Unlock()
 }
 

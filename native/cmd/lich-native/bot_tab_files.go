@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-
 	"path/filepath"
 
 	"gioui.org/layout"
@@ -21,6 +20,8 @@ type homeEntry struct {
 	modified           int64
 	// rel is the file from the bot's home, as its diff names it.
 	rel string
+	// gone is a file the bot deleted, shown only for its diff.
+	gone bool
 }
 
 // homeRows are the Files sub-tab's rows: what the bot knows, its notes and
@@ -30,7 +31,8 @@ func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widge
 	t.mu.Lock()
 	home := t.home
 	t.mu.Unlock()
-	dir := homeDir(home)
+	dir := home.Home
+	gone, goneSkills := t.removedNotes(home)
 	rows := make([]layout.Widget, 0, len(home.Files)+len(home.Skills)+1)
 	add := func(e homeEntry) {
 		rows = append(rows, func(gtx C) D { return t.homeRow(gtx, th, root, id, e) })
@@ -41,11 +43,17 @@ func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widge
 	for _, f := range home.Files {
 		add(homeEntry{name: f.Name, path: f.Path, modified: f.Modified, rel: relOf(dir, f.Path)})
 	}
-	if len(home.Skills) > 0 {
+	for _, e := range gone {
+		add(e)
+	}
+	if len(home.Skills)+len(goneSkills) > 0 {
 		rows = append(rows, func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("bots.tab.skills")) })
 	}
 	for _, s := range home.Skills {
 		add(homeEntry{name: s.Name, detail: s.Description, path: s.Path, rel: relOf(dir, s.Path)})
+	}
+	for _, e := range goneSkills {
+		add(e)
 	}
 	return rows
 }
@@ -72,6 +80,9 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 	}
 	_, unfolded := t.memory.open[e.rel]
 	entries := func() []ui.MenuEntry {
+		if e.gone {
+			return []ui.MenuEntry{{Label: i18n.T("dock.artifacts.copyPath"), Icon: icMenuCopy, OnClick: func() { t.artifacts.copyText = backend.IDOf(e.path) }}}
+		}
 		return []ui.MenuEntry{
 			{Label: i18n.T("common.action.previewMarkdown"), Icon: icMarkdownPreview, OnClick: open},
 			{Kind: ui.MenuSeparator},

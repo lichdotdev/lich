@@ -70,7 +70,13 @@ func withNext(r store.StoredRoutine, now time.Time) api.Routine {
 }
 
 // SetRole makes a session a bot, renames its role, or with no role ends it.
+// The person removing a role also frees the switches the agent kept.
 func (s *Service) SetRole(_ context.Context, o api.SetBotRoleOptions) (api.None, error) {
+	if strings.TrimSpace(o.Role) == "" {
+		if err := s.store.ForgetBotGit(o.SessionID); err != nil {
+			return api.None{}, err
+		}
+	}
 	return api.None{}, s.setRole(o.SessionID, o.Role)
 }
 

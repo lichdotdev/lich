@@ -44,31 +44,42 @@ func gitOffOf(git api.BotGit) (string, error) {
 	return string(raw), nil
 }
 
-// SetBotGit records which git actions bot sessionID's sessions may run.
+// SetBotGit records which git actions bot sessionID's sessions may run; the
+// switches it kept when its agent last dropped the role go with the change.
 func (s *Service) SetBotGit(sessionID string, git api.BotGit) error {
 	raw, err := gitOffOf(git)
 	if err != nil {
 		return err
 	}
-	if _, err := s.db.Exec(`UPDATE bots SET git_off = ? WHERE session_id = ?`, raw, sessionID); err != nil {
-		return fmt.Errorf("set bot git: %w", err)
-	}
-	return nil
+	return s.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`UPDATE bots SET git_off = ? WHERE session_id = ?`, raw, sessionID); err != nil {
+			return fmt.Errorf("set bot git: %w", err)
+		}
+		if _, err := tx.Exec(`UPDATE sessions SET git_kept = '' WHERE id = ?`, sessionID); err != nil {
+			return fmt.Errorf("forget the kept git of %q: %w", sessionID, err)
+		}
+		return nil
+	})
 }
 
 // newBotGitOff is what a new bot may not run: none of the three until the
 // person turns one on in its Access tab.
 const newBotGitOff = `["merge","push","tag"]`
 
-// inheritedGitOff is what a session becoming a bot may not run: what the bot
-// it works for may not, so a session a held bot opened cannot free itself by
-// taking a role of its own, and newBotGitOff for any other.
+// inheritedGitOff is what a session becoming a bot may not run: the switches
+// it kept when its agent dropped the role (KeepBotGit), else newBotGitOff,
+// which no bot's switches go past, so a session a held bot opened cannot free
+// itself by taking a role of its own.
 func (s *Service) inheritedGitOff(sessionID string) (string, error) {
-	_, git, ok, err := s.GitBotOf(sessionID)
-	if err != nil || !ok {
-		return newBotGitOff, err
+	var kept string
+	err := s.db.QueryRow(`SELECT git_kept FROM sessions WHERE id = ?`, sessionID).Scan(&kept)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("read the kept git of %q: %w", sessionID, err)
 	}
-	return gitOffOf(git)
+	if kept == "" {
+		return newBotGitOff, nil
+	}
+	return kept, nil
 }
 
 // SetSessionGitBot records, on session sessionID that an agent of session from
@@ -91,6 +102,16 @@ func (s *Service) SetSessionGitBot(sessionID, from string) error {
 func (s *Service) KeepBotGit(sessionID string) error {
 	if _, err := s.db.Exec(`UPDATE sessions SET git_kept = (SELECT git_off FROM bots WHERE session_id = ?1) WHERE id = ?1 AND EXISTS (SELECT 1 FROM bots WHERE session_id = ?1)`, sessionID); err != nil {
 		return fmt.Errorf("keep the git switches of %q: %w", sessionID, err)
+	}
+	return nil
+}
+
+// ForgetBotGit drops the switches session sessionID kept when its agent
+// dropped its role, which frees it and the sessions it opened: the person
+// removing the role.
+func (s *Service) ForgetBotGit(sessionID string) error {
+	if _, err := s.db.Exec(`UPDATE sessions SET git_kept = '' WHERE id = ?`, sessionID); err != nil {
+		return fmt.Errorf("forget the kept git of %q: %w", sessionID, err)
 	}
 	return nil
 }

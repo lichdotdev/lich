@@ -4,10 +4,14 @@ import (
 	"image"
 	"strings"
 	"testing"
+	"time"
+
+	"gioui.org/f32"
 
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -58,5 +62,34 @@ func TestBotAccessAllOnHidesTheGaps(t *testing.T) {
 	rig.frame()
 	if gap := "cursor runs no hooks in its chat, so these switches do not hold there"; strings.Contains(rig.drawn(), gap) {
 		t.Errorf("a bot with every switch on says %q", gap)
+	}
+}
+
+// Two switches clicked before the bots event lands build on each other: the
+// second call carries the first, and both stay drawn on meanwhile.
+func TestBotAccessQuickClicksKeepEachOther(t *testing.T) {
+	c, calls := botCalls(t)
+	tab := &botTab{
+		id: "s1", bots: new(botsStore), artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
+		session: func(string) (sessionView, bool) { return sessionView{Kind: "claude"}, true },
+		client:  func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(error) {},
+	}
+	rig := accessRig(tab, api.Bot{SessionID: "s1"})
+	rig.frame()
+	switchOf := func(label string) f32.Point { p := rig.at(t, label); return f32.Pt(420, p.Y) }
+	rig.click(t, switchOf("Push branches"))
+	rig.frame()
+	rig.click(t, switchOf("Push tags"))
+	rig.frame()
+	if !tab.git[0].Value || !tab.git[1].Value {
+		t.Errorf("switches drawn %v %v before the event, want both on", tab.git[0].Value, tab.git[1].Value)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(calls()) < 2 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	got := calls()
+	if len(got) != 2 || !strings.Contains(got[1], `"push":true`) || !strings.Contains(got[1], `"tag":true`) {
+		t.Errorf("calls = %q, want the second to keep push on", got)
 	}
 }

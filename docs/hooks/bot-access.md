@@ -77,10 +77,12 @@ the middle is deleted, and a resume or a move of the bot to a new session
 carries it (`moveBotRows`). A session the person opens from a bot's card in the
 window, a fork included, records none. A session that existed before and is only
 sent a task (`send_to_session`) answers to its own bot, or to none, and so does
-one an agent opened before this lich. A session a held bot opened that takes a
-role becomes a bot with that bot's switches. A bot whose agent removes its own
-role (`set_bot_role` with none) keeps its switches on the session
-(`sessions.git_kept`, `KeepBotGit`); only the person frees it.
+one an agent opened before this lich. Any session that takes a role starts
+with every switch off, a session a bot opened included. A bot whose agent
+removes its own role (`set_bot_role` with none) keeps its switches on the
+session (`sessions.git_kept`, `KeepBotGit`), and takes them back with the role;
+only the person frees it, by changing them (`bots.SetGit`) or removing the role
+in the window (`bots.SetRole`), which forget the kept ones (`ForgetBotGit`).
 
 ### What counts as each action
 

@@ -46,6 +46,7 @@ type Store interface {
 	SetBotMCP(sessionID string, names []string) error
 	SetBotGit(sessionID string, git api.BotGit) error
 	KeepBotGit(sessionID string) error
+	ForgetBotGit(sessionID string) error
 	GitBotOf(sessionID string) (bot string, git api.BotGit, ok bool, err error)
 	MoveBot(from, to string, keepModels bool) error
 	Routines() ([]store.StoredRoutine, error)
