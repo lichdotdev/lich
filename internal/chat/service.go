@@ -192,7 +192,9 @@ func (s *Service) start(ctx context.Context, id, projectID, kind, cwd string, ca
 	if err != nil {
 		return nil, err
 	}
-	if err := c.openOn(ctx, resume, carry); err != nil {
+	err = c.openOn(ctx, resume, carry)
+	c.settle(err)
+	if err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -248,13 +250,8 @@ func (s *Service) launch(id, projectID, kind, cwd string, carry map[string]strin
 }
 
 // openOn runs c's handshake on conversation resume and the settings carry
-// names, and stops c when it fails. Whoever waits on c (waitOpen) hears how
-// it went.
-func (c *chatSession) openOn(ctx context.Context, resume string, carry map[string]string) (err error) {
-	defer func() {
-		c.openErr = err
-		close(c.ready)
-	}()
+// names, and stops c when it fails. The caller settles c with the result.
+func (c *chatSession) openOn(ctx context.Context, resume string, carry map[string]string) error {
 	openCtx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
 	opened, err := c.drv.open(openCtx, resume)
@@ -268,6 +265,12 @@ func (c *chatSession) openOn(ctx context.Context, resume string, carry map[strin
 	c.opened = true
 	c.mu.Unlock()
 	return nil
+}
+
+// settle tells whoever waits on c (waitOpen) how its handshake went.
+func (c *chatSession) settle(err error) {
+	c.openErr = err
+	close(c.ready)
 }
 
 // waitOpen waits for c's handshake, and is how it went.
@@ -325,8 +328,12 @@ func (s *Service) begin(ctx context.Context, id string) (*chatSession, error) {
 		return nil, err
 	}
 	opening := func(ctx context.Context) {
-		defer release()
-		if err := c.openOn(ctx, resume, carry); err != nil {
+		err := c.openOn(ctx, resume, carry)
+		// Freed before the waiters wake: a message sent the moment the
+		// conversation opens would otherwise find the session still switching.
+		release()
+		c.settle(err)
+		if err != nil {
 			c.conv.notice(err.Error())
 		}
 	}
