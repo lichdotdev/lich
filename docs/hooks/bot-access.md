@@ -102,7 +102,10 @@ A bare name is read from the checkout in `cwd` (after `git -C`): `git show-ref
 --verify refs/heads/<name>` and `refs/tags/<name>`, each bounded to 2 seconds. A
 deletion (`--delete`, `:<name>`) counts by the name it deletes. Anything else is
 allowed: a command inside a script, a function, a git, gh or glab alias, `eval`,
-`env -S`, a `$(` inside double quotes, a `curl` to the forge's API.
+`env -S`, a `$(` inside double quotes, a `curl` to the forge's API. The reader
+is POSIX shell's, so on PowerShell it misses what PowerShell writes its own
+way: a Windows path with backslashes (`C:\Git\cmd\git.exe push`), a backtick
+escape, `pwsh -Command`, `powershell -Command` and `Start-Process`.
 
 ### Timing
 
@@ -125,7 +128,11 @@ client waits 5 seconds.
   holding `offline_reason`, while the last answer said `true`, and is removed
   when it said `false`, which is how turning a switch back on clears it. It is
   written to a new file in that directory (opened exclusively, never through a
-  symlink) and renamed over the old one.
+  symlink) and renamed over the old one. A release that moves this path
+  reads only its own: right after a plugin update, a call lich does not answer
+  finds no lock and is allowed until lich answers once, and the old
+  `${TMPDIR:-/tmp}/lich-bot-access/` of a release before 0.25.0 is left on
+  disk.
 - When lich does not answer (no listener, a timeout, any status but `200`) and
   that file exists, deny a call that may run a held action: a command any of
   whose commands starts with `git`, `gh` or `glab`, read as lich reads them
@@ -158,7 +165,8 @@ Measured on 2026-12-19 against a stub MCP server and a hook that recorded the
 payload; Kiro's ACP chat and Windows were not measured. Claude Code's `Monitor`
 input is read from its tool schema on 2.1.353. Its `PowerShell` tool, served
 only on Windows, is unmeasured: the client sends its `tool_input.command` as it
-does `Bash`'s, and lich reads it with the same shell rules. Every MCP name holds the
+does `Bash`'s, and lich reads it as a POSIX shell line (What counts as each
+action). Every MCP name holds the
 tool's own name, so `merge_pull_request` and `merge_merge_request` match it
 whatever the prefix. `cursor-agent -p` runs no tool hook.
 
