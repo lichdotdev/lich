@@ -14,10 +14,10 @@ const (
 	// install says which release a report comes from.
 	PluginVersionFloor = "0.13.0"
 	// PluginVersionCeiling is the first release past the newest contract this
-	// lich implements (0.24, whose state report names the model and its context
-	// window, docs/hooks/session-state.md), and the first one it cannot vouch
-	// for.
-	PluginVersionCeiling = "0.25.0"
+	// lich implements (0.25, whose hook asks /bot-access before a shell command
+	// or an MCP tool, docs/hooks/bot-access.md), and the first one it cannot
+	// vouch for.
+	PluginVersionCeiling = "0.26.0"
 )
 
 // Compatible reports whether a plugin release speaks the contract this lich

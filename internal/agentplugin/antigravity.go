@@ -61,12 +61,17 @@ var antigravityScripts = []string{
 }
 
 // antigravityScriptsFor is version's list: from SubagentHookRelease its
-// hooks.json also runs the subagent veto.
+// hooks.json also runs the subagent veto, and from BotAccessRelease the
+// bot-access hook.
 func antigravityScriptsFor(version string) []string {
-	if !asksSubagentHook(version) {
-		return antigravityScripts
+	out := slices.Clone(antigravityScripts)
+	if asksSubagentHook(version) {
+		out = append(out, vetoScript)
 	}
-	return append(slices.Clone(antigravityScripts), vetoScript)
+	if asksBotAccess(version) {
+		out = append(out, botAccessScript)
+	}
+	return out
 }
 
 func (s *Service) antigravityInstall() error {

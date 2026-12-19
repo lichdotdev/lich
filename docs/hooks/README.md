@@ -179,6 +179,9 @@ no lich release ships yet, which they read at the commit that merged it.
   becomes a lich session. The plugin's pre-tool hook asks lich, which opens the
   task as a card and answers with a veto the hook turns into the provider's own
   refusal. Replaces the mod's agent-cards and its worker answer.
+- [bot-access.md](bot-access.md): a bot's git switches. The plugin's pre-tool
+  hook asks lich before a shell command or an MCP tool, and lich denies a push,
+  a tag or a merge the session's bot is switched off for.
 
 - [notification.md](notification.md): the envelope every task, result and note
   lich hands an agent arrives in, the same on every provider. lich writes it;

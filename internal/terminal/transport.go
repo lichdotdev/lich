@@ -153,6 +153,9 @@ type transport struct {
 	// decideSubagent answers /subagent (subagent.go). Guarded by mu and wired
 	// by SetSubagent.
 	decideSubagent subagentDecider
+	// decideBotAccess answers /bot-access (botaccess.go). Guarded by mu and
+	// wired by SetBotAccess.
+	decideBotAccess botAccessDecider
 	// editNote answers a /session-touched call with its edit-overlap note
 	// (touched.go). Guarded by mu and wired by SetEditNotes.
 	editNote editNoter
@@ -211,6 +214,7 @@ func newTransport(
 	mux.HandleFunc("/session-touched", t.sessionTouched)
 	mux.HandleFunc("/restart", t.restartApp)
 	mux.HandleFunc("/subagent", t.subagentHook)
+	mux.HandleFunc("/bot-access", t.botAccessHook)
 	mux.HandleFunc("/antigravity-status", t.antigravityStatusPost)
 	t.mux = mux
 	t.srv = &http.Server{Handler: mux}

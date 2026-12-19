@@ -50,6 +50,23 @@ var migrations = []func(*sql.Tx) error{
 	addUsageHistory,
 	addSessionTurn,
 	dropMembersNoBot,
+	addBotGit,
+}
+
+// addBotGit is version 34: the git actions a bot's sessions may not run, as a
+// JSON array of api.GitPush, api.GitTag and api.GitMerge (SetBotGit), ” for
+// none; and on a session, the bot whose switches it answers to because an
+// agent of that bot opened it, resolved once at its spawn (SetSessionGitBot).
+func addBotGit(tx *sql.Tx) error {
+	for _, stmt := range []string{
+		`ALTER TABLE bots ADD COLUMN git_off TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE sessions ADD COLUMN git_bot TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := tx.Exec(stmt); err != nil && !migrationApplied(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // dropMembersNoBot takes out of every channel the members that are no bot, from
