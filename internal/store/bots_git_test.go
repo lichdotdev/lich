@@ -58,7 +58,8 @@ func TestGitBotOfFollowsOpeners(t *testing.T) {
 			t.Errorf("GitBotOf(%q) = %q %v %v, want held by s1: %v", id, bot, ok, err, want)
 		}
 	}
-	if _, err := svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s2", Kind: "claude", NextSeq: 20}); err != nil {
+	// A move to another runtime opens the new session from the chat it leaves.
+	if _, err := svc.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "s2", Kind: "claude", NextSeq: 20, OriginID: "s1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.MoveBot("s1", "s2", true); err != nil {
@@ -67,9 +68,14 @@ func TestGitBotOfFollowsOpeners(t *testing.T) {
 	if bot, _, ok, _ := svc.GitBotOf("grandchild"); !ok || bot != "s2" {
 		t.Errorf("after the move grandchild answers to %q %v, want s2", bot, ok)
 	}
-	var origin string
-	if err := svc.db.QueryRow(`SELECT origin_session_id FROM sessions WHERE id = 'child'`).Scan(&origin); err != nil || origin != "s2" {
-		t.Errorf("child's opener = %q %v, want s2", origin, err)
+	for id, want := range map[string]string{"child": "s2", "s2": "s1", "s1": ""} {
+		var origin string
+		if err := svc.db.QueryRow(`SELECT origin_session_id FROM sessions WHERE id = ?`, id).Scan(&origin); err != nil || origin != want {
+			t.Errorf("%s's opener = %q %v, want %q", id, origin, err, want)
+		}
+	}
+	if _, _, ok, _ := svc.GitBotOf("s1"); ok {
+		t.Error("the chat the bot left answers to the bot")
 	}
 }
 

@@ -33,13 +33,16 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 		`UPDATE channel_members SET session_id = ? WHERE session_id = ?`,
 		`UPDATE channel_members SET seat = ? WHERE seat = ?`,
 		`UPDATE channel_messages SET author = ? WHERE author = ?`,
-		// The sessions it opened answer to its git switches through this link
-		// (GitBotOf), so it follows the bot to its new id.
-		`UPDATE sessions SET origin_session_id = ? WHERE origin_session_id = ?`,
 	} {
 		if _, err := tx.Exec(stmt, newID, oldID); err != nil {
 			return fmt.Errorf("move the bot rows of %q: %w", oldID, err)
 		}
+	}
+	// The sessions it opened answer to its git switches through this link
+	// (GitBotOf), so it follows the bot to its new id; the two rows of the move
+	// keep theirs, or a chat the bot left would turn into one it opened.
+	if _, err := tx.Exec(`UPDATE sessions SET origin_session_id = ?1 WHERE origin_session_id = ?2 AND id NOT IN (?1, ?2)`, newID, oldID); err != nil {
+		return fmt.Errorf("move the sessions %q opened: %w", oldID, err)
 	}
 	return nil
 }
