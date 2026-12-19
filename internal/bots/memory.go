@@ -198,9 +198,10 @@ func unifiedDiff(rel string, was, now []byte) (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(dir)
-	a, b := filepath.Join("a", filepath.FromSlash(rel)), filepath.Join("b", filepath.FromSlash(rel))
+	// Slash paths: git quotes a Windows backslash path in the headers it prints.
+	a, b := path.Join("a", rel), path.Join("b", rel)
 	for name, data := range map[string][]byte{a: was, b: now} {
-		if err := writeSeen(filepath.Join(dir, name), data); err != nil {
+		if err := writeSeen(filepath.Join(dir, filepath.FromSlash(name)), data); err != nil {
 			return "", err
 		}
 	}
