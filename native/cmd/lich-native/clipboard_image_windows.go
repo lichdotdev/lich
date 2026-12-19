@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
-	"syscall"
-
-	"golang.org/x/sys/windows"
 )
 
 // winClipScript prints the clipboard's image as a base64 PNG, the
@@ -29,7 +26,7 @@ func clipboardImage(ctx context.Context) (clipImage, error) {
 	ctx, cancel := context.WithTimeout(ctx, clipReadTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Sta", "-EncodedCommand", encodePowerShell(winClipScript))
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	hideConsoleWindow(cmd)
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {

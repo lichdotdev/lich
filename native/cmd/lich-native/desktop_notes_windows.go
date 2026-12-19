@@ -9,10 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"unicode/utf16"
 
-	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -93,7 +91,7 @@ func runToastScript(script, doc, tag string) error {
 	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
 		encodePowerShell(fmt.Sprintf(script, b64(doc), b64(tag), b64(toastGroup), b64(toastAppID))))
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	hideConsoleWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("toast: %w: %s", err, out)
 	}

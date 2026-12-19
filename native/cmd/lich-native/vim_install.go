@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"log"
 	"os/exec"
@@ -43,16 +42,17 @@ func runInstall(dir, command string) error {
 	if len(args) == 0 {
 		return errors.New("no install command")
 	}
-	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := vimInstallCommand(dir, args).CombinedOutput()
 	if err == nil {
 		return nil
 	}
 	log.Printf("vim: %s: %v\n%s", command, err, out)
-	lines := strings.Split(string(bytes.TrimSpace(out)), "\n")
-	if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
-		return errors.New(last)
-	}
-	return err
+	return lastLineOr(out, err)
+}
+
+func vimInstallCommand(dir string, args []string) *exec.Cmd {
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = dir
+	hideConsoleWindow(cmd)
+	return cmd
 }
