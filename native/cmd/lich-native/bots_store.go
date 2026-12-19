@@ -25,6 +25,31 @@ type botsStore struct {
 	// quiet is when each bot's latest run that had nothing to say ended, the
 	// moment its look plays the quiet pose.
 	quiet map[string]time.Time
+	// memory counts the times each bot's notes came to differ otherwise from
+	// what the person last opened (api.BotMemoryEvent), for the Bot tab to read
+	// the diff again.
+	memory map[string]int
+}
+
+// memoryChanged takes a BotMemoryEvent.
+func (s *botsStore) memoryChanged(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.memory == nil {
+		s.memory = map[string]int{}
+	}
+	s.memory[id]++
+}
+
+// memoryGeneration is how many times bot id's memory diff changed, 0 on a
+// tab with no store (the tests').
+func (s *botsStore) memoryGeneration(id string) int {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.memory[id]
 }
 
 // quietAt is when session id's latest quiet run ended, zero for none.

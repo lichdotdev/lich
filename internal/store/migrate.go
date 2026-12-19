@@ -51,6 +51,7 @@ var migrations = []func(*sql.Tx) error{
 	addSessionTurn,
 	dropMembersNoBot,
 	addBotGit,
+	addSessionGitKept,
 }
 
 // addBotGit is version 34: the git actions a bot's sessions may not run, as a
@@ -67,6 +68,17 @@ func addBotGit(tx *sql.Tx) error {
 		}
 	}
 	return nil
+}
+
+// addSessionGitKept is version 35: the git actions a session that was a bot
+// may still not run, kept when its agent removed its role (KeepBotGit), as
+// bots.git_off holds them.
+func addSessionGitKept(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN git_kept TEXT NOT NULL DEFAULT ''`)
+	if err != nil && migrationApplied(err) {
+		return nil
+	}
+	return err
 }
 
 // dropMembersNoBot takes out of every channel the members that are no bot, from

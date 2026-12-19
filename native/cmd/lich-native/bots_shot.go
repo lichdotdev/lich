@@ -14,6 +14,8 @@ var (
 	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
 	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open its New routine form, for -shot")
 	flagBotKind = flag.String("bot-kind", "", "with -bot-form, pick this kind of routine (an event, every or at), for -shot")
+	flagBotPage = flag.String("bot-page", "", "with -bot-tab, open its files or access sub-tab, for -shot")
+	flagBotOpen = flag.String("bot-unfold", "", "with -bot-page files, unfold this note's diff (MEMORY.md), for -shot")
 	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
 	flagNewBot  = flag.Bool("new-bot", false, "open New bot at start, for -shot")
 	flagBotDock = flag.Bool("bot-dock", false, "open the dock on its Bot tab at start, for -shot")
@@ -28,7 +30,8 @@ func (u *window) newBotTab() *botTab {
 		session:  u.model.sessionViewOf,
 		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
 		open: u.openSession, newBot: u.newBotHere, openMCPSettings: u.showMCPSettings, libraryReads: u.model.library.generation, providers: u.model.providers, logins: u.model.loggedIn,
-		md: markdown.Cache{}, link: func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },
+		codeFont: u.codeFontOf,
+		md:       markdown.Cache{}, link: func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },
 		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
 	}
 }
@@ -55,6 +58,7 @@ func (u *window) botsShot() {
 			}
 			u.dock.bot.id = *flagBotTab
 		}
+		u.dock.bot.openForShot(*flagBotTab, *flagBotPage, *flagBotOpen)
 	}
 	if *flagNewChan {
 		u.newChannelHere()
@@ -76,5 +80,25 @@ func (u *window) botsShot() {
 		if c.ID == *flagChannel || c.Name == *flagChannel {
 			u.openChannel(c.ID)
 		}
+	}
+}
+
+// openForShot puts the tab of bot id on page, files or access, with the note
+// unfold unfolded; the page is kept when the tab follows the bot on screen.
+// Files is read first: the sub-tab is only there once the bot's home is.
+func (t *botTab) openForShot(id, page, unfold string) {
+	switch page {
+	case "files":
+		t.follow(id, api.Bot{})
+		if c := t.client(id); c != nil {
+			t.readHome(c, id)
+		}
+		t.page = pageFiles
+	case "access":
+		t.follow(id, api.Bot{})
+		t.page = pageAccess
+	}
+	if unfold != "" {
+		t.memory.open = map[string]*chatEditDiff{unfold: new(chatEditDiff)}
 	}
 }

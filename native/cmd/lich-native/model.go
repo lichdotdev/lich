@@ -605,6 +605,11 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 			if r, err := backend.Decode(ev, api.BotRunEvent); err == nil {
 				m.runEvent(ctx, r)
 			}
+		case api.BotMemoryEvent.Name:
+			if c, err := backend.Decode(ev, api.BotMemoryEvent); err == nil {
+				m.bots.memoryChanged(c.SessionID)
+				m.invalidate()
+			}
 		case api.ChannelMessageEvent.Name:
 			if msg, err := backend.Decode(ev, api.ChannelMessageEvent); err == nil {
 				m.channels.add(msg)

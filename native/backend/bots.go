@@ -51,6 +51,25 @@ func (c *Client) SetBotMCP(ctx context.Context, sessionID, name string, on bool)
 	return err
 }
 
+// SetBotGit sets which git actions a bot's sessions may run.
+func (c *Client) SetBotGit(ctx context.Context, sessionID string, git api.BotGit) error {
+	_, err := callMethod(ctx, c, api.BotsSetGit, api.SetBotGitOptions{SessionID: sessionID, Git: git})
+	return err
+}
+
+// BotMemoryDiff is what a bot's notes and skills changed since the person
+// last opened each.
+func (c *Client) BotMemoryDiff(ctx context.Context, sessionID string) (api.BotMemoryDiff, error) {
+	return callMethod(ctx, c, api.BotsMemoryDiff, api.SessionIDOptions{ID: sessionID})
+}
+
+// MarkBotMemorySeen takes the file at path, relative to the bot's home, as
+// opened by the person.
+func (c *Client) MarkBotMemorySeen(ctx context.Context, sessionID, path string) error {
+	_, err := callMethod(ctx, c, api.BotsMarkMemorySeen, api.MarkBotMemorySeenOptions{SessionID: sessionID, Path: path})
+	return err
+}
+
 // ResumeBot lifts a bot's pause.
 func (c *Client) ResumeBot(ctx context.Context, sessionID string) error {
 	_, err := callMethod(ctx, c, api.BotsResume, api.SessionIDOptions{ID: sessionID})

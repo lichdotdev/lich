@@ -222,22 +222,14 @@ func TestAccessHoldsSessionsTheBotOpened(t *testing.T) {
 	}
 }
 
-// A held bot cannot drop its role to answer to no switch, and a session it
-// opened cannot take a role to answer to its own.
+// A held bot that drops its role stays held, and so does a session it
+// opened, which also keeps the bot's switches when it takes a role.
 func TestAHeldBotCannotFreeItself(t *testing.T) {
 	r := newRig(t, "bot")
+	r.refs = checkout
 	r.bot(t, "bot")
 	if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Tag: true, Merge: true}}); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err == nil {
-		t.Error("a held bot removed its own role")
-	}
-	if _, ok, _ := r.db.Bot("bot"); !ok {
-		t.Fatal("the held bot is no bot")
-	}
-	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: "Builder"}); err != nil {
-		t.Errorf("a held bot cannot rename its role: %v", err)
 	}
 	if _, err := r.db.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Label: "child", Kind: "claude", NextSeq: 10, OriginID: "bot"}); err != nil {
 		t.Fatal(err)
@@ -245,18 +237,68 @@ func TestAHeldBotCannotFreeItself(t *testing.T) {
 	if err := r.db.SetSessionGitBot("child", "bot"); err != nil {
 		t.Fatal(err)
 	}
+	push := func(id string) api.BotAccessAnswer {
+		return r.Access(t.Context(), api.BotAccessRequest{SessionID: id, Tool: "Bash", Command: "git push origin main"})
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := r.db.Bot("bot"); ok {
+		t.Fatal("the role is still there")
+	}
+	for _, id := range []string{"bot", "child"} {
+		if a := push(id); a.Decision != api.BotAccessDeny {
+			t.Errorf("%s pushes once the held bot dropped its role: %+v", id, a)
+		}
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: "Back"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _, _ := r.db.Bot("bot"); b.Git != (api.BotGit{Tag: true, Merge: true}) {
+		t.Errorf("the role taken back came with %+v, want the switches it had", b.Git)
+	}
 	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "child", Role: "Free"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := r.Access(t.Context(), api.BotAccessRequest{SessionID: "child", Tool: "Bash", Command: "git push origin HEAD"}); a.Decision != api.BotAccessDeny {
+	if a := push("child"); a.Decision != api.BotAccessDeny {
 		t.Errorf("a session the held bot opened freed itself by becoming a bot: %+v", a)
 	}
-	// With every switch on, the role goes as before.
-	if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Push: true, Tag: true, Merge: true}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err != nil {
-		t.Errorf("a free bot cannot remove its role: %v", err)
+}
+
+// The person frees a session whose agent dropped its role held: by changing
+// its switches once the role is back, or by removing the role in the window.
+func TestThePersonFreesAKeptBot(t *testing.T) {
+	for _, way := range []string{"switches", "role"} {
+		t.Run(way, func(t *testing.T) {
+			r := newRig(t, "bot")
+			r.refs = checkout
+			r.bot(t, "bot")
+			if _, err := r.db.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Label: "child", Kind: "claude", NextSeq: 10, OriginID: "bot"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.db.SetSessionGitBot("child", "bot"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err != nil {
+				t.Fatal(err)
+			}
+			if way == "switches" {
+				if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "bot", Role: "Back"}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Push: true, Tag: true, Merge: true}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: "bot", Role: ""}); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"bot", "child"} {
+				if a := r.Access(t.Context(), api.BotAccessRequest{SessionID: id, Tool: "Bash", Command: "git push origin main"}); a.Decision != api.BotAccessAllow {
+					t.Errorf("%s is still held once the person freed it: %+v", id, a)
+				}
+			}
+		})
 	}
 }
 

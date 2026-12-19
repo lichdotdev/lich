@@ -11,6 +11,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
@@ -41,6 +42,7 @@ const (
 	pageToday
 	pageChannels
 	pageFiles
+	pageAccess
 )
 
 // botPageView is a sub-tab as this frame shows it: its name, its count and
@@ -112,6 +114,15 @@ type botTab struct {
 	logins func(kind string) []backend.Profile
 
 	mcp botMCPState
+	// git is the Access sub-tab's switches, push, tag and merge.
+	git [3]ui.SwitchState
+	// gitWant is the switches as last clicked, until the bots event says so
+	// or the call fails: two quick clicks build on each other. Under mu.
+	gitWant *api.BotGit
+	// memory is what the bot's notes changed; codeFont the editors' font its
+	// diffs are drawn in.
+	memory   botMemoryState
+	codeFont func() (string, unit.Sp)
 
 	mu      sync.Mutex
 	history []api.RoutineRun
@@ -181,7 +192,8 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.page = pageRoutines
 	t.mcp = botMCPState{}
 	t.mu.Lock()
-	t.history, t.home, t.seen = nil, api.BotFiles{}, "\x00"
+	t.memory = botMemoryState{gen: t.bots.memoryGeneration(id)}
+	t.history, t.home, t.seen, t.gitWant = nil, api.BotFiles{}, "\x00", nil
 	t.mu.Unlock()
 }
 
@@ -382,8 +394,8 @@ func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) bool {
 	return done
 }
 
-// pages are the sub-tabs this frame: Routines and Today always, Channels and
-// Files while the bot has any.
+// pages are the sub-tabs this frame: Routines, Today and Access always,
+// Channels and Files while the bot has any.
 func (t *botTab) pages(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []botPageView {
 	routines := make([]layout.Widget, 0, len(bot.Routines)+1)
 	for _, r := range bot.Routines {
@@ -406,7 +418,7 @@ func (t *botTab) pages(th *ui.Theme, root *ui.Root, id string, bot api.Bot) []bo
 	if rows := t.homeRows(th, root, id); len(rows) > 0 {
 		pages = append(pages, botPageView{page: pageFiles, label: i18n.T("bots.tab.files"), rows: rows})
 	}
-	return pages
+	return append(pages, botPageView{page: pageAccess, label: i18n.T("bots.tab.access"), rows: t.accessRows(th, id, bot)})
 }
 
 // todayRows are the day's usage against the limit over the day's runs.
@@ -445,7 +457,7 @@ func (t *botTab) tabStrip(gtx C, th *ui.Theme, pages []botPageView) D {
 	dims := tabs.Layout(gtx)
 	changed := t.tabs.Changed()
 	t.page = pages[t.tabs.Selected].page
-	if changed && t.page == pageFiles {
+	if changed && (t.page == pageFiles || t.page == pageAccess) {
 		t.seen = "\x00"
 		t.invalidate()
 	}

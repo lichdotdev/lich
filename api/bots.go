@@ -190,6 +190,8 @@ type BotAccessAnswer struct {
 // BotFiles is what a bot's home holds: its notes, and its skills; and the
 // library's MCP servers, each switched for this bot.
 type BotFiles struct {
+	// Home is the bot's home folder, which a BotFileDiff's Path is relative to.
+	Home   string         `json:"home"`
 	Files  []Artifact     `json:"files"`
 	Skills []BotSkill     `json:"skills"`
 	MCP    []BotMCPServer `json:"mcp"`

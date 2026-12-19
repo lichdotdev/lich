@@ -6,9 +6,8 @@ import (
 	"github.com/lichdotdev/lich/api"
 )
 
-// A bot keeps every git action until the person turns one off, the one of an
-// older lich included; a session a held bot opened takes the bot's switches
-// when it becomes a bot itself.
+// A bot of an older lich keeps every git action and a new one starts with
+// none, a bot another bot created too, even when its creator has all three.
 func TestBotGitDefaults(t *testing.T) {
 	svc := linkTestStore(t)
 	if _, err := svc.db.Exec(`ALTER TABLE bots DROP COLUMN git_off; ALTER TABLE sessions DROP COLUMN git_bot`); err != nil {
@@ -23,11 +22,11 @@ func TestBotGitDefaults(t *testing.T) {
 	if _, err := svc.SetBotRole("s1", "New", 48); err != nil {
 		t.Fatal(err)
 	}
-	all := api.BotGit{Push: true, Tag: true, Merge: true}
-	for _, id := range []string{"keep", "s1"} {
-		if b, _, _ := svc.Bot(id); b.Git != all {
-			t.Errorf("%s's git = %+v, want every action", id, b.Git)
-		}
+	if b, _, _ := svc.Bot("keep"); b.Git != (api.BotGit{Push: true, Tag: true, Merge: true}) {
+		t.Errorf("a migrated bot's git = %+v, want every action", b.Git)
+	}
+	if b, _, _ := svc.Bot("s1"); b.Git != (api.BotGit{}) {
+		t.Errorf("a new bot's git = %+v, want none", b.Git)
 	}
 	if err := svc.SetBotGit("s1", api.BotGit{Tag: true}); err != nil {
 		t.Fatal(err)
@@ -41,6 +40,9 @@ func TestBotGitDefaults(t *testing.T) {
 			t.Errorf("Bots reads s1's git as %+v", b.Git)
 		}
 	}
+	if err := svc.SetBotGit("s1", api.BotGit{Push: true, Tag: true, Merge: true}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Kind: "claude", NextSeq: 10, OriginID: "s1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +52,8 @@ func TestBotGitDefaults(t *testing.T) {
 	if _, err := svc.SetBotRole("child", "Free", 48); err != nil {
 		t.Fatal(err)
 	}
-	if b, _, _ := svc.Bot("child"); b.Git != (api.BotGit{Tag: true}) {
-		t.Errorf("a held bot's session became a bot with %+v, want the bot's switches", b.Git)
+	if b, _, _ := svc.Bot("child"); b.Git != (api.BotGit{}) {
+		t.Errorf("a bot an all-on bot created starts with %+v, want none", b.Git)
 	}
 }
 
@@ -98,6 +100,9 @@ func TestGitBotOfReadsTheSpawnRecord(t *testing.T) {
 // A resume reinserts the row under a new id; the bot it answers to rides along.
 func TestReopenKeepsTheGitBot(t *testing.T) {
 	svc := botTestStore(t)
+	if err := svc.SetBotGit("s1", api.BotGit{Push: true, Tag: true, Merge: true}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Kind: "claude", NextSeq: 10, OriginID: "s1"}); err != nil {
 		t.Fatal(err)
 	}
