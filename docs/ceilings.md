@@ -1660,6 +1660,25 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
   member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
+- **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`,
+  docs/hooks/bot-access.md). lich-plugin's pre-tool hook asks `/bot-access` before every shell command and MCP
+  tool, and lich reads the command line: `git push`, `gh`/`glab` merges and releases, the forges' MCP merge
+  tools. What it does not read passes: a push inside a script or an alias, a `curl` to the forge's API, an MCP
+  tool that writes a branch (GitHub's `push_files`). The switches hold in the bot's chat, seats, routine
+  sessions and every session they opened (`OriginSessionID`, followed up to 8 links), never in a session that
+  existed before and is only sent a task. An agent outside the sandbox holds lich's own token, so it could call
+  `bots.SetGit` or the window's merge itself; only a confined one is kept from it (`internal/scope`). Cursor CLI's
+  chat runs no hook, and its terminal runs Claude Code's, so a Cursor bot is held only in a terminal on a
+  machine where Claude Code has the plugin; a session on a plugin older than 0.25.0 is not held at all. The
+  window lists both under the bot (`api.Bot.GitUnheld`); a session that has not reported yet is not listed.
+  With lich not answering, the hook denies only `git`, `gh` and `glab` commands and the merge tools, and only in
+  a session whose last answer said it was locked.
+- **A bot's memory diff starts at the first look and covers its notes and skills only**
+  (`internal/bots/memory.go`). The copy the person last opened is kept per bot home under `bots-seen/`, beside
+  the homes and outside the bot's sandbox; the first diff of a bot takes what its home holds then, so what it
+  wrote before that is never shown as changed. Only `MEMORY.md`, `CHANNEL-*.md` and `skills/*/SKILL.md` are
+  compared, CRLF read as LF, and `bot.memory` is checked when a turn of the bot's sessions ends, so a hand edit
+  between turns shows at the next turn's end or the next time the window asks.
 - **A bot's memory is capped by asking, never by cutting** (`internal/bots`, `noteCeiling`, `overCeiling`). A
   bot's `MEMORY.md` and its `CHANNEL-<name>.md` are read on every wake, so once one passes 6,000 bytes (the
   thread a seat's wake carries, `wakeBudget`) every channel wake and routine notice names it and how far over,
