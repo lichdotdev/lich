@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -109,6 +110,10 @@ func TestCopyToChannelCopiesIntoTheChannelsFolder(t *testing.T) {
 	}
 	if !s.ChannelFile("c1", got) {
 		t.Error("the copy is not the channel's file")
+	}
+	// A copy of a private file stays private; Windows has no such bits.
+	if info, err := os.Stat(got); runtime.GOOS != "windows" && (err != nil || info.Mode().Perm() != 0o600) {
+		t.Errorf("copy mode = %v (%v), want 0600", info.Mode().Perm(), err)
 	}
 }
 

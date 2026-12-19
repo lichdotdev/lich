@@ -252,3 +252,84 @@ func TestAnAgentsFileNeedsTheCopiesFolder(t *testing.T) {
 		t.Error("Send took a file with no copies folder wired")
 	}
 }
+
+// writeFile writes body at path, its folder made first.
+func writeFile(t *testing.T, path, body string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// channelFolder is what channel c's folder holds.
+func channelFolder(t *testing.T, d *drop.Service, c api.Channel) []os.DirEntry {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(drop.Dir(filepath.Dir(d.ConfigRoot())), drop.ChannelKey(c.ID)))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+// A copy reaches confined seats, so an agent posts no file of lich's own: not
+// another bot's notes, not the database or a token under lich's config, not
+// through a link to them. Its own bot folder and its own artifacts folder,
+// where its prints live, still post.
+func TestAnAgentPostsNoneOfLichsOwnFiles(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	d, _ := attachTo(t, r, c, "unused.png", "x")
+	if r.homeOf("linus") == "" || r.homeOf("ada") == "" {
+		t.Fatal("the rig's bots have no home")
+	}
+	mine := writeFile(t, filepath.Join(r.homeOf("linus"), "prints", "mockup.png"), "png")
+	artifact := writeFile(t, filepath.Join(r.files("linus"), "page.png"), "png")
+	for _, path := range []string{mine, artifact} {
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "linus", Channel: "launch", Text: "look", Files: []string{path}}); err != nil {
+			t.Errorf("Send refused %s: %v", path, err)
+		}
+	}
+	theirs := writeFile(t, filepath.Join(r.homeOf("ada"), memoryFile), "secret")
+	db := writeFile(t, filepath.Join(d.ConfigRoot(), "lich.db"), "secret")
+	refused := []string{theirs, db}
+	// Windows without developer mode makes no symlink.
+	if link := filepath.Join(t.TempDir(), "cfg"); os.Symlink(d.ConfigRoot(), link) == nil {
+		refused = append(refused, filepath.Join(link, "lich.db"))
+	}
+	before := len(channelFolder(t, d, c))
+	for _, path := range refused {
+		if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: "linus", Channel: "launch", Text: "look", Files: []string{path}}); err == nil {
+			t.Errorf("Send took %s", path)
+		}
+	}
+	if after := len(channelFolder(t, d, c)); after != before {
+		t.Errorf("refused posts left %d copies", after-before)
+	}
+}
+
+// A post refused after its files were copied, for its text or for a later
+// file, takes the copies back out.
+func TestARefusedAgentPostLeavesNoCopies(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	d, _ := attachTo(t, r, c, "unused.png", "x")
+	shot := writeFile(t, filepath.Join(t.TempDir(), "shot.png"), "png")
+	before := len(channelFolder(t, d, c))
+	for name, o := range map[string]api.ChannelSendOptions{
+		"long text":  {Text: strings.Repeat("x", 9<<10), Files: []string{shot}},
+		"later file": {Text: "look", Files: []string{shot, filepath.Join(t.TempDir(), "gone.png")}},
+	} {
+		o.From, o.Channel = "linus", "launch"
+		if _, err := r.Send(t.Context(), o); err == nil {
+			t.Errorf("%s: Send took it", name)
+		}
+	}
+	if after := len(channelFolder(t, d, c)); after != before {
+		t.Errorf("refused posts left %d copies", after-before)
+	}
+	if msgs := r.thread(t, c); len(msgs) != 0 {
+		t.Errorf("thread = %+v, want nothing posted", msgs)
+	}
+}

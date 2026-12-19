@@ -33,6 +33,7 @@ type Spawner interface {
 type Drops interface {
 	ChannelFile(id, path string) bool
 	CopyToChannel(id, path string) (string, error)
+	ConfigRoot() string
 	CopyTo(sessionID, path string) (api.DropAttachment, error)
 	PurgeChannel(id string)
 }

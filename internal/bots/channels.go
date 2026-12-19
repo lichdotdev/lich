@@ -148,8 +148,10 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 // waking anyone past maxAgentPosts for one request. root is the person's
 // request it answers, 0 for none. It answers with the message's id.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
-	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0 || len(m.Text) > messageLimit) {
-		return 0, fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+	if m.Kind != api.MessageWorked {
+		if err := checkText(m.Text, len(m.Files)); err != nil {
+			return 0, err
+		}
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
 	id, err := s.store.AddMessage(m)
@@ -325,29 +327,13 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 	return paths, nil
 }
 
-// MaxAgentFiles bounds the files one agent post carries: a few screenshots are
-// the use, and a longer list is a loop rather than a message.
-const MaxAgentFiles = 10
-
-// agentFiles copies the files an agent posts with into channelID's folder,
-// the paths its message keeps. A copy made before a later file is refused
-// stays in the folder until the channel goes.
-func (s *Service) agentFiles(channelID string, paths []string) ([]string, error) {
-	if len(paths) > MaxAgentFiles {
-		return nil, fmt.Errorf("a channel message carries at most %d files", MaxAgentFiles)
+// checkText refuses a message's text past messageLimit, or empty with no
+// files to carry it.
+func checkText(text string, files int) error {
+	if strings.TrimSpace(text) == "" && files == 0 || len(text) > messageLimit {
+		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
 	}
-	if len(paths) > 0 && s.drops == nil {
-		return nil, errors.New("this lich keeps no channel attachments")
-	}
-	copies := make([]string, 0, len(paths))
-	for _, path := range paths {
-		copied, err := s.drops.CopyToChannel(channelID, path)
-		if err != nil {
-			return nil, err
-		}
-		copies = append(copies, copied)
-	}
-	return copies, nil
+	return nil
 }
 
 // seatFiles are the attachments of msgs, each copied where seat reads it: a

@@ -287,13 +287,13 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 	)
 }
 
-// memberCards is the row of cards a member's message attached, under its
-// text at the column's left.
+// memberCards is the cards a member's message attached, under its text at
+// the column's left.
 func (u *window) memberCards(gtx C, th *ui.Theme, p *chatPane, item string, paths []string) D {
 	if len(paths) == 0 {
 		return D{}
 	}
-	return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRow(gtx, th, p, item, paths) })
+	return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRows(gtx, th, p, item, paths, ui.JustifyStart) })
 }
 
 // memberLineHead is the line over a member's message: name, role, mark and
