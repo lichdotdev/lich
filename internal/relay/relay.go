@@ -669,8 +669,9 @@ func (s *Service) Working(sessionID string) bool {
 }
 
 // Awaits is whether sessionID sent an errand that is still out, or has an
-// outcome in its inbox: either is typed at its prompt once it lands, so a
-// session stopped meanwhile never hears it.
+// outcome in its inbox no notice named yet: either is typed at its prompt, so
+// a session stopped meanwhile never hears it. An outcome already named is
+// left for the session to collect; it no longer holds anything up.
 func (s *Service) Awaits(sessionID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -680,7 +681,7 @@ func (s *Service) Awaits(sessionID string) bool {
 		}
 	}
 	for _, e := range s.ready {
-		if e.fromID == sessionID {
+		if e.fromID == sessionID && !e.nudged {
 			return true
 		}
 	}

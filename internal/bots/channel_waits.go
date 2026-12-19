@@ -26,13 +26,15 @@ const (
 
 // channelWait is a member waiting in a channel on another member, or on the
 // person when on is "", since its post said so (waiting_on); chased counts
-// the wakes it got for it.
+// the wakes it got for it. root is the request that post answered, whose cap
+// on agents' posts (maxAgentPosts) its chase counts against.
 type channelWait struct {
 	channelID string
 	member    string
 	on        string
 	since     time.Time
 	chased    int
+	root      int64
 }
 
 // waitTarget is whom a post's waiting_on names in c: a member other than
@@ -54,23 +56,48 @@ func waitTarget(c api.Channel, poster, waitingOn string) (on string, declared bo
 	return c.Members[i].SessionID, true, nil
 }
 
-// setWait records what member's last post in channelID left it waiting on,
-// or that it waits on nothing. A wait declared again on the same one keeps
-// its count, so a member chasing it cannot reset its own limit.
-func (s *Service) setWait(channelID, member, on string, declared bool) {
+// setWait records what member's post in channelID for request root leaves
+// it waiting on, or that it waits on nothing, and answers how to put back
+// the wait it replaced. A wait declared again on the same one keeps its
+// count, so a member chasing it cannot reset its own limit.
+func (s *Service) setWait(channelID, member, on string, declared bool, root int64) (undo func()) {
 	key := wakeKey(channelID, member)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	w := s.waits[key]
+	undo = func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.waits, key)
+	}
+	if w != nil {
+		saved := *w
+		undo = func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.waits[key] = &saved
+		}
+	}
 	if !declared {
 		delete(s.waits, key)
-		return
+		return undo
 	}
-	w := s.waits[key]
 	if w == nil || w.on != on {
 		w = &channelWait{channelID: channelID, member: member, on: on}
 		s.waits[key] = w
 	}
-	w.since = s.now()
+	w.since, w.root = s.now(), root
+	return undo
+}
+
+// rootWait gives member's wait in channelID the request it answers, its own
+// post id when that post answered none.
+func (s *Service) rootWait(channelID, member string, id int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if w := s.waits[wakeKey(channelID, member)]; w != nil && w.root == 0 {
+		w.root = id
+	}
 }
 
 // answerWaits ends the waits in channelID on author ("" the person), whose
@@ -101,7 +128,10 @@ func (s *Service) wakeWaiters(c api.Channel, author string, targets []string, ad
 }
 
 // chaseWaits wakes each member whose wait went unanswered for followUpAfter
-// to chase it, followUpLimit times at most; one in its turn is left to it.
+// to chase it, followUpLimit times at most, on the request the wait answered;
+// one in its turn is left to it. A wait whose request agents already posted
+// past maxAgentPosts for is dropped: its chase could wake nobody, and two
+// bots waiting on each other would start over on a new request.
 func (s *Service) chaseWaits(now time.Time) {
 	s.mu.Lock()
 	var due []*wake
@@ -109,13 +139,13 @@ func (s *Service) chaseWaits(now time.Time) {
 		if now.Sub(w.since) < followUpAfter || s.inTurnLocked(w.channelID, w.member) {
 			continue
 		}
-		if w.chased >= followUpLimit {
+		if w.chased >= followUpLimit || s.agentPosts[w.root] > maxAgentPosts {
 			delete(s.waits, key)
 			continue
 		}
 		w.chased++
 		w.since = now
-		due = append(due, &wake{channelID: w.channelID, member: w.member, addressed: true, chase: true, waitingOn: w.on})
+		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on})
 	}
 	s.mu.Unlock()
 	for _, w := range due {

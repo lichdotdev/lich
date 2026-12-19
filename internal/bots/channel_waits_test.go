@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,41 @@ func TestUnansweredWaitIsChasedThenLeft(t *testing.T) {
 			}
 			r.post(t, c, "ok, go")
 			r.wokeWith(t, c, "ada", "ok, go")
+		})
+	}
+}
+
+// Two bots waiting on each other stop at the cap on agents' posts, and the
+// wait the last one left is never chased into a new round of them.
+func TestWaitsOnEachOtherStopAtTheCap(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c := waitRig(t, kind)
+			ada := r.seatOf(t, c, "ada")
+			r.sayWaiting(t, ada, "ping 0", "linus")
+			names := []string{"linus", "ada"}
+			seats := map[string]string{"ada": ada}
+			for i := 1; r.paused(t, c) == 0; i++ {
+				if i > 2*maxAgentPosts {
+					t.Fatal("two bots waiting on each other were never paused")
+				}
+				member := names[(i-1)%2]
+				seat := r.wokeWith(t, c, member, fmt.Sprintf("ping %d", i-1))
+				seats[member] = seat
+				r.sayWaiting(t, seat, fmt.Sprintf("ping %d", i), names[i%2])
+				r.turn(seat, "", stateDone)
+			}
+			r.settle(t, c)
+			before := len(r.f.sent(seats["ada"])) + len(r.f.sent(seats["linus"]))
+			for range 3 {
+				r.advance(followUpAfter)
+				if r.inFlight(c, "ada") || r.inFlight(c, "linus") {
+					t.Fatal("a wait on a paused request was chased")
+				}
+			}
+			if after := len(r.f.sent(seats["ada"])) + len(r.f.sent(seats["linus"])); after != before {
+				t.Fatalf("%d turns after the pause, want none", after-before)
+			}
 		})
 	}
 }

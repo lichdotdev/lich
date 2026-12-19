@@ -193,24 +193,24 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 // speak posts m for its member from session from, and answers with the
 // newest of what the member had not read before it and no earlier post of
 // its returned: a bot sees the messages it raced with, once. The thread is
-// marked read up to m unless a held wake addresses the member.
-func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.ChannelPosted, error) {
-	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
+// marked read up to m unless a held wake addresses the member. id is m's.
+func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (posted api.ChannelPosted, id int64, err error) {
+	id, err = s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
-		return api.ChannelPosted{}, err
+		return api.ChannelPosted{}, 0, err
 	}
 	// Posted: an error from here on would have the agent post it again.
 	unread, older, err := s.unread(c.ID, m.Author)
 	if err != nil {
 		slog.Warn("bots: read what a poster missed", "err", err)
-		return api.ChannelPosted{}, nil
+		return api.ChannelPosted{}, id, nil
 	}
 	// A held wake that addresses the member hands its task over after this
 	// turn; marking it read here would leave that wake nothing to carry.
 	if !s.heldAddressed(c.ID, m.Author) {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
 			slog.Warn("bots: mark a poster's thread read", "err", err)
-			return api.ChannelPosted{}, nil
+			return api.ChannelPosted{}, id, nil
 		}
 		s.emitChannels()
 	}
@@ -220,7 +220,7 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.C
 	s.returned[key] = id
 	s.mu.Unlock()
 	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
-	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, nil
+	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, id, nil
 }
 
 // unread is the newest readLimit of what member has not read in channelID,

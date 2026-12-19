@@ -1648,8 +1648,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`followUpLimit`), counted per wait so re-declaring it does not start over; a post of the waiter's with no
   `waiting_on` ends it. A wait on the person raises a desktop notification only while the window is not attached:
   in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
-  restart forgets them, and the cap on agents' posts per request of the person (eight) still stops the chase's
-  answers from waking anyone. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
+  restart forgets them. A wait keeps the request its post answered, and its chase wakes the member on that
+  request: what it posts counts toward the same cap of eight agents' posts, and a wait whose request already
+  passed the cap is dropped unchased, so two bots waiting on each other stop at the cap's line in the thread. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
   is a channel wake.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
@@ -1713,9 +1714,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
   skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
   line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`), unless it awaits an errand it
-  sent, still out or with its outcome not yet taken (`relay.Awaits`): the relay types that outcome at the seat's
-  prompt, and a stopped seat would hear it only when the channel next woke it, so a seat whose worker runs for
-  hours keeps an idle process up for hours. Once stopped, lich forgets its
+  sent, still out or with its outcome not yet named by a notice (`relay.Awaits`): the relay types that outcome at
+  the seat's prompt, and a stopped seat would hear it only when the channel next woke it. An errand stays out
+  until its worker answers or it expires (an hour after anyone last waited on it, `ticketTTL`), so a seat keeps
+  an idle process up as long as its worker works; an outcome already named holds nothing, collected or not.
+  Once stopped, lich forgets its
   conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
   had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
   is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's

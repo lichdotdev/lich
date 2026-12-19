@@ -417,8 +417,9 @@ func TestOwesFollowsTheErrand(t *testing.T) {
 	}
 }
 
-// Awaits follows the sender's errand from its send to its outcome being
-// taken: a session stopped in between would never hear it.
+// Awaits follows the sender's errand from its send until a notice names its
+// outcome: a session stopped in between would never hear it, and one told
+// already holds nothing up by leaving it uncollected.
 func TestAwaitsFollowsTheSendersErrand(t *testing.T) {
 	t.Parallel()
 	svc := newRelay(workspace(), newFakeTerminal("s1", "s2"), nil)
@@ -441,11 +442,9 @@ func TestAwaitsFollowsTheSendersErrand(t *testing.T) {
 	if !svc.Awaits("s1") {
 		t.Fatal("an outcome waiting in the inbox reads as nothing awaited")
 	}
-	if _, err := svc.Wait(context.Background(), WaitOptions{Ticket: res.Ticket}); err != nil {
-		t.Fatal(err)
-	}
+	svc.flushNudge("s1")
 	if svc.Awaits("s1") {
-		t.Fatal("an outcome taken still reads as awaited")
+		t.Fatal("an outcome a notice already named still reads as awaited, though s1 may never collect it")
 	}
 }
 
