@@ -1639,6 +1639,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   with no end. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
   member's slot until that deadline, so messages meanwhile reach it at most once every 10 minutes, and a turn
   longer than that can be handed the next wake while it still runs. Members are sessions of the channel's project.
+- **A bot that waits on someone in a channel is chased only if it says so, twice, and lich forgets it on
+  restart** (`internal/bots/channel_waits.go`). A post's `waiting_on` (a member's label, or `person`) is the
+  only way lich learns a bot waits: one that writes "waiting on Marcelo" in its text alone is never chased, and
+  the conduct every seat is handed is all that asks it to declare. A member named there is woken as if named with
+  @, and the next message of the one waited on, the person's or that member's, wakes the waiter as addressed even
+  when it names nobody. Nothing from them for 15 minutes (`followUpAfter`) wakes the waiter to chase it, twice
+  (`followUpLimit`), counted per wait so re-declaring it does not start over; a post of the waiter's with no
+  `waiting_on` ends it. A wait on the person raises a desktop notification only while the window is not attached:
+  in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
+  restart forgets them, and the cap on agents' posts per request of the person (eight) still stops the chase's
+  answers from waking anyone. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
+  is a channel wake.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
@@ -1700,7 +1712,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
   skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
-  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`) and lich forgets its
+  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`), unless it awaits an errand it
+  sent, still out or with its outcome not yet taken (`relay.Awaits`): the relay types that outcome at the seat's
+  prompt, and a stopped seat would hear it only when the channel next woke it, so a seat whose worker runs for
+  hours keeps an idle process up for hours. Once stopped, lich forgets its
   conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
   had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
   is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
@@ -1718,7 +1733,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex, Antigravity and Kiro CLI
   start over by size: opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
   and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,
-  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), keeps its
+  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), or awaiting
+  one it sent (`relay.Awaits`), keeps its
   conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
   never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
   the new conversation's first wake as one to answer. A routine's own

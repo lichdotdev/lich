@@ -1083,6 +1083,7 @@ ChannelSendOptions {
 	channel string
 	text string
 	files,omitempty []string
+	waitingOn,omitempty string
 }
 
 ChatAgentList {

@@ -668,6 +668,25 @@ func (s *Service) Working(sessionID string) bool {
 	return s.state[sessionID] == stateBusy
 }
 
+// Awaits is whether sessionID sent an errand that is still out, or has an
+// outcome in its inbox: either is typed at its prompt once it lands, so a
+// session stopped meanwhile never hears it.
+func (s *Service) Awaits(sessionID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range s.tickets {
+		if t.fromID == sessionID {
+			return true
+		}
+	}
+	for _, e := range s.ready {
+		if e.fromID == sessionID {
+			return true
+		}
+	}
+	return false
+}
+
 // HandSubagent is SendSubagent that waits for nothing: the errand is opened
 // and its task handed over, or held until the worker is at a prompt, and the
 // ticket comes back at once, its outcome reaching the asker as an envelope.

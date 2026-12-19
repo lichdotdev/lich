@@ -584,16 +584,29 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err := checkText(o.Text, len(o.Files)); err != nil {
 		return api.ChannelPosted{}, err
 	}
+	on, waits, err := waitTarget(c, member, o.WaitingOn)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	text := o.Text
+	if waits && on != "" {
+		text = addressed(c.Members, text, s.store.SessionLabel(on))
+	}
 	files, err := s.agentFiles(o.From, member, c.ID, o.Files)
 	if err != nil {
 		return api.ChannelPosted{}, err
 	}
-	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text, Files: files}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: text, Files: files}
 	posted, err := s.speak(c, m, o.From)
 	if err != nil {
 		removeCopies(files)
+		return posted, err
 	}
-	return posted, err
+	s.setWait(c.ID, member, on, waits)
+	if waits && on == "" {
+		s.tell(member, clipTo(firstLine(text), tellLimit))
+	}
+	return posted, nil
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or

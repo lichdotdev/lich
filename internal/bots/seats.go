@@ -137,18 +137,25 @@ func (s *Service) closeSeat(seat string) {
 }
 
 // stopIdleSeats ends the process of every seat idle past seatIdle. A channel
-// seat's next wake starts a new conversation; a routine's session resumes.
+// seat's next wake starts a new conversation; a routine's session resumes. A
+// seat awaiting an errand it sent stays up until the outcome is taken: the
+// relay types it at the seat's prompt, which a stopped seat has none of.
 func (s *Service) stopIdleSeats(now time.Time) {
 	s.mu.Lock()
 	var idle []string
 	for seat, since := range s.idle {
 		if now.Sub(since) >= seatIdle {
 			idle = append(idle, seat)
-			delete(s.idle, seat)
 		}
 	}
 	s.mu.Unlock()
 	for _, seat := range idle {
+		if s.relay.Awaits(seat) {
+			continue
+		}
+		s.mu.Lock()
+		delete(s.idle, seat)
+		s.mu.Unlock()
 		s.stopSeat(seat, "idle")
 	}
 }
@@ -170,13 +177,14 @@ func (s *Service) stopSeat(seat, why string) bool {
 // report no turn running and it owes no errand, so the wake about to go starts it over. A
 // provider that records no context window (docs/ceilings.md) starts over only
 // after seatIdle. A seat at work is left to finish, and one owing an errand
-// (a task waiting on its reply, even a lapsed one) keeps the conversation
-// that knows the ticket: stopping it would end the errand too. A handoff or an
+// (a task waiting on its reply, even a lapsed one) or awaiting an errand it
+// sent keeps the conversation that knows the ticket: stopping it would end the
+// errand too, or hand its outcome to a conversation that never asked. A handoff or an
 // @ to the member needs no such hold: it is a channel message, and the new
 // conversation's first wake carries it.
 func (s *Service) full(seat string) bool {
 	n, ok := s.term.ContextTokens(seat)
-	return ok && n >= seatContextLimit && !s.relay.Working(seat) && !s.relay.Owes(seat)
+	return ok && n >= seatContextLimit && !s.relay.Working(seat) && !s.relay.Owes(seat) && !s.relay.Awaits(seat)
 }
 
 // forgetSeatConversation has a channel seat's next start open a new
