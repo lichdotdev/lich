@@ -3,6 +3,7 @@ package spawn
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,8 @@ type added struct {
 
 type fakeSessions struct {
 	projects []store.Project
+	// gitBots is every SetSessionGitBot, as "session<from".
+	gitBots []string
 	// filesKeys is each session's files key, written by SetSessionFilesKey.
 	filesKeys map[string]string
 	// lean is each session SetSessionLean marked.
@@ -290,6 +293,11 @@ func (f *fakeSessions) SessionRefused(kind string) error {
 		return nil
 	}
 	return f.refusal
+}
+
+func (f *fakeSessions) SetSessionGitBot(sessionID, from string) error {
+	f.gitBots = append(f.gitBots, sessionID+"<"+from)
+	return nil
 }
 
 func (f *fakeSessions) SetSessionSandbox(sessionID, sandbox string) error {
@@ -768,6 +776,10 @@ func TestOpenRecordsTheCallerAsTheOrigin(t *testing.T) {
 		t.Errorf("announced origin = (%q, %q), want (s1, Session 3)",
 			opened.OriginSessionID, opened.OriginLabel)
 	}
+	// What the caller's bot may not run, the session it opens may not either.
+	if want := []string{opened.ID + "<s1"}; !slices.Equal(sessions.gitBots, want) {
+		t.Errorf("git bot recorded as %v, want %v", sessions.gitBots, want)
+	}
 	if events.events[0].data != any(opened) {
 		t.Errorf("the window was told %+v, the caller %+v", events.events[0].data, opened)
 	}
@@ -792,6 +804,9 @@ func TestOpenWithoutACallerRecordsNoOrigin(t *testing.T) {
 			}
 			if opened.OriginSessionID != "" || opened.OriginLabel != "" {
 				t.Errorf("announced origin = %+v, want none", opened)
+			}
+			if len(sessions.gitBots) != 0 {
+				t.Errorf("a session nobody delegated answers to a bot: %v", sessions.gitBots)
 			}
 		})
 	}

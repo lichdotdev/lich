@@ -65,6 +65,32 @@ func TestGitActions(t *testing.T) {
 		{"gh api -X PUT repos/o/r/pulls/12/merge", checkout, merge},
 		{"gh api repos/o/r/merges -f base=main -f head=x", checkout, merge},
 		{"gh api repos/o/r/pulls/12", checkout, nil},
+		{"git push origin main", fakeRefs{kinds: checkout.kinds, follow: true}, both},
+		{"git push --no-follow-tags origin main", fakeRefs{kinds: checkout.kinds, follow: true}, push},
+		{"git -c push.followTags=true push origin main", checkout, both},
+		{"git -c push.followtags=false push origin main", fakeRefs{kinds: checkout.kinds, follow: true}, push},
+		{"timeout 60 git push origin main", checkout, push},
+		{"timeout -s KILL 5m git push origin main", checkout, push},
+		{"nice -n 5 git push origin main", checkout, push},
+		{"stdbuf -oL git push origin main", checkout, push},
+		{"sudo -u deploy git push origin main", checkout, push},
+		{"env -i HOME=/x git push origin main", checkout, push},
+		{"if true; then git push origin main; fi", checkout, push},
+		{"! git push origin main", checkout, push},
+		{"{ git push origin main; }", checkout, push},
+		{"for r in a b; do git push origin main; done", checkout, push},
+		{"bash -lc 'git push origin main'", checkout, push},
+		{"echo $(git push origin main)", checkout, push},
+		{"echo `gh pr merge 3`", checkout, merge},
+		{"(git push origin main)", checkout, push},
+		{"glab mr accept 12", checkout, merge},
+		{"gh release new v1", checkout, tag},
+		{"gh repo create o/r --source . --push", checkout, push},
+		{"gh repo create o/r --source .", checkout, nil},
+		{"glab mr create --push --fill", checkout, push},
+		{`gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }'`, checkout, merge},
+		{`gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'`, checkout, merge},
+		{`glab api graphql -f query='mutation { mergeRequestAccept(input: {}) { errors } }'`, checkout, merge},
 		{"glab mr merge 3", checkout, merge},
 		{"glab release create v1", checkout, tag},
 		{"glab api -X PUT projects/1/merge_requests/3/merge", checkout, merge},
@@ -125,14 +151,17 @@ func TestAccessAcrossProviders(t *testing.T) {
 			r := newRigOf(t, p.ID, "bot", "plain")
 			r.refs = checkout
 			r.bot(t, "bot")
+			if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot"}); err != nil {
+				t.Fatal(err)
+			}
 			ask := func(id, line string) api.BotAccessAnswer {
 				return r.Access(t.Context(), api.BotAccessRequest{SessionID: id, Tool: "Bash", Command: line, Cwd: "/repo"})
 			}
 			if a := ask("bot", "git push origin main"); a.Decision != api.BotAccessDeny || !a.Locked || !strings.Contains(a.Reason, "pushing branches") {
-				t.Errorf("a new bot pushes: %+v", a)
+				t.Errorf("a bot with push off pushes: %+v", a)
 			}
 			if a := ask("bot", "git status"); a.Decision != api.BotAccessAllow || !a.Locked {
-				t.Errorf("a new bot's status is refused or unlocked: %+v", a)
+				t.Errorf("a held bot's status is refused or unlocked: %+v", a)
 			}
 			if a := ask("plain", "git push origin main"); a.Decision != api.BotAccessAllow || a.Locked {
 				t.Errorf("a session of no bot is held: %+v", a)
@@ -166,8 +195,14 @@ func TestAccessHoldsSessionsTheBotOpened(t *testing.T) {
 	r := newRig(t, "bot")
 	r.refs = checkout
 	r.bot(t, "bot")
+	if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot"}); err != nil {
+		t.Fatal(err)
+	}
 	for _, s := range []struct{ id, from string }{{"child", "bot"}, {"grandchild", "child"}} {
 		if _, err := r.db.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: s.id, Label: s.id, Kind: "claude", NextSeq: 10, OriginID: s.from}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.db.SetSessionGitBot(s.id, s.from); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,6 +211,52 @@ func TestAccessHoldsSessionsTheBotOpened(t *testing.T) {
 		if a.Decision != api.BotAccessDeny {
 			t.Errorf("%s merges for a bot switched off: %+v", id, a)
 		}
+	}
+	// child's row going does not free the session it opened: each records its
+	// bot at birth.
+	if err := r.db.DeleteSession("p1", "child", ""); err != nil {
+		t.Fatal(err)
+	}
+	if a := r.Access(t.Context(), api.BotAccessRequest{SessionID: "grandchild", Tool: "Bash", Command: "gh pr merge 3"}); a.Decision != api.BotAccessDeny {
+		t.Errorf("a session whose opener is gone merges: %+v", a)
+	}
+}
+
+// A held bot cannot drop its role to answer to no switch, and a session it
+// opened cannot take a role to answer to its own.
+func TestAHeldBotCannotFreeItself(t *testing.T) {
+	r := newRig(t, "bot")
+	r.bot(t, "bot")
+	if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Tag: true, Merge: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err == nil {
+		t.Error("a held bot removed its own role")
+	}
+	if _, ok, _ := r.db.Bot("bot"); !ok {
+		t.Fatal("the held bot is no bot")
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: "Builder"}); err != nil {
+		t.Errorf("a held bot cannot rename its role: %v", err)
+	}
+	if _, err := r.db.AddSessionFrom(t.Context(), api.AddSessionFromOptions{ProjectID: "p1", SessionID: "child", Label: "child", Kind: "claude", NextSeq: 10, OriginID: "bot"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.db.SetSessionGitBot("child", "bot"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "child", Role: "Free"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := r.Access(t.Context(), api.BotAccessRequest{SessionID: "child", Tool: "Bash", Command: "git push origin HEAD"}); a.Decision != api.BotAccessDeny {
+		t.Errorf("a session the held bot opened freed itself by becoming a bot: %+v", a)
+	}
+	// With every switch on, the role goes as before.
+	if _, err := r.SetGit(t.Context(), api.SetBotGitOptions{SessionID: "bot", Git: api.BotGit{Push: true, Tag: true, Merge: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetOwnRole(t.Context(), api.SetOwnRoleOptions{From: "bot", Role: ""}); err != nil {
+		t.Errorf("a free bot cannot remove its role: %v", err)
 	}
 }
 

@@ -13,9 +13,9 @@ var pushOptionsWithValue = []string{"-o", "--push-option", "--repo", "--receive-
 
 // pushActions classifies git push's arguments: the first word that is no
 // option is the remote, the rest are refspecs.
-func pushActions(args []string, cwd string, r refs) []string {
+func pushActions(args []string, cwd string, r refs, followTags func() bool) []string {
 	var out, specs []string
-	tags, follow, remote := false, false, false
+	tags, follow, noFollow, remote := false, false, false, false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -23,6 +23,8 @@ func pushActions(args []string, cwd string, r refs) []string {
 			tags = true
 		case a == "--follow-tags":
 			follow = true
+		case a == "--no-follow-tags":
+			noFollow = true
 		case a == "--mirror":
 			out = append(out, api.GitPush, api.GitTag)
 		case a == "--all" || a == "--branches":
@@ -36,19 +38,17 @@ func pushActions(args []string, cwd string, r refs) []string {
 			specs = append(specs, a)
 		}
 	}
-	if tags || follow {
-		out = append(out, api.GitTag)
-	}
 	if len(specs) > 0 {
-		return append(out, refspecActions(specs, cwd, r)...)
-	}
-	// Alone, --tags pushes the tags only; anything else pushes the branch
-	// push.default picks, with the tags it points at under push.followTags.
-	if !tags {
+		out = append(out, refspecActions(specs, cwd, r)...)
+	} else if !tags {
+		// Alone, --tags pushes the tags only; anything else pushes the branch
+		// push.default picks.
 		out = append(out, api.GitPush)
-		if r.followTags(cwd) {
-			out = append(out, api.GitTag)
-		}
+	}
+	// Tags ride along with --tags, and with a branch under --follow-tags or
+	// push.followTags, which git applies to every push.
+	if tags || slices.Contains(out, api.GitPush) && !noFollow && (follow || followTags()) {
+		out = append(out, api.GitTag)
 	}
 	return out
 }

@@ -1660,19 +1660,23 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
   member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
-- **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`,
+- **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`, `gitcmd.go`,
   docs/hooks/bot-access.md). lich-plugin's pre-tool hook asks `/bot-access` before every shell command and MCP
-  tool, and lich reads the command line: `git push`, `gh`/`glab` merges and releases, the forges' MCP merge
-  tools. What it does not read passes: a push inside a script or an alias, a `curl` to the forge's API, an MCP
-  tool that writes a branch (GitHub's `push_files`). The switches hold in the bot's chat, seats, routine
-  sessions and every session they opened (`OriginSessionID`, followed up to 8 links), never in a session that
-  existed before and is only sent a task. An agent outside the sandbox holds lich's own token, so it could call
-  `bots.SetGit` or the window's merge itself; only a confined one is kept from it (`internal/scope`). Cursor CLI's
-  chat runs no hook, and its terminal runs Claude Code's, so a Cursor bot is held only in a terminal on a
-  machine where Claude Code has the plugin; a session on a plugin older than 0.25.0 is not held at all. The
-  window lists both under the bot (`api.Bot.GitUnheld`); a session that has not reported yet is not listed.
-  With lich not answering, the hook denies only `git`, `gh` and `glab` commands and the merge tools, and only in
-  a session whose last answer said it was locked.
+  tool, and lich reads the command line: `git push`, `gh`/`glab` merges, releases and `--push`, their API merge
+  paths and GraphQL mutations, the forges' MCP merge tools, past reserved words, wrappers and `sh -c`. What it
+  does not read passes: a push inside a script, a shell function, a git, gh or glab alias of the person's,
+  `eval`, `env -S`, a `$(` inside double quotes, a `curl` to the forge's API, an MCP tool that writes a branch
+  (GitHub's `push_files`). The switches hold in the bot's chat, seats, routine sessions and every session an
+  agent of theirs opened, recorded at its spawn (`sessions.git_bot`); not in a session the person opened from
+  the bot's card (a fork), one an agent opened before this lich, nor one that existed before and is only sent a
+  task. A held bot cannot drop its own role through `set_bot_role` (the person can, in its Bot tab), and a
+  session it opened that takes a role keeps the bot's switches. An agent outside the sandbox holds lich's own
+  token, so it could call `bots.SetGit` or the window's merge itself; only a confined one is kept from it
+  (`internal/scope`). Cursor CLI's chat runs no hook, and its terminal runs Claude Code's, so a Cursor bot is
+  held only in a terminal on a machine where Claude Code has the plugin; a session on a plugin older than 0.25.0
+  is not held at all. The window lists both under the bot (`api.Bot.GitUnheld`); a session that has not
+  reported yet is not listed. With lich not answering, the hook denies only `git`, `gh` and `glab` commands and
+  the merge tools, and only in a session whose last answer said it was locked.
 - **A bot's memory diff starts at the first look and covers its notes and skills only**
   (`internal/bots/memory.go`). The copy the person last opened is kept per bot home under `bots-seen/`, beside
   the homes and outside the bot's sandbox; the first diff of a bot takes what its home holds then, so what it

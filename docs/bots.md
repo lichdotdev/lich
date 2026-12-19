@@ -76,17 +76,19 @@ where the tab says so too ([ceilings.md](ceilings.md)).
 ## Git access
 
 Three switches say what a bot may do on its forge: push branches, push tags (which covers creating a release,
-since that creates its tag), and merge pull requests. A new bot starts with all three off; a bot made before
-them keeps all three on. lich holds them, not the prompt: before a shell command or an MCP tool runs, the
-plugin's hook asks lich, which refuses a `git push`, a `gh pr merge`, a `gh release create` or a forge's merge
-tool the bot is switched off for, and tells the agent to leave it to you. A push of a name the checkout holds as
-both a branch and a tag, or as neither, counts as both.
+since that creates its tag), and merge pull requests. Every bot starts with all three on. lich holds a switch
+turned off, not the prompt: before a shell command or an MCP tool runs, the plugin's hook asks lich, which
+refuses a `git push`, a `gh pr merge`, a `gh release create` or a forge's merge tool the bot is switched off
+for, and tells the agent to leave it to you. A push of a name the checkout holds as both a branch and a tag, or
+as neither, counts as both.
 
-The switches hold in the bot's chat, its channel seats, its routine sessions and every session any of them
-opens, at any depth. They do not hold in a Cursor CLI chat, which runs no hook, nor in a session whose plugin is
-older than the hook; the bot lists those sessions. The hook reads the command line, so a push inside a script
-gets through: this keeps a bot from acting on its own initiative, it is no sandbox
-([ceilings.md](ceilings.md), [hooks/bot-access.md](hooks/bot-access.md)).
+The switches hold in the bot's chat, its channel seats, its routine sessions and every session an agent of
+theirs opens, at any depth; not in one you open from the bot's card yourself, a fork included. A held bot
+cannot remove its own role, and a session it opened that takes a role keeps the bot's switches. They do not
+hold in a Cursor CLI chat, which runs no hook, nor in a session whose plugin is older than the hook; the bot
+lists those sessions. The hook reads the command line, so a push inside a script gets through: this keeps a bot
+from acting on its own initiative, it is no sandbox ([ceilings.md](ceilings.md),
+[hooks/bot-access.md](hooks/bot-access.md)).
 
 ## What its memory changed
 

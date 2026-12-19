@@ -70,30 +70,39 @@ Other responses: `401` invalid token · `403` the token is another session's ·
 ### Which session works for a bot
 
 The bot's own session, its channel seats, its routine sessions, and any session
-one of those opened (`open_session`, `handoff_session`, `lich open`, a subagent
-card), at any depth, through `OriginSessionID`. A resume or a move of the bot to
-a new session carries those links (`moveBotRows`). A session that existed
-before and is only sent a task (`send_to_session`) answers to its own bot, or to
-none.
+an agent of one of those opened (`open_session`, `handoff_session`, `lich open`,
+a subagent card), at any depth. Each such session records its bot at its spawn
+(`sessions.git_bot`, `SetSessionGitBot`), so the chain holds when a session in
+the middle is deleted, and a resume or a move of the bot to a new session
+carries it (`moveBotRows`). A session the person opens from a bot's card in the
+window, a fork included, records none. A session that existed before and is only
+sent a task (`send_to_session`) answers to its own bot, or to none, and so does
+one an agent opened before this lich. A session a held bot opened that takes a
+role becomes a bot with that bot's switches, and a held bot cannot remove its
+own role (`set_bot_role` with none): only the person can.
 
 ### What counts as each action
 
 lich reads the command line word by word: it splits commands on `&&`, `||`,
-`;`, `|`, `&` and new lines, honours quotes, skips `VAR=value`, `env`, `sudo`,
-`command`, `exec`, `time`, `nohup` and `xargs`, and reads the `-c` argument of
-`sh`, `bash`, `zsh`, `dash` and `fish` as a line of its own.
+`;`, `|`, `&`, new lines, `$(` and backticks, honours quotes, skips
+`VAR=value`, the shell's reserved words (`if`, `then`, `do`, `!`, `{` and the
+rest), and the wrappers `env`, `sudo`, `doas`, `nice`, `timeout` (and its
+duration), `stdbuf`, `xargs`, `command`, `exec` and `nohup` with their options,
+and reads the `-c` argument of `sh`, `bash`, `zsh`, `dash`, `fish` and `ksh`,
+combined flags included (`-lc`), as a line of its own.
 
 | Action | Command |
 |---|---|
-| push | `git push` with no refspec (the branch `push.default` picks); a refspec with a `refs/heads/` side, `HEAD` or `@`; `--all`, `--branches` |
-| tag | `--tags` (alone it pushes only tags), `--follow-tags`, `push.followTags` set in the checkout for a push with no refspec; a refspec with a `refs/tags/` side; `tag <name>`; `gh release create`, `glab release create` |
+| push | `git push` with no refspec (the branch `push.default` picks); a refspec with a `refs/heads/` side, `HEAD` or `@`; `--all`, `--branches`; `gh repo create --push`, `glab mr create --push` |
+| tag | `--tags` (alone it pushes only tags); a push of a branch with `--follow-tags`, or with `push.followTags` from `git -c` or the checkout, unless `--no-follow-tags`; a refspec with a `refs/tags/` side; `tag <name>`; `gh release create` and `new`, `glab release create` and `new` |
 | push and tag | `--mirror`; a bare name the checkout holds as both a branch and a tag, or as neither |
-| merge | `gh pr merge` (any flag, `--auto` included), `glab mr merge`; `gh api` or `glab api` with a path ending in `/pulls/<n>/merge`, `/merges` or `/merge_requests/<n>/merge`; an MCP tool whose name holds `merge_pull_request` or `merge_merge_request` |
+| merge | `gh pr merge` (any flag, `--auto` included), `glab mr merge` and `accept`; `gh api` or `glab api` with a path ending in `/pulls/<n>/merge`, `/merges` or `/merge_requests/<n>/merge`, or an argument naming `mergePullRequest`, `enablePullRequestAutoMerge` or `mergeRequestAccept`; an MCP tool whose name holds `merge_pull_request` or `merge_merge_request` |
 
 A bare name is read from the checkout in `cwd` (after `git -C`): `git show-ref
 --verify refs/heads/<name>` and `refs/tags/<name>`, each bounded to 2 seconds. A
 deletion (`--delete`, `:<name>`) counts by the name it deletes. Anything else is
-allowed: a command inside a script, an alias, a `curl` to the forge's API.
+allowed: a command inside a script, a function, a git, gh or glab alias, `eval`,
+`env -S`, a `$(` inside double quotes, a `curl` to the forge's API.
 
 ### Timing
 
@@ -110,8 +119,8 @@ client waits 5 seconds.
   said `false`, which is how turning a switch back on clears it.
 - When lich does not answer (no listener, a timeout, any status but `200`) and
   that file exists, deny a call that may run a held action: a command any of
-  whose commands starts with `git`, `gh` or `glab` (after the same prefixes
-  lich skips), or an MCP tool whose name holds `merge_pull_request` or
+  whose commands starts with `git`, `gh` or `glab`, read as lich reads them
+  (the same separators, reserved words, wrappers and shell `-c` lines), or an MCP tool whose name holds `merge_pull_request` or
   `merge_merge_request`. The reason is the `offline_reason` the file holds.
   Anything else is allowed, and with no file everything is.
 - Outside lich (`LICH_PORT` unset) the hook allows everything and exits 0.
@@ -165,8 +174,8 @@ matcher can pick out; the script asks only for the two kinds above.
 - `internal/bots` (`Access`) answers: `store.GitBotOf` finds the bot, and
   `gitActions` and `mcpActions` read the call.
 - The switches live on the bot's row (`bots.git_off`) and change only through
-  `bots.SetGit`, which no agent tool reaches. A bot of a lich before them keeps
-  every action; a new bot starts with none.
+  `bots.SetGit`, which no agent tool reaches. Every bot starts with all three
+  on; until the window's Access tab ships, nothing turns one off.
 - `api.Bot.GitUnheld` lists the bot's own session, channel seats and routine
   sessions where the switches do not hold, and `bots` is emitted again when one
   of them reports another plugin release.
