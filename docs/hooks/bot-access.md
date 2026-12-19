@@ -1,0 +1,172 @@
+# Contract: bot access
+
+A bot's git switches (the Bot tab's Access: push branches, push tags, merge pull
+requests) are held by lich, not by the prompt. Before a session runs a shell
+command or an MCP tool, the plugin's pre-tool hook asks lich, and lich answers
+`deny` when the call would run a git action the bot the session works for is
+switched off for. The hook turns that into the provider's own refusal, and the
+model reads lich's reason.
+
+The hook asks on every session; lich decides which ones work for a bot, so a
+chat given a role after it started is held from its next tool call, with no
+restart.
+
+## Request
+
+```
+POST http://127.0.0.1:${LICH_PORT}/bot-access?token=${LICH_TOKEN}
+Content-Type: application/json
+X-Lich-Plugin: <plugin release>
+
+{"session_id": "<LICH_SESSION_ID>",
+ "provider_session_id": "<the conversation that called the tool>",
+ "tool": "Bash",
+ "command": "git push origin v1.2.3",
+ "mcp_tool": "",
+ "cwd": "/home/me/src/app"}
+```
+
+- `session_id`: required, `LICH_SESSION_ID`.
+- `provider_session_id`: the provider's id for the conversation, as in
+  [session-state.md](session-state.md); empty when the payload has none.
+- `tool`: required, the provider's tool name as the hook received it.
+- `command`: the command line a shell tool is about to run (below), else empty.
+- `mcp_tool`: for an MCP tool, the tool's own name: the provider's name for it
+  (`mcp__github__merge_pull_request`), or on Antigravity the `ToolName`
+  argument of its `call_mcp_tool` step. Empty for anything else.
+- `cwd`: the directory the command runs in, from the payload (`cwd`,
+  Antigravity's first `workspacePaths`), else the hook's own working directory.
+
+A request carries `command` or `mcp_tool`, or both. The body is held to 64 KiB.
+
+## Response
+
+`200` with a decision, always JSON:
+
+```
+{"decision": "deny",
+ "reason": "lich blocked this: the person turned off pushing tags and creating releases for this bot. Do not try another way to do it; say what you would have run and leave it to the person.",
+ "locked": true}
+```
+
+```
+{"decision": "allow", "locked": false}
+```
+
+- `deny`: the call runs a git action the session's bot is switched off for.
+  `reason` is written by lich in the session's prompt language; the client
+  passes it on untouched.
+- `allow`: lich found nothing it holds.
+- `locked`: the session works for a bot with at least one switch off. The
+  client keeps it for when lich does not answer (Client rules).
+
+Other responses: `401` invalid token · `403` the token is another session's ·
+`400` invalid body · `405` not a POST.
+
+### Which session works for a bot
+
+The bot's own session, its channel seats, its routine sessions, and any session
+one of those opened (`open_session`, `handoff_session`, `lich open`, a subagent
+card), at any depth, through `OriginSessionID`. A resume or a move of the bot to
+a new session carries those links (`moveBotRows`). A session that existed
+before and is only sent a task (`send_to_session`) answers to its own bot, or to
+none.
+
+### What counts as each action
+
+lich reads the command line word by word: it splits commands on `&&`, `||`,
+`;`, `|`, `&` and new lines, honours quotes, skips `VAR=value`, `env`, `sudo`,
+`command`, `exec`, `time`, `nohup` and `xargs`, and reads the `-c` argument of
+`sh`, `bash`, `zsh`, `dash` and `fish` as a line of its own.
+
+| Action | Command |
+|---|---|
+| push | `git push` with no refspec (the branch `push.default` picks); a refspec with a `refs/heads/` side, `HEAD` or `@`; `--all`, `--branches` |
+| tag | `--tags` (alone it pushes only tags), `--follow-tags`, `push.followTags` set in the checkout for a push with no refspec; a refspec with a `refs/tags/` side; `tag <name>`; `gh release create`, `glab release create` |
+| push and tag | `--mirror`; a bare name the checkout holds as both a branch and a tag, or as neither |
+| merge | `gh pr merge` (any flag, `--auto` included), `glab mr merge`; `gh api` or `glab api` with a path ending in `/pulls/<n>/merge`, `/merges` or `/merge_requests/<n>/merge`; an MCP tool whose name holds `merge_pull_request` or `merge_merge_request` |
+
+A bare name is read from the checkout in `cwd` (after `git -C`): `git show-ref
+--verify refs/heads/<name>` and `refs/tags/<name>`, each bounded to 2 seconds. A
+deletion (`--delete`, `:<name>`) counts by the name it deletes. Anything else is
+allowed: a command inside a script, an alias, a `curl` to the forge's API.
+
+### Timing
+
+lich answers without waiting on anything but the store and those git reads. The
+client waits 5 seconds.
+
+## Client rules for this hook
+
+- Ask only for a shell tool (with its command line) and an MCP tool. Every
+  other tool is allowed without a request.
+- After every answer, write `locked` to
+  `${TMPDIR:-/tmp}/lich-bot-access/<LICH_SESSION_ID>`: the file exists while the
+  last answer said `true`, and is removed when it said `false`, which is how
+  turning a switch back on clears it.
+- When lich does not answer (no listener, a timeout, any status but `200`) and
+  that file exists, deny a call that may run a held action: a command any of
+  whose commands starts with `git`, `gh` or `glab` (after the same prefixes
+  lich skips), or an MCP tool whose name holds `merge_pull_request` or
+  `merge_merge_request`. The reason is the plugin's own, in the prompt
+  language: lich is not answering, so this bot's git access cannot be checked.
+  Anything else is allowed, and with no file everything is.
+- Outside lich (`LICH_PORT` unset) the hook allows everything and exits 0.
+
+## Event → veto mapping
+
+The refusal each provider takes is the one the subagent veto uses
+([subagent-cards.md](subagent-cards.md), Event → veto mapping).
+
+| Provider | Hook | Shell tool → `command` | MCP tool → `mcp_tool` |
+|---|---|---|---|
+| Claude Code | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`: the tool name |
+| Codex | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`: the tool name |
+| opencode | plugin `tool.execute.before` | `bash`: `args.command` | `<server>_<tool>`: the tool name |
+| oh-my-pi | extension `tool_call` | `bash`: `input.command` | `mcp__<server>_<tool>`: the tool name |
+| Antigravity | `PreToolUse` | `run_command`: `CommandLine` | `call_mcp_tool`: `ToolName` |
+| Kiro CLI | `preToolUse`, every tool | `shell`: `command` | the tool name |
+| Crush | `PreToolUse`, every tool | `bash`: `command` | the tool name |
+| Cursor CLI | the Claude Code install's `PreToolUse`, terminal only | `Shell`: `command` | the tool name |
+
+Cursor CLI's chat (ACP) runs no hook, so a bot's switches do not hold there,
+and a Cursor CLI terminal holds them only on a machine where Claude Code has
+lich-plugin installed. The window shows both as a session where the lock does
+not hold (`api.Bot.GitUnheld`, `no-hooks`), with a plugin release older than
+this contract (`old-plugin`).
+
+### Registration lich writes
+
+From `agentplugin.BotAccessRelease`, the release this contract ships in, lich
+installs `hooks/bot-access.sh` for Antigravity, Kiro CLI and Crush, and
+registers it where it writes the hooks:
+
+| Harness | Event | Matcher | Command | Timeout |
+|---|---|---|---|---|
+| Kiro CLI | `preToolUse` | `*` | `"<plugin>/hooks/bot-access.sh" kiro` | none written |
+| Crush | `PreToolUse` | every tool | `"<plugin>/hooks/bot-access.sh" crush` | 10 |
+| Antigravity | `PreToolUse` | as the plugin's `hooks.json` ships it | as shipped | as shipped |
+
+Kiro and Crush match every tool because neither names its MCP tools in a way a
+matcher can pick out; the script asks only for the two kinds above.
+
+## lich server side
+
+- `/bot-access` is a hook endpoint like `/subagent`: the session's token, the
+  same confinement (`internal/scope`), the same `X-Lich-Plugin` record.
+- `internal/bots` (`Access`) answers: `store.GitBotOf` finds the bot, and
+  `gitActions` and `mcpActions` read the call.
+- The switches live on the bot's row (`bots.git_off`) and change only through
+  `bots.SetGit`, which no agent tool reaches. A bot of a lich before them keeps
+  every action; a new bot starts with none.
+- `api.Bot.GitUnheld` lists the bot's own session, channel seats and routine
+  sessions where the switches do not hold, and `bots` is emitted again when one
+  of them reports another plugin release.
+
+## Versioning and fixtures
+
+A new endpoint is a contract change: plugin minor 0.25, lich's ceiling 0.26.0.
+Both sides test against `fixtures/bot-access.jsonl`; its accept cases carry
+`bot`, the switches of the bot `s1` works for (none when absent), and `refs`,
+what the checkout holds by each bare name, which `internal/bots` reads to
+assert `answer`.

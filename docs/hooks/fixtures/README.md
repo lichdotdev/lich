@@ -20,6 +20,7 @@ whichever side moved first.
 | `session-title.jsonl`  | [session-title.md](../session-title.md)      | `/session-title`   |
 | `session-touched.jsonl`| [session-touched.md](../session-touched.md)  | `/session-touched` |
 | `subagent-cards.jsonl` | [subagent-cards.md](../subagent-cards.md)    | `/subagent`        |
+| `bot-access.jsonl`     | [bot-access.md](../bot-access.md)            | `/bot-access`      |
 | `notification.json`    | [notification.md](../notification.md)        | none: what lich writes to an agent |
 
 `notification.json` is the file that is not cases: the envelopes lich hands an
@@ -41,11 +42,13 @@ One JSON object per line:
 | `raw`    | The request body as a **string**, for bodies that are not valid JSON. |
 | `accept` | lich accepts it (`204`, or `200` where the hook reads an answer). The field values it holds *after* parsing. |
 | `reject` | lich rejects it (`400`). Why, in prose.                              |
-| `answer` | Only where the hook reads lich's answer (`subagent-cards.jsonl`, `session-touched.jsonl`): the `200` body, as JSON, compared whole. In `session-touched.jsonl` an accept case without one is answered `204`. |
+| `answer` | Only where the hook reads lich's answer (`subagent-cards.jsonl`, `session-touched.jsonl`, `bot-access.jsonl`): the `200` body, as JSON, compared whole. In `session-touched.jsonl` an accept case without one is answered `204`. |
 | `before` | Optional, where the hook reads lich's answer: the bodies of requests made first, in order, for an answer that depends on them (a repeat, a `wait`, another session's edit). |
 | `minutes` | Optional, in `session-touched.jsonl`: the minutes lich's clock moves between the last `before` request and the `body`, `0` when absent. |
 | `depth`  | Optional, with `answer`: the asking session's subagent depth, `0` when absent. |
 | `kind`   | Optional, with `answer`: the asking session's provider, `claude` when absent. |
+| `bot`    | Optional, in `bot-access.jsonl`: the switches (`push`, `tag`, `merge`) of the bot the asking session works for; absent, it works for none. |
+| `refs`   | Optional, in `bot-access.jsonl`: what the checkout holds by each bare name, `branch` or `tag`; a name it lacks counts as neither. |
 
 Every line carries exactly one of `body` / `raw`, and exactly one of `accept` /
 `reject`.

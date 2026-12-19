@@ -50,6 +50,19 @@ var migrations = []func(*sql.Tx) error{
 	addUsageHistory,
 	addSessionTurn,
 	dropMembersNoBot,
+	addBotGit,
+}
+
+// addBotGit is version 34: the git actions a bot's sessions may not run, as a
+// JSON array of api.GitPush, api.GitTag and api.GitMerge (SetBotGit). A bot of
+// an older lich keeps every one, as it had; a new bot starts without them
+// (SetBotRole).
+func addBotGit(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE bots ADD COLUMN git_off TEXT NOT NULL DEFAULT ''`)
+	if err != nil && migrationApplied(err) {
+		return nil
+	}
+	return err
 }
 
 // dropMembersNoBot takes out of every channel the members that are no bot, from

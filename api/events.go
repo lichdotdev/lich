@@ -370,6 +370,10 @@ var (
 	// outcome says whether it was worth reading.
 	BotRunEvent = defineEvent[RoutineRun]("bot.run")
 
+	// BotMemoryEvent carries a bot whose notes or skills now differ from what
+	// the person last opened in another way than before.
+	BotMemoryEvent = defineEvent[BotMemoryChanged]("bot.memory")
+
 	// ChannelsEvent carries every channel with its members and unread counts.
 	ChannelsEvent = defineEvent[[]Channel]("channels")
 

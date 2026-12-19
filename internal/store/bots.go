@@ -33,6 +33,9 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 		`UPDATE channel_members SET session_id = ? WHERE session_id = ?`,
 		`UPDATE channel_members SET seat = ? WHERE seat = ?`,
 		`UPDATE channel_messages SET author = ? WHERE author = ?`,
+		// The sessions it opened answer to its git switches through this link
+		// (GitBotOf), so it follows the bot to its new id.
+		`UPDATE sessions SET origin_session_id = ? WHERE origin_session_id = ?`,
 	} {
 		if _, err := tx.Exec(stmt, newID, oldID); err != nil {
 			return fmt.Errorf("move the bot rows of %q: %w", oldID, err)
@@ -44,7 +47,7 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 // Bots returns every bot, its session open or closed, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former
+		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.git_off
 		   FROM bots b JOIN sessions s ON s.id = b.session_id ORDER BY s.label, s.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("query bots: %w", err)
@@ -53,8 +56,12 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	var out []api.Bot
 	for rows.Next() {
 		var b api.Bot
-		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former); err != nil {
+		var off string
+		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
+		}
+		if b.Git, err = gitOf(off); err != nil {
+			return nil, err
 		}
 		out = append(out, b)
 	}
@@ -64,14 +71,18 @@ func (s *Service) Bots() ([]api.Bot, error) {
 // Bot is the bot session id is, and false for a session that is no bot.
 func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 	b := api.Bot{SessionID: sessionID}
+	var off string
 	err := s.db.QueryRow(
-		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home, former FROM bots WHERE session_id = ?`, sessionID,
-	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former)
+		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home, former, git_off FROM bots WHERE session_id = ?`, sessionID,
+	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, false, nil
 	}
 	if err != nil {
 		return api.Bot{}, false, fmt.Errorf("read bot: %w", err)
+	}
+	if b.Git, err = gitOf(off); err != nil {
+		return api.Bot{}, false, err
 	}
 	return b, true, nil
 }
@@ -93,9 +104,9 @@ func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, erro
 		})
 	}
 	_, err = s.db.Exec(
-		`INSERT INTO bots (session_id, role, daily_limit) VALUES (?, ?, ?)
+		`INSERT INTO bots (session_id, role, daily_limit, git_off) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (session_id) DO UPDATE SET role = excluded.role`,
-		sessionID, role, dailyLimit)
+		sessionID, role, dailyLimit, newBotGitOff)
 	if err != nil {
 		return was, fmt.Errorf("save bot role: %w", err)
 	}

@@ -182,6 +182,25 @@ func notesEdits(version string) bool {
 	return !semver.Less(version, EditNoteRelease)
 }
 
+// BotAccessRelease is the first lich-plugin release whose hook asks
+// /bot-access before a shell command or an MCP tool runs, which holds a bot's
+// git switches (docs/hooks/bot-access.md).
+const BotAccessRelease = "0.25.0"
+
+// HoldsBotAccess reports whether hooks of plugin release version ask
+// /bot-access; "" is a release that never said, and does not.
+func HoldsBotAccess(version string) bool {
+	return version != "" && !semver.Less(version, BotAccessRelease)
+}
+
+func asksBotAccess(version string) bool {
+	return !semver.Less(version, BotAccessRelease)
+}
+
+// botAccessScript is the hook that asks /bot-access, for the harnesses lich
+// installs by files, from BotAccessRelease on.
+const botAccessScript = "hooks/bot-access.sh"
+
 // vetoScript is the hook that asks /subagent for the harnesses lich installs by
 // files (Antigravity, Kiro CLI, Crush), from SubagentHookRelease on; it sources
 // conversation-id.sh, which every one of them already ships.

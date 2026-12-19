@@ -291,6 +291,14 @@ type Catalog struct {
 	BotSkills     string
 	BotNoSkills   string
 	BotMoreSkills string
+	// BotGitDenied is the reason a bot's session reads when lich blocks a git
+	// action its bot is switched off for (docs/hooks/bot-access.md): %[1]s the
+	// actions, BotGitPush, BotGitTag and BotGitMerge joined by BotGitJoin.
+	BotGitDenied string
+	BotGitPush   string
+	BotGitTag    string
+	BotGitMerge  string
+	BotGitJoin   string
 	// ChannelOlder says how many older unread messages a wake or a post left
 	// out: %[1]d of them, %[2]s the read tool, %[3]d the id they precede.
 	ChannelOlder string

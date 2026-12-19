@@ -628,6 +628,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		}
 	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
 	term.SetBot(botSvc.SpawnOf)
+	term.SetBotAccess(botSvc.Access)
 	db.SetSessionRenamed(func(id, label string) {
 		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
 		botSvc.Renamed(id, label)

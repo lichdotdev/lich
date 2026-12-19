@@ -48,7 +48,9 @@ type fakes struct {
 	// tokens is each session's context; a session missing from it reads as
 	// one whose provider records none.
 	tokens map[string]int
-	db     *store.Service
+	// releases is the lich-plugin release each session's hooks named.
+	releases map[string]string
+	db       *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -127,6 +129,12 @@ func (f *fakes) ContinueIn(_ context.Context, o api.ContinueInOptions) (api.None
 	}
 	f.moved = append(f.moved, o.ID+">"+o.Profile)
 	return api.None{}, f.db.SetSessionProfile(o.ID, o.Profile)
+}
+
+func (f *fakes) PluginRelease(id string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.releases[id]
 }
 
 func (f *fakes) CloseBy(id, _ string) error {
@@ -290,7 +298,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

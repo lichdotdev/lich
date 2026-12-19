@@ -156,6 +156,9 @@ func kiroScripts(version string) []string {
 	if asksSubagentHook(version) {
 		out = append(out, vetoScript)
 	}
+	if asksBotAccess(version) {
+		out = append(out, botAccessScript)
+	}
 	return out
 }
 
@@ -204,6 +207,12 @@ func kiroAgentFile(version, scriptDir string) ([]byte, error) {
 		for _, tool := range kiroSubagentTools {
 			hooks["preToolUse"] = append(hooks["preToolUse"], kiroHook{Command: kiroCommand(scriptDir, vetoScript, providers.Kiro), Matcher: tool})
 		}
+	}
+	// Every tool: the script asks lich about a shell command or an MCP tool
+	// and lets the rest through, and Kiro's MCP tools carry no matcher of
+	// their own (docs/hooks/bot-access.md).
+	if asksBotAccess(version) {
+		hooks["preToolUse"] = append(hooks["preToolUse"], kiroHook{Command: kiroCommand(scriptDir, botAccessScript, providers.Kiro), Matcher: "*"})
 	}
 	hooks["agentSpawn"] = append(hooks["agentSpawn"], kiroHook{Command: kiroCommand(scriptDir, kiroBriefingScript, "")})
 	body, err := json.MarshalIndent(kiroAgent{

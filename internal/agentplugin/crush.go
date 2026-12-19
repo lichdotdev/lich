@@ -65,6 +65,9 @@ const (
 	// crushVetoTimeout is longer: the veto waits on lich's answer, which may
 	// open a session first (docs/hooks/subagent-cards.md, Registration).
 	crushVetoTimeout = 15
+	// crushBotAccessTimeout covers lich's answer, which may read a push's refs
+	// from the checkout (docs/hooks/bot-access.md, Timing).
+	crushBotAccessTimeout = 10
 
 	// shComment is how the marker lines hide from the shell that runs crushrc.
 	shComment = "#"
@@ -131,6 +134,9 @@ func crushHooksFor(version, crush string) []crushHook {
 	}
 	if asksSubagentHook(version) {
 		hooks = append(hooks, crushHook{script: vetoScript, arg: providers.Crush, name: "lich-subagent-cards", matcher: "^agent$", timeout: crushVetoTimeout})
+	}
+	if asksBotAccess(version) {
+		hooks = append(hooks, crushHook{script: botAccessScript, arg: providers.Crush, name: "lich-bot-access", timeout: crushBotAccessTimeout})
 	}
 	if !notesEdits(version) || !crushHasEvents(crush) {
 		return hooks

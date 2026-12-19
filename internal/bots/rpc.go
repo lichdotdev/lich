@@ -56,6 +56,7 @@ func (s *Service) list() ([]api.Bot, error) {
 				bots[i].RunState = api.RunWaiting
 			}
 		}
+		bots[i].GitUnheld = s.gitUnheld(bots[i].SessionID, bots[i].Routines)
 	}
 	return bots, nil
 }
