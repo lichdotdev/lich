@@ -1679,7 +1679,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   paths and GraphQL mutations, the forges' MCP merge tools, past reserved words, wrappers and `sh -c`. What it
   does not read passes: a push inside a script, a shell function, a git, gh or glab alias of the person's,
   `eval`, `env -S`, a `$(` inside double quotes, a `curl` to the forge's API, an MCP tool that writes a branch
-  (GitHub's `push_files`). The switches hold in the bot's chat, seats, routine sessions and every session an
+  (GitHub's `push_files`). The reader is POSIX shell's, so Claude Code's PowerShell tool on Windows passes a
+  Windows path with backslashes, a backtick escape, `pwsh -Command`, `powershell -Command` and `Start-Process`.
+  The switches hold in the bot's chat, seats, routine sessions and every session an
   agent of theirs opened, recorded at its spawn (`sessions.git_bot`); not in a session the person opened from
   the bot's card (a fork), one an agent opened before this lich, nor one that existed before and is only sent a
   task. A held bot cannot drop its own role through `set_bot_role` (the person can, in its Bot tab), and a

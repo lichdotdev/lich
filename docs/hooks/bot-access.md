@@ -102,7 +102,10 @@ A bare name is read from the checkout in `cwd` (after `git -C`): `git show-ref
 --verify refs/heads/<name>` and `refs/tags/<name>`, each bounded to 2 seconds. A
 deletion (`--delete`, `:<name>`) counts by the name it deletes. Anything else is
 allowed: a command inside a script, a function, a git, gh or glab alias, `eval`,
-`env -S`, a `$(` inside double quotes, a `curl` to the forge's API.
+`env -S`, a `$(` inside double quotes, a `curl` to the forge's API. The reader
+is POSIX shell's, so on PowerShell it misses what PowerShell writes its own
+way: a Windows path with backslashes (`C:\Git\cmd\git.exe push`), a backtick
+escape, `pwsh -Command`, `powershell -Command` and `Start-Process`.
 
 ### Timing
 
@@ -113,16 +116,33 @@ client waits 5 seconds.
 
 - Ask only for a shell tool (with its command line) and an MCP tool. Every
   other tool is allowed without a request.
-- After every answer, keep `locked` in
-  `${TMPDIR:-/tmp}/lich-bot-access/<LICH_SESSION_ID>`: the file exists, holding
-  `offline_reason`, while the last answer said `true`, and is removed when it
-  said `false`, which is how turning a switch back on clears it.
+- A `200` whose `decision` is `deny` is a refusal even with an empty
+  `reason`; the client then gives `offline_reason`, or text of its own.
+- After every answer, keep `locked` in the file `<LICH_SESSION_ID>` of a
+  directory only the user can write: `$XDG_RUNTIME_DIR/lich-bot-access/` when
+  `XDG_RUNTIME_DIR` is set, else `${TMPDIR:-/tmp}/lich-bot-access-<uid>/`, and
+  on Windows `lich-bot-access\` under the user's own temporary folder. The
+  client creates it with mode `0700`. A directory that is a symlink, belongs to
+  another user, or that group or others can write is no lock: the client
+  neither reads nor writes there, and acts as with no file. The file exists,
+  holding `offline_reason`, while the last answer said `true`, and is removed
+  when it said `false`, which is how turning a switch back on clears it. It is
+  written to a new file in that directory (opened exclusively, never through a
+  symlink) and renamed over the old one. A release that moves this path
+  reads only its own: right after a plugin update, a call lich does not answer
+  finds no lock and is allowed until lich answers once, and the directory the
+  release before wrote is left on disk (`${TMPDIR:-/tmp}/lich-bot-access/` for
+  a build of #116 from before this path).
 - When lich does not answer (no listener, a timeout, any status but `200`) and
   that file exists, deny a call that may run a held action: a command any of
   whose commands starts with `git`, `gh` or `glab`, read as lich reads them
-  (the same separators, reserved words, wrappers and shell `-c` lines), or an MCP tool whose name holds `merge_pull_request` or
-  `merge_merge_request`. The reason is the `offline_reason` the file holds.
-  Anything else is allowed, and with no file everything is.
+  (`internal/bots/gitpush.go`, `gitcmd.go`): quotes and backslashes join a
+  word (`g""it`, `\git`), the same separators, `VAR=value`, reserved words,
+  wrappers and shell `-c` lines, and the command's base name compared in
+  lowercase without `.exe` (`/usr/bin/GIT`, `git.exe`); or an MCP tool whose
+  name holds `merge_pull_request` or `merge_merge_request`. The reason is the
+  `offline_reason` the file holds. Anything else is allowed, and with no file
+  everything is.
 - Outside lich (`LICH_PORT` unset) the hook allows everything and exits 0.
 
 ## Event → veto mapping
@@ -132,7 +152,7 @@ The refusal each provider takes is the one the subagent veto uses
 
 | Provider | Hook | Shell tool → `command` | MCP tool → `mcp_tool` |
 |---|---|---|---|
-| Claude Code | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>` |
+| Claude Code | `PreToolUse` | `Bash`, `Monitor` and, on Windows, `PowerShell`: `tool_input.command` (a `Monitor` on a WebSocket has none and is allowed) | `mcp__<server>__<tool>` |
 | Codex 0.170.0 | `PreToolUse` | `Bash`: `tool_input.command` | `mcp__<server>__<tool>`, which reaches the hook |
 | opencode 1.19.4 | plugin `tool.execute.before` | `bash`: `args.command` | `<server>_<tool>`, which nothing marks as MCP: the client asks for every tool name with `_` but `apply_patch` |
 | oh-my-pi 19.1.1 | extension `tool_call` | `bash`: `input.command` | `mcp__<server>_<tool>` |
@@ -142,7 +162,11 @@ The refusal each provider takes is the one the subagent veto uses
 | Cursor CLI 2026.11.19 | the Claude Code install's `PreToolUse`, terminal only | `Shell`: `tool_input.command` | `MCP:<tool>` |
 
 Measured on 2026-12-19 against a stub MCP server and a hook that recorded the
-payload; Kiro's ACP chat and Windows were not measured. Every MCP name holds the
+payload; Kiro's ACP chat and Windows were not measured. Claude Code's `Monitor`
+input is read from its tool schema on 2.1.353. Its `PowerShell` tool, served
+only on Windows, is unmeasured: the client sends its `tool_input.command` as it
+does `Bash`'s, and lich reads it as a POSIX shell line (What counts as each
+action). Every MCP name holds the
 tool's own name, so `merge_pull_request` and `merge_merge_request` match it
 whatever the prefix. `cursor-agent -p` runs no tool hook.
 
