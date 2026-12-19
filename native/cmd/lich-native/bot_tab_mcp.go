@@ -138,7 +138,7 @@ func (t *botTab) mcpRow(gtx C, th *ui.Theme, id string, sv api.BotMCPServer) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(inNodeColumn(func(gtx C) D { return icBotMCP.Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
 			ui.Gap(1.5),
-			layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e) }),
+			layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, api.BotFileDiff{}, false) }),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				s := th.Switch(sw)

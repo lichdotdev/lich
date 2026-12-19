@@ -26,6 +26,7 @@ type Store interface {
 	SessionProject(sessionID string) (string, bool)
 	SessionFilesKey(sessionID string) string
 	SessionKind(sessionID string) string
+	SessionView(sessionID string) string
 	SessionModel(sessionID string) string
 	SessionEffort(sessionID string) string
 	SessionProfile(sessionID string) (string, error)
@@ -43,6 +44,10 @@ type Store interface {
 	BotMCP(sessionID string) ([]string, error)
 	BotFor(sessionID string) (api.Bot, []string, bool, error)
 	SetBotMCP(sessionID string, names []string) error
+	SetBotGit(sessionID string, git api.BotGit) error
+	KeepBotGit(sessionID string) error
+	ForgetBotGit(sessionID string) error
+	GitBotOf(sessionID string) (bot string, git api.BotGit, ok bool, err error)
 	MoveBot(from, to string, keepModels bool) error
 	Routines() ([]store.StoredRoutine, error)
 	Routine(id string) (store.StoredRoutine, bool, error)
@@ -83,6 +88,9 @@ type Relay interface {
 	Working(sessionID string) bool
 	// Owes is whether a session holds an errand its asker still waits on.
 	Owes(sessionID string) bool
+	// Awaits is whether a session sent an errand still out, or has its
+	// outcome waiting to be typed at its prompt.
+	Awaits(sessionID string) bool
 	Lang() prompt.Lang
 }
 
@@ -100,6 +108,9 @@ type Terminal interface {
 	// ContinueIn moves a session's conversation to another profile and carries
 	// on there.
 	ContinueIn(context.Context, api.ContinueInOptions) (api.None, error)
+	// PluginRelease is the lich-plugin release a session's hooks last named,
+	// "" when none reported.
+	PluginRelease(id string) string
 }
 
 // Window is what bots tell the person: events for the window, and a desktop
@@ -200,9 +211,20 @@ type Service struct {
 	// rounds is the person's message going round a channel's members, by
 	// channel, until its last member's turn ends.
 	rounds map[string]*round
+	// waits is what each member's last post in a channel left it waiting on
+	// (waiting_on), by wakeKey, until the one it waits on posts there.
+	waits map[string]*channelWait
 	// followAfterTurn is the profile each seat moves to once its turn ends:
 	// its bot moved while it worked, and Continue in refuses a turn in progress.
 	followAfterTurn map[string]string
+	// refs reads what a push names in its checkout (access.go).
+	refs refs
+	// releases is the plugin release each session last reported, to emit
+	// the bots once one changes (noteRelease).
+	releases map[string]string
+	// memory is the digest of each bot home's changed files as last emitted
+	// (memory.go), keyed by home.
+	memory map[string]string
 }
 
 // New wires the service. notify raises a desktop notification; root is
@@ -214,7 +236,8 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
-		briefed: map[string]bool{}, followAfterTurn: map[string]string{},
+		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, waits: map[string]*channelWait{},
+		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{},
 	}
 }
 
@@ -238,6 +261,10 @@ func (s *Service) Observe(sessionID, state string) {
 	s.observeRun(sessionID, state)
 	s.observeWake(sessionID, state)
 	s.followAfter(sessionID, state)
+	s.noteRelease(sessionID)
+	if state == stateDone {
+		s.noteMemory(sessionID)
+	}
 }
 
 // emitBots sends every bot as it now stands.

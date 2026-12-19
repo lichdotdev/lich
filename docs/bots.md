@@ -73,6 +73,32 @@ Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view:
 their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
 where the tab says so too ([ceilings.md](ceilings.md)).
 
+## Git access
+
+Three switches say what a bot may do on its forge: push branches, push tags (which covers creating a release,
+since that creates its tag), and merge pull requests, in the Access tab of its Bot tab. A new bot starts with all three off; one that was a bot
+before this release keeps all three on. lich holds a switch
+turned off, not the prompt: before a shell command or an MCP tool runs, the plugin's hook asks lich, which
+refuses a `git push`, a `gh pr merge`, a `gh release create` or a forge's merge tool the bot is switched off
+for, and tells the agent to leave it to you. A push of a name the checkout holds as both a branch and a tag, or
+as neither, counts as both.
+
+The switches hold in the bot's chat, its channel seats, its routine sessions and every session an agent of
+theirs opens, at any depth; not in one you open from the bot's card yourself, a fork included. A bot whose
+agent removes its own role keeps its switches on that session, until you change them once it has a role again
+or remove the role yourself; any session that becomes a bot, one a bot opened included, starts with all three
+off. They do not
+hold in a Cursor CLI chat, which runs no hook, nor in a session whose plugin is older than the hook; the bot
+lists those sessions. The hook reads the command line, so a push inside a script gets through: this keeps a bot
+from acting on its own initiative, it is no sandbox ([ceilings.md](ceilings.md),
+[hooks/bot-access.md](hooks/bot-access.md)).
+
+## What its memory changed
+
+lich keeps a copy of each bot's `MEMORY.md`, channel notes and skills as you last opened them, outside the bot's
+home, and shows what each changed since in its Files tab: lines added and removed on the file's row, and a click
+unfolds the diff. Folding the diff or opening the file takes it as the new starting point. The first look at a bot starts from what its home holds then.
+
 ## Routines
 
 A routine is a prompt lich hands the bot again and again:
@@ -265,9 +291,18 @@ The message box is a chat's: paste, drop or attach files with the "+", quote a s
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
 answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 
-The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. A woken member that posts
+The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. `channel_post` takes files
+too, absolute paths the agent attaches as the person does: lich copies them into the channel, and the thread draws
+them under the member's message. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's
 tools.
+
+A post that leaves its member waiting on someone says so with `channel_post`'s `waiting_on`: another member's
+label, or `person`. A member named there is woken as if named with @, and the next message of the one waited on
+wakes the waiter as addressed, named or not. When nothing comes from them for 15 minutes the waiter is woken to
+chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. A wait on you raises a
+desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
+past its 30 idle minutes until the outcome is back, so the result always lands in a seat that can answer it.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members
 in or out, a new name, topic or First, which moves that member to the front of the order. Both name sessions as `send_to_session` does, by id or by label in any

@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -246,4 +247,39 @@ func TestAHandoffIsTheSendersMessage(t *testing.T) {
 		t.Errorf("the handoff still draws a line of its own:\n%s", r.drawn())
 	}
 	writeShot(t, r, "channel-handoff.png")
+}
+
+// A member's message draws the files it attached as cards under its text, as
+// the person's are, onto more rows when they pass the column's width: ten
+// cards in a line run past it, and the last ones could not be clicked. Drawn
+// for a look (LICH_SHOT_DIR).
+func TestAMembersFilesAreDrawnUnderItsMessage(t *testing.T) {
+	dir := t.TempDir()
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 48))
+	for i := range img.Pix {
+		img.Pix[i] = byte(i)
+	}
+	files := make([]string, 10)
+	for i := range files {
+		files[i] = filepath.Join(dir, "mockup-"+strconv.Itoa(i)+".png")
+		out, err := os.Create(files[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(out, img); err != nil {
+			t.Fatal(err)
+		}
+		out.Close()
+	}
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "@Atlas show me the mockups", At: 1},
+		api.ChannelMessage{ID: 2, Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "Here they are.", Files: files, At: 2},
+	)
+	r.settle(t)
+	for _, f := range files {
+		if _, ok := u.channels.pane("c1").fileCards["2\x00"+f]; !ok {
+			t.Errorf("Atlas's message drew no card for %s:\n%s", f, r.drawn())
+		}
+	}
+	writeShot(t, r, "channel-member-files.png")
 }

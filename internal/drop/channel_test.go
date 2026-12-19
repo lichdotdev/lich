@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -86,5 +87,69 @@ func TestCopyToCopiesIntoTheSessionsDirectory(t *testing.T) {
 	}
 	if _, err := service.CopyTo("s1", outside); err == nil {
 		t.Error("CopyTo copied a file from outside the copies dir")
+	}
+}
+
+// An agent's file is copied into the channel's folder, so the message never
+// names the agent's own path, and the copy counts as the channel's file.
+func TestCopyToChannelCopiesIntoTheChannelsFolder(t *testing.T) {
+	s := newService(t)
+	src := filepath.Join(t.TempDir(), "mockup.png")
+	if err := os.WriteFile(src, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.CopyToChannel("c1", src)
+	if err != nil {
+		t.Fatalf("CopyToChannel: %v", err)
+	}
+	if want := filepath.Join(s.dir, "channel-c1", "mockup.png"); got != want {
+		t.Fatalf("copy = %q, want %q", got, want)
+	}
+	if b, err := os.ReadFile(got); err != nil || string(b) != "png" {
+		t.Fatalf("copy holds %q, %v", b, err)
+	}
+	if !s.ChannelFile("c1", got) {
+		t.Error("the copy is not the channel's file")
+	}
+	// A copy of a private file stays private; Windows has no such bits.
+	if info, err := os.Stat(got); runtime.GOOS != "windows" && (err != nil || info.Mode().Perm() != 0o600) {
+		t.Errorf("copy mode = %v (%v), want 0600", info.Mode().Perm(), err)
+	}
+}
+
+// Only a regular file named by an absolute path is taken: a folder, a symlink
+// (to a file or out of the tree), a relative path, a missing file and one over
+// the upload ceiling are refused, and none leaves a copy behind.
+func TestCopyToChannelRefuses(t *testing.T) {
+	s := newService(t)
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "id_rsa")
+	if err := os.WriteFile(secret, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	big := filepath.Join(dir, "big.bin")
+	if err := os.WriteFile(big, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(big, maxUpload+1); err != nil {
+		t.Fatal(err)
+	}
+	refused := map[string]string{
+		"folder":   dir,
+		"relative": "id_rsa",
+		"missing":  filepath.Join(dir, "gone.png"),
+		"too big":  big,
+	}
+	// Windows without developer mode makes no symlink.
+	if link := filepath.Join(dir, "shot.png"); os.Symlink(secret, link) == nil {
+		refused["symlink"] = link
+	}
+	for name, path := range refused {
+		if got, err := s.CopyToChannel("c1", path); err == nil {
+			t.Errorf("%s: copied to %s, want an error", name, got)
+		}
+	}
+	if entries, _ := os.ReadDir(filepath.Join(s.dir, ChannelKey("c1"))); len(entries) > 0 {
+		t.Errorf("refusals left %d files in the channel's folder", len(entries))
 	}
 }

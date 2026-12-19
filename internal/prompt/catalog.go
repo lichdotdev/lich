@@ -281,9 +281,10 @@ type Catalog struct {
 	// NoteOverCeiling follows a wake whose bot keeps a file past its ceiling:
 	// %[1]s the file, %[2]d the bytes over, %[3]d the ceiling.
 	NoteOverCeiling string
-	// BotConduct is how a bot keeps a channel informed while it works, carried
-	// by every bot notice and the first wake of a seat's conversation: %[1]s
-	// the post tool, %[2]s the handoff tool, %[3]s the private relay tool.
+	// BotConduct is how a bot keeps a channel informed while it works and
+	// declares whom it waits on, carried by every bot notice and the first
+	// wake of a seat's conversation: %[1]s the post tool, %[2]s the handoff
+	// tool, %[3]s the private relay tool.
 	BotConduct string
 	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
 	// the directory they live in. BotNoSkills is the same for a bot with none
@@ -291,6 +292,17 @@ type Catalog struct {
 	BotSkills     string
 	BotNoSkills   string
 	BotMoreSkills string
+	// BotGitDenied is the reason a bot's session reads when lich blocks a git
+	// action its bot is switched off for (docs/hooks/bot-access.md): %[1]s the
+	// actions, BotGitPush, BotGitTag and BotGitMerge joined by BotGitJoin.
+	BotGitDenied string
+	BotGitPush   string
+	BotGitTag    string
+	BotGitMerge  string
+	BotGitJoin   string
+	// BotGitUnreachable is the reason the plugin's hook gives, kept from lich's
+	// last answer, when it denies a git command because lich does not answer.
+	BotGitUnreachable string
 	// ChannelOlder says how many older unread messages a wake or a post left
 	// out: %[1]d of them, %[2]s the read tool, %[3]d the id they precede.
 	ChannelOlder string
@@ -302,4 +314,8 @@ type Catalog struct {
 	ChannelPostMissed string
 	// ChannelPerson names the person as a channel message's author.
 	ChannelPerson string
+	// ChannelChase wakes a member whose declared wait went unanswered:
+	// %[1]s the channel, %[2]s whom it waits on, %[3]d the minutes it
+	// waited, %[4]s the post tool.
+	ChannelChase string
 }

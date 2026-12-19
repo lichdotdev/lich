@@ -69,6 +69,7 @@ type Sessions interface {
 	SessionRefused(kind string) error
 	SandboxDefault(providerID, projectID, cwd string) bool
 	SetSessionSandbox(sessionID, sandbox string) error
+	SetSessionGitBot(sessionID, from string) error
 	SetSessionModel(sessionID, model string) error
 	SetSessionEffort(sessionID, effort string) error
 	SetSessionUltracode(sessionID string) error
@@ -360,6 +361,13 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	}
 	if _, err := s.sessions.AddSessionFrom(context.Background(), api.AddSessionFromOptions{ProjectID: target.ID, SessionID: id, Label: label, Kind: kind, Path: stored, NextSeq: opened.NextSeq, OriginID: originID, OriginLabel: originLabel, Folder: folder}); err != nil {
 		return Session{}, err
+	}
+	// Before its agent starts: a session a held bot's agent opened that answers
+	// to no bot would be the way around its git switches (docs/bots.md).
+	if originID != "" {
+		if err := s.sessions.SetSessionGitBot(id, originID); err != nil {
+			return Session{}, fmt.Errorf("session %q could not be tied to its opener's bot, so it was not started: %w", label, err)
+		}
 	}
 	// On the row, which the spawn reads first (internal/terminal, confined),
 	// and before anything else: a session the sandbox asked for that is not

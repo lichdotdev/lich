@@ -28,6 +28,24 @@ func TestMCPCreateChannelPostsItsArguments(t *testing.T) {
 	}
 }
 
+// channel_post hands its files to lich as the paths the agent named; the
+// backend copies them (internal/bots).
+func TestMCPChannelPostSendsItsFiles(t *testing.T) {
+	t.Parallel()
+	f := newFakeLich(t, `{}`)
+
+	replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+		{"name":"channel_post","arguments":{"channel":"launch","text":"the mockup","files":["/tmp/a.png","/tmp/b.png"]}}}`)
+
+	if text, failed := textOf(t, replies[0]); failed {
+		t.Fatalf("tool reported a failure: %s", text)
+	}
+	want := api.ChannelSendOptions{From: "s1", Channel: "launch", Text: "the mockup", Files: []string{"/tmp/a.png", "/tmp/b.png"}}
+	if got := optionsOf[api.ChannelSendOptions](t, f.only(t)); !reflect.DeepEqual(got, want) {
+		t.Errorf("options = %+v, want %+v", got, want)
+	}
+}
+
 // What an edit leaves out stays as it is, and an empty first is a real
 // request: the channel with no first.
 func TestMCPEditChannelSendsOnlyWhatItChanges(t *testing.T) {

@@ -76,11 +76,15 @@ type wake struct {
 	addressed bool
 	// fresh is a wake a new message started, which waits wakeDebounce; a
 	// held one already waited its turn.
-	fresh   bool
-	busy    bool
-	posted  bool
-	woken   time.Time
-	started time.Time
+	fresh bool
+	// chase is a wake for a wait its member declared and nobody answered
+	// (chaseWaits); waitingOn is whom it waits on, "" the person.
+	chase     bool
+	waitingOn string
+	busy      bool
+	posted    bool
+	woken     time.Time
+	started   time.Time
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -148,8 +152,10 @@ func (s *Service) ownChannels(from string) ([]api.Channel, error) {
 // waking anyone past maxAgentPosts for one request. root is the person's
 // request it answers, 0 for none. It answers with the message's id.
 func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, error) {
-	if m.Kind != api.MessageWorked && (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0 || len(m.Text) > messageLimit) {
-		return 0, fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+	if m.Kind != api.MessageWorked {
+		if err := checkText(m.Text, len(m.Files)); err != nil {
+			return 0, err
+		}
 	}
 	m.ChannelID, m.At = c.ID, s.now().Unix()
 	id, err := s.store.AddMessage(m)
@@ -162,6 +168,9 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 		root = id
 	}
 	targets, addressed := wakeTargets(c, m)
+	if addressed != nil {
+		targets = s.wakeWaiters(c, m.Author, targets, addressed)
+	}
 	if len(targets) > 0 && m.Author != "" {
 		if n := s.countAgentPost(root); n > maxAgentPosts {
 			if n == maxAgentPosts+1 {
@@ -184,24 +193,24 @@ func (s *Service) post(c api.Channel, m api.ChannelMessage, root int64) (int64, 
 // speak posts m for its member from session from, and answers with the
 // newest of what the member had not read before it and no earlier post of
 // its returned: a bot sees the messages it raced with, once. The thread is
-// marked read up to m unless a held wake addresses the member.
-func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.ChannelPosted, error) {
-	id, err := s.post(c, m, s.rootOf(from, c.ID, true))
+// marked read up to m unless a held wake addresses the member. id is m's.
+func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (posted api.ChannelPosted, id int64, err error) {
+	id, err = s.post(c, m, s.rootOf(from, c.ID, true))
 	if err != nil {
-		return api.ChannelPosted{}, err
+		return api.ChannelPosted{}, 0, err
 	}
 	// Posted: an error from here on would have the agent post it again.
 	unread, older, err := s.unread(c.ID, m.Author)
 	if err != nil {
 		slog.Warn("bots: read what a poster missed", "err", err)
-		return api.ChannelPosted{}, nil
+		return api.ChannelPosted{}, id, nil
 	}
 	// A held wake that addresses the member hands its task over after this
 	// turn; marking it read here would leave that wake nothing to carry.
 	if !s.heldAddressed(c.ID, m.Author) {
 		if err := s.store.MarkRead(c.ID, m.Author, id); err != nil {
 			slog.Warn("bots: mark a poster's thread read", "err", err)
-			return api.ChannelPosted{}, nil
+			return api.ChannelPosted{}, id, nil
 		}
 		s.emitChannels()
 	}
@@ -211,7 +220,7 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (api.C
 	s.returned[key] = id
 	s.mu.Unlock()
 	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
-	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, nil
+	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, id, nil
 }
 
 // unread is the newest readLimit of what member has not read in channelID,
@@ -325,6 +334,15 @@ func (s *Service) channelFiles(channelID string, files []api.DropAttachment) ([]
 	return paths, nil
 }
 
+// checkText refuses a message's text past messageLimit, or empty with no
+// files to carry it.
+func checkText(text string, files int) error {
+	if strings.TrimSpace(text) == "" && files == 0 || len(text) > messageLimit {
+		return fmt.Errorf("a channel message is 1 to %d bytes", messageLimit)
+	}
+	return nil
+}
+
 // seatFiles are the attachments of msgs, each copied where seat reads it: a
 // confined seat sees no other session's copies. A file that cannot be copied
 // is left out, so the words still reach the seat.
@@ -350,14 +368,15 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 // on the first wake of its conversation, the newest of its unread thread under
 // wakeBudget, and where its files are; kept is the messages it carries.
 // Nothing is marked read here: the wake may not go. "" when the member has
-// read it all meanwhile (a channel_post answers with what it missed).
+// read it all meanwhile (a channel_post answers with what it missed), unless
+// it is a chase, which has its own news.
 func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
 	unread, cut, err := s.unread(c.ID, w.member)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
-	if len(unread) == 0 {
+	if len(unread) == 0 && !w.chase {
 		return "", nil
 	}
 	briefed := s.isBriefed(w.seat)
@@ -369,6 +388,9 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 	topic := relay.TopicChannel
 	if w.addressed {
 		summary, topic = fmt.Sprintf(addressed, c.Name, ToolChannelPost), relay.TopicChannelTask
+	}
+	if w.chase {
+		summary = fmt.Sprintf(words.ChannelChase, c.Name, s.waitedLabel(w.waitingOn), int(followUpAfter.Minutes()), ToolChannelPost)
 	}
 	if !briefed {
 		summary += " " + s.seatBrief(c, w.member)
@@ -424,7 +446,8 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 // earlier is the newest seatHistory messages before kept, the ones a wake
 // carries, as <earlier> lines in what kept leaves of wakeBudget: what a seat's
 // new conversation is handed of the thread before it, read or left out as
-// older. None when kept used the budget up.
+// older; the newest of the thread when kept is empty (a chase). None when
+// kept used the budget up.
 func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.Element {
 	budget := wakeBudget
 	for _, m := range kept {
@@ -433,7 +456,11 @@ func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.E
 	if budget <= 0 {
 		return nil
 	}
-	msgs, err := s.store.Messages(channelID, kept[0].ID, readLimit)
+	var before int64
+	if len(kept) > 0 {
+		before = kept[0].ID
+	}
+	msgs, err := s.store.Messages(channelID, before, readLimit)
 	if err != nil {
 		slog.Warn("bots: read a channel's earlier messages", "err", err)
 	}
@@ -621,6 +648,9 @@ func (s *Service) sendWake(c api.Channel, w *wake, seat string) error {
 		return err
 	}
 	s.setBriefed(seat)
+	if len(kept) == 0 {
+		return nil
+	}
 	if err := s.store.MarkRead(c.ID, w.member, kept[len(kept)-1].ID); err != nil {
 		slog.Warn("bots: mark a wake read", "err", err)
 	}
@@ -637,13 +667,13 @@ func (s *Service) deliverWake(w *wake) {
 		return
 	}
 	c, err := s.channel(w.channelID)
-	if err != nil {
+	if err != nil || !slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == w.member }) {
 		s.dropWake(w)
 		return
 	}
 	// A member that read everything meanwhile (a round's restart) is passed
 	// over before its seat is started for nothing.
-	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 {
+	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 && !w.chase {
 		s.dropWake(w)
 		return
 	}

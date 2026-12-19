@@ -170,15 +170,15 @@ func TestLimitFieldFollowsTheStoreUnlessEdited(t *testing.T) {
 	}
 }
 
-// botCalls is a backend that records the bots.SetRole and bots.SetLimit
-// requests it gets.
+// botCalls is a backend that records the bots.SetRole, bots.SetLimit and
+// bots.SetGit requests it gets.
 func botCalls(t *testing.T) (*backend.Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		if name := strings.TrimPrefix(r.URL.Path, "/rpc/"); name == api.BotsSetRole.Name || name == api.BotsSetLimit.Name {
+		if name := strings.TrimPrefix(r.URL.Path, "/rpc/"); name == api.BotsSetRole.Name || name == api.BotsSetLimit.Name || name == api.BotsSetGit.Name {
 			mu.Lock()
 			got = append(got, name+" "+string(body))
 			mu.Unlock()

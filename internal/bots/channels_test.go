@@ -395,6 +395,35 @@ func TestIdleSeatStopsAndRestarts(t *testing.T) {
 	}
 }
 
+// An idle seat awaiting the outcome of an errand it sent keeps its process
+// past seatIdle: the outcome is typed at its prompt, and a stopped seat would
+// hear it only when the channel next woke it. Once nothing is out it stops.
+func TestIdleSeatAwaitingItsWorkerStaysUp(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r := newChannelRigOf(t, kind, "ada")
+			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.post(t, c, "ship it")
+			seat := r.wokeWith(t, c, "ada", "ship it")
+			r.f.set(&r.f.awaits, seat, true)
+			r.turn(seat, "", stateDone)
+			r.settle(t, c)
+			r.advance(2 * seatIdle)
+			if slices.Contains(r.f.stopped, seat) {
+				t.Fatal("a seat awaiting its worker was stopped idle")
+			}
+			r.f.set(&r.f.awaits, seat, false)
+			r.advance(tick)
+			if !slices.Contains(r.f.stopped, seat) {
+				t.Fatal("a seat with nothing out was never stopped")
+			}
+		})
+	}
+}
+
 // A channel's seats close with it, a member's with its role, and a member
 // taken out of a channel loses its seat there.
 func TestSeatsCloseWithTheirChannelAndRole(t *testing.T) {

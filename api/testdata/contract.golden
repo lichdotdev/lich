@@ -18,6 +18,8 @@ bots.DeleteRoutine(RoutineIDOptions) None
 bots.Files(SessionIDOptions) BotFiles
 bots.HandOver(SessionIDOptions) None
 bots.List(None) []Bot
+bots.MarkMemorySeen(MarkBotMemorySeenOptions) None
+bots.MemoryDiff(SessionIDOptions) BotMemoryDiff
 bots.OwnRoutines(FromOptions) []Routine
 bots.Quiet(FromOptions) None
 bots.Resume(SessionIDOptions) None
@@ -25,6 +27,7 @@ bots.RunNow(RoutineIDOptions) None
 bots.Runs(BotRunsOptions) []RoutineRun
 bots.SaveOwnRoutine(SaveOwnRoutineOptions) Routine
 bots.SaveRoutine(SaveRoutineOptions) Routine
+bots.SetGit(SetBotGitOptions) None
 bots.SetLimit(SetBotLimitOptions) None
 bots.SetLook(SetBotLookOptions) None
 bots.SetMCP(SetBotMCPOptions) None
@@ -439,6 +442,7 @@ tray.SetLabels(TrayLabels) None
 
 event appupdate-progress AppUpdateProgress
 event artifacts SessionArtifacts
+event bot.memory BotMemoryChanged
 event bot.run RoutineRun
 event bots []Bot
 event branch-pull-request BranchPullRequest
@@ -640,6 +644,7 @@ RoutineIDOptions {
 }
 
 BotFiles {
+	home string
 	files []Artifact
 	skills []BotSkill
 	mcp []BotMCPServer
@@ -662,6 +667,17 @@ Bot {
 	routines []Routine
 	running string
 	runState string
+	git BotGit
+	gitUnheld []BotGitUnheld
+}
+
+MarkBotMemorySeenOptions {
+	sessionId string
+	path string
+}
+
+BotMemoryDiff {
+	files []BotFileDiff
 }
 
 FromOptions {
@@ -714,6 +730,11 @@ SaveOwnRoutineOptions {
 
 SaveRoutineOptions {
 	routine Routine
+}
+
+SetBotGitOptions {
+	sessionId string
+	git BotGit
 }
 
 SetBotLimitOptions {
@@ -1062,6 +1083,8 @@ ChannelSendOptions {
 	from string
 	channel string
 	text string
+	files,omitempty []string
+	waitingOn,omitempty string
 }
 
 ChatAgentList {
@@ -2992,6 +3015,11 @@ AppUpdateProgress {
 	total int64
 }
 
+BotMemoryChanged {
+	sessionId string
+	changed []string
+}
+
 BranchPullRequest {
 	path string
 	pr *PullRequest
@@ -3329,6 +3357,25 @@ BotMCPServer {
 	command string
 	on bool
 	everywhere bool
+}
+
+BotGit {
+	push bool
+	tag bool
+	merge bool
+}
+
+BotGitUnheld {
+	sessionId string
+	reason string
+}
+
+BotFileDiff {
+	path string
+	status string
+	added int
+	removed int
+	diff string
 }
 
 RoutineFilter {

@@ -115,8 +115,11 @@ func (r *frameRig) settle(t *testing.T) string {
 		r.now = r.now.Add(time.Second)
 		// Asked before the frame: a read landing after it would leave its
 		// invalidate unseen, and one landing before is drawn by this frame.
+		// Asked after it too: the frame may start a read (an image path that
+		// resolves once its folder landed) and draw nothing new for it.
 		reading := r.reading != nil && r.reading()
 		drawn, redraw := r.frame()
+		reading = reading || r.reading != nil && r.reading()
 		if drawn == last && !redraw && !reading {
 			return drawn
 		}
@@ -331,4 +334,32 @@ func (r *frameRig) boxAround(t *testing.T, label string, size image.Point) image
 		t.Fatalf("nothing holds %q", label)
 	}
 	return best
+}
+
+// A frame that starts a read draws what the one before drew and asks for no
+// frame, as the chat's images do once their folder lands: settle waits for
+// that read and returns the frame that draws its answer.
+func TestSettleWaitsForAReadItsFrameStarts(t *testing.T) {
+	var started, landed atomic.Bool
+	frames := 0
+	var r *frameRig
+	r = newFrameRig(image.Pt(10, 10), func(gtx C, _ *ui.Theme) {
+		frames++
+		if frames == 2 {
+			started.Store(true)
+			go func() {
+				time.Sleep(50 * time.Millisecond)
+				landed.Store(true)
+				r.invalidate()
+			}()
+		}
+		if landed.Load() {
+			paint.Fill(gtx.Ops, color.NRGBA{A: 0xff})
+		}
+	})
+	r.reading = func() bool { return started.Load() && !landed.Load() }
+	r.settle(t)
+	if !landed.Load() {
+		t.Fatal("settle returned while the read its frame started was still out")
+	}
 }

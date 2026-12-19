@@ -62,8 +62,9 @@ type ChannelMember struct {
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A
-// handoff names the task and the member it went To. Files are the person's
-// attachments, copies kept under the channel's own drop directory.
+// handoff names the task and the member it went To. Files are the message's
+// attachments, the person's or an agent's, copies kept under the channel's own
+// drop directory.
 type ChannelMessage struct {
 	ID          int64    `json:"id"`
 	ChannelID   string   `json:"channelId"`
@@ -118,11 +119,17 @@ type ChannelPostOptions struct {
 }
 
 // ChannelSendOptions is an agent posting in a channel it is a member of,
-// named by Channel (its name, with or without #, or its id).
+// named by Channel (its name, with or without #, or its id). Files are
+// absolute paths of the agent's own files, copied into the channel's folder
+// and kept on the message as the person's attachments are. WaitingOn names
+// whom the post leaves the agent waiting on: a member's label, or "person";
+// empty ends any wait its earlier post declared.
 type ChannelSendOptions struct {
-	From    string `json:"from"`
-	Channel string `json:"channel"`
-	Text    string `json:"text"`
+	From      string   `json:"from"`
+	Channel   string   `json:"channel"`
+	Text      string   `json:"text"`
+	Files     []string `json:"files,omitempty"`
+	WaitingOn string   `json:"waitingOn,omitempty"`
 }
 
 // ChannelReadOptions reads what the calling agent has not read yet, or with

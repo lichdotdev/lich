@@ -14,6 +14,11 @@ var (
 	BotsSetMCP        = define[SetBotMCPOptions, None]("bots.SetMCP")
 	BotsSetRuntime    = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
 	BotsHandOver      = define[SessionIDOptions, None]("bots.HandOver")
+	// BotsSetGit is the window's alone: no agent tool turns a bot's own
+	// switches back on.
+	BotsSetGit         = define[SetBotGitOptions, None]("bots.SetGit")
+	BotsMemoryDiff     = define[SessionIDOptions, BotMemoryDiff]("bots.MemoryDiff")
+	BotsMarkMemorySeen = define[MarkBotMemorySeenOptions, None]("bots.MarkMemorySeen")
 
 	// The agent's own side: each acts on the session named by From, the one
 	// the calling agent runs in, never on another.
@@ -72,11 +77,121 @@ type Bot struct {
 	// Running is the routine run in flight, "" for none; RunState its state.
 	Running  string `json:"running"`
 	RunState string `json:"runState"`
+	// Git is what the bot's sessions may run, and GitUnheld the sessions of it
+	// where lich cannot hold a switch that is off (docs/hooks/bot-access.md).
+	Git       BotGit         `json:"git"`
+	GitUnheld []BotGitUnheld `json:"gitUnheld"`
+}
+
+// The git actions a bot is switched for, as BotGit and the /bot-access
+// answer name them.
+const (
+	GitPush  = "push"
+	GitTag   = "tag"
+	GitMerge = "merge"
+)
+
+// BotGit is which git actions a bot's sessions may run: pushing branches,
+// pushing tags (and creating releases) and merging pull requests.
+type BotGit struct {
+	Push  bool `json:"push"`
+	Tag   bool `json:"tag"`
+	Merge bool `json:"merge"`
+}
+
+// Why a session of a bot does not hold its git switches.
+const (
+	// GitUnheldOldPlugin: its hooks come from a lich-plugin release older
+	// than the /bot-access hook.
+	GitUnheldOldPlugin = "old-plugin"
+	// GitUnheldNoHooks: its provider runs no hook there (Cursor CLI's chat).
+	GitUnheldNoHooks = "no-hooks"
+)
+
+// BotGitUnheld is a session working for a bot where a git switch turned off
+// is not enforced, and why.
+type BotGitUnheld struct {
+	SessionID string `json:"sessionId"`
+	Reason    string `json:"reason"`
+}
+
+// SetBotGitOptions sets which git actions bot SessionID's sessions may run,
+// from their next tool call.
+type SetBotGitOptions struct {
+	SessionID string `json:"sessionId"`
+	Git       BotGit `json:"git"`
+}
+
+// BotMemoryDiff is what a bot's notes and skills changed since the person last
+// opened each, one entry per file that differs.
+type BotMemoryDiff struct {
+	Files []BotFileDiff `json:"files"`
+}
+
+// The ways a bot's file can differ from the copy the person last opened.
+const (
+	BotFileAdded   = "added"
+	BotFileChanged = "changed"
+	BotFileRemoved = "removed"
+)
+
+// BotFileDiff is one file of a bot's home against the copy the person last
+// opened: Path relative to the home, slash-separated, the lines added and
+// removed, and the unified diff itself.
+type BotFileDiff struct {
+	Path    string `json:"path"`
+	Status  string `json:"status"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+	Diff    string `json:"diff"`
+}
+
+// MarkBotMemorySeenOptions records that the person opened Path, relative to bot
+// SessionID's home: its diff starts again from what it holds now.
+type MarkBotMemorySeenOptions struct {
+	SessionID string `json:"sessionId"`
+	Path      string `json:"path"`
+}
+
+// BotMemoryChanged is a bot whose files' diff changed: Changed are the paths
+// that now differ from what the person last opened.
+type BotMemoryChanged struct {
+	SessionID string   `json:"sessionId"`
+	Changed   []string `json:"changed"`
+}
+
+// BotAccessRequest is a /bot-access call (docs/hooks/bot-access.md): a shell
+// command or an MCP tool a session is about to run.
+type BotAccessRequest struct {
+	SessionID         string `json:"session_id"`
+	ProviderSessionID string `json:"provider_session_id"`
+	Tool              string `json:"tool"`
+	Command           string `json:"command"`
+	MCPTool           string `json:"mcp_tool"`
+	Cwd               string `json:"cwd"`
+}
+
+// The decisions a BotAccessAnswer carries.
+const (
+	BotAccessAllow = "allow"
+	BotAccessDeny  = "deny"
+)
+
+// BotAccessAnswer is lich's decision on a BotAccessRequest. Locked is whether
+// the session works for a bot with a git switch off, which the client keeps,
+// with OfflineReason, for when lich does not answer.
+type BotAccessAnswer struct {
+	Decision      string `json:"decision"`
+	Reason        string `json:"reason,omitempty"`
+	Locked        bool   `json:"locked"`
+	OfflineReason string `json:"offline_reason,omitempty"`
 }
 
 // BotFiles is what a bot's home holds: its notes, and its skills; and the
 // library's MCP servers, each switched for this bot.
 type BotFiles struct {
+	// Home is the bot's home folder, which a BotFileDiff's Path is relative to.
+	Home   string         `json:"home"`
 	Files  []Artifact     `json:"files"`
 	Skills []BotSkill     `json:"skills"`
 	MCP    []BotMCPServer `json:"mcp"`

@@ -181,8 +181,8 @@ func TestALeanSeatKeepsTheBotsOwnFiles(t *testing.T) {
 // A seat whose conversation passed seatContextLimit starts the next wake on a
 // new one, briefed and handed the thread's tail as <earlier> lines, on every
 // provider that records its context. One under the limit, one whose provider
-// records none, one at work on something else and one owing an errand keep
-// their conversation.
+// records none, one at work on something else, one owing an errand and one
+// awaiting its worker's outcome keep their conversation.
 func TestFullSeatStartsAFreshConversation(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -205,6 +205,10 @@ func TestFullSeatStartsAFreshConversation(t *testing.T) {
 		{"past the limit, owing an errand", func(f *fakes, seat string) {
 			f.tokens[seat] = seatContextLimit
 			f.owes[seat] = true
+		}, false},
+		{"past the limit, awaiting its worker", func(f *fakes, seat string) {
+			f.tokens[seat] = seatContextLimit
+			f.awaits[seat] = true
 		}, false},
 	}
 	for _, p := range providers.Registry {

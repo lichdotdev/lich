@@ -329,24 +329,27 @@ func dragRing(gtx C, th *ui.Theme, size image.Point) {
 	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusLG, chatDragRingWidth, th.Foreground, color.NRGBA{})
 }
 
-// sentCards is the row of cards a person's message attached, at the
-// column's right over the message.
+// sentCards is the cards a person's message attached, at the column's right
+// over the message.
 func (u *window) sentCards(gtx C, th *ui.Theme, p *chatPane, item string, paths []string) D {
 	if len(paths) == 0 {
 		return D{}
 	}
 	return layout.E.Layout(gtx, func(gtx C) D {
-		children := make([]layout.FlexChild, 0, 2*len(paths))
-		for i, path := range paths {
-			if i > 0 {
-				children = append(children, layout.Rigid(layout.Spacer{Width: chatCardGap}.Layout))
-			}
-			children = append(children, layout.Rigid(func(gtx C) D {
-				return u.fileCard(gtx, th, p.card(item+"\x00"+path), path, th.Accent, false)
-			}))
-		}
-		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.Flex{}.Layout(gtx, children...) })
+		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRows(gtx, th, p, item, paths, ui.JustifyEnd) })
 	})
+}
+
+// cardRows is one card per path, side by side, onto more rows when the
+// column runs out, each opening its preview.
+func (u *window) cardRows(gtx C, th *ui.Theme, p *chatPane, item string, paths []string, justify ui.Justify) D {
+	children := make([]ui.WrapChild, 0, len(paths))
+	for _, path := range paths {
+		children = append(children, ui.WrapItem(func(gtx C) D {
+			return u.fileCard(gtx, th, p.card(item+"\x00"+path), path, th.Accent, false)
+		}))
+	}
+	return ui.Wrap{GapX: chatCardGap, GapY: chatCardGap, Justify: justify, ContentStart: true}.Layout(gtx, children...)
 }
 
 // fileCard is one file's card on fill, and its × while the pointer is on it

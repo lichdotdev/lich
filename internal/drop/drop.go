@@ -135,7 +135,7 @@ func Dir(configDir string) string {
 // what the tests want and never what a running lich does.
 func New(configDir string, live func(filesKey string) bool) *Service {
 	dir := Dir(configDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		slog.Warn("drop: could not create the copies dir", "dir", dir, "err", err)
 	}
 	return &Service{dir: dir, live: live}
@@ -284,6 +284,46 @@ func (s *Service) CopyTo(sessionID, path string) (Attachment, error) {
 	return Attachment{Path: copied, Notice: copyNotice(s.lang(), filepath.Base(path))}, nil
 }
 
+// CopyToChannel copies the file an agent names at path into channel id's
+// folder and answers with the copy's path, which the message keeps: the
+// agent's own file may change or go once the post is made. Only a regular file
+// is taken, named by an absolute path, never through a symlink (one at the
+// last element would copy whatever it points to), and no bigger than an
+// upload. The caller is an unconfined session, which reads the same files
+// itself: channels.Send is not on a scoped token's list (internal/scope).
+func (s *Service) CopyToChannel(id, path string) (string, error) {
+	key, name := ChannelKey(id), element(path)
+	if key == "" || name == "" || !filepath.IsAbs(path) {
+		return "", fmt.Errorf("%q is not an absolute path to a file", path)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file (a folder, a symlink or a device is refused)", path)
+	}
+	if info.Size() > maxUpload {
+		return "", fmt.Errorf("%s is over the %dMB a channel attachment can be", name, maxUpload>>20)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", path, err)
+	}
+	defer file.Close()
+	// The path may have been swapped for a link between the Lstat and the Open.
+	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) {
+		return "", fmt.Errorf("%s changed while it was being read", path)
+	}
+	return s.Save(key, name, io.LimitReader(file, maxUpload))
+}
+
+// ConfigRoot is lich's own folder under the config dir: the database, the
+// tokens, the provider profiles, every session's copies and artifacts.
+func (s *Service) ConfigRoot() string {
+	return filepath.Dir(s.dir)
+}
+
 // under reports whether path is inside root. Both are cleaned but neither is
 // resolved through symlinks: a link answering "outside" costs a copy, and a
 // wrong "inside" costs the session the file altogether.
@@ -360,16 +400,12 @@ func element(raw string) string {
 // a prompt. sessionID must already be one path element (element).
 func (s *Service) Save(sessionID, name string, body io.Reader) (string, error) {
 	dir := filepath.Join(s.dir, sessionID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("dropped-files dir: %w", err)
 	}
-	path, err := uniquePath(dir, name)
+	file, path, err := createUnique(dir, name)
 	if err != nil {
 		return "", err
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return "", fmt.Errorf("create %s: %w", path, err)
 	}
 	defer file.Close()
 	if _, err := io.Copy(file, body); err != nil {
@@ -494,11 +530,13 @@ func pruneExpired(path string, entry fs.DirEntry, deadline time.Time) bool {
 	return true
 }
 
-// uniquePath is name, or name-2, name-3… up to maxCopies of them. Past that the
-// namespace is exhausted and there is no path left to give: answering with the
+// createUnique creates name, or name-2, name-3… up to maxCopies of them,
+// readable by this user alone: a copy of a private file stays private. The
+// create itself claims the name (O_EXCL), so two drops of one name at once
+// never truncate each other. Past maxCopies there is no name left: taking the
 // last one would overwrite a copy whose path may still be sitting in a prompt,
 // which is the one thing Save promises never to do.
-func uniquePath(dir, name string) (string, error) {
+func createUnique(dir, name string) (*os.File, string, error) {
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext)
 	for i := 1; i <= maxCopies; i++ {
@@ -506,9 +544,14 @@ func uniquePath(dir, name string) (string, error) {
 		if i > 1 {
 			path = filepath.Join(dir, fmt.Sprintf("%s-%d%s", stem, i, ext))
 		}
-		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return path, nil
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
 		}
+		if err != nil {
+			return nil, "", fmt.Errorf("create %s: %w", path, err)
+		}
+		return file, path, nil
 	}
-	return "", fmt.Errorf("%s: %d copies already, no free name left", name, maxCopies)
+	return nil, "", fmt.Errorf("%s: %d copies already, no free name left", name, maxCopies)
 }

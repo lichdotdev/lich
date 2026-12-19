@@ -584,7 +584,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an
   image reaches it as a path whatever the provider, and Crush, which has no chat, always gets the path.
   `channels.Post` refuses a path outside the channel's copies: any agent holds the token that reaches it, and a path
-  it named would otherwise be copied into a sandbox. The copies go with the channel, and only with it: a file
+  it named would otherwise be copied into a sandbox. An agent attaches its own files with `channel_post`'s `files`:
+  absolute paths of regular files, never a symlink, at most 10 a message and 32 MB each, copied into the channel's
+  folder before the message is kept, so the thread never names the agent's own file and a later change to it does
+  not reach the channel. Any file type goes, as the person's do, and every copy is readable by the user alone.
+  A refused message, for its text or for any one file, leaves no copy behind.
+- **An agent's attachment crosses into confined seats, so lich's own files are refused**
+  (`internal/bots/agent_files.go`): `channels.Send` is not on a confined session's token, so the poster already
+  reads the file itself, but every member the message wakes gets a copy, a confined seat included. A file under
+  lich's config folder (the database, tokens, provider logins, every session's copies and artifacts) or under the
+  bots' homes is refused, followed through any link in its folders; the poster's own bot folder and its own
+  artifacts folder, where its prints and mockups live, still post. Anything else the poster reads, `~/.ssh`
+  included, is not refused: an unconfined agent could paste those bytes into the channel as text all the same. The
+  copies go with the channel, and only with it: a file
   attached and never sent (a card taken off, a draft the window closed on) stays in the channel's folder until
   the channel is deleted, since the cleanup keeps a live channel's folder whole rather than read its thread.
 - **A document's card is a picture only where the OS makes one** (`native/cmd/lich-native/attach_thumb*.go`): a
@@ -1627,6 +1639,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   with no end. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
   member's slot until that deadline, so messages meanwhile reach it at most once every 10 minutes, and a turn
   longer than that can be handed the next wake while it still runs. Members are sessions of the channel's project.
+- **A bot that waits on someone in a channel is chased only if it says so, twice, and lich forgets it on
+  restart** (`internal/bots/channel_waits.go`). A post's `waiting_on` (a member's label, or `person`) is the
+  only way lich learns a bot waits: one that writes "waiting on Marcelo" in its text alone is never chased, and
+  the conduct every seat is handed is all that asks it to declare. A member named there is woken as if named with
+  @, and the next message of the one waited on, the person's or that member's, wakes the waiter as addressed even
+  when it names nobody. Nothing from them for 15 minutes (`followUpAfter`) wakes the waiter to chase it, twice
+  (`followUpLimit`), counted per wait so re-declaring it does not start over; a post of the waiter's with no
+  `waiting_on` ends it. A wait on the person raises a desktop notification only while the window is not attached:
+  in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
+  restart forgets them. A wait keeps the request its post answered, and its chase wakes the member on that
+  request: what it posts counts toward the same cap of eight agents' posts, and a wait whose request already
+  passed the cap is dropped unchased, so two bots waiting on each other stop at the cap's line in the thread. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
+  is a channel wake.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
@@ -1648,6 +1673,32 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
   member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
+- **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`, `gitcmd.go`,
+  docs/hooks/bot-access.md). lich-plugin's pre-tool hook asks `/bot-access` before every shell command and MCP
+  tool, and lich reads the command line: `git push`, `gh`/`glab` merges, releases and `--push`, their API merge
+  paths and GraphQL mutations, the forges' MCP merge tools, past reserved words, wrappers and `sh -c`. What it
+  does not read passes: a push inside a script, a shell function, a git, gh or glab alias of the person's,
+  `eval`, `env -S`, a `$(` inside double quotes, a `curl` to the forge's API, an MCP tool that writes a branch
+  (GitHub's `push_files`). The reader is POSIX shell's, so Claude Code's PowerShell tool on Windows passes a
+  Windows path with backslashes, a backtick escape, `pwsh -Command`, `powershell -Command` and `Start-Process`.
+  The switches hold in the bot's chat, seats, routine sessions and every session an
+  agent of theirs opened, recorded at its spawn (`sessions.git_bot`); not in a session the person opened from
+  the bot's card (a fork), one an agent opened before this lich, nor one that existed before and is only sent a
+  task. A held bot that drops its own role through `set_bot_role` keeps its switches on that session
+  (`sessions.git_kept`) until the person changes them or removes the role, and a session it opened that takes a role
+  starts with all three off. An agent outside the sandbox holds lich's own
+  token, so it could call `bots.SetGit` or the window's merge itself; only a confined one is kept from it
+  (`internal/scope`). Cursor CLI's chat runs no hook, and its terminal runs Claude Code's, so a Cursor bot is
+  held only in a terminal on a machine where Claude Code has the plugin; a session on a plugin older than 0.25.0
+  is not held at all. The window lists both under the bot (`api.Bot.GitUnheld`); a session that has not
+  reported yet is not listed. With lich not answering, the hook denies only `git`, `gh` and `glab` commands and
+  the merge tools, and only in a session whose last answer said it was locked.
+- **A bot's memory diff starts at the first look and covers its notes and skills only**
+  (`internal/bots/memory.go`). The copy the person last opened is kept per bot home under `bots-seen/`, beside
+  the homes and outside the bot's sandbox; the first diff of a bot takes what its home holds then, so what it
+  wrote before that is never shown as changed. Only `MEMORY.md`, `CHANNEL-*.md` and `skills/*/SKILL.md` are
+  compared, CRLF read as LF, and `bot.memory` is checked when a turn of the bot's sessions ends, so a hand edit
+  between turns shows at the next turn's end or the next time the window asks.
 - **A bot's memory is capped by asking, never by cutting** (`internal/bots`, `noteCeiling`, `overCeiling`). A
   bot's `MEMORY.md` and its `CHANNEL-<name>.md` are read on every wake, so once one passes 6,000 bytes (the
   thread a seat's wake carries, `wakeBudget`) every channel wake and routine notice names it and how far over,
@@ -1665,7 +1716,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   not the whole thread, and nothing of the member's other conversations but the files every one of them reads and
   writes: `INSTRUCTIONS.md`, `MEMORY.md` and `CHANNEL-<name>.md`. lich does not inject them, so a member that
   skips reading them knows nothing it learned elsewhere, and two seats writing `MEMORY.md` at once can lose a
-  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`) and lich forgets its
+  line. A seat's process stops 30 minutes after its last turn (`stopIdleSeats`), unless it awaits an errand it
+  sent, still out or with its outcome not yet named by a notice (`relay.Awaits`): the relay types that outcome at
+  the seat's prompt, and a stopped seat would hear it only when the channel next woke it. An errand stays out
+  until its worker answers or it expires (an hour after anyone last waited on it, `ticketTTL`), so a seat keeps
+  an idle process up as long as its worker works; an outcome already named holds nothing, collected or not.
+  Once stopped, lich forgets its
   conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
   had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
   is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
@@ -1683,7 +1739,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   The size is read with `terminal.ContextTokens`, the footer's reader, so only Claude Code, Codex, Antigravity and Kiro CLI
   start over by size: opencode, oh-my-pi, Crush and Cursor CLI record no context window lich reads,
   and their seats start over only after the 30 idle minutes. A seat working on something the relay handed it,
-  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), keeps its
+  or owing an errand (a task whose asker waits on its reply, lapsed ones included: `relay.Owes`), or awaiting
+  one it sent (`relay.Awaits`), keeps its
   conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
   never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
   the new conversation's first wake as one to answer. A routine's own

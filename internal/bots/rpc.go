@@ -56,6 +56,7 @@ func (s *Service) list() ([]api.Bot, error) {
 				bots[i].RunState = api.RunWaiting
 			}
 		}
+		bots[i].GitUnheld = s.gitUnheld(bots[i].SessionID, bots[i].Routines)
 	}
 	return bots, nil
 }
@@ -69,7 +70,13 @@ func withNext(r store.StoredRoutine, now time.Time) api.Routine {
 }
 
 // SetRole makes a session a bot, renames its role, or with no role ends it.
+// The person removing a role also frees the switches the agent kept.
 func (s *Service) SetRole(_ context.Context, o api.SetBotRoleOptions) (api.None, error) {
+	if strings.TrimSpace(o.Role) == "" {
+		if err := s.store.ForgetBotGit(o.SessionID); err != nil {
+			return api.None{}, err
+		}
+	}
 	return api.None{}, s.setRole(o.SessionID, o.Role)
 }
 
@@ -83,6 +90,13 @@ func (s *Service) SetOwnRole(_ context.Context, o api.SetOwnRoleOptions) (api.No
 	}
 	if bot != o.From && strings.TrimSpace(o.Role) == "" {
 		return api.None{}, errors.New("a role is not removed from a channel or a routine's session: ask for it in the bot's own chat, or remove it in its Bot tab")
+	}
+	if strings.TrimSpace(o.Role) == "" {
+		// Its switches stay on the session: a bot that drops its role to push
+		// is still held (docs/hooks/bot-access.md).
+		if err := s.store.KeepBotGit(bot); err != nil {
+			return api.None{}, err
+		}
 	}
 	return api.None{}, s.setRole(bot, o.Role)
 }
@@ -572,8 +586,38 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err != nil {
 		return api.ChannelPosted{}, err
 	}
-	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text}
-	return s.speak(c, m, o.From)
+	if err := checkText(o.Text, len(o.Files)); err != nil {
+		return api.ChannelPosted{}, err
+	}
+	on, waits, err := waitTarget(c, member, o.WaitingOn)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	text := o.Text
+	if waits && on != "" {
+		text = addressed(c.Members, text, s.store.SessionLabel(on))
+	}
+	files, err := s.agentFiles(o.From, member, c.ID, o.Files)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: text, Files: files}
+	// Before the post lands: a reply racing it must find the wait to end.
+	root := s.rootOf(o.From, c.ID, false)
+	undo := s.setWait(c.ID, member, on, waits, root)
+	posted, id, err := s.speak(c, m, o.From)
+	if err != nil {
+		undo()
+		removeCopies(files)
+		return posted, err
+	}
+	if root == 0 {
+		s.rootWait(c.ID, member, id)
+	}
+	if waits && on == "" {
+		s.tell(member, clipTo(firstLine(text), tellLimit))
+	}
+	return posted, nil
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or
@@ -626,7 +670,8 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.C
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: addressed(c.Members, o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
-	return s.speak(c, m, o.From)
+	posted, _, err := s.speak(c, m, o.From)
+	return posted, err
 }
 
 // addressed is task opening with "@label": the thread draws a handoff as its

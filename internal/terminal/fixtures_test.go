@@ -38,7 +38,9 @@ type hookFixtureCase struct {
 	// this one, and the asker's subagent depth and provider. internal/subagent
 	// asserts them; here the endpoint only has to answer 200. Answer and Before
 	// also pin session-touched.jsonl's edit notes, which internal/relay asserts;
-	// here no relay is wired, so every touch answers 204.
+	// here no relay is wired, so every touch answers 204. bot-access.jsonl's
+	// answers, with the bot and the refs each one is written against, are
+	// internal/bots' to assert.
 	Answer json.RawMessage   `json:"answer"`
 	Before []json.RawMessage `json:"before"`
 	Depth  int               `json:"depth"`
@@ -83,6 +85,9 @@ var hookContracts = []hookContract{
 	}, false},
 	{"subagent-cards.jsonl", "/subagent", func(b []byte) (any, error) {
 		return parseSubagentRequest(b)
+	}, true},
+	{"bot-access.jsonl", "/bot-access", func(b []byte) (any, error) {
+		return parseBotAccess(b)
 	}, true},
 }
 
