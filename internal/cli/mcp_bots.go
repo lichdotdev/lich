@@ -228,10 +228,13 @@ var botTools = []mcpTool{
 			"channel": property("string", "The channel's name, with or without #."),
 			"text":    property("string", "The message. Capped at 8 KB."),
 			"files":   listProperty(fmt.Sprintf("Absolute paths of files to attach, at most %d regular files. They are copied into the channel.", bots.MaxAgentFiles)),
+			"waiting_on": property("string", "Whom this post leaves you waiting on: a member's label, or "+bots.WaitPerson+" for the person. "+
+				"A member is woken as if named with @. When nothing comes from them for a while, you are woken to chase it. "+
+				"Leave it out when you wait on nobody: it ends the wait your earlier post set."),
 		}, "channel", "text"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"),
-				Text: args.text("text"), Files: args.list("files")}, shortCall)
+				Text: args.text("text"), Files: args.list("files"), WaitingOn: args.text("waiting_on")}, shortCall)
 			if err != nil {
 				return "", err
 			}

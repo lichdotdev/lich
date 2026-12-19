@@ -121,12 +121,15 @@ type ChannelPostOptions struct {
 // ChannelSendOptions is an agent posting in a channel it is a member of,
 // named by Channel (its name, with or without #, or its id). Files are
 // absolute paths of the agent's own files, copied into the channel's folder
-// and kept on the message as the person's attachments are.
+// and kept on the message as the person's attachments are. WaitingOn names
+// whom the post leaves the agent waiting on: a member's label, or "person";
+// empty ends any wait its earlier post declared.
 type ChannelSendOptions struct {
-	From    string   `json:"from"`
-	Channel string   `json:"channel"`
-	Text    string   `json:"text"`
-	Files   []string `json:"files,omitempty"`
+	From      string   `json:"from"`
+	Channel   string   `json:"channel"`
+	Text      string   `json:"text"`
+	Files     []string `json:"files,omitempty"`
+	WaitingOn string   `json:"waitingOn,omitempty"`
 }
 
 // ChannelReadOptions reads what the calling agent has not read yet, or with

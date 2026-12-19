@@ -417,6 +417,37 @@ func TestOwesFollowsTheErrand(t *testing.T) {
 	}
 }
 
+// Awaits follows the sender's errand from its send until a notice names its
+// outcome: a session stopped in between would never hear it, and one told
+// already holds nothing up by leaving it uncollected.
+func TestAwaitsFollowsTheSendersErrand(t *testing.T) {
+	t.Parallel()
+	svc := newRelay(workspace(), newFakeTerminal("s1", "s2"), nil)
+	if svc.Awaits("s1") {
+		t.Fatal("a session that sent nothing awaits an outcome")
+	}
+	res, err := svc.HandSubagent(context.Background(), SendOptions{From: "s1", Target: "docs", Prompt: "write the docs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.mu.Lock()
+	target := svc.tickets[res.Ticket].targetID
+	svc.mu.Unlock()
+	if !svc.Awaits("s1") || svc.Awaits(target) {
+		t.Fatalf("Awaits(s1) = %v, Awaits(%s) = %v, want only the sender awaiting", svc.Awaits("s1"), target, svc.Awaits(target))
+	}
+	if _, err := svc.Reply(context.Background(), ReplyOptions{From: target, Ticket: res.Ticket, Answer: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	if !svc.Awaits("s1") {
+		t.Fatal("an outcome waiting in the inbox reads as nothing awaited")
+	}
+	svc.flushNudge("s1")
+	if svc.Awaits("s1") {
+		t.Fatal("an outcome a notice already named still reads as awaited, though s1 may never collect it")
+	}
+}
+
 // Working reads the hooks' report, not the prompt: a terminal fallen silent
 // mid-turn takes a delivery (Deliverable) and is still working, until its
 // turn's end is reported. A compaction mid-turn leaves it working.

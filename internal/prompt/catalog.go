@@ -281,9 +281,10 @@ type Catalog struct {
 	// NoteOverCeiling follows a wake whose bot keeps a file past its ceiling:
 	// %[1]s the file, %[2]d the bytes over, %[3]d the ceiling.
 	NoteOverCeiling string
-	// BotConduct is how a bot keeps a channel informed while it works, carried
-	// by every bot notice and the first wake of a seat's conversation: %[1]s
-	// the post tool, %[2]s the handoff tool, %[3]s the private relay tool.
+	// BotConduct is how a bot keeps a channel informed while it works and
+	// declares whom it waits on, carried by every bot notice and the first
+	// wake of a seat's conversation: %[1]s the post tool, %[2]s the handoff
+	// tool, %[3]s the private relay tool.
 	BotConduct string
 	// BotSkills opens the list of a bot's skills, one per line after it: %[1]s
 	// the directory they live in. BotNoSkills is the same for a bot with none
@@ -313,4 +314,8 @@ type Catalog struct {
 	ChannelPostMissed string
 	// ChannelPerson names the person as a channel message's author.
 	ChannelPerson string
+	// ChannelChase wakes a member whose declared wait went unanswered:
+	// %[1]s the channel, %[2]s whom it waits on, %[3]d the minutes it
+	// waited, %[4]s the post tool.
+	ChannelChase string
 }

@@ -86,6 +86,9 @@ type Relay interface {
 	Working(sessionID string) bool
 	// Owes is whether a session holds an errand its asker still waits on.
 	Owes(sessionID string) bool
+	// Awaits is whether a session sent an errand still out, or has its
+	// outcome waiting to be typed at its prompt.
+	Awaits(sessionID string) bool
 	Lang() prompt.Lang
 }
 
@@ -206,6 +209,9 @@ type Service struct {
 	// rounds is the person's message going round a channel's members, by
 	// channel, until its last member's turn ends.
 	rounds map[string]*round
+	// waits is what each member's last post in a channel left it waiting on
+	// (waiting_on), by wakeKey, until the one it waits on posts there.
+	waits map[string]*channelWait
 	// followAfterTurn is the profile each seat moves to once its turn ends:
 	// its bot moved while it worked, and Continue in refuses a turn in progress.
 	followAfterTurn map[string]string
@@ -228,7 +234,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
-		briefed: map[string]bool{}, followAfterTurn: map[string]string{},
+		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, waits: map[string]*channelWait{},
 		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{},
 	}
 }

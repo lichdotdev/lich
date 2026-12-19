@@ -584,16 +584,35 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err := checkText(o.Text, len(o.Files)); err != nil {
 		return api.ChannelPosted{}, err
 	}
+	on, waits, err := waitTarget(c, member, o.WaitingOn)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
+	text := o.Text
+	if waits && on != "" {
+		text = addressed(c.Members, text, s.store.SessionLabel(on))
+	}
 	files, err := s.agentFiles(o.From, member, c.ID, o.Files)
 	if err != nil {
 		return api.ChannelPosted{}, err
 	}
-	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: o.Text, Files: files}
-	posted, err := s.speak(c, m, o.From)
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: text, Files: files}
+	// Before the post lands: a reply racing it must find the wait to end.
+	root := s.rootOf(o.From, c.ID, false)
+	undo := s.setWait(c.ID, member, on, waits, root)
+	posted, id, err := s.speak(c, m, o.From)
 	if err != nil {
+		undo()
 		removeCopies(files)
+		return posted, err
 	}
-	return posted, err
+	if root == 0 {
+		s.rootWait(c.ID, member, id)
+	}
+	if waits && on == "" {
+		s.tell(member, clipTo(firstLine(text), tellLimit))
+	}
+	return posted, nil
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or
@@ -646,7 +665,8 @@ func (s *Service) Handoff(_ context.Context, o api.ChannelHandoffOptions) (api.C
 	}
 	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessageHandoff,
 		Text: addressed(c.Members, o.Task, c.Members[to].Label), To: c.Members[to].SessionID}
-	return s.speak(c, m, o.From)
+	posted, _, err := s.speak(c, m, o.From)
+	return posted, err
 }
 
 // addressed is task opening with "@label": the thread draws a handoff as its
