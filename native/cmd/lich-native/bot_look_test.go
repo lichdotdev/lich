@@ -207,3 +207,27 @@ func TestRowPoseGazesOnlyAtRest(t *testing.T) {
 		t.Fatalf("a working bot under the pointer = %+v, want its working pose", p)
 	}
 }
+
+// A face never paints past its box: a bot folder's 22dp face on a 1x screen
+// is smaller than a 32px frame and drew it whole, past the header's line.
+func TestLookFitsItsBox(t *testing.T) {
+	for _, c := range []struct {
+		box, frame int
+		want       float32
+	}{
+		{box: 22, frame: 32, want: 22.0 / 32},
+		{box: 28, frame: 32, want: 28.0 / 32},
+		{box: 32, frame: 32, want: 1},
+		{box: 44, frame: 32, want: 1},
+		{box: 64, frame: 32, want: 2},
+		{box: 100, frame: 32, want: 3},
+	} {
+		k := lookScale(c.box, c.frame)
+		if k != c.want {
+			t.Errorf("lookScale(%d, %d) = %v, want %v", c.box, c.frame, k, c.want)
+		}
+		if side := int(float32(c.frame) * k); side > c.box {
+			t.Errorf("a %dpx frame in a %dpx box paints %dpx", c.frame, c.box, side)
+		}
+	}
+}

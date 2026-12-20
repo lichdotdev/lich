@@ -167,8 +167,8 @@ func lookFrame(pose lookPose, p botPose, now time.Time) (frame int, next time.Ti
 	return (p.from + n) % pose.Frames, p.since.Add(time.Duration(n+1) * step)
 }
 
-// drawLook paints look in pose p, size square at a whole multiple of the
-// frame, centred in what is left over; a look the set lacks paints nothing.
+// drawLook paints look in pose p, size square at lookScale of the frame,
+// centred in what is left over; a look the set lacks paints nothing.
 func drawLook(gtx C, look string, p botPose, size unit.Dp) D {
 	box := gtx.Dp(size)
 	d := D{Size: image.Pt(box, box)}
@@ -184,15 +184,26 @@ func drawLook(gtx C, look string, p botPose, size unit.Dp) D {
 	if !next.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: next})
 	}
-	k := max(1, box/s.Frame.W)
-	w, h := s.Frame.W*k, s.Frame.H*k
+	k := lookScale(box, s.Frame.W)
+	w, h := int(float32(s.Frame.W)*k), int(float32(s.Frame.H)*k)
 	defer op.Offset(image.Pt((box-w)/2, (box-h)/2)).Push(gtx.Ops).Pop()
-	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(float32(k), float32(k)))).Push(gtx.Ops).Pop()
+	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(k, k))).Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: image.Pt(s.Frame.W, s.Frame.H)}.Push(gtx.Ops).Pop()
 	defer op.Offset(image.Pt(-frame*s.Frame.W, -pose.Row*s.Frame.H)).Push(gtx.Ops).Pop()
 	s.op.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
 	return d
+}
+
+// lookScale is how much a frame side px wide grows to fill box: a whole
+// multiple, so the pixels stay square, or under one when the box is smaller
+// than a frame, as a 22dp face on a 1x screen is, so the face never spills
+// past its box onto the line around it.
+func lookScale(box, frame int) float32 {
+	if box < frame {
+		return float32(box) / float32(frame)
+	}
+	return float32(box / frame)
 }
 
 // lookWidget is drawLook as a widget.
