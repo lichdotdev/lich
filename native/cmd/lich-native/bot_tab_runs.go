@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"image/color"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,8 @@ const runsShown = 4
 var (
 	runRowHeight = ui.Space(7)
 	runTimeWidth = ui.Space(11)
+	// runNameLeft is where a run's name starts, and the report under it.
+	runNameLeft = botRowPad + runTimeWidth + botDotSize + ui.Space(2)
 )
 
 // today is the runs that started since local midnight, newest first.
@@ -115,60 +118,77 @@ func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 		}
 	}
 	open := t.opened == run.ID
-	line := func(gtx C) D {
-		return th.NavRow(gtx, click, open, runRowHeight, botRowPad, func(gtx C, th *ui.Theme) D { return t.runLine(gtx, th, run, open) })
+	line := func(end string) layout.Widget {
+		return func(gtx C) D {
+			return th.NavRow(gtx, click, open, runRowHeight, botRowPad, func(gtx C, th *ui.Theme) D { return runLine(gtx, th, run, open, end) })
+		}
 	}
 	if !open {
-		return line(gtx)
+		return line("")(gtx)
+	}
+	beside, under := t.runFacts(run), ""
+	if used := runNameLeft + botRowPad + ui.Space(2); textWidth(gtx, runName(th, run))+textWidth(gtx, th.Text(ui.TextXS, beside)) > gtx.Constraints.Max.X-gtx.Dp(used) {
+		beside, under = "", beside
 	}
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusMD) },
 		func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(line),
-				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Accent), run) }),
+				layout.Rigid(line(beside)),
+				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Accent), run, under) }),
 			)
 		})
 }
 
 // runLine is a run's row: its time, a dot when it wants the person, the
-// routine, then the first line of what it said or, unfolded, what it ran on.
-func (t *botTab) runLine(gtx C, th *ui.Theme, run api.RoutineRun, open bool) D {
+// routine, then the first line of what it said or, unfolded, facts.
+func runLine(gtx C, th *ui.Theme, run api.RoutineRun, open bool, facts string) D {
 	cells := []layout.FlexChild{
 		ui.FixedColumn(runTimeWidth, th.Text(ui.TextXS, time.Unix(run.Started, 0).Format("15:04")).Muted().Mono().Layout),
 		layout.Rigid(func(gtx C) D { return ui.Dot(gtx, runTone(th, run.Outcome), botDotSize) }),
 		ui.Gap(2),
 	}
-	name := th.Text(ui.TextXS, run.RoutineName).Weight(font.Medium).Truncated().Layout
+	name := runName(th, run).Layout
 	if open {
-		cells = append(cells, layout.Flexed(1, name), ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, t.runFacts(run)).Muted().Layout))
+		cells = append(cells, layout.Flexed(1, name), ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, facts).Muted().Layout))
 	} else {
 		cells = append(cells, layout.Rigid(name), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextXS, runWords(run, firstLine(run.Summary))).Muted().Truncated().Layout))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
 }
 
-// runReport is a run's whole final message under its name, and the way to the
-// session it ran in while that one is still there.
-func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun) D {
+func runName(th *ui.Theme, run api.RoutineRun) ui.LabelStyle {
+	return th.Text(ui.TextXS, run.RoutineName).Weight(font.Medium).Truncated()
+}
+
+// runReport is a run's whole final message under its name, after the facts its
+// line had no room for and how it ended, and the way to the session it ran in
+// while that one is still there.
+func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun, facts string) D {
 	chat := cmp.Or(run.Chat, run.SessionID)
 	sv, there := t.session(chat)
 	if t.openRun.Clicked(gtx) && there {
 		t.open(sv.projectID, chat)
 	}
-	cells := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, runWords(run, strings.TrimSpace(run.Summary))).Wrapped().Layout)}
+	var parts []layout.Widget
+	if facts != "" {
+		parts = append(parts, th.Text(ui.TextXS, facts).Muted().Wrapped().Layout)
+	}
+	body := strings.TrimSpace(run.Summary)
+	if ended := runEnded(run.Outcome); ended != "" || body == "" {
+		parts = append(parts, th.Text(ui.TextXS, cmp.Or(ended, runWords(run, ""))).Muted().Layout)
+	}
+	if body != "" {
+		parts = append(parts, func(gtx C) D { return t.md.Layout(gtx, th, strconv.FormatInt(run.ID, 10), body, t.link) })
+	}
 	if there {
 		b := th.Button(&t.openRun, i18n.T("bots.tab.openInChat"))
 		b.Variant, b.Size = ui.VariantOutline, ui.SizeXS
-		cells = append(cells, ui.VGap(2.5), layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Min.X = 0
-			return b.Layout(gtx)
-		}))
+		parts = append(parts, func(gtx C) D {
+			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
+		})
 	}
-	under := botRowPad + runTimeWidth + botDotSize + ui.Space(2)
-	return layout.Inset{Left: under, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, cells...)
-	})
+	return layout.Inset{Left: runNameLeft, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2.5)}.Layout(gtx, ui.Stack(1.5, parts...))
 }
 
 // runFacts is what a run ran on and for how long; a model or effort it took
@@ -202,26 +222,34 @@ func runTone(th *ui.Theme, outcome string) color.NRGBA {
 	return color.NRGBA{}
 }
 
-// runWords is what a run said, led by how it ended when that is not plain from
-// the words themselves.
-func runWords(run api.RoutineRun, said string) string {
-	ended := ""
-	switch run.Outcome {
+// runEnded is how a run stands when its words alone would not say it, "" for
+// one that ended well.
+func runEnded(outcome string) string {
+	switch outcome {
+	case api.RunRunning:
+		return i18n.T("bots.tab.working")
 	case api.RunFailed:
-		ended = i18n.T("bots.outcome.failed")
+		return i18n.T("bots.outcome.failed")
 	case api.RunSkipped:
-		ended = i18n.T("bots.outcome.skipped")
+		return i18n.T("bots.outcome.skipped")
 	case api.RunWaiting:
-		ended = i18n.T("bots.outcome.waiting")
+		return i18n.T("bots.outcome.waiting")
 	case api.RunStopped:
-		ended = i18n.T("bots.outcome.stopped")
-	case api.RunQuiet:
-		return cmp.Or(said, i18n.T("bots.outcome.quiet"))
-	default:
-		return cmp.Or(said, i18n.T("bots.tab.noReport"))
+		return i18n.T("bots.outcome.stopped")
 	}
-	if said == "" {
-		return ended
+	return ""
+}
+
+// runWords is what a run said on one line, led by how it stands.
+func runWords(run api.RoutineRun, said string) string {
+	ended := runEnded(run.Outcome)
+	switch {
+	case ended != "" && said != "":
+		return ended + " · " + said
+	case ended != "" || said != "":
+		return ended + said
+	case run.Outcome == api.RunQuiet:
+		return i18n.T("bots.outcome.quiet")
 	}
-	return ended + " · " + said
+	return i18n.T("bots.tab.noReport")
 }

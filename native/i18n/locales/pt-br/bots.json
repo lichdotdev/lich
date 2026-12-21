@@ -5,7 +5,7 @@
     "checked": "quando a verificação passa",
     "addedBy": "criada por {name}",
     "inMinutes": "em {count} min",
-    "tomorrow": "amanhã",
+    "tomorrow": "amanhã {time}",
     "looks": "Olha a cada {count} min",
     "into": "para {base}"
   },
@@ -66,8 +66,8 @@
     "add": "Adicionar",
     "save": "Salvar",
     "pausedLimit": {
-      "one": "Pausado até a meia-noite · {count} de {count} execução hoje",
-      "other": "Pausado até a meia-noite · {count} de {count} execuções hoje"
+      "one": "Pausado até a meia-noite · {used} de {count} execução hoje",
+      "other": "Pausado até a meia-noite · {used} de {count} execuções hoje"
     },
     "pausedFailures": {
       "one": "Pausado depois de {count} execução com falha",
@@ -93,7 +93,7 @@
       "one": "Mostrar mais {count} execução",
       "other": "Mostrar mais {count} execuções"
     },
-    "settings": "Ajustes de {name}",
+    "settings": "Configurações de {name}",
     "change": "Trocar",
     "dailyLimit": "Limite diário",
     "knows": "O que ele sabe",

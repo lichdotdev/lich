@@ -5,7 +5,7 @@
     "checked": "when its check passes",
     "addedBy": "added by {name}",
     "inMinutes": "in {count}m",
-    "tomorrow": "tomorrow",
+    "tomorrow": "tomorrow {time}",
     "looks": "Looks every {count}m",
     "into": "into {base}"
   },
@@ -66,8 +66,8 @@
     "add": "Add",
     "save": "Save",
     "pausedLimit": {
-      "one": "Paused until midnight · {count} of {count} run today",
-      "other": "Paused until midnight · {count} of {count} runs today"
+      "one": "Paused until midnight · {used} of {count} run today",
+      "other": "Paused until midnight · {used} of {count} runs today"
     },
     "pausedFailures": {
       "one": "Paused after {count} failed run",

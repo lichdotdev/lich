@@ -48,11 +48,12 @@ func (s *Service) list() ([]api.Bot, error) {
 			}
 		}
 		for _, r := range s.runs {
-			if r.bot != bots[i].SessionID {
+			// Of two runs in flight, the one that waits on the person.
+			if r.bot != bots[i].SessionID || bots[i].RunState == api.RunWaiting {
 				continue
 			}
 			bots[i].Running, bots[i].RunState = r.routine.Name, api.RunRunning
-			if r.waited {
+			if r.waiting {
 				bots[i].RunState = api.RunWaiting
 			}
 		}
@@ -356,7 +357,18 @@ func (s *Service) Runs(_ context.Context, o api.BotRunsOptions) ([]api.RoutineRu
 	if limit <= 0 {
 		limit = runsPage
 	}
-	return s.store.Runs(o.SessionID, limit)
+	runs, err := s.store.Runs(o.SessionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.runs {
+		if i := slices.IndexFunc(runs, func(rr api.RoutineRun) bool { return rr.ID == r.id }); i >= 0 && r.waiting {
+			runs[i].Outcome = api.RunWaiting
+		}
+	}
+	return runs, nil
 }
 
 // Resume lifts a bot's pause, whatever set it.

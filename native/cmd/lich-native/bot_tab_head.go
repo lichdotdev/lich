@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"image/color"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ var (
 	botDotTop     = ui.Space(1.25)
 	botStateWidth = ui.Space(70)
 )
+
+const botRoleShare = 0.4
 
 // head is who the bot is and what it does now: its look, its name and role
 // over one line of state with Resume beside it while paused, and the gear.
@@ -39,26 +42,46 @@ func (t *botTab) head(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot
 			layout.Flexed(1, th.Text(ui.TextXS, state.text).In(state.ink).Wrapped().Layout),
 		)
 	}
-	if botPaused(bot, now) {
+	if state.paused {
 		resume := th.Button(&t.resume, i18n.T("bots.tab.resume"))
 		resume.Variant, resume.Size = ui.VariantOutline, ui.SizeXS
 		line = besideOrUnder(line, resume.Layout)
-	}
-	name := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextBase, sv.Label).Weight(font.SemiBold).Truncated().Layout),
-			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.TextXS, bot.Role).Muted().Truncated().Layout))
 	}
 	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, sv.pose(gtx.Now)), lookLarge)),
 			ui.Gap(3),
-			layout.Flexed(1, ui.Stack(1, name, line)),
+			layout.Flexed(1, ui.Stack(1, nameAndRole(th, sv.Label, bot.Role), line)),
 			ui.Gap(2),
 			layout.Rigid(gear.Layout),
 		)
 	})
+}
+
+// nameAndRole is the bot's name with its role after it; a long name gives way
+// to the role, which takes at most botRoleShare of the line.
+func nameAndRole(th *ui.Theme, name, role string) layout.Widget {
+	title := th.Text(ui.TextBase, name).Weight(font.SemiBold).Truncated()
+	after := th.Text(ui.TextXS, role).Muted().Truncated()
+	return func(gtx C) D {
+		room := gtx.Constraints.Max.X - gtx.Dp(ui.Space(2))
+		kept := min(textWidth(gtx, after), int(float32(room)*botRoleShare))
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.X = max(room-kept, 0)
+				return title.Layout(gtx)
+			}),
+			ui.Gap(2),
+			layout.Flexed(1, after.Layout))
+	}
+}
+
+// textWidth is the width l takes on one line with no limit.
+func textWidth(gtx C, l ui.LabelStyle) int {
+	macro := op.Record(gtx.Ops)
+	defer macro.Stop()
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1e6, gtx.Constraints.Max.Y)}
+	return l.Layout(gtx).Size.X
 }
 
 // besideOrUnder is words with a button at their right, or under them in a
@@ -78,19 +101,20 @@ type botState struct {
 	text     string
 	ink, dot color.NRGBA
 	next     time.Duration
+	// paused is whether the words say so, for the Resume beside them.
+	paused bool
 }
 
-// stateOf is the first of these that holds: paused, with why; waiting for the
-// person; working, on which routine and for how long; else asleep until the
-// soonest routine.
+// stateOf is the first of these that holds: waiting for the person, who can
+// answer a paused bot too; paused, with why; working, on which routine and for
+// how long; else asleep until the soonest routine.
 func (t *botTab) stateOf(th *ui.Theme, bot api.Bot, sv sessionView, now time.Time) botState {
-	if botPaused(bot, now) {
-		return botState{text: t.pausedWhy(bot), ink: th.ToneWait, dot: th.ToneWait}
-	}
 	at := t.workingIn(bot, sv)
 	switch {
 	case bot.RunState == api.RunWaiting || sv.status == statusWaiting:
 		return botState{text: i18n.T("bots.tab.waiting"), ink: th.ToneWait, dot: th.ToneWait}
+	case botPaused(bot, now):
+		return botState{text: t.pausedWhy(bot, now), ink: th.ToneWait, dot: th.ToneWait, paused: true}
 	case bot.Running != "" || spins(sv.status):
 		text := i18n.T("bots.tab.working")
 		if bot.Running != "" {
@@ -121,9 +145,9 @@ func (t *botTab) workingIn(bot api.Bot, sv sessionView) sessionView {
 
 // pausedWhy is why the bot's routines stopped: its day's limit, or failures in
 // a row with the last one's words.
-func (t *botTab) pausedWhy(bot api.Bot) string {
+func (t *botTab) pausedWhy(bot api.Bot, now time.Time) string {
 	if bot.PausedReason == api.PausedLimit {
-		return i18n.T("bots.tab.pausedLimit", i18n.Args{"count": bot.DailyLimit})
+		return i18n.T("bots.tab.pausedLimit", i18n.Args{"used": countedRuns(t.today(now)), "count": bot.DailyLimit})
 	}
 	text := i18n.T("bots.tab.pausedFailures", i18n.Args{"count": bot.Failures})
 	if why := t.lastFailure(); why != "" {

@@ -47,9 +47,11 @@ type run struct {
 	started time.Time
 	// busy is whether the session started working after the delivery: the
 	// first done before it ends the turn already running, not this one.
-	busy   bool
-	quiet  bool
-	waited bool
+	busy  bool
+	quiet bool
+	// waiting is whether the turn is stopped on the person; told, whether they
+	// were notified, which happens once a run.
+	waiting, told bool
 }
 
 // tick looks at every routine once.
@@ -292,7 +294,8 @@ func (s *Service) countFailure(sessionID string) {
 	s.emitBots()
 }
 
-// observeRun ends a session's run when its turn ends.
+// observeRun follows a session's run: stopped on the person, working again
+// once answered, and over when its turn ends.
 func (s *Service) observeRun(sessionID, state string) {
 	s.mu.Lock()
 	r, ok := s.runs[sessionID]
@@ -303,15 +306,21 @@ func (s *Service) observeRun(sessionID, state string) {
 	switch state {
 	case stateBusy:
 		r.busy = true
+		answered := r.waiting
+		r.waiting = false
 		s.mu.Unlock()
+		if answered {
+			s.emitRun(r.inFlight(sessionID, api.RunRunning))
+		}
 		return
 	case stateWaiting:
-		first := !r.waited
-		r.waited = true
+		stopped, untold := !r.waiting, !r.told
+		r.waiting, r.told = true, true
 		s.mu.Unlock()
-		if first {
-			s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name,
-				SessionID: r.bot, Chat: sessionID, Started: r.started.Unix(), Outcome: api.RunWaiting})
+		if stopped {
+			s.emitRun(r.inFlight(sessionID, api.RunWaiting))
+		}
+		if untold {
 			s.tell(r.bot, "is waiting for you")
 		}
 		return
@@ -326,6 +335,12 @@ func (s *Service) observeRun(sessionID, state string) {
 	default:
 		s.mu.Unlock()
 	}
+}
+
+// inFlight is r as an event says it before its turn ends, running in chat.
+func (r *run) inFlight(chat, outcome string) api.RoutineRun {
+	return api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name,
+		SessionID: r.bot, Chat: chat, Started: r.started.Unix(), Outcome: outcome}
 }
 
 // finish ends r, delivered to chat: the bot's own session or its routine's.

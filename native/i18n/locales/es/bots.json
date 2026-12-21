@@ -5,7 +5,7 @@
     "checked": "cuando su comprobación pasa",
     "addedBy": "creada por {name}",
     "inMinutes": "en {count} min",
-    "tomorrow": "mañana",
+    "tomorrow": "mañana {time}",
     "looks": "Mira cada {count} min",
     "into": "hacia {base}"
   },
@@ -66,8 +66,8 @@
     "add": "Añadir",
     "save": "Guardar",
     "pausedLimit": {
-      "one": "En pausa hasta medianoche · {count} de {count} ejecución hoy",
-      "other": "En pausa hasta medianoche · {count} de {count} ejecuciones hoy"
+      "one": "En pausa hasta medianoche · {used} de {count} ejecución hoy",
+      "other": "En pausa hasta medianoche · {used} de {count} ejecuciones hoy"
     },
     "pausedFailures": {
       "one": "En pausa tras {count} ejecución fallida",

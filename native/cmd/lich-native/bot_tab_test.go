@@ -43,6 +43,7 @@ func TestBotAsleepNamesTheSoonestRoutine(t *testing.T) {
 func TestBotStateSaysWhatItDoesNow(t *testing.T) {
 	now := time.Now()
 	later := now.Add(time.Hour).Unix()
+	due := []api.Routine{{Name: "Heartbeat", Next: now.Add(12 * time.Minute).Unix()}}
 	busy := sessionView{status: statusBusy, aged: true, age: 2 * time.Minute}
 	th := testTheme()
 	for _, c := range []struct {
@@ -57,14 +58,17 @@ func TestBotStateSaysWhatItDoesNow(t *testing.T) {
 		{"a turn of the person's", api.Bot{}, busy, "Working · 2m", false},
 		{"it waits on the person", api.Bot{Running: "Heartbeat", RunState: api.RunWaiting}, sessionView{status: statusWaiting}, "Waiting for you", true},
 		{"at rest", api.Bot{}, sessionView{status: statusDone}, "Asleep", false},
-		{"the day's limit", api.Bot{PausedUntil: later, PausedReason: api.PausedLimit, DailyLimit: 48}, busy, "Paused until midnight · 48 of 48 runs today", true},
+		{"the day's limit", api.Bot{PausedUntil: later, PausedReason: api.PausedLimit, DailyLimit: 3, Routines: due}, busy, "Paused until midnight · 3 of 3 runs today", true},
+		{"the limit raised while paused", api.Bot{PausedUntil: later, PausedReason: api.PausedLimit, DailyLimit: 60}, busy, "Paused until midnight · 3 of 60 runs today", true},
+		{"paused, its run waiting on the person", api.Bot{PausedUntil: later, PausedReason: api.PausedLimit, DailyLimit: 3, Running: "Heartbeat", RunState: api.RunWaiting}, sessionView{}, "Waiting for you", true},
 		{"failures in a row", api.Bot{PausedUntil: later, PausedReason: api.PausedFailures, Failures: 5}, sessionView{}, "Paused after 5 failed runs: gh: not logged in", true},
 	} {
 		tab := &botTab{
 			session: func(id string) (sessionView, bool) {
 				return sessionView{status: statusBusy, aged: true, age: 5 * time.Minute}, id == "seat"
 			},
-			history: []api.RoutineRun{{Outcome: api.RunQuiet, Summary: "ok"}, {Outcome: api.RunFailed, Summary: "gh: not logged in\nrun gh auth login"}},
+			history: []api.RoutineRun{{Outcome: api.RunQuiet, Summary: "ok", Started: now.Unix()}, {Outcome: api.RunSkipped, Started: now.Unix()},
+				{Outcome: api.RunFailed, Summary: "gh: not logged in\nrun gh auth login", Started: now.Unix()}, {Outcome: api.RunQuiet, Started: now.Unix()}},
 		}
 		got := tab.stateOf(th, c.bot, c.sv, now)
 		if got.text != c.want || (got.ink == th.ToneWait) != c.amber {
@@ -129,6 +133,49 @@ func TestBotPageAndItsSettings(t *testing.T) {
 	}
 	rig.click(t, rig.at(t, "Remove bot role"))
 	waitCall(t, calls, api.BotsSetRole.Name+` [{"sessionId":"s1","role":""}]`)
+}
+
+// The settings or a form left open when the role goes do not come back with
+// the next role the session takes.
+func TestBotTabForgetsItsPageWithTheRole(t *testing.T) {
+	bot := api.Bot{SessionID: "s1", Role: "Team lead", DailyLimit: 48}
+	for name, open := range map[string]func(*botTab){
+		"settings": func(tab *botTab) { tab.openSettings() },
+		"form":     func(tab *botTab) { tab.form.start(api.Routine{}) },
+	} {
+		tab, rig, _ := pageRig(t, image.Pt(484, 1000), bot)
+		open(tab)
+		rig.frame()
+		if rig.shows("Add routine") {
+			t.Fatalf("%s: did not open", name)
+		}
+		tab.bots.set("", nil)
+		rig.frame()
+		tab.bots.set("", []api.Bot{bot})
+		rig.frame()
+		if !rig.shows("Add routine") {
+			t.Errorf("%s: open again for the new role", name)
+		}
+	}
+}
+
+// A long name leaves the role its place in the narrowest dock.
+func TestBotHeadKeepsTheRoleBesideALongName(t *testing.T) {
+	tab := &botTab{}
+	tab.session = func(string) (sessionView, bool) {
+		return sessionView{Label: "Release notes and changelog keeper of every repository"}, true
+	}
+	var root ui.Root
+	rig := newFrameRig(image.Pt(304, 100), func(gtx C, th *ui.Theme) {
+		tab.head(gtx, th, &root, "s1", api.Bot{Role: "Team lead", Look: "king"})
+	})
+	rig.frame()
+	for _, n := range rig.nodes() {
+		if n.Desc.Label == "Team lead" && n.Desc.Bounds.Dx() > 40 {
+			return
+		}
+	}
+	t.Error("the role has no room beside a long name")
 }
 
 // A routine's row opens its form, which holds what the row's ▶ and ⋯ held:

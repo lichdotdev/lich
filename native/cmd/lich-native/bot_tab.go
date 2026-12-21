@@ -17,11 +17,12 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
-// botHistory is how many runs the tab reads: a day's at the default limit,
-// and room past it.
-const botHistory = 100
+// botHistory is how many runs the tab reads: all the backend keeps of a bot
+// (runKeep), so the day's count is whole at any daily limit.
+const botHistory = 500
 
 var (
 	// botRowPad is where every line of the tab starts: a row's text, a
@@ -80,11 +81,14 @@ type botTab struct {
 	seats             map[string]*ui.Clickable
 	runtime           runtimePick
 	// runs are the Today rows, opened the one unfolded (0 for none), openRun
-	// its way to its session; moreRuns shows the rows past runsShown, which
+	// its way to its session; md draws its report and link opens a link in it.
+	// moreRuns shows the rows past runsShown, which
 	// allRuns says are out.
 	runs        map[int64]*ui.Clickable
 	opened      int64
 	openRun     ui.Clickable
+	md          markdown.Cache
+	link        func(url string)
 	moreRuns    ui.Clickable
 	allRuns     bool
 	formRuntime runtimePick
@@ -210,6 +214,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 		return dockEmpty(gtx, th, icInTerminal, i18n.T("bots.tab.shell"))
 	}
 	if !isBot {
+		t.form.open, t.settings.open = false, false
 		return t.makeBot(gtx, th, id)
 	}
 	t.readHistory(id, bot)

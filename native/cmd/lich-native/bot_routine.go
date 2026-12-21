@@ -210,7 +210,7 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 	if isEvent(in.mode) {
 		every, err := strconv.Atoi(strings.TrimSpace(in.value))
 		r.Event, r.Every, r.Check, r.Days, r.ActiveFrom, r.ActiveTo = in.mode, every, "", nil, "", ""
-		r.Filter = api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+		r.Filter = eventFilter(in)
 		return r, err == nil && every >= api.EventEveryMin && r.Name != "" && r.Prompt != ""
 	}
 	every, clock, ok := parseRoutineWhen(in.value)
@@ -225,6 +225,19 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 	}
 	r.Every, r.Clock = every, clock
 	return r, true
+}
+
+// eventFilter is the filter the form shows for its event: one left from
+// another event would match nothing, unseen.
+func eventFilter(in routineFields) api.RoutineFilter {
+	f := api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+	switch in.mode {
+	case api.EventIssueOpened:
+		f.Base, f.Drafts = "", false
+	case api.EventRunFinished:
+		f.Drafts = false
+	}
+	return f
 }
 
 // clockTyped is what a clock field holds once typed: digits only, at most
@@ -378,7 +391,8 @@ func routineFilters(f api.RoutineFilter) []string {
 	return parts
 }
 
-// routineNext is when a routine runs next, short: in 12m, 14:30, tomorrow.
+// routineNext is when a routine runs next, short: in 12m, 14:30, tomorrow
+// 09:00.
 func routineNext(r api.Routine, now time.Time) string {
 	if r.Next == 0 {
 		return ""
@@ -392,9 +406,24 @@ func routineNext(r api.Routine, now time.Time) string {
 	case 0:
 		return at.Format("15:04")
 	case 1:
-		return i18n.T("bots.routine.tomorrow")
+		return i18n.T("bots.routine.tomorrow", i18n.Args{"time": at.Format("15:04")})
 	}
 	return scheduleTipWhen(at, now)
+}
+
+// routineStands is what a routine's row ends with: its run in flight, the
+// bot's pause, or when it runs next.
+func routineStands(bot api.Bot, r api.Routine, now time.Time) string {
+	inFlight := bot.Running != "" && bot.Running == r.Name
+	switch {
+	case inFlight && bot.RunState == api.RunWaiting:
+		return i18n.T("bots.outcome.waiting")
+	case inFlight:
+		return i18n.T("bots.outcome.running")
+	case botPaused(bot, now):
+		return i18n.T("bots.tab.paused")
+	}
+	return routineNext(r, now)
 }
 
 // routineRow is one routine: its glyph, its name over when it runs, and when
@@ -402,13 +431,7 @@ func routineNext(r api.Routine, now time.Time) string {
 func (t *botTab) routineRow(gtx C, th *ui.Theme, id string, bot api.Bot, r api.Routine) D {
 	sv, _ := t.session(id)
 	now := time.Now()
-	next := routineNext(r, now)
-	switch {
-	case bot.Running != "" && bot.Running == r.Name:
-		next = i18n.T("bots.outcome.running")
-	case botPaused(bot, now):
-		next = i18n.T("bots.tab.paused")
-	}
+	next := routineStands(bot, r, now)
 	return th.NavRow(gtx, t.row(r.ID), false, routineRowHeight, botRowPad, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(iconGlyph(routineGlyph(r), th.MutedForeground)),

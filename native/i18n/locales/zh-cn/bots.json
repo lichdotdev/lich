@@ -5,7 +5,7 @@
     "checked": "检查通过时",
     "addedBy": "由 {name} 添加",
     "inMinutes": "{count} 分钟后",
-    "tomorrow": "明天",
+    "tomorrow": "明天 {time}",
     "looks": "每 {count} 分钟查看",
     "into": "目标 {base}"
   },
@@ -66,7 +66,7 @@
     "add": "添加",
     "save": "保存",
     "pausedLimit": {
-      "other": "暂停至午夜 · 今天 {count} / {count} 次"
+      "other": "暂停至午夜 · 今天 {used} / {count} 次"
     },
     "pausedFailures": {
       "other": "连续失败 {count} 次后暂停"

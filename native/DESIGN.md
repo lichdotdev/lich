@@ -1834,20 +1834,20 @@ line, the role's field, Make it a bot as wide as the field, and New bot ghost. A
 
 The header (`bot_tab_head.go`) is the bot's look at 64dp (48 would break the sprite's whole multiple), its name in
 `TextBase` `SemiBold` with the role muted after it, one line of state under them, and `settings` as an `IconAction`.
-The line is a 6dp dot and words, the first that holds of: paused, waiting for the person (both all in `ToneWait`),
+The line is a 6dp dot and words, the first that holds of: waiting for the person, paused (both all in `ToneWait`),
 "Working on *routine* · *2m*" with a `Primary` dot as the sidebar's corner has it, else "Asleep · *routine* in *12m*" muted, its soonest
-routine. Paused is no banner: the line says why, the day's limit or failures in a row with the last one's first
+routine. A long name gives way to the role, which keeps up to `botRoleShare` of their line. Paused is no banner: the line says why, the day's limit (the runs counted, of the limit now set) or failures in a row with the last one's first
 line after a colon, wraps, and has Resume outline `xs` at its right, or under it below `botStateWidth`.
 
 **Today** (`bot_tab_runs.go`), its runs counted at the right, is a 28dp `NavRow` a run: time mono, a 6dp dot only
 when the run wants something (`Primary` news, `Destructive` failed, `ToneWait` waiting), the routine in medium, the
-first line of what it said muted, led by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
+first line of what it said muted, led by "Working" or "Waiting for you" while it runs and by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
 one with no words. The page opens on the newest four, so a busy day does not push the routines out of sight, with
-"Show *n* more runs" under them. A click grows the row on one `Accent` ground: the whole summary as plain text under
-the name, model · effort · how long at the right of the line (what came from the provider's default left out, with
+"Show *n* more runs" under them. A click grows the row on one `Accent` ground: the whole summary as Markdown, its links live, under
+the name and, muted, how it ended when not well; model · effort · how long at the right of the line, or under it where the name would be cut (what came from the provider's default left out, with
 its separator), and Open in chat outline `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
 **Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over when, the hours, the days, the check and
-"added by" muted, the next run in muted mono ("running" while it runs, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
+"added by" muted, the next run in muted mono ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
 **Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 

@@ -5,7 +5,7 @@
     "checked": "확인이 통과할 때",
     "addedBy": "{name}이(가) 추가함",
     "inMinutes": "{count}분 후",
-    "tomorrow": "내일",
+    "tomorrow": "내일 {time}",
     "looks": "{count}분마다 확인",
     "into": "{base} 대상"
   },
@@ -66,7 +66,7 @@
     "add": "추가",
     "save": "저장",
     "pausedLimit": {
-      "other": "자정까지 일시 중지 · 오늘 {count} / {count}회"
+      "other": "자정까지 일시 중지 · 오늘 {used} / {count}회"
     },
     "pausedFailures": {
       "other": "{count}회 연속 실패로 일시 중지"

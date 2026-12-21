@@ -133,6 +133,27 @@ func TestRoutineWakesKeepWhatWasTyped(t *testing.T) {
 	}
 }
 
+// A filter the picked event does not take is not saved: the form hides it, and
+// nothing that event finds would ever pass it.
+func TestRoutineDropsTheFilterItsEventDoesNotTake(t *testing.T) {
+	filter := api.RoutineFilter{Base: "main", Label: "bug", Drafts: true}
+	for _, event := range api.RoutineEvents {
+		want := filter
+		switch event {
+		case api.EventIssueOpened:
+			want = api.RoutineFilter{Label: "bug"}
+		case api.EventRunFinished:
+			want = api.RoutineFilter{Base: "main", Label: "bug"}
+		}
+		var form routineForm
+		form.start(api.Routine{ID: "r1", Name: "Triage", Prompt: "look", Every: 5, Event: api.EventPROpened, Filter: filter})
+		form.pick(event)
+		if r, ok := form.routine("s1"); !ok || r.Filter != want {
+			t.Errorf("%s saves %+v, %v, want %+v", event, r.Filter, ok, want)
+		}
+	}
+}
+
 // An event's form asks only what that event can be narrowed by, and never the
 // days and hours of a schedule.
 func TestEventFormAsksWhatTheEventTakes(t *testing.T) {
@@ -193,6 +214,7 @@ func TestRunWords(t *testing.T) {
 		{api.RunSkipped, "", "Skipped"},
 		{api.RunFailed, "gh: not logged in", "Failed · gh: not logged in"},
 		{api.RunWaiting, "", "Waiting for you"},
+		{api.RunRunning, "", "Working"},
 		{api.RunStopped, "half", "Stopped · half"},
 	} {
 		if got := runWords(api.RoutineRun{Outcome: c.outcome}, c.said); got != c.want {
@@ -244,7 +266,7 @@ func TestRoutineNext(t *testing.T) {
 		{now.Add(12 * time.Minute), "in 12m"},
 		{now.Add(20 * time.Second), "in 1m"},
 		{now.Add(4 * time.Hour), "14:00"},
-		{now.Add(23 * time.Hour), "tomorrow"},
+		{now.Add(23 * time.Hour), "tomorrow 09:00"},
 	} {
 		if got := routineNext(api.Routine{Next: c.at.Unix()}, now); got != c.want {
 			t.Errorf("next at %v = %q, want %q", c.at, got, c.want)
@@ -252,6 +274,26 @@ func TestRoutineNext(t *testing.T) {
 	}
 	if got := routineNext(api.Routine{}, now); got != "" {
 		t.Errorf("a routine that cannot run says %q", got)
+	}
+}
+
+func TestRoutineStands(t *testing.T) {
+	now := time.Now()
+	r := api.Routine{Name: "Heartbeat", Next: now.Add(12*time.Minute + time.Second).Unix()}
+	paused := now.Add(time.Hour).Unix()
+	for _, c := range []struct {
+		bot  api.Bot
+		want string
+	}{
+		{api.Bot{}, "in 12m"},
+		{api.Bot{Running: "Triage", RunState: api.RunWaiting}, "in 12m"},
+		{api.Bot{Running: "Heartbeat", RunState: api.RunRunning}, "running"},
+		{api.Bot{Running: "Heartbeat", RunState: api.RunWaiting, PausedUntil: paused}, "Waiting for you"},
+		{api.Bot{PausedUntil: paused}, "paused"},
+	} {
+		if got := routineStands(c.bot, r, now); got != c.want {
+			t.Errorf("%+v: the row ends with %q, want %q", c.bot, got, c.want)
+		}
 	}
 }
 

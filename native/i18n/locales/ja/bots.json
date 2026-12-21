@@ -5,7 +5,7 @@
     "checked": "チェックが通ったとき",
     "addedBy": "{name} が追加",
     "inMinutes": "{count}分後",
-    "tomorrow": "明日",
+    "tomorrow": "明日 {time}",
     "looks": "{count}分ごとに確認",
     "into": "{base} 向け"
   },
@@ -66,7 +66,7 @@
     "add": "追加",
     "save": "保存",
     "pausedLimit": {
-      "other": "深夜 0 時まで一時停止 · 今日 {count} / {count} 回"
+      "other": "深夜 0 時まで一時停止 · 今日 {used} / {count} 回"
     },
     "pausedFailures": {
       "other": "{count} 回続けて失敗したため一時停止"
