@@ -2232,8 +2232,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `skills/`, and Kiro CLI's read one `~/.kiro/skills`), and oh-my-pi's and Cursor CLI's MCP servers (one `mcp.json`
   each).
 - **A bot's own MCP servers reach Antigravity, oh-my-pi and Cursor CLI only in the chat, and Crush not on
-  Windows** (`internal/library/bot.go`, `internal/bots/mcp.go`, `internal/chat/acp.go`): the Bot tab's Files
-  switches a library server on for one bot, stored on its row, and every session born for it gets the server: its
+  Windows** (`internal/library/bot.go`, `internal/bots/mcp.go`, `internal/chat/acp.go`): the Bot tab's settings
+  switch a library server on for one bot, stored on its row, and every session born for it gets the server: its
   own, and the channel seats and routine sessions that share its files key. Each provider takes it by a route for
   that session alone: Claude Code, Codex and opencode beside the library's own (above); Crush through
   `CRUSH_GLOBAL_CONFIG` naming a folder lich composes, its `crush.json` with the bot's servers added and a link to

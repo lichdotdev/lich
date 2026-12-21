@@ -5,16 +5,15 @@
     "checked": "检查通过时",
     "addedBy": "由 {name} 添加",
     "inMinutes": "{count} 分钟后",
-    "tomorrow": "明天",
+    "tomorrow": "明天 {time}",
     "looks": "每 {count} 分钟查看",
     "into": "目标 {base}"
   },
   "outcome": {
-    "quiet": "无事",
-    "reported": "有消息",
+    "quiet": "没有新情况",
     "failed": "失败",
     "skipped": "已跳过",
-    "waiting": "等待中",
+    "waiting": "等你回应",
     "stopped": "已停止",
     "running": "运行中"
   },
@@ -30,13 +29,10 @@
     "rolePlaceholder": "角色，例如审阅者",
     "routines": "例行任务",
     "addRoutine": "添加例行任务",
-    "changeLook": "更换形象",
     "look": "形象",
     "channels": "频道",
     "asleep": "休眠中",
     "workedAt": "工作了 {duration} · {time}",
-    "files": "文件",
-    "skills": "技能",
     "mcp": "MCP 服务器",
     "mcpChatOnly": "{provider} 仅在聊天视图中接收这些",
     "mcpNoneHere": "{provider} 在 Windows 上不接收这些",
@@ -44,7 +40,6 @@
     "mcpAddInSettings": "在设置中添加",
     "mcpEverywhere": "已在设置中为所有会话开启",
     "mcpNextStart": "正在运行的聊天将在下次启动时获得",
-    "access": "访问权限",
     "git": "Git",
     "gitPush": "推送分支",
     "gitTag": "推送标签",
@@ -52,43 +47,57 @@
     "gitUnheldOldPlugin": "它的部分会话所用的 lich-plugin 太旧，这些开关在那里不生效",
     "gitUnheldNoHooks": "{provider} 在聊天中不运行 hook，所以这些开关在那里不生效",
     "today": "今天",
-    "usage": "今天 {count} / {limit} 次",
+    "usage": "{limit} 次 · 今天已用 {count} 次",
     "noRuns": "今天还没有运行。",
     "runNow": "立即运行",
-    "edit": "编辑",
     "delete": "删除",
     "newRoutine": "新建例行任务",
-    "editRoutine": "编辑例行任务",
-    "namePlaceholder": "名称",
+    "namePlaceholder": "巡检",
     "every": "间隔",
     "at": "定时",
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "一,二,三,四,五,六,日",
     "promptPlaceholder": "每次要做什么？",
-    "checkPlaceholder": "命令以 0 退出",
     "days": "日期",
     "hours": "时段",
-    "wakeIf": "唤醒条件",
     "runsOn": "运行于",
     "checkHelp": "退出码 0 带着输出唤醒 · 1 跳过 · 其他视为失败",
     "add": "添加",
     "save": "保存",
     "pausedLimit": {
-      "other": "暂停至午夜：今天已运行 {count} 次"
+      "other": "暂停至午夜 · 今天 {used} / {count} 次"
     },
     "pausedFailures": {
       "other": "连续失败 {count} 次后暂停"
     },
     "resume": "恢复",
-    "next": "下次：{routine} {when}",
     "paused": "已暂停",
     "removeRole": "移除机器人角色",
     "shell": "终端不能设为机器人：打开一个智能体会话来设置。",
     "name": "名称",
-    "eachTime": "机器人每次要做什么",
     "noReport": "没有报告任何内容。",
-    "openInChat": "在聊天中打开"
+    "openInChat": "在聊天中打开",
+    "asleepIdle": "休眠中",
+    "asleepUntil": "休眠中 · {routine} {when}",
+    "working": "工作中",
+    "workingOn": "正在执行 {routine}",
+    "waiting": "等你回应",
+    "runs": {
+      "other": "{count} 次"
+    },
+    "moreRuns": {
+      "other": "再显示 {count} 次运行"
+    },
+    "settings": "{name} 的设置",
+    "change": "更换",
+    "dailyLimit": "每日上限",
+    "knows": "它知道的",
+    "skill": "技能",
+    "wakes": "唤醒",
+    "onEvent": "事件触发",
+    "does": "做什么",
+    "checkFold": "仅当命令以 0 退出时唤醒"
   },
   "menu": {
     "make": "设为机器人…",
@@ -136,8 +145,6 @@
     "firstHint": "回答你没有点名任何人的消息。"
   },
   "kind": {
-    "events": "有事发生时（之前不用 AI）",
-    "schedules": "按计划",
     "pr_opened": {
       "title": "有拉取请求被打开",
       "detail": "带着拉取请求唤醒机器人"
@@ -170,16 +177,7 @@
       "title": "工作流运行结束",
       "detail": "任何结果，可只看一个分支或工作流"
     },
-    "every": {
-      "title": "每隔几分钟",
-      "detail": "工作时间内的定时查看"
-    },
-    "at": {
-      "title": "在固定时间",
-      "detail": "每天或某几天"
-    },
     "promptPlaceholder": "拿它做什么？",
-    "doesWithIt": "机器人拿它做什么",
     "onlyPRs": "只看这些拉取请求",
     "onlyIssues": "只看这些议题",
     "onlyRuns": "只看这些运行",
@@ -191,7 +189,7 @@
     "lookEvery": "查看间隔",
     "minutes": "分钟",
     "footnote": "lich 不用 AI 查看；只有出现新内容时才唤醒机器人。",
-    "more": "何时运行、如何运行"
+    "when": "何时"
   },
   "runtime": {
     "agentAndModel": "智能体和模型",

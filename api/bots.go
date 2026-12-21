@@ -31,7 +31,8 @@ var (
 )
 
 // The outcomes a routine run ends in. A run is RunRunning from the moment its
-// prompt is handed to the session until that turn ends.
+// prompt is handed to the session until that turn ends, and RunWaiting while
+// that turn is stopped on the person.
 const (
 	RunRunning  = "running"
 	RunQuiet    = "quiet"

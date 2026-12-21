@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
@@ -104,16 +105,16 @@ func TestRuntimeLabel(t *testing.T) {
 // it ran in; a second click folds it.
 func TestTodayRunOpensItsReport(t *testing.T) {
 	var opened []string
-	tab := &botTab{md: markdown.Cache{}, link: func(string) {},
+	tab := &botTab{md: markdown.Cache{}, link: func(string) {}, providers: runtimeBook(t, map[string][2]bool{"claude": {true, true}}),
 		session: func(id string) (sessionView, bool) {
-			return sessionView{ID: id, projectID: "p1"}, true
+			return sessionView{ID: id, Kind: "claude", projectID: "p1"}, true
 		},
 		open: func(_, id string) { opened = append(opened, id) },
 	}
 	run := api.RoutineRun{ID: 7, RoutineName: "triage", SessionID: "bot", Chat: "bot-triage", Model: "small",
 		Outcome: api.RunReported, Started: 100, Ended: 142, Summary: "Two PRs wait.\n\nBoth need a review."}
 	rig := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		rows := tab.todayRows(th, []api.RoutineRun{run}, 1, 48)
+		rows := tab.todayRows(th, []api.RoutineRun{run})
 		children := make([]layout.FlexChild, len(rows))
 		for i, r := range rows {
 			children[i] = layout.Rigid(r)
@@ -125,6 +126,10 @@ func TestTodayRunOpensItsReport(t *testing.T) {
 	if tab.opened != 7 {
 		t.Fatalf("opened %d, want the run", tab.opened)
 	}
+	rig.frame()
+	for _, want := range []string{"Small · 42s", "Open in chat"} {
+		rig.at(t, want)
+	}
 	rig.click(t, rig.at(t, "Open in chat"))
 	if len(opened) != 1 || opened[0] != "bot-triage" {
 		t.Fatalf("opened %v, want the session the run ran in", opened)
@@ -132,6 +137,60 @@ func TestTodayRunOpensItsReport(t *testing.T) {
 	rig.click(t, rig.at(t, "triage"))
 	if tab.opened != 0 {
 		t.Fatalf("a second click left run %d open", tab.opened)
+	}
+}
+
+// A run's report is drawn as the Markdown the bot wrote, and a click on a link
+// in it opens the link.
+func TestRunReportIsMarkdownWithLinks(t *testing.T) {
+	var links []string
+	tab := &botTab{md: markdown.Cache{}, link: func(url string) { links = append(links, url) },
+		session: func(string) (sessionView, bool) { return sessionView{}, false }}
+	run := api.RoutineRun{ID: 7, Outcome: api.RunFailed, Summary: "[the failed run](https://example.com/run/1)"}
+	rig := newFrameRig(image.Pt(400, 100), func(gtx C, th *ui.Theme) { tab.runReport(gtx, th, run, "") })
+	rig.frame()
+	if rig.shows(run.Summary) || !rig.shows("Failed") {
+		t.Fatalf("the report shows its source, or not how the run ended")
+	}
+	for y := 0; y < 100 && len(links) == 0; y += 6 {
+		rig.click(t, f32.Pt(90, float32(y)))
+	}
+	if len(links) != 1 || links[0] != "https://example.com/run/1" {
+		t.Fatalf("clicks opened %q, want the report's link", links)
+	}
+}
+
+// In the narrowest dock an unfolded run keeps its routine's name whole, what
+// it ran on under it.
+func TestOpenRunKeepsItsNameInANarrowDock(t *testing.T) {
+	tab := &botTab{md: markdown.Cache{}, providers: runtimeBook(t, map[string][2]bool{"claude": {true, true}}),
+		session: func(string) (sessionView, bool) { return sessionView{Kind: "claude"}, true }}
+	run := api.RoutineRun{ID: 7, RoutineName: "A pull request opens", Model: "small", Effort: "small", Started: 100, Ended: 172, Outcome: api.RunQuiet}
+	tab.opened = 7
+	place := func(width int) (name, facts f32.Point) {
+		rig := newFrameRig(image.Pt(width, 200), func(gtx C, th *ui.Theme) { tab.runRow(gtx, th, run) })
+		rig.frame()
+		return rig.at(t, "A pull request opens"), rig.at(t, "Small · Small · 1m 12s")
+	}
+	if name, facts := place(484); name.Y != facts.Y {
+		t.Errorf("in a wide dock the facts are at %v, the name at %v, want one line", facts, name)
+	}
+	if name, facts := place(304); facts.Y <= name.Y {
+		t.Errorf("in a narrow dock the facts are at %v, the name at %v, want them under it", facts, name)
+	}
+}
+
+// A model or effort the run took from the provider's default leaves no gap in
+// what it ran on.
+func TestRunFactsLeaveOutWhatIsTheDefault(t *testing.T) {
+	tab := &botTab{providers: runtimeBook(t, map[string][2]bool{"claude": {true, true}}),
+		session: func(string) (sessionView, bool) { return sessionView{Kind: "claude"}, true }}
+	for _, c := range []struct{ model, effort, want string }{
+		{"big", "small", "Big · Small · 1m 12s"}, {"big", "", "Big · 1m 12s"}, {"", "small", "Small · 1m 12s"}, {"", "", "1m 12s"},
+	} {
+		if got := tab.runFacts(api.RoutineRun{Model: c.model, Effort: c.effort, Started: 100, Ended: 172}); got != c.want {
+			t.Errorf("model %q effort %q reads %q, want %q", c.model, c.effort, got, c.want)
+		}
 	}
 }
 

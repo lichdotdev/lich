@@ -10,39 +10,35 @@ import (
 )
 
 var (
-	icBotPush  = icons.Lucide("git-branch")
-	icBotTag   = icons.Lucide("tag")
-	icBotMerge = icons.Lucide("git-merge")
-	icBotGap   = icons.Lucide("triangle-alert")
-	icBotGone  = icons.Lucide("file-x")
+	icBotGap  = icons.Lucide("triangle-alert")
+	icBotGone = icons.Lucide("file-x")
 )
 
-// botGitSwitch is one of the Access sub-tab's git switches: its words, the
+// botGitSwitch is one of the settings' git switches: its words, the
 // command it stands for, and how it reads and writes its field of api.BotGit.
 type botGitSwitch struct {
 	key, command string
-	icon         *icons.Icon
 	on           func(api.BotGit) bool
 	set          func(*api.BotGit, bool)
 }
 
-// botGitSwitches are push, tag and merge, in the order the Access sub-tab
-// lists them; the command is what the agent would type, not translated.
+// botGitSwitches are push, tag and merge, in the order the settings
+// list them; the command is what the agent would type, not translated.
 var botGitSwitches = []botGitSwitch{
-	{"bots.tab.gitPush", "git push", icBotPush, func(g api.BotGit) bool { return g.Push }, func(g *api.BotGit, on bool) { g.Push = on }},
-	{"bots.tab.gitTag", "git push --tags", icBotTag, func(g api.BotGit) bool { return g.Tag }, func(g *api.BotGit, on bool) { g.Tag = on }},
-	{"bots.tab.gitMerge", "gh pr merge", icBotMerge, func(g api.BotGit) bool { return g.Merge }, func(g *api.BotGit, on bool) { g.Merge = on }},
+	{"bots.tab.gitPush", "git push", func(g api.BotGit) bool { return g.Push }, func(g *api.BotGit, on bool) { g.Push = on }},
+	{"bots.tab.gitTag", "git push --tags", func(g api.BotGit) bool { return g.Tag }, func(g *api.BotGit, on bool) { g.Tag = on }},
+	{"bots.tab.gitMerge", "gh pr merge", func(g api.BotGit) bool { return g.Merge }, func(g *api.BotGit, on bool) { g.Merge = on }},
 }
 
-// accessRows are the Access sub-tab's rows: what the bot may do, its git
-// switches and the library's MCP servers, each under its own label, with a
-// line for each kind of its sessions a switch does not hold in.
+// accessRows are what the bot may do: its git switches, with a line under them
+// for each kind of its sessions they do not hold in, and the library's MCP
+// servers, each group under its own label.
 func (t *botTab) accessRows(th *ui.Theme, id string, bot api.Bot) []layout.Widget {
-	rows := []layout.Widget{func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("bots.tab.git")) }}
-	rows = append(rows, t.unheldRows(th, bot)...)
+	rows := []layout.Widget{botSection(th, i18n.T("bots.tab.git"), "")}
 	for i := range botGitSwitches {
 		rows = append(rows, func(gtx C) D { return t.gitRow(gtx, th, id, bot, &t.git[i], botGitSwitches[i]) })
 	}
+	rows = append(rows, t.unheldRows(th, bot)...)
 	t.mu.Lock()
 	home := t.home
 	t.mu.Unlock()
@@ -92,20 +88,7 @@ func (t *botTab) gitRow(gtx C, th *ui.Theme, id string, bot api.Bot, sw *ui.Swit
 	} else {
 		sw.Value = s.on(git)
 	}
-	e := homeEntry{name: i18n.T(s.key), detail: s.command}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	h := gtx.Dp(artifactRowHeight)
-	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-	return layout.Inset{Left: rowInset, Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = h
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(inNodeColumn(func(gtx C) D { return s.icon.Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-			ui.Gap(1.5),
-			layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, api.BotFileDiff{}, false) }),
-			ui.Gap(1),
-			layout.Rigid(th.Switch(sw).Layout),
-		)
-	})
+	return switchRow(th, i18n.T(s.key), th.Text(ui.TextXS, s.command).Mono(), sw, false)(gtx)
 }
 
 // shownGit is the switches to draw: the ones last clicked until the store

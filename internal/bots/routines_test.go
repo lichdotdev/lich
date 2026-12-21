@@ -2,11 +2,13 @@ package bots
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 // How a routine's turn ends decides what the person hears, by the tool, by
@@ -332,5 +334,46 @@ func TestChannelSeatDoesNotQuietItsBotsRun(t *testing.T) {
 	}
 	if _, err := r.Quiet(t.Context(), api.FromOptions{From: "atlas"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A run waits on the person only until its session works again: the bot and
+// the run's own row both follow each wait and each answer, over an event. The
+// person is notified of the first wait alone.
+func TestRunStopsWaitingOnceAnswered(t *testing.T) {
+	for _, p := range providers.Registry {
+		t.Run(p.ID, func(t *testing.T) { runStopsWaitingOnceAnswered(t, p.ID) })
+	}
+}
+
+func runStopsWaitingOnceAnswered(t *testing.T, kind string) {
+	t.Helper()
+	r := newRigOf(t, kind, "atlas")
+	r.f.attached = false
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.Observe("atlas", stateBusy)
+	for i, step := range []struct{ state, want string }{
+		{stateWaiting, api.RunWaiting}, {stateBusy, api.RunRunning}, {stateWaiting, api.RunWaiting}, {stateBusy, api.RunRunning},
+	} {
+		r.f.events = nil
+		r.Observe("atlas", step.state)
+		bots, err := r.List(t.Context(), api.None{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bots[0].RunState != step.want {
+			t.Errorf("step %d, %s: the bot is %s, want %s", i, step.state, bots[0].RunState, step.want)
+		}
+		if runs := r.runs(t, "atlas"); runs[0].Outcome != step.want {
+			t.Errorf("step %d, %s: its run is %s, want %s", i, step.state, runs[0].Outcome, step.want)
+		}
+		if !slices.Contains(r.f.events, api.BotsEvent.Name) {
+			t.Errorf("step %d, %s: sent no bots event", i, step.state)
+		}
+	}
+	if len(r.f.notified) != 1 {
+		t.Errorf("notified %q, want the first wait alone", r.f.notified)
 	}
 }

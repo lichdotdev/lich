@@ -96,12 +96,130 @@ func TestEventRoutineFromForm(t *testing.T) {
 		t.Fatalf("editing opened on mode %q, value %q, skip drafts %v", form.mode, form.value.Text(), form.skipDrafts.Value)
 	}
 	form.start(api.Routine{})
-	if form.mode != "" {
-		t.Fatalf("a new routine opened on %q, want the list of kinds", form.mode)
+	if form.mode != routineEvery || form.value.Text() != "30m" {
+		t.Fatalf("a new routine opened on %q, %q, want every 30m", form.mode, form.value.Text())
 	}
 	form.pick(api.EventPRComment)
 	if form.value.Text() != strconv.Itoa(api.EventEveryDefault) || !form.skipDrafts.Value {
 		t.Fatalf("a new event suggests %q, skip drafts %v", form.value.Text(), form.skipDrafts.Value)
+	}
+}
+
+// Trying another way to wake the routine keeps what was typed for the first,
+// and an event left without a name takes the event's.
+func TestRoutineWakesKeepWhatWasTyped(t *testing.T) {
+	var form routineForm
+	form.start(api.Routine{ID: "r1", Name: "Heartbeat", Every: 45, Prompt: "look"})
+	form.pick(routineAt)
+	if form.value.Text() != "09:00" {
+		t.Errorf("At suggests %q", form.value.Text())
+	}
+	form.pick(api.EventChecksFailed)
+	form.value.SetText("7")
+	form.pick(api.EventIssueOpened)
+	if form.value.Text() != "7" || form.wakes.Value != routineOnEvent {
+		t.Errorf("another event: looks every %q, wakes %q; want the 7 kept", form.value.Text(), form.wakes.Value)
+	}
+	if r, ok := form.routine("s1"); !ok || r.Name != "Heartbeat" || r.Event != api.EventIssueOpened {
+		t.Errorf("event routine = %+v, %v, want its own name kept", r, ok)
+	}
+	form.name.SetText("")
+	if r, _ := form.routine("s1"); r.Name != "An issue opens" {
+		t.Errorf("an event with no name is called %q", r.Name)
+	}
+	form.pick(routineEvery)
+	if form.value.Text() != "45m" {
+		t.Errorf("back on Every: %q, want the 45m it had", form.value.Text())
+	}
+}
+
+// A filter the picked event does not take is not saved: the form hides it, and
+// nothing that event finds would ever pass it.
+func TestRoutineDropsTheFilterItsEventDoesNotTake(t *testing.T) {
+	filter := api.RoutineFilter{Base: "main", Label: "bug", Drafts: true}
+	for _, event := range api.RoutineEvents {
+		want := filter
+		switch event {
+		case api.EventIssueOpened:
+			want = api.RoutineFilter{Label: "bug"}
+		case api.EventRunFinished:
+			want = api.RoutineFilter{Base: "main", Label: "bug"}
+		}
+		var form routineForm
+		form.start(api.Routine{ID: "r1", Name: "Triage", Prompt: "look", Every: 5, Event: api.EventPROpened, Filter: filter})
+		form.pick(event)
+		if r, ok := form.routine("s1"); !ok || r.Filter != want {
+			t.Errorf("%s saves %+v, %v, want %+v", event, r.Filter, ok, want)
+		}
+	}
+}
+
+// An event's form asks only what that event can be narrowed by, and never the
+// days and hours of a schedule.
+func TestEventFormAsksWhatTheEventTakes(t *testing.T) {
+	for _, event := range api.RoutineEvents {
+		want := []string{"Only pull requests", "Base branch, any", "Label, any", "Skip drafts"}
+		switch event {
+		case api.EventIssueOpened:
+			want = []string{"Only issues", "Label, any"}
+		case api.EventRunFinished:
+			want = []string{"Only runs", "Branch, any", "Workflow, any"}
+		}
+		var form routineForm
+		form.start(api.Routine{})
+		form.pick(event)
+		var root ui.Root
+		rig := newFrameRig(image.Pt(484, 900), func(gtx C, th *ui.Theme) { form.layout(gtx, th, &root, "s1", "") })
+		rig.frame()
+		var got []string
+		for _, l := range []string{"Only pull requests", "Only issues", "Only runs", "Base branch, any", "Branch, any", "Label, any", "Workflow, any", "Skip drafts", "Days", "Hours"} {
+			if rig.shows(l) {
+				got = append(got, l)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s asks %q, want %q", event, got, want)
+		}
+	}
+}
+
+// The page opens on the day's newest runs, down to one the person unfolded,
+// and shows the rest when asked.
+func TestTodayOpensOnItsNewestRuns(t *testing.T) {
+	runs := make([]api.RoutineRun, 14)
+	for i := range runs {
+		runs[i].ID = int64(100 - i)
+	}
+	tab := &botTab{}
+	if got := tab.shownRuns(runs); got != runsShown {
+		t.Errorf("opens on %d runs, want %d", got, runsShown)
+	}
+	tab.opened = runs[8].ID
+	if got := tab.shownRuns(runs); got != 9 {
+		t.Errorf("shows %d runs with the ninth unfolded, want it kept", got)
+	}
+	tab.allRuns = true
+	if got := tab.shownRuns(runs); got != len(runs) {
+		t.Errorf("shows %d runs once asked for the rest, want %d", got, len(runs))
+	}
+}
+
+func TestRunWords(t *testing.T) {
+	for _, c := range []struct{ outcome, said, want string }{
+		{api.RunReported, "CI is red", "CI is red"},
+		{api.RunReported, "", "It said nothing."},
+		{api.RunQuiet, "", "Nothing new"},
+		{api.RunSkipped, "", "Skipped"},
+		{api.RunFailed, "gh: not logged in", "Failed · gh: not logged in"},
+		{api.RunWaiting, "", "Waiting for you"},
+		{api.RunRunning, "", "Working"},
+		{api.RunStopped, "half", "Stopped · half"},
+	} {
+		if got := runWords(api.RoutineRun{Outcome: c.outcome}, c.said); got != c.want {
+			t.Errorf("%s %q reads %q, want %q", c.outcome, c.said, got, c.want)
+		}
 	}
 }
 
@@ -148,7 +266,7 @@ func TestRoutineNext(t *testing.T) {
 		{now.Add(12 * time.Minute), "in 12m"},
 		{now.Add(20 * time.Second), "in 1m"},
 		{now.Add(4 * time.Hour), "14:00"},
-		{now.Add(23 * time.Hour), "tomorrow"},
+		{now.Add(23 * time.Hour), "tomorrow 09:00"},
 	} {
 		if got := routineNext(api.Routine{Next: c.at.Unix()}, now); got != c.want {
 			t.Errorf("next at %v = %q, want %q", c.at, got, c.want)
@@ -156,6 +274,26 @@ func TestRoutineNext(t *testing.T) {
 	}
 	if got := routineNext(api.Routine{}, now); got != "" {
 		t.Errorf("a routine that cannot run says %q", got)
+	}
+}
+
+func TestRoutineStands(t *testing.T) {
+	now := time.Now()
+	r := api.Routine{Name: "Heartbeat", Next: now.Add(12*time.Minute + time.Second).Unix()}
+	paused := now.Add(time.Hour).Unix()
+	for _, c := range []struct {
+		bot  api.Bot
+		want string
+	}{
+		{api.Bot{}, "in 12m"},
+		{api.Bot{Running: "Triage", RunState: api.RunWaiting}, "in 12m"},
+		{api.Bot{Running: "Heartbeat", RunState: api.RunRunning}, "running"},
+		{api.Bot{Running: "Heartbeat", RunState: api.RunWaiting, PausedUntil: paused}, "Waiting for you"},
+		{api.Bot{PausedUntil: paused}, "paused"},
+	} {
+		if got := routineStands(c.bot, r, now); got != c.want {
+			t.Errorf("%+v: the row ends with %q, want %q", c.bot, got, c.want)
+		}
 	}
 }
 

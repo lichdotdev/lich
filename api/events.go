@@ -365,8 +365,8 @@ var (
 	// once a change to any of them is true.
 	BotsEvent = defineEvent[[]Bot]("bots")
 
-	// BotRunEvent carries one routine run as it starts and as it ends. The
-	// window holds a bot's finished turn back from unread until the run's
+	// BotRunEvent carries one routine run as it starts, as it stops on the
+	// person and works again, and as it ends. The window holds a bot's finished turn back from unread until the run's
 	// outcome says whether it was worth reading.
 	BotRunEvent = defineEvent[RoutineRun]("bot.run")
 

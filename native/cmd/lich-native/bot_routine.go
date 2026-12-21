@@ -2,14 +2,13 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -19,40 +18,44 @@ import (
 )
 
 var (
-	icBot         = icons.Lucide("bot")
-	icBotPaused   = icons.Lucide("pause")
-	icRoutine     = icons.Lucide("repeat")
-	icRoutineAt   = icons.Lucide("clock")
-	icRoutineDel  = icons.Lucide("trash-2")
-	icRoutineRun  = icons.Lucide("play")
-	icRoutineEdit = icons.Lucide("pencil")
-	icCheckCmd    = icons.Lucide("terminal")
+	icBot        = icons.Lucide("bot")
+	icBotPaused  = icons.Lucide("pause")
+	icRoutine    = icons.Lucide("repeat")
+	icRoutineAt  = icons.Lucide("clock")
+	icRoutineDel = icons.Lucide("trash-2")
 )
 
-// routineHourW is an hour field of the form's Hours row: "09:00" in mono.
-var routineHourW = ui.Space(16)
+var (
+	routineRowHeight = ui.Space(11)
+	// routineFieldW is the form's short fields: an interval, an hour ("09:00"
+	// in mono) or a number of minutes.
+	routineFieldW = ui.Space(18)
+	routineDoesH  = ui.Space(24)
+)
 
-// routineFieldW is the form's short fields, an interval or a clock: the
-// mockup's 80dp.
-var routineFieldW = ui.Space(20)
-
-// Routine modes, the form's Every/At toggle.
+// What wakes a routine, the form's Wakes. A routine's mode is one of the
+// schedules or, for routineOnEvent, the event itself.
 const (
-	routineEvery = "every"
-	routineAt    = "at"
+	routineEvery   = "every"
+	routineAt      = "at"
+	routineOnEvent = "event"
 )
 
 // weekOrder is the form's day toggles, Monday first, as time.Weekday numbers:
 // the order a week reads in the languages lich ships.
 var weekOrder = []int{1, 2, 3, 4, 5, 6, 0}
 
-// routineForm is the Bot tab's inline New routine / Edit routine form: first
-// what wakes the bot (mode ""), then that kind's fields. mode is an event of
-// api.RoutineEvents, routineEvery or routineAt.
+// routineForm is the page a routine is made and edited on, in the tab's place.
+// mode is an event of api.RoutineEvents, routineEvery or routineAt.
 type routineForm struct {
-	open       bool
-	editing    string
-	mode       string
+	open    bool
+	editing string
+	mode    string
+	wakes   ui.Enum
+	// typed keeps, by wakes, what value held before another was picked.
+	typed      map[string]string
+	event      ui.DropdownPanelState
+	events     map[string]*ui.Clickable
 	name       widget.Editor
 	value      widget.Editor
 	from       widget.Editor
@@ -63,35 +66,43 @@ type routineForm struct {
 	label      widget.Editor
 	skipDrafts ui.Bool
 	days       [7]ui.Bool
+	back       ui.Clickable
+	run        ui.Clickable
+	remove     ui.Clickable
 	cancel     ui.Clickable
 	save       ui.Clickable
-	back       ui.Clickable
 	more       ui.Clickable
-	// moreOpen shows a schedule's days, hours and check, folded behind their
-	// summary.
-	moreOpen bool
-	kinds    map[string]*ui.Clickable
+	// checkOpen shows the check command, folded behind its line.
+	checkOpen bool
+	list      widget.List
+	// opened is the routine as the form opened on it: Run now runs the saved
+	// one, so it waits while they differ.
+	opened api.Routine
 	// model and effort are the routine's own, "" for its bot's; chip draws
 	// them in the Runs on row, set by the tab each frame.
 	model, effort string
 	chip          layout.Widget
 }
 
-// start opens the form on r: its kind's fields, or for a new routine the list
-// of what can wake the bot.
+// start opens the form on r, or for a new routine on every half hour of the
+// weekdays.
 func (f *routineForm) start(r api.Routine) {
-	f.open, f.editing, f.moreOpen = true, r.ID, false
+	f.open, f.editing, f.checkOpen = true, r.ID, r.Check != ""
 	f.model, f.effort = r.Model, r.Effort
-	if f.kinds == nil {
-		f.kinds = map[string]*ui.Clickable{}
-	}
+	f.typed, f.mode = map[string]string{}, ""
+	f.list.Position = layout.Position{}
+	f.event.Close()
 	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.base, &f.label} {
 		e.SingleLine = true
 	}
 	f.name.SetText(r.Name)
-	f.mode = ""
-	if r.ID != "" {
-		f.mode = routineMode(r)
+	if r.Event != "" && r.Name == eventTitle(r.Event) {
+		f.name.SetText("")
+	}
+	if r.ID == "" {
+		f.pick(routineEvery)
+	} else {
+		f.pick(routineMode(r))
 		f.value.SetText(routineWhenText(r))
 		if r.Event != "" {
 			f.value.SetText(strconv.Itoa(r.Every))
@@ -111,6 +122,32 @@ func (f *routineForm) start(r api.Routine) {
 	for i, d := range weekOrder {
 		f.days[i].Value = len(days) == 0 || slices.Contains(days, d)
 	}
+	f.opened, _ = f.routine(r.SessionID)
+}
+
+// wakesOf is mode as the form's Wakes names it.
+func wakesOf(mode string) string {
+	if isEvent(mode) {
+		return routineOnEvent
+	}
+	return mode
+}
+
+// pick sets what wakes the routine: value comes back as it was last typed for
+// it, or as a new one suggests.
+func (f *routineForm) pick(mode string) {
+	was, now := wakesOf(f.mode), wakesOf(mode)
+	f.mode, f.wakes.Value = mode, now
+	if was == now {
+		return
+	}
+	f.typed[was] = f.value.Text()
+	suggested := map[string]string{routineEvery: "30m", routineAt: "09:00", routineOnEvent: strconv.Itoa(api.EventEveryDefault)}
+	value, ok := f.typed[now]
+	if !ok {
+		value = suggested[now]
+	}
+	f.value.SetText(value)
 }
 
 func (f *routineForm) picked() []int {
@@ -129,7 +166,7 @@ func (f *routineForm) picked() []int {
 
 func (f *routineForm) routine(sessionID string) (api.Routine, bool) {
 	name := f.name.Text()
-	if isEvent(f.mode) {
+	if isEvent(f.mode) && strings.TrimSpace(name) == "" {
 		name = eventTitle(f.mode)
 	}
 	r, ok := routineFromForm(sessionID, f.editing, routineFields{
@@ -173,7 +210,7 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 	if isEvent(in.mode) {
 		every, err := strconv.Atoi(strings.TrimSpace(in.value))
 		r.Event, r.Every, r.Check, r.Days, r.ActiveFrom, r.ActiveTo = in.mode, every, "", nil, "", ""
-		r.Filter = api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+		r.Filter = eventFilter(in)
 		return r, err == nil && every >= api.EventEveryMin && r.Name != "" && r.Prompt != ""
 	}
 	every, clock, ok := parseRoutineWhen(in.value)
@@ -188,6 +225,19 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 	}
 	r.Every, r.Clock = every, clock
 	return r, true
+}
+
+// eventFilter is the filter the form shows for its event: one left from
+// another event would match nothing, unseen.
+func eventFilter(in routineFields) api.RoutineFilter {
+	f := api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+	switch in.mode {
+	case api.EventIssueOpened:
+		f.Base, f.Drafts = "", false
+	case api.EventRunFinished:
+		f.Drafts = false
+	}
+	return f
 }
 
 // clockTyped is what a clock field holds once typed: digits only, at most
@@ -290,13 +340,17 @@ func daysLabel(days []int, names []string) string {
 }
 
 // routineWhen is a routine's schedule on one line: when, inside which hours,
-// on which days, and who added it when the bot did. An event routine says
-// how often lich looks and its filters; its name is the event.
+// on which days, and who added it when the bot did. An event routine says its
+// event, unless its name does, how often lich looks and its filters.
 func routineWhen(r api.Routine, by string) string {
 	var parts []string
 	switch {
 	case r.Event != "":
-		parts = append([]string{i18n.T("bots.routine.looks", i18n.Args{"count": r.Every})}, routineFilters(r.Filter)...)
+		if title := eventTitle(r.Event); title != r.Name {
+			parts = append(parts, title)
+		}
+		parts = append(parts, i18n.T("bots.routine.looks", i18n.Args{"count": r.Every}))
+		parts = append(parts, routineFilters(r.Filter)...)
 	case r.Clock != "":
 		parts = []string{r.Clock}
 	default:
@@ -337,7 +391,8 @@ func routineFilters(f api.RoutineFilter) []string {
 	return parts
 }
 
-// routineNext is when a routine runs next, short: in 12m, 14:30, tomorrow.
+// routineNext is when a routine runs next, short: in 12m, 14:30, tomorrow
+// 09:00.
 func routineNext(r api.Routine, now time.Time) string {
 	if r.Next == 0 {
 		return ""
@@ -351,176 +406,45 @@ func routineNext(r api.Routine, now time.Time) string {
 	case 0:
 		return at.Format("15:04")
 	case 1:
-		return i18n.T("bots.routine.tomorrow")
+		return i18n.T("bots.routine.tomorrow", i18n.Args{"time": at.Format("15:04")})
 	}
 	return scheduleTipWhen(at, now)
 }
 
-func runOutcomeText(outcome string) string {
-	switch outcome {
-	case api.RunQuiet:
-		return i18n.T("bots.outcome.quiet")
-	case api.RunReported:
-		return i18n.T("bots.outcome.reported")
-	case api.RunFailed:
-		return i18n.T("bots.outcome.failed")
-	case api.RunSkipped:
-		return i18n.T("bots.outcome.skipped")
-	case api.RunWaiting:
-		return i18n.T("bots.outcome.waiting")
-	case api.RunStopped:
-		return i18n.T("bots.outcome.stopped")
-	}
-	return i18n.T("bots.outcome.running")
-}
-
-// form is the inline routine form, laid out as the mockup's "Adding a
-// routine": name, Every/At and its value, the days, the hours, the prompt and
-// the check.
-func (f *routineForm) layout(gtx C, th *ui.Theme, sessionID string) D {
-	for _, k := range routineKinds {
-		if clickable(f.kinds, k.mode).Clicked(gtx) {
-			f.pick(k.mode)
-		}
-	}
-	if f.back.Clicked(gtx) {
-		f.mode = ""
-	}
-	if f.more.Clicked(gtx) {
-		f.moreOpen = !f.moreOpen
-	}
+// routineStands is what a routine's row ends with: its run in flight, the
+// bot's pause, or when it runs next.
+func routineStands(bot api.Bot, r api.Routine, now time.Time) string {
+	inFlight := bot.Running != "" && bot.Running == r.Name
 	switch {
-	case f.mode == "":
-		return f.kindList(gtx, th)
-	case isEvent(f.mode):
-		return f.eventForm(gtx, th, sessionID)
+	case inFlight && bot.RunState == api.RunWaiting:
+		return i18n.T("bots.outcome.waiting")
+	case inFlight:
+		return i18n.T("bots.outcome.running")
+	case botPaused(bot, now):
+		return i18n.T("bots.tab.paused")
 	}
-	return f.scheduleForm(gtx, th, sessionID)
+	return routineNext(r, now)
 }
 
-// scheduleForm is a schedule's fields: name, when, what it does, and its
-// days, hours and check folded behind their summary.
-func (f *routineForm) scheduleForm(gtx C, th *ui.Theme, sessionID string) D {
-	keepClock(&f.from)
-	keepClock(&f.to)
-	hint := i18n.T("bots.tab.everyHint")
-	if f.mode == routineAt {
-		keepClock(&f.value)
-		hint = i18n.T("bots.tab.atHint")
-	}
-	_, ok := f.routine(sessionID)
-	area := th.Textarea(&f.prompt, i18n.T("bots.tab.promptPlaceholder"))
-	area.MaxHeight = schedulePromptH
-	rows := []layout.Widget{
-		f.formHead(th),
-		formField(th, i18n.T("bots.tab.name"), smallInput(th, &f.name, i18n.T("bots.tab.namePlaceholder"), 0)),
-		formField(th, i18n.T("bots.tab."+f.mode), smallInput(th, &f.value, hint, routineFieldW)),
-		formField(th, i18n.T("bots.tab.eachTime"), area.Layout),
-		f.moreLine(th),
-	}
-	if f.moreOpen {
-		rows = append(rows, f.moreFields(th))
-	}
-	return ui.Stack(3, append(rows, f.actions(th, ok))...)(gtx)
-}
-
-// routineLabelW is the column the labels of the form's rows share.
-var routineLabelW = ui.Space(16)
-
-// The wake check's lines: it is one tall until typed in, and stops growing at
-// checkRows; checkLeading is its line height.
-const (
-	checkRows    = 4
-	checkLeading = unit.Sp(16)
-)
-
-// labelledRow is a label in the shared column, then its field.
-func labelledRow(th *ui.Theme, label string, field layout.Widget) layout.Widget {
-	return func(gtx C) D {
-		return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(routineLabelW), gtx.Constraints.Min.Y))
-				return layout.Inset{Top: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextXS, label).Muted().Layout)
+// routineRow is one routine: its glyph, its name over when it runs, and when
+// it runs next. A click opens it.
+func (t *botTab) routineRow(gtx C, th *ui.Theme, id string, bot api.Bot, r api.Routine) D {
+	sv, _ := t.session(id)
+	now := time.Now()
+	next := routineStands(bot, r, now)
+	return th.NavRow(gtx, t.row(r.ID), false, routineRowHeight, botRowPad, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(iconGlyph(routineGlyph(r), th.MutedForeground)),
+			ui.Gap(2.5),
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.Y = 0
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(th.Text(ui.TextXS, r.Name).Weight(font.Medium).Truncated().Layout),
+					layout.Rigid(th.Text(ui.TextXS, routineWhen(r, sv.Label)).Muted().Truncated().Layout),
+				)
 			}),
 			ui.Gap(2),
-			layout.Flexed(1, field),
+			layout.Rigid(th.Text(ui.TextXS, next).Mono().Muted().Layout),
 		)
-	}
-}
-
-// checkField is the wake check: a mono field that grows to checkRows lines as
-// it is typed, with what its exit status means under it.
-func (f *routineForm) checkField(th *ui.Theme) layout.Widget {
-	area := th.Textarea(&f.check, i18n.T("bots.tab.checkPlaceholder"))
-	area.Compact, area.Mono, area.Size, area.Leading, area.PadY = true, true, ui.TextXS, checkLeading, ui.Space(1.5)
-	area.MaxHeight = unit.Dp(checkRows*checkLeading) + 2*ui.Space(1.5)
-	return area.Layout
-}
-
-// runsOn is the routine's model chip, nothing before the tab has set it.
-func (f *routineForm) runsOn(gtx C) D {
-	if f.chip == nil {
-		return D{}
-	}
-	return f.chip(gtx)
-}
-
-// moreFields are a schedule's days, hours, wake check and model, each a
-// labelled row.
-func (f *routineForm) moreFields(th *ui.Theme) layout.Widget {
-	hours := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(smallInput(th, &f.from, "09:00", routineHourW)), ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, "–").Muted().Layout), ui.Gap(2),
-			layout.Rigid(smallInput(th, &f.to, "18:00", routineHourW)),
-		)
-	}
-	check := ui.Stack(1, f.checkField(th), th.Footnote(i18n.T("bots.tab.checkHelp")).Layout)
-	return layout.Widget(ui.Stack(2,
-		labelledRow(th, i18n.T("bots.tab.days"), func(gtx C) D { return f.dayToggles(gtx, th) }),
-		labelledRow(th, i18n.T("bots.tab.hours"), hours),
-		labelledRow(th, i18n.T("bots.tab.wakeIf"), check),
-		labelledRow(th, i18n.T("bots.tab.runsOn"), f.runsOn),
-	))
-}
-
-func smallInput(th *ui.Theme, e *widget.Editor, hint string, width unit.Dp) layout.Widget {
-	in := th.Input(e, hint)
-	in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, width != 0, width
-	return in.Layout
-}
-
-// formField is a label over its field.
-func formField(th *ui.Theme, label string, field layout.Widget) layout.Widget {
-	return ui.Stack(1, th.Label(label).Layout, field)
-}
-
-// actions is Cancel and Add (Save while editing), at the form's end.
-func (f *routineForm) actions(th *ui.Theme, ok bool) layout.Widget {
-	cancel := th.Button(&f.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
-	label := i18n.T("bots.tab.add")
-	if f.editing != "" {
-		label = i18n.T("bots.tab.save")
-	}
-	save := th.Button(&f.save, label)
-	save.Size, save.Disabled = ui.SizeSM, !ok
-	return func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
-	}
-}
-
-func (f *routineForm) dayToggles(gtx C, th *ui.Theme) D {
-	letters := strings.Split(i18n.T("bots.tab.dayLetters"), ",")
-	row := make([]layout.FlexChild, 0, 2*len(weekOrder))
-	for i := range weekOrder {
-		if i > 0 {
-			row = append(row, ui.Gap(1))
-		}
-		t := th.Toggle(&f.days[i], letters[i%len(letters)])
-		t.Size = ui.ToggleSizeSM
-		row = append(row, layout.Rigid(t.Layout))
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	})
 }

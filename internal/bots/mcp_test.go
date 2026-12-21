@@ -132,7 +132,7 @@ func TestSetMCPConcurrentSwitchesKeepEveryChange(t *testing.T) {
 	}
 }
 
-// The Files sub-tab lists the library's servers as the bot has them, and says
+// The Bot tab's settings list the library's servers as the bot has them, and says
 // whether its provider takes them only in a chat.
 func TestFilesListsTheBotsServers(t *testing.T) {
 	for _, p := range providers.Registry {

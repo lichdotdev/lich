@@ -13,12 +13,11 @@ import (
 )
 
 var (
-	icBotMCP      = icons.Lucide("plug")
 	icBotChatOnly = icons.Lucide("message-square")
 	icBotNoMCP    = icons.Lucide("ban")
 )
 
-// botMCPState is what the Files sub-tab's MCP servers hold between frames:
+// botMCPState is what the settings' MCP servers hold between frames:
 // a switch per server, the Settings link, and whether a switch changed since
 // the bot came on screen, which is when the footnote shows.
 type botMCPState struct {
@@ -50,7 +49,7 @@ func (t *botTab) mcpRows(th *ui.Theme, id string, home api.BotFiles) []layout.Wi
 	if home.MCP == nil {
 		return nil
 	}
-	rows := []layout.Widget{func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("bots.tab.mcp")) }}
+	rows := []layout.Widget{botSection(th, i18n.T("bots.tab.mcp"), "")}
 	if home.MCPNone {
 		if sv, ok := t.session(id); ok {
 			name := t.providers.nameOf(sv.Kind)
@@ -79,9 +78,9 @@ func (t *botTab) mcpRows(th *ui.Theme, id string, home api.BotFiles) []layout.Wi
 	return rows
 }
 
-// mcpGap is the amber line saying where the bot's agent takes none of them.
+// mcpGap is the amber line saying where a group of switches does not reach.
 func (t *botTab) mcpGap(gtx C, th *ui.Theme, ic *icons.Icon, text string) D {
-	return layout.Inset{Left: rowInset, Right: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: botRowPad, Right: botRowPad, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		glyph := func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), th.ToneWait) }
 		return th.Stat(gtx, glyph, text, th.ToneWait)
 	})
@@ -107,7 +106,7 @@ func (t *botTab) mcpNone(gtx C, th *ui.Theme) D {
 	if t.mcp.settings.Clicked(gtx) && t.openMCPSettings != nil {
 		t.openMCPSettings()
 	}
-	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.mcpNone")).Muted().Layout),
 			ui.Gap(1.5),
@@ -125,28 +124,11 @@ func (t *botTab) mcpRow(gtx C, th *ui.Theme, id string, sv api.BotMCPServer) D {
 	} else {
 		sw.Value = sv.On
 	}
-	detail := sv.Command
+	detail := th.Text(ui.TextXS, sv.Command).Mono()
 	if sv.Everywhere {
-		detail = i18n.T("bots.tab.mcpEverywhere")
+		detail = th.Text(ui.TextXS, i18n.T("bots.tab.mcpEverywhere"))
 	}
-	e := homeEntry{name: sv.Name, detail: detail}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	h := gtx.Dp(artifactRowHeight)
-	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-	return layout.Inset{Left: rowInset, Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = h
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(inNodeColumn(func(gtx C) D { return icBotMCP.Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-			ui.Gap(1.5),
-			layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, api.BotFileDiff{}, false) }),
-			ui.Gap(1),
-			layout.Rigid(func(gtx C) D {
-				s := th.Switch(sw)
-				s.Disabled = sv.Everywhere
-				return s.Layout(gtx)
-			}),
-		)
-	})
+	return switchRow(th, sv.Name, detail, sw, sv.Everywhere)(gtx)
 }
 
 // switchMCP shows the switch where it was put at once and tells the backend,

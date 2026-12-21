@@ -5,17 +5,16 @@
     "checked": "quando a verificação passa",
     "addedBy": "criada por {name}",
     "inMinutes": "em {count} min",
-    "tomorrow": "amanhã",
+    "tomorrow": "amanhã {time}",
     "looks": "Olha a cada {count} min",
     "into": "para {base}"
   },
   "outcome": {
-    "quiet": "quieta",
-    "reported": "novidade",
-    "failed": "falhou",
-    "skipped": "pulada",
-    "waiting": "esperando",
-    "stopped": "parada",
+    "quiet": "Nada de novo",
+    "failed": "Falhou",
+    "skipped": "Pulada",
+    "waiting": "Esperando você",
+    "stopped": "Parada",
     "running": "rodando"
   },
   "failed": "O lich não conseguiu fazer isso",
@@ -30,13 +29,10 @@
     "rolePlaceholder": "Papel, como Revisor",
     "routines": "Rotinas",
     "addRoutine": "Adicionar rotina",
-    "changeLook": "Trocar visual",
     "look": "Visual",
     "channels": "Canais",
     "asleep": "dormindo",
     "workedAt": "trabalhou {duration} · {time}",
-    "files": "Arquivos",
-    "skills": "Skills",
     "mcp": "Servidores MCP",
     "mcpChatOnly": "{provider} só recebe estes na visão de chat",
     "mcpNoneHere": "{provider} não recebe nenhum destes no Windows",
@@ -44,7 +40,6 @@
     "mcpAddInSettings": "Adicione um em Configurações",
     "mcpEverywhere": "Ligado para todas as sessões em Configurações",
     "mcpNextStart": "O chat aberto recebe isto no próximo início",
-    "access": "Acesso",
     "git": "Git",
     "gitPush": "Fazer push de branches",
     "gitTag": "Fazer push de tags",
@@ -52,45 +47,61 @@
     "gitUnheldOldPlugin": "Algumas sessões dele rodam um lich-plugin antigo demais para respeitar estas chaves",
     "gitUnheldNoHooks": "O {provider} não roda hooks no chat, então estas chaves não valem lá",
     "today": "Hoje",
-    "usage": "{count} de {limit} execuções hoje",
+    "usage": "{limit} execuções · {count} usadas hoje",
     "noRuns": "Nenhuma execução hoje.",
     "runNow": "Rodar agora",
-    "edit": "Editar",
     "delete": "Excluir",
     "newRoutine": "Nova rotina",
-    "editRoutine": "Editar rotina",
-    "namePlaceholder": "Nome",
+    "namePlaceholder": "Ronda",
     "every": "A cada",
     "at": "Às",
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "S,T,Q,Q,S,S,D",
     "promptPlaceholder": "O que ela deve fazer a cada vez?",
-    "checkPlaceholder": "o comando sai com 0",
     "days": "Dias",
     "hours": "Horário",
-    "wakeIf": "Acordar se",
     "runsOn": "Roda em",
     "checkHelp": "saída 0 acorda com o que ele imprimiu · 1 pula · qualquer outra falha",
     "add": "Adicionar",
     "save": "Salvar",
     "pausedLimit": {
-      "one": "Pausado até a meia-noite: {count} execução hoje",
-      "other": "Pausado até a meia-noite: {count} execuções hoje"
+      "one": "Pausado até a meia-noite · {used} de {count} execução hoje",
+      "other": "Pausado até a meia-noite · {used} de {count} execuções hoje"
     },
     "pausedFailures": {
       "one": "Pausado depois de {count} execução com falha",
       "other": "Pausado depois de {count} execuções com falha"
     },
     "resume": "Retomar",
-    "next": "Próxima: {routine} {when}",
     "paused": "pausada",
     "removeRole": "Remover papel de bot",
     "shell": "Um terminal não vira bot: abra a sessão de um agente para torná-la um.",
     "name": "Nome",
-    "eachTime": "O que o bot faz a cada vez",
     "noReport": "Não disse nada.",
-    "openInChat": "Abrir no chat"
+    "openInChat": "Abrir no chat",
+    "asleepIdle": "Dormindo",
+    "asleepUntil": "Dormindo · {routine} {when}",
+    "working": "Trabalhando",
+    "workingOn": "Trabalhando em {routine}",
+    "waiting": "Esperando você",
+    "runs": {
+      "one": "{count} execução",
+      "other": "{count} execuções"
+    },
+    "moreRuns": {
+      "one": "Mostrar mais {count} execução",
+      "other": "Mostrar mais {count} execuções"
+    },
+    "settings": "Configurações de {name}",
+    "change": "Trocar",
+    "dailyLimit": "Limite diário",
+    "knows": "O que ele sabe",
+    "skill": "skill",
+    "wakes": "Acorda",
+    "onEvent": "Num evento",
+    "does": "Faz",
+    "checkFold": "Acordar só quando um comando sai com 0"
   },
   "menu": {
     "make": "Tornar bot…",
@@ -139,8 +150,6 @@
     "firstHint": "Responde suas mensagens que não citam ninguém."
   },
   "kind": {
-    "events": "Quando algo acontece, sem IA até lá",
-    "schedules": "Por horário",
     "pr_opened": {
       "title": "Um pull request é aberto",
       "detail": "Acorda o bot com o pull request"
@@ -173,16 +182,7 @@
       "title": "Uma execução de workflow termina",
       "detail": "Qualquer resultado, opcionalmente de uma branch ou um workflow"
     },
-    "every": {
-      "title": "A cada poucos minutos",
-      "detail": "Um pulso, no horário de trabalho"
-    },
-    "at": {
-      "title": "Num horário",
-      "detail": "Todo dia ou em alguns dias"
-    },
     "promptPlaceholder": "O que ele deve fazer com isso?",
-    "doesWithIt": "O que o bot faz com isso",
     "onlyPRs": "Só pull requests",
     "onlyIssues": "Só issues",
     "onlyRuns": "Só execuções",
@@ -194,7 +194,7 @@
     "lookEvery": "Olhar a cada",
     "minutes": "minutos",
     "footnote": "O lich olha sem IA; o bot só acorda quando aparece algo novo.",
-    "more": "Quando e como roda"
+    "when": "Quando"
   },
   "runtime": {
     "agentAndModel": "Agente e modelo",

@@ -26,8 +26,8 @@ func accessRig(tab *botTab, bot api.Bot) *frameRig {
 	})
 }
 
-// The Access sub-tab lists the three git switches with the command each
-// stands for, and says where a switch turned off does not hold.
+// The settings list the three git switches with the command each stands for,
+// and say under them where a switch turned off does not hold.
 func TestBotAccessListsGitSwitches(t *testing.T) {
 	tab := &botTab{
 		id: "s1", bots: new(botsStore), artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
@@ -44,6 +44,9 @@ func TestBotAccessListsGitSwitches(t *testing.T) {
 		"cursor runs no hooks in its chat, so these switches do not hold there",
 		"Some of its sessions run a lich-plugin too old to hold these switches"} {
 		rig.at(t, want)
+	}
+	if rig.at(t, "Some of its sessions run a lich-plugin too old to hold these switches").Y < rig.at(t, "Merge pull requests").Y {
+		t.Error("the gap is drawn over the switches, want it under them")
 	}
 	if !tab.git[0].Value || tab.git[1].Value || tab.git[2].Value {
 		t.Errorf("switches = %v %v %v, want push alone on", tab.git[0].Value, tab.git[1].Value, tab.git[2].Value)

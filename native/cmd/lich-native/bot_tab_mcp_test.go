@@ -10,9 +10,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// mcpRig draws the Access sub-tab of a bot with every git switch on, where
-// the library's servers moved from Files (mockup "Bot – permissions and
-// memory diff").
+// mcpRig draws what a bot with every git switch on may use.
 func mcpRig(tab *botTab) *frameRig {
 	if tab.bots == nil {
 		tab.bots = new(botsStore)
@@ -28,7 +26,7 @@ func mcpRig(tab *botTab) *frameRig {
 	})
 }
 
-// The Access sub-tab lists the library's servers under their label, a
+// The settings list the library's servers under their label, a
 // Settings-wide one saying so, and the chat-only line for a provider whose
 // terminal takes none.
 func TestBotAccessListsMCPServers(t *testing.T) {

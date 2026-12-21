@@ -63,7 +63,7 @@ func (s *Service) SetBotGit(sessionID string, git api.BotGit) error {
 }
 
 // newBotGitOff is what a new bot may not run: none of the three until the
-// person turns one on in its Access tab.
+// person turns one on in its Bot tab.
 const newBotGitOff = `["merge","push","tag"]`
 
 // inheritedGitOff is what a session becoming a bot may not run: the switches

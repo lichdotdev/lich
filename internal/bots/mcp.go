@@ -22,7 +22,7 @@ func (s *Service) SetLibrary(l Library) {
 	s.library = l
 }
 
-// botMCP is the Files sub-tab's MCP part for bot id: the library's servers
+// botMCP is the MCP part of the Bot tab's settings for bot id: the library's servers
 // as it has them, and where its provider takes none of them.
 func (s *Service) botMCP(id string, out *api.BotFiles) {
 	kind := s.store.SessionKind(id)

@@ -22,7 +22,7 @@ The agent is told where both are, and every routine names them again and tells t
 current: it adds what it learns and removes what stopped being true, with its own file tools, sandbox included
 (the home is writable from inside it, from the bot's session and its channel seats). lich never reads them: they
 are the bot's own notes, there so what a long conversation compacts away survives. The Bot tab lists the home's
-files under Files.
+files behind its gear, under What it knows.
 
 An agent can also create a separate bot with the `create_bot` tool: a name and a role, and optionally a look,
 an agent, a model, an effort and the text of `INSTRUCTIONS.md`. It opens a session in the caller's project, the
@@ -50,14 +50,14 @@ The steps...
 Becoming a bot, each routine and each channel wake tell the bot where the folder is and list its skills, one line
 each (the first 12, then how many more), with the instruction to read a skill's file when the task fits and to
 write a new one there when you ask it to standardise a flow. So asking "make a skill of what we just did" gives the
-bot a skill it finds again next time. The Bot tab lists them under Skills; a click opens the `SKILL.md`.
+bot a skill it finds again next time. The Bot tab's settings list them after the notes; a click opens the `SKILL.md`.
 
 These are lich's, not the agent's own skills, so they work the same on every provider: Claude Code does not list
 them in `/skills` nor pick one by itself, and the bot reads one only because lich's notice told it to.
 
 ## MCP servers
 
-The Bot tab's Files lists the MCP servers of lich's library (Settings › MCP servers), each with a switch that holds
+The Bot tab's settings, behind its gear, list the MCP servers of lich's library (Settings › MCP servers), each with a switch that holds
 for this bot alone: its chat, its channel seats and its routine sessions get the server when they are born, so a
 switch reaches a running chat on its next start. A server Settings already turns on for every session of the bot's
 agent shows locked on, since turning it off for one bot would mean editing the config every session reads. A
@@ -76,7 +76,7 @@ where the tab says so too ([ceilings.md](ceilings.md)).
 ## Git access
 
 Three switches say what a bot may do on its forge: push branches, push tags (which covers creating a release,
-since that creates its tag), and merge pull requests, in the Access tab of its Bot tab. A new bot starts with all three off; one that was a bot
+since that creates its tag), and merge pull requests, under Git in the settings behind the Bot tab's gear. A new bot starts with all three off; one that was a bot
 before this release keeps all three on. lich holds a switch
 turned off, not the prompt: before a shell command or an MCP tool runs, the plugin's hook asks lich, which
 refuses a `git push`, a `gh pr merge`, a `gh release create` or a forge's merge tool the bot is switched off
@@ -124,14 +124,14 @@ It can also change a routine you wrote, so asking it to keep one working (a new 
 hours) is enough; the routine still reads "added by" you. Only you can delete it. All of it works from the bot's
 channel conversations too, and a routine added there is the bot's.
 
-A routine with a **model or effort** of its own (the chip by Save, or `model` and `effort` in
+A routine with a **model or effort** of its own (Runs on in its form, or `model` and `effort` in
 `schedule_routine`) runs in a session of its own, born on them and hidden from the sidebar: a cheap model for a
 check that mostly finds nothing, a strong one for a review. It reads the bot's home like the bot does but not the
 bot's conversation, and its runs are the bot's, in its Today with the model and effort they ran on.
 
 ### Which agent, model and effort a bot runs on
 
-The chip under the role in the Bot tab names them and opens the picker, with the agent beside the model and
+Runs on, in the settings behind the Bot tab's gear, names them and opens the picker, with the agent beside the model and
 effort. Another model or effort changes in the bot's own conversation, as in the chat's own picker, and its channel
 seats change with it, each in its conversation: a running one now, or when its turn ends if its agent refuses it
 mid-turn, a parked one when it next starts. A routine with a model or effort of its own keeps it. What the agent
