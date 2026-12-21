@@ -659,6 +659,7 @@
     "openBrowser": "Abrir no navegador",
     "copyAddress": "Copiar",
     "pasteCode": "Cole o código",
+    "oneTimeCode": "Código de uso único",
     "submitCode": "Enviar",
     "terminal": "Fazer login em um terminal",
     "readyTitle": "{name} está pronto",
@@ -698,7 +699,7 @@
       "searchAlso": "codex conta login pessoal trabalho chatgpt",
       "profilesAlso": "codex contas logins pessoal trabalho entrar chatgpt plugins",
       "newDesc": "Um login do Codex só dele, com plugins e histórico próprios.",
-      "addressDesc": "Se o navegador não abriu, entre neste endereço."
+      "loginDesc": "Abra o endereço abaixo, entre e digite o código. O processo segue sozinho quando você terminar."
     },
     "omp": {
       "profilesDesc": "Cada perfil tem o próprio conjunto de logins do oh-my-pi, com histórico próprio. config.yml, models.yml, mcp.json, AGENTS.md, skills, regras, comandos, prompts e extensões são os mesmos em todos.",

@@ -659,6 +659,7 @@
     "openBrowser": "在浏览器中打开",
     "copyAddress": "复制",
     "pasteCode": "粘贴验证码",
+    "oneTimeCode": "一次性验证码",
     "submitCode": "提交",
     "terminal": "改为在终端中登录",
     "readyTitle": "{name} 已就绪",
@@ -697,7 +698,7 @@
       "searchAlso": "codex 账户 登录 个人 工作 chatgpt",
       "profilesAlso": "codex 账户 登录 个人 工作 chatgpt 插件",
       "newDesc": "独立的 Codex 登录，有各自的插件和历史记录。",
-      "addressDesc": "如果浏览器没有打开，请在此地址登录。"
+      "loginDesc": "请打开下面的地址登录，然后输入验证码。完成后会自动继续。"
     },
     "omp": {
       "profilesDesc": "每个配置文件都有一组独立的 oh-my-pi 登录和各自的历史记录。config.yml、models.yml、mcp.json、AGENTS.md、技能、规则、命令、提示词和扩展在所有配置文件中都相同。",

@@ -112,10 +112,13 @@ profile made when `config.toml` was shared still links Personal's, so the pass, 
 spawn would first (`EnsureShared`), would otherwise read it as holding Personal's plugin while its next spawn
 rebuilt it with no plugin and no marketplace.
 
-The login is a browser callback on a fixed port: `codex login` prints an address and waits for the page's
-redirect on `localhost:1455` (measured on 0.162.1), so two logins cannot run at once, in lich or beside it, and a
-browser that cannot reach this machine needs `codex login --device-auth` from a terminal, which is not the
-command the dialog's "log in from a terminal" runs. The dialog decides whether the login took from `codex login
+The login is Codex's device flow, `codex login --device-auth`, in the dialog and in "log in from a terminal"
+alike: it prints `https://auth.openai.com/codex/device` and a one-time code and polls until the code is entered
+there (measured on 0.144.5), so the browser can be on any machine. Its other login waits for the page's redirect
+on `localhost:1455`, which a browser away from the CLI's machine cannot reach. The CLI colors the address and the
+code, so lich strips the escapes before reading them. An account that has not allowed device code sign-in in
+ChatGPT's security settings, or a workspace whose admin has not, is refused by the page, and the dialog has no
+browser-callback login to fall back on. The dialog decides whether the login took from `codex login
 status`'s exit status, and reads "not logged in" in Codex's own words to tell a logged-out profile from a broken
 `config.toml`. Its account and plan are the plan gauge's reading of that directory (`quota.CodexProfilePlan`, the
 ChatGPT usage route, five minutes cached, the email claim of an id token that has not expired), so a profile

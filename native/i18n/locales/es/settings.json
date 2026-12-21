@@ -659,6 +659,7 @@
     "openBrowser": "Abrir en el navegador",
     "copyAddress": "Copiar",
     "pasteCode": "Pega el código",
+    "oneTimeCode": "Código de un solo uso",
     "submitCode": "Enviar",
     "terminal": "Iniciar sesión desde una terminal",
     "readyTitle": "{name} está listo",
@@ -698,7 +699,7 @@
       "searchAlso": "codex cuenta inicio de sesión personal trabajo chatgpt",
       "profilesAlso": "codex cuentas inicios de sesión personal trabajo iniciar sesión chatgpt plugins",
       "newDesc": "Un inicio de sesión de Codex propio, con sus plugins y su historial.",
-      "addressDesc": "Si el navegador no se abrió, inicia sesión en esta dirección."
+      "loginDesc": "Abre la dirección de abajo, inicia sesión e introduce el código. El proceso continuará solo cuando termines."
     },
     "omp": {
       "profilesDesc": "Cada perfil es un conjunto propio de inicios de sesión de oh-my-pi, con su historial. config.yml, models.yml, mcp.json, AGENTS.md, skills, reglas, comandos, prompts y extensiones son los mismos en todos.",

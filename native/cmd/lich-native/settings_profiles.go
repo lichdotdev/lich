@@ -52,6 +52,8 @@ type flowData struct {
 	// keys are the plugins to install once the login is through.
 	keys []string
 	url  string
+	// deviceCode is the one-time code a device login asks for at url.
+	deviceCode string
 	// authenticating is a login past the browser, or handed a code: the field
 	// is hidden until the login ends or the hand-over fails.
 	authenticating bool
@@ -88,6 +90,7 @@ type profileFlow struct {
 
 	cancel, confirm, done              ui.Clickable
 	submitCode, openURL, copyURL, term ui.Clickable
+	copyDeviceCode                     ui.Clickable
 }
 
 func (f *profileFlow) view() flowData {
@@ -169,11 +172,10 @@ func (c *profileSettings) bind(book *profileBook, openTerminal func(server, comm
 // onServer reports whether the profiles are a server's lich's.
 func (c *profileSettings) onServer() bool { return c.book.server() != "" }
 
-// terminalLogin is whether a login runs only in a shell card: always for the
-// providers whose login is a picker, and on a server for Codex, whose own
-// login waits there for a sign-in page calling back to its localhost.
+// terminalLogin is whether a login runs only in a shell card: for the
+// providers whose login is a picker.
 func (c *profileSettings) terminalLogin() bool {
-	return c.provider.terminalLogin || c.onServer() && c.provider.kind == codexKind
+	return c.provider.terminalLogin
 }
 
 // runLogin types a login command into a shell card on the profiles' machine.
@@ -190,13 +192,11 @@ func (c *profileSettings) runLogin(command string) bool {
 
 // serverLoginLine is a login command as it runs on a server, where no browser
 // opens and a sign-in page cannot reach its localhost: the device flow of the
-// CLIs that have one (codex 0.170 --device-auth, kiro-cli 1.x
-// --use-device-flow), and Cursor CLI kept from opening a browser, which then
-// prints the address and waits for it.
+// CLIs that have one (kiro-cli 1.x --use-device-flow; Codex's login command is
+// its device flow everywhere), and Cursor CLI kept from opening a browser,
+// which then prints the address and waits for it.
 func serverLoginLine(kind, command string) string {
 	switch kind {
-	case codexKind:
-		return command + " --device-auth"
 	case kiroKind:
 		return command + " --use-device-flow"
 	case cursorKind:
@@ -567,6 +567,9 @@ func (s *settingsScreen) loginProgress(server, kind string, ev backend.ProfileLo
 	case !ev.Done:
 		if mine && ev.URL != "" {
 			f.set(func(d *flowData) { d.url = ev.URL })
+		}
+		if mine && ev.Code != "" {
+			f.set(func(d *flowData) { d.deviceCode = ev.Code })
 		}
 		if mine && ev.Authenticating {
 			f.set(func(d *flowData) { d.authenticating = true })

@@ -121,8 +121,7 @@ var codexProfileProvider = profileProvider{
 		newDescKey:      "settings.profiles.codex.newDesc",
 		renameDescKey:   "settings.profiles.renameDescPlugins",
 		deleteDescKey:   "settings.profiles.deleteDescPlugins",
-		loginDescKey:    "settings.profiles.loginDesc",
-		addressDescKey:  "settings.profiles.codex.addressDesc",
+		loginDescKey:    "settings.profiles.codex.loginDesc",
 	},
 }
 

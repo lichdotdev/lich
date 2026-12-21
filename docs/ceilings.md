@@ -2819,9 +2819,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   writes to its server. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
   browses this computer), and a profile shows no plan, since a plan reading names no machine.
 - **Signing in on a server runs where no browser opens** (`serverLoginLine`, `openLoginTerminal`): Claude Code
-  signs in from the dialog, its address opened on this computer and the code pasted back. Every other login is
+  signs in from the dialog, its address opened on this computer and the code pasted back, and Codex from the
+  dialog with its device flow, `--device-auth` everywhere (its other login waits for a callback on the CLI's
+  localhost:1455). Every other login is
   typed into a shell card on the server, which needs one of its projects open (the dialog says so otherwise):
-  Codex with `--device-auth` (its own login waits for a callback on the server's localhost:1455), Kiro CLI with
+  Kiro CLI with
   `--use-device-flow`, Cursor CLI with `NO_OPEN_BROWSER=1`, which prints the address and waits. oh-my-pi and
   opencode open their own picker of providers, and one whose sign-in page returns to localhost cannot finish
   there. Crush has no sign-in in lich; it asks on its first run, in the session's terminal on

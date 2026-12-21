@@ -223,6 +223,20 @@ func TestALoginPastTheBrowserShowsItIsAuthenticating(t *testing.T) {
 	}
 }
 
+func TestADeviceLoginShowsItsCode(t *testing.T) {
+	b := &profileBackend{}
+	s := codexFlowScreen(t, b)
+	c := &s.providers.codex
+	f := &c.flow
+	s.startLogin(c, backend.Profile{Slug: "work", Name: "Work"}, nil)
+	eventually(t, "waiting", func() bool { return f.view().step == stepWaiting })
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "work", URL: "https://auth.openai.com/codex/device"})
+	s.loginProgress("", codexKind, backend.ProfileLogin{Profile: "work", Code: "EFYD-IL8WI"})
+	if d := f.view(); d.url != "https://auth.openai.com/codex/device" || d.deviceCode != "EFYD-IL8WI" {
+		t.Errorf("the dialog holds address %q and code %q", d.url, d.deviceCode)
+	}
+}
+
 func TestACodeTheLoginRefusesBringsTheFieldBack(t *testing.T) {
 	b := &profileBackend{loginCodeErr: "profile \"work\" is not logging in"}
 	s := flowScreen(t, b)

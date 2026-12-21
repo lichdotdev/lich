@@ -1,6 +1,7 @@
 package codexprofile
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,13 @@ func TestMain(m *testing.M) {
 	os.Exit(fakeCodex(os.Args[1:]))
 }
 
+// deviceLoginOutput is what codex-cli 0.144.5 prints for `login --device-auth`.
+const deviceLoginOutput = "Follow these steps to sign in with ChatGPT using device code authorization:\n\n" +
+	"1. Open this link in your browser and sign in to your account\n" +
+	"   \x1b[94mhttps://auth.openai.com/codex/device\x1b[0m\n\n" +
+	"2. Enter this one-time code \x1b[90m(expires in 15 minutes)\x1b[0m\n" +
+	"   \x1b[94mEFYD-IL8WI\x1b[0m\n"
+
 func fakeCodex(args []string) int {
 	dir := os.Getenv(HomeVar)
 	if os.Getenv("CODEX_API_KEY") != "" {
@@ -44,9 +52,8 @@ func fakeCodex(args []string) int {
 		}
 		fmt.Fprintln(os.Stderr, "Logged in using ChatGPT")
 		return 0
-	case "login":
-		fmt.Println("Starting local login server on http://localhost:1455.")
-		fmt.Println("https://auth.openai.com/oauth/authorize?response_type=code")
+	case "login --device-auth":
+		fmt.Print(deviceLoginOutput)
 		if os.Getenv("LICH_TEST_FAKE_LOGIN_WAITS") != "" {
 			time.Sleep(time.Minute)
 		}
@@ -153,15 +160,12 @@ func TestLoginLogsTheProfileIn(t *testing.T) {
 	if !done.LoggedIn || done.Error != "" {
 		t.Fatalf("finished with %+v", done)
 	}
-	sawURL := false
+	var url, code string
 	for _, e := range rec.events {
-		if strings.HasPrefix(e.URL, "http://") {
-			t.Errorf("the local callback address was taken for the sign-in one: %q", e.URL)
-		}
-		sawURL = sawURL || strings.HasPrefix(e.URL, "https://auth.openai.com/oauth/authorize")
+		url, code = cmp.Or(url, e.URL), cmp.Or(code, e.Code)
 	}
-	if !sawURL {
-		t.Errorf("no event carried the sign-in address: %+v", rec.events)
+	if url != "https://auth.openai.com/codex/device" || code != "EFYD-IL8WI" {
+		t.Errorf("the events carried address %q and code %q: %+v", url, code, rec.events)
 	}
 	infos, err = s.Profiles(t.Context(), api.None{})
 	if err != nil {
