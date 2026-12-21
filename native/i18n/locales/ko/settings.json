@@ -655,6 +655,7 @@
     "openBrowser": "브라우저에서 열기",
     "copyAddress": "복사",
     "pasteCode": "코드 붙여 넣기",
+    "oneTimeCode": "일회용 코드",
     "submitCode": "제출",
     "terminal": "대신 터미널에서 로그인",
     "readyTitle": "{name} 준비 완료",
@@ -693,7 +694,7 @@
       "searchAlso": "codex 계정 로그인 개인 업무 chatgpt",
       "profilesAlso": "codex 계정 로그인 개인 업무 chatgpt 플러그인",
       "newDesc": "자체 플러그인과 기록을 가진 별도의 Codex 로그인입니다.",
-      "addressDesc": "브라우저가 열리지 않았다면, 이 주소에서 로그인하세요."
+      "loginDesc": "아래 주소를 열어 로그인한 뒤 코드를 입력하세요. 마치면 알아서 이어집니다."
     },
     "omp": {
       "profilesDesc": "각 프로필은 자체 기록을 가진 별도의 oh-my-pi 로그인 묶음입니다. config.yml, models.yml, mcp.json, AGENTS.md, 스킬, 규칙, 명령, 프롬프트, 확장은 모든 프로필에서 같습니다.",

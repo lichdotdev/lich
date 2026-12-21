@@ -659,6 +659,7 @@
     "openBrowser": "ブラウザーで開く",
     "copyAddress": "コピー",
     "pasteCode": "コードを貼り付け",
+    "oneTimeCode": "ワンタイムコード",
     "submitCode": "送信",
     "terminal": "代わりにターミナルからログイン",
     "readyTitle": "{name} の準備ができました",
@@ -698,7 +699,7 @@
       "searchAlso": "codex アカウント ログイン 個人 仕事 chatgpt",
       "profilesAlso": "codex アカウント ログイン 個人 仕事 chatgpt プラグイン",
       "newDesc": "独自のプラグインと履歴を持つ、専用の Codex ログインです。",
-      "addressDesc": "ブラウザーが開かない場合は、このアドレスでサインインしてください。"
+      "loginDesc": "下のアドレスを開いてサインインし、コードを入力してください。完了すると自動的に続行します。"
     },
     "omp": {
       "profilesDesc": "各プロファイルは、それぞれ独自の履歴を持つ別々の oh-my-pi ログインのセットです。config.yml、models.yml、mcp.json、AGENTS.md、スキル、ルール、コマンド、プロンプト、拡張機能はすべてのプロファイルで共通です。",

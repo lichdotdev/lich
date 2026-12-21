@@ -673,6 +673,7 @@
     "openBrowser": "Открыть в браузере",
     "copyAddress": "Копировать",
     "pasteCode": "Вставьте код",
+    "oneTimeCode": "Одноразовый код",
     "submitCode": "Отправить",
     "terminal": "Войти из терминала",
     "readyTitle": "Профиль {name} готов",
@@ -714,7 +715,7 @@
       "searchAlso": "codex аккаунт вход логин личный рабочий chatgpt account login personal work",
       "profilesAlso": "codex аккаунты входы логины личный рабочий войти chatgpt плагины accounts logins personal work log in plugins",
       "newDesc": "Отдельный вход в Codex со своими плагинами и историей.",
-      "addressDesc": "Если браузер не открылся, войдите по этому адресу."
+      "loginDesc": "Откройте адрес ниже, войдите и введите код. Когда закончите, процесс продолжится сам."
     },
     "omp": {
       "profilesDesc": "У каждого профиля свой набор входов в oh-my-pi и своя история. config.yml, models.yml, mcp.json, AGENTS.md, навыки, правила, команды, промпты и расширения общие для всех профилей.",

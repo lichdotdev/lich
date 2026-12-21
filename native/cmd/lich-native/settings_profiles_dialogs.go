@@ -136,6 +136,8 @@ func (s *settingsScreen) flowInput(gtx C, f *profileFlow, d flowData) {
 		s.openExternal(d.url)
 	case f.copyURL.Clicked(gtx):
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(d.url))})
+	case f.copyDeviceCode.Clicked(gtx):
+		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(d.deviceCode))})
 	case f.term.Clicked(gtx):
 		s.loginInTerminal(f.ps, d)
 	}
@@ -417,6 +419,9 @@ func (s *settingsScreen) loginBody(gtx C, th *ui.Theme, f *profileFlow, d flowDa
 	if d.url != "" {
 		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.addressBlock(gtx, th, f, d.url) }))
 	}
+	if d.deviceCode != "" && !d.authenticating {
+		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.deviceCodeBlock(gtx, th, f, d.deviceCode) }))
+	}
 	if f.ps.provider.loginCode && !d.authenticating {
 		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.codeBlock(gtx, th, f) }))
 	}
@@ -432,15 +437,29 @@ func (s *settingsScreen) addressBlock(gtx C, th *ui.Theme, f *profileFlow, url s
 	open.Variant, open.Size, open.Icon = ui.VariantOutline, ui.SizeSM, icDlgOpen
 	copyURL := th.Button(&f.copyURL, i18n.T("settings.settingsProfilesDialogs.copyAddress"))
 	copyURL.Variant, copyURL.Size, copyURL.Icon = ui.VariantGhost, ui.SizeSM, icDlgCopy
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return th.Text(ui.TextXS, profileSentence(f.ps.provider, f.ps.provider.words.addressDescKey)).Muted().Wrapped().Layout(gtx)
-		}),
-		ui.VGap(1.5),
+	var children []layout.FlexChild
+	if desc := profileSentence(f.ps.provider, f.ps.provider.words.addressDescKey); desc != "" {
+		children = append(children, layout.Rigid(th.Text(ui.TextXS, desc).Muted().Wrapped().Layout), ui.VGap(1.5))
+	}
+	children = append(children,
 		layout.Rigid(th.Text(ui.TextXS, url).Mono().Layout),
 		ui.VGap(2),
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(open.Layout), ui.Gap(2), layout.Rigid(copyURL.Layout))
+		}),
+	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (s *settingsScreen) deviceCodeBlock(gtx C, th *ui.Theme, f *profileFlow, code string) D {
+	copyCode := th.Button(&f.copyDeviceCode, i18n.T("settings.settingsProfilesDialogs.copyAddress"))
+	copyCode.Variant, copyCode.Size, copyCode.Icon = ui.VariantGhost, ui.SizeSM, icDlgCopy
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(th.Label(i18n.T("settings.settingsProfilesDialogs.oneTimeCode")).Layout),
+		ui.VGap(1.5),
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextBase, code).Mono().Layout), ui.Gap(2), layout.Rigid(copyCode.Layout))
 		}),
 	)
 }

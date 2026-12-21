@@ -3095,6 +3095,7 @@ ProfileLogin {
 	profile string
 	output,omitempty string
 	url,omitempty string
+	code,omitempty string
 	authenticating,omitempty bool
 	done,omitempty bool
 	loggedIn,omitempty bool

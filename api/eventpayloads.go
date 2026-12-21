@@ -247,7 +247,8 @@ type ProjectsReordered struct {
 }
 
 // ProfileLogin is one step of a login. Output carries what the CLI printed, with
-// URL set when that text holds the sign-in address. Authenticating says the CLI
+// URL set when that text holds the sign-in address and Code when it holds the
+// one-time code a device login asks for there. Authenticating says the CLI
 // is through with the browser and lich is reading whether the login took. The
 // last event has Done set:
 // LoggedIn is what the CLI's login status answered afterwards (`claude auth
@@ -257,6 +258,7 @@ type ProfileLogin struct {
 	Profile        string `json:"profile"`
 	Output         string `json:"output,omitempty"`
 	URL            string `json:"url,omitempty"`
+	Code           string `json:"code,omitempty"`
 	Authenticating bool   `json:"authenticating,omitempty"`
 	Done           bool   `json:"done,omitempty"`
 	LoggedIn       bool   `json:"loggedIn,omitempty"`

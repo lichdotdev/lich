@@ -22,7 +22,7 @@ func TestLoginCommandRunsAsTheProfile(t *testing.T) {
 	}
 	want := "Remove-Item Env:CODEX_API_KEY,Env:CODEX_ACCESS_TOKEN,Env:OPENAI_API_KEY,Env:CODEX_SQLITE_HOME," +
 		"Env:CODEX_HOME -ErrorAction SilentlyContinue; " +
-		"$env:CODEX_HOME = '" + p.Dir + "'; & 'C:\\Tools\\codex.exe' login"
+		"$env:CODEX_HOME = '" + p.Dir + "'; & 'C:\\Tools\\codex.exe' login --device-auth"
 	if got != want {
 		t.Errorf("LoginCommand =\n%s\nwant\n%s", got, want)
 	}

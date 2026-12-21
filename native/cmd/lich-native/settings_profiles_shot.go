@@ -19,12 +19,13 @@ var (
 	flagCardMenu      = flag.String("card-menu", "", "open a card's menu at start as <session id>@<x>,<y>:<row>[,<row>…], for -shot")
 )
 
-// shotAddress and shotCodexAddress are the sign-in address
+// shotAddress, shotCodexAddress and shotCodexCode are what
 // -settings-profile-dialog login shows, the shape each CLI prints
-// (claude auth login --claudeai, 2.1.296; codex login, 0.162.1).
+// (claude auth login --claudeai, 2.1.296; codex login --device-auth, 0.144.5).
 const (
 	shotAddress      = "https://claude.com/cai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback"
-	shotCodexAddress = "https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&scope=openid%20profile%20email%20offline_access"
+	shotCodexAddress = "https://auth.openai.com/codex/device"
+	shotCodexCode    = "EFYD-IL8WI"
 )
 
 // showProfileDialog puts the dialog in the state a -shot asks for, with
@@ -49,12 +50,12 @@ func (s *settingsScreen) showProfileDialog(name string) error {
 		}
 		s.startCopy(c, target)
 	case "login":
-		url := shotAddress
+		url, code := shotAddress, ""
 		if c.provider.kind == codexKind {
-			url = shotCodexAddress
+			url, code = shotCodexAddress, shotCodexCode
 		}
 		f.set(func(d *flowData) {
-			*d = flowData{kind: flowLogin, open: true, step: stepWaiting, target: target, url: url}
+			*d = flowData{kind: flowLogin, open: true, step: stepWaiting, target: target, url: url, deviceCode: code}
 		})
 	case "result":
 		var results []backend.ProfilePluginResult

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -16,10 +17,22 @@ import (
 // from must not leave a CLI waiting for good.
 const loginTimeout = 10 * time.Minute
 
-// loginURL finds the sign-in address in what the CLI prints ("If your browser
-// did not open, navigate to this URL to authenticate:", measured on 0.162.1).
-// The local callback server's own address is http, which this does not match.
-var loginURL = regexp.MustCompile(`https://\S+`)
+// loginArgs is Codex's device flow: the CLI prints an address and a one-time
+// code and polls until the code is entered there, so the browser can be on any
+// machine. Its other login waits for the page to call back on 127.0.0.1:1455,
+// which a browser away from the CLI's machine cannot reach.
+const loginArgs = "login --device-auth"
+
+var (
+	// loginURL and deviceCode find the address and the code in what the CLI
+	// prints, measured on 0.144.5: "Open this link in your browser" over
+	// https://auth.openai.com/codex/device, "Enter this one-time code" over
+	// EFYD-IL8WI.
+	loginURL   = regexp.MustCompile(`https://\S+`)
+	deviceCode = regexp.MustCompile(`\b[A-Z0-9]{4}-[A-Z0-9]{4,}\b`)
+	// ansiEscape is a CSI sequence: the CLI colors the address and the code.
+	ansiEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+)
 
 type LoginEvent = api.ProfileLogin
 
@@ -27,14 +40,10 @@ type login struct {
 	cancel context.CancelFunc
 }
 
-// Login runs `codex login` as a profile. The CLI opens the browser itself and
-// waits for the sign-in page's callback on localhost:1455; what it prints, the
-// fallback address included, arrives as LoginEvent output. When the CLI exits,
+// Login runs Codex's device login as a profile; what it prints, the address and
+// the code included, arrives as LoginEvent output. When the CLI exits,
 // `codex login status` decides whether the login took. It returns once the CLI
 // is started.
-//
-// The callback port is fixed, so two logins cannot run at once, in lich or
-// outside it: the second CLI says the port is taken, in its own words.
 func (s *Service) Login(_ context.Context, opts api.ProfileSlugOptions) (api.None, error) {
 	dir, err := ConfigDir(opts.Slug)
 	if err != nil {
@@ -42,7 +51,7 @@ func (s *Service) Login(_ context.Context, opts api.ProfileSlugOptions) (api.Non
 	}
 	p := Profile{Slug: opts.Slug, Dir: dir, Personal: IsPersonal(opts.Slug)}
 	ctx, cancel := context.WithTimeout(context.Background(), loginTimeout)
-	cmd := s.command(ctx, p, "login")
+	cmd := s.command(ctx, p, strings.Fields(loginArgs)...)
 	out, w := io.Pipe()
 	cmd.Stdout, cmd.Stderr = w, w
 	s.mu.Lock()
@@ -76,8 +85,8 @@ func (s *Service) relayOutput(slug string, out io.Reader) {
 	for {
 		n, err := out.Read(buf)
 		if n > 0 {
-			text := string(buf[:n])
-			events.Send(s.emit, api.CodexProfileLoginEvent, LoginEvent{Profile: slug, Output: text, URL: loginURL.FindString(text)})
+			text := ansiEscape.ReplaceAllString(string(buf[:n]), "")
+			events.Send(s.emit, api.CodexProfileLoginEvent, LoginEvent{Profile: slug, Output: text, URL: loginURL.FindString(text), Code: deviceCode.FindString(text)})
 		}
 		if err != nil {
 			return
@@ -149,5 +158,5 @@ func (s *Service) LoginCommand(_ context.Context, opts api.ProfileSlugOptions) (
 	if IsPersonal(opts.Slug) {
 		dir = ""
 	}
-	return store.LoginLine(s.bin(), "login", dir), nil
+	return store.LoginLine(s.bin(), loginArgs, dir), nil
 }

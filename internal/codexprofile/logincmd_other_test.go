@@ -19,11 +19,11 @@ func TestLoginCommandRunsAsTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "env -u CODEX_API_KEY -u CODEX_ACCESS_TOKEN -u OPENAI_API_KEY -u CODEX_SQLITE_HOME -u CODEX_HOME" +
-		" CODEX_HOME='" + p.Dir + "' '/opt/my codex' login"
+		" CODEX_HOME='" + p.Dir + "' '/opt/my codex' login --device-auth"
 	if got != want {
 		t.Errorf("LoginCommand =\n%s\nwant\n%s", got, want)
 	}
-	if got, _ := s.LoginCommand(t.Context(), api.ProfileSlugOptions{Slug: Personal}); got != "'/opt/my codex' login" {
+	if got, _ := s.LoginCommand(t.Context(), api.ProfileSlugOptions{Slug: Personal}); got != "'/opt/my codex' login --device-auth" {
 		t.Errorf("Personal: %s", got)
 	}
 	if _, err := s.LoginCommand(t.Context(), api.ProfileSlugOptions{Slug: "gone"}); err == nil {

@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Codex signs in with a one-time code, so the browser can be on another machine.** The login dialog in Settings › Providers › Codex shows an address and a code to enter there, on this computer and on a server alike. Your ChatGPT account, or your workspace admin, must allow device code sign-in in its security settings.
 - **A channel's members are bots only.** New channel and Add member list the project's bots, and an update takes out of your channels the sessions that are not bots, keeping what they wrote; give a session a role to add it back. Removing a bot's role takes it out of its channels.
 - **A task one bot hands another reads in full in a channel.** The handoff shows as the sender's whole message, under its face and name, instead of a one-line summary.
 - **A bot that only reads in a channel no longer flashes into the thread.** Its turn shows on its Members row until it posts, opens a session, edits or runs something; a turn that reads and stays quiet never appears.

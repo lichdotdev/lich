@@ -659,6 +659,7 @@
     "openBrowser": "Open in browser",
     "copyAddress": "Copy",
     "pasteCode": "Paste the code",
+    "oneTimeCode": "One-time code",
     "submitCode": "Submit",
     "terminal": "Log in from a terminal instead",
     "readyTitle": "{name} is ready",
@@ -698,7 +699,7 @@
       "searchAlso": "codex account login personal work chatgpt",
       "profilesAlso": "codex accounts logins personal work log in chatgpt plugins",
       "newDesc": "A Codex login of its own, with its own plugins and history.",
-      "addressDesc": "If the browser did not open, sign in at this address."
+      "loginDesc": "Open the address below, sign in and enter the code. This carries on by itself when you are done."
     },
     "omp": {
       "profilesDesc": "Each profile is its own set of oh-my-pi logins with its own history. config.yml, models.yml, mcp.json, AGENTS.md, skills, rules, commands, prompts and extensions are the same in all of them.",

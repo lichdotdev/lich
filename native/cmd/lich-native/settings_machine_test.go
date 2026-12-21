@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -159,28 +160,35 @@ func TestServerLoginLines(t *testing.T) {
 		{cursorKind, "NO_OPEN_BROWSER=1 cursor-agent login"},
 		{kiroKind, "kiro-cli login --use-device-flow"},
 	} {
-		line := strings.TrimSuffix(strings.TrimPrefix(c.want, "NO_OPEN_BROWSER=1 "), " --device-auth")
-		line = strings.TrimSuffix(line, " --use-device-flow")
+		line := strings.TrimSuffix(strings.TrimPrefix(c.want, "NO_OPEN_BROWSER=1 "), " --use-device-flow")
 		if got := serverLoginLine(c.kind, line); got != c.want {
 			t.Errorf("%s on a server types %q, want %q", c.kind, got, c.want)
 		}
 	}
 }
 
-// Codex on a server signs in in a shell card there with its device flow,
-// since its own login waits for a callback on the server's localhost.
-func TestCodexSignsInOnAServerInItsTerminal(t *testing.T) {
+// Codex on a server signs in from the dialog, run by the server's lich: its
+// device flow needs no browser on the server's machine.
+func TestCodexSignsInOnAServerFromTheDialog(t *testing.T) {
 	u, _, box := boxSettings(t)
-	box.answer["codexprofile.LoginCommand"] = "codex login"
 	s := u.settings
 	s.show(serverScope("box"), nil)
-	typed := make(chan string, 1)
-	s.providers.codex.openTerminal = func(server, command string) bool { typed <- server + ": " + command; return true }
-	s.startLogin(s.providers.profiles(codexKind), backend.Profile{Slug: "work"}, nil)
-	if got := <-typed; got != "box: codex login --device-auth" {
-		t.Errorf("the login typed %q, want the device flow on box", got)
+	s.providers.codex.openTerminal = func(server, command string) bool {
+		t.Errorf("the login was typed into a terminal on %q: %s", server, command)
+		return true
 	}
-	noCall(t, box.gateBackend, "codexprofile.Login")
+	s.startLogin(s.providers.profiles(codexKind), backend.Profile{Slug: "work"}, nil)
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case call := <-box.calls:
+			if strings.HasPrefix(call, "codexprofile.Login ") {
+				return
+			}
+		case <-deadline:
+			t.Fatal("the dialog never asked box's lich to log in")
+		}
+	}
 }
 
 // A login event from a server reaches Settings as that server's, and a
