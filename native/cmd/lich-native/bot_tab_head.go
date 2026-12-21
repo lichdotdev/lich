@@ -42,7 +42,7 @@ func (t *botTab) head(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot
 			layout.Flexed(1, th.Text(ui.TextXS, state.text).In(state.ink).Wrapped().Layout),
 		)
 	}
-	if state.paused {
+	if botPaused(bot, now) {
 		resume := th.Button(&t.resume, i18n.T("bots.tab.resume"))
 		resume.Variant, resume.Size = ui.VariantOutline, ui.SizeXS
 		line = besideOrUnder(line, resume.Layout)
@@ -101,8 +101,6 @@ type botState struct {
 	text     string
 	ink, dot color.NRGBA
 	next     time.Duration
-	// paused is whether the words say so, for the Resume beside them.
-	paused bool
 }
 
 // stateOf is the first of these that holds: waiting for the person, who can
@@ -114,7 +112,7 @@ func (t *botTab) stateOf(th *ui.Theme, bot api.Bot, sv sessionView, now time.Tim
 	case bot.RunState == api.RunWaiting || sv.status == statusWaiting:
 		return botState{text: i18n.T("bots.tab.waiting"), ink: th.ToneWait, dot: th.ToneWait}
 	case botPaused(bot, now):
-		return botState{text: t.pausedWhy(bot, now), ink: th.ToneWait, dot: th.ToneWait, paused: true}
+		return botState{text: t.pausedWhy(bot, now), ink: th.ToneWait, dot: th.ToneWait}
 	case bot.Running != "" || spins(sv.status):
 		text := i18n.T("bots.tab.working")
 		if bot.Running != "" {

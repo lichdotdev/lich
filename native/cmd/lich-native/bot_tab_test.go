@@ -159,6 +159,24 @@ func TestBotTabForgetsItsPageWithTheRole(t *testing.T) {
 	}
 }
 
+// A paused bot whose run waits on the person says so first and keeps Resume,
+// since the pause still holds; once answered, the line says the pause again.
+func TestPausedBotWaitingKeepsResume(t *testing.T) {
+	bot := api.Bot{SessionID: "s1", Role: "Team lead", DailyLimit: 48, Running: "Heartbeat", RunState: api.RunWaiting,
+		PausedUntil: time.Now().Add(time.Hour).Unix(), PausedReason: api.PausedLimit}
+	tab, rig, _ := pageRig(t, image.Pt(484, 1000), bot)
+	const paused = "Paused until midnight · 0 of 48 runs today"
+	if !rig.shows("Waiting for you") || !rig.shows("Resume") || rig.shows(paused) {
+		t.Errorf("waiting: drew %q, want the wait beside Resume", rig.drawn())
+	}
+	bot.RunState = api.RunRunning
+	tab.bots.set("", []api.Bot{bot})
+	rig.frame()
+	if rig.shows("Waiting for you") || !rig.shows("Resume") || !rig.shows(paused) {
+		t.Errorf("answered: drew %q, want the pause and why beside Resume", rig.drawn())
+	}
+}
+
 // A long name leaves the role its place in the narrowest dock.
 func TestBotHeadKeepsTheRoleBesideALongName(t *testing.T) {
 	tab := &botTab{}

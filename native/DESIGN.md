@@ -1837,7 +1837,8 @@ The header (`bot_tab_head.go`) is the bot's look at 64dp (48 would break the spr
 The line is a 6dp dot and words, the first that holds of: waiting for the person, paused (both all in `ToneWait`),
 "Working on *routine* · *2m*" with a `Primary` dot as the sidebar's corner has it, else "Asleep · *routine* in *12m*" muted, its soonest
 routine. A long name gives way to the role, which keeps up to `botRoleShare` of their line. Paused is no banner: the line says why, the day's limit (the runs counted, of the limit now set) or failures in a row with the last one's first
-line after a colon, wraps, and has Resume outline `xs` at its right, or under it below `botStateWidth`.
+line after a colon, wraps, and has Resume outline `xs` at its right, or under it below `botStateWidth`. Resume stays
+while a paused bot's line says it waits for the person, since the pause still holds; the answer brings the reason back.
 
 **Today** (`bot_tab_runs.go`), its runs counted at the right, is a 28dp `NavRow` a run: time mono, a 6dp dot only
 when the run wants something (`Primary` news, `Destructive` failed, `ToneWait` waiting), the routine in medium, the
