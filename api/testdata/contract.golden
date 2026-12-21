@@ -443,6 +443,7 @@ tray.SetLabels(TrayLabels) None
 event appupdate-progress AppUpdateProgress
 event artifacts SessionArtifacts
 event bot.memory BotMemoryChanged
+event bot.moved BotMoved
 event bot.run RoutineRun
 event bots []Bot
 event branch-pull-request BranchPullRequest
@@ -3018,6 +3019,11 @@ AppUpdateProgress {
 BotMemoryChanged {
 	sessionId string
 	changed []string
+}
+
+BotMoved {
+	from string
+	to string
 }
 
 BranchPullRequest {

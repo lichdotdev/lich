@@ -1772,8 +1772,21 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   seat `<member> #<channel>` and each routine session `<member> · <routine>` again, so a seat the person renamed
   loses that name. The title a provider gives a session it was not named by hand (`SetSessionTitle`) is not a
   rename: its seats keep the old name until the member is renamed.
-- **A bot changes agent, model or effort by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
-  The three are a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
+- **A bot changes model or effort only through its chat** (`internal/bots/runtime.go`, `retune`;
+  `internal/spawn/control.go`, `Retune`). Both change in the bot's own conversation, the model first since it decides
+  the efforts; an effort the bot already had that the new model does not offer is let go without a word, one asked
+  for is refused with the model already changed, and the error says so. A bot in its terminal is refused, running or
+  stopped, on every provider: lich has no channel into a TUI and a terminal's resume is passed neither (the
+  birth-value bullet), so a recorded change would name what it does not run. Claude Code, Codex, Antigravity, opencode
+  and oh-my-pi change in flight, Codex from the next message; Cursor CLI goes the same way, not verified past its login;
+  Kiro CLI changes its model by restarting the chat, so not mid-turn, and offers no effort over ACP; Crush has no chat
+  and takes neither. A parked chat is started to be changed. A channel seat has the change recorded for its next
+  start and its running chat changed too, tried again as each of its turns ends while its agent refuses it, which a
+  lich restart forgets: the seat then reads the record when its chat opens. A seat the person switched to its terminal
+  runs on the change from its next conversation. A routine's session keeps what it was born on, the half its routine
+  leaves to the bot included.
+- **A bot changes agent or login by moving to a new session** (`internal/bots/runtime.go`, `SetRuntime`).
+  An agent is a session's from its birth, so the bot's name, role, routines, history, channels and home move to a
   session born on the new ones, and the chat it leaves stays open as a plain one renamed `<bot> (<agent>)`. Nothing
   of that conversation is carried: its Hand off only asks that agent to write the bot a note with
   `send_to_session`. The bot's channel seats and routine sessions close, and a new agent drops every routine's own

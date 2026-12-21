@@ -101,6 +101,25 @@ func TestChatEventsFeedTheStoreAndTheSessionsView(t *testing.T) {
 	}
 }
 
+// The Bot tab's picker opens on the model and effort the chat runs on, not on
+// the ones it was read with; an option the chat no longer offers stays.
+func TestAChatsOptionsMoveTheSessionsModelAndEffort(t *testing.T) {
+	m := chatModel(api.ViewChat)
+	send := func(opts ...api.ChatOption) sessionView {
+		m.chatEvent(context.Background(), chatEventOf(t, api.ChatOptionsEvent, api.ChatOptionsUpdate{SessionID: "s1", Options: opts}))
+		sv, _ := m.sessionViewOf("s1")
+		return sv
+	}
+	model := api.ChatOption{ID: "model", Category: api.OptionModel, Current: "fable"}
+	if sv := send(model, api.ChatOption{ID: "effort", Category: api.OptionEffort, Current: "high"}); sv.Model != "fable" || sv.Effort != "high" {
+		t.Errorf("runs on %q/%q, want fable/high", sv.Model, sv.Effort)
+	}
+	model.Current = "haiku"
+	if sv := send(model); sv.Model != "haiku" || sv.Effort != "high" {
+		t.Errorf("runs on %q/%q, want haiku/high", sv.Model, sv.Effort)
+	}
+}
+
 // The terminal's resume is readied while the store still says chat, so no
 // frame in between starts a terminal without it.
 func TestLeavingTheChatReadiesTheTerminalBeforeTheViewFlips(t *testing.T) {

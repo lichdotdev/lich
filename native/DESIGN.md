@@ -1785,7 +1785,7 @@ the sessions' origin names it. A folder mixing openers shows the bot that opened
 among those tied, and only when it opened more than the sessions no bot opened; otherwise it keeps the glyph. A
 session counts for the nearest bot up its origin chain, seats included, so a subagent card a worker opened, or a
 worker a routine seat opened, is the bot's. The chain breaks where a session closed: the cards of a worker closed
-mid-chain count as nobody's. A bot moved by a runtime change keeps the folders of its last former session only (a
+mid-chain count as nobody's. A bot moved to another agent or login keeps the folders of its last former session only (a
 second move drops the first one's), and that old chat, left open, counts for nobody. The whole folder is counted,
 so a search or phase filter never flips the face. The face does not give way to the fold's chevron under the
 pointer.
@@ -1836,7 +1836,7 @@ row each (mark, name, then the one in force with its "*model* · *effort*" muted
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
 offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked
-and applies it once as it closes, since each change opens the bot a new session. The chat the bot left keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
+and applies it once as it closes: a model or effort changes in the bot's own chat, another agent or login opens it a new session. The chat the bot left then keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
 inset 8dp: the new provider's mark, "*bot* now runs on *provider*. This chat stays on *old*.", Hand off ghost `xs`
 (gone once asked) and Open new chat outline `xs`. Change look's 316dp panel is the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. A paused banner sits between the header and the

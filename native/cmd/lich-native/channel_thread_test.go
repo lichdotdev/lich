@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -282,4 +283,26 @@ func TestAMembersFilesAreDrawnUnderItsMessage(t *testing.T) {
 		}
 	}
 	writeShot(t, r, "channel-member-files.png")
+}
+
+// A bot that moves to another session keeps its face on the messages of a
+// thread already read: they name the session it runs in now.
+func TestALoadedThreadFollowsABotToItsNewSession(t *testing.T) {
+	u, _, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, ChannelID: "c1", Kind: api.MessagePost, Text: "go"},
+		api.ChannelMessage{ID: 2, ChannelID: "c1", Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "done"},
+		api.ChannelMessage{ID: 3, ChannelID: "c1", Kind: api.MessagePost, Author: "s9", AuthorLabel: "Other", Text: "ok"},
+	)
+	events := make(chan backend.Event, 1)
+	events <- backendEvent(api.BotMovedEvent.Name, api.BotMoved{From: "s1", To: "s2"})
+	close(events)
+	u.model.follow(t.Context(), events)
+	thread, _ := u.model.channels.thread("c1")
+	var authors []string
+	for _, m := range thread {
+		authors = append(authors, m.Author)
+	}
+	if want := []string{"", "s2", "s9"}; !slices.Equal(authors, want) {
+		t.Errorf("authors = %q, want %q", authors, want)
+	}
 }

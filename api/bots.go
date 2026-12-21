@@ -70,8 +70,8 @@ type Bot struct {
 	// Home is the bot's own directory, its instructions, memory, channel
 	// notes and skills: it outlives the session and its role.
 	Home string `json:"home"`
-	// Former is the session the bot ran in before its provider, model or
-	// effort last changed, "" for none: that chat stays open as a plain one.
+	// Former is the session the bot ran in before its provider or profile
+	// last changed, "" for none: that chat stays open as a plain one.
 	Former   string    `json:"former"`
 	Routines []Routine `json:"routines"`
 	// Running is the routine run in flight, "" for none; RunState its state.
@@ -151,6 +151,12 @@ type BotFileDiff struct {
 type MarkBotMemorySeenOptions struct {
 	SessionID string `json:"sessionId"`
 	Path      string `json:"path"`
+}
+
+// BotMoved is a bot that ran in session From and runs in To.
+type BotMoved struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // BotMemoryChanged is a bot whose files' diff changed: Changed are the paths
@@ -326,9 +332,11 @@ type RoutineRun struct {
 	Effort string `json:"effort"`
 }
 
-// SetBotRuntimeOptions moves a bot to a new session born on Kind, Model,
-// Effort and Profile ("" for the provider's default, and for the bot's own
-// profile when Kind is the one it runs on); the session it ran in stays open.
+// SetBotRuntimeOptions sets what a bot runs on. On the Kind and Profile it
+// already has, Model and Effort change in its own session, "" leaving one as it
+// is. Another Kind or Profile moves it to a new session born on the four, ""
+// for the bot's own on the same Kind and the provider's default on another; the
+// session it ran in stays open.
 type SetBotRuntimeOptions struct {
 	SessionID string `json:"sessionId"`
 	Kind      string `json:"kind"`

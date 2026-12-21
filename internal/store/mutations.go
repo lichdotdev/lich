@@ -346,7 +346,7 @@ func (s *Service) ReopenSession(_ context.Context, opts api.ReopenSessionOptions
 // transcript as the first.
 func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, error) {
 	var restored *Session
-	var holderProject, holderID string
+	var holderProject, holderID, movedBot string
 	err := s.tx(func(tx *sql.Tx) error {
 		var old Session
 		// label_auto rides along so a user rename survives the park/resume
@@ -435,8 +435,12 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 		if _, err := tx.Exec(`UPDATE session_pull_requests SET session_id = ? WHERE session_id = ?`, newSessionID, old.ID); err != nil {
 			return fmt.Errorf("move the pull requests of %q: %w", old.ID, err)
 		}
-		if err := moveBotRows(tx, old.ID, newSessionID); err != nil {
+		moved, err := moveBotRows(tx, old.ID, newSessionID)
+		if err != nil {
 			return err
+		}
+		if moved {
+			movedBot = old.ID
 		}
 		if _, err := tx.Exec(`DELETE FROM sessions WHERE id = ?`, old.ID); err != nil {
 			return fmt.Errorf("drop parked session %q: %w", old.ID, err)
@@ -508,6 +512,9 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 	}
 	if holderID != "" {
 		return s.openSession(holderProject, holderID)
+	}
+	if movedBot != "" && s.botMoved != nil {
+		s.botMoved(movedBot, newSessionID)
 	}
 	return restored, nil
 }

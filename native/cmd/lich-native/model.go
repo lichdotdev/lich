@@ -610,6 +610,10 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 				m.bots.memoryChanged(c.SessionID)
 				m.invalidate()
 			}
+		case api.BotMovedEvent.Name:
+			if b, err := backend.Decode(ev, api.BotMovedEvent); err == nil {
+				m.channels.botMoved(b.From, b.To)
+			}
 		case api.ChannelMessageEvent.Name:
 			if msg, err := backend.Decode(ev, api.ChannelMessageEvent); err == nil {
 				m.channels.add(msg)

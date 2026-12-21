@@ -71,8 +71,8 @@ var serverEvents = map[string]keyNames{
 	api.BrowserStateEvent.Name: ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
 	api.BrowserDownloadEvent.Name: ownerKeys,
 	api.BotsEvent.Name:            sessionIDKeys, api.BotRunEvent.Name: sessionIDKeys,
-	api.BotMemoryEvent.Name: sessionIDKeys,
-	api.ChannelsEvent.Name:  channelKeys, api.ChannelMessageEvent.Name: messageKeys,
+	api.BotMemoryEvent.Name: sessionIDKeys, api.BotMovedEvent.Name: {"from", "to"},
+	api.ChannelsEvent.Name: channelKeys, api.ChannelMessageEvent.Name: messageKeys,
 }
 
 // serverEventFamilies are the messages that carry a session id in their name.

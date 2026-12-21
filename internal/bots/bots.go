@@ -29,6 +29,8 @@ type Store interface {
 	SessionView(sessionID string) string
 	SessionModel(sessionID string) string
 	SessionEffort(sessionID string) string
+	SetSessionModel(sessionID, model string) error
+	SetSessionEffort(sessionID, effort string) error
 	SessionProfile(sessionID string) (string, error)
 	RenameSession(context.Context, api.LabelSessionOptions) (api.None, error)
 
@@ -217,6 +219,9 @@ type Service struct {
 	// followAfterTurn is the profile each seat moves to once its turn ends:
 	// its bot moved while it worked, and Continue in refuses a turn in progress.
 	followAfterTurn map[string]string
+	// retuneAfterTurn is the seats whose agent refused their bot's new model or
+	// effort, tried again as each of their turns ends.
+	retuneAfterTurn map[string]bool
 	// refs reads what a push names in its checkout (access.go).
 	refs refs
 	// releases is the plugin release each session last reported, to emit
@@ -236,7 +241,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
-		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, waits: map[string]*channelWait{},
+		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, retuneAfterTurn: map[string]bool{}, waits: map[string]*channelWait{},
 		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{},
 	}
 }
@@ -261,6 +266,7 @@ func (s *Service) Observe(sessionID, state string) {
 	s.observeRun(sessionID, state)
 	s.observeWake(sessionID, state)
 	s.followAfter(sessionID, state)
+	s.retuneAfter(sessionID, state)
 	s.noteRelease(sessionID)
 	if state == stateDone {
 		s.noteMemory(sessionID)

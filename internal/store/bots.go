@@ -24,8 +24,9 @@ type StoredRoutine struct {
 }
 
 // moveBotRows carries everything a bot and its channels hold from a session's
-// old id to the one a resume gives it.
-func moveBotRows(tx *sql.Tx, oldID, newID string) error {
+// old id to the one a resume gives it, and reports whether it held anything.
+func moveBotRows(tx *sql.Tx, oldID, newID string) (bool, error) {
+	moved := false
 	for _, stmt := range []string{
 		`UPDATE bots SET session_id = ? WHERE session_id = ?`,
 		`UPDATE routines SET session_id = ? WHERE session_id = ?`,
@@ -35,11 +36,17 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) error {
 		`UPDATE channel_messages SET author = ? WHERE author = ?`,
 		`UPDATE sessions SET git_bot = ? WHERE git_bot = ?`,
 	} {
-		if _, err := tx.Exec(stmt, newID, oldID); err != nil {
-			return fmt.Errorf("move the bot rows of %q: %w", oldID, err)
+		res, err := tx.Exec(stmt, newID, oldID)
+		if err != nil {
+			return false, fmt.Errorf("move the bot rows of %q: %w", oldID, err)
 		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return false, fmt.Errorf("move the bot rows of %q: %w", oldID, err)
+		}
+		moved = moved || n > 0
 	}
-	return nil
+	return moved, nil
 }
 
 // Bots returns every bot, its session open or closed, without routines.
@@ -313,8 +320,8 @@ func (s *Service) RoutineSeatOf(seat string) (bot string, ok bool, err error) {
 // old session's provider, so they are forgotten; so are its routines' model
 // and effort when keepModels is false, since they name the old provider's.
 func (s *Service) MoveBot(from, to string, keepModels bool) error {
-	return s.tx(func(tx *sql.Tx) error {
-		if err := moveBotRows(tx, from, to); err != nil {
+	err := s.tx(func(tx *sql.Tx) error {
+		if _, err := moveBotRows(tx, from, to); err != nil {
 			return err
 		}
 		routines := `UPDATE routines SET seat = '' WHERE session_id = ?`
@@ -335,6 +342,10 @@ func (s *Service) MoveBot(from, to string, keepModels bool) error {
 		}
 		return nil
 	})
+	if err == nil && s.botMoved != nil {
+		s.botMoved(from, to)
+	}
+	return err
 }
 
 // StartRun records a run and returns its id.

@@ -8,7 +8,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// formerLine is the line over the chat a bot left when its runtime changed: it
+// formerLine is the line over the chat a bot left when its agent or login changed: it
 // stays a plain chat on its provider, and offers to hand its conversation to
 // the bot (Hand off) or to open the bot's new session.
 type formerLine struct {

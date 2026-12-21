@@ -633,6 +633,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})
 		botSvc.Renamed(id, label)
 	})
+	db.SetBotMoved(botSvc.Moved)
 	botSvc.SetLibrary(lib)
 	botSvc.SetAsker(commits)
 	rl.SetRoles(db.BotRole)

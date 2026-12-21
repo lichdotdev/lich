@@ -246,6 +246,9 @@ type Service struct {
 	// sessionRenamed, when set, is told every label the user or an agent chose,
 	// once the row holds it. See SetSessionRenamed.
 	sessionRenamed func(sessionID, label string)
+	// botMoved, when set, is told every bot whose rows moved to another
+	// session, once they did. See SetBotMoved.
+	botMoved func(from, to string)
 	// branchOf, when set, names the git branch of a checkout. See SetBranchOf.
 	branchOf func(path string) string
 	// transcriptOf, when set, reads a conversation as searchable prose and says
@@ -342,6 +345,13 @@ func (s *Service) SetScheduleForfeited(fn func(ForfeitedSchedule)) {
 // stored and no window is told.
 func (s *Service) SetSessionRenamed(fn func(sessionID, label string)) {
 	s.sessionRenamed = fn
+}
+
+// SetBotMoved registers what to run once a bot's rows name another session, a
+// move (MoveBot) or a resume under a fresh id (reopen). Startup wiring, like
+// SetSessionRenamed.
+func (s *Service) SetBotMoved(fn func(from, to string)) {
+	s.botMoved = fn
 }
 
 // SetBranchOf registers how to read a checkout's git branch (project.Branch).

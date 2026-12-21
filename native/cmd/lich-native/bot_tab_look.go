@@ -74,8 +74,9 @@ func (t *botTab) roleRow(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.
 	})
 }
 
-// showRuntime opens the bot's picker at the pointer, on its agents; a change
-// moves the bot to a new session born on what was picked.
+// showRuntime opens the bot's picker at the pointer, on its agents; another
+// agent or login moves the bot to a new session, a model or effort changes in
+// the one it has.
 func (t *botTab) showRuntime(root *ui.Root, sv sessionView) {
 	t.runtime.logins = t.logins
 	t.runtime.show(root, sessionRuntime(sv), true, func(r botRuntime) {
