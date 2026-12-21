@@ -374,6 +374,11 @@ var (
 	// the person last opened in another way than before.
 	BotMemoryEvent = defineEvent[BotMemoryChanged]("bot.memory")
 
+	// BotMovedEvent carries a bot that now runs in another session, moved to
+	// another agent or login or resumed from the closed ones, once its rows, the
+	// author of its channel messages among them, name that session.
+	BotMovedEvent = defineEvent[BotMoved]("bot.moved")
+
 	// ChannelsEvent carries every channel with its members and unread counts.
 	ChannelsEvent = defineEvent[[]Channel]("channels")
 

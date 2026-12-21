@@ -28,6 +28,8 @@ type fakes struct {
 	down      map[string]bool
 	final     map[string]string
 	events    []string
+	// botsMoved is every bot announced in another session.
+	botsMoved []api.BotMoved
 	notified  []string
 	attached  bool
 	failSend  bool
@@ -104,9 +106,12 @@ func (f *fakes) FinalMessage(id string) (string, bool) {
 	return f.final[id], true
 }
 
-func (f *fakes) Emit(name string, _ any) {
+func (f *fakes) Emit(name string, data any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if moved, ok := data.(api.BotMoved); ok {
+		f.botsMoved = append(f.botsMoved, moved)
+	}
 	f.events = append(f.events, name)
 }
 
@@ -170,7 +175,28 @@ type seats struct {
 	opening func()
 	on      []spawn.SeatOptions
 	born    []spawn.SeatOptions
-	f       *fakes
+	// retuned is every Retune asked, as "session>model/effort"; failRetune
+	// refuses it for these sessions with its error.
+	retuned    []string
+	failRetune map[string]error
+	f          *fakes
+}
+
+// Retune records what the chat took, as the chat service does.
+func (sp *seats) Retune(_ context.Context, id, model, effort string) error {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	if err := sp.failRetune[id]; err != nil {
+		return err
+	}
+	sp.retuned = append(sp.retuned, id+">"+model+"/"+effort)
+	return errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort))
+}
+
+func (sp *seats) refuseRetune(id string, err error) {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.failRetune[id] = err
 }
 
 func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.OpenedSession, error) {
@@ -320,8 +346,9 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 		ch <- time.Time{}
 		return ch
 	}
-	r.sp = &seats{t: t, db: db, f: f}
+	r.sp = &seats{t: t, db: db, f: f, failRetune: map[string]error{}}
 	r.SetSpawner(r.sp)
+	db.SetBotMoved(r.Moved)
 	// A wake's delivery outlives the test that only waited for one member's:
 	// it still writes the store and the copies (attachTo waits again for its
 	// own folder, removed before this runs).

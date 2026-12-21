@@ -22,14 +22,13 @@ import (
 	"github.com/lichdotdev/lich/internal/terminal"
 )
 
-// A provider, a model and an effort are a session's from its birth
-// (docs/ceilings.md), so a bot changes runtime by moving to a new session born
-// on them, its name, role, routines, history, channels and home with it. The
-// session it leaves stays open as a plain chat, named after its provider, and
-// can hand its conversation over (HandOver).
+// A bot's model and effort change in the conversation it has (retune). A
+// provider is a session's from its birth, so a bot changes provider or login by
+// moving to a new session born on them, its name, role, routines, history,
+// channels and home with it. The session it leaves stays open as a plain chat,
+// named after its provider, and can hand its conversation over (HandOver).
 
-// SetRuntime moves a bot to a new session born on o's provider, model and
-// effort.
+// SetRuntime sets the provider, login, model and effort a bot runs on.
 func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (api.None, error) {
 	old := o.SessionID
 	bot, ok, err := s.store.Bot(old)
@@ -45,9 +44,8 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 	if err != nil {
 		return api.None{}, err
 	}
-	if kind == oldKind && o.Model == s.store.SessionModel(old) && o.Effort == s.store.SessionEffort(old) &&
-		(o.Profile == "" || slugOf(o.Profile) == slugOf(current)) {
-		return api.None{}, nil
+	if kind == oldKind && (o.Profile == "" || slugOf(o.Profile) == slugOf(current)) {
+		return api.None{}, s.retune(ctx, old, o.Model, o.Effort)
 	}
 	label := s.store.SessionLabel(old)
 	// Closed before the relabel below, which would carry the provider's name
@@ -70,9 +68,85 @@ func (s *Service) SetRuntime(ctx context.Context, o api.SetBotRuntimeOptions) (a
 		return api.None{}, err
 	}
 	s.becameBot(opened.ID, bot.Role)
-	s.emitBots()
-	s.emitChannels()
 	return api.None{}, nil
+}
+
+// retune sets a bot's model and effort in the conversation it has, "" leaving
+// one as it is, and its channel seats' with it. A routine's session keeps the
+// ones its routine names.
+func (s *Service) retune(ctx context.Context, bot, model, effort string) error {
+	wasModel, wasEffort := s.store.SessionModel(bot), s.store.SessionEffort(bot)
+	if cmp.Or(model, wasModel) == wasModel && cmp.Or(effort, wasEffort) == wasEffort {
+		return nil
+	}
+	if kind := s.store.SessionKind(bot); !providers.TakesModel(kind) {
+		return fmt.Errorf("%s takes no model or effort from lich", providerName(kind))
+	}
+	// Refused even stopped: a terminal's resume is passed neither
+	// (docs/ceilings.md), so a recorded change would name what it does not run.
+	if s.store.SessionView(bot) != api.ViewChat {
+		return fmt.Errorf("%q runs in a terminal, where lich cannot change its model or effort: "+
+			"change them there, or switch it to GUI first", s.store.SessionLabel(bot))
+	}
+	err := s.spawner.Retune(ctx, bot, model, effort)
+	// Read back, since a refused effort may leave the model changed, and a model
+	// may change the effort.
+	model, effort = s.store.SessionModel(bot), s.store.SessionEffort(bot)
+	if model != wasModel || effort != wasEffort {
+		s.retuneSeats(bot, model, effort)
+	}
+	return err
+}
+
+// retuneSeats records model and effort on every channel seat of bot, which a
+// parked one reads on its next start, and changes the running chats off the
+// call, each in its own conversation.
+func (s *Service) retuneSeats(bot, model, effort string) {
+	seats, err := s.store.Seats(bot)
+	if err != nil {
+		slog.Warn("bots: read a bot's seats to change their model", "err", err)
+	}
+	for _, seat := range seats {
+		var err error
+		if model != "" {
+			err = s.store.SetSessionModel(seat, model)
+		}
+		if effort != "" {
+			err = errors.Join(err, s.store.SetSessionEffort(seat, effort))
+		}
+		if err != nil {
+			slog.Warn("bots: record a seat's model", "seat", seat, "err", err)
+		}
+		go s.retuneSeat(seat)
+	}
+}
+
+// retuneSeat has seat's running chat take the model and effort recorded for
+// it. One that refuses, as Kiro CLI does mid-turn, is asked again when its turn
+// ends (retuneAfter).
+func (s *Service) retuneSeat(seat string) {
+	if s.store.SessionView(seat) != api.ViewChat || !s.reachable(seat) {
+		return
+	}
+	if err := s.spawner.Retune(context.Background(), seat, s.store.SessionModel(seat), s.store.SessionEffort(seat)); err != nil {
+		slog.Warn("bots: change a seat's model with its bot's", "seat", seat, "err", err)
+		s.mu.Lock()
+		s.retuneAfterTurn[seat] = true
+		s.mu.Unlock()
+	}
+}
+
+func (s *Service) retuneAfter(seat, state string) {
+	if state != stateDone && state != stateInterrupted {
+		return
+	}
+	s.mu.Lock()
+	waiting := s.retuneAfterTurn[seat]
+	delete(s.retuneAfterTurn, seat)
+	s.mu.Unlock()
+	if waiting {
+		go s.retuneSeat(seat)
+	}
 }
 
 // slugOf is a profile's slug with Personal spelled "".
@@ -131,6 +205,14 @@ func (s *Service) relabel(ctx context.Context, id, label string) error {
 
 func routineLabel(bot, routine string) string {
 	return fmt.Sprintf("%s · %s", bot, routine)
+}
+
+// Moved announces a bot whose rows now name session to, and the bots and
+// channels that do.
+func (s *Service) Moved(from, to string) {
+	events.Send(s.window.Emit, api.BotMovedEvent, api.BotMoved{From: from, To: to})
+	s.emitBots()
+	s.emitChannels()
 }
 
 // Renamed carries a session's new name into the seats named after it at

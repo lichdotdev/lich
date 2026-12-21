@@ -228,6 +228,66 @@ func (s *Service) setChoice(ctx context.Context, id, label, action, value string
 	return err
 }
 
+// Retune sets the model and effort of session id's chat in the conversation it
+// has, "" leaving one as it is, and starts the chat when it is parked. The
+// model goes first: it decides which efforts there are. An effort the session
+// already had is set again where the new model offers it and let go where it
+// does not; only one asked for is refused.
+func (s *Service) Retune(ctx context.Context, id, model, effort string) error {
+	projects, err := s.sessions.LoadState(ctx, api.None{})
+	if err != nil {
+		return fmt.Errorf("read the workspace: %w", err)
+	}
+	found, ok := sessionByID(projects, id)
+	if !ok {
+		return fmt.Errorf("no open session %q", id)
+	}
+	label := found.session.Label
+	if s.chat == nil || !s.chat.Drawn(id) {
+		return fmt.Errorf("%q runs in a terminal, not in a chat", label)
+	}
+	before, err := s.chat.Options(ctx, api.SessionIDOptions{ID: id})
+	if err != nil {
+		return named(label, err)
+	}
+	moved := model != "" && optionOf(before, api.OptionModel).Current != model
+	if moved {
+		if err := s.setChoice(ctx, id, label, ControlModel, model); err != nil {
+			return named(label, err)
+		}
+	}
+	now, err := s.chat.Options(ctx, api.SessionIDOptions{ID: id})
+	if err != nil {
+		return named(label, err)
+	}
+	to := optionOf(now, api.OptionEffort)
+	if effort == "" || to.Current == effort {
+		return nil
+	}
+	had := effort == found.session.Effort || effort == optionOf(before, api.OptionEffort).Current
+	offered := slices.ContainsFunc(to.Choices, func(ch api.ChatChoice) bool { return ch.ID == effort })
+	if had && !offered {
+		return nil
+	}
+	if err := s.setChoice(ctx, id, label, ControlEffort, effort); err != nil {
+		if moved {
+			return fmt.Errorf("%q now runs on %s, but its effort was not set: %w", label, model, err)
+		}
+		return named(label, err)
+	}
+	return nil
+}
+
+// optionOf is the option of category, zero where the chat offers none.
+func optionOf(opts []api.ChatOption, category string) api.ChatOption {
+	for _, o := range opts {
+		if o.Category == category {
+			return o
+		}
+	}
+	return api.ChatOption{}
+}
+
 func named(label string, err error) error { return fmt.Errorf("%q: %w", label, err) }
 
 // chatTarget finds the session target names, refusing one that does not run

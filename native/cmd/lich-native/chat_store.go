@@ -472,6 +472,7 @@ func (m *model) chatEvent(ctx context.Context, ev backend.Event) {
 	case api.ChatOptionsEvent.Name:
 		if u, err := backend.Decode(ev, api.ChatOptionsEvent); err == nil {
 			m.chat.setOptions(u.SessionID, u.Options)
+			m.setRunsOn(u.SessionID, u.Options)
 		}
 	case api.ChatCommandsEvent.Name:
 		if u, err := backend.Decode(ev, api.ChatCommandsEvent); err == nil {
@@ -496,6 +497,27 @@ func (m *model) chatEvent(ctx context.Context, ev backend.Event) {
 	case api.SessionViewEvent.Name:
 		if v, err := backend.Decode(ev, api.SessionViewEvent); err == nil {
 			m.applyView(ctx, v)
+		}
+	}
+}
+
+// setRunsOn records the model and effort session id's chat now runs on, which
+// the Bot tab's picker opens on; one the chat does not offer keeps its birth's,
+// as the backend's row does.
+func (m *model) setRunsOn(id string, opts []api.ChatOption) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, i := m.sessionAt(id)
+	if p == nil {
+		return
+	}
+	for _, o := range opts {
+		switch {
+		case o.Current == "":
+		case o.Category == api.OptionModel:
+			p.Sessions[i].Model = o.Current
+		case o.Category == api.OptionEffort:
+			p.Sessions[i].Effort = o.Current
 		}
 	}
 }

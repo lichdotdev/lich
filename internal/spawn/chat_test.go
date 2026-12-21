@@ -27,6 +27,8 @@ type fakeChat struct {
 	deadline time.Time
 	// compact is the compaction command the chat lists, "" for none.
 	compact string
+	// onSet runs on every option set the chat takes.
+	onSet func(api.ChatSetOptionOptions)
 }
 
 func (f *fakeChat) Drawn(id string) bool { return f.drawn && !f.terminal[id] }
@@ -58,6 +60,9 @@ func (f *fakeChat) Options(context.Context, api.SessionIDOptions) ([]api.ChatOpt
 
 func (f *fakeChat) SetOption(_ context.Context, opts api.ChatSetOptionOptions) (api.None, error) {
 	f.calls = append(f.calls, "set "+opts.ID+" "+strings.Join([]string{opts.OptionID, opts.Value}, "="))
+	if f.err == nil && f.onSet != nil {
+		f.onSet(opts)
+	}
 	return api.None{}, f.err
 }
 

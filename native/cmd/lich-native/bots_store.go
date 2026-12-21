@@ -203,7 +203,7 @@ func (s *botsStore) runEnded(id, outcome string) bool {
 }
 
 // channelsStore is every channel and the threads read so far
-// (api.ChannelsEvent, api.ChannelMessageEvent).
+// (api.ChannelsEvent, api.ChannelMessageEvent, api.BotMovedEvent).
 type channelsStore struct {
 	mu      sync.Mutex
 	list    []api.Channel
@@ -316,6 +316,23 @@ func (s *channelsStore) setThread(id string, msgs []api.ChannelMessage) {
 		s.threads = map[string][]api.ChannelMessage{}
 	}
 	s.threads[id] = msgs
+}
+
+// botMoved has the threads read so far name the session a bot runs in now, as
+// the backend's rows do. A thread is copied: the frame drawing it holds the
+// slice.
+func (s *channelsStore) botMoved(from, to string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, t := range s.threads {
+		t = slices.Clone(t)
+		for i := range t {
+			if t[i].Author == from {
+				t[i].Author = to
+			}
+		}
+		s.threads[id] = t
+	}
 }
 
 // add appends a new message to its thread when that thread was read; one not

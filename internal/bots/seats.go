@@ -25,6 +25,8 @@ type Spawner interface {
 	OpenLeanSeat(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
 	OpenBot(ctx context.Context, o spawn.SeatOptions) (api.OpenedSession, error)
 	Restart(ctx context.Context, id string) error
+	// Retune sets a session's model and effort in the conversation its chat has.
+	Retune(ctx context.Context, id, model, effort string) error
 	Close(ctx context.Context, opts api.CloseSessionOptions) (api.ClosedSession, error)
 }
 

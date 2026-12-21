@@ -132,9 +132,16 @@ bot's conversation, and its runs are the bot's, in its Today with the model and 
 ### Which agent, model and effort a bot runs on
 
 The chip under the role in the Bot tab names them and opens the picker, with the agent beside the model and
-effort. A change moves the bot to a new session born on them, under its name, with its role, routines, history,
-channels and home; its channel seats and routine sessions close, and a new agent drops the routines' own model
-and effort. The chat it leaves stays open, named after its agent, with a line on top: Hand off asks that agent to
+effort. Another model or effort changes in the bot's own conversation, as in the chat's own picker, and its channel
+seats change with it, each in its conversation: a running one now, or when its turn ends if its agent refuses it
+mid-turn, a parked one when it next starts. A routine with a model or effort of its own keeps it. What the agent
+refuses is shown as an error and the bot stays where it was: Kiro CLI changes its model only between turns and its
+effort not at all, and a bot in its terminal, running or stopped, takes neither from lich, so change them there or
+switch it to GUI.
+
+Another agent, or another login of the same one, moves the bot to a new session born on it, under its name, with its
+role, routines, history, channels and home; its channel seats and routine sessions close, and a new agent drops the
+routines' own model and effort. The chat it leaves stays open, named after its agent, with a line on top: Hand off asks that agent to
 write the bot a note with what it was doing, Open new chat opens the bot.
 
 A bot runs in the profile (login) of its chat: its channel seats and routine sessions are born in it, and the

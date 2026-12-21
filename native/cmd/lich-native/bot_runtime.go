@@ -53,7 +53,7 @@ func (row runtimeRow) holds(r botRuntime) bool {
 	return row.kind == r.kind && (row.profile == "" || effectiveProfile(row.profile) == effectiveProfile(r.profile))
 }
 
-// runtimeOptions is the call that moves bot id to r.
+// runtimeOptions is the call that sets bot id on r.
 func runtimeOptions(id string, r botRuntime) api.SetBotRuntimeOptions {
 	return api.SetBotRuntimeOptions{SessionID: id, Kind: r.kind, Model: r.model, Effort: r.effort, Profile: r.profile}
 }
@@ -63,8 +63,8 @@ func runtimeOptions(id string, r botRuntime) api.SetBotRuntimeOptions {
 // panel (chat_picker.go) for the one picked, or a routine's, which opens on
 // that panel for its bot's agent. It opens at the pointer and is drawn at the
 // window's origin (layout), so it stays inside the window wherever the dock
-// is. What it holds is applied once, as it closes: a change of a bot's
-// runtime opens a session.
+// is. What it holds is applied once, as it closes: another agent or login opens
+// the bot a session, and a model with its effort is one change.
 type runtimePick struct {
 	picker modelPicker
 	tip    ui.Tooltip
