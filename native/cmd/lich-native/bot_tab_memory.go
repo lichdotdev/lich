@@ -22,7 +22,7 @@ const (
 	skillFile = "SKILL.md"
 )
 
-// botMemoryState is what the Files sub-tab knows of the bot's notes beside
+// botMemoryState is what the settings know of the bot's notes beside
 // what its home holds: what each changed since the person last opened it, the
 // ones unfolded to their diff, and the BotMemoryEvent count it was read after.
 type botMemoryState struct {
@@ -81,7 +81,7 @@ func (t *botTab) removedNotes(home api.BotFiles) (notes, skills []homeEntry) {
 		}
 		e := homeEntry{name: path.Base(d.Path), path: filepath.Join(home.Home, filepath.FromSlash(d.Path)), rel: d.Path, gone: true}
 		if skill, ok := strings.CutPrefix(d.Path, skillsDir); ok {
-			e.name = strings.TrimSuffix(skill, "/"+skillFile)
+			e.name, e.skill = strings.TrimSuffix(skill, "/"+skillFile), true
 			skills = append(skills, e)
 			continue
 		}

@@ -54,7 +54,7 @@ func TestBotFilesUnfoldAChangedNote(t *testing.T) {
 }
 
 // A note or skill the bot deleted is gone from its home but not from what it
-// changed: it still has a row, under its group, that unfolds to its diff.
+// changed: it still has a row that unfolds to its diff.
 func TestBotFilesShowADeletedNote(t *testing.T) {
 	tab := &botTab{
 		id: "s1", bots: new(botsStore), artifacts: newArtifactsTab(new(artifactStore)),
@@ -75,8 +75,8 @@ func TestBotFilesShowADeletedNote(t *testing.T) {
 		layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 	rig.frame()
-	rig.at(t, "SKILLS")
 	rig.at(t, "deploy")
+	rig.at(t, "skill")
 	rig.click(t, rig.at(t, "CHANNEL-ops.md"))
 	rig.frame()
 	if _, open := tab.memory.open["CHANNEL-ops.md"]; !open {

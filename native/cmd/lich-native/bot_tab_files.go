@@ -14,19 +14,20 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// homeEntry is a row of the Files sub-tab: one of the bot's notes, or a
-// skill, whose row opens its SKILL.md.
+// homeEntry is a row of what the bot knows: one of its notes, or a skill,
+// whose row opens its SKILL.md.
 type homeEntry struct {
 	name, detail, path string
 	modified           int64
 	// rel is the file from the bot's home, as its diff names it.
-	rel string
+	rel   string
+	skill bool
 	// gone is a file the bot deleted, shown only for its diff.
 	gone bool
 }
 
-// homeRows are the Files sub-tab's rows: what the bot knows, its notes and
-// then its skills under their label, a changed one unfolded to its diff.
+// homeRows are what the bot knows: its notes and then its skills, a changed
+// one unfolded to its diff.
 func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widget {
 	t.followMemory(id)
 	t.mu.Lock()
@@ -34,7 +35,7 @@ func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widge
 	t.mu.Unlock()
 	dir := home.Home
 	gone, goneSkills := t.removedNotes(home)
-	rows := make([]layout.Widget, 0, len(home.Files)+len(home.Skills)+1)
+	rows := make([]layout.Widget, 0, len(home.Files)+len(home.Skills))
 	add := func(e homeEntry) {
 		rows = append(rows, func(gtx C) D { return t.homeRow(gtx, th, root, id, e) })
 		if _, open := t.memory.open[e.rel]; open {
@@ -47,11 +48,8 @@ func (t *botTab) homeRows(th *ui.Theme, root *ui.Root, id string) []layout.Widge
 	for _, e := range gone {
 		add(e)
 	}
-	if len(home.Skills)+len(goneSkills) > 0 {
-		rows = append(rows, func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("bots.tab.skills")) })
-	}
 	for _, s := range home.Skills {
-		add(homeEntry{name: s.Name, detail: s.Description, path: s.Path, rel: relOf(dir, s.Path)})
+		add(homeEntry{name: s.Name, detail: s.Description, path: s.Path, rel: relOf(dir, s.Path), skill: true})
 	}
 	for _, e := range goneSkills {
 		add(e)
@@ -102,7 +100,7 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 	return th.ContextMenuLazy(root, &r.context, entries).Layout(gtx, func(gtx C) D {
 		return r.click.Layout(gtx, func(gtx C) D {
 			hovered := r.click.Hovered() || r.menu.Opened() || r.context.Opened()
-			h := gtx.Dp(artifactRowHeight)
+			h := gtx.Dp(botFactHeight)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 			ui.Fill(gtx, cardLayer(th, "", unfolded, hovered), ui.RadiusMD)
 			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
@@ -133,42 +131,47 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 	})
 }
 
-// homeIcon is a row's glyph: the file's own, file-x for one the bot deleted.
+// homeIcon is a row's glyph: a book for a skill, the file's own for a note,
+// file-x for one the bot deleted.
 func homeIcon(e homeEntry) *icons.Icon {
-	if e.gone {
+	switch {
+	case e.gone:
 		return icBotGone
+	case e.skill:
+		return icMarkdownPreview
 	}
 	return artifactIcon(e.path)
 }
 
-// homeLabel is a note's name and age, or a skill's name and description,
-// with the lines it changed since the person last opened it.
+// homeLabel is a file's name with the lines it changed since the person last
+// opened it, then a note's age, or a skill's description and that it is one.
 func homeLabel(gtx C, th *ui.Theme, e homeEntry, diff api.BotFileDiff, changed bool) D {
-	stat := func(gtx C) D {
-		if !changed {
-			return D{}
-		}
-		gtx.Constraints.Min = image.Point{}
-		return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, th.DiffStat(diff.Added, diff.Removed).Layout)
-	}
-	name := func(gtx C) D { return artifactName(gtx, th, e.name, false) }
-	if e.modified != 0 {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, name), layout.Rigid(stat), ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D { return artifactAge(gtx, th, e.modified) }))
-	}
+	name := th.Text(ui.TextXS, e.name).Truncated()
 	if e.gone {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, th.Text(ui.TextSM, e.name).Muted().Truncated().Layout), layout.Rigid(stat))
+		name = name.Muted()
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.Text(ui.TextSM, e.name).Truncated().Layout), layout.Rigid(stat), ui.Gap(1.5),
-		layout.Flexed(1, th.Text(ui.TextXS, e.detail).Muted().Truncated().Layout))
+	row := []layout.FlexChild{layout.Flexed(1, name.Layout)}
+	if e.detail != "" {
+		row = []layout.FlexChild{layout.Rigid(name.Layout), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextXS, e.detail).Muted().Truncated().Layout)}
+	}
+	if changed {
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Point{}
+			return th.DiffStat(diff.Added, diff.Removed).Layout(gtx)
+		}))
+	}
+	switch {
+	case e.skill:
+		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.skill")).Muted().Layout))
+	case e.modified != 0:
+		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return artifactAge(gtx, th, e.modified) }))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
 
 // readHome reads the bot's notes, skills and MCP servers, and what its notes
-// changed: when a run starts or ends, when the Files or Access sub-tab opens,
-// after a switch and when the backend says the notes changed.
+// changed: when a run starts or ends, when the settings open, after a switch
+// and when the backend says the notes changed.
 func (t *botTab) readHome(c *backend.Client, id string) {
 	home, err := c.BotFiles(t.ctx, id)
 	if err != nil {

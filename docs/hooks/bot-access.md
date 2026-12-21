@@ -1,6 +1,6 @@
 # Contract: bot access
 
-A bot's git switches (the Bot tab's Access: push branches, push tags, merge pull
+A bot's git switches (the Bot tab's settings: push branches, push tags, merge pull
 requests) are held by lich, not by the prompt. Before a session runs a shell
 command or an MCP tool, the plugin's pre-tool hook asks lich, and lich answers
 `deny` when the call would run a git action the bot the session works for is
@@ -201,7 +201,7 @@ matcher can pick out; the script asks only for the two kinds above.
 - `internal/bots` (`Access`) answers: `store.GitBotOf` finds the bot, and
   `gitActions` and `mcpActions` read the call.
 - The switches live on the bot's row (`bots.git_off`) and change only through
-  `bots.SetGit`, which no agent tool reaches: the Bot tab's Access. A new bot
+  `bots.SetGit`, which no agent tool reaches: the Bot tab's settings. A new bot
   starts with all three off, and a bot from before the switches with all on.
 - `api.Bot.GitUnheld` lists the bot's own session, channel seats and routine
   sessions where the switches do not hold, and `bots` is emitted again when one

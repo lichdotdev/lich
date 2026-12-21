@@ -10,12 +10,11 @@
     "into": "into {base}"
   },
   "outcome": {
-    "quiet": "quiet",
-    "reported": "news",
-    "failed": "failed",
-    "skipped": "skipped",
-    "waiting": "waiting",
-    "stopped": "stopped",
+    "quiet": "Nothing new",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "waiting": "Waiting for you",
+    "stopped": "Stopped",
     "running": "running"
   },
   "failed": "lich could not do that",
@@ -30,13 +29,10 @@
     "rolePlaceholder": "Role, like Reviewer",
     "routines": "Routines",
     "addRoutine": "Add routine",
-    "changeLook": "Change look",
     "look": "Look",
     "channels": "Channels",
     "asleep": "asleep",
     "workedAt": "worked {duration} · {time}",
-    "files": "Files",
-    "skills": "Skills",
     "mcp": "MCP servers",
     "mcpChatOnly": "{provider} takes these only in the chat view",
     "mcpNoneHere": "{provider} takes none of these on Windows",
@@ -44,7 +40,6 @@
     "mcpAddInSettings": "Add one in Settings",
     "mcpEverywhere": "On for every session in Settings",
     "mcpNextStart": "Its running chat gets this on its next start",
-    "access": "Access",
     "git": "Git",
     "gitPush": "Push branches",
     "gitTag": "Push tags",
@@ -52,45 +47,61 @@
     "gitUnheldOldPlugin": "Some of its sessions run a lich-plugin too old to hold these switches",
     "gitUnheldNoHooks": "{provider} runs no hooks in its chat, so these switches do not hold there",
     "today": "Today",
-    "usage": "{count} of {limit} runs today",
+    "usage": "{limit} runs · {count} used today",
     "noRuns": "No runs yet today.",
     "runNow": "Run now",
-    "edit": "Edit",
     "delete": "Delete",
     "newRoutine": "New routine",
-    "editRoutine": "Edit routine",
-    "namePlaceholder": "Name",
+    "namePlaceholder": "Heartbeat",
     "every": "Every",
     "at": "At",
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "M,T,W,T,F,S,S",
     "promptPlaceholder": "What should it do each time?",
-    "checkPlaceholder": "command exits 0",
     "days": "Days",
     "hours": "Hours",
-    "wakeIf": "Wake if",
     "runsOn": "Runs on",
     "checkHelp": "exit 0 wakes it with the output · 1 skips · anything else fails",
     "add": "Add",
     "save": "Save",
     "pausedLimit": {
-      "one": "Paused until midnight: {count} run today",
-      "other": "Paused until midnight: {count} runs today"
+      "one": "Paused until midnight · {count} of {count} run today",
+      "other": "Paused until midnight · {count} of {count} runs today"
     },
     "pausedFailures": {
       "one": "Paused after {count} failed run",
       "other": "Paused after {count} failed runs"
     },
     "resume": "Resume",
-    "next": "Next: {routine} {when}",
     "paused": "paused",
     "removeRole": "Remove bot role",
     "shell": "A terminal is no bot: open an agent's session to make it one.",
     "name": "Name",
-    "eachTime": "What the bot does each time",
     "noReport": "It said nothing.",
-    "openInChat": "Open in chat"
+    "openInChat": "Open in chat",
+    "asleepIdle": "Asleep",
+    "asleepUntil": "Asleep · {routine} {when}",
+    "working": "Working",
+    "workingOn": "Working on {routine}",
+    "waiting": "Waiting for you",
+    "runs": {
+      "one": "{count} run",
+      "other": "{count} runs"
+    },
+    "moreRuns": {
+      "one": "Show {count} more run",
+      "other": "Show {count} more runs"
+    },
+    "settings": "{name} settings",
+    "change": "Change",
+    "dailyLimit": "Daily limit",
+    "knows": "What it knows",
+    "skill": "skill",
+    "wakes": "Wakes",
+    "onEvent": "On an event",
+    "does": "Does",
+    "checkFold": "Wake only when a command exits 0"
   },
   "menu": {
     "make": "Make it a bot…",
@@ -139,8 +150,6 @@
     "firstHint": "Answers your messages that name nobody."
   },
   "kind": {
-    "events": "When something happens, with no AI until then",
-    "schedules": "On a schedule",
     "pr_opened": {
       "title": "A pull request opens",
       "detail": "Wakes the bot with the pull request"
@@ -173,16 +182,7 @@
       "title": "A workflow run ends",
       "detail": "Any outcome, optionally one branch or workflow"
     },
-    "every": {
-      "title": "Every few minutes",
-      "detail": "A heartbeat, within working hours"
-    },
-    "at": {
-      "title": "At a time",
-      "detail": "Every day or on some days"
-    },
     "promptPlaceholder": "What should it do with it?",
-    "doesWithIt": "What the bot does with it",
     "onlyPRs": "Only pull requests",
     "onlyIssues": "Only issues",
     "onlyRuns": "Only runs",
@@ -194,7 +194,7 @@
     "lookEvery": "Look every",
     "minutes": "minutes",
     "footnote": "lich looks without AI; the bot only wakes when something new shows up.",
-    "more": "When and how it runs"
+    "when": "When"
   },
   "runtime": {
     "agentAndModel": "Agent and model",

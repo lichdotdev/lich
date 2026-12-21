@@ -226,13 +226,10 @@ func (pk *runtimePick) pickAgent(row runtimeRow, book *providerBook, th *ui.Them
 	}
 }
 
-// runtimeChip is a routine's chip of now, which opens the picker on its bot's
-// agent's models.
-func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, book *providerBook, now botRuntime, tip string, apply func(botRuntime)) D {
-	if pk.chip.Clicked(gtx) {
-		pk.show(root, now, false, apply)
-	}
-	content := optionContent(providerIcon(now.kind), runtimeLabel(book, now))
+// runtimeChip is the chip of a picker, kind's mark and label, lit while the
+// picker is open; its caller opens it.
+func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, kind, label, tip string) D {
+	content := optionContent(providerIcon(kind), label)
 	return th.Tooltip(root, &pk.tip, tip).Layout(gtx, func(gtx C) D {
 		return pk.chip.Layout(gtx, func(gtx C) D { return buttonFace(gtx, th, true, pk.picker.panel.Opened(), false, content) })
 	})

@@ -109,13 +109,19 @@ func (u *window) newBotHere() {
 	if !ok {
 		return
 	}
+	u.newBot.show(p.ID, u.model.launchProviders(), u.nextLook())
+}
+
+// nextLook is the look a bot made now in the shown project would take.
+func (u *window) nextLook() string {
+	p, _ := u.model.project()
 	var taken []string
 	for _, s := range p.Sessions {
 		if b, ok := u.model.bots.of(s.ID); ok {
 			taken = append(taken, b.Look)
 		}
 	}
-	u.newBot.show(p.ID, u.model.launchProviders(), defaultLook(taken))
+	return defaultLook(taken)
 }
 
 // layoutBotDialog draws New bot over everything.

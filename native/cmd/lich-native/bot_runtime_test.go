@@ -11,7 +11,6 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // runtimeBook is a provider book where every provider is enabled and its last
@@ -104,16 +103,16 @@ func TestRuntimeLabel(t *testing.T) {
 // it ran in; a second click folds it.
 func TestTodayRunOpensItsReport(t *testing.T) {
 	var opened []string
-	tab := &botTab{md: markdown.Cache{}, link: func(string) {},
+	tab := &botTab{providers: runtimeBook(t, map[string][2]bool{"claude": {true, true}}),
 		session: func(id string) (sessionView, bool) {
-			return sessionView{ID: id, projectID: "p1"}, true
+			return sessionView{ID: id, Kind: "claude", projectID: "p1"}, true
 		},
 		open: func(_, id string) { opened = append(opened, id) },
 	}
 	run := api.RoutineRun{ID: 7, RoutineName: "triage", SessionID: "bot", Chat: "bot-triage", Model: "small",
 		Outcome: api.RunReported, Started: 100, Ended: 142, Summary: "Two PRs wait.\n\nBoth need a review."}
 	rig := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		rows := tab.todayRows(th, []api.RoutineRun{run}, 1, 48)
+		rows := tab.todayRows(th, []api.RoutineRun{run})
 		children := make([]layout.FlexChild, len(rows))
 		for i, r := range rows {
 			children[i] = layout.Rigid(r)
@@ -125,6 +124,10 @@ func TestTodayRunOpensItsReport(t *testing.T) {
 	if tab.opened != 7 {
 		t.Fatalf("opened %d, want the run", tab.opened)
 	}
+	rig.frame()
+	for _, want := range []string{"Small · 42s", run.Summary, "Open in chat"} {
+		rig.at(t, want)
+	}
 	rig.click(t, rig.at(t, "Open in chat"))
 	if len(opened) != 1 || opened[0] != "bot-triage" {
 		t.Fatalf("opened %v, want the session the run ran in", opened)
@@ -132,6 +135,20 @@ func TestTodayRunOpensItsReport(t *testing.T) {
 	rig.click(t, rig.at(t, "triage"))
 	if tab.opened != 0 {
 		t.Fatalf("a second click left run %d open", tab.opened)
+	}
+}
+
+// A model or effort the run took from the provider's default leaves no gap in
+// what it ran on.
+func TestRunFactsLeaveOutWhatIsTheDefault(t *testing.T) {
+	tab := &botTab{providers: runtimeBook(t, map[string][2]bool{"claude": {true, true}}),
+		session: func(string) (sessionView, bool) { return sessionView{Kind: "claude"}, true }}
+	for _, c := range []struct{ model, effort, want string }{
+		{"big", "small", "Big · Small · 1m 12s"}, {"big", "", "Big · 1m 12s"}, {"", "small", "Small · 1m 12s"}, {"", "", "1m 12s"},
+	} {
+		if got := tab.runFacts(api.RoutineRun{Model: c.model, Effort: c.effort, Started: 100, Ended: 172}); got != c.want {
+			t.Errorf("model %q effort %q reads %q, want %q", c.model, c.effort, got, c.want)
+		}
 	}
 }
 

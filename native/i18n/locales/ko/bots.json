@@ -10,11 +10,10 @@
     "into": "{base} 대상"
   },
   "outcome": {
-    "quiet": "조용함",
-    "reported": "소식",
+    "quiet": "새 소식 없음",
     "failed": "실패",
     "skipped": "건너뜀",
-    "waiting": "대기 중",
+    "waiting": "당신을 기다리는 중",
     "stopped": "중지됨",
     "running": "실행 중"
   },
@@ -30,13 +29,10 @@
     "rolePlaceholder": "역할, 예: 리뷰어",
     "routines": "루틴",
     "addRoutine": "루틴 추가",
-    "changeLook": "모습 바꾸기",
     "look": "모습",
     "channels": "채널",
     "asleep": "잠듦",
     "workedAt": "{duration} 작업 · {time}",
-    "files": "파일",
-    "skills": "스킬",
     "mcp": "MCP 서버",
     "mcpChatOnly": "{provider}는 채팅 보기에서만 이것을 받습니다",
     "mcpNoneHere": "{provider}는 Windows에서 이것을 받지 않습니다",
@@ -44,7 +40,6 @@
     "mcpAddInSettings": "설정에서 추가",
     "mcpEverywhere": "설정에서 모든 세션에 켜짐",
     "mcpNextStart": "실행 중인 채팅에는 다음 시작 때 적용됩니다",
-    "access": "접근 권한",
     "git": "Git",
     "gitPush": "브랜치 push",
     "gitTag": "태그 push",
@@ -52,43 +47,57 @@
     "gitUnheldOldPlugin": "일부 세션의 lich-plugin이 오래되어 이 스위치가 적용되지 않습니다",
     "gitUnheldNoHooks": "{provider}는 채팅에서 훅을 실행하지 않아 그곳에서는 이 스위치가 적용되지 않습니다",
     "today": "오늘",
-    "usage": "오늘 {count} / {limit}회",
+    "usage": "{limit}회 · 오늘 {count}회 사용",
     "noRuns": "오늘은 아직 실행이 없습니다.",
     "runNow": "지금 실행",
-    "edit": "편집",
     "delete": "삭제",
     "newRoutine": "새 루틴",
-    "editRoutine": "루틴 편집",
-    "namePlaceholder": "이름",
+    "namePlaceholder": "정기 점검",
     "every": "간격",
     "at": "시각",
     "everyHint": "30m",
     "atHint": "09:00",
     "dayLetters": "월,화,수,목,금,토,일",
     "promptPlaceholder": "매번 무엇을 할까요?",
-    "checkPlaceholder": "명령이 0으로 끝남",
     "days": "요일",
     "hours": "시간대",
-    "wakeIf": "깨우는 조건",
     "runsOn": "실행 모델",
     "checkHelp": "종료 코드 0이면 출력과 함께 깨움 · 1이면 건너뜀 · 그 외는 실패",
     "add": "추가",
     "save": "저장",
     "pausedLimit": {
-      "other": "자정까지 일시 중지: 오늘 {count}회 실행"
+      "other": "자정까지 일시 중지 · 오늘 {count} / {count}회"
     },
     "pausedFailures": {
       "other": "{count}회 연속 실패로 일시 중지"
     },
     "resume": "재개",
-    "next": "다음: {routine} {when}",
     "paused": "일시 중지됨",
     "removeRole": "봇 역할 제거",
     "shell": "터미널은 봇이 될 수 없습니다. 에이전트 세션을 열어 봇으로 만드세요.",
     "name": "이름",
-    "eachTime": "매번 봇이 할 일",
     "noReport": "아무것도 보고하지 않았습니다.",
-    "openInChat": "채팅에서 열기"
+    "openInChat": "채팅에서 열기",
+    "asleepIdle": "잠듦",
+    "asleepUntil": "잠듦 · {routine} {when}",
+    "working": "작업 중",
+    "workingOn": "{routine} 작업 중",
+    "waiting": "당신을 기다리는 중",
+    "runs": {
+      "other": "{count}회"
+    },
+    "moreRuns": {
+      "other": "{count}개 더 보기"
+    },
+    "settings": "{name} 설정",
+    "change": "바꾸기",
+    "dailyLimit": "하루 한도",
+    "knows": "알고 있는 것",
+    "skill": "스킬",
+    "wakes": "깨우기",
+    "onEvent": "이벤트 발생 시",
+    "does": "할 일",
+    "checkFold": "명령이 0으로 끝날 때만 깨우기"
   },
   "menu": {
     "make": "봇으로 만들기…",
@@ -136,8 +145,6 @@
     "firstHint": "아무도 부르지 않은 메시지에 답합니다."
   },
   "kind": {
-    "events": "무언가 일어날 때(그전까지 AI 없음)",
-    "schedules": "일정에 따라",
     "pr_opened": {
       "title": "풀 리퀘스트가 열림",
       "detail": "풀 리퀘스트와 함께 봇을 깨웁니다"
@@ -170,16 +177,7 @@
       "title": "워크플로 실행이 끝남",
       "detail": "결과와 상관없이, 원하면 브랜치나 워크플로 하나만"
     },
-    "every": {
-      "title": "몇 분마다",
-      "detail": "근무 시간 안의 정기 확인"
-    },
-    "at": {
-      "title": "정해진 시각",
-      "detail": "매일 또는 일부 요일"
-    },
     "promptPlaceholder": "그걸로 무엇을 할까요?",
-    "doesWithIt": "봇이 그걸로 할 일",
     "onlyPRs": "대상 풀 리퀘스트",
     "onlyIssues": "대상 이슈",
     "onlyRuns": "대상 실행",
@@ -191,7 +189,7 @@
     "lookEvery": "확인 간격",
     "minutes": "분",
     "footnote": "lich는 AI 없이 확인하고, 새 항목이 있을 때만 봇을 깨웁니다.",
-    "more": "실행 시점과 방식"
+    "when": "언제"
   },
   "runtime": {
     "agentAndModel": "에이전트와 모델",
