@@ -1330,11 +1330,16 @@ header's left, and it closes when the person goes to another session or screen. 
   file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
   of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
   A folder that stopped being a repository keeps the screen, with one line saying so.
-- **A conflict** (`dock_review_resolver.go`) opens over the Review: one header line (the file's icon, name and
-  folder, "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
-  thing), then this checkout, Result and incoming side by side, each a code well under its own title row. Each side's
-  Accept stands over the side it accepts and "Apply N changes" over Result; there is no strip at the foot. An open
-  conflict is the `ToneWait` mixed into the well (`conflictTint`), past the other chunks.
+- **A conflict** (`dock_review_resolver.go`) takes the whole island, the screen's header included: each side
+  needs the width a column beside the files cannot give. × and Esc return to Changes, where the conflicted files,
+  Abort and Commit merge are; what was resolved stays. One header line (the file's icon, name and folder,
+  "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
+  thing), then this checkout, Result and incoming side by side, each a code well under its own title row; a title
+  row out of room leaves the side's role out rather than cut it. Each side's Accept stands over the side it
+  accepts and "Apply N changes" over Result; there is no strip at the foot.
+- **The conflict's amber** is `Theme.ConflictFill`: the `ToneWait` mixed into the ground on dark, a pale yellow
+  derived from it on light, where the same mix reads as peach. An open conflict's lines take `ConflictShare`,
+  past the other chunks; the "Merging main into…" strip takes less of the same hue.
 - **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
   click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the
@@ -1384,9 +1389,12 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   request. An entry's own actions are in a `⋯` under the pointer. A box being written in (`writeBox`) has no field
   in it, `Textarea.Bare`, and is filled with what it does not stand on: `Sidebar` on the screen, `Background` in a
   card.
-- **Files** gives each file a header on the island and its code in a well (`codeWell`) under it. Its
-  threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
-  in their head. The Review on Changes keeps the header inside the card.
+- **Files** gives each file a header on the island and its code in a well (`codeWell`) under it, ending 8 from
+  the island's edge (the scrollbar lies over that gutter). The tree at its left (240) is rows of a list
+  (`filetree.Rows.LayoutList`): 28, the interface face, the file the diff stands in marked (the one clicked while
+  the diff cannot scroll it to the top). Its threads, pending comments and the box writing one are the
+  conversation's cards between the lines, without the file in their head; on light, a card inside a well is the
+  island's white with a `Border` edge (`Theme.CodeCard`). The Review on Changes keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
   the checks stay in a column (240) at the left under All checks, and the log is a code well at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono

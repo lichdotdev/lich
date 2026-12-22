@@ -97,8 +97,9 @@ func skeletonTree(gtx C, th *ui.Theme) D {
 		return skeletonRows.Layout(gtx, func(gtx C, i int) D {
 			depth := min(i%4, 2)
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			indent := filetree.IndentBase + filetree.Indent*unit.Dp(depth)
-			return layout.Inset{Left: indent, Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+			indent := ui.Space(2) + filetree.IndentBase + filetree.Indent*unit.Dp(depth)
+			gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+			return layout.Inset{Left: indent, Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(th.SkeletonText(ui.TextXS, ui.Space(16+4*float32(i%3))).Layout),
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),

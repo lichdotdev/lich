@@ -79,12 +79,14 @@ func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
 //	reveal(path)             bring path's card up, open
 //	hidden()                 off screen: stop polling
 //	holdsKeys(gtx)           a field of its own has focus
+//	resolverShown(in)        a conflict is open over the screen
 type reviewTab interface {
 	layoutBody(gtx C, th *ui.Theme, in dockInput) error
 	layoutActions(gtx C, th *ui.Theme) D
 	reveal(path string)
 	hidden()
 	holdsKeys(gtx C) bool
+	resolverShown(in dockInput) bool
 }
 
 // gitPanelInput is what the panel reads of the window each frame. sessions
@@ -243,10 +245,25 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
 	defer on.IslandEdge(gtx, size, th.Sidebar)
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
-		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
-	)
+	conflict := g.conflictShown(in)
+	if conflict {
+		g.reviewBody(gtx, on, in)
+	} else {
+		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
+			layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
+		)
+	}
+	// A click inside this frame opens or closes a conflict after the screen
+	// was chosen.
+	if conflict != g.conflictShown(in) {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+// conflictShown is whether a conflict open on Changes has the whole screen.
+func (g *gitPanel) conflictShown(in gitPanelInput) bool {
+	return g.tab() == gitTabChanges && g.review != nil && g.review.resolverShown(in.review)
 }
 
 // openOnWork picks the tab as the panel opens: Changes when there is something

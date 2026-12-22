@@ -30,9 +30,9 @@ const resolverTint = 0.12
 // line.
 const resolverWordTint = 0.3
 
-// conflictTint is the mix of an open conflict's lines, past resolverTint's so
-// that what still waits reads first.
-const conflictTint = 0.27
+// conflictTint is how deep an open conflict's lines are tinted, past
+// resolverTint so that what still waits reads first.
+const conflictTint = ui.ConflictShare
 
 var resolverWellPad = ui.Space(2)
 
@@ -139,17 +139,26 @@ func (r *conflictResolver) sideDecorations(th *ui.Theme, ours bool, doc string) 
 		for l := run.From; l < run.To; l++ {
 			deco[l] = chunkLine(th, tone, weight)
 			if base, paired := pairedLine(r.model.base, ch.Base, run, l); paired {
-				deco[l].Spans = wordSpan(lines[l], []string{base}, ui.MixOKLab(th.Surface, tone, weight+resolverWordTint-resolverTint))
+				deco[l].Spans = wordSpan(lines[l], []string{base}, chunkFill(th, tone, weight+resolverWordTint-resolverTint))
 			}
 		}
 	}
 	return deco
 }
 
+// chunkFill is tone weight deep into the well: an open conflict, the one chunk
+// that waits, takes the theme's conflict fill.
+func chunkFill(th *ui.Theme, tone color.NRGBA, weight float64) color.NRGBA {
+	if tone == th.ToneWait && weight >= ui.ConflictShare {
+		return th.ConflictFill(weight)
+	}
+	return ui.MixOKLab(th.Surface, tone, weight)
+}
+
 // chunkLine tints a chunk's line, its line number with it: the band in the
 // gutter beside it runs into the pane unbroken.
 func chunkLine(th *ui.Theme, tone color.NRGBA, weight float64) godemirror.LineDecoration {
-	fill := ui.MixOKLab(th.Surface, tone, weight)
+	fill := chunkFill(th, tone, weight)
 	return godemirror.LineDecoration{Background: fill, GutterBackground: fill}
 }
 
@@ -301,7 +310,7 @@ func (r *conflictResolver) resultDecorations(th *ui.Theme) (godemirror.Decoratio
 			line := state.LineAt(pos)
 			at := deco
 			if st == chunkPending {
-				at.Spans = wordSpan(line.Text, r.sidesOf(ch, n), ui.MixOKLab(th.Surface, tone, weight+resolverWordTint-resolverTint))
+				at.Spans = wordSpan(line.Text, r.sidesOf(ch, n), chunkFill(th, tone, weight+resolverWordTint-resolverTint))
 			}
 			d.Lines = append(d.Lines, godemirror.LineDecorationAt{Pos: line.From, Decoration: at})
 			pos = line.To + 1
@@ -468,7 +477,7 @@ func (r *conflictResolver) bands(gtx C, th *ui.Theme, ours bool, doc string) {
 			from, to = 0, float32(size.X-gtx.Dp(resolverButtons))
 		}
 		fillBand(gtx, float32(size.X), from, to, [4]float32{float32(l1), float32(l2), float32(r1), float32(r2)},
-			ui.MixOKLab(th.Surface, tone, r.tintOf(i, doc)))
+			chunkFill(th, tone, r.tintOf(i, doc)))
 	}
 }
 

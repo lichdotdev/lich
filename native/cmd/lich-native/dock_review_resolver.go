@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"gioui.org/font"
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -183,7 +184,16 @@ func (r *conflictResolver) actions(gtx C, p *reviewPanel) bool {
 	if left, _ := r.model.unresolved(doc); r.apply.Clicked(gtx) && left == 0 {
 		p.saveResolution(r)
 	}
-	return r.close.Click.Clicked(gtx)
+	closed := r.close.Click.Clicked(gtx)
+	for {
+		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
+		if !ok {
+			return closed
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			closed = true
+		}
+	}
 }
 
 // takeAll takes a side in every conflict still open.
@@ -362,7 +372,7 @@ func paneTitle(gtx C, th *ui.Theme, name, role string, mono bool, button layout.
 			layout.Flexed(1, ui.Spanning(func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(label.Layout), ui.Gap(2),
-					layout.Rigid(th.Text(ui.TextXS, role).Muted().Truncated().Layout))
+					layout.Flexed(1, wholeOrNothing(th.Text(ui.TextXS, role).Muted().Layout)))
 			})),
 			layout.Rigid(func(gtx C) D {
 				if button == nil {
@@ -375,6 +385,26 @@ func paneTitle(gtx C, th *ui.Theme, name, role string, mono bool, button layout.
 		)
 	})
 }
+
+// wholeOrNothing is w where the room holds it at its own width: cut short, a
+// pane's role reads as noise.
+func wholeOrNothing(w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		wide := gtx
+		wide.Constraints = layout.Constraints{Max: image.Pt(unbounded, gtx.Constraints.Max.Y)}
+		drawn := op.Record(gtx.Ops)
+		dims := w(wide)
+		call := drawn.Stop()
+		if dims.Size.X > gtx.Constraints.Max.X {
+			return D{}
+		}
+		call.Add(gtx.Ops)
+		return dims
+	}
+}
+
+// unbounded is wider than any label.
+const unbounded = 1 << 20
 
 // row lays three columns out at the panes' widths, the two gutters between.
 // The gutters come last: their buttons stand at lines of the panes beside
