@@ -199,11 +199,10 @@ func (r recorded) at(gtx C, p image.Point) {
 
 // body lays the toast's content out: the glyph, the title and description
 // beside it, and cancel, secondary and action on a row under the text, starting
-// where it starts.
+// where it starts and taking another row when one is full.
 func (s ToasterStyle) body(gtx C, e *toastEntry) D {
 	th := s.theme.On(s.theme.Popover)
 	gtx.Constraints.Min = image.Point{}
-	buttons, rects := s.buttons(gtx, th, e)
 	ic := toastGlyphOf(th, e)
 	lead, height := 0, 0
 	if ic != nil {
@@ -215,12 +214,16 @@ func (s ToasterStyle) body(gtx C, e *toastEntry) D {
 	cgtx := gtx
 	cgtx.Constraints.Max.X = max(inner-lead, 0)
 	content := record(cgtx, func(gtx C) D { return s.content(gtx, th, e) })
+	buttons, rects := s.buttons(cgtx, th, e)
 	content.at(gtx, image.Pt(lead, 0))
 	height = max(height, content.size.Y)
 	if len(buttons) > 0 {
 		row := height + gtx.Dp(toastButtonsGap)
 		x := lead
 		for _, b := range buttons {
+			if x > lead && x+b.size.X > inner {
+				x, row = lead, height+gtx.Dp(toastButtonGap)
+			}
 			b.at = image.Pt(x, row)
 			b.recorded.at(gtx, b.at)
 			x += b.size.X + gtx.Dp(toastButtonGap)

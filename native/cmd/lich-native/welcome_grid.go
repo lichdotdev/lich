@@ -80,10 +80,18 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 	st := op.Offset(image.Pt(0, min(view, rows*cell.Y)+line)).Push(gtx.Ops)
 	hgtx := gtx
 	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, row))
-	layout.Inset{Left: welcomeCellPadX, Right: welcomePad}.Layout(hgtx, func(gtx C) D {
+	welcomeHintLine(hgtx, th, ready > 1, foot)
+	st.Pop()
+	return D{Size: gtx.Constraints.Max}, signing
+}
+
+// welcomeHintLine is the line under the books: how to choose the default once
+// there is a choice, and foot at its end when it is given.
+func welcomeHintLine(gtx C, th *ui.Theme, choice bool, foot layout.Widget) {
+	layout.Inset{Left: welcomeCellPadX, Right: welcomePad}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
-				if ready < 2 {
+				if !choice {
 					// Still as wide as its share: Continue keeps the line's end.
 					return D{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 				}
@@ -99,8 +107,6 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 			}),
 		)
 	})
-	st.Pop()
-	return D{Size: gtx.Constraints.Max}, signing
 }
 
 // welcomeBooks draws the cells, cell each, and the seams between them.

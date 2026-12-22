@@ -340,7 +340,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
   chips). Its menu opens below the chip, clear of it, never over it.
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
   `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color.
-- **Toasts stand over the composer**, in the stage's column, on a floating panel.
+- **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
+  text, taking another row when one is full.
 
 ## Controls
 
@@ -1468,9 +1469,10 @@ Escape, Enter and Continue close it, the first launch included. A sign-in dialog
 has Escape first. It is a poster, so its margins run past the spacing scale: `Space(12)` round the intro and
 under the books' last line, `Space(8)` before a book.
 
-- **Two columns, laid out for the room there is.** The books take half the island or two 300dp cells, the
+- **Two columns, laid out for the room there is.** The books take half the island or two 328dp cells, the
   larger; the intro the rest. With less than 360dp left the intro goes, and its foot (Continue) ends the line
-  under the books. Cells share the island's height and center their row in it.
+  under the books. Cells share the island's height and center their row in it, each at least `Space(6)` taller
+  than its book; a window too short for that scrolls the books and holds the line under them.
 - **The intro**: the logo at the largest whole pixel that fits, up to 5dp; the title at 44sp, the line with
   lich's name in `Dim`, where the language puts it; the line under it in `TextSM` muted; then Continue, at the
   left, the view's one `Primary` button at `SizeSM`, wearing `↵`'s cap. Esc closes it too, as it closes every
@@ -2147,8 +2149,9 @@ A routine that came due reads in the chat as one muted line, `repeat`, its name 
 
 ### The app rail
 
-The column on the canvas at the window's left (`rail.go`), 44 wide, no island: 32x28 buttons at `RadiusXL`, 16px
-icons, `Space(1.5)` apart, the open screen's filled with `Accent`. At its top Agents, Pull requests, Services
+The column on the canvas at the window's left (`rail.go`), 38 wide, no island: 32x28 buttons at `RadiusXL` a
+gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Space(1.5)` apart, the open screen's
+filled with `Accent`. At its top Agents, Pull requests, Services
 (with a project on screen) and Usage; at its foot Notifications, Extensions, Guides (with the Welcome) and
 Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail,
 the project tabs from the stage's edge and the extensions' own screens. Agents leaves any of them. Notifications

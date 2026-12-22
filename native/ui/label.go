@@ -13,7 +13,7 @@ import (
 	"gioui.org/widget"
 )
 
-// FormLabelStyle is shadcn's Label: the caption of a form control, text-sm
+// FormLabelStyle is shadcn's Label: the caption of a form control, TextXS
 // font-medium leading-none. It is not LabelStyle, which is a run of text.
 //
 // A click on the caption acting on its control is the caller's to wire: wrap
@@ -28,7 +28,7 @@ type FormLabelStyle struct {
 	theme     *Theme
 }
 
-// Label is a text-sm font-medium caption.
+// Label is a TextXS font-medium caption.
 func (th *Theme) Label(text string) FormLabelStyle {
 	return FormLabelStyle{Text: text, Size: TextXS, Weight: font.Medium, theme: th}
 }

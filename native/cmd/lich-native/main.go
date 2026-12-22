@@ -216,7 +216,6 @@ type window struct {
 	exitFocus  string
 	exitMu     sync.Mutex
 	exitRaised map[string]bool
-	light      bool // the theme on screen is a light one
 	code       godemirror.Theme
 	// appearance is the theme state the frame repaints from.
 	appearance *appearance

@@ -36,9 +36,9 @@ var (
 	// the two stand on one line.
 	welcomeHintHeight = ui.RowHeight
 	// welcomeCellMinWidth is the narrowest a book's cell reads in: the book,
-	// its gap and a name; welcomeIntroMinWidth the narrowest the logo and the
+	// its gap and the longest action in any language; welcomeIntroMinWidth the narrowest the logo and the
 	// title fit, under which the intro gives its room to the books.
-	welcomeCellMinWidth  unit.Dp = 300
+	welcomeCellMinWidth  unit.Dp = 328
 	welcomeIntroMinWidth unit.Dp = 360
 	// welcomeBookPixel is a book pixel's side, three device pixels at 1x;
 	// welcomeLogoPixel the most a logo pixel takes, less in a short window.

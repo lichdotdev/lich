@@ -523,3 +523,29 @@ func TestToasterLiveIsTrueUntilTheToastIsDismissed(t *testing.T) {
 		t.Fatal("a dismissed toast is still live")
 	}
 }
+
+// Buttons too wide for one row wrap to the next instead of running past the
+// panel.
+func TestToastButtonsWrapWhenTheRowIsFull(t *testing.T) {
+	th := testTheme()
+	var st Toaster
+	s := th.Toaster(&st)
+	e := &toastEntry{Toast: Toast{Title: "t",
+		Cancel:    &ToastButton{Label: "Закрыть сессию"},
+		Secondary: &ToastButton{Label: "Открыть папку журнала"},
+		Action:    &ToastButton{Label: "Обновить и установить"}}}
+	const inner = 300
+	gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(inner, 1000)}}
+	body := s.body(gtx, e)
+	rects := []image.Rectangle{e.view.cancelAt, e.view.secondaryAt, e.view.actionAt}
+	for i, r := range rects {
+		if r.Empty() || !r.In(image.Rectangle{Max: body.Size}) || body.Size.X > inner {
+			t.Errorf("button %d at %v runs past the body %v", i, r, body.Size)
+		}
+		for _, o := range rects[i+1:] {
+			if r.Overlaps(o) {
+				t.Errorf("buttons %v and %v overlap", r, o)
+			}
+		}
+	}
+}

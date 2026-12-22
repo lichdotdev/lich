@@ -173,13 +173,16 @@ func (p *themePicker) importBody(gtx C, th *ui.Theme, url string, busy bool) D {
 		ui.VGap(4),
 		layout.Rigid(func(gtx C) D { return th.OrRule(gtx, i18n.T("settings.importThemeDialog.or")) }),
 		ui.VGap(4),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(choose.Layout),
-				ui.Gap(3),
-				layout.Flexed(1, th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Muted().Layout),
-			)
-		}),
+		layout.Rigid(func(gtx C) D { return importFileRow(gtx, th, choose.Layout) }),
+	)
+}
+
+// importFileRow is Choose file and what a single file does not get, beside it.
+func importFileRow(gtx C, th *ui.Theme, choose layout.Widget) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(choose),
+		ui.Gap(3),
+		layout.Flexed(1, th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Muted().Wrapped().Layout),
 	)
 }
 
