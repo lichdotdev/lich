@@ -25,11 +25,20 @@ func (th *Theme) GaugeBar(gtx C, percent int, tone color.NRGBA) D {
 	track.Constraints.Min = size
 	Fill(track, th.Over(th.Border), radius)
 	fill := gtx
-	fill.Constraints.Min = image.Pt(size.X*min(max(percent, 0), 100)/100, size.Y)
+	fill.Constraints.Min = image.Pt(gaugeFill(size, percent), size.Y)
 	if fill.Constraints.Min.X > 0 {
 		Fill(fill, tone, radius)
 	}
 	return D{Size: size}
+}
+
+// gaugeFill is the fill's width. A share above zero is at least as wide as the
+// bar is tall: narrower than its corners, the fill draws outside the track.
+func gaugeFill(size image.Point, percent int) int {
+	if percent <= 0 {
+		return 0
+	}
+	return min(max(size.X*percent/100, size.Y), size.X)
 }
 
 // Segment is one part of a SegmentBar: its share of the whole, in any unit.
@@ -110,11 +119,11 @@ type GaugeRowStyle struct {
 func (r GaugeRowStyle) Layout(gtx C) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		FixedColumn(r.LabelW, r.Label),
-		Gap(3),
+		Gap(2),
 		layout.Flexed(1, r.Bar),
-		Gap(3),
+		Gap(2),
 		FixedColumn(r.ReadingW, AlignEnd(r.Reading)),
-		Gap(3),
+		Gap(2),
 		FixedColumn(r.LeftW, AlignEnd(r.Left)),
 	)
 }

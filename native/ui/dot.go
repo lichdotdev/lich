@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	statusDotBox    = 14
+	StatusDotBox    = 14
 	statusDotRadius = 3.5
 	markDotSize     = unit.Dp(6) // Space(1.5)
 )
@@ -32,7 +32,7 @@ const (
 )
 
 func statusDotGeometry(gtx C) (size int, center f32.Point, radius float32) {
-	size = gtx.Dp(statusDotBox)
+	size = gtx.Dp(StatusDotBox)
 	return size, f32.Pt(float32(size)/2, float32(size)/2), float32(gtx.Dp(statusDotRadius))
 }
 

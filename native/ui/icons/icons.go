@@ -18,7 +18,7 @@
 //     Modern, the agent's pointer over its browser page.
 //
 // Each set's license sits beside it (lucide/LICENSE, lobe/LICENSE,
-// sonner/LICENSE, material/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
+// material/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
 // notices included.
 package icons
 

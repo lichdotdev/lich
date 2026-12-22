@@ -464,6 +464,16 @@ const (
 // is a row that predates lich recording it, which is no date rather than 1970,
 // and under a minute is "just now".
 func agoLabel(at int64, now time.Time) string {
+	return ageSince(at, now, "session.age.ago.minute", "session.age.ago.hour", "session.age.ago.day", "session.age.ago.week")
+}
+
+// shortAgo is agoLabel without its "ago", for the palette's trailing column.
+func shortAgo(at int64, now time.Time) string {
+	return ageSince(at, now, "session.age.minute", "session.age.hour", "session.age.day", "session.age.week")
+}
+
+// ageSince is the age of at in the words of the four units' keys.
+func ageSince(at int64, now time.Time, minute, hour, day, week string) string {
 	if at <= 0 {
 		return ""
 	}
@@ -472,15 +482,15 @@ func agoLabel(at int64, now time.Time) string {
 	case minutes < 1:
 		return i18n.T("common.time.justNow")
 	case minutes < agoMinutesPerHour:
-		return i18n.T("session.age.ago.minute", i18n.Args{"count": minutes})
+		return i18n.T(minute, i18n.Args{"count": minutes})
 	}
 	hours := minutes / agoMinutesPerHour
 	if hours < agoHoursPerDay {
-		return i18n.T("session.age.ago.hour", i18n.Args{"count": hours})
+		return i18n.T(hour, i18n.Args{"count": hours})
 	}
 	days := hours / agoHoursPerDay
 	if days < agoDaysPerWeek {
-		return i18n.T("session.age.ago.day", i18n.Args{"count": days})
+		return i18n.T(day, i18n.Args{"count": days})
 	}
-	return i18n.T("session.age.ago.week", i18n.Args{"count": days / agoDaysPerWeek})
+	return i18n.T(week, i18n.Args{"count": days / agoDaysPerWeek})
 }

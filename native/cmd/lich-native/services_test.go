@@ -79,7 +79,7 @@ func TestServiceGlyphWearsItsStateTone(t *testing.T) {
 		api.ServiceRunning:  th.TonePass,
 		api.ServiceStopping: th.TonePass,
 		api.ServiceFailed:   th.Destructive,
-		api.ServiceStopped:  th.MutedForeground,
+		api.ServiceStopped:  th.Dim(),
 	} {
 		if got := serviceGlyphInk(th, svc("a", "p", state)); got != want {
 			t.Errorf("%s: %v, want %v", state, got, want)
