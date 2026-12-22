@@ -238,7 +238,7 @@ func (s *settingsScreen) formBody(gtx C, th *ui.Theme, f *profileFlow, d flowDat
 		children = append(children, s.prefFields(th, f, d)...)
 	}
 	if f.ps.provider.plugins && (d.kind == flowNew || d.kind == flowCopy) {
-		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.checklist(gtx, th, f, d) }))
+		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return s.checklist(gtx, th, f, d) }))
 	}
 	if d.failure != "" {
 		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, d.failure).In(th.Destructive).Wrapped().Layout(gtx) }))
@@ -253,7 +253,7 @@ func (s *settingsScreen) prefFields(th *ui.Theme, f *profileFlow, d flowData) []
 	var children []layout.FlexChild
 	for i, col := range s.profilePrefColumns(c, s.providers.snapshot()) {
 		if i > 0 {
-			children = append(children, ui.VGap(4))
+			children = append(children, ui.VGap(3))
 		}
 		current := d.prefs[col.category]
 		pick := func(id string) { f.set(func(d *flowData) { d.prefs[col.category] = id }) }
@@ -417,18 +417,18 @@ func (s *settingsScreen) loginBody(gtx C, th *ui.Theme, f *profileFlow, d flowDa
 	}
 	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return th.SpinnerLine(gtx, waiting) })}
 	if d.url != "" {
-		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.addressBlock(gtx, th, f, d.url) }))
+		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return s.addressBlock(gtx, th, f, d.url) }))
 	}
 	if d.deviceCode != "" && !d.authenticating {
-		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.deviceCodeBlock(gtx, th, f, d.deviceCode) }))
+		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return s.deviceCodeBlock(gtx, th, f, d.deviceCode) }))
 	}
 	if f.ps.provider.loginCode && !d.authenticating {
-		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return s.codeBlock(gtx, th, f) }))
+		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return s.codeBlock(gtx, th, f) }))
 	}
 	if d.failure != "" {
-		children = append(children, ui.VGap(2), layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, d.failure).In(th.Destructive).Wrapped().Layout(gtx) }))
+		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, d.failure).In(th.Destructive).Wrapped().Layout(gtx) }))
 	}
-	children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return th.HoverLink(gtx, &f.term, i18n.T("settings.settingsProfilesDialogs.terminal")) }))
+	children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return th.HoverLink(gtx, &f.term, i18n.T("settings.settingsProfilesDialogs.terminal")) }))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 

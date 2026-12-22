@@ -194,7 +194,7 @@ func (g *gallery) layout(gtx C) D {
 	return g.root.Layout(gtx, func(gtx C) D {
 		g.layoutDialog(gtx)
 		g.layoutCoverageDialogs(gtx)
-		toaster := g.th.Toaster(&g.toaster, false)
+		toaster := g.th.Toaster(&g.toaster)
 		toaster.Expand = *flagToastsExpanded
 		toaster.Position = toastPositions[*flagToastsAt]
 		toaster.Layout(gtx)

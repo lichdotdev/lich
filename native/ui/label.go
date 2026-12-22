@@ -30,7 +30,7 @@ type FormLabelStyle struct {
 
 // Label is a text-sm font-medium caption.
 func (th *Theme) Label(text string) FormLabelStyle {
-	return FormLabelStyle{Text: text, Size: TextSM, Weight: font.Medium, theme: th}
+	return FormLabelStyle{Text: text, Size: TextXS, Weight: font.Medium, theme: th}
 }
 
 func (l FormLabelStyle) Layout(gtx C) D {

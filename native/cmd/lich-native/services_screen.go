@@ -166,7 +166,7 @@ func (s *servicesScreen) empty(gtx C, th *ui.Theme, projectID string, act *sideb
 		act.service = serviceRequest{op: serviceAdd, project: projectID}
 	}
 	b := th.Button(&s.add, i18n.T("sidebar.services.newService"))
-	b.Icon, b.Variant, b.Size = icPlus, ui.VariantSecondary, ui.SizeSM
+	b.Icon, b.Variant, b.Size = icPlus, ui.VariantRaised, ui.SizeSM
 	return th.EmptyState(icServices, i18n.T("sidebar.services.screen.emptyTitle"), i18n.T("sidebar.services.screen.emptyBody"), b.Layout).Layout(gtx)
 }
 

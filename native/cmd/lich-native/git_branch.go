@@ -367,7 +367,7 @@ func (g *gitPanel) layoutDialogs(gtx C, th *ui.Theme) {
 	ok := pop.Button(&g.ok, label)
 	ok.Variant = variant
 	back := pop.Button(&g.cancel, i18n.T("common.action.cancel"))
-	back.Variant = ui.VariantOutline
+	back.Variant = ui.VariantGhost
 	d.Actions = []layout.Widget{back.Layout, ok.Layout}
 	if d.Layout(gtx) {
 		g.confirm = nil

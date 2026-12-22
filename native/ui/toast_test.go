@@ -199,7 +199,7 @@ func (r *toasterRig) frame() {
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Constraints: layout.Exact(r.size),
 	}
-	toaster := testTheme().Toaster(&r.state, false)
+	toaster := testTheme().Toaster(&r.state)
 	toaster.Position, toaster.Bottom = r.pos, r.bottom
 	toaster.Layout(gtx)
 	r.router.Frame(ops)
@@ -502,7 +502,7 @@ func TestToastLinesStackUnderTheTitleOneLineEach(t *testing.T) {
 
 func TestToastIconOptionReservesTheLeadingBoxOnADefaultToast(t *testing.T) {
 	r := newToasterRig(t)
-	title := strings.Repeat("word ", 44)
+	title := strings.Repeat("word ", 80)
 	r.state.Show(Toast{ID: "bare", Title: title, Duration: ToastForever})
 	r.state.Show(Toast{ID: "icon", Title: title, Duration: ToastForever, Icon: icons.Lucide("bell"),
 		IconColor: func(th *Theme) color.NRGBA { return th.ToneWait }})

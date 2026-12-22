@@ -54,8 +54,10 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 		u.welcome.tome(c.p.id).observe(c.p.id, c.state, c.facts.known || !c.facts.needsLogin, gtx.Now)
 	}
 	u.welcome.observeMain(main, gtx.Now)
-	hint := gtx.Dp(welcomeHintHeight)
-	line := gtx.Dp(1)
+	line, row := gtx.Dp(1), gtx.Dp(welcomeHintHeight)
+	// A short window takes the room under the hint for the books first.
+	books := rows * grimoire.Rows * max(1, gtx.Dp(welcomeBookPixel))
+	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-books-row-line))
 	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, (gtx.Constraints.Max.Y-hint)/max(rows, 1))
 	signing, ready := false, 0
 	for i, c := range cells {
@@ -82,15 +84,16 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 	}
 	st := op.Offset(image.Pt(0, rows*cell.Y+line)).Push(gtx.Ops)
 	hgtx := gtx
-	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, hint-line))
-	layout.Inset{Left: welcomeCellPadX, Right: welcomeCellPadX}.Layout(hgtx, func(gtx C) D {
+	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, row))
+	layout.Inset{Left: welcomeCellPadX, Right: welcomePad}.Layout(hgtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				if ready < 2 {
-					return D{}
+					// Still as wide as its share: Continue keeps the line's end.
+					return D{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 				}
 				gtx.Constraints.Min.Y = 0
-				return th.Text(welcomeStatusSize, i18n.T("shell.welcome.chooseHint")).Muted().Layout(gtx)
+				return th.Text(ui.TextXS, i18n.T("shell.welcome.chooseHint")).Muted().Layout(gtx)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if foot == nil {
@@ -181,10 +184,10 @@ func welcomeFlame(gtx C, th *ui.Theme, id string, still bool) grimoire.Grid {
 }
 
 // welcomeGapUnits is the gap between a book and its labels, and
-// welcomeActionGap the one over the action, on the spacing scale.
+// welcomeLabelGap the one between two of them, on the spacing scale.
 const (
-	welcomeGapUnits  = 4
-	welcomeActionGap = 2
+	welcomeGapUnits = 4
+	welcomeLabelGap = 1.5
 )
 
 func welcomeBook(gtx C, th *ui.Theme, g grimoire.Grid) D {
@@ -197,18 +200,22 @@ func welcomeBook(gtx C, th *ui.Theme, g grimoire.Grid) D {
 // action, or Default on the default's book.
 func (u *window) welcomeLabels(gtx C, th *ui.Theme, c welcomeCell, t *tome, main, playing bool) D {
 	children := []layout.FlexChild{
-		layout.Rigid(th.Text(welcomeNameSize, c.p.name).Weight(font.SemiBold).Truncated().Layout),
-		layout.Rigid(func(gtx C) D { return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts) }),
+		layout.Rigid(th.Text(ui.TextBase, c.p.name).Weight(font.SemiBold).Truncated().Layout),
+		ui.VGap(welcomeLabelGap),
+		layout.Rigid(func(gtx C) D {
+			status := func(gtx C) D { return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts) }
+			if c.state != tomeReady || !main {
+				return status(gtx)
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(status), ui.Gap(1.5),
+				layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.Medium).Layout))
+		}),
 	}
-	verb := welcomeVerb(c.p, c.state)
-	switch {
-	case c.state == tomeReady && main:
-		children = append(children, ui.VGap(welcomeActionGap),
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.SemiBold).Layout))
-	case verb != "" && !playing:
-		children = append(children, ui.VGap(welcomeActionGap), layout.Rigid(func(gtx C) D {
+	if verb := welcomeVerb(c.p, c.state); verb != "" && !playing && !(c.state == tomeReady && main) {
+		children = append(children, ui.VGap(welcomeLabelGap), layout.Rigid(func(gtx C) D {
 			b := th.Button(&t.action, verb)
-			b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
+			b.Variant, b.Size = ui.VariantRaised, ui.SizeXS
 			if c.state == tomeSignedOut && u.signInBlocked(c.p) {
 				b.Disabled = true
 				return th.Tooltip(&u.root, &t.tip, i18n.T("shell.welcome.signInNeedsProject")).Layout(gtx, b.Layout)

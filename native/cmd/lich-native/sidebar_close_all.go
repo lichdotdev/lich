@@ -61,7 +61,7 @@ func (u *window) layoutCloseAllConfirm(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	anyway := on.Button(&c.confirm, i18n.T("sidebar.closeAllDialog.closeAnyway"))
 	anyway.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, i18n.T("sidebar.closeAllDialog.title"), i18n.T("sidebar.closeAllDialog.running", i18n.Args{"count": c.running}))

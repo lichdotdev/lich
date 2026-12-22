@@ -4,16 +4,12 @@ import (
 	"flag"
 
 	"gioui.org/layout"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
 var flagNotifyOptIn = flag.Bool("notify-opt-in", false, "open the desktop-notification opt-in at start, for -shot")
-
-// optInWidth is the dialog's sm:max-w-lg.
-const optInWidth unit.Dp = 512
 
 // notifyOptIn is NotificationsOptIn's dialog state.
 type notifyOptIn struct {
@@ -40,7 +36,6 @@ func (u *window) layoutNotifyOptIn(gtx C, th *ui.Theme) {
 	no := on.Button(&o.no, i18n.T("shell.notificationsOptIn.noThanks"))
 	no.Variant = ui.VariantGhost
 	d := th.Dialog(&o.dialog, asking, i18n.T("shell.notificationsOptIn.title"), i18n.T("shell.notifyPrompt.description"))
-	d.MaxWidth = optInWidth
 	d.Actions = []layout.Widget{no.Layout, on.Button(&o.yes, i18n.T("shell.notificationsOptIn.notifyMe")).Layout}
 	if d.Layout(gtx) {
 		u.notifier.dismiss()

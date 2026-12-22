@@ -24,6 +24,8 @@ const (
 	VariantDestructive
 	// VariantPrimary is the white fill: New, Send, and a screen's one action.
 	VariantPrimary
+	// VariantRaised is the barely raised fill: an empty screen's button.
+	VariantRaised
 )
 
 // Size is shadcn's button size; the Icon sizes are square.
@@ -174,6 +176,8 @@ func (b ButtonStyle) enabledColors(hovered bool) buttonColors {
 			bg = th.Over(Alpha(p.Destructive, 0.3))
 		}
 		return buttonColors{bg: bg, fg: p.Destructive}
+	case VariantRaised:
+		return buttonColors{bg: lift(th.Raised()), fg: p.Foreground}
 	case VariantPrimary:
 		bg := p.Primary
 		if hovered {
@@ -268,6 +272,9 @@ const buttonKeysGap = 6
 
 func (b ButtonStyle) keyCap(keys string, fg color.NRGBA) layout.Widget {
 	k := b.theme.KeyCap(keys)
-	k.Ink = fg
+	// A ghost button has no fill to sit on: its cap is the standalone one.
+	if b.Variant != VariantGhost || b.Disabled {
+		k.Ink = fg
+	}
 	return k.Layout
 }
