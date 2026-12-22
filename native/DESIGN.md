@@ -21,7 +21,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
-  `Canvas` is its edge, at `RadiusXL`. A screen is one island: the rail's entry swaps the stage for it and the
+  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it and the
   sidebar stays whole beside it; Settings' two columns and a layout's panes are the screens of more than one. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar sits on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Sidebar` with a 1px `Border`
@@ -75,9 +75,9 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
 
 ### Units
 
-- Every length is `ui.Space(n)`, Tailwind's spacing scale (`Space(2.5)` is `p-2.5`, 10dp). A `unit.Dp`
-  literal is for a measure off the scale (a 1px border, a ring's radius, a mockup's odd value), named in a
-  constant.
+- Every length is `ui.Space(n)`, Tailwind's spacing scale (`Space(2)` is `p-2`, 8dp), at one of the steps
+  Spacing lists. A `unit.Dp` literal is for a measure that is not a space (a 1px border, a ring's radius, a
+  glyph's size), named in a constant.
 - Text sizes are `ui.Text2XS` (10.5), `ui.TextXS` (12), `ui.TextSM` (14) and `ui.TextBase` (16). A size off
   the scale is a named `unit.Sp` constant beside the screen that uses it (`pullsTitleSize`, `settingsTitle`),
   declared once: a second constant of the same value for the same role is a bug.
@@ -96,6 +96,52 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   control's room (a provider's row with its switch is 36), and a form's field is 32.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
+
+### Spacing
+
+One scale for every gap, margin and padding: **2, 4, 6, 8, 12, 16, 24** (`Space(0.5)`, `1`, `1.5`, `2`, `3`,
+`4`, `6`). A space is picked by its role below, never by eye, and the same role is the same number on every
+screen. A value off the scale (5, 10, 14, 18, 20) is a bug to fix, not a constant to name. Two measures are
+kept off it, each inside one primitive and nowhere else: the 10 between a control's edge and its text, and
+the menu row's 26.
+
+| Role | Space |
+| --- | --- |
+| between islands, and from the islands to the window's edge (`gutter`) | 6 |
+| from an island's edge to what it holds: a list's rows, a header's controls, a strip | 8 |
+| from an island's edge to a body that is not a list: prose, a form, cards, a chart | 16 |
+| a list row's padding, left and right | 8 |
+| inside a row: mark to text, text to meta, meta to the end column | 8 |
+| between two rows of a list | 0 |
+| over a group's label, and between two groups with none | 12 |
+| under a group's label; a label's left and right are the row's | 4; 8 |
+| a screen's header: left, right, top and bottom | 16, 8, 8, 8 |
+| between controls on a line: buttons, a field and a button | 8 |
+| between icon buttons of one group; between ghost chips | 4; 2 |
+| inside a control: edge to text, edge to a leading icon, icon to text | 10, 8, 6 |
+| a segmented control's track around its segments | 2 |
+| a floating panel or a menu around its rows | 4 |
+| a dialog's padding; between its title, body and actions | 24; 16 |
+| a toast's padding; a card's padding; between two cards | 12; 12; 12 |
+| a form: label to field, between two fields, between two sections | 6, 12, 24 |
+| a line of meta: glyph to text, between two items | 4, 12 |
+| stacked lines of one item: a title over its detail | 2 |
+
+- **Text lands on one line down a screen.** The header's title is 16 from the island's edge because a row's
+  mark is: 8 to the row, 8 of padding. A group's label, a notice in an empty list and a body of prose start on
+  that same 16. A screen whose title and rows start on different lines is the bug.
+- **Boxes land on one line too.** A header's last button, a row's fill and a strip's field all end 8 from the
+  island's edge, so the active row's fill and the button above it share an edge.
+- **A control's height sets its vertical padding**, never the other way round: a button is 24, 28 or 32 tall
+  and its content is centered in it. A top or bottom padding written on a control is a bug.
+- **A row's columns are fixed.** A mark's column is as wide as the widest mark the list shows (an icon's 14,
+  a face's 18), each mark centered in it, so text starts on one line whatever the mark. A column at the
+  row's end (a time, a count) has a fixed width and its text ends on its right.
+- **The composer's box** holds its text 12 from the left and top and its tools 8 from the right and bottom;
+  the line under it, with the folder and the branch, stands 6 below and starts on the text's 12.
+- A list row in the code is `th.NavRow` at `ui.RowHeight` and `rowInset`, and a screen that builds a row by
+  hand from an inset and a flex is rewritten onto it. A screen's `var` block names what is its own (a
+  column's width, a pane's ceiling), never a copy of a space this table gives.
 
 ### Color
 
@@ -118,8 +164,10 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | `Primary` | the one high-emphasis button of a view |
 | `Foreground` | primary text |
 
-The default dark scheme, the one the mockups are drawn in. A role with no token yet gets one in `ui/theme.go`
-and in every bundled theme, never a literal:
+The default dark scheme, the one the mockups are drawn in. A role with no token is worked out from the
+theme's own colors, `th.Soft`, `th.Dim`, `th.Faint`, `th.Raised` and `th.Strong`, never a literal and never a
+new required token: a theme somebody published keeps loading. `canvas` is the one new token, and optional:
+a theme without it gets its canvas from its background.
 
 | Role | Value |
 | --- | --- |
@@ -245,7 +293,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
   `RadiusLG`, with no edge, and it is the only thing darker than the island on a screen.
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
   editable. A search field that only filters a list is the raised fill with no edge, 28 tall.
-- **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: a raised `RadiusLG` track,
+- **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: 28 tall, a raised `RadiusLG` track
+  with no edge,
   `Space(0.5)` around segments of `RadiusMD`, the active one on the active fill with `Foreground` text, the
   others muted, a count after the name in mono. A screen's tabs, a panel's and the palette's are all this one;
   no underline and no pill of another shape.
@@ -263,15 +312,16 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 
 | Size | Height | Use |
 | --- | --- | --- |
-| `SizeSM` / `SizeIconSM` | 32 | **the default for actions on a screen**: headers, thread and comment actions, dialogs; a button with no size set is this one |
-| `SizeMD` / `SizeIcon` | 36 | a form's main row, beside a 36px input |
+| `SizeSM` / `SizeIconSM` | 28 | **the default for actions on a screen**, in `TextXS`: headers, thread and comment actions, dialogs; a button with no size set is this one. A list row's height, so a button beside a row lines up with it |
+| `SizeMD` / `SizeIcon` | 32 | a form's main row, beside a 32px field |
 | `SizeXS` / `SizeIconXS` | 24 | inline inside dense rows (a file row, a binary preview, a folder header's `⋯`), and the × that closes a floating surface |
 | `SizeLG` | 40 | rare; a lone call to action |
 
-Buttons side by side share one size. A row that mixes 24px and 32px buttons is a bug, and every frame a `lich-native` test draws fails on one (`mixedButtonRows`).
+Buttons side by side share one size. A row that mixes 24px and 28px buttons is a bug, and every frame a `lich-native` test draws fails on one (`mixedButtonRows`).
 
-Variants: `VariantDefault` (primary fill) for the one action a view exists for, `VariantSecondary` for the
-next most likely, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
+Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
+`VariantSecondary`, the raised fill, for the next most likely and for an empty screen's button, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone. A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
 disabled until it ends (the /plugin detail's Update).
@@ -331,7 +381,7 @@ the current tool reads as a button that can switch tools.
 
 ### Tooltips
 
-`th.Tooltip`, in a few words: what an icon-only control does, or why a control is disabled. What a row left
+`th.Tooltip`, a floating surface of radius 10 with no arrow, in a few words: what an icon-only control does, or why a control is disabled. What a row left
 off its line (a session's path, model and turn; a checkout's branch in full, path, base and pull request)
 is the card variant, `th.TooltipCard`, on the row's right side.
 
@@ -1433,8 +1483,7 @@ else changes: a remote project has no color, badge or border of its own.
 
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
 balloon and ending at its right edge, or over the stage's foot at the window's edge where there are none
-(`layoutToasts`), so a toast's shadow ends before the balloons. A toast stands on `ui.ElevationMid` with the
-floating ring. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
+(`layoutToasts`), so a toast's shadow ends before the balloons. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
 screen keeps its actions at the right of its header, so nothing the window raises stands in the top-right
 corner; a question that waits for an answer goes on the same stack as a passing note, not in a corner of its
 own. The stack stands over a session's browser page too: the page, a window of the system's, is cut under it
