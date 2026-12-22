@@ -216,3 +216,73 @@ func TestTheThemePreviewsComposerStandsOnItsIsland(t *testing.T) {
 		t.Errorf("the composer's fill is the island's, %v", got)
 	}
 }
+
+// The nav's scrollbar stands in the gap beside its rows, so a row answers a
+// click up to its own right edge.
+func TestTheNavsScrollbarStandsBesideItsRows(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	r.size = image.Pt(narrowIsland, 420)
+	r.settle(t)
+	label := sectionByID(sectionGeneral).pages[0]
+	row, ok := r.smallestClickAt(r.glyph(t, sectionByID(sectionGeneral).only(label).label()))
+	if !ok {
+		t.Fatalf("no row to click:\n%s", r.drawn())
+	}
+	r.click(t, f32.Pt(float32(row.Max.X-3), float32((row.Min.Y+row.Max.Y)/2)))
+	if s.section != sectionGeneral {
+		t.Errorf("a click at the row's right edge left %q open", s.section)
+	}
+}
+
+func TestASignInStateIsNeverCutForThePathNotice(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		for _, width := range []int{narrowIsland, 1138} {
+			quota := newQuotaRig()
+			quota.set([]backend.QuotaPlan{{Provider: codexKind, Status: "signed-out"}}, nil)
+			defer quota.q.watch("")()
+			waitChanged(t, quota.changed)
+			s, r := settingsFrames(t, sectionProviders)
+			s.footer = &footer{quota: quota.q}
+			s.providers.mu.Lock()
+			s.providers.versions.put(codexKind+"\x00", binVersions{version: "1.0.0", onPath: []backend.ProviderBinary{{Path: "/opt/codex", Version: "0.9.0"}}})
+			s.providers.mu.Unlock()
+			r.theme, r.size = th, image.Pt(width, 800)
+			r.settle(t)
+			status := i18n.T("env.providerSummary.signedOut")
+			notice := i18n.T("settings.settingsProviders.otherVersionsOnPath")
+			shown := false
+			for _, n := range r.nodes() {
+				if l := n.Desc.Label; l == status || l == notice {
+					shown = shown || l == notice
+					if want := drawn(th.Text(ui.TextXS, l).Layout, 5000).X; n.Desc.Bounds.Dx() < want {
+						t.Errorf("at %d, %q is cut: %d of %d", width, l, n.Desc.Bounds.Dx(), want)
+					}
+				}
+			}
+			if !r.shows(status) || width == 1138 && !shown {
+				t.Errorf("at %d the row lacks its state or, with room, its notice:\n%s", width, r.drawn())
+			}
+		}
+	})
+}
+
+// Under the cover, the theme in use reads like the cards below it: the
+// preview the card's whole width, the text on their line.
+func TestTheStackedThemeInUseFillsItsCard(t *testing.T) {
+	th := shapingTheme()
+	at := func(width int) (name, other image.Point) {
+		_, r := narrowThemes(t, th)
+		r.size = image.Pt(width, 900)
+		r.settle(t)
+		return r.glyph(t, i18n.T("settings.themePicker.system")), r.glyph(t, "Rose Test")
+	}
+	narrow, other := at(660)
+	if narrow.X != other.X {
+		t.Errorf("the name in use starts at %d, a card's at %d", narrow.X, other.X)
+	}
+	wide, _ := at(700)
+	// 40 more across is 25 more of a 16:10 preview.
+	if got := wide.Y - narrow.Y; got < 24 || got > 26 {
+		t.Errorf("40 more width moved the name down %d, want the preview's 25", got)
+	}
+}

@@ -159,7 +159,10 @@ func (s *settingsScreen) themeHero(gtx C, th *ui.Theme, v appearanceView, t inst
 	macro := op.Record(gtx.Ops)
 	d := layout.UniformInset(themeHeroPad).Layout(gtx, func(gtx C) D {
 		below := gtx.Constraints.Max.X < gtx.Dp(themeHeroCoverW+themeHeroGap+themeHeroTextW)
-		w := min(gtx.Dp(themeHeroCoverW), gtx.Constraints.Max.X)
+		w := gtx.Dp(themeHeroCoverW)
+		if below {
+			w = gtx.Constraints.Max.X
+		}
 		h := w * catalogCoverH / catalogCoverW
 		cover := func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(w, h))
@@ -168,8 +171,11 @@ func (s *settingsScreen) themeHero(gtx C, th *ui.Theme, v appearanceView, t inst
 		if below {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(cover),
-				layout.Rigid(layout.Spacer{Height: themeHeroGap}.Layout),
-				layout.Rigid(func(gtx C) D { return s.themeHeroText(gtx, on, v, t, ui.VGap(3)) }),
+				layout.Rigid(func(gtx C) D {
+					// The text on a card's own line.
+					return layout.Inset{Top: catalogTextTop, Left: catalogTextX, Right: catalogTextX, Bottom: catalogTextBelow}.Layout(gtx,
+						func(gtx C) D { return s.themeHeroText(gtx, on, v, t, ui.VGap(3)) })
+				}),
 			)
 		}
 		return layout.Flex{}.Layout(gtx,

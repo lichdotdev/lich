@@ -1602,7 +1602,8 @@ own. The stack stands over a session's browser page too: the page, a window of t
 
 ### Body
 
-Settings is one island: the nav (232px), a hairline, the pane. Every screen body follows its rows (see the
+Settings is one island: the nav (232px), a hairline, the pane. The nav's scrollbar stands in the 8 beside its
+rows, never on them. Every screen body follows its rows (see the
 island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
 card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
 16 from the pane's edge. Escape closes Settings, once no dialog, menu, hotkey recording or theme trial takes
@@ -1674,7 +1675,8 @@ image) it is not drawn, and plan usage is not shown, since a plan reading names 
 A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at the
 sidebar's 1dp a cell in a box of 16, the room of Cursor's fifteen cells, so every name after one starts on the
 same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall, its chevron
-`Faint`.
+`Faint`. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
+where that stays whole (`providerFacts`).
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
 on with its switch alone, "Enabled" in its tooltip.
@@ -1862,7 +1864,8 @@ repository URL, a file, the template).
   the system's light and dark switching, and a Keep that failed.
 - **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
   its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
-  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover. Under Other themes, every other theme is a card of the catalog's
+  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover, which then takes
+  the card's whole width, the text on a card's line. Under Other themes, every other theme is a card of the catalog's
   grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
   ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`
   holding Remove, which asks first. A click on a card wears the theme; its press sits under Update and the `⋯`. The imported themes come first, then System and

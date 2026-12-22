@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -244,8 +245,9 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		projectDefault, _ = values.set(providerDefaultKey, s.scope)
 	}
 	tags := append(providerTags(p.id, projectDefault, m.skipLevel(p.id)), s.profileTags(p.id, values, m)...)
+	notice := ""
 	if len(versions.others(spawned.Path)) > 0 {
-		tags = append(tags, i18n.T("settings.settingsProviders.otherVersionsOnPath"))
+		notice = i18n.T("settings.settingsProviders.otherVersionsOnPath")
 	}
 
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -268,15 +270,15 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 			sum := th.Text(ui.TextXS, summary).Muted()
 			if mono {
 				sum = sum.Mono()
+			} else {
+				// A sign-in state or a plan's reading is never cut.
+				sum = sum.Wrapped()
 			}
 			line, install, missing := s.providerInstall(gtx, th, p)
 			if !missing {
 				line = sum.Layout
 			}
-			children = append(children, layout.Flexed(1, line))
-			for _, tag := range tags {
-				children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, tag).Muted().Layout))
-			}
+			children = append(children, layout.Flexed(1, func(gtx C) D { return providerFacts(gtx, th, line, tags, notice) }))
 			if missing {
 				children = append(children, ui.Gap(2), layout.Rigid(install))
 			}
@@ -293,6 +295,29 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 				})
 		}),
 	)
+}
+
+// providerFacts is a row's summary with its tags at its end, then notice, the
+// warning of other versions on $PATH, only where the summary stays whole.
+func providerFacts(gtx C, th *ui.Theme, summary layout.Widget, tags []string, notice string) D {
+	tag := func(text string) layout.Widget { return th.Text(ui.TextXS, text).Muted().Layout }
+	if notice != "" {
+		loose := gtx
+		loose.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
+		need := record(loose, summary).size.X
+		all := append(slices.Clip(tags), notice)
+		for _, t := range all {
+			need += gtx.Dp(ui.Space(2)) + record(loose, tag(t)).size.X
+		}
+		if need <= gtx.Constraints.Max.X {
+			tags = all
+		}
+	}
+	children := []layout.FlexChild{layout.Flexed(1, summary)}
+	for _, t := range tags {
+		children = append(children, ui.Gap(2), layout.Rigid(tag(t)))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
 // providerAddToggle is the fold that holds the providers that are off.

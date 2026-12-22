@@ -24,7 +24,8 @@ const (
 
 var (
 	navRowHeight   = ui.RowHeight
-	navRowPadX     = rowInset // a tree row's, so the nav reads on the sidebar's grid
+	navInset       = ui.Space(2) // around the nav's rows, the scrollbar's room at their right
+	navRowPadX     = rowInset    // a tree row's, so the nav reads on the sidebar's grid
 	navScopeHeight = ui.Space(10)
 	navIconSize    = ui.Space(3.5)
 	navSearchIcon  = ui.Space(3.5)
@@ -105,7 +106,7 @@ func (s *settingsScreen) navLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	}
 	s.searchKeys(gtx, hits)
 	s.focusSearchKey(gtx)
-	return layout.Inset{Top: ui.Space(2), Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.UniformInset(navInset).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				return layout.Inset{Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
@@ -226,7 +227,15 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, flex...)
 	}
-	return th.ThinScrollArea(&s.nav.sections).Layout(gtx, len(children), func(gtx C, i int) D { return children[i](gtx) })
+	// The list reaches over the nav's inset, so its scrollbar stands beside the
+	// rows rather than on them.
+	gutter := gtx.Dp(navInset)
+	gtx.Constraints.Max.X += gutter
+	d := th.ThinScrollArea(&s.nav.sections).Layout(gtx, len(children), func(gtx C, i int) D {
+		return layout.Inset{Right: navInset}.Layout(gtx, children[i])
+	})
+	d.Size.X -= gutter
+	return d
 }
 
 // navHeading is a group's label over its entries.
