@@ -33,7 +33,7 @@
     },
     "menu": {
       "title": "Come back any time",
-      "body": "Settings and these guides live in this menu."
+      "body": "These guides live here, with Settings just below."
     }
   },
   "progress": "{index} of {total}",
@@ -42,7 +42,7 @@
   "done": "Done",
   "skip": "Skip tour",
   "skipped": {
-    "title": "The tour is in the menu",
-    "body": "Open it again from Guides, in the menu at the top right."
+    "title": "The tour is in Guides",
+    "body": "Open it again from Guides, at the foot of the rail on the left."
   }
 }

@@ -32,7 +32,7 @@ func tabsFrames(t *testing.T) (*topbar, *frameRig) {
 	t.Helper()
 	r := newFrameRig(image.Pt(1400, 120), nil)
 	bar := newTopbar(&ui.Root{})
-	f := topbarFrame{brandWidth: 200, stripX: 240, active: "b", tabs: []projectTab{
+	f := topbarFrame{stripX: 240, active: "b", tabs: []projectTab{
 		{ID: "p", Name: "p", pinned: true}, {ID: "a", Name: "a"}, {ID: "b", Name: "b"}, {ID: "c", Name: "c"}, {ID: "d", Name: "d"},
 	}}
 	r.draw = func(gtx C, th *ui.Theme) {
@@ -160,7 +160,7 @@ func TestPinnedGroupGapStaysEmptyDuringDrag(t *testing.T) {
 func TestPinnedGroupGapScrollsWithTheTabs(t *testing.T) {
 	r := newFrameRig(image.Pt(900, 120), nil)
 	bar := newTopbar(&ui.Root{})
-	f := topbarFrame{brandWidth: 200, stripX: 240, active: "b"}
+	f := topbarFrame{stripX: 240, active: "b"}
 	for i, id := range []string{"p", "q", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
 		f.tabs = append(f.tabs, projectTab{ID: id, Name: id, pinned: i < 2})
 	}

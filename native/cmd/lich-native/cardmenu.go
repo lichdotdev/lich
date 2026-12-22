@@ -50,7 +50,8 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		})},
 	)
 	if !sv.guest {
-		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.moveToFolder"), Icon: icFolder, Sub: cardFolderMenu(sv, folders, act, newFolder)})
+		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.moveToFolder"), Icon: icFolder, Sub: cardFolderMenu(sv, folders, act, newFolder)},
+			ui.MenuEntry{Kind: ui.MenuSeparator})
 	}
 	entries = append(entries,
 		ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.browser"), Icon: icBrowser, OnClick: func() { act.browser = sv.ID }},

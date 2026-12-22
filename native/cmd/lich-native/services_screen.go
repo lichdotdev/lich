@@ -52,6 +52,10 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 		return nil
 	}
 	th := u.theme.On(u.theme.Sidebar)
+	if !th.Overlays.Open() && u.terminalTakesKeys(gtx) && escapePressed(gtx) {
+		u.model.closeServices()
+		u.model.invalidate()
+	}
 	list := u.model.services.of(p.ID)
 	if !v.hasService && len(list) > 0 {
 		u.model.openConsole(list[0].ID)
@@ -207,7 +211,11 @@ func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Servi
 								return ui.CenteredIcon(gtx, icServiceOutput, 13, serviceGlyphInk(on, v))
 							}),
 							ui.Gap(1.5),
-							layout.Flexed(1, func(gtx C) D { return serviceLines(gtx, on, v, link) }),
+							layout.Flexed(1, func(gtx C) D {
+								// Held at the row's height the two lines would start at its top.
+								gtx.Constraints.Min.Y = 0
+								return serviceLines(gtx, on, v, link)
+							}),
 							ui.Gap(1),
 							layout.Rigid(func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }),
 						)
@@ -261,10 +269,10 @@ func serviceAddress(gtx C, th *ui.Theme, url string, link *ui.Clickable) D {
 // servicesOnScreen is whether the Services screen is what the stage shows,
 // no other screen covering it.
 func (u *window) servicesOnScreen(v stageView) bool {
-	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open
+	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open
 }
 
-// toggleServices is the top bar's Services button: it closes the screen while
+// toggleServices is the rail's Services button: it closes the screen while
 // it is on screen, and otherwise puts it there over whatever covered it.
 func (u *window) toggleServices() {
 	p, ok := u.model.project()

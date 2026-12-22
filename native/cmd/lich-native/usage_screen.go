@@ -66,10 +66,12 @@ type usageRead struct {
 
 // usageInput is what the window hands the screen each frame.
 type usageInput struct {
-	projects []projectTab
-	plans    []usageAccount
-	name     func(kind string) string
-	look     func(botID string) string
+	// fieldHeld is whether a field holds the keyboard, whose Esc is not the screen's.
+	fieldHeld bool
+	projects  []projectTab
+	plans     []usageAccount
+	name      func(kind string) string
+	look      func(botID string) string
 }
 
 // usageAccount is one logged-in account's plan reading; profile is the profile's
@@ -153,7 +155,7 @@ func (s *usageScreen) current() usageRead {
 
 func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	var act usageAction
-	act.close = s.close.Clicked(gtx)
+	act.close = s.close.Clicked(gtx) || !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
 	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {

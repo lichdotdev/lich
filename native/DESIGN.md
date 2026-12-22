@@ -24,7 +24,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it and the
   sidebar stays whole beside it, and its nav and content are split by a hairline, not by a gutter. Only a layout's
   panes, and a panel beside the stage (the browser, the dock, a channel's members), are islands of their own. A layout has no stage island: each of its panes is an island of its
-  own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar sits on the
+  own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
   `Border` hairline where the theme's `Card` blends into the canvas, `th.Blends`), the foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
   5px apart (`tabGap`); where the pinned tabs end the gap widens by `tabGroupMargin`, space and no rule. Close
@@ -41,7 +41,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
   a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
-  muted (a panel's RUNNING); what it counts follows it, each part in its state's tone and
+  `th.Dim` (a panel's RUNNING); what it counts follows it, each part in its state's tone and
   " · " between them (the bell's "1 waiting · 3 done", a zoomed pane's
   "· 1 waiting"), muted when no part carries a state.
 - **State is the glyph.** A check, a dot, a switch, a spinner or a lock says it; a word joins the glyph only
@@ -95,8 +95,8 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
   `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
   control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
-  face is 24 in a channel's lists (New channel, Add member, the members panel), where a face at 28 or over
-  touches the next one, and still 32 in the sidebar.
+  face is 24 in the sidebar and in a channel's lists (New channel, Add member, the members panel), where a face
+  at 28 or over touches the next one.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
 
@@ -238,7 +238,7 @@ their text with the tone itself.
 ### Typography
 
 - **Onest** for all interface text, **the system monospace** for code, paths, diffs, counts and dense meta.
-- Body is `TextSM`, meta and paths `TextXS`, a group's uppercase label `Text2XS` semibold; headings
+- Body is `TextSM`, meta and paths `TextXS`, a group's uppercase label `Text2XS` semibold in `th.Dim`; headings
   named per screen.
 - Markdown prose is 15sp: larger than interface body text for sustained reading, while leaving more room for
   long descriptions than `TextBase`. A line of it stands its size times 1.5 under the last (22.5 for 15sp, the
@@ -415,14 +415,14 @@ Every island keeps its content `Space(2)` (8px) from its rounded edge, on all fo
 the Settings search field, a nav row, the Pulls back button and tree toggle all start at 8px, and their
 hover fill spans the 8px edge to edge.
 
-Every list row is padded `Space(1.5)` (6px, `rowInset`; `navRowPadX` and `pullsRowPadX` are the same), so
+Every list row is padded `Space(2)` (8px, `rowInset`; `navRowPadX` is the same), so
 the window's lists read on one grid, the sidebar's tree's:
 
-- **The node column** starts at 14px from the island's edge and is 22px wide: a tree row's ring sits in it,
+- **The node column** starts at 16px from the island's edge and is 18px wide: a tree row's ring sits in it,
   and so does a list row's leading icon, a Pulls row's state included, centred in a box of the ring's width
   (`inNodeColumn`), its centre at 25px with the ring's.
-- **The label** follows the column `Space(1.5)` after it, at 42px, in a tree row and an icon row alike.
-- **A row with no icon** (a search hit) starts its text in the node column, at 14px.
+- **The label** follows the column `Space(2)` after it, at 42px, in a sidebar row.
+- **A row with no icon** (a search hit) starts its text in the node column, at 16px.
 
 A screen body follows its rows: the Pulls body sits at 14px (`pullsPadX`), where its rows start.
 
@@ -1331,9 +1331,9 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
 
 ### Usage
 
-The top bar's chart icon opens Usage over the stage like Pulls, on the screen's own `Background`
+The app rail's chart button opens Usage over the stage like Pulls, on the screen's own `Background`
 (`usage_screen.go`, `usage_draw.go`). The head is the title, the project and period pickers as ghost
-`SizeSM` buttons with a chevron, and a ghost ×. Under it the figures run in one scrolling column, with
+`SizeSM` buttons with a chevron, and a ghost ×; Esc and Agents leave it too. Under it the figures run in one scrolling column, with
 the Plans column, 280dp, at its right.
 
 - **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
@@ -1807,19 +1807,18 @@ in and whatever their status: a row never moves because its session changed phas
 
 A project with channels or bots splits the list into sections (`sidebar_sections.go`), each under a heading:
 **Channels**, then **Bots**, then **Sessions**. A project of sessions alone has no heading and reads as above. A
-heading is a 28dp row, the `SectionHeading` on the rows' inset, lit under the pointer as a row is, with the fold's
-chevron at its end under the pointer; a click folds the section, stored as a block's fold is. Folded, it counts
-its rows in muted `TextXS`, then what waits on the person: the channels' unread `CountBadge`, or the folded
-block's dot. The filter narrows every section, a channel by its name and none while a phase is picked, and a
+heading is the `SectionHeading` with its count in faint mono, `Space(3)` over it and `Space(1)` under, on the rows'
+inset, lit under the pointer as a row is, with the fold's chevron at its end under the pointer; a click folds the
+section, stored as a block's fold is. Folded, it also says what waits on the person: the channels' unread pill,
+or the folded block's dot. The filter narrows every section, a channel by its name and none while a phase is picked, and a
 section with nothing left goes with its heading.
 
 ### A row
 
-Every row is one line, with `treeRowPad`, 3dp, above and below its node. A row that is an item of the list (a
-session, a bot, a channel) stands 38dp tall, its node's room a bot's 32dp look (`itemNode`) whatever the node, so a
-session's 22px mark sits centred in a bot's height and the list keeps one rhythm. A row under an item (a browser, an
-editor) and a heading (a folder's, a section's) stay 28dp (`railRow`), in the rail as here. Rows stand flush, no
-gap (`cardGap` is 0).
+Every row is one line, its height its role's: a session, a channel and a group header 28 (`ui.RowHeight`), a
+bot 32 (`botRow`), a row under an item (a browser, an editor) 24 (`childRow`). Rows stand flush, 8 from their
+edges, the mark in an 18px column 16 from the island's edge and the name on one line at 42. Only the active row
+is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one.
 
 - **A session row**: the provider's mark, the shield and fork glyphs it earns, its name and the corner slot.
   Nothing on the line says the branch: no label over the sessions of a checkout, no branch or pull request glyph.
@@ -1839,9 +1838,13 @@ gap (`cardGap` is 0).
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
-  `MutedForeground`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
+  `th.Dim`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
   before the status column, which stays put; a channel's Members row keeps the same gap. A paused bot carries `pause` with the
   shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
+- **A channel row**: `#`, the name in muted text, no member marks. Unread, the name is semibold `Foreground`
+  and a gray pill counts what is new, in the corner slot.
+- **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
+  the stage.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
   provider's brand color (`markColors`) or `Foreground` for a logo in black and white; a provider with no
   book keeps its vector mark. Nothing is drawn around it or over it: no ring, no status.
@@ -1854,6 +1857,8 @@ gap (`cardGap` is 0).
 - **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row. Its name is `MutedForeground`
   until it is the one on the stage.
+- **The lit session** stays lit under every screen of the app rail, Services included: it is where Agents goes
+  back to. A channel or a file on the stage is a row of its own and takes the fill.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
@@ -1865,12 +1870,12 @@ gap (`cardGap` is 0).
   same time. A zoom, a divider and a change of tab move at once.
 - **A group header** (a folder, the pinned block) is a row too, the same 28dp, so its hover lights as a
   row's does: the glyph in the node's column (`folder-open` over its rows, `folder` closed, the pin), the name as
-  typed in `TextXS` medium, its count muted, and the `⋯` in the corner slot, under the pointer as a row's is.
+  typed in muted `TextSM` semibold, its count faint mono, and the `⋯` in the corner slot, under the pointer as a row's is.
 
-The header is one row of `railHeaderRow` (32): New, its `+` in the node column and its label on the rows' names,
-then the filter and collapse, each a 28px square.
+The header is one row of `railHeaderRow` (32): New, white (`Primary`), its `+` and label 10 from its edge, then
+the filter and collapse, each a 28px raised square.
 
-The corner slot (`cardSlotSize`, 22px, the mark's box) is always reserved, so nothing on the line moves when
+The corner slot (`cardSlotSize`, 18px, the mark's column) is always reserved, so nothing on the line moves when
 it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else the mark of a
 turn lich ended under, else the mark of work its agent left running in the background, else a pin on a pinned
 session, else nothing. The two marks are still glyphs at `cornerMarkSize` (14px) in `MutedForeground`, since the
@@ -1890,7 +1895,7 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
 - A bot is never a child: it stands at the top of its block whoever opened it, and its row leads with its
-  look (`lookSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
+  look (`botFaceSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
   box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
   sessions, a folder's count (`sessionView.treeMother`), the chat's chip of children and the layout's delegates
   (`model.childOf`) leave them out.
@@ -1898,11 +1903,11 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 ### The folder tray
 
 A folder is the one nested surface: its header and rows sit on a tray, `RadiusLG`, so where a folder ends
-reads against the rows after it. The tray is `Alpha(Accent, 0.45)`, or the
+reads against the rows after it, with 2 under its last row. The tray is `Alpha(Accent, 0.45)`, or the
 folder's color at `tintRest`; a card painted the folder's color paints nothing at rest on it. Rows run to
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
 alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
-(22dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
+(18dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
 the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
 among those tied, and only when it opened more than the sessions no bot opened; otherwise it keeps the glyph. A
 session counts for the nearest bot up its origin chain, seats included, so a subagent card a worker opened, or a
@@ -1917,19 +1922,20 @@ answered.
 
 ### The foot and the services
 
-The sidebar's foot is one line (`sidebar.foot`): the account's row, drawn on the rows' grid (the provider's mark,
-the profile's name, its five-hour usage, the chevrons), as wide as a row. Nothing else stands there: the services
-have a screen of their own. With no account to show there is no foot. A layout's sidebar has the same foot.
+The sidebar's foot is the account card (`sidebar.foot`), raised, `RadiusLG`, 8 of padding: the provider's mark,
+the profile's name, the plan's name and the chevrons, over the five-hour window's label, `GaugeBar` and reading.
+Nothing else stands there: the services have a screen of their own. With no account to show there is no foot. A
+layout's sidebar has the same foot.
 
-The Services screen (`services_screen.go`) opens from the `server` button, first among the top bar's buttons while a
-project is on screen, and closes from it as Pulls does. The button's glyph is in the services' state
-(`servicesInk`, the bar's `Ink`): `Destructive` once one failed, `TonePass` while any runs, muted with none up; its
+The Services screen (`services_screen.go`) opens from the app rail's `server` button while a
+project is on screen, and closes from it, from Agents or with Esc (a focused console keeps Esc). The button's
+glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted with none up; its
 tooltip counts them. That glyph is the quick look: there is no panel. The screen is the stage's: a header line with
 Services, how many run and how many failed in their tones, then Start all and Stop all as ghost buttons while each
 has something to do and New service as the secondary one; under it a 320dp list beside the console of the service
 picked, on a rounded panel of its terminal's background with its own `Border` hairline. It opens on the console it
 showed last when that service is the project's, else on the first; a project with none shows the empty state with
-New service. The rail has no services glyph. A service is a row as a session is, on two 48px lines: its glyph where
+New service. A service is a row as a session is, on two 48px lines: its glyph where
 the mark sits, in its state's tone (`TonePass` while it is up, `Destructive` once it failed, `MutedForeground`
 while it is down), the name (`MutedForeground` while it is down) with how long it has run or its exit code in
 `Destructive` at its end, and under them the command in mono and, once the service printed one, the local address
@@ -2067,9 +2073,10 @@ filled, and a failure is a toast with the dialog still open.
 A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
 it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
 no card is dropped into the section or carried out of it.
-A bot's sidebar row is its look at 32dp in the ring's place, the name and muted role, and no provider mark: its
-look already names it, on an item's 38dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
-whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
+A bot's sidebar row is its look at 24dp over the ring's column, the name and muted role, and no provider mark: its
+look already names it, on a 32dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
+whole multiple of its frame and nearest-neighbour; the 24dp face of a sidebar row and a channel's lists is the
+one exception, a drawing decision. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
 holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,
 left, right, up or up and right, one per bot by its id (`bot_gaze.go`); the pointer on the row centres them, each time
@@ -2080,16 +2087,24 @@ its state's pose under the pointer.
 A routine that came due reads in the chat as one muted line, `repeat`, its name and time
 (`chatRoutineLine`): the prompt it hands the agent is the agent's to read.
 
-### The rail
+### The app rail
 
-The collapsed sidebar is an island like the open one (`sidebar_rail.go`): `Sidebar`, `RadiusLG`, the same `Border` hairline, its content
-on the 8px edge around a 34px column, so it is 50px wide and every node centres
-where it does in the open sidebar. Expand sits in a row of the open header's height
-(32), where collapse sits in the open sidebar; New, the filter and the account sit in its footer, so
-the list starts where the open sidebar's does; blocks stand `Space(1.5)` apart as the open ones do, and every
-node keeps its place across the morph. The list is
+The column on the canvas at the window's left (`rail.go`), 44 wide, no island: 32x28 buttons at `RadiusXL`, 16px
+icons, `Space(1.5)` apart, the open screen's filled with `Accent`. At its top Agents, Pull requests, Services
+(with a project on screen) and Usage; at its foot Notifications, Extensions, Guides (with the Welcome) and
+Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail,
+the project tabs from the stage's edge and the extensions' own screens. Agents leaves any of them. Notifications
+wear an amber dot while something is pending, Extensions a red one while an update is out. Extensions is a
+screen of its own, without Settings' nav.
+
+### The collapsed sidebar
+
+The collapsed sidebar is an island like the open one (`sidebar_rail.go`), 48 wide: New (white, square) and Expand
+under it, then the tree in one column, and at its foot the filter and the account; blocks stand `Space(1.5)` apart
+as the open ones do, and every node keeps its place across the morph. The list is
 the open one in one column: rows of the same heights, a folder or the pinned block led by its glyph, named in a
 tooltip, a bot drawn as its look, a child's mark drawn smaller (a child bot keeps its look's size), and a folder on its tray, with no line between the nodes. A folded
+A folded
 block or mother keeps only its node. A session's row is lit whole, `Accent` while active. The filter's
 button opens the sidebar with the keyboard in its field.
 
