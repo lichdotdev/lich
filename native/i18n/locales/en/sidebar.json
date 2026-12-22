@@ -61,9 +61,6 @@
     "schedule": "Schedule prompt…",
     "scheduled": "Scheduled…"
   },
-  "settingsCard": {
-    "close": "Close settings"
-  },
   "sessionSidebar": {
     "newSession": "New session",
     "newSessionButton": "New",

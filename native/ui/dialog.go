@@ -225,7 +225,11 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 // sits over the scrim, composited as if the window under it were the
 // surface the dialog was laid out on.
 func (d DialogStyle) panel(gtx C) D {
-	ring := Over(d.theme.Over(Alpha(black, float32(d.scrim()))), Alpha(d.theme.Foreground, FloatRingOpacity))
+	ring := d.theme.On(d.theme.Over(Alpha(black, float32(d.scrim())))).FloatEdge()
+	if isLight(d.theme) {
+		// The edge sits on the white panel's rim, not on the scrim.
+		ring = d.theme.On(d.theme.Popover).FloatEdge()
+	}
 	d.theme = d.theme.On(d.theme.Popover)
 	macro := op.Record(gtx.Ops)
 	content := d.content(gtx)

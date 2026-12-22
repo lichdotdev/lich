@@ -71,7 +71,7 @@ func chatJumpPill(gtx C, th *ui.Theme, hovered, live bool) D {
 	r := d.Size.Y / 2
 	ui.ElevationLow.Paint(gtx, th, d.Size, r)
 	paint.FillShape(gtx.Ops, th.Popover, clip.UniformRRect(image.Rectangle{Max: d.Size}, r).Op(gtx.Ops))
-	ui.InsetBorder(gtx, d.Size, r, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)))
+	ui.InsetBorder(gtx, d.Size, r, th.FloatEdge())
 	content.Add(gtx.Ops)
 	return d
 }

@@ -87,7 +87,7 @@ func TestTerminalColorsFromBundledAndCustomThemes(t *testing.T) {
 		rgb(0x3f4852), rgb(0xba3439), rgb(0x21753a), rgb(0x826100),
 		rgb(0x2359af), rgb(0x9b4291), rgb(0x16717a), rgb(0x5f6974),
 	}
-	if light.Background != rgb(0xe8e8ea) || light.Foreground != rgb(0x1f2328) || light.ANSI != wantLightANSI {
+	if light.Background != rgb(0xffffff) || light.Foreground != rgb(0x1f2328) || light.ANSI != wantLightANSI {
 		t.Errorf("Light terminal colors = %+v", light)
 	}
 	minimal, err := terminalOf(customTheme("minimal", "Minimal"))

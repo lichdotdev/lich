@@ -252,7 +252,7 @@ func (u *window) tourPopover(gtx C, s driver.StepState) D {
 		layout.Expanded(func(gtx C) D {
 			ui.ElevationMid.Paint(gtx, th, gtx.Constraints.Min, gtx.Dp(ui.RadiusXL))
 			ui.Fill(gtx, th.Popover, ui.RadiusXL)
-			ui.InsetBorder(gtx, gtx.Constraints.Min, gtx.Dp(ui.RadiusXL), th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)))
+			ui.InsetBorder(gtx, gtx.Constraints.Min, gtx.Dp(ui.RadiusXL), th.FloatEdge())
 			return D{Size: gtx.Constraints.Min}
 		}),
 		layout.Stacked(func(gtx C) D {

@@ -61,9 +61,6 @@
     "schedule": "Agendar prompt…",
     "scheduled": "Agendado…"
   },
-  "settingsCard": {
-    "close": "Fechar configurações"
-  },
   "sessionSidebar": {
     "newSession": "Nova sessão",
     "newSessionButton": "Nova",

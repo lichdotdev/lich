@@ -73,7 +73,7 @@ func diffCell(th *ui.Theme, source []byte, n ast.Node, tones []diffTone, fg colo
 	base := richtext.SpanStyle{Font: font.Font{Typeface: th.Mono}, Size: BodySize}
 	for i, line := range strings.Split(rawCode(source, n), "\n") {
 		span := base
-		span.Color = tones[i].color(th, fg)
+		span.Color = th.Ink(tones[i].color(th, fg))
 		if i < len(tones)-1 {
 			line += "\n"
 		}

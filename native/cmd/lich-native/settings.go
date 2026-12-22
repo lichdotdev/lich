@@ -17,12 +17,12 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 const (
@@ -38,14 +38,8 @@ var (
 	settingsNavWidth = unit.Dp(236)
 	settingsPanePadX = ui.Space(10)
 	settingsPanePadY = ui.Space(8)
-	// settingsCloseSize is the ×'s size; it stands on the title's line,
-	// settingsTitleLine tall, settingsCloseGap after the page's own actions.
-	settingsCloseSize = ui.Space(7)
-	settingsCloseGap  = ui.Space(3)
-	settingsTitleLine = ui.Space(8)
-	settingsTitle     = unit.Sp(24)
-	settingsDescSize  = unit.Sp(13)
-	icSettingsClose   = icons.Lucide("x")
+	settingsTitle    = unit.Sp(24)
+	settingsDescSize = unit.Sp(13)
 )
 
 // settingsScreen is the Settings screen: the nav island and the pane island
@@ -64,7 +58,8 @@ type settingsScreen struct {
 	// promptUpdate is the update gate's prompt, for the manual check.
 	promptUpdate func(backend.AppUpdateStatus)
 	// serverRows is the Servers pane, which the window's servers draw.
-	serverRows func(th *ui.Theme) []layout.Widget
+	serverRows   func(th *ui.Theme) []layout.Widget
+	serverHeader func(th *ui.Theme) layout.Widget
 	// servers are the servers the window holds, whose lich a scope edits;
 	// machines are the providers and profiles of one ("" for this computer's);
 	// openTerminal runs a sign-in command in a shell card on one.
@@ -91,7 +86,6 @@ type settingsScreen struct {
 
 	nav    settingsNav
 	pane   widget.List
-	close  ui.Clickable
 	resets map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
@@ -257,7 +251,7 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 		s.showMachine(server)
 	}
 	s.leaveBrowser()
-	if s.close.Clicked(gtx) || !s.escapeTaken(th) && escapePressed(gtx) {
+	if !s.escapeTaken(th) && escapePressed(gtx) {
 		s.open = false
 		s.invalidate() // the window read open before laying Settings out
 	}
@@ -306,24 +300,61 @@ func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx 
 	return w(gtx, on)
 }
 
-// paneLayout is the open section: the project pill in a project's scope, the
-// title, the description, and the rows. The × stands on the title's line at
-// the pane's right, in a column of its own the rows never reach, so a page's
-// actions at the title's end keep apart from it.
+// paneLayout is the open section: its header, fixed, over the project pill in
+// a project's scope and the rows. A detail page has no header of its own here,
+// its way back and name lead its rows.
 func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	s.providerPaneClicks(gtx)
-	rows := s.paneRows(s.shown(), th, values)
-	d := layout.Inset{Left: settingsPanePadX, Top: settingsPanePadY, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
-		return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
-			return layout.Inset{Right: settingsPanePadX + settingsCloseSize + settingsCloseGap}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
+	sec := s.shown()
+	rows := s.paneRows(sec, th, values)
+	list := func(gtx C) D {
+		top := settingsPanePadY
+		if !s.onDetailPage(sec) {
+			top = ui.Space(2)
+		}
+		return layout.Inset{Left: settingsPanePadX, Top: top, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
+			return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
+				return layout.Inset{Right: settingsPanePadX}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
+			})
 		})
-	})
-	size := gtx.Dp(settingsCloseSize)
-	at := image.Pt(gtx.Constraints.Max.X-gtx.Dp(settingsPanePadX)-size, gtx.Dp(settingsPanePadY)+(gtx.Dp(settingsTitleLine)-size)/2)
-	defer op.Offset(at).Push(gtx.Ops).Pop()
-	tip := th.Tooltip(s.root, &s.nav.closeTip, i18n.T("sidebar.settingsCard.close"))
-	tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&s.close, icSettingsClose, false).Layout(gtx) })
-	return d
+	}
+	if s.onDetailPage(sec) {
+		return list(gtx)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(s.paneHeader(th, sec)),
+		layout.Flexed(1, list),
+	)
+}
+
+// onDetailPage is whether the pane shows one provider's, one library item's or
+// one provider's subagents page.
+func (s *settingsScreen) onDetailPage(sec settingsSection) bool {
+	switch sec.id {
+	case sectionProviders:
+		_, ok := s.providerScreen()
+		return ok
+	case sectionSkills, sectionMCP:
+		return s.library.open[libraryKind(sec.id)] != ""
+	case sectionPlugins:
+		return s.library.open[api.LibraryPluginKind] != ""
+	case sectionSubagents:
+		return !s.inProject() && s.subagents.open != ""
+	}
+	return false
+}
+
+// paneHeader is the section's title line with the section's own action.
+func (s *settingsScreen) paneHeader(th *ui.Theme, sec settingsSection) layout.Widget {
+	switch {
+	case sec.id == sectionExtensions:
+		return s.extensionsTitle(th, sec.label())
+	case s.onThemesPage():
+		return s.themesTitle(th, sec.label())
+	case sec.id == sectionServers && s.serverHeader != nil:
+		return s.serverHeader(th)
+	}
+	return s.pageTitle(th, sec)
 }
 
 // paneScroll is the pane's list with its scrollbar on the island's right
@@ -353,12 +384,11 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
 		rows = append(rows, s.providerHeader(th, p)...)
-	} else if sec.id == sectionExtensions {
-		rows = append(rows, s.extensionsTitle(th, sec.label()))
-	} else if s.onThemesPage() {
-		rows = append(rows, s.themesTitle(th, sec.label()))
-	} else {
-		rows = append(rows, s.pageTitle(th, sec))
+	}
+	if desc, ok := s.footerDescription(sec); ok {
+		rows = append(rows, func(gtx C) D {
+			return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(settingsDescSize, desc).Muted().Leading(20).Layout)
+		})
 	}
 	if sec.id == sectionServices {
 		return append(rows, s.servicesPaneRows(th)...)

@@ -22,8 +22,7 @@ import (
 var icUsage = icons.Lucide("chart-column")
 
 var (
-	usageTitleSize = unit.Sp(20)
-	usagePlansW    = unit.Dp(280)
+	usagePlansW = unit.Dp(280)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
@@ -157,17 +156,13 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
 	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
-				ui.VGap(6),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-						return s.body(gtx, th, read, in)
-					})
-				}),
-			)
-		})
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
+			layout.Flexed(1, func(gtx C) D {
+				body := layout.Inset{Top: ui.Space(2), Left: ui.Space(4), Right: ui.Space(4), Bottom: ui.Space(4)}
+				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
+			}),
+		)
 	})
 	return act
 }
@@ -195,16 +190,15 @@ func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput
 	return s.report(gtx, th, read.report, in)
 }
 
-// header is the title, then the project and period pickers and the close.
+// header is the screen's line: the project and period pickers and the close,
+// which stays because Escape does not leave this screen.
 func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		ui.Gap(1.5),
-		layout.Flexed(1, th.Text(usageTitleSize, i18n.T("usage.title")).Weight(font.SemiBold).Layout),
+	return th.ScreenHeader(gtx, i18n.T("usage.title"),
+		ui.FlexSpace(),
 		layout.Rigid(func(gtx C) D { return s.projectPicker(gtx, th, projects) }),
-		ui.Gap(1),
+		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
-		ui.Gap(1),
+		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			b := th.Button(&s.close, "")
 			b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconSM

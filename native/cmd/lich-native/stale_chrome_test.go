@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"gioui.org/io/key"
+
 	"gioui.org/io/input"
 
 	"github.com/lichdotdev/lich/native/ui"
@@ -82,13 +84,14 @@ func TestDockFullScreenCutsTheBrowserPageUnderIt(t *testing.T) {
 	}
 }
 
-func TestSettingsCloseLeavesInTheFrameAfterTheClick(t *testing.T) {
+// Contract changed: Settings has no ×, Escape is how it is left from itself.
+func TestSettingsEscapeLeavesInTheFrameThatTookTheKey(t *testing.T) {
 	s, r := settingsFrames(t, sectionGeneral)
 	r.settle(t)
-	// the × stands on the title's line (contract changed: it was in the corner)
-	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-80, 0, rigWindow.X, 80)))
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frame()
 	if s.open {
-		t.Fatal("the click missed the ×")
+		t.Fatal("Escape left Settings open")
 	}
 }
 

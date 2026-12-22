@@ -131,6 +131,9 @@ func (t TooltipStyle) Layout(gtx C, trigger layout.Widget) D {
 }
 
 func (t TooltipStyle) colors() (bg, border color.NRGBA) {
+	if isLight(t.theme) {
+		return t.theme.Popover, t.theme.On(t.theme.Popover).FloatEdge()
+	}
 	return t.theme.Popover, MixOKLab(t.theme.Popover, t.theme.PopoverForeground, tooltipBorderMix)
 }
 

@@ -85,9 +85,10 @@ var disabledAtRest = map[string]bool{
 	"dock artifacts(10,758)-(42,790)": true,
 	"git(895,758)-(978,790)":          true, // the pull request, with none
 	// the font stepper's minus, at its minimum (contract changed: an icon
-	// button is 28px, so the track is narrower)
-	"settings editor(949,165)-(977,193)": true,
-	"settings editor(949,166)-(977,194)": true, // same button at the other text rounding
+	// button is 28px, so the track is narrower; then the screen header took
+	// the title and the × column left the pane)
+	"settings editor(969,138)-(997,166)": true,
+	"settings editor(969,139)-(997,167)": true, // same button at the other text rounding
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.
