@@ -169,6 +169,7 @@ func (a *serverAdd) fields(gtx C, th *ui.Theme, matches []backend.SSHHost, host,
 	for i, h := range matches {
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return th.PopoverRow(&a.picks[i], func(gtx C, th *ui.Theme) D {
+				gtx.Constraints.Min.Y = 0
 				// the address gives way to the name, which is what a click takes
 				detail := th.Text(ui.TextXS, hostDetail(h)).Muted().Mono().Truncated()
 				detail.Align = text.End

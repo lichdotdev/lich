@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -298,5 +299,18 @@ func TestAServerFolderListWithNothingSaysSo(t *testing.T) {
 		if !r.shows(c.note) {
 			t.Errorf("%s: %q is not drawn:\n%s", c.path, c.note, r.drawn())
 		}
+	}
+}
+
+func TestAServerFolderRowIsAListRow(t *testing.T) {
+	var o serverOpen
+	var got, want int
+	r := newFrameRig(image.Pt(400, 200), func(gtx C, th *ui.Theme) {
+		gtx.Constraints.Min = image.Point{}
+		got, want = o.folderRow(gtx, th, 0, "api").Size.Y, gtx.Dp(ui.RowHeight)
+	})
+	r.frames(1)
+	if got != want {
+		t.Errorf("folder row is %d tall, want %d", got, want)
 	}
 }

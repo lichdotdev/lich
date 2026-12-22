@@ -288,6 +288,8 @@ func (o *serverOpen) folders(gtx C, th *ui.Theme, state layout.Widget, matches [
 
 func (o *serverOpen) folderRow(gtx C, th *ui.Theme, i int, name string) D {
 	row := th.PopoverRow(&o.rows[i], func(gtx C, th *ui.Theme) D {
+		// the row hands its height down, which a Flex would take on top of the insets
+		gtx.Constraints.Min.Y = 0
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return icFolderPlain.Layout(gtx, ui.Space(4), th.MutedForeground) }),
 			ui.Gap(2),
