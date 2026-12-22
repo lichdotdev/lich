@@ -97,7 +97,8 @@ func TestTheVersionNoticesWearTheInfoGlyph(t *testing.T) {
 	u := &window{}
 	app := u.appUpdateToast(backend.AppUpdateStatus{LatestVersion: "1.4.0"})
 	ext := u.extensionUpdateToast([]backend.Extension{{ID: "notes", Latest: "1.4.0"}})
-	if app.Variant != ui.ToastInfo || ext.Variant != ui.ToastInfo {
-		t.Errorf("variants %v and %v, want info", app.Variant, ext.Variant)
+	theme := themeUpdateToast([]themePackUpdate{{pack: "Nord", version: "1.4.0"}}, nil, nil, nil)
+	if app.Variant != ui.ToastInfo || ext.Variant != ui.ToastInfo || theme.Variant != ui.ToastInfo {
+		t.Errorf("variants %v, %v and %v, want info", app.Variant, ext.Variant, theme.Variant)
 	}
 }
