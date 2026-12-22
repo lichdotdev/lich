@@ -1050,16 +1050,10 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
 	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
-	fill := u.theme.Sidebar
+	fill := u.islandColor(v)
 	paint.Fill(gtx.Ops, fill)
 	on := u.theme.On(fill)
 	defer on.IslandEdge(gtx, size, fill)
-	// under the backdrop, whose dots run over the well too
-	if !v.home && !v.hasConsole && !v.hasEditor && v.hasActive && v.active.View != api.ViewChat {
-		band := u.sessionBand(gtx, v)
-		area := image.Rect(0, band, termWidth, band+termHeight)
-		u.fillWell(gtx, v.active.ID, area, wellInset(band, u.ptyBand(gtx, v)))
-	}
 	switch {
 	case u.backdropStyle == backdropNone:
 	case v.hasEditor:
@@ -1151,9 +1145,17 @@ func focusedCard(v stageView) string {
 	return ""
 }
 
-// islandColor is the stage island's fill: a terminal's own background paints
-// its well alone.
-func (u *window) islandColor(stageView) color.NRGBA { return u.theme.Sidebar }
+// islandColor is the terminal's own background while it is on the island,
+// else the theme's.
+func (u *window) islandColor(v stageView) color.NRGBA {
+	if v.home || v.hasConsole || !v.hasActive || v.hasLayout {
+		return u.theme.Sidebar
+	}
+	if bg := u.terms.backgroundOf(v.active.ID); bg.A != 0 {
+		return bg
+	}
+	return u.theme.Sidebar
+}
 
 func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	f := topbarFrame{

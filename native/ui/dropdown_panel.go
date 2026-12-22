@@ -70,11 +70,15 @@ type DropdownPanelStyle struct {
 	above     bool
 	beside    bool
 	span      bool
+	centered  bool
 	theme     *Theme
 }
 
 // Above makes the panel prefer the room above its trigger to the room below.
 func (p DropdownPanelStyle) Above() DropdownPanelStyle { p.above = true; return p }
+
+// Centered centres the panel on its trigger, for one centred in its column.
+func (p DropdownPanelStyle) Centered() DropdownPanelStyle { p.centered = true; return p }
 
 // Beside opens the panel to the right of its trigger, their bottoms level, for
 // a trigger in the column at the window's left, which a panel above it covers.
@@ -145,6 +149,9 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	place := dropdownGeometry.root
 	if p.above {
 		place.side = SideTop
+	}
+	if p.centered {
+		place.align = alignCenter
 	}
 	if p.beside {
 		place.side, place.sideOffset = SideRight, Space(2)

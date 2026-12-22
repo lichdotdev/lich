@@ -179,7 +179,7 @@ a theme without it gets its canvas from its background.
 | the active row, the active segment, hover at 60% | `#262626` |
 | an edge | `#2a2a2a` |
 | the edge of a field, a checkbox and a select (`Input`) | Foreground at 20%, translucent, in dark and light alike: `#484848` on a dialog. A field's own fill washes by half as much, which is raised |
-| a well: code, a diff, a terminal, a web page | `#101010`, `#0e0e0e` under a terminal |
+| a well: code, a diff, a web page | `#101010` |
 | text | `#fafafa` for a title and the active row, `#d4d4d4` for body |
 | muted | `#a3a3a3`, then `#6b6b6b` for meta and `#525252` for the faintest (a time, a chevron) |
 | primary | `#f4f4f5` under `#0a0a0a` |
@@ -198,7 +198,7 @@ lightest surface and the canvas the gray between them.
 | raised: a card, a tray | `#f4f4f5` |
 | the active row, hover at 60% | `#e2e2e5` |
 | an edge | `#dcdcdf` |
-| a well: code, a diff | `#f6f6f7`; a terminal is the island's white |
+| a well: code, a diff | `#f6f6f7` |
 | text | `#0a0a0a`, `#262626` for a row at rest |
 | muted | `#525252`, `th.Dim` and `th.Faint` derived toward the island |
 | primary | `#18181b` under `#fafafa` |
@@ -312,7 +312,7 @@ surfaces: they stay flat, with no edge at all.
 | Elevation | Surfaces |
 | --- | --- |
 | `ElevationLow` | tooltips, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
-| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
+| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the terminal's drop hint, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
 A layout's drop label stands on its ground with no ring; the dragged tab and the peeks keep the
@@ -326,12 +326,11 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 
 ### Wells, fields and tabs
 
-- **A well** holds what is not interface: code, a diff, a terminal, a web page. It is darker than its island,
+- **A well** holds what is not interface: code, a diff, a web page. It is darker than its island,
   `RadiusLG`, with no edge, and it is the only thing darker than the island on a screen.
-- **A session's terminal** is a well filled with its theme's terminal background: 8 from the island's sides,
-  and from its top and foot where no header or footer band keeps that room (`wellInset`), its radius the
-  island's less that 8. The grid stands 8 inside it, on the header's text column. A light theme's is the
-  island's white. The backdrop's dots run over it.
+- **A session's terminal** is no well: its island, a lone session's or a layout's pane, is filled whole with the
+  theme's terminal background, the header and the footer on it. The text stands 16 from both of the island's
+  sides, on the header's mark (`terminalInset`).
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
   editable. A search field that only filters a list is the raised fill with no edge, 28 tall.
 - **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: 28 tall, a raised `RadiusLG` track
@@ -506,8 +505,8 @@ edges and leave the middle, where the text is, calm.
 
 - **Where.** The stage island of a session, each pane of a layout, Home and the empty stage, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
-  ground of its own (`Snapshot.Bare`): its well is filled with the terminal's background under the field, and
-  the dots show between its cells.
+  ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
+  between its cells.
 - **How much.** A session's field eases out from the top of its island with no visible edge, faint by 55%
   and gone by 65% (`backdropFade`): the field brightens toward the ember, so a fade that waits to start
   reads as a cut. It shows at the backdrop's Strength, `backdropOpacity` (0.25) until the user sets it; the
@@ -639,8 +638,8 @@ of its own, whichever pane has the focus, so moving the focus resizes no pane. T
 footer of the session it follows; another pane's tells what its own checkout does, its items take no click and
 have no context menu, and a press on the pane focuses it.
 
-A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal's
-well takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
+A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal
+takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
 composer (see The chat view), and the chat takes the band back. Settings, Pulls and an
 extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
 
@@ -1122,7 +1121,9 @@ never makes the Latest pill show.
   `Space(1.5)` under it. No cap on how many. A click opens the cards' preview dialog. A path that does not
   resolve, or is still being read, draws nothing.
   **A file dragged over the session** (anywhere on it, not only the box) shows where it will land, in a chat only;
-  a session in its terminal keeps the drop hint, since there the file becomes a pasted path. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
+  a session in its terminal keeps the drop hint, since there the file becomes a pasted path: the area
+  tinted and, at its centre, a floating panel (`Popover`, `FloatEdge`, `RadiusXL`, `ElevationMid`) with the
+  headline and what the drop does, a line per part and wrapped where a narrow pane does not hold them. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
   square, and "Drop to attach" in `TextXS` `Foreground` sits on the chips' line before Send, in the queue hint's
   place. With no file yet the strip opens for the drag. The ghost is a card's size at 55%
   opacity, dashed in `Foreground`, with Lucide's `file` muted at its center: Gio hands a drag's files over only
@@ -1945,9 +1946,9 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
-  project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. No
-  card there wears the active fill: the focused pane's header says which session has the keys, its name in
-  `Foreground` and the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
+  project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. The
+  focused pane's session wears the active fill, which follows the focus, and its header names it in
+  `Foreground`, the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.
@@ -2104,13 +2105,13 @@ folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
 (`channelStage`): a 280dp island on `Sidebar`. The island's header is a screen header's line: `hash`, the
-name in `TextSM` semibold, the topic muted in `TextXS`, and at the right, 16 from the edge, the members' provider
-marks and their count. The thread (`channels_screen.go`) is the chat's own reading: the
+name in `TextSM` semibold, the topic muted in `TextXS`, and at the right, 16 from the edge, `users` and how many
+the members are. No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
 member's message under its 24dp look, still, in a 32dp column (one that is a bot no more has its provider's mark,
-centred in the look's box), the name `SemiBold`, role in `Dim`, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
+centred in the look's box), the name `SemiBold`, role in `Dim`, the time muted, the text as an answer's Markdown (paths, `#` refs and
 the images they name, `chatShots`), the file cards it attached under the text at the left (`memberCards`, the
-person's cards on the other side), and the copy button with the time under it on hover. Both take the chat's
+person's cards on the other side), and the copy button after the time on hover or keyboard focus. Members' messages stand 12 apart. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
 on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
 nothing more: the @ in it names who takes the task. What is no message is a thread event, its
@@ -2137,8 +2138,8 @@ state, name, role, "· First" after the top row's role, never
 cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
 drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
 and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
-at once and is sent whole (`channels.Reorder`). Then the note on who wakes, on the title's column, and Add member (`VariantSecondary`) at its foot, whose popover searches the project's bots
-and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
+at once and is sent whole (`channels.Reorder`). Then the note on who wakes, on the title's column, and Add member (`VariantSecondary`) at its foot, whose popover, centred on it and 8 from both of the
+island's sides, searches the project's bots and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row
 in both: its box, its look at 24dp, still, name and role, no provider mark. The list stops at six rows and a half

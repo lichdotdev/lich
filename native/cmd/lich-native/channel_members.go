@@ -21,7 +21,7 @@ import (
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
 	memberRowHeight    = ui.Space(8)
-	addMemberWidth     = ui.Space(74)
+	addMemberWidth     = channelMembersWidth - 2*ui.Space(2)
 	addMemberMaxHeight = ui.Space(90)
 	memberFaceSize     = ui.Space(6)
 	// mentionFaceSize keeps a look inside a row of the @ list.
@@ -260,7 +260,7 @@ func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	candidates := u.model.bots.among(p.ID)
 	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberPicks(gtx, th, c, candidates)
-	}).Above()
+	}).Above().Centered()
 	panel.MaxHeight = addMemberMaxHeight
 	b := th.Button(&s.addButton, i18n.T("bots.channels.addMember"))
 	b.Icon, b.Variant, b.Size = icPlus, ui.VariantSecondary, ui.SizeSM

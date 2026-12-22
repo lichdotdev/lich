@@ -85,9 +85,7 @@ type termView struct {
 
 // terminalPadding is the margin kept in the terminal's own background: the
 // grid sits inside it.
-// Its sides put the text on a session header's column: 8 inside a well that
-// stands 8 from the island's edge.
-var terminalPadding = layout.Inset{Top: 6, Right: 8, Bottom: 6, Left: 8}
+var terminalPadding = layout.Inset{Top: 6, Right: 6, Bottom: 6, Left: 10}
 
 // gridArea is the part of gtx's area the grid fits in, inside the padding.
 func gridArea(gtx layout.Context) image.Point {

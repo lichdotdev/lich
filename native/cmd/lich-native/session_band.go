@@ -7,8 +7,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -36,7 +34,7 @@ func (u *window) sessionBand(gtx C, v stageView) int {
 // itself in, band tall: the terminal or the chat takes what the strip leaves.
 func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.NRGBA, keys bool) error {
 	if band == 0 {
-		return u.content(gtx, sv, wellInset(band, foot), keys)
+		return u.content(gtx, sv, terminalInset(band, foot), keys)
 	}
 	size := gtx.Constraints.Max
 	strip := gtx
@@ -45,7 +43,7 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 	u.sessionHeader(strip, th, sv, "", th.Foreground, nil)
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))
-	err := u.content(gtx, sv, wellInset(band, foot), keys)
+	err := u.content(gtx, sv, terminalInset(band, foot), keys)
 	if bot, ok := u.model.bots.leftBy(sv.ID); ok {
 		u.former.layout(gtx, u.theme, u, sv, bot)
 	}
@@ -98,11 +96,11 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
 
-// wellInset is where a terminal's well stands in the area under its session's
-// header, head tall, and over its footer's band, foot tall: the island's edge
-// from the sides, and from the top and the foot where no band keeps it.
-func wellInset(head, foot int) layout.Inset {
-	in := layout.Inset{Left: balloonInset, Right: balloonInset}
+// terminalInset is what a session's terminal keeps in its island beyond
+// terminalPadding: its text 16 from both sides, on the header's column, and
+// the island's edge from the top and the foot where no band keeps it.
+func terminalInset(head, foot int) layout.Inset {
+	in := layout.Inset{Left: ui.Space(4) - terminalPadding.Left, Right: ui.Space(4) - terminalPadding.Right}
 	if head == 0 {
 		in.Top = balloonInset
 	}
@@ -110,19 +108,4 @@ func wellInset(head, foot int) layout.Inset {
 		in.Bottom = balloonInset
 	}
 	return in
-}
-
-// fillWell paints session id's terminal background in the well inset keeps
-// in area, nothing while it has no terminal yet.
-func (u *window) fillWell(gtx C, id string, area image.Rectangle, inset layout.Inset) color.NRGBA {
-	bg := u.terms.backgroundOf(id)
-	if bg.A == 0 {
-		return bg
-	}
-	well := image.Rectangle{
-		Min: area.Min.Add(image.Pt(gtx.Dp(inset.Left), gtx.Dp(inset.Top))),
-		Max: area.Max.Sub(image.Pt(gtx.Dp(inset.Right), gtx.Dp(inset.Bottom))),
-	}
-	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(well, gtx.Dp(ui.InnerRadius(ui.RadiusIsland, balloonInset))).Op(gtx.Ops))
-	return bg
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"image"
-	"image/color"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -192,15 +191,14 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	size := r.Size()
 	rr := gtx.Dp(paneRadius)
 	focused := id == v.layout.Focus
-	bg := u.theme.Sidebar
+	bg := u.terms.backgroundOf(id)
+	if bg.A == 0 {
+		bg = u.theme.Sidebar
+	}
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, rr)
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
 	head, foot := gtx.Dp(paneHeader), u.paneBand(gtx, v, sv)
-	var well color.NRGBA
-	if sv.View != api.ViewChat {
-		well = u.fillWell(gtx, id, image.Rect(0, head, size.X, max(size.Y-foot, head)), wellInset(head, foot))
-	}
 	u.backdrop(gtx, id, size, bg, head)
 	on := u.theme.On(bg)
 	header := gtx
@@ -212,13 +210,9 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	body := gtx
 	body.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-head-foot, 0)))
 	off := op.Offset(image.Pt(0, head)).Push(gtx.Ops)
-	err := u.content(body, sv, wellInset(head, foot), focused && u.terminalTakesKeys(gtx))
+	err := u.content(body, sv, terminalInset(head, foot), focused && u.terminalTakesKeys(gtx))
 	if several && !focused {
-		dim := bg
-		if well.A != 0 {
-			dim = well
-		}
-		paint.FillShape(gtx.Ops, ui.Alpha(dim, paneDim), clip.Rect{Max: body.Constraints.Max}.Op())
+		paint.FillShape(gtx.Ops, ui.Alpha(bg, paneDim), clip.Rect{Max: body.Constraints.Max}.Op())
 	}
 	u.paneDrop(body, on, sv, r.Min.Add(image.Pt(0, head)))
 	off.Pop()
@@ -376,7 +370,7 @@ func (u *window) applyLayoutStage() {
 	}
 }
 
-// content shows session s's terminal, in the well inset keeps, or its chat
+// content shows session s's terminal, inside inset, or its chat
 // over gtx's area, keys typing into it when it takes them.
 func (u *window) content(gtx C, s sessionView, inset layout.Inset, keys bool) error {
 	u.chats.look(s)
