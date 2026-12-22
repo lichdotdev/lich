@@ -518,8 +518,8 @@ A click opens the file **in the dock**, over the list (`dock_artifact_view.go`).
 button, then `Artifacts ›`, which goes back, and the file's name with its place ("3 of 4"), which drops the list;
 at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
 and full screen. The place in the list goes before the name is cut, and a name that still does not fit turns the
-crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the
-island); any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
+crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the island), what is read in it `Space(2)` further, on the rows' text
+column; any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
 name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
 so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own
 (headed) is never drawn in the dock.
@@ -2011,7 +2011,7 @@ The foot stays put while the fields scroll: Delete in `Destructive` at the left 
 The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 256dp column under an AGENT label, a
-row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
+row each (mark, name, then the one in force with its "*model* · *effort*" muted ("Default" for no model picked, the name being beside it) and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
 offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked

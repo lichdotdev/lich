@@ -99,6 +99,10 @@ func TestRuntimeLabel(t *testing.T) {
 	if got := runtimeLabel(book, botRuntime{kind: "claude"}); got != "claude's default" {
 		t.Errorf("default label %q", got)
 	}
+	// The agents list names the agent beside it.
+	if got := runtimeRowLabel(book, botRuntime{kind: "claude", effort: "small"}); got != "Default · Small" {
+		t.Errorf("row label %q", got)
+	}
 }
 
 // A run in Today opens under its row on a click, with the way to the session

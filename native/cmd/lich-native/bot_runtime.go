@@ -200,7 +200,7 @@ func (pk *runtimePick) agentColumn(gtx C, th *ui.Theme, book *providerBook) D {
 					// A login's own row says which login, not the model.
 					row = append(row, layout.Flexed(1, th.Text(ui.TextXS, p.name).Muted().Truncated().Layout))
 				} else if current {
-					row = append(row, layout.Flexed(1, th.Text(ui.TextXS, runtimeLabel(book, pk.held)).Muted().Truncated().Layout))
+					row = append(row, layout.Flexed(1, th.Text(ui.TextXS, runtimeRowLabel(book, pk.held)).Muted().Truncated().Layout))
 				} else {
 					row = append(row, layout.Flexed(1, layout.Spacer{}.Layout))
 				}
@@ -255,7 +255,18 @@ func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, book *prov
 // runtimeLabel is a runtime's model by its provider's name for it, then its
 // effort.
 func runtimeLabel(book *providerBook, r botRuntime) string {
-	parts := []string{i18n.T("settings.chatPrefSetting.default", i18n.Args{"provider": book.nameOf(r.kind)})}
+	return runtimeWords(book, r, i18n.T("settings.chatPrefSetting.default", i18n.Args{"provider": book.nameOf(r.kind)}))
+}
+
+// runtimeRowLabel is runtimeLabel on the agent's own row, which has its name
+// already.
+func runtimeRowLabel(book *providerBook, r botRuntime) string {
+	return runtimeWords(book, r, i18n.T("chat.model.default"))
+}
+
+// runtimeWords is r's model, unpicked for the default, then its effort.
+func runtimeWords(book *providerBook, r botRuntime, unpicked string) string {
+	parts := []string{unpicked}
 	if r.model != "" {
 		parts[0] = chatPrefLabel(book.chatChoices(r.kind, api.OptionModel), r.model, "")
 	}

@@ -33,6 +33,13 @@ var (
 // artifactPickWidth is the picker's, from the approved mockup.
 var artifactPickWidth = ui.Space(75)
 
+// artifactWell is the open file's distance from the island's edge, and
+// artifactEdge what is read's from the well's: together the rows' text column.
+var (
+	artifactWell = ui.Space(2)
+	artifactEdge = ui.Space(2)
+)
+
 // artifactPickChrome is what the picker takes beside the name: its padding,
 // the file's glyph, the chevron and the two gaps.
 var artifactPickChrome = 2*ui.Space(2) + ui.Space(3.5) + ui.Space(3) + 2*ui.Space(1.5)
@@ -326,7 +333,7 @@ func (t *artifactsTab) pickerList(gtx C, th *ui.Theme, v *artifactView) D {
 
 // viewBody is the open artifact, in a well of the island.
 func (t *artifactsTab) viewBody(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: artifactWell, Right: artifactWell, Bottom: artifactWell}.Layout(gtx, func(gtx C) D {
 		size := gtx.Constraints.Max
 		gtx.Constraints = layout.Exact(size)
 		if v.editor == nil {
@@ -336,7 +343,7 @@ func (t *artifactsTab) viewBody(gtx C, th *ui.Theme, root *ui.Root, v *artifactV
 		defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 		ui.Fill(gtx, th.Surface, 0)
 		if err := t.preview(gtx, th.On(th.Surface), root, v.editor); err != nil {
-			gitNotice(gtx, th, backend.ErrorText(err))
+			th.PanelNotice(backend.ErrorText(err), artifactEdge).Layout(gtx)
 		}
 		return D{Size: size}
 	})

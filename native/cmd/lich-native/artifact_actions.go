@@ -48,7 +48,9 @@ func (u *window) newArtifactViewer(session string) *fileEditor {
 		return nil
 	}
 	e := &u.editors
-	return newFileEditor(e.client, e.invalidate, e.family, e.size, view.path)
+	f := newFileEditor(e.client, e.invalidate, e.family, e.size, view.path)
+	f.edge = artifactEdge
+	return f
 }
 
 // previewArtifact draws what e holds: a Markdown file rendered, or an image.
