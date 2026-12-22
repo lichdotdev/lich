@@ -7,19 +7,22 @@ unless a line here says the code is the exception.
 Read it before drawing a new screen or changing an old one. A pattern the maintainer corrected in review
 belongs here, in the same PR as the fix, so the next screen starts right.
 
+Foundations win over a screen's own section: a section that still gives another radius, row height or edge is
+a holdout too, corrected in the PR that redraws that screen.
+
 ## The one idea: open surfaces, not boxes
 
 Elements are defined by space, hover and islands, not by enclosure.
 
 - **Rows, not cards.** A list item is one line with no border and no fill of its own. Hover and selection
-  paint it; at rest it paints nothing.
+  paint it; at rest it paints nothing. A list has no box around it either: only the active row has a fill.
 - **Panels are islands.** The window's regions (sidebar, rail, stage, dock, the Git and extension panels,
   Settings' two columns, Pulls, and the sidebar's and dock's peeks) are rounded surfaces floating on `Canvas`, separated by the `gutter`
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
-  stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. Each carries a 1px hairline in `Border`
-  just inside its `RadiusLG` edge (`ui.InsetBorder`, `ui.IslandBorder`): the one outline in the window that
-  wraps a surface rather than a field. A layout has no stage island: each of its panes is an island of its
+  stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
+  `Canvas` is its edge, at `RadiusXL`. A screen is one island: the rail's entry swaps the stage for it and the
+  sidebar stays whole beside it; Settings' two columns and a layout's panes are the screens of more than one. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar sits on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Sidebar` with a 1px `Border`
   hairline when active, the foreground at 4% with a `Border` hairline on hover, and `Accent` with a `Border`
@@ -33,8 +36,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   `ui.FloatRingOpacity`, and grows in from where it was called (see Elevation and Motion).
 - **Parts are set apart by space, never a rule.** A screen's header and its body, a list's groups, a menu's
   groups (`MenuSeparator` is `Space(2)` of nothing), a title bar's groups (`CaptionDivider`), a panel's foot,
-  two comments, two settings rows: each stands apart by the gap between them. The window keeps two lines, the
-  island's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
+  two comments, two settings rows: each stands apart by the gap between them. The window keeps two lines, a
+  floating surface's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
   rule is the one line inside a view (see The editor).
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
   muted (a panel's RUNNING); what it counts follows it, each part in its state's tone and
@@ -78,8 +81,19 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
 - Text sizes are `ui.Text2XS` (10.5), `ui.TextXS` (12), `ui.TextSM` (14) and `ui.TextBase` (16). A size off
   the scale is a named `unit.Sp` constant beside the screen that uses it (`pullsTitleSize`, `settingsTitle`),
   declared once: a second constant of the same value for the same role is a bug.
-- Radius is `ui.RadiusSM` (4), `ui.RadiusMD` (6), `ui.RadiusLG` (8); `ui.RadiusXL` (12) is the dialogs' and the person's message's alone. Controls and
-  rows are `RadiusMD`; islands and the folder tray are `RadiusLG`.
+- Radius is `ui.RadiusSM` (4), `ui.RadiusMD` (6), `ui.RadiusLG` (8) and `ui.RadiusXL` (12). Islands, floating
+  panels, dialogs, the composer's box and the person's message are `RadiusXL`; rows, buttons, fields, the
+  segmented control's track and the folder tray are `RadiusLG`; a chip, a segment inside its track and a menu's
+  row are `RadiusMD`. A menu is 10, between the two, named in a constant.
+- A rounded box inside another, nearer its edge than the outer radius, is concentric: its radius is the outer
+  radius minus the space between them. The composer's Send is the model: `Space(2)` from the edge of a
+  `RadiusXL` box, so it is `RadiusSM`; a list's rows `Space(1)` inside a `RadiusXL` panel are `RadiusLG`, and a
+  segment `Space(0.5)` inside its `RadiusLG` track is `RadiusMD`. The same radius on both draws a band that
+  thickens at the corner. Once the space reaches the outer radius the corners stop reading together, and the
+  inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
+- A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
+  `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
+  control's room (a provider's row with its switch is 36), and a form's field is 32.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
 
@@ -100,9 +114,28 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and a thread's card on Pulls, menus, dialogs |
 | `Accent` | hover and selection fill |
 | `MutedForeground` | secondary text, icons at rest, paths, meta, the tree's links and neutral rings |
-| `Border` | input edges and the island hairline |
+| `Border` | input edges and a floating surface's edge |
 | `Primary` | the one high-emphasis button of a view |
 | `Foreground` | primary text |
+
+The default dark scheme, the one the mockups are drawn in. A role with no token yet gets one in `ui/theme.go`
+and in every bundled theme, never a literal:
+
+| Role | Value |
+| --- | --- |
+| the canvas | `#08080a` |
+| an island | `#141414` |
+| raised on an island, and a floating surface: a button at rest, a segmented control's track, a search field, a menu, a panel, the composer's box | `#1b1b1b` |
+| the active row, the active segment, hover at 60% | `#262626` |
+| an edge | `#2a2a2a` |
+| a well: code, a diff, a terminal, a web page | `#101010`, `#0e0e0e` under a terminal |
+| text | `#fafafa` for a title and the active row, `#d4d4d4` for body |
+| muted | `#a3a3a3`, then `#6b6b6b` for meta and `#525252` for the faintest (a time, a chevron) |
+| primary | `#f4f4f5` under `#0a0a0a` |
+| pass, wait, destructive | `#4ade80`, `#f59e0b`, `#f87171` |
+
+Primary is white, and white is rare: the sidebar's New, the composer's Send, the Welcome's Continue and a
+permission's Allow. Every other button is `#1b1b1b` or a ghost.
 
 A translucent token goes through `th.Over` before it is painted, and a widget that paints a background
 hands its children `th.On(background)`. Gio blends in linear light; `Over` composites the way a browser
@@ -187,8 +220,9 @@ leftover goes through `ui.CenteredIcon`, at a fractional offset, or it lands hal
 ### Elevation
 
 A surface that floats over the window stands on a shadow, `ui.Elevation` (`ui/shadow.go`), by how high it stands,
-and wears the 1px ring in `Foreground` at `ui.FloatRingOpacity` over it: a shadow is lost on a light theme, the
-ring is not. Islands are not floating surfaces: they stay flat, their edge the `Border` hairline.
+and wears a 1px edge in `Border` over it: a shadow is lost on a light theme, the edge is not. A floating panel
+is the raised fill at `RadiusXL`; a list inside it stands `Space(1)` from its edge. Islands are not floating
+surfaces: they stay flat, with no edge at all.
 
 | Elevation | Surfaces |
 | --- | --- |
@@ -204,6 +238,22 @@ darkens them.
 Each elevation has a dark and a light set of shadows, picked by the theme's `Background` (OKLab lightness past
 0.6 reads as light): the light set is a third as dark, so a surface reads as high on either ground. An extension
 draws by the same rules: its `separator` and `railHairline` leave space, no rule (`extrender`).
+
+### Wells, fields and tabs
+
+- **A well** holds what is not interface: code, a diff, a terminal, a web page. It is darker than its island,
+  `RadiusLG`, with no edge, and it is the only thing darker than the island on a screen.
+- **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
+  editable. A search field that only filters a list is the raised fill with no edge, 28 tall.
+- **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: a raised `RadiusLG` track,
+  `Space(0.5)` around segments of `RadiusMD`, the active one on the active fill with `Foreground` text, the
+  others muted, a count after the name in mono. A screen's tabs, a panel's and the palette's are all this one;
+  no underline and no pill of another shape.
+- **A picker** is a ghost chip, `RadiusMD`, its value in `TextXS` and a chevron (the composer's model and mode
+  chips). Its menu opens below the chip, clear of it, never over it.
+- **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
+  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color.
+- **Toasts stand over the composer**, in the stage's column, on a floating panel.
 
 ## Controls
 
@@ -775,7 +825,10 @@ never makes the Latest pill show.
   and the question (120ms ease-in) and runs the composer down to the foot (220ms ease-out) while the
   conversation grows over it. A pane too low for the block keeps the composer at its foot, with neither.
 - **The composer** stands at the column's foot: a textarea (Enter sends, Shift+Enter breaks the line) in a
-  `RadiusLG` box, three lines of text tall at least, growing with the text to a ceiling and scrolling past it.
+  `RadiusXL` box on the raised fill with no edge, growing with the text to a ceiling and scrolling past it. Its
+  tools stand on one row at the foot, `Space(2)` from the box's right and bottom: the plus, the model and mode
+  chips and the context ring at the left, Send or Stop at the right, `RadiusSM` by the concentric rule. Its
+  lists (`/`, `@`, `#`) and its model panel are floating panels over the box, their rows 28 tall.
   Its text and its placeholder, "Ask {provider} about this project", are in the interface font at the body size
   and leading of the messages (15sp at 1.5), `Space(4)` in from the left and `Space(3.5)` down from the top.
   A suggested next message takes the placeholder's place, in its muted ink and at its spot, with no key hint
@@ -803,7 +856,7 @@ never makes the Latest pill show.
   magenta: its name and a filled bolt on the chip, its name in the menu, with the filled bolt in the icon's place
   when it is not the checked one. The model chip opens one panel upward, in two columns set apart by space
   (`chat_picker.go`): at the left a search that has the focus, which filters the models as it is typed, then
-  32px rows with the name, "Default" muted when the provider's default has a name that does not say so, a
+  28px rows with the name, "Default" muted when the provider's default has a name that does not say so, a
   `Ctrl+1`..`Ctrl+4` keycap on the first four (the chord works with the panel open) and a check on the current
   one, and the row under the cursor carries `↵` at its end (`toolsPick`); past six models the rest wait behind
   "Show more", which a search does not need. The arrows walk the rows, Enter takes one, Escape closes. At the
@@ -865,7 +918,7 @@ never makes the Latest pill show.
   "2 updates" in `ToneWait`, a workflow's "3/5" in `TonePass` once done), and a ghost `SizeXS` control at its end, a
   sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space; then the rows
   grouped under group labels (`toolsGroupLine`) with their file muted beside them. A row is the model picker's
-  32px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
+  28px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
   cross in `Destructive` for failed, `circle-alert` in `ToneWait` for a sign-in it needs, an empty circle muted
   for off), the name, what the glyph cannot say on the rest of the line (a failure's error in `Destructive`), and
   its facts muted at the right (a connected server's tools, a plugin's update as "1.2.0 → 1.3.0" in `ToneWait`),
