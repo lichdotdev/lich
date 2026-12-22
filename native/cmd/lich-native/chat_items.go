@@ -26,6 +26,7 @@ var (
 	icChatFail   = icons.Lucide("x")
 	icChatSend   = icons.Lucide("arrow-up")
 	icChatStop   = icons.Lucide("square")
+	icChatRun    = icons.Lucide("corner-down-left")
 	icChatClosed = icons.Lucide("chevron-right")
 	icChatOpen   = icons.Lucide("chevron-down")
 	// chatToolRow is mockup A's h-7 tool line.
@@ -37,6 +38,13 @@ var (
 const chatClock = "15:04"
 
 func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
+	if r.kind == chatRowFiles || r.kind == chatRowFilesRest || r.kind == chatRowEdit && r.edits != nil {
+		return chatFilesCard(gtx, th, r, func(gtx C, th *ui.Theme) D { return u.chatRowBody(gtx, th, p, sv, r) })
+	}
+	return u.chatRowBody(gtx, th, p, sv, r)
+}
+
+func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
 	switch r.kind {
 	case chatRowWork:
 		return u.chatWork(gtx, th, p, p.fold("work:"+r.run), sv, r)
@@ -144,7 +152,7 @@ func (u *window) chatDatedStamp(gtx C, th *ui.Theme, p *chatPane, it backend.Cha
 }
 
 func (u *window) chatStampText(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem, t time.Time, text string) D {
-	return th.Tooltip(&u.root, p.stamp(it.ID), clockText(t)).Layout(gtx, th.Text(ui.TextXS, text).Muted().Layout)
+	return th.Tooltip(&u.root, p.stamp(it.ID), clockText(t)).Layout(gtx, th.Text(ui.Text2XS, text).Mono().In(th.Faint()).Leading(text2XSLeading).Layout)
 }
 
 // datedClock is t's short clock, led by its day unless that is now's.
@@ -193,7 +201,7 @@ func (u *window) chatAnswerStamp(gtx C, th *ui.Theme, p *chatPane, it backend.Ch
 	if len(parts) == 0 {
 		return D{}
 	}
-	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.TextXS, strings.Join(parts, " · ")).Muted().Layout)
+	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.Text2XS, strings.Join(parts, " · ")).Mono().In(th.Faint()).Leading(text2XSLeading).Layout)
 }
 
 // dayLabel names a day against now: Today, Yesterday, else its date, with the
@@ -240,13 +248,31 @@ func chatFoldLine(gtx C, th *ui.Theme, f *chatFold, lead icons.Glyph, label func
 	})
 }
 
+// chatRunLine is a run of calls' fold line: its chevron leads it.
+func chatRunLine(gtx C, th *ui.Theme, f *chatFold, label func(gtx C, fg color.NRGBA) D) D {
+	ic := icChatClosed
+	if f.open {
+		ic = icChatOpen
+	}
+	return f.click.Layout(gtx, func(gtx C) D {
+		fg := th.MutedForeground
+		if f.click.Hovered() {
+			fg = th.Foreground
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), fg) }),
+			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D { return label(gtx, fg) }))
+	})
+}
+
 // chatLiveLabel is a live step's label: its words shimmering, and the time it
 // has run beside them, counting each second.
 func chatLiveLabel(gtx C, th *ui.Theme, words string, fg color.NRGBA, since time.Time) D {
-	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, words).In(fg).Shimmer().Layout)}
+	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, words).In(fg).Shimmer().Layout)}
 	if !since.IsZero() {
 		chatTick(gtx, since)
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, chatElapsed(gtx.Now.Sub(since))).Muted().Layout))
+		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, chatElapsed(gtx.Now.Sub(since))).Muted().Layout))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
@@ -255,7 +281,7 @@ func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live boo
 	f.update(gtx)
 	label := func(gtx C, fg color.NRGBA) D {
 		if !live {
-			return th.Text(ui.TextSM, i18n.T("chat.view.thought")).In(fg).Layout(gtx)
+			return th.Text(ui.TextXS, i18n.T("chat.view.thought")).In(fg).Layout(gtx)
 		}
 		var since time.Time
 		if it.At > 0 {
@@ -289,7 +315,7 @@ func (u *window) chatWork(gtx C, th *ui.Theme, p *chatPane, f *chatFold, sv sess
 	label := func(gtx C, fg color.NRGBA) D { return chatWorkLabel(gtx, th, r, vetoed, fg) }
 	earlier := p.fold("earlier:" + r.run)
 	earlier.update(gtx)
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return chatFoldLine(gtx, th, f, nil, label) })}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return chatRunLine(gtx, th, f, label) })}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, append(children, chatCalls(gtx, th, sv.Kind, f, earlier, r, outcome)...)...)
 }
 
@@ -304,13 +330,13 @@ func chatWorkLabel(gtx C, th *ui.Theme, r chatRow, vetoed func(backend.ChatItem)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return chatLiveLabel(gtx, th, words, fg, gtx.Now.Add(-r.took)) }),
 			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextSM, "· "+i18n.T("chat.view.toolCalls", i18n.Args{"count": len(r.tools)})).Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, "· "+i18n.T("chat.view.toolCalls", i18n.Args{"count": len(r.tools)})).Muted().Layout),
 		)
 	}
 	label, failed := callSummary(r.tools, vetoed)
-	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, label).In(fg).Layout)}
+	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, label).In(fg).Layout)}
 	if failed != "" {
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, failed).In(th.Destructive).Layout))
+		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, failed).In(th.Destructive).Layout))
 	}
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
 }
@@ -514,7 +540,7 @@ func chatToolTime(gtx C, th *ui.Theme, it backend.ChatItem, running bool) D {
 	if !running && took < time.Second {
 		return D{}
 	}
-	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, th.Text(ui.TextXS, chatElapsed(took)).Mono().Muted().Layout)
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, chatElapsed(took)).Mono().Muted().Layout)
 }
 
 // chatToolOutcome is why a call failed, the first line of its output in
@@ -527,7 +553,7 @@ func chatToolOutcome(gtx C, th *ui.Theme, t *backend.ChatToolCall) D {
 	if out == "" {
 		out = i18n.T("chat.view.toolFailed")
 	}
-	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, th.Text(ui.TextXS, out).Mono().In(th.Destructive).Layout)
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, out).Mono().In(th.Destructive).Layout)
 }
 
 // cleanLine is the first line of s, tabs expanded: a row has room for one.
@@ -642,8 +668,12 @@ func chatDefaultVerbs() []string { return strings.Split(i18n.T("chat.view.verbs"
 // waits on a command it moves.
 func chatLive(gtx C, th *ui.Theme, verbs, session string, r chatRow) D {
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return chatSpinner(gtx, th) }),
-		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			t := op.Offset(image.Pt(gtx.Dp(chatSpinnerX), 0)).Push(gtx.Ops)
+			d := chatSpinner(gtx, th)
+			t.Pop()
+			return D{Size: image.Pt(gtx.Dp(chatSpinnerColumn), d.Size.Y)}
+		}),
 		layout.Rigid(func(gtx C) D {
 			// A turn with no start to count from has no clock.
 			var since time.Time
@@ -655,7 +685,7 @@ func chatLive(gtx C, th *ui.Theme, verbs, session string, r chatRow) D {
 	}
 	if r.movable {
 		row = append(row, ui.Gap(2), layout.Rigid(th.KeyCap("Ctrl+B").Layout), ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextSM, i18n.T("chat.shells.move")).Muted().Layout))
+			layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.shells.move")).Muted().Layout))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }

@@ -34,7 +34,6 @@ var (
 var (
 	channelMembersWidth = ui.Space(75)
 	channelMarkColumn   = ui.Space(10)
-	channelThreadPadX   = ui.Space(6)
 )
 
 // channelsScreen is a channel on the stage: its thread, its composer, its
@@ -145,21 +144,19 @@ func (u *window) channelsIsland(gtx C) error {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.channelHead(gtx, th, c) }),
 		layout.Flexed(1, func(gtx C) D {
-			return layout.Inset{Left: channelThreadPadX, Right: channelThreadPadX}.Layout(gtx, func(gtx C) D {
-				p.runToEnd(gtx, len(items))
-				list := th.ScrollArea(&p.list)
-				list.AnchorStrategy = material.Overlay
-				if overflows(p.list.Position, len(items)) {
-					// a message ends in its time at the right, which a bar laid over it hides
-					list.AnchorStrategy = material.Occupy
-				}
-				d := list.Layout(gtx, len(items), func(gtx C, i int) D { return items[i](gtx) })
-				p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
-				return d
-			})
+			p.runToEnd(gtx, len(items))
+			list := th.ScrollArea(&p.list)
+			list.AnchorStrategy = material.Overlay
+			if overflows(p.list.Position, len(items)) {
+				// a message ends in its time at the right, which a bar laid over it hides
+				list.AnchorStrategy = material.Occupy
+			}
+			d := list.Layout(gtx, len(items), func(gtx C, i int) D { return chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i]) })
+			p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
+			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			return layout.UniformInset(ui.Space(6)).Layout(gtx, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			return chatColumn(gtx, u.chatWidth, chatComposerGap, chatPadX, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
 		}),
 	)
 	return nil
@@ -278,7 +275,7 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 						layout.Rigid(func(gtx C) D { return u.memberCards(gtx, th, p, key, m.Files) }),
 						ui.VGap(1),
 						layout.Rigid(func(gtx C) D {
-							return u.chatStampRow(gtx, th, cp, m.Text, th.Text(ui.TextXS, stamp).Muted().Layout, over, false)
+							return u.chatStampRow(gtx, th, cp, m.Text, channelStamp(th, stamp), over, false)
 						}),
 					)
 				})
@@ -312,7 +309,7 @@ func (u *window) memberLineHead(gtx C, th *ui.Theme, sv sessionView, label, stam
 			d.Size.X += gtx.Dp(ui.Space(1.5))
 			return d
 		}),
-		layout.Rigid(th.Text(ui.TextXS, stamp).Muted().Layout),
+		layout.Rigid(channelStamp(th, stamp)),
 	)
 }
 
@@ -386,4 +383,9 @@ func seatOf(c api.Channel, id string) string {
 		}
 	}
 	return id
+}
+
+// channelStamp is a message's time, as the chat draws it.
+func channelStamp(th *ui.Theme, stamp string) layout.Widget {
+	return th.Text(ui.Text2XS, stamp).Mono().In(th.Faint()).Leading(text2XSLeading).Layout
 }

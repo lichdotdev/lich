@@ -147,7 +147,7 @@ func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, kind, key string
 				return f.body.Layout(gtx, false, chatNothing)
 			}
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(1.5), Left: ui.Space(5.5)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Top: ui.Space(1.5), Left: ui.Space(3.5) + ui.Space(2)}.Layout(gtx, func(gtx C) D {
 					if n.result == "" {
 						return th.Text(ui.TextSM, expandTabs(n.event)).Muted().Wrapped().Layout(gtx)
 					}
