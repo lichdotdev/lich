@@ -21,10 +21,9 @@ import (
 // The theme catalog's cards, from the approved mockup (temas-catalogo, frame
 // 1). The grid and the card's surface are the extension catalog's.
 var (
-	themeFiltersBelow  = ui.Space(3)  // .filters margin-bottom 12px
-	themeCardMetaAbove = ui.Space(2)  // .card .row margin-top 8px
-	themeDotSize       = ui.Space(3)  // .dot 12px
-	themeDotGap        = ui.Space(1)  // .dots gap 4px
+	themeCardMetaAbove = ui.Space(2)
+	themeDotSize       = ui.Space(3)
+	themeDotGap        = ui.Space(1)
 	themeSkelName      = ui.Space(28) // the skeleton's bars
 	themeSkelBy        = ui.Space(18)
 	themeSkelMeta      = ui.Space(40)
@@ -90,14 +89,14 @@ func (s *settingsScreen) themeCatalogRows(th *ui.Theme, v appearanceView) []layo
 	rows := []layout.Widget{s.themeFilters(th, len(cat.packs))}
 	packs := themesShown(cat.packs, g.scheme.Selected, g.shownQuery, g.order)
 	if len(packs) == 0 {
-		return append(rows, func(gtx C) D {
-			return layout.Inset{Left: rowPadX, Top: catalogBodyPad}.Layout(gtx, th.Text(ui.TextSM, i18n.T("settings.themesPage.noMatch")).Muted().Layout)
-		})
+		return append(rows, mutedLine(th, i18n.T("settings.themesPage.noMatch")))
 	}
 	installed := installedIDs(v)
 	return append(rows, func(gtx C) D {
-		return catalogCards(gtx, len(packs), func(gtx C, i int) D {
-			return s.themeCard(gtx, th, packs[i], packState(packs[i], v.selected, installed))
+		return inRowLine(gtx, func(gtx C) D {
+			return catalogCards(gtx, len(packs), func(gtx C, i int) D {
+				return s.themeCard(gtx, th, packs[i], packState(packs[i], v.selected, installed))
+			})
 		})
 	})
 }
@@ -160,62 +159,31 @@ func packState(p themePack, selected string, installed map[string]bool) int {
 	return packListed
 }
 
-// themeFilters is the scheme tabs, the search and the order on one line. The
-// grid was built from the filter before this lays out, so a change here asks
-// for the frame that shows it.
+// themeFilters is the scheme tabs, the search and the order. The grid was
+// built from the filter before this lays out, so a change here asks for the
+// frame that shows it.
 func (s *settingsScreen) themeFilters(th *ui.Theme, total int) layout.Widget {
 	return func(gtx C) D {
 		g := &s.theme.grid
 		tabs := th.Tabs(&g.scheme,
-			ui.TabsTrigger{Text: i18n.T("settings.themesPage.all"), Trailing: th.Text(ui.TextXS, strconv.Itoa(total)).Mono().Muted().Layout},
+			ui.TabsTrigger{Text: i18n.T("settings.themesPage.all"), Trailing: th.Text(ui.Text2XS, strconv.Itoa(total)).Mono().In(th.Faint()).Layout},
 			ui.TabsTrigger{Text: i18n.T("settings.themesPage.dark"), Icon: icThemeDark},
 			ui.TabsTrigger{Text: i18n.T("settings.themesPage.light"), Icon: icThemeLight},
 		)
 		tabs.Variant = ui.TabsVariantGhost
-		d := layout.Inset{Bottom: themeFiltersBelow}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					// No minimum: a ghost list given one shares it out.
-					gtx.Constraints.Min.X = 0
-					return tabs.Layout(gtx)
-				}),
-				ui.Gap(2),
-				layout.Flexed(1, func(gtx C) D { return s.themeSearch(gtx, th) }),
-				ui.Gap(2),
-				layout.Rigid(func(gtx C) D { return s.themeSort(gtx, th) }),
-			)
+		search := func(gtx C) D {
+			field := th.Input(&g.query, i18n.T("settings.themesPage.search"))
+			field.Leading, field.LeadingSize, field.Height, field.TextSize, field.Clear = icCatalogSearch, catalogSearchIcon, catalogSearchH, ui.TextXS, &g.clearQuery
+			return filterField(gtx, th, field)
+		}
+		d := stripLine(gtx, tabs, search, func(gtx C) D {
+			return s.catalogSortButton(gtx, th, &g.sortMenu, &g.sortButton, g.order, func(o catalogSort) { g.order = o })
 		})
 		if g.scheme.Changed() || g.query.Text() != g.shownQuery {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		return d
 	}
-}
-
-func (s *settingsScreen) themeSearch(gtx C, th *ui.Theme) D {
-	g := &s.theme.grid
-	field := th.InputGroup(&g.query, i18n.T("settings.themesPage.search"))
-	field.Height, field.TextSize, field.Clear = catalogSearchH, ui.TextXS, &g.clearQuery
-	field.Start = ui.InputGroupAddon{Items: []layout.Widget{field.Inner().InputGroupIcon(icCatalogSearch)}}
-	return field.Layout(gtx)
-}
-
-// themeSort is the order's menu: Recently updated, Stars, Name.
-func (s *settingsScreen) themeSort(gtx C, th *ui.Theme) D {
-	g := &s.theme.grid
-	orders := []catalogSort{sortRecent, sortStars, sortName}
-	entries := make([]ui.MenuEntry, len(orders))
-	for i, o := range orders {
-		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: o.label(), Checked: g.order == o, OnClick: func() {
-			g.order = o
-			s.invalidate()
-		}}
-	}
-	return th.DropdownMenu(s.root, &g.sortMenu, entries).Layout(gtx, func(gtx C) D {
-		b := th.Button(&g.sortButton, g.order.label())
-		b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeSM, icCatalogSort
-		return b.Layout(gtx)
-	})
 }
 
 // themeCard is one pack: its cover drawn in its own colors, then its name, the
@@ -332,7 +300,7 @@ func (s *settingsScreen) themeCatalogFailed(th *ui.Theme, err string) layout.Wid
 		}
 		b := th.Button(&p.grid.retry, i18n.T("common.action.tryAgain"))
 		b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icCatalogRetry
-		return layout.Inset{Left: rowPadX}.Layout(gtx, func(gtx C) D {
+		return inRowLine(gtx, func(gtx C) D {
 			return layout.Flex{}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -352,8 +320,10 @@ func (s *settingsScreen) themeCatalogFailed(th *ui.Theme, err string) layout.Wid
 // loaded card's measures.
 func themeSkeletonRow(th *ui.Theme) layout.Widget {
 	return func(gtx C) D {
-		cols := catalogColumns(gtx, gtx.Constraints.Max.X)
-		return catalogCards(gtx, cols, func(gtx C, _ int) D { return themeSkeletonCard(gtx, th) })
+		return inRowLine(gtx, func(gtx C) D {
+			cols := catalogColumns(gtx, gtx.Constraints.Max.X)
+			return catalogCards(gtx, cols, func(gtx C, _ int) D { return themeSkeletonCard(gtx, th) })
+		})
 	}
 }
 
@@ -366,7 +336,7 @@ func themeSkeletonCard(gtx C, th *ui.Theme) D {
 	cover := func(gtx C) D {
 		w := gtx.Constraints.Max.X
 		gtx.Constraints = layout.Exact(image.Pt(w, w*catalogCoverH/catalogCoverW))
-		return ui.Fill(gtx, ui.MixOKLab(bg, th.Background, catalogCoverMix), 0)
+		return ui.Fill(gtx, th.Background, 0)
 	}
 	return catalogCardSurface(gtx, bg, cover, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

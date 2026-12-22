@@ -1,7 +1,6 @@
 package main
 
 import (
-	"image"
 	"image/color"
 	"slices"
 	"strconv"
@@ -17,40 +16,29 @@ import (
 
 // The pane's views, in the order of their tabs.
 const (
-	extensionsViewCatalog = iota
-	extensionsViewInstalled
+	extensionsViewInstalled = iota
+	extensionsViewCatalog
 )
 
-var extensionsViewsBelow = ui.Space(4)
+// openingView is the tab the section opens on: what is installed, or the
+// catalog while nothing is.
+func (p *extensionsSettings) openingView() int {
+	if p.store != nil && len(p.store.all()) > 0 {
+		return extensionsViewInstalled
+	}
+	return extensionsViewCatalog
+}
 
-// extensionsViews is the line of tabs on the seam over the view: Catalog and
-// Installed, and on Installed its own actions at the right, Check for updates
-// for a list holding an extension from GitHub, then Open folder. The view was
+// extensionsTabs is Installed and Catalog, on the title's line. The view was
 // built from the tab before this lays out, so a change here asks for the
 // frame that shows it.
-func (s *settingsScreen) extensionsViews(th *ui.Theme, list []backend.Extension) layout.Widget {
+func (s *settingsScreen) extensionsTabs(th *ui.Theme, list []backend.Extension) layout.Widget {
 	return func(gtx C) D {
 		p := &s.extensions
-		tabs := th.Tabs(&p.view,
-			ui.TabsTrigger{Text: i18n.T("settings.extensionsSettings.catalog.title")},
+		d := th.Tabs(&p.view,
 			ui.TabsTrigger{Text: i18n.T("settings.extensionsSettings.installedTab"), Trailing: installedMark(th, list)},
-		)
-		tabs.Variant = ui.TabsVariantLine
-		line := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return tabs.Layout(gtx) }),
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} }),
-		}
-		if p.view.Selected == extensionsViewInstalled {
-			line = append(line, s.installedActions(gtx, th, list)...)
-		}
-		d := layout.Inset{Bottom: extensionsViewsBelow}.Layout(gtx, func(gtx C) D {
-			return withErrorLine(gtx, th, p.snapshot().errorAt(errAtFolder), rowPadX, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, line...) }),
-					ui.VGap(1),
-				)
-			})
-		})
+			ui.TabsTrigger{Text: i18n.T("settings.extensionsSettings.catalog.title")},
+		).Layout(gtx)
 		if p.view.Changed() {
 			gtx.Execute(op.InvalidateCmd{})
 		}
@@ -58,7 +46,8 @@ func (s *settingsScreen) extensionsViews(th *ui.Theme, list []backend.Extension)
 	}
 }
 
-// installedActions are the Installed view's buttons on the tabs' line.
+// installedActions are the Installed view's buttons at the end of the title's
+// line.
 func (s *settingsScreen) installedActions(gtx C, th *ui.Theme, list []backend.Extension) []layout.FlexChild {
 	p := &s.extensions
 	var actions []layout.FlexChild
@@ -78,7 +67,7 @@ func (s *settingsScreen) installedActions(gtx C, th *ui.Theme, list []backend.Ex
 	}
 	open := th.Button(&p.folder, i18n.T("settings.extensionsSettings.openFolder"))
 	open.Variant, open.Size, open.Icon = ui.VariantGhost, ui.SizeSM, icExtensionsFolder
-	return append(actions, layout.Rigid(open.Layout))
+	return append(actions, layout.Rigid(open.Layout), ui.Gap(2))
 }
 
 // installedMark is what follows the Installed tab's name: how many there are
@@ -88,7 +77,7 @@ func installedMark(th *ui.Theme, list []backend.Extension) layout.Widget {
 		return nil
 	}
 	return func(gtx C) D {
-		mark := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(len(list))).Mono().Muted().Layout)}
+		mark := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(len(list))).Mono().In(th.Faint()).Layout)}
 		if tone, ok := installedAttention(th, list); ok {
 			mark = append(mark, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, tone) }))
 		}

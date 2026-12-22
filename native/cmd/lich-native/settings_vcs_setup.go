@@ -200,9 +200,9 @@ func accountState(st *vcsToolState, accounts []string, signIn string) {
 }
 
 var (
-	vcsTileSize = ui.Space(9)    // the mark's square, 36px
-	vcsMarkSize = ui.Space(4.75) // the mark in it, 19px
-	vcsRowGap   = ui.Space(3.5)
+	vcsTileSize = ui.Space(9) // the mark's square, 36px
+	vcsMarkSize = ui.Space(4)
+	vcsRowGap   = ui.Space(3)
 	// vcsUnderInset lines what goes under a row up with its text, past the
 	// tile and its gap.
 	vcsUnderInset = vcsTileSize + vcsRowGap

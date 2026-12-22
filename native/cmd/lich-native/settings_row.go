@@ -23,7 +23,7 @@ const (
 
 var (
 	rowPadX     = ui.Space(2)
-	rowPadY     = ui.Space(3.5)
+	rowPadY     = ui.Space(3)
 	rowGap      = ui.Space(6)
 	rowTextMinW = ui.Space(40)
 	rowNoteSize = ui.TextXS
@@ -78,6 +78,25 @@ func (r settingRow) layoutBlock(gtx C, th *ui.Theme, first bool, under func(gtx 
 	})
 }
 
+// bodyInset sets what stands in the pane's list and is not a row (prose, a
+// note, a card) on the rows' line, gap under it.
+func bodyInset(gap unit.Dp) layout.Inset {
+	return layout.Inset{Left: rowPadX, Right: rowPadX, Bottom: gap}
+}
+
+// inRowLine lays a body out on the rows' line, both sides.
+func inRowLine(gtx C, w layout.Widget) D {
+	return bodyInset(0).Layout(gtx, w)
+}
+
+// mutedLine is a page's one muted line where its first row would start: an
+// empty list, a read still under way.
+func mutedLine(th *ui.Theme, text string) layout.Widget {
+	return func(gtx C) D {
+		return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, text).Muted().Wrapped().Layout)
+	}
+}
+
 // frame is what every row draws around its content: the divider and the
 // search's flash.
 func (r settingRow) frame(gtx C, th *ui.Theme, first bool, content func(gtx C, th *ui.Theme) D) D {
@@ -119,7 +138,7 @@ func (r settingRow) content(gtx C, th *ui.Theme, control func(gtx C, th *ui.Them
 
 // text is the title, the description and the scope line under them.
 func (r settingRow) text(gtx C, th *ui.Theme) D {
-	desc := th.Text(settingsDescSize, r.description).Muted().Leading(20)
+	desc := th.Text(ui.TextXS, r.description).Muted()
 	desc.MaxLines = 0
 	descLayout := desc.Layout
 	if r.sample != nil {
@@ -159,7 +178,7 @@ func (r settingRow) note(th *ui.Theme) layout.Widget {
 	case rowOverridden:
 		return line(
 			layout.Rigid(func(gtx C) D { return icRowFolder.Layout(gtx, ui.Space(3), th.ToneWait) }),
-			ui.Gap(1.25),
+			ui.Gap(1),
 			layout.Rigid(th.Text(rowNoteSize, i18n.T("settings.settingsRow.overriddenIn")).In(th.ToneWait).Layout),
 			ui.Gap(1),
 			layout.Rigid(th.Text(rowNoteSize, strings.Join(r.overriddenIn, ", ")).In(th.ToneWait).Weight(font.SemiBold).Layout),
@@ -179,21 +198,21 @@ func (r settingRow) note(th *ui.Theme) layout.Widget {
 		}
 		return line(
 			layout.Rigid(th.Text(rowNoteSize, value).In(th.ToneWait).Layout),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return resetButton(gtx, th, r.reset, reset) }),
 		)
 	}
 	return nil
 }
 
-// resetButton is the mockup's Use Global: h-22 px-7 rounded, an inset
-// border, the foreground's text.
+// resetButton is the mockup's Use Global: an inset border, the foreground's
+// text.
 func resetButton(gtx C, th *ui.Theme, click *ui.Clickable, label string) D {
 	return click.Layout(gtx, func(gtx C) D {
 		macro := op.Record(gtx.Ops)
 		gtx.Constraints.Min = image.Point{}
-		d := layout.Inset{Left: unit.Dp(7), Right: unit.Dp(7)}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.Y = gtx.Dp(22)
+		d := layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(ui.SizeXS.Height())
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return icRowReset.Layout(gtx, ui.Space(3), th.Foreground) }),
 				ui.Gap(1),
@@ -204,9 +223,9 @@ func resetButton(gtx C, th *ui.Theme, click *ui.Clickable, label string) D {
 		if click.Hovered() {
 			hover := gtx
 			hover.Constraints = layout.Exact(d.Size)
-			ui.Fill(hover, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), unit.Dp(5))
+			ui.Fill(hover, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
 		}
-		ui.InsetBorder(gtx, d.Size, gtx.Dp(5), th.Over(th.Border))
+		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusMD), th.Over(th.Border))
 		call.Add(gtx.Ops)
 		return d
 	})

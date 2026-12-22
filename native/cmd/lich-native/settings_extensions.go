@@ -101,12 +101,12 @@ type extensionRowState struct {
 }
 
 // extensionsSettings is Settings › Extensions: Install from… on the title
-// line, then the catalog or, on its own tab, every extension the store holds.
+// line, then every extension the store holds or, on its own tab, the catalog.
 type extensionsSettings struct {
 	store   *extensionStore
 	catalog *catalogStore
 	grid    catalogGrid
-	// view is the tab showing, extensionsViewCatalog each time the section opens.
+	// view is the tab showing, openingView's each time the section opens.
 	view         ui.TabsState
 	installFrom  ui.Clickable
 	installPanel ui.DropdownPanelState

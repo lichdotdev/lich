@@ -19,15 +19,19 @@ import (
 // any or not.
 var extensionFootH = ui.Space(6)
 
-// extensionsPaneRows is the pane under its title line: the tabs, then the view
-// the selected one names.
+// extensionsPaneRows is the pane under its title line: the view the selected
+// tab names.
 func (s *settingsScreen) extensionsPaneRows(th *ui.Theme) []layout.Widget {
 	p := &s.extensions
 	var list []backend.Extension
 	if p.store != nil {
 		list = p.store.all()
 	}
-	rows := []layout.Widget{s.extensionsViews(th, list)}
+	var rows []layout.Widget
+	if text := p.snapshot().errorAt(errAtFolder); text != "" {
+		line := th.Text(ui.TextXS, text).In(th.Destructive).Wrapped()
+		rows = append(rows, func(gtx C) D { return bodyInset(extensionErrorPad).Layout(gtx, line.Layout) })
+	}
 	if p.view.Selected == extensionsViewInstalled {
 		return append(rows, s.installedRows(th, list)...)
 	}
@@ -41,12 +45,12 @@ func (s *settingsScreen) extensionsPaneRows(th *ui.Theme) []layout.Widget {
 // or the line saying there is none.
 func (s *settingsScreen) installedRows(th *ui.Theme, list []backend.Extension) []layout.Widget {
 	if len(list) == 0 {
-		return []layout.Widget{func(gtx C) D {
-			return layout.Inset{Left: rowPadX}.Layout(gtx, th.Text(ui.TextSM, i18n.T("settings.extensionsSettings.installedEmpty")).Muted().Layout)
-		}}
+		return []layout.Widget{mutedLine(th, i18n.T("settings.extensionsSettings.installedEmpty"))}
 	}
 	return []layout.Widget{func(gtx C) D {
-		return catalogCards(gtx, len(list), func(gtx C, i int) D { return s.extensionCard(gtx, th, list[i]) })
+		return inRowLine(gtx, func(gtx C) D {
+			return catalogCards(gtx, len(list), func(gtx C, i int) D { return s.extensionCard(gtx, th, list[i]) })
+		})
 	}}
 }
 
@@ -123,7 +127,7 @@ func (s *settingsScreen) extensionCover(gtx C, th *ui.Theme, e backend.Extension
 	}
 	w := gtx.Constraints.Max.X
 	gtx.Constraints = layout.Exact(image.Pt(w, w*catalogCoverH/catalogCoverW))
-	ui.Fill(gtx, ui.MixOKLab(th.Surface, th.Background, catalogCoverMix), 0)
+	ui.Fill(gtx, th.Background, 0)
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		return s.extensions.extensionIcon(e).Layout(gtx, catalogGlyphSize, th.MutedForeground)
 	})

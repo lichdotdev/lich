@@ -7,6 +7,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -22,22 +23,31 @@ var (
 	extensionSourceGap       = ui.Space(3)
 )
 
-// extensionsTitle is the section's title line, Install from… on its right.
-// The panel gives way to the confirmation once a source is staged.
+// extensionsTitle is the section's title line: its two tabs, then the
+// Installed tab's actions and Install from… at the end. The panel gives way to
+// the confirmation once a source is staged.
 func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widget {
 	return func(gtx C) D {
 		p := &s.extensions
 		if p.snapshot().asking {
 			p.installPanel.Close()
 		}
+		var list []backend.Extension
+		if p.store != nil {
+			list = p.store.all()
+		}
 		pop := th.DropdownPanel(s.root, &p.installPanel, extensionInstallPanelW, func(gtx C, th *ui.Theme) D {
 			return layout.UniformInset(extensionInstallPanelPad).Layout(gtx, func(gtx C) D { return s.installSources(gtx, th) })
 		})
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
-		open.Variant, open.Size, open.Icon, open.Lit = ui.VariantOutline, ui.SizeSM, icExtensionAdd, p.installPanel.Opened()
-		return th.ScreenHeader(gtx, label, ui.FlexSpace(),
-			layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
+		open.Variant, open.Size, open.Icon, open.Lit = ui.VariantSecondary, ui.SizeSM, icExtensionAdd, p.installPanel.Opened()
+		line := []layout.FlexChild{layout.Rigid(s.extensionsTabs(th, list)), ui.FlexSpace()}
+		if p.view.Selected == extensionsViewInstalled {
+			line = append(line, s.installedActions(gtx, th, list)...)
+		}
+		line = append(line, layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
+		return th.ScreenHeader(gtx, label, line...)
 	}
 }
 

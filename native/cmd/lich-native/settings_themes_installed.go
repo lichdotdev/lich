@@ -19,8 +19,8 @@ import (
 // the theme in use on a wide card at the top, every other theme a card of the
 // catalog's grid under it.
 var (
-	themeHeroPad    = ui.Space(2.5) // the hero's padding
-	themeHeroCoverW = ui.Space(80)  // its cover's width, 16:10
+	themeHeroPad    = ui.Space(2)  // the hero's padding, a card's
+	themeHeroCoverW = ui.Space(80) // its cover's width, 16:10
 	themeHeroGap    = ui.Space(4)
 )
 
@@ -69,10 +69,14 @@ func (s *settingsScreen) installedThemeRows(th *ui.Theme, v appearanceView) []la
 	}
 	rows := []layout.Widget{
 		groupHeading(th, i18n.T("settings.themesPage.inUseGroup"), true),
-		func(gtx C) D { return s.themeHero(gtx, th, v, inUse) },
+		func(gtx C) D {
+			return inRowLine(gtx, func(gtx C) D { return s.themeHero(gtx, th, v, inUse) })
+		},
 		groupHeading(th, i18n.T("settings.themesPage.otherGroup"), false),
 		func(gtx C) D {
-			return catalogCards(gtx, len(rest), func(gtx C, i int) D { return s.installedCard(gtx, th, rest[i]) })
+			return inRowLine(gtx, func(gtx C) D {
+				return catalogCards(gtx, len(rest), func(gtx C, i int) D { return s.installedCard(gtx, th, rest[i]) })
+			})
 		},
 	}
 	return append(rows, func(gtx C) D { return s.theme.brokenList(gtx, th, v.broken) })
@@ -171,7 +175,7 @@ func (s *settingsScreen) themeHero(gtx C, th *ui.Theme, v appearanceView, t inst
 	call := macro.Stop()
 	fill := gtx
 	fill.Constraints = layout.Exact(d.Size)
-	ui.Fill(fill, bg, ui.RadiusLG)
+	ui.Fill(fill, bg, ui.RadiusXL)
 	call.Add(gtx.Ops)
 	return d
 }

@@ -28,7 +28,7 @@ var (
 	hotkeyCaptureMin = unit.Dp(144)
 	hotkeyRowGap     = ui.Space(4)
 	hotkeyRowPadY    = ui.Space(1.5)
-	hotkeyLinePadX   = ui.Space(3)
+	hotkeyLinePadX   = rowPadX
 	hotkeyNoteGap    = ui.Space(2)
 )
 

@@ -20,36 +20,38 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The catalog's grid, from the approved mockup (settings-catalog, frame 1):
-// the site's cards, as many to a line as keep each between catalogCardMin and
-// catalogCardMax wide, two in the pane at the window's default size.
+// The catalog's grid, from gockup's cards: as many to a line as keep each
+// between catalogCardMin and catalogCardMax wide, two in the pane at the
+// window's default size.
 var (
-	catalogCardGap   = ui.Space(3)   // .cards gap-3
-	catalogCardMin   = ui.Space(65)  // a card's narrowest, before a line drops a column
-	catalogCardMax   = ui.Space(90)  // its widest, past which a line takes a column more
-	catalogGlyphSize = ui.Space(11)  // .cover .i, 44px
-	catalogTextTop   = ui.Space(3.5) // .ctxt padding 14px 16px 16px
-	catalogTextX     = ui.Space(4)
-	catalogTextBelow = ui.Space(4)
-	catalogMetaAbove = ui.Space(3.5) // .cmeta padding-top
-	catalogStripGap  = ui.Space(2)   // .strip gap-2
-	catalogSearchH   = ui.Space(8)   // the field's h-8
-	catalogBodyPad   = ui.Space(1.5) // the error's and the no-match line's top
-	catalogSkelName  = ui.Space(36)  // the skeleton's bars, frame 8
-	catalogSkelBy    = ui.Space(22)
-	catalogSkelMeta  = ui.Space(20)
+	catalogCardGap    = ui.Space(3)
+	catalogCardPad    = ui.Space(2)  // around the cover and the text
+	catalogCardMin    = ui.Space(65) // a card's narrowest, before a line drops a column
+	catalogCardMax    = ui.Space(90) // its widest, past which a line takes a column more
+	catalogCoverR     = ui.InnerRadius(ui.RadiusXL, catalogCardPad)
+	catalogGlyphSize  = ui.Space(7)
+	catalogTextTop    = ui.Space(3)
+	catalogTextX      = ui.Space(1)
+	catalogTextBelow  = ui.Space(1)
+	catalogMetaAbove  = ui.Space(2)
+	catalogStripGap   = ui.Space(2)
+	catalogStripBelow = ui.Space(3)
+	catalogSearchH    = ui.Space(7)
+	catalogSearchW    = ui.Space(60)
+	catalogSearchIcon = ui.Space(3.5)
+	catalogSkelName   = ui.Space(36) // the skeleton's bars
+	catalogSkelBy     = ui.Space(22)
+	catalogSkelMeta   = ui.Space(20)
 )
 
 const (
-	catalogNameSize    = unit.Sp(15) // .ctxt h5
-	catalogNameLeading = unit.Sp(22)
-	catalogDescLeading = unit.Sp(19) // .ctxt p, at settingsDescSize
+	catalogNameSize    = ui.TextSM
+	catalogNameLeading = unit.Sp(20) // text-sm
+	catalogDescLeading = unit.Sp(16) // text-xs
 	catalogDescLines   = 2
 	catalogMetaLeading = unit.Sp(16) // text-xs
 	// catalogCoverW by catalogCoverH is the cover's 16:10, the listing's own.
 	catalogCoverW, catalogCoverH = 16, 10
-	// catalogCoverMix is the empty cover's ground, color-mix(card 55%, background).
-	catalogCoverMix = 0.45
 	// catalogHoverMix is a card under the pointer, color-mix(card 55%, accent).
 	catalogHoverMix = 0.45
 	// catalogSkelShort is the skeleton's second line of description, 60% wide.
@@ -119,14 +121,14 @@ func (s *settingsScreen) catalogRows(th *ui.Theme, installed []backend.Extension
 	}}
 	entries := g.filter.entries(cat.Catalog)
 	if len(entries) == 0 {
-		return append(rows, func(gtx C) D {
-			return layout.Inset{Left: rowPadX, Top: catalogBodyPad}.Layout(gtx, th.Text(ui.TextSM, i18n.T("settings.extensionsSettings.catalog.noMatch")).Muted().Layout)
-		})
+		return append(rows, mutedLine(th, i18n.T("settings.extensionsSettings.catalog.noMatch")))
 	}
 	return append(rows, func(gtx C) D {
-		return catalogCards(gtx, len(entries), func(gtx C, i int) D {
-			_, has := installedAs(installed, entries[i].ID)
-			return s.catalogCard(gtx, th, cat, entries[i], has)
+		return inRowLine(gtx, func(gtx C) D {
+			return catalogCards(gtx, len(entries), func(gtx C, i int) D {
+				_, has := installedAs(installed, entries[i].ID)
+				return s.catalogCard(gtx, th, cat, entries[i], has)
+			})
 		})
 	})
 }
@@ -173,7 +175,7 @@ func (s *settingsScreen) catalogReadFailed(th *ui.Theme, err string) layout.Widg
 		}
 		b := th.Button(&p.grid.retry, i18n.T("common.action.tryAgain"))
 		b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icCatalogRetry
-		return layout.Inset{Left: rowPadX}.Layout(gtx, func(gtx C) D {
+		return inRowLine(gtx, func(gtx C) D {
 			return layout.Flex{}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -189,30 +191,25 @@ func (s *settingsScreen) catalogReadFailed(th *ui.Theme, err string) layout.Widg
 	}
 }
 
-// catalogStrip is the categories with their counts over the search and the
-// order. The grid was built from the filter before this lays out, so a
-// change here asks for the frame that shows it.
+// catalogStrip is the categories with their counts, the search and the order.
+// The grid was built from the filter before this lays out, so a change here
+// asks for the frame that shows it.
 func (s *settingsScreen) catalogStrip(th *ui.Theme, counts []catalogCount) layout.Widget {
 	return func(gtx C) D {
 		g := &s.extensions.grid
 		triggers := make([]ui.TabsTrigger, len(counts))
 		for i, c := range counts {
-			n := strconv.Itoa(c.n)
-			triggers[i] = ui.TabsTrigger{Text: c.name, Trailing: th.Text(ui.TextXS, n).Mono().Muted().Layout}
+			triggers[i] = ui.TabsTrigger{Text: c.name, Trailing: th.Text(ui.Text2XS, strconv.Itoa(c.n)).Mono().In(th.Faint()).Layout}
 		}
 		tabs := th.Tabs(&g.tabs, triggers...)
 		tabs.Variant = ui.TabsVariantGhost
-		d := layout.Inset{Bottom: catalogStripGap}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					// No minimum: a ghost list given one shares it out, and the
-					// categories keep their own widths as the site's do.
-					gtx.Constraints.Min.X = 0
-					return tabs.Layout(gtx)
-				}),
-				ui.VGap(2),
-				layout.Rigid(func(gtx C) D { return s.catalogSearchLine(gtx, th) }),
-			)
+		search := func(gtx C) D {
+			field := th.Input(&g.query, i18n.T("settings.extensionsSettings.catalog.search"))
+			field.Leading, field.LeadingSize, field.Height, field.TextSize, field.Clear = icCatalogSearch, catalogSearchIcon, catalogSearchH, ui.TextXS, &g.clearQuery
+			return filterField(gtx, th, field)
+		}
+		d := stripLine(gtx, tabs, search, func(gtx C) D {
+			return s.catalogSortButton(gtx, th, &g.sortMenu, &g.sortButton, g.filter.sort, func(o catalogSort) { g.filter.sort = o })
 		})
 		if g.tabs.Changed() || g.query.Text() != g.filter.query {
 			gtx.Execute(op.InvalidateCmd{})
@@ -221,29 +218,63 @@ func (s *settingsScreen) catalogStrip(th *ui.Theme, counts []catalogCount) layou
 	}
 }
 
-// catalogSearchLine is the search field holding the line, the order on its
-// right.
-func (s *settingsScreen) catalogSearchLine(gtx C, th *ui.Theme) D {
-	g := &s.extensions.grid
-	field := th.InputGroup(&g.query, i18n.T("settings.extensionsSettings.catalog.search"))
-	field.Height, field.TextSize, field.Clear = catalogSearchH, ui.TextXS, &g.clearQuery
-	field.Start = ui.InputGroupAddon{Items: []layout.Widget{field.Inner().InputGroupIcon(icCatalogSearch)}}
+// stripLine is a catalog's filter tabs, its search and its order on one line,
+// the search under the tabs where the pane is too narrow for the three.
+func stripLine(gtx C, tabs ui.TabsStyle, search, sort layout.Widget) D {
+	return layout.Inset{Left: rowPadX, Bottom: catalogStripBelow}.Layout(gtx, func(gtx C) D {
+		filters := func(gtx C) D {
+			// No minimum: a ghost list given one shares it out, and the filters
+			// keep their own widths as the site's do.
+			gtx.Constraints.Min.X = 0
+			return tabs.Layout(gtx)
+		}
+		loose := gtx
+		loose.Constraints.Min = image.Point{}
+		order := record(loose, sort)
+		gap := gtx.Dp(catalogStripGap)
+		field := gtx.Dp(catalogSearchW)
+		if tabs.NaturalWidth(gtx)+field+order.size.X+2*gap <= gtx.Constraints.Max.X {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(filters),
+				ui.FlexSpace(),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min.X, gtx.Constraints.Max.X = field, field
+					return search(gtx)
+				}),
+				layout.Rigid(layout.Spacer{Width: catalogStripGap}.Layout),
+				layout.Rigid(order.layout),
+			)
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(filters),
+			ui.VGap(2),
+			layout.Rigid(func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, search),
+					layout.Rigid(layout.Spacer{Width: catalogStripGap}.Layout),
+					layout.Rigid(order.layout),
+				)
+			}),
+		)
+	})
+}
+
+// catalogSortButton is a catalog's order and the menu that sets it: Recently
+// updated, Stars, Name.
+func (s *settingsScreen) catalogSortButton(gtx C, th *ui.Theme, menu *ui.MenuState, button *ui.Clickable, current catalogSort, set func(catalogSort)) D {
 	orders := []catalogSort{sortRecent, sortStars, sortName}
 	entries := make([]ui.MenuEntry, len(orders))
 	for i, o := range orders {
-		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: o.label(), Checked: g.filter.sort == o, OnClick: func() {
-			g.filter.sort = o
+		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: o.label(), Checked: current == o, OnClick: func() {
+			set(o)
 			s.invalidate()
 		}}
 	}
-	sort := func(gtx C) D {
-		return th.DropdownMenu(s.root, &g.sortMenu, entries).Layout(gtx, func(gtx C) D {
-			b := th.Button(&g.sortButton, g.filter.sort.label())
-			b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeSM, icCatalogSort
-			return b.Layout(gtx)
-		})
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Flexed(1, field.Layout), ui.Gap(2), layout.Rigid(sort))
+	return th.DropdownMenu(s.root, menu, entries).Layout(gtx, func(gtx C) D {
+		b := th.Button(button, current.label())
+		b.Variant, b.Size, b.Icon = ui.VariantSecondary, ui.SizeSM, icCatalogSort
+		return b.Layout(gtx)
+	})
 }
 
 // catalogCard is one listing as the site draws it: the cover or the glyph,
@@ -272,14 +303,23 @@ func (s *settingsScreen) catalogCard(gtx C, th *ui.Theme, cat *backend.Extension
 // catalogCardSurface is the card's rounded fill under its cover and text.
 func catalogCardSurface(gtx C, bg color.NRGBA, cover, text layout.Widget) D {
 	macro := op.Record(gtx.Ops)
-	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(cover),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: catalogTextTop, Left: catalogTextX, Right: catalogTextX, Bottom: catalogTextBelow}.Layout(gtx, text)
-		}),
-	)
+	d := layout.UniformInset(catalogCardPad).Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				m := op.Record(gtx.Ops)
+				d := cover(gtx)
+				call := m.Stop()
+				defer clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(catalogCoverR)).Push(gtx.Ops).Pop()
+				call.Add(gtx.Ops)
+				return d
+			}),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: catalogTextTop, Left: catalogTextX, Right: catalogTextX, Bottom: catalogTextBelow}.Layout(gtx, text)
+			}),
+		)
+	})
 	call := macro.Stop()
-	defer clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusXL)).Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, bg)
 	call.Add(gtx.Ops)
 	return d
@@ -293,14 +333,14 @@ func (s *settingsScreen) catalogCover(gtx C, th *ui.Theme, e extension.CatalogEn
 	if img := s.extensions.catalog.image(e.Cover); img != nil {
 		return ui.ImageStyle{Src: img, Fit: widget.Cover, Position: layout.NW}.Layout(gtx)
 	}
-	ui.Fill(gtx, ui.MixOKLab(th.Surface, th.Background, catalogCoverMix), 0)
+	ui.Fill(gtx, th.Background, 0)
 	return ui.CenteredIcon(gtx, s.extensions.glyph(string(e.Glyph)), catalogGlyphSize, th.MutedForeground)
 }
 
 // catalogCardText is the card under its cover. The description always holds
 // its two lines, so every card in the grid stands as tall as the next.
 func catalogCardText(gtx C, th *ui.Theme, cat *backend.ExtensionCatalog, e extension.CatalogEntry, installed bool) D {
-	desc := th.Text(settingsDescSize, entryDescription(e)).Muted().Leading(catalogDescLeading)
+	desc := th.Text(ui.TextXS, entryDescription(e)).Muted().Leading(catalogDescLeading)
 	desc.MaxLines = catalogDescLines
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(th.Text(catalogNameSize, entryName(e)).Weight(font.SemiBold).Leading(catalogNameLeading).Truncated().Layout),
@@ -372,8 +412,10 @@ func catalogMeta(gtx C, th *ui.Theme, cat *backend.ExtensionCatalog, e extension
 // card's measures.
 func catalogSkeletonRow(th *ui.Theme) layout.Widget {
 	return func(gtx C) D {
-		cols := catalogColumns(gtx, gtx.Constraints.Max.X)
-		return catalogCards(gtx, cols, func(gtx C, _ int) D { return catalogSkeletonCard(gtx, th) })
+		return inRowLine(gtx, func(gtx C) D {
+			cols := catalogColumns(gtx, gtx.Constraints.Max.X)
+			return catalogCards(gtx, cols, func(gtx C, _ int) D { return catalogSkeletonCard(gtx, th) })
+		})
 	}
 }
 
@@ -386,7 +428,7 @@ func catalogSkeletonCard(gtx C, th *ui.Theme) D {
 	cover := func(gtx C) D {
 		w := gtx.Constraints.Max.X
 		gtx.Constraints = layout.Exact(image.Pt(w, w*catalogCoverH/catalogCoverW))
-		return ui.Fill(gtx, ui.MixOKLab(bg, th.Background, catalogCoverMix), 0)
+		return ui.Fill(gtx, th.Background, 0)
 	}
 	return catalogCardSurface(gtx, bg, cover, func(gtx C) D {
 		w := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
@@ -395,8 +437,8 @@ func catalogSkeletonCard(gtx C, th *ui.Theme) D {
 			ui.VGap(0.5),
 			bar(catalogSkelBy, catalogMetaLeading, ui.TextXS),
 			ui.VGap(1.5),
-			bar(w*catalogSkelLong, catalogDescLeading, settingsDescSize),
-			bar(w*catalogSkelShort, catalogDescLeading, settingsDescSize),
+			bar(w*catalogSkelLong, catalogDescLeading, ui.TextXS),
+			bar(w*catalogSkelShort, catalogDescLeading, ui.TextXS),
 			layout.Rigid(layout.Spacer{Height: catalogMetaAbove}.Layout),
 			bar(catalogSkelMeta, catalogMetaLeading, ui.TextXS),
 		)
