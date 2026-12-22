@@ -10,6 +10,7 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/grimoire"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -77,4 +78,27 @@ func TestWelcomeActionsFitTheNarrowestCell(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A line of the shortcuts overlay is a list row.
+func TestAShortcutsLineIsAListRow(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		got := drawn(func(gtx C) D {
+			return shortcutLine(gtx, th, shortcutRow{"New session", "Ctrl+Shift+N"}, shortcutsRowPadY)
+		}, 400)
+		if got.Y != int(ui.RowHeight) {
+			t.Errorf("a line is %d tall, want %d", got.Y, int(ui.RowHeight))
+		}
+	})
+}
+
+// The new-version notices say what they are with the info glyph.
+func TestTheVersionNoticesWearTheInfoGlyph(t *testing.T) {
+	u := &window{}
+	app := u.appUpdateToast(backend.AppUpdateStatus{LatestVersion: "1.4.0"})
+	ext := u.extensionUpdateToast([]backend.Extension{{ID: "notes", Latest: "1.4.0"}})
+	theme := themeUpdateToast([]themePackUpdate{{pack: "Nord", version: "1.4.0"}}, nil, nil, nil)
+	if app.Variant != ui.ToastInfo || ext.Variant != ui.ToastInfo || theme.Variant != ui.ToastInfo {
+		t.Errorf("variants %v, %v and %v, want info", app.Variant, ext.Variant, theme.Variant)
+	}
 }

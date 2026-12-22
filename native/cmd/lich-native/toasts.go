@@ -61,7 +61,7 @@ func demoToasts() map[string]ui.Toast {
 		"attention": needsInputToast(statusReport{label: "Claude 3", project: "skipo", host: "dev-box",
 			reason: "Claude needs your permission to use Bash"}, func(string, string) {}),
 		"undo": {Title: "Closed Claude 3", Action: &ui.ToastButton{Label: "Undo"}},
-		"update": {Title: i18n.T("shell.appUpdateGate.available", i18n.Args{"version": "1.4.0"}), Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later")},
+		"update": {Variant: ui.ToastInfo, Title: i18n.T("shell.appUpdateGate.available", i18n.Args{"version": "1.4.0"}), Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later")},
 			Secondary: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.viewRelease")}, Action: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.updateAndInstall")}},
 		"theme-update": themeUpdateToast([]themePackUpdate{{pack: "Tokyo Night", version: "1.4.0"}}, func() {}, func(string) {}, func() {}),
 		"idle":         idleBrowserToast(api.BrowserState{Owner: "s", URL: "http://localhost:5173/settings"}, "Claude 3", "skipo", func() {}, func() {}),

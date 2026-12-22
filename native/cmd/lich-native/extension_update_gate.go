@@ -76,7 +76,7 @@ func (u *window) offerExtensionUpdates() {
 // extensionUpdateToast offers one extension's update in place, and several
 // as the way to their rows in Settings.
 func (u *window) extensionUpdateToast(pending []backend.Extension) ui.Toast {
-	t := ui.Toast{ID: extensionUpdateToastID, Duration: ui.ToastForever,
+	t := ui.Toast{ID: extensionUpdateToastID, Variant: ui.ToastInfo, Duration: ui.ToastForever,
 		Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later"), OnClick: func() {
 			u.extUpdates.settle(pending...)
 			for _, e := range pending {

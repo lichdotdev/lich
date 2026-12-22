@@ -470,3 +470,17 @@ func TestQuerySegmentsMarksEveryToken(t *testing.T) {
 	equal(t, "two tokens, either case", hits(querySegments("…the ConPTY handle was recycled…", "conpty HANDLE")), []string{"ConPTY", "handle"})
 	equal(t, "no query", hits(querySegments("plain", "")), nil)
 }
+
+// The palette's column says the age alone.
+func TestShortAgoDropsTheAgo(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	at := func(d time.Duration) int64 { return now.Add(-d).Unix() }
+	for _, c := range []struct {
+		at   int64
+		want string
+	}{{at(2 * time.Hour), "2h"}, {at(3 * 24 * time.Hour), "3d"}, {at(21 * 24 * time.Hour), "3w"}, {at(59 * time.Minute), "59m"}, {at(5 * time.Second), "just now"}, {0, ""}} {
+		if got := shortAgo(c.at, now); got != c.want {
+			t.Errorf("shortAgo(%d) = %q, want %q", c.at, got, c.want)
+		}
+	}
+}
