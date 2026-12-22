@@ -603,3 +603,20 @@ func TestMixedProjectsNeedsTwo(t *testing.T) {
 		t.Errorf("mixed: one project %v, two %v, none %v", mixedProjects(one), mixedProjects(two), mixedProjects(nil))
 	}
 }
+
+// The terminal's color is the island's only while the island shows the
+// terminal: a session switched to its chat stands on the interface's.
+func TestAChatsIslandIsNotTheTerminalsColor(t *testing.T) {
+	u, r, v := splitFrames(t)
+	v.hasLayout = false
+	r.settle(t)
+	if got := u.islandColor(*v); got == u.theme.Sidebar {
+		t.Fatalf("the terminal's island is %v, the theme's own: the rig's terminal must differ", got)
+	}
+	u.gate = &spawnGate{probe: &fakeProbe{live: true}, invalidate: r.invalidate, deciding: "another"}
+	u.enterChat("a")
+	v.active.View = api.ViewChat
+	if got := u.islandColor(*v); got != u.theme.Sidebar {
+		t.Errorf("the chat's island is %v, want the interface's %v", got, u.theme.Sidebar)
+	}
+}

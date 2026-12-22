@@ -323,7 +323,7 @@ func (f *footer) attachButton(gtx C, th *ui.Theme, w *footerWidgets, in footerIn
 // readout draws the readings that carry a tooltip.
 func (f *footer) readout(gtx C, th *ui.Theme, w *footerWidgets, s footerSlot, in footerInput) D {
 	r := s.Readout
-	pop := th.On(th.Popover)
+	pop := th.Floating().On(th.Floating().Popover)
 	switch s.ID {
 	case "context":
 		return footerReadoutFace(gtx, th, f.root, w, r, contextTip(pop, in.usage), ringContent(in.usage.Percent, r.Text))

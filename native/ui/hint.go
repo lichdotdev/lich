@@ -47,7 +47,8 @@ func (h DropHintStyle) Layout(gtx C) D {
 
 // panel is the hint's floating surface, as wide as its widest line.
 func (h DropHintStyle) panel(gtx C) D {
-	on := h.theme.On(h.theme.Over(h.theme.Popover))
+	under := h.theme.Floating()
+	on := under.On(under.Over(under.Popover))
 	pad := gtx.Dp(Space(4))
 	room := max(gtx.Constraints.Max.X-2*pad, 0)
 	showDetail := gtx.Constraints.Max.Y >= gtx.Dp(dropHintDetailMin)
@@ -93,9 +94,9 @@ func (h DropHintStyle) panel(gtx C) D {
 
 	size := content.Size.Add(image.Pt(2*pad, 2*pad))
 	r := gtx.Dp(RadiusXL)
-	ElevationMid.Paint(gtx, h.theme, size, r)
+	ElevationMid.Paint(gtx, under, size, r)
 	paint.FillShape(gtx.Ops, on.Surface, clip.UniformRRect(image.Rectangle{Max: size}, r).Op(gtx.Ops))
-	InsetBorder(gtx, size, r, h.theme.FloatEdge())
+	InsetBorder(gtx, size, r, under.FloatEdge())
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	body.Add(gtx.Ops)
 	return D{Size: size}

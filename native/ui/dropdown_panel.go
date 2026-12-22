@@ -89,7 +89,7 @@ func (p DropdownPanelStyle) Beside() DropdownPanelStyle { p.beside = true; retur
 func (p DropdownPanelStyle) Spanning() DropdownPanelStyle { p.span = true; return p }
 
 func (th *Theme) DropdownPanel(root *Root, state *DropdownPanelState, width unit.Dp, content func(gtx C, th *Theme) D) DropdownPanelStyle {
-	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, theme: th}
+	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, theme: th.Floating()}
 }
 
 // Layout lays out trigger, and the panel when open, which a press on the

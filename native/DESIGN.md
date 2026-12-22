@@ -332,8 +332,10 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
   theme's terminal background, the header and the footer on it. The text stands 16 from both of the island's
   sides, on the header's mark (`terminalInset`).
   What stands on it takes its text, icon and selector colors from that ground, all of it 4.5:1 or more: where a
-  theme pairs a light terminal with a dark interface, or the reverse, the header, the footer and what opens from
-  them take the bundled palette that reads there (`Theme.Grounded`). A terminal ground too close to the window's
+  theme pairs a light terminal with a dark interface, or the reverse, the header and the footer take the bundled
+  palette that reads there (`Theme.Grounded`), while the tooltips, menus and popovers opened from them float on
+  their own surface in the interface's (`Theme.Floating`). The color is the terminal's only while the island
+  shows the terminal: a session drawn as a chat, header and all, stands on the interface's. A terminal ground too close to the window's
   canvas gives the island the interface's `Border` line.
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
   editable. A search field that only filters a list is the raised fill with no edge, 28 tall.

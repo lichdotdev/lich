@@ -188,6 +188,9 @@ type Theme struct {
 	// Code is the code views' palette, which a Markdown code block is
 	// highlighted with so it matches them; with no Highlight, blocks stay plain.
 	Code godemirror.Theme
+	// ungrounded is the interface's theme, kept where Grounded took another
+	// palette.
+	ungrounded *Theme
 }
 
 // On returns a copy of th drawing on surface, for the children of a widget
@@ -213,12 +216,23 @@ func (th *Theme) Grounded(ground color.NRGBA) *Theme {
 	}
 	// shortcut: a ground near mid gray reads under neither palette; push the
 	// tones apart if a theme ever ships one.
+	on.ungrounded = th.Floating()
 	on.Palette = Dark
 	if Contrast(Light.Foreground, ground) > Contrast(Dark.Foreground, ground) {
 		on.Palette = Light
 	}
 	on.Sidebar = ground
 	return on
+}
+
+// Floating is th for what floats over the window on a surface of its own, a
+// tooltip, a menu or a popover: the interface's palette, even where th is
+// Grounded.
+func (th *Theme) Floating() *Theme {
+	if th.ungrounded == nil {
+		return th
+	}
+	return th.ungrounded.On(th.Surface)
 }
 
 // Over is c composited onto th.Surface as a browser would: every translucent

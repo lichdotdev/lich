@@ -81,14 +81,14 @@ func onFill(th *ui.Theme, bg color.NRGBA) *ui.Theme {
 // footerReadoutView is FooterReadout: a reading in its tone, h-8 px-2
 // gap-1.5, hover:bg-accent/50, over a card tooltip of its title and detail.
 func footerReadoutView(gtx C, th *ui.Theme, root *ui.Root, w *footerWidgets, r footerReadout, detail layout.Widget, content footerContent) D {
+	pop := th.Floating().On(th.Floating().Popover)
 	if detail == nil {
-		detail = readoutDetail(th.On(th.Popover), r.Detail)
+		detail = readoutDetail(pop, r.Detail)
 	}
 	title := r.Title
 	if title == "" {
 		title = r.Label
 	}
-	pop := th.On(th.Popover)
 	return footerReadoutFace(gtx, th, root, w, r, ui.Stack(1.5, pop.Text(ui.TextXS, title).Weight(font.Medium).Layout, detail), content)
 }
 
