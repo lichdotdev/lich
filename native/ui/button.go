@@ -66,6 +66,9 @@ var buttonSizes = map[Size]buttonGeometry{
 	SizeIconLG: {height: Space(10), icon: Space(4), text: TextSM, square: true, radius: RadiusLG},
 }
 
+// trailingIconSize is the arrow's after a label, under every size's own icon.
+var trailingIconSize = Space(3)
+
 // disabledOpacity is the opacity of a disabled button.
 const disabledOpacity = 0.5
 
@@ -87,7 +90,10 @@ type ButtonStyle struct {
 	Click *Clickable
 	Text  string
 	Icon  *icons.Icon // leading, optional
-	Keys  string      // the key that presses it, in caps after the text
+	// TrailingIcon stands after the label: the chevron of a button that opens
+	// a menu or a panel.
+	TrailingIcon *icons.Icon
+	Keys         string // the key that presses it, in caps after the text
 	// AlsoKeys is a second key that presses it, in caps after Keys: a
 	// permission's one-time reject takes its digit and Esc.
 	AlsoKeys string
@@ -225,9 +231,14 @@ func (b ButtonStyle) face(gtx C, geo buttonGeometry, col buttonColors) D {
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D { return Fill(gtx, col.bg, geo.radius) },
 		func(gtx C) D {
-			return layout.Inset{Left: geo.padX, Right: geo.padX}.Layout(gtx, func(gtx C) D {
+			end := geo.padX
+			if b.TrailingIcon != nil {
+				// The arrow's own box carries some of the room to the edge.
+				end = Space(2)
+			}
+			return layout.Inset{Left: geo.padX, Right: end}.Layout(gtx, func(gtx C) D {
 				// Inset keeps the minimum whole; w-full counts the padding.
-				gtx.Constraints.Min.X = max(gtx.Constraints.Min.X-2*gtx.Dp(geo.padX), 0)
+				gtx.Constraints.Min.X = max(gtx.Constraints.Min.X-gtx.Dp(geo.padX)-gtx.Dp(end), 0)
 				return layout.Center.Layout(gtx, func(gtx C) D { return b.content(gtx, geo, col.fg) })
 			})
 		},
@@ -251,8 +262,25 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 			if b.Variant == VariantDefault || b.Variant == VariantPrimary {
 				weight = font.SemiBold
 			}
+			if b.TrailingIcon != nil {
+				// The arrow is laid after the label: its room comes off first.
+				gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(geo.gap)-gtx.Dp(trailingIconSize), 0)
+				gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
+			}
 			return b.theme.Text(geo.text, b.Text).In(fg).Weight(weight).Layout(gtx)
 		}))
+	}
+	if b.TrailingIcon != nil {
+		ink := fg
+		// Dim on the quiet variants: the arrow is a hint, not part of the word.
+		switch {
+		case b.Disabled:
+		case b.Variant == VariantGhost, b.Variant == VariantOutline, b.Variant == VariantSecondary:
+			ink = b.theme.Dim()
+		}
+		children = append(children,
+			layout.Rigid(layout.Spacer{Width: geo.gap}.Layout),
+			layout.Rigid(func(gtx C) D { return b.TrailingIcon.Layout(gtx, trailingIconSize, ink) }))
 	}
 	for _, keys := range []string{b.Keys, b.AlsoKeys} {
 		if keys == "" {

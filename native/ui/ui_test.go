@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/font/gofont"
 	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -77,6 +78,27 @@ func TestButtonSizes(t *testing.T) {
 	b.Icon, b.Size = ic, SizeIconSM
 	if d := layoutAt(b.Layout, 0, 500); d.Size != image.Pt(28, 28) {
 		t.Errorf("icon-sm: got %v, want 28x28", d.Size)
+	}
+}
+
+// An icon after the label widens the button by the gap and the arrow, less
+// what its end gives back, at the same height.
+func TestButtonTrailingIconStandsAfterTheLabel(t *testing.T) {
+	th, ic := testTheme(), icons.Lucide("chevron-down")
+	for _, size := range []Size{SizeXS, SizeSM, SizeMD} {
+		b := th.Button(new(Clickable), "Last 30 days")
+		b.Size = size
+		bare := layoutAt(b.Layout, 0, 500)
+		b.TrailingIcon = ic
+		with := layoutAt(b.Layout, 0, 500)
+		geo := buttonSizes[size]
+		want := int(geo.gap + trailingIconSize - (geo.padX - Space(2)))
+		if got := with.Size.X - bare.Size.X; got != want || with.Size.Y != bare.Size.Y {
+			t.Errorf("size %d: %v over %v, want %d wider", size, with.Size, bare.Size, want)
+		}
+		if d := layoutAt(b.Layout, 200, 500); d.Size.X != 200 {
+			t.Errorf("size %d: width %d under a 200 minimum, want 200", size, d.Size.X)
+		}
 	}
 }
 
@@ -325,4 +347,28 @@ func TestIslandEdgeOnlyWhereTheGroundIsTheCanvas(t *testing.T) {
 	if got := edge(th.Canvas); got.A == 0 {
 		t.Error("an island the color of the canvas has no edge")
 	}
+}
+
+// A label too long for the button is cut before its arrow is. The key cap, laid
+// after the arrow, says where that one ended.
+func TestButtonTrailingIconKeepsItsRoomUnderALongLabel(t *testing.T) {
+	const room = 160
+	th := testTheme()
+	b := th.Button(new(Clickable), "a-project-with-a-very-long-name-that-never-fits")
+	b.TrailingIcon, b.Size, b.Keys = icons.Lucide("chevron-down"), SizeSM, "K"
+	var r input.Router
+	ops := new(op.Ops)
+	b.content(C{Ops: ops, Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(room, 100)}}, buttonSizes[b.Size], th.Foreground)
+	r.Frame(ops)
+	// The content's end, then the room before a cap and inside it.
+	limit := room + int(Space(2))
+	for _, n := range r.AppendSemantics(nil) {
+		if n.Desc.Label == "K" {
+			if at := n.Desc.Bounds.Min.X; at > limit {
+				t.Errorf("the cap starts at %d, past %d: the arrow is past the end", at, limit)
+			}
+			return
+		}
+	}
+	t.Fatal("no key cap")
 }

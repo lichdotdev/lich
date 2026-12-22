@@ -368,6 +368,9 @@ disabled until it ends (the /plugin detail's Update).
 
 Buttons do not move when pressed; only their color changes.
 
+Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
+`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label: a label too long for the button is cut before it.
+
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
 
 In the browser's drawing toolbar, the shape picker uses the outline variant so
@@ -1413,30 +1416,43 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
 
 ### Usage
 
-The app rail's chart button opens Usage over the stage like Pulls, on the screen's own `Background`
-(`usage_screen.go`, `usage_draw.go`). The screen header is the title, the project and period pickers as ghost
-`SizeSM` buttons with a chevron, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, with
-the Plans column, 280dp, at its right.
+The app rail's `activity` button opens Usage over the stage like Pulls, on the island (`usage_screen.go`,
+`usage_draw.go`). The screen header is the title, then the project and period pickers as ghost `SizeSM` buttons
+with a chevron after the label, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, `Space(4)`
+from the island's edges, with the Plans column, 280dp, `Space(6)` to its right. A body narrower than
+`usageSplitW` puts the plans under the table instead, so the names never give their room away. The scroll bar
+takes the `Space(4)` at the figures' right, so on a narrow body it stands on the island's edge, clear of them.
 
-- **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
-  `MutedForeground` (`usageBarRest`), the hovered one `Foreground`, with its date, cost, tokens and sessions
-  in a `TooltipCard`. A table row's share of the total is a `GaugeBar` in `MutedForeground`. Only the plan
-  gauges take a tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
-- **Four stats, each with the line that says what it leaves out**, muted `TextXS` under the 24sp figure: a
-  cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
-  they miss (a count past one). No line when nothing is left out.
-- **One table, four tabs** (`TabsVariantLine`): Provider, Project, Model, Bot, costliest first. A row is
-  36dp with no fill: the mark (a provider's, a bot's look), the name, the share, then sessions, tokens and
-  cost in mono, right-aligned under `Text2XS` uppercase heads. A figure the provider never reports is a muted
-  "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
-- **Plans** is a `Text2XS` heading and a block per signed-in account: the mark, the name, the plan muted,
-  then a `ui.GaugeRowStyle` per window. It reads the window's quota store; there is no history to chart.
+- **Gray and the providers' marks; color only for state.** The day bars are the gauges' track (`th.Border`),
+  the hovered one `Foreground`, rounded 2 at every corner, with its date, cost, tokens and sessions in a
+  `TooltipCard`. A table row's share of the total is a `GaugeBar` in `Foreground`; any share above zero fills at least a dot.
+  The plans stand at one height with figures or without. Only the plan gauges take a
+  tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
+- **Four stats, each with the line that says what it leaves out**, `Text2XS` in `th.Dim` under the 22sp figure:
+  a cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
+  they miss (a count past one). Nothing under it when nothing is left out. The stats stand `Space(14)` apart
+  and `Space(7)` over the chart, the mockup's, and break into two lines where the four do not fit.
+- **One table, four tabs**, the segmented control: Provider, Project, Model, Bot, costliest first. A row is
+  `ui.RowHeight` with no fill and no side inset, its mark on the title's 16: the mark (a provider's, a bot's
+  look, whose column a bot with none keeps), the name, the share, then sessions, tokens and cost in `TextXS`
+  mono, right-aligned in 90dp columns under `SectionHeading`s. A figure the provider never reports is a
+  `th.Faint` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
+- **Plans** is a `SectionHeading` and a card per signed-in account, `Space(2)` apart: `th.Card`, `RadiusXL`,
+  `Space(3)` of padding and between its lines. The mark, the name, the plan muted, then a `ui.GaugeRowStyle`
+  per window, its reading and time left in `Text2XS` mono. The window names share one column on every card,
+  as wide as the widest of them, from `Space(20)` to `Space(24)`. It reads the window's quota store; there is no
+  history to chart.
 - **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
   with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
   tokens, and the day's card and the table have no cost. **Nothing priced** with the readout on
   (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
-  "$0.00" would read as free. A period with nothing counted is an `EmptyState` with
-  no button.
+  "$0.00" would read as free.
+- **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
+  body as the table is, three rows over the plans. The totals wear their real labels and bars the width of a
+  usual value and note, each in that text's own line, so they break into lines where the loaded ones do and
+  what is under them stays put in every script. A read that failed is
+  one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
+  button, centred in the island: the body leaves under it what the header takes over it.
 
 ### The editor
 
@@ -2015,19 +2031,32 @@ layout's sidebar has the same foot.
 
 The Services screen (`services_screen.go`) opens from the app rail's `server` button while a
 project is on screen, and closes from it, from Agents or with Esc (a focused console keeps Esc). The button's
-glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted with none up; its
-tooltip counts them. That glyph is the quick look: there is no panel. The screen is the stage's: a header line with
-Services, how many run and how many failed in their tones, then Start all and Stop all as ghost buttons while each
-has something to do and New service as the secondary one; under it a 320dp list beside the console of the service
-picked, on a rounded panel of its terminal's background with its own `Border` hairline. It opens on the console it
-showed last when that service is the project's, else on the first; a project with none shows the empty state with
-New service. A service is a row as a session is, on two 48px lines: its glyph where
-the mark sits, in its state's tone (`TonePass` while it is up, `Destructive` once it failed, `MutedForeground`
-while it is down), the name (`MutedForeground` while it is down) with how long it has run or its exit code in
-`Destructive` at its end, and under them the command in mono and, once the service printed one, the local address
-it listens on, which opens in the browser; then the corner slot, the `⋯` under the pointer and the
-souls spinner alone while it stops, with no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
-console. The list scrolls. Adding a service and editing one happen in a dialog over the screen
+glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted
+with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen is the
+stage's: the header has Services, how many run and how many failed in their tones, then Start all and Stop all as
+ghost buttons while each has something to do and New service, with a plus, as the secondary one. Under it,
+`Space(2)` from the island's edges and from each other, a 300dp list (never over two fifths of the body) and the
+console of the service picked, on a `RadiusLG` well with no edge: its terminal's background, or the theme's
+`Background` where that is the island's own color. It opens on the console it showed last when that service is
+the project's, else on the first.
+
+A project with none shows the empty state with New service, centred in the island, and the header drops its own.
+
+A service is a row as a session is, on two lines, `Space(0.5)` from the next: its glyph where the mark sits, in
+its state's tone (`TonePass` while it is up, `Destructive` once it failed, `th.Dim` while it is down), the name
+(muted while it is down) over the command in mono `th.Dim`. At their end, how long it has run or its exit code in
+`Destructive`, over the local address it listens on once it printed one, which opens in the browser. Under the
+pointer, or with its menu open, the `⋯` takes the readout's place, as the souls spinner does while it stops, with
+no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
+console. The list scrolls.
+
+The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
+are never cut; a long name is, before them. While it runs, how to stop it
+from the keyboard stands before them in `th.Dim`. On a narrow bar
+the hint is left out whole, never cut, and after it the state's words, the dot staying: the name yields to it. The bar's text and the
+terminal's start on the same column, `Space(3)` in.
+
+Adding a service and editing one happen in a dialog over the screen
 (`settings_service_dialog.go`), from the screen's New service, a row's Edit or Settings › Services alike,
 whose rows open it on a click: the folder it runs in as the description, the name over the command (mono), each
 the whole row wide, with one muted line under the command on staying in the foreground, Start with lich as a

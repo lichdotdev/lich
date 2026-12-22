@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"time"
@@ -10,17 +11,27 @@ import (
 )
 
 var (
-	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off or unpriced (the cost on, nothing priced)")
+	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off, unpriced (the cost on, nothing priced), empty, error or loading")
 	flagUsageTab = flag.Int("usage-tab", 0, "the table's tab -usage opens on (0 Provider, 1 Project, 2 Model, 3 Bot)")
 )
 
 // usageShot opens the screen as -usage asks, a sample pinned against the
 // backend's own report and plans.
 func (u *window) usageShot() error {
+	pinPlans := func() {
+		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
+	}
 	switch *flagUsage {
 	case "":
 		return nil
 	case "live":
+	case "empty", "error", "loading":
+		read := usageRead{loaded: *flagUsage != "loading"}
+		if *flagUsage == "error" {
+			read.err = errors.New("the usage ledger is locked by another lich")
+		}
+		u.usageView.pinned, u.usageView.read = true, read
+		pinPlans()
 	case "sample", "cost-off", "unpriced":
 		report := usageSample()
 		if *flagUsage == "unpriced" {
@@ -28,7 +39,7 @@ func (u *window) usageShot() error {
 		}
 		report.Readout = *flagUsage != "cost-off"
 		u.usageView.pinned, u.usageView.read = true, usageRead{report: report, loaded: true}
-		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
+		pinPlans()
 	default:
 		return fmt.Errorf("-usage: no state %q", *flagUsage)
 	}
