@@ -317,7 +317,7 @@ func active(m *model) string {
 // paints its color where a file of no known language stays gray.
 func TestAnEditorsNodeWearsItsFilesIcon(t *testing.T) {
 	colored := func(rel string) bool {
-		r := newFrameRig(image.Pt(40, 40), func(gtx C, th *ui.Theme) { editorFileNode(gtx, th, rel, treeEntry{}) })
+		r := newFrameRig(image.Pt(40, 40), func(gtx C, th *ui.Theme) { editorFileNode(gtx, th, rel, 2*sessionTreeRingR, treeEntry{}) })
 		r.frame()
 		img := renderRig(t, r)
 		for y := range img.Bounds().Dy() {

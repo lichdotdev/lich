@@ -298,7 +298,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
 // noteEnterDuration and noteZoomFrom are a lich menu's animate-in, slowed a
@@ -518,7 +518,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 		)
 	})
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
 func (u *window) notesTrayHead(gtx C, n *browserNotes, session string) D {

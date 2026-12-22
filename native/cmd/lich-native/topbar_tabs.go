@@ -260,6 +260,9 @@ func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i int, widths []int, dr
 		act.ask = tab.ID
 	case clicked && !dragEnded && tab.ID != f.active:
 		act.show = tab.ID
+	case clicked && !dragEnded && !f.agents:
+		// The lit tab's click leaves the screen over its project's stage.
+		act.agents = true
 	}
 	left, right := tabMargins(f.tabs, i)
 	leftPx, rightPx := tabMarginPixels(gtx, f.tabs, i)

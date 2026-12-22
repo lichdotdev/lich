@@ -100,7 +100,7 @@ func TestSendAndStopAreIconsThatNameThemselvesInATooltip(t *testing.T) {
 	f.waitCall(t, api.ChatCancel.Name)
 }
 
-func TestTheComposerGrowsFromThreeLinesToACeiling(t *testing.T) {
+func TestTheComposerGrowsFromItsFloorToACeiling(t *testing.T) {
 	u, r, _ := chatFrames(t, api.ViewChat)
 	r.settle(t)
 	height := func() int {
@@ -113,8 +113,8 @@ func TestTheComposerGrowsFromThreeLinesToACeiling(t *testing.T) {
 		return 0
 	}
 	empty := height()
-	if empty < 3*22+2*14+32 {
-		t.Errorf("empty box %dpx tall, want three lines of text, its padding and the foot", empty)
+	if empty != 96 {
+		t.Errorf("empty box %dpx tall, want 96", empty)
 	}
 	p := u.chats.pane("s1")
 	p.editor.SetText(strings.Repeat("line\n", 3))
@@ -390,11 +390,11 @@ func TestTheChangesItemHasNoFillAtRestAndNeverTheLitOne(t *testing.T) {
 // The line under the box has chatCrumbsPad over it, between the box and the
 // line, and under it, between the line and the bottom edge of the island, over
 // the composer's own pad.
-func TestTheLineUnderTheBoxHasSpace2OnBothSides(t *testing.T) {
+func TestTheLineUnderTheBoxHasSpace1AndAHalfOverIt(t *testing.T) {
 	_, r, _ := chatFrames(t, api.ViewChat)
 	r.settle(t)
-	if chatCrumbsPad != 8 {
-		t.Errorf("the room around the line is %v, want Space(2), 8dp", chatCrumbsPad)
+	if chatCrumbsPad != 6 {
+		t.Errorf("the room around the line is %v, want Space(1.5), 6dp", chatCrumbsPad)
 	}
 	top := labelTop(t, r, "main")
 	boxBottom := -1

@@ -70,22 +70,19 @@ func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.
 }
 
 func (p *pullsScreen) indexHeader(gtx C, th *ui.Theme) D {
-	return layout.UniformInset(pullsToolbarPad).Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				return p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
-			}),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return p.stateButton(gtx, th) }),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D {
-				b := th.Button(&p.create, i18n.T(forgeKey(p.forge(), "pulls.pullsNav.create", "pulls.pullsNav.createGitLab")))
-				b.Icon, b.Variant, b.Size = icServerAdd, ui.VariantSecondary, ui.SizeSM
-				return b.Layout(gtx)
-			}),
-		)
-	})
+	return th.ScreenHeader(gtx, "",
+		layout.Flexed(1, func(gtx C) D {
+			return p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return p.stateButton(gtx, th) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			b := th.Button(&p.create, i18n.T(forgeKey(p.forge(), "pulls.pullsNav.create", "pulls.pullsNav.createGitLab")))
+			b.Icon, b.Variant, b.Size = icServerAdd, ui.VariantSecondary, ui.SizeSM
+			return b.Layout(gtx)
+		}),
+	)
 }
 
 // bareInputPad is the room a bare ui.Input keeps at its sides.
@@ -97,7 +94,7 @@ var bareInputPad = ui.Space(2.5)
 func (p *pullsScreen) searchField(gtx C, th *ui.Theme) D {
 	hint := i18n.T(forgeKey(p.forge(), "pulls.pullsList.searchHint", "pulls.pullsList.searchHintGitLab"))
 	field := th.Input(&p.query, hint)
-	field.Bare, field.Height = true, ui.Space(8)
+	field.Bare, field.Height = true, ui.ScreenHeaderHeight
 	left := pullsTextX - pullsToolbarPad
 	d := layout.Inset{Left: left - bareInputPad}.Layout(gtx, field.Layout)
 	place := func(x int, w layout.Widget) {

@@ -12,34 +12,23 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The Services button stands first among the top bar's buttons while a
-// project is on screen, and a click on it asks for the screen.
-func TestTheTopBarsServicesButtonOpensTheScreen(t *testing.T) {
-	f := topbarFrame{brandWidth: 200, stripX: 240}
-	// widthOf is how wide the bar's buttons stand for frame f, drawn on a bar
-	// of its own so its clicks stay apart from the bar under test.
-	widthOf := func(f topbarFrame) (w int) {
-		measured := newTopbar(&ui.Root{})
-		newFrameRig(image.Pt(1200, 60), func(gtx C, th *ui.Theme) { w = measured.rightSide(gtx, th, f, new(topbarAction)) }).frame()
-		return w
-	}
-	without := widthOf(f)
-	f.project, f.services = true, servicesTally{up: 1, total: 2}
-	right := widthOf(f)
-	// The rig draws at one pixel a dp.
-	button := int(ui.BarButtonSize)
-	if grew := right - without; grew <= button {
-		t.Fatalf("a project on screen grew the buttons by %dpx, want a %dpx button and its gap", grew, button)
-	}
+// The Services button is the app rail's third while a project is on screen,
+// and a click on it asks for the screen.
+func TestTheRailsServicesButtonOpensTheScreen(t *testing.T) {
+	f := topbarFrame{project: true, services: servicesTally{up: 1, total: 2}}
 	bar := newTopbar(&ui.Root{})
 	var act topbarAction
-	r := newFrameRig(image.Pt(1200, 60), func(gtx C, th *ui.Theme) {
-		if a := bar.layout(gtx, th, f); a.services {
+	r := newFrameRig(image.Pt(400, 600), func(gtx C, th *ui.Theme) {
+		var a topbarAction
+		bar.rail(gtx, th, f, &a)
+		if a.services {
 			act = a
 		}
 	})
 	r.frame()
-	r.click(t, f32.Pt(float32(1200-int(gutter)-right+button/2), float32(int(topbarHeight)/2)))
+	// The rig draws at one pixel a dp.
+	row := float32(ui.RowHeight + appRailGap)
+	r.click(t, f32.Pt(float32(appRailWidth)/2, float32(topbarHeight+appRailPad)+2*row+float32(ui.RowHeight)/2))
 	if !act.services {
 		t.Error("a click on the Services button asked for nothing")
 	}

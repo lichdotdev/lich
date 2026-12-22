@@ -46,7 +46,7 @@ func peekFrames(t *testing.T, stage func(C)) (s *sidebar, r *frameRig, acted *st
 }
 
 // railWidthPx is the rail's width in the rig, at a pixel a dp.
-const railWidthPx = 50
+const railWidthPx = 48
 
 // railTree is a point on the rail's tree, under its header row.
 var railTree = f32.Pt(25, 90)

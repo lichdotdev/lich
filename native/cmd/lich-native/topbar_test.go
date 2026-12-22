@@ -37,29 +37,6 @@ func TestTabWidthsCutOnlyTheWidestToTheirFloor(t *testing.T) {
 	}
 }
 
-func TestBrandColumnFollowsTheSidebar(t *testing.T) {
-	const rail, panel = 32, 240
-	cases := []struct {
-		name           string
-		open, morphing bool
-		p              float32
-		width          int
-		alpha          float32
-	}{
-		{"open", true, false, 0, panel, 1},
-		{"collapsed", false, false, 0, rail, 0},
-		{"expanding, a quarter in", true, true, 0.25, 84, 0.25},
-		{"collapsing, a quarter in", false, true, 0.25, 188, 0.75},
-		{"collapsing, landed", false, true, 1, rail, 0},
-	}
-	for _, c := range cases {
-		w, a := brandColumn(rail, panel, c.open, c.morphing, c.p)
-		if w != c.width || a != c.alpha {
-			t.Errorf("%s: width %d alpha %v, want %d %v", c.name, w, a, c.width, c.alpha)
-		}
-	}
-}
-
 func TestSettingsButtonOpensOnGlobalAfterAProjectScope(t *testing.T) {
 	u, _ := newGateWindow(t)
 	u.applySettingsAction(topbarAction{projectSettings: "p"})
@@ -82,7 +59,7 @@ func TestTopbarBareBandDragsTheWindow(t *testing.T) {
 	gtx := layout.Context{Ops: &ops, Source: router.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1400, 800))}
 	th := &ui.Theme{Palette: ui.Dark, Shaper: text.NewShaper(text.WithCollection(gofont.Collection())), Surface: ui.Dark.Canvas}
 	bar := newTopbar(&ui.Root{})
-	f := topbarFrame{brandWidth: 200, stripX: 240, tabs: []projectTab{{ID: "a", Name: "a"}}, active: "a"}
+	f := topbarFrame{stripX: 240, tabs: []projectTab{{ID: "a", Name: "a"}}, active: "a"}
 	bar.layout(gtx, th, f)
 	router.Frame(&ops)
 	tab := bar.laid[0].rect

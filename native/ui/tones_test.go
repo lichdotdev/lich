@@ -21,8 +21,8 @@ func TestButtonsAndFieldsStandOutOfADialog(t *testing.T) {
 		overDialog, overSecondary         float64
 	}{
 		"dark": {Dark, gray(0x48), gray(0x2d), gray(0x31), gray(0x48), 1.8, 1.4},
-		// Light's dialog is #f8f8fa, not white.
-		"light": {Light, gray(0xcb), gray(0xe6), gray(0xe2), gray(0xcb), 1.5, 1.25},
+		// contract changed: the light dialog is white.
+		"light": {Light, gray(0xce), gray(0xeb), gray(0xe6), gray(0xce), 1.5, 1.25},
 	} {
 		th := &Theme{Palette: tc.palette, Surface: tc.palette.Popover}
 		bg := func(v Variant, disabled bool) color.NRGBA {

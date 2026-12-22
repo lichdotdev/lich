@@ -67,6 +67,12 @@ func (u *window) applyTopbar(act topbarAction) {
 		// is holding.
 		go u.performCaption(act.caption)
 	}
+	if act.agents {
+		u.showAgents()
+	}
+	if act.extensions {
+		u.toggleExtensionsScreen()
+	}
 	if act.home || act.show != "" {
 		u.pulls.hide()
 		u.extension.hide()
@@ -152,18 +158,43 @@ func (u *window) applyTopbar(act topbarAction) {
 func (u *window) applySettingsAction(act topbarAction) {
 	open := func(scope string) {
 		tabs, _ := u.model.projectTabs()
+		u.settings.leaveExtensions()
 		u.settings.show(scope, settingsProjectsOf(tabs))
 	}
 	leaving := act.home || act.show != ""
 	switch {
 	case act.projectSettings != "":
 		open(act.projectSettings)
-	case act.settings && u.settings.open, leaving && u.settings.open:
+	case act.settings && u.settings.open && u.settings.section != sectionExtensions, leaving && u.settings.open:
 		u.settings.hide()
 	case act.settings:
 		open("")
 	default:
 		return
+	}
+	u.model.invalidate()
+}
+
+// showAgents is the rail's way back to the sessions from any screen it
+// opened.
+func (u *window) showAgents() {
+	u.uncoverStage()
+	if u.model.servicesShown() {
+		u.model.closeServices()
+	}
+	u.model.invalidate()
+}
+
+// toggleExtensionsScreen opens the extensions, this computer's, or closes them
+// while they are open.
+func (u *window) toggleExtensionsScreen() {
+	if u.settings.open && u.settings.section == sectionExtensions {
+		u.settings.hide()
+	} else {
+		u.uncoverStage()
+		tabs, _ := u.model.projectTabs()
+		u.settings.openSection(sectionExtensions)
+		u.settings.show("", settingsProjectsOf(tabs))
 	}
 	u.model.invalidate()
 }

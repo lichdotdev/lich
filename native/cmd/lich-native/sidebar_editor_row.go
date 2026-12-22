@@ -72,15 +72,16 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 	p.ground = nodeGround(th, b)
 	line := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		row := append(treeLead(p),
-			layout.Rigid(func(gtx C) D { return editorFileNode(gtx, onGround(th, p.ground), n.rel, p.entry) }),
-			ui.Gap(1.5),
+		row := []layout.FlexChild{
+			childLead(p),
+			layout.Rigid(func(gtx C) D { return editorFileNode(gtx, onGround(th, p.ground), n.rel, childIcon, p.entry) }),
+			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D {
-						l := th.Text(ui.TextSM, n.name())
-						if !n.shown {
-							l = l.Muted()
+						l := th.Text(ui.TextXS, n.name()).Muted()
+						if n.shown {
+							l = l.In(th.Foreground)
 						}
 						l.MaxLines = 1
 						return l.Layout(gtx)
@@ -96,10 +97,11 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				size := gtx.Dp(cardSlotSize)
-				return D{Size: image.Pt(size, size)}
+				return D{Size: image.Pt(size, 0)}
 			}),
-		)
+		}
 		return treeRowInset.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(childRow)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}

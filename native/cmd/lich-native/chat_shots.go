@@ -28,7 +28,7 @@ var (
 	// chatShotTileW and chatShotTileH are each image's tile when a block
 	// names several, the image whole on the tile.
 	chatShotTileW, chatShotTileH = ui.Space(52), ui.Space(36)
-	chatShotGapX, chatShotGapY   = ui.Space(2.5), ui.Space(3)
+	chatShotGapX, chatShotGapY   = ui.Space(2), ui.Space(3)
 	chatShotNameGap              = float32(1.5)
 )
 

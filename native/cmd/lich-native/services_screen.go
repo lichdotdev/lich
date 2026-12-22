@@ -52,6 +52,10 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 		return nil
 	}
 	th := u.theme.On(u.theme.Sidebar)
+	if !th.Overlays.Open() && u.terminalTakesKeys(gtx) && escapePressed(gtx) {
+		u.model.closeServices()
+		u.model.invalidate()
+	}
 	list := u.model.services.of(p.ID)
 	if !v.hasService && len(list) > 0 {
 		u.model.openConsole(list[0].ID)
@@ -59,11 +63,13 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 	}
 	var act sidebarAction
 	var err error
-	layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
-			ui.VGap(2),
-			layout.Flexed(1, func(gtx C) D {
+	body := func(gtx C, w layout.Widget) D {
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, w)
+	}
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
+		layout.Flexed(1, func(gtx C) D {
+			return body(gtx, func(gtx C) D {
 				if len(list) == 0 {
 					return u.services.empty(gtx, th, p.ID, &act)
 				}
@@ -78,9 +84,9 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 						return D{Size: gtx.Constraints.Max}
 					}),
 				)
-			}),
-		)
-	})
+			})
+		}),
+	)
 	u.applyService(act.service)
 	return err
 }
@@ -121,21 +127,18 @@ func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t service
 		})
 	}
 	children := []layout.FlexChild{
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextSM, i18n.T("sidebar.services.title")).Weight(font.SemiBold).Layout),
-		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return servicesCounts(gtx, th, t) }),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, gtx.Dp(ui.Space(8)))} }),
+		ui.FlexSpace(),
 	}
 	for _, op := range allServicesOps(t) {
 		click, text := &s.startAll, i18n.T("sidebar.services.startAll")
 		if op == serviceStopAll {
 			click, text = &s.stopAll, i18n.T("sidebar.services.stopAll")
 		}
-		children = append(children, button(click, text, ui.VariantGhost), ui.Gap(1))
+		children = append(children, button(click, text, ui.VariantGhost), ui.Gap(2))
 	}
-	children = append(children, ui.Gap(1), button(&s.add, i18n.T("sidebar.services.newService"), ui.VariantSecondary))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	children = append(children, button(&s.add, i18n.T("sidebar.services.newService"), ui.VariantSecondary))
+	return th.ScreenHeader(gtx, i18n.T("sidebar.services.title"), children...)
 }
 
 // servicesCounts is how many services run and how many failed, each in its
@@ -207,7 +210,11 @@ func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Servi
 								return ui.CenteredIcon(gtx, icServiceOutput, 13, serviceGlyphInk(on, v))
 							}),
 							ui.Gap(1.5),
-							layout.Flexed(1, func(gtx C) D { return serviceLines(gtx, on, v, link) }),
+							layout.Flexed(1, func(gtx C) D {
+								// Held at the row's height the two lines would start at its top.
+								gtx.Constraints.Min.Y = 0
+								return serviceLines(gtx, on, v, link)
+							}),
 							ui.Gap(1),
 							layout.Rigid(func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }),
 						)
@@ -261,10 +268,10 @@ func serviceAddress(gtx C, th *ui.Theme, url string, link *ui.Clickable) D {
 // servicesOnScreen is whether the Services screen is what the stage shows,
 // no other screen covering it.
 func (u *window) servicesOnScreen(v stageView) bool {
-	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open
+	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open
 }
 
-// toggleServices is the top bar's Services button: it closes the screen while
+// toggleServices is the rail's Services button: it closes the screen while
 // it is on screen, and otherwise puts it there over whatever covered it.
 func (u *window) toggleServices() {
 	p, ok := u.model.project()

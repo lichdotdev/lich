@@ -123,11 +123,11 @@ func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell i
 		}
 	}
 	// The code view is drawn on th.Surface; the room around it takes the same
-	// color, rounded where it meets the box's bottom corners.
+	// color.
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
-			r := gtx.Dp(ui.RadiusMD)
-			paint.FillShape(gtx.Ops, th.Surface, clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, SE: r, SW: r}.Op(gtx.Ops))
+			r := gtx.Dp(ui.RadiusLG)
+			paint.FillShape(gtx.Ops, th.Surface, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Min}, r).Op(gtx.Ops))
 			return D{Size: gtx.Constraints.Min}
 		},
 		func(gtx C) D {

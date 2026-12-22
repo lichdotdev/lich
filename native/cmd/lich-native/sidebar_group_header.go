@@ -23,7 +23,6 @@ const text2XSLeading unit.Sp = 16
 // and a refusing header's opacity.
 const (
 	headerTitleOpacity  = 0.7
-	folderTitleOpacity  = 0.85
 	headerDropFill      = 0.15
 	headerRefuseOpacity = 0.45
 )
@@ -50,7 +49,7 @@ var (
 )
 
 // botFolderLook is the size of the look that leads a bot's folder.
-const botFolderLook = unit.Dp(22)
+var botFolderLook = 2 * sessionTreeRingR
 
 // folderGlyph is a folder's glyph, open over its rows and closed without them.
 func folderGlyph(b blockView) *icons.Icon {
@@ -124,7 +123,7 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusLG) },
 			func(gtx C) D {
-				return layout.Inset{Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Right: rowInset}.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min.Y = rowHeight
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 				})
@@ -228,7 +227,7 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 		// taller than the line's text, so it is not squeezed into the ring's box.
 		lead = layout.Rigid(lookWidget(b.look, botPose{name: poseIdle, still: true}, botFolderLook))
 	}
-	kids := []layout.FlexChild{lead, ui.Gap(1.5)}
+	kids := []layout.FlexChild{lead, ui.Gap(2)}
 	kids = append(kids, headerWords(th, b, hovered, fade)...)
 	// The line is a row's height already (headerLine); the content centres in it.
 	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
@@ -239,14 +238,14 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 // headerWords follow the header's glyph: the folder's name as typed, or
 // Pinned, its count, then the folded block's mark.
 func headerWords(th *ui.Theme, b blockView, hovered bool, fade func(color.NRGBA, float32) color.NRGBA) []layout.FlexChild {
-	name := fade(th.Foreground, folderTitleOpacity)
+	name := fade(th.MutedForeground, 1)
 	if hovered {
 		name = fade(th.Foreground, 1)
 	}
 	words := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.TextXS, b.title).In(name).Weight(font.Medium).Layout),
+		layout.Rigid(th.Text(ui.TextSM, b.title).In(name).Weight(font.SemiBold).Layout),
 		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(rootCount(b.sessions))).In(fade(th.MutedForeground, 1)).Layout),
+		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(rootCount(b.sessions))).In(fade(th.Faint(), 1)).Mono().Layout),
 	}
 	if dot, ok := markColor(th, b); ok {
 		words = append(words, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ui.MarkDot(gtx, fade(dot, 1)) }))

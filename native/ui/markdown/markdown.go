@@ -241,7 +241,7 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 			unmarkUnlinked(t.blocks, l.Paths.Link)
 		}
 		if l.Refs != nil {
-			markRefs(t.blocks, l.Refs.Look)
+			markRefs(th, t.blocks, l.Refs.Look)
 		}
 		t.keepSelections()
 	}

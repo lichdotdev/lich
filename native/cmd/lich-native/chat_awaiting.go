@@ -133,7 +133,7 @@ func (u *window) awaitName(gtx C, th *ui.Theme, p *chatPane, k *sessionView, ink
 	return c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return u.childCorner(gtx, th, k) }),
-			ui.Gap(1.25),
+			ui.Gap(1.5),
 			layout.Rigid(th.Text(ui.TextSM, k.Label).In(ink).Layout),
 		)
 	})

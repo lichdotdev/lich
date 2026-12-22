@@ -11,6 +11,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -155,9 +156,10 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		tip := th.Tooltip(s.root, s.hint("new"), i18n.T("sidebar.sessionSidebar.newSession"))
 		tip.Side = ui.SideBottom
-		return tip.Layout(gtx, sideButton{click: &h.newHover, icon: icPlus, label: i18n.T("sidebar.sessionSidebar.newSessionButton"), on: h.newMenu.Opened(), morph: &s.morph, glyph: glyphNew}.layout(th))
+		return tip.Layout(gtx, sideButton{click: &h.newHover, icon: icPlus, label: i18n.T("sidebar.sessionSidebar.newSessionButton"), fill: th.Primary, ink: th.PrimaryForeground, morph: &s.morph, glyph: glyphNew}.layout(th))
 	}
 	square := func(key, label string, b sideButton) layout.FlexChild {
+		b.fill, b.ink = th.Raised(), th.MutedForeground
 		return layout.Rigid(func(gtx C) D {
 			tip := th.Tooltip(s.root, s.hint(key), label)
 			tip.Side = ui.SideBottom
@@ -238,19 +240,17 @@ func (s *sidebar) phaseChips(gtx C, th *ui.Theme, counts map[sessionPhase]int) D
 	return ui.Wrap{GapX: ui.Space(0.5), GapY: ui.Space(0.5)}.Layout(gtx, kids...)
 }
 
-// sideButton is the sidebar's ghost buttons. Their className's
-// hover:bg-accent replaces the variant's hover:bg-muted, but tailwind-merge
-// keeps the variant's dark:hover:bg-muted/50, which wins in the dark theme:
-// so the header hovers like the kit's ghost, while on (aria-pressed or
-// aria-expanded) is bg-accent. The rail hovers bg-accent/60. A labelled
-// one is the header's New, its icon in the rows' node column and its label on
-// their names; a square one is a row tall, muted until hovered or on.
+// sideButton is the sidebar's buttons: ghost, or filled where the header
+// draws one. A labelled one is the header's New; a square one is a row tall,
+// muted until hovered or on.
 type sideButton struct {
 	click *ui.Clickable
 	icon  *icons.Icon
 	label string
 	on    bool    // aria-pressed or aria-expanded: bg-accent
 	hover float32 // the hover fill's bg-accent opacity, 0 for the ghost's
+	// fill and ink, both zero for a ghost, are a filled button's at rest.
+	fill, ink color.NRGBA
 	// glyph names the icon for the sidebar's morph, "" for none.
 	morph *sidebarMorph
 	glyph string
@@ -259,34 +259,44 @@ type sideButton struct {
 // ghostHoverFill is the opacity of the fill under a hovered ghost button.
 const ghostHoverFill = ui.GhostHoverFill
 
+// primaryHover is a filled white button's opacity under the pointer.
+const primaryHover = 0.9
+
 func (b sideButton) layout(th *ui.Theme) layout.Widget {
 	return func(gtx C) D {
 		return b.click.Layout(gtx, func(gtx C) D {
 			hovered := b.click.Hovered()
-			var bg color.NRGBA
+			bg, fg := b.fill, th.MutedForeground
+			if b.ink.A != 0 {
+				fg = b.ink
+			}
 			switch {
 			case b.on:
-				bg = th.Accent
+				bg, fg = th.Accent, th.Foreground
+			case hovered && b.fill == th.Primary:
+				bg = th.Over(ui.Alpha(th.Primary, primaryHover))
 			case hovered && b.hover > 0:
-				bg = th.Over(ui.Alpha(th.Accent, b.hover))
+				bg, fg = th.Over(ui.Alpha(th.Accent, b.hover)), th.Foreground
+			case hovered && b.fill.A != 0:
+				bg, fg = th.Lifted(), th.Foreground
 			case hovered:
-				bg = th.Over(ui.Alpha(th.Muted, ghostHoverFill))
-			}
-			fg := th.MutedForeground
-			if b.on || hovered {
-				fg = th.Foreground
+				bg, fg = th.Over(ui.Alpha(th.Muted, ghostHoverFill)), th.Foreground
 			}
 			if b.label == "" {
 				return sideFace(gtx, gtx.Dp(railRow), bg, b.iconWidget(fg))
 			}
-			face := th.On(opaqueOr(bg, th))
-			return sideLabel(gtx, face, bg, b.iconWidget(face.MutedForeground), b.label)
+			return sideLabel(gtx, th, bg, b.iconWidget(fg), fg, b.label)
 		})
 	}
 }
 
 // sideGlyph is the size of the icons of the header and the rail's buttons.
-var sideGlyph = ui.Space(3.5)
+// A filled one's is odd, so the plus's strokes fall on whole pixels and keep
+// their ink.
+var (
+	sideGlyph       = ui.Space(3.5)
+	filledSideGlyph = unit.Dp(13)
+)
 
 // sideFace is icon centred on a row-tall box of bg, width wide.
 func sideFace(gtx C, width int, bg color.NRGBA, icon layout.Widget) D {
@@ -298,38 +308,37 @@ func sideFace(gtx C, width int, bg color.NRGBA, icon layout.Widget) D {
 }
 
 // sideLabel is icon and label on bg, a header row tall.
-func sideLabel(gtx C, th *ui.Theme, bg color.NRGBA, icon layout.Widget, label string) D {
+func sideLabel(gtx C, th *ui.Theme, bg color.NRGBA, icon layout.Widget, ink color.NRGBA, label string) D {
 	h := gtx.Dp(railHeaderRow)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 		func(gtx C) D {
-			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: sideLabelPad, Right: sideLabelPad}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(inNodeColumn(icon)),
+					layout.Rigid(icon),
 					ui.Gap(1.5),
-					layout.Flexed(1, th.Text(ui.TextSM, label).Weight(font.Medium).Layout),
+					layout.Flexed(1, th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Layout),
 				)
 			})
 		},
 	)
 }
 
+// sideLabelPad is a control's edge to its leading icon (DESIGN.md › Spacing).
+var sideLabelPad = ui.Space(2.5)
+
 func (b sideButton) iconWidget(fg color.NRGBA) layout.Widget {
-	icon := func(gtx C) D { return b.icon.Layout(gtx, sideGlyph, fg) }
+	size := sideGlyph
+	if b.icon == icPlus {
+		size = filledSideGlyph
+	}
+	icon := func(gtx C) D { return b.icon.Layout(gtx, size, fg) }
 	if b.glyph == "" {
 		return icon
 	}
 	return func(gtx C) D { return b.morph.glyph(gtx, b.glyph, icon) }
-}
-
-// opaqueOr is bg, or the surface under it while bg paints nothing.
-func opaqueOr(bg color.NRGBA, th *ui.Theme) color.NRGBA {
-	if bg.A == 0 {
-		return th.Surface
-	}
-	return bg
 }
 
 func noticeText(gtx C, th *ui.Theme, text string) D {

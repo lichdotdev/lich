@@ -304,7 +304,7 @@ func TestAFailedShellDropsItsProgramsIcon(t *testing.T) {
 // Past three, the shells fold under a line that counts the rest, and a click
 // on it lists them all, with a line that folds them again.
 func TestMoreThanThreeShellsFold(t *testing.T) {
-	u, r, _, _ := shellsFrames(t)
+	u, r, f, p := shellsFrames(t)
 	start := r.now.Add(-5 * time.Second).UnixMilli()
 	var shells []backend.ChatShell
 	for i := range 5 {
@@ -317,8 +317,13 @@ func TestMoreThanThreeShellsFold(t *testing.T) {
 	if !r.showsAll("sleep 100", "sleep 102", more) || r.shows("sleep 103") {
 		t.Fatalf("five shells are not folded to three and %q:\n%s", more, r.drawn())
 	}
+	// The click lists shells nothing has read yet: their output is held until
+	// it is judged, or it could land between its two frames.
+	waitShellReads(t, r, p)
+	f.mu.Lock()
 	r.click(t, r.at(t, more))
-	r.frames(2)
+	f.mu.Unlock()
+	waitShellReads(t, r, p)
 	if !r.showsAll("sleep 103", "sleep 104", i18n.T("chat.view.shellLess")) {
 		t.Fatalf("the click did not list them all:\n%s", r.drawn())
 	}

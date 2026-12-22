@@ -92,6 +92,10 @@ type ButtonStyle struct {
 	Variant  Variant
 	Size     Size
 	Disabled bool
+	// Radius is the corner of one that sits concentric in a box, 0 the size's.
+	Radius unit.Dp
+	// IconSize is the icon's, 0 the size's.
+	IconSize unit.Dp
 	// Lit draws it hovered: a press the window plays for someone else, the
 	// agent's cursor on a page's dialog.
 	Lit bool
@@ -116,11 +120,30 @@ func (b ButtonStyle) colors(hovered bool) buttonColors {
 	switch {
 	case b.Disabled && b.Variant == VariantDefault:
 		// Half faded, its fill would still read as one that takes a click.
-		col = buttonColors{th.Over(Alpha(th.Foreground, strongFill/2)), th.Dim()}
+		bg := th.Over(Alpha(th.Foreground, strongFill/2))
+		col = buttonColors{bg, th.disabledLabel(bg)}
 	case b.Disabled:
 		col = buttonColors{th.fade(col.bg), th.fade(col.fg)}
 	}
 	return col
+}
+
+// disabledContrast is what th.Dim() reads at on a disabled Default button in
+// our own themes, on a dialog: the lower of dark's 2.48 and light's 2.79.
+const disabledContrast = 2.47
+
+// disabledLabel is Dim, moved toward Foreground where a theme would leave it
+// under disabledContrast on the button's own fill.
+func (th *Theme) disabledLabel(bg color.NRGBA) color.NRGBA {
+	dim, full := Over(bg, th.Dim()), Over(bg, th.Foreground)
+	label := dim
+	for mix := inkStep; Contrast(label, bg) < disabledContrast; mix += inkStep {
+		if mix >= 1 {
+			return full
+		}
+		label = MixOKLab(dim, full, mix)
+	}
+	return label
 }
 
 func (b ButtonStyle) enabledColors(hovered bool) buttonColors {
@@ -173,6 +196,12 @@ func (b ButtonStyle) Layout(gtx C) D {
 
 func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	geo := buttonSizes[b.Size]
+	if b.Radius > 0 {
+		geo.radius = b.Radius
+	}
+	if b.IconSize > 0 {
+		geo.icon = b.IconSize
+	}
 	col := b.colors(hovered)
 	h := gtx.Dp(geo.height)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h

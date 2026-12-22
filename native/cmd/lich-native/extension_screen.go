@@ -427,7 +427,7 @@ func restartingStrip(gtx C, th *ui.Theme, text string) {
 	box.Constraints = layout.Exact(d.Size)
 	ui.ElevationLow.Paint(gtx, th, d.Size, gtx.Dp(ui.RadiusMD))
 	ui.Fill(box, th.Popover, ui.RadiusMD)
-	ui.InsetBorder(box, d.Size, gtx.Dp(ui.RadiusMD), on.Over(ui.Alpha(on.Foreground, ui.FloatRingOpacity)))
+	ui.InsetBorder(box, d.Size, gtx.Dp(ui.RadiusMD), on.FloatEdge())
 	call.Add(gtx.Ops)
 }
 

@@ -22,8 +22,7 @@ import (
 var icUsage = icons.Lucide("chart-column")
 
 var (
-	usageTitleSize = unit.Sp(20)
-	usagePlansW    = unit.Dp(280)
+	usagePlansW = unit.Dp(280)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
@@ -39,13 +38,13 @@ type usageScreen struct {
 	period  int    // days, ending today
 	project string // a project id, "" for all of them
 
-	close, periodClick, projectClick, count ui.Clickable
-	periodMenu, projectMenu                 ui.MenuState
-	tabs                                    ui.TabsState
-	list                                    widget.List
-	dayClicks                               []ui.Clickable
-	dayTips                                 []ui.Tooltip
-	cellTips                                map[string]*ui.Tooltip
+	periodClick, projectClick, count ui.Clickable
+	periodMenu, projectMenu          ui.MenuState
+	tabs                             ui.TabsState
+	list                             widget.List
+	dayClicks                        []ui.Clickable
+	dayTips                          []ui.Tooltip
+	cellTips                         map[string]*ui.Tooltip
 	// unwatch stops the plan readings the Plans column keeps current, by key.
 	unwatch map[string]func()
 
@@ -66,10 +65,12 @@ type usageRead struct {
 
 // usageInput is what the window hands the screen each frame.
 type usageInput struct {
-	projects []projectTab
-	plans    []usageAccount
-	name     func(kind string) string
-	look     func(botID string) string
+	// fieldHeld is whether a field holds the keyboard, whose Esc is not the screen's.
+	fieldHeld bool
+	projects  []projectTab
+	plans     []usageAccount
+	name      func(kind string) string
+	look      func(botID string) string
 }
 
 // usageAccount is one logged-in account's plan reading; profile is the profile's
@@ -156,21 +157,17 @@ func (s *usageScreen) current() usageRead {
 
 func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	var act usageAction
-	act.close = s.close.Clicked(gtx)
+	act.close = !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
 	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
-				ui.VGap(6),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-						return s.body(gtx, th, read, in)
-					})
-				}),
-			)
-		})
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
+			layout.Flexed(1, func(gtx C) D {
+				body := layout.Inset{Top: ui.Space(2), Left: ui.Space(4), Right: ui.Space(4), Bottom: ui.Space(4)}
+				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
+			}),
+		)
 	})
 	return act
 }
@@ -198,21 +195,15 @@ func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput
 	return s.report(gtx, th, read.report, in)
 }
 
-// header is the title, then the project and period pickers and the close.
+// header is the screen's line: the project and period pickers at its end.
 func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		ui.Gap(1.5),
-		layout.Flexed(1, th.Text(usageTitleSize, i18n.T("usage.title")).Weight(font.SemiBold).Layout),
-		layout.Rigid(func(gtx C) D { return s.projectPicker(gtx, th, projects) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D {
-			b := th.Button(&s.close, "")
-			b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconSM
-			return b.Layout(gtx)
+	return th.ScreenHeader(gtx, i18n.T("usage.title"),
+		// What the period picker leaves: a long project name is cut to it.
+		layout.Flexed(1, func(gtx C) D {
+			return layout.E.Layout(gtx, func(gtx C) D { return s.projectPicker(gtx, th, projects) })
 		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
 	)
 }
 

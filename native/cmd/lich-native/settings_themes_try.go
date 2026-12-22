@@ -106,7 +106,7 @@ func trialBar(gtx C, th *ui.Theme, b *themeTrialBar, name string, busy bool) {
 	box.Constraints = layout.Exact(d.Size)
 	ui.ElevationMid.Paint(gtx, th, d.Size, gtx.Dp(ui.RadiusXL))
 	ui.Fill(box, th.Popover, ui.RadiusXL)
-	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), on.Over(ui.Alpha(on.Foreground, ui.FloatRingOpacity)))
+	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), on.FloatEdge())
 	call.Add(gtx.Ops)
 }
 

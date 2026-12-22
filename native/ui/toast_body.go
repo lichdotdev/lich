@@ -181,7 +181,7 @@ func (s ToasterStyle) drawBox(gtx C, v *toastView) {
 	ElevationMid.Paint(gtx, th, v.boxSize, r)
 	rect := clip.UniformRRect(image.Rectangle{Max: v.boxSize}, r)
 	paint.FillShape(gtx.Ops, th.Popover, rect.Op(gtx.Ops))
-	border := th.On(th.Popover).Over(Alpha(th.Foreground, menuRingOpacity))
+	border := th.On(th.Popover).FloatEdge()
 	paint.FillShape(gtx.Ops, border, clip.Stroke{Path: rect.Path(gtx.Ops), Width: float32(gtx.Dp(toastBorder))}.Op())
 	if v.inside <= 0 {
 		return

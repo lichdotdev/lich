@@ -357,7 +357,7 @@ func (w *spanWriter) link(url string, entering bool) {
 	}
 	w.linkIcon = nil
 	if entering {
-		w.cur.Color = w.th.TonePass
+		w.cur.Color = w.th.Ink(w.th.TonePass)
 		w.linkIcon = linkMark(url)
 	}
 }

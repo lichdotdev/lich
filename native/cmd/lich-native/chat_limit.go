@@ -46,7 +46,7 @@ const (
 
 var (
 	// limitBalloonInset is the room between the balloon and the box's edge:
-	// the box's RadiusLG over the balloon's RadiusMD.
+	// the box's RadiusXL over the balloon's RadiusSM.
 	limitBalloonInset = ui.Space(2)
 	limitBalloonH     = ui.Space(9)
 	limitBalloonPadL  = ui.Space(3)
@@ -201,7 +201,7 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView,
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, h)
 		gtx.Constraints.Max.Y = h
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.InnerRadius(ui.RadiusXL, limitBalloonInset)) },
 			func(gtx C) D {
 				pad := layout.Inset{Left: limitBalloonPadL, Right: limitBalloonPadR}
 				return pad.Layout(gtx, func(gtx C) D { return u.limitRow(gtx, on, l, n, acts) })

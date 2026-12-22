@@ -442,6 +442,9 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.applyEditor = u.takeEditorPref
 	u.settings.editVimConfig = u.editVimConfig
 	u.settings.serverRows = u.serverSettingsRows
+	u.settings.serverHeader = func(th *ui.Theme) layout.Widget {
+		return func(gtx C) D { return u.serverSettingsTitle(gtx, th) }
+	}
 	u.settings.vcs.pathOf, u.settings.vcs.onAccount = u.model.projectPath, u.model.accountChanged
 	u.settings.vcs.gitLab = u.model.forges.gitLab
 	u.bindSettingsMachines()
@@ -840,9 +843,11 @@ func (u *window) layout(gtx C) error {
 		usageAct = u.layoutUsageDialog(gtx, u.theme)
 		var edge int
 		edge, act, contentErr = u.body(gtx, v)
-		peekAct = u.sidebar.peekLayout(gtx, u.theme, u.model, sidebarActive(v), image.Pt(gtx.Dp(gutter), gtx.Dp(topbarHeight)))
+		peekAct = u.sidebar.peekLayout(gtx, u.theme, u.model, sidebarActive(v), image.Pt(gtx.Dp(appRailWidth+gutter), gtx.Dp(topbarHeight)))
 		u.sidebar.flight(gtx, u.theme, u.model)
-		top = u.topbar.layout(gtx, u.theme, u.topbarFrame(gtx, v, edge))
+		frame := u.topbarFrame(gtx, v, edge)
+		top = u.topbar.layout(gtx, u.theme, frame)
+		u.topbar.rail(gtx, u.theme, frame, &top)
 		u.drawCarried(gtx)
 		top.close = closed
 		u.settings.layoutThemeTrial(gtx, u.theme)
@@ -886,6 +891,8 @@ type stageView struct {
 	// hasConsole is whether the Services screen is on the stage in place of
 	// the active session, and console the service it shows, when hasService.
 	hasConsole bool
+	// channel is whether what covers the session is a channel, not Services.
+	channel    bool
 	console    backend.Service
 	hasService bool
 	// editor is the checkout whose stage editor is on screen in place of the
@@ -907,6 +914,7 @@ func (u *window) stageView(now time.Time) stageView {
 	v.layout, v.hasLayout = u.model.shownLayoutTab()
 	if u.model.projectScreenShown() && shown {
 		v.hasConsole, v.hasLayout = true, false
+		v.channel = u.model.channelsShown()
 		v.console, v.hasService = u.model.services.byID(u.model.consoleShown())
 	}
 	if c := u.model.editorShown(); c != "" && shown && !v.hasConsole {
@@ -931,7 +939,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	var act sidebarAction
 	column := gtx
 	column.Constraints.Min = image.Point{}
-	edge := layout.Inset{Left: gutter, Right: gutter, Bottom: gutter}.Layout(column, func(gtx C) D {
+	edge := layout.Inset{Left: appRailWidth + gutter, Right: gutter, Bottom: gutter}.Layout(column, func(gtx C) D {
 		d, a := u.sidebar.layout(gtx, u.theme, u.model, sidebarActive(v))
 		act = a
 		return d
@@ -966,7 +974,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.usageView.open {
-						u.applyUsage(u.usageView.layout(gtx, u.theme, u.usageInput()))
+						u.usageStage(gtx)
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.pulls.open && !v.home {
@@ -1004,10 +1012,11 @@ func mixedProjects(panes map[string]sessionView) bool {
 	return false
 }
 
-// sidebarActive is the session the sidebar lights: none while a service's
-// console or the stage editor is on screen.
+// sidebarActive is the session the sidebar lights: none while a channel or
+// the stage editor is on screen. Under a screen of the app rail, Services
+// included, it stays the one Agents goes back to.
 func sidebarActive(v stageView) string {
-	if v.hasConsole || v.hasEditor {
+	if v.channel || v.hasEditor {
 		return ""
 	}
 	return v.active.ID
@@ -1150,10 +1159,9 @@ func (u *window) islandColor(v stageView) color.NRGBA {
 }
 
 func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
-	width, name := u.sidebar.column(gtx)
 	f := topbarFrame{
-		brandWidth: width, brandName: name, stripX: edge,
-		tabs: v.strip, active: v.stripActive, pending: u.model.notifications(),
+		stripX: edge,
+		tabs:   v.strip, active: v.stripActive, pending: u.model.notifications(),
 		caption: u.caption.Load().under(u.settings.look.prefs.windowButtons), chrome: u.chrome,
 		windowButtons: u.settings.look.prefs.windowButtons, guides: u.guideItems(),
 		pulls: u.pulls.open && !v.home, usage: u.usageView.open,
@@ -1166,11 +1174,15 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.servicesOpen = u.servicesOnScreen(v) && !u.model.channelsShown()
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
-	// Settings and an extension's screen are no project's, so no tab is lit
-	// over them.
+	for _, e := range f.extensions {
+		f.extensionUpdates = f.extensionUpdates || e.Latest != ""
+	}
+	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
+	// An extension's screen is no project's, so no tab is lit over it.
 	switch {
 	case u.settings.open:
-		f.active, f.settings = "", true
+		f.extensionsOpen = u.settings.section == sectionExtensions
+		f.settings = !f.extensionsOpen
 	case u.extension.open:
 		f.active, f.extension = "", u.extension.shown
 	}
@@ -1310,7 +1322,7 @@ const gutter = unit.Dp(6)
 // stage lays the main column out from x, the sidebar's edge, at the width the
 // sidebar leaves it (sidebar.stageReserve), clipped to the window.
 func (u *window) stage(gtx C, x int, w layout.Widget) {
-	width := gtx.Constraints.Max.X - u.sidebar.stageReserve(gtx) - 2*gtx.Dp(gutter)
+	width := gtx.Constraints.Max.X - u.sidebar.stageReserve(gtx) - 2*gtx.Dp(gutter) - gtx.Dp(appRailWidth)
 	defer clip.Rect{Min: image.Pt(x, 0), Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
 	defer op.Offset(image.Pt(x, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(max(width, 0), gtx.Constraints.Max.Y))

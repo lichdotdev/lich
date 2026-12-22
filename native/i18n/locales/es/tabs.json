@@ -41,8 +41,10 @@
     "closeProjectFailed": "No se pudo cerrar el proyecto: {error}",
     "reorderFailed": "No se pudieron reordenar los proyectos: {error}"
   },
+  "rail": {
+    "agents": "Agentes"
+  },
   "mainMenu": {
-    "open": "Menú",
     "guides": "Guías",
     "basics": "Lo básico",
     "welcome": "Bienvenida"

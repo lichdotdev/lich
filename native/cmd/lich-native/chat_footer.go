@@ -35,14 +35,13 @@ const (
 )
 
 var (
-	// chatFootPad is the composer's inset around its chips, so their
-	// RadiusMD hover sits concentric in the box's RadiusLG.
-	chatFootPad = ui.Space(1.5)
+	// chatFootPad is the room right of and under the composer's tools, where
+	// Send stands concentric in the box; their left is the text's.
+	chatFootPad = ui.Space(2)
 	// chatCrumbsPad is the room over the line, between the box and it, and
-	// under it, between it and the pane's island's bottom edge (over the
-	// composer's own pad). chatCrumbGlyph sizes the line's glyphs, a step
+	// under it, over the composer's own pad. chatCrumbGlyph sizes the line's glyphs, a step
 	// under the footer's, on a TextXS line.
-	chatCrumbsPad  = ui.Space(2)
+	chatCrumbsPad  = ui.Space(1.5)
 	chatCrumbGlyph = ui.Space(3)
 	// chatChangesPadX and chatChangesPadY are the room the changes item's hover
 	// fill keeps round its text: a ghost button's, which the line's left side has
@@ -105,7 +104,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		chips = append(chips, *ft.context)
 	}
 	return func(gtx C) D {
-		pad, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
+		pad, left, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(chatComposerPadX), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
 		width := gtx.Constraints.Max.X
 		gtx.Constraints.Min = image.Point{}
 		_, shell := p.shellLine(sv.Kind)
@@ -138,33 +137,33 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			}
 			return f.slot(gtx, th, s, in)
 		}
-		room := width - 2*pad - action.Size.X - gap - hint.Size.X
-		h := max(itemH, action.Size.Y)
+		room := width - left - pad - action.Size.X - gap - hint.Size.X
+		// the action sets the row (Send as far from foot as side); chips center on it
+		h := action.Size.Y
 		// while Ctrl+R searches its field takes the chips' place, and in shell
 		// mode the mode's name does, lined up with the text over it
 		var lead func(gtx C) D
-		leadX := pad
 		switch {
 		case p.search.open:
 			lead = func(gtx C) D { return chatSearchLine(gtx, th, &p.search) }
 		case shell:
-			lead, leadX = th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout, gtx.Dp(chatComposerPadX)
+			lead = th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout
 		}
 		if lead != nil {
-			w := max(room-leadX+pad, 0)
+			w := max(room, 0)
 			g := gtx
 			g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, h)}
 			m = op.Record(gtx.Ops)
 			line := lead(g)
 			call := m.Stop()
-			t := op.Offset(image.Pt(leadX, (h-line.Size.Y)/2)).Push(gtx.Ops)
+			t := op.Offset(image.Pt(left, (h-line.Size.Y)/2)).Push(gtx.Ops)
 			call.Add(gtx.Ops)
 			t.Pop()
 			chips = nil
 		}
 		items, _ := f.fit(gtx, chips, room, gap, itemH, draw)
 		for _, it := range items {
-			t := op.Offset(it.at.Add(image.Pt(pad, (h-itemH)/2))).Push(gtx.Ops)
+			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
 			t.Pop()
 		}
@@ -180,19 +179,27 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 	}
 }
 
+// composerSendIcon is Send's and Stop's glyph.
+var composerSendIcon = ui.Space(3.5)
+
+// composerSendRadius is Send's corner, concentric in the composer's box.
+var composerSendRadius = ui.InnerRadius(ui.RadiusXL, chatFootPad)
+
 // chatAction is Send, or Stop while the agent works: an icon under a tooltip
-// that names it. In shell mode Send wears Enter's cap, the key that runs the
+// that names it. In shell mode Send wears Enter's glyph, the key that runs the
 // command.
 func (u *window) chatAction(gtx C, th *ui.Theme, p *chatPane, working, shell bool) D {
 	if working {
 		b := th.Button(&p.stop, "")
-		b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeIconSM, icChatStop
+		b.Variant, b.Size, b.Icon, b.Radius = ui.VariantOutline, ui.SizeIconSM, icChatStop, composerSendRadius
+		b.IconSize = composerSendIcon
 		return th.Tooltip(&u.root, &p.stopTip, i18n.T("chat.composer.stop")).Layout(gtx, b.Layout)
 	}
 	b := th.Button(&p.send, "")
-	b.Size, b.Icon, b.Variant = ui.SizeIconSM, icChatSend, ui.VariantPrimary
+	b.Size, b.Icon, b.Variant, b.Radius = ui.SizeIconSM, icChatSend, ui.VariantPrimary, composerSendRadius
+	b.IconSize = composerSendIcon
 	if shell {
-		b.Icon, b.Keys = nil, "↵"
+		b.Icon = icChatRun
 	}
 	return th.Tooltip(&u.root, &p.sendTip, i18n.T("chat.composer.send")).Layout(gtx, b.Layout)
 }
@@ -243,7 +250,7 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 		}))
 	}
 	left = append(left, tail...)
-	return layout.Inset{Top: chatCrumbsPad, Bottom: chatCrumbsPad, Left: chatFootPad, Right: chatFootPad}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: chatCrumbsPad, Bottom: chatCrumbsPad, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, left...)
 	})

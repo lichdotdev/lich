@@ -29,7 +29,7 @@ func TestTheDefaultFillLeavesItsLabelReadable(t *testing.T) {
 	for name, want := range map[string]struct {
 		palette Palette
 		fill    uint32
-	}{"dark": {Dark, 0x484848}, "light": {Light, 0xcbcbcd}} {
+	}{"dark": {Dark, 0x484848}, "light": {Light, 0xcecece}} {
 		th := &Theme{Palette: want.palette, Surface: want.palette.Popover}
 		if got := th.Strong(); got != hex(want.fill) {
 			t.Errorf("%s: fill %v, want %v", name, got, hex(want.fill))
@@ -51,6 +51,36 @@ func TestASecondaryLabelReadsOnItsOwnFill(t *testing.T) {
 			if got := Contrast(col.fg, bg); got < wantTextContrast {
 				t.Errorf("variant %d, hovered %v: %.2f:1", variant, hovered, got)
 			}
+		}
+	}
+}
+
+// A disabled Default button's label never reads worse on its fill than it does
+// in our own themes, and stays weaker than the enabled one. Ours keep th.Dim().
+func TestADisabledDefaultLabelDoesNotVanish(t *testing.T) {
+	disabled := func(th *Theme) buttonColors {
+		b := th.Button(new(Clickable), "Create")
+		b.Disabled = true
+		return b.colors(false)
+	}
+	for name, p := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := &Theme{Palette: p, Surface: p.Popover}
+		if col := disabled(th); col.fg != th.Dim() {
+			t.Errorf("%s: label %v, want Dim %v", name, col.fg, th.Dim())
+		}
+	}
+	latte := onDialog(0x4c4f69, 0xbcc0cc, 0x8c8fa1)
+	latte.Sidebar = hex(0xccd0da)
+	frappe := onDialog(0xc6d0f5, 0x51576d, 0x838ba7)
+	frappe.Sidebar = hex(0x414559)
+	for name, th := range map[string]*Theme{"catppuccin-latte": latte, "catppuccin-frappe": frappe} {
+		col := disabled(th)
+		got := Contrast(col.fg, col.bg)
+		if got < disabledContrast {
+			t.Errorf("%s: the label reads at %.2f:1, want %.2f", name, got, disabledContrast)
+		}
+		if enabled := Contrast(th.Foreground, th.Strong()); got >= enabled {
+			t.Errorf("%s: disabled %.2f:1 is not under enabled %.2f:1", name, got, enabled)
 		}
 	}
 }
