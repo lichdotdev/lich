@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gioui.org/op"
+	"gioui.org/unit"
 )
 
 var toggleGroupItems = []ToggleItem{
@@ -62,8 +63,7 @@ func TestToggleGroupSizesTheTrackAroundItsItems(t *testing.T) {
 	first.Size, second.Size = ToggleSizeSM, ToggleSizeSM
 	w1, w2 := layoutAt(first.Layout, 0, 500).Size.X, layoutAt(second.Layout, 0, 500).Size.X
 
-	group.ItemText = TextSM
-	want := image.Pt(w1+w2+2*2, 24+2*2)
+	want := image.Pt(w1+w2+2*2, 32+2*2)
 	if d := layoutAt(group.Layout, 0, 500); d.Size != want {
 		t.Errorf("got %v, want %v", d.Size, want)
 	}
@@ -116,5 +116,17 @@ func TestToggleGroupHeightIsTheTrackAroundItsItems(t *testing.T) {
 	group.ItemHeight, group.ItemIcon = 20, 12
 	if got, want := layoutAt(group.Layout, 0, 500).Size.Y, int(ToggleGroupHeight(20)); got != want || want != 24 {
 		t.Errorf("group %dpx tall, ToggleGroupHeight says %d, want 24", got, want)
+	}
+}
+
+func TestToggleGroupTextIsExtraSmallUnlessASizeIsAskedFor(t *testing.T) {
+	th := testTheme()
+	width := func(text unit.Sp) int {
+		group := th.ToggleGroup(new(Enum), toggleGroupItems...)
+		group.ItemText = text
+		return layoutAt(group.Layout, 0, 500).Size.X
+	}
+	if got, want := width(0), width(12); got != want || got >= width(14) {
+		t.Errorf("group %dpx wide, want %dpx, its items in 12sp text", got, want)
 	}
 }

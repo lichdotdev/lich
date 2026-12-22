@@ -402,7 +402,8 @@ func TestCanvasIsTheThemesWhenItNamesOne(t *testing.T) {
 	if p, err = paletteOf(def); err != nil {
 		t.Fatal(err)
 	}
-	if want := ui.MixOKLab(p.Background, rgb(0), canvasDarkenDark); p.Canvas != want {
+	// 35% of the way from dark's #101010 to black in OKLab.
+	if want := rgb(0x050505); p.Canvas != want {
 		t.Errorf("canvas with no token = %v, want the darkened background %v", p.Canvas, want)
 	}
 }

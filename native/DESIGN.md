@@ -25,8 +25,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   sidebar stays whole beside it, and its nav and content are split by a hairline, not by a gutter. Only a layout's
   panes, and a panel beside the stage (the browser, the dock, a channel's members), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar sits on the
-  canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active, the
-  foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
+  canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
+  `Border` hairline where the theme's `Card` blends into the canvas, `th.Blends`), the foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
   5px apart (`tabGap`); where the pinned tabs end the gap widens by `tabGroupMargin`, space and no rule. Close
   controls hide while any tab is being dragged. A project on a server wears its host in front of the name
   (see Remote servers), and its width comes on top of `tabWidthMax`, so its name keeps the room a local one's has.
@@ -94,7 +94,9 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
   `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
-  control's room (a provider's row with its switch is 36), and a form's field is 32.
+  control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32 with
+  its face at 24, in the sidebar and in a channel's lists (New channel, Add member, the members panel): a face
+  at 28 or over touches the next one.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
 
