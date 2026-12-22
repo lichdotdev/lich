@@ -7,7 +7,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"gioui.org/f32"
@@ -43,12 +42,19 @@ var (
 )
 
 var (
-	notePopoverWidth = unit.Dp(280)
+	notePopoverWidth = ui.Space(80)
 	// noteFieldMin is the mockup's min-height: 80px, so the field reads as one.
-	noteFieldMin  = ui.Space(20)
-	noteRowHeight = ui.Space(6.5)
-	noteTrayHead  = ui.Space(9)
-	noteTrayPad   = ui.Space(2)
+	noteFieldMin = ui.Space(20)
+	// noteFieldPad is a note field's side padding.
+	noteFieldPad  = ui.Space(2)
+	noteRowHeight = ui.RowHeight
+	noteTrayHead  = ui.RowHeight
+	// noteTrayPad is from the tray's edge to every box in it, and noteTrayInset
+	// from the page's edges to the tray.
+	noteTrayPad   = ui.Space(1)
+	noteTrayInset = ui.Space(2)
+	// noteMarkSide is a note's number tag, and the sketch's pencil column.
+	noteMarkSide = ui.Space(4)
 	// noteRowsShown is how many notes the tray shows before it scrolls.
 	noteRowsShown = 3
 	// noteClosingMax is the closing note's ceiling; a longer one scrolls.
@@ -146,7 +152,7 @@ func (u *window) notesOverlay(gtx C, p *browserPaneUI, session, pageURL string) 
 	}
 	for i, note := range n.list {
 		if r := cssRect(note.box, scale); noteVisible(note, pageURL) && r.Overlaps(image.Rectangle{Max: gtx.Constraints.Max}) {
-			u.notePin(gtx, n, i, noteRing(gtx, r), i == lit)
+			u.notePin(gtx, n, i, noteRing(gtx, r))
 		}
 	}
 	if n.open {
@@ -188,7 +194,7 @@ func (u *window) hoverTag(gtx C, n *browserNotes, r image.Rectangle, el api.Brow
 // notePin is note i's number as a tab on top of its element's ring, at its
 // left, the way DevTools labels an element; a click opens its
 // note. The tab stays whole inside the page.
-func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle, lit bool) {
+func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle) {
 	note := n.list[i]
 	if note.pin.Clicked(gtx) {
 		n.openListed(gtx, i)
@@ -196,7 +202,7 @@ func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle, lit b
 	macro := op.Record(gtx.Ops)
 	tab := gtx
 	tab.Constraints.Min = image.Point{}
-	d := note.pin.Layout(tab, func(gtx C) D { return u.noteTab(gtx, i+1, lit, true) })
+	d := note.pin.Layout(tab, func(gtx C) D { return u.noteTab(gtx, i+1, true) })
 	call := macro.Stop()
 	page := gtx.Constraints.Max
 	// On the ring's straight top edge, past its rounded corner.
@@ -208,26 +214,26 @@ func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle, lit b
 	call.Add(gtx.Ops)
 }
 
-// noteTab is a note's number on the pick's color: square at the bottom when it
-// sits on an outline (onOutline), rounded all round in the popover and the
-// tray; lit widens it.
-func (u *window) noteTab(gtx C, num int, lit, onOutline bool) D {
-	pad := ui.Space(1.5)
-	if lit {
-		pad = ui.Space(2)
-	}
+// noteTab is a note's number on the pick's color, a noteMarkSide square that
+// widens only past what the digits need: square at the bottom when it sits on
+// an outline (onOutline), rounded all round in the popover and the tray.
+func (u *window) noteTab(gtx C, num int, onOutline bool) D {
 	white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+	side := gtx.Dp(noteMarkSide)
+	gtx.Constraints.Min = image.Point{}
 	macro := op.Record(gtx.Ops)
-	d := layout.Inset{Left: pad, Right: pad}.Layout(gtx, u.theme.Text(ui.TextXS, strconv.Itoa(num)).Mono().In(white).Weight(font.SemiBold).Layout)
+	digits := u.theme.Text(ui.Text2XS, strconv.Itoa(num)).Mono().In(white).Weight(font.SemiBold).Layout(gtx)
 	call := macro.Stop()
-	radius := gtx.Dp(ui.Space(1))
-	shape := clip.RRect{Rect: image.Rectangle{Max: d.Size}, NW: radius, NE: radius, SE: radius, SW: radius}
+	size := image.Pt(max(side, digits.Size.X+gtx.Dp(ui.Space(2))), side)
+	radius := gtx.Dp(ui.RadiusSM)
+	shape := clip.RRect{Rect: image.Rectangle{Max: size}, NW: radius, NE: radius, SE: radius, SW: radius}
 	if onOutline {
 		shape.SE, shape.SW = 0, 0
 	}
 	paint.FillShape(gtx.Ops, notePick, shape.Op(gtx.Ops))
+	defer op.Offset(size.Sub(digits.Size).Div(2)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
-	return d
+	return D{Size: size}
 }
 
 // notePopover is the open note beside its element: what it is, a line to
@@ -257,7 +263,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	if n.add.Clicked(gtx) {
 		n.commit()
 	}
-	if n.cancel.Clicked(gtx) || n.dismiss.Clicked(gtx) {
+	if n.cancel.Clicked(gtx) {
 		n.open = false
 	}
 	if n.del.Clicked(gtx) && n.editing >= 0 {
@@ -281,7 +287,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	room.Y -= n.docked
 	el := cssRect(n.draftBox(), scale)
 	at := notePopoverAt(el, d.Size, room, gtx.Dp(ui.Space(3)))
-	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.RadiusMD), gtx.Dp(ui.RadiusMD))
+	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.RadiusLG), gtx.Dp(ui.RadiusLG))
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	defer noteEnter(gtx, n.openedAt, el.Sub(at), d.Size)()
 	radius := gtx.Dp(ui.RadiusLG)
@@ -352,21 +358,21 @@ func notePopoverAt(r image.Rectangle, size, page image.Point, gap int) image.Poi
 }
 
 // notePopoverBody is the review's comment box (commentComposer) for a note:
-// its number, a title over a muted line naming the element and a ×, the
-// field, then Cancel and Add; a note being edited adds Delete at the left.
+// its number, the title and the element it is on, the field, then Cancel and
+// Add; a note being edited adds Delete at the left.
 func (u *window) notePopoverBody(gtx C, n *browserNotes) D {
 	on := u.theme.On(u.theme.Popover)
 	return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return u.notePopoverHead(gtx, on, n) }),
-			ui.VGap(2.5),
+			ui.VGap(2),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(ui.Space(64)))
 				ta := on.Textarea(&n.editor, i18n.T("layouts.browser.notePlaceholder"))
-				ta.MinHeight = noteFieldMin
+				ta.MinHeight, ta.PadX = noteFieldMin, noteFieldPad
 				return ta.Layout(gtx)
 			}),
-			ui.VGap(2.5),
+			ui.VGap(2),
 			layout.Rigid(func(gtx C) D { return u.notePopoverButtons(gtx, on, n) }),
 		)
 	})
@@ -383,22 +389,12 @@ func (u *window) notePopoverHead(gtx C, th *ui.Theme, n *browserNotes) D {
 	if n.draft.Component != "" {
 		element += " · " + n.draft.Component
 	}
-	dismiss := th.Button(&n.dismiss, "")
-	dismiss.Icon, dismiss.Variant, dismiss.Size = icNoteRemove, ui.VariantGhost, ui.SizeIconXS
-	return layout.Flex{}.Layout(gtx,
-		// Centered on the title's line: TextSM's 20 over the tab's 16.
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return u.noteTab(gtx, num, false, false) })
-		}),
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return u.noteTab(gtx, num, false) }),
 		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextSM, title).Weight(font.SemiBold).Layout),
-				layout.Rigid(th.Text(ui.TextXS, element).Mono().Muted().Layout),
-			)
-		}),
+		layout.Rigid(th.Text(ui.TextSM, title).Weight(font.Medium).Layout),
 		ui.Gap(2),
-		layout.Rigid(dismiss.Layout),
+		layout.Flexed(1, th.Text(ui.Text2XS, element).Mono().Muted().Layout),
 	)
 }
 
@@ -410,7 +406,7 @@ func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
 	}
 	add.Size, add.Disabled, add.Keys = ui.SizeSM, !n.written(), "↵"
 	cancel := th.Button(&n.cancel, i18n.T("common.action.cancel"))
-	cancel.Size, cancel.Variant, cancel.Keys = ui.SizeSM, ui.VariantGhost, "Esc"
+	cancel.Size, cancel.Variant = ui.SizeSM, ui.VariantGhost
 	var buttons []layout.FlexChild
 	if n.editing >= 0 {
 		del := th.Button(&n.del, i18n.T("layouts.browser.deleteNote"))
@@ -419,12 +415,12 @@ func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
 	}
 	buttons = append(buttons,
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-		layout.Rigid(cancel.Layout), ui.Gap(1.5), layout.Rigid(add.Layout))
+		layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(add.Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...)
 }
 
-// notesTray is what waits, floating over the page's bottom, inset from the
-// pane's edges by the gutter the island keeps around its panes: the tools, a
+// notesTray is what waits, floating over the page's bottom, noteTrayInset
+// from the page's edges: the tools, a
 // row a note and one for the sketch, a closing note about all of them, Clear
 // and Send. Enter in the
 // closing note sends, Shift+Enter is a new line.
@@ -471,7 +467,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	if n.trayShown.IsZero() {
 		n.trayShown = gtx.Now
 	}
-	edge := gtx.Dp(gutter)
+	edge := gtx.Dp(noteTrayInset)
 	n.docked = height + edge
 	page := gtx.Constraints.Max
 	size := image.Pt(max(page.X-2*edge, 0), height)
@@ -494,7 +490,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	}
 	layout.UniformInset(noteTrayPad).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.notesTrayHead(gtx, n, session) }),
+			layout.Rigid(func(gtx C) D { return u.notesTrayHead(gtx, n) }),
 			layout.Rigid(layout.Spacer{Height: noteTrayPad}.Layout),
 			layout.Flexed(1, func(gtx C) D {
 				return n.rows.Layout(gtx, n.trayRows(), func(gtx C, i int) D {
@@ -507,7 +503,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 			layout.Rigid(layout.Spacer{Height: noteTrayPad}.Layout),
 			layout.Rigid(func(gtx C) D {
 				ta := th.Textarea(&n.closing, i18n.T("layouts.browser.closingPlaceholder"))
-				ta.MaxHeight = noteClosingMax
+				ta.MaxHeight, ta.PadX = noteClosingMax, noteFieldPad
 				d := ta.Layout(gtx)
 				if d.Size.Y != n.closingHeight {
 					n.closingHeight = d.Size.Y
@@ -521,31 +517,26 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
-func (u *window) notesTrayHead(gtx C, n *browserNotes, session string) D {
+func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 	th := u.theme.On(u.theme.Popover)
 	gtx.Constraints.Min.Y = gtx.Dp(noteTrayHead)
 	gtx.Constraints.Max.Y = gtx.Constraints.Min.Y
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.noteTools(gtx, n) }),
-		ui.Gap(2.5),
-		layout.Rigid(th.Text(ui.TextXS, strings.ToUpper(waitingLabel(n))).Weight(font.SemiBold).Muted().Layout),
-		ui.Gap(1.5),
-		layout.Flexed(1, func(gtx C) D {
-			if n.failure != "" {
-				return th.Text(ui.TextXS, n.failure).In(th.Destructive).Layout(gtx)
-			}
-			return th.Text(ui.TextXS, i18n.T("layouts.browser.notesFor", i18n.Args{"label": u.model.sessionLabel(session)})).Muted().Layout(gtx)
-		}),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, waitingLabel(n)).Muted().Layout),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, n.failure).In(th.Destructive).Layout),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			clear := th.Button(&n.clear, i18n.T("layouts.browser.clearNotes"))
 			clear.Variant, clear.Size = ui.VariantDestructive, ui.SizeSM
 			return clear.Layout(gtx)
 		}),
-		ui.Gap(1.5),
+		ui.Gap(0.5),
 		layout.Rigid(func(gtx C) D {
 			send := th.Button(&n.send, i18n.T("layouts.browser.sendNotes"))
-			send.Icon, send.Size, send.Keys = icBatchSend, ui.SizeSM, "↵"
+			send.Icon, send.Size, send.Keys, send.Variant = icBatchSend, ui.SizeSM, "↵", ui.VariantPrimary
 			return send.Layout(gtx)
 		}),
 	)
@@ -568,9 +559,12 @@ func waitingLabel(n *browserNotes) string {
 func (u *window) sketchRow(gtx C, n *browserNotes) D {
 	th := u.theme
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(noteRowHeight)))
-	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+	return noteRowInset.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icBrowserDraw.Layout(gtx, ui.Space(3.5), notePick) }),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(noteMarkSide), gtx.Dp(noteMarkSide)))
+				return layout.Center.Layout(gtx, func(gtx C) D { return icBrowserDraw.Layout(gtx, ui.Space(3.5), notePick) })
+			}),
 			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("layouts.browser.sketchRow")).Layout),
 			layout.Rigid(func(gtx C) D {
@@ -579,6 +573,10 @@ func (u *window) sketchRow(gtx C, n *browserNotes) D {
 		)
 	})
 }
+
+// noteRowInset is a tray row's padding: its mark on the tray's text column,
+// and the ×'s glyph, 2 inside its button, as far from the right.
+var noteRowInset = layout.Inset{Left: ui.Space(2), Right: ui.Space(1.5)}
 
 // noteRow is one note in the tray: its pin's number, the element and the
 // note; hovering it lights the element on the page, a click opens the note.
@@ -589,22 +587,22 @@ func (u *window) noteRow(gtx C, n *browserNotes, i int) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
 	return note.row.Layout(gtx, func(gtx C) D {
 		if note.row.Hovered() {
-			ui.Fill(gtx, th.Accent, ui.RadiusMD)
+			ui.Fill(gtx, th.Accent, ui.RadiusLG)
 		}
 		text := note.text
 		muted := th.MutedForeground
 		if text == "" {
 			text = i18n.T("layouts.browser.noNote")
 		}
-		return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+		return noteRowInset.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.noteTab(gtx, i+1, false, false) }),
+				layout.Rigid(func(gtx C) D { return u.noteTab(gtx, i+1, false) }),
 				ui.Gap(2),
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(ui.Space(48)))
 					return th.Text(ui.TextXS, note.el.Label).Mono().Layout(gtx)
 				}),
-				ui.Gap(2.5),
+				ui.Gap(2),
 				layout.Flexed(1, th.Text(ui.TextXS, text).In(muted).Layout),
 				layout.Rigid(func(gtx C) D {
 					return th.CornerButton(&note.remove, icNoteRemove, false).Layout(gtx)

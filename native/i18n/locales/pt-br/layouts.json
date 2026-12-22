@@ -68,7 +68,6 @@
       "one": "{count} nota",
       "other": "{count} notas"
     },
-    "notesFor": "para {label}",
     "notesAndSketch": {
       "one": "{count} nota e um desenho",
       "other": "{count} notas e um desenho"

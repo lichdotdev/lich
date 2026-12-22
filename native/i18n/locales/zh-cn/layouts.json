@@ -65,7 +65,6 @@
     "notes": {
       "other": "{count} 条备注"
     },
-    "notesFor": "发给 {label}",
     "notesAndSketch": {
       "other": "{count} 条备注和一张草图"
     },

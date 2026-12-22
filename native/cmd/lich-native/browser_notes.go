@@ -97,6 +97,7 @@ type browserNotes struct {
 	// pointer, and docked how tall it stood last frame, off the page's bottom.
 	selectTool, drawTool, unfold, sketchGone ui.Clickable
 	selectHint                               ui.Tooltip
+	drawHint                                 ui.Tooltip
 	shapeMenuTrigger                         ui.Clickable
 	shapeMenuMenu                            ui.MenuState
 	shapeMenuHint                            ui.Tooltip
@@ -125,7 +126,6 @@ type browserNotes struct {
 	// closingHeight is how tall closing stood last frame, for the tray's height.
 	closingHeight    int
 	add, cancel, del ui.Clickable
-	dismiss          ui.Clickable
 	clear, send      ui.Clickable
 	list             []*browserNote
 	rows             layout.List

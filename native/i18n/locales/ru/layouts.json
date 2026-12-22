@@ -74,7 +74,6 @@
       "many": "{count} заметок",
       "other": "{count} заметки"
     },
-    "notesFor": "для {label}",
     "notesAndSketch": {
       "one": "{count} заметка и рисунок",
       "few": "{count} заметки и рисунок",

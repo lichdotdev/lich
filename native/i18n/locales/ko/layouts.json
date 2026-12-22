@@ -65,7 +65,6 @@
     "notes": {
       "other": "메모 {count}개"
     },
-    "notesFor": "{label}에게",
     "notesAndSketch": {
       "other": "메모 {count}개와 스케치"
     },

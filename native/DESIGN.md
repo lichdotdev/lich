@@ -1286,14 +1286,21 @@ moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,
   the message and a prompt's field, the ghost `SizeIconXS` × at its top right, which answers as Esc does, and the
   buttons at the right, Cancel (outline) wearing Esc's cap and the answer wearing `↵`'s.
-- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, 280dp wide, on `Popover` in
-  `RadiusLG` on `ui.ElevationMid` with the floating ring: it floats over a website, often a light one, where a
-  hairline alone is lost. Its head
-  is the note's number tab, then "Note" ("Note 2" while editing one) in `TextSM` semibold over the element in
-  mono `TextXS` muted, cut with an ellipsis, and a ghost `SizeIconXS` × at the right. The field is at least
-  80dp tall. The buttons stand at the right, Cancel (ghost) wearing Esc's cap then the primary wearing `↵`'s, Add
-  note with a plus or Save, disabled while the field is blank, so Enter keeps nothing then either; Delete
-  (destructive) stands at the left end while a note is edited.
+- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, `Space(80)` (320) wide, on
+  `Popover` in `RadiusLG` on `ui.ElevationMid` with the floating ring: it floats over a website, often a light
+  one, where a hairline alone is lost. `Space(3)` in and `Space(2)` between its parts: the number tag, "Note"
+  ("Note 2" while editing one) in `TextSM` medium and the element in mono `Text2XS` muted on one line, cut with an
+  ellipsis; the field, at least 80dp tall; the buttons at the right, Cancel (ghost) then Add note (Default, never
+  white) with a plus, or Save, wearing `↵`'s cap and disabled while the field is blank, so Enter keeps nothing then
+  either; Delete (destructive) stands at the left end while a note is edited. It has no ×: Cancel and Esc close it.
+- **The notes tray** floats `Space(2)` from the page's edges. Every box in it is `Space(1)` from its edge and every
+  content starts on the column `Space(3)` in: the head (Select, Draw, how many wait, a failed send's line, Clear
+  destructive and Send, the one white button), a `RowHeight` row per note, and the closing field, both note fields
+  padded `Space(2)` at the sides. A row's × ends `Space(3)` from the tray's right edge. It does not name the
+  session, and the tools' chords are in their tooltips.
+- **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
+  what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
+  sketch's pencil stands in the same column.
 - **The new-tab page** is the backend's HTML, drawn with the window's tokens sent over `browser.NewTabPage`
   (`browser_newtab.go`): `Background` for the page, `Card` for the address field, `Accent` for a hovered row,
   `Border` for the field's edge and `MutedForeground` for the section labels, the commands and the ages. One
