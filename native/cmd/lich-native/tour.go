@@ -11,6 +11,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 
 	driver "github.com/lichdotdev/gio-driver"
@@ -111,9 +112,9 @@ type windowTour struct {
 	offered bool
 	due     atomic.Bool
 	skip    ui.Clickable
-	// next and back stand in for the driver's own, which are gio Clickables
-	// and show no hand; a click on one is passed on.
-	next, back ui.Clickable
+	// next, back and close stand in for the driver's own, which are gio
+	// Clickables and show no hand; a click on one is passed on.
+	next, back, close ui.Clickable
 }
 
 // decideFirstTour is whether the first-run tour opens: on a launch that
@@ -264,7 +265,7 @@ func (u *window) tourPopover(gtx C, s driver.StepState) D {
 func (u *window) tourCard(gtx C, th *ui.Theme, s driver.StepState) D {
 	words := u.tourWords(s.Index)
 	rows := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.TextSM, i18n.T(words.title)).Weight(font.SemiBold).Wrapped().Layout),
+		layout.Rigid(func(gtx C) D { return u.tourHeader(gtx, th, words, s) }),
 		ui.VGap(1.5),
 		layout.Rigid(th.Text(ui.TextSM, i18n.T(words.body)).Muted().Wrapped().Layout),
 	}
@@ -273,6 +274,17 @@ func (u *window) tourCard(gtx C, th *ui.Theme, s driver.StepState) D {
 	}
 	rows = append(rows, ui.VGap(4), layout.Rigid(func(gtx C) D { return u.tourActions(gtx, th, s) }))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+func (u *window) tourHeader(gtx C, th *ui.Theme, words tourText, s driver.StepState) D {
+	forward(gtx, &u.tour.close, s.Close)
+	closeB := th.Button(&u.tour.close, "")
+	closeB.Icon, closeB.Variant, closeB.Size = icMenuClose, ui.VariantGhost, ui.SizeIconXS
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, th.Text(ui.TextSM, i18n.T(words.title)).Weight(font.SemiBold).Wrapped().Layout),
+		ui.Gap(2),
+		layout.Rigid(closeB.Layout),
+	)
 }
 
 // tourHint is the action a waiting step expects, by a dot in the tone for
@@ -321,6 +333,8 @@ func (u *window) tourActions(gtx C, th *ui.Theme, s driver.StepState) D {
 func forward(gtx C, from *ui.Clickable, to *widget.Clickable) {
 	if from.Clicked(gtx) {
 		to.Click()
+		// the driver has read its input for this frame already
+		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 

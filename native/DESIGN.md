@@ -1597,9 +1597,10 @@ else changes: a remote project has no color, badge or border of its own.
 
 ### The guides
 
-A step is a floating panel (`tour.go`): the title, the body muted, what a waiting step expects by a `ToneWait`
-dot, then the progress in mono and the actions, `Space(4)` from every side. It has no ×, as nothing the rail
-opens has one: Escape leaves it, as Skip tour does on a step that waits and Done on the last.
+A step is a floating panel (`tour.go`): the title with × at its end, the body muted, what a waiting step expects
+by a `ToneWait` dot, then the progress in mono and the actions, `Space(4)` from every side. The × is there on
+every step: the card floats over the window, it is not a screen the rail opens, and on a step with Back and Next
+it is the one way out for the mouse. Escape leaves from any step too.
 
 ### Toasts
 
