@@ -8,11 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"gioui.org/f32"
-	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/ui"
@@ -35,24 +31,16 @@ func TestShortURLIsHostAndPath(t *testing.T) {
 	}
 }
 
-// chromeRig draws a page pane's header and toolbar for a browser on st, in a
-// window that sends nothing: a click shows as a call waiting in the pane's
-// queue.
+// chromeRig draws a page pane's bar for a browser on st, in a window that
+// sends nothing: a click shows as a call waiting in the pane's queue.
 func chromeRig(t *testing.T, st api.BrowserState) (*window, *browserPaneUI, *frameRig) {
 	t.Helper()
 	u := &window{browserZoom: defaultZoom}
 	p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
 	u.browserPanes = map[string]*browserPaneUI{"s": p}
-	head, bar := 32, 36
-	rig := newFrameRig(image.Pt(700, head+bar), func(gtx C, th *ui.Theme) {
+	rig := newFrameRig(image.Pt(700, 44), func(gtx C, th *ui.Theme) {
 		u.theme = th
-		header := gtx
-		header.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, head))
-		u.browserHeader(header, p, "s", st, true)
-		toolbar := gtx
-		toolbar.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, bar))
-		defer op.Offset(image.Pt(0, head)).Push(gtx.Ops).Pop()
-		u.browserToolbar(toolbar, p, "s", st)
+		u.browserBar(gtx, p, "s", st, true)
 	})
 	rig.settle(t)
 	return u, p, rig
@@ -76,12 +64,12 @@ func TestClickingATabSwitchesAndPlusOpensOne(t *testing.T) {
 	if n := len(p.queue.calls); n != 0 {
 		t.Fatalf("the tab in front, clicked, sent %d calls, want none", n)
 	}
-	rig.click(t, rig.at(t, "Beta"))
+	rig.click(t, middle(p.tabs.at["b"]))
 	if n := len(p.queue.calls); n != 1 {
 		t.Fatalf("a tab behind, clicked, sent %d calls, want one select", n)
 	}
-	plus := p.tabs.newAt.Add(image.Pt(tabsOrigin(layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}), 0))
-	rig.click(t, centre(plus))
+	rig.click(t, middle(p.tabs.newAt))
+	rig.frames(2)
 	if n := len(p.queue.calls); n != 2 {
 		t.Fatalf("plus sent %d calls in all, want the select and a new tab", n)
 	}
@@ -96,7 +84,7 @@ func TestAddressShowsHostAndPathAndWholeURLWhileEditing(t *testing.T) {
 	if got := p.url.Text(); got != "example.com/docs" {
 		t.Fatalf("the address at rest reads %q, want host and path", got)
 	}
-	rig.click(t, f32.Pt(360, 50))
+	rig.click(t, middle(p.tabs.at["a"]))
 	rig.frames(2)
 	if got := p.url.Text(); got != page {
 		t.Fatalf("the address being edited reads %q, want the whole URL", got)
@@ -110,8 +98,8 @@ func TestBlankPageShowsTheAddressPlaceholder(t *testing.T) {
 	}
 }
 
-// A loading tab turns a spinner where its mark sits, and its title stays put.
-func TestALoadingTabSpinsInItsMarksPlace(t *testing.T) {
+// A loading page runs a line along its capsule, and its title stays put.
+func TestALoadingPageRunsALineAndKeepsItsTitle(t *testing.T) {
 	tab := api.BrowserTab{ID: "a", Title: "Alpha", Front: true}
 	_, _, loaded := chromeRig(t, api.BrowserState{Open: true, Tabs: []api.BrowserTab{tab}})
 	tab.Loading = true
@@ -129,7 +117,7 @@ func TestALoadingTabSpinsInItsMarksPlace(t *testing.T) {
 		t.Fatal("a loaded tab's mark moves")
 	}
 	if again, _ := loading.frame(); paintOf(again) == paintOf(spun) {
-		t.Fatal("a loading tab's spinner does not turn")
+		t.Fatal("a loading page's line does not move")
 	}
 }
 

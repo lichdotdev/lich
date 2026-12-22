@@ -3252,7 +3252,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a photo, 11 times its JPEG and no sharper, keeps the JPEG (measured 2026-11-12); a still page gets two captures
   at most (`stillTries`). The page is a pane of no stored layout (`native/cmd/lich-native/pages.go`): it sits
   after the terminal, at its right or under it, and cannot be dragged anywhere else or dropped on. Minimize on
-  its header hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
+  its bar hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
   session (`sidebar_browser_row.go`), named by the page's host and muted while minimized or in a window of its
   own, so the name does not say which of the two; the tooltip does. The row is no session: it files nowhere,
   a drag leaves it where it was, a folded mother hides it behind a globe on her own row, and the collapsed

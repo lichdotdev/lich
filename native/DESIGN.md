@@ -572,7 +572,7 @@ button, then `Artifacts ›`, which goes back, and the file's name with its plac
 at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
 and full screen. The place in the list goes before the name is cut, and a name that still does not fit turns the
 crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the island), what is read in it `Space(2)` further, on the rows' text
-column; any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
+column; any other file is a page of the session's browser with no tabs or bar. A link to another site swaps the
 name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
 so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own
 (headed) is never drawn in the dock.
@@ -1250,31 +1250,38 @@ draws the block.
 
 ### The session's browser
 
-A page pane (`browser_pane.go`, `browser_tabs.go`) is three rows on the pane's fill, no seam between them.
+A page pane (`browser_bar.go`, `browser_tabs.go`, `browser_pane.go`) is four islands on the canvas: a row of
+three, `Space(11)` (44) high whatever is open in them, and under it, a `gutter` away, the page in its own. Nothing
+moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). Each island of the row holds
+`RowHeight` controls inset `Space(2)`; an icon button is `RowHeight` square with a `Space(3.5)` glyph, filled
+`Accent` under the pointer.
 
-One gap, `Space(2)` (8px, `browserChromeGap`), sets the whole rhythm: from the pane's top edge to the tabs, from
-the tabs to the address, from the address to the page's card, and from the card to the pane's sides and foot. The
-tabs also keep it from the pane's left side. `TestPageChromeKeepsOneGapBetweenItsRows` measures them; a row added
-to the chrome takes the same gap rather than a number of its own.
-
-- **Tabs** on the top row, the page's tabs always, even one, then the new-tab button, and the pane's expand,
-  minimize and close at the right. A tab is its page's 12px icon (`BrowserTab.Icon`), a neutral 12px square
-  where the page has none or it did not load, and the page's title in `TextXS`; while the tab's page loads
-  (`BrowserTab.Loading`) the kit's `Spinner` takes the icon's place, same 12px, in the title's color; the front tab is filled `Accent`, its title `Foreground` in the focused
-  pane and `MutedForeground` in the others. A tab behind has no fill until hovered. There is no pane title and
-  no globe.
-- **The toolbar** is back, forward and reload as icons in `MutedForeground`, the address, then the zoom (its
-  percentage shows only off 100%; its panel's reset wears the chord in a key cap) and DevTools. While the page keeps
-  its logins a `key-round` stands before the zoom, "Logins are kept" in its tooltip, and a click opens the project's
-  Settings › Browser; a page that keeps none shows nothing there. The address is a pill, `Accent` fill, `RadiusMD`, no border, in
-  the interface font: at rest the page's host and path with no scheme (`shortURL`), while edited the whole URL,
-  selected; on a blank page and on the new-tab page the placeholder. What a button says lives in its tooltip: the Select tool's is
-  "Click an element to leave a note". Open in a window is not here: it is an item of the browser row's menu in
-  the sidebar.
-- **The page** is a card `Space(2)` under the toolbar and from the pane's left, right and bottom, `RadiusLG`, its edge the 1px
-  `Border` hairline. The notes bar floats over it on `ui.ElevationLow` with the floating ring, growing in as the
-  composer's panels do, except on the new-tab page; while a note or a sketch waits it becomes the head of the notes
-  tray, on `ui.ElevationMid`, whose Clear is destructive and Send filled at its end.
+- **Navigation**: back, forward and reload, `MutedForeground`.
+- **The pages**, the middle island, taking what the other two leave: the tabs in their order, then the new-tab
+  button, `Space(1)` between them. The front page is a capsule: its 14px icon (corners `RadiusSM`), its title in
+  `TextXS` medium, its address muted (`shortURL`), then, only when they say something, the zoom off 100% and a
+  `key-round` while the page keeps its logins ("Logins are kept" in its tooltip, a click opens the project's
+  Settings › Browser). The × is up only under the pointer. The title is `Foreground` in the focused pane and
+  `MutedForeground` in the others. Every other page is a `RowHeight` square on `Raised` with its icon, its name in
+  a tooltip; a click brings it into the capsule. Short of room the squares shrink and the gaps close before the
+  capsule does.
+- **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
+  8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
+  light alike; the text takes the theme's colors. A page with no icon is gray under a globe; a DevTools tab wears
+  `code-xml`, or a `ToneWait` pause while its page is paused.
+- **Loading** runs a 2px line along the capsule's foot, over and over: it says nothing of how far. A page behind
+  spins in its square.
+- **The address** is typed in the capsule's place: a click on it shows the whole URL, selected, on a
+  `Background` well edged in the page's color at 0.60. A blank page and the new-tab page show the placeholder.
+- **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. The `⋯` menu is the
+  page zoom (its reset wears the chord in a key cap) and Open DevTools. Open in a window is not here: it is an
+  item of the browser row's menu in the sidebar.
+- **The page** is an island, `RadiusIsland`, edged only where the theme needs it (`IslandEdge`). Where the page is
+  a window of the system's, the corners are cut out of it on whole pixels, without smoothing. In the dock it is a
+  `RadiusLG` card with its hairline, as before. The notes bar floats over it on `ui.ElevationLow` with the
+  floating ring, growing in as the composer's panels do, except on the new-tab page; while a note or a sketch
+  waits it becomes the head of the notes tray, on `ui.ElevationMid`, whose Clear is destructive and Send filled at
+  its end.
 - **A JavaScript dialog** (`browser_dialog.go`) the page holds open is a card over the top of the page, with no
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,
   the message and a prompt's field, the ghost `SizeIconXS` × at its top right, which answers as Esc does, and the
@@ -1292,7 +1299,7 @@ to the chrome takes the same gap rather than a number of its own.
   `Border` for the field's edge and `MutedForeground` for the section labels, the commands and the ages. One
   column, 560px wide, centered, with nothing over it: the address field (42px, 9px radius, an inset `Border`) 104px
   under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
-  tab is named New tab, the toolbar's address is empty, and there is no Select and Draw bar.
+  tab is named New tab, its capsule shows the address placeholder, and there is no Select and Draw bar.
 
 ### Changes
 

@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"image/color"
+	"strings"
 	"time"
 
 	"gioui.org/op"
@@ -153,7 +154,10 @@ func (u *window) paneLeaf(gtx C, id string, r image.Rectangle, draw func() error
 	}
 	shape := clip.UniformRRect(frame, gtx.Dp(paneRadius))
 	bg := u.terms.backgroundOf(id)
-	if bg.A == 0 {
+	if strings.HasPrefix(id, browserPanePrefix) {
+		// A page pane is islands on the canvas, not one island.
+		bg = u.theme.Canvas
+	} else if bg.A == 0 {
 		bg = u.theme.Sidebar
 	}
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))

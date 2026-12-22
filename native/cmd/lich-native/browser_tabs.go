@@ -4,14 +4,14 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"time"
 
 	"gioui.org/f32"
-	"gioui.org/io/key"
+	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -19,171 +19,290 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icTabNew = icons.Lucide("plus")
-
-const (
-	tabMarkAlpha  = 0.4
-	tabMarkRadius = unit.Dp(3)
+var (
+	icTabNew    = icons.Lucide("plus")
+	icTabNoIcon = icons.Lucide("globe")
 )
 
-// A browser's tabs on its pane's header, one or more, then a new-tab button.
+// A browser's tabs in the bar's middle island: the front page a capsule with
+// its title and address, every other its icon, then a new-tab button. Each
+// keeps its place as pages come and go.
 
-// Tab sizes: a tab shrinks to share the header, down to browserTabMin, and never
-// grows past browserTabMax.
 var (
-	browserTabMax    = ui.Space(50)
-	browserTabMin    = ui.Space(16)
-	browserTabHeight = ui.Space(6)
-	// tabsInset is the header's gap before the first tab.
-	tabsInset = browserChromeGap
+	browserTabGap = ui.Space(1)
+	// capsuleMin keeps the front page's title on screen; past it the icon tiles
+	// shrink, down to tabTileMin.
+	capsuleMin = ui.Space(24)
+	tabTileMin = ui.Space(3.5)
+	// siteIcon is a page's icon in its capsule or tile, its corners clipped.
+	siteIcon       = ui.Space(3.5)
+	siteIconRadius = ui.RadiusSM
+	loadingLine    = ui.Space(0.5)
+)
+
+const (
+	// siteFill and siteEdge are how much of the page's color its capsule takes;
+	// a field being typed in takes siteFocusEdge on its edge.
+	siteFill      = 0.14
+	siteEdge      = 0.30
+	siteFocusEdge = 0.60
+	// loadingLap is one run of the loading line across the capsule, and
+	// loadingShare the part of it the line covers: it says nothing of how far.
+	loadingLap   = time.Second
+	loadingShare = 0.3
 )
 
 // browserTabsUI is one pane's tab widgets, by Chrome's tab id, and where each
-// was last drawn, in the header's coordinates, for the agent's cursor.
+// was last drawn, in the bar's coordinates, for the agent's cursor.
 type browserTabsUI struct {
 	pick, close map[string]*ui.Clickable
 	newTab      ui.IconActionState
 	closeTip    map[string]*ui.Tooltip
-	// pausedTip is a DevTools tab's, on its glyph while its page is paused.
-	pausedTip   map[string]*ui.Tooltip
-	at, closeAt map[string]image.Rectangle
-	newAt       image.Rectangle
+	// tileTip is a tab's behind the front one; pausedTip a DevTools tab's glyph
+	// while its page is paused.
+	tileTip, pausedTip map[string]*ui.Tooltip
+	at, closeAt        map[string]image.Rectangle
+	newAt              image.Rectangle
+	front              string
 }
 
 func (t *browserTabsUI) widgets(id string) (pick, closer *ui.Clickable, tip *ui.Tooltip) {
 	if t.pick == nil {
 		t.pick, t.close, t.closeTip = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}, map[string]*ui.Tooltip{}
-		t.pausedTip = map[string]*ui.Tooltip{}
+		t.tileTip, t.pausedTip = map[string]*ui.Tooltip{}, map[string]*ui.Tooltip{}
 		t.at, t.closeAt = map[string]image.Rectangle{}, map[string]image.Rectangle{}
 	}
 	if t.pick[id] == nil {
 		t.pick[id], t.close[id], t.closeTip[id] = new(ui.Clickable), new(ui.Clickable), new(ui.Tooltip)
-		t.pausedTip[id] = new(ui.Tooltip)
+		t.tileTip[id], t.pausedTip[id] = new(ui.Tooltip), new(ui.Tooltip)
 	}
 	return t.pick[id], t.close[id], t.closeTip[id]
 }
 
-// tabsOrigin is where the tabs start on the header: past its inset, as
-// browserHeader lays them out.
-func tabsOrigin(gtx C) int { return gtx.Dp(tabsInset) }
+// browserTabWidths shares width among n tabs and the new-tab button: the capsule
+// takes what the tiles and the gaps leave. Short of room the tiles shrink and
+// the gaps close, so the capsule keeps capMin.
+func browserTabWidths(width, side, gap, capMin, tileMin, n int) (capsule, tile, between int) {
+	others := max(n-1, 0)
+	tile, between = side, gap
+	capsule = width - side - between*max(n, 1) - tile*others
+	if capsule >= capMin || others == 0 {
+		return max(capsule, 0), tile, between
+	}
+	tile = max((width-side-between*n-capMin)/others, tileMin)
+	if capsule = width - side - between*n - tile*others; capsule < capMin {
+		between = 0
+		tile = max(min((width-side-capMin)/others, side), tileMin)
+		capsule = width - side - tile*others
+	}
+	return max(capsule, 0), tile, between
+}
 
-// browserTabs is the header's middle: the tabs, then the new-tab button. It
-// handles their clicks first.
-func (u *window) browserTabs(gtx C, p *browserPaneUI, session string, st api.BrowserState, focused bool) D {
-	u.tabClicks(gtx, p, session, st.Tabs)
-	th := u.theme
+// browserTabs is the middle island: the tabs, then the new-tab button, at
+// origin in the bar. It handles their clicks first.
+func (u *window) browserTabs(gtx C, p *browserPaneUI, session string, st api.BrowserState, origin image.Point, focused bool) D {
+	tabs := st.Tabs
+	th := u.theme.On(u.theme.Sidebar)
 	t := &p.tabs
-	plus := gtx.Dp(ui.Space(6))
-	gap := gtx.Dp(ui.Space(0.5))
-	w := (gtx.Constraints.Max.X - plus - gap*len(st.Tabs)) / max(len(st.Tabs), 1)
-	w = min(max(w, gtx.Dp(browserTabMin)), gtx.Dp(browserTabMax))
-	h := gtx.Dp(browserTabHeight)
-	y := (gtx.Constraints.Max.Y - h) / 2
-	// The rects below are in the header's coordinates, under its top gap.
-	top := gtx.Dp(browserChromeGap)
-	defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
+	size := gtx.Constraints.Max
+	side := size.Y
+	capW, tileW, gap := browserTabWidths(size.X, side, gtx.Dp(browserTabGap), gtx.Dp(capsuleMin), gtx.Dp(tabTileMin), len(tabs))
 	x := 0
-	for _, tab := range st.Tabs {
-		pick, closer, tip := t.widgets(tab.ID)
-		t.at[tab.ID] = image.Rect(x, y+top, x+w, y+top+h)
-		off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+	for _, tab := range tabs {
+		pick, closer, closeTip := t.widgets(tab.ID)
+		w := tileW
+		if tab.Front {
+			w, t.front = capW, tab.ID
+		}
+		at := image.Rect(x, 0, x+w, side).Add(origin)
+		t.at[tab.ID], t.closeAt[tab.ID] = at, at
+		off := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
 		tgtx := gtx
-		tgtx.Constraints = layout.Exact(image.Pt(w, h))
-		closeAt := u.tabLayout(tgtx, p, tab, pick, closer, tip, focused)
-		t.closeAt[tab.ID] = closeAt.Add(image.Pt(x, y+top))
+		tgtx.Constraints = layout.Exact(image.Pt(w, side))
+		if tab.Front {
+			closeAt := u.tabCapsule(tgtx, p, tab, pick, closer, closeTip, focused)
+			if !closeAt.Empty() {
+				t.closeAt[tab.ID] = closeAt.Add(at.Min)
+			}
+		} else {
+			u.tabTile(tgtx, p, tab, pick)
+		}
 		off.Pop()
 		x += w + gap
 	}
-	ny := (gtx.Constraints.Max.Y - plus) / 2
-	t.newAt = image.Rect(x, ny+top, x+plus, ny+top+plus)
-	off := op.Offset(image.Pt(x, ny)).Push(gtx.Ops)
-	th.IconAction(&u.root, &t.newTab, icTabNew, i18n.T("layouts.browser.newTab"), p.tabFlash(gtx, "new")).Layout(gtx)
+	t.newAt = image.Rect(x, 0, x+side, side).Add(origin)
+	off := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
+	u.chromeButton(gtx, &t.newTab, icTabNew, i18n.T("layouts.browser.newTab"), th.MutedForeground, p.tabFlash(gtx, "new"))
 	off.Pop()
-	return D{Size: gtx.Constraints.Max}
+	return D{Size: size}
 }
 
-// tabLayout draws one tab over gtx's exact size and returns its close
-// button's box, in the tab's coordinates. The front tab is filled, and its
-// title reads as the pane's focus: Foreground in the focused pane,
-// MutedForeground in the others.
-func (u *window) tabLayout(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, closer *ui.Clickable, tip *ui.Tooltip, focused bool) image.Rectangle {
-	th := u.theme
-	size := gtx.Constraints.Max
-	fg := th.MutedForeground
-	switch {
-	case tab.Front || p.tabFlash(gtx, tab.ID):
-		ui.Fill(gtx, th.Accent, ui.RadiusLG)
-		if focused {
-			fg = th.Foreground
+// tabTile draws a tab behind the front one: its icon over a raised square, its
+// name in a tooltip.
+func (u *window) tabTile(gtx C, p *browserPaneUI, tab api.BrowserTab, pick *ui.Clickable) {
+	th := u.theme.On(u.theme.Sidebar)
+	label := tabLabel(tab)
+	if tab.Paused {
+		label = i18n.T("layouts.browser.paused")
+	}
+	th.Tooltip(&u.root, p.tabs.tileTip[tab.ID], label).Layout(gtx, func(gtx C) D {
+		bg := th.Raised()
+		if pick.Hovered() || p.tabFlash(gtx, tab.ID) {
+			bg = th.Accent
 		}
-	case pick.Hovered():
-		ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, 0.6)), ui.RadiusLG)
-	}
-	pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
-	side := gtx.Dp(16)
-	right := gtx.Dp(ui.Space(1.5))
-	box := image.Rect(size.X-right-side, (size.Y-side)/2, size.X-right, (size.Y+side)/2)
-	left := gtx.Dp(ui.Space(2.5))
-	icon := u.model.tabIcon(tab.Icon)
-	switch {
-	case tab.DevTools:
-		left += u.devtoolsGlyph(gtx, p, tab, left, fg)
-	case tab.Loading:
-		left += tabSpinner(gtx, th, left, fg)
-	case icon != nil:
-		left += tabIconMark(gtx, icon, left)
-	default:
-		left += tabMark(gtx, left, fg)
-	}
-	label := gtx
-	label.Constraints = layout.Exact(image.Pt(max(box.Min.X-left-gtx.Dp(ui.Space(1)), 0), size.Y))
-	off := op.Offset(image.Pt(left, 0)).Push(gtx.Ops)
-	layout.W.Layout(label, th.Text(ui.TextXS, tabLabel(tab)).In(fg).Layout)
-	off.Pop()
-	off = op.Offset(box.Min).Push(gtx.Ops)
-	closeTip := th.Tooltip(&u.root, tip, i18n.T("layouts.browser.closeTab"))
-	closeTip.Layout(gtx, func(gtx C) D {
-		return th.CornerButton(closer, icTabClose, p.tabFlash(gtx, "close "+tab.ID)).Layout(gtx)
+		ui.Fill(gtx, bg, ui.RadiusLG)
+		return pick.Layout(gtx, func(gtx C) D {
+			return layout.Center.Layout(gtx, func(gtx C) D {
+				if tab.Loading {
+					return th.Spinner(gtx, siteIcon, th.MutedForeground)
+				}
+				return u.siteMark(gtx, th, tab)
+			})
+		})
 	})
-	off.Pop()
-	return box
 }
 
-// tabMark draws the neutral square a page's tab wears in place of an icon
-// its page has none of, or that did not load, at x, and returns the width it
-// takes with the gap after it.
-func tabMark(gtx C, x int, fg color.NRGBA) int {
-	side := gtx.Dp(ui.Space(3))
-	r := image.Rect(x, (gtx.Constraints.Max.Y-side)/2, x+side, (gtx.Constraints.Max.Y+side)/2)
-	paint.FillShape(gtx.Ops, ui.Alpha(fg, tabMarkAlpha), clip.UniformRRect(r, gtx.Dp(tabMarkRadius)).Op(gtx.Ops))
-	return side + gtx.Dp(ui.Space(1.5))
-}
-
-// tabSpinner draws the spinner a loading page's tab wears in its mark's
-// place, at x, and returns the width the mark takes.
-func tabSpinner(gtx C, th *ui.Theme, x int, fg color.NRGBA) int {
-	side := gtx.Dp(ui.Space(3))
-	off := op.Offset(image.Pt(x, (gtx.Constraints.Max.Y-side)/2)).Push(gtx.Ops)
-	th.Spinner(gtx, ui.Space(3), fg)
-	off.Pop()
-	return side + gtx.Dp(ui.Space(1.5))
-}
-
-// devtoolsGlyph draws a DevTools tab's glyph at x in fg, the one that tells it
-// from a page titled DevTools, or a pause while its page is paused, and returns
-// the width it takes with the gap after it.
-func (u *window) devtoolsGlyph(gtx C, p *browserPaneUI, tab api.BrowserTab, x int, fg color.NRGBA) int {
-	th := u.theme
-	side := gtx.Dp(ui.Space(3))
-	off := op.Offset(image.Pt(x, (gtx.Constraints.Max.Y-side)/2)).Push(gtx.Ops)
-	defer off.Pop()
-	if !tab.Paused {
-		icDevTools.Layout(gtx, ui.Space(3), fg)
-		return side + gtx.Dp(ui.Space(1.5))
+// siteMark is what stands for a tab: its page's icon, a globe for a page with
+// none, or a DevTools tab's glyph, a pause while its page is paused.
+func (u *window) siteMark(gtx C, th *ui.Theme, tab api.BrowserTab) D {
+	switch {
+	case tab.Paused:
+		return icDevToolsPaused.Layout(gtx, siteIcon, th.ToneWait)
+	case tab.DevTools:
+		return icDevTools.Layout(gtx, siteIcon, th.MutedForeground)
 	}
-	paused := th.Tooltip(&u.root, p.tabs.pausedTip[tab.ID], i18n.T("layouts.browser.paused"))
-	paused.Layout(gtx, func(gtx C) D { return icDevToolsPaused.Layout(gtx, ui.Space(3), th.ToneWait) })
-	return side + gtx.Dp(ui.Space(1.5))
+	if icon := u.model.tabIcon(tab.Icon); icon != nil {
+		return tabIconMark(gtx, icon)
+	}
+	return icTabNoIcon.Layout(gtx, siteIcon, th.MutedForeground)
+}
+
+// tabCapsule draws the front tab over gtx's exact size: its icon, title and
+// address on its page's color, or the address field while it is typed in. It
+// returns its close button's box, empty while the button is not up.
+func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, closer *ui.Clickable, closeTip *ui.Tooltip, focused bool) image.Rectangle {
+	th := u.theme.On(u.theme.Sidebar)
+	size := gtx.Constraints.Max
+	var icon *tabIcon
+	if !tab.DevTools {
+		icon = u.model.tabIcon(tab.Icon)
+	}
+	tone := siteTone(th, icon)
+	base := th.Raised()
+	radius := gtx.Dp(ui.RadiusLG)
+	if p.typingAddress(gtx) {
+		u.addressField(gtx, p, th.Over(ui.Alpha(tone, siteFocusEdge)))
+		return image.Rectangle{}
+	}
+	bg := ui.Over(base, ui.Alpha(tone, siteFill))
+	if p.tabFlash(gtx, tab.ID) {
+		bg = th.Accent
+	}
+	shape := clip.UniformRRect(image.Rectangle{Max: size}, radius)
+	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
+	ui.InsetBorder(gtx, size, radius, ui.Over(base, ui.Alpha(tone, siteEdge)))
+	pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
+	closing := tab.ID != "" && (pick.Hovered() || closer.Hovered() || p.tabFlash(gtx, "close "+tab.ID))
+	closeAt := u.capsuleLine(gtx, p, th.On(bg), tab, closer, closeTip, closing, focused)
+	if tab.Loading {
+		defer shape.Push(gtx.Ops).Pop()
+		paintLoading(gtx, th, ui.MixOKLab(tone, th.Foreground, 0.3))
+	}
+	return closeAt
+}
+
+// capsuleLine is the capsule's words and controls on one line.
+func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.BrowserTab, closer *ui.Clickable, closeTip *ui.Tooltip, closing, focused bool) image.Rectangle {
+	size := gtx.Constraints.Max
+	pad := ui.Space(2)
+	title, address := tabLabel(tab), p.url.Text()
+	if address == "" && !tab.DevTools && (tab.NewTab || tab.Title == "") {
+		title, address = "", i18n.T("layouts.browser.address")
+	} else if tab.Title == "" && !tab.DevTools {
+		title = ""
+	}
+	// The title reads as the pane's focus.
+	ink := th.Foreground
+	if !focused {
+		ink = th.MutedForeground
+	}
+	words := func(gtx C) D {
+		gtx.Constraints.Min.Y = 0
+		var line []layout.FlexChild
+		if title != "" {
+			line = append(line, layout.Rigid(th.Text(ui.TextXS, title).Weight(font.Medium).In(ink).Layout), ui.Gap(2))
+		}
+		line = append(line, layout.Flexed(1, th.Text(ui.TextXS, address).Muted().Layout))
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
+	}
+	children := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			if tab.Paused {
+				tip := th.Tooltip(&u.root, p.tabs.pausedTip[tab.ID], i18n.T("layouts.browser.paused"))
+				return tip.Layout(gtx, func(gtx C) D { return u.siteMark(gtx, th, tab) })
+			}
+			return u.siteMark(gtx, th, tab)
+		}),
+		ui.Gap(2),
+		layout.Flexed(1, words),
+	}
+	if u.browserZoom != defaultZoom {
+		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, zoomDisplay(u.browserZoom)).Muted().Layout))
+	}
+	if p.keepsLogins {
+		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+			tip := th.Tooltip(&u.root, &p.loginsTip, i18n.T("layouts.browser.loginsKept"))
+			return tip.Layout(gtx, func(gtx C) D {
+				return p.logins.Layout(gtx, func(gtx C) D { return icBrowserLogins.Layout(gtx, browserGlyph, th.MutedForeground) })
+			})
+		}))
+	}
+	closeSide := gtx.Dp(ui.Space(4))
+	if closing {
+		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+			tip := th.Tooltip(&u.root, closeTip, i18n.T("layouts.browser.closeTab"))
+			return tip.Layout(gtx, th.CornerButton(closer, icTabClose, p.tabFlash(gtx, "close "+tab.ID)).Layout)
+		}))
+	}
+	layout.Inset{Left: pad, Right: pad}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = gtx.Constraints.Max
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	})
+	if !closing {
+		return image.Rectangle{}
+	}
+	right := size.X - gtx.Dp(pad)
+	return image.Rect(right-closeSide, (size.Y-closeSide)/2, right, (size.Y+closeSide)/2)
+}
+
+// typingAddress is whether the capsule is the address field: the person is in
+// it or just asked for it, or the agent is typing into it.
+func (p *browserPaneUI) typingAddress(gtx C) bool {
+	asked := p.wantAddress
+	p.wantAddress = false
+	return asked || gtx.Focused(&p.url) || p.typing.what != ""
+}
+
+// addressField is the address being typed: a well with the page's color on its
+// edge.
+func (u *window) addressField(gtx C, p *browserPaneUI, edge color.NRGBA) {
+	th := u.theme.On(u.theme.Background)
+	size := gtx.Constraints.Max
+	ui.Fill(gtx, u.theme.Background, ui.RadiusLG)
+	ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), edge)
+	field := th.Input(&p.url, i18n.T("layouts.browser.address"))
+	field.Height, field.TextSize, field.Bare = ui.RowHeight, ui.TextXS, true
+	field.Layout(gtx)
+}
+
+// paintLoading runs a line along the capsule's foot, over and over.
+func paintLoading(gtx C, th *ui.Theme, c color.NRGBA) {
+	size := gtx.Constraints.Max
+	w := int(float32(size.X) * loadingShare)
+	phase := float32(gtx.Now.UnixNano()%int64(loadingLap)) / float32(loadingLap)
+	x := int(phase*float32(size.X+w)) - w
+	paint.FillShape(gtx.Ops, c, clip.Rect{Min: image.Pt(x, size.Y-gtx.Dp(loadingLine)), Max: image.Pt(x+w, size.Y)}.Op())
+	th.Loop(gtx)
 }
 
 // tabLabel names a tab by its title, else its address, else as a blank one;
@@ -210,7 +329,7 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 	}
 	if p.tabs.newTab.Click.Clicked(gtx) {
 		nav(api.TabNew, "")
-		gtx.Execute(key.FocusCmd{Tag: &p.url})
+		p.wantAddress = true
 	}
 	for _, tab := range tabs {
 		pick, closer, _ := p.tabs.widgets(tab.ID)
@@ -218,7 +337,12 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 			nav(api.TabClose, tab.ID)
 			continue
 		}
-		if pick.Clicked(gtx) && !tab.Front {
+		if !pick.Clicked(gtx) {
+			continue
+		}
+		if tab.Front {
+			p.wantAddress = true
+		} else {
 			nav(api.TabSelect, tab.ID)
 		}
 	}
@@ -228,11 +352,10 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 // header's tabs.
 var headerActions = map[string]bool{"tab-new": true, "tab-select": true, "tab-close": true}
 
-// tabPoint is where on the header the cursor plays a tab action: the middle
-// of the new-tab button, of the tab, or of its close button, where they were
+// tabPoint is where on the bar the cursor plays a tab action: the middle of
+// the new-tab button, of the tab, or of its close button, where they were
 // last drawn. A tab already gone keeps where it was.
-func tabPoint(gtx C, p *browserPaneUI, m browserMark, head int) f32.Point {
-	origin := image.Pt(tabsOrigin(gtx), 0)
+func tabPoint(gtx C, p *browserPaneUI, m browserMark) f32.Point {
 	r := p.tabs.newAt
 	switch m.action {
 	case "tab-select":
@@ -241,9 +364,14 @@ func tabPoint(gtx C, p *browserPaneUI, m browserMark, head int) f32.Point {
 		r = p.tabs.closeAt[m.tab]
 	}
 	if r.Empty() {
-		return f32.Pt(float32(origin.X), float32(head/2))
+		_, pages, _ := browserIslands(gtx, gtx.Constraints.Max.X)
+		return f32.Pt(float32(pages.Min.X+gtx.Dp(browserBarPad)), float32(pages.Dy()/2))
 	}
-	c := r.Add(origin).Min.Add(r.Size().Div(2))
+	return middle(r)
+}
+
+func middle(r image.Rectangle) f32.Point {
+	c := r.Min.Add(r.Size().Div(2))
 	return f32.Pt(float32(c.X), float32(c.Y))
 }
 

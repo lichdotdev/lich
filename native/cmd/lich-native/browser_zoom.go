@@ -13,28 +13,27 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icBrowserZoom = icons.Lucide("zoom-in")
+var icBrowserMore = icons.Lucide("ellipsis")
 
-// browserZoomPanelWidth fits the Zoom row's label and its three controls.
-const browserZoomPanelWidth = unit.Dp(208)
+// browserMenuWidth fits the Zoom row's label and its three controls.
+const browserMenuWidth = unit.Dp(208)
 
 // zoomValueMinWidth keeps the reading as wide as "200%", so stepping never
 // shifts the buttons around it.
 var zoomValueMinWidth = ui.Space(10)
 
-// browserZoomState is the toolbar's zoom control: the button, its panel and
-// the panel's rows.
-type browserZoomState struct {
-	button         ui.IconActionState
-	panel          ui.DropdownPanelState
-	out, in, reset ui.Clickable
-	outTip, inTip  ui.Tooltip
+// browserMenuState is the bar's ⋯: the button, its panel and the panel's rows.
+type browserMenuState struct {
+	button                   ui.IconActionState
+	panel                    ui.DropdownPanelState
+	out, in, reset, devtools ui.Clickable
+	outTip, inTip            ui.Tooltip
 }
 
-// browserZoomControl is the page zoom's reading, when it is not 100%, and the
-// button beside it that opens the panel to step and reset it.
-func (u *window) browserZoomControl(gtx C, z *browserZoomState) D {
-	th := u.theme
+// browserMenu is the ⋯ button and its panel: the page's zoom and DevTools.
+func (u *window) browserMenu(gtx C, p *browserPaneUI, session string) D {
+	th := u.theme.On(u.theme.Sidebar)
+	z := &p.menu
 	if z.out.Clicked(gtx) {
 		u.setBrowserZoom(clampZoom(u.browserZoom - zoomStep))
 	}
@@ -44,30 +43,23 @@ func (u *window) browserZoomControl(gtx C, z *browserZoomState) D {
 	if z.reset.Clicked(gtx) {
 		u.setBrowserZoom(defaultZoom)
 	}
-	pop := th.DropdownPanel(&u.root, &z.panel, browserZoomPanelWidth, func(gtx C, th *ui.Theme) D {
-		return u.browserZoomPanel(gtx, th, z)
+	pop := u.theme.DropdownPanel(&u.root, &z.panel, browserMenuWidth, func(gtx C, th *ui.Theme) D {
+		return u.browserMenuPanel(gtx, th, p, session)
 	})
 	pop.AlignEnd = true
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			if u.browserZoom == defaultZoom {
-				return D{}
-			}
-			return layout.Inset{Right: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, zoomDisplay(u.browserZoom)).In(th.MutedForeground).Layout)
-		}),
-		// The reading stays out of the trigger: the panel keeps the place the
-		// trigger had when it opened, and the reading showing up moves it.
-		layout.Rigid(func(gtx C) D {
-			return pop.Layout(gtx, func(gtx C) D {
-				return th.IconAction(&u.root, &z.button, icBrowserZoom, i18n.T("layouts.browser.zoom"), z.panel.Opened()).Layout(gtx)
-			})
-		}),
-	)
+	return pop.Layout(gtx, func(gtx C) D {
+		return u.chromeButton(gtx, &z.button, icBrowserMore, i18n.T("layouts.browser.more"), th.MutedForeground, z.panel.Opened())
+	})
 }
 
-// browserZoomPanel is a menu: the Zoom row with out, the reading and in,
-// then Reset to 100% with its chord.
-func (u *window) browserZoomPanel(gtx C, th *ui.Theme, z *browserZoomState) D {
+// browserMenuPanel is the menu: the Zoom row with out, the reading and in,
+// Reset to 100% with its chord, then Open DevTools.
+func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session string) D {
+	z := &p.menu
+	if z.devtools.Clicked(gtx) {
+		z.panel.Close()
+		u.openDevTools(session)
+	}
 	isMac := runtime.GOOS == "darwin"
 	step := func(click *ui.Clickable, tip *ui.Tooltip, ic *icons.Icon, label, key string, disabled bool) layout.Widget {
 		b := th.Button(click, "")
@@ -98,10 +90,16 @@ func (u *window) browserZoomPanel(gtx C, th *ui.Theme, z *browserZoomState) D {
 			)
 		}).Layout(gtx)
 	}
+	devRow := func(gtx C) D {
+		return th.PopoverRow(&z.devtools, func(gtx C, th *ui.Theme) D {
+			return th.Text(ui.TextSM, i18n.T("layouts.browser.openDevTools")).Layout(gtx)
+		}).Layout(gtx)
+	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(zoomRow),
-		ui.VGap(2),
+		ui.VGap(0.5),
 		layout.Rigid(resetRow),
+		layout.Rigid(devRow),
 	)
 }
 
