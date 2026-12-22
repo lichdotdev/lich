@@ -176,7 +176,7 @@ func (s *sidebar) inHand(gtx C, th *ui.Theme, sv *sessionView, p image.Point) {
 // pointer, clear of the cursor, or as far left of it where the window ends
 // first, its name cut short past cardInHandWidth.
 var (
-	cardInHandGap   = unit.Dp(14)
+	cardInHandGap   = ui.Space(3)
 	cardInHandWidth = unit.Dp(240)
 )
 
