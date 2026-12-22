@@ -68,7 +68,7 @@ func (r *resumeDialog) layout(ctx context.Context, gtx C, th *ui.Theme, g *spawn
 // click on the label ticks the box, as htmlFor does.
 func (r *resumeDialog) rememberRow(gtx C, th *ui.Theme, provider string) D {
 	caption := th.Label(i18n.T("shell.resumeSessionDialog.alwaysFor", i18n.Args{"provider": provider}))
-	caption.Weight = font.Normal
+	caption.Size, caption.Weight = ui.TextSM, font.Normal
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(th.Checkbox(&r.remember).Layout),
 		ui.Gap(2),

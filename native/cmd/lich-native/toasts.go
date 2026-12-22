@@ -20,7 +20,7 @@ var (
 // the balloons, or over the stage's foot without them: a screen keeps its
 // actions in its top-right corner, and a stack there covers them.
 func (u *window) layoutToasts(gtx C) {
-	toasts := u.theme.Toaster(&u.toaster, u.light)
+	toasts := u.theme.Toaster(&u.toaster)
 	toasts.Position = ui.ToastBottomRight
 	// the toast stands high enough that its shadow ends where the footer's
 	// balloons begin, never darkening them

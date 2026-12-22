@@ -224,7 +224,7 @@ func (d *worktreeDialog) body(gtx C, th *ui.Theme, ctx context.Context, v worktr
 		layout.Rigid(func(gtx C) D {
 			return spot(gtx, worktreesName, func(gtx C) D { return d.nameField(gtx, th, v, group == baseWorktree) })
 		}),
-		ui.VGap(4),
+		ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("sidebar.worktreeDialogView.from")).Layout),
 		ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return spot(gtx, worktreesFrom, func(gtx C) D { return d.basePicker(gtx, th, ctx, v) }) }),
@@ -242,7 +242,12 @@ func (d *worktreeDialog) body(gtx C, th *ui.Theme, ctx context.Context, v worktr
 	// A fork opens like a session another one asked for, on its provider's
 	// rung, so it has no box to tick.
 	if v.canConfine && group != baseWorktree && d.fork == nil {
-		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D {
+		// Under the carry box the two read as one group of boxes.
+		gap := float32(3)
+		if d.canCarry(v.base) {
+			gap = 1.5
+		}
+		children = append(children, ui.VGap(gap), layout.Rigid(func(gtx C) D {
 			return th.CheckRow(gtx, &d.confined, i18n.T("sidebar.worktreeSandboxRow.runConfined"), "")
 		}))
 	}

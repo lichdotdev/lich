@@ -88,7 +88,7 @@ func (p *pullsScreen) accountGateLayout(gtx C, th *ui.Theme, st backend.GitHubAc
 	}
 	actions := func(gtx C) D {
 		b := th.Button(&a.confirm, button)
-		b.Disabled = saving
+		b.Variant, b.Disabled = ui.VariantRaised, saving
 		children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return p.accountPicker(gtx, th, st, pick) }),

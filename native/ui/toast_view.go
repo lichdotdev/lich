@@ -19,7 +19,7 @@ import (
 // offset.
 const (
 	toastWidth          unit.Dp = 380
-	toastGap            unit.Dp = 12
+	toastGap            unit.Dp = 8
 	toastBorder         unit.Dp = 1
 	toastPadding        unit.Dp = 12
 	toastSwipeThreshold unit.Dp = 45 // SWIPE_THRESHOLD
@@ -134,9 +134,6 @@ type toastDrag struct {
 type ToasterStyle struct {
 	State    *Toaster
 	Position ToastPosition
-	// Light is the scheme sonner's theme prop follows: the description and
-	// cancel colors are sonner's own, not the popover tokens.
-	Light bool
 	// Expand is sonner's expand prop: the stack drawn expanded without a
 	// hover.
 	Expand bool
@@ -148,8 +145,8 @@ type ToasterStyle struct {
 }
 
 // Toaster is sonner's Toaster over state.
-func (th *Theme) Toaster(state *Toaster, light bool) ToasterStyle {
-	return ToasterStyle{State: state, Light: light, theme: th}
+func (th *Theme) Toaster(state *Toaster) ToasterStyle {
+	return ToasterStyle{State: state, theme: th}
 }
 
 // Layout draws the stack deferred above the rest of the frame. Call it at

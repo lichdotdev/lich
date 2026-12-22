@@ -495,7 +495,7 @@ func (u *window) layoutRemoveConfirm(gtx C, th *ui.Theme) {
 	body := i18n.T("pulls.pullsActions.running", i18n.Args{"count": c.running, "name": filepath.Base(c.path)})
 	on := th.On(th.Popover)
 	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	anyway := on.Button(&c.confirm, i18n.T("pulls.pulls.runningRemoval.removeAnyway"))
 	anyway.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, i18n.T("pulls.pullsActions.runningTitle"), body)

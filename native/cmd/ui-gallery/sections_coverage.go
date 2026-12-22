@@ -112,7 +112,7 @@ func (g *gallery) coverage(gtx C) D {
 					g.section("ResizeHandle left, Toggle, ToggleGroup, Tabs", g.controlVariantsSection),
 					g.section("SortList, Skeleton", g.sortSection),
 					g.section("Label variants", g.labelVariantsSection),
-					g.section("Icons: filled, Sonner, LichMark, Devicon", g.iconVariantsSection),
+					g.section("Icons: filled, LichMark, Devicon", g.iconVariantsSection),
 					g.section("Palette", g.paletteSection),
 				)),
 			)
@@ -622,15 +622,11 @@ func (g *gallery) iconVariantsSection(gtx C, th *ui.Theme) D {
 			return ic.Layout(gtx, size, c)
 		}
 	}
-	var outline, filled, sonner, files []layout.Widget
+	var outline, filled, files []layout.Widget
 	for _, name := range []string{"pin", "star", "heart", "bookmark", "bell"} {
 		ic := g.icon(name)
 		outline = append(outline, glyph(ic, ui.Space(5), th.Foreground, false))
 		filled = append(filled, glyph(ic, ui.Space(5), th.Foreground, true))
-	}
-	tones := map[string]color.NRGBA{"success": th.TonePass, "info": th.Foreground, "warning": th.ToneWait, "error": th.Destructive}
-	for _, name := range []string{"success", "info", "warning", "error"} {
-		sonner = append(sonner, labeled(th, name, glyph(icons.Sonner(name), ui.Space(5), tones[name], false)))
 	}
 	for _, name := range []string{"go", "typescript", "python", "rust", "markdown", "docker", "database", "nope"} {
 		files = append(files, deviconNamed(th, name))
@@ -640,8 +636,6 @@ func (g *gallery) iconVariantsSection(gtx C, th *ui.Theme) D {
 		caption(th, "Icon.Layout, then Icon.LayoutFilled"),
 		ui.Row(3, outline...),
 		ui.Row(3, filled...),
-		caption(th, "icons.Sonner"),
-		ui.Row(4, sonner...),
 		caption(th, "icons.LichMark at 4, 6 and 10"),
 		ui.Row(4, glyph(mark, ui.Space(4), th.Foreground, false), glyph(mark, ui.Space(6), th.Foreground, false), glyph(mark, ui.Space(10), th.Foreground, false)),
 		caption(th, "icons.LookupDevicon, the devicon:name an extension gives; none for a name the set lacks"),

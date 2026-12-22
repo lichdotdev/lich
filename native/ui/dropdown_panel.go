@@ -68,12 +68,17 @@ type DropdownPanelStyle struct {
 	// scrolls inside it if it asks for more.
 	MaxHeight unit.Dp
 	above     bool
+	beside    bool
 	span      bool
 	theme     *Theme
 }
 
 // Above makes the panel prefer the room above its trigger to the room below.
 func (p DropdownPanelStyle) Above() DropdownPanelStyle { p.above = true; return p }
+
+// Beside opens the panel to the right of its trigger, their bottoms level, for
+// a trigger in the column at the window's left, which a panel above it covers.
+func (p DropdownPanelStyle) Beside() DropdownPanelStyle { p.beside = true; return p }
 
 // Spanning makes the panel as wide as its trigger, on the same left and right
 // edges and following it as it resizes; Width is then ignored.
@@ -141,25 +146,22 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	if p.above {
 		place.side = SideTop
 	}
+	if p.beside {
+		place.side, place.sideOffset = SideRight, Space(2)
+	}
 	window := image.Rectangle{Max: p.Root.window}
 	maxH := p.Root.window.Y
 	if p.MaxHeight > 0 {
 		maxH = min(maxH, gtx.Dp(p.MaxHeight))
 	}
 	size, call := p.measure(gtx, core, on, maxH)
-	anchor := s.anchor
-	if p.AlignEnd {
-		anchor.Min.X = anchor.Max.X - size.X
-	}
+	anchor := p.anchor(size)
 	// A panel taller than the room on its side is laid out again in what the
 	// room is, so its content holds to it, never moved over the trigger.
 	if lim := place.limit(gtx, anchor, size, window); size.Y > lim.Y {
 		size, call = p.measure(gtx, core, on, min(maxH, lim.Y))
 	}
-	anchor = s.anchor
-	if p.AlignEnd {
-		anchor.Min.X = anchor.Max.X - size.X
-	}
+	anchor = p.anchor(size)
 	box, side := place.box(gtx, anchor, size, window)
 	s.box = box
 	area := clip.Rect(box).Push(gtx.Ops)
@@ -170,6 +172,19 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer enter()
 	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, RadiusXL))
 	call.Add(gtx.Ops)
+}
+
+// anchor is the trigger's box, its start moved so that a panel of size ends
+// level with it where the panel is aligned that way.
+func (p DropdownPanelStyle) anchor(size image.Point) image.Rectangle {
+	a := p.State.anchor
+	if p.AlignEnd {
+		a.Min.X = a.Max.X - size.X
+	}
+	if p.beside {
+		a.Min.Y = a.Max.Y - size.Y
+	}
+	return a
 }
 
 // measure records the panel, no taller than maxH, and answers its size.

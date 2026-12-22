@@ -167,7 +167,7 @@ func (a *appearance) load() error {
 // paintTheme repaints the whole window from e: the kit theme every widget
 // draws with, and the terminals' default colors.
 func (u *window) paintTheme(e themeEntry) {
-	u.light, u.code = e.light(), e.code
+	u.code = e.code
 	u.extension.setCodeTheme(e.code)
 	p := e.palette
 	u.theme.Palette, u.theme.Surface, u.theme.Code = p, p.Canvas, e.code

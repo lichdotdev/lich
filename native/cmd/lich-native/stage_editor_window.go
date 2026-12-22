@@ -174,7 +174,7 @@ func (s *stageEditors) layoutAsk(gtx C, th *ui.Theme, root *ui.Root) {
 	}
 	pop := th.On(th.Popover)
 	cancel := pop.Button(&a.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	discard := pop.Button(&a.discard, i18n.T("dock.editor.discard"))
 	discard.Variant = ui.VariantDestructive
 	save := pop.Button(&a.save, i18n.T("dock.editor.save"))
