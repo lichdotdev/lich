@@ -50,7 +50,7 @@ func (s *settingsScreen) rungRow(gtx C, th *ui.Theme, m sandboxMachine, p launch
 	e := settingEntry{key: sandboxKey(p.id), scope: scopeOverridable}
 	r := s.rowFor(e, values)
 	r.title = p.name
-	r.lead = func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }
+	r.lead = func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }
 	if r.kind == rowChanged {
 		r.globalValue = rungLabel(sandboxLevel(m.globals[e.key]))
 		if r.reset.Clicked(gtx) {
@@ -119,7 +119,7 @@ func (s *settingsScreen) grantRow(gtx C, th *ui.Theme, e settingEntry, r setting
 	r.globalValue = grantLabel(m.globals[e.key])
 	r.sample = func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return th.Text(settingsDescSize, desc).Muted().Leading(20).Wrapped().Layout(gtx) }),
+			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, desc).Muted().Wrapped().Layout(gtx) }),
 			ui.VGap(1),
 			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, detail).Muted().Mono().Leading(18).Wrapped().Layout(gtx) }),
 		)

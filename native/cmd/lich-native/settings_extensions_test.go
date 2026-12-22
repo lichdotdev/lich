@@ -461,29 +461,31 @@ func TestARowActionsErrorLandsUnderThatRow(t *testing.T) {
 	}
 }
 
-// The contract changed: the pane opens on the catalog and the installed
-// extensions are a tab of their own, one grid of cards; the install rows left
-// the pane for the Install from… panel.
+// The contract changed: the installed extensions are a tab of their own, one
+// grid of cards, and the tabs are on the title's line, not a row of the pane;
+// the install rows left the pane for the Install from… panel.
 func TestTheInstalledViewIsAGridOfCardsOrOneLineSayingThereIsNone(t *testing.T) {
 	s := extensionsScreen(t, &extensionBackend{})
 	th := testTheme()
-	const head = 1 // the tabs
 	s.extensions.store.setStatus(backend.Extension{ID: "a"})
 	s.extensions.store.setStatus(backend.Extension{ID: "b"})
-	if got := len(s.extensionsPaneRows(th)); got != head {
-		t.Errorf("rows = %d on the catalog with no catalog store, want %d: the installed stay on their tab", got, head)
+	s.extensions.view.Selected = extensionsViewCatalog
+	if got := len(s.extensionsPaneRows(th)); got != 0 {
+		t.Errorf("rows = %d on the catalog with no catalog store, want 0: the installed stay on their tab", got)
 	}
 	s.extensions.view.Selected = extensionsViewInstalled
-	if got := len(s.extensionsPaneRows(th)); got != head+1 {
-		t.Errorf("rows = %d with two extensions, want %d: the grid", got, head+1)
+	if got := len(s.extensionsPaneRows(th)); got != 1 {
+		t.Errorf("rows = %d with two extensions, want 1: the grid", got)
 	}
 	s.extensions.store = new(extensionStore)
-	if got := len(s.extensionsPaneRows(th)); got != head+1 {
-		t.Errorf("rows = %d with none, want %d: the line saying so", got, head+1)
+	if got := len(s.extensionsPaneRows(th)); got != 1 {
+		t.Errorf("rows = %d with none, want 1: the line saying so", got)
 	}
 }
 
-func TestTheSectionOpensOnTheCatalogAndTheListsSearchResultOnInstalled(t *testing.T) {
+// The contract changed: the section opens on what is installed, and on the
+// catalog only while nothing is.
+func TestTheSectionOpensOnWhatIsInstalledElseTheCatalog(t *testing.T) {
 	s := extensionsScreen(t, &extensionBackend{})
 	gtx := layout.Context{Now: time.Now()}
 	s.choose(gtx, settingHit{section: sectionExtensions, title: "Installed extensions"})
@@ -492,7 +494,12 @@ func TestTheSectionOpensOnTheCatalogAndTheListsSearchResultOnInstalled(t *testin
 	}
 	s.openSection(sectionExtensions)
 	if s.extensions.view.Selected != extensionsViewCatalog {
-		t.Error("opening the section kept the Installed tab")
+		t.Error("the section with nothing installed did not open on the catalog")
+	}
+	s.extensions.store.setStatus(backend.Extension{ID: "a"})
+	s.openSection(sectionExtensions)
+	if s.extensions.view.Selected != extensionsViewInstalled {
+		t.Error("the section with an extension installed did not open on Installed")
 	}
 	s.extensions.view.Selected = extensionsViewInstalled
 	s.choose(gtx, settingHit{section: sectionExtensions, title: "Install an extension"})
@@ -611,5 +618,20 @@ func TestAnUpdateEventReachesTheStoreAndTheWindow(t *testing.T) {
 	m.extensionEvent(extensionEv(t, api.ExtensionUpdateEvent.Name, api.ExtensionUpdate{ID: "a", Latest: "v1.1.0"}))
 	if e, _ := m.extensions.byID("a"); e.Latest != "v1.1.0" || !slices.Equal(heard, []string{"a"}) {
 		t.Fatalf("store has %q, window heard %v; want v1.1.0 and a", e.Latest, heard)
+	}
+}
+
+// The dot sits inside its 14dp box, so the box starts left of the name.
+func TestTheInstalledCardsDotStartsUnderItsName(t *testing.T) {
+	s, r := settingsFrames(t, sectionExtensions)
+	e := backend.Extension{ID: "board", Name: "Board", Status: api.ExtensionRunning}
+	row := &extensionRowState{}
+	r.draw = func(gtx C, th *ui.Theme) {
+		s.extensionCardText(gtx, th, e, row, func() []ui.MenuEntry { return nil })
+	}
+	r.frame()
+	name, dot := r.glyph(t, "Board"), r.glyph(t, extensionStatusText(api.ExtensionRunning))
+	if name.X-dot.X != 3 {
+		t.Errorf("dot's box at %d, name at %d, want it 3 to the left", dot.X, name.X)
 	}
 }

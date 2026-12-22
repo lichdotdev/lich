@@ -1616,10 +1616,12 @@ own. The stack stands over a session's browser page too: the page, a window of t
 
 ### Body
 
-A reading pane, a column of prose and settings rows, is the one place that leaves the 8px edge: the Settings
-rows sit at `settingsPanePadX` / `settingsPanePadY` (40px / 32px) under the screen header. Escape closes
-Settings, once no dialog, menu, hotkey recording or theme trial takes it, and from the search once it is
-empty. Every other screen body follows its rows (see the island's edge).
+Settings is one island: the nav (232px), a hairline, the pane. The nav's scrollbar stands in the 8 beside its
+rows, never on them. Every screen body follows its rows (see the
+island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
+card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
+16 from the pane's edge. Escape closes Settings, once no dialog, menu, hotkey recording or theme trial takes
+it, and from the search once it is empty.
 
 ### Settings
 
@@ -1633,7 +1635,8 @@ and Copy on select) and Footer. The entry is named after the group, the page's t
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
 Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
 
-The pane's rows sit in a reading column centred at `settingsColumn` (760px); the
+The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
+they start on the title's line; the
 extension catalog and the Themes page keep the pane's width, since their grids take columns as the pane grows. A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
@@ -1683,10 +1686,11 @@ image) it is not drawn, and plan usage is not shown, since a plan reading names 
 
 #### Providers in Settings
 
-A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at 2dp
-a cell in a box of 30, the room of Cursor's fifteen cells, so every name after one starts on the same line, on
-the provider list, the Add provider list, a provider's title and the Sandbox's rows; at the sidebar's 1dp in a
-picker's row, a select's lead and the plugin rows. A provider with no book keeps its vector mark in that box.
+A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at the
+sidebar's 1dp a cell in a box of 16, the room of Cursor's fifteen cells, so every name after one starts on the
+same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall, its chevron
+`Faint`. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
+where that stays whole (`providerFacts`).
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
 on with its switch alone, "Enabled" in its tooltip.
@@ -1719,8 +1723,9 @@ the first item of the row's `⋯`, in a dialog with one select each and Cancel a
 Save. Effort shows once a chat offered one. The line saying terminals keep the provider's own setting is the
 dialog's description, not the block's.
 
-A profile's row and a hotkey's row show their `⋯` under the pointer and while its menu is open, its room kept
-at rest so nothing on the line moves. The row's hover is registered over its content with a `pointer.PassOp`,
+A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
+the line moves. A settings row's title wraps, never cut. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
+button, Reset and `⋯` take the chord's place, both always laid out so Tab reaches them and nothing moves. The row's hover is registered over its content with a `pointer.PassOp`,
 never under it: under, the `⋯` takes the pointer from the row that draws it, the row hides it and finds the
 pointer again, every frame, and the cursor flickers with no click landing.
 
@@ -1800,7 +1805,7 @@ skeleton that only looks close: compare it with a shot of the loaded screen at t
 Settings › Extensions draws the catalog as the site's extensions page does: a grid of cards, as many to a
 line as keep each 260 to 360px wide (two in the pane at the window's default size; a wider pane takes columns,
 never a bigger cover),
-each a `Card` fill at `RadiusLG` with a 16:10 cover, and a click opens the listing in a dialog instead of
+each a `Card` fill at `RadiusXL` with 8px of it around a 16:10 cover, and a click opens the listing in a dialog instead of
 under its card. Both break rules above on purpose. The catalog is a shop window: the cover and the
 screenshots are what someone chooses by, a row has no room for a picture, and an inline detail would push
 the rest of the grid out of sight while it is read. The site and the window drawing it the same way also
@@ -1809,11 +1814,19 @@ themes are: the cover is how a listed one is known, and the tab reads as the cat
 exception to these two screens; a list of things you have anywhere else stays rows, and an action anchored on
 a row still opens beside it.
 
-The catalog is what the screen opens on, every time. What is not the catalog stays off its page: the
-installed extensions are a second tab, on a line of `TabsVariantLine` tabs set off the grid by space, with the
-actions that belong to one tab at the right of that line and only while it shows; a rare way in (a GitHub
-URL, a folder) is a `DropdownPanel` off a named button on the title line. A tab out of sight says what waits
-on it with a count and a dot in a semantic tone, never by opening itself.
+The screen opens on the installed extensions, or on the catalog while there are none. Installed and Catalog
+are a segmented control on the title line, the actions that belong to one tab at the right of that line and
+only while it shows; a rare way in (a GitHub URL, a folder) is a `DropdownPanel` off a named button there.
+With nothing installed the tab has no count and no Check for updates, and says "Nothing installed yet.". A tab
+out of sight says what waits on it with a count and a dot in a semantic tone, never by opening itself. The
+catalog's categories, search and order share one line, two when the pane is narrow (`stripLine`).
+
+On both screens the title line's actions and tabs stay whole while the island, nav included, is 500 wide or more:
+where they do not share a line, the actions take lines of their own, at the right, and the tabs one under the title
+(`titleLine`). Narrower than that, Themes cuts them in the longest languages. Another tab opens at its top. A folder that would not open
+says so under the title, over the list however far it is scrolled. Opened before the installed list landed, the
+screen moves to Installed when it does, unless a tab was picked. The preview's composer wears the real one's
+`Raised()` over the island, so no theme loses it.
 
 A card's text never changes its height: the name is one line and the description always holds its two, so
 every card on a line stands as tall as the next and the skeleton matches them (a test pins it). The tokens,
@@ -1843,17 +1856,20 @@ clickable makes one press do both, as it once chose a theme while updating it.
 Settings › Appearance › Themes is the extension catalog's shape for themes, and takes its exception for cards
 for the same reason: a theme is chosen by looking at it, the ones you have included. The catalog tab is what the
 page opens on, with All, Dark and Light (a pack is in each scheme one of its themes is in), the search and the
-order over the grid; the installed themes are the second tab, as cards too. Install from… on the title line opens the import dialog (a
+order on one line over the grid; the installed themes are the second tab, as cards too. Catalog and Installed
+are a segmented control on the title line, and Install from… there opens the import dialog (a
 repository URL, a file, the template).
 
 - **A cover is drawn, never a picture.** The catalog carries every theme in full, so a card's 16:10 cover is a
-  small lich window in the pack's first dark theme: a sidebar, a person's message on the theme's accent, a code
+  small lich window in the pack's first dark theme: on the canvas, a sidebar island with New in its primary and a
+  stage island with a person's message on the theme's accent, a code
   block in its syntax colors, a check and two counts in its tones and a strip of its terminal colors
   (`settings_themes_cover.go`). Under it, the name with a check at its right, bright for In use and muted for
   Installed, the word its semantic label, the publisher in mono, a dot per
-  variant in its background, the count of variants and their schemes, and the stars.
-- **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, a
-  sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
+  variant in its background with the stars at the right, then the count of variants and their schemes on a
+  line of its own, whole in every language.
+- **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, the
+  rail, a sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
   composer. The variants are a segmented control over the description; the one Primary is Install, or Use once
   installed. A pack written for a newer lich keeps Install disabled, the version it needs in the tooltip.
 - **Try** paints the window in the variant and stores nothing: a bar on `Popover` at the window's foot, on
@@ -1862,13 +1878,14 @@ repository URL, a file, the template).
   everything else gives the window its theme back: Revert, Escape, closing Settings, a selection from outside,
   the system's light and dark switching, and a Keep that failed.
 - **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
-  its cover larger, the in-use check (its word the semantic label), the name, the pack and its version in mono, the theme it pairs with and Auto light/dark
-  at its foot (`settings_themes_installed.go`). Under Other themes, every other theme is a card of the catalog's
+  its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
+  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover, which then takes
+  the card's whole width, the text on a card's line. Under Other themes, every other theme is a card of the catalog's
   grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
   ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`
   holding Remove, which asks first. A click on a card wears the theme; its press sits under Update and the `⋯`. The imported themes come first, then System and
-  the bundled ones; the themes that cannot load end the page. Check for updates stands at the right of the tabs'
-  line while this tab shows, and the tab wears a dot while an update or a broken theme waits on it.
+  the bundled ones; the themes that cannot load end the page. Check for updates stands on the title line
+  while this tab shows, and the tab wears a dot while an update or a broken theme waits on it.
 
 ### Fixed headings
 
