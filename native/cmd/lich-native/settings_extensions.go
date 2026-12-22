@@ -46,7 +46,7 @@ var (
 	icExtensionRestart = icons.Lucide("rotate-ccw")
 	icExtensionRemove  = icons.Lucide("trash-2")
 	icExtensionCheck   = icons.Lucide("refresh-cw")
-	icExtensionAdd     = icons.Lucide("plus")
+	icSettingsOpens    = icons.Lucide("chevron-down")
 )
 
 // extensionError is the section's last error and the place it came from: an

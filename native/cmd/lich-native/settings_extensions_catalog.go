@@ -274,7 +274,7 @@ func (s *settingsScreen) catalogSortButton(gtx C, th *ui.Theme, menu *ui.MenuSta
 	}
 	return th.DropdownMenu(s.root, menu, entries).Layout(gtx, func(gtx C) D {
 		b := th.Button(button, current.label())
-		b.Variant, b.Size, b.Icon = ui.VariantSecondary, ui.SizeSM, icCatalogSort
+		b.Variant, b.Size, b.Icon, b.TrailingIcon = ui.VariantSecondary, ui.SizeSM, icCatalogSort, icSettingsOpens
 		return b.Layout(gtx)
 	})
 }

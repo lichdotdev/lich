@@ -47,7 +47,7 @@ func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		open := th.Button(&p.installFrom, i18n.T("settings.themesPage.installFrom"))
-		open.Variant, open.Size, open.Icon = ui.VariantSecondary, ui.SizeSM, icImportTheme
+		open.Variant, open.Size, open.TrailingIcon = ui.VariantSecondary, ui.SizeSM, icSettingsOpens
 		v := p.look.view()
 		line := []layout.FlexChild{layout.Rigid(s.themesTabs(th, v)), ui.FlexSpace()}
 		if p.view.Selected == themesViewInstalled {

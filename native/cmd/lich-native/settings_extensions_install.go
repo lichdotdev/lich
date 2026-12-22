@@ -40,7 +40,7 @@ func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widg
 		})
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
-		open.Variant, open.Size, open.Icon, open.Lit = ui.VariantSecondary, ui.SizeSM, icExtensionAdd, p.installPanel.Opened()
+		open.Variant, open.Size, open.TrailingIcon, open.Lit = ui.VariantSecondary, ui.SizeSM, icSettingsOpens, p.installPanel.Opened()
 		line := []layout.FlexChild{layout.Rigid(s.extensionsTabs(th, list)), ui.FlexSpace()}
 		if p.view.Selected == extensionsViewInstalled {
 			line = append(line, s.installedActions(gtx, th, list)...)
