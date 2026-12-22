@@ -1,6 +1,6 @@
 ---
 name: lich-release-candidate
-description: Publish a lich release candidate (vX.Y.Z-rc.N) through the release workflow, for the beta update channel. Use when asked to cut, tag or publish an RC or a pre-release, from reborn or any branch other than main's release flow, or when an RC's release run fails.
+description: Publish a lich release candidate (vX.Y.Z-rc.N) through the release workflow, for the beta update channel. Use when asked to cut, tag or publish an RC or a pre-release, from any branch, or when an RC's release run fails.
 ---
 
 # Publishing a release candidate
@@ -23,7 +23,7 @@ where an RC differs from the stable flow in `CLAUDE.md` › Releases.
 
 ## Steps
 
-1. **Pick the commit.** Use the tip of the branch the RC tests (today `reborn`), pushed to origin, with its
+1. **Pick the commit.** Use the tip of the branch the RC tests, pushed to origin, with its
    CI green on that exact commit: `git fetch origin && gh run list --branch <branch> -L 5`. The local
    gate (`CLAUDE.md` › Local Gate) is green on it too, backend with `-race`. Done when one SHA satisfies
    all three.

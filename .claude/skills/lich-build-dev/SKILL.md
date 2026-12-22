@@ -79,6 +79,9 @@ kill "$(cat "$T/native.pid")"                   # close the window: your PID onl
   window stays open after it, hence the `timeout`. It takes the backend's sockets for those seconds, so not
   while the user has a native window on the same backend. Look at the PNG; the user's review in a real window
   is the one to trust.
+- A window nobody asked to look at (a `-shot`, a check of your own) goes on a private `Xvfb`, not on the user's
+  desktop: `env WAYLAND_DISPLAY=/nonexistent/wl-none XDG_SESSION_TYPE=x11 DISPLAY=:<n>` in front of the launch.
+  Unsetting `WAYLAND_DISPLAY` is not enough, libwayland falls back to `wayland-0`. Kill the Xvfb by its PID.
 - The UI kit gallery (`native/cmd/ui-gallery`, every `native/ui` primitive, no backend and no libghostty-vt)
   is the place to review a primitive. Build it in the jail, `cap go build -o "$T/lich-gallery" ./cmd/ui-gallery`
   from `native/`, then open it with `LICH_GALLERY="$T/lich-gallery" "$T/lich" gallery` (a lich built from this
