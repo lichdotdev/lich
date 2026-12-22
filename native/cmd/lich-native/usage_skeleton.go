@@ -1,0 +1,90 @@
+package main
+
+import (
+	"image"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// usageSkeletonStats are the widths of the four totals' bars.
+var usageSkeletonStats = []unit.Dp{ui.Space(24), ui.Space(16), ui.Space(10), ui.Space(20)}
+
+// skeleton is the report while its first read is out: the totals, the chart,
+// the tabs, whose labels are already known, and rows down to the bottom.
+func (s *usageScreen) skeleton(gtx C, th *ui.Theme) D {
+	stats := func(gtx C) D {
+		var cells []layout.FlexChild
+		for i, w := range usageSkeletonStats {
+			if i > 0 {
+				cells = append(cells, ui.Gap(14))
+			}
+			lines := []layout.Widget{
+				th.SkeletonText(ui.TextXS, ui.Space(10)).Layout,
+				th.SkeletonText(usageStatSize, w).Layout,
+			}
+			if i == 0 {
+				lines = append(lines, th.SkeletonText(ui.Text2XS, w).Layout)
+			}
+			cells = append(cells, layout.Rigid(ui.Stack(1, lines...)))
+		}
+		return layout.Flex{}.Layout(gtx, cells...)
+	}
+	axis := func(gtx C) D {
+		date := layout.Rigid(th.SkeletonText(ui.Text2XS, ui.Space(10)).Layout)
+		return layout.Flex{}.Layout(gtx, date, ui.FlexSpace(), date)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(stats), ui.VGap(7),
+		layout.Rigid(func(gtx C) D { return s.skeletonBars(gtx, th) }), ui.VGap(2),
+		layout.Rigid(axis), ui.VGap(6),
+		layout.Rigid(func(gtx C) D { return s.tabsList(gtx, th) }), ui.VGap(8),
+		layout.Flexed(1, func(gtx C) D {
+			return ui.SkeletonFill{MaxRows: usageSkeletonRows}.Layout(gtx, func(gtx C, _ int) D {
+				return usageSkeletonRow(gtx, th)
+			})
+		}),
+	)
+}
+
+// usageSkeletonHeights are the shares of the chart its bars take in turn.
+var usageSkeletonHeights = []float32{0.35, 0.55, 0.7, 0.3, 0.45, 0.8, 0.6}
+
+// skeletonBars is a bar per day of the period picked.
+func (s *usageScreen) skeletonBars(gtx C, th *ui.Theme) D {
+	h, full := gtx.Dp(usageBarsH), gtx.Constraints.Max.X
+	gap := min(gtx.Dp(usageBarGap), full/max(s.period, 1)/4)
+	for i := range s.period {
+		x, next := i*(full+gap)/s.period, (i+1)*(full+gap)/s.period
+		bh := int(float32(h) * usageSkeletonHeights[i%len(usageSkeletonHeights)])
+		cell := gtx
+		cell.Constraints = layout.Exact(image.Pt(next-x-gap, bh))
+		at := op.Offset(image.Pt(x, h-bh)).Push(gtx.Ops)
+		th.Skeleton(0, gtx.Metric.PxToDp(bh)).Layout(cell)
+		at.Pop()
+	}
+	return D{Size: image.Pt(full, h)}
+}
+
+// usageSkeletonRows bounds the rows of a window of any height.
+const usageSkeletonRows = 64
+
+// usageSkeletonRow is usageRowLine with a bar in every column.
+func usageSkeletonRow(gtx C, th *ui.Theme) D {
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight)))
+	line := func(w unit.Dp) layout.Widget { return th.SkeletonBar(w, ui.RowHeight, ui.Space(2.5)).Layout }
+	cells := []layout.FlexChild{
+		layout.Rigid(th.SkeletonBar(ui.Space(3.5), ui.RowHeight, ui.Space(3.5)).Layout),
+		ui.Gap(2),
+		layout.Flexed(1, ui.Spanning(line(ui.Space(24)))),
+		ui.Gap(2),
+		ui.FixedColumn(usageShareW, line(usageShareW)),
+	}
+	for range 3 {
+		cells = append(cells, ui.Gap(2), ui.FixedColumn(usageFigureW, ui.AlignEnd(line(ui.Space(10)))))
+	}
+	return layout.Flex{}.Layout(gtx, cells...)
+}

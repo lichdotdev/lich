@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"time"
@@ -10,7 +11,7 @@ import (
 )
 
 var (
-	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off or unpriced (the cost on, nothing priced)")
+	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off, unpriced (the cost on, nothing priced), empty, error or loading")
 	flagUsageTab = flag.Int("usage-tab", 0, "the table's tab -usage opens on (0 Provider, 1 Project, 2 Model, 3 Bot)")
 )
 
@@ -21,6 +22,12 @@ func (u *window) usageShot() error {
 	case "":
 		return nil
 	case "live":
+	case "empty", "error", "loading":
+		read := usageRead{loaded: *flagUsage != "loading"}
+		if *flagUsage == "error" {
+			read.err = errors.New("the usage ledger is locked by another lich")
+		}
+		u.usageView.pinned, u.usageView.read = true, read
 	case "sample", "cost-off", "unpriced":
 		report := usageSample()
 		if *flagUsage == "unpriced" {

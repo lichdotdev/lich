@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -16,13 +15,13 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
-
-var icUsage = icons.Lucide("chart-column")
 
 var (
 	usagePlansW = unit.Dp(280)
+	// usageSplitW is the narrowest body that holds the table beside the Plans
+	// column; a narrower one stacks the plans under the table.
+	usageSplitW = unit.Dp(860)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
@@ -165,6 +164,11 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
 			layout.Flexed(1, func(gtx C) D {
 				body := layout.Inset{Top: ui.Space(2), Left: ui.Space(4), Right: ui.Space(4), Bottom: ui.Space(4)}
+				if read.empty() {
+					// The empty screen centres in the island, so it leaves under
+					// it what the header takes over it.
+					body.Top, body.Bottom = 0, ui.ScreenHeaderHeight+2*ui.Space(2)
+				}
 				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
 			}),
 		)
@@ -174,23 +178,36 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 
 // body is the figures, or what stands in for them, beside the Plans column.
 func (s *usageScreen) body(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
-	children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return s.figures(gtx, th, read, in) })}
-	if len(in.plans) > 0 {
-		children = append(children, ui.Gap(12), ui.FixedColumn(usagePlansW, s.plansColumn(th, in.plans)))
+	table := read.loaded && read.err == nil && !read.empty()
+	if len(in.plans) == 0 || table && gtx.Constraints.Max.X < gtx.Dp(usageSplitW) {
+		return s.figures(gtx, th, read, in)
 	}
-	return layout.Flex{Alignment: layout.Start}.Layout(gtx, children...)
+	plans := s.plansColumn(th, in.plans)
+	// The plans the figures are handed are the ones the report draws itself.
+	in.plans = nil
+	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D { return s.figures(gtx, th, read, in) }),
+		ui.Gap(6),
+		ui.FixedColumn(usagePlansW, plans),
+	)
 }
 
-// figures is the report: nothing while the first one is read, or the reason it
-// could not be.
+// empty is a read that answered with nothing counted.
+func (r usageRead) empty() bool {
+	return r.loaded && r.err == nil && r.report.Total.Sessions == 0
+}
+
+// figures is the report, its skeleton while the first one is read, or the
+// reason it could not be.
 func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
 	switch {
 	case !read.loaded:
-		return D{Size: gtx.Constraints.Max}
+		return s.skeleton(gtx, th)
 	case read.err != nil:
-		return th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped().Layout(gtx)
-	case read.report.Total.Sessions == 0:
-		return th.EmptyState(icUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
+		notice := th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped()
+		return layout.Inset{Top: ui.Space(1)}.Layout(gtx, notice.Layout)
+	case read.empty():
+		return th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
 	}
 	return s.report(gtx, th, read.report, in)
 }
@@ -268,21 +285,25 @@ func usagePeriodLabel(days int) string {
 // plansColumn is every logged-in account's plan as it reads now. There is no
 // history of a plan to chart, so it is the reading alone.
 func (s *usageScreen) plansColumn(th *ui.Theme, plans []usageAccount) layout.Widget {
-	blocks := []layout.Widget{th.Text(ui.Text2XS, strings.ToUpper(i18n.T("usage.plans"))).Weight(font.SemiBold).Muted().Layout}
+	heading := th.SectionHeading(i18n.T("usage.plans"))
+	heading.Inset = layout.Inset{Left: ui.Space(0.5), Bottom: ui.Space(0.5)}
+	blocks := []layout.Widget{heading.Layout}
 	for _, p := range plans {
-		blocks = append(blocks, usagePlanBlock(th, p))
+		blocks = append(blocks, usagePlanCard(th, p))
 	}
-	return ui.Stack(7, blocks...)
+	return ui.Stack(2, blocks...)
 }
 
-// usagePlanBlock is one account: its provider's mark, name and plan, then a
+// usagePlanCard is one account: its provider's mark, name and plan, then a
 // gauge per window.
-func usagePlanBlock(th *ui.Theme, p usageAccount) layout.Widget {
+func usagePlanCard(th *ui.Theme, p usageAccount) layout.Widget {
+	fill := th.Over(th.Card)
+	th = th.On(fill)
 	head := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.plan.Provider, ui.Space(3.5), markPixel) }),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextSM, joinNonEmpty(" · ", p.plan.Name, p.profile)).Weight(font.Medium).Layout),
+			layout.Rigid(th.Text(ui.TextSM, joinNonEmpty(" · ", p.plan.Name, p.profile)).Weight(font.SemiBold).Layout),
 			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, p.plan.Plan).Muted().Truncated().Layout),
 		)
@@ -292,22 +313,31 @@ func usagePlanBlock(th *ui.Theme, p usageAccount) layout.Widget {
 		for _, g := range quotaGauges(rankedWindows(p.plan), gtx.Now) {
 			lines = append(lines, usageGaugeRow(th, g))
 		}
-		return ui.Stack(2.5, lines...)(gtx)
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusXL) },
+			func(gtx C) D { return layout.UniformInset(ui.Space(3)).Layout(gtx, ui.Stack(3, lines...)) },
+		)
 	}
 }
 
 // usageGaugeRow is a window on one line: its name, the bar and share in the
 // tone of how full it is, and when it resets; a locked one in Destructive.
 func usageGaugeRow(th *ui.Theme, g quotaGauge) layout.Widget {
-	fg := contextBarColor(th, g.Percent)
+	bar := contextBarColor(th, g.Percent)
+	ink := bar
+	if bar == th.Foreground {
+		ink = th.Soft()
+	}
 	if g.Locked != "" {
-		fg = th.Destructive
+		bar, ink = th.Destructive, th.Destructive
 	}
 	return ui.GaugeRowStyle{
-		LabelW: ui.Space(20), ReadingW: ui.Space(10), LeftW: ui.Space(16),
+		// The reading holds "locked" as well as a share.
+		LabelW: ui.Space(18), ReadingW: ui.Space(10), LeftW: ui.Space(12),
 		Label:   th.Text(ui.TextXS, g.Label).Muted().Truncated().Layout,
-		Bar:     func(gtx C) D { return th.GaugeBar(gtx, g.Percent, fg) },
-		Reading: th.Text(ui.TextXS, g.Reading).In(fg).Layout,
-		Left:    th.Text(ui.TextXS, g.Left).Muted().Layout,
+		Bar:     func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) },
+		Reading: th.Text(ui.Text2XS, g.Reading).Mono().In(ink).Layout,
+		Left:    th.Text(ui.Text2XS, g.Left).Mono().In(th.Dim()).Layout,
 	}.Layout
 }

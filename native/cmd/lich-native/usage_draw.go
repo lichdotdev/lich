@@ -6,7 +6,6 @@ import (
 	"image/color"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"gioui.org/font"
@@ -15,7 +14,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -23,20 +21,18 @@ import (
 )
 
 var (
-	usageStatSize  = unit.Sp(24)
-	usageBarsH     = unit.Dp(150)
-	usageBarGap    = unit.Dp(4)
-	usageRowH      = ui.RowHeight
-	usageShareW    = unit.Dp(140)
-	usageSessionsW = unit.Dp(80)
-	usageFigureW   = unit.Dp(90)
-	usageTipW      = unit.Dp(180)
-	usageReasonW   = unit.Dp(290)
+	usageStatSize = unit.Sp(22)
+	usageBarsH    = unit.Dp(150)
+	usageBarGap   = ui.Space(1)
+	usageShareW   = unit.Dp(140)
+	usageFigureW  = unit.Dp(90)
+	// usageBotMarkW is a bot's look on its row.
+	usageBotMarkW = ui.Space(5.5)
+	usageTipW     = unit.Dp(180)
+	usageReasonW  = unit.Dp(290)
+	// usageBarRoom is the thin scroll bar's.
+	usageBarRoom = ui.Space(2)
 )
-
-// usageBarRest is how far toward the muted ink a day's bar at rest is mixed
-// from the ground: gray enough to read, quieter than the hovered one.
-const usageBarRest = 0.45
 
 // usage tabs, in the order the tabs list shows them.
 const (
@@ -69,7 +65,7 @@ func (s *usageScreen) report(gtx C, th *ui.Theme, r api.UsageReport, in usageInp
 		func(gtx C) D { return s.tabsList(gtx, th) },
 		func(gtx C) D { return usageHeads(gtx, th, cols) },
 	}
-	gaps := []float32{8, 2, 8, 3, 0}
+	gaps := []float32{7, 2, 6, 2, 0}
 	for _, row := range rows {
 		parts = append(parts, func(gtx C) D {
 			return usageRowLine(gtx, th, row, usageShare(weigh(row.UsageFigures), weigh(r.Total)), cols)
@@ -78,23 +74,32 @@ func (s *usageScreen) report(gtx C, th *ui.Theme, r api.UsageReport, in usageInp
 	}
 	if len(rows) == 0 {
 		parts = append(parts, func(gtx C) D {
-			return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextSM, s.noRows()).Muted().Layout)
+			gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+			return layout.W.Layout(gtx, th.Text(ui.TextSM, s.noRows()).Muted().Layout)
 		})
 		gaps = append(gaps, 0)
 	}
 	if rest := usageBotsRest(r); s.tabs.Selected == usageByBot && len(rows) > 0 && rest != "" {
 		note := th.Text(ui.TextXS, rest).Muted()
 		parts = append(parts, func(gtx C) D {
-			return layout.Inset{Top: ui.Space(2), Left: ui.Space(1.5)}.Layout(gtx, note.Layout)
+			return layout.Inset{Top: ui.Space(2)}.Layout(gtx, note.Layout)
 		})
 		gaps = append(gaps, 0)
 	}
-	list := th.ScrollArea(&s.list)
-	list.AnchorStrategy = material.Overlay
-	return list.Layout(gtx, len(parts), func(gtx C, i int) D {
+	if len(in.plans) > 0 {
+		gaps[len(gaps)-1] = 6
+		parts, gaps = append(parts, s.plansColumn(th, in.plans)), append(gaps, 0)
+	}
+	// The scroll bar stands in the room beside the figures, not over their last
+	// column.
+	list, wide := th.ThinScrollArea(&s.list), gtx
+	wide.Constraints.Max.X += gtx.Dp(usageBarRoom)
+	d := list.Layout(wide, len(parts), func(gtx C, i int) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Inset{Bottom: ui.Space(gaps[i])}.Layout(gtx, parts[i])
+		return layout.Inset{Right: usageBarRoom, Bottom: ui.Space(gaps[i])}.Layout(gtx, parts[i])
 	})
+	d.Size.X = gtx.Constraints.Max.X
+	return d
 }
 
 // noRows is what a tab with no row says. Every session has a provider and a
@@ -113,7 +118,7 @@ func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 	case !r.Readout:
 		cost = usageNoCostStat(th, func(gtx C) D { return th.HoverLink(gtx, &s.count, i18n.T("usage.costOff.count")) })
 	case !usageCostShown(r):
-		cost = usageNoCostStat(th, th.Text(ui.TextXS, usageUnpricedNote(r)).Muted().Layout)
+		cost = usageNoCostStat(th, usageNote(th, usageUnpricedNote(r)))
 	}
 	tokensNote := ""
 	if n := len(usageUncounted(r.Providers)); n > 0 {
@@ -144,6 +149,11 @@ func usageUnpricedNote(r api.UsageReport) string {
 	return ""
 }
 
+// usageNote is the line under a total saying what it leaves out.
+func usageNote(th *ui.Theme, text string) layout.Widget {
+	return th.Text(ui.Text2XS, text).In(th.Dim()).Layout
+}
+
 // usageNoCostStat stands in for the cost total while there is none to show,
 // with under where a total's note goes.
 func usageNoCostStat(th *ui.Theme, under layout.Widget) layout.Widget {
@@ -160,7 +170,7 @@ func usageStat(th *ui.Theme, label, value, note string) layout.Widget {
 		th.Text(usageStatSize, value).Weight(font.SemiBold).Layout,
 	}
 	if note != "" {
-		lines = append(lines, th.Text(ui.TextXS, note).Muted().Layout)
+		lines = append(lines, usageNote(th, note))
 	}
 	return ui.Stack(1, lines...)
 }
@@ -179,7 +189,8 @@ func (s *usageScreen) bars(gtx C, th *ui.Theme, r api.UsageReport, days []api.Us
 	}
 	h, full := gtx.Dp(usageBarsH), gtx.Constraints.Max.X
 	gap := min(gtx.Dp(usageBarGap), full/max(n, 1)/4)
-	rest := ui.MixOKLab(th.Background, th.MutedForeground, usageBarRest)
+	// A day at rest is the gauges' track.
+	rest := th.Over(th.Border)
 	for i, d := range days {
 		// Each bar starts where its share of the width does, so the rounding
 		// spreads over the bars rather than leaving a strip at the right.
@@ -213,7 +224,7 @@ func usageBar(gtx C, weight, top float64, c color.NRGBA) {
 	bh := max(int(float64(size.Y)*weight/top), gtx.Dp(1))
 	r := min(gtx.Dp(ui.RadiusSM)/2, bh/2)
 	box := image.Rect(0, size.Y-bh, size.X, size.Y)
-	paint.FillShape(gtx.Ops, c, clip.RRect{Rect: box, NE: r, NW: r}.Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, c, clip.UniformRRect(box, r).Op(gtx.Ops))
 }
 
 // usageDayTip is a day's figures: its date, then cost while there
@@ -237,22 +248,20 @@ func usageDayTip(th *ui.Theme, r api.UsageReport, d api.UsageGroup) layout.Widge
 // usageAxis names the period's first and last days under the bars.
 func usageAxis(gtx C, th *ui.Theme, from, to time.Time) D {
 	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(th.Text(ui.TextXS, usageDate(from)).Muted().Layout),
-		layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
-		layout.Rigid(th.Text(ui.TextXS, usageDate(to)).Muted().Layout),
+		layout.Rigid(th.Text(ui.Text2XS, usageDate(from)).Mono().In(th.Dim()).Layout),
+		ui.FlexSpace(),
+		layout.Rigid(th.Text(ui.Text2XS, usageDate(to)).Mono().In(th.Dim()).Layout),
 	)
 }
 
 func (s *usageScreen) tabsList(gtx C, th *ui.Theme) D {
 	gtx.Constraints.Min = image.Point{}
-	tabs := th.Tabs(&s.tabs,
+	return th.Tabs(&s.tabs,
 		ui.TabsTrigger{Text: i18n.T("usage.tab.provider")},
 		ui.TabsTrigger{Text: i18n.T("usage.tab.project")},
 		ui.TabsTrigger{Text: i18n.T("usage.tab.model")},
 		ui.TabsTrigger{Text: i18n.T("usage.tab.bot")},
-	)
-	tabs.Variant = ui.TabsVariantLine
-	return tabs.Layout(gtx)
+	).Layout(gtx)
 }
 
 // usageColumn is one figure the table gives every row.
@@ -266,8 +275,8 @@ type usageColumn struct {
 // is one to show.
 func (s *usageScreen) columns(th *ui.Theme, r api.UsageReport) []usageColumn {
 	cols := []usageColumn{
-		{i18n.T("usage.stat.sessions"), usageSessionsW, func(row usageRow) layout.Widget {
-			return ui.AlignEnd(th.Text(ui.TextSM, strconv.Itoa(row.Sessions)).Mono().Muted().Layout)
+		{i18n.T("usage.stat.sessions"), usageFigureW, func(row usageRow) layout.Widget {
+			return ui.AlignEnd(th.Text(ui.TextXS, strconv.Itoa(row.Sessions)).Mono().In(th.Soft()).Layout)
 		}},
 		{i18n.T("usage.stat.tokens"), usageFigureW, func(row usageRow) layout.Widget {
 			n := usageTokens(row.UsageFigures)
@@ -284,14 +293,12 @@ func (s *usageScreen) columns(th *ui.Theme, r api.UsageReport) []usageColumn {
 
 // usageHeads heads the table's figures.
 func usageHeads(gtx C, th *ui.Theme, cols []usageColumn) D {
-	cells := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} })}
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(6))))
+	cells := []layout.FlexChild{ui.FlexSpace()}
 	for _, c := range cols {
-		head := th.Text(ui.Text2XS, strings.ToUpper(c.head)).Weight(font.SemiBold).Muted()
-		cells = append(cells, ui.Gap(2.5), ui.FixedColumn(c.width, ui.AlignEnd(head.Layout)))
+		cells = append(cells, ui.Gap(2), ui.FixedColumn(c.width, ui.AlignEnd(th.SectionHeading(c.head).Layout)))
 	}
-	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{}.Layout(gtx, cells...)
-	})
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
 }
 
 // rows is the tab's breakdown, the heaviest first.
@@ -377,42 +384,41 @@ func usageProviderTokensRow(th *ui.Theme, g api.UsageGroup, name string) usageRo
 }
 
 // usageBotRow is a bot's line, drawn as its look still; a bot deleted since
-// has no look left and stands bare.
+// has no look left, and keeps its column so the names stay on one line.
 func usageBotRow(g api.UsageGroup, look string) usageRow {
-	row := usageRow{key: g.Key, name: cmp.Or(g.Name, g.Key), UsageFigures: g.UsageFigures}
+	row := usageRow{key: g.Key, name: cmp.Or(g.Name, g.Key), UsageFigures: g.UsageFigures,
+		lead: func(gtx C) D { return D{Size: image.Pt(gtx.Dp(usageBotMarkW), 0)} }}
 	if look != "" {
-		row.lead = lookWidget(look, botPose{name: poseIdle, still: true}, ui.Space(5.5))
+		row.lead = lookWidget(look, botPose{name: poseIdle, still: true}, usageBotMarkW)
 	}
 	return row
 }
 
 // usageRowLine is one line of the table: its mark, name, share in percent, then
-// its figures; one it has none of is a muted "—".
+// its figures; one it has none of is a faint "—".
 func usageRowLine(gtx C, th *ui.Theme, row usageRow, share int, cols []usageColumn) D {
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(usageRowH)))
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight)))
 	cells := []layout.FlexChild{}
 	if row.lead != nil {
-		cells = append(cells, layout.Rigid(row.lead), ui.Gap(2.5))
+		cells = append(cells, layout.Rigid(row.lead), ui.Gap(2))
 	}
 	cells = append(cells,
 		layout.Flexed(1, th.Text(ui.TextSM, row.name).Truncated().Layout),
-		ui.Gap(2.5),
-		ui.FixedColumn(usageShareW, func(gtx C) D { return th.GaugeBar(gtx, share, th.MutedForeground) }),
+		ui.Gap(2),
+		ui.FixedColumn(usageShareW, func(gtx C) D { return th.GaugeBar(gtx, share, th.Foreground) }),
 	)
 	for _, c := range cols {
-		cells = append(cells, ui.Gap(2.5), ui.FixedColumn(c.width, c.cell(row)))
+		cells = append(cells, ui.Gap(2), ui.FixedColumn(c.width, c.cell(row)))
 	}
-	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
-	})
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
 }
 
-// figure is a cell's value, or a muted "—" with the row's reason on hover.
+// figure is a cell's value, or a faint "—" with the row's reason on hover.
 func (s *usageScreen) figure(th *ui.Theme, row usageRow, col string, has bool, value string) layout.Widget {
 	if has {
-		return ui.AlignEnd(th.Text(ui.TextSM, value).Mono().Layout)
+		return ui.AlignEnd(th.Text(ui.TextXS, value).Mono().In(th.Soft()).Layout)
 	}
-	dash := th.Text(ui.TextSM, "—").Mono().Muted().Layout
+	dash := th.Text(ui.TextXS, "—").Mono().In(th.Faint()).Layout
 	if row.missing == "" {
 		return ui.AlignEnd(dash)
 	}

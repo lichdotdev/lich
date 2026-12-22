@@ -110,11 +110,11 @@ type GaugeRowStyle struct {
 func (r GaugeRowStyle) Layout(gtx C) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		FixedColumn(r.LabelW, r.Label),
-		Gap(3),
+		Gap(2),
 		layout.Flexed(1, r.Bar),
-		Gap(3),
+		Gap(2),
 		FixedColumn(r.ReadingW, AlignEnd(r.Reading)),
-		Gap(3),
+		Gap(2),
 		FixedColumn(r.LeftW, AlignEnd(r.Left)),
 	)
 }

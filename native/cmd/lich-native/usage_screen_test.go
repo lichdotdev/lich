@@ -343,3 +343,50 @@ func TestNothingPricedTips(t *testing.T) {
 		}
 	}
 }
+
+// TestTheUsageSkeletonsRowsAreAsTallAsTheLoadedOnes: nothing may move when
+// the report lands.
+func TestTheUsageSkeletonsRowsAreAsTallAsTheLoadedOnes(t *testing.T) {
+	var loaded, skeleton int
+	r := newFrameRig(image.Pt(800, 100), func(gtx C, th *ui.Theme) {
+		loaded = usageRowLine(gtx, th, usageRow{name: "lich"}, 50, nil).Size.Y
+		skeleton = usageSkeletonRow(gtx, th).Size.Y
+	})
+	r.frame()
+	if loaded != skeleton {
+		t.Errorf("a skeleton row is %d tall, a loaded one %d", skeleton, loaded)
+	}
+}
+
+// TestTheFirstReadShowsItsSkeleton: the tabs, known before the report, stand
+// while it is out, and no empty screen claims there is nothing.
+func TestTheFirstReadShowsItsSkeleton(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	r := newFrameRig(image.Pt(1000, 700), func(gtx C, th *ui.Theme) { s.figures(gtx, th, usageRead{}, usageInput{}) })
+	r.frame()
+	writeShot(t, r, "usage-loading.png")
+	if !r.shows(i18n.T("usage.tab.provider")) || r.shows(i18n.T("usage.empty")) {
+		t.Errorf("the first read drew %s", r.drawn())
+	}
+}
+
+// TestANarrowUsageKeepsNamesAndPlans: beside the Plans column a narrow body
+// squeezed the table's names away, so the plans go under it.
+func TestANarrowUsageKeepsNamesAndPlans(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	read := usageRead{report: usageSample(), loaded: true}
+	read.report.Readout = true
+	in := usageInput{
+		name:  func(kind string) string { return kind },
+		plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}},
+	}
+	r := newFrameRig(image.Pt(600, 1000), func(gtx C, th *ui.Theme) { s.body(gtx, th, read, in) })
+	r.frame()
+	writeShot(t, r, "usage-narrow.png")
+	if !r.shows("claude") || !r.shows("PLANS") {
+		t.Fatalf("a narrow body drew %s", r.drawn())
+	}
+	if plans, row := r.glyph(t, "PLANS"), r.glyph(t, "claude"); plans.Y <= row.Y {
+		t.Errorf("the plans at %v are not under the table's first row at %v", plans, row)
+	}
+}

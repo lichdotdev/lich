@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -107,5 +108,43 @@ func TestTheServicesScreenOfAProjectWithNone(t *testing.T) {
 	r.click(t, r.at(t, i18n.T("sidebar.services.newService")))
 	if act.service != (serviceRequest{op: serviceAdd, project: "p"}) {
 		t.Errorf("New service asked %+v", act.service)
+	}
+}
+
+// With no service, New service is the empty screen's button alone.
+func TestTheServicesHeaderLeavesNewServiceToTheEmptyScreen(t *testing.T) {
+	label := i18n.T("sidebar.services.newService")
+	for total, want := range map[int]bool{0: false, 1: true} {
+		s := newServicesScreen()
+		var act sidebarAction
+		r := newFrameRig(image.Pt(640, 100), func(gtx C, th *ui.Theme) {
+			s.header(gtx, th, "p", servicesTally{total: total}, &act)
+		})
+		r.frame()
+		if r.shows(label) != want {
+			t.Errorf("with %d services the header draws %s", total, r.drawn())
+		}
+	}
+}
+
+// Under the pointer the … takes the readout's place, and leaves the address.
+func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
+	s := newServicesScreen()
+	web := svc("web", "p", api.ServiceFailed)
+	code := 1
+	web.ExitCode, web.URL = &code, "http://localhost:5173/"
+	var act sidebarAction
+	r := newFrameRig(image.Pt(320, 100), func(gtx C, th *ui.Theme) {
+		s.rowList(gtx, th, new(ui.Root), []backend.Service{web}, "", func(string) {}, &act)
+	})
+	r.frame()
+	if !r.shows("exit 1") {
+		t.Fatalf("a failed row at rest draws %s", r.drawn())
+	}
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: r.at(t, "web")})
+	r.frame()
+	r.frame()
+	if r.shows("exit 1") || !r.shows("localhost:5173") {
+		t.Errorf("a hovered row draws %s", r.drawn())
 	}
 }

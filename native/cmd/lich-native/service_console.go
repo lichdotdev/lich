@@ -127,7 +127,10 @@ func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int) error {
 		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.On(u.theme.Sidebar), v) }),
 		layout.Flexed(1, func(gtx C) D {
 			term := gtx
-			term.Constraints = layout.Exact(image.Pt(min(termWidth, size.X), gtx.Constraints.Max.Y))
+			// With the terminal's own padding, its text starts on the bar's 12.
+			lead := gtx.Dp(consolePadX) - gtx.Dp(terminalPadding.Left)
+			term.Constraints = layout.Exact(image.Pt(min(termWidth, size.X)-lead, gtx.Constraints.Max.Y))
+			defer op.Offset(image.Pt(lead, 0)).Push(gtx.Ops).Pop()
 			err = u.consoleTerminal(term, v)
 			return D{Size: gtx.Constraints.Max}
 		}),
@@ -244,6 +247,9 @@ func (u *window) fetchTail(v backend.Service) {
 	u.model.invalidate()
 }
 
+// consolePadX is where the console's text starts, on the bar and under it.
+var consolePadX = ui.Space(3)
+
 // consoleBar is the line over a service's console: its name, its state, the
 // way to stop it from the keyboard while it runs, and the buttons its state
 // offers.
@@ -257,25 +263,30 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 		})
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.Medium).Layout),
-		ui.Gap(3),
+		layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Layout),
+		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return consolePill(gtx, th, v) }),
-		layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
+		ui.Gap(2),
+	}
+	// The hint takes what the state and the buttons leave, and is cut there.
+	room := ui.FlexSpace()
+	if v.State == api.ServiceRunning {
+		hint := th.Text(ui.TextXS, i18n.T("sidebar.services.console.ctrlC")).In(th.Dim()).Truncated()
+		room = layout.Flexed(1, ui.AlignEnd(hint.Layout))
 	}
 	switch v.State {
 	case api.ServiceRunning:
-		children = append(children,
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("sidebar.services.console.ctrlC")).Muted().Layout), ui.Gap(3),
+		children = append(children, room, ui.Gap(2),
 			button(&c.restart, i18n.T("sidebar.services.restart"), ui.VariantOutline), ui.Gap(2),
 			button(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantOutline))
 	case api.ServiceStopping:
-		children = append(children, button(&c.force, i18n.T("sidebar.services.forceStop"), ui.VariantDestructive))
+		children = append(children, room, button(&c.force, i18n.T("sidebar.services.forceStop"), ui.VariantDestructive))
 	default:
-		children = append(children,
+		children = append(children, room,
 			button(&c.edit, i18n.T("sidebar.services.editShort"), ui.VariantGhost), ui.Gap(2),
 			button(&c.start, i18n.T("sidebar.services.start"), ui.VariantDefault))
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: consolePadX, Right: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }
