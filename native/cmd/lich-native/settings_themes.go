@@ -48,14 +48,11 @@ func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 		open.Variant, open.Size, open.TrailingIcon = ui.VariantSecondary, ui.SizeSM, icSettingsOpens
 		s.topOnNewTab(p.view.Selected)
 		v := p.look.view()
-		var actions []layout.FlexChild
+		var actions []layout.Widget
 		if p.view.Selected == themesViewInstalled {
 			actions = p.installedActions(gtx, th, v)
 		}
-		actions = append(actions, layout.Rigid(open.Layout))
-		return titleLine(gtx, th, label, s.themesTabs(th, v), func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, actions...)
-		})
+		return titleLine(gtx, th, label, s.themesTabs(th, v), append(actions, open.Layout))
 	}
 }
 
@@ -89,7 +86,7 @@ func (s *settingsScreen) themesTabs(th *ui.Theme, v appearanceView) layout.Widge
 
 // installedActions are the Installed view's controls at the end of the title's
 // line; Auto light/dark stands on the in-use theme's card.
-func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []layout.FlexChild {
+func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []layout.Widget {
 	if !slices.ContainsFunc(v.themes, func(e themeEntry) bool { return e.def.Source != nil }) {
 		return nil
 	}
@@ -99,7 +96,7 @@ func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []
 	}
 	b := th.Button(&p.check, i18n.T("settings.themePicker.checkUpdates"))
 	b.Variant, b.Size, b.Icon, b.Disabled = ui.VariantGhost, ui.SizeSM, icRefresh, checking
-	return []layout.FlexChild{layout.Rigid(b.Layout), ui.Gap(2)}
+	return []layout.Widget{b.Layout}
 }
 
 // installedThemesMark is what follows the Installed tab's name: how many

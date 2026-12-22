@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -44,6 +45,7 @@ func narrowExtensions(t *testing.T, th *ui.Theme) (*settingsScreen, *frameRig) {
 // wholeButton fails unless the button labeled label stands whole in the island.
 func wholeButton(t *testing.T, th *ui.Theme, r *frameRig, label string, trailing bool) {
 	t.Helper()
+	width := r.size.X
 	b := th.Button(new(ui.Clickable), label)
 	b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
 	if trailing {
@@ -53,26 +55,61 @@ func wholeButton(t *testing.T, th *ui.Theme, r *frameRig, label string, trailing
 	}
 	want := drawn(b.Layout, 5000).X
 	got, ok := r.smallestClickAt(r.glyph(t, label))
-	if !ok || got.Dx() < want || got.Max.X > narrowIsland {
-		t.Errorf("%q drawn in %v, want %d wide inside %d", label, got, want, narrowIsland)
+	if !ok || got.Dx() < want || got.Max.X > width {
+		t.Errorf("%q drawn in %v, want %d wide inside %d", label, got, want, width)
+	}
+}
+
+// wideSidebarIsland is the island in a 900 wide window with the sidebar
+// dragged out to 338.
+const wideSidebarIsland = 500
+
+// wholeTabs fails unless every tab is drawn as wide as on a wide screen.
+func wholeTabs(t *testing.T, r *frameRig, labels ...string) {
+	t.Helper()
+	narrow := r.size
+	widths := func() (out []int) {
+		r.settle(t)
+		for _, l := range labels {
+			b, _ := r.smallestClickAt(r.glyph(t, l))
+			out = append(out, b.Dx())
+			if r.size == narrow && b.Max.X > narrow.X {
+				t.Errorf("tab %q drawn in %v, past %d", l, b, narrow.X)
+			}
+		}
+		return out
+	}
+	got := widths()
+	r.size = image.Pt(3000, narrow.Y)
+	want := widths()
+	r.size = narrow
+	r.settle(t)
+	if !slices.Equal(got, want) {
+		t.Errorf("tabs %q are %v wide, want %v", labels, got, want)
 	}
 }
 
 func TestTheTitleLineKeepsItsActionsWholeInANarrowWindow(t *testing.T) {
 	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
-		t.Run("themes", func(t *testing.T) {
-			_, r := narrowThemes(t, th)
-			r.settle(t)
-			wholeButton(t, th, r, i18n.T("settings.themePicker.checkUpdates"), false)
-			wholeButton(t, th, r, i18n.T("settings.themesPage.installFrom"), true)
-		})
-		t.Run("extensions", func(t *testing.T) {
-			_, r := narrowExtensions(t, th)
-			r.settle(t)
-			wholeButton(t, th, r, i18n.T("settings.extensionsSettings.checkUpdates"), false)
-			wholeButton(t, th, r, i18n.T("settings.extensionsSettings.openFolder"), false)
-			wholeButton(t, th, r, i18n.T("settings.extensionsSettings.installFrom"), true)
-		})
+		for _, width := range []int{narrowIsland, wideSidebarIsland} {
+			t.Run(fmt.Sprint("themes ", width), func(t *testing.T) {
+				_, r := narrowThemes(t, th)
+				r.size.X = width
+				r.settle(t)
+				wholeButton(t, th, r, i18n.T("settings.themePicker.checkUpdates"), false)
+				wholeButton(t, th, r, i18n.T("settings.themesPage.installFrom"), true)
+				wholeTabs(t, r, i18n.T("settings.themesPage.catalogTab"), i18n.T("settings.themesPage.installedTab"))
+			})
+			t.Run(fmt.Sprint("extensions ", width), func(t *testing.T) {
+				_, r := narrowExtensions(t, th)
+				r.size.X = width
+				r.settle(t)
+				wholeButton(t, th, r, i18n.T("settings.extensionsSettings.checkUpdates"), false)
+				wholeButton(t, th, r, i18n.T("settings.extensionsSettings.openFolder"), false)
+				wholeButton(t, th, r, i18n.T("settings.extensionsSettings.installFrom"), true)
+				wholeTabs(t, r, i18n.T("settings.extensionsSettings.installedTab"), i18n.T("settings.extensionsSettings.catalog.title"))
+			})
+		}
 	})
 }
 
@@ -284,5 +321,41 @@ func TestTheStackedThemeInUseFillsItsCard(t *testing.T) {
 	// 40 more across is 25 more of a 16:10 preview.
 	if got := wide.Y - narrow.Y; got < 24 || got > 26 {
 		t.Errorf("40 more width moved the name down %d, want the preview's 25", got)
+	}
+}
+
+// The reason a folder would not open is at the end of the line.
+func TestAFolderErrorWrapsInsteadOfBeingCut(t *testing.T) {
+	th := shapingTheme()
+	tall := func(text string) int {
+		return drawn(func(gtx C) D {
+			return withErrorLine(gtx, th, text, ui.Space(4), func(C) D { return D{} })
+		}, 300).Y
+	}
+	long := "open folder: exec: \"xdg-open\": executable file not found in $PATH, install xdg-utils and try again"
+	if one, two := tall("open folder"), tall(long); two <= one {
+		t.Errorf("a long error is %d tall, a short one %d: cut, not wrapped", two, one)
+	}
+}
+
+func TestThePreviewSidebarsNamesStandInTheMiddleOfTheirRows(t *testing.T) {
+	r := newFrameRig(image.Pt(170, 200), func(gtx C, th *ui.Theme) { previewSidebar(gtx, th, ui.Dark) })
+	r.frame()
+	// A label's node runs on past its text, so the row is judged by its top.
+	line := drawn(r.theme.Text(previewSmall, "New").Layout, 5000).Y
+	names := []string{i18n.T("sidebar.sessionSidebar.newSessionButton")}
+	for _, s := range previewSessions {
+		names = append(names, i18n.T(s.nameKey))
+	}
+	for i, name := range names {
+		n := slices.IndexFunc(r.nodes(), func(n input.SemanticNode) bool { return n.Desc.Label == name })
+		if n < 0 {
+			t.Fatalf("%q not drawn:\n%s", name, r.drawn())
+		}
+		b := r.nodes()[n].Desc.Bounds
+		middle := int(previewSidePad) + i*int(previewRowH) + int(previewRowH)/2
+		if got := b.Min.Y + line/2; got < middle-1 || got > middle+1 {
+			t.Errorf("%q drawn from %d, %d tall, want centred on %d", name, b.Min.Y, line, middle)
+		}
 	}
 }

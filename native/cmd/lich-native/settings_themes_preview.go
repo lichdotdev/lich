@@ -169,7 +169,12 @@ func previewRow(gtx C, bg color.NRGBA, w layout.Widget) D {
 	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Op(gtx.Ops))
 	gtx.Constraints = layout.Exact(size)
 	layout.Inset{Left: previewRowPadX, Right: previewRowPadX}.Layout(gtx, func(gtx C) D {
-		return layout.W.Layout(gtx, w)
+		return layout.W.Layout(gtx, func(gtx C) D {
+			// W keeps the row's height as a minimum, and a label draws at the
+			// top of one.
+			gtx.Constraints.Min = image.Point{}
+			return w(gtx)
+		})
 	})
 	return D{Size: size}
 }
@@ -275,14 +280,14 @@ func ansiSwatches(gtx C, t themeLook) D {
 	return D{Size: image.Pt(len(ansiTokens)*(w+gap)-gap, h)}
 }
 
-// previewComposer is the composer's raised box, its placeholder, and the send
-// button in the primary.
 // previewComposerFill is the real composer's fill over the preview's island:
 // a theme's card may be the sidebar's own color, and the box would vanish.
 func previewComposerFill(p ui.Palette) color.NRGBA {
 	return (&ui.Theme{Palette: p, Surface: p.Sidebar}).Raised()
 }
 
+// previewComposer is the composer's raised box, its placeholder, and the send
+// button in the primary.
 func previewComposer(gtx C, th *ui.Theme, p ui.Palette) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return inkBox(gtx, previewComposerFill(p), ui.RadiusLG, previewCodePad, func(gtx C) D {

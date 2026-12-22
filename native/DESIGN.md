@@ -1807,8 +1807,8 @@ With nothing installed the tab has no count and no Check for updates, and says "
 out of sight says what waits on it with a count and a dot in a semantic tone, never by opening itself. The
 catalog's categories, search and order share one line, two when the pane is narrow (`stripLine`).
 
-On both screens the title line's actions never cut: where the island is too narrow for them beside the tabs
-they take a second line, at the right (`titleLine`). Another tab opens at its top. A folder that would not open
+On both screens the title line's actions and tabs never cut: where the island is too narrow the actions take
+lines of their own, at the right, and the tabs a line under the title (`titleLine`). Another tab opens at its top. A folder that would not open
 says so under the title, over the list however far it is scrolled. Opened before the installed list landed, the
 screen moves to Installed when it does, unless a tab was picked. The preview's composer wears the real one's
 `Raised()` over the island, so no theme loses it.

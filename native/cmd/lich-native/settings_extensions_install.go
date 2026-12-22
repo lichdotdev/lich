@@ -48,23 +48,21 @@ func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widg
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
 		open.Variant, open.Size, open.TrailingIcon, open.Lit = ui.VariantSecondary, ui.SizeSM, icSettingsOpens, p.installPanel.Opened()
-		var actions []layout.FlexChild
+		var actions []layout.Widget
 		if p.view.Selected == extensionsViewInstalled {
 			actions = s.installedActions(gtx, th, list)
 		}
-		actions = append(actions, layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
+		actions = append(actions, func(gtx C) D { return pop.Layout(gtx, open.Layout) })
 		// The folder's error stands under the title, in sight however far the
 		// list is scrolled.
 		return withErrorLine(gtx, th, p.snapshot().errorAt(errAtFolder), ui.Space(4), func(gtx C) D {
-			return titleLine(gtx, th, label, s.extensionsTabs(th, list), func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, actions...)
-			})
+			return titleLine(gtx, th, label, s.extensionsTabs(th, list), actions)
 		})
 	}
 }
 
-// withErrorLine is w over text on one line in the destructive tone, at the
-// row's left edge padX; text "" is w alone.
+// withErrorLine is w over text in the destructive tone, at the row's left
+// edge padX; text "" is w alone.
 func withErrorLine(gtx C, th *ui.Theme, text string, padX unit.Dp, w layout.Widget) D {
 	if text == "" {
 		return w(gtx)
@@ -72,7 +70,7 @@ func withErrorLine(gtx C, th *ui.Theme, text string, padX unit.Dp, w layout.Widg
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(w),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: padX, Right: padX, Bottom: extensionErrorPad}.Layout(gtx, th.Text(ui.TextXS, text).In(th.Destructive).Layout)
+			return layout.Inset{Left: padX, Right: padX, Bottom: extensionErrorPad}.Layout(gtx, th.Text(ui.TextXS, text).In(th.Destructive).Wrapped().Layout)
 		}),
 	)
 }

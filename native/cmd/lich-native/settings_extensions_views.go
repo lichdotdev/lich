@@ -49,9 +49,9 @@ func (s *settingsScreen) extensionsTabs(th *ui.Theme, list []backend.Extension) 
 
 // installedActions are the Installed view's buttons at the end of the title's
 // line.
-func (s *settingsScreen) installedActions(gtx C, th *ui.Theme, list []backend.Extension) []layout.FlexChild {
+func (s *settingsScreen) installedActions(gtx C, th *ui.Theme, list []backend.Extension) []layout.Widget {
 	p := &s.extensions
-	var actions []layout.FlexChild
+	var actions []layout.Widget
 	if slices.ContainsFunc(list, func(e backend.Extension) bool { return e.Release != "" }) {
 		if p.check.Clicked(gtx) {
 			s.checkExtensionUpdates()
@@ -61,14 +61,14 @@ func (s *settingsScreen) installedActions(gtx C, th *ui.Theme, list []backend.Ex
 		if p.snapshot().checking {
 			check.Text, check.Disabled = i18n.T("settings.extensionsSettings.checkingUpdates"), true
 		}
-		actions = append(actions, layout.Rigid(check.Layout), ui.Gap(2))
+		actions = append(actions, check.Layout)
 	}
 	if p.folder.Clicked(gtx) {
 		go s.openExtensionsFolder()
 	}
 	open := th.Button(&p.folder, i18n.T("settings.extensionsSettings.openFolder"))
 	open.Variant, open.Size, open.Icon = ui.VariantGhost, ui.SizeSM, icExtensionsFolder
-	return append(actions, layout.Rigid(open.Layout), ui.Gap(2))
+	return append(actions, open.Layout)
 }
 
 // installedMark is what follows the Installed tab's name: how many there are
