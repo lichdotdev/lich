@@ -30,7 +30,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   5px apart (`tabGap`); where the pinned tabs end the gap widens by `tabGroupMargin`, space and no rule. Close
   controls hide while any tab is being dragged. A project on a server wears its host in front of the name
   (see Remote servers), and its width comes on top of `tabWidthMax`, so its name keeps the room a local one's has.
-  The footer is two balloons over the stage (see below).
+  The footer is a line on the foot of each session's island (see below).
 - **Floating surfaces stand on an elevation; islands stay flat.** What floats over the window (a tooltip, a menu,
   a panel, a toast, a dialog) stands on `ui.ElevationLow`, `ElevationMid` or `ElevationHigh` with the 1px ring
   `th.FloatEdge`, and grows in from where it was called (see Elevation and Motion).
@@ -68,8 +68,7 @@ Elements are defined by space, hover and islands, not by enclosure.
 
 Inside an island, a change that adds a border, a rule, a pill, a second line or a nested surface is probably wrong. Reach for spacing,
 a hover state or the tooltip first. The folder tray is the one nested surface, and the reason is written
-under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The footer's balloons are the raised pills:
-they float over the terminal and need a ground of their own to read on it, standing on `ui.ElevationLow`. The extension and theme
+under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The extension and theme
 catalogs, their Installed tabs included, are the screens of cards, and the reason is written under them.
 
 ## Foundations
@@ -312,14 +311,14 @@ surfaces: they stay flat, with no edge at all.
 
 | Elevation | Surfaces |
 | --- | --- |
-| `ElevationLow` | tooltips, the footer's balloons, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
+| `ElevationLow` | tooltips, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
 | `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
-The balloons and a layout's drop label stand on their ground with no ring; the dragged tab and the peeks keep the
+A layout's drop label stands on its ground with no ring; the dragged tab and the peeks keep the
 `Border` hairline they wear at rest. `Elevation.Reach` is how far under its
-box a shadow falls: the toast stack stands `ElevationMid.Reach()` above the balloons, so a toast's shadow never
-darkens them.
+box a shadow falls: the toast stack stands `ElevationMid.Reach()` above the footer, so a toast's shadow never
+darkens it.
 
 Each elevation has a dark and a light set of shadows, picked by the theme's `Background` (OKLab lightness past
 0.6 reads as light): the light set is a third as dark, so a surface reads as high on either ground. An extension
@@ -329,6 +328,10 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 
 - **A well** holds what is not interface: code, a diff, a terminal, a web page. It is darker than its island,
   `RadiusLG`, with no edge, and it is the only thing darker than the island on a screen.
+- **A session's terminal** is a well filled with its theme's terminal background: 8 from the island's sides,
+  and from its top and foot where no header or footer band keeps that room (`wellInset`), its radius the
+  island's less that 8. The grid stands 8 inside it, on the header's text column. A light theme's is the
+  island's white. The backdrop's dots run over it.
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
   editable. A search field that only filters a list is the raised fill with no edge, 28 tall.
 - **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: 28 tall, a raised `RadiusLG` track
@@ -503,8 +506,8 @@ edges and leave the middle, where the text is, calm.
 
 - **Where.** The stage island of a session, each pane of a layout, Home and the empty stage, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
-  ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
-  between its cells.
+  ground of its own (`Snapshot.Bare`): its well is filled with the terminal's background under the field, and
+  the dots show between its cells.
 - **How much.** A session's field eases out from the top of its island with no visible edge, faint by 55%
   and gone by 65% (`backdropFade`): the field brightens toward the ember, so a fade that waits to start
   reads as a cut. It shows at the backdrop's Strength, `backdropOpacity` (0.25) until the user sets it; the
@@ -620,40 +623,35 @@ typed and the first ten only, counted "10/52" once there are more, with the quer
 answer was cut. Keeping Files to ten keeps In content on screen; typing more narrows them. Down in the field and
 the arrows walk the files and then the lines, and Enter or a click opens the file, a line on its number.
 
-### The footer's balloons
+### The session's foot
 
-The footer is no strip: the two sides the footer editor arranges float as two balloons over the foot of the
-stage, the left side in its bottom-left corner and the right side in its bottom-right (`footer_balloons.go`).
-A balloon is a raised pill (`th.Raised` over `Sidebar`) at `RadiusLG`, `Space(0.5)` around the footer's 32px items so their
-`RadiusMD` hover sits concentric in it, and it stands on the island's 8px edge from the sides and the foot.
-Each is one line: the right side is measured first, the left takes what is left, and an item that does not fit
-is left out with the ones after it, never wrapped onto a second line. A side with nothing to show draws no pill.
-A balloon is not an island and carries no `Border` hairline or ring: the raised ground and `ui.ElevationLow` set it
-off the terminal.
+The footer is a line on the foot of the session's island, with no ground of its own: the left side the footer
+editor arranges at the left, the right side at the right (`footer_balloons.go`). An item is a header's 28
+(`footItemHeight`), 8 from the island's sides and foot, so its mark stands on the header's 16. Each side is one
+line: the right one is measured first, the left takes what is left, and an item that does not fit is left out
+with the ones after it, never wrapped onto a second line.
 
-The balloons never cover the agent's prompt. A terminal under them gives up a band at its foot
-(`balloonBand`, the balloon and the 8px edge above and below it), so the PTY has fewer rows and the
-balloons stand in the room it left; the grid only loses whole rows. The band follows the session's kind, not the
-agent live in its PTY, so the grid is resized once, not each time an agent starts or ends. In a layout the
-balloons stand on the stage's foot, flush with its sides and its foot, under the panes, reading the focused
-pane's session. Every pane stops a gutter over them (`layoutBalloonBand`, the balloon and a gutter), and the
-band stays where it is however the focus moves, so no pane's grid is resized.
+The footer never covers the agent's prompt. A terminal over it gives up a band at its foot (`balloonBand`, 44,
+the line and the 8px edge above and below it), the mirror of the header's, so the PTY has fewer rows; the grid
+only loses whole rows. The band follows the session's kind, not the agent live in its PTY, so the grid is
+resized once, not each time an agent starts or ends. In a layout each terminal's pane keeps a footer and a band
+of its own, whichever pane has the focus, so moving the focus resizes no pane. The focused pane's is the
+footer of the session it follows; another pane's tells what its own checkout does, its items take no click and
+have no context menu, and a press on the pane focuses it.
 
-A plain terminal (a `shell` session), a service's console and Home carry no balloons and no band: the terminal
-takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
-composer (see The chat view), and the chat takes the band back. A layout keeps the
-balloons and the band while it holds an agent's terminal, whichever pane has the focus, a chat's included, so
-moving the focus resizes no pane; a layout of chats carries none. Settings, Pulls and an
+A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal's
+well takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
+composer (see The chat view), and the chat takes the band back. Settings, Pulls and an
 extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
 default attach and the changes on the left, the branch and the context on the right (the branch followed by what
 it has to push and pull, "↑2 ↓1" in muted mono, each count left out at zero and the name cut first, in the
-balloon and the chat's crumbs alike); the model, the cost and
+footer and the chat's crumbs alike); the model, the cost and
 the hands-on time wait in the editor's pool. A fact another place already shows is no item: the pull request
 is the card's chip, the project the tab, the plan's usage the sidebar's account row.
 
-An extension's panel rises from the stage's foot over the band: while it is up the balloons are not drawn and the
+An extension's panel rises from the stage's foot over the band: while it is up the footer is not drawn and the
 terminal takes the band back, in the one resize the panel's slide already makes. Changes takes the stage whole and
 resizes nothing under it.
 
@@ -985,7 +983,7 @@ never makes the Latest pill show.
   Inside the box stand only the provider's controls, one line under the text: first the attach "+", a ghost
   `SizeIconXS` button with Lucide's `plus` and "Attach files" in its tooltip, always there whatever the footer's
   layout holds, which opens the file picker for that pane's own session; then the model with its effort in one chip ("Opus 5.5 · high") and the mode, each a ghost chip with a chevron.
-  After them the footer's context ring with its percentage, the same readout as the terminal's balloon, when the
+  After them the footer's context ring with its percentage, the same readout as the terminal's footer, when the
   session reports a window. Last, while the session has open sessions it opened (`OriginSessionID`, the sidebar
   tree's), a wide ghost chip of them (`chat_children.go`, Paseo's "subagents" chip, made to say more): up to three
   of their providers' pixel marks, "3 sessions" and, in `ToneWait`, "· 1 waiting". It opens a panel the native
@@ -1019,7 +1017,7 @@ never makes the Latest pill show.
   the box, outside it with no fill, one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
   along the line: at the left a `TextXS` muted project, a slash and the branch,
-  which opens Changes as its balloon did, then the changes, only while there are some
+  which opens Changes as the terminal's footer does, then the changes, only while there are some
   (files above 0): in the left's style, a small file-diff glyph, the file count and `+added -deleted` (`TonePass`,
   `Destructive`) in `TextXS`, the conflict mark and their count (`ToneWait`) in their place while files are in
   conflict, on the same line and height, no fill at rest and the kit's hover fill under the
@@ -1224,23 +1222,23 @@ never makes the Latest pill show.
 
 ### The session's strip
 
-The balloons' mirror: an agent session's terminal, or its chat, gives up a band at its top
-(`sessionBandHeight`, `session_band.go`): the selector and `balloonInset` over and under it, so the PTY has fewer
-rows and nothing floats over the agent's banner. It follows the session's kind like the foot's band, so the grid
-is resized once, and Changes over the stage does not take it back. A plain terminal, a service's
-console, Home and a split carry none. The chat starts under it.
+An agent session's terminal, or its chat, gives up a band at its top (`sessionBandHeight`, `session_band.go`):
+44, a header's 28 with 8 over and under it, so the PTY has fewer rows and nothing floats over the agent's
+banner. Channels, Changes and the other screens head their islands at the same height. It follows the
+session's kind like the foot's band, so the grid is resized once, and Changes over the stage does not take it
+back. A plain terminal, a service's console, Home and a split carry none. The chat starts under it.
 
-The strip has no ground. At its left the provider as the window names it, then the session's label: `TextSM`,
-the provider in `MutedForeground` and the label in `Foreground`, cut with an ellipsis when the room is short. At
-its right the GUI | TUI selector (`chat_switch.go`), which takes its room first: the segmented control in its
-`Border` track, items h-5 with a `Text2XS` label and a size-3 icon, the view on screen in `Accent`. Only a
-provider `chat.Kinds` lists gets the selector, so a Codex or Crush session's strip is the name alone. While the
-agent works, or a switch is on its way, it takes no click and says why in a tooltip.
+The strip has no ground. At its left the provider's mark, or the bot's look, 16 from the island's edge, then
+the session's label in `TextSM` semibold, cut with an ellipsis when the room is short. At its right, 8 from the
+edge, the GUI | TUI selector (`chat_switch.go`), which takes its room first: the segmented control, items h-5
+with a `Text2XS` label and a size-3 icon, the view on screen in `Accent`. Only a provider `chat.Kinds` lists
+gets the selector, so a Codex or Crush session's strip is the name alone. While the agent works, or a switch is
+on its way, it takes no click and says why in a tooltip.
 
 A split's pane is headed by this same strip (`sessionHeader`), at the same height, with the same type and
 spacing and no hairline under it, so a session reads the same alone and in a layout. Only the pane's own controls
-are added at its right, after the selector: the delegates chip, then zoom and unsplit, or while zoomed the chip
-that names what the zoom hides, "2 more" muted and "· 1 waiting" in `ToneWait`. Out of focus the label turns `MutedForeground`. In a layout whose panes come
+are added at its right, 8 after the selector: the delegates chip, then zoom and unsplit (`IconAction`, 4 apart), or
+while zoomed the chip that names what the zoom hides, "2 more" muted and "· 1 waiting" in `ToneWait`. Out of focus the label turns `MutedForeground`. In a layout whose panes come
 from more than one project, the project leads the muted run, "lich · Claude Code · Claude 3", and the label is
 the part cut first; a layout of one project names none.
 
@@ -1296,7 +1294,7 @@ to the chrome takes the same gap rather than a number of its own.
 
 ### Changes
 
-The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the balloons under
+The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the footer under
 it. Its line counts open it on **Changes**, its branch on Changes when there is something to commit and on
 **History** when there is not; Ctrl+G toggles it. It has no ×: the way back is the button naming the session at the
 header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
@@ -1587,8 +1585,8 @@ else changes: a remote project has no color, badge or border of its own.
 ### Toasts
 
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
-balloon and ending at its right edge, or over the stage's foot at the window's edge where there are none
-(`layoutToasts`), so a toast's shadow ends before the balloons. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the
+footer's right side and ending at its right edge, or over the stage's foot at the window's edge where there is none
+(`layoutToasts`), so a toast's shadow ends before the footer. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the
 next. Its content is a 14 glyph (info muted, success `TonePass`, warning `ToneWait`, error `Destructive`), the
 title `TextSM` medium, the description `TextXS` muted, and under the text, starting where it starts, the buttons at
 28: secondary ones lifted, the action strong. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
@@ -1721,8 +1719,8 @@ pointer again, every frame, and the cursor flickers with no click landing.
   Install, which runs the package manager's command in a shell card with Website beside it as a ghost, or Sign
   in, which runs its auth login there. The path is the name's tooltip. Git's identity form opens under its row,
   inset to the text. The rows stand apart by space.
-- **Footer.** The preview is a stage on `Background` with the two balloons at its foot, each side's items read
-  with example values and left out past the room, as over a session (`previewBalloon`). The editor's zones and
+- **Footer.** The preview is a stage on `Background` with the two sides at its foot, each one's items read
+  with example values and left out past the room, as on a session (`previewBalloon`). The editor's zones and
   chips stay as they are, a chip resting on its fill with no edge (the ring marks the keyboard's): dragging is
   the editor.
 - **Hotkeys.** The chord is a `KeyCap` that records a new one on a click; recording, it is a bordered box in the

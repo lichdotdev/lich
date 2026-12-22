@@ -107,7 +107,7 @@ func TestTerminalColorsFromBundledAndCustomThemes(t *testing.T) {
 	if dark.Cursor.A != 0 {
 		t.Errorf("Dark cursor = %v, want libghostty's default", dark.Cursor)
 	}
-	if dark.Background != rgb(0x141414) || dark.Foreground != rgb(0xd4d4d4) {
+	if dark.Background != rgb(0x0e0e0e) || dark.Foreground != rgb(0xd4d4d4) {
 		t.Errorf("Dark terminal foreground/background = %v/%v", dark.Foreground, dark.Background)
 	}
 	if dark.ANSI != wantANSI {

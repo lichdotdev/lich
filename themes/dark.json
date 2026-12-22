@@ -41,7 +41,7 @@
     "sidebar-ring": "oklch(0.552 0.016 285.938)"
   },
   "terminal": {
-    "background": "#141414",
+    "background": "#0e0e0e",
     "foreground": "#d4d4d4",
     "black": "#151515",
     "red": "#ff646d",

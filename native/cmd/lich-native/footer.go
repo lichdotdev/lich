@@ -278,7 +278,7 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 	}
 	switch s.ID {
 	case "attach":
-		return f.attachButton(gtx, th, in, icAttach)
+		return f.attachButton(gtx, th, w, in, icAttach)
 	case "changes":
 		chip := func(gtx C) D {
 			return footerButton(gtx, th, f.root, w, i18n.T("shell.footerBar.reviewChanges"), true, false, changesContent(in.git))
@@ -294,9 +294,13 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 		}
 		if f.git != nil && in.inRepository() {
 			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
-			return f.tour.Anchor(gtx, worktreesBranch, func(gtx C) D {
+			branch := func(gtx C) D {
 				return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
-			})
+			}
+			if s.Pane != "" {
+				return branch(gtx)
+			}
+			return f.tour.Anchor(gtx, worktreesBranch, branch)
 		}
 		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }
 		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, checkoutMaxWidth, glyph, s.Text)
@@ -312,8 +316,8 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 }
 
 // attachButton is the attach item drawn with glyph.
-func (f *footer) attachButton(gtx C, th *ui.Theme, in footerInput, glyph icons.Glyph) D {
-	return footerButton(gtx, th, f.root, f.w("attach"), i18n.T("shell.footerBar.attachFile"), false, in.sessionID == "", iconOnly(glyph))
+func (f *footer) attachButton(gtx C, th *ui.Theme, w *footerWidgets, in footerInput, glyph icons.Glyph) D {
+	return footerButton(gtx, th, f.root, w, i18n.T("shell.footerBar.attachFile"), false, in.sessionID == "", iconOnly(glyph))
 }
 
 // readout draws the readings that carry a tooltip.
