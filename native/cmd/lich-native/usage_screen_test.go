@@ -7,7 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -388,5 +393,73 @@ func TestANarrowUsageKeepsNamesAndPlans(t *testing.T) {
 	}
 	if plans, row := r.glyph(t, "PLANS"), r.glyph(t, "claude"); plans.Y <= row.Y {
 		t.Errorf("the plans at %v are not under the table's first row at %v", plans, row)
+	}
+}
+
+// The windows Claude Code and Codex file keep their period on the card, in
+// every language.
+func TestAPlansWindowNameIsNotCut(t *testing.T) {
+	plan := backend.QuotaPlan{Windows: []backend.QuotaWindow{
+		{Kind: api.QuotaWindowSession, Seconds: 5 * hour},
+		{Kind: api.QuotaWindowWeekly, Seconds: 7 * day},
+		{Kind: api.QuotaWindowMonthly, Seconds: 30 * day},
+		{Kind: api.QuotaWindowUsage},
+		{Kind: api.QuotaWindowOnDemand},
+	}}
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(280, 1000)}}
+		room := gtx.Dp(usageLabelW(gtx, th, []usageAccount{{plan: plan}}))
+		for _, g := range quotaGauges(plan, time.Now()) {
+			if w := drawn(th.Text(ui.TextXS, g.Label).Layout, 5000).X; w > room {
+				t.Errorf("%q takes %d of a %d column", g.Label, w, room)
+			}
+		}
+	})
+}
+
+// A narrow body stacks the plans from the first frame, so they do not move from
+// beside the skeleton to under the table when the report lands.
+func TestANarrowUsageStacksThePlansWhileItReads(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	r := newFrameRig(image.Pt(600, 900), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, in) })
+	r.frame()
+	writeShot(t, r, "usage-loading-narrow.png")
+	plans, tabs := r.glyph(t, "PLANS"), r.glyph(t, i18n.T("usage.tab.provider"))
+	if plans.Y <= tabs.Y || plans.X > tabs.X {
+		t.Errorf("the plans at %v are not under the tabs at %v", plans, tabs)
+	}
+}
+
+// A body too narrow for the four totals in a line shows them all on two.
+func TestTheUsageTotalsAreAllShownWhenNarrow(t *testing.T) {
+	const width = 420
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	report := usageSample()
+	report.Readout = true
+	r := newFrameRig(image.Pt(width, 300), func(gtx C, th *ui.Theme) { s.stats(gtx, th, report) })
+	r.frame()
+	for _, label := range []string{"usage.stat.cost", "usage.stat.tokens", "usage.stat.sessions", "usage.stat.handsOn"} {
+		want := i18n.T(label)
+		// A text's node starts where the text does and ends with its clip.
+		at, w := r.glyph(t, want), drawn(r.theme.Text(ui.TextXS, want).Layout, 5000).X
+		if at.X+w > width {
+			t.Errorf("%s at %v, %d wide, leaves a %d body", want, at, w, width)
+		}
+	}
+}
+
+// The plans under a loading table keep their spacing in a window too short for
+// them: they are cut at the foot, as the loaded list cuts them.
+func TestTheStackedPlansAreNotSqueezedWhileLoading(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	gap := func(height int) int {
+		r := newFrameRig(image.Pt(600, height), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, in) })
+		r.frame()
+		return r.glyph(t, "Weekly · 7d").Y - r.glyph(t, "Session · 5h").Y
+	}
+	if short, tall := gap(520), gap(900); short != tall {
+		t.Errorf("the plan's rows stand %d apart in a short window, %d in a tall one", short, tall)
 	}
 }

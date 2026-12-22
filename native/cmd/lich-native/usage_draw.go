@@ -124,14 +124,12 @@ func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 		tokensNote = i18n.T("usage.stat.uncounted", i18n.Args{"count": n})
 	}
 	t := r.Total
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(cost),
-		ui.Gap(14),
-		layout.Rigid(usageStat(th, i18n.T("usage.stat.tokens"), usageCount(usageTokens(t)), tokensNote)),
-		ui.Gap(14),
-		layout.Rigid(usageStat(th, i18n.T("usage.stat.sessions"), strconv.Itoa(t.Sessions), "")),
-		ui.Gap(14),
-		layout.Rigid(usageStat(th, i18n.T("usage.stat.handsOn"), usageHandsOn(t.HandsOnSeconds), "")),
+	// A body too narrow for the four in a line breaks them into two.
+	return ui.Wrap{GapX: ui.Space(14), GapY: ui.Space(4), ContentStart: true}.Layout(gtx,
+		ui.WrapItem(cost),
+		ui.WrapItem(usageStat(th, i18n.T("usage.stat.tokens"), usageCount(usageTokens(t)), tokensNote)),
+		ui.WrapItem(usageStat(th, i18n.T("usage.stat.sessions"), strconv.Itoa(t.Sessions), "")),
+		ui.WrapItem(usageStat(th, i18n.T("usage.stat.handsOn"), usageHandsOn(t.HandsOnSeconds), "")),
 	)
 }
 
@@ -168,9 +166,9 @@ func usageStat(th *ui.Theme, label, value, note string) layout.Widget {
 		th.Text(ui.TextXS, label).Muted().Layout,
 		th.Text(usageStatSize, value).Weight(font.SemiBold).Layout,
 	}
-	if note != "" {
-		lines = append(lines, usageNote(th, note))
-	}
+	// A total with no note keeps its line, so Wrap, which centres, leaves the
+	// labels of a line level.
+	lines = append(lines, usageNote(th, cmp.Or(note, " ")))
 	return ui.Stack(1, lines...)
 }
 

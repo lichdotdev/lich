@@ -5,6 +5,7 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/ui"
@@ -15,7 +16,7 @@ var usageSkeletonStats = []unit.Dp{ui.Space(24), ui.Space(16), ui.Space(10), ui.
 
 // skeleton is the report while its first read is out: the totals, the chart,
 // the tabs, whose labels are already known, and rows down to the bottom.
-func (s *usageScreen) skeleton(gtx C, th *ui.Theme) D {
+func (s *usageScreen) skeleton(gtx C, th *ui.Theme, in usageInput) D {
 	stats := func(gtx C) D {
 		var cells []layout.FlexChild
 		for i, w := range usageSkeletonStats {
@@ -42,10 +43,28 @@ func (s *usageScreen) skeleton(gtx C, th *ui.Theme) D {
 		layout.Rigid(func(gtx C) D { return s.skeletonBars(gtx, th) }), ui.VGap(2),
 		layout.Rigid(axis), ui.VGap(6),
 		layout.Rigid(func(gtx C) D { return s.tabsList(gtx, th) }), ui.VGap(8),
+		layout.Flexed(1, func(gtx C) D { return s.skeletonRows(gtx, th, in.plans) }),
+	)
+}
+
+// skeletonRows fills what is left with rows, or, where the plans stack under the
+// table, a few rows and the plans, which are read already.
+func (s *usageScreen) skeletonRows(gtx C, th *ui.Theme, plans []usageAccount) D {
+	row := func(gtx C, _ int) D { return usageSkeletonRow(gtx, th) }
+	if len(plans) == 0 {
+		return ui.SkeletonFill{MaxRows: usageSkeletonRows}.Layout(gtx, row)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return ui.SkeletonFill{MaxRows: usageSkeletonStacked}.Layout(gtx, row) }),
+		ui.VGap(6),
 		layout.Flexed(1, func(gtx C) D {
-			return ui.SkeletonFill{MaxRows: usageSkeletonRows}.Layout(gtx, func(gtx C, _ int) D {
-				return usageSkeletonRow(gtx, th)
-			})
+			// The plans run past the foot as they do in the list: cut, never
+			// squeezed into what is left.
+			size := gtx.Constraints.Max
+			defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = 0, unboundedHeight
+			s.plansColumn(th, plans)(gtx)
+			return D{Size: size}
 		}),
 	)
 }
@@ -69,8 +88,13 @@ func (s *usageScreen) skeletonBars(gtx C, th *ui.Theme) D {
 	return D{Size: image.Pt(full, h)}
 }
 
-// usageSkeletonRows bounds the rows of a window of any height.
-const usageSkeletonRows = 64
+// usageSkeletonRows bounds the rows of a window of any height, and
+// usageSkeletonStacked is how many stand over the plans.
+const (
+	usageSkeletonRows    = 64
+	usageSkeletonStacked = 3
+	unboundedHeight      = 1 << 20
+)
 
 // usageSkeletonRow is usageRowLine with a bar in every column.
 func usageSkeletonRow(gtx C, th *ui.Theme) D {

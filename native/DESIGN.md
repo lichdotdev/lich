@@ -1428,8 +1428,8 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
   tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
 - **Four stats, each with the line that says what it leaves out**, `Text2XS` in `th.Dim` under the 22sp figure:
   a cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
-  they miss (a count past one). No line when nothing is left out. The stats stand `Space(14)` apart and
-  `Space(7)` over the chart, the mockup's.
+  they miss (a count past one). Nothing under it when nothing is left out. The stats stand `Space(14)` apart
+  and `Space(7)` over the chart, the mockup's, and break into two lines where the four do not fit.
 - **One table, four tabs**, the segmented control: Provider, Project, Model, Bot, costliest first. A row is
   `ui.RowHeight` with no fill and no side inset, its mark on the title's 16: the mark (a provider's, a bot's
   look, whose column a bot with none keeps), the name, the share, then sessions, tokens and cost in `TextXS`
@@ -1437,14 +1437,16 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
   `th.Faint` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
 - **Plans** is a `SectionHeading` and a card per signed-in account, `Space(2)` apart: `th.Card`, `RadiusXL`,
   `Space(3)` of padding and between its lines. The mark, the name, the plan muted, then a `ui.GaugeRowStyle`
-  per window, its reading and time left in `Text2XS` mono. It reads the window's quota store; there is no
+  per window, its reading and time left in `Text2XS` mono. The window names share one column on every card,
+  as wide as the widest of them, from `Space(20)` to `Space(24)`. It reads the window's quota store; there is no
   history to chart.
 - **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
   with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
   tokens, and the day's card and the table have no cost. **Nothing priced** with the readout on
   (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
   "$0.00" would read as free.
-- **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`). A read that failed is
+- **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
+  body as the table is, three rows over the plans. A read that failed is
   one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
   button, centred in the island: the body leaves under it what the header takes over it.
 
@@ -2045,7 +2047,8 @@ no word. No dot: the glyph is the state. No button on the row: its actions are i
 console. The list scrolls.
 
 The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
-are never cut. While it runs, how to stop it from the keyboard stands before them in `th.Dim`. On a narrow bar
+are never cut; a long name is, before them. While it runs, how to stop it
+from the keyboard stands before them in `th.Dim`. On a narrow bar
 the hint is left out whole, never cut, and after it the state's words, the dot staying. The bar's text and the
 terminal's start on the same column, `Space(3)` in.
 

@@ -18,6 +18,9 @@ var (
 // usageShot opens the screen as -usage asks, a sample pinned against the
 // backend's own report and plans.
 func (u *window) usageShot() error {
+	pinPlans := func() {
+		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
+	}
 	switch *flagUsage {
 	case "":
 		return nil
@@ -28,6 +31,7 @@ func (u *window) usageShot() error {
 			read.err = errors.New("the usage ledger is locked by another lich")
 		}
 		u.usageView.pinned, u.usageView.read = true, read
+		pinPlans()
 	case "sample", "cost-off", "unpriced":
 		report := usageSample()
 		if *flagUsage == "unpriced" {
@@ -35,7 +39,7 @@ func (u *window) usageShot() error {
 		}
 		report.Readout = *flagUsage != "cost-off"
 		u.usageView.pinned, u.usageView.read = true, usageRead{report: report, loaded: true}
-		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
+		pinPlans()
 	default:
 		return fmt.Errorf("-usage: no state %q", *flagUsage)
 	}

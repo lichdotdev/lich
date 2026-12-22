@@ -8,6 +8,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -152,33 +153,47 @@ func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
 }
 
 // In every language the Ctrl+C hint is whole or absent, and the buttons keep
-// their width on the narrow window's console.
+// their width on the narrow window's console, whatever the name and state ask.
 func TestTheConsoleBarCutsNeitherItsHintNorItsButtons(t *testing.T) {
 	defer i18n.SetCurrent(i18n.Current())
 	const wide, narrow = 900, 300
 	for _, l := range i18n.Locales {
 		i18n.SetCurrent(l)
 		hint := i18n.T("sidebar.services.console.ctrlC")
-		buttons := map[int][]int{}
-		for _, width := range []int{wide, narrow} {
-			u := &window{model: newTestModel(nil), console: newServiceConsole()}
-			r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
-				u.consoleBar(gtx, th, svc("web", "p", api.ServiceRunning))
-			})
-			r.frame()
-			if r.shows(hint) != (width == wide) {
-				t.Errorf("%s at %d: the bar draws %s", l, width, r.drawn())
-			}
-			for _, n := range r.nodes() {
-				if n.Desc.Class == semantic.Button {
-					buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped} {
+			buttons := map[int][]int{}
+			for _, width := range []int{wide, narrow} {
+				u := &window{model: newTestModel(nil), console: newServiceConsole()}
+				r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+					u.consoleBar(gtx, th, svc("a-storybook-with-a-long-name", "p", state))
+				})
+				r.frame()
+				if running := state == api.ServiceRunning; r.shows(hint) != (running && width == wide) {
+					t.Errorf("%s %s at %d: the bar draws %s", l, state, width, r.drawn())
+				}
+				for _, n := range r.nodes() {
+					if n.Desc.Class == semantic.Button {
+						buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
+					}
 				}
 			}
+			slices.Sort(buttons[wide])
+			slices.Sort(buttons[narrow])
+			if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
+				t.Errorf("%s %s: buttons %v wide, %v narrow", l, state, buttons[wide], buttons[narrow])
+			}
 		}
-		slices.Sort(buttons[wide])
-		slices.Sort(buttons[narrow])
-		if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
-			t.Errorf("%s: buttons %v wide, %v narrow", l, buttons[wide], buttons[narrow])
+	}
+}
+
+// The terminal is not zoomed, so its own padding is taken off at its scale and
+// its text stays on the bar's column at any zoom.
+func TestTheConsolesTextStaysOnTheBarsColumnWhenZoomed(t *testing.T) {
+	unzoomed := unit.Metric{PxPerDp: 1, PxPerSp: 1}
+	for _, zoom := range []float32{0.75, 1, 1.5, 2} {
+		gtx := C{Metric: unit.Metric{PxPerDp: zoom, PxPerSp: zoom}}
+		if got, want := consoleLead(gtx, unzoomed)+unzoomed.Dp(terminalPadding.Left), gtx.Dp(consolePadX); got != want {
+			t.Errorf("zoom %v: the text starts at %d, the bar's at %d", zoom, got, want)
 		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -128,7 +129,7 @@ func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int) error {
 		layout.Flexed(1, func(gtx C) D {
 			term := gtx
 			// With the terminal's own padding, its text starts on the bar's 12.
-			lead := gtx.Dp(consolePadX) - gtx.Dp(terminalPadding.Left)
+			lead := consoleLead(gtx, u.terms.unzoomed)
 			term.Constraints = layout.Exact(image.Pt(min(termWidth, size.X)-lead, gtx.Constraints.Max.Y))
 			defer op.Offset(image.Pt(lead, 0)).Push(gtx.Ops).Pop()
 			err = u.consoleTerminal(term, v)
@@ -247,6 +248,11 @@ func (u *window) fetchTail(v backend.Service) {
 	u.model.invalidate()
 }
 
+// consoleLead is what sets the console's terminal in from its panel.
+func consoleLead(gtx C, unzoomed unit.Metric) int {
+	return gtx.Dp(consolePadX) - unzoomed.Dp(terminalPadding.Left)
+}
+
 // consolePadX is where the console's text starts, on the bar and under it.
 var consolePadX = ui.Space(3)
 
@@ -262,10 +268,15 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 			return b.Layout(gtx)
 		})
 	}
-	// The buttons keep their room: the state and the hint have what is left.
+	// The buttons keep their room: the name, then the state and the hint have
+	// what is left.
 	children := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Layout),
-		layout.Flexed(1, func(gtx C) D { return consoleStatus(gtx, th, v) }),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout),
+				layout.Flexed(1, func(gtx C) D { return consoleStatus(gtx, th, v) }),
+			)
+		}),
 		ui.Gap(2),
 	}
 	switch v.State {
