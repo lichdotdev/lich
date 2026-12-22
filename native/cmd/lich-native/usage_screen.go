@@ -24,8 +24,10 @@ var (
 	usageSplitW = unit.Dp(860)
 	// The gauges' label column grows for a longer language, and stops where the
 	// bar would be too short to read.
-	usageLabelMin = ui.Space(20)
-	usageLabelMax = ui.Space(24)
+	usageBodyTop    = ui.Space(2)
+	usageBodyBottom = ui.Space(4)
+	usageLabelMin   = ui.Space(20)
+	usageLabelMax   = ui.Space(24)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
@@ -167,12 +169,7 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
 			layout.Flexed(1, func(gtx C) D {
-				body := layout.Inset{Top: ui.Space(2), Left: ui.Space(4), Right: ui.Space(4), Bottom: ui.Space(4)}
-				if read.empty() {
-					// The empty screen centres in the island, so it leaves under
-					// it what the header takes over it.
-					body.Top, body.Bottom = 0, ui.ScreenHeaderHeight+2*ui.Space(2)
-				}
+				body := layout.Inset{Top: usageBodyTop, Left: ui.Space(4), Right: ui.Space(4), Bottom: usageBodyBottom}
 				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
 			}),
 		)
@@ -213,7 +210,10 @@ func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput
 		notice := th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped()
 		return layout.Inset{Top: ui.Space(1)}.Layout(gtx, notice.Layout)
 	case read.empty():
-		return th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
+		// The empty screen centres in the island, so it leaves under it what
+		// the header and the body's insets take more over it.
+		under := layout.Inset{Bottom: ui.ScreenHeaderHeight + 2*ui.Space(2) + usageBodyTop - usageBodyBottom}
+		return under.Layout(gtx, th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout)
 	}
 	return s.report(gtx, th, read.report, in)
 }
@@ -292,7 +292,7 @@ func usagePeriodLabel(days int) string {
 // history of a plan to chart, so it is the reading alone.
 func (s *usageScreen) plansColumn(th *ui.Theme, plans []usageAccount) layout.Widget {
 	heading := th.SectionHeading(i18n.T("usage.plans"))
-	heading.Inset = layout.Inset{Left: ui.Space(0.5), Bottom: ui.Space(0.5)}
+	heading.Inset = layout.Inset{Bottom: ui.Space(0.5)}
 	return func(gtx C) D {
 		labelW := usageLabelW(gtx, th, plans)
 		blocks := []layout.Widget{heading.Layout}

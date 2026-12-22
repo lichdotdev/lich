@@ -1424,7 +1424,8 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
 
 - **Gray and the providers' marks; color only for state.** The day bars are the gauges' track (`th.Border`),
   the hovered one `Foreground`, rounded 2 at every corner, with its date, cost, tokens and sessions in a
-  `TooltipCard`. A table row's share of the total is a `GaugeBar` in `Foreground`. Only the plan gauges take a
+  `TooltipCard`. A table row's share of the total is a `GaugeBar` in `Foreground`; any share above zero fills at least a dot.
+  The plans stand at one height with figures or without. Only the plan gauges take a
   tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
 - **Four stats, each with the line that says what it leaves out**, `Text2XS` in `th.Dim` under the 22sp figure:
   a cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider

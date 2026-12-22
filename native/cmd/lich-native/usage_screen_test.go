@@ -463,3 +463,23 @@ func TestTheStackedPlansAreNotSqueezedWhileLoading(t *testing.T) {
 		t.Errorf("the plan's rows stand %d apart in a short window, %d in a tall one", short, tall)
 	}
 }
+
+// The plans stand at one height with figures or without, their heading on the
+// cards' edge.
+func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	at := func(sessions int) (plans, gauge image.Point) {
+		s.read = usageRead{loaded: true, report: api.UsageReport{Total: api.UsageFigures{Sessions: sessions}}}
+		r := newFrameRig(image.Pt(1150, 850), func(gtx C, th *ui.Theme) { s.layout(gtx, th, in) })
+		r.frame()
+		return r.glyph(t, "PLANS"), r.glyph(t, "Session · 5h")
+	}
+	counted, gauge := at(1)
+	if empty, _ := at(0); empty != counted {
+		t.Errorf("the plans stand at %v on an empty period, %v with figures", empty, counted)
+	}
+	if edge := gauge.X - int(ui.Space(3)); counted.X != edge {
+		t.Errorf("the heading starts at %d, the card at %d", counted.X, edge)
+	}
+}
