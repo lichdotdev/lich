@@ -30,7 +30,7 @@ type DropdownMenuStyle struct {
 	// RowPadY, over and under a row's line, is for a menu that reads as the
 	// lists beside it: Space(1) makes its rows RowHeight.
 	RowPadY unit.Dp
-	theme    *Theme
+	theme   *Theme
 }
 
 func (th *Theme) DropdownMenu(root *Root, state *MenuState, entries []MenuEntry) DropdownMenuStyle {
