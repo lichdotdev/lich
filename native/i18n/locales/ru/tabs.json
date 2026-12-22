@@ -47,8 +47,10 @@
     "closeProjectFailed": "Не удалось закрыть проект: {error}",
     "reorderFailed": "Не удалось изменить порядок проектов: {error}"
   },
+  "rail": {
+    "agents": "Агенты"
+  },
   "mainMenu": {
-    "open": "Меню",
     "guides": "Руководства",
     "basics": "Основы",
     "welcome": "Приветствие"

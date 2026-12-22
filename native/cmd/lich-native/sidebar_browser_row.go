@@ -6,6 +6,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -127,13 +128,17 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 	p.ground = nodeGround(th, b)
 	line := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		name := th.Text(ui.TextSM, web.label())
-		if !web.shown {
-			name = name.Muted()
+		name := th.Text(ui.TextXS, web.label()).Muted()
+		if web.shown && web.focused && active {
+			name = name.In(th.Foreground)
 		}
-		row := append(treeLead(p),
-			layout.Rigid(func(gtx C) D { return checkoutNode(gtx, onGround(th, p.ground), icBrowser, p.entry) }),
-			ui.Gap(1.5),
+		row := []layout.FlexChild{
+			childLead(p),
+			layout.Rigid(func(gtx C) D {
+				defer paint.PushOpacity(gtx.Ops, 1-p.entry.glyph).Pop()
+				return icBrowser.Layout(gtx, childIcon, th.MutedForeground)
+			}),
+			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				if r.seat.from == "" {
 					return name.Layout(gtx)
@@ -157,8 +162,9 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 					})
 				})
 			}),
-		)
+		}
 		return treeRowInset.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(childRow)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}

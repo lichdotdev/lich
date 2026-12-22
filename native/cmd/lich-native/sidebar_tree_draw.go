@@ -71,20 +71,27 @@ func (r sessionRow) place(tree bool) treePlace {
 // a row lays them out after its left inset.
 var (
 	sessionTreeIndent = unit.Dp(16)
-	sessionTreeRingR  = unit.Dp(11)
+	sessionTreeRingR  = unit.Dp(9)
 	sessionTreeElbow  = unit.Dp(5)
 	sessionTreeStroke = unit.Dp(1.25)
 	// treeLinkAlpha is how strongly the muted foreground draws the links.
 	treeLinkAlpha float32 = 0.45
 	rowInset              = ui.Space(2)
-	// treeRowPad is a row's room over and under its node, and treeRowInset
-	// all of a row's.
-	treeRowPad   = ui.Space(0.75)
-	treeRowInset = layout.Inset{Top: treeRowPad, Bottom: treeRowPad, Left: rowInset, Right: ui.Space(1)}
-	// itemNode is the room of an item's node, a session's, a bot's or a
-	// channel's: a bot's look, so every item stands as tall as a bot's row
-	// whatever its node. A browser, an editor and a heading keep their own.
-	itemNode = lookSize
+	// treeRowInset is a row's padding; its height is the row's role
+	// (itemNode, botRow, childRow).
+	treeRowInset = layout.Inset{Left: rowInset, Right: rowInset}
+	// itemNode is a session's or a channel's row, botRow a bot's, whose face
+	// is taller, and childRow one that hangs under an item: a browser, an
+	// editor.
+	itemNode = ui.RowHeight
+	botRow   = ui.Space(8)
+	childRow = ui.Space(6)
+	// botFaceSize is a bot's look on its row, centred on the node's column.
+	botFaceSize = ui.Space(6)
+	// childIcon is a child row's glyph, and childRowLead the room before it
+	// that puts it under its session's name.
+	childIcon    = ui.Space(3)
+	childRowLead = 2*sessionTreeRingR + ui.Space(2)
 )
 
 // treeColumn is the x of the ring centre at level k.
@@ -232,23 +239,23 @@ func foldedCount(th *ui.Theme, kids int, mark string) []layout.FlexChild {
 	return append(out, layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(kids)).Muted().Mono().Layout), ui.Gap(1.5))
 }
 
-// checkoutNode is a checkout's node in the tree: its glyph in a neutral ring,
-// so a link meets it as it meets a session's ring.
-func checkoutNode(gtx C, th *ui.Theme, glyph *icons.Icon, entry treeEntry) D {
-	side := gtx.Dp(sessionTreeRingR) * 2
-	gtx.Constraints = layout.Exact(image.Pt(side, side))
-	return ui.CenteredIcon(gtx, glyph, 12, ui.Alpha(th.MutedForeground, 1-entry.glyph))
+// childLead is what a child row draws before its glyph: the glyph stands
+// under the name of the session it hangs from.
+func childLead(p treePlace) layout.FlexChild {
+	return layout.Rigid(func(gtx C) D {
+		return D{Size: image.Pt(gtx.Dp(sessionTreeIndent)*max(p.depth-1, 0)+gtx.Dp(childRowLead), 0)}
+	})
 }
 
 // editorFileNode is an editor's node: its file's icon, as the Files tree draws
-// it, in the node's box and faded as checkoutNode's glyph is.
-func editorFileNode(gtx C, th *ui.Theme, rel string, entry treeEntry) D {
-	side := gtx.Dp(sessionTreeRingR) * 2
-	gtx.Constraints = layout.Exact(image.Pt(side, side))
+// it, in a side-wide box, faded while it comes in.
+func editorFileNode(gtx C, th *ui.Theme, rel string, side unit.Dp, entry treeEntry) D {
+	px := gtx.Dp(side)
+	gtx.Constraints = layout.Exact(image.Pt(px, px))
 	if a := 1 - entry.glyph; a < 1 {
 		defer paint.PushOpacity(gtx.Ops, a).Pop()
 	}
-	return layout.Center.Layout(gtx, th.FileIcon(rel, 12).Layout)
+	return layout.Center.Layout(gtx, th.FileIcon(rel, childIcon).Layout)
 }
 
 // nodeGround is the surface under a node of b's rows: its tray in a folder,

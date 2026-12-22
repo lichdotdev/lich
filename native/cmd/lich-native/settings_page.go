@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"log"
 	"slices"
@@ -96,8 +97,29 @@ func (s *settingsScreen) shown() settingsSection {
 	return sec
 }
 
+// coverWithExtensions shows Extensions over Settings' own page, which is kept:
+// Extensions is the rail's screen, never the page Settings reopens on.
+func (s *settingsScreen) coverWithExtensions() {
+	if s.section != sectionExtensions {
+		s.behindSection, s.behindPage = s.section, s.page
+	}
+	s.section, s.page = sectionExtensions, ""
+	s.extensions.view.Selected = extensionsViewCatalog
+}
+
+// leaveExtensions puts Settings back on the page Extensions covered.
+func (s *settingsScreen) leaveExtensions() {
+	if s.section == sectionExtensions {
+		s.section, s.page = cmp.Or(s.behindSection, defaultSection), s.behindPage
+	}
+}
+
 // openPage opens section on page, "" for its first, and remembers both.
 func (s *settingsScreen) openPage(section, page string) {
+	if section == sectionExtensions {
+		s.coverWithExtensions()
+		return
+	}
 	s.section, s.page = section, page
 	s.extensions.view.Selected = extensionsViewCatalog
 	if s.theme != nil {

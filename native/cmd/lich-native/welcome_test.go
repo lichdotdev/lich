@@ -153,7 +153,7 @@ func (f *sidebarBackend) called(call string) bool {
 	return slices.Contains(f.calls, call)
 }
 
-// welcomeRig is a window on a fake backend with the topbar's menu and the
+// welcomeRig is a window on a fake backend with the rail's Guides menu and the
 // Welcome, and Claude Code's profiles read.
 func welcomeRig(t *testing.T, detected []backend.DetectedProvider) (*window, *frameRig, *sidebarBackend) {
 	t.Helper()
@@ -174,7 +174,7 @@ func welcomeRig(t *testing.T, detected []backend.DetectedProvider) (*window, *fr
 		u.root.Layout(gtx, func(gtx C) D {
 			u.layoutWelcome(gtx, th)
 			var act topbarAction
-			u.topbar.menuButton(gtx, th, false, nil, &act)
+			u.topbar.guidesButton(gtx, th, nil, &act)
 			u.applyTopbar(act)
 			return D{Size: gtx.Constraints.Max}
 		})

@@ -33,7 +33,7 @@
     },
     "menu": {
       "title": "Vuelve cuando quieras",
-      "body": "Los ajustes y estas guías están en este menú."
+      "body": "Aquí están estas guías, y justo debajo, Ajustes."
     }
   },
   "progress": "{index} de {total}",
@@ -42,7 +42,7 @@
   "done": "Listo",
   "skip": "Omitir recorrido",
   "skipped": {
-    "title": "El recorrido está en el menú",
-    "body": "Ábrelo de nuevo desde Guías, en el menú de arriba a la derecha."
+    "title": "El recorrido está en Guías",
+    "body": "Ábrelo de nuevo desde Guías, abajo en la barra de la izquierda."
   }
 }

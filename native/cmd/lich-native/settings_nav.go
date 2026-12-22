@@ -200,7 +200,7 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 	var children []layout.Widget
 	heading := ""
 	for _, e := range navEntries(footer) {
-		if !s.shows(e.section, s.scope) {
+		if e.section == sectionExtensions || !s.shows(e.section, s.scope) {
 			continue
 		}
 		if g := e.sec.navGroupKey; g != heading {
