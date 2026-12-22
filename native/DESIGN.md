@@ -1252,7 +1252,8 @@ draws the block.
 
 A page pane (`browser_bar.go`, `browser_tabs.go`, `browser_pane.go`) is four islands on the canvas: a row of
 three, `Space(11)` (44) high whatever is open in them, and under it, a `gutter` away, the page in its own. Nothing
-moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). Each island of the row holds
+moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). In a pane too narrow for the
+three, the pages' island goes first, then navigation; the pane's controls stay. Each island of the row holds
 `RowHeight` controls inset `Space(2)`; an icon button is `RowHeight` square with a `Space(3.5)` glyph, filled
 `Accent` under the pointer.
 
