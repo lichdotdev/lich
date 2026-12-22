@@ -34,7 +34,8 @@ func TestTheFlameTakesItsColorsFromTheThemesTokens(t *testing.T) {
 	}
 }
 
-// The turn's line is as tall as its words, the spinner smaller than them.
+// The turn's line is as tall as its words, the spinner smaller than them and
+// centred on it.
 func TestTheLiveLineIsAsTallAsItsWords(t *testing.T) {
 	var line, label D
 	r := newFrameRig(image.Pt(400, 200), func(gtx C, th *ui.Theme) {
@@ -46,6 +47,23 @@ func TestTheLiveLineIsAsTallAsItsWords(t *testing.T) {
 	if line.Size.Y != label.Size.Y {
 		t.Errorf("the line is %dpx tall, want its words', %dpx", line.Size.Y, label.Size.Y)
 	}
+	// the snake's rows over a whole loop, in the column left of the words
+	top, bottom := line.Size.Y, 0
+	for range 20 {
+		img := renderRig(t, r)
+		for y := range line.Size.Y {
+			for x := range int(chatSpinnerColumn) {
+				if img.RGBAAt(x, y).A > 0 {
+					top, bottom = min(top, y), max(bottom, y+1)
+				}
+			}
+		}
+		r.now = r.now.Add(100 * time.Millisecond)
+		r.frame()
+	}
+	if off := top + bottom - line.Size.Y; bottom == 0 || off < -2 || off > 2 {
+		t.Errorf("the spinner spans rows %d to %d of a %dpx line, want it centred", top, bottom, line.Size.Y)
+	}
 }
 
 // The spinner follows the window's zoom in proportion: rounding each sprite
@@ -54,7 +72,7 @@ func TestTheSpinnerScalesWithTheZoom(t *testing.T) {
 	for _, zoom := range []float32{0.8, 0.9, 1, 1.1, 1.25, 1.5, 2} {
 		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: zoom}, Now: time.Unix(0, 0)}
 		got := chatSpinner(gtx, &ui.Theme{}).Size.X
-		if want := max(spriteCells, float32(chatSpinnerSize)*zoom); math.Abs(float64(got)-float64(want)) > 1 {
+		if want := max(11, 11*zoom); math.Abs(float64(got)-float64(want)) > 1 {
 			t.Errorf("at %v the spinner is %dpx, want about %.1fpx", zoom, got, want)
 		}
 	}

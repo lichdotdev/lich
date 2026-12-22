@@ -136,7 +136,7 @@ func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 			if len(body) == 0 {
 				return D{}
 			}
-			return u.chatEditDiff(gtx, th, p, f, diff, body)
+			return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body)
 		}),
 	)
 }

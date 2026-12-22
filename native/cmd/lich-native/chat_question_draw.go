@@ -215,7 +215,7 @@ func chatQuestionBody(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 				layout.Rigid(func(gtx C) D {
 					// Enter sends from the field; the × above declines, as Esc does
 					send := th.Button(&q.send, i18n.T("chat.composer.send"))
-					send.Size, send.Keys = ui.SizeSM, "↵"
+					send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
 					return layout.Flex{}.Layout(gtx,
 						layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 						layout.Rigid(send.Layout))
@@ -252,7 +252,7 @@ func chatOffers(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 	case q.others[q.step].Len() > 0:
 		rows = append(rows, layout.Rigid(func(gtx C) D {
 			send := th.Button(&q.send, i18n.T("chat.composer.send"))
-			send.Size, send.Keys = ui.SizeSM, "↵"
+			send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
 			return chatQuizBar(gtx, send.Layout)
 		}))
 	}

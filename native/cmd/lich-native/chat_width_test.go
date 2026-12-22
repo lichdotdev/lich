@@ -79,12 +79,15 @@ func TestTheConversationEndsTwentyFourPixelsAboveTheBox(t *testing.T) {
 	at := novDay(18, 14, 35)
 	gap := func() int {
 		stamp := clockFor(r, at)
+		// the time's 16px line is centred on the copy button beside it; its
+		// label starts at the glyphs, which vary with the text's size
+		area := copyArea(t, r, stamp)
 		for _, n := range r.nodes() {
-			if n.Desc.Label == stamp {
-				return composerBox(t, r).Min.Y - (n.Desc.Bounds.Min.Y + 16)
+			if btn := n.Desc.Bounds; n.Desc.Gestures != 0 && btn.In(area) {
+				return composerBox(t, r).Min.Y - ((btn.Min.Y+btn.Max.Y)/2 + 8)
 			}
 		}
-		t.Fatalf("no time %q:\n%s", stamp, r.drawn())
+		t.Fatalf("no copy button beside %q:\n%s", stamp, r.drawn())
 		return 0
 	}
 	u.model.chat.history("s1", []backend.ChatItem{{ID: "a1", Kind: api.ItemAgent, Turn: 1, At: at, Text: "short"}})

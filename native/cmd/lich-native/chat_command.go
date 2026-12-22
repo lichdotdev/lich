@@ -145,7 +145,7 @@ func chatCommandTook(gtx C, th *ui.Theme, r chatRow) D {
 	if took < time.Second {
 		return D{}
 	}
-	return th.Text(ui.TextXS, chatElapsed(took)+" · ").Muted().Layout(gtx)
+	return th.Text(ui.Text2XS, chatElapsed(took)+" · ").Mono().In(th.Faint()).Leading(text2XSLeading).Layout(gtx)
 }
 
 // chatBalloon is w on the person's balloon, against the column's right edge.

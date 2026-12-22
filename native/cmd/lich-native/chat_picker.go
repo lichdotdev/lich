@@ -30,7 +30,7 @@ var (
 	// pickerMaxH is the tallest the panel grows: past it the models scroll.
 	pickerMaxH = unit.Dp(420)
 	// pickerBarW, pickerBarGap and pickerBarStep draw the signal glyph of an
-	// effort: bars three wide, two apart, each two taller than the one before.
+	// effort: bars two wide, one apart, each three taller than the one before.
 	pickerBarW    unit.Dp = 2
 	pickerBarGap  unit.Dp = 1
 	pickerBarBase unit.Dp = 2

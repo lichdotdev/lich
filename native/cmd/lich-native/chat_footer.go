@@ -104,8 +104,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		chips = append(chips, *ft.context)
 	}
 	return func(gtx C) D {
-		pad, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
-		left := gtx.Dp(chatComposerPadX)
+		pad, left, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(chatComposerPadX), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
 		width := gtx.Constraints.Max.X
 		gtx.Constraints.Min = image.Point{}
 		_, shell := p.shellLine(sv.Kind)
@@ -139,8 +138,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			return f.slot(gtx, th, s, in)
 		}
 		room := width - left - pad - action.Size.X - gap - hint.Size.X
-		// the action sets the row, so Send stands as far from the foot as from
-		// the side; a chip is taller and centered on it
+		// the action sets the row (Send as far from foot as side); chips center on it
 		h := action.Size.Y
 		// while Ctrl+R searches its field takes the chips' place, and in shell
 		// mode the mode's name does, lined up with the text over it

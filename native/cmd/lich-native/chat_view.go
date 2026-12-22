@@ -876,7 +876,8 @@ func drawComposerBox(gtx C, th *ui.Theme, p *chatPane, ta ui.TextareaStyle, shel
 }
 
 // chatUser is the person's message, in an Accent balloon against the column's
-// right edge, its corner by that edge tighter than the others, its text Markdown as the answers' is; key names it in p's cache.
+// right edge, its text
+// Markdown as the answers' is; key names it in p's cache.
 func (u *window) chatUser(gtx C, th *ui.Theme, p *chatPane, key, text string) D {
 	return chatBalloon(gtx, th, func(gtx C) D { return u.userMarkdown(gtx, th.On(th.Accent), p, key, text) })
 }

@@ -700,7 +700,7 @@ never makes the Latest pill show.
   and answer. A turn with nothing to fold has no line, unless it was stopped, "Stopped after 41s", or failed,
   "Failed after 12s" in `Destructive`, which say so with nothing under them too. There is no closing line and no
   check: the work folding and the live line leaving are the end. A click on the line shows the rows in the
-  order they went, the texts in `MutedForeground` so the answer still leads, `chatPartGap` (20px) over the
+  order they went, the texts in `MutedForeground` so the answer still leads, `chatPartGap` (12px) over the
   answer; the line stays where it was clicked and the rows open under it, though the list was at its end. Every
   finished turn folds, a history read back too; a turn that ends while the person is scrolled up in it stays
   open, so nothing folds under their eyes. The rows go and come as any row does, up to `chatMoved` (40) at once;
@@ -749,7 +749,7 @@ never makes the Latest pill show.
   turn's end, or none where nobody saw it.
 - **A compaction** (`chat_compaction.go`). While the turn compacts, the live line says "Compacting the
   conversation" in place of the verb, shimmering with its clock, and the `fold-vertical` glyph stands in the
-  flame's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `WaveBar` of
+  snake's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `WaveBar` of
   11 segments at most 220dp wide in `MutedForeground`, a lit wave sweeping it: it never fills, since no provider
   says how far along a compaction is. Once over, a marker stands where it happened, alone in the column's middle
   and set apart by the turn's space: the glyph, the title in `TextSM` medium `Foreground` ("Conversation compacted", "Conversation
@@ -768,7 +768,7 @@ never makes the Latest pill show.
   answer being written is its text alone, coming in dry: no caret at its end, which blinked through every pause
   and read as noise; the live line under it already says the agent is writing. A row new to the conversation enters
   with `ui.Presence.LayoutFlat`, its height and opacity rising with no scale (160ms ease-out, out in 180ms
-  ease-in), so its text and the flame never draw at a fractional size; the conversation read when the pane
+  ease-in), so its text and the snake never draw at a fractional size; the conversation read when the pane
   opens, or after it, or drawn again after the TUI, does not play as arrivals. A list at its end stays at its
   end while rows grow in.
 - **What changes, changes in its place** (`chat_motion.go`). A turn ending folds its work and its live line away as
@@ -852,7 +852,7 @@ never makes the Latest pill show.
   head's × declines, as Esc does. When the options
   carry a preview, the list takes the left half and the highlighted one's preview stands at the right in mono
   on `Background`. The keys go to the card while it waits, Esc declines, and the composer stays clickable: a
-  message sent from it declines the questions and reaches the agent. While it waits the flame is left out, as
+  message sent from it declines the questions and reaches the agent. While it waits the live line is left out, as
   for a permission. A plan's question waits over the composer too, the plan itself staying in the
   conversation. Answered, it is the person's own message at the column's right, the bubble of what they type:
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
@@ -860,11 +860,10 @@ never makes the Latest pill show.
 - **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with the sidebar's working snake, 11
   across and `Space(1.5)` in (`chat_flame.go`), and, at `Space(7.5)`, a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
-  The flame's colors are tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
-  `Background`, the body `Primary`, the edge
-  `Primary` at 0.65 over `Background`, and the base and the sparks going out `Primary` at 0.35. The flame burns in
-  the theme's own color, as the sidebar's souls do. It does not use `ToneWait`: the turn running is not the
-  turn waiting on the person, and that tone already says the second.
+  The Welcome screen's pixel flame takes its colors (`chatFlameColor`) from tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
+  `Surface`, the body `Primary`, the edge
+  `Primary` at 0.65 over `Surface`, and the base and the sparks going out `Primary` at 0.35. The flame burns in
+  the theme's own color, as the sidebar's souls do.
 - **A harness's background note** (`chat_tasknote.go`), a `<task-notification>` Claude Code writes into the
   conversation when a subagent, a background command or a Monitor moves, is a row of its own: the provider's
   pixel mark (`Space(3.5)`), the note's summary in `TextSM` medium in the harness's own words, untranslated,

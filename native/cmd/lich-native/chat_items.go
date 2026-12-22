@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"hash/fnv"
 	"image"
 	"image/color"
@@ -45,36 +43,6 @@ func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r cha
 	}
 	return u.chatRowBody(gtx, th, p, sv, r)
 }
-
-// chatFilesCard is row r's slice of the card of a turn's files: the Raised
-// fill, rounded at the card's two ends, w inset so its text stands at 12.
-func chatFilesCard(gtx C, th *ui.Theme, r chatRow, w func(gtx C, th *ui.Theme) D) D {
-	on := th.On(th.Raised())
-	inset := layout.Inset{Left: chatCardRowPad, Right: chatCardRowPad}
-	radius := gtx.Dp(ui.RadiusXL)
-	var top, end int
-	if r.cardTop {
-		inset.Top, top = ui.Space(1), radius
-	}
-	if r.cardEnd {
-		inset.Bottom, end = ui.Space(1), radius
-	}
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D {
-			box := clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, NW: top, NE: top, SW: end, SE: end}
-			paint.FillShape(gtx.Ops, on.Surface, box.Op(gtx.Ops))
-			return D{Size: gtx.Constraints.Min}
-		},
-		func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return inset.Layout(gtx, func(gtx C) D { return w(gtx, on) })
-		},
-	)
-}
-
-// chatCardRowPad is a card row's inset: its hover fill bleeds back over all
-// but 4 of it.
-var chatCardRowPad = ui.Space(3)
 
 func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
 	switch r.kind {
@@ -233,7 +201,7 @@ func (u *window) chatAnswerStamp(gtx C, th *ui.Theme, p *chatPane, it backend.Ch
 	if len(parts) == 0 {
 		return D{}
 	}
-	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.TextXS, strings.Join(parts, " · ")).Muted().Layout)
+	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.Text2XS, strings.Join(parts, " · ")).Mono().In(th.Faint()).Leading(text2XSLeading).Layout)
 }
 
 // dayLabel names a day against now: Today, Yesterday, else its date, with the

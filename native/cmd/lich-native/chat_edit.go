@@ -9,6 +9,8 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -29,8 +31,7 @@ var (
 // chatEdit is a call that changed a file, or a file a finished turn changed
 // with all its edits: one line with the file's type, its path and its counts,
 // the diff under it once clicked; a Ctrl+click opens the file instead. While
-// the call runs its path shimmers; failed, it says so. It stands on the
-// conversation, with no ground.
+// the call runs its path shimmers; failed, it says so.
 func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
 	t := r.item.Tool
 	if t == nil {
@@ -293,3 +294,33 @@ func pickDiffSide(from, to string) string {
 	rest, _ := strings.CutPrefix(to, "a/")
 	return rest
 }
+
+// chatFilesCard is row r's slice of the card of a turn's files: the Raised
+// fill, rounded at the card's two ends, w inset so its text stands at 12.
+func chatFilesCard(gtx C, th *ui.Theme, r chatRow, w func(gtx C, th *ui.Theme) D) D {
+	on := th.On(th.Raised())
+	inset := layout.Inset{Left: chatCardRowPad, Right: chatCardRowPad}
+	radius := gtx.Dp(ui.RadiusXL)
+	var top, end int
+	if r.cardTop {
+		inset.Top, top = ui.Space(1), radius
+	}
+	if r.cardEnd {
+		inset.Bottom, end = ui.Space(1), radius
+	}
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D {
+			box := clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, NW: top, NE: top, SW: end, SE: end}
+			paint.FillShape(gtx.Ops, on.Surface, box.Op(gtx.Ops))
+			return D{Size: gtx.Constraints.Min}
+		},
+		func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return inset.Layout(gtx, func(gtx C) D { return w(gtx, on) })
+		},
+	)
+}
+
+// chatCardRowPad is a card row's inset: its hover fill bleeds back over all
+// but 4 of it.
+var chatCardRowPad = ui.Space(3)
