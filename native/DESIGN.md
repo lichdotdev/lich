@@ -362,7 +362,9 @@ Variants: `VariantPrimary` is the white one, and only the four Color names wear 
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
 `VariantSecondary`, the lifted fill, for the next most likely, `VariantRaised`, a barely raised fill, for an
 empty screen's button and the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
-the rest, `VariantDestructive` for what removes or cannot be undone. A disabled button says why in a tooltip. A button
+the rest, `VariantDestructive` for what removes or cannot be undone, or `VariantDestructiveGhost`, red words
+filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
+(the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
 disabled until it ends (the /plugin detail's Update).
 
