@@ -78,7 +78,7 @@ func (o *shortcutsOverlay) body(gtx C, th *ui.Theme, groups []shortcutGroup) D {
 	// The lines pad themselves: pulled out by that, their words start and
 	// their keys end on the title's and the ×'s edges.
 	return layout.Inset{Left: -hotkeyLinePadX, Right: -hotkeyLinePadX}.Layout(gtx, func(gtx C) D {
-		return th.ScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+		return th.ThinScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	})
 }
 
