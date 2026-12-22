@@ -21,13 +21,13 @@ var (
 	usagePlansW = unit.Dp(280)
 	// usageSplitW is the narrowest body that holds the table beside the Plans
 	// column; a narrower one stacks the plans under the table.
-	usageSplitW = unit.Dp(860)
-	// The gauges' label column grows for a longer language, and stops where the
-	// bar would be too short to read.
+	usageSplitW     = unit.Dp(860)
 	usageBodyTop    = ui.Space(2)
 	usageBodyBottom = ui.Space(4)
-	usageLabelMin   = ui.Space(20)
-	usageLabelMax   = ui.Space(24)
+	// The gauges' label column grows for a longer language, and stops where the
+	// bar would be too short to read.
+	usageLabelMin = ui.Space(20)
+	usageLabelMax = ui.Space(24)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the

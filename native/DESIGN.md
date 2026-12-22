@@ -1448,7 +1448,8 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
   "$0.00" would read as free.
 - **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
   body as the table is, three rows over the plans. The totals wear their real labels and bars the width of a
-  usual value and note, so they break into lines where the loaded ones do. A read that failed is
+  usual value and note, each in that text's own line, so they break into lines where the loaded ones do and
+  what is under them stays put in every script. A read that failed is
   one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
   button, centred in the island: the body leaves under it what the header takes over it.
 

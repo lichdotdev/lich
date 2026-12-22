@@ -13,6 +13,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -500,10 +501,26 @@ func TestTheSkeletonsTotalsBreakWhereTheLoadedOnesDo(t *testing.T) {
 		report.Readout = true
 		for _, width := range []int{420, 572, 800, 1100} {
 			loading, loaded := tabs(width, usageRead{}), tabs(width, usageRead{loaded: true, report: report})
-			// A line's height differs by a few px between a bar and a script's
-			// own text; a line more or less is some 80.
-			if max(loading-loaded, loaded-loading) > 8 {
+			if loading != loaded {
 				t.Errorf("%s at %d: the tabs are at %d while loading, %d loaded", i18n.Current(), width, loading, loaded)
+			}
+		}
+	})
+}
+
+// A bar takes the line of the very text it stands for, in its face and its
+// script, which may stand taller than a Latin "Ag" in the sans.
+func TestASkeletonBarTakesItsSamplesLine(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		th.Mono = fonts.Sans
+		for _, sample := range []ui.LabelStyle{
+			th.Text(ui.Text2XS, i18n.T("usage.stat.uncounted", i18n.Args{"count": 3})),
+			th.Text(ui.Text2XS, "Nov 23").Mono(),
+			th.Text(usageStatSize, "Nov 23").Mono(),
+		} {
+			want, got := drawn(sample.Layout, 5000).Y, drawn(usageSkeletonBar(th, sample), 5000).Y
+			if got != want {
+				t.Errorf("%s: a bar for %q takes a %d line, the text %d", i18n.Current(), sample.Text, got, want)
 			}
 		}
 	})

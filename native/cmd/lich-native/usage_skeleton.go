@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -18,19 +19,13 @@ import (
 func (s *usageScreen) skeleton(gtx C, th *ui.Theme, in usageInput) D {
 	stats := func(gtx C) D {
 		cell := func(label, value, note string) ui.WrapChild {
-			bar := func(sample ui.LabelStyle) layout.Widget {
-				return func(gtx C) D {
-					w := gtx.Metric.PxToDp(textWidth(gtx, sample))
-					return th.SkeletonText(sample.Size, w).Layout(gtx)
-				}
-			}
 			under := usageNote(th, " ")
 			if note != "" {
-				under = bar(th.Text(ui.Text2XS, note))
+				under = usageSkeletonBar(th, th.Text(ui.Text2XS, note))
 			}
 			return ui.WrapItem(ui.Stack(1,
 				th.Text(ui.TextXS, i18n.T(label)).Muted().Layout,
-				bar(th.Text(usageStatSize, value).Weight(font.SemiBold)),
+				usageSkeletonBar(th, th.Text(usageStatSize, value).Weight(font.SemiBold)),
 				under,
 			))
 		}
@@ -43,8 +38,11 @@ func (s *usageScreen) skeleton(gtx C, th *ui.Theme, in usageInput) D {
 		)
 	}
 	axis := func(gtx C) D {
-		date := layout.Rigid(th.SkeletonText(ui.Text2XS, ui.Space(10)).Layout)
-		return layout.Flex{}.Layout(gtx, date, ui.FlexSpace(), date)
+		from, to := usageRange(time.Now(), s.period)
+		date := func(day time.Time) layout.FlexChild {
+			return layout.Rigid(usageSkeletonBar(th, th.Text(ui.Text2XS, usageDate(day)).Mono()))
+		}
+		return layout.Flex{}.Layout(gtx, date(from), ui.FlexSpace(), date(to))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(stats), ui.VGap(7),
@@ -53,6 +51,16 @@ func (s *usageScreen) skeleton(gtx C, th *ui.Theme, in usageInput) D {
 		layout.Rigid(func(gtx C) D { return s.tabsList(gtx, th) }), ui.VGap(8),
 		layout.Flexed(1, func(gtx C) D { return s.skeletonRows(gtx, th, in.plans) }),
 	)
+}
+
+// usageSkeletonBar is a bar as wide as sample, in the line sample takes.
+func usageSkeletonBar(th *ui.Theme, sample ui.LabelStyle) layout.Widget {
+	return func(gtx C) D {
+		w := gtx.Metric.PxToDp(textWidth(gtx, sample))
+		bar := th.SkeletonText(sample.Size, w)
+		bar.Like = sample
+		return bar.Layout(gtx)
+	}
 }
 
 // skeletonRows fills what is left with rows, or, where the plans stack under the
