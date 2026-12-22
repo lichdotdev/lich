@@ -80,6 +80,27 @@ func TestButtonSizes(t *testing.T) {
 	}
 }
 
+// An icon after the label widens the button by the gap and the arrow, less
+// what its end gives back, at the same height.
+func TestButtonTrailingIconStandsAfterTheLabel(t *testing.T) {
+	th, ic := testTheme(), icons.Lucide("chevron-down")
+	for _, size := range []Size{SizeXS, SizeSM, SizeMD} {
+		b := th.Button(new(Clickable), "Last 30 days")
+		b.Size = size
+		bare := layoutAt(b.Layout, 0, 500)
+		b.TrailingIcon = ic
+		with := layoutAt(b.Layout, 0, 500)
+		geo := buttonSizes[size]
+		want := int(geo.gap + trailingIconSize - (geo.padX - Space(2)))
+		if got := with.Size.X - bare.Size.X; got != want || with.Size.Y != bare.Size.Y {
+			t.Errorf("size %d: %v over %v, want %d wider", size, with.Size, bare.Size, want)
+		}
+		if d := layoutAt(b.Layout, 200, 500); d.Size.X != 200 {
+			t.Errorf("size %d: width %d under a 200 minimum, want 200", size, d.Size.X)
+		}
+	}
+}
+
 func TestButtonFillsMinimumWidth(t *testing.T) {
 	b := testTheme().Button(new(Clickable), "Shell")
 	if d := layoutAt(b.Layout, 200, 200); d.Size.X != 200 {
