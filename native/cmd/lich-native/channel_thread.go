@@ -177,7 +177,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	ta := composerField(on, p, i18n.T("bots.channels.composer", i18n.Args{"name": c.Name}))
 	m := op.Record(gtx.Ops)
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, on.Raised()) }),
+		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 	)
 	headCall := m.Stop()
@@ -217,7 +217,7 @@ func (u *window) channelFiles(p *chatPane, c api.Channel, items int) {
 func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.ChannelMessage, upTo func() string) D {
 	key := channelKey(m)
 	cp := p.copyOf(key)
-	stamp := th.Text(ui.Text2XS, time.Unix(m.At, 0).Format("15:04")).Mono().In(th.Faint()).Leading(text2XSLeading).Layout
+	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
 	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,

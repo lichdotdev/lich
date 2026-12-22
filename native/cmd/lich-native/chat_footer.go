@@ -181,22 +181,27 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 	}
 }
 
+// composerSendIcon is Send's and Stop's glyph.
+var composerSendIcon = ui.Space(3.5)
+
 // composerSendRadius is Send's corner, concentric in the composer's box.
 var composerSendRadius = ui.InnerRadius(ui.RadiusXL, chatFootPad)
 
 // chatAction is Send, or Stop while the agent works: an icon under a tooltip
-// that names it. In shell mode Send wears Enter's cap, the key that runs the
+// that names it. In shell mode Send wears Enter's glyph, the key that runs the
 // command.
 func (u *window) chatAction(gtx C, th *ui.Theme, p *chatPane, working, shell bool) D {
 	if working {
 		b := th.Button(&p.stop, "")
 		b.Variant, b.Size, b.Icon, b.Radius = ui.VariantOutline, ui.SizeIconSM, icChatStop, composerSendRadius
+		b.IconSize = composerSendIcon
 		return th.Tooltip(&u.root, &p.stopTip, i18n.T("chat.composer.stop")).Layout(gtx, b.Layout)
 	}
 	b := th.Button(&p.send, "")
 	b.Size, b.Icon, b.Variant, b.Radius = ui.SizeIconSM, icChatSend, ui.VariantPrimary, composerSendRadius
+	b.IconSize = composerSendIcon
 	if shell {
-		b.Icon, b.Keys = nil, "↵"
+		b.Icon = icChatRun
 	}
 	return th.Tooltip(&u.root, &p.sendTip, i18n.T("chat.composer.send")).Layout(gtx, b.Layout)
 }

@@ -28,6 +28,7 @@ var (
 	icChatFail   = icons.Lucide("x")
 	icChatSend   = icons.Lucide("arrow-up")
 	icChatStop   = icons.Lucide("square")
+	icChatRun    = icons.Lucide("corner-down-left")
 	icChatClosed = icons.Lucide("chevron-right")
 	icChatOpen   = icons.Lucide("chevron-down")
 	// chatToolRow is mockup A's h-7 tool line.
@@ -699,8 +700,12 @@ func chatDefaultVerbs() []string { return strings.Split(i18n.T("chat.view.verbs"
 // waits on a command it moves.
 func chatLive(gtx C, th *ui.Theme, verbs, session string, r chatRow) D {
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return chatSpinner(gtx, th) }),
-		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			t := op.Offset(image.Pt(gtx.Dp(chatSpinnerX), 0)).Push(gtx.Ops)
+			d := chatSpinner(gtx, th)
+			t.Pop()
+			return D{Size: image.Pt(gtx.Dp(chatSpinnerColumn), d.Size.Y)}
+		}),
 		layout.Rigid(func(gtx C) D {
 			// A turn with no start to count from has no clock.
 			var since time.Time

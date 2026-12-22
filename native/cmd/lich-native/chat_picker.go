@@ -31,10 +31,10 @@ var (
 	pickerMaxH = unit.Dp(420)
 	// pickerBarW, pickerBarGap and pickerBarStep draw the signal glyph of an
 	// effort: bars three wide, two apart, each two taller than the one before.
-	pickerBarW    = ui.Space(0.75)
-	pickerBarGap  = ui.Space(0.5)
-	pickerBarBase = ui.Space(1.5)
-	pickerBarStep = ui.Space(0.75)
+	pickerBarW    unit.Dp = 2
+	pickerBarGap  unit.Dp = 1
+	pickerBarBase unit.Dp = 2
+	pickerBarStep unit.Dp = 3
 )
 
 const (
@@ -395,7 +395,7 @@ func pickerBarsGlyph(gtx C, th *ui.Theme, lit int) D {
 	for i := range pickerBars {
 		c := muted
 		if i < lit {
-			c = th.Foreground
+			c = th.Soft()
 		}
 		h := base + i*step
 		x := i * (w + gap)

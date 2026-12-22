@@ -857,7 +857,8 @@ never makes the Latest pill show.
   conversation. Answered, it is the person's own message at the column's right, the bubble of what they type:
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
   "Not answered" at the right.
-- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with a pixel flame (`chat_flame.go`: an 11x14 sprite of 1.5dp pixels, drawn as rectangles, in 16 frames of 100ms; only its 11 bottom rows take the line, the tips and sparks burning over the line above; a window without focus looks in at `StillFrame` instead) and a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
+- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with the sidebar's working snake, 11
+  across and `Space(1.5)` in (`chat_flame.go`), and, at `Space(7.5)`, a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
   The flame's colors are tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
   `Background`, the body `Primary`, the edge
@@ -1029,7 +1030,7 @@ never makes the Latest pill show.
   A file dropped on a session drawn as a chat, or picked with the attach "+", stands as a card in a strip of its
   own at the top of the box (`chat_attach.go`), `chatComposerPadY` from the box's top edge and set off the quotes
   and the text under it by space alone. A box with no file has no strip. A card is a
-  `Space(30)` square, `RadiusLG`, the box's fill and a `Border` hairline, `Space(2)` apart in a row that scrolls
+  `Space(30)` square, `RadiusLG`, the island's fill and a `Border` hairline, `Space(2)` apart in a row that scrolls
   sideways. The strip ends with the add square: a card's size with no fill, the `Border` hairline and a muted
   `plus` centered, the kit's hover fill (`Accent` at `GhostHoverFill`) and the hand under the pointer, and a
   click opens the same picker the "+" does: a repeat of the "+" on purpose, where the eye already is. An image is its thumbnail, covering the card. A
@@ -1089,10 +1090,9 @@ never makes the Latest pill show.
   and goes when every task is done. A message sent waits 2s in the window before it reaches the agent
   (`chat_hold.go`), drawn sent with its turn running from Enter, so the wait does not show; Esc or Stop in that
   time takes it back.
-- **Shell mode**: a line that starts with `!` turns the box's fill toward `ToneWait` and draws it an edge in
-  that tone, the tone of a mode
+- **Shell mode**: a line that starts with `!` turns the box into a faint `ToneWait` over the island with a stronger edge in that tone, the tone of a mode
   that runs unchecked, and the box's foot shows "Shell mode" in that tone in the chips' place, which do not apply
-  to a command; Send stays at the right, wearing Enter's cap in place of its arrow. The command is the
+  to a command; Send stays at the right, with Enter's glyph (`corner-down-left`) in place of its arrow. The command is the
   person's, so it and all it printed are one balloon on their side (`chat_command.go`), never a call on the agent's:
   the terminal glyph in the mark's place and the command in mono `TextSM` medium, the output under it in muted mono
   `TextXS`, 20 lines and "Show N more lines". It shimmers while it runs; failed, the glyph and the output are
@@ -2048,7 +2048,8 @@ handed to is no row: a handoff is the member's own message in the thread. The wo
 turn ends. A turn that only reads shows on the member's Members row alone, so a member that reads and stays
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
-in its dock. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
+in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
+chat's. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
 members panel: Members and the count (`MenuHeader`), a 36dp row a member, in the order they answer, top first (its look at 32dp playing its seat's
 state, name, role, "· First" after the top row's role, never

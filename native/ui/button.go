@@ -94,6 +94,8 @@ type ButtonStyle struct {
 	Disabled bool
 	// Radius is the corner of one that sits concentric in a box, 0 the size's.
 	Radius unit.Dp
+	// IconSize is the icon's, 0 the size's.
+	IconSize unit.Dp
 	// Lit draws it hovered: a press the window plays for someone else, the
 	// agent's cursor on a page's dialog.
 	Lit bool
@@ -177,6 +179,9 @@ func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	geo := buttonSizes[b.Size]
 	if b.Radius > 0 {
 		geo.radius = b.Radius
+	}
+	if b.IconSize > 0 {
+		geo.icon = b.IconSize
 	}
 	col := b.colors(hovered)
 	h := gtx.Dp(geo.height)

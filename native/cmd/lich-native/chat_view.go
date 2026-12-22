@@ -59,10 +59,10 @@ var (
 	// top of the composer's box: the last message, and its time under it, never
 	// touch the box, whether the list rests on it or is pinned to its end.
 	chatComposerGap = ui.Space(6)
-	// chatComposerTint is how far the box's edge goes from its fill toward
-	// ToneWait in shell mode, and chatComposerFillTint the fill itself.
-	chatComposerTint     = 0.3
-	chatComposerFillTint = 0.08
+	// chatComposerTint is the ToneWait in the box's edge in shell mode, over
+	// the box's ground, and chatComposerFillTint in its fill.
+	chatComposerTint     float32 = 0.21
+	chatComposerFillTint float32 = 0.05
 	// chatComposerPadX and chatComposerPadY are the room the text and its
 	// placeholder keep from the box's left and top, and the line under the box
 	// from its left.
@@ -801,7 +801,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, fill) }),
 				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
-				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, on.Raised()) }),
+				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)
 			headCall := m.Stop()
@@ -843,7 +843,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 // mode, where the command runs with no permission check.
 func composerFill(th *ui.Theme, shell bool) color.NRGBA {
 	if shell {
-		return ui.MixOKLab(th.Raised(), th.ToneWait, chatComposerFillTint)
+		return th.Over(ui.Alpha(th.ToneWait, chatComposerFillTint))
 	}
 	return th.Raised()
 }
@@ -870,7 +870,7 @@ func drawComposerBox(gtx C, th *ui.Theme, p *chatPane, ta ui.TextareaStyle, shel
 	case p.dragging:
 		dragRing(gtx, th, d.Size)
 	case shell:
-		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), ui.MixOKLab(fill, th.ToneWait, chatComposerTint))
+		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), th.Over(ui.Alpha(th.ToneWait, chatComposerTint)))
 	}
 	return d
 }
