@@ -14,7 +14,12 @@ import (
 
 // startPTY starts spec's child attached to a fresh PTY sized cols x rows.
 func startPTY(spec ptySpec) (ptyHandle, error) {
-	cmd := exec.Command(spec.bin, spec.args...)
+	path, err := exec.LookPath(spec.bin)
+	if err != nil {
+		return nil, err
+	}
+	argv := ownScope(append([]string{path}, spec.args...), spec.env)
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = spec.dir
 	cmd.Env = spec.env
 	ptmx, err := pty.StartWithSize(cmd, winsize(spec.cols, spec.rows))

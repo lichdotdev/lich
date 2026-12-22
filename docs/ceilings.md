@@ -782,6 +782,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   macOS and Windows, have no login lich can read: they show Ready once installed and sign in, or take a key, on
   their first session.
 
+- **Each session runs in a systemd scope of its own, on a Linux desktop only** (`internal/terminal/ownscope_linux.go`):
+  systemd-oomd kills a whole cgroup, and with every session in lich's it took the window down (measured 2026-12-22,
+  twice in one morning). Every provider's terminal and chat, a shell and a service all start through `ownScope`. The
+  agent and what it runs share one scope, so a build that eats the memory still ends its own session, and nothing
+  caps what a session spends. Extensions, lich-browser and a bot's check commands stay in lich's cgroup. There is no
+  scope on systemd older than 254 (`--expand-environment`), without a user manager, or when lich has no display: the
+  user manager owns the scopes and stops at an ssh logout, which a server's sessions outlive. The answer is probed
+  once per run. lich killed alone no longer takes a chat's builds with it: one can run on to its end.
+
 ## Session state and hooks
 
 - **A turn lich ended under waits for a click, and some sessions never offer one** (`internal/store/turns.go`,
@@ -3602,7 +3611,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **The gate run inside lich kills lich's window** (measured 2026-10-10): `go vet`, `go test ./...` and the
   cross-compile loop started together from a session ran the machine out of memory, and the lich window died
   with SIGBUS; the window took the session that ran the gate down with it. `/tmp` is tmpfs on many distributions, so the Go
-  build's temporaries count as RAM too. Nothing in lich bounds what a session spends. The way around it is
+  build's temporaries count as RAM too. Nothing in lich bounds what a session spends; a
+  session's own scope (Spawn, start and resume) only keeps the kill off the window. The way around it is
   in CLAUDE.md › Local Gate: one step at a time, in a `systemd-run --user --scope` with `MemoryMax`, with
   `GOTMPDIR`/`TMPDIR` on a short path on disk (`/var/tmp/lich-gate`; under `~/.cache` the sandbox suite's
   Unix sockets outgrew the 108-byte limit); there a step over the limit is the one killed. macOS and Windows have no
