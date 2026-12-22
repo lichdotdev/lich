@@ -12,10 +12,9 @@ import (
 )
 
 var (
-	extensionURLFieldW  = ui.Space(72)
-	extensionFieldH     = ui.Space(8)
-	extensionErrorPad   = ui.Space(3)
-	extensionTitleBelow = ui.Space(4)
+	extensionURLFieldW = ui.Space(72)
+	extensionFieldH    = ui.Space(8)
+	extensionErrorPad  = ui.Space(3)
 	// The Install from… panel, from the approved mockup (extensions-screen,
 	// frame 3): 400px wide, 12px around its two sources.
 	extensionInstallPanelW   = ui.Space(100)
@@ -37,12 +36,8 @@ func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widg
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
 		open.Variant, open.Size, open.Icon, open.Lit = ui.VariantOutline, ui.SizeSM, icExtensionAdd, p.installPanel.Opened()
-		return layout.Inset{Bottom: extensionTitleBelow}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(settingsTitle, label).Weight(font.SemiBold).Leading(32).Layout),
-				layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }),
-			)
-		})
+		return th.ScreenHeader(gtx, label, ui.FlexSpace(),
+			layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
 	}
 }
 

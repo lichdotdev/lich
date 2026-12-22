@@ -688,7 +688,7 @@ func (th *Theme) floatSurface(gtx C, size image.Point, radius unit.Dp) {
 	ElevationMid.Paint(gtx, th, size, gtx.Dp(radius))
 	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(radius))
 	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
-	paint.FillShape(gtx.Ops, th.Over(Alpha(th.Foreground, menuRingOpacity)), ring)
+	paint.FillShape(gtx.Ops, th.FloatEdge(), ring)
 	paint.FillShape(gtx.Ops, th.Popover, rr.Op(gtx.Ops))
 }
 

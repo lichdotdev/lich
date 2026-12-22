@@ -50,7 +50,6 @@ type settingsNav struct {
 	hits       []ui.Clickable
 	list       widget.List
 	sections   widget.List
-	closeTip   ui.Tooltip
 	scopeTip   ui.Tooltip
 }
 

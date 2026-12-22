@@ -33,7 +33,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   The footer is two balloons over the stage (see below).
 - **Floating surfaces stand on an elevation; islands stay flat.** What floats over the window (a tooltip, a menu,
   a panel, a toast, a dialog) stands on `ui.ElevationLow`, `ElevationMid` or `ElevationHigh` with the 1px ring
-  `ui.FloatRingOpacity`, and grows in from where it was called (see Elevation and Motion).
+  `th.FloatEdge`, and grows in from where it was called (see Elevation and Motion).
 - **Parts are set apart by space, never a rule.** A screen's header and its body, a list's groups, a menu's
   groups (`MenuSeparator` is `Space(2)` of nothing), a title bar's groups (`CaptionDivider`), a panel's foot,
   two comments, two settings rows: each stands apart by the gap between them. The window keeps two lines, a
@@ -190,12 +190,31 @@ a theme without it gets its canvas from its background.
 Primary is white, and white is rare: the sidebar's New, the composer's Send, the Welcome's Continue and a
 permission's Allow. Every other button is a gray or a ghost.
 
+The light scheme is the dark one turned over, role by role, with the same measures: the islands are the
+lightest surface and the canvas the gray between them.
+
+| Role | Light value |
+| --- | --- |
+| the canvas | `#f0f0f1` |
+| an island, and a floating surface (menu, dialog, palette, toast, tooltip) | `#ffffff`, the floating one with a `#dcdcdf` edge (`th.FloatEdge`) and its shadow |
+| raised: a card, a tray | `#f4f4f5` |
+| the active row, hover at 60% | `#e2e2e5` |
+| an edge | `#dcdcdf` |
+| a well: code, a diff | `#f6f6f7`; a terminal is the island's white |
+| text | `#0a0a0a`, `#262626` for a row at rest |
+| muted | `#525252`, `th.Dim` and `th.Faint` derived toward the island |
+| primary | `#18181b` under `#fafafa` |
+| pass, wait, destructive | `#16a34a`, `#d97706`, `#dc2626` for dots and icons |
+
+As text a light theme's pass, wait and destructive are `th.Ink`, deepened until they read at 4.5:1 on the
+active row; `th.Text` applies it by itself. Godemirror's light diff tints are kept at 70%.
+
 A filled button's gray is Foreground over the surface it stands on (`th.Over`), the same in dark and light:
 
 | Button | Fill | On a dark dialog |
 | --- | --- | --- |
 | `VariantDefault` (`th.Strong`), its text Foreground semibold | 20%, less where the label needs it | `#484848` |
-| `VariantDefault` disabled, its text `th.Dim` | 10% | `#313131` |
+| `VariantDefault` disabled, its text `th.Dim`, moved toward Foreground where it would read under 2.47:1 on the fill | 10% | `#313131` |
 | `VariantSecondary`, `VariantOutline` (`th.Lifted`) | 8% | `#2d2d2d` |
 | a ghost under the pointer (`th.Raised`) | 3% | `#222222` |
 
@@ -288,7 +307,7 @@ leftover goes through `ui.CenteredIcon`, at a fractional offset, or it lands hal
 ### Elevation
 
 A surface that floats over the window stands on a shadow, `ui.Elevation` (`ui/shadow.go`), by how high it stands,
-and wears a 1px edge in `Border` over it: a shadow is lost on a light theme, the edge is not. A floating panel
+and wears a 1px edge over it (`th.FloatEdge`: `Border` on a light theme, Foreground at 7% on a dark one): a shadow is lost on a light theme, the edge is not. A floating panel
 is the raised fill at `RadiusXL`; a list inside it stands `Space(1)` from its edge. Islands are not floating
 surfaces: they stay flat, with no edge at all.
 
@@ -406,6 +425,17 @@ off its line (a session's path, model and turn; a checkout's branch in full, pat
 is the card variant, `th.TooltipCard`, on the row's right side.
 
 ## Screens
+
+### The screen header
+
+Settings, Usage, Services, Pull requests and Extensions open with one line, `th.ScreenHeader`:
+28 tall (`ui.ScreenHeaderHeight`), 8 from the island's top and 8 over the body. The title is `TextSM`
+semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
+8 from the edge. Pull requests has no title, its filter field starts the line. The title does not scroll with
+the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions and
+Settings once no field, dialog or menu takes it.
+A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
+name lead it. The dock's, a pane's, the browser's and the sidebar's headers are not this one.
 
 ### The island's edge
 
@@ -1332,8 +1362,8 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
 ### Usage
 
 The app rail's chart button opens Usage over the stage like Pulls, on the screen's own `Background`
-(`usage_screen.go`, `usage_draw.go`). The head is the title, the project and period pickers as ghost
-`SizeSM` buttons with a chevron, and a ghost ×; Esc and Agents leave it too. Under it the figures run in one scrolling column, with
+(`usage_screen.go`, `usage_draw.go`). The screen header is the title, the project and period pickers as ghost
+`SizeSM` buttons with a chevron, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, with
 the Plans column, 280dp, at its right.
 
 - **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
@@ -1511,11 +1541,9 @@ own. The stack stands over a session's browser page too: the page, a window of t
 
 ### Body
 
-A reading pane, a column of prose and settings rows under a title, is the one place that leaves the 8px
-edge: the Settings pane sits at `settingsPanePadX` / `settingsPanePadY` (40px / 32px), its close button on
-the title's line at the pane's right, in a column of its own (`settingsCloseSize` plus `settingsCloseGap`,
-40px) the rows never reach, so a page's actions at the end of its title stand apart from it. Escape closes
-Settings too, once no dialog, menu, hotkey recording or theme trial takes it, and from the search once it is
+A reading pane, a column of prose and settings rows, is the one place that leaves the 8px edge: the Settings
+rows sit at `settingsPanePadX` / `settingsPanePadY` (40px / 32px) under the screen header. Escape closes
+Settings, once no dialog, menu, hotkey recording or theme trial takes it, and from the search once it is
 empty. Every other screen body follows its rows (see the island's edge).
 
 ### Settings
@@ -1530,12 +1558,12 @@ and Copy on select) and Footer. The entry is named after the group, the page's t
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
 Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
 
-The pane's content sits in a reading column centred at `settingsColumn` (760px), the title included; the
-extension catalog and the Themes page keep the pane's width, since their grids take columns as the pane grows. A page title
-may carry a subtitle: one muted `TextXS` line under it saying what the page decides, for a page whose rows
+The pane's rows sit in a reading column centred at `settingsColumn` (760px); the
+extension catalog and the Themes page keep the pane's width, since their grids take columns as the pane grows. A page
+may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
-(everything off). It never repeats the title or the rows; a page whose rows read plainly has none. The Footer's line says how to use the editor, with Restore default at its
-right. A count beside the title, in muted mono, appears only on Notifications (switches on) and Footer (items shown).
+(everything off). It never repeats the title or the rows; a page whose rows read plainly has none. The Footer's line, first in
+its body, says how to use the editor; Restore default sits at the end of the header line. A count beside the title, in muted mono, appears only on Notifications (switches on) and Footer (items shown).
 
 Every row keeps its control at its right, a segmented control included; what the chosen answer does is a line
 under the description (`settingRow.detail`), never under the control. The control drops under the text only

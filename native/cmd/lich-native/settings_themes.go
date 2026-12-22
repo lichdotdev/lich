@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -31,7 +30,6 @@ const (
 )
 
 var (
-	themesTitleBelow = ui.Space(4)
 	themesViewsBelow = ui.Space(4)
 )
 
@@ -52,12 +50,7 @@ func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 		}
 		open := th.Button(&p.installFrom, i18n.T("settings.themesPage.installFrom"))
 		open.Variant, open.Size, open.Icon = ui.VariantOutline, ui.SizeSM, icImportTheme
-		return layout.Inset{Bottom: themesTitleBelow}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(settingsTitle, label).Weight(font.SemiBold).Leading(32).Layout),
-				layout.Rigid(open.Layout),
-			)
-		})
+		return th.ScreenHeader(gtx, label, ui.FlexSpace(), layout.Rigid(open.Layout))
 	}
 }
 

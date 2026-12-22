@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -153,37 +152,30 @@ func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 	return d
 }
 
-// pageTitle is the pane's title, the page's count beside it where it has
-// one. The Footer page's title also carries the editor's description and its
-// Restore default, which its own row would otherwise repeat under the same
-// name.
+// pageTitle is the pane's header, the page's count beside the title where it
+// has one. The Footer page's also carries the editor's Restore default, which
+// its own row would otherwise repeat under the same name.
 func (s *settingsScreen) pageTitle(th *ui.Theme, sec settingsSection) layout.Widget {
 	return func(gtx C) D {
-		footer := sec.labelKey == groupFooter && s.scope == ""
-		title := func(gtx C) D {
-			line := []layout.FlexChild{layout.Rigid(th.Text(settingsTitle, sec.label()).Weight(font.SemiBold).Leading(32).Layout)}
-			if count := s.pageCount(sec); count != "" {
-				line = append(line, ui.Gap(2.5), layout.Rigid(th.Text(ui.TextXS, count).Muted().Mono().Layout))
-			}
-			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
+		var rest []layout.FlexChild
+		if count := s.pageCount(sec); count != "" {
+			rest = append(rest, layout.Rigid(th.Text(ui.TextXS, count).Muted().Mono().Layout))
 		}
-		if !footer {
-			return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, title)
+		if _, ok := s.footerDescription(sec); ok {
+			rest = append(rest, ui.FlexSpace(),
+				layout.Rigid(func(gtx C) D { return s.footer.restoreButton(gtx, th) }))
 		}
-		desc, _ := s.footer.editorState()
-		return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, title),
-						layout.Rigid(func(gtx C) D { return s.footer.restoreButton(gtx, th) }),
-					)
-				}),
-				ui.VGap(1),
-				layout.Rigid(th.Text(settingsDescSize, desc).Muted().Leading(20).Layout),
-			)
-		})
+		return th.ScreenHeader(gtx, sec.label(), rest...)
 	}
+}
+
+// footerDescription is what the Footer page's editor does, ok on that page.
+func (s *settingsScreen) footerDescription(sec settingsSection) (string, bool) {
+	if sec.labelKey != groupFooter || s.scope != "" {
+		return "", false
+	}
+	desc, _ := s.footer.editorState()
+	return desc, true
 }
 
 // pageCount is the count beside a page's title: how many of the

@@ -62,10 +62,10 @@ func (p *serverSettings) row(id string) *serverRowState {
 	return p.rows[id]
 }
 
-// serverSettingsRows is the Servers pane: its title with Add server, then a
+// serverSettingsRows is the Servers pane under its header: a
 // row per saved server.
 func (u *window) serverSettingsRows(th *ui.Theme) []layout.Widget {
-	rows := []layout.Widget{func(gtx C) D { return u.serverSettingsTitle(gtx, th) }}
+	var rows []layout.Widget
 	for _, s := range u.model.remotes.all() {
 		rows = append(rows, func(gtx C) D { return u.serverSettingsRow(gtx, th, s) })
 	}
@@ -77,12 +77,8 @@ func (u *window) serverSettingsTitle(gtx C, th *ui.Theme) D {
 	if p.add.Clicked(gtx) {
 		u.startServerAdd()
 	}
-	return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, th.Text(settingsTitle, i18n.T("settings.settings.section.servers")).Weight(font.SemiBold).Leading(32).Layout),
-			layout.Rigid(func(gtx C) D { return addServerButton(gtx, th, &u.root, p, serversOff) }),
-		)
-	})
+	return th.ScreenHeader(gtx, i18n.T("settings.settings.section.servers"), ui.FlexSpace(),
+		layout.Rigid(func(gtx C) D { return addServerButton(gtx, th, &u.root, p, serversOff) }))
 }
 
 // addServerButton is Add server, disabled with off's reason in its tooltip on

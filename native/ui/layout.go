@@ -92,3 +92,9 @@ func (th *Theme) scrollbar(state *widget.Scrollbar) material.ScrollbarStyle {
 	bar.Indicator.HoverColor = th.Over(Alpha(th.Foreground, scrollThumbHoverOpacity))
 	return bar
 }
+
+// FlexSpace takes what a horizontal line leaves, so what follows stands at its
+// end.
+func FlexSpace() layout.FlexChild {
+	return layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })
+}

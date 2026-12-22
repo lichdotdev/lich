@@ -114,6 +114,7 @@ func codeThemeOf(def backend.Theme, p ui.Palette) (godemirror.Theme, error) {
 	t := godemirror.DarkTheme
 	if def.Scheme == themeSchemeLight {
 		t = godemirror.LightTheme
+		softenDiff(&t.Diff)
 	}
 	t.Foreground, t.GutterForeground = p.Foreground, p.MutedForeground
 	if len(def.Syntax) == 0 {
@@ -125,6 +126,16 @@ func codeThemeOf(def backend.Theme, p ui.Palette) (godemirror.Theme, error) {
 	}
 	t.Highlight = h
 	return t, nil
+}
+
+// lightDiffShare is how much of godemirror's light diff tints is kept: its
+// well is #f6f6f7, where they read louder than the code on them.
+const lightDiffShare = 0.7
+
+func softenDiff(d *godemirror.DiffColors) {
+	for _, c := range []*color.NRGBA{&d.Added.Background, &d.Added.Changed, &d.Deleted.Background, &d.Deleted.Changed} {
+		c.A = uint8(float32(c.A) * lightDiffShare)
+	}
 }
 
 // highlightOf builds the HighlightStyle of a theme's syntax section. Two keys
@@ -194,6 +205,8 @@ func paletteOf(def backend.Theme) (ui.Palette, error) {
 	// Surfaces are drawn over an opaque fill only, and a theme may name either
 	// translucent.
 	p.Canvas = ui.Over(p.Background, p.Canvas)
+	p.Popover = ui.Over(p.Canvas, p.Popover)
+	p.Sidebar = ui.Over(p.Canvas, p.Sidebar)
 	p.Card = ui.Over(p.Canvas, p.Card)
 	p.GraphLanes = ui.GraphLanesFor(def.Scheme == themeSchemeLight)
 	p.ToneMerged = ui.ToneMergedFor(def.Scheme == themeSchemeLight)

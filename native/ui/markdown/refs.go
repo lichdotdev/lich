@@ -71,7 +71,7 @@ type refPiece struct {
 
 // markRefs gives each #number Look answers its mark, color and the room the
 // mark stands in, and forgets the others.
-func markRefs(blocks []markdownBlock, look func(int) (RefMark, bool)) {
+func markRefs(th *ui.Theme, blocks []markdownBlock, look func(int) (RefMark, bool)) {
 	eachCell(blocks, func(c *markdownCell) {
 		for i := range c.decor {
 			d := &c.decor[i]
@@ -86,7 +86,7 @@ func markRefs(blocks []markdownBlock, look func(int) (RefMark, bool)) {
 			d.icon, d.tone = mark.Icon, iconLink
 			d.lead += utf8.RuneCountInString(linkIconRoom)
 			c.spans[i].Content = linkIconRoom + c.spans[i].Content
-			c.spans[i].Color = mark.Color
+			c.spans[i].Color = th.Ink(mark.Color)
 			c.spans[i].Font.Weight = font.Medium
 		}
 	})

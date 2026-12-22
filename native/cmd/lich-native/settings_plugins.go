@@ -28,7 +28,7 @@ func (s *settingsScreen) pluginsPaneRows(th *ui.Theme, sec settingsSection, lib 
 		}
 		l.open[api.LibraryPluginKind] = ""
 	}
-	rows := []layout.Widget{s.pageTitle(th, sec), func(gtx C) D { return s.lichPluginRow(gtx, th, lib.Plugin) }}
+	rows := []layout.Widget{func(gtx C) D { return s.lichPluginRow(gtx, th, lib.Plugin) }}
 	for _, it := range lib.Plugins {
 		rows = append(rows, func(gtx C) D { return s.pluginRow(gtx, th, it) })
 	}

@@ -145,3 +145,20 @@ func TestTheOpenFilterKeepsItsRoomUnderTheHeader(t *testing.T) {
 		t.Errorf("the filter sits at %d with channels and %d without", headed, plain)
 	}
 }
+
+// No screen the rail opens has a ×: Esc leaves Extensions as it does Usage and
+// Services, and Agents leaves all three.
+func TestExtensionsAndUsageLeaveWithoutAClose(t *testing.T) {
+	s, r := settingsFrames(t, sectionExtensions)
+	r.settle(t)
+	r.press(key.NameEscape)
+	if s.open {
+		t.Error("Escape left Extensions open")
+	}
+	u := &window{pulls: new(pullsScreen), usageView: &usageScreen{open: true}, extension: new(extensionScreen),
+		settings: &settingsScreen{open: true, section: sectionExtensions}, model: newTestModel(nil)}
+	u.showAgents()
+	if u.usageView.open || u.settings.open {
+		t.Errorf("after Agents: usage %v, extensions %v", u.usageView.open, u.settings.open)
+	}
+}

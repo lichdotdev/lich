@@ -116,11 +116,30 @@ func (b ButtonStyle) colors(hovered bool) buttonColors {
 	switch {
 	case b.Disabled && b.Variant == VariantDefault:
 		// Half faded, its fill would still read as one that takes a click.
-		col = buttonColors{th.Over(Alpha(th.Foreground, strongFill/2)), th.Dim()}
+		bg := th.Over(Alpha(th.Foreground, strongFill/2))
+		col = buttonColors{bg, th.disabledLabel(bg)}
 	case b.Disabled:
 		col = buttonColors{th.fade(col.bg), th.fade(col.fg)}
 	}
 	return col
+}
+
+// disabledContrast is what th.Dim() reads at on a disabled Default button in
+// our own themes, on a dialog: the lower of dark's 2.48 and light's 2.79.
+const disabledContrast = 2.47
+
+// disabledLabel is Dim, moved toward Foreground where a theme would leave it
+// under disabledContrast on the button's own fill.
+func (th *Theme) disabledLabel(bg color.NRGBA) color.NRGBA {
+	dim, full := Over(bg, th.Dim()), Over(bg, th.Foreground)
+	label := dim
+	for mix := inkStep; Contrast(label, bg) < disabledContrast; mix += inkStep {
+		if mix >= 1 {
+			return full
+		}
+		label = MixOKLab(dim, full, mix)
+	}
+	return label
 }
 
 func (b ButtonStyle) enabledColors(hovered bool) buttonColors {

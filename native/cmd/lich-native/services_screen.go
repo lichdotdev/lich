@@ -63,11 +63,13 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 	}
 	var act sidebarAction
 	var err error
-	layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
-			ui.VGap(2),
-			layout.Flexed(1, func(gtx C) D {
+	body := func(gtx C, w layout.Widget) D {
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, w)
+	}
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
+		layout.Flexed(1, func(gtx C) D {
+			return body(gtx, func(gtx C) D {
 				if len(list) == 0 {
 					return u.services.empty(gtx, th, p.ID, &act)
 				}
@@ -82,9 +84,9 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 						return D{Size: gtx.Constraints.Max}
 					}),
 				)
-			}),
-		)
-	})
+			})
+		}),
+	)
 	u.applyService(act.service)
 	return err
 }
@@ -125,21 +127,18 @@ func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t service
 		})
 	}
 	children := []layout.FlexChild{
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextSM, i18n.T("sidebar.services.title")).Weight(font.SemiBold).Layout),
-		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return servicesCounts(gtx, th, t) }),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, gtx.Dp(ui.Space(8)))} }),
+		ui.FlexSpace(),
 	}
 	for _, op := range allServicesOps(t) {
 		click, text := &s.startAll, i18n.T("sidebar.services.startAll")
 		if op == serviceStopAll {
 			click, text = &s.stopAll, i18n.T("sidebar.services.stopAll")
 		}
-		children = append(children, button(click, text, ui.VariantGhost), ui.Gap(1))
+		children = append(children, button(click, text, ui.VariantGhost), ui.Gap(2))
 	}
-	children = append(children, ui.Gap(1), button(&s.add, i18n.T("sidebar.services.newService"), ui.VariantSecondary))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	children = append(children, button(&s.add, i18n.T("sidebar.services.newService"), ui.VariantSecondary))
+	return th.ScreenHeader(gtx, i18n.T("sidebar.services.title"), children...)
 }
 
 // servicesCounts is how many services run and how many failed, each in its

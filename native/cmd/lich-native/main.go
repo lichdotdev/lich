@@ -448,6 +448,9 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.applyEditor = u.takeEditorPref
 	u.settings.editVimConfig = u.editVimConfig
 	u.settings.serverRows = u.serverSettingsRows
+	u.settings.serverHeader = func(th *ui.Theme) layout.Widget {
+		return func(gtx C) D { return u.serverSettingsTitle(gtx, th) }
+	}
 	u.settings.vcs.pathOf, u.settings.vcs.onAccount = u.model.projectPath, u.model.accountChanged
 	u.settings.vcs.gitLab = u.model.forges.gitLab
 	u.bindSettingsMachines()
