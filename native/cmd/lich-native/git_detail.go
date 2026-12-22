@@ -101,6 +101,9 @@ func gitCommitHead(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
 				layout.Flexed(1, multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
 				ui.Gap(2),
 				layout.Rigid(func(gtx C) D {
+					if added == 0 && deleted == 0 {
+						return D{}
+					}
 					gtx.Constraints.Min = image.Point{}
 					return th.DiffStat(added, deleted).Layout(gtx)
 				}),

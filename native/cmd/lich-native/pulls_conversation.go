@@ -175,6 +175,13 @@ const (
 	talkBox
 )
 
+// The room over a row of the conversation: the first one's, and between two
+// things said.
+var (
+	talkTop     = ui.Space(2)
+	talkSaidGap = ui.Space(6)
+)
+
 // talkSpaced sets each row off the one before: two things said a section
 // apart, two cards a card apart.
 func talkSpaced(rows []talkRow) []layout.Widget {
@@ -183,9 +190,9 @@ func talkSpaced(rows []talkRow) []layout.Widget {
 		var in layout.Inset
 		switch {
 		case i == 0:
-			in.Top = ui.Space(2)
+			in.Top = talkTop
 		case r.kind == talkSaid && rows[i-1].kind == talkSaid:
-			in.Top = ui.Space(6)
+			in.Top = talkSaidGap
 		case r.kind == talkThread && rows[i-1].kind == talkThread:
 			in.Top = ui.Space(2)
 		default:

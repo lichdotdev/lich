@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image/color"
 	"strings"
 
 	"gioui.org/layout"
@@ -38,14 +39,7 @@ type writeBox struct {
 
 func (b writeBox) layout(gtx C, th *ui.Theme) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	ground := th.Sidebar
-	switch {
-	case b.plain:
-		ground = th.Surface
-	case th.Surface == th.Sidebar:
-		ground = th.Background
-	}
-	on := th.On(ground)
+	on := th.On(b.ground(th))
 	ta := on.Textarea(b.editor, b.placeholder)
 	ta.Bare, ta.Disabled = true, b.busy
 	ta.PadX, ta.PadY, ta.MaxHeight = writeBoxPadX, writeBoxPadY, writeBoxMax
@@ -57,6 +51,21 @@ func (b writeBox) layout(gtx C, th *ui.Theme) D {
 		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 		func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...) },
 	)
+}
+
+// ground is what the box is filled with, always what it does not stand on: a
+// card's fill on the screen, the island's inside a card.
+func (b writeBox) ground(th *ui.Theme) color.NRGBA {
+	switch {
+	case b.plain:
+		return th.Surface
+	case th.Surface != th.Sidebar:
+		return th.Sidebar
+	case th.Card == th.Surface:
+		// A light card inside a well is the island's white, Card with it.
+		return th.Background
+	}
+	return th.Card
 }
 
 func (b writeBox) buttons(gtx C, th *ui.Theme) D {

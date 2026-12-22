@@ -370,6 +370,7 @@ Buttons do not move when pressed; only their color changes.
 
 Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
 `Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label.
+Two go without it, as drawn: a pull request's Merge and the Git header's branch.
 
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
 
@@ -1371,7 +1372,9 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   Changes requested, checks done of all) and nothing when it is ready. The filter is a search field (raised fill,
   no edge, 28, 320 wide at most) at the head of the list. No screen the rail opens has a ×.
 - **The head** is two strips: back, the title with its pencil, number and diff size, and the actions at the right;
-  under it the tabs, segmented at their content's width, and the stepper through the list. The actions are what the
+  under it the tabs, segmented at their content's width, and the stepper through the list. Tabs never
+  shrink or cut: where the stepper does not fit beside them it moves whole under the title, at the left of the
+  actions when they leave it room. The actions are what the
   state calls for (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never
   white) and `⋯` last. In a narrow
   island they wrap under the title. A pull request that is over keeps a disabled ghost naming how it ended in
@@ -1387,7 +1390,7 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   the comment it answers. Reply is a 28 field at rest under the talk, with Send to session and Resolve at its right.
   The comments of a review not sent yet are cards of the same shape, and so is the box for a comment on the pull
   request. An entry's own actions are in a `⋯` under the pointer. A box being written in (`writeBox`) has no field
-  in it, `Textarea.Bare`, and is filled with what it does not stand on: `Sidebar` on the screen, `Background` in a
+  in it, `Textarea.Bare`, and is filled with what it does not stand on: `Card` on the screen, `Sidebar` in a
   card.
 - **Files** gives each file a header on the island and its code in a well (`codeWell`) under it, ending 8 from
   the island's edge (the scrollbar lies over that gutter). The tree at its left (240) is rows of a list

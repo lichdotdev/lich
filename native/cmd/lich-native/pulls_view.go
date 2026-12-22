@@ -191,21 +191,53 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 		v.edit.openForShot(v.shotEdit, d)
 		v.shotEdit = ""
 	}
-	heading := func(gtx C) D { return v.titleRow(gtx, th, p, d, act) }
+	heading := func(gtx C, below layout.Widget) D { return v.titleRow(gtx, th, p, d, act, below) }
 	tabs := func(gtx C) D { return v.tabStrip(gtx, th, p, d) }
 	return v.withToolbar(gtx, th, p, heading, tabs, func(gtx C) D { return v.panelLayout(gtx, th, p, d, act) })
 }
 
 // loadingLayout is the pull request while it is read.
 func (v *pullView) loadingLayout(gtx C, th *ui.Theme, p *pullsScreen) D {
-	return v.withToolbar(gtx, th, p, func(gtx C) D { return skeletonHeading(gtx, th) },
+	heading := func(gtx C, below layout.Widget) D {
+		if below == nil {
+			return skeletonHeading(gtx, th)
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return skeletonHeading(gtx, th) }),
+			ui.VGap(1),
+			layout.Rigid(below),
+		)
+	}
+	return v.withToolbar(gtx, th, p, heading,
 		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th) })
 }
+
+// pullHeading is the title row over the tabs; below is the place in the index
+// when the tabs' line has no room for it, nil while it has.
+type pullHeading func(gtx C, below layout.Widget) D
 
 // withToolbar lays the pull request's head over w: back beside heading, the
 // title row or its skeleton, then the tabs beside the place in the index.
 // Both are nil when there is nothing to show of the pull request.
-func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading, tabs, w layout.Widget) D {
+func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHeading, tabs, w layout.Widget) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return layout.UniformInset(pullsToolbarPad).Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return v.toolbar(gtx, th, p, heading, tabs)
+			})
+		}),
+		layout.Flexed(1, w),
+	)
+}
+
+func (v *pullView) toolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHeading, tabs layout.Widget) D {
+	place := func(gtx C) D { return v.stepper(gtx, th, p) }
+	// The tabs neither shrink nor cut: the place moves off their line instead.
+	var below layout.Widget
+	if tabs != nil && naturalWidth(gtx, tabs)+naturalWidth(gtx, place) > gtx.Constraints.Max.X {
+		below = place
+	}
 	lines := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return v.backButton(gtx, th, p) }),
@@ -214,7 +246,7 @@ func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading, tab
 				if heading == nil {
 					return D{}
 				}
-				return heading(gtx)
+				return heading(gtx, below)
 			}),
 		)
 	})}
@@ -229,19 +261,16 @@ func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading, tab
 					d.Size.X = full
 					return d
 				}),
-				layout.Rigid(func(gtx C) D { return v.stepper(gtx, th, p) }),
+				layout.Rigid(func(gtx C) D {
+					if below != nil {
+						return D{}
+					}
+					return place(gtx)
+				}),
 			)
 		}))
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.UniformInset(pullsToolbarPad).Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
-			})
-		}),
-		layout.Flexed(1, w),
-	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
 }
 
 func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
@@ -251,30 +280,58 @@ func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
 }
 
 // titleRow is the title beside the actions, or over them where both do not
-// fit.
-func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
+// fit; below, when there is one, stands under the title at the left.
+func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, below layout.Widget) D {
 	v.editClicks(gtx, d, act)
 	heading := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.W.Layout(gtx, func(gtx C) D { return v.heading(gtx, th, p, d, act) })
 	}
 	actions, size := v.recordActions(gtx, th, p, d, act)
-	if size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X < gtx.Dp(pullsTitleMinWidth) {
+	stacked := size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X < gtx.Dp(pullsTitleMinWidth)
+	if stacked {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(heading),
 			ui.VGap(1),
+			layout.Rigid(func(gtx C) D { return v.actionsLine(gtx, th, p, d, act, size.Y, below) }),
+		)
+	}
+	beside := func(gtx C) D {
+		return layout.Flex{}.Layout(gtx,
+			layout.Flexed(1, heading),
+			ui.Gap(4),
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return v.actions(gtx, th, p, d, act)
+				actions.Add(gtx.Ops)
+				return D{Size: size}
 			}),
 		)
 	}
+	if below == nil {
+		return beside(gtx)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(beside), ui.VGap(1), layout.Rigid(below))
+}
+
+// actionsLine is the actions on their own line, with below in the room at
+// their left when that wraps them no further than height, or under them.
+func (v *pullView) actionsLine(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int, below layout.Widget) D {
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
+	if below == nil {
+		return actions(gtx)
+	}
+	room := gtx
+	room.Constraints.Max.X -= naturalWidth(gtx, below) + gtx.Dp(ui.Space(2))
+	room.Constraints.Min.X = room.Constraints.Max.X
+	if _, narrowed := v.recordActions(room, th, p, d, act); narrowed.Y > height {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(actions), ui.VGap(1), layout.Rigid(below))
+	}
 	return layout.Flex{}.Layout(gtx,
-		layout.Flexed(1, heading),
-		ui.Gap(4),
-		layout.Rigid(func(gtx C) D {
-			actions.Add(gtx.Ops)
-			return D{Size: size}
+		layout.Rigid(below),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return actions(gtx)
 		}),
 	)
 }

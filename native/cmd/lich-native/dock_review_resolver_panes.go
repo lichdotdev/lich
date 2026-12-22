@@ -61,28 +61,6 @@ func (r *conflictResolver) panes(gtx C, th *ui.Theme, p *reviewPanel) D {
 			return b.Layout(gtx)
 		}
 	}
-	accept := func(s *ui.IconActionState, branch string) layout.Widget {
-		return func(gtx C) D {
-			b := th.Button(&s.Click, i18n.T("git.resolve.accept", i18n.Args{"branch": branch}))
-			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, left == 0
-			return b.Layout(gtx)
-		}
-	}
-	pane := func(name, role string, mono bool, button, text layout.Widget) layout.Widget {
-		return func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return paneTitle(gtx, th, name, role, mono, button) }),
-				ui.VGap(1),
-				layout.Flexed(1, func(gtx C) D {
-					return codeWell(gtx, th, func(gtx C, _ *ui.Theme) D {
-						gtx.Constraints.Min = gtx.Constraints.Max
-						layout.Inset{Top: resolverWellPad}.Layout(gtx, text)
-						return D{Size: gtx.Constraints.Max}
-					})
-				}),
-			)
-		}
-	}
 	// textTop is where a pane's text starts, under its title and in its well.
 	textTop := ui.RowHeight + ui.Space(1) + resolverWellPad
 	gutter := func(ours bool) layout.Widget {
@@ -93,14 +71,40 @@ func (r *conflictResolver) panes(gtx C, th *ui.Theme, p *reviewPanel) D {
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		r.paneHeight = gtx.Constraints.Max.Y - gtx.Dp(textTop)
 		return r.row(gtx,
-			pane(ours, i18n.T("git.resolve.thisCheckout"), true, accept(&r.all[0], ours),
+			resolverPane(th, ours, i18n.T("git.resolve.thisCheckout"), true, r.accept(th, &r.all[0], ours, left),
 				func(gtx C) D { return r.side(gtx, well, r.ours, true, doc) }),
-			pane(i18n.T("git.resolve.result"), "", false, takeChanges,
+			resolverPane(th, i18n.T("git.resolve.result"), "", false, takeChanges,
 				func(gtx C) D { dims, _ := r.result.Layout(gtx); return dims }),
-			pane(theirs, i18n.T("git.resolve.incoming"), true, accept(&r.all[1], theirs),
+			resolverPane(th, theirs, i18n.T("git.resolve.incoming"), true, r.accept(th, &r.all[1], theirs, left),
 				func(gtx C) D { return r.side(gtx, well, r.theirs, false, doc) }),
 			gutter(true), gutter(false))
 	})
+}
+
+// accept takes a whole side into the result, dead once nothing is left.
+func (r *conflictResolver) accept(th *ui.Theme, s *ui.IconActionState, branch string, left int) layout.Widget {
+	return func(gtx C) D {
+		b := th.Button(&s.Click, i18n.T("git.resolve.accept", i18n.Args{"branch": branch}))
+		b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, left == 0
+		return b.Layout(gtx)
+	}
+}
+
+// resolverPane is one of the three: its title row over its text in a well.
+func resolverPane(th *ui.Theme, name, role string, mono bool, button, text layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return paneTitle(gtx, th, name, role, mono, button) }),
+			ui.VGap(1),
+			layout.Flexed(1, func(gtx C) D {
+				return codeWell(gtx, th, func(gtx C, _ *ui.Theme) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					layout.Inset{Top: resolverWellPad}.Layout(gtx, text)
+					return D{Size: gtx.Constraints.Max}
+				})
+			}),
+		)
+	}
 }
 
 // side draws our version or the incoming one, the chunks it changed tinted as

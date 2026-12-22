@@ -17,9 +17,9 @@ import (
 )
 
 // actions is the header's buttons, left to right: what the pull request's
-// state asks for, outlined (the hand-off a failing or conflicting one offers,
-// Send open threads, Submit review while one is written), the session, Merge
-// and ⋯. While the title and description are edited they are Cancel and Save.
+// state asks for (the hand-off a failing or conflicting one offers, Send open
+// threads, Submit review while one is written) and the session, secondary,
+// then Merge, outlined, and ⋯. While the title and description are edited they are Cancel and Save.
 func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	if v.edit.editing(d) {
 		return v.editActions(gtx, th)

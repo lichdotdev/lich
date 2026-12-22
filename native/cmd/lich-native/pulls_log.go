@@ -196,7 +196,7 @@ func (v *pullView) logLayout(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDe
 	panel := func(gtx C) D {
 		return layout.Inset{Left: left, Right: pullsRowEdge, Bottom: pullsRowEdge}.Layout(gtx, func(gtx C) D {
 			return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
-				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D { return v.logPanel(gtx, th, p, c, act) })
+				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D { return v.logPanel(gtx, th, p, c, act, narrow) })
 			})
 		})
 	}
@@ -225,8 +225,8 @@ func (v *pullView) allChecks(gtx C, th *ui.Theme) D {
 	})
 }
 
-// logPanel is the log under what the job is.
-func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, act *pullsAction) D {
+// logPanel is the log under what the job is; narrow is the log alone.
+func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, act *pullsAction, narrow bool) D {
 	l := &v.log
 	read := p.store.jobLog(p.project.Path, c.URL)
 	steps := read.val.Steps
@@ -241,7 +241,7 @@ func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.Check
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(logText(steps)))})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return v.logHeader(gtx, th, p, c, steps) }),
+		layout.Rigid(func(gtx C) D { return v.logHeader(gtx, th, p, c, steps, narrow) }),
 		layout.Flexed(1, func(gtx C) D {
 			switch {
 			case read.err != "":
@@ -257,7 +257,7 @@ func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.Check
 
 // logHeader is the job's name, workflow and result, then the search, the copy
 // of the whole log and its page.
-func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, steps []api.JobStep) D {
+func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, steps []api.JobStep, narrow bool) D {
 	l := &v.log
 	if l.find.Click.Clicked(gtx) {
 		l.finding = !l.finding
@@ -274,7 +274,6 @@ func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.Chec
 	action := func(icon layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D { return layout.Inset{Left: ui.Space(1)}.Layout(gtx, icon) })
 	}
-	narrow := gtx.Constraints.Max.X < gtx.Dp(logSplitWidth-2*pullsRowEdge-logSideWidth)
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			if !narrow {

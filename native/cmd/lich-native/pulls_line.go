@@ -20,7 +20,7 @@ var (
 	pullsLineHeight = ui.RowHeight
 	pullsLineGap    = ui.Space(1.5)
 	lineWhoWidth    = ui.Space(22)
-	lineWhenWidth   = ui.Space(10)
+	lineWhenWidth   = ui.Space(13) // "57 sem.", the widest age of any locale
 	// pullsTextX is where the lines' text starts, from the island's edge.
 	pullsTextX = pullsPadX + 2*sessionTreeRingR + pullsLineGap
 )

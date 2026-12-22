@@ -33,7 +33,7 @@ var (
 	gitPathWidth   = unit.Dp(150)
 	gitRefMaxWidth = unit.Dp(170)
 	gitAuthorWidth = unit.Dp(96)
-	gitWhenWidth   = unit.Dp(84)
+	gitWhenWidth   = unit.Dp(92) // "Dec 28, 2025", the widest date
 	// gitAuthorMin is the narrowest log row that names its author.
 	gitAuthorMin = unit.Dp(400)
 
@@ -298,7 +298,7 @@ func logRowText(gtx C, th *ui.Theme, c backend.GitCommit, selected bool) D {
 	if wide {
 		who := th.Text(ui.TextXS, gitCleanLine(c.Author)).Muted().Truncated()
 		who.Align = text.End
-		kids = append(kids, fixed(gitAuthorWidth, who.Layout))
+		kids = append(kids, fixed(gitAuthorWidth, who.Layout), ui.Gap(2))
 	}
 	kids = append(kids, fixed(gitWhenWidth, when.Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)

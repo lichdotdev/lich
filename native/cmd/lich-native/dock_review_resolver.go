@@ -184,6 +184,11 @@ func (r *conflictResolver) actions(gtx C, p *reviewPanel) bool {
 	if left, _ := r.model.unresolved(doc); r.apply.Clicked(gtx) && left == 0 {
 		p.saveResolution(r)
 	}
+	return r.closeAsked(gtx)
+}
+
+// closeAsked is the header's × or Esc.
+func (r *conflictResolver) closeAsked(gtx C) bool {
 	closed := r.close.Click.Clicked(gtx)
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
@@ -330,12 +335,8 @@ func (r *conflictResolver) header(gtx C, th *ui.Theme, p *reviewPanel) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.FileIcon(r.rel, ui.Space(3.5)).Layout),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
-			ui.Gap(2),
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.X = 0
-				return th.Text(ui.TextXS, dir).In(th.Dim()).Truncated().Layout(gtx)
-			}),
+			// The name and folder share what the count leaves.
+			layout.Flexed(1, func(gtx C) D { return resolverPath(gtx, th, name, dir) }),
 			ui.Gap(3),
 			layout.Rigid(count.Layout),
 		)
@@ -355,6 +356,17 @@ func (r *conflictResolver) header(gtx C, th *ui.Theme, p *reviewPanel) D {
 			icon(&r.close, icDockClose, i18n.T("git.resolve.close")),
 		)
 	})
+}
+
+func resolverPath(gtx C, th *ui.Theme, name, dir string) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return th.Text(ui.TextXS, dir).In(th.Dim()).Truncated().Layout(gtx)
+		}),
+	)
 }
 
 // paneTitle is the line over a pane: what it holds, then the button that
