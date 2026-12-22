@@ -277,9 +277,15 @@ func ansiSwatches(gtx C, t themeLook) D {
 
 // previewComposer is the composer's raised box, its placeholder, and the send
 // button in the primary.
+// previewComposerFill is the real composer's fill over the preview's island:
+// a theme's card may be the sidebar's own color, and the box would vanish.
+func previewComposerFill(p ui.Palette) color.NRGBA {
+	return (&ui.Theme{Palette: p, Surface: p.Sidebar}).Raised()
+}
+
 func previewComposer(gtx C, th *ui.Theme, p ui.Palette) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return inkBox(gtx, p.Card, ui.RadiusLG, previewCodePad, func(gtx C) D {
+	return inkBox(gtx, previewComposerFill(p), ui.RadiusLG, previewCodePad, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, th.Text(previewText, i18n.T("chat.composer.placeholder", i18n.Args{"provider": "Claude Code"})).In(p.MutedForeground).Truncated().Layout),
 			layout.Rigid(func(gtx C) D {

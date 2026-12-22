@@ -107,8 +107,11 @@ type extensionsSettings struct {
 	catalog *catalogStore
 	grid    catalogGrid
 	// view is the tab showing, openingView's each time the section opens.
-	view         ui.TabsState
-	installFrom  ui.Clickable
+	view        ui.TabsState
+	installFrom ui.Clickable
+	// awaiting is a section opened before the installed list landed: it moves
+	// to Installed when it does, unless the person has picked a tab.
+	awaiting     bool
 	installPanel ui.DropdownPanelState
 
 	url                     widget.Editor

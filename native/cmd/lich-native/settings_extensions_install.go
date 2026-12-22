@@ -31,6 +31,13 @@ func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widg
 		if p.snapshot().asking {
 			p.installPanel.Close()
 		}
+		if p.awaiting && p.store.landed() {
+			p.awaiting = false
+			p.view.Selected = p.openingView()
+			// The rows were built from the tab before.
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		s.topOnNewTab(p.view.Selected)
 		var list []backend.Extension
 		if p.store != nil {
 			list = p.store.all()
@@ -41,12 +48,18 @@ func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widg
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
 		open.Variant, open.Size, open.TrailingIcon, open.Lit = ui.VariantSecondary, ui.SizeSM, icSettingsOpens, p.installPanel.Opened()
-		line := []layout.FlexChild{layout.Rigid(s.extensionsTabs(th, list)), ui.FlexSpace()}
+		var actions []layout.FlexChild
 		if p.view.Selected == extensionsViewInstalled {
-			line = append(line, s.installedActions(gtx, th, list)...)
+			actions = s.installedActions(gtx, th, list)
 		}
-		line = append(line, layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
-		return th.ScreenHeader(gtx, label, line...)
+		actions = append(actions, layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
+		// The folder's error stands under the title, in sight however far the
+		// list is scrolled.
+		return withErrorLine(gtx, th, p.snapshot().errorAt(errAtFolder), ui.Space(4), func(gtx C) D {
+			return titleLine(gtx, th, label, s.extensionsTabs(th, list), func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, actions...)
+			})
+		})
 	}
 }
 

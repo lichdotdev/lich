@@ -29,10 +29,6 @@ func (s *settingsScreen) extensionsPaneRows(th *ui.Theme) []layout.Widget {
 		list = p.store.all()
 	}
 	var rows []layout.Widget
-	if text := p.snapshot().errorAt(errAtFolder); text != "" {
-		line := th.Text(ui.TextXS, text).In(th.Destructive).Wrapped()
-		rows = append(rows, func(gtx C) D { return bodyInset(extensionErrorPad).Layout(gtx, line.Layout) })
-	}
 	if p.view.Selected == extensionsViewInstalled {
 		return append(rows, s.installedRows(th, list)...)
 	}

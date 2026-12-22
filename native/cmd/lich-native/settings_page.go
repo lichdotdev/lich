@@ -103,6 +103,7 @@ func (s *settingsScreen) coverWithExtensions() {
 	}
 	s.section, s.page = sectionExtensions, ""
 	s.extensions.view.Selected = s.extensions.openingView()
+	s.extensions.awaiting = s.extensions.store != nil && !s.extensions.store.landed()
 }
 
 // leaveExtensions puts Settings back on the page Extensions covered.

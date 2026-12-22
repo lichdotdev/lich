@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"image"
 	"runtime"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/input"
 	"gioui.org/io/key"
 )
 
@@ -131,9 +133,13 @@ func TestHotkeyButtonsTakeTheChordsPlace(t *testing.T) {
 	}
 	r.hover(centre(cap))
 	r.frame()
-	more, ok := r.smallestClickAt(image.Pt(cap.Max.X-2, (cap.Min.Y+cap.Max.Y)/2))
-	if !ok || more.Dx() != more.Dy() || more.Max.X != cap.Max.X {
-		t.Errorf("under the pointer %v, want a square button ending at %d", more, cap.Max.X)
+	// Looked up by shape: the unseen chord under it may be the smaller of the two.
+	at := image.Pt(cap.Max.X-2, (cap.Min.Y+cap.Max.Y)/2)
+	if !slices.ContainsFunc(r.nodes(), func(n input.SemanticNode) bool {
+		b := n.Desc.Bounds
+		return n.Desc.Gestures&input.ClickGesture != 0 && at.In(b) && b.Dx() == b.Dy() && b.Max.X == cap.Max.X
+	}) {
+		t.Errorf("under the pointer no square button ends at %d:\n%s", cap.Max.X, r.drawn())
 	}
 
 	r.hover(f32.Pt(0, 0))

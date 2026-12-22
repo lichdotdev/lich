@@ -28,8 +28,6 @@ const (
 	themesViewInstalled
 )
 
-var ()
-
 // onThemesPage is whether the pane shows the Themes page.
 func (s *settingsScreen) onThemesPage() bool {
 	return s.section == sectionAppearance && s.page == themesPage
@@ -48,13 +46,16 @@ func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 		}
 		open := th.Button(&p.installFrom, i18n.T("settings.themesPage.installFrom"))
 		open.Variant, open.Size, open.TrailingIcon = ui.VariantSecondary, ui.SizeSM, icSettingsOpens
+		s.topOnNewTab(p.view.Selected)
 		v := p.look.view()
-		line := []layout.FlexChild{layout.Rigid(s.themesTabs(th, v)), ui.FlexSpace()}
+		var actions []layout.FlexChild
 		if p.view.Selected == themesViewInstalled {
-			line = append(line, p.installedActions(gtx, th, v)...)
+			actions = p.installedActions(gtx, th, v)
 		}
-		line = append(line, layout.Rigid(open.Layout))
-		return th.ScreenHeader(gtx, label, line...)
+		actions = append(actions, layout.Rigid(open.Layout))
+		return titleLine(gtx, th, label, s.themesTabs(th, v), func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, actions...)
+		})
 	}
 }
 
@@ -87,8 +88,7 @@ func (s *settingsScreen) themesTabs(th *ui.Theme, v appearanceView) layout.Widge
 }
 
 // installedActions are the Installed view's controls at the end of the title's
-// line;
-// Auto light/dark stands on the in-use theme's card.
+// line; Auto light/dark stands on the in-use theme's card.
 func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []layout.FlexChild {
 	if !slices.ContainsFunc(v.themes, func(e themeEntry) bool { return e.def.Source != nil }) {
 		return nil

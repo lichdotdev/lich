@@ -144,11 +144,11 @@ func (r settingRow) text(gtx C, th *ui.Theme) D {
 	if r.sample != nil {
 		descLayout = r.sample
 	}
-	title := th.Text(ui.TextSM, r.title).Weight(font.Medium).Layout
+	title := th.Text(ui.TextSM, r.title).Weight(font.Medium).Wrapped().Layout
 	if r.lead != nil {
 		lead, name := r.lead, title
 		title = func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(lead), ui.Gap(2), layout.Rigid(name))
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(lead), ui.Gap(2), layout.Flexed(1, name))
 		}
 	}
 	children := []layout.FlexChild{layout.Rigid(title)}

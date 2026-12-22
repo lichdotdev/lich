@@ -85,9 +85,11 @@ type settingsScreen struct {
 	mu     sync.Mutex
 	values scopedValues
 
-	nav    settingsNav
-	pane   widget.List
-	resets map[string]*ui.Clickable
+	nav  settingsNav
+	pane widget.List
+	// paneTab is the tab of a tabbed pane the list was last laid out for.
+	paneTab int
+	resets  map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
 	// lit is the row the search sent the user to, lit until litUntil.
@@ -217,6 +219,7 @@ func (s *settingsScreen) choose(gtx C, h settingHit) {
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
 	if h.section == sectionExtensions {
+		s.extensions.awaiting = false
 		s.extensions.view.Selected = extensionsViewCatalog
 		if h.title == i18n.T("settings.extensionsSettings.listRow") {
 			s.extensions.view.Selected = extensionsViewInstalled

@@ -1708,7 +1708,7 @@ Save. Effort shows once a chat offered one. The line saying terminals keep the p
 dialog's description, not the block's.
 
 A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
-the line moves. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
+the line moves. A settings row's title wraps, never cut. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
 button, Reset and `⋯` take the chord's place, both always laid out so Tab reaches them and nothing moves. The row's hover is registered over its content with a `pointer.PassOp`,
 never under it: under, the `⋯` takes the pointer from the row that draws it, the row hides it and finds the
 pointer again, every frame, and the cursor flickers with no click landing.
@@ -1805,6 +1805,12 @@ With nothing installed the tab has no count and no Check for updates, and says "
 out of sight says what waits on it with a count and a dot in a semantic tone, never by opening itself. The
 catalog's categories, search and order share one line, two when the pane is narrow (`stripLine`).
 
+On both screens the title line's actions never cut: where the island is too narrow for them beside the tabs
+they take a second line, at the right (`titleLine`). Another tab opens at its top. A folder that would not open
+says so under the title, over the list however far it is scrolled. Opened before the installed list landed, the
+screen moves to Installed when it does, unless a tab was picked. The preview's composer wears the real one's
+`Raised()` over the island, so no theme loses it.
+
 A card's text never changes its height: the name is one line and the description always holds its two, so
 every card on a line stands as tall as the next and the skeleton matches them (a test pins it). The tokens,
 the text sizes and the buttons are the window's.
@@ -1856,7 +1862,7 @@ repository URL, a file, the template).
   the system's light and dark switching, and a Keep that failed.
 - **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
   its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
-  at its foot (`settings_themes_installed.go`). Under Other themes, every other theme is a card of the catalog's
+  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover. Under Other themes, every other theme is a card of the catalog's
   grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
   ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`
   holding Remove, which asks first. A click on a card wears the theme; its press sits under Update and the `⋯`. The imported themes come first, then System and

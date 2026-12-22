@@ -40,6 +40,7 @@ func (s *settingsScreen) extensionsTabs(th *ui.Theme, list []backend.Extension) 
 			ui.TabsTrigger{Text: i18n.T("settings.extensionsSettings.catalog.title")},
 		).Layout(gtx)
 		if p.view.Changed() {
+			p.awaiting = false
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		return d

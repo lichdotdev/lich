@@ -209,7 +209,7 @@ func hotkeySlot(gtx C) D {
 // hotkeyName is the row's left column: the action, the amber line naming who
 // else holds its chord, and the chord a focused terminal takes for it.
 func hotkeyName(gtx C, th *ui.Theme, label string, conflicts []string, note string) D {
-	children := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, label).Layout)}
+	children := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, label).Wrapped().Layout)}
 	if len(conflicts) > 0 {
 		line := th.Text(ui.TextXS, i18n.T("settings.hotkeysSettings.alsoBound", i18n.Args{"actions": strings.Join(conflicts, ", ")})).In(th.ToneWait)
 		line.MaxLines = 0

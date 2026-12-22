@@ -22,6 +22,7 @@ var (
 	themeHeroPad    = ui.Space(2)  // the hero's padding, a card's
 	themeHeroCoverW = ui.Space(80) // its cover's width, 16:10
 	themeHeroGap    = ui.Space(4)
+	themeHeroTextW  = ui.Space(60) // under this beside the cover, the text goes below it
 )
 
 // themeHeroName is the in-use theme's name on its card.
@@ -157,18 +158,29 @@ func (s *settingsScreen) themeHero(gtx C, th *ui.Theme, v appearanceView, t inst
 	on := th.On(bg)
 	macro := op.Record(gtx.Ops)
 	d := layout.UniformInset(themeHeroPad).Layout(gtx, func(gtx C) D {
+		below := gtx.Constraints.Max.X < gtx.Dp(themeHeroCoverW+themeHeroGap+themeHeroTextW)
+		w := min(gtx.Dp(themeHeroCoverW), gtx.Constraints.Max.X)
+		h := w * catalogCoverH / catalogCoverW
+		cover := func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(w, h))
+			return themeCover(gtx, on, t.look)
+		}
+		if below {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(cover),
+				layout.Rigid(layout.Spacer{Height: themeHeroGap}.Layout),
+				layout.Rigid(func(gtx C) D { return s.themeHeroText(gtx, on, v, t, ui.VGap(3)) }),
+			)
+		}
 		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				w := gtx.Dp(themeHeroCoverW)
-				gtx.Constraints = layout.Exact(image.Pt(w, w*catalogCoverH/catalogCoverW))
-				return themeCover(gtx, on, t.look)
-			}),
+			layout.Rigid(cover),
 			layout.Rigid(layout.Spacer{Width: themeHeroGap}.Layout),
 			layout.Flexed(1, func(gtx C) D {
 				// The text stands as tall as the cover: Auto light/dark sits at its foot.
-				h := gtx.Dp(themeHeroCoverW) * catalogCoverH / catalogCoverW
 				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-				return s.themeHeroText(gtx, on, v, t)
+				return s.themeHeroText(gtx, on, v, t, layout.Flexed(1, func(gtx C) D {
+					return D{Size: image.Pt(0, gtx.Constraints.Min.Y)}
+				}))
 			}),
 		)
 	})
@@ -196,7 +208,9 @@ func themeHeroTitle(gtx C, th *ui.Theme, name string) D {
 	)
 }
 
-func (s *settingsScreen) themeHeroText(gtx C, th *ui.Theme, v appearanceView, t installedTheme) D {
+// themeHeroText is the theme's facts beside or under its cover, foot holding
+// Auto light/dark apart from them.
+func (s *settingsScreen) themeHeroText(gtx C, th *ui.Theme, v appearanceView, t installedTheme, foot layout.FlexChild) D {
 	p := s.theme
 	head := []layout.FlexChild{
 		layout.Flexed(1, func(gtx C) D { return themeHeroTitle(gtx, th, t.name) }),
@@ -204,7 +218,6 @@ func (s *settingsScreen) themeHeroText(gtx C, th *ui.Theme, v appearanceView, t 
 	head = append(head, s.installedActionsOf(th, t)...)
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...) }),
-		ui.VGap(2),
 		ui.VGap(1),
 		layout.Rigid(th.Text(ui.TextXS, t.line).Mono().Muted().Truncated().Layout),
 	}
@@ -215,7 +228,7 @@ func (s *settingsScreen) themeHeroText(gtx C, th *ui.Theme, v appearanceView, t 
 		}
 	}
 	children = append(children,
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(0, gtx.Constraints.Min.Y)} }),
+		foot,
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.settingsTheme.autoLightDark")).Muted().Layout),
