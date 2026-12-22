@@ -13,9 +13,8 @@ import (
 )
 
 var (
-	extensionURLFieldW = ui.Space(72)
-	extensionFieldH    = ui.Space(8)
-	extensionErrorPad  = ui.Space(3)
+	extensionFieldH   = ui.Space(8)
+	extensionErrorPad = ui.Space(3)
 	// The Install from… panel, from the approved mockup (extensions-screen,
 	// frame 3): 400px wide, 12px around its two sources.
 	extensionInstallPanelW   = ui.Space(100)
@@ -152,11 +151,7 @@ func (p *extensionsSettings) gitControl(gtx C, th *ui.Theme, installing string) 
 	field := th.Input(&p.url, extensionPlaceholder)
 	field.Mono, field.TextSize, field.Disabled, field.Height = true, ui.TextXS, installing != "", extensionFieldH
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			w := min(gtx.Constraints.Max.X, gtx.Dp(extensionURLFieldW))
-			gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
-			return field.Layout(gtx)
-		}),
+		layout.Flexed(1, field.Layout),
 		ui.Gap(2),
 		layout.Rigid(install.Layout),
 	)

@@ -29,7 +29,6 @@ var (
 	detailIconSize   = ui.Space(12)
 	detailIconGlyph  = ui.Space(6)
 	detailHeadGap    = ui.Space(3)
-	detailCloseInset = ui.Space(3)
 	detailDescAbove  = ui.Space(3)
 	detailShotsAbove = ui.Space(4)
 	detailShotGap    = ui.Space(2)
@@ -169,7 +168,10 @@ func (s *settingsScreen) detailPanel(gtx C, th *ui.Theme, cat *backend.Extension
 	stack := op.Offset(image.Pt(0, bd.Size.Y)).Push(gtx.Ops)
 	footCall.Add(gtx.Ops)
 	stack.Pop()
-	closeAt := op.Offset(image.Pt(width-gtx.Dp(detailCloseInset)-gtx.Dp(ui.Space(8)), gtx.Dp(detailCloseInset))).Push(gtx.Ops)
+	// The × of every dialog: as far from the top as from the right.
+	closeSize := gtx.Dp(ui.SizeIconXS.Height())
+	closeInset := gtx.Dp(detailPad) - (closeSize-gtx.Sp(ui.TextSM))/2
+	closeAt := op.Offset(image.Pt(width-closeInset-closeSize, closeInset)).Push(gtx.Ops)
 	b := th.Button(&d.close, "")
 	b.Icon, b.Variant, b.Size = icDetailClose, ui.VariantGhost, ui.SizeIconXS
 	b.Layout(gtx)

@@ -156,7 +156,9 @@ func catalogCards(gtx C, n int, card func(gtx C, i int) D) D {
 		for i := first; i < min(first+cols, n); i++ {
 			c := gtx
 			c.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, gtx.Constraints.Max.Y)}
-			at := op.Offset(image.Pt((i-first)*(w+gap), y)).Push(gtx.Ops)
+			// Spread from edge to edge: the pixels the division leaves over widen
+			// gaps, not the right margin.
+			at := op.Offset(image.Pt((i-first)*(width-w)/max(1, cols-1), y)).Push(gtx.Ops)
 			line = max(line, card(c, i).Size.Y)
 			at.Pop()
 		}
@@ -221,7 +223,7 @@ func (s *settingsScreen) catalogStrip(th *ui.Theme, counts []catalogCount) layou
 // stripLine is a catalog's filter tabs, its search and its order on one line,
 // the search under the tabs where the pane is too narrow for the three.
 func stripLine(gtx C, tabs ui.TabsStyle, search, sort layout.Widget) D {
-	return layout.Inset{Left: rowPadX, Bottom: catalogStripBelow}.Layout(gtx, func(gtx C) D {
+	return bodyInset(catalogStripBelow).Layout(gtx, func(gtx C) D {
 		filters := func(gtx C) D {
 			// No minimum: a ghost list given one shares it out, and the filters
 			// keep their own widths as the site's do.
