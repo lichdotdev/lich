@@ -187,8 +187,8 @@ func TestToggleOutlineHasBorderDefaultHasNone(t *testing.T) {
 		tg.Variant = v
 		return toggleRender(t, image.Pt(80, 36), time.Time{}, tg.Layout).RGBAAt(40, 0)
 	}
-	// border-input is #2a2a2a.
-	if p, want := edge(ToggleVariantOutline), (color.NRGBA{R: 42, G: 42, B: 42, A: 255}); !near2(color.NRGBA(p), want) {
+	// border-input is Foreground at 20%.
+	if p, want := edge(ToggleVariantOutline), (color.NRGBA{R: 63, G: 63, B: 63, A: 255}); !near2(color.NRGBA(p), want) {
 		t.Errorf("outline: top edge %v, want input over the page %v", p, want)
 	}
 	if p := edge(ToggleVariantDefault); p.A != 0 {

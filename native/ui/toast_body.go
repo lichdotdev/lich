@@ -243,7 +243,7 @@ type placedButton struct {
 // of where each landed once the body placed them.
 func (s ToasterStyle) buttons(gtx C, th *Theme, e *toastEntry) ([]*placedButton, func(*ToastButton) image.Rectangle) {
 	var out []*placedButton
-	cancelBg := th.Raised()
+	cancelBg := th.Lifted()
 	for _, b := range []*ToastButton{e.Cancel, e.Secondary} {
 		if b != nil {
 			r := record(gtx, func(gtx C) D { return toastButton(gtx, th, b.Label, cancelBg, th.PopoverForeground) })

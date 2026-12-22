@@ -108,9 +108,22 @@ func (th *Theme) Button(click *Clickable, text string) ButtonStyle {
 
 type buttonColors struct{ bg, fg color.NRGBA }
 
-// colors are each variant's at rest or hovered, every translucent one
+// colors are each variant's at rest, hovered or disabled, every translucent one
 // composited onto the surface.
 func (b ButtonStyle) colors(hovered bool) buttonColors {
+	col := b.enabledColors(hovered)
+	th := b.theme
+	switch {
+	case b.Disabled && b.Variant == VariantDefault:
+		// Half faded, its fill would still read as one that takes a click.
+		col = buttonColors{th.Over(Alpha(th.Foreground, strongFill/2)), th.Dim()}
+	case b.Disabled:
+		col = buttonColors{th.fade(col.bg), th.fade(col.fg)}
+	}
+	return col
+}
+
+func (b ButtonStyle) enabledColors(hovered bool) buttonColors {
 	th := b.theme
 	p := th.Palette
 	// lift is a fill step above the surface, and one more under the pointer.
@@ -122,9 +135,9 @@ func (b ButtonStyle) colors(hovered bool) buttonColors {
 	}
 	switch b.Variant {
 	case VariantOutline:
-		return buttonColors{bg: lift(th.Raised()), fg: p.Foreground}
+		return buttonColors{bg: lift(th.Lifted()), fg: p.Foreground}
 	case VariantSecondary:
-		return buttonColors{bg: lift(th.Raised()), fg: th.Soft()}
+		return buttonColors{bg: lift(th.Lifted()), fg: th.Soft()}
 	case VariantGhost:
 		var bg color.NRGBA
 		if hovered {
@@ -160,10 +173,6 @@ func (b ButtonStyle) Layout(gtx C) D {
 func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	geo := buttonSizes[b.Size]
 	col := b.colors(hovered)
-	if b.Disabled {
-		th := b.theme
-		col = buttonColors{th.fade(col.bg), th.fade(col.fg)}
-	}
 	h := gtx.Dp(geo.height)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	if geo.square {

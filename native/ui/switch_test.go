@@ -112,10 +112,10 @@ func TestSwitchDisabledThumbSitsOnThePageNotTheTrack(t *testing.T) {
 	}
 }
 
-// dark:data-unchecked:bg-input/80 is #2a2a2a at 80% over the page.
+// dark:data-unchecked:bg-input/80 is Foreground at 16% over the page.
 func TestSwitchOffTrackIsInputOverThePage(t *testing.T) {
 	img := toggleRender(t, image.Pt(32, 18), time.Unix(1000, 0), testTheme().Switch(new(SwitchState)).Layout)
-	if want := (color.NRGBA{R: 37, G: 37, B: 37, A: 255}); !toggleIs(img, image.Pt(28, 9), want) {
+	if want := (color.NRGBA{R: 53, G: 53, B: 53, A: 255}); !toggleIs(img, image.Pt(28, 9), want) {
 		t.Errorf("off track pixel %v, want input/80 over the page %v", img.RGBAAt(28, 9), want)
 	}
 }

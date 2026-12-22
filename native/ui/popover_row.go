@@ -63,7 +63,7 @@ func (s SelectTriggerStyle) Layout(gtx C) D {
 	th := s.theme
 	size := image.Pt(gtx.Dp(s.Width), gtx.Dp(inputHeight))
 	gtx.Constraints = layout.Exact(size)
-	bg := th.Over(Alpha(th.Palette.Input, 0.3))
+	bg := inputFill(th)
 	Fill(gtx, bg, RadiusLG)
 	InsetBorder(gtx, size, gtx.Dp(RadiusLG), th.Over(th.Palette.Input))
 	on := th.On(bg)

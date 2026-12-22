@@ -825,7 +825,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			if p.dragging {
 				dragRing(gtx, th, d.Size)
 			} else {
-				ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Palette.Input, lean, chatComposerTint)))
+				ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Over(th.Palette.Input), lean, chatComposerTint)))
 			}
 			p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind))
 			gtx.Constraints.Max.X = d.Size.X

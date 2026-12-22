@@ -24,7 +24,7 @@
     "tone-pass": "#4ade80",
     "tone-wait": "#f59e0b",
     "border": "#2a2a2a",
-    "input": "#2a2a2a",
+    "input": "#fafafa33",
     "ring": "#525252",
     "chart-1": "oklch(0.871 0.006 286.286)",
     "chart-2": "oklch(0.552 0.016 285.938)",

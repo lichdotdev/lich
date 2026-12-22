@@ -107,11 +107,11 @@ func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 		disabled bool
 		want     color.NRGBA
 	}{
-		{"default is strong", VariantDefault, false, false, color.NRGBA{R: 31, G: 31, B: 31, A: 255}},
-		{"default hover lifts", VariantDefault, true, false, color.NRGBA{R: 40, G: 40, B: 40, A: 255}},
-		{"default disabled:opacity-50", VariantDefault, false, true, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},
-		{"secondary is raised", VariantSecondary, false, false, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},
-		{"outline is raised", VariantOutline, false, false, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},
+		{"default is strong", VariantDefault, false, false, color.NRGBA{R: 63, G: 63, B: 63, A: 255}},
+		{"default hover lifts", VariantDefault, true, false, color.NRGBA{R: 70, G: 70, B: 70, A: 255}},
+		{"default disabled is half the fill", VariantDefault, false, true, color.NRGBA{R: 39, G: 39, B: 39, A: 255}},
+		{"secondary is lifted", VariantSecondary, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
+		{"outline is lifted", VariantOutline, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
 		{"ghost hover is raised", VariantGhost, true, false, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},
 		{"destructive dark:bg-destructive/20", VariantDestructive, false, false, color.NRGBA{R: 61, G: 36, B: 36, A: 255}},
 		{"primary is white", VariantPrimary, false, false, Dark.Primary},

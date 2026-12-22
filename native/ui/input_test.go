@@ -191,7 +191,7 @@ func TestInputBoxPaintsTheBrowsersColors(t *testing.T) {
 	if want := (color.NRGBA{R: 24, G: 24, B: 24, A: 255}); !toggleIs(img, at(4, 18), want) {
 		t.Errorf("fill %v, want input/30 over the page %v", img.RGBAAt(at(4, 18).X, at(4, 18).Y), want)
 	}
-	if want := (color.NRGBA{R: 42, G: 42, B: 42, A: 255}); !toggleIs(img, at(80, 0), want) {
+	if want := (color.NRGBA{R: 68, G: 68, B: 68, A: 255}); !toggleIs(img, at(80, 0), want) {
 		t.Errorf("border %v, want input over the fill %v", img.RGBAAt(at(80, 0).X, at(80, 0).Y), want)
 	}
 

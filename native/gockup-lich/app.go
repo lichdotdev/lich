@@ -153,7 +153,7 @@ func composer(c *gockup.Ctx, th *ui.Theme) D {
 		dashed(c.Gtx, d.Size, ui.RadiusLG, th.Foreground)
 		return d
 	}
-	ui.InsetBorder(c.Gtx, d.Size, c.Gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Palette.Input, lean, composerEdgeTint)))
+	ui.InsetBorder(c.Gtx, d.Size, c.Gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Over(th.Palette.Input), lean, composerEdgeTint)))
 	return d
 }
 

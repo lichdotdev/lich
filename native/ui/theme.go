@@ -117,7 +117,7 @@ var Dark = Palette{
 	TonePass:                color.NRGBA{R: 0x4a, G: 0xde, B: 0x80, A: 0xff},
 	ToneWait:                color.NRGBA{R: 0xf5, G: 0x9e, B: 0x0b, A: 0xff},
 	Border:                  color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
-	Input:                   color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
+	Input:                   color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0x33},
 	Ring:                    color.NRGBA{R: 0x52, G: 0x52, B: 0x52, A: 0xff},
 	Sidebar:                 color.NRGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff},
 	SidebarForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
@@ -152,7 +152,7 @@ var Light = Palette{
 	TonePass:                OKLCH(0.508, 0.118, 165.612, 1),
 	ToneWait:                OKLCH(0.555, 0.163, 48.998, 1),
 	Border:                  OKLCH(0.888, 0.004, 286.32, 1),
-	Input:                   OKLCH(0.888, 0.004, 286.32, 1),
+	Input:                   OKLCH(0.21, 0.006, 285.885, 0.2),
 	Ring:                    OKLCH(0.6, 0.015, 286.067, 1),
 	Sidebar:                 OKLCH(0.98, 0.002, 286.32, 1),
 	SidebarForeground:       OKLCH(0.21, 0.006, 285.885, 1),
@@ -216,11 +216,12 @@ const (
 	// textContrast is the WCAG 2.1 AA ratio for body text (SC 1.4.3).
 	textContrast = 4.5
 
-	softMix    = 0.43  // Foreground toward MutedForeground
-	dimMix     = 0.35  // MutedForeground toward Sidebar
-	faintMix   = 0.52  // MutedForeground toward Sidebar
-	raisedFill = 0.03  // Foreground over the surface
-	strongFill = 0.065 // Foreground over the surface
+	softMix    = 0.43 // Foreground toward MutedForeground
+	dimMix     = 0.35 // MutedForeground toward Sidebar
+	faintMix   = 0.52 // MutedForeground toward Sidebar
+	raisedFill = 0.03 // Foreground over the surface
+	liftedFill = 0.08 // Foreground over the surface
+	strongFill = 0.2  // Foreground over the surface
 )
 
 // Soft is the text of a row at rest, between Foreground and MutedForeground,
@@ -239,11 +240,14 @@ func (th *Theme) Dim() color.NRGBA { return MixOKLab(th.MutedForeground, th.Side
 // Faint is the quietest text: a count beside a label, a time.
 func (th *Theme) Faint() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, faintMix) }
 
-// Raised is the fill one step above th.Surface: a composer, a tray, a
-// secondary button.
+// Raised is the fill one step above th.Surface: a composer, a tray, a card.
 func (th *Theme) Raised() color.NRGBA { return th.Over(Alpha(th.Foreground, raisedFill)) }
 
-// Strong is the fill two steps above th.Surface: the button that answers a
+// Lifted is the fill of a button that stands beside the one that answers: a
+// Secondary or an Outline one, over a dialog as over an island.
+func (th *Theme) Lifted() color.NRGBA { return th.Over(Alpha(th.Foreground, liftedFill)) }
+
+// Strong is the fill of the button that answers a
 // dialog or a toast.
 func (th *Theme) Strong() color.NRGBA { return th.Over(Alpha(th.Foreground, strongFill)) }
 

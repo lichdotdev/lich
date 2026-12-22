@@ -110,7 +110,7 @@ type gallery struct {
 
 	icons map[string]*icons.Icon
 
-	buttons  [5][8]ui.Clickable
+	buttons  [6][8]ui.Clickable
 	inert    ui.Clickable
 	inputs   [6]widget.Editor
 	textarea widget.Editor

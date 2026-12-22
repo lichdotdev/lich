@@ -163,12 +163,13 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and a thread's card on Pulls, menus, dialogs |
 | `Accent` | hover and selection fill |
 | `MutedForeground` | secondary text, icons at rest, paths, meta, the tree's links and neutral rings |
-| `Border` | input edges and a floating surface's edge |
+| `Border` | panels, dividers and a floating surface's edge |
+| `Input` | the edge of a field, a checkbox and a select, and the wash of an unchecked switch |
 | `Primary` | the one high-emphasis button of a view |
 | `Foreground` | primary text |
 
 The default dark scheme, the one the mockups are drawn in. A role with no token is worked out from the
-theme's own colors, `th.Soft`, `th.Dim`, `th.Faint`, `th.Raised` and `th.Strong`, never a literal and never a
+theme's own colors, `th.Soft`, `th.Dim`, `th.Faint`, `th.Raised`, `th.Lifted` and `th.Strong`, never a literal and never a
 new required token: a theme somebody published keeps loading. `canvas` is the one new token, and optional:
 a theme without it gets its canvas from its background.
 
@@ -176,9 +177,10 @@ a theme without it gets its canvas from its background.
 | --- | --- |
 | the canvas | `#08080a` |
 | an island | `#141414` |
-| raised on an island, and a floating surface: a button at rest, a segmented control's track, a search field, a menu, a panel, the composer's box | `#1b1b1b` |
+| raised on an island, and a floating surface: a segmented control's track, a search field, a menu, a panel, the composer's box | `#1b1b1b` |
 | the active row, the active segment, hover at 60% | `#262626` |
 | an edge | `#2a2a2a` |
+| the edge of a field, a checkbox and a select (`Input`) | Foreground at 20%, translucent, in dark and light alike: `#484848` on a dialog. A field's own fill washes by half as much, which is raised |
 | a well: code, a diff, a terminal, a web page | `#101010`, `#0e0e0e` under a terminal |
 | text | `#fafafa` for a title and the active row, `#d4d4d4` for body |
 | muted | `#a3a3a3`, then `#6b6b6b` for meta and `#525252` for the faintest (a time, a chevron) |
@@ -186,7 +188,18 @@ a theme without it gets its canvas from its background.
 | pass, wait, destructive | `#4ade80`, `#f59e0b`, `#f87171` |
 
 Primary is white, and white is rare: the sidebar's New, the composer's Send, the Welcome's Continue and a
-permission's Allow. Every other button is `#1b1b1b` or a ghost.
+permission's Allow. Every other button is a gray or a ghost.
+
+A filled button's gray is Foreground over the surface it stands on (`th.Over`), the same in dark and light:
+
+| Button | Fill | On a dark dialog |
+| --- | --- | --- |
+| `VariantDefault` (`th.Strong`), its text Foreground semibold | 20% | `#484848` |
+| `VariantDefault` disabled, its text `th.Dim` | 10% | `#313131` |
+| `VariantSecondary`, `VariantOutline` (`th.Lifted`) | 8% | `#2d2d2d` |
+| a ghost under the pointer (`th.Raised`) | 3% | `#222222` |
+
+Raised stays at 3%: the composer, a tray, a card.
 
 A translucent token goes through `th.Over` before it is painted, and a widget that paints a background
 hands its children `th.On(background)`. Gio blends in linear light; `Over` composites the way a browser
@@ -324,7 +337,7 @@ Buttons side by side share one size. A row that mixes 24px and 28px buttons is a
 
 Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
-`VariantSecondary`, the raised fill, for the next most likely and for an empty screen's button, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+`VariantSecondary`, the lifted fill, for the next most likely and for an empty screen's button, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone. A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
 disabled until it ends (the /plugin detail's Update).

@@ -194,7 +194,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	if p.dragging {
 		dragRing(gtx, th, d.Size)
 	} else {
-		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Palette.Input, th.Primary, chatComposerTint)))
+		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Over(th.Palette.Input), th.Primary, chatComposerTint)))
 	}
 	gtx.Constraints.Max.X = d.Size.X
 	checkout := u.model.projectPath(c.ProjectID)

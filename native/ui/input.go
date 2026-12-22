@@ -65,9 +65,17 @@ type inputState struct {
 // is not drawn.
 type inputPaint struct{ fill, border, ring color.NRGBA }
 
-// inputFill is dark:bg-input/30 composited onto the surface. The fill runs under
-// the border (background-clip is border-box), so the border lands on it.
-func inputFill(th *Theme) color.NRGBA { return th.Over(Alpha(th.Palette.Input, inputFillAlpha)) }
+// inputFill is the input color washed over the surface. The fill runs under
+// the border (background-clip is border-box), so the border lands on it. A
+// translucent input is the edge's color, far stronger than a fill: it washes by
+// half as much, which in the bundled themes is Raised.
+func inputFill(th *Theme) color.NRGBA {
+	in := th.Palette.Input
+	if in.A < 255 {
+		return th.Over(Alpha(in, inputFillAlpha/2))
+	}
+	return th.Over(Alpha(in, inputFillAlpha))
+}
 
 // InputFill is the opaque fill an input or a textarea paints on th's surface,
 // for what is drawn inside one and tints its own ground from it.
