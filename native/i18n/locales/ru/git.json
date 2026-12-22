@@ -36,7 +36,6 @@
     "revert": "Откатить"
   },
   "panel": {
-    "close": "Закрыть панель Git",
     "searchPlaceholder": "Поиск коммитов",
     "pathPlaceholder": "Путь",
     "branchPlaceholder": "Найти или создать ветку",
@@ -183,7 +182,6 @@
     "readPart": "Прочитаны первые {read} строк из {total}",
     "writeFailed": "Не удалось написать сообщение: {error}",
     "readFailed": "Не удалось прочитать изменения: {error}",
-    "none": "Незакоммиченных изменений нет.",
     "all": "Все",
     "allFiles": "Отметить все файлы",
     "commitFiles": {

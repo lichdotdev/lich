@@ -143,8 +143,8 @@ func TestTheChangesFollowTheBranchUnderTheBox(t *testing.T) {
 		t.Errorf("branch at y=%v, changes at y=%v: want them on the line under the box", branch.Y, changes.Y)
 	}
 	r.click(t, changes)
-	if !u.footer.dock.showing(dockReview) {
-		t.Error("the changes item did not open Review")
+	if !u.footer.git.open || u.footer.git.tab() != gitTabChanges {
+		t.Error("the changes item did not open Changes")
 	}
 }
 
@@ -375,7 +375,7 @@ func TestTheChangesItemHasNoFillAtRestAndNeverTheLitOne(t *testing.T) {
 	r.settle(t)
 	rest := r.drawn()
 	u.footer.w("changes").pressed = true
-	u.footer.dock.show(dockReview)
+	u.footer.git.reveal()
 	r.settle(t)
 	if r.drawn() != rest {
 		t.Error("the item changed with Review open: it must not be drawn pressed")
@@ -445,5 +445,21 @@ func TestTheChangesItemsFillGrowsOutwardFromItsText(t *testing.T) {
 	}
 	if text := labelTop(t, r, "+0"); text-item.Min.Y != int(chatChangesPadY) {
 		t.Errorf("the text is %dpx under the fill's top, want %v", text-item.Min.Y, chatChangesPadY)
+	}
+}
+
+// A conflict shows where the line counts stand, a rebase's too, which leaves
+// no merge to name on the branch.
+func TestTheChangesItemShowsConflicts(t *testing.T) {
+	in := busySession()
+	in.git.Conflicted = []string{"a.go", "b.go"}
+	u, r, _ := chatFramesIn(t, api.ViewChat, rigWindow, in)
+	r.settle(t)
+	if !r.shows("2") || r.shows("+0") {
+		t.Fatalf("want the two conflicts where the line counts stand:\n%s", r.drawn())
+	}
+	r.click(t, r.at(t, "2"))
+	if !u.footer.git.open {
+		t.Error("the conflict count did not open Changes")
 	}
 }

@@ -9,7 +9,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -41,25 +40,25 @@ func TestTheTerminalGivesTheBalloonsABandOnlyWhereTheyFloat(t *testing.T) {
 		}
 	}
 	if !u.balloonsShown(stageView{}) {
-		t.Error("a project with no session lost its balloons, the branch's way to the Git panel")
+		t.Error("a project with no session lost its balloons, the branch's way to Changes")
 	}
 	if u.balloonsShown(stageView{active: shell, hasActive: true}) {
 		t.Error("a plain terminal carries balloons")
 	}
 }
 
-func TestTheGitPanelTakesTheBalloonsBand(t *testing.T) {
+// Changes takes the stage whole: the terminal under it keeps its size, so the
+// agent in it redraws nothing as it opens and closes.
+func TestChangesLeavesTheTerminalItsSize(t *testing.T) {
 	_, client := newSidebarBackend(t)
 	u := &window{settings: new(settingsScreen)}
 	u.git = newGitPanel(t.Context(), client, &u.root, func() {}, func(ui.Toast) {}, "monospace", 12)
-	u.git.open = true
 	agent := sessionView{ID: "a", Kind: "claude"}
 	v := stageView{active: agent, hasActive: true, in: busySession()}
-	if got := u.ptyBand(pxGtx(), v); got != 0 {
-		t.Errorf("band %d under an open Git panel, want 0", got)
-	}
-	if u.balloonsShown(v) {
-		t.Error("the balloons float over the Git panel")
+	shut := u.ptyBand(pxGtx(), v)
+	u.git.open = true
+	if got := u.ptyBand(pxGtx(), v); got != shut {
+		t.Errorf("band %d with Changes open, want %d", got, shut)
 	}
 }
 
@@ -111,30 +110,10 @@ func TestANarrowStageLeavesOutWhatDoesNotFitRatherThanWrap(t *testing.T) {
 	}
 }
 
-func TestChangesBalloonOpensTheReviewTabInTheFrameThatTookTheClick(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	in := busySession()
-	in.sessionID = ""
-	r.draw = func(gtx C, th *ui.Theme) {
-		u.theme = th
-		u.root.Layout(gtx, func(gtx C) D {
-			u.footer.frame(gtx, in)
-			if err := u.stageRow(gtx, stageView{in: in}); err != nil {
-				t.Fatal(err)
-			}
-			return D{Size: gtx.Constraints.Max}
-		})
-	}
-	// The checkout under test is read before the tab goes: the click then
-	// finds Review's diff on hand, not a read that lands after the frame.
-	r.waitFor(t, "No uncommitted changes")
-	u.dock.tab = dockCode
-	r.waitFor(t, i18n.T("dock.filesPanel.empty"))
-	took, _ := r.clickLabel(t, "2")
-	if u.dock.tab != dockReview {
-		t.Fatalf("the click missed Review changes: dock on %v", u.dock.tab)
-	}
-	if strings.Contains(took, i18n.T("dock.filesPanel.empty")) {
-		t.Errorf("the frame that took the click still showed the Code tab:\n%s", took)
+func TestChangesBalloonOpensChangesInTheFrameThatTookTheClick(t *testing.T) {
+	u, r := gitFrames(t)
+	r.clickLabel(t, "2")
+	if !u.git.open || u.git.tab() != gitTabChanges {
+		t.Fatalf("the click missed Changes: open %v on tab %v", u.git.open, u.git.tab())
 	}
 }

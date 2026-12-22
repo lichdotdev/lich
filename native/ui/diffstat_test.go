@@ -1,7 +1,12 @@
 package ui
 
 import (
+	"image"
 	"testing"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 )
 
 func TestDiffStatColorsFollowThePalette(t *testing.T) {
@@ -20,5 +25,13 @@ func TestDiffStatColorsFollowThePalette(t *testing.T) {
 		if added != wantAdded || deleted != wantDeleted {
 			t.Errorf("%s: got %v / %v, want %v / %v", tc.name, added, deleted, wantAdded, wantDeleted)
 		}
+	}
+}
+
+func TestDiffStatKeepsItsTextHeightInATallerRow(t *testing.T) {
+	gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
+		Constraints: layout.Constraints{Min: image.Pt(0, 40), Max: image.Pt(200, 40)}}
+	if d := testTheme().DiffStat(3, 1).Layout(gtx); d.Size.Y >= 40 {
+		t.Errorf("height %d, want the text's", d.Size.Y)
 	}
 }

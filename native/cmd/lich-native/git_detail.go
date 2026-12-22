@@ -95,7 +95,7 @@ func gitCommitHead(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
 		layout.Rigid(multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
 	}
 	if body = strings.TrimSpace(body); body != "" {
-		kids = append(kids, ui.VGap(2.5), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
+		kids = append(kids, ui.VGap(2), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
 	}
 	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
@@ -143,8 +143,8 @@ func gitFileName(gtx C, th *ui.Theme, file string) D {
 	)
 }
 
-// diffPane is one file's patch under its name, led by the way back to the
-// commit it is of.
+// diffPane is one of a commit's files' patch under its name, led by the way
+// back to the commit.
 func (g *gitPanel) diffPane(gtx C, th *ui.Theme, in gitPanelInput, key gitDiffKey) D {
 	d := &g.detail
 	for d.splitBtn.Click.Clicked(gtx) {
@@ -154,12 +154,8 @@ func (g *gitPanel) diffPane(gtx C, th *ui.Theme, in gitPanelInput, key gitDiffKe
 	if d.split {
 		splitLabel = i18n.T("diff.dockReviewBody.unified")
 	}
-	left := ui.Space(2.5)
-	var kids []layout.FlexChild
-	if key.hash != "" {
-		left = ui.Space(1)
-		kids = append(kids, layout.Rigid(th.IconAction(g.root, &d.back, icGitBack, i18n.T("git.panel.back"), false).Layout), ui.Gap(1))
-	}
+	left := ui.Space(1)
+	kids := []layout.FlexChild{layout.Rigid(th.IconAction(g.root, &d.back, icGitBack, i18n.T("git.panel.back"), false).Layout), ui.Gap(1)}
 	kids = append(kids,
 		layout.Flexed(1, func(gtx C) D { return gitFileName(gtx, th, key.file) }),
 		ui.Gap(2),
@@ -180,9 +176,6 @@ func (g *gitPanel) diffPane(gtx C, th *ui.Theme, in gitPanelInput, key gitDiffKe
 }
 
 func (d *gitDetailPane) diffBody(gtx C, th *ui.Theme, g *gitPanel, in gitPanelInput, key gitDiffKey) D {
-	if key.hash == "" {
-		key.stamp = g.store.workTreeStamp(in.cur)
-	}
 	read := g.store.fileDiff(in.path, key)
 	switch {
 	case !read.loaded && !read.prev:

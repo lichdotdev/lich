@@ -40,7 +40,7 @@ func (f *routineForm) layout(gtx C, th *ui.Theme, root *ui.Root, sessionID, runn
 	if f.editing != "" {
 		title = f.opened.Name
 		b := th.Button(&f.run, i18n.T("bots.tab.runNow"))
-		b.Variant, b.Size = ui.VariantOutline, ui.SizeXS
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
 		b.Disabled = running == f.opened.Name || !reflect.DeepEqual(r, f.opened)
 		run = b.Layout
 	}
@@ -179,7 +179,7 @@ func (f *routineForm) foot(th *ui.Theme, ok bool) layout.Widget {
 		label = i18n.T("bots.tab.save")
 	}
 	save := th.Button(&f.save, label)
-	save.Disabled = !ok
+	save.Variant, save.Disabled = ui.VariantPrimary, !ok
 	return func(gtx C) D {
 		remove := layout.Spacer{}.Layout
 		if f.editing != "" {
@@ -187,7 +187,7 @@ func (f *routineForm) foot(th *ui.Theme, ok bool) layout.Widget {
 				return th.GhostTextButton(gtx, &f.remove, i18n.T("bots.tab.delete"), th.Destructive)
 			}
 		}
-		return layout.Inset{Left: ui.Space(0.5), Right: botRowPad, Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Right: botRowPad, Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(remove), layout.Flexed(1, layout.Spacer{}.Layout),
 				layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))

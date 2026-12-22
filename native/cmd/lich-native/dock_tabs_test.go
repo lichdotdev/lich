@@ -40,18 +40,11 @@ func tabButtonsOf(r *frameRig) []f32.Point {
 
 func TestDockTabButtonOpensItsTabInTheFrameThatTookTheClick(t *testing.T) {
 	u, r := stageFrames(t, dockCode)
-	// Review's changes read once first: the fake backend answers at once, and
-	// their first load landing between the two frames r.click compares reads
-	// as a click that drew the old state.
-	u.dock.tab = dockReview
-	r.waitFor(t, "No uncommitted changes")
-	u.dock.tab = dockCode
 	r.settle(t)
 	if got := len(tabButtonsOf(r)); got != dockBuiltinTabs {
 		t.Fatalf("%d tabs in the dock's header, want %d", got, dockBuiltinTabs)
 	}
-	for i, want := range []dockTab{dockReview, dockArtifacts, dockCode} {
-		// The first Review frame starts a diff read, so its result may update the next frame.
+	for i, want := range []dockTab{dockArtifacts, dockBot, dockCode} {
 		// The open tab is wider than the others, so each click moves them.
 		r.queueClick(tabButtonsOf(r)[int(want)-1])
 		r.frame()
@@ -67,31 +60,18 @@ func TestDockTabButtonOpensItsTabInTheFrameThatTookTheClick(t *testing.T) {
 func TestDockTabButtonNamesItsTabInATooltip(t *testing.T) {
 	_, r := stageFrames(t, dockCode)
 	r.settle(t)
-	review := tabButtonsOf(r)[1]
-	name := i18n.T("dock.rightDock.tabReview")
+	artifacts := tabButtonsOf(r)[1]
+	name := i18n.T("dock.rightDock.tabArtifacts")
 	if r.shows(name) {
 		t.Fatalf("%q drawn before the pointer came", name)
 	}
-	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: review})
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: artifacts})
 	r.frame()
 	r.now = r.now.Add(time.Second)
 	r.frame()
 	r.settle(t)
 	if !r.shows(name) {
-		t.Errorf("no tooltip %q over the Review button:\n%s", name, r.drawn())
-	}
-}
-
-func TestDockReviewTabWaitsOverConflicts(t *testing.T) {
-	d := &dock{artifacts: newArtifactsTab(new(artifactStore))}
-	in := dockInput{isGit: true, git: backend.DiffStats{Files: 1, Conflicted: []string{"a.go"}}}
-	review := d.tabSpecs(in)[1]
-	if review.count != 1 || !review.waiting {
-		t.Fatalf("Review over a conflict: count %d, waiting %v; want 1, true", review.count, review.waiting)
-	}
-	in.git.Conflicted = nil
-	if d.tabSpecs(in)[1].waiting {
-		t.Error("Review without conflicts still waits")
+		t.Errorf("no tooltip %q over the Artifacts button:\n%s", name, r.drawn())
 	}
 }
 
@@ -111,17 +91,17 @@ func headerSays(r *frameRig) []string {
 
 var changedInput = footerInput{path: "/repo", checkout: "/repo", isGit: true, git: backend.DiffStats{Files: 2, Added: 9, Deleted: 1}}
 
-func TestOpenDockTabSaysItsNameAndWhatItHolds(t *testing.T) {
-	_, r := diffRig(t, changedInput)
-	want := []string{i18n.T("dock.rightDock.tabReview"), "2", "+9", "-1"}
+func TestOpenDockTabSaysItsName(t *testing.T) {
+	_, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
+	want := []string{i18n.T("dock.rightDock.tabArtifacts")}
 	if got := headerSays(r); !slices.Equal(got, want) {
 		t.Errorf("the header says %q, want %q", got, want)
 	}
-	writeShot(t, r, "dock-review.png")
 }
 
-func TestOpenDockTabDropsTheLinesBeforeItsName(t *testing.T) {
-	spec := dockTabSpec{glyph: icDockReview, label: "Review", count: 2, added: 9, deleted: 1}
+func TestOpenDockTabDropsTheCountBeforeItsName(t *testing.T) {
+	spec := dockTabSpec{glyph: icDockArtifacts, label: "Artifacts", count: 2}
 	says := func(width int) []string {
 		r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
 			gtx.Constraints = layout.Constraints{Max: image.Pt(width, rigWindow.Y)}
@@ -142,9 +122,8 @@ func TestOpenDockTabDropsTheLinesBeforeItsName(t *testing.T) {
 		width int
 		want  []string
 	}{
-		{300, []string{"Review", "2", "+9", "-1"}},
-		{120, []string{"Review", "2"}},
-		{int(dockTabOpenMin) - 10, []string{"Review"}},
+		{300, []string{"Artifacts", "2"}},
+		{int(dockTabOpenMin) - 20, []string{"Artifacts"}},
 	} {
 		if got := says(c.width); !slices.Equal(got, c.want) {
 			t.Errorf("in %dpx the tab says %q, want %q", c.width, got, c.want)

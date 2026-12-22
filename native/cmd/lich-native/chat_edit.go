@@ -107,12 +107,12 @@ func chatBleedLine(gtx C, th *ui.Theme, click *ui.Clickable, w layout.Widget) D 
 }
 
 // chatFilesHead heads the files a finished turn changed: how many, and all
-// their lines in the tones; a click opens Review, as the footer's changes item
+// their lines in the tones; a click opens Changes, as the footer's changes item
 // does.
 func (u *window) chatFilesHead(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
 	f := p.fold(chatRowKey(r))
 	if f.click.Clicked(gtx) {
-		u.dock.show(dockReview)
+		u.git.reveal()
 	}
 	added, deleted := 0, 0
 	for _, it := range r.edits {

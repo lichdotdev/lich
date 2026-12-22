@@ -9,6 +9,7 @@ import (
 
 	"gioui.org/io/input"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -24,11 +25,7 @@ func stageFrames(t *testing.T, tab dockTab) (*window, *frameRig) {
 	u.ctx, u.client = t.Context(), client
 	comments := new(commentStore)
 	code := newCodeTab(client, r.invalidate, comments, func(ui.Toast) {}, func(string, string, int) {})
-	review, err := newReviewPanel(client, &u.root, comments, "monospace", 12, r.invalidate, func(ui.Toast) {})
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.dock = newDock(code, review, newArtifactsTab(new(artifactStore)), nil)
+	u.dock = newDock(code, newArtifactsTab(new(artifactStore)), nil)
 	u.dock.tab = tab
 	u.footer = newFooter(u.ctx, client, &u.root, newFooterUsage(), newPlanQuota(quotaReader(client), r.invalidate), r.invalidate)
 	u.footer.dock = u.dock
@@ -47,8 +44,8 @@ func stageFrames(t *testing.T, tab dockTab) (*window, *frameRig) {
 // The dock never closes: its header's right end is collapse and full screen,
 // with no × after them.
 func TestDockHeaderEndsOnCollapseAndFullScreen(t *testing.T) {
-	_, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	_, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	actions := image.Rect(rigWindow.X-120, 0, rigWindow.X, 48)
 	// A control with a tooltip is two nodes on the same bounds.
 	controls := map[image.Rectangle]bool{}
@@ -63,8 +60,8 @@ func TestDockHeaderEndsOnCollapseAndFullScreen(t *testing.T) {
 }
 
 func TestDockFullScreenFillsTheRowInTheFrameAfterTheClick(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-36, 0, rigWindow.X, 48)))
 	if !u.dock.fullscreen {
 		t.Fatal("the click missed full screen")
@@ -74,8 +71,8 @@ func TestDockFullScreenFillsTheRowInTheFrameAfterTheClick(t *testing.T) {
 // A native browser page is a window of the system's, which nothing the
 // window draws covers: the full-screen dock cuts it across the whole row.
 func TestDockFullScreenCutsTheBrowserPageUnderIt(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-36, 0, rigWindow.X, 48)))
 	u.covers = u.covers[:0]
 	r.frames(1)

@@ -41,10 +41,10 @@ func (f *formerLine) layout(gtx C, th *ui.Theme, u *window, sv sessionView, bot 
 	handOff := th.Button(&f.handOff, i18n.T("bots.runtime.handOff"))
 	handOff.Variant, handOff.Size = ui.VariantGhost, ui.SizeXS
 	open := th.Button(&f.open, i18n.T("bots.runtime.openNew"))
-	open.Variant, open.Size = ui.VariantOutline, ui.SizeXS
+	open.Variant, open.Size = ui.VariantSecondary, ui.SizeXS
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, moved.Kind, ui.Space(3.5), markPixel) }),
-		ui.Gap(2.5),
+		ui.Gap(2),
 		layout.Flexed(1, para(th.Text(ui.TextXS, text)).Layout),
 	}
 	if !f.asked[sv.ID] {
@@ -57,7 +57,7 @@ func (f *formerLine) layout(gtx C, th *ui.Theme, u *window, sv sessionView, bot 
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, th.Muted, ui.RadiusLG) },
 			func(gtx C) D {
-				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 				})
 			})

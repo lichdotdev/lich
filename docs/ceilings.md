@@ -402,7 +402,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   has no safe way to delete (Antigravity has no delete command; Kiro's id is printed only by an engine v2 JSON
   mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model.
   Crush has no chat.
-- **The Git panel's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
+- **The Changes screen's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
   (`internal/commitmsg`). The sparkle runs the print mode of the provider of the session working in that checkout,
   on its profile, or with none the provider a new session would start with (the window's default, switched off
   providers left out) on Personal, once and outside any session: the same split and
@@ -1916,7 +1916,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   worktree.
 - **The Worktrees list removes a checkout and never its branch** (a project's Settings › Version Control;
   `internal/project/worktreefacts.go`, `native/cmd/lich-native/settings_worktrees.go`): cleaning up leaves a branch
-  per worktree behind, deleted one by one in the Git panel. What else it does not say or do:
+  per worktree behind, deleted one by one in the Changes screen. What else it does not say or do:
   - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read, one with
     another worktree inside it and one with a session or a project open in it cannot be picked; nor can one on no branch whose commits are in
     no merged pull request, since nothing else would reach them. A locked worktree, or one with submodules, can be
@@ -1964,7 +1964,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   nothing is lost there.
 - **git status is polled**: every shown path is re-read each `gitPoll` (`native/cmd/lich-native/model.go`,
   `pollGit`); the lich plugin's `session-touched` hook nudges an immediate refresh.
-- **The Git panel's history is paged by re-walking it** (`internal/project/gitlog.go`): every page is a `git log
+- **The History tab is paged by re-walking it** (`internal/project/gitlog.go`): every page is a `git log
   --date-order --skip=N`, and ordering walks the whole history first, so on a very large repository without a
   commit-graph each page costs seconds and one over `gitLogBudget` (30s) fails with a message rather than a partial
   list. `--skip` also means a commit landing while you scroll can repeat or hide a row until the next read, which

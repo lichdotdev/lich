@@ -428,10 +428,11 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ### The screen header
 
-Settings, Usage, Services, Pull requests and Extensions open with one line, `th.ScreenHeader`:
+Settings, Usage, Services, Pull requests, Extensions and Changes open with one line, `th.ScreenHeader`:
 28 tall (`ui.ScreenHeaderHeight`), 8 from the island's top and 8 over the body. The title is `TextSM`
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
-8 from the edge. Pull requests has no title, its filter field starts the line. The title does not scroll with
+8 from the edge. Pull requests has no title, its filter field starts the line, and neither has Changes, whose way
+back to the session does. The title does not scroll with
 the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions and
 Settings once no field, dialog or menu takes it.
 A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
@@ -526,16 +527,33 @@ Space closes the header off from the body, never a rule.
 
 ### The dock's tabs
 
-The dock's tabs (Code, Review, Artifacts and an extension's surfaces) stand at the left of its header, on the line
-of its actions, 6px apart. The tab on screen is spelled out on an `Accent` fill at `RadiusMD`, 28px tall: its icon, its name in
-medium, and what it holds, the count muted in `TextXS` and, on Review, the `DiffStat`. The others are icon-only
-`BarIconButton`s with their name in a tooltip, and one that holds something (Review with changes, Artifacts with
-files) wears a 5px dot on its icon, never a count: `Foreground`, or `ToneWait` on Review over a checkout with
-conflicts. In a narrow dock the `DiffStat` goes first, then the count, and then the name is cut; the dock is never
-narrower than its actions, the icons and 96px of the open tab. No line under the header repeats what the tab says.
+The dock's tabs (Code, Artifacts, Bot and an extension's surfaces) stand at the left of its header, on the line of
+its actions, `Space(0.5)` apart. **They are the one exception to the segmented control:** icons with no track, and
+only the tab on screen spells out its name, on an `Accent` fill at `RadiusLG`, 28px tall: its icon, its name in
+`TextXS` medium, and what it holds, the count muted in `TextXS`. The others are icon-only `BarIconButton`s with
+their name in a tooltip, and one that holds something (Artifacts with files) wears a 5px `Foreground` dot on its
+icon, never a count. In a narrow dock the count goes first and then the name is cut; the dock is never narrower
+than its actions, the icons and 96px of the open tab. No line under the header repeats what the tab says.
 
-A tab with nothing to show says why in the middle of its body, muted in `TextSM` under a muted 20px glyph
-(`dockEmpty`). Loading and a search with no match stay a `Notice` at the top, where the rows will be.
+A tab with nothing to show says why in one muted line where its first row would start (`dockEmpty`). Loading and a
+search with no match stay a `Notice` there too.
+
+### The dock's Artifacts
+
+The list (`dock_artifacts.go`): `This session` over the session's own files, then each other open session of the
+project under its provider mark and name, both lines in `Text2XS` semibold muted on the rows' text edge. A row is
+`ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in mono `Text2XS` faint, ending on the rows' text
+edge; under the pointer ⋯ takes its place.
+
+A click opens the file **in the dock**, over the list (`dock_artifact_view.go`). The header keeps the file tree's
+button, then `Artifacts ›`, which goes back, and the file's name with its place ("3 of 4"), which drops the list;
+at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
+and full screen. The place in the list goes before the name is cut, and a name that still does not fit turns the
+crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the island), what is read in it `Space(2)` further, on the rows' text
+column; any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
+name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
+so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own
+(headed) is never drawn in the dock.
 
 ### Review's file header and the comments to send
 
@@ -604,7 +622,7 @@ takes the island's full height. A session drawn as a chat carries none either: i
 composer (see The chat view), and the chat takes the band back. A layout keeps the
 balloons and the band while it holds an agent's terminal, whichever pane has the focus, a chat's included, so
 moving the focus resizes no pane; a layout of chats carries none. Settings, Pulls and an
-extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into the Git panel.
+extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
 default attach and the changes on the left, the branch and the context on the right (the branch followed by what
@@ -613,8 +631,9 @@ balloon and the chat's crumbs alike); the model, the cost and
 the hands-on time wait in the editor's pool. A fact another place already shows is no item: the pull request
 is the card's chip, the project the tab, the plan's usage the sidebar's account row.
 
-The Git panel and an extension's panel rise from the stage's foot over the band: while one is up the balloons
-are not drawn and the terminal takes the band back, in the one resize the panel's slide already makes.
+An extension's panel rises from the stage's foot over the band: while it is up the balloons are not drawn and the
+terminal takes the band back, in the one resize the panel's slide already makes. Changes takes the stage whole and
+resizes nothing under it.
 
 ### The context tooltip
 
@@ -737,7 +756,7 @@ never makes the Latest pill show.
   more land dry.
 - **The files a finished turn changed** stand once each under its answer, with all the edits the turn made to
   them, and no longer where each edit ran: "Changed 4 files" in muted `TextXS` semibold with the summed `+a -d` at
-  the right, whose click opens Review as the footer's changes item does, then an edit's line per file (see An
+  the right, whose click opens Changes as the footer's changes item does, then an edit's line per file (see An
   edit), whose diff is the file's edits one after the other. One file has no head. The head and the files are
   one card (`chatFilesCard`): the raised fill, `RadiusXL`, its rows 28 and `Space(1)` from its edge, their text
   `Space(3)` in. It carries no Review button. Past 6, the first 5 show
@@ -978,11 +997,12 @@ never makes the Latest pill show.
   the box, outside it with no fill, one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
   along the line: at the left a `TextXS` muted project, a slash and the branch,
-  which opens the Git panel as its balloon did, then the changes, only while there are some
+  which opens Changes as its balloon did, then the changes, only while there are some
   (files above 0): in the left's style, a small file-diff glyph, the file count and `+added -deleted` (`TonePass`,
-  `Destructive`) in `TextXS`, on the same line and height, no fill at rest and the kit's hover fill under the
+  `Destructive`) in `TextXS`, the conflict mark and their count (`ToneWait`) in their place while files are in
+  conflict, on the same line and height, no fill at rest and the kit's hover fill under the
   pointer, which stands `Space(1.5)` by `Space(1)` (`chatChangesPadX`, `chatChangesPadY`) round the text and grows
-  outward from it: the item takes the room of its text alone. A click opens Review. It is never drawn pressed, as the footer's button is while the dock shows Review:
+  outward from it: the item takes the room of its text alone. A click opens Changes. It is never drawn pressed, as the footer's buttons are while what they open is up:
   on this line a lit item reads as a button switched on for no reason. Last, after the branch or the changes,
   the branch's pull request (`prBadge` in the line's size): a click opens it on Pulls or in the browser
   (`prTarget`), its title in a tooltip; it shows with no checkout or changes, and the branch truncates first, so
@@ -1185,7 +1205,7 @@ never makes the Latest pill show.
 The balloons' mirror: an agent session's terminal, or its chat, gives up a band at its top
 (`sessionBandHeight`, `session_band.go`): the selector and `balloonInset` over and under it, so the PTY has fewer
 rows and nothing floats over the agent's banner. It follows the session's kind like the foot's band, so the grid
-is resized once, and the Git panel rising from the foot does not take it back. A plain terminal, a service's
+is resized once, and Changes over the stage does not take it back. A plain terminal, a service's
 console, Home and a split carry none. The chat starts under it.
 
 The strip has no ground. At its left the provider as the window names it, then the session's label: `TextSM`,
@@ -1252,14 +1272,17 @@ to the chrome takes the same gap rather than a number of its own.
   under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
   tab is named New tab, the toolbar's address is empty, and there is no Select and Draw bar.
 
-### The Git panel
+### Changes
 
-The panel that rises from the stage's foot (`git_panel.go`) does one job at a time: **Changes**, what to commit, or
-**History**, what was. It opens on Changes when there is something to commit and on History when there is not. Two
-columns at most stand in it, a `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
+The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the balloons under
+it. Its line counts open it on **Changes**, its branch on Changes when there is something to commit and on
+**History** when there is not; Ctrl+G toggles it. It has no ×: the way back is the button naming the session at the
+header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
+`gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
-- **One header line.** The tabs (ghost, as Pulls') at the left; the branch, the push or pull it calls for, full screen
-  and close at the right. Nothing in it belongs to one tab alone.
+- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
+  tabs (ghost, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
+  branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1270,20 +1293,23 @@ columns at most stand in it, a `gutter` apart with no rule between them, and the
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
-- **Changes** (`git_commit.go`) is the files over the message, and the diff of one file at the right, the first until
-  another is clicked. A file's box is the index itself (checked while it holds the file), a conflicted file's box is
-  disabled with why in its tooltip; its name is ink, its folder muted, and git's letter is the one word in a tone, a
-  deleted file `D` in `Destructive`. The message is `writeBox`'s shape: a box filled with `Background`, no field in it,
-  growing with the text, a ghost `IconAction` sparkle (Lucide `sparkles`) in its top right corner, the text wrapping
-  short of it (`PadRight`); while the agent writes, the field is read only and the sparkle is the kit's spinner,
-  which cancels. Commit stands last inside it, filled, counting its files, with its keys after the text; disabled, it
-  says why in its tooltip. The box of every file but the conflicted ones is at the foot's left. A failure is git's
-  first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the message stays.
-- **History** (`git_log.go`) is the log on the panel's whole width, under a search with no box. Author, Date and Path are a line of
-  their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a click clears
-  them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's column; a click on
-  the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line, the
-  message, the files. A file's diff takes that list's place, a back arrow before its name.
+- **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
+  right. The files stand under their folders, each folder's name in mono `Text2XS` muted (the root's is the
+  repository's), the conflicted files first, and the Review stands in the same order; a row is its box, its name, its `DiffStat` and git's letter, the one word in a tone, a deleted file
+  `D` in `Destructive`. A click brings the file's card up, open, in the Review. A file's box is the index itself
+  (checked while it holds the file), a conflicted file's box is disabled with why in its tooltip. The message is
+  `writeBox`'s shape: a box filled with `Background`, no field in it, growing with the text, a ghost `IconAction`
+  sparkle (Lucide `sparkles`) in its top right corner, the text wrapping short of it (`PadRight`); while the agent
+  writes, the field is read only and the sparkle is the kit's spinner, which cancels. Commit stands last inside it,
+  filled, counting its files, with its keys after the text; disabled, it says why in its tooltip. The box of every
+  file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
+  of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
+  A folder that stopped being a repository keeps the screen, with one line saying so.
+- **History** (`git_log.go`) is the log on the whole width, under a search with no box. Author, Date and Path are a
+  line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's
+  column; a click on the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one
+  muted line, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
   and the name, muted: the graph has the color), and who and when in fixed columns at the right. The ref is laid out
   first, so a long subject is cut short of it.
@@ -1329,7 +1355,7 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
   does not stand on: `Sidebar` on the screen, `Background` in a card.
 - **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it. Its
   threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
-  in their head. The dock's Review keeps the header inside the card.
+  in their head. The Review on Changes keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
   the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
@@ -1989,30 +2015,29 @@ foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 A bot is a session with a role, and its place is the dock's **Bot** tab (`bot_tab.go`), after Artifacts; the
 card's menu (Make it a bot…, or Bot) opens the session with the dock on it. The tab is for using the bot and the gear
 for setting it: one page, no sub-tabs, and a page of its own in the tab's place for the settings or a routine, behind
-a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad`, rows are `TextXS`, and a
+a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad` (8dp past the body's 8dp, the line the artifacts' rows stand on), rows are `TextXS`, and a
 section is its label in the artifacts' group look with a muted count at the right (`botSection`), apart by space alone.
 
 A session that is no bot shows, centred in 300dp, the look a bot made now would take at 64dp, Make *name* a bot, one
 line, the role's field, Make it a bot as wide as the field, and New bot ghost. A terminal gets a `dockEmpty` line under
-`terminal` instead, and no session open `dockEmpty` over New bot outline.
+`terminal` instead, and no session open `dockEmpty` over New bot.
 
 The header (`bot_tab_head.go`) is the bot's look at 64dp (48 would break the sprite's whole multiple), its name in
 `TextBase` `SemiBold` with the role muted after it, one line of state under them, and `settings` as an `IconAction`.
 The line is a 6dp dot and words, the first that holds of: waiting for the person, paused (both all in `ToneWait`),
 "Working on *routine* · *2m*" with a `Primary` dot as the sidebar's corner has it, else "Asleep · *routine* in *12m*" muted, its soonest
 routine. A long name gives way to the role, which keeps up to `botRoleShare` of their line. Paused is no banner: the line says why, the day's limit (the runs counted, of the limit now set) or failures in a row with the last one's first
-line after a colon, wraps, and has Resume outline `xs` at its right, or under it below `botStateWidth`. Resume stays
+line after a colon, wraps, and has Resume `VariantSecondary` `xs` at its right, or under it below `botStateWidth`. Resume stays
 while a paused bot's line says it waits for the person, since the pause still holds; the answer brings the reason back.
 
 **Today** (`bot_tab_runs.go`), its runs counted at the right, is a 28dp `NavRow` a run: time mono, a 6dp dot only
 when the run wants something (`Primary` news, `Destructive` failed, `ToneWait` waiting), the routine in medium, the
-first line of what it said muted, led by "Working" or "Waiting for you" while it runs and by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
+first line of what it said muted, read as rendered (`markdown.FirstLine`, no marks), led by "Working" or "Waiting for you" while it runs and by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
 one with no words. The page opens on the newest four, so a busy day does not push the routines out of sight, with
-"Show *n* more runs" under them. A click grows the row on one `Accent` ground: the whole summary as Markdown, its links live, under
+"Show *n* more runs" under them. A click grows the row into one `Card` ground (`RadiusLG`): the whole summary as Markdown at the tab's `TextXS`, not the chat's size, its links live, under
 the name and, muted, how it ended when not well; model · effort · how long at the right of the line, or under it where the name would be cut (what came from the provider's default left out, with
-its separator), and Open in chat outline `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
-**Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over when, the hours, the days, the check and
-"added by" muted, the next run in muted mono ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
+its separator), and Open in chat `VariantSecondary` `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
+**Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over when, the hours, the days, the check and "added by" muted in `Text2XS`, the next run in muted mono `Text2XS` ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
 **Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 
@@ -2025,23 +2050,19 @@ only when a command exits 0" behind a chevron, open when the routine has one: a 
 four (`checkRows`) with what each exit status does under it. On an event drops Days, Hours and the command for When, a
 chip over a 320dp panel of the eight events, each over its muted detail; what narrows it (base and label with Skip
 drafts for a pull request, label alone for an issue, branch and workflow for a run); and Look every in minutes, with
-the note that lich looks without AI. An event left without a name takes the event's, its field's placeholder. Run now
-outline `xs` sits at the title's right, disabled while the routine runs or the form holds changes it would not run.
-The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add,
-or Save, at the right.
+the note that lich looks without AI. An event left without a name takes the event's, its field's placeholder. Run now `VariantSecondary` `xs` sits at the title's right, disabled while the routine runs or the form holds changes it would not run.
+The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add, or Save (`VariantPrimary`, the form's one action), at the right.
 
-The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change outline `xs`), Role, Runs on
+The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the
-eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort that opens the picker
-at the pointer (`bot_runtime.go`), drawn at the window's origin so it keeps the menus' margin from the window's
-edges wherever the dock is. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
-row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
+eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 256dp column under an AGENT label, a
+row each (mark, name, then the one in force with its "*model* · *effort*" muted ("Default" for no model picked, the name being beside it) and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
 offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked
 and applies it once as it closes: a model or effort changes in the bot's own chat, another agent or login opens it a new session. The chat the bot left then keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
 inset 8dp: the new provider's mark, "*bot* now runs on *provider*. This chat stays on *old*.", Hand off ghost `xs`
-(gone once asked) and Open new chat outline `xs`.
+(gone once asked) and Open new chat `VariantSecondary` `xs`.
 Under the fields, **GIT** is three 30dp rows (`switchRow`: what it lets the bot do, the command it stands for in muted mono, a small `Switch`, no glyph),
 and under them, only while a switch is off, one `Stat` in `ToneWait` with `triangle-alert` per reason a session of the
 bot does not hold them (an old lich-plugin, a chat that runs no hooks). **MCP SERVERS** is the same row a server of lich's
@@ -2201,7 +2222,7 @@ at once, whatever its row is still doing.
   the redraw request, and the motion freezes on its first frame.
 - **A click shows in the frame that took it.** Gio draws one frame per event, so a click read after the
   thing it changes was laid out leaves the old state on screen until the mouse moves. Read the click before
-  that layout, as `actGit` does for the Git panel, whose row comes before the balloon that opens it.
+  that layout, as `actGit` does for Changes, whose stage comes before the balloon that opens it.
   A control that opens, closes or resizes something laid out elsewhere gets a `frameRig.click` test
   (`stale_*_test.go`), which fails on exactly this.
 
@@ -2209,10 +2230,9 @@ at once, whatever its row is still doing.
 
 - **The bundled themes stay achromatic.** A colored palette is a custom theme, not a widget's color.
 - **The layout**: top tabs, left sidebar, terminal, right dock always there (docked or collapsed), the footer's
-  balloons over the stage's foot, and the Git panel rising from the stage's foot across the terminal and the
-  dock. An extension's panel takes the Git panel's place, one panel at a time, and its
-  dock surface is a tab of the dock. It takes height, never width: fewer terminal rows repaint, while fewer columns
-  would rewrap what the agent printed.
+  balloons over the stage's foot, and Changes over the whole stage. An extension's panel rises from the stage's
+  foot, one panel at a time, and its dock surface is a tab of the dock. It takes height, never width: fewer
+  terminal rows repaint, while fewer columns would rewrap what the agent printed.
 - **Pinned project tabs** stay at the left of the top strip, grouped before unpinned tabs with a wider gap
   between the groups (`tabGroupMargin`), never a rule; they carry a pin glyph and close from their context menu
   only.
