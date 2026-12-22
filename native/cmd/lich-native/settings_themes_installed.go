@@ -180,19 +180,31 @@ func (s *settingsScreen) themeHero(gtx C, th *ui.Theme, v appearanceView, t inst
 	return d
 }
 
+// themeHeroTitle is the name of the theme in use with its ✓ after it, the
+// name giving up the room the ✓ takes.
+func themeHeroTitle(gtx C, th *ui.Theme, name string) D {
+	side := ui.Space(3.5)
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X -= gtx.Dp(side + ui.Space(2))
+			return th.Text(themeHeroName, name).Weight(font.SemiBold).Truncated().Layout(gtx)
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			return labeledGlyph(gtx, i18n.T("settings.themesPage.inUse"), func(gtx C) D { return icCatalogCheck.Layout(gtx, side, th.Foreground) })
+		}),
+	)
+}
+
 func (s *settingsScreen) themeHeroText(gtx C, th *ui.Theme, v appearanceView, t installedTheme) D {
 	p := s.theme
 	head := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return labeledGlyph(gtx, i18n.T("settings.themesPage.inUse"), func(gtx C) D { return icCatalogCheck.Layout(gtx, ui.Space(3.5), th.Foreground) })
-		}),
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} }),
+		layout.Flexed(1, func(gtx C) D { return themeHeroTitle(gtx, th, t.name) }),
 	}
 	head = append(head, s.installedActionsOf(th, t)...)
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...) }),
 		ui.VGap(2),
-		layout.Rigid(th.Text(themeHeroName, t.name).Weight(font.SemiBold).Truncated().Layout),
 		ui.VGap(1),
 		layout.Rigid(th.Text(ui.TextXS, t.line).Mono().Muted().Truncated().Layout),
 	}

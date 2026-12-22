@@ -620,3 +620,18 @@ func TestAnUpdateEventReachesTheStoreAndTheWindow(t *testing.T) {
 		t.Fatalf("store has %q, window heard %v; want v1.1.0 and a", e.Latest, heard)
 	}
 }
+
+// The dot sits inside its 14dp box, so the box starts left of the name.
+func TestTheInstalledCardsDotStartsUnderItsName(t *testing.T) {
+	s, r := settingsFrames(t, sectionExtensions)
+	e := backend.Extension{ID: "board", Name: "Board", Status: api.ExtensionRunning}
+	row := &extensionRowState{}
+	r.draw = func(gtx C, th *ui.Theme) {
+		s.extensionCardText(gtx, th, e, row, func() []ui.MenuEntry { return nil })
+	}
+	r.frame()
+	name, dot := r.glyph(t, "Board"), r.glyph(t, extensionStatusText(api.ExtensionRunning))
+	if name.X-dot.X != 3 {
+		t.Errorf("dot's box at %d, name at %d, want it 3 to the left", dot.X, name.X)
+	}
+}

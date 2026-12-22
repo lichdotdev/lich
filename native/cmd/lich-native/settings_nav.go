@@ -315,7 +315,9 @@ func (s *settingsScreen) results(gtx C, th *ui.Theme, hits []settingHit) D {
 	count := i18n.T("settings.settings.resultCount", i18n.Args{"count": len(hits)})
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: navRowPadX, Top: ui.Space(1), Bottom: groupGapBelow}.Layout(gtx, th.Text(ui.Text2XS, strings.ToUpper(count)).Muted().Mono().Layout)
+			h := th.SectionHeading(count)
+			h.Inset = layout.Inset{Left: navRowPadX, Top: ui.Space(1), Bottom: groupGapBelow}
+			return h.Layout(gtx)
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			return n.list.Layout(gtx, len(hits), func(gtx C, i int) D { return s.hitRow(gtx, th, i, hits[i]) })
@@ -341,7 +343,7 @@ func (s *settingsScreen) hitRow(gtx C, th *ui.Theme, i int, h settingHit) D {
 				return layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 					children := []layout.FlexChild{}
 					if p := h.path(); p != "" {
-						children = append(children, layout.Rigid(on.Text(ui.Text2XS, p).Muted().Mono().Layout))
+						children = append(children, layout.Rigid(on.Text(ui.Text2XS, p).Muted().Layout))
 					}
 					children = append(children, layout.Rigid(on.Text(ui.TextSM, h.title).Layout))
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

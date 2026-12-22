@@ -363,3 +363,17 @@ func TestEscapeWhileRecordingAHotkeyOnlyCancelsIt(t *testing.T) {
 		t.Errorf("Escape while recording: open %v, recording %q", s.open, s.hotkeys.recording)
 	}
 }
+
+func TestTheThemeInUseWearsItsCheckBesideItsName(t *testing.T) {
+	s, r, _ := themesFrames(t)
+	r.clickLabel(t, i18n.T("settings.themesPage.installedTab"))
+	if s.theme.view.Selected != themesViewInstalled {
+		t.Fatal("still on the catalog")
+	}
+	r.settle(t)
+	check := r.glyph(t, i18n.T("settings.themesPage.inUse"))
+	name := r.glyph(t, i18n.T("settings.themePicker.system"))
+	if check.X <= name.X || check.Y < name.Y-4 || check.Y > name.Y+16 {
+		t.Errorf("check at %v, name at %v, want them on one line", check, name)
+	}
+}

@@ -1823,7 +1823,7 @@ repository URL, a file, the template).
   everything else gives the window its theme back: Revert, Escape, closing Settings, a selection from outside,
   the system's light and dark switching, and a Keep that failed.
 - **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
-  its cover larger, the in-use check (its word the semantic label), the name, the pack and its version in mono, the theme it pairs with and Auto light/dark
+  its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
   at its foot (`settings_themes_installed.go`). Under Other themes, every other theme is a card of the catalog's
   grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
   ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`

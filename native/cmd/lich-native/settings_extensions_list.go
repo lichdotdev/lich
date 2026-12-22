@@ -8,6 +8,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -160,12 +161,18 @@ func (s *settingsScreen) extensionCardText(gtx C, th *ui.Theme, e backend.Extens
 	)
 }
 
+// extensionDotInset is the air ui.StatusDot keeps inside its box: the card's
+// foot pulls it back so the dot starts where the name does.
+const extensionDotInset = unit.Dp(3)
+
 // extensionCardFoot is the status on the left and, on the right, Remove for
 // a revoked extension, Restart for a failed one and Update while a newer
 // release waits.
 func (s *settingsScreen) extensionCardFoot(gtx C, th *ui.Theme, e backend.Extension, r *extensionRowState) D {
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return s.extensionStatus(gtx, th, e, r) }),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: -extensionDotInset}.Layout(gtx, func(gtx C) D { return s.extensionStatus(gtx, th, e, r) })
+		}),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 	}
 	button := func(c *ui.Clickable, key string, v ui.Variant) {
