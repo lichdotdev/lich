@@ -45,6 +45,9 @@ func (s DiffStatStyle) Layout(gtx C) D {
 	if size == 0 {
 		size = TextXS
 	}
+	// A row hands its height down as the minimum, which the pair would take and
+	// stand its counts at the top of.
+	gtx.Constraints.Min.Y = 0
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 		layout.Rigid(th.Text(size, "+"+strconv.Itoa(s.Added)).In(addedColor).Weight(font.Medium).Layout),
 		Gap(1.5),

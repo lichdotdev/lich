@@ -5,8 +5,10 @@ package main
 // of a revert.
 
 import (
+	"cmp"
 	"context"
 	"image/color"
+	"path"
 	"slices"
 	"strings"
 
@@ -38,18 +40,23 @@ func (p *reviewPanel) conflicted(rel string) bool {
 	return p.pr == nil && slices.Contains(p.git.Conflicted, rel)
 }
 
-// conflictsFirst moves the conflicted files to the top, keeping git's order
-// within each part.
+// conflictsFirst puts a diff's files in the Changes list's order.
 func conflictsFirst(order, conflicted []string) {
-	slices.SortStableFunc(order, func(a, b string) int {
-		ca, cb := slices.Contains(conflicted, a), slices.Contains(conflicted, b)
-		switch {
-		case ca == cb:
+	changeOrder(order, func(p string) string { return p }, func(p string) bool { return slices.Contains(conflicted, p) })
+}
+
+// changeOrder is the order the Changes list and its diff share: the conflicted
+// files first, then under their folders, the root's first, keeping git's order
+// within each.
+func changeOrder[T any](files []T, pathOf func(T) string, conflicted func(T) bool) {
+	rank := func(f T) int {
+		if conflicted(f) {
 			return 0
-		case ca:
-			return -1
 		}
 		return 1
+	}
+	slices.SortStableFunc(files, func(a, b T) int {
+		return cmp.Or(rank(a)-rank(b), strings.Compare(path.Dir(pathOf(a)), path.Dir(pathOf(b))))
 	})
 }
 

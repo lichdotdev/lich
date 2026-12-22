@@ -435,16 +435,16 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, id string, bot api.Bot, r api.R
 	return th.NavRow(gtx, t.row(r.ID), false, routineRowHeight, botRowPad, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(iconGlyph(routineGlyph(r), th.MutedForeground)),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				gtx.Constraints.Min.Y = 0
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(th.Text(ui.TextXS, r.Name).Weight(font.Medium).Truncated().Layout),
-					layout.Rigid(th.Text(ui.TextXS, routineWhen(r, sv.Label)).Muted().Truncated().Layout),
+					layout.Rigid(th.Text(ui.Text2XS, routineWhen(r, sv.Label)).Leading(text2XSLeading).Muted().Truncated().Layout),
 				)
 			}),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, next).Mono().Muted().Layout),
+			layout.Rigid(th.Text(ui.Text2XS, next).Leading(text2XSLeading).Mono().Muted().Layout),
 		)
 	})
 }

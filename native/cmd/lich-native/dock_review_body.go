@@ -16,8 +16,6 @@ var (
 	icExpandAll   = icons.Lucide("chevrons-up-down")
 	icSplit       = icons.Lucide("columns-2")
 	// The glyphs over a Review with nothing to show.
-	icNoChanges    = icons.Lucide("check")
-	icNoRepository = icons.Lucide("git-branch")
 )
 
 func loadHideWhitespace(ctx context.Context, c *backend.Client) (bool, error) {
@@ -42,7 +40,7 @@ type reviewActions struct {
 	bulk, split ui.IconActionState
 }
 
-// layoutActions is the Review tab's part of the dock header: the
+// layoutActions is the diff's part of the Changes header: the
 // unified/split toggle, which starts from Settings › Editor's diff layout and
 // then holds per panel, shown only while the panel is wide enough to split,
 // and collapse/expand all.
@@ -85,9 +83,9 @@ func (p *reviewPanel) panelBody(gtx C, th *ui.Theme) {
 	case r == nil:
 		th.Notice(i18n.T("diff.reviewPanel.loading")).Layout(gtx)
 	case r.failed:
-		dockEmpty(gtx, th, icNoRepository, i18n.T("diff.reviewPanel.notRepository"))
+		dockEmpty(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
 	case len(p.order) == 0:
-		dockEmpty(gtx, th, icNoChanges, i18n.T("diff.reviewPanel.noChanges"))
+		dockEmpty(gtx, th, i18n.T("diff.reviewPanel.noChanges"))
 	default:
 		p.fileList(gtx, th)
 	}
@@ -108,10 +106,7 @@ func (p *reviewPanel) cardItem(gtx C, i int, heights map[string]cardSpan) D {
 	if c.bulkSeen != p.bulk {
 		c.bulkSeen, c.open = p.bulk, p.bulkOpen
 	}
-	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2.5)}
-	if i == 0 {
-		inset.Top = ui.Space(2)
-	}
+	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2)}
 	if i == len(p.order)-1 {
 		inset.Bottom = ui.Space(2)
 	}
@@ -122,7 +117,7 @@ func (p *reviewPanel) cardItem(gtx C, i int, heights map[string]cardSpan) D {
 				if i == 0 {
 					return D{}
 				}
-				dims := layout.Spacer{Height: ui.Space(2.5)}.Layout(gtx)
+				dims := layout.Spacer{Height: ui.Space(2)}.Layout(gtx)
 				top += dims.Size.Y
 				return dims
 			}),

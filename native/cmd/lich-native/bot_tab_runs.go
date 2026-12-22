@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // runsShown is how many of today's runs the page opens on, so a bot that wakes
@@ -120,22 +121,27 @@ func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 	open := t.opened == run.ID
 	line := func(end string) layout.Widget {
 		return func(gtx C) D {
-			return th.NavRow(gtx, click, open, runRowHeight, botRowPad, func(gtx C, th *ui.Theme) D { return runLine(gtx, th, run, open, end) })
+			on := th
+			if open {
+				on = th.On(th.Card)
+			}
+			return on.NavRow(gtx, click, false, runRowHeight, botRowPad, func(gtx C, th *ui.Theme) D { return runLine(gtx, th, run, open, end) })
 		}
 	}
 	if !open {
 		return line("")(gtx)
 	}
+
 	beside, under := t.runFacts(run), ""
 	if used := runNameLeft + botRowPad + ui.Space(2); textWidth(gtx, runName(th, run))+textWidth(gtx, th.Text(ui.TextXS, beside)) > gtx.Constraints.Max.X-gtx.Dp(used) {
 		beside, under = "", beside
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusLG) },
+		func(gtx C) D { return ui.Fill(gtx, th.Card, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(line(beside)),
-				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Accent), run, under) }),
+				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Card), run, under) }),
 			)
 		})
 }
@@ -152,7 +158,7 @@ func runLine(gtx C, th *ui.Theme, run api.RoutineRun, open bool, facts string) D
 	if open {
 		cells = append(cells, layout.Flexed(1, name), ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, facts).Muted().Layout))
 	} else {
-		cells = append(cells, layout.Rigid(name), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextXS, runWords(run, firstLine(run.Summary))).Muted().Truncated().Layout))
+		cells = append(cells, layout.Rigid(name), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextXS, runWords(run, markdown.FirstLine(run.Summary))).Muted().Truncated().Layout))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
 }
@@ -179,16 +185,20 @@ func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun, facts string
 		parts = append(parts, th.Text(ui.TextXS, cmp.Or(ended, runWords(run, ""))).Muted().Layout)
 	}
 	if body != "" {
-		parts = append(parts, func(gtx C) D { return t.md.Layout(gtx, th, strconv.FormatInt(run.ID, 10), body, t.link) })
+		parts = append(parts, func(gtx C) D {
+			// The renderer sets prose at markdown.BodySize; the tab reads at TextXS.
+			gtx.Metric.PxPerSp *= float32(ui.TextXS) / float32(markdown.BodySize)
+			return t.md.Layout(gtx, th, strconv.FormatInt(run.ID, 10), body, t.link)
+		})
 	}
 	if there {
 		b := th.Button(&t.openRun, i18n.T("bots.tab.openInChat"))
-		b.Variant, b.Size = ui.VariantOutline, ui.SizeXS
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
 		parts = append(parts, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
 		})
 	}
-	return layout.Inset{Left: runNameLeft, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2.5)}.Layout(gtx, ui.Stack(1.5, parts...))
+	return layout.Inset{Left: runNameLeft, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2)}.Layout(gtx, ui.Stack(1.5, parts...))
 }
 
 // runFacts is what a run ran on and for how long; a model or effort it took

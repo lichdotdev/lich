@@ -3,7 +3,6 @@ package main
 import (
 	"image"
 	"image/color"
-	"strings"
 	"time"
 
 	"gioui.org/font"
@@ -13,6 +12,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 var (
@@ -44,7 +44,7 @@ func (t *botTab) head(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot
 	}
 	if botPaused(bot, now) {
 		resume := th.Button(&t.resume, i18n.T("bots.tab.resume"))
-		resume.Variant, resume.Size = ui.VariantOutline, ui.SizeXS
+		resume.Variant, resume.Size = ui.VariantSecondary, ui.SizeXS
 		line = besideOrUnder(line, resume.Layout)
 	}
 	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
@@ -159,7 +159,7 @@ func (t *botTab) lastFailure() string {
 	defer t.mu.Unlock()
 	for _, r := range t.history {
 		if r.Outcome == api.RunFailed {
-			return firstLine(strings.TrimSpace(r.Summary))
+			return markdown.FirstLine(r.Summary)
 		}
 	}
 	return ""

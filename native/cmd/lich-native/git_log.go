@@ -259,8 +259,8 @@ func (g *gitPanel) logRow(gtx C, th *ui.Theme, view gitLogView, i int, wide bool
 			n := gitNode{ground: rowGround(th, selected, hovered), merge: len(c.Parents) > 1, head: c.Head}
 			drawGitRow(gtx, th, view.rows[i], image.Pt(graph, size.Y), n)
 		}
-		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(2.5)))
-		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+		left := max(graph+gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(2)))
+		return layout.Inset{Left: gtx.Metric.PxToDp(left), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return logRowText(gtx, th, c, wide)
 		})
 	})
@@ -334,7 +334,7 @@ func refCell(gtx C, th *ui.Theme, c backend.GitCommit) D {
 	if label.kind == backend.GitRefTag {
 		ic = icGitTag
 	}
-	return layout.Inset{Left: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), th.MutedForeground) }),
 			ui.Gap(1),

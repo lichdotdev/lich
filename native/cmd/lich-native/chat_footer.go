@@ -206,7 +206,7 @@ func (u *window) chatAction(gtx C, th *ui.Theme, p *chatPane, working, shell boo
 
 // chatCrumbs is the line under the composer's box, with no fill: at the left
 // the project, a slash and the branch, which opens the Git panel as its
-// balloon does, then the changes item, which opens Review, and the branch's
+// balloon does, then the changes item, which opens Changes, and the branch's
 // pull request.
 func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput, ft chatFooter, size unit.Sp) D {
 	f := u.footer
@@ -218,7 +218,7 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 	if ft.checkout == nil && ft.changes == nil && (sv.pr == nil || sv.prForge() == "") {
 		return D{}
 	}
-	// The footer's clicks (the Git panel, Review, the pull request) act on the
+	// The footer's clicks (the Git panel, Changes, the pull request) act on the
 	// session it follows. Another pane's items are the same text under widgets
 	// of their own, which take no click, so that pane cannot open the other's.
 	followed := sv.ID == f.shown.sessionID
@@ -256,7 +256,7 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 	})
 }
 
-// crumbsTail is what follows the branch, the changes' line counts and the pull
+// crumbsTail is what follows the branch, the changes item and the pull
 // request, laid out ahead of it, and the room they take with their gaps.
 func (u *window) crumbsTail(gtx C, th *ui.Theme, sv sessionView, in footerInput, ft chatFooter, followed bool, size unit.Sp) ([]layout.FlexChild, int) {
 	var items []layout.Widget
@@ -335,10 +335,11 @@ func (f *footer) crumb(gtx C, th *ui.Theme, id string, ic icons.Glyph, s footerS
 	})
 }
 
-// crumbChanges is the changes after the branch: the line counts in size, with
-// no fill at rest and the kit's hover fill under the pointer. Its click opens
-// Review, for the session the footer follows. It is never drawn pressed, as the Review button of the footer is
-// while the dock shows Review: on this line a lit item reads as a button
+// crumbChanges is the changes after the branch: the conflicts while there are
+// any, else the line counts in size, with no fill at rest and the kit's hover
+// fill under the pointer. Its click opens Changes, for the session the footer
+// follows. It is never drawn pressed, as the Changes button of the footer is
+// while Changes is on the stage: on this line a lit item reads as a button
 // switched on for no reason.
 func (f *footer) crumbChanges(gtx C, th *ui.Theme, s footerSlot, git backend.DiffStats, followed bool, size unit.Sp) D {
 	w := f.w(s.ID + s.Pane)
@@ -365,6 +366,9 @@ func (f *footer) crumbChanges(gtx C, th *ui.Theme, s footerSlot, git backend.Dif
 				},
 				func(gtx C) D {
 					return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {
+						if len(git.Conflicted) > 0 {
+							return changesBadge(th, git)(gtx)
+						}
 						stat := th.DiffStat(git.Added, git.Deleted)
 						stat.Size = size
 						return stat.Layout(gtx)

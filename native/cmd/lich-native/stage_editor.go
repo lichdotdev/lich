@@ -97,6 +97,9 @@ type fileEditor struct {
 	exits    fileExits
 	scroll   widget.List
 	md       codeMarkdown
+	// edge is the side padding of what is only read, 0 for each state's own;
+	// the dock sets it, so they stand on its rows' column.
+	edge     unit.Dp
 	menu     ui.MenuState
 	composer commentComposer
 	env      editorEnv
@@ -376,10 +379,10 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 	switch f.kind {
 	case blobImage:
 		return th.ScrollArea(&f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
-			return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
+			return f.readInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
-		return binaryState(gtx, th, f.env.root, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint"), &f.exits), nil
+		return f.unshown(gtx, th, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint")), nil
 	}
 	_, loading, err := f.file.get()
 	switch {
@@ -387,8 +390,11 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		return f.markdownBody(gtx, th), nil
 	case f.loaded == f.opens:
 	case err != nil:
-		return binaryState(gtx, th, f.env.root, backend.ErrorText(err), "", &f.exits), nil
+		return f.unshown(gtx, th, backend.ErrorText(err), ""), nil
 	case loading || f.loaded != f.opens:
+		if f.edge != 0 {
+			return th.PanelNotice(i18n.T("dock.filesPanel.loading"), f.edge).Layout(gtx), nil
+		}
 		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx), nil
 	}
 	if f.md.mode != mdSplit {
@@ -405,6 +411,23 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		layout.Flexed(1, func(gtx C) D { return f.markdownBody(gtx, th) }),
 	)
 	return d, viewErr
+}
+
+// readInset is own on every side, the sides replaced by edge where it is set.
+func (f *fileEditor) readInset(own unit.Dp) layout.Inset {
+	in := layout.UniformInset(own)
+	if f.edge != 0 {
+		in.Left, in.Right = f.edge, f.edge
+	}
+	return in
+}
+
+// unshown is binaryState for the editor's file, its sides on readInset's.
+func (f *fileEditor) unshown(gtx C, th *ui.Theme, title, hint string) D {
+	state := binaryState(th, f.env.root, title, hint, &f.exits)
+	in := f.readInset(state.Pad)
+	state.Pad = 0
+	return layout.NW.Layout(gtx, func(gtx C) D { return in.Layout(gtx, state.Layout) })
 }
 
 // source is the text in the editor, with its menu when it is the checkout's.
