@@ -238,8 +238,8 @@ func themeCardName(gtx C, th *ui.Theme, name string, state int) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, line...)
 }
 
-// themeCardMeta is a dot per variant in its background, how many there are
-// and of which schemes, and the stars at the right.
+// themeCardMeta is a dot per variant in its background with the stars at the
+// right, then how many there are and of which schemes.
 func themeCardMeta(gtx C, th *ui.Theme, pack themePack) D {
 	dots := make([]layout.FlexChild, 0, 2*len(pack.themes))
 	for i, t := range pack.themes {
@@ -255,13 +255,19 @@ func themeCardMeta(gtx C, th *ui.Theme, pack themePack) D {
 			layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(pack.def.Stars)).Mono().Muted().Layout),
 		)
 	}
-	gtx.Constraints.Min.Y = gtx.Sp(themeMetaLeading)
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, dots...) }),
-		ui.Gap(1.5),
-		layout.Flexed(1, th.Text(ui.TextXS, variantsLine(pack)).Muted().Truncated().Layout),
-		ui.Gap(2),
-		layout.Rigid(stars),
+	// The line has the card's whole width: beside the dots and the stars it was
+	// cut in most languages.
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Sp(themeMetaLeading)
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, dots...) }),
+				ui.Gap(2),
+				layout.Rigid(stars),
+			)
+		}),
+		ui.VGap(1),
+		layout.Rigid(th.Text(ui.TextXS, variantsLine(pack)).Muted().Leading(themeMetaLeading).Truncated().Layout),
 	)
 }
 
@@ -344,6 +350,8 @@ func themeSkeletonCard(gtx C, th *ui.Theme) D {
 			ui.VGap(0.5),
 			bar(themeSkelBy, themeMetaLeading, ui.TextXS),
 			layout.Rigid(layout.Spacer{Height: themeCardMetaAbove}.Layout),
+			bar(themeSkelName, themeMetaLeading, ui.TextXS),
+			ui.VGap(1),
 			bar(themeSkelMeta, themeMetaLeading, ui.TextXS),
 		)
 	})

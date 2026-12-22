@@ -377,3 +377,29 @@ func TestTheThemeInUseWearsItsCheckBesideItsName(t *testing.T) {
 		t.Errorf("check at %v, name at %v, want them on one line", check, name)
 	}
 }
+
+// The longest variants line, dark and light, on the narrowest card a line of
+// the grid draws.
+func TestTheVariantsLineIsWholeInEveryLanguage(t *testing.T) {
+	cat := readThemeCatalog(testThemeCatalog())
+	pack := cat.packs[slices.IndexFunc(cat.packs, func(p themePack) bool { return p.def.ID == "moss" })]
+	// Six variants, as a pack of accents has: the dots take their room too.
+	pack.themes = slices.Repeat(pack.themes, 3)
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	width := 0
+	r := newFrameRig(image.Point{}, nil)
+	r.draw = func(gtx C, th *ui.Theme) { themeCardMeta(gtx, th, pack) }
+	r.size = image.Pt(int(catalogCardMin-2*(catalogCardPad+catalogTextX)), 200)
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		line := variantsLine(pack)
+		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(10000, 100)}}
+		width = r.theme.Text(ui.TextXS, line).Truncated().Layout(gtx).Size.X
+		r.frame()
+		for _, n := range r.nodes() {
+			if n.Desc.Label == line && n.Desc.Bounds.Dx() < width {
+				t.Errorf("%s: %q needs %d, gets %d", l, line, width, n.Desc.Bounds.Dx())
+			}
+		}
+	}
+}

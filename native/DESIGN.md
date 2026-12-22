@@ -1812,7 +1812,8 @@ repository URL, a file, the template).
   block in its syntax colors, a check and two counts in its tones and a strip of its terminal colors
   (`settings_themes_cover.go`). Under it, the name with a check at its right, bright for In use and muted for
   Installed, the word its semantic label, the publisher in mono, a dot per
-  variant in its background, the count of variants and their schemes, and the stars.
+  variant in its background with the stars at the right, then the count of variants and their schemes on a
+  line of its own, whole in every language.
 - **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, the
   rail, a sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
   composer. The variants are a segmented control over the description; the one Primary is Install, or Use once
