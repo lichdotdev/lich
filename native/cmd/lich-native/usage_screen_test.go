@@ -483,3 +483,28 @@ func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
 		t.Errorf("the heading starts at %d, the card at %d", counted.X, edge)
 	}
 }
+
+// The skeleton's totals break into lines where the loaded ones do, so the tabs
+// stay put when the report lands.
+func TestTheSkeletonsTotalsBreakWhereTheLoadedOnesDo(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+		in := usageInput{name: func(kind string) string { return kind }, look: func(string) string { return "" }}
+		tabs := func(width int, read usageRead) int {
+			r := newFrameRig(image.Pt(width, 900), func(gtx C, rig *ui.Theme) { s.body(gtx, rig, read, in) })
+			r.theme.Shaper, r.theme.Sans = th.Shaper, th.Sans
+			r.frame()
+			return r.glyph(t, i18n.T("usage.tab.provider")).Y
+		}
+		report := usageSample()
+		report.Readout = true
+		for _, width := range []int{420, 572, 800, 1100} {
+			loading, loaded := tabs(width, usageRead{}), tabs(width, usageRead{loaded: true, report: report})
+			// A line's height differs by a few px between a bar and a script's
+			// own text; a line more or less is some 80.
+			if max(loading-loaded, loaded-loading) > 8 {
+				t.Errorf("%s at %d: the tabs are at %d while loading, %d loaded", i18n.Current(), width, loading, loaded)
+			}
+		}
+	})
+}

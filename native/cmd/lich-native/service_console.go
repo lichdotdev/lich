@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
@@ -273,7 +275,13 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 	children := []layout.FlexChild{
 		layout.Flexed(1, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout),
+				layout.Rigid(func(gtx C) D {
+					// The dot and the gaps around it keep their room: the
+					// buttons would be drawn over it.
+					keep := gtx.Dp(ui.Space(1)) + gtx.Dp(ui.StatusDotBox) + gtx.Dp(ui.Space(1)) + gtx.Dp(ui.Space(2))
+					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-keep, 0)
+					return th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout(gtx)
+				}),
 				layout.Flexed(1, func(gtx C) D { return consoleStatus(gtx, th, v) }),
 			)
 		}),
@@ -335,10 +343,21 @@ func consolePill(gtx C, th *ui.Theme, v backend.Service) D {
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
+			macro := op.Record(gtx.Ops)
+			var d D
 			if v.State == api.ServiceRunning {
-				return th.BeatingDot(gtx, th.TonePass)
+				d = th.BeatingDot(gtx, th.TonePass)
+			} else {
+				d = stateDot(gtx, th, v.State)
 			}
-			return stateDot(gtx, th, v.State)
+			dot := macro.Stop()
+			// The words can be left out: the dot says the state on its own.
+			area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
+			semantic.DescriptionOp(text).Add(gtx.Ops)
+			area.Pop()
+			// Outside the area, which would cut the running dot's beat.
+			dot.Add(gtx.Ops)
+			return d
 		}),
 		ui.Gap(1),
 		layout.Rigid(func(gtx C) D {

@@ -369,7 +369,7 @@ disabled until it ends (the /plugin detail's Update).
 Buttons do not move when pressed; only their color changes.
 
 Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
-`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label.
+`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label: a label too long for the button is cut before it.
 
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
 
@@ -1447,7 +1447,8 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
   (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
   "$0.00" would read as free.
 - **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
-  body as the table is, three rows over the plans. A read that failed is
+  body as the table is, three rows over the plans. The totals wear their real labels and bars the width of a
+  usual value and note, so they break into lines where the loaded ones do. A read that failed is
   one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
   button, centred in the island: the body leaves under it what the header takes over it.
 
@@ -2050,7 +2051,7 @@ console. The list scrolls.
 The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
 are never cut; a long name is, before them. While it runs, how to stop it
 from the keyboard stands before them in `th.Dim`. On a narrow bar
-the hint is left out whole, never cut, and after it the state's words, the dot staying. The bar's text and the
+the hint is left out whole, never cut, and after it the state's words, the dot staying: the name yields to it. The bar's text and the
 terminal's start on the same column, `Space(3)` in.
 
 Adding a service and editing one happen in a dialog over the screen

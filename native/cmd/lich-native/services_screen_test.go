@@ -197,3 +197,35 @@ func TestTheConsolesTextStaysOnTheBarsColumnWhenZoomed(t *testing.T) {
 		}
 	}
 }
+
+// The state's dot keeps its room: the name yields before the buttons reach it.
+func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped, api.ServiceFailed} {
+			for _, name := range []string{"web", "a-storybook-with-a-long-name"} {
+				for _, width := range []int{260, 300, 420, 900} {
+					u := &window{model: newTestModel(nil), console: newServiceConsole()}
+					r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+						u.consoleBar(gtx, th, svc(name, "p", state))
+					})
+					r.frame()
+					var dot image.Rectangle
+					button := width
+					for _, n := range r.nodes() {
+						if n.Desc.Description != "" {
+							dot = n.Desc.Bounds
+						}
+						if n.Desc.Class == semantic.Button {
+							button = min(button, n.Desc.Bounds.Min.X)
+						}
+					}
+					if dot.Empty() || dot.Max.X > button {
+						t.Errorf("%s %s %q at %d: the dot is at %v, the buttons start at %d", l, state, name, width, dot, button)
+					}
+				}
+			}
+		}
+	}
+}

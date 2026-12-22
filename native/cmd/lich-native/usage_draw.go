@@ -110,6 +110,10 @@ func (s *usageScreen) noRows() string {
 	return i18n.T("usage.bots.none")
 }
 
+// usageStatsWrap lays the totals, loaded or still read: a body too narrow for
+// the four in a line breaks them into two.
+var usageStatsWrap = ui.Wrap{GapX: ui.Space(14), GapY: ui.Space(4), ContentStart: true}
+
 // stats is the four totals, each with the line that says what it leaves out.
 func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 	cost := usageCostStat(th, r)
@@ -124,8 +128,7 @@ func (s *usageScreen) stats(gtx C, th *ui.Theme, r api.UsageReport) D {
 		tokensNote = i18n.T("usage.stat.uncounted", i18n.Args{"count": n})
 	}
 	t := r.Total
-	// A body too narrow for the four in a line breaks them into two.
-	return ui.Wrap{GapX: ui.Space(14), GapY: ui.Space(4), ContentStart: true}.Layout(gtx,
+	return usageStatsWrap.Layout(gtx,
 		ui.WrapItem(cost),
 		ui.WrapItem(usageStat(th, i18n.T("usage.stat.tokens"), usageCount(usageTokens(t)), tokensNote)),
 		ui.WrapItem(usageStat(th, i18n.T("usage.stat.sessions"), strconv.Itoa(t.Sessions), "")),

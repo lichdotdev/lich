@@ -3,36 +3,44 @@ package main
 import (
 	"image"
 
+	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
-
-// usageSkeletonStats are the widths of the four totals' bars.
-var usageSkeletonStats = []unit.Dp{ui.Space(24), ui.Space(16), ui.Space(10), ui.Space(20)}
 
 // skeleton is the report while its first read is out: the totals, the chart,
 // the tabs, whose labels are already known, and rows down to the bottom.
 func (s *usageScreen) skeleton(gtx C, th *ui.Theme, in usageInput) D {
 	stats := func(gtx C) D {
-		var cells []layout.FlexChild
-		for i, w := range usageSkeletonStats {
-			if i > 0 {
-				cells = append(cells, ui.Gap(14))
+		cell := func(label, value, note string) ui.WrapChild {
+			bar := func(sample ui.LabelStyle) layout.Widget {
+				return func(gtx C) D {
+					w := gtx.Metric.PxToDp(textWidth(gtx, sample))
+					return th.SkeletonText(sample.Size, w).Layout(gtx)
+				}
 			}
-			lines := []layout.Widget{
-				th.SkeletonText(ui.TextXS, ui.Space(10)).Layout,
-				th.SkeletonText(usageStatSize, w).Layout,
+			under := usageNote(th, " ")
+			if note != "" {
+				under = bar(th.Text(ui.Text2XS, note))
 			}
-			if i == 0 {
-				lines = append(lines, th.SkeletonText(ui.Text2XS, w).Layout)
-			}
-			cells = append(cells, layout.Rigid(ui.Stack(1, lines...)))
+			return ui.WrapItem(ui.Stack(1,
+				th.Text(ui.TextXS, i18n.T(label)).Muted().Layout,
+				bar(th.Text(usageStatSize, value).Weight(font.SemiBold)),
+				under,
+			))
 		}
-		return layout.Flex{}.Layout(gtx, cells...)
+		sample := i18n.Args{"count": usageSkeletonCount}
+		return usageStatsWrap.Layout(gtx,
+			cell("usage.stat.cost", usageMoney(412.80), i18n.T("usage.stat.unpriced", sample)),
+			cell("usage.stat.tokens", usageCount(44_300_000), i18n.T("usage.stat.uncounted", sample)),
+			cell("usage.stat.sessions", "126", ""),
+			cell("usage.stat.handsOn", usageHandsOn(113_400), ""),
+		)
 	}
 	axis := func(gtx C) D {
 		date := layout.Rigid(th.SkeletonText(ui.Text2XS, ui.Space(10)).Layout)
@@ -91,6 +99,8 @@ func (s *usageScreen) skeletonBars(gtx C, th *ui.Theme) D {
 // usageSkeletonRows bounds the rows of a window of any height, and
 // usageSkeletonStacked is how many stand over the plans.
 const (
+	// usageSkeletonCount stands for the sessions and providers the notes name.
+	usageSkeletonCount   = 3
 	usageSkeletonRows    = 64
 	usageSkeletonStacked = 3
 	unboundedHeight      = 1 << 20
