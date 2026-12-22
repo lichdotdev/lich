@@ -41,7 +41,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
   a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
-  muted (a panel's RUNNING); what it counts follows it, each part in its state's tone and
+  `th.Dim` (a panel's RUNNING); what it counts follows it, each part in its state's tone and
   " · " between them (the bell's "1 waiting · 3 done", a zoomed pane's
   "· 1 waiting"), muted when no part carries a state.
 - **State is the glyph.** A check, a dot, a switch, a spinner or a lock says it; a word joins the glyph only
@@ -238,7 +238,7 @@ their text with the tone itself.
 ### Typography
 
 - **Onest** for all interface text, **the system monospace** for code, paths, diffs, counts and dense meta.
-- Body is `TextSM`, meta and paths `TextXS`, a group's uppercase label `Text2XS` semibold; headings
+- Body is `TextSM`, meta and paths `TextXS`, a group's uppercase label `Text2XS` semibold in `th.Dim`; headings
   named per screen.
 - Markdown prose is 15sp: larger than interface body text for sustained reading, while leaving more room for
   long descriptions than `TextBase`. A line of it stands its size times 1.5 under the last (22.5 for 15sp, the

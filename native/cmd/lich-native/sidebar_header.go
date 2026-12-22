@@ -11,6 +11,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -290,7 +291,12 @@ func (b sideButton) layout(th *ui.Theme) layout.Widget {
 }
 
 // sideGlyph is the size of the icons of the header and the rail's buttons.
-var sideGlyph = ui.Space(3.5)
+// A filled one's is odd, so the plus's strokes fall on whole pixels and keep
+// their ink.
+var (
+	sideGlyph       = ui.Space(3.5)
+	filledSideGlyph = unit.Dp(13)
+)
 
 // sideFace is icon centred on a row-tall box of bg, width wide.
 func sideFace(gtx C, width int, bg color.NRGBA, icon layout.Widget) D {
@@ -324,7 +330,11 @@ func sideLabel(gtx C, th *ui.Theme, bg color.NRGBA, icon layout.Widget, ink colo
 var sideLabelPad = ui.Space(2.5)
 
 func (b sideButton) iconWidget(fg color.NRGBA) layout.Widget {
-	icon := func(gtx C) D { return b.icon.Layout(gtx, sideGlyph, fg) }
+	size := sideGlyph
+	if b.icon == icPlus {
+		size = filledSideGlyph
+	}
+	icon := func(gtx C) D { return b.icon.Layout(gtx, size, fg) }
 	if b.glyph == "" {
 		return icon
 	}

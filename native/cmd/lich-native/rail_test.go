@@ -62,3 +62,22 @@ func TestTheSidebarKeepsTheSessionLitUnderServices(t *testing.T) {
 		t.Errorf("under a channel the sidebar lights %q, want none", got)
 	}
 }
+
+// The project's tab stays lit under Settings and Extensions, as under the
+// rail's other screens, and a click on it goes back to the project's stage.
+func TestTheLitTabLeavesAScreenOfTheRail(t *testing.T) {
+	bar := newTopbar(&ui.Root{})
+	tabs := []projectTab{{ID: "p", Name: "lich"}}
+	f := topbarFrame{stripX: 60, tabs: tabs, active: "p", settings: true}
+	var act topbarAction
+	r := newFrameRig(image.Pt(600, 60), func(gtx C, th *ui.Theme) {
+		if a := bar.layout(gtx, th, f); a.agents || a.show != "" {
+			act = a
+		}
+	})
+	r.frame()
+	r.click(t, r.at(t, "lich"))
+	if !act.agents {
+		t.Errorf("a click on the lit tab asked %+v, want the sessions", act)
+	}
+}

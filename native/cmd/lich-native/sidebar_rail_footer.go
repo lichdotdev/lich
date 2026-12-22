@@ -73,8 +73,8 @@ func railFill(th *ui.Theme, open, hovered bool) color.NRGBA {
 	return th.Surface
 }
 
-// profileButton is the account row's avatar, or its provider's glyph with no
-// profiles, opening the panel the row opens.
+// profileButton is the account card's provider mark, opening the panel the
+// card opens.
 func (r *sidebarRail) profileButton(gtx C, th *ui.Theme, s *sidebar, m *model, a sidebarAccount, act *sidebarAction) D {
 	f := a.profile
 	name := a.plan.Name
@@ -90,10 +90,7 @@ func (r *sidebarRail) profileButton(gtx C, th *ui.Theme, s *sidebar, m *model, a
 				bg := railFill(th, s.profile.panel.Opened(), r.foot.profile.Hovered())
 				on := th.On(bg)
 				return sideFace(gtx, gtx.Dp(railRow), bg, func(gtx C) D {
-					if f.book == nil {
-						return providerIcon(a.kind).Layout(gtx, ui.Space(4), on.MutedForeground)
-					}
-					return profileAvatar(gtx, on, f.book.look(f.choice.shown), ui.Space(4))
+					return providerGlyph(gtx, on, a.kind, 2*sessionTreeRingR, markPixel)
 				})
 			})
 		})

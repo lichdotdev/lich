@@ -1187,12 +1187,11 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.extensionUpdates = f.extensionUpdates || e.Latest != ""
 	}
 	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
-	// Settings and an extension's screen are no project's, so no tab is lit
-	// over them.
+	// An extension's screen is no project's, so no tab is lit over it.
 	switch {
 	case u.settings.open:
 		f.extensionsOpen = u.settings.section == sectionExtensions
-		f.active, f.settings = "", !f.extensionsOpen
+		f.settings = !f.extensionsOpen
 	case u.extension.open:
 		f.active, f.extension = "", u.extension.shown
 	}

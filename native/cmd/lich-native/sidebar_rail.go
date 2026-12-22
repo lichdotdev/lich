@@ -56,7 +56,7 @@ func (r *sidebarRail) layout(gtx C, th *ui.Theme, s *sidebar, m *model, active s
 			// New, then expand under it, a row each.
 			layout.Rigid(func(gtx C) D { return r.header(gtx, th, s, m, &act) }),
 			ui.VGap(1),
-			layout.Rigid(r.button(th, s, &r.expand, icExpand, i18n.T("sidebar.sidebarRail.expand"), glyphToggle)),
+			layout.Rigid(func(gtx C) D { return r.expandButton(gtx, th, s) }),
 			ui.VGap(2),
 			layout.Flexed(1, func(gtx C) D {
 				d := r.sessions(gtx, th, s, blocks, active)
@@ -78,6 +78,14 @@ func (r *sidebarRail) button(th *ui.Theme, s *sidebar, click *ui.Clickable, ic *
 		tip.Side = ui.SideRight
 		return tip.Layout(gtx, sideButton{click: click, icon: ic, hover: railHoverFill, morph: &s.morph, glyph: glyph}.layout(th))
 	}
+}
+
+// expandButton is Expand in the raised square the open header's collapse has.
+func (r *sidebarRail) expandButton(gtx C, th *ui.Theme, s *sidebar) D {
+	tip := th.Tooltip(s.root, s.hint("rail:expand"), i18n.T("sidebar.sidebarRail.expand"))
+	tip.Side = ui.SideRight
+	b := sideButton{click: &r.expand, icon: icExpand, fill: th.Raised(), ink: th.MutedForeground, morph: &s.morph, glyph: glyphToggle}
+	return tip.Layout(gtx, b.layout(th))
 }
 
 // railRow is a heading's row and the square buttons', in the rail as in the
