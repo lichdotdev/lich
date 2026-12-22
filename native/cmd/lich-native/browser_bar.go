@@ -43,19 +43,31 @@ func browserChrome(gtx C, size image.Point) (bar int, page image.Rectangle) {
 	return bar, image.Rect(0, top, size.X, max(size.Y, top))
 }
 
-// browserIslands are the bar's three boxes over a pane width wide.
+// browserIslands are the bar's three boxes over a pane width wide. In a pane
+// too narrow for all of them one that does not fit is empty, the pane's own
+// controls last to go.
 func browserIslands(gtx C, width int) (nav, pages, win image.Rectangle) {
 	side, pad, gap := gtx.Dp(ui.RowHeight), gtx.Dp(browserBarPad), gtx.Dp(gutter)
 	height := gtx.Dp(browserBarHeight)
 	nav = image.Rect(0, 0, browserNavButtons*side+2*pad, height)
 	win = image.Rect(width-browserWinButtons*side-2*pad, 0, width, height)
-	pages = image.Rect(nav.Max.X+gap, 0, max(win.Min.X-gap, nav.Max.X+gap), height)
+	// image.Rect swaps crossed bounds, so the room is weighed before it.
+	from, to := nav.Max.X+gap, win.Min.X-gap
+	if from+side+2*pad <= to {
+		pages = image.Rect(from, 0, to, height)
+	}
+	if from > win.Min.X {
+		nav = image.Rectangle{}
+	}
 	return nav, pages, win
 }
 
 // browserIsland draws one of the bar's islands at r and lays body out inside
 // its padding.
 func (u *window) browserIsland(gtx C, r image.Rectangle, body func(gtx C)) {
+	if r.Empty() {
+		return
+	}
 	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
 	th := u.theme
 	shape := clip.UniformRRect(image.Rectangle{Max: r.Size()}, gtx.Dp(ui.RadiusIsland))

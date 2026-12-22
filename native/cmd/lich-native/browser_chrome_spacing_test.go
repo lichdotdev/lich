@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"gioui.org/layout"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/ui"
@@ -49,6 +50,21 @@ func TestPageChromeKeepsItsPlaceAsPagesOpen(t *testing.T) {
 	}
 	if got := three.tabs.at["b"].Size(); got != image.Pt(28, 28) {
 		t.Errorf("a page behind is %v, want a 28 square", got)
+	}
+}
+
+// The bar's islands never cross: in a narrow pane the address goes first, then
+// navigation, and the pane's own controls stay.
+func TestANarrowPaneKeepsItsOwnControls(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	for width := 140; width <= 500; width++ {
+		nav, pages, win := browserIslands(gtx, width)
+		if win.Min.X < 0 || win.Max.X != width || nav.Overlaps(win) || pages.Overlaps(win) || pages.Overlaps(nav) {
+			t.Fatalf("%d wide: nav %v, pages %v, win %v", width, nav, pages, win)
+		}
+	}
+	if nav, pages, _ := browserIslands(gtx, 150); !nav.Empty() || !pages.Empty() {
+		t.Errorf("150 wide: nav %v, pages %v, want none", nav, pages)
 	}
 }
 
