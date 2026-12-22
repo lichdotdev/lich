@@ -258,3 +258,39 @@ func onSidebar(base *ui.Theme, old color.NRGBA) *ui.Theme {
 	th.Primary, th.MutedForeground = th.Foreground, th.Foreground
 	return &th
 }
+
+// The ratios the card's type label read at before the input turned
+// translucent.
+func TestAnAttachmentCardStaysQuietUnderItsLabel(t *testing.T) {
+	for theme, want := range map[string]float64{themeDark: 4.65, "light": 3.54} {
+		def := bundledTheme(t, theme)
+		palette, err := paletteOf(def)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chat, chatRig, _ := chatFrames(t, api.ViewChat)
+		channel, channelRig, _ := channelFrames(t)
+		for name, composer := range map[string]struct {
+			u    *window
+			r    *frameRig
+			pane func() *chatPane
+		}{
+			"chat":    {chat, chatRig, func() *chatPane { return chat.chats.pane("s1") }},
+			"channel": {channel, channelRig, func() *chatPane { return channel.channels.pane("c1") }},
+		} {
+			r := composer.r
+			r.theme.Palette, r.theme.Surface = palette, palette.Sidebar
+			r.ground = palette.Sidebar
+			composer.pane().attached = []backend.Attachment{{Path: "/home/me/repo/plan.pdf"}}
+			r.settle(t)
+			label := labelBox(t, r, "PDF")
+			// The label's box starts at its text: the card is bare right of it.
+			c := pixelAt(t, r, label.Min.Add(image.Pt(60, 6)))
+			fill := color.NRGBA{R: c.R, G: c.G, B: c.B, A: 255}
+			t.Logf("%s %s %v %v %.2f", theme, name, label, fill, ui.Contrast(palette.MutedForeground, fill))
+			if got := ui.Contrast(palette.MutedForeground, fill); got < want {
+				t.Errorf("%s, %s composer: PDF reads at %.2f:1 on %v, want %.2f", theme, name, got, fill, want)
+			}
+		}
+	}
+}

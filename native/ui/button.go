@@ -137,13 +137,14 @@ func (b ButtonStyle) enabledColors(hovered bool) buttonColors {
 	case VariantOutline:
 		return buttonColors{bg: lift(th.Lifted()), fg: p.Foreground}
 	case VariantSecondary:
-		return buttonColors{bg: lift(th.Lifted()), fg: th.Soft()}
+		bg := lift(th.Lifted())
+		return buttonColors{bg: bg, fg: th.On(bg).Soft()}
 	case VariantGhost:
-		var bg color.NRGBA
-		if hovered {
-			bg = th.Raised()
+		if !hovered {
+			return buttonColors{fg: th.Soft()}
 		}
-		return buttonColors{bg: bg, fg: th.Soft()}
+		bg := th.Raised()
+		return buttonColors{bg: bg, fg: th.On(bg).Soft()}
 	case VariantDestructive:
 		bg := th.Over(Alpha(p.Destructive, 0.2))
 		if hovered {

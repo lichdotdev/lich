@@ -68,7 +68,7 @@ Elements are defined by space, hover and islands, not by enclosure.
 
 Inside an island, a change that adds a border, a rule, a pill, a second line or a nested surface is probably wrong. Reach for spacing,
 a hover state or the tooltip first. The folder tray is the one nested surface, and the reason is written
-under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The footer's balloons are the pills on `Sidebar`:
+under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The footer's balloons are the raised pills:
 they float over the terminal and need a ground of their own to read on it, standing on `ui.ElevationLow`. The extension and theme
 catalogs, their Installed tabs included, are the screens of cards, and the reason is written under them.
 
@@ -94,9 +94,9 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
   `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
-  control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32 with
-  its face at 24, in the sidebar and in a channel's lists (New channel, Add member, the members panel): a face
-  at 28 or over touches the next one.
+  control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
+  face is 24 in a channel's lists (New channel, Add member, the members panel), where a face at 28 or over
+  touches the next one, and still 32 in the sidebar.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
 
@@ -194,10 +194,14 @@ A filled button's gray is Foreground over the surface it stands on (`th.Over`), 
 
 | Button | Fill | On a dark dialog |
 | --- | --- | --- |
-| `VariantDefault` (`th.Strong`), its text Foreground semibold | 20% | `#484848` |
+| `VariantDefault` (`th.Strong`), its text Foreground semibold | 20%, less where the label needs it | `#484848` |
 | `VariantDefault` disabled, its text `th.Dim` | 10% | `#313131` |
 | `VariantSecondary`, `VariantOutline` (`th.Lifted`) | 8% | `#2d2d2d` |
 | a ghost under the pointer (`th.Raised`) | 3% | `#222222` |
+
+A published theme whose Foreground reads under 4.5:1 on 20% gets the strongest fill it reads on, down to
+12% and no further, so Default still stands apart from Lifted. A Secondary's label, and a ghost's under the
+pointer, are `th.Soft` measured against the button's own fill.
 
 Raised stays at 3%: the composer, a tray, a card.
 
@@ -550,11 +554,11 @@ the arrows walk the files and then the lines, and Enter or a click opens the fil
 
 The footer is no strip: the two sides the footer editor arranges float as two balloons over the foot of the
 stage, the left side in its bottom-left corner and the right side in its bottom-right (`footer_balloons.go`).
-A balloon is a pill on `Sidebar` at `RadiusLG`, `Space(0.5)` around the footer's 32px items so their
+A balloon is a raised pill (`th.Raised` over `Sidebar`) at `RadiusLG`, `Space(0.5)` around the footer's 32px items so their
 `RadiusMD` hover sits concentric in it, and it stands on the island's 8px edge from the sides and the foot.
 Each is one line: the right side is measured first, the left takes what is left, and an item that does not fit
 is left out with the ones after it, never wrapped onto a second line. A side with nothing to show draws no pill.
-A balloon is not an island and carries no `Border` hairline or ring: the `Sidebar` ground and `ui.ElevationLow` set it
+A balloon is not an island and carries no `Border` hairline or ring: the raised ground and `ui.ElevationLow` set it
 off the terminal.
 
 The balloons never cover the agent's prompt. A terminal under them gives up a band at its foot

@@ -811,7 +811,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, tinted.InputFill()) }),
 				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
-				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
+				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.On(tinted.InputFill()).Raised()) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)
 			headCall := m.Stop()

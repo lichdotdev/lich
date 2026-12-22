@@ -180,7 +180,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	ta.PadX, ta.PadY = chatComposerPadX, chatComposerPadY
 	m := op.Record(gtx.Ops)
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
+		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.On(tinted.InputFill()).Raised()) }),
 		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 	)
 	headCall := m.Stop()

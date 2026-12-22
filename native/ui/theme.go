@@ -222,6 +222,9 @@ const (
 	raisedFill = 0.03 // Foreground over the surface
 	liftedFill = 0.08 // Foreground over the surface
 	strongFill = 0.2  // Foreground over the surface
+
+	strongFloor = 0.12 // still apart from liftedFill
+	strongStep  = 0.01
 )
 
 // Soft is the text of a row at rest, between Foreground and MutedForeground,
@@ -247,9 +250,18 @@ func (th *Theme) Raised() color.NRGBA { return th.Over(Alpha(th.Foreground, rais
 // Secondary or an Outline one, over a dialog as over an island.
 func (th *Theme) Lifted() color.NRGBA { return th.Over(Alpha(th.Foreground, liftedFill)) }
 
-// Strong is the fill of the button that answers a
-// dialog or a toast.
-func (th *Theme) Strong() color.NRGBA { return th.Over(Alpha(th.Foreground, strongFill)) }
+// Strong is the fill of the button that answers a dialog or a toast. Where a
+// theme's Foreground would not read on it, it is the strongest fill it does
+// read on, never under strongFloor.
+func (th *Theme) Strong() color.NRGBA {
+	for step := 0; ; step++ {
+		share := max(strongFill-float32(step)*strongStep, strongFloor)
+		fill := th.Over(Alpha(th.Foreground, share))
+		if share == strongFloor || Contrast(th.Foreground, fill) >= textContrast {
+			return fill
+		}
+	}
+}
 
 // Space is Tailwind's spacing scale: p-2.5 is Space(2.5).
 func Space(n float32) unit.Dp { return unit.Dp(4 * n) }
