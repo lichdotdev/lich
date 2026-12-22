@@ -31,7 +31,7 @@ func (c *codeTab) treeBody(gtx C, th *ui.Theme) D {
 	case err != nil:
 		return dockEmpty(gtx, th, i18n.T("dock.filesPanel.readFailed"))
 	case loading || data == nil:
-		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx)
+		return dockEmpty(gtx, th, i18n.T("dock.filesPanel.loading"))
 	}
 	c.buildRows(data)
 	c.treeClicks(gtx)

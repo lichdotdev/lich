@@ -517,7 +517,8 @@ under the pointer.
 A click opens the file **in the dock**, over the list (`dock_artifact_view.go`). The header keeps the file tree's
 button, then `Artifacts ›`, which goes back, and the file's name with its place ("3 of 4"), which drops the list;
 at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
-and full screen. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the
+and full screen. Under `Space(60)` of header the crumb is a ‹ and the place in the list goes, so the name keeps
+some room. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the
 island); any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
 name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
 so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own

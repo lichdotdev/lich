@@ -370,7 +370,7 @@ func (g *gitPanel) loadColumns(ctx context.Context, c *backend.Client) error {
 // gitNotice is the quiet line a pane shows instead of its content, on the
 // rows' 14px edge.
 func gitNotice(gtx C, th *ui.Theme, text string) D {
-	return th.PanelNotice(text, ui.Space(3.5)).Layout(gtx)
+	return th.PanelNotice(text, ui.Space(4)).Layout(gtx)
 }
 
 // rowFill paints a row's selection or hover, the window's lists' language.

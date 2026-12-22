@@ -31,7 +31,11 @@ var (
 )
 
 // artifactPickWidth is the picker's, from the approved mockup.
-var artifactPickWidth = ui.Space(75)
+var (
+	artifactPickWidth = ui.Space(75)
+	// artifactCrumbRoom is the header width under which the crumb is an arrow.
+	artifactCrumbRoom = ui.Space(60)
+)
 
 type artifactView struct {
 	// active is the session on screen when it was opened, owner the one
@@ -46,7 +50,7 @@ type artifactView struct {
 
 type artifactViewUI struct {
 	list, pick, back, clip, outside ui.Clickable
-	clipTip, outsideTip             ui.Tooltip
+	clipTip, outsideTip, listTip    ui.Tooltip
 	backAct                         ui.IconActionState
 	menu                            ui.DropdownPanelState
 	rows                            map[string]*ui.Clickable
@@ -158,13 +162,28 @@ func (t *artifactsTab) viewHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifac
 		t.outside(v.active, v.owner, v.file)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	crumb := layout.Rigid(func(gtx C) D {
-		b := th.Button(&w.list, i18n.T("dock.rightDock.tabArtifacts"))
-		b.Variant = ui.VariantGhost
-		return b.Layout(gtx)
-	})
-	chevron := layout.Rigid(func(gtx C) D { return icArtifactCrumb.Layout(gtx, ui.Space(3), th.Faint()) })
-	row := []layout.FlexChild{crumb, chevron, ui.Gap(1)}
+	// A narrow dock keeps the room for the file's name: the way back is an
+	// arrow, and the name's place in the list goes.
+	narrow := gtx.Constraints.Max.X < gtx.Dp(artifactCrumbRoom)
+	row := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			b := th.Button(&w.list, i18n.T("dock.rightDock.tabArtifacts"))
+			b.Variant = ui.VariantGhost
+			return b.Layout(gtx)
+		}),
+		layout.Rigid(func(gtx C) D { return icArtifactCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
+		ui.Gap(1),
+	}
+	if narrow {
+		row = []layout.FlexChild{
+			layout.Rigid(func(gtx C) D {
+				return th.Tooltip(root, &w.listTip, i18n.T("dock.rightDock.tabArtifacts")).Layout(gtx, func(gtx C) D {
+					return th.BarIconButton(&w.list, icPullBack, false).Layout(gtx)
+				})
+			}),
+			ui.Gap(1),
+		}
+	}
 	if out {
 		row = append(row,
 			layout.Rigid(func(gtx C) D {
@@ -182,8 +201,8 @@ func (t *artifactsTab) viewHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifac
 	}
 	row = append(row,
 		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min.X = 0
-			return t.picker(gtx, th, root, v)
+			gtx.Constraints.Min = image.Point{}
+			return t.picker(gtx, th, root, v, !narrow)
 		}),
 		ui.Gap(1),
 		tool(&w.clip, &w.clipTip, icArtifactClip, i18n.T("dock.artifacts.attachToPrompt")),
@@ -221,7 +240,7 @@ func artifactAddress(gtx C, th *ui.Theme, address string) D {
 
 // picker is the open file's name and place among the list's, which drops the
 // list itself.
-func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
+func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactView, placed bool) D {
 	w := &t.widgets
 	panel := th.DropdownPanel(root, &w.menu, artifactPickWidth, func(gtx C, th *ui.Theme) D { return t.pickerList(gtx, th, v) })
 	return panel.Layout(gtx, func(gtx C) D {
@@ -239,11 +258,14 @@ func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactVie
 							ui.Gap(1.5),
 							layout.Flexed(1, func(gtx C) D {
 								gtx.Constraints.Min = image.Point{}
-								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx C) D {
-										gtx.Constraints.Min.X = 0
-										return on.Text(ui.TextXS, v.file.Name).Weight(font.Medium).Truncated().Layout(gtx)
-									}),
+								name := layout.Flexed(1, func(gtx C) D {
+									gtx.Constraints.Min.X = 0
+									return on.Text(ui.TextXS, v.file.Name).Weight(font.Medium).Truncated().Layout(gtx)
+								})
+								if !placed {
+									return layout.Flex{}.Layout(gtx, name)
+								}
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx, name,
 									ui.Gap(1.5),
 									layout.Rigid(on.Text(ui.TextXS, i18n.T("dock.artifacts.position", i18n.Args{"index": t.indexOf(v) + 1, "total": len(t.all(v.active))})).Muted().Layout),
 								)

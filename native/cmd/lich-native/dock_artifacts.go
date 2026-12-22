@@ -313,6 +313,8 @@ func artifactName(gtx C, th *ui.Theme, name string, unread bool) D {
 func artifactAge(gtx C, th *ui.Theme, modified int64) D {
 	elapsed := gtx.Now.Sub(time.UnixMilli(modified))
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(elapsed))})
+	// A row hands down its height as the minimum, which would stand the age at its top.
+	gtx.Constraints.Min = image.Point{}
 	return th.Text(ui.Text2XS, formatAge(elapsed)).Mono().In(th.Faint()).Layout(gtx)
 }
 

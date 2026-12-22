@@ -95,7 +95,7 @@ func gitCommitHead(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
 		layout.Rigid(multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
 	}
 	if body = strings.TrimSpace(body); body != "" {
-		kids = append(kids, ui.VGap(2.5), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
+		kids = append(kids, ui.VGap(2), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
 	}
 	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)

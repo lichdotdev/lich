@@ -106,10 +106,7 @@ func (p *reviewPanel) cardItem(gtx C, i int, heights map[string]cardSpan) D {
 	if c.bulkSeen != p.bulk {
 		c.bulkSeen, c.open = p.bulk, p.bulkOpen
 	}
-	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2.5)}
-	if i == 0 {
-		inset.Top = ui.Space(2)
-	}
+	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2)}
 	if i == len(p.order)-1 {
 		inset.Bottom = ui.Space(2)
 	}
@@ -120,7 +117,7 @@ func (p *reviewPanel) cardItem(gtx C, i int, heights map[string]cardSpan) D {
 				if i == 0 {
 					return D{}
 				}
-				dims := layout.Spacer{Height: ui.Space(2.5)}.Layout(gtx)
+				dims := layout.Spacer{Height: ui.Space(2)}.Layout(gtx)
 				top += dims.Size.Y
 				return dims
 			}),
