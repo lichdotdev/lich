@@ -19,7 +19,7 @@ import (
 // offset.
 const (
 	toastWidth          unit.Dp = 380
-	toastGap            unit.Dp = 14 // GAP
+	toastGap            unit.Dp = 12
 	toastBorder         unit.Dp = 1
 	toastPadding        unit.Dp = 12
 	toastSwipeThreshold unit.Dp = 45 // SWIPE_THRESHOLD

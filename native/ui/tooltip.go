@@ -30,7 +30,7 @@ var (
 	tooltipSideOffset         = Space(1)  // sideOffset = 4
 	tooltipMaxWidth           = Space(80) // max-w-xs
 	tooltipPadX               = Space(2.5)
-	tooltipPadY               = Space(1.25)
+	tooltipPadY               = Space(1.5)
 	tooltipSlide              = Space(2) // slide-in-from-*-2
 	tooltipBorder     unit.Dp = 1        // the bubble's border
 )

@@ -83,7 +83,7 @@ func (th *Theme) CheckRow(gtx C, box *Bool, label, note string) D {
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Top: Space(0.5)}.Layout(gtx, th.Checkbox(box).Layout)
 		}),
-		Gap(2.5),
+		Gap(2),
 		layout.Flexed(1, func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, text...) }),
 	)
 }
