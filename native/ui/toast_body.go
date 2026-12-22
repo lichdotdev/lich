@@ -23,7 +23,7 @@ const (
 	toastItemGap       unit.Dp = 6  // gap: 6px
 	toastWrapRowGap    unit.Dp = 12 // row-gap: 12px
 	toastContentGap    unit.Dp = 2  // [data-content] gap: 2px
-	toastProgressGap   unit.Dp = 8 // gap-2
+	toastProgressGap   unit.Dp = 8  // gap-2
 	toastTitleSize     unit.Sp = 13 // font-size: 13px
 	toastTitleLeading  unit.Sp = 13 * 1.5
 	toastDescLeading   unit.Sp = 13 * 1.4
