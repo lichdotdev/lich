@@ -30,8 +30,9 @@ var (
 	usageBotMarkW = ui.Space(5.5)
 	usageTipW     = unit.Dp(180)
 	usageReasonW  = unit.Dp(290)
-	// usageBarRoom is the thin scroll bar's.
-	usageBarRoom = ui.Space(2)
+	// usageBarRoom is the body's right padding, which the scroll bar takes so
+	// it stands on the island's edge, clear of the figures.
+	usageBarRoom = ui.Space(4)
 )
 
 // usage tabs, in the order the tabs list shows them.
@@ -90,8 +91,6 @@ func (s *usageScreen) report(gtx C, th *ui.Theme, r api.UsageReport, in usageInp
 		gaps[len(gaps)-1] = 6
 		parts, gaps = append(parts, s.plansColumn(th, in.plans)), append(gaps, 0)
 	}
-	// The scroll bar stands in the room beside the figures, not over their last
-	// column.
 	list, wide := th.ThinScrollArea(&s.list), gtx
 	wide.Constraints.Max.X += gtx.Dp(usageBarRoom)
 	d := list.Layout(wide, len(parts), func(gtx C, i int) D {

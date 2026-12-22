@@ -248,7 +248,7 @@ func (s *usageScreen) periodPicker(gtx C, th *ui.Theme) D {
 
 func (s *usageScreen) picker(gtx C, th *ui.Theme, click *ui.Clickable, menu *ui.MenuState, label string, entries []ui.MenuEntry) D {
 	b := th.Button(click, label)
-	b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
+	b.TrailingIcon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
 	return th.DropdownMenu(s.root, menu, entries).Layout(gtx, b.Layout)
 }
 

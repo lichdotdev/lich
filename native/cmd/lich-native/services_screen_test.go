@@ -2,10 +2,12 @@ package main
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -146,5 +148,37 @@ func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
 	r.frame()
 	if r.shows("exit 1") || !r.shows("localhost:5173") {
 		t.Errorf("a hovered row draws %s", r.drawn())
+	}
+}
+
+// In every language the Ctrl+C hint is whole or absent, and the buttons keep
+// their width on the narrow window's console.
+func TestTheConsoleBarCutsNeitherItsHintNorItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	const wide, narrow = 900, 300
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		hint := i18n.T("sidebar.services.console.ctrlC")
+		buttons := map[int][]int{}
+		for _, width := range []int{wide, narrow} {
+			u := &window{model: newTestModel(nil), console: newServiceConsole()}
+			r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+				u.consoleBar(gtx, th, svc("web", "p", api.ServiceRunning))
+			})
+			r.frame()
+			if r.shows(hint) != (width == wide) {
+				t.Errorf("%s at %d: the bar draws %s", l, width, r.drawn())
+			}
+			for _, n := range r.nodes() {
+				if n.Desc.Class == semantic.Button {
+					buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
+				}
+			}
+		}
+		slices.Sort(buttons[wide])
+		slices.Sort(buttons[narrow])
+		if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
+			t.Errorf("%s: buttons %v wide, %v narrow", l, buttons[wide], buttons[narrow])
+		}
 	}
 }

@@ -262,27 +262,21 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 			return b.Layout(gtx)
 		})
 	}
+	// The buttons keep their room: the state and the hint have what is left.
 	children := []layout.FlexChild{
 		layout.Rigid(th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Layout),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return consolePill(gtx, th, v) }),
+		layout.Flexed(1, func(gtx C) D { return consoleStatus(gtx, th, v) }),
 		ui.Gap(2),
-	}
-	// The hint takes what the state and the buttons leave, and is cut there.
-	room := ui.FlexSpace()
-	if v.State == api.ServiceRunning {
-		hint := th.Text(ui.TextXS, i18n.T("sidebar.services.console.ctrlC")).In(th.Dim()).Truncated()
-		room = layout.Flexed(1, ui.AlignEnd(hint.Layout))
 	}
 	switch v.State {
 	case api.ServiceRunning:
-		children = append(children, room, ui.Gap(2),
+		children = append(children,
 			button(&c.restart, i18n.T("sidebar.services.restart"), ui.VariantOutline), ui.Gap(2),
 			button(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantOutline))
 	case api.ServiceStopping:
-		children = append(children, room, button(&c.force, i18n.T("sidebar.services.forceStop"), ui.VariantDestructive))
+		children = append(children, button(&c.force, i18n.T("sidebar.services.forceStop"), ui.VariantDestructive))
 	default:
-		children = append(children, room,
+		children = append(children,
 			button(&c.edit, i18n.T("sidebar.services.editShort"), ui.VariantGhost), ui.Gap(2),
 			button(&c.start, i18n.T("sidebar.services.start"), ui.VariantDefault))
 	}
@@ -291,7 +285,30 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 	})
 }
 
-// consolePill is a service's state on its bar: the dot and a few words.
+// consoleStatus is the bar's middle: the state, then while it runs how to stop
+// it from the keyboard. A hint that does not fit whole is left out: half of it
+// says nothing.
+func consoleStatus(gtx C, th *ui.Theme, v backend.Service) D {
+	room := ui.FlexSpace()
+	if v.State == api.ServiceRunning {
+		hint := th.Text(ui.TextXS, i18n.T("sidebar.services.console.ctrlC")).In(th.Dim())
+		room = layout.Flexed(1, func(gtx C) D {
+			if textWidth(gtx, hint) > gtx.Constraints.Max.X {
+				return D{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+			}
+			return ui.AlignEnd(hint.Layout)(gtx)
+		})
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D { return consolePill(gtx, th, v) }),
+		ui.Gap(2),
+		room,
+	)
+}
+
+// consolePill is a service's state on its bar: the dot, and the words where
+// they fit.
 func consolePill(gtx C, th *ui.Theme, v backend.Service) D {
 	text := consoleStateText(v, gtx.Now)
 	l := th.Text(ui.TextXS, text).Muted()
@@ -313,7 +330,12 @@ func consolePill(gtx C, th *ui.Theme, v backend.Service) D {
 			return stateDot(gtx, th, v.State)
 		}),
 		ui.Gap(1),
-		layout.Rigid(l.Layout),
+		layout.Rigid(func(gtx C) D {
+			if textWidth(gtx, l) > gtx.Constraints.Max.X {
+				return D{}
+			}
+			return l.Layout(gtx)
+		}),
 	)
 }
 

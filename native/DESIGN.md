@@ -1395,9 +1395,10 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
 
 The app rail's `activity` button opens Usage over the stage like Pulls, on the island (`usage_screen.go`,
 `usage_draw.go`). The screen header is the title, then the project and period pickers as ghost `SizeSM` buttons
-with a chevron, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, `Space(4)`
+with a chevron after the label, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, `Space(4)`
 from the island's edges, with the Plans column, 280dp, `Space(6)` to its right. A body narrower than
-`usageSplitW` puts the plans under the table instead, so the names never give their room away.
+`usageSplitW` puts the plans under the table instead, so the names never give their room away. The scroll bar
+takes the `Space(4)` at the figures' right, so on a narrow body it stands on the island's edge, clear of them.
 
 - **Gray and the providers' marks; color only for state.** The day bars are the gauges' track (`th.Border`),
   the hovered one `Foreground`, rounded 2 at every corner, with its date, cost, tokens and sessions in a
@@ -2015,9 +2016,10 @@ pointer, or with its menu open, the `⋯` takes the readout's place, as the soul
 no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
 console. The list scrolls.
 
-The console's bar is the name, the beating dot and state, then the buttons its state offers at the right. While it
-runs, how to stop it from the keyboard stands before them in `th.Dim`, cut before it would touch the state. The
-bar's text and the terminal's start on the same column, `Space(3)` in.
+The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
+are never cut. While it runs, how to stop it from the keyboard stands before them in `th.Dim`. On a narrow bar
+the hint is left out whole, never cut, and after it the state's words, the dot staying. The bar's text and the
+terminal's start on the same column, `Space(3)` in.
 
 Adding a service and editing one happen in a dialog over the screen
 (`settings_service_dialog.go`), from the screen's New service, a row's Edit or Settings › Services alike,
