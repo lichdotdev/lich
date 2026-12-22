@@ -2,38 +2,38 @@ package main
 
 import "testing"
 
-func TestDockTabReadsBackWhatWasStoredAndFallsBackToReview(t *testing.T) {
+func TestDockTabReadsBackWhatWasStoredAndFallsBackToCode(t *testing.T) {
 	for tab, name := range dockTabNames {
 		if got := parseDockTab(name); got != tab {
 			t.Errorf("%q read back as %v, want %v", name, got, tab)
 		}
 	}
-	for _, raw := range []string{"", "closed", "ext:tracker/board", "terminal"} {
-		if got := parseDockTab(raw); got != dockReview {
-			t.Errorf("parseDockTab(%q) = %v, want Review", raw, got)
+	for _, raw := range []string{"", "review", "closed", "ext:tracker/board", "terminal"} {
+		if got := parseDockTab(raw); got != dockCode {
+			t.Errorf("parseDockTab(%q) = %v, want Code", raw, got)
 		}
 	}
 }
 
 func TestDockTabIsStoredOnceItChanges(t *testing.T) {
 	f, client := newSidebarBackend(t)
-	if tab, err := loadDockTab(t.Context(), client); err != nil || tab != dockReview {
-		t.Fatalf("unset reads %v, %v; want Review", tab, err)
+	if tab, err := loadDockTab(t.Context(), client); err != nil || tab != dockCode {
+		t.Fatalf("unset reads %v, %v; want Code", tab, err)
 	}
 	d := new(dock)
-	d.restore(dockReview)
+	d.restore(dockCode)
 	if _, ok := d.tabToSave(); ok {
 		t.Error("the tab it opened on was stored again")
 	}
-	d.show(dockCode)
+	d.show(dockArtifacts)
 	tab, ok := d.tabToSave()
-	if !ok || tab != dockCode {
+	if !ok || tab != dockArtifacts {
 		t.Fatalf("a change to Code asked to store %v, %v", tab, ok)
 	}
 	if err := saveDockTab(t.Context(), client, tab); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.settings[dockTabKey+"@"]; got != "code" {
+	if got := f.settings[dockTabKey+"@"]; got != "artifacts" {
 		t.Errorf("stored %q under %s", got, dockTabKey)
 	}
 	if _, ok := d.tabToSave(); ok {

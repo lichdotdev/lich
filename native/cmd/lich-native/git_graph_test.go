@@ -171,15 +171,6 @@ func TestGitLogFilterNarrowed(t *testing.T) {
 	}
 }
 
-func TestParseGitHeight(t *testing.T) {
-	cases := map[string]float64{"": gitDefaultRem, "x": gitDefaultRem, "-3": gitDefaultRem, "1": gitMinRem, "999": gitMaxRem, "20": 20}
-	for raw, want := range cases {
-		if got := parseGitHeight(raw); got != want {
-			t.Errorf("parseGitHeight(%q) = %v, want %v", raw, got, want)
-		}
-	}
-}
-
 func TestFooterInputInRepository(t *testing.T) {
 	cases := []struct {
 		name string

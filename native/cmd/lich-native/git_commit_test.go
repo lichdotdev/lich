@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -260,18 +261,31 @@ func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
 	}
 }
 
-// Another file of the same work tree is already in the answer on hand.
-func TestPickingAnotherChangedFileReadsNoDiffAgain(t *testing.T) {
-	b := &gitWorkBackend{}
-	r, g := gitWorkRig(t, b, nil)
+// fakeReview is the Review as the list beside it sees it.
+type fakeReview struct{ revealed string }
+
+func (f *fakeReview) layoutBody(C, *ui.Theme, dockInput) error { return nil }
+func (f *fakeReview) layoutActions(C, *ui.Theme) D             { return D{} }
+func (f *fakeReview) reveal(path string)                       { f.revealed = path }
+func (f *fakeReview) hidden()                                  {}
+func (f *fakeReview) holdsKeys(C) bool                         { return false }
+
+func TestPickingAChangedFileBringsItUpInTheReview(t *testing.T) {
+	r, g := gitWorkRig(t, &gitWorkBackend{}, nil)
+	review := new(fakeReview)
+	g.review = review
 	r.settle(t)
-	before := b.called("project.DiffText")
 	r.click(t, gitLeftGlyph(t, r, "b.go"))
-	r.settle(t)
-	if g.form.open != "pkg/b.go" {
-		t.Fatalf("open %q, want the file clicked", g.form.open)
+	if g.form.open != "pkg/b.go" || review.revealed != "pkg/b.go" {
+		t.Fatalf("lit %q, revealed %q; want the file clicked", g.form.open, review.revealed)
 	}
-	if n := b.called("project.DiffText"); before == 0 || n != before {
-		t.Fatalf("read the work tree's diff %d times, want the %d of before the click", n, before)
+}
+
+func TestChangedFilesStandUnderTheirFolders(t *testing.T) {
+	files := []backend.GitChange{{Path: "a/b/y.go"}, {Path: "a/x.go"}, {Path: "a/z.go"}, {Path: "root.md"}}
+	got := gitChangeRows(files)
+	want := []gitChangeRow{{file: -1}, {file: 3}, {folder: "a", file: -1}, {file: 1}, {file: 2}, {folder: "a/b", file: -1}, {file: 0}}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows %+v, want %+v", got, want)
 	}
 }

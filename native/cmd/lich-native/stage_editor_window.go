@@ -190,11 +190,10 @@ func (s *stageEditors) layoutAsk(gtx C, th *ui.Theme, root *ui.Root) {
 }
 
 // openInEditor puts rel of checkout on the stage, on lines line to end. A
-// file in conflict goes to the Review tab's resolver instead, as from its
-// card.
+// file in conflict goes to the Review's resolver instead, as from its card.
 func (u *window) openInEditor(checkout, rel string, line, end int, note agentNote) {
 	if slices.Contains(u.model.gitOf(checkout).Conflicted, rel) {
-		u.dock.show(dockReview)
+		u.git.reveal()
 		u.review.resolveNext = rel
 		u.model.invalidate()
 		return

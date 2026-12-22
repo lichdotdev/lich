@@ -210,9 +210,6 @@ func (f *footer) act(gtx C, in footerInput) {
 	if f.w("attach").click.Clicked(gtx) && in.sessionID != "" {
 		go f.attach(in)
 	}
-	if f.w("changes").click.Clicked(gtx) {
-		f.dock.show(dockReview)
-	}
 	for _, it := range in.extItems {
 		if it.place == extension.PlaceDock && f.w(it.id).click.Clicked(gtx) {
 			f.dock.showExtension(it.key)
@@ -224,10 +221,9 @@ func (f *footer) act(gtx C, in footerInput) {
 }
 
 // press lights the items whose dock tab is up, read as the balloons are drawn,
-// after every click of the frame moved them. The branch and a panel's item
-// need no light: the balloons are not drawn while their panel is up.
+// after every click of the frame moved them. The line counts, the branch and a
+// panel's item need no light: the balloons are not drawn while theirs is up.
 func (f *footer) press(in footerInput) {
-	f.w("changes").pressed = f.dock.showing(dockReview)
 	for _, it := range in.extItems {
 		if it.place == extension.PlaceDock {
 			f.w(it.id).pressed = f.dock.showsExtension(it.key) && f.dock.visible()
@@ -235,10 +231,13 @@ func (f *footer) press(in footerInput) {
 	}
 }
 
-// actGit runs the branch's click before the frame lays the Git panel out: the
-// panel's row comes before the balloons, and a click read there would open it
-// only on the next event.
+// actGit runs the line counts' and the branch's clicks before the frame lays
+// the stage out: they take it, and a click read after would open Changes only
+// on the next event.
 func (f *footer) actGit(gtx C) {
+	if f.w("changes").click.Clicked(gtx) {
+		f.git.reveal()
+	}
 	if f.w("checkout").click.Clicked(gtx) {
 		f.git.open = !f.git.open
 	}

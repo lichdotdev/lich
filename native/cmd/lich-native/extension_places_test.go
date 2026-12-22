@@ -223,7 +223,7 @@ func TestTheDockTabsCountLichsThenTheExtensions(t *testing.T) {
 		t.Errorf("picked %v %v, selected %d", d.tab, d.ext, d.selectedTab(placed))
 	}
 	d.pickTab(1, placed)
-	if d.tab != dockReview || d.selectedTab(placed) != 1 {
+	if d.tab != dockArtifacts || d.selectedTab(placed) != 1 {
 		t.Errorf("picked %v", d.tab)
 	}
 	d.showExtension(issueKey)
@@ -251,22 +251,9 @@ func TestTheDockIsNeverNarrowerThanItsTabs(t *testing.T) {
 	}
 }
 
-func TestOnePanelLeavesTheOneJustOpened(t *testing.T) {
-	g, p := &gitPanel{open: true}, &extensionPanel{open: true, key: boardKey}
-	onePanel(g, p, true)
-	if g.open || !p.open {
-		t.Errorf("opening the extension panel over Git left git %v, panel %v", g.open, p.open)
-	}
-	g.open = true
-	onePanel(g, p, false)
-	if !g.open || p.open {
-		t.Errorf("opening Git over the extension panel left git %v, panel %v", g.open, p.open)
-	}
-}
-
 func TestStoredPanelHeightsStayWithinTheirBounds(t *testing.T) {
 	got := parsePanelHeights(`{"a/b": 999, "c/d": 15, "e/f": -1}`)
-	if got["a/b"] != gitMaxRem || got["c/d"] != 15 || len(got) != 2 {
+	if got["a/b"] != extPanelMaxRem || got["c/d"] != 15 || len(got) != 2 {
 		t.Errorf("heights %v", got)
 	}
 	if len(parsePanelHeights("garbage")) != 0 {
@@ -287,6 +274,7 @@ func panelFrames(t *testing.T) (*window, *frameRig) {
 	u.extension = newExtensionScreen(&u.model.extensions, &u.root, func(string, extension.Message) {})
 	u.extPanel = newExtensionPanel(&u.root, u.extension)
 	u.git = newGitPanel(u.ctx, client, &u.root, r.invalidate, func(ui.Toast) {}, "monospace", 12)
+	u.pulls, u.usageView = new(pullsScreen), new(usageScreen)
 	u.footer = newFooter(u.ctx, client, &u.root, newFooterUsage(), newPlanQuota(quotaReader(client), r.invalidate), r.invalidate)
 	u.footer.git, u.footer.dock, u.footer.panel, u.footer.extensions = u.git, new(dock), u.extPanel, &u.model.extensions
 	u.footer.layout.Left = append(u.footer.layout.Left, extensionItemID(boardKey))
@@ -296,12 +284,9 @@ func panelFrames(t *testing.T) (*window, *frameRig) {
 		u.theme = th
 		u.root.Layout(gtx, func(gtx C) D {
 			u.footer.frame(gtx, v.in)
-			u.actGit(gtx)
-			onePanel(u.git, u.extPanel, u.gitWasOpen)
-			u.gitWasOpen = u.git.open
+			u.actGit(gtx, v)
 			dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Max} }),
-				layout.Rigid(func(gtx C) D { return u.gitPanelRow(gtx, v) }),
 				layout.Rigid(func(gtx C) D { return u.extPanelRow(gtx, v) }),
 			)
 			// Over the panels, where they hold still while one slides: the
@@ -318,18 +303,5 @@ func TestAPanelItemOpensItsPanelInTheFrameThatTookTheClick(t *testing.T) {
 	r.clickLabel(t, "Sprint 4")
 	if !u.extPanel.shows(boardKey) {
 		t.Fatal("the click missed the panel item")
-	}
-}
-
-func TestAPanelItemTakesTheGitPanelsPlace(t *testing.T) {
-	u, r := panelFrames(t)
-	r.clickLabel(t, "main")
-	if !u.git.open {
-		t.Fatal("the click missed the branch")
-	}
-	// The Git panel reads its log off the frame and never goes still here.
-	r.click(t, r.at(t, "Sprint 4"))
-	if u.git.open || !u.extPanel.shows(boardKey) {
-		t.Fatalf("git open %v, panel on board %v", u.git.open, u.extPanel.shows(boardKey))
 	}
 }

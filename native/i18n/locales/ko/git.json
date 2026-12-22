@@ -24,7 +24,6 @@
     "revert": "되돌리기"
   },
   "panel": {
-    "close": "Git 패널 닫기",
     "searchPlaceholder": "커밋 검색",
     "pathPlaceholder": "경로",
     "branchPlaceholder": "브랜치 찾기 또는 만들기",
@@ -155,7 +154,6 @@
     "readPart": "{total}줄 중 처음 {read}줄을 읽었습니다",
     "writeFailed": "메시지를 작성할 수 없습니다: {error}",
     "readFailed": "변경을 읽을 수 없습니다: {error}",
-    "none": "커밋하지 않은 변경 사항이 없습니다.",
     "all": "모두",
     "allFiles": "모든 파일 선택",
     "commitFiles": {

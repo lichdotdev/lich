@@ -4,11 +4,11 @@
   "chip": {
     "title": "Veja o que mudou",
     "body": "Esta contagem mostra quantos arquivos o agente alterou aqui, com as linhas adicionadas e removidas.",
-    "hint": "Clique na contagem para abrir a Revisão"
+    "hint": "Clique na contagem para abrir Mudanças"
   },
   "panel": {
     "title": "Leia arquivo por arquivo",
-    "body": "A aba Revisão mostra todos os arquivos que o agente alterou, cada um com o seu diff."
+    "body": "A tela Mudanças mostra todos os arquivos que o agente alterou, cada um com o seu diff."
   },
   "select": {
     "title": "Comente linhas",

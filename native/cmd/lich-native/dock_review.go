@@ -345,6 +345,16 @@ func (p *reviewPanel) cellHeight(gtx C) int {
 	return p.cells.CellH()
 }
 
+// reveal opens path's card and brings it to the top: the file picked in the
+// list beside it.
+func (p *reviewPanel) reveal(path string) {
+	if c, ok := p.cards[path]; ok {
+		c.open = true
+		p.scrollToFile(path)
+		p.version.Add(1)
+	}
+}
+
 // scrollToFile brings path's card to the top of the list.
 func (p *reviewPanel) scrollToFile(path string) {
 	if i, ok := p.itemOf(path); ok {

@@ -496,16 +496,16 @@ Space closes the header off from the body, never a rule.
 
 ### The dock's tabs
 
-The dock's tabs (Code, Review, Artifacts and an extension's surfaces) stand at the left of its header, on the line
-of its actions, 6px apart. The tab on screen is spelled out on an `Accent` fill at `RadiusMD`, 28px tall: its icon, its name in
-medium, and what it holds, the count muted in `TextXS` and, on Review, the `DiffStat`. The others are icon-only
-`BarIconButton`s with their name in a tooltip, and one that holds something (Review with changes, Artifacts with
-files) wears a 5px dot on its icon, never a count: `Foreground`, or `ToneWait` on Review over a checkout with
-conflicts. In a narrow dock the `DiffStat` goes first, then the count, and then the name is cut; the dock is never
-narrower than its actions, the icons and 96px of the open tab. No line under the header repeats what the tab says.
+The dock's tabs (Code, Artifacts, Bot and an extension's surfaces) stand at the left of its header, on the line of
+its actions, `Space(0.5)` apart. **They are the one exception to the segmented control:** icons with no track, and
+only the tab on screen spells out its name, on an `Accent` fill at `RadiusLG`, 28px tall: its icon, its name in
+`TextXS` medium, and what it holds, the count muted in `TextXS`. The others are icon-only `BarIconButton`s with
+their name in a tooltip, and one that holds something (Artifacts with files) wears a 5px `Foreground` dot on its
+icon, never a count. In a narrow dock the count goes first and then the name is cut; the dock is never narrower
+than its actions, the icons and 96px of the open tab. No line under the header repeats what the tab says.
 
-A tab with nothing to show says why in the middle of its body, muted in `TextSM` under a muted 20px glyph
-(`dockEmpty`). Loading and a search with no match stay a `Notice` at the top, where the rows will be.
+A tab with nothing to show says why in one muted line where its first row would start (`dockEmpty`). Loading and a
+search with no match stay a `Notice` there too.
 
 ### Review's file header and the comments to send
 
@@ -574,7 +574,7 @@ takes the island's full height. A session drawn as a chat carries none either: i
 composer (see The chat view), and the chat takes the band back. A layout keeps the
 balloons and the band while it holds an agent's terminal, whichever pane has the focus, a chat's included, so
 moving the focus resizes no pane; a layout of chats carries none. Settings, Pulls and an
-extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into the Git panel.
+extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
 default attach and the changes on the left, the branch and the context on the right (the branch followed by what
@@ -583,8 +583,9 @@ balloon and the chat's crumbs alike); the model, the cost and
 the hands-on time wait in the editor's pool. A fact another place already shows is no item: the pull request
 is the card's chip, the project the tab, the plan's usage the sidebar's account row.
 
-The Git panel and an extension's panel rise from the stage's foot over the band: while one is up the balloons
-are not drawn and the terminal takes the band back, in the one resize the panel's slide already makes.
+An extension's panel rises from the stage's foot over the band: while it is up the balloons are not drawn and the
+terminal takes the band back, in the one resize the panel's slide already makes. Changes takes the stage whole and
+resizes nothing under it.
 
 ### The context tooltip
 
@@ -942,12 +943,12 @@ never makes the Latest pill show.
   the box, outside it with no fill, one line, `Space(2)` (`chatCrumbsPad`) under the box and `Space(2)` clear of the island's
   bottom edge, over the composer's own pad, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
   along the line: at the left a `TextXS` muted project, a slash and the branch,
-  which opens the Git panel as its balloon did, then the changes, only while there are some
+  which opens Changes as its balloon did, then the changes, only while there are some
   (files above 0): in the left's style, a small file-diff glyph, the file count and `+added -deleted` (`TonePass`,
   `Destructive`) in `TextXS`, on the same line and height, no fill at rest and the kit's hover fill under the
   pointer, which stands `Space(1.5)` by `Space(1)` (`chatChangesPadX`, `chatChangesPadY`) round the text and grows
   outward from it: the item takes the room of its text alone, so the text ends `chatFootPad` in from the box's
-  right edge, as the left side starts, and the fill reaches the edge. A click opens Review. It is never drawn pressed, as the footer's button is while the dock shows Review:
+  right edge, as the left side starts, and the fill reaches the edge. A click opens Changes. It is never drawn pressed, as the footer's buttons are while what they open is up:
   on this line a lit item reads as a button switched on for no reason. Last, after the branch or the changes,
   the branch's pull request (`prBadge` in the line's size): a click opens it on Pulls or in the browser
   (`prTarget`), its title in a tooltip; it shows with no checkout or changes, and the branch truncates first, so
@@ -1152,7 +1153,7 @@ never makes the Latest pill show.
 The balloons' mirror: an agent session's terminal, or its chat, gives up a band at its top
 (`sessionBandHeight`, `session_band.go`): the selector and `balloonInset` over and under it, so the PTY has fewer
 rows and nothing floats over the agent's banner. It follows the session's kind like the foot's band, so the grid
-is resized once, and the Git panel rising from the foot does not take it back. A plain terminal, a service's
+is resized once, and Changes over the stage does not take it back. A plain terminal, a service's
 console, Home and a split carry none. The chat starts under it.
 
 The strip has no ground. At its left the provider as the window names it, then the session's label: `TextSM`,
@@ -1219,14 +1220,17 @@ to the chrome takes the same gap rather than a number of its own.
   under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
   tab is named New tab, the toolbar's address is empty, and there is no Select and Draw bar.
 
-### The Git panel
+### Changes
 
-The panel that rises from the stage's foot (`git_panel.go`) does one job at a time: **Changes**, what to commit, or
-**History**, what was. It opens on Changes when there is something to commit and on History when there is not. Two
-columns at most stand in it, a `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
+The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the balloons under
+it. Its line counts open it on **Changes**, its branch on Changes when there is something to commit and on
+**History** when there is not; Ctrl+G toggles it. It has no ×: the way back is the button naming the session at the
+header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
+`gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
-- **One header line.** The tabs (ghost, as Pulls') at the left; the branch, the push or pull it calls for, full screen
-  and close at the right. Nothing in it belongs to one tab alone.
+- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
+  tabs (ghost, as Pulls'); at the right the Review's hide whitespace and collapse all while Changes has files, the
+  branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1237,20 +1241,22 @@ columns at most stand in it, a `gutter` apart with no rule between them, and the
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
-- **Changes** (`git_commit.go`) is the files over the message, and the diff of one file at the right, the first until
-  another is clicked. A file's box is the index itself (checked while it holds the file), a conflicted file's box is
-  disabled with why in its tooltip; its name is ink, its folder muted, and git's letter is the one word in a tone, a
-  deleted file `D` in `Destructive`. The message is `writeBox`'s shape: a box filled with `Background`, no field in it,
-  growing with the text, a ghost `IconAction` sparkle (Lucide `sparkles`) in its top right corner, the text wrapping
-  short of it (`PadRight`); while the agent writes, the field is read only and the sparkle is the kit's spinner,
-  which cancels. Commit stands last inside it, filled, counting its files, with its keys after the text; disabled, it
-  says why in its tooltip. The box of every file but the conflicted ones is at the foot's left. A failure is git's
-  first line in `Destructive` `TextXS` left of Commit, the rest in its tooltip, and the message stays.
-- **History** (`git_log.go`) is the log on the panel's whole width, under a search with no box. Author, Date and Path are a line of
-  their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a click clears
-  them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's column; a click on
-  the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line, the
-  message, the files. A file's diff takes that list's place, a back arrow before its name.
+- **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
+  right. The files stand under their folders, each folder's name in mono `Text2XS` muted (the root's is the
+  repository's); a row is its box, its name, its `DiffStat` and git's letter, the one word in a tone, a deleted file
+  `D` in `Destructive`. A click brings the file's card up, open, in the Review. A file's box is the index itself
+  (checked while it holds the file), a conflicted file's box is disabled with why in its tooltip. The message is
+  `writeBox`'s shape: a box filled with `Background`, no field in it, growing with the text, a ghost `IconAction`
+  sparkle (Lucide `sparkles`) in its top right corner, the text wrapping short of it (`PadRight`); while the agent
+  writes, the field is read only and the sparkle is the kit's spinner, which cancels. Commit stands last inside it,
+  filled, counting its files, with its keys after the text; disabled, it says why in its tooltip. The box of every
+  file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
+  of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
+- **History** (`git_log.go`) is the log on the whole width, under a search with no box. Author, Date and Path are a
+  line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's
+  column; a click on the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one
+  muted line, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
   and the name, muted: the graph has the color), and who and when in fixed columns at the right. The ref is laid out
   first, so a long subject is cut short of it.
@@ -1296,7 +1302,7 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
   does not stand on: `Sidebar` on the screen, `Background` in a card.
 - **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it. Its
   threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
-  in their head. The dock's Review keeps the header inside the card.
+  in their head. The Review on Changes keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
   the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
@@ -2149,7 +2155,7 @@ at once, whatever its row is still doing.
   the redraw request, and the motion freezes on its first frame.
 - **A click shows in the frame that took it.** Gio draws one frame per event, so a click read after the
   thing it changes was laid out leaves the old state on screen until the mouse moves. Read the click before
-  that layout, as `actGit` does for the Git panel, whose row comes before the balloon that opens it.
+  that layout, as `actGit` does for Changes, whose stage comes before the balloon that opens it.
   A control that opens, closes or resizes something laid out elsewhere gets a `frameRig.click` test
   (`stale_*_test.go`), which fails on exactly this.
 
@@ -2157,10 +2163,9 @@ at once, whatever its row is still doing.
 
 - **The bundled themes stay achromatic.** A colored palette is a custom theme, not a widget's color.
 - **The layout**: top tabs, left sidebar, terminal, right dock always there (docked or collapsed), the footer's
-  balloons over the stage's foot, and the Git panel rising from the stage's foot across the terminal and the
-  dock. An extension's panel takes the Git panel's place, one panel at a time, and its
-  dock surface is a tab of the dock. It takes height, never width: fewer terminal rows repaint, while fewer columns
-  would rewrap what the agent printed.
+  balloons over the stage's foot, and Changes over the whole stage. An extension's panel rises from the stage's
+  foot, one panel at a time, and its dock surface is a tab of the dock. It takes height, never width: fewer
+  terminal rows repaint, while fewer columns would rewrap what the agent printed.
 - **Pinned project tabs** stay at the left of the top strip, grouped before unpinned tabs with a wider gap
   between the groups (`tabGroupMargin`), never a rule; they carry a pin glyph and close from their context menu
   only.

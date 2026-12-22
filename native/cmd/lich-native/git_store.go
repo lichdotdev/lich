@@ -313,11 +313,3 @@ func (s *gitStore) changesOf(path string, cur backend.DiffStats) gitLoaded[backe
 func gitStatusStamp(d backend.DiffStats) string {
 	return d.Head + " " + strconv.Itoa(d.Files) + " " + strconv.Itoa(d.Added) + " " + strconv.Itoa(d.Deleted)
 }
-
-// workTreeStamp is what a work tree diff is read again on: an edit, a
-// commit, or the panel's own write to the index.
-func (s *gitStore) workTreeStamp(cur backend.DiffStats) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return gitStatusStamp(cur) + " " + strconv.Itoa(s.writes)
-}

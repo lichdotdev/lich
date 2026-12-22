@@ -26,7 +26,7 @@ func handScreens() map[string]func(*testing.T) *frameRig {
 		"code":  func(t *testing.T) *frameRig { _, r, _ := codeFrames(t); r.waitFor(t, "a.go"); return r },
 		"chat":  func(t *testing.T) *frameRig { _, r, _ := chatFrames(t, api.ViewChat); return r },
 	}
-	for name, tab := range map[string]dockTab{"review": dockReview, "code tab": dockCode, "artifacts": dockArtifacts} {
+	for name, tab := range map[string]dockTab{"code tab": dockCode, "artifacts": dockArtifacts} {
 		screens["dock "+name] = func(t *testing.T) *frameRig { _, r := stageFrames(t, tab); return r }
 	}
 	for _, section := range []string{sectionGeneral, "general/window", "general/notifications", sectionHotkeys, sectionProviders, sectionSandbox, sectionVersionControl, sectionEditor, sectionUpdates, sectionHelp, sectionServices, sectionExtensions} {

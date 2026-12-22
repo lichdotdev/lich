@@ -146,7 +146,7 @@
   "diffLayoutSetting": {
     "title": "差分のレイアウト",
     "searchWords": "左右 分割 統合 レビュー 差分",
-    "description": "レビュータブとプルリクエストで変更を表示する方法です。パネルの幅が足りないときは、分割でも統合表示になります。",
+    "description": "「変更」とプルリクエストで変更を表示する方法です。パネルの幅が足りないときは、分割でも統合表示になります。",
     "layout": {
       "unified": "統合",
       "split": "分割"
@@ -576,7 +576,7 @@
     "editorSizeReset": "エディターの文字サイズをリセット"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "レビュータブで、空白だけに関わる変更を除外します。",
+    "hideWhitespaceDescription": "「変更」で、空白だけに関わる変更を除外します。",
     "vimDescription": "Vim 本来のキーでファイルを編集します。あなたの Neovim とその設定で動きます。",
     "vimMissing": "PATH に Neovim 0.10 以降が必要です。",
     "vimEditConfig": "設定を編集",

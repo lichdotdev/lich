@@ -1,9 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"image/color"
+	"log"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,12 +32,12 @@ var (
 	gitMessageLines = ui.Space(16) // the message at rest: two lines and their padding
 )
 
-// gitCommitForm is the Changes tab: the files, each checked while the index
-// holds it, over the message and Commit, beside the diff of one of them.
+// gitCommitForm is the Changes tab's left column: the files by folder, each
+// checked while the index holds it, over the message and Commit.
 type gitCommitForm struct {
 	list widget.List
-	// open is the file whose diff is shown, the first one until another is
-	// picked or it is no longer changed.
+	// open is the file lit in the list, the first one until another is picked
+	// or it is no longer changed.
 	open         string
 	all          ui.Bool
 	boxes        map[string]*ui.Bool
@@ -122,7 +125,7 @@ func gitStageable(files []backend.GitChange) []string {
 	return paths
 }
 
-// openFile is the file of files the diff is of.
+// openFile is the file of files lit in the list.
 func (f *gitCommitForm) openFile(files []backend.GitChange) backend.GitChange {
 	if i := slices.IndexFunc(files, func(c backend.GitChange) bool { return c.Path == f.open }); i >= 0 {
 		return files[i]
@@ -130,28 +133,37 @@ func (f *gitCommitForm) openFile(files []backend.GitChange) backend.GitChange {
 	return files[0]
 }
 
-// changesTab is what can be committed: the files and the message at the left,
-// the diff of one file at the right.
+// changesTab is the files and the commit message at the left, and at the right
+// the Review of every one of them. With nothing to commit the Review has the
+// whole screen, since it says so itself.
 func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
 	f := &g.form
 	f.settle(gtx)
 	read := g.store.changesOf(in.path, in.cur)
 	switch {
 	case !read.loaded && !read.prev:
-		return layout.UniformInset(ui.Space(3)).Layout(gtx, th.SkeletonText(ui.TextSM, unit.Dp(180)).Layout)
+		g.hideReview()
+		return layout.UniformInset(ui.Space(4)).Layout(gtx, th.SkeletonText(ui.TextSM, unit.Dp(180)).Layout)
 	case read.err != "":
+		g.hideReview()
 		return gitNotice(gtx, th, i18n.T("git.commit.readFailed", i18n.Args{"error": read.err}))
 	case len(read.val.Files) == 0:
-		return gitNotice(gtx, th, i18n.T("git.commit.none"))
+		return g.reviewBody(gtx, th, in)
 	}
 	files, st := read.val.Files, f.state()
+	rows := gitChangeRows(files)
 	return g.columns(gtx, &g.changesCol,
 		func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
 					gtx.Constraints.Min = gtx.Constraints.Max
 					list := gitScroll(th, &f.list)
-					return list.Layout(gtx, len(files), func(gtx C, i int) D { return g.changeFile(gtx, th, in.path, files, i, st) })
+					return list.Layout(gtx, len(rows), func(gtx C, i int) D {
+						if r := rows[i]; r.file < 0 {
+							return gitFolderRow(gtx, th, cmp.Or(r.folder, path.Base(in.path)))
+						}
+						return g.changeFile(gtx, th, in.path, files, rows[i].file, st)
+					})
 				}),
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-gtx.Dp(unit.Dp(gitFilesFloorRem*remDp)), 0)
@@ -161,10 +173,63 @@ func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
 				}),
 			)
 		},
-		func(gtx C) D {
-			c := f.openFile(files)
-			return g.diffPane(gtx, th, in, gitDiffKey{file: c.Path, oldFile: c.OldPath})
-		})
+		func(gtx C) D { return g.reviewBody(gtx, th, in) })
+}
+
+// reviewBody is the Review in gtx, the whole of it.
+func (g *gitPanel) reviewBody(gtx C, th *ui.Theme, in gitPanelInput) D {
+	gtx.Constraints.Min = gtx.Constraints.Max
+	if g.review != nil {
+		if err := g.anchor(gtx, func(gtx C) error { return g.review.layoutBody(gtx, th, in.review) }); err != nil {
+			log.Printf("review: %v", err)
+		}
+	}
+	return D{Size: gtx.Constraints.Max}
+}
+
+// anchor lets the Review changes guide point at the Review.
+func (g *gitPanel) anchor(gtx C, w func(C) error) (err error) {
+	if g.tour == nil {
+		return w(gtx)
+	}
+	g.tour.Anchor(gtx, tourReviewPanel, func(gtx C) D {
+		err = w(gtx)
+		return D{Size: gtx.Constraints.Max}
+	})
+	return err
+}
+
+// gitChangeRow is a line of the list: a folder's name, or the file at files[file].
+type gitChangeRow struct {
+	folder string
+	file   int
+}
+
+// gitChangeRows is files under their folders, the root's first.
+func gitChangeRows(files []backend.GitChange) []gitChangeRow {
+	order := make([]int, len(files))
+	for i := range order {
+		order[i] = i
+	}
+	dir := func(i int) string {
+		d, _ := path.Split(files[i].Path)
+		return strings.TrimSuffix(d, "/")
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return strings.Compare(dir(a), dir(b)) })
+	var rows []gitChangeRow
+	for n, i := range order {
+		if n == 0 || dir(i) != dir(order[n-1]) {
+			rows = append(rows, gitChangeRow{folder: dir(i), file: -1})
+		}
+		rows = append(rows, gitChangeRow{file: i})
+	}
+	return rows
+}
+
+// gitFolderRow is a folder's name over its files, on the rows' text edge.
+func gitFolderRow(gtx C, th *ui.Theme, name string) D {
+	return layout.Inset{Left: ui.Space(4), Right: ui.Space(2), Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx,
+		th.Text(ui.Text2XS, gitCleanLine(name)).Mono().Muted().Truncated().Layout)
 }
 
 // gitChangeLook is a file's state as the Code tab's tree draws it: its letter
@@ -198,6 +263,9 @@ func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, files []backend.
 	click := mapItem(f.files, c.Path)
 	for click.Clicked(gtx) {
 		f.open = c.Path
+		if g.review != nil {
+			g.review.reveal(c.Path)
+		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	conflict := c.State == api.FileConflict
@@ -226,12 +294,14 @@ func (g *gitPanel) changeFile(gtx C, th *ui.Theme, repo string, files []backend.
 	})
 }
 
-// gitChangeLine is a file's name, its folder and git's letter for its state,
+// gitChangeLine is a file's name, its lines and git's letter for its state,
 // the one word of the row in a tone.
 func gitChangeLine(gtx C, th *ui.Theme, c backend.GitChange) D {
 	letter, tone := gitChangeLook(th, c.State)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return gitFileName(gtx, th, c.Path) }),
+		layout.Flexed(1, th.Text(ui.TextXS, gitCleanLine(path.Base(c.Path))).Truncated().Layout),
+		ui.Gap(2),
+		layout.Rigid(th.DiffStat(c.Added, c.Deleted).Layout),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Dp(gitStateWidth)

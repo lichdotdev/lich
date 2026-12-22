@@ -146,7 +146,7 @@
   "diffLayoutSetting": {
     "title": "差异布局",
     "searchWords": "并排 拆分 统一 评审",
-    "description": "更改在“审查”标签页和拉取请求中的显示方式。面板太窄时，分栏视图会改用统一视图显示。",
+    "description": "更改在“更改”页面和拉取请求中的显示方式。面板太窄时，分栏视图会改用统一视图显示。",
     "layout": {
       "unified": "统一",
       "split": "分栏"
@@ -576,7 +576,7 @@
     "editorSizeReset": "重置编辑器文字大小"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "在审查标签页中忽略仅改动空白的变更。",
+    "hideWhitespaceDescription": "在“更改”页面中忽略仅改动空白的变更。",
     "vimDescription": "用 Vim 原生的按键编辑文件，由你的 Neovim 及其配置运行。",
     "vimMissing": "需要 PATH 中有 Neovim 0.10 或更高版本。",
     "vimEditConfig": "编辑配置",

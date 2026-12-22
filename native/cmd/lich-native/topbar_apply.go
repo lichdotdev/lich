@@ -71,6 +71,7 @@ func (u *window) applyTopbar(act topbarAction) {
 		u.pulls.hide()
 		u.extension.hide()
 		u.usageView.hide()
+		u.git.open = false
 	}
 	if act.pulls {
 		u.togglePulls()

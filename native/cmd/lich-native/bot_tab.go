@@ -211,7 +211,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)
 	if sv, _ := t.session(id); sv.Kind == "shell" {
-		return dockEmpty(gtx, th, icInTerminal, i18n.T("bots.tab.shell"))
+		return dockEmpty(gtx, th, i18n.T("bots.tab.shell"))
 	}
 	if !isBot {
 		t.form.open, t.settings.open = false, false
@@ -452,7 +452,7 @@ func (t *botTab) noSession(gtx C, th *ui.Theme) D {
 	b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeSM, icPlus
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return dockEmpty(gtx, th, icBot, i18n.T("bots.tab.noSession")) }),
+			layout.Rigid(func(gtx C) D { return dockEmpty(gtx, th, i18n.T("bots.tab.noSession")) }),
 			layout.Rigid(b.Layout))
 	})
 }

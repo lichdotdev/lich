@@ -33,7 +33,7 @@
     "shortcuts": "Keyboard shortcuts",
     "quit": "Quit lich",
     "startServices": "Start the project's services",
-    "toggleGit": "Toggle the Git panel",
+    "toggleGit": "Show or hide Changes",
     "tour": "Take the tour",
     "textLarger": "Larger text",
     "textSmaller": "Smaller text",

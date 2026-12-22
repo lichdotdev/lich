@@ -143,8 +143,8 @@ func TestTheChangesFollowTheBranchUnderTheBox(t *testing.T) {
 		t.Errorf("branch at y=%v, changes at y=%v: want them on the line under the box", branch.Y, changes.Y)
 	}
 	r.click(t, changes)
-	if !u.footer.dock.showing(dockReview) {
-		t.Error("the changes item did not open Review")
+	if !u.footer.git.open || u.footer.git.tab() != gitTabChanges {
+		t.Error("the changes item did not open Changes")
 	}
 }
 
@@ -375,7 +375,7 @@ func TestTheChangesItemHasNoFillAtRestAndNeverTheLitOne(t *testing.T) {
 	r.settle(t)
 	rest := r.drawn()
 	u.footer.w("changes").pressed = true
-	u.footer.dock.show(dockReview)
+	u.footer.git.reveal()
 	r.settle(t)
 	if r.drawn() != rest {
 		t.Error("the item changed with Review open: it must not be drawn pressed")
