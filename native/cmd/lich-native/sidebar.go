@@ -317,9 +317,9 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	s.widthRem, act.saveWidth = float64(width)/remDp, released
 	size := image.Pt(gtx.Dp(width), gtx.Constraints.Max.Y)
 	gtx.Constraints = layout.Exact(size)
-	ui.Fill(gtx, th.Sidebar, ui.RadiusLG)
+	ui.Fill(gtx, th.Sidebar, ui.RadiusIsland)
 	on := th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
 	view := m.sidebarBlocks(s.header.filter())

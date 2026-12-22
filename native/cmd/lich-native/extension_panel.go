@@ -127,10 +127,10 @@ func (p *extensionPanel) actHeader(gtx C) {
 func (p *extensionPanel) layout(gtx C, th *ui.Theme, surface placedSurface) {
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.header(gtx, on, surface) }),
 		layout.Flexed(1, func(gtx C) D {

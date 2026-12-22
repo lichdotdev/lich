@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"image/color"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -106,7 +107,7 @@ func TestTerminalColorsFromBundledAndCustomThemes(t *testing.T) {
 	if dark.Cursor.A != 0 {
 		t.Errorf("Dark cursor = %v, want libghostty's default", dark.Cursor)
 	}
-	if dark.Background != rgb(0x101012) || dark.Foreground != rgb(0xf1f1f4) {
+	if dark.Background != rgb(0x141414) || dark.Foreground != rgb(0xd4d4d4) {
 		t.Errorf("Dark terminal foreground/background = %v/%v", dark.Foreground, dark.Background)
 	}
 	if dark.ANSI != wantANSI {
@@ -382,5 +383,26 @@ func TestABadSyntaxEntryBreaksTheTheme(t *testing.T) {
 	th.Syntax = map[string]backend.SyntaxStyle{"keywords": {Color: "#fff"}}
 	if _, err := readTheme(th); err == nil || !strings.Contains(err.Error(), `"keywords" is not a highlighting tag`) {
 		t.Fatalf("readTheme error = %v", err)
+	}
+}
+
+// The canvas is derived from the background unless the theme names it.
+func TestCanvasIsTheThemesWhenItNamesOne(t *testing.T) {
+	def := bundledTheme(t, themeDark)
+	p, err := paletteOf(def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Canvas != rgb(0x08080a) {
+		t.Errorf("bundled dark canvas = %v, want its own token", p.Canvas)
+	}
+	app := maps.Clone(def.App)
+	delete(app, "canvas")
+	def.App = app
+	if p, err = paletteOf(def); err != nil {
+		t.Fatal(err)
+	}
+	if want := ui.MixOKLab(p.Background, rgb(0), canvasDarkenDark); p.Canvas != want {
+		t.Errorf("canvas with no token = %v, want the darkened background %v", p.Canvas, want)
 	}
 }

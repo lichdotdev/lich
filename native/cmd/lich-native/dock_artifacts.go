@@ -35,8 +35,8 @@ var (
 // 34dp, a session's line under Other sessions a shorter 30dp, and the unread
 // dot 6dp across.
 var (
-	artifactRowHeight     = unit.Dp(34)
-	artifactSessionHeight = unit.Dp(30)
+	artifactRowHeight     = ui.RowHeight
+	artifactSessionHeight = ui.RowHeight
 	artifactDotRadius     = unit.Dp(3)
 )
 
@@ -184,7 +184,7 @@ func (t *artifactsTab) fileRow(gtx C, th *ui.Theme, root *ui.Root, active, owner
 			hovered := r.click.Hovered() || r.menu.Opened() || r.context.Opened()
 			h := gtx.Dp(artifactRowHeight)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-			ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusMD)
+			ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusLG)
 			unread := t.store.isUnread(owner, f.Name)
 			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h

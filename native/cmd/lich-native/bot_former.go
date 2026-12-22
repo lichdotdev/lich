@@ -55,7 +55,7 @@ func (f *formerLine) layout(gtx C, th *ui.Theme, u *window, sv sessionView, bot 
 	gtx.Constraints.Min.Y = 0
 	layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Muted, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, th.Muted, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)

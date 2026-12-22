@@ -118,7 +118,7 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 		layout.Expanded(func(gtx C) D {
 			return open.Layout(gtx, func(gtx C) D {
 				if open.Hovered() {
-					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
+					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 				}
 				return D{Size: gtx.Constraints.Min}
 			})

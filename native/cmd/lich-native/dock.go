@@ -242,11 +242,10 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 		// clip.
 		d.resize.LayoutGap(gtx, gtx.Dp(gutter))
 	}
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
-	rr := gtx.Dp(ui.RadiusLG)
-	defer ui.IslandBorder(gtx, size, rr, on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return d.header(gtx, on, root, in) }),
 		layout.Flexed(1, func(gtx C) D {

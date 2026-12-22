@@ -143,7 +143,7 @@ func chatPermitAnswers(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem) D 
 			b.Keys = strconv.Itoa(i + 1)
 		}
 		if o.ID == primary {
-			b.Variant = ui.VariantDefault
+			b.Variant = ui.VariantPrimary
 		}
 		buttons = append(buttons, layout.Rigid(b.Layout))
 	}

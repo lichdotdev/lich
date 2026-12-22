@@ -399,7 +399,7 @@ func chatQuizRow(gtx C, th *ui.Theme, lit, enter bool, lead, content layout.Widg
 			if !lit {
 				return D{Size: gtx.Constraints.Min}
 			}
-			return ui.Fill(gtx, th.Over(th.Accent), ui.RadiusMD)
+			return ui.Fill(gtx, th.Over(th.Accent), ui.RadiusLG)
 		},
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X

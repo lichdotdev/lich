@@ -276,7 +276,7 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 		}),
 		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
 		layout.Flexed(1, func(gtx C) D {
-			return s.island(gtx, th, th.Background, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
+			return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
 		}),
 	)
 }
@@ -297,12 +297,12 @@ func (s *settingsScreen) escapeTaken(th *ui.Theme) bool {
 	return trying
 }
 
-// island is a rounded-lg box of bg the size of gtx.
+// island is an island of bg the size of gtx.
 func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
-	ui.Fill(gtx, bg, ui.RadiusLG)
+	ui.Fill(gtx, bg, ui.RadiusIsland)
 	on := th.On(bg)
-	defer ui.InsetBorder(gtx, gtx.Constraints.Max, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
 	return w(gtx, on)
 }
 

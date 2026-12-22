@@ -39,10 +39,10 @@ func TestInputGeometry(t *testing.T) {
 		w    layout.Widget
 		want image.Point
 	}{
-		{"h-9 w-full", th.Input(ed, "Name").Layout, image.Pt(300, 36)},
+		{"h-8 w-full", th.Input(ed, "Name").Layout, image.Pt(300, 32)},
 		{"h-7", dense.Layout, image.Pt(300, 28)},
-		{"w-44", fixed.Layout, image.Pt(176, 36)},
-		{"w-44 inside a narrower parent", fixed.Layout, image.Pt(100, 36)},
+		{"w-44", fixed.Layout, image.Pt(176, 32)},
+		{"w-44 inside a narrower parent", fixed.Layout, image.Pt(100, 32)},
 	}
 	for _, tc := range cases {
 		maxX := 300
@@ -98,8 +98,8 @@ func TestInputGroupKeepsRowHeightAndFillsWidth(t *testing.T) {
 	th, ed := testTheme(), new(widget.Editor)
 	g := th.InputGroup(ed, "Filter")
 	g.End = InputGroupAddon{Items: []layout.Widget{th.InputGroupIcon(icons.Lucide("chevron-down"))}}
-	if got := inputSize(g.Layout, 240, 1000); got != image.Pt(240, 36) {
-		t.Errorf("got %v, want 240x36", got)
+	if got := inputSize(g.Layout, 240, 1000); got != image.Pt(240, 32) {
+		t.Errorf("got %v, want 240x32", got)
 	}
 	ta := th.InputGroupTextarea(ed, "Prompt")
 	ta.Start = InputGroupAddon{Items: []layout.Widget{th.InputGroupText("To")}}
@@ -188,17 +188,17 @@ func TestInputBoxPaintsTheBrowsersColors(t *testing.T) {
 	rig := newInputRig(t, 160, 36, in.Layout)
 	img := rig.frame()
 	at := func(x, y int) image.Point { return image.Pt(rig.margin+x, rig.margin+y) }
-	if want := (color.NRGBA{R: 26, G: 26, B: 28, A: 255}); !toggleIs(img, at(4, 18), want) {
+	if want := (color.NRGBA{R: 24, G: 24, B: 24, A: 255}); !toggleIs(img, at(4, 18), want) {
 		t.Errorf("fill %v, want input/30 over the page %v", img.RGBAAt(at(4, 18).X, at(4, 18).Y), want)
 	}
-	if want := (color.NRGBA{R: 60, G: 60, B: 62, A: 255}); !toggleIs(img, at(80, 0), want) {
+	if want := (color.NRGBA{R: 42, G: 42, B: 42, A: 255}); !toggleIs(img, at(80, 0), want) {
 		t.Errorf("border %v, want input over the fill %v", img.RGBAAt(at(80, 0).X, at(80, 0).Y), want)
 	}
 
 	rig.router.Source().Execute(key.FocusCmd{Tag: ed})
 	rig.frame()
 	img = rig.frame()
-	if want := (color.NRGBA{R: 64, G: 64, B: 70, A: 255}); !toggleIs(img, at(-2, 18), want) {
+	if want := (color.NRGBA{R: 49, G: 49, B: 49, A: 255}); !toggleIs(img, at(-2, 18), want) {
 		t.Errorf("focus ring %v, want ring/50 over the page %v", img.RGBAAt(at(-2, 18).X, at(-2, 18).Y), want)
 	}
 	if want := th.Ring; !toggleIs(img, at(80, 0), want) {
@@ -224,7 +224,7 @@ func TestBareInputDrawsNoBox(t *testing.T) {
 	}
 }
 
-// disabled:opacity-50 fades the finished box: the fill (#1a1a1c) at half over
+// disabled:opacity-50 fades the finished box: the fill (#181818) at half over
 // the page.
 func TestInputDisabledFadesOntoThePage(t *testing.T) {
 	th := testTheme()
@@ -232,7 +232,7 @@ func TestInputDisabledFadesOntoThePage(t *testing.T) {
 	in.Disabled = true
 	rig := newInputRig(t, 160, 36, in.Layout)
 	p := image.Pt(rig.margin+4, rig.margin+18)
-	if img, want := rig.frame(), (color.NRGBA{R: 21, G: 21, B: 23, A: 255}); !toggleIs(img, p, want) {
+	if img, want := rig.frame(), (color.NRGBA{R: 20, G: 20, B: 20, A: 255}); !toggleIs(img, p, want) {
 		t.Errorf("fill %v, want input/30 at half over the page %v", img.RGBAAt(p.X, p.Y), want)
 	}
 }
@@ -241,11 +241,11 @@ func TestInputDisabledFadesOntoThePage(t *testing.T) {
 func TestInputGroupInnerDrawsOnTheFill(t *testing.T) {
 	th := testTheme()
 	g := th.InputGroup(new(widget.Editor), "Filter")
-	if want := (color.NRGBA{R: 26, G: 26, B: 28, A: 255}); !near2(g.Inner().Surface, want) {
+	if want := (color.NRGBA{R: 24, G: 24, B: 24, A: 255}); !near2(g.Inner().Surface, want) {
 		t.Errorf("surface %v, want input/30 over the page %v", g.Inner().Surface, want)
 	}
 	g.Disabled = true
-	if want := (color.NRGBA{R: 21, G: 21, B: 23, A: 255}); !near2(g.Inner().Surface, want) {
+	if want := (color.NRGBA{R: 20, G: 20, B: 20, A: 255}); !near2(g.Inner().Surface, want) {
 		t.Errorf("disabled surface %v, want the fill at half over the page %v", g.Inner().Surface, want)
 	}
 }

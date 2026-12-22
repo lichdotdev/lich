@@ -255,7 +255,7 @@ func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
 func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	v.editClicks(gtx, d, act)
 	heading := func(gtx C) D {
-		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(8)))
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.W.Layout(gtx, func(gtx C) D { return v.heading(gtx, th, p, d, act) })
 	}
 	actions, size := v.recordActions(gtx, th, p, d, act)

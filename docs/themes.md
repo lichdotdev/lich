@@ -320,6 +320,9 @@ A lich that predates `pair` ignores the key, so a pack can add it without a
   `selectionForeground`, `black`, `red`, `green`, `yellow`, `blue`, `magenta`,
   `cyan`, `white`, `brightBlack`, `brightRed`, `brightGreen`, `brightYellow`,
   `brightBlue`, `brightMagenta`, `brightCyan`, `brightWhite`.
+- `app.canvas` is optional: the ground the islands float on. Left out, lich derives it from
+  `background`, 8% toward black on a light theme and 35% on a dark one. A theme that sets it needs a lich
+  that knows it; an older one rejects the file.
 - Unknown app or terminal tokens are rejected.
 - A `syntax` key must name a highlighting tag, and a style object must set a
   color or a font style. Syntax colors take the same values as `app` colors.

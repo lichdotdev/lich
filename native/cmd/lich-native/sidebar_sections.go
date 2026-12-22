@@ -56,7 +56,7 @@ func sectionLine(gtx C, th *ui.Theme, h sectionHead, hovered bool) D {
 		row = append(row, layout.Rigid(func(gtx C) D { return foldIcon(!h.folded).Layout(gtx, ui.Space(3), th.MutedForeground) }))
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusLG) },
 		func(gtx C) D {
 			gtx.Constraints.Min.Y = gtx.Dp(railRow)
 			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {

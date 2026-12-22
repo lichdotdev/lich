@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-	"math"
 	"time"
 
 	"gioui.org/f32"
@@ -22,27 +21,18 @@ const (
 	tooltipOpenDelay = 600 * time.Millisecond
 	// tw-animate-css's animate-in/animate-out default.
 	tooltipDuration = 150 * time.Millisecond
-	// base-ui Positioner's default.
-	tooltipArrowPadding unit.Dp = 5
-	// rounded-[0.125rem].
-	tooltipArrowRadius unit.Dp = 2
-	// The arrow's translate-y calc(-50%-2px) sinks its center this far into
-	// the bubble on the top and bottom sides.
-	tooltipArrowSink unit.Dp = 2
-	// The border's share of PopoverForeground: the popover's own fill is the
-	// panel's, so the theme's 10% Border does not set the bubble apart.
-	tooltipBorderMix = 0.2
+	// The border's share of PopoverForeground over the popover: a 10% theme
+	// Border on the popover's own fill would not set the bubble apart.
+	tooltipBorderMix = 0.08
 )
 
 var (
-	tooltipSideOffset         = Space(1)   // sideOffset = 4
-	tooltipMaxWidth           = Space(80)  // max-w-xs
-	tooltipPadX               = Space(3)   // px-3
-	tooltipPadY               = Space(1.5) // py-1.5
-	tooltipSlide              = Space(2)   // slide-in-from-*-2
-	tooltipArrowSize          = Space(2.5) // size-2.5
-	tooltipArrowSide          = Space(1)   // -left-1 / -right-1 on the left and right sides
-	tooltipBorder     unit.Dp = 1          // the bubble's border
+	tooltipSideOffset         = Space(1)  // sideOffset = 4
+	tooltipMaxWidth           = Space(80) // max-w-xs
+	tooltipPadX               = Space(2.5)
+	tooltipPadY               = Space(1.25)
+	tooltipSlide              = Space(2) // slide-in-from-*-2
+	tooltipBorder     unit.Dp = 1        // the bubble's border
 )
 
 // Tooltip is the caller-owned state of one trigger's tooltip.
@@ -168,13 +158,12 @@ func (t TooltipStyle) drawBubble(gtx C, triggerSize image.Point, progress float3
 	op.Affine(motion).Add(gtx.Ops)
 	t.cover(gtx, m, motion, pl, size)
 	opacity := paint.PushOpacity(gtx.Ops, progress)
-	ElevationLow.Paint(gtx, t.theme, size, gtx.Dp(RadiusMD))
-	rect := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusMD))
+	ElevationLow.Paint(gtx, t.theme, size, gtx.Dp(RadiusMenu))
+	rect := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusMenu))
 	paint.FillShape(gtx.Ops, bg, rect.Op(gtx.Ops))
 	if m.border > 0 {
 		paint.FillShape(gtx.Ops, border, clip.Stroke{Path: rect.Path(gtx.Ops), Width: float32(m.border)}.Op())
 	}
-	tooltipArrow(gtx, pl.arrow, bg)
 	offset := op.Offset(inset).Push(gtx.Ops)
 	body.Add(gtx.Ops)
 	offset.Pop()
@@ -182,70 +171,41 @@ func (t TooltipStyle) drawBubble(gtx C, triggerSize image.Point, progress float3
 	op.Defer(gtx.Ops, macro.Stop())
 }
 
-// cover leaves the bubble and its arrow, which reaches past the bubble,
-// uncovered where they stand this frame.
+// cover leaves the bubble uncovered where it stands this frame.
 func (t TooltipStyle) cover(gtx C, m tooltipMetrics, motion f32.Affine2D, pl tooltipPlacement, size image.Point) {
 	at := pl.box.Min.Add(t.State.origin)
 	ring := (m.border + 1) / 2
-	bubble := coverOf(motion, at, size, gtx.Dp(RadiusMD), ring)
-	scale, _, _, _, _, _ := motion.Elems()
-	reach := scale * float32(math.Ceil(float64(m.arrowHalf)*math.Sqrt2))
-	tip := motion.Transform(pl.arrow)
-	arrow := image.Rectangle{
-		Min: tip.Sub(f32.Pt(reach, reach)).Round(),
-		Max: tip.Add(f32.Pt(reach, reach)).Round(),
-	}.Add(at)
-	t.Root.popups = append(t.Root.popups, bubble, Cover{Box: arrow})
-}
-
-// tooltipArrow is the size-2.5 rotate-45 square centered at c.
-func tooltipArrow(gtx C, c f32.Point, bg color.NRGBA) {
-	half := gtx.Dp(tooltipArrowSize) / 2
-	defer op.Affine(f32.Affine2D{}.Rotate(f32.Point{}, math.Pi/4).Offset(c)).Push(gtx.Ops).Pop()
-	square := clip.UniformRRect(image.Rect(-half, -half, half, half), gtx.Dp(tooltipArrowRadius))
-	paint.FillShape(gtx.Ops, bg, square.Op(gtx.Ops))
+	t.Root.popups = append(t.Root.popups, coverOf(motion, at, size, gtx.Dp(RadiusMenu), ring))
 }
 
 // tooltipMetrics are the positioner's distances in pixels.
 type tooltipMetrics struct {
-	offset, arrowPad, arrowHalf, arrowSink, arrowSide, border int
+	offset, border int
 }
 
 func tooltipMetricsFor(gtx C) tooltipMetrics {
-	m := tooltipMetrics{
-		offset:    gtx.Dp(tooltipSideOffset),
-		arrowPad:  gtx.Dp(tooltipArrowPadding),
-		arrowHalf: gtx.Dp(tooltipArrowSize) / 2,
-		arrowSink: gtx.Dp(tooltipArrowSink),
-		border:    gtx.Dp(tooltipBorder),
-	}
-	m.arrowSide = m.arrowHalf - gtx.Dp(tooltipArrowSide)
-	return m
+	return tooltipMetrics{offset: gtx.Dp(tooltipSideOffset), border: gtx.Dp(tooltipBorder)}
 }
 
 type tooltipPlacement struct {
 	box image.Rectangle // trigger-local
-	// arrow and origin (base-ui's --transform-origin, the anchor point the
-	// zoom grows from) are bubble-local.
-	arrow, origin f32.Point
+	// origin (base-ui's --transform-origin, the anchor point the zoom grows
+	// from) is bubble-local.
+	origin        f32.Point
 	towardTrigger f32.Point
 }
 
-// anchor places the arrow as shadcn's tooltip arrow classes do: on the top and
-// bottom sides it points at the trigger's center, kept arrow-padding inside
-// the bubble; on the left and right ones top-1/2! pins it to the middle.
+// anchor sets where the bubble grows from: the trigger's center along the
+// top and bottom sides, kept inside the bubble, and the middle of the others.
 func (m tooltipMetrics) anchor(side Side, box image.Rectangle, trigger image.Point) tooltipPlacement {
 	size := box.Size()
 	pl := tooltipPlacement{box: box}
 	if side.vertical() {
-		lo, hi := m.arrowPad+m.arrowHalf, size.X-m.arrowPad-m.arrowHalf
-		x := float32(max(min(trigger.X/2-box.Min.X, hi), lo))
+		x := float32(max(min(trigger.X/2-box.Min.X, size.X), 0))
 		if side == SideTop {
-			pl.arrow = f32.Pt(x, float32(size.Y-m.border-m.arrowSink))
 			pl.origin = f32.Pt(x, float32(size.Y+m.offset))
 			pl.towardTrigger = f32.Pt(0, 1)
 		} else {
-			pl.arrow = f32.Pt(x, float32(m.border+m.arrowSink))
 			pl.origin = f32.Pt(x, float32(-m.offset))
 			pl.towardTrigger = f32.Pt(0, -1)
 		}
@@ -253,11 +213,9 @@ func (m tooltipMetrics) anchor(side Side, box image.Rectangle, trigger image.Poi
 	}
 	y := float32(size.Y) / 2
 	if side == SideLeft {
-		pl.arrow = f32.Pt(float32(size.X-m.border-m.arrowSide), y)
 		pl.origin = f32.Pt(float32(size.X+m.offset), y)
 		pl.towardTrigger = f32.Pt(1, 0)
 	} else {
-		pl.arrow = f32.Pt(float32(m.border+m.arrowSide), y)
 		pl.origin = f32.Pt(float32(-m.offset), y)
 		pl.towardTrigger = f32.Pt(-1, 0)
 	}

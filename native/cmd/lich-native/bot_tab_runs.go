@@ -131,7 +131,7 @@ func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 		beside, under = "", beside
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(line(beside)),

@@ -96,7 +96,7 @@ func (u *window) chatPlan(gtx C, th *ui.Theme, p *chatPane, id string, working b
 				if !open && !s.toggle.Hovered() {
 					return D{Size: gtx.Constraints.Min}
 				}
-				return ui.Fill(gtx, th.Accent, ui.RadiusMD)
+				return ui.Fill(gtx, th.Accent, ui.RadiusLG)
 			},
 			func(gtx C) D {
 				return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {

@@ -296,7 +296,7 @@ func libraryRowFrame(gtx C, th *ui.Theme, click *ui.Clickable, content layout.Wi
 				if !click.Hovered() {
 					return D{Size: gtx.Constraints.Min}
 				}
-				return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
+				return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 			},
 			func(gtx C) D {
 				return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, content)

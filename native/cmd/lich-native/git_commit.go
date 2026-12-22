@@ -270,7 +270,7 @@ func (g *gitPanel) messageBox(gtx C, th *ui.Theme, in gitPanelInput, files []bac
 	}
 	on := th.On(th.Background)
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 		func(gtx C) D {
 			foot := op.Record(gtx.Ops)
 			fgtx := gtx
@@ -328,7 +328,7 @@ func (g *gitPanel) messageField(gtx C, th *ui.Theme, st gitFormState, staged boo
 		return f.write.Click.Layout(gtx, func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(gitWriteSide), gtx.Dp(gitWriteSide)))
 			if f.write.Click.Hovered() {
-				ui.Fill(gtx, th.Accent, ui.RadiusMD)
+				ui.Fill(gtx, th.Accent, ui.RadiusLG)
 			}
 			return layout.Center.Layout(gtx, func(gtx C) D { return th.Spinner(gtx, ui.Space(3.5), th.MutedForeground) })
 		})

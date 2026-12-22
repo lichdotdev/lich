@@ -162,21 +162,23 @@ func (s *MenuState) menuPrune(entries []MenuEntry) {
 // menuGeometry is what differs between the dropdown and the context menu;
 // every other class is shared.
 type menuGeometry struct {
-	minWidth, subMinWidth          unit.Dp
-	itemPadX, itemPadY, shortcutPL unit.Dp
-	root, sub                      popupPlace
+	minWidth, subMinWidth unit.Dp
+	itemPadX, shortcutPL  unit.Dp
+	root, sub             popupPlace
 }
 
 const (
 	menuSubGap          unit.Dp = 4  // between a submenu and its parent's edge
 	menuLineSM          unit.Dp = 20 // text-sm's line-height, 1.25rem
 	menuLineXS          unit.Dp = 16 // text-xs's, 1rem
-	menuRingOpacity             = 0.1
+	menuRingOpacity             = 0.07
 	menuDestructiveFill         = 0.2 // dark:focus:bg-destructive/20
 )
 
 var (
-	menuPanelPad       = Space(1)
+	menuPanelPad = Space(1)
+	// menuRowPadY round the 20px line makes the 26px row.
+	menuRowPadY        = Space(0.75)
 	menuGap            = Space(2)
 	menuIconSize       = Space(4)
 	menuInsetPL        = Space(8)
@@ -185,13 +187,13 @@ var (
 	menuCheck          = icons.Lucide("check")
 )
 
-// box is a row's padding: py-1.5 px-2 unless the part's classes say
-// otherwise, data-inset:pl-8 on top.
+// box is a row's padding: px-2 unless the menu's geometry says otherwise,
+// data-inset:pl-8 on top.
 func (g *menuGeometry) box(e MenuEntry) (padL, padR, padY unit.Dp) {
-	padL, padR, padY = Space(2), Space(2), Space(1.5)
+	padL, padR, padY = Space(2), Space(2), menuRowPadY
 	switch e.Kind {
 	case MenuItem:
-		padL, padR, padY = g.itemPadX, g.itemPadX, g.itemPadY
+		padL, padR = g.itemPadX, g.itemPadX
 	case MenuCheckboxItem, MenuRadioItem:
 		padR = Space(8)
 	}
@@ -524,7 +526,7 @@ func (m menuCore) drawPanel(gtx C, lv *menuLevel, anchor image.Rectangle, place 
 	defer op.Offset(pos).Push(gtx.Ops).Pop()
 	enter, motion := menuEnter(gtx, lv, side, anchor.Min.Sub(pos), size)
 	defer enter()
-	m.root.popups = append(m.root.popups, menuCover(gtx, motion, pos, size))
+	m.root.popups = append(m.root.popups, menuCover(gtx, motion, pos, size, RadiusMenu))
 	call.Add(gtx.Ops)
 	return box
 }
@@ -562,8 +564,8 @@ func menuEnter(gtx C, lv *menuLevel, side Side, anchor, size image.Point) (func(
 
 // menuCover is a panel's cover (drawSurface) at at, where its entrance has
 // it this frame.
-func menuCover(gtx C, motion f32.Affine2D, at, size image.Point) Cover {
-	return coverOf(motion, at, size, gtx.Dp(RadiusMD), gtx.Dp(1))
+func menuCover(gtx C, motion f32.Affine2D, at, size image.Point, radius unit.Dp) Cover {
+	return coverOf(motion, at, size, gtx.Dp(radius), gtx.Dp(1))
 }
 
 // menuOrigin is base-ui's transform origin for a panel placed on side of an
@@ -608,7 +610,7 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 		scroll = 0
 	}
 	size := image.Pt(width+2*pad, view)
-	m.drawSurface(gtx, size)
+	m.drawSurface(gtx, size, RadiusMenu)
 	inner := image.Rect(0, pad, size.X, view-pad)
 	if view == height {
 		inner = image.Rectangle{Max: size}
@@ -673,16 +675,21 @@ func (m menuCore) scrolled(lv *menuLevel, rows []menuRow, pad, view, height int)
 	return min(max(scroll, 0), height-view)
 }
 
-// drawSurface is rounded-md bg-popover ring-1 ring-foreground/10 over the
-// middle elevation. The ring is a 2px stroke on the edge whose inner half the
-// fill covers, leaving 1px outside the box as a box-shadow ring does, over the
-// surface under the menu.
-func (m menuCore) drawSurface(gtx C, size image.Point) {
-	ElevationMid.Paint(gtx, m.th, size, gtx.Dp(RadiusMD))
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusMD))
+// drawSurface is a floating surface of corner radius: the popover, a 1px
+// ring over the middle elevation. The ring is a 2px stroke on the edge whose
+// inner half the fill covers, leaving 1px outside the box as a box-shadow ring
+// does, over the surface under the menu.
+func (m menuCore) drawSurface(gtx C, size image.Point, radius unit.Dp) {
+	m.th.floatSurface(gtx, size, radius)
+}
+
+// floatSurface is drawSurface without a menu.
+func (th *Theme) floatSurface(gtx C, size image.Point, radius unit.Dp) {
+	ElevationMid.Paint(gtx, th, size, gtx.Dp(radius))
+	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(radius))
 	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
-	paint.FillShape(gtx.Ops, m.th.Over(Alpha(m.th.Foreground, menuRingOpacity)), ring)
-	paint.FillShape(gtx.Ops, m.th.Popover, rr.Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, th.Over(Alpha(th.Foreground, menuRingOpacity)), ring)
+	paint.FillShape(gtx.Ops, th.Popover, rr.Op(gtx.Ops))
 }
 
 // menuRow is one measured row: its leading group (icon, label) and trailing
@@ -822,7 +829,7 @@ func (r menuRow) draw(gtx C, rect image.Rectangle) {
 		return
 	}
 	if r.bg.A > 0 {
-		paint.FillShape(gtx.Ops, r.bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusSM)).Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, r.bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(InnerRadius(RadiusMenu, menuPanelPad))).Op(gtx.Ops))
 	}
 	left := op.Offset(image.Pt(r.padL, r.padY)).Push(gtx.Ops)
 	r.left.Add(gtx.Ops)

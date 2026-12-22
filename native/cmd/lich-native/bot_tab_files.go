@@ -102,7 +102,7 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 			hovered := r.click.Hovered() || r.menu.Opened() || r.context.Opened()
 			h := gtx.Dp(botFactHeight)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-			ui.Fill(gtx, cardLayer(th, "", unfolded, hovered), ui.RadiusMD)
+			ui.Fill(gtx, cardLayer(th, "", unfolded, hovered), ui.RadiusLG)
 			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

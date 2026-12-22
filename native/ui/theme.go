@@ -98,33 +98,32 @@ func FileIconsFor(light bool) icons.FileIcons {
 
 // Dark is the dark theme (themes/dark.json).
 var Dark = Palette{
-	Background: color.NRGBA{R: 0x10, G: 0x10, B: 0x12, A: 0xff},
-	Foreground: OKLCH(0.985, 0, 0, 1),
-	// color-mix(in oklab, var(--background) 65%, black).
-	Canvas:                  MixOKLab(color.NRGBA{R: 0x10, G: 0x10, B: 0x12, A: 0xff}, color.NRGBA{A: 255}, 0.35),
-	Card:                    OKLCH(0.21, 0.006, 285.885, 1),
-	CardForeground:          OKLCH(0.985, 0, 0, 1),
-	Popover:                 OKLCH(0.21, 0.006, 285.885, 1),
-	PopoverForeground:       OKLCH(0.985, 0, 0, 1),
-	Primary:                 OKLCH(0.92, 0.004, 286.32, 1),
-	PrimaryForeground:       OKLCH(0.21, 0.006, 285.885, 1),
-	Secondary:               OKLCH(0.274, 0.006, 286.033, 1),
-	SecondaryForeground:     OKLCH(0.985, 0, 0, 1),
-	Muted:                   OKLCH(0.274, 0.006, 286.033, 1),
-	MutedForeground:         OKLCH(0.705, 0.015, 286.067, 1),
-	Accent:                  OKLCH(0.274, 0.006, 286.033, 1),
-	AccentForeground:        OKLCH(0.985, 0, 0, 1),
-	Destructive:             OKLCH(0.704, 0.191, 22.216, 1),
-	TonePass:                OKLCH(0.696, 0.17, 162.48, 1),
-	ToneWait:                OKLCH(0.769, 0.188, 70.08, 1),
-	Border:                  OKLCH(1, 0, 0, 0.10),
-	Input:                   OKLCH(1, 0, 0, 0.15),
-	Ring:                    OKLCH(0.552, 0.016, 285.938, 1),
-	Sidebar:                 OKLCH(0.21, 0.006, 285.885, 1),
-	SidebarForeground:       OKLCH(0.985, 0, 0, 1),
-	SidebarAccent:           OKLCH(0.274, 0.006, 286.033, 1),
-	SidebarAccentForeground: OKLCH(0.985, 0, 0, 1),
-	SidebarBorder:           OKLCH(1, 0, 0, 0.10),
+	Background:              color.NRGBA{R: 0x10, G: 0x10, B: 0x10, A: 0xff},
+	Foreground:              color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Canvas:                  color.NRGBA{R: 0x08, G: 0x08, B: 0x0a, A: 0xff},
+	Card:                    color.NRGBA{R: 0x1b, G: 0x1b, B: 0x1b, A: 0xff},
+	CardForeground:          color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Popover:                 color.NRGBA{R: 0x1b, G: 0x1b, B: 0x1b, A: 0xff},
+	PopoverForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Primary:                 color.NRGBA{R: 0xf4, G: 0xf4, B: 0xf5, A: 0xff},
+	PrimaryForeground:       color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Secondary:               color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	SecondaryForeground:     color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Muted:                   color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	MutedForeground:         color.NRGBA{R: 0xa3, G: 0xa3, B: 0xa3, A: 0xff},
+	Accent:                  color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	AccentForeground:        color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Destructive:             color.NRGBA{R: 0xf8, G: 0x71, B: 0x71, A: 0xff},
+	TonePass:                color.NRGBA{R: 0x4a, G: 0xde, B: 0x80, A: 0xff},
+	ToneWait:                color.NRGBA{R: 0xf5, G: 0x9e, B: 0x0b, A: 0xff},
+	Border:                  color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
+	Input:                   color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
+	Ring:                    color.NRGBA{R: 0x52, G: 0x52, B: 0x52, A: 0xff},
+	Sidebar:                 color.NRGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff},
+	SidebarForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	SidebarAccent:           color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	SidebarAccentForeground: color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	SidebarBorder:           color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
 	GraphLanes:              graphLanesDark,
 	ToneMerged:              toneMergedDark,
 	ToneNote:                toneNoteDark,
@@ -211,6 +210,33 @@ func (th *Theme) Over(c color.NRGBA) color.NRGBA {
 	return Over(th.Surface, c)
 }
 
+// The tones a theme file has no token for are derived from the ones it has,
+// so every published theme gets them.
+const (
+	softMix    = 0.43  // Foreground toward MutedForeground
+	dimMix     = 0.35  // MutedForeground toward Sidebar
+	faintMix   = 0.52  // MutedForeground toward Sidebar
+	raisedFill = 0.03  // Foreground over the surface
+	strongFill = 0.065 // Foreground over the surface
+)
+
+// Soft is the text of a row at rest, between Foreground and MutedForeground.
+func (th *Theme) Soft() color.NRGBA { return MixOKLab(th.Foreground, th.MutedForeground, softMix) }
+
+// Dim is a group label, a meta fact, a placeholder.
+func (th *Theme) Dim() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, dimMix) }
+
+// Faint is the quietest text: a count beside a label, a time.
+func (th *Theme) Faint() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, faintMix) }
+
+// Raised is the fill one step above th.Surface: a composer, a tray, a
+// secondary button.
+func (th *Theme) Raised() color.NRGBA { return th.Over(Alpha(th.Foreground, raisedFill)) }
+
+// Strong is the fill two steps above th.Surface: the button that answers a
+// dialog or a toast.
+func (th *Theme) Strong() color.NRGBA { return th.Over(Alpha(th.Foreground, strongFill)) }
+
 // Space is Tailwind's spacing scale: p-2.5 is Space(2.5).
 func Space(n float32) unit.Dp { return unit.Dp(4 * n) }
 
@@ -230,3 +256,16 @@ const (
 	RadiusLG unit.Dp = 8
 	RadiusXL unit.Dp = 12
 )
+
+// The radii with a role: an island, and a menu or a tray inside one.
+const (
+	RadiusIsland         = RadiusXL
+	RadiusMenu   unit.Dp = 10
+)
+
+// RowHeight is a list row's: sidebar, palette, popover, pull requests.
+const RowHeight unit.Dp = 28
+
+// InnerRadius is the radius of what stands gap inside a corner of radius
+// outer, so the two curves share a center.
+func InnerRadius(outer, gap unit.Dp) unit.Dp { return max(outer-gap, 0) }

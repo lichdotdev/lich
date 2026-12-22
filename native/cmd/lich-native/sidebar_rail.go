@@ -46,9 +46,9 @@ func (r *sidebarRail) layout(gtx C, th *ui.Theme, s *sidebar, m *model, active s
 	}
 	size := image.Pt(gtx.Dp(railWidth), gtx.Constraints.Max.Y)
 	gtx.Constraints = layout.Exact(size)
-	ui.Fill(gtx, th.Sidebar, ui.RadiusLG)
+	ui.Fill(gtx, th.Sidebar, ui.RadiusIsland)
 	th = th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), th.Over(th.Border))
+	defer th.IslandEdge(gtx, size, th.Sidebar)
 	s.header.clicks(gtx)
 	blocks := m.sidebarBlocks(s.header.filter()).blocks
 	layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
@@ -337,7 +337,7 @@ func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, acti
 		ground = th.Over(th.Accent)
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Stack{}.Layout(gtx,
 				layout.Stacked(func(gtx C) D {

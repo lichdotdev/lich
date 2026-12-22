@@ -24,7 +24,7 @@ const (
 )
 
 var (
-	navRowHeight   = ui.Space(8)
+	navRowHeight   = ui.RowHeight
 	navRowPadX     = rowInset // a tree row's, so the nav reads on the sidebar's grid
 	navScopeHeight = ui.Space(10)
 	navScopeMenuW  = settingsNavWidth - 2*ui.Space(2) // the trigger's width, the nav's inside
@@ -344,7 +344,7 @@ func (s *settingsScreen) hitRow(gtx C, th *ui.Theme, i int, h settingHit) D {
 		}
 		on := th.On(bg)
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 					children := []layout.FlexChild{}

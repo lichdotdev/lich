@@ -158,7 +158,7 @@ func (p *themePicker) brokenRow(gtx C, th *ui.Theme, b backend.BrokenTheme, row 
 	if bg != th.Surface {
 		box := gtx
 		box.Constraints = layout.Exact(d.Size)
-		ui.Fill(box, bg, ui.RadiusMD)
+		ui.Fill(box, bg, ui.RadiusLG)
 	}
 	call.Add(gtx.Ops)
 	return d

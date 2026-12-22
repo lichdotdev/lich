@@ -24,11 +24,13 @@ import (
 var (
 	tabWidthMax = ui.Space(41)   // 164px
 	tabWidthMin = ui.Space(29.5) // 118px
-	tabHeight   = ui.Space(8)    // 32px, the pill, from 6px under the band's top
-	tabTop      = ui.Space(1.5)
+	tabHeight   = ui.Space(6.5)  // 26px, the pill, centred in the band
+	tabTop      = ui.Space(1.25)
 	tabRadius   = ui.RadiusLG
-	tabPadLeft  = ui.Space(3.5)
-	tabPadRight = ui.Space(2.5)
+	// tabBottom is what the pill leaves of the band under it.
+	tabBottom   = topbarHeight - tabTop - tabHeight
+	tabPadLeft  = ui.Space(2.5)
+	tabPadRight = ui.Space(2)
 	tabGlyph    = ui.Space(3.5)
 	// tabSlot is the box at a tab's end that holds the × or the status badge.
 	tabSlot           = unit.Dp(16)
@@ -42,7 +44,7 @@ const (
 	tabNameGap = 3
 	// tabHostGap, in Space steps, is between a remote tab's glyph and host.
 	tabHostGap     = 1.5
-	tabTextSize    = 13
+	tabTextSize    = 12
 	tabTextLeading = 20
 	// tabHoverFill is the mockup's --hover-faint, the foreground at 4%.
 	tabHoverFill = 0.04
@@ -191,7 +193,7 @@ func (t *topbar) strip(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) D 
 			layout.Rigid(func(gtx C) D {
 				// The pills stand a gutter clear of the islands under them;
 				// tabs have a 5px gap and the group break has its own margins.
-				d := layout.Inset{Top: tabTop, Bottom: gutter}.Layout(gtx, func(gtx C) D {
+				d := layout.Inset{Top: tabTop, Bottom: tabBottom}.Layout(gtx, func(gtx C) D {
 					return t.sort.List(gtx, ui.SortList{Horizontal: true, Within: true}, ids, func(gtx C, i int) D {
 						return t.tab(gtx, th, f, i, w, dragEnded, act)
 					})
@@ -294,9 +296,8 @@ func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i int, widths []int, dr
 	})
 }
 
-// tabFace draws a tab: the Sidebar surface and a Border hairline when active,
-// Accent on a carried tab, a faint fill when hovered and, on a carried tab, the
-// low elevation.
+// tabFace draws a tab: the Card fill when active, a faint one when hovered
+// and, on a carried tab, Accent, a Border hairline and the low elevation.
 func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState, act *topbarAction) D {
 	tab := f.tabs[i]
 	active := tab.ID == f.active
@@ -308,7 +309,7 @@ func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState
 	case dragging:
 		bg = th.Accent
 	case active:
-		bg = th.Sidebar
+		bg = th.Card
 	case hovered:
 		bg = th.Over(ui.Alpha(th.Foreground, tabHoverFill))
 	}
@@ -319,7 +320,7 @@ func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState
 		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: pill}, gtx.Dp(tabRadius)).Op(gtx.Ops))
 	}
 	on := th.On(bg)
-	if active || hovered || dragging {
+	if dragging {
 		ui.InsetBorder(gtx, pill, gtx.Dp(tabRadius), on.Over(on.Border))
 	}
 	fg, weight := ui.MixOKLab(on.MutedForeground, on.Foreground, tabRestMix), font.Normal

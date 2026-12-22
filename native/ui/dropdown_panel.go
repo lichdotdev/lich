@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
@@ -169,7 +168,7 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	enter, motion := menuEnter(gtx, &s.panel, side, s.anchor.Min.Sub(box.Min), size)
 	defer enter()
-	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size))
+	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, RadiusXL))
 	call.Add(gtx.Ops)
 }
 
@@ -203,7 +202,7 @@ func (p DropdownPanelStyle) panel(gtx C, core menuCore, on *Theme, maxH int) ima
 		content = macro.Stop()
 	}
 	size := image.Pt(gtx.Dp(p.Width), d.Size.Y+2*pad)
-	core.drawSurface(gtx, size)
+	core.drawSurface(gtx, size, RadiusXL)
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	content.Add(gtx.Ops)
 	return size
@@ -222,20 +221,8 @@ func (th *Theme) PopoverPanel(gtx C, content func(gtx C, th *Theme) D) D {
 	d := content(inner, th.On(th.Popover))
 	call := macro.Stop()
 	size := image.Pt(gtx.Constraints.Max.X, d.Size.Y+2*pad)
-	th.popoverSurface(gtx, size)
+	th.floatSurface(gtx, size, RadiusXL)
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 	return D{Size: size}
-}
-
-// popoverSurface is a menu's surface, rounded-lg and on the middle elevation:
-// a PopoverPanel stands over the conversation's text, not over a trigger,
-// and without the shadow it reads as part of it.
-func (th *Theme) popoverSurface(gtx C, size image.Point) {
-	r := gtx.Dp(RadiusLG)
-	ElevationMid.Paint(gtx, th, size, r)
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, r)
-	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
-	paint.FillShape(gtx.Ops, th.Over(Alpha(th.Foreground, menuRingOpacity)), ring)
-	paint.FillShape(gtx.Ops, th.Popover, rr.Op(gtx.Ops))
 }

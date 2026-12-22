@@ -48,7 +48,7 @@ func (b writeBox) layout(gtx C, th *ui.Theme) D {
 	ta.PadX, ta.PadY, ta.MaxHeight = writeBoxPadX, writeBoxPadY, writeBoxMax
 	radius := ui.RadiusLG
 	if ground == th.Background {
-		radius = ui.RadiusMD
+		radius = ui.RadiusLG
 	}
 	children := []layout.FlexChild{layout.Rigid(ta.Layout)}
 	if !b.resting {

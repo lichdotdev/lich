@@ -24,7 +24,7 @@ import (
 var (
 	fontTriggerWidth = ui.Space(64) // w-64
 	fontListHeight   = ui.Space(72) // ComboboxList's max-h-72
-	fontRowHeight    = ui.Space(8)  // the item's py-1.5 text-sm
+	fontRowHeight    = ui.RowHeight
 	icCheck          = icons.Lucide("check")
 )
 

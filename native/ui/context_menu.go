@@ -11,7 +11,7 @@ import (
 // card it opens on, so the menu is min-w-44.
 var contextGeometry = menuGeometry{
 	minWidth: Space(44), subMinWidth: Space(44),
-	itemPadX: Space(2), itemPadY: Space(1.5), shortcutPL: Space(5),
+	itemPadX: Space(2), shortcutPL: Space(5),
 	root: popupPlace{side: SideRight, align: alignStart, alignOffset: 4},
 	sub:  popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: 4},
 }

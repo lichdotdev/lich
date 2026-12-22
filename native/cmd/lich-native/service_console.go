@@ -124,7 +124,7 @@ func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int) error {
 	size := gtx.Constraints.Max
 	var err error
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.On(u.theme.Background), v) }),
+		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.On(u.theme.Sidebar), v) }),
 		layout.Flexed(1, func(gtx C) D {
 			term := gtx
 			term.Constraints = layout.Exact(image.Pt(min(termWidth, size.X), gtx.Constraints.Max.Y))

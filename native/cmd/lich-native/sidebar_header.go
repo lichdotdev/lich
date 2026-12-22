@@ -292,7 +292,7 @@ var sideGlyph = ui.Space(3.5)
 func sideFace(gtx C, width int, bg color.NRGBA, icon layout.Widget) D {
 	gtx.Constraints = layout.Exact(image.Pt(width, gtx.Dp(railRow)))
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 		func(gtx C) D { return layout.Center.Layout(gtx, icon) },
 	)
 }
@@ -302,7 +302,7 @@ func sideLabel(gtx C, th *ui.Theme, bg color.NRGBA, icon layout.Widget, label st
 	h := gtx.Dp(railHeaderRow)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h

@@ -370,7 +370,7 @@ func notesCallout(th *ui.Theme, h backend.PatchNotesHighlight) layout.Widget {
 			call := macro.Stop()
 			bg := gtx
 			bg.Constraints = layout.Exact(d.Size)
-			ui.Fill(bg, fill, ui.RadiusMD)
+			ui.Fill(bg, fill, ui.RadiusLG)
 			call.Add(gtx.Ops)
 			return d
 		})

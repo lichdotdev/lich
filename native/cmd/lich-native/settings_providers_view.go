@@ -253,7 +253,7 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		layout.Expanded(func(gtx C) D {
 			return st.open.Layout(gtx, func(gtx C) D {
 				if st.open.Hovered() {
-					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
+					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 				}
 				return D{Size: gtx.Constraints.Min}
 			})
@@ -307,11 +307,15 @@ func (s *settingsScreen) providerAddToggle(gtx C, th *ui.Theme, count int) D {
 			lead = icChevronDown
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return lead.Layout(gtx, ui.Space(4), ink) }),
+						// in the column of the rows' marks, so the names line up
+						layout.Rigid(func(gtx C) D {
+							gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(providerMarkBox), gtx.Dp(ui.Space(4))))
+							return layout.Center.Layout(gtx, func(gtx C) D { return lead.Layout(gtx, ui.Space(4), ink) })
+						}),
 						ui.Gap(2),
 						layout.Rigid(th.Text(ui.TextSM, i18n.T("settings.providersPane.addProvider")).In(ink).Layout),
 						ui.Gap(2),

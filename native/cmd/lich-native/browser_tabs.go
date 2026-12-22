@@ -112,12 +112,12 @@ func (u *window) tabLayout(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, cl
 	fg := th.MutedForeground
 	switch {
 	case tab.Front || p.tabFlash(gtx, tab.ID):
-		ui.Fill(gtx, th.Accent, ui.RadiusMD)
+		ui.Fill(gtx, th.Accent, ui.RadiusLG)
 		if focused {
 			fg = th.Foreground
 		}
 	case pick.Hovered():
-		ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, 0.6)), ui.RadiusMD)
+		ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, 0.6)), ui.RadiusLG)
 	}
 	pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
 	side := gtx.Dp(16)

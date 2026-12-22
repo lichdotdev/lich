@@ -986,7 +986,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if t, ok := detachedTab(v.tabs, v.project); ok {
-						return pullsIsland(gtx, u.theme, u.theme.Background, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
+						return pullsIsland(gtx, u.theme, u.theme.Sidebar, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
 					}
 					err = u.stageRow(gtx, v)
 					return D{Size: gtx.Constraints.Max}
@@ -1051,13 +1051,13 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		defer u.drawBalloons(gtx, v, 0)
 		return u.layoutPanes(gtx, v)
 	}
-	r := gtx.Dp(ui.RadiusLG)
+	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
 	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
 	fill := u.islandColor(v)
 	paint.Fill(gtx.Ops, fill)
 	on := u.theme.On(fill)
-	defer ui.IslandBorder(gtx, size, r, on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, fill)
 	switch {
 	case u.backdropStyle == backdropNone:
 	case v.hasEditor:
@@ -1153,12 +1153,12 @@ func focusedCard(v stageView) string {
 // else the theme's.
 func (u *window) islandColor(v stageView) color.NRGBA {
 	if v.home || v.hasConsole || !v.hasActive || v.hasLayout {
-		return u.theme.Background
+		return u.theme.Sidebar
 	}
 	if bg := u.terms.backgroundOf(v.active.ID); bg.A != 0 {
 		return bg
 	}
-	return u.theme.Background
+	return u.theme.Sidebar
 }
 
 func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {

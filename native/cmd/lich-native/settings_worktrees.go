@@ -32,7 +32,7 @@ const (
 // A row's height, and its columns after the box: the name and the size, the
 // state taking the rest.
 var (
-	worktreeRowHeight = ui.Space(9)
+	worktreeRowHeight = ui.RowHeight
 	worktreeNameWidth = ui.Space(50)
 	worktreeSizeWidth = ui.Space(16)
 	worktreeBarWidth  = ui.Space(11)

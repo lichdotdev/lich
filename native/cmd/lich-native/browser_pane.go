@@ -370,7 +370,7 @@ func (u *window) addressPill(field ui.InputStyle) layout.Widget {
 	return func(gtx C) D {
 		gtx.Constraints.Min.Y = gtx.Dp(field.Height)
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, u.theme.Accent, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, u.theme.Accent, ui.RadiusLG) },
 			field.Layout)
 	}
 }

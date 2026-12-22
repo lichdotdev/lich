@@ -70,9 +70,9 @@ func dragTab(t *testing.T, bar *topbar, r *frameRig, id string, dx float32) f32.
 	return to
 }
 
-// Every tab is a pill on the canvas, a gutter clear of the islands: the
-// active one uses the Sidebar surface and Border, a hovered one gets the
-// foreground's 4% fill, and one hairline marks where pinned tabs end.
+// Every tab is a pill on the canvas, centred in the band: the active one is
+// filled with Card, a hovered one gets the foreground's 4% fill, neither has an
+// edge, and space marks where pinned tabs end.
 func TestTabsArePillsOnTheCanvas(t *testing.T) {
 	bar, r := tabsFrames(t)
 	r.settle(t)
@@ -93,14 +93,13 @@ func TestTabsArePillsOnTheCanvas(t *testing.T) {
 	mid, cmid := b.Min.X+b.Dx()/2, c.Min.X+c.Dx()/2
 	separatorX := a.Min.X - margin - separatorWidth
 	hover := th.Over(ui.Alpha(th.Foreground, tabHoverFill))
-	activeBorder := th.On(th.Sidebar).Over(th.Border)
 	for _, c := range []struct {
 		name string
 		x, y int
 		want color.NRGBA
 	}{
-		{"the active pill", mid, top + pill/2, th.Sidebar},
-		{"the active pill's top border", mid, top, activeBorder},
+		{"the active pill", mid, top + pill/2, th.Card},
+		{"the active pill's top edge, no border", mid, top, th.Card},
 		{"the gutter under the active pill", mid, top + pill + 2, th.Canvas},
 		{"the active pill's rounded corner", b.Min.X, top, th.Canvas},
 		{"a tab at rest", a.Min.X + a.Dx()/2, top + 3, th.Canvas},
@@ -202,9 +201,8 @@ func TestTabMarginsRoundSeparatelyAtFractionalScale(t *testing.T) {
 
 // A tab takes hover and clicks on its pill only, not the gutter under it.
 func TestATabTakesOnlyItsPill(t *testing.T) {
-	// The spec's pill: 32px tall, 6px under the band's top, a 6px gutter
-	// under it.
-	const pillTop, pillFoot = 6, 38
+	// The spec's pill: 26px tall, 5px under the 36px band's top.
+	const pillTop, pillFoot = 5, 31
 	bar, r := tabsFrames(t)
 	r.settle(t)
 	c := laidOf(t, bar, "c")
@@ -447,8 +445,8 @@ func TestAPanesHeaderIsTheLoneSessionsHeader(t *testing.T) {
 	}
 	img := renderRig(t, pane)
 	head := gtx1(paneHeader)
-	if got := img.RGBAAt(w/3, head-1); !inkNear(got, pane.theme.Background) {
-		t.Errorf("the header's foot is %v, want the pane's ground %v: no hairline", got, pane.theme.Background)
+	if got := img.RGBAAt(w/3, head-1); !inkNear(got, pane.theme.Sidebar) {
+		t.Errorf("the header's foot is %v, want the pane's ground %v: no hairline", got, pane.theme.Sidebar)
 	}
 }
 

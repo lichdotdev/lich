@@ -502,7 +502,7 @@ func TestToastLinesStackUnderTheTitleOneLineEach(t *testing.T) {
 
 func TestToastIconOptionReservesTheLeadingBoxOnADefaultToast(t *testing.T) {
 	r := newToasterRig(t)
-	title := strings.Repeat("word ", 40)
+	title := strings.Repeat("word ", 44)
 	r.state.Show(Toast{ID: "bare", Title: title, Duration: ToastForever})
 	r.state.Show(Toast{ID: "icon", Title: title, Duration: ToastForever, Icon: icons.Lucide("bell"),
 		IconColor: func(th *Theme) color.NRGBA { return th.ToneWait }})

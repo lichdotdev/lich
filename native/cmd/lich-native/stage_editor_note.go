@@ -44,7 +44,7 @@ func (f *fileEditor) noteBlock(gtx C) D {
 	th := f.th
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Background, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, th.Background, ui.RadiusLG) },
 		func(gtx C) D { return f.noteBody(gtx, th.On(th.Background)) },
 	)
 }

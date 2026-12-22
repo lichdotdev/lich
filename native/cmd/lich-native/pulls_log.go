@@ -189,7 +189,7 @@ func (v *pullView) logLayout(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDe
 	}
 	panel := func(gtx C) D {
 		return layout.Inset{Left: pullsRowEdge, Right: pullsRowEdge, Bottom: pullsRowEdge}.Layout(gtx, func(gtx C) D {
-			return pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
+			return pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
 				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D { return v.logPanel(gtx, th, p, c, act) })
 			})
 		})

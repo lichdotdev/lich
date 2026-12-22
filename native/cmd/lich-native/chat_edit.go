@@ -162,7 +162,7 @@ func chatEditHoverFill(th *ui.Theme, click *ui.Clickable) layout.Widget {
 		if !click.Hovered() {
 			return D{Size: gtx.Constraints.Min}
 		}
-		return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, chatEditHover)), ui.RadiusMD)
+		return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, chatEditHover)), ui.RadiusLG)
 	}
 }
 

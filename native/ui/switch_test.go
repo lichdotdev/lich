@@ -103,7 +103,7 @@ func TestSwitchDisabledThumbSitsOnThePageNotTheTrack(t *testing.T) {
 	s := testTheme().Switch(state)
 	s.Disabled = true
 	img := toggleRender(t, image.Pt(32, 18), time.Unix(1000, 0), s.Layout)
-	thumb, track := color.NRGBA{R: 20, G: 20, B: 22, A: 255}, color.NRGBA{R: 122, G: 122, B: 124, A: 255}
+	thumb, track := color.NRGBA{R: 13, G: 13, B: 13, A: 255}, color.NRGBA{R: 130, G: 130, B: 130, A: 255}
 	if !toggleIs(img, image.Pt(23, 9), thumb) {
 		t.Errorf("thumb pixel %v, want primary-foreground at half over the page %v", img.RGBAAt(23, 9), thumb)
 	}
@@ -112,10 +112,10 @@ func TestSwitchDisabledThumbSitsOnThePageNotTheTrack(t *testing.T) {
 	}
 }
 
-// dark:data-unchecked:bg-input/80 is white at 12% over the page.
+// dark:data-unchecked:bg-input/80 is #2a2a2a at 80% over the page.
 func TestSwitchOffTrackIsInputOverThePage(t *testing.T) {
 	img := toggleRender(t, image.Pt(32, 18), time.Unix(1000, 0), testTheme().Switch(new(SwitchState)).Layout)
-	if want := (color.NRGBA{R: 44, G: 44, B: 46, A: 255}); !toggleIs(img, image.Pt(28, 9), want) {
+	if want := (color.NRGBA{R: 37, G: 37, B: 37, A: 255}); !toggleIs(img, image.Pt(28, 9), want) {
 		t.Errorf("off track pixel %v, want input/80 over the page %v", img.RGBAAt(28, 9), want)
 	}
 }

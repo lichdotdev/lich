@@ -17,7 +17,7 @@ import (
 
 var (
 	botLimitWidth = ui.Space(14)
-	botFactHeight = ui.Space(7.5)
+	botFactHeight = ui.RowHeight
 )
 
 // botSettings is the page behind the gear: what the bot is, what it may do and

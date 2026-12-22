@@ -20,7 +20,7 @@ import (
 
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
-	memberRowHeight    = ui.Space(9)
+	memberRowHeight    = ui.RowHeight
 	addMemberWidth     = ui.Space(74)
 	addMemberMaxHeight = ui.Space(90)
 	// mentionFaceSize keeps a look inside a row of the @ list.
@@ -145,7 +145,7 @@ func (u *window) memberRow(gtx C, th *ui.Theme, m api.ChannelMember, first, drag
 		note = " · " + i18n.T("bots.channels.first")
 	}
 	lifted := u.channels.order.Dragging() == m.SessionID
-	r := gtx.Dp(ui.RadiusMD)
+	r := gtx.Dp(ui.RadiusLG)
 	if lifted {
 		ui.ElevationMid.Paint(gtx, th, image.Pt(gtx.Constraints.Max.X, gtx.Dp(memberRowHeight)), r)
 		th = th.On(th.Popover)

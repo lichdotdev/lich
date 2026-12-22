@@ -110,11 +110,11 @@ func (u *window) channelStage(gtx C, v stageView) error {
 	}
 	defer op.Offset(image.Pt(size.X-w, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(w, size.Y))
-	r := gtx.Dp(ui.RadiusLG)
+	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, u.theme.Sidebar, 0)
 	on := u.theme.On(u.theme.Sidebar)
-	defer ui.IslandBorder(gtx, gtx.Constraints.Max, r, on.Over(on.Border))
+	defer on.IslandEdge(gtx, gtx.Constraints.Max, u.theme.Sidebar)
 	u.channelMembers(gtx, on, c)
 	return nil
 }
@@ -127,7 +127,7 @@ func (u *window) channelsIsland(gtx C) error {
 		u.model.closeServices()
 		return nil
 	}
-	th := u.theme.On(u.theme.Background)
+	th := u.theme.On(u.theme.Sidebar)
 	s := &u.channels
 	client := u.client.For(c.ID)
 	u.readThread(c.ID)

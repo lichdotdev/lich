@@ -14,9 +14,9 @@ import (
 // shadcn lays it over the parent's padding.
 var dropdownGeometry = menuGeometry{
 	minWidth: Space(32), subMinWidth: Space(24),
-	itemPadX: Space(2.5), itemPadY: Space(2),
-	root: popupPlace{side: SideBottom, align: alignStart, sideOffset: 4},
-	sub:  popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: -3},
+	itemPadX: Space(2.5),
+	root:     popupPlace{side: SideBottom, align: alignStart, sideOffset: 4},
+	sub:      popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: -3},
 }
 
 // DropdownMenuStyle draws a shadcn DropdownMenu: a trigger that opens Entries

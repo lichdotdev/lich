@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"math"
 
 	"gioui.org/f32"
 	"gioui.org/op/clip"
@@ -21,6 +22,20 @@ func InsetRing(gtx C, size image.Point, r, width int, c color.NRGBA) {
 	rr := clip.UniformRRect(image.Rectangle{Max: size}, r)
 	defer rr.Push(gtx.Ops).Pop()
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * width)}.Op())
+}
+
+// islandContrast is the OKLab lightness an island needs against the canvas to
+// be told apart without a line.
+const islandContrast = 0.03
+
+// IslandEdge strokes an island's 1px line only when the theme leaves its
+// ground too close to the canvas to be seen: the islands wear none, and a
+// published theme may paint both alike.
+func (th *Theme) IslandEdge(gtx C, size image.Point, ground color.NRGBA) {
+	if math.Abs(float64(toOKLab(ground)[0]-toOKLab(th.Canvas)[0])) >= islandContrast {
+		return
+	}
+	IslandBorder(gtx, size, gtx.Dp(RadiusIsland), Over(ground, th.Border))
 }
 
 // IslandBorder strokes a 1px line just inside size, its corners of radius r.

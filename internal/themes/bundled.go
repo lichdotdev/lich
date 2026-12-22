@@ -2,6 +2,7 @@ package themes
 
 import (
 	"encoding/json"
+	"maps"
 
 	themeassets "github.com/lichdotdev/lich/themes"
 )
@@ -11,6 +12,12 @@ func set(keys ...string) map[string]struct{} {
 	for _, key := range keys {
 		out[key] = struct{}{}
 	}
+	return out
+}
+
+func union(a, b map[string]struct{}) map[string]struct{} {
+	out := maps.Clone(a)
+	maps.Copy(out, b)
 	return out
 }
 
@@ -40,6 +47,12 @@ var bundledThemes = []Theme{
 }
 
 var appTokens = keySet(bundledThemes[0].App)
+
+// appOptionalTokens may be left out of a theme, and no default stands in for
+// them: the window derives what they name.
+var appOptionalTokens = set("canvas")
+
+var appAllowedTokens = union(appTokens, appOptionalTokens)
 
 var terminalTokens = set(
 	"background",

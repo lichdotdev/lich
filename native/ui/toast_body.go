@@ -27,9 +27,9 @@ const (
 	toastTitleSize     unit.Sp = 13 // font-size: 13px
 	toastTitleLeading  unit.Sp = 13 * 1.5
 	toastDescLeading   unit.Sp = 13 * 1.4
-	toastButtonHeight  unit.Dp = 24
+	toastButtonHeight  unit.Dp = 26
 	toastButtonPadX    unit.Dp = 8
-	toastButtonRadius  unit.Dp = 4
+	toastButtonRadius          = RadiusLG
 	toastIconBox       unit.Dp = 16
 	toastIconMarginEnd unit.Dp = 4
 	// The icon box sits 3px into the padding, and its 20px svg 1px further.
@@ -40,9 +40,6 @@ const (
 	toastLineGap     unit.Dp = 2
 	toastLineIcon    unit.Dp = 12
 	toastLineIconGap unit.Dp = 4
-	// cancel's background: rgba(0,0,0,.08), or rgba(255,255,255,.3) dark.
-	toastCancelLight = 0.08
-	toastCancelDark  = 0.3
 )
 
 // The description's color is sonner's own, not a token: #3f3f3f, and
@@ -50,7 +47,6 @@ const (
 var (
 	toastDescLight = color.NRGBA{R: 0x3f, G: 0x3f, B: 0x3f, A: 0xff}
 	toastDescDark  = color.NRGBA{R: 0xe8, G: 0xe8, B: 0xe8, A: 0xff}
-	white          = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
 var toastIcons = map[ToastVariant]*icons.Icon{
@@ -181,7 +177,7 @@ func (s ToasterStyle) measure(gtx C, e *toastEntry, inner int) {
 // popover fill, the floating surfaces' ring and the content.
 func (s ToasterStyle) drawBox(gtx C, v *toastView) {
 	th := s.theme
-	r := gtx.Dp(RadiusLG)
+	r := gtx.Dp(RadiusXL)
 	ElevationMid.Paint(gtx, th, v.boxSize, r)
 	rect := clip.UniformRRect(image.Rectangle{Max: v.boxSize}, r)
 	paint.FillShape(gtx.Ops, th.Popover, rect.Op(gtx.Ops))
@@ -247,10 +243,7 @@ type placedButton struct {
 // of where each landed once the body placed them.
 func (s ToasterStyle) buttons(gtx C, th *Theme, e *toastEntry) ([]*placedButton, func(*ToastButton) image.Rectangle) {
 	var out []*placedButton
-	cancelBg := th.Over(Alpha(black, toastCancelLight))
-	if !s.Light {
-		cancelBg = th.Over(Alpha(white, toastCancelDark))
-	}
+	cancelBg := th.Raised()
 	for _, b := range []*ToastButton{e.Cancel, e.Secondary} {
 		if b != nil {
 			r := record(gtx, func(gtx C) D { return toastButton(gtx, th, b.Label, cancelBg, th.PopoverForeground) })
@@ -258,7 +251,7 @@ func (s ToasterStyle) buttons(gtx C, th *Theme, e *toastEntry) ([]*placedButton,
 		}
 	}
 	if e.Action != nil {
-		r := record(gtx, func(gtx C) D { return toastButton(gtx, th, e.Action.Label, th.PopoverForeground, th.Popover) })
+		r := record(gtx, func(gtx C) D { return toastButton(gtx, th, e.Action.Label, th.Strong(), th.PopoverForeground) })
 		out = append(out, &placedButton{recorded: r, of: e.Action})
 	}
 	return out, func(b *ToastButton) image.Rectangle {

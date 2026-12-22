@@ -122,7 +122,7 @@ func (s *sidebar) headerLine(gtx C, th *ui.Theme, b blockView, st *blockState, f
 	}
 	line := func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min.Y = rowHeight

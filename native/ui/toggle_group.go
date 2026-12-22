@@ -9,16 +9,13 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// toggleTrackPad is p-[0.1875rem], the padding of the track every lich
-// ToggleGroup sits in.
-const toggleTrackPad = 0.1875 * toggleRem
-
-var toggleItemGap = Space(1) // spacing={1}
+// toggleTrackPad is the track's padding round a segmented control's items.
+var toggleTrackPad = Space(0.5)
 
 // ToggleGroupHeight is how tall a group of items itemHeight tall stands: the
-// items and the track's border and padding around them.
+// items and the track's padding around them.
 func ToggleGroupHeight(itemHeight unit.Dp) unit.Dp {
-	return itemHeight + 2*(toggleBorderWidth+toggleTrackPad)
+	return itemHeight + 2*toggleTrackPad
 }
 
 // ToggleItem is one option of a ToggleGroup, a ToggleGroupItem.
@@ -30,9 +27,8 @@ type ToggleItem struct {
 }
 
 // ToggleGroupStyle draws a shadcn ToggleGroup of one selected value around a
-// caller-owned Enum, in the form lich uses it: the options spaced by 1
-// inside a bordered track (border border-border p-[0.1875rem], the segmented
-// control of DESIGN.md). Pressing the chosen option again keeps it chosen.
+// caller-owned Enum, in the form lich uses it: the segmented control of
+// DESIGN.md, the options side by side on a raised track. Pressing the chosen option again keeps it chosen.
 type ToggleGroupStyle struct {
 	Value   *Enum
 	Items   []ToggleItem
@@ -60,23 +56,15 @@ func (g ToggleGroupStyle) Layout(gtx C) D {
 	// draw the old choice.
 	g.Value.Update(gtx)
 	gtx.Constraints.Min = image.Point{}
-	pad := unit.Dp(toggleBorderWidth) + toggleTrackPad
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D {
-			size := gtx.Constraints.Min
-			toggleStroke(gtx, size, -gtx.Dp(toggleBorderWidth), gtx.Dp(RadiusMD), g.theme.Over(g.theme.Border))
-			return D{Size: size}
-		},
-		func(gtx C) D { return layout.UniformInset(pad).Layout(gtx, g.row) },
+		func(gtx C) D { return Fill(gtx, g.theme.Raised(), RadiusLG) },
+		func(gtx C) D { return layout.UniformInset(toggleTrackPad).Layout(gtx, g.row) },
 	)
 }
 
 func (g ToggleGroupStyle) row(gtx C) D {
 	var children []layout.FlexChild
-	for i, item := range g.Items {
-		if i > 0 {
-			children = append(children, layout.Rigid(layout.Spacer{Width: toggleItemGap}.Layout))
-		}
+	for _, item := range g.Items {
 		children = append(children, layout.Rigid(func(gtx C) D { return g.item(gtx, item) }))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -96,6 +84,12 @@ func (g ToggleGroupStyle) item(gtx C, item ToggleItem) D {
 		iconSize: g.ItemIcon,
 		pressed:  g.Value.Value == item.Value,
 		disabled: item.Disabled,
+	}
+	if spec.height == 0 {
+		spec.height = RowHeight - 2*toggleTrackPad
+	}
+	if spec.textSize == 0 {
+		spec.textSize = TextXS
 	}
 	if item.Disabled {
 		return g.theme.toggleItem(gtx, spec)

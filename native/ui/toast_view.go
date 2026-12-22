@@ -18,10 +18,10 @@ import (
 // sonner 2.0.7's geometry (dist/index.mjs, dist/styles.css) and the toast
 // offset.
 const (
-	toastWidth          unit.Dp = 356 // TOAST_WIDTH
-	toastGap            unit.Dp = 14  // GAP
+	toastWidth          unit.Dp = 380
+	toastGap            unit.Dp = 14 // GAP
 	toastBorder         unit.Dp = 1
-	toastPadding        unit.Dp = 16
+	toastPadding        unit.Dp = 12
 	toastSwipeThreshold unit.Dp = 45 // SWIPE_THRESHOLD
 	// toastSwipeVelocity is the px/ms past which a short swipe still
 	// dismisses.
@@ -188,7 +188,7 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	t.covers = t.covers[:0]
 	for _, e := range slices.Backward(entries) {
 		if place, ok := s.paint(gtx, e); ok {
-			t.covers = append(t.covers, coverOf(place, at, e.view.boxSize, gtx.Dp(RadiusLG), gtx.Dp(toastBorder)))
+			t.covers = append(t.covers, coverOf(place, at, e.view.boxSize, gtx.Dp(RadiusXL), gtx.Dp(toastBorder)))
 		}
 	}
 	s.areas(gtx)

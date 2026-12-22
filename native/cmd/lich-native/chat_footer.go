@@ -190,7 +190,7 @@ func (u *window) chatAction(gtx C, th *ui.Theme, p *chatPane, working, shell boo
 		return th.Tooltip(&u.root, &p.stopTip, i18n.T("chat.composer.stop")).Layout(gtx, b.Layout)
 	}
 	b := th.Button(&p.send, "")
-	b.Size, b.Icon = ui.SizeIconSM, icChatSend
+	b.Size, b.Icon, b.Variant = ui.SizeIconSM, icChatSend, ui.VariantPrimary
 	if shell {
 		b.Icon, b.Keys = nil, "↵"
 	}
@@ -354,7 +354,7 @@ func (f *footer) crumbChanges(gtx C, th *ui.Theme, s footerSlot, git backend.Dif
 						pointer.CursorPointer.Add(gtx.Ops)
 						area.Pop()
 					}
-					return ui.FillIf(gtx, bg, ui.RadiusMD)
+					return ui.FillIf(gtx, bg, ui.RadiusLG)
 				},
 				func(gtx C) D {
 					return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {

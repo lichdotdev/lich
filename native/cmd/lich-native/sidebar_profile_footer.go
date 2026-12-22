@@ -178,7 +178,7 @@ func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a 
 			bg := th.Surface
 			if pf.panel.Opened() || pf.hover.Hovered() {
 				bg = th.Over(ui.Alpha(th.Muted, ghostHoverFill))
-				ui.Fill(gtx, bg, ui.RadiusMD)
+				ui.Fill(gtx, bg, ui.RadiusLG)
 			}
 			on := th.On(bg)
 			children := []layout.FlexChild{

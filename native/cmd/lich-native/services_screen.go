@@ -51,7 +51,7 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 	if !ok {
 		return nil
 	}
-	th := u.theme.On(u.theme.Background)
+	th := u.theme.On(u.theme.Sidebar)
 	list := u.model.services.of(p.ID)
 	if !v.hasService && len(list) > 0 {
 		u.model.openConsole(list[0].ID)
@@ -194,7 +194,7 @@ func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Servi
 	return th.ContextMenuLazy(root, menuOf(s.menus, v.ID), entries).Layout(gtx, func(gtx C) D {
 		return click.Layout(gtx, func(gtx C) D {
 			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusMD) },
+				func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusLG) },
 				func(gtx C) D {
 					on := th.On(th.Over(fill))
 					h := gtx.Dp(serviceLineHeight)

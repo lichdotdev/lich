@@ -201,7 +201,7 @@ func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	if p.selected != 0 {
 		p.view.navClicks(gtx, p, p.visible(rows.val))
 	}
-	pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
 		if _, known := p.store.forges.of(p.project.Path); !known {
 			return p.awaitAccount(gtx, th, &act)
 		}
@@ -253,13 +253,13 @@ func (p *pullsScreen) backToIndex() {
 	p.store.invalidate()
 }
 
-// pullsIsland is a rounded-lg box of bg the size of gtx.
+// pullsIsland is an island of bg the size of gtx.
 func pullsIsland(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
-	r := gtx.Dp(ui.RadiusLG)
+	r := gtx.Dp(ui.RadiusIsland)
 	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Op(gtx.Ops))
 	on := th.On(bg)
-	defer ui.IslandBorder(gtx, gtx.Constraints.Max, r, on.Over(on.Border))
+	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
 	return w(gtx, on)
 }
 

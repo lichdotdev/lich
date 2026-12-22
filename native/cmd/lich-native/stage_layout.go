@@ -30,7 +30,7 @@ var (
 	paneMinWidth  = unit.Dp(480)
 	paneMinHeight = unit.Dp(180)
 	paneHeader    = sessionBandHeight
-	paneRadius    = ui.RadiusLG
+	paneRadius    = ui.RadiusIsland
 	// paneDim is how far an unfocused pane's terminal fades toward
 	// Background, so the one that takes the keys reads first.
 	paneDim = float32(0.35)
@@ -193,7 +193,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	focused := id == v.layout.Focus
 	bg := u.terms.backgroundOf(id)
 	if bg.A == 0 {
-		bg = u.theme.Background
+		bg = u.theme.Sidebar
 	}
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, rr)
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
@@ -219,7 +219,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	u.paneFocusTarget(gtx, id)
 	area.Pop()
 	u.paneDropZones(gtx, id, image.Rectangle{Max: size}, r.Add(u.islandAt), false)
-	paint.FillShape(gtx.Ops, on.Over(on.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	on.IslandEdge(gtx, size, bg)
 	return err
 }
 

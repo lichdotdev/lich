@@ -26,7 +26,7 @@ var (
 	usageStatSize  = unit.Sp(24)
 	usageBarsH     = unit.Dp(150)
 	usageBarGap    = unit.Dp(4)
-	usageRowH      = unit.Dp(36)
+	usageRowH      = ui.RowHeight
 	usageShareW    = unit.Dp(140)
 	usageSessionsW = unit.Dp(80)
 	usageFigureW   = unit.Dp(90)

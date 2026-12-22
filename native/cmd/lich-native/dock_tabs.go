@@ -126,7 +126,7 @@ func openDockTab(gtx C, th *ui.Theme, b *dockTabButton, s dockTabSpec) D {
 	}
 	return b.click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
 			openDockTabRow(on, s, face))
 	})
 }

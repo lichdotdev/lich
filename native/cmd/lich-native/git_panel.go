@@ -236,10 +236,10 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
 		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
@@ -368,7 +368,7 @@ func gitNotice(gtx C, th *ui.Theme, text string) D {
 // rowFill paints a row's selection or hover, the window's lists' language.
 func rowFill(gtx C, th *ui.Theme, selected, hovered bool) {
 	if selected || hovered {
-		ui.Fill(gtx, rowGround(th, selected, hovered), ui.RadiusMD)
+		ui.Fill(gtx, rowGround(th, selected, hovered), ui.RadiusLG)
 	}
 }
 

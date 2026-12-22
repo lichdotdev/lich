@@ -327,7 +327,7 @@ func (c *codeTab) listRow(gtx C, th *ui.Theme, i int, left unit.Dp, body func(on
 		}
 		on := th.On(bg)
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: left, Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, body(on))
 			},

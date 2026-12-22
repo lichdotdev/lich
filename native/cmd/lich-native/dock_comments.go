@@ -279,7 +279,7 @@ func (c *commentComposer) layout(gtx C, th *ui.Theme, store *commentStore, targe
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	on := th.On(th.Sidebar)
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -548,7 +548,7 @@ func (b *commentBatch) noteField(th *ui.Theme) layout.Widget {
 	on := th.On(th.Sidebar)
 	return func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 			func(gtx C) D {
 				ta := on.Textarea(&b.note, i18n.T("diff.commentBatch.notePlaceholder"))
 				ta.Bare, ta.MaxHeight = true, batchNoteMax

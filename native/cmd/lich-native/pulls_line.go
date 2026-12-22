@@ -17,7 +17,7 @@ import (
 // The Pulls screen's lists are one line a row, the sidebar's: a glyph in the
 // rings' column, the text in the names', who and when in columns at the right.
 var (
-	pullsLineHeight = unit.Dp(34)
+	pullsLineHeight = ui.RowHeight
 	pullsLineGap    = ui.Space(1.5)
 	lineWhoWidth    = ui.Space(22)
 	lineWhenWidth   = ui.Space(10)

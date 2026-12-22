@@ -26,10 +26,11 @@ const (
 	terminalForeground  = "foreground"
 	terminalBackground  = "background"
 	terminalCursorToken = "cursor"
+	canvasToken         = "canvas"
 )
 
-// The canvas behind the islands is the background mixed toward black: 8% in
-// the light scheme, 35% in the dark one.
+// The canvas behind the islands is the theme's optional canvas token, else the
+// background mixed toward black: 8% in the light scheme, 35% in the dark one.
 const (
 	canvasDarkenLight = 0.08
 	canvasDarkenDark  = 0.35
@@ -183,6 +184,13 @@ func paletteOf(def backend.Theme) (ui.Palette, error) {
 		darken = canvasDarkenLight
 	}
 	p.Canvas = ui.MixOKLab(p.Background, color.NRGBA{A: 255}, darken)
+	if css, ok := def.App[canvasToken]; ok {
+		c, err := ui.ParseColor(css)
+		if err != nil {
+			return p, fmt.Errorf("app.%s: %w", canvasToken, err)
+		}
+		p.Canvas = c
+	}
 	p.GraphLanes = ui.GraphLanesFor(def.Scheme == themeSchemeLight)
 	p.ToneMerged = ui.ToneMergedFor(def.Scheme == themeSchemeLight)
 	p.ToneNote, p.ToneImportant = ui.AlertTonesFor(def.Scheme == themeSchemeLight)

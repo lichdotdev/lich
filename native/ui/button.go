@@ -22,6 +22,8 @@ const (
 	VariantSecondary
 	VariantGhost
 	VariantDestructive
+	// VariantPrimary is the white fill: New, Send, and a screen's one action.
+	VariantPrimary
 )
 
 // Size is shadcn's button size; the Icon sizes are square.
@@ -41,23 +43,22 @@ const (
 )
 
 type buttonGeometry struct {
-	height, padX, gap, icon unit.Dp
-	text                    unit.Sp
-	square                  bool
+	height, padX, gap, icon, radius unit.Dp
+	text                            unit.Sp
+	square                          bool
 }
 
-// buttonSizes transcribes shadcn's button size classes (h-9 gap-1.5 px-2.5,
-// ...). Every size is rounded-md: the min(--radius-md, 8px) of the small ones
-// is 6px too.
+// buttonSizes are the heights of native/DESIGN.md › Buttons. SizeSM stands
+// level with a list row, SizeMD with an input.
 var buttonSizes = map[Size]buttonGeometry{
-	SizeMD:     {height: Space(9), padX: Space(2.5), gap: Space(1.5), icon: Space(4), text: TextSM},
-	SizeXS:     {height: Space(6), padX: Space(2), gap: Space(1), icon: Space(3), text: TextXS},
-	SizeSM:     {height: Space(8), padX: Space(2.5), gap: Space(1), icon: Space(4), text: TextSM},
-	SizeLG:     {height: Space(10), padX: Space(2.5), gap: Space(1.5), icon: Space(4), text: TextSM},
-	SizeIcon:   {height: Space(9), icon: Space(4), text: TextSM, square: true},
-	SizeIconXS: {height: Space(6), icon: Space(3), text: TextXS, square: true},
-	SizeIconSM: {height: Space(8), icon: Space(4), text: TextSM, square: true},
-	SizeIconLG: {height: Space(10), icon: Space(4), text: TextSM, square: true},
+	SizeMD:     {height: inputHeight, padX: Space(2.5), gap: Space(1.5), icon: Space(4), text: TextSM, radius: RadiusLG},
+	SizeXS:     {height: Space(6), padX: Space(2), gap: Space(1), icon: Space(3), text: TextXS, radius: RadiusMD},
+	SizeSM:     {height: RowHeight, padX: Space(2.5), gap: Space(1.5), icon: Space(3.5), text: TextXS, radius: RadiusLG},
+	SizeLG:     {height: Space(10), padX: Space(2.5), gap: Space(1.5), icon: Space(4), text: TextSM, radius: RadiusLG},
+	SizeIcon:   {height: inputHeight, icon: Space(4), text: TextSM, square: true, radius: RadiusLG},
+	SizeIconXS: {height: Space(6), icon: Space(3), text: TextXS, square: true, radius: RadiusMD},
+	SizeIconSM: {height: RowHeight, icon: Space(4), text: TextSM, square: true, radius: RadiusLG},
+	SizeIconLG: {height: Space(10), icon: Space(4), text: TextSM, square: true, radius: RadiusLG},
 }
 
 // disabledOpacity is the opacity of a disabled button.
@@ -102,49 +103,49 @@ func (th *Theme) Button(click *Clickable, text string) ButtonStyle {
 	return ButtonStyle{Click: click, Text: text, theme: th}
 }
 
-type buttonColors struct{ bg, fg, border color.NRGBA }
+type buttonColors struct{ bg, fg color.NRGBA }
 
-// colors are the dark-mode classes of each variant, at rest or hovered, every
-// translucent one composited onto the surface. The border of the outline
-// variant lands on the surface too: the button is bg-clip-padding, so its fill
-// stops short of it.
+// colors are each variant's at rest or hovered, every translucent one
+// composited onto the surface.
 func (b ButtonStyle) colors(hovered bool) buttonColors {
 	th := b.theme
 	p := th.Palette
+	// lift is a fill step above the surface, and one more under the pointer.
+	lift := func(rest color.NRGBA) color.NRGBA {
+		if hovered {
+			return Over(rest, Alpha(p.Foreground, buttonHoverLift))
+		}
+		return rest
+	}
 	switch b.Variant {
 	case VariantOutline:
-		bg := th.Over(Alpha(p.Input, 0.3))
-		if hovered {
-			bg = th.Over(Alpha(p.Input, 0.5))
-		}
-		return buttonColors{bg: bg, fg: p.Foreground, border: th.Over(p.Input)}
+		return buttonColors{bg: lift(th.Raised()), fg: p.Foreground}
 	case VariantSecondary:
-		bg := p.Secondary
-		if hovered {
-			// color-mix(in oklch, ...): foreground is achromatic, so its hue is
-			// powerless and oklch carries secondary's own; that is oklab's mix.
-			bg = MixOKLab(p.Secondary, p.Foreground, 0.05)
-		}
-		return buttonColors{bg: bg, fg: p.SecondaryForeground}
+		return buttonColors{bg: lift(th.Raised()), fg: th.Soft()}
 	case VariantGhost:
 		var bg color.NRGBA
 		if hovered {
-			bg = th.Over(Alpha(p.Muted, 0.5))
+			bg = th.Raised()
 		}
-		return buttonColors{bg: bg, fg: p.Foreground}
+		return buttonColors{bg: bg, fg: th.Soft()}
 	case VariantDestructive:
 		bg := th.Over(Alpha(p.Destructive, 0.2))
 		if hovered {
 			bg = th.Over(Alpha(p.Destructive, 0.3))
 		}
 		return buttonColors{bg: bg, fg: p.Destructive}
+	case VariantPrimary:
+		bg := p.Primary
+		if hovered {
+			bg = th.Over(Alpha(p.Primary, 0.8))
+		}
+		return buttonColors{bg: bg, fg: p.PrimaryForeground}
 	}
-	bg := p.Primary
-	if hovered {
-		bg = th.Over(Alpha(p.Primary, 0.8))
-	}
-	return buttonColors{bg: bg, fg: p.PrimaryForeground}
+	return buttonColors{bg: lift(th.Strong()), fg: p.Foreground}
 }
+
+// buttonHoverLift is the Foreground a hovered filled button takes on top.
+const buttonHoverLift = 0.04
 
 func (b ButtonStyle) Layout(gtx C) D {
 	if b.Disabled || b.Busy {
@@ -158,7 +159,7 @@ func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	col := b.colors(hovered)
 	if b.Disabled {
 		th := b.theme
-		col = buttonColors{th.fade(col.bg), th.fade(col.fg), th.fade(col.border)}
+		col = buttonColors{th.fade(col.bg), th.fade(col.fg)}
 	}
 	h := gtx.Dp(geo.height)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
@@ -176,7 +177,7 @@ func (b ButtonStyle) draw(gtx C, hovered bool) D {
 
 func (b ButtonStyle) face(gtx C, geo buttonGeometry, col buttonColors) D {
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return b.surface(gtx, col) },
+		func(gtx C) D { return Fill(gtx, col.bg, geo.radius) },
 		func(gtx C) D {
 			return layout.Inset{Left: geo.padX, Right: geo.padX}.Layout(gtx, func(gtx C) D {
 				// Inset keeps the minimum whole; w-full counts the padding.
@@ -185,16 +186,6 @@ func (b ButtonStyle) face(gtx C, geo buttonGeometry, col buttonColors) D {
 			})
 		},
 	)
-}
-
-func (b ButtonStyle) surface(gtx C, col buttonColors) D {
-	d := Fill(gtx, col.bg, RadiusMD)
-	if col.border.A != 0 {
-		// Inside the box, on whole pixels: a stroke centered on the edge would
-		// cover half of each of two rows and render the border at half strength.
-		toggleStroke(gtx, d.Size, -gtx.Dp(1), gtx.Dp(RadiusMD), col.border)
-	}
-	return d
 }
 
 func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
@@ -210,7 +201,11 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 	}
 	if b.Text != "" {
 		children = append(children, layout.Rigid(func(gtx C) D {
-			return b.theme.Text(geo.text, b.Text).In(fg).Weight(font.Medium).Layout(gtx)
+			weight := font.Medium
+			if b.Variant == VariantDefault || b.Variant == VariantPrimary {
+				weight = font.SemiBold
+			}
+			return b.theme.Text(geo.text, b.Text).In(fg).Weight(weight).Layout(gtx)
 		}))
 	}
 	for _, keys := range []string{b.Keys, b.AlsoKeys} {

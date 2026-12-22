@@ -171,7 +171,7 @@ func (u *window) dialogPicks(gtx C, th *ui.Theme) D {
 			return u.memberPick(gtx, th, d.member[s.ID], s, note)
 		})
 	})
-	ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusMD), th.Border)
+	ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusLG), th.Border)
 	return dims
 }
 

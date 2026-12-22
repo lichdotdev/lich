@@ -92,7 +92,7 @@ func (r settingRow) frame(gtx C, th *ui.Theme, first bool, content func(gtx C, t
 	if r.lit > 0 {
 		lit := gtx
 		lit.Constraints = layout.Exact(d.Size)
-		ui.Fill(lit, bg, ui.RadiusMD)
+		ui.Fill(lit, bg, ui.RadiusLG)
 	}
 	call.Add(gtx.Ops)
 	return d

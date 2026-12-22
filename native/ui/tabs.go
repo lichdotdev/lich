@@ -125,8 +125,8 @@ const (
 // Tabs root, a flex column, shrinks it to 32, so its triggers are 27 tall.
 var tabsGeometries = map[TabsVariant]tabsGeometry{
 	TabsVariantDefault: {
-		listHeight: Space(9), listPad: tabsListPad, listRadius: RadiusLG,
-		padX: Space(2), padY: Space(1), gap: Space(1.5), icon: Space(4), text: TextSM, lineHeight: tabsLineHeightSM,
+		listHeight: RowHeight, listPad: toggleTrackPad, listRadius: RadiusLG,
+		padX: Space(2.5), padY: Space(0.5), gap: Space(1.5), icon: Space(3.5), text: TextXS, lineHeight: tabsLineHeightXS,
 	},
 	TabsVariantLine: {
 		listHeight: Space(9), listPad: tabsListPad, listGap: Space(1),
@@ -177,7 +177,7 @@ func (t TabsStyle) tabsList(gtx C) D {
 	}
 	if t.Variant == TabsVariantDefault {
 		gtx.Constraints.Min = size
-		Fill(gtx, t.theme.Muted, geo.listRadius)
+		Fill(gtx, t.theme.Raised(), geo.listRadius)
 		// The triggers sit on the list's bg-muted, not on the page.
 		t.theme = t.theme.On(t.theme.Muted)
 	}
@@ -293,8 +293,7 @@ func (t TabsStyle) tabsColorsFor(active, hovered bool) tabsColors {
 	switch t.Variant {
 	case TabsVariantDefault:
 		if active {
-			c.bg = th.Over(Alpha(p.Input, 0.3))
-			c.border, c.fg = th.On(c.bg).Over(p.Input), p.Foreground
+			c.bg, c.fg = p.Accent, p.AccentForeground
 		}
 	case TabsVariantGhost:
 		if hovered {

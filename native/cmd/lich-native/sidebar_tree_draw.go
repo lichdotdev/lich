@@ -76,7 +76,7 @@ var (
 	sessionTreeStroke = unit.Dp(1.25)
 	// treeLinkAlpha is how strongly the muted foreground draws the links.
 	treeLinkAlpha float32 = 0.45
-	rowInset              = ui.Space(1.5)
+	rowInset              = ui.Space(2)
 	// treeRowPad is a row's room over and under its node, and treeRowInset
 	// all of a row's.
 	treeRowPad   = ui.Space(0.75)

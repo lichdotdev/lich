@@ -137,7 +137,7 @@ func (p *commandPalette) field(gtx C, th *ui.Theme) D {
 			}),
 		)
 	})
-	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusMD), th.Over(th.Palette.Input))
+	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(th.Palette.Input))
 	return d
 }
 
@@ -217,7 +217,7 @@ func (p *commandPalette) filterTab(gtx C, th *ui.Theme, v *paletteView, tab pale
 	}
 	return click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Over(fill), ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, th.Over(fill), ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: paletteTabPadX, Right: paletteTabPadX, Top: paletteTabPadY, Bottom: paletteTabPadY}.Layout(gtx, func(gtx C) D {
 					children := []layout.FlexChild{layout.Rigid(on.Text(paletteTabSize, tab.label()).In(fg).Leading(20).Layout)}
@@ -367,7 +367,7 @@ func (p *commandPalette) row(gtx C, th *ui.Theme, v *paletteView, i int, ring pa
 		on := th.On(bg)
 		face := paletteFaceOf(on, v, row, fg, ring, now)
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 					children := []layout.FlexChild{

@@ -79,7 +79,7 @@ func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 			bg := th.Surface
 			if n.scopeHover.Hovered() || n.scopeMenu.Opened() {
 				bg = th.Over(ui.Alpha(th.Accent, ghostHoverFill))
-				ui.Fill(gtx, bg, ui.RadiusMD)
+				ui.Fill(gtx, bg, ui.RadiusLG)
 			}
 			on := th.On(bg)
 			p := s.scopeOf()

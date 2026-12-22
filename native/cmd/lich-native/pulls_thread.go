@@ -241,7 +241,7 @@ func replyField(gtx C, th *ui.Theme, click *ui.Clickable) D {
 			label = label.In(on.Foreground)
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, ui.Spanning(label.Layout))
 			},

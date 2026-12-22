@@ -105,7 +105,7 @@ func (s *settingsScreen) serviceRow(gtx C, th *ui.Theme, v backend.Service) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, click.Hovered()), ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, click.Hovered()), ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

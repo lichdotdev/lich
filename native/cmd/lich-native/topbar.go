@@ -21,7 +21,7 @@ const brandName = "lich"
 
 // The strip's geometry, from the approved topbar mockup (option E3).
 var (
-	topbarHeight = ui.Space(11) // h-11
+	topbarHeight = ui.Space(9)
 	brandHeight  = ui.Space(8)
 	brandIcon    = ui.Space(5)
 	// brandPadLeft centres the icon over the rail, the column every tree
@@ -264,7 +264,7 @@ func (t *topbar) brandButton(gtx C, th *ui.Theme, f topbarFrame) D {
 	gtx.Constraints = layout.Exact(size)
 	return t.brand.Layout(gtx, func(gtx C) D {
 		if t.brand.Hovered() {
-			ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
+			ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 		}
 		layout.Inset{Left: brandPadLeft}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

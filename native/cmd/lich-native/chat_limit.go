@@ -201,7 +201,7 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView,
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, h)
 		gtx.Constraints.Max.Y = h
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				pad := layout.Inset{Left: limitBalloonPadL, Right: limitBalloonPadR}
 				return pad.Layout(gtx, func(gtx C) D { return u.limitRow(gtx, on, l, n, acts) })

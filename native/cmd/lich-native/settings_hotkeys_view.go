@@ -252,7 +252,7 @@ func captureButton(gtx C, th *ui.Theme, r *hotkeyRow, c combo, recording, confli
 		case conflict:
 			border = th.Over(ui.Alpha(th.ToneWait, 0.6))
 		}
-		ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusMD), border)
+		ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), border)
 		call.Add(gtx.Ops)
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 		event.Op(gtx.Ops, &r.tag)

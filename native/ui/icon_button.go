@@ -121,10 +121,10 @@ func (b BarIconButtonStyle) Layout(gtx C) D {
 		case click == nil:
 			fg = th.Over(Alpha(fg, barDisabledOpacity))
 		case b.On:
-			Fill(gtx, th.Accent, RadiusMD)
+			Fill(gtx, th.Accent, RadiusLG)
 			fg = th.Foreground
 		case hovered:
-			Fill(gtx, th.Over(Alpha(th.Accent, barHoverFill)), RadiusMD)
+			Fill(gtx, th.Over(Alpha(th.Accent, barHoverFill)), RadiusLG)
 			fg = th.Foreground
 		}
 		if b.Ink.A != 0 && click != nil {

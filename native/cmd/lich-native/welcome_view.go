@@ -123,7 +123,7 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 		books = island.Dx()
 	}
 	signing := false
-	pullsIsland(gtx, th, th.Background, func(gtx C, on *ui.Theme) D {
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, on *ui.Theme) D {
 		var children []layout.FlexChild
 		if books < island.Dx() {
 			children = append(children,
@@ -173,7 +173,7 @@ func (u *window) welcomeIntro(gtx C, th *ui.Theme) D {
 // Enter's cap; Esc closes it too, as it closes every dialog.
 func (u *window) welcomeFoot(gtx C, th *ui.Theme) D {
 	cont := th.Button(&u.welcome.cont, i18n.T("shell.welcome.continue"))
-	cont.Size, cont.Keys = ui.SizeSM, "↵"
+	cont.Size, cont.Keys, cont.Variant = ui.SizeSM, "↵", ui.VariantPrimary
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 		layout.Rigid(cont.Layout),

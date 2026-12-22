@@ -17,7 +17,7 @@ import (
 // its rows start after p-1, and an item is py-2 around a 20px line.
 const (
 	dropdownTop   = 30 + 30 + 4
-	dropdownRow   = 36
+	dropdownRow   = 26
 	dropdownWidth = 128 // min-w-32
 )
 
@@ -365,7 +365,7 @@ func TestDropdownMenuTallerThanTheRoomScrolls(t *testing.T) {
 	g.click(pointer.ButtonPrimary, triggerAt.Add(image.Pt(10, 10)))
 	frame()
 	frame()
-	// The room under the trigger is 200-64-5 = 131px: three rows and a bit.
+	// The room under the trigger is 200-64-5 = 131px: four rows and a bit.
 	g.click(pointer.ButtonPrimary, image.Pt(triggerAt.X+20, dropdownTop+131-2))
 	frame()
 	if !s.Opened() {

@@ -405,7 +405,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	}})
 	u.terms.readLinkKey(gtx)
 	p.paths = u.chatPaths(p, sv, len(items))
-	th := u.theme.On(u.theme.Background)
+	th := u.theme.On(u.theme.Sidebar)
 	p.refs = u.chatRefs(th, sv.path)
 	p.slashRoom = gtx.Constraints.Max.Y
 	list := func(gtx C) D {

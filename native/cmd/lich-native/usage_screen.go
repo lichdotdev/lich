@@ -156,7 +156,7 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	act.close = s.close.Clicked(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
-	pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
 		return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
