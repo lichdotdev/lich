@@ -88,7 +88,7 @@ var disabledAtRest = map[string]bool{
 	// button is 28px, so the track is narrower; then the screen header took
 	// the title and the × column left the pane)
 	"settings editor(969,138)-(997,166)": true,
-	"settings editor(969,139)-(997,167)": true, // same button at the other text rounding
+	"settings editor(969,137)-(997,165)": true, // same button at the other text rounding
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.
