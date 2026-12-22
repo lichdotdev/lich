@@ -38,13 +38,13 @@ type usageScreen struct {
 	period  int    // days, ending today
 	project string // a project id, "" for all of them
 
-	close, periodClick, projectClick, count ui.Clickable
-	periodMenu, projectMenu                 ui.MenuState
-	tabs                                    ui.TabsState
-	list                                    widget.List
-	dayClicks                               []ui.Clickable
-	dayTips                                 []ui.Tooltip
-	cellTips                                map[string]*ui.Tooltip
+	periodClick, projectClick, count ui.Clickable
+	periodMenu, projectMenu          ui.MenuState
+	tabs                             ui.TabsState
+	list                             widget.List
+	dayClicks                        []ui.Clickable
+	dayTips                          []ui.Tooltip
+	cellTips                         map[string]*ui.Tooltip
 	// unwatch stops the plan readings the Plans column keeps current, by key.
 	unwatch map[string]func()
 
@@ -154,7 +154,7 @@ func (s *usageScreen) current() usageRead {
 
 func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	var act usageAction
-	act.close = s.close.Clicked(gtx) || !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
+	act.close = !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
 	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
@@ -192,20 +192,13 @@ func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput
 	return s.report(gtx, th, read.report, in)
 }
 
-// header is the screen's line: the project and period pickers and the close,
-// which stays because Escape does not leave this screen.
+// header is the screen's line: the project and period pickers at its end.
 func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
 	return th.ScreenHeader(gtx, i18n.T("usage.title"),
 		ui.FlexSpace(),
 		layout.Rigid(func(gtx C) D { return s.projectPicker(gtx, th, projects) }),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D {
-			b := th.Button(&s.close, "")
-			b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconSM
-			return b.Layout(gtx)
-		}),
 	)
 }
 

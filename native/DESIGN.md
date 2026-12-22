@@ -428,11 +428,12 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ### The screen header
 
-Settings, Usage, Services, Pull requests and Settings' Extensions page open with one line, `th.ScreenHeader`:
+Settings, Usage, Services, Pull requests and Extensions open with one line, `th.ScreenHeader`:
 28 tall (`ui.ScreenHeaderHeight`), 8 from the island's top and 8 over the body. The title is `TextSM`
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
 8 from the edge. Pull requests has no title, its filter field starts the line. The title does not scroll with
-the body. A screen the window opens over the stage has no close ×; Usage keeps one until Escape leaves it.
+the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions and
+Settings once no field, dialog or menu takes it.
 A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
 name lead it. The dock's, a pane's, the browser's and the sidebar's headers are not this one.
 
@@ -1362,7 +1363,7 @@ right. No card, rule or zebra separates the rows; a group is a muted uppercase h
 
 The app rail's chart button opens Usage over the stage like Pulls, on the screen's own `Background`
 (`usage_screen.go`, `usage_draw.go`). The screen header is the title, the project and period pickers as ghost
-`SizeSM` buttons with a chevron, and a ghost ×, kept because Escape does not leave the screen. Under it the figures run in one scrolling column, with
+`SizeSM` buttons with a chevron, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, with
 the Plans column, 280dp, at its right.
 
 - **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
