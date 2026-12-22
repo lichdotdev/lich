@@ -17,16 +17,16 @@ Elements are defined by space, hover and islands, not by enclosure.
 - **Rows, not cards.** A list item is one line with no border and no fill of its own. Hover and selection
   paint it; at rest it paints nothing. A list has no box around it either: only the active row has a fill.
 - **Panels are islands.** The window's regions (sidebar, rail, stage, dock, the Git and extension panels,
-  Settings' two columns, Pulls, and the sidebar's and dock's peeks) are rounded surfaces floating on `Canvas`, separated by the `gutter`
+  Settings, Pulls, and the sidebar's and dock's peeks) are rounded surfaces floating on `Canvas`, separated by the `gutter`
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
   `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it and the
-  sidebar stays whole beside it; Settings' two columns and a layout's panes are the screens of more than one. A layout has no stage island: each of its panes is an island of its
+  sidebar stays whole beside it, and its nav and content are split by a hairline, not by a gutter. Only a layout's
+  panes, and a panel beside the stage (the browser, the dock, a channel's members), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar sits on the
-  canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Sidebar` with a 1px `Border`
-  hairline when active, the foreground at 4% with a `Border` hairline on hover, and `Accent` with a `Border`
-  hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
+  canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active, the
+  foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
   5px apart (`tabGap`); where the pinned tabs end the gap widens by `tabGroupMargin`, space and no rule. Close
   controls hide while any tab is being dragged. A project on a server wears its host in front of the name
   (see Remote servers), and its width comes on top of `tabWidthMax`, so its name keeps the room a local one's has.
@@ -38,7 +38,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   groups (`MenuSeparator` is `Space(2)` of nothing), a title bar's groups (`CaptionDivider`), a panel's foot,
   two comments, two settings rows: each stands apart by the gap between them. The window keeps two lines, a
   floating surface's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
-  rule is the one line inside a view (see The editor).
+  rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
+  a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
   muted (a panel's RUNNING); what it counts follows it, each part in its state's tone and
   " · " between them (the bell's "1 waiting · 3 done", a zoomed pane's
@@ -50,8 +51,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   its forge's logo, its state's glyph and `#N` (`!N` on GitLab), with Lucide's `link` before `#N` when the person
   linked it by hand (`prbadge.go`), a diff is `+a -d` in the tones.
 - **State is fill, not chrome.** Selection uses a flat fill without a side bar or shadow. Project tabs are the
-  exception: the active tab uses `Sidebar` with a 1px `Border` hairline, and hover and drag add the same hairline
-  to their fills; other selections use flat `Accent`.
+  exception: the active tab uses `Card`, and only a dragged one adds a 1px `Border` hairline; other selections
+  use flat `Accent`.
 - **Keys stand where they act.** A button a key presses wears its cap: `ButtonStyle.Keys` leads the text,
   `ButtonStyle.AlsoKeys` follows it for a second key (Esc on a permission's one-time reject). A list's row under
   the cursor carries `↵` at its end (`toolsPick`). No line of the screen spells the keys out as a legend.
@@ -156,7 +157,7 @@ look on every page (`browser_notes_view.go`), and Windows' close button hovers i
 | Token | Role |
 | --- | --- |
 | `Canvas` | the ground the islands float on |
-| `Background` | full screens inside the stage (Settings, Pulls) and code blocks set inside a raised surface |
+| `Background` | the well: code, a diff, a log set inside an island or a raised surface |
 | `Sidebar`, `Card`, `Popover` | islands and raised parts: sidebar, dock, a code or log island and a thread's card on Pulls, menus, dialogs |
 | `Accent` | hover and selection fill |
 | `MutedForeground` | secondary text, icons at rest, paths, meta, the tree's links and neutral rings |
