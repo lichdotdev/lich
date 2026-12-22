@@ -92,6 +92,7 @@ func (s *sidebar) peekLayout(gtx C, th *ui.Theme, m *model, active string, at im
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, size.Y))
 	gtx.Constraints.Min.X = 0
 	_, act := s.draw(gtx, th, m, active)
+	peekEdge(gtx, th, size)
 	area.Pop()
 	if act.activate != "" || act.launch.kind != "" || act.worktree {
 		// The morph back starts with the next frame's decision.

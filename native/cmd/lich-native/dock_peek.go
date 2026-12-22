@@ -165,6 +165,7 @@ func (u *window) dockPeek(gtx C, v stageView) error {
 		gtx = gtx.Disabled()
 	}
 	err := u.layoutDock(gtx, v)
+	peekEdge(gtx, u.theme, image.Pt(w, size.Y))
 	area.Pop()
 	return err
 }

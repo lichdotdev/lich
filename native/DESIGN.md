@@ -316,8 +316,8 @@ surfaces: they stay flat, with no edge at all.
 | `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
-The balloons and a layout's drop label stand on their ground with no ring; the dragged tab and the peeks keep the
-`Border` hairline they wear at rest. `Elevation.Reach` is how far under its
+The balloons and a layout's drop label stand on their ground with no ring; the dragged tab keeps the `Border`
+hairline it wears at rest, and a peek takes the floating edge while it floats. `Elevation.Reach` is how far under its
 box a shadow falls: the toast stack stands `ElevationMid.Reach()` above the balloons, so a toast's shadow never
 darkens them.
 
@@ -2203,7 +2203,8 @@ the dock from the window's right gutter once its collapse button took it off the
 when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
 sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
 the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
-keeping the panel open, from its button or the hotkey, gives it the stage's room. Through the dock's slide
+keeping the panel open, from its button or the hotkey, gives it the stage's room. While it floats the island
+wears the 1px floating edge (`peekEdge`), which it drops once docked. Through the dock's slide
 beside the stage, the chat follows the stage's edge on every frame and a terminal keeps its grid until the slide
 lands, so the agent redraws once, after the motion. A page in the stage is a window of the system's that nothing
 the window draws covers, so the panel's box each frame (`floatingBoxes`) is what the page will cut out of itself
