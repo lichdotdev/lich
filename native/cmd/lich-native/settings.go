@@ -562,7 +562,8 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 // open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 	name := scopeTitle(s.scopeOf())
-	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, ui.Space(2.25), ui.Space(2.25)).Layout(gtx)
+	// A pill has no box, so side padding would only indent it off the title.
+	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, 0, 0).Layout(gtx)
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {

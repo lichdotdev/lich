@@ -19,6 +19,8 @@ import (
 var (
 	providerRowPadX = ui.Space(2)
 	providerRowPadY = ui.Space(2) // a row 36 tall
+	// The same 36 around a row that may hold a button: the box is its height.
+	providerRowFit = ui.Space(1)
 	// The box holds the largest book mark, Cursor's 15 cells at the
 	// sidebar's 1dp, so every name starts on one line.
 	providerMarkBox    = ui.Space(4)
@@ -284,8 +286,11 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 				layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
 				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
 			)
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx,
-				func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) })
+			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx,
+				func(gtx C) D {
+					gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+				})
 		}),
 	)
 }
@@ -387,8 +392,8 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 		sub, trailing = []layout.FlexChild{layout.Flexed(1, line)}, install
 	}
 	row := func(gtx C) D {
-		return layout.Inset{Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Inset{Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 				ui.Gap(2),
