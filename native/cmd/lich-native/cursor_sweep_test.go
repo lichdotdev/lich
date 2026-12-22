@@ -89,7 +89,7 @@ var disabledAtRest = map[string]bool{
 	// the title and the × column left the pane; then the reading column stopped
 	// being centred and the group gap shrank)
 	"settings editor(869,123)-(897,151)": true,
-	"settings editor(869,122)-(897,150)": true, // same button at the other text rounding
+	"settings editor(869,121)-(897,149)": true, // same button, as CI rounds the text
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.
