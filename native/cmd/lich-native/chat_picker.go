@@ -1,7 +1,6 @@
 package main
 
 import (
-	"gioui.org/font"
 	"image"
 	"runtime"
 	"strings"
@@ -24,7 +23,7 @@ import (
 var (
 	pickerRowH    = ui.RowHeight
 	pickerModelW  = ui.Space(75)
-	pickerEffortW = ui.Space(52)
+	pickerEffortW = ui.Space(45)
 	// pickerChrome is what the panel adds to its columns: the hairline between
 	// them and the popover's p-1 either side.
 	pickerChrome = unit.Dp(9)
@@ -341,7 +340,9 @@ func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.Ch
 func pickerHead(gtx C, th *ui.Theme, title, aside string) D {
 	gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		row := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(title)).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
+		heading := th.SectionHeading(title)
+		heading.Leading = text2XSLeading
+		row := []layout.FlexChild{layout.Rigid(heading.Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
 		if aside != "" {
 			row = append(row, layout.Rigid(th.Text(ui.TextXS, aside).Muted().Layout))
 		}

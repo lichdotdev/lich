@@ -7,8 +7,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -70,7 +68,7 @@ func chatCommandBody(gtx C, th *ui.Theme, p *chatPane, r chatRow, text string) D
 		return layout.Flex{}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				// The glyph stands on the first line of a command that wraps.
-				return layout.Inset{Top: ui.Space(0.75)}.Layout(gtx, func(gtx C) D { return icToolRun.Layout(gtx, ui.Space(3.5), ink) })
+				return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return icToolRun.Layout(gtx, ui.Space(3.5), ink) })
 			}),
 			ui.Gap(2),
 			layout.Rigid(command.Layout),
@@ -150,22 +148,16 @@ func chatCommandTook(gtx C, th *ui.Theme, r chatRow) D {
 	return th.Text(ui.TextXS, chatElapsed(took)+" · ").Muted().Layout(gtx)
 }
 
-// chatBalloon is w on the person's balloon, against the column's right edge,
-// its corner by that edge tighter than the others.
+// chatBalloon is w on the person's balloon, against the column's right edge.
 func chatBalloon(gtx C, th *ui.Theme, w layout.Widget) D {
 	maxW := int(float32(gtx.Constraints.Max.X) * chatUserShare)
 	return layout.E.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = maxW
 		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusXL) },
 			func(gtx C) D {
-				r, tip := gtx.Dp(ui.RadiusXL), gtx.Dp(ui.RadiusSM)
-				box := clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, NW: r, NE: r, SW: r, SE: tip}
-				paint.FillShape(gtx.Ops, th.Accent, box.Op(gtx.Ops))
-				return D{Size: gtx.Constraints.Min}
-			},
-			func(gtx C) D {
-				return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: ui.Space(4), Right: ui.Space(4)}.Layout(gtx, w)
+				return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2), Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx, w)
 			})
 	})
 }

@@ -351,8 +351,8 @@ func TestShellModeNameLinesUpAndFits(t *testing.T) {
 		if name.Empty() {
 			t.Fatalf("%dpx: the mode is not named:\n%s", width, r.drawn())
 		}
-		if name.Min.X != box.Min.X+16 {
-			t.Errorf("%dpx: the name starts at x=%d, want %d: 16px inside the box, as the text", width, name.Min.X, box.Min.X+16)
+		if name.Min.X != box.Min.X+12 {
+			t.Errorf("%dpx: the name starts at x=%d, want %d: 12px inside the box, as the text", width, name.Min.X, box.Min.X+12)
 		}
 		if send := box.Max.X - 34; name.Max.X > send {
 			t.Errorf("%dpx: the name ends at x=%d, under Send at x=%d", width, name.Max.X, send)

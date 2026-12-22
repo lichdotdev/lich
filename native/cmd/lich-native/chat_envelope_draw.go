@@ -9,8 +9,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -33,7 +31,7 @@ func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, it backend.Chat
 		children := make([]layout.FlexChild, 0, 2*len(envs))
 		for i, env := range envs {
 			if i > 0 {
-				children = append(children, ui.VGap(3.5))
+				children = append(children, ui.VGap(3))
 			}
 			key := it.ID + "#" + strconv.Itoa(i)
 			children = append(children, layout.Rigid(func(gtx C) D { return u.chatEnvelope(gtx, th, p, key, env) }))
@@ -146,14 +144,12 @@ func (u *window) chatTask(gtx C, th *ui.Theme, p *chatPane, key string, env enve
 		gtx.Constraints.Max.X = maxW
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D {
-				r, tip := gtx.Dp(ui.RadiusXL), gtx.Dp(ui.RadiusSM)
-				box := clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, NW: r, NE: r, SE: r, SW: tip}
-				paint.FillShape(gtx.Ops, th.Card, box.Op(gtx.Ops))
-				paint.FillShape(gtx.Ops, th.Border, clip.Stroke{Path: box.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
-				return D{Size: gtx.Constraints.Min}
+				d := ui.Fill(gtx, th.Card, ui.RadiusXL)
+				ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), th.Border)
+				return d
 			},
 			func(gtx C) D {
-				return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: ui.Space(4), Right: ui.Space(4)}.Layout(gtx, func(gtx C) D {
+				return layout.UniformInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
 					return u.userMarkdown(gtx, on, p, key, env.text["prompt"])
 				})
 			})
@@ -268,7 +264,7 @@ func (u *window) chatWorkerNote(gtx C, th *ui.Theme, p *chatPane, key string, en
 				return f.body.Layout(gtx, false, chatNothing)
 			}
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(1.5), Left: ui.Space(5.5)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Top: ui.Space(1.5), Left: ui.Space(3.5) + ui.Space(2)}.Layout(gtx, func(gtx C) D {
 					if result == "" {
 						return th.Text(ui.TextSM, body).Muted().Wrapped().Layout(gtx)
 					}

@@ -39,7 +39,7 @@ func TestTheComposerFillsThePaneLessItsEdgeUpToTheCeiling(t *testing.T) {
 	}
 }
 
-func TestTheConversationSitsInsideTheBoxByTheTextInset(t *testing.T) {
+func TestTheConversationSharesTheBoxsLeftEdge(t *testing.T) {
 	u, r := stampFrames(t)
 	u.model.chat.history("s1", []backend.ChatItem{
 		{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 14, 32), Text: "hi"},
@@ -48,11 +48,11 @@ func TestTheConversationSitsInsideTheBoxByTheTextInset(t *testing.T) {
 	r.settle(t)
 	overAnswer(r, t, clockFor(r, novDay(18, 14, 35)))
 	box := composerBox(t, r)
-	if left, want := copyLeft(t, r, clockFor(r, novDay(18, 14, 35))), box.Min.X+16; left != want {
-		t.Errorf("an answer's text starts at x=%d, want %d: 16px inside the box's left edge", left, want)
+	if left, want := copyLeft(t, r, clockFor(r, novDay(18, 14, 35))), box.Min.X; left != want {
+		t.Errorf("an answer's text starts at x=%d, want %d: the box's left edge", left, want)
 	}
 	// The person's message is against the column's right edge, so its time
-	// ends 16px inside the box's right edge: it starts well right of the middle.
+	// ends on the box's right edge: it starts well right of the middle.
 	if x := labelLeft(t, r, clockFor(r, novDay(18, 14, 32))); x < (box.Min.X+box.Max.X)/2 {
 		t.Errorf("the message's time starts at x=%d, left of the box's middle", x)
 	}
@@ -65,11 +65,10 @@ func TestTheComposerAsksInTheInterfaceFontAtTheBodySize(t *testing.T) {
 	if want != "Ask claude about this project" || !r.shows(want) {
 		t.Fatalf("the composer asks %q, drawn %v:\n%s", want, r.shows(want), r.drawn())
 	}
-	// Its text starts a Space(4) in from the box's left and under the top by a
-	// Space(3.5), like the body text it will become.
+	// Its text starts a Space(3) in from the box's left and under the top, like the body text it will become.
 	box := composerBox(t, r)
-	if in := labelLeft(t, r, want) - box.Min.X; in < 14 || in > 17 {
-		t.Errorf("the placeholder starts %dpx in from the box's edge, want 16", in)
+	if in := labelLeft(t, r, want) - box.Min.X; in < 10 || in > 13 {
+		t.Errorf("the placeholder starts %dpx in from the box's edge, want 12", in)
 	}
 }
 

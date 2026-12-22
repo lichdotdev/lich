@@ -38,7 +38,7 @@ var (
 	chatCardGap  = ui.Space(2)
 	// chatCardPad is the room a file's name and type keep from the card's
 	// edge, and chatCardRemoveInset the × from its corner.
-	chatCardPad         = ui.Space(2.5)
+	chatCardPad         = ui.Space(3)
 	chatCardRemoveInset = ui.Space(1.5)
 	// chatCardBadgePadX and chatCardBadgePadY are the room a type keeps in its
 	// pill over a file's picture.
@@ -326,7 +326,7 @@ func addCard(gtx C, th *ui.Theme, click *ui.Clickable) D {
 // dragRing is the composer's box edge while a file is dragged over the
 // session: dashed, in the foreground.
 func dragRing(gtx C, th *ui.Theme, size image.Point) {
-	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusLG, chatDragRingWidth, th.Foreground, color.NRGBA{})
+	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusXL, chatDragRingWidth, th.Foreground, color.NRGBA{})
 }
 
 // sentCards is the cards a person's message attached, at the column's right

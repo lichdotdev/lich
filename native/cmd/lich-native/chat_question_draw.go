@@ -93,10 +93,10 @@ func chatQuestion(gtx C, th *ui.Theme, it backend.ChatItem) D {
 func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, provider string) D {
 	box := th.On(th.Raised())
 	d := layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, box.Surface, ui.RadiusLG) },
+		func(gtx C) D { return ui.Fill(gtx, box.Surface, ui.RadiusXL) },
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+			return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks, provider) }),
 					layout.Rigid(func(gtx C) D {
@@ -141,7 +141,7 @@ func chatAskText(gtx C, th *ui.Theme, q *chatQuiz, text string) D {
 				})
 			}))
 		}
-		rows = append(rows, ui.VGap(2.5))
+		rows = append(rows, ui.VGap(2))
 	}
 	rows = append(rows, layout.Rigid(th.Text(ui.TextBase, question).Weight(font.SemiBold).Wrapped().Layout))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
@@ -168,7 +168,7 @@ func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, prov
 	decline := th.Button(&q.decline, "")
 	decline.Icon, decline.Variant, decline.Size = icQuestionDecline, ui.VariantGhost, ui.SizeIconXS
 	tabs = append(tabs, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(decline.Layout))
-	return layout.Inset{Left: ui.Space(0.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, tabs...)
 	})
 }
@@ -193,7 +193,7 @@ func chatAskTab(gtx C, th *ui.Theme, label string, i int, done, shown bool) D {
 			return ui.Fill(gtx, th.Accent, gtx.Metric.PxToDp(gtx.Constraints.Min.Y/2))
 		},
 		func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(0.75), Bottom: ui.Space(0.75)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
 				row := []layout.FlexChild{layout.Rigid(mark.Layout)}
 				if label != "" {
 					row = append(row, ui.Gap(1.5), layout.Rigid(text.Layout))
@@ -366,7 +366,7 @@ func chatContinueBar(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 		}
 	}
 	cont := th.Button(&q.send, i18n.T("chat.question.continue"))
-	cont.Size, cont.Disabled = ui.SizeSM, !ready
+	cont.Size, cont.Disabled, cont.Variant = ui.SizeSM, !ready, ui.VariantPrimary
 	if q.hot == len(a.Options)+1 {
 		cont.Keys, cont.Lit = "↵", true
 	}
@@ -376,7 +376,7 @@ func chatContinueBar(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.question.marked", i18n.Args{"count": marked})).Muted().Layout),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(cont.Layout),
 		)
 	})
@@ -406,7 +406,7 @@ func chatQuizRow(gtx C, th *ui.Theme, lit, enter bool, lead, content layout.Widg
 			return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Start}.Layout(gtx,
 					layout.Rigid(lead),
-					ui.Gap(2.5),
+					ui.Gap(2),
 					layout.Flexed(1, content),
 					layout.Rigid(func(gtx C) D {
 						if !enter {
@@ -432,7 +432,7 @@ func chatQuestionAnswered(gtx C, th *ui.Theme, asks []api.ChatAsk, r *api.ChatQR
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = maxW
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusLG) },
+			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusXL) },
 			func(gtx C) D {
 				return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2), Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 					return chatAnswerLines(gtx, on, asks, r.Answers)

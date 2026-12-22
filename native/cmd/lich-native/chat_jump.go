@@ -64,7 +64,7 @@ func chatJumpPill(gtx C, th *ui.Theme, hovered, live bool) D {
 		layout.Rigid(words.Layout),
 	)
 	m := op.Record(gtx.Ops)
-	d := layout.Inset{Left: ui.Space(2.5), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	d := layout.Inset{Left: ui.Space(2), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 	content := m.Stop()

@@ -40,7 +40,7 @@ func (u *window) chatDone(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
 		if r.reason == stopError {
 			fg = th.Destructive
 		}
-		return th.Text(ui.TextSM, chatDoneLabel(r.reason, r.took)).In(fg).Layout(gtx)
+		return th.Text(ui.TextXS, chatDoneLabel(r.reason, r.took)).In(fg).Layout(gtx)
 	}
 	if !r.folds {
 		return label(gtx, th.MutedForeground)

@@ -120,7 +120,7 @@ func (u *window) chatFilesHead(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
 	}
 	return chatBleedLine(gtx, th, &f.click, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, ui.Spanning(th.Text(ui.TextSM, chatFilesCount(r.count)).Muted().Layout)),
+			layout.Flexed(1, ui.Spanning(th.Text(ui.TextXS, chatFilesCount(r.count)).Muted().Weight(font.SemiBold).Layout)),
 			ui.Gap(2),
 			layout.Rigid(th.DiffStat(added, deleted).Layout),
 		)
@@ -191,7 +191,7 @@ const chatEditWhyShare = 0.5
 // once done or why it failed.
 func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, file string, running bool, added, deleted int, diff bool) D {
 	dir, name := path.Split(file)
-	base, folder := th.Text(ui.TextSM, name).Mono().Weight(font.Medium), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Mono().Muted()
+	base, folder := th.Text(ui.TextXS, name).Mono(), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Mono().Muted()
 	if running {
 		folder, base = folder.Shimmer(), base.Muted().Shimmer()
 	}
