@@ -445,7 +445,7 @@ func paletteFaceOf(on *ui.Theme, v *paletteView, r paletteRow, fg color.NRGBA, r
 		return paletteFace{
 			lead:     paletteRingOf(on, ring, e.Kind, "", false, ""),
 			text:     paletteLine(on, fg, externalLabel(e), shortPath(dir)),
-			trailing: paletteSmall(on, agoLabel(e.UpdatedAt, now)),
+			trailing: paletteSmall(on, shortAgo(e.UpdatedAt, now)),
 		}
 	}
 	return paletteFace{
@@ -507,7 +507,7 @@ func paletteHistoryFace(on *ui.Theme, h paletteHistory, query string, fg color.N
 			if h.gone || h.branch != "" {
 				children = append(children, layout.Rigid(mark), ui.Gap(2))
 			}
-			children = append(children, layout.Rigid(paletteSmall(on, agoLabel(h.ClosedAt, now))))
+			children = append(children, layout.Rigid(paletteSmall(on, shortAgo(h.ClosedAt, now))))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		},
 	}

@@ -86,7 +86,7 @@ func (s *settingsScreen) hotkeyPaneRows(th *ui.Theme) []layout.Widget {
 	s.scrollTo = -1
 	rows = append(rows, groupHeading(th, i18n.T("hotkeys.shortcuts.passthroughTitle"), false), hotkeyNote(th, i18n.T("settings.hotkeysSettings.passthroughNote")))
 	for _, r := range passthroughRows(runtime.GOOS) {
-		rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r) })
+		rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r, hotkeyRowPadY) })
 	}
 	return rows
 }
@@ -264,8 +264,8 @@ func captureButton(gtx C, th *ui.Theme, r *hotkeyRow, c combo, recording, confli
 // shortcutLine is ShortcutLine: what it does on the left, the chord as a key
 // cap on the right. An unassigned action has no chord to cap, and a cap
 // would read as a key to press.
-func shortcutLine(gtx C, th *ui.Theme, r shortcutRow) D {
-	return layout.Inset{Left: hotkeyLinePadX, Right: hotkeyLinePadX, Top: hotkeyRowPadY, Bottom: hotkeyRowPadY}.Layout(gtx, func(gtx C) D {
+func shortcutLine(gtx C, th *ui.Theme, r shortcutRow, padY unit.Dp) D {
+	return layout.Inset{Left: hotkeyLinePadX, Right: hotkeyLinePadX, Top: padY, Bottom: padY}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, th.Text(ui.TextSM, r.label).Layout),
 			layout.Rigid(layout.Spacer{Width: hotkeyRowGap}.Layout),
