@@ -11,18 +11,55 @@ import (
 func (u *window) newArtifactsTab() *artifactsTab {
 	t := newArtifactsTab(&u.model.artifacts)
 	t.peers = u.model.projectPeers
+	t.load = u.loadArtifact
 	t.open = u.openArtifact
+	t.stage = u.openArtifactInEditor
+	t.headed = func(session string) bool { st, _ := u.model.browserState(session); return st.Open && st.Headed }
+	t.onStage = u.model.pageShown
+	t.address = func(session string) string { st, _ := u.model.browserState(session); return pageURL(st) }
+	t.back = func(session string) {
+		u.sendBrowser(session, "back", func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, "back", "") })
+	}
+	t.page = u.dockPage
+	t.newViewer = u.newArtifactViewer
+	t.preview = u.previewArtifact
 	t.attach = u.attachArtifact
 	t.reveal = u.revealFolder
-	t.stage = u.openArtifactInEditor
 	return t
 }
 
-// openArtifact loads artifact name of session from in session's browser,
-// starting it when the session has none, and puts the browser on screen.
-func (u *window) openArtifact(session, from, name string) {
+// loadArtifact loads artifact name of session from in session's browser,
+// starting it when the session has none.
+func (u *window) loadArtifact(session, from, name string) {
 	u.sendBrowser(session, "open", func(ctx context.Context) error { return u.client.For(session).OpenArtifact(ctx, session, from, name) })
+}
+
+// openArtifact loads artifact name of session from in session's browser and
+// puts the browser on the stage.
+func (u *window) openArtifact(session, from, name string) {
+	u.loadArtifact(session, from, name)
 	u.openBrowser(session)
+}
+
+// newArtifactViewer is an editor of session's checkout for the dock.
+func (u *window) newArtifactViewer(session string) *fileEditor {
+	view, ok := u.model.sessionViewOf(session)
+	if !ok {
+		return nil
+	}
+	e := &u.editors
+	return newFileEditor(e.client, e.invalidate, e.family, e.size, view.path)
+}
+
+// previewArtifact draws what e holds: a Markdown file rendered, or an image.
+func (u *window) previewArtifact(gtx C, th *ui.Theme, root *ui.Root, e *fileEditor) error {
+	e.th, e.env = th, editorEnv{root: root, code: u.code, notify: func(t ui.Toast) { u.toaster.Show(t) }}
+	e.read()
+	if err := e.take(); err != nil {
+		return err
+	}
+	_, err := e.body(gtx, th)
+	return err
 }
 
 // attachArtifact puts at target's prompt, unsent, its terminal's or its

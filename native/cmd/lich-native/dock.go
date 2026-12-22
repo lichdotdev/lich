@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	icDockCode     = icons.Lucide("code")
+	icDockCode     = icons.Lucide("folder-tree")
 	icDockMaximize = icons.Lucide("maximize-2")
 	icDockMinimize = icons.Lucide("minimize-2")
 	icDockClose    = icons.Lucide("x")
@@ -212,7 +212,9 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 			return D{Size: gtx.Constraints.Max}
 		}),
 	)
-	d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
+	if d.openArtifact(in.sessionID) == nil {
+		d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
+	}
 	return saveWidth, err
 }
 
@@ -253,6 +255,9 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				width := gtx.Constraints.Max.X
+				if v := d.openArtifact(in.sessionID); v != nil {
+					return d.artifactHeader(gtx, th, root, v)
+				}
 				return D{Size: image.Pt(width, d.tabs(gtx, th, root, in).Size.Y)}
 			}),
 			layout.Rigid(func(gtx C) D {
@@ -278,6 +283,32 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 			}),
 		)
 	})
+}
+
+// openArtifact is the artifact the Artifacts tab shows over its list, nil for
+// none or for another tab.
+func (d *dock) openArtifact(session string) *artifactView {
+	if d.tab != dockArtifacts {
+		return nil
+	}
+	return d.artifacts.viewing(session)
+}
+
+// artifactHeader is the tabs' place with an artifact open: the file tree,
+// which leaves it, and the artifact's own half.
+func (d *dock) artifactHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
+	// The first tab's button, so a click on it is the one actTabs reads.
+	d.tabButtons = d.tabButtons[:min(len(d.tabButtons), 1)]
+	if len(d.tabButtons) == 0 {
+		d.tabButtons = append(d.tabButtons, new(dockTabButton))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return dockTabButtonLayout(gtx, th, root, d.tabButtons[0], dockTabSpec{glyph: icDockCode, label: i18n.T("dock.rightDock.tabCode")})
+		}),
+		ui.Gap(1),
+		layout.Flexed(1, func(gtx C) D { return d.artifacts.viewHeader(gtx, th, root, v) }),
+	)
 }
 
 // fitTabs keeps the dock at least as wide as its header needs, px, and redraws

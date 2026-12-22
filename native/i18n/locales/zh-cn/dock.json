@@ -24,9 +24,9 @@
     "showSource": "显示源码"
   },
   "artifacts": {
+    "position": "{index}/{total}",
     "empty": "智能体生成的页面和文件会显示在这里",
     "thisSession": "此会话",
-    "otherSessions": "其他会话",
     "options": "{name} 的选项",
     "openInBrowser": "在浏览器中打开",
     "attachToPrompt": "附加到提示词",

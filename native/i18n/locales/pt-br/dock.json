@@ -24,9 +24,9 @@
     "showSource": "Mostrar código-fonte"
   },
   "artifacts": {
+    "position": "{index} de {total}",
     "empty": "As páginas e os arquivos que os agentes criam aparecem aqui",
     "thisSession": "Esta sessão",
-    "otherSessions": "Outras sessões",
     "options": "Opções de {name}",
     "openInBrowser": "Abrir no navegador",
     "attachToPrompt": "Anexar ao prompt",

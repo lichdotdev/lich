@@ -94,6 +94,9 @@ type browserPaneUI struct {
 	// native is the front tab's lich-browser window the pane shows, nil
 	// where the pane draws the screencast.
 	native *webview.Page
+	// inDock is whether the dock drew the page last, not a pane: the dock's
+	// own box, floating, is not something over it to cut out.
+	inDock bool
 	// shotPicked is whether -browser-pick pointed at this pane's page.
 	shotPicked bool
 	// nativeSize is the page area's size in the last layout; overlaySent is
@@ -173,6 +176,7 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	size := r.Size()
 	u.spot(gtx, tourBrowserPane, func(C) D { return D{Size: size} })
 	focused := pane == v.layout.Focus
+	p.inDock = false
 	th := u.theme
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(paneRadius))
 	paint.FillShape(gtx.Ops, th.Background, shape.Op(gtx.Ops))
@@ -189,6 +193,16 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	toolbar.Constraints = layout.Exact(image.Pt(size.X, bar))
 	u.browserToolbar(toolbar, p, session, st)
 	tool.Pop()
+	u.browserCard(gtx, p, session, st, frame, card, focused)
+	u.paneFocusTarget(gtx, pane)
+	area.Pop()
+	paint.FillShape(gtx.Ops, line, clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+}
+
+// browserCard draws session's page in card: the page, the notes over it, its
+// dialog and the agent's cursor.
+func (u *window) browserCard(gtx C, p *browserPaneUI, session string, st api.BrowserState, frame browserFrame, card image.Rectangle, focused bool) {
+	line := u.theme.Over(u.theme.Border)
 	page := gtx
 	page.Constraints = layout.Exact(card.Size())
 	off := op.Offset(card.Min).Push(gtx.Ops)
@@ -197,7 +211,9 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	// Unlike a terminal, the page is not dimmed out of focus: the person keeps
 	// the session's prompt in focus nearly always, and watches the page.
 	u.browserPage(page, p, session, st, frame, focused)
-	u.spot(page, tourBrowserPage, func(C) D { return D{Size: page.Constraints.Max} })
+	if !p.inDock {
+		u.spot(page, tourBrowserPage, func(C) D { return D{Size: page.Constraints.Max} })
+	}
 	// DevTools in the page's place: the notes and the agent's cursor are the
 	// page's.
 	_, inspecting := devtoolsOf(st.Tabs)
@@ -213,9 +229,18 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	if !inspecting {
 		u.paintAgentCursor(gtx, p, session, card)
 	}
-	u.paneFocusTarget(gtx, pane)
-	area.Pop()
-	paint.FillShape(gtx.Ops, line, clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+}
+
+// dockPage draws session's page over the whole of gtx, in the dock, with no
+// tabs or toolbar of its own. It never takes the keys from the prompt.
+func (u *window) dockPage(gtx C, session string) {
+	p := u.browserPane(session)
+	p.onScreen, p.inDock = true, true
+	st, frame, marks := u.model.browserView(session)
+	card := image.Rectangle{Max: gtx.Constraints.Max}
+	u.playAgentCursor(gtx, p, marks, 0, 0, card)
+	p.dialog.sync(st.Dialog, p.answering(gtx.Now))
+	u.browserCard(gtx, p, session, st, frame, card, false)
 }
 
 // browserHeader is the page pane's top row: the page's tabs, then zoom,

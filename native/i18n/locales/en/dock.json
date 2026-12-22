@@ -24,9 +24,9 @@
     "showSource": "Show source"
   },
   "artifacts": {
+    "position": "{index} of {total}",
     "empty": "Pages and files the agents make appear here",
     "thisSession": "This session",
-    "otherSessions": "Other sessions",
     "options": "Options for {name}",
     "openInBrowser": "Open in browser",
     "attachToPrompt": "Attach to prompt",

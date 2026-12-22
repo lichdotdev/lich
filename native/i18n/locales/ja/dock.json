@@ -24,9 +24,9 @@
     "showSource": "ソースを表示"
   },
   "artifacts": {
+    "position": "{index}/{total}",
     "empty": "エージェントが作ったページやファイルがここに並びます",
     "thisSession": "このセッション",
-    "otherSessions": "ほかのセッション",
     "options": "{name} のオプション",
     "openInBrowser": "ブラウザーで開く",
     "attachToPrompt": "プロンプトに添付",
