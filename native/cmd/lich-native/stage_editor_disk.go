@@ -152,8 +152,11 @@ func (f *fileEditor) diskBanner(gtx C, th *ui.Theme) D {
 		d := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return f.bannerRow(gtx, on) }),
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Max.Y = min(room, gtx.Dp(diskBannerDiff))
-				gtx.Constraints.Min = gtx.Constraints.Max
+				height := min(room, gtx.Dp(diskBannerDiff))
+				if content, err := f.diff.Height(gtx, gtx.Constraints.Max.X); err == nil {
+					height = min(height, content)
+				}
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
 				// The diff stands on the code's ground, not on the warning's.
 				code := f.env.code
 				code.Background, code.GutterBackground = th.Over(th.Background), th.Over(th.Background)

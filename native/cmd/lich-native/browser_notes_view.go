@@ -304,7 +304,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	ui.InsetBorder(gtx, d.Size, radius, th.FloatEdge())
 }
 
 // noteEnterDuration and noteZoomFrom are a lich menu's animate-in, slowed a
@@ -410,7 +410,7 @@ func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
 	var buttons []layout.FlexChild
 	if n.editing >= 0 {
 		del := th.Button(&n.del, i18n.T("layouts.browser.deleteNote"))
-		del.Size, del.Variant = ui.SizeSM, ui.VariantDestructive
+		del.Size, del.Variant = ui.SizeSM, ui.VariantDestructiveGhost
 		buttons = append(buttons, layout.Rigid(del.Layout))
 	}
 	buttons = append(buttons,
@@ -502,7 +502,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 			}),
 			layout.Rigid(layout.Spacer{Height: noteTrayPad}.Layout),
 			layout.Rigid(func(gtx C) D {
-				ta := th.Textarea(&n.closing, i18n.T("layouts.browser.closingPlaceholder"))
+				ta := th.On(th.Popover).Textarea(&n.closing, i18n.T("layouts.browser.closingPlaceholder"))
 				ta.MaxHeight, ta.PadX = noteClosingMax, noteFieldPad
 				d := ta.Layout(gtx)
 				if d.Size.Y != n.closingHeight {
@@ -514,7 +514,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 		)
 	})
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	ui.InsetBorder(gtx, size, gtx.Dp(paneRadius), th.FloatEdge())
 }
 
 func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
@@ -530,7 +530,7 @@ func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			clear := th.Button(&n.clear, i18n.T("layouts.browser.clearNotes"))
-			clear.Variant, clear.Size = ui.VariantDestructive, ui.SizeSM
+			clear.Variant, clear.Size = ui.VariantDestructiveGhost, ui.SizeSM
 			return clear.Layout(gtx)
 		}),
 		ui.Gap(0.5),

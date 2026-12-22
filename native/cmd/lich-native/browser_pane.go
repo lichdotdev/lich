@@ -602,6 +602,7 @@ func (u *window) paintAgentCursor(gtx C, p *browserPaneUI, session string, card 
 	}
 	tint, icon, busy := u.agentLook(session)
 	p.cursor.observe(gtx.Now, busy)
+	p.cursor.clipped = p.native != nil && !u.badgeBox(gtx, &p.cursor, tint, u.theme.PrimaryForeground, icon).In(card)
 	if p.native != nil {
 		p.pageCursor = pageCursorOf(gtx, &p.cursor, tint, u.theme.PrimaryForeground, icon, card, u.pageScale(gtx))
 	}

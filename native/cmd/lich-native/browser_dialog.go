@@ -34,9 +34,6 @@ var (
 	dialogCardTop    = ui.Space(3)
 )
 
-// dialogCardRing is the card's outline, ui.Dialog's ring-foreground/10.
-const dialogCardRing = 0.1
-
 // dialogMessageLines is how many lines of the page's message the card shows:
 // a page can put anything in one, and the card must leave its buttons on screen.
 const dialogMessageLines = 8
@@ -213,7 +210,7 @@ func (u *window) dialogCardAt(gtx C, p *browserPaneUI, session string, origin im
 	no.add(gtx)
 	dialogClose(gtx, th, d, width, pad)
 	area.Pop()
-	paint.FillShape(gtx.Ops, ui.Alpha(th.Foreground, dialogCardRing), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	ui.InsetBorder(gtx, size, gtx.Dp(dialogCardRadius), th.FloatEdge())
 }
 
 // dialogClose is the card's ghost × at its top right, pad in, as every

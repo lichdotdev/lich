@@ -1277,14 +1277,18 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
 - **The address** is typed in the capsule's place: a click on it shows the whole URL, selected, on a
   `Background` well edged in the page's color at 0.60. A blank page and the new-tab page show the placeholder.
 - **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. The `⋯` menu is the
-  page zoom (its reset wears the chord in a key cap) and Open DevTools. Open in a window is not here: it is an
+  page zoom (its reset wears the chord in a key cap) and Open DevTools, in a menu's 26 rows under the Zoom row's
+  28. Open in a window is not here: it is an
   item of the browser row's menu in the sidebar.
 - **The page** is an island, `RadiusIsland`, edged only where the theme needs it (`IslandEdge`). Where the page is
   a window of the system's, the corners are cut out of it on whole pixels, without smoothing. In the dock it is a
   `RadiusLG` card with its hairline, as before. The notes bar floats over it on `ui.ElevationLow` with the
   floating ring, growing in as the composer's panels do, except on the new-tab page; while a note or a sketch
-  waits it becomes the head of the notes tray, on `ui.ElevationMid`, whose Clear is destructive and Send filled at
+  waits it becomes the head of the notes tray, on `ui.ElevationMid`, whose Clear is red words and Send filled at
   its end.
+- **What floats over the page** (the pill, the tray, a popover, the dialog) has its `th.FloatEdge()` line whole
+  inside its box: a page that is a window of its own shows nothing drawn past the box cut for it. For the same
+  reason the agent's cursor shows its badge there only when the badge fits the page whole.
 - **A JavaScript dialog** (`browser_dialog.go`) the page holds open is a card over the top of the page, with no
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,
   the message and a prompt's field, the ghost `SizeIconXS` × at its top right, which answers as Esc does, and the
@@ -1295,11 +1299,11 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
   ("Note 2" while editing one) in `TextSM` medium and the element in mono `Text2XS` muted on one line, cut with an
   ellipsis; the field, at least 80dp tall; the buttons at the right, Cancel (ghost) then Add note (Default, never
   white) with a plus, or Save, wearing `↵`'s cap and disabled while the field is blank, so Enter keeps nothing then
-  either; Delete (destructive) stands at the left end while a note is edited. It has no ×: Cancel and Esc close it.
+  either; Delete (`VariantDestructiveGhost`) stands at the left end while a note is edited. It has no ×: Cancel and Esc close it.
 - **The notes tray** floats `Space(2)` from the page's edges. Every box in it is `Space(1)` from its edge and every
   content starts on the column `Space(3)` in: the head (Select, Draw, how many wait, a failed send's line, Clear
-  destructive and Send, the one white button), a `RowHeight` row per note, and the closing field, both note fields
-  padded `Space(2)` at the sides. A row's × ends `Space(3)` from the tray's right edge. It does not name the
+  (`VariantDestructiveGhost`) and Send, the one white button), a `RowHeight` row per note, and the closing field, both note fields
+  padded `Space(2)` at the sides and on the popover's ground. A row's × ends `Space(3)` from the tray's right edge. It does not name the
   session, and the tools' chords are in their tooltips.
 - **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
   what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
@@ -1488,8 +1492,8 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
 - A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint` (0.14): one
   sentence, then Keep mine and Reload, both Secondary, the two ways out of the warning weighing the same
   (`stage_editor_disk.go`). Under them, in the same box, the diff of what the disk changed since the read on the
-  code's ground, unchanged runs collapsed to git's three lines of context, at most `diskBannerDiff` (240) tall so
-  the code stays in sight.
+  code's ground, unchanged runs collapsed to git's three lines of context, as tall as its lines and at most
+  `diskBannerDiff` (240), so the code stays in sight.
 - Another file or Close asks nothing: the text is saved first. Only a failed save or an undecided disk change
   asks, in a dialog: Cancel (ghost), Discard (destructive), Save (Default, never white).
 - A Markdown file an agent left in the session's artifact folder (the dock's Artifacts tab) opens in the same

@@ -18,6 +18,9 @@ var icBrowserMore = icons.Lucide("ellipsis")
 // browserMenuWidth fits the Zoom row and the longest reset label beside its chord.
 const browserMenuWidth = unit.Dp(224)
 
+// browserMenuRowHeight is a menu's row, ui.Menu's.
+const browserMenuRowHeight = unit.Dp(26)
+
 // zoomValueMinWidth keeps the reading as wide as "200%", so stepping never
 // shifts the buttons around it.
 var zoomValueMinWidth = ui.Space(10)
@@ -83,18 +86,18 @@ func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session
 		})
 	}
 	resetRow := func(gtx C) D {
-		return th.PopoverRow(&z.reset, func(gtx C, th *ui.Theme) D {
+		return browserMenuRow(gtx, th, &z.reset, func(gtx C, th *ui.Theme) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("layouts.browser.zoomReset")).Layout),
 				ui.Gap(2),
 				layout.Rigid(th.KeyCap(zoomChord("0", isMac)).Layout),
 			)
-		}).Layout(gtx)
+		})
 	}
 	devRow := func(gtx C) D {
-		return th.PopoverRow(&z.devtools, func(gtx C, th *ui.Theme) D {
+		return browserMenuRow(gtx, th, &z.devtools, func(gtx C, th *ui.Theme) D {
 			return th.Text(ui.TextSM, i18n.T("layouts.browser.openDevTools")).Layout(gtx)
-		}).Layout(gtx)
+		})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(zoomRow),
@@ -102,6 +105,26 @@ func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session
 		layout.Rigid(resetRow),
 		layout.Rigid(devRow),
 	)
+}
+
+// browserMenuRow is one of the menu's clickable rows.
+func browserMenuRow(gtx C, th *ui.Theme, click *ui.Clickable, content func(C, *ui.Theme) D) D {
+	return click.Layout(gtx, func(gtx C) D {
+		bg := th.Surface
+		if click.Hovered() {
+			bg = th.Accent
+		}
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D {
+				gtx.Constraints.Min.Y = gtx.Dp(browserMenuRowHeight)
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.W.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return content(gtx, th.On(bg)) })
+				})
+			},
+		)
+	})
 }
 
 func zoomDisplay(zoom float64) string { return fmt.Sprintf("%d%%", int(math.Round(zoom*100))) }
