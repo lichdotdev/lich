@@ -104,7 +104,7 @@ func (p *pullsScreen) stateButton(gtx C, th *ui.Theme) D {
 		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: s.label(), Checked: s == p.state, OnClick: func() { p.state = s }}
 	}
 	b := th.Button(&p.stateClick, p.state.label())
-	b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
+	b.TrailingIcon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
 	return th.DropdownMenu(p.root, &p.stateMenu, entries).Layout(gtx, b.Layout)
 }
 

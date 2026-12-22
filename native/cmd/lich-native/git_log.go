@@ -172,7 +172,7 @@ func (g *gitPanel) authorFilter(gtx C, th *ui.Theme, view gitLogView) D {
 		label = g.filter.author
 	}
 	b := th.Button(&g.author, gitCleanLine(label))
-	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeXS, icPullDown
+	b.Variant, b.Size, b.TrailingIcon = ui.VariantGhost, ui.SizeXS, icPullDown
 	return th.DropdownMenu(g.root, &g.authorMenu, entries).Layout(gtx, b.Layout)
 }
 
@@ -205,7 +205,7 @@ func (g *gitPanel) dateFilter(gtx C, th *ui.Theme) D {
 		label = gitDateLabel(g.sinceDays)
 	}
 	b := th.Button(&g.date, label)
-	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeXS, icPullDown
+	b.Variant, b.Size, b.TrailingIcon = ui.VariantGhost, ui.SizeXS, icPullDown
 	return th.DropdownMenu(g.root, &g.dateMenu, entries).Layout(gtx, b.Layout)
 }
 

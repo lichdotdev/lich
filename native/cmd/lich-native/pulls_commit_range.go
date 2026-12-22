@@ -86,7 +86,7 @@ func (v *pullView) commitPicker(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 	chip := func(gtx C) D {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(commitChipWidth))
 		b := th.Button(&k.face, label)
-		b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeXS
+		b.TrailingIcon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeXS
 		if picked {
 			b.Variant = ui.VariantSecondary
 		}
