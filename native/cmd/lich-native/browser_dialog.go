@@ -190,6 +190,10 @@ func (u *window) dialogCardAt(gtx C, p *browserPaneUI, session string, origin im
 		d.noAt = no.rect().Add(at).Add(origin)
 	}
 
+	// A page that is a window of its own would be over the card.
+	radius := gtx.Dp(dialogCardRadius)
+	p.notes.cut(image.Rectangle{Min: at, Max: at.Add(size)}, radius, radius)
+
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	defer d.motion.push(gtx, size, size.X/2)()
 	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(dialogCardRadius))

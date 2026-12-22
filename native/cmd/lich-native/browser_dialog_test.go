@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func dialogMark(at time.Time, action string) browserMark {
@@ -143,4 +145,23 @@ func TestDialogFromNamesThePagesHost(t *testing.T) {
 	if got := dialogFrom("about:blank"); got != "This page says" {
 		t.Errorf("about:blank: got %q", got)
 	}
+}
+
+// A page that is a window of the system's is over everything the window draws
+// there, so the card is cut out of it.
+func TestDialogCardIsCutOutOfThePage(t *testing.T) {
+	u := &window{}
+	p := &browserPaneUI{notes: newBrowserNotes()}
+	p.dialog.sync(&api.BrowserDialog{Type: "confirm", Message: "Delete this list?"}, false)
+	rig := newFrameRig(image.Pt(700, 400), func(gtx C, th *ui.Theme) {
+		u.theme = th
+		p.notes.cuts = p.notes.cuts[:0]
+		u.dialogCardAt(gtx, p, "s", image.Point{})
+	})
+	rig.settle(t)
+	mid := p.dialog.okAt.Min.Add(p.dialog.okAt.Max).Div(2)
+	if slices.ContainsFunc(p.notes.cuts, mid.In) {
+		return
+	}
+	t.Errorf("no cut covers the card's OK at %v: %v", mid, p.notes.cuts)
 }
