@@ -81,7 +81,7 @@ func servicesHint(t servicesTally) string {
 }
 
 // serviceGlyphInk is a row's glyph in its state's tone: TonePass while it is
-// up, Destructive once it failed, muted while it is down.
+// up, Destructive once it failed, dim while it is down.
 func serviceGlyphInk(th *ui.Theme, v backend.Service) color.NRGBA {
 	switch {
 	case serviceUp(v):
@@ -89,11 +89,11 @@ func serviceGlyphInk(th *ui.Theme, v backend.Service) color.NRGBA {
 	case v.State == api.ServiceFailed:
 		return th.Destructive
 	}
-	return th.MutedForeground
+	return th.Dim()
 }
 
-// serviceCorner is a row's corner slot: the … under the pointer or while its
-// menu is open, the spinner while the service stops, empty otherwise.
+// serviceCorner is what stands for a row's readout: the … under the pointer or
+// while its menu is open, the spinner while the service stops.
 func serviceCorner(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, more *ui.Clickable, menu *ui.MenuState, lit bool, entries func() []ui.MenuEntry) D {
 	size := gtx.Dp(cardSlotSize)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
@@ -113,7 +113,7 @@ func serviceCorner(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, more *
 // serviceReadout is a row's end: how long it has run, or how it failed; a
 // stopped service says nothing, its muted name already does.
 func serviceReadout(gtx C, th *ui.Theme, v backend.Service) D {
-	l := th.Text(ui.TextXS, serviceStateText(v, gtx.Now)).Mono().Muted()
+	l := th.Text(ui.TextXS, serviceStateText(v, gtx.Now)).Mono().In(th.Dim())
 	switch v.State {
 	case api.ServiceRunning:
 		elapsed := gtx.Now.Sub(time.UnixMilli(v.StartedAt))

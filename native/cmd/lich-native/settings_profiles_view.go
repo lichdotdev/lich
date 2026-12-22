@@ -20,7 +20,7 @@ var (
 	profilePickerW   = ui.Space(56)
 	profileAvatarRow = ui.Space(7)
 	profileAvatarSel = ui.Space(5)
-	profileRowPadY   = ui.Space(2.5)
+	profileRowPadY   = ui.Space(2)
 	icProfileMore    = icons.Lucide("ellipsis")
 	icProfileLogIn   = icons.Lucide("log-in")
 	icProfileCopy    = icons.Lucide("copy")
@@ -137,7 +137,7 @@ func (s *settingsScreen) profileOption(gtx C, th *ui.Theme, c *profileSettings, 
 		bg := th.Surface
 		if click.Hovered() {
 			bg = th.Accent
-			ui.Fill(gtx, bg, ui.RadiusSM)
+			ui.Fill(gtx, bg, ui.RadiusLG)
 		}
 		on := th.On(bg)
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {

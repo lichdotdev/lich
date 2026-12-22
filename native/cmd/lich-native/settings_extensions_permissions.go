@@ -3,9 +3,7 @@ package main
 import (
 	"image/color"
 	"slices"
-	"strings"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/extension"
@@ -81,9 +79,8 @@ func newPermissions(granted, wanted []string) []string {
 // permissionList is the uppercase label over one line per permission, the
 // ones that act in the wait tone and the ones in added marked as new.
 func permissionList(gtx C, th *ui.Theme, permissions, added []string) D {
-	label := strings.ToUpper(i18n.T("settings.extensionsSettings.permissionsLabel"))
 	children := []layout.FlexChild{
-		layout.Rigid(th.Text(ui.Text2XS, label).Weight(font.SemiBold).Leading(text2XSLeading).Muted().Layout),
+		layout.Rigid(th.SectionHeading(i18n.T("settings.extensionsSettings.permissionsLabel")).Layout),
 	}
 	for _, p := range permissions {
 		line := th.Text(ui.TextSM, permissionText(p)).In(permissionTone(th, p)).Wrapped().Layout

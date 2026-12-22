@@ -22,12 +22,12 @@ import (
 var (
 	themeDetailMaxW    = unit.Dp(980) // .dlg width 980px
 	themeDetailMargin  = ui.Space(8)
-	themeDetailTopPad  = layout.Inset{Top: unit.Dp(14), Bottom: unit.Dp(14), Left: ui.Space(4), Right: ui.Space(4)}
+	themeDetailTopPad  = layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: ui.Space(4), Right: ui.Space(4)}
 	themeDetailPad     = ui.Space(4)  // .dlg .cols padding 16px, gap 16px
 	themeDetailSideW   = unit.Dp(250) // .side width 250px
 	themeDetailSideGap = ui.Space(3)  // .side gap 12px
 	themeDetailPreview = unit.Dp(470) // .bp height 470px
-	themeDetailNameGap = unit.Dp(10)  // .top gap 10px
+	themeDetailNameGap = ui.Space(2)
 	icThemeTry         = icons.Lucide("eye")
 	icThemeRepo        = icons.Lucide("external-link")
 )
@@ -184,7 +184,7 @@ func (s *settingsScreen) themeDetailSide(gtx C, th *ui.Theme, pack themePack, lo
 		gap,
 	}
 	if pack.def.Description != "" {
-		children = append(children, layout.Rigid(th.Text(settingsDescSize, pack.def.Description).Muted().Leading(catalogDescLeading).Wrapped().Layout), gap)
+		children = append(children, layout.Rigid(th.Text(ui.TextXS, pack.def.Description).Muted().Wrapped().Layout), gap)
 	}
 	children = append(children,
 		layout.Rigid(func(gtx C) D { return s.themeDetailActions(gtx, th, pack, look) }),

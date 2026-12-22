@@ -2,9 +2,13 @@ package main
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -107,5 +111,121 @@ func TestTheServicesScreenOfAProjectWithNone(t *testing.T) {
 	r.click(t, r.at(t, i18n.T("sidebar.services.newService")))
 	if act.service != (serviceRequest{op: serviceAdd, project: "p"}) {
 		t.Errorf("New service asked %+v", act.service)
+	}
+}
+
+// With no service, New service is the empty screen's button alone.
+func TestTheServicesHeaderLeavesNewServiceToTheEmptyScreen(t *testing.T) {
+	label := i18n.T("sidebar.services.newService")
+	for total, want := range map[int]bool{0: false, 1: true} {
+		s := newServicesScreen()
+		var act sidebarAction
+		r := newFrameRig(image.Pt(640, 100), func(gtx C, th *ui.Theme) {
+			s.header(gtx, th, "p", servicesTally{total: total}, &act)
+		})
+		r.frame()
+		if r.shows(label) != want {
+			t.Errorf("with %d services the header draws %s", total, r.drawn())
+		}
+	}
+}
+
+// Under the pointer the … takes the readout's place, and leaves the address.
+func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
+	s := newServicesScreen()
+	web := svc("web", "p", api.ServiceFailed)
+	code := 1
+	web.ExitCode, web.URL = &code, "http://localhost:5173/"
+	var act sidebarAction
+	r := newFrameRig(image.Pt(320, 100), func(gtx C, th *ui.Theme) {
+		s.rowList(gtx, th, new(ui.Root), []backend.Service{web}, "", func(string) {}, &act)
+	})
+	r.frame()
+	if !r.shows("exit 1") {
+		t.Fatalf("a failed row at rest draws %s", r.drawn())
+	}
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: r.at(t, "web")})
+	r.frame()
+	r.frame()
+	if r.shows("exit 1") || !r.shows("localhost:5173") {
+		t.Errorf("a hovered row draws %s", r.drawn())
+	}
+}
+
+// In every language the Ctrl+C hint is whole or absent, and the buttons keep
+// their width on the narrow window's console, whatever the name and state ask.
+func TestTheConsoleBarCutsNeitherItsHintNorItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	const wide, narrow = 900, 300
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		hint := i18n.T("sidebar.services.console.ctrlC")
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped} {
+			buttons := map[int][]int{}
+			for _, width := range []int{wide, narrow} {
+				u := &window{model: newTestModel(nil), console: newServiceConsole()}
+				r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+					u.consoleBar(gtx, th, svc("a-storybook-with-a-long-name", "p", state))
+				})
+				r.frame()
+				if running := state == api.ServiceRunning; r.shows(hint) != (running && width == wide) {
+					t.Errorf("%s %s at %d: the bar draws %s", l, state, width, r.drawn())
+				}
+				for _, n := range r.nodes() {
+					if n.Desc.Class == semantic.Button {
+						buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
+					}
+				}
+			}
+			slices.Sort(buttons[wide])
+			slices.Sort(buttons[narrow])
+			if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
+				t.Errorf("%s %s: buttons %v wide, %v narrow", l, state, buttons[wide], buttons[narrow])
+			}
+		}
+	}
+}
+
+// The terminal is not zoomed, so its own padding is taken off at its scale and
+// its text stays on the bar's column at any zoom.
+func TestTheConsolesTextStaysOnTheBarsColumnWhenZoomed(t *testing.T) {
+	unzoomed := unit.Metric{PxPerDp: 1, PxPerSp: 1}
+	for _, zoom := range []float32{0.75, 1, 1.5, 2} {
+		gtx := C{Metric: unit.Metric{PxPerDp: zoom, PxPerSp: zoom}}
+		if got, want := consoleLead(gtx, unzoomed)+unzoomed.Dp(terminalPadding.Left), gtx.Dp(consolePadX); got != want {
+			t.Errorf("zoom %v: the text starts at %d, the bar's at %d", zoom, got, want)
+		}
+	}
+}
+
+// The state's dot keeps its room: the name yields before the buttons reach it.
+func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped, api.ServiceFailed} {
+			for _, name := range []string{"web", "a-storybook-with-a-long-name"} {
+				for _, width := range []int{260, 300, 420, 900} {
+					u := &window{model: newTestModel(nil), console: newServiceConsole()}
+					r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+						u.consoleBar(gtx, th, svc(name, "p", state))
+					})
+					r.frame()
+					var dot image.Rectangle
+					button := width
+					for _, n := range r.nodes() {
+						if n.Desc.Description != "" {
+							dot = n.Desc.Bounds
+						}
+						if n.Desc.Class == semantic.Button {
+							button = min(button, n.Desc.Bounds.Min.X)
+						}
+					}
+					if dot.Empty() || dot.Max.X > button {
+						t.Errorf("%s %s %q at %d: the dot is at %v, the buttons start at %d", l, state, name, width, dot, button)
+					}
+				}
+			}
+		}
 	}
 }

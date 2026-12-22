@@ -14,12 +14,14 @@ func (u *window) catalogShot() {
 	g := &u.settings.extensions.grid
 	switch mode {
 	case "detail":
+		u.settings.extensions.view.Selected = extensionsViewCatalog
 		g.detail.show(arg)
 	case "install":
 		u.settings.prepareInstall(installFromCatalog, arg)
 	case "installed":
 		u.settings.extensions.view.Selected = extensionsViewInstalled
 	case "filter":
+		u.settings.extensions.view.Selected = extensionsViewCatalog
 		tab, query, _ := strings.Cut(arg, ":")
 		g.tabs.Selected, _ = strconv.Atoi(tab)
 		g.query.SetText(query)

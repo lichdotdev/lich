@@ -98,7 +98,7 @@ func (u *window) serverSettingsRow(gtx C, th *ui.Theme, s backend.Server) D {
 	st := u.servers.settings.row(s.ID)
 	hovered := st.hover.Update(gtx.Source)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	d := layout.Inset{Top: serverRowPadY, Bottom: serverRowPadY}.Layout(gtx, func(gtx C) D {
+	d := layout.Inset{Left: rowPadX, Right: rowPadX, Top: serverRowPadY, Bottom: serverRowPadY}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return u.serverSettingsName(gtx, th, st, s, gtx.Now) }),
 			ui.Gap(2),
@@ -127,9 +127,9 @@ func (u *window) serverSettingsName(gtx C, th *ui.Theme, st *serverRowState, s b
 	line := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return icServer.Layout(gtx, ui.Space(4), th.MutedForeground) }),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextSM, s.Name).Weight(font.Medium).Layout),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, s.Destination).Muted().Mono().Layout),
 		)
 	}
