@@ -161,10 +161,6 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to start pty for %q: %w", opts.ID, err)
 	}
-	if opts.Kind == providers.Codex {
-		go s.checkCodexHook(opts.ID, l.cli)
-	}
-
 	box := newOutbox(header, func(frame []byte) {
 		if s.ws != nil && s.ws.send(frame) {
 			return
@@ -193,6 +189,9 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 		isCard:       l.isCard,
 		card:         l.card,
 		reaped:       make(chan struct{}),
+	}
+	if opts.Kind == providers.Codex {
+		sess.stopHookCheck = s.startCodexHookCheck(opts.ID, l.cli)
 	}
 	if opts.Kind == providers.Antigravity {
 		sess.prog.setAllowBlocked()

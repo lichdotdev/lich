@@ -40,6 +40,9 @@ func (s *Service) stream(id string, sess *session) {
 		}
 	}
 	code, _ := p.Wait()
+	// Before the eviction below, so a Close racing this reap still finds the
+	// session and waits for the check too.
+	sess.endHookCheck()
 	if sess.reaped != nil {
 		close(sess.reaped)
 	}
