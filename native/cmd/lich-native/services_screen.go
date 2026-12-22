@@ -52,7 +52,7 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 		return nil
 	}
 	th := u.theme.On(u.theme.Sidebar)
-	if !th.Overlays.Open() && !u.settings.services.open && escapePressed(gtx) {
+	if !th.Overlays.Open() && u.terminalTakesKeys(gtx) && escapePressed(gtx) {
 		u.model.closeServices()
 		u.model.invalidate()
 	}
@@ -269,10 +269,10 @@ func serviceAddress(gtx C, th *ui.Theme, url string, link *ui.Clickable) D {
 // servicesOnScreen is whether the Services screen is what the stage shows,
 // no other screen covering it.
 func (u *window) servicesOnScreen(v stageView) bool {
-	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open
+	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open
 }
 
-// toggleServices is the top bar's Services button: it closes the screen while
+// toggleServices is the rail's Services button: it closes the screen while
 // it is on screen, and otherwise puts it there over whatever covered it.
 func (u *window) toggleServices() {
 	p, ok := u.model.project()

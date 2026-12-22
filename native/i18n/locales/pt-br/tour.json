@@ -42,7 +42,7 @@
   "done": "Concluir",
   "skip": "Pular tour",
   "skipped": {
-    "title": "O tour está no menu",
-    "body": "Abra de novo em Guias, no menu do canto superior direito."
+    "title": "O tour está em Guias",
+    "body": "Abra de novo em Guias, na parte de baixo da barra à esquerda."
   }
 }

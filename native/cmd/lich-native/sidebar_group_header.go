@@ -23,7 +23,6 @@ const text2XSLeading unit.Sp = 16
 // and a refusing header's opacity.
 const (
 	headerTitleOpacity  = 0.7
-	folderTitleOpacity  = 0.85
 	headerDropFill      = 0.15
 	headerRefuseOpacity = 0.45
 )

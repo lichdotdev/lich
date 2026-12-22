@@ -982,7 +982,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.usageView.open {
-						u.applyUsage(u.usageView.layout(gtx, u.theme, u.usageInput()))
+						u.usageStage(gtx)
 						return D{Size: gtx.Constraints.Max}
 					}
 					if u.pulls.open && !v.home {

@@ -14,7 +14,7 @@ import (
 // An author's avatar sits in the lists' glyph column, GitHub's way: the
 // column of faces is what the eye scans a conversation by.
 var (
-	authorAvatarSize = unit.Dp(2 * sessionTreeRingR)
+	authorAvatarSize = unit.Dp(22)
 	authorAvatarGap  = pullsLineGap
 )
 

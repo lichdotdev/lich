@@ -157,6 +157,7 @@ func (u *window) applyTopbar(act topbarAction) {
 func (u *window) applySettingsAction(act topbarAction) {
 	open := func(scope string) {
 		tabs, _ := u.model.projectTabs()
+		u.settings.leaveExtensions()
 		u.settings.show(scope, settingsProjectsOf(tabs))
 	}
 	leaving := act.home || act.show != ""
@@ -166,10 +167,6 @@ func (u *window) applySettingsAction(act topbarAction) {
 	case act.settings && u.settings.open && u.settings.section != sectionExtensions, leaving && u.settings.open:
 		u.settings.hide()
 	case act.settings:
-		// Extensions is the rail's own screen, not a page Settings reopens on.
-		if u.settings.section == sectionExtensions {
-			u.settings.openSection(sectionGeneral)
-		}
 		open("")
 	default:
 		return
@@ -187,16 +184,16 @@ func (u *window) showAgents() {
 	u.model.invalidate()
 }
 
-// toggleExtensionsScreen opens the extensions of the shown project's machine,
-// or closes them while they are open.
+// toggleExtensionsScreen opens the extensions, this computer's, or closes them
+// while they are open.
 func (u *window) toggleExtensionsScreen() {
 	if u.settings.open && u.settings.section == sectionExtensions {
 		u.settings.hide()
 	} else {
 		u.uncoverStage()
-		tabs, active := u.model.projectTabs()
+		tabs, _ := u.model.projectTabs()
 		u.settings.openSection(sectionExtensions)
-		u.settings.show(backend.ServerOf(active), settingsProjectsOf(tabs))
+		u.settings.show("", settingsProjectsOf(tabs))
 	}
 	u.model.invalidate()
 }

@@ -42,7 +42,7 @@
   "done": "Done",
   "skip": "Skip tour",
   "skipped": {
-    "title": "The tour is in the menu",
-    "body": "Open it again from Guides, in the menu at the top right."
+    "title": "The tour is in Guides",
+    "body": "Open it again from Guides, at the foot of the rail on the left."
   }
 }

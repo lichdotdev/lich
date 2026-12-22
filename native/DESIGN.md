@@ -415,7 +415,7 @@ Every island keeps its content `Space(2)` (8px) from its rounded edge, on all fo
 the Settings search field, a nav row, the Pulls back button and tree toggle all start at 8px, and their
 hover fill spans the 8px edge to edge.
 
-Every list row is padded `Space(2)` (8px, `rowInset`; `navRowPadX` is `Space(1.5)`), so
+Every list row is padded `Space(2)` (8px, `rowInset`; `navRowPadX` is the same), so
 the window's lists read on one grid, the sidebar's tree's:
 
 - **The node column** starts at 16px from the island's edge and is 18px wide: a tree row's ring sits in it,
@@ -2075,7 +2075,8 @@ it had its role stays there in the store and shows in Bots, its unfiled children
 no card is dropped into the section or carried out of it.
 A bot's sidebar row is its look at 24dp over the ring's column, the name and muted role, and no provider mark: its
 look already names it, on a 32dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
-whole multiple of its frame and nearest-neighbour. It plays the pose of its session's state (working, waiting, a
+whole multiple of its frame and nearest-neighbour; the 24dp face of a sidebar row and a channel's lists is the
+one exception, a drawing decision. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
 holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,
 left, right, up or up and right, one per bot by its id (`bot_gaze.go`); the pointer on the row centres them, each time

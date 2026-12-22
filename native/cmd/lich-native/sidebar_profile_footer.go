@@ -188,9 +188,7 @@ func (pf *profileFooter) card(gtx C, th *ui.Theme, a sidebarAccount) D {
 		row := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, a.kind, 2*sessionTreeRingR, markPixel) }),
 			ui.Gap(2),
-			layout.Rigid(on.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
-			ui.Gap(2),
-			layout.Flexed(1, on.Text(ui.TextXS, a.plan.Plan).Muted().Truncated().Layout),
+			layout.Flexed(1, func(gtx C) D { return accountName(gtx, on, name, a.plan.Plan) }),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return icProfileFooter.Layout(gtx, ui.Space(3.5), on.MutedForeground) }),
 		}
@@ -206,6 +204,19 @@ func (pf *profileFooter) card(gtx C, th *ui.Theme, a sidebarAccount) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 			})
 		},
+	)
+}
+
+// accountName is the profile's name and its plan: the plan is measured first,
+// so a long name truncates instead of squeezing it out.
+func accountName(gtx C, th *ui.Theme, name, plan string) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout(gtx)
+		}),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, plan).Muted().Truncated().Layout),
 	)
 }
 

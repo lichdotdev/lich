@@ -104,6 +104,8 @@ type settingsScreen struct {
 	theme  *themePicker
 	footer *footer
 	look   appearanceControls
+	// behindSection and behindPage are the page Extensions covers.
+	behindSection, behindPage string
 	// revealing is the row reveal asked for, lit on the next frame.
 	revealing *settingHit
 
@@ -147,6 +149,10 @@ func newSettingsScreen(ctx context.Context, c *backend.Client, root *ui.Root, in
 func (s *settingsScreen) load() error {
 	raw, err := s.client.GetSetting(s.ctx, settingsSectionKey, "")
 	s.section, s.page = parseSettingsSection(raw), settingsPageOf(raw)
+	// Stored by the lich that had Extensions among Settings' pages.
+	if s.section == sectionExtensions {
+		s.section, s.page = defaultSection, ""
+	}
 	return err
 }
 
@@ -166,6 +172,7 @@ func (s *settingsScreen) show(scope string, projects []settingsProject) {
 }
 
 func (s *settingsScreen) hide() {
+	s.leaveExtensions()
 	s.open = false
 	s.watchPlans()
 }

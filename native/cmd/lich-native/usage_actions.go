@@ -8,7 +8,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// toggleUsage is the top bar's Usage button: it opens the screen over
+// toggleUsage is the rail's Usage button: it opens the screen over
 // whatever covers the stage, and closes it while it is open.
 func (u *window) toggleUsage() {
 	if u.usageView.open {
@@ -42,6 +42,12 @@ func (u *window) applyUsage(act usageAction) {
 
 // usageInput is what the screen reads off the model this frame; it keeps the
 // plan readings it shows current while it is open.
+func (u *window) usageStage(gtx C) {
+	in := u.usageInput()
+	in.fieldHeld = !u.terminalTakesKeys(gtx)
+	u.applyUsage(u.usageView.layout(gtx, u.theme, in))
+}
+
 func (u *window) usageInput() usageInput {
 	keys, plans := u.usagePlans()
 	u.usageView.follow(keys, u.model.quota.watch)

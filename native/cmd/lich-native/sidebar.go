@@ -340,7 +340,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 			}),
 		}
 		// A section's label carries its own room over it (sectionLine).
-		if split || !view.headed() {
+		if split || s.header.open || !view.headed() {
 			children = append(children, ui.VGap(1))
 		}
 		if s.header.open && !split {

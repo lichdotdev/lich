@@ -46,14 +46,7 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	height := gtx.Constraints.Max.Y - gtx.Dp(topbarHeight) - gtx.Dp(gutter)
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(appRailWidth), max(height, 0)))
 	on := th.On(th.Canvas)
-	for _, c := range []struct {
-		click *ui.Clickable
-		did   *bool
-	}{{&t.agents, &act.agents}, {&t.pulls, &act.pulls}, {&t.services, &act.services}, {&t.usage, &act.usage}, {&t.extensions, &act.extensions}, {&t.settings, &act.settings}} {
-		if c.click.Clicked(gtx) {
-			*c.did = true
-		}
-	}
+	t.railClicks(gtx, act)
 	button := func(e railEntry) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D { return t.railButton(gtx, on, e) })
 	}
@@ -93,6 +86,18 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	layout.Inset{Top: appRailPad, Bottom: appRailPad}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
 	})
+}
+
+// railClicks reads the screens' buttons into the strip's action.
+func (t *topbar) railClicks(gtx C, act *topbarAction) {
+	for _, c := range []struct {
+		click *ui.Clickable
+		did   *bool
+	}{{&t.agents, &act.agents}, {&t.pulls, &act.pulls}, {&t.services, &act.services}, {&t.usage, &act.usage}, {&t.extensions, &act.extensions}, {&t.settings, &act.settings}} {
+		if c.click.Clicked(gtx) {
+			*c.did = true
+		}
+	}
 }
 
 func (t *topbar) railButton(gtx C, th *ui.Theme, e railEntry) D {

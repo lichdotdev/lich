@@ -66,18 +66,18 @@ func TestTheSidebarKeepsTheSessionLitUnderServices(t *testing.T) {
 // The project's tab stays lit under Settings and Extensions, as under the
 // rail's other screens, and a click on it goes back to the project's stage.
 func TestTheLitTabLeavesAScreenOfTheRail(t *testing.T) {
-	bar := newTopbar(&ui.Root{})
-	tabs := []projectTab{{ID: "p", Name: "lich"}}
-	f := topbarFrame{stripX: 60, tabs: tabs, active: "p", settings: true}
-	var act topbarAction
-	r := newFrameRig(image.Pt(600, 60), func(gtx C, th *ui.Theme) {
-		if a := bar.layout(gtx, th, f); a.agents || a.show != "" {
-			act = a
+	for _, section := range []string{sectionGeneral, sectionExtensions} {
+		u, _, _ := welcomeRig(t, installedClaude)
+		u.pulls, u.usageView, u.extension = new(pullsScreen), new(usageScreen), new(extensionScreen)
+		u.settings.open, u.settings.section = true, section
+		f := topbarFrame{stripX: 60, tabs: []projectTab{{ID: "p", Name: "lich"}}, active: "p",
+			settings: section != sectionExtensions, extensionsOpen: section == sectionExtensions}
+		bar := newTopbar(&ui.Root{})
+		r := newFrameRig(image.Pt(600, 60), func(gtx C, th *ui.Theme) { u.applyTopbar(bar.layout(gtx, th, f)) })
+		r.frame()
+		r.click(t, r.at(t, "lich"))
+		if u.settings.open {
+			t.Errorf("%s: a click on the lit tab left the screen open", section)
 		}
-	})
-	r.frame()
-	r.click(t, r.at(t, "lich"))
-	if !act.agents {
-		t.Errorf("a click on the lit tab asked %+v, want the sessions", act)
 	}
 }

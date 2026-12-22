@@ -33,7 +33,6 @@ var (
 	icInbox        = icons.Lucide("inbox")
 	icPullRequests = icons.Lucide("git-pull-request-arrow")
 	icSettings     = icons.Lucide("settings")
-	icGuides       = icons.Lucide("circle-question-mark")
 	icWelcome      = icons.Lucide("book-open")
 )
 
