@@ -93,8 +93,9 @@ language at the **end** of every list so parallel additions merge as a union.
   language prefix".
 - `locales/<tag-lowercase>/`: one JSON file per namespace in `locales/en/` (list it, don't remember it),
   every key English has.
-- Plurals: write the CLDR forms the language uses; a language with forms other than one/other extends
-  `PluralForm` (`extension/i18n/plural.go`, which `native/i18n/plural.go` calls), as Russian does.
+- Plurals: write the CLDR forms the language uses; a language that tells any form apart adds its rule to
+  `PluralForm` (`extension/i18n/plural.go`, which `native/i18n/plural.go` calls); one with no rule there always
+  reads `other`.
 
 **Backend** (`internal/prompt/`)
 - `prompt.go`: a `Lang` const, `Langs` (append), the `catalogs` map.
