@@ -46,16 +46,12 @@ func (b writeBox) layout(gtx C, th *ui.Theme) D {
 	ta := on.Textarea(b.editor, b.placeholder)
 	ta.Bare, ta.Disabled = true, b.busy
 	ta.PadX, ta.PadY, ta.MaxHeight = writeBoxPadX, writeBoxPadY, writeBoxMax
-	radius := ui.RadiusLG
-	if ground == th.Background {
-		radius = ui.RadiusLG
-	}
 	children := []layout.FlexChild{layout.Rigid(ta.Layout)}
 	if !b.resting {
 		children = append(children, layout.Rigid(func(gtx C) D { return b.buttons(gtx, on) }))
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, on.Surface, radius) },
+		func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 		func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...) },
 	)
 }
