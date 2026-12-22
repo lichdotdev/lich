@@ -91,9 +91,9 @@ func chatQuestion(gtx C, th *ui.Theme, it backend.ChatItem) D {
 // chatQuestionCard is the box of a question waiting, its card q, provider
 // the agent asking.
 func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, provider string) D {
-	box := th.On(th.Sidebar)
+	box := th.On(th.Raised())
 	d := layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusLG) },
+		func(gtx C) D { return ui.Fill(gtx, box.Surface, ui.RadiusLG) },
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {

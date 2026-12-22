@@ -54,10 +54,10 @@ func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 // chatPermission is the box: who asks for what, what it would run or change,
 // whole, and the answers under it.
 func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem) D {
-	box := th.On(th.Sidebar)
+	box := th.On(th.Raised())
 	files := permitFiles(&it.Permission.Tool)
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusLG) },
+		func(gtx C) D { return ui.Fill(gtx, box.Surface, ui.RadiusLG) },
 		func(gtx C) D {
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 			return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {

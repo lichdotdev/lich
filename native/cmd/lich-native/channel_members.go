@@ -11,6 +11,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -20,9 +21,10 @@ import (
 
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
-	memberRowHeight    = ui.RowHeight
+	memberRowHeight    = ui.Space(8)
 	addMemberWidth     = ui.Space(74)
 	addMemberMaxHeight = ui.Space(90)
+	memberFaceSize     = ui.Space(6)
 	// mentionFaceSize keeps a look inside a row of the @ list.
 	mentionFaceSize = ui.Space(5)
 )
@@ -152,7 +154,7 @@ func (u *window) memberRow(gtx C, th *ui.Theme, m api.ChannelMember, first, drag
 	}
 	d := th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, member.look, sv, gtx.Now) }),
+			layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, member.look, sv, gtx.Now, memberFaceSize) }),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
 			ui.Gap(1.5),
@@ -193,11 +195,11 @@ func roleWithNote(gtx C, role, note layout.Widget) D {
 // memberAvatar is a member's look playing the pose of sv, the session it
 // answers from, or its provider's mark for one that wrote here as a bot and is
 // none now.
-func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
+func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time, size unit.Dp) D {
 	if look == "" {
 		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
 	}
-	return drawLook(gtx, look, sv.pose(now), lookSize)
+	return drawLook(gtx, look, sv.pose(now), size)
 }
 
 // mentionMembers is c's members as the @ list offers them, each with its
@@ -323,7 +325,7 @@ func (u *window) memberPick(gtx C, th *ui.Theme, b *ui.Bool, sess backend.Sessio
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Checkbox(b).Layout),
 				ui.Gap(2),
-				layout.Rigid(lookWidget(bot.Look, botPose{name: poseIdle, still: true}, lookSize)),
+				layout.Rigid(lookWidget(bot.Look, botPose{name: poseIdle, still: true}, memberFaceSize)),
 				ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextSM, sess.Label).Weight(font.Medium).Truncated().Layout),
 				ui.Gap(1.5),

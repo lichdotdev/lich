@@ -255,7 +255,7 @@ func planGlyph(gtx C, th *ui.Theme, e api.ChatPlanEntry, working bool) D {
 			a[c] = planPendingFade
 		}
 	}
-	drawCells(gtx, side, th.Background, tone, a)
+	drawCells(gtx, side, th.Surface, tone, a)
 	return D{Size: image.Pt(side, side)}
 }
 

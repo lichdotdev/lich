@@ -85,7 +85,7 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 		look = member.look
 	}
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now) }),
+		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now, lookSize) }),
 		ui.Gap(2),
 	}
 	if project != "" {

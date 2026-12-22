@@ -191,6 +191,10 @@ func paletteOf(def backend.Theme) (ui.Palette, error) {
 		}
 		p.Canvas = c
 	}
+	// Surfaces are drawn over an opaque fill only, and a theme may name either
+	// translucent.
+	p.Canvas = ui.Over(p.Background, p.Canvas)
+	p.Card = ui.Over(p.Canvas, p.Card)
 	p.GraphLanes = ui.GraphLanesFor(def.Scheme == themeSchemeLight)
 	p.ToneMerged = ui.ToneMergedFor(def.Scheme == themeSchemeLight)
 	p.ToneNote, p.ToneImportant = ui.AlertTonesFor(def.Scheme == themeSchemeLight)

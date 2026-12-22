@@ -680,7 +680,6 @@ func (s *settingsScreen) ladderBlock(gtx C, th *ui.Theme, r settingRow, first bo
 	r.detail = consequence
 	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
 		g := th.ToggleGroup(enum, items...)
-		g.Size = ui.ToggleSizeSM
 		return g.Layout(gtx)
 	})
 }

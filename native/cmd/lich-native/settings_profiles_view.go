@@ -240,8 +240,7 @@ func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings,
 		}
 		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
 			if !hovered && !st.menu.Opened() {
-				side := gtx.Dp(ui.Space(8))
-				return D{Size: image.Pt(side, side)}
+				return hotkeySlot(gtx)
 			}
 			return s.profileMenu(gtx, th, c, m, len(cols) > 0, p, st)
 		}))

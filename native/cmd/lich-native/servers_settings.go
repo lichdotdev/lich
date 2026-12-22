@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"image"
 	"log"
 	"time"
 
@@ -111,8 +110,7 @@ func (u *window) serverSettingsRow(gtx C, th *ui.Theme, s backend.Server) D {
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if !hovered && !st.menu.Opened() {
-					side := gtx.Dp(ui.Space(8))
-					return D{Size: image.Pt(side, side)}
+					return hotkeySlot(gtx)
 				}
 				return u.serverSettingsMenu(gtx, th, st, s)
 			}),

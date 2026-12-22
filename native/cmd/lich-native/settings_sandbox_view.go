@@ -72,7 +72,6 @@ func (s *settingsScreen) rungRow(gtx C, th *ui.Theme, m sandboxMachine, p launch
 	}
 	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
 		g := th.ToggleGroup(enum, items...)
-		g.Size = ui.ToggleSizeSM
 		return g.Layout(gtx)
 	})
 }

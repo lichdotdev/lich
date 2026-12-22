@@ -171,7 +171,7 @@ func (v *pullView) titleField(gtx C, th *ui.Theme, d backend.PRDetail, act *pull
 		gtx.Execute(keyFocus(&s.body))
 	}
 	in := th.Input(&s.title, "")
-	in.Height, in.Disabled = ui.Space(8), busy
+	in.Height, in.Disabled = ui.SizeSM.Height(), busy
 	return in.Layout(gtx)
 }
 

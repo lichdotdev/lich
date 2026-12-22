@@ -85,11 +85,14 @@ func (g ToggleGroupStyle) item(gtx C, item ToggleItem) D {
 		pressed:  g.Value.Value == item.Value,
 		disabled: item.Disabled,
 	}
-	if spec.height == 0 {
-		spec.height = RowHeight - 2*toggleTrackPad
-	}
-	if spec.textSize == 0 {
-		spec.textSize = TextXS
+	// The segmented control's own measure, unless a size was asked for.
+	if g.Size == ToggleSizeDefault {
+		if spec.height == 0 {
+			spec.height = RowHeight - 2*toggleTrackPad
+		}
+		if spec.textSize == 0 {
+			spec.textSize = TextXS
+		}
 	}
 	if item.Disabled {
 		return g.theme.toggleItem(gtx, spec)

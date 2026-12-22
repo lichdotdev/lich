@@ -177,9 +177,10 @@ func (t TabsStyle) tabsList(gtx C) D {
 	}
 	if t.Variant == TabsVariantDefault {
 		gtx.Constraints.Min = size
-		Fill(gtx, t.theme.Raised(), geo.listRadius)
-		// The triggers sit on the list's bg-muted, not on the page.
-		t.theme = t.theme.On(t.theme.Muted)
+		track := t.theme.Raised()
+		Fill(gtx, track, geo.listRadius)
+		// The triggers sit on the list's track, not on the page.
+		t.theme = t.theme.On(track)
 	}
 	for i, trig := range trigs {
 		off := op.Offset(lead).Push(gtx.Ops)

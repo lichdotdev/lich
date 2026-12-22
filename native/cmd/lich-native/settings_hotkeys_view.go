@@ -182,9 +182,9 @@ func hotkeyIconButton(gtx C, th *ui.Theme, click *ui.Clickable, ic *icons.Icon) 
 	return b.Layout(gtx)
 }
 
-// hotkeySlot keeps an icon button's room on the row.
+// hotkeySlot keeps an icon button's room on a row.
 func hotkeySlot(gtx C) D {
-	side := gtx.Dp(ui.Space(8))
+	side := gtx.Dp(ui.SizeIconSM.Height())
 	return D{Size: image.Pt(side, side)}
 }
 

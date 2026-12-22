@@ -146,7 +146,7 @@ func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember) D {
 	}
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			d := memberAvatar(gtx, th, owner.look, l.seat, gtx.Now)
+			d := memberAvatar(gtx, th, owner.look, l.seat, gtx.Now, lookSize)
 			d.Size.X = gtx.Dp(channelMarkColumn)
 			return d
 		}),

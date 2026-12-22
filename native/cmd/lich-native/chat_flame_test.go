@@ -17,13 +17,13 @@ import (
 func TestTheFlameTakesItsColorsFromTheThemesTokens(t *testing.T) {
 	th := &ui.Theme{Palette: ui.Dark}
 	th.Foreground = color.NRGBA{R: 250, G: 240, B: 230, A: 255}
-	th.Background = color.NRGBA{R: 20, G: 20, B: 30, A: 255}
+	th.Surface = color.NRGBA{R: 20, G: 20, B: 30, A: 255}
 	th.Primary = color.NRGBA{R: 10, G: 200, B: 30, A: 255}
 	for symbol, want := range map[byte]color.NRGBA{
 		'4': ui.MixOKLab(th.Primary, th.Foreground, 0.5),
 		'2': th.Primary,
-		'3': ui.MixOKLab(th.Background, th.Primary, 0.65),
-		'1': ui.MixOKLab(th.Background, th.Primary, 0.35),
+		'3': ui.MixOKLab(th.Surface, th.Primary, 0.65),
+		'1': ui.MixOKLab(th.Surface, th.Primary, 0.35),
 	} {
 		if got, ok := chatFlameColor(th, symbol); !ok || got != want {
 			t.Errorf("symbol %c is %v (%v), want %v", symbol, got, ok, want)

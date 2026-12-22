@@ -213,6 +213,9 @@ func (th *Theme) Over(c color.NRGBA) color.NRGBA {
 // The tones a theme file has no token for are derived from the ones it has,
 // so every published theme gets them.
 const (
+	// textContrast is the WCAG 2.1 AA ratio for body text (SC 1.4.3).
+	textContrast = 4.5
+
 	softMix    = 0.43  // Foreground toward MutedForeground
 	dimMix     = 0.35  // MutedForeground toward Sidebar
 	faintMix   = 0.52  // MutedForeground toward Sidebar
@@ -220,8 +223,15 @@ const (
 	strongFill = 0.065 // Foreground over the surface
 )
 
-// Soft is the text of a row at rest, between Foreground and MutedForeground.
-func (th *Theme) Soft() color.NRGBA { return MixOKLab(th.Foreground, th.MutedForeground, softMix) }
+// Soft is the text of a row at rest, between Foreground and MutedForeground,
+// or Foreground where the theme would leave that tone hard to read.
+func (th *Theme) Soft() color.NRGBA {
+	soft := MixOKLab(th.Foreground, th.MutedForeground, softMix)
+	if Contrast(soft, th.Surface) < textContrast {
+		return th.Foreground
+	}
+	return soft
+}
 
 // Dim is a group label, a meta fact, a placeholder.
 func (th *Theme) Dim() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, dimMix) }

@@ -109,7 +109,7 @@ func (f *footer) layoutBalloons(gtx C, th *ui.Theme, inset int) {
 	l, _ := f.snapshot()
 	size := gtx.Constraints.Max
 	y := size.Y - inset - gtx.Dp(balloonItemHeight) - 2*gtx.Dp(balloonPad)
-	on := th.On(th.Sidebar)
+	on := onBalloon(th)
 	right, rw := f.balloon(gtx, on, footerSlots(l.Right, in), in, size.X-2*inset)
 	left, lw := f.balloon(gtx, on, withDelegates(footerSlots(l.Left, in), in), in, size.X-2*inset-gtx.Dp(balloonInset)-rw)
 	f.placeBalloon(gtx, th, 0, left, image.Pt(inset, y), lw)
@@ -124,6 +124,12 @@ func (f *footer) balloon(gtx C, th *ui.Theme, slots []footerSlot, in footerInput
 	return balloonPill(gtx, th, items, iw)
 }
 
+// onBalloon is th on a balloon's fill, a step above the terminal it floats over.
+func onBalloon(th *ui.Theme) *ui.Theme {
+	ground := th.On(th.Sidebar)
+	return th.On(ground.Raised())
+}
+
 // balloonPill records fitted items, iw wide, on the balloon's pill, and
 // answers its width, 0 when there are none.
 func balloonPill(gtx C, th *ui.Theme, items []fitted, iw int) (op.CallOp, int) {
@@ -136,7 +142,7 @@ func balloonPill(gtx C, th *ui.Theme, items []fitted, iw int) (op.CallOp, int) {
 	pill := image.Rectangle{Max: image.Pt(w, itemH+2*pad)}
 	// it floats over the terminal's text, where it would read as one of its lines
 	ui.ElevationLow.Paint(gtx, th, pill.Max, gtx.Dp(ui.RadiusLG))
-	paint.FillShape(gtx.Ops, th.Sidebar, clip.UniformRRect(pill, gtx.Dp(ui.RadiusLG)).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, th.Surface, clip.UniformRRect(pill, gtx.Dp(ui.RadiusLG)).Op(gtx.Ops))
 	for _, it := range items {
 		t := op.Offset(it.at.Add(image.Pt(pad, pad))).Push(gtx.Ops)
 		it.call.Add(gtx.Ops)

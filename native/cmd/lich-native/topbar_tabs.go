@@ -296,8 +296,9 @@ func (t *topbar) tab(gtx C, th *ui.Theme, f topbarFrame, i int, widths []int, dr
 	})
 }
 
-// tabFace draws a tab: the Card fill when active, a faint one when hovered
-// and, on a carried tab, Accent, a Border hairline and the low elevation.
+// tabFace draws a tab: the Card fill when active, with a Border hairline where
+// the theme's Card blends into the canvas, a faint one when hovered and, on a
+// carried tab, Accent, the hairline and the low elevation.
 func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState, act *topbarAction) D {
 	tab := f.tabs[i]
 	active := tab.ID == f.active
@@ -320,7 +321,7 @@ func (t *topbar) tabFace(gtx C, th *ui.Theme, f topbarFrame, i int, st *tabState
 		paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: pill}, gtx.Dp(tabRadius)).Op(gtx.Ops))
 	}
 	on := th.On(bg)
-	if dragging {
+	if dragging || active && th.Blends(bg) {
 		ui.InsetBorder(gtx, pill, gtx.Dp(tabRadius), on.Over(on.Border))
 	}
 	fg, weight := ui.MixOKLab(on.MutedForeground, on.Foreground, tabRestMix), font.Normal

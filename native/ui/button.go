@@ -42,6 +42,9 @@ const (
 	SizeIconLG
 )
 
+// Height is the height of a button of size s.
+func (s Size) Height() unit.Dp { return buttonSizes[s].height }
+
 type buttonGeometry struct {
 	height, padX, gap, icon, radius unit.Dp
 	text                            unit.Sp

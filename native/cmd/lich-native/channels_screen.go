@@ -264,7 +264,7 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 	cp := p.copyOf(key)
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			d := memberAvatar(gtx, th, sv.look, still, gtx.Now)
+			d := memberAvatar(gtx, th, sv.look, still, gtx.Now, lookSize)
 			d.Size.X = gtx.Dp(channelMarkColumn)
 			return d
 		}),

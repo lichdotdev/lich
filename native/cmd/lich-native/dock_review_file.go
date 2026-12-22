@@ -177,9 +177,6 @@ func codeIsland(gtx C, th *ui.Theme, w layout.Widget) D {
 // screen it is on the screen's own surface, over the island of its code.
 func (c *fileCard) header(gtx C, p *reviewPanel) D {
 	on := p.th.On(p.th.Sidebar)
-	if p.pr != nil {
-		on = p.th.On(p.th.Background)
-	}
 	c.over.read(gtx)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	dims := layout.Background{}.Layout(gtx,
