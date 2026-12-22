@@ -52,6 +52,10 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 		return nil
 	}
 	th := u.theme.On(u.theme.Sidebar)
+	if !th.Overlays.Open() && !u.settings.services.open && escapePressed(gtx) {
+		u.model.closeServices()
+		u.model.invalidate()
+	}
 	list := u.model.services.of(p.ID)
 	if !v.hasService && len(list) > 0 {
 		u.model.openConsole(list[0].ID)

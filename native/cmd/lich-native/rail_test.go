@@ -1,0 +1,52 @@
+package main
+
+import (
+	"context"
+	"image"
+	"testing"
+
+	"gioui.org/io/key"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// The app rail is the way out of the screens it opens: Agents leaves each of
+// them for the sessions.
+func TestTheRailsAgentsLeavesEveryScreen(t *testing.T) {
+	u, _, _ := welcomeRig(t, installedClaude)
+	u.pulls, u.usageView, u.extension = new(pullsScreen), new(usageScreen), new(extensionScreen)
+	open := map[string]func(){
+		"settings":   func() { u.settings.open = true },
+		"extensions": func() { u.settings.open, u.settings.section = true, sectionExtensions },
+		"pulls":      func() { u.pulls.open = true },
+		"usage":      func() { u.usageView.open = true },
+		"services":   func() { u.model.openServices("p") },
+	}
+	for name, show := range open {
+		show()
+		u.applyTopbar(topbarAction{agents: true})
+		if u.settings.open || u.pulls.open || u.usageView.open || u.extension.open || u.model.servicesShown() {
+			t.Errorf("%s: Agents left a screen open", name)
+		}
+	}
+}
+
+// Esc leaves Usage, the one rail screen that had only its close button.
+func TestEscLeavesUsage(t *testing.T) {
+	s := newUsageScreen(&ui.Root{}, t.Context(), func(context.Context, api.UsageReportOptions) (api.UsageReport, error) {
+		return api.UsageReport{}, nil
+	}, func() {})
+	s.show()
+	var act usageAction
+	r := newFrameRig(image.Pt(800, 600), func(gtx C, th *ui.Theme) {
+		if a := s.layout(gtx, th, usageInput{}); a.close {
+			act = a
+		}
+	})
+	r.frame()
+	r.press(key.NameEscape)
+	if !act.close {
+		t.Error("Esc asked for nothing")
+	}
+}

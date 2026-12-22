@@ -14,8 +14,9 @@ import (
 // a row reads the same in both.
 const railPanelWidth unit.Dp = 256
 
-// railFooter is the rail's last buttons: New and the filter, which the open
-// sidebar's header holds, then its foot's account, with the same panel.
+// railFooter is the rail's New, which heads it, and its last buttons: the
+// filter, which the open sidebar's header holds, then its foot's account,
+// with the same panel.
 type railFooter struct {
 	newMenu ui.MenuState
 	add     ui.Clickable // New's hover; the menu takes the press
@@ -25,6 +26,19 @@ type railFooter struct {
 
 func (r *sidebarRail) holdsKeys() bool {
 	return r.foot.newMenu.Opened()
+}
+
+// header lays New out, white, with a project on screen.
+func (r *sidebarRail) header(gtx C, th *ui.Theme, s *sidebar, m *model, act *sidebarAction) D {
+	if _, ok := m.project(); !ok {
+		return D{}
+	}
+	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
+	return th.DropdownMenu(s.root, &r.foot.newMenu, s.newEntries(act)).Layout(gtx, func(gtx C) D {
+		tip := th.Tooltip(s.root, s.hint("rail:new"), i18n.T("sidebar.sessionSidebar.newSession"))
+		tip.Side = ui.SideRight
+		return tip.Layout(gtx, sideButton{click: &r.foot.add, icon: icPlus, fill: th.Primary, ink: th.PrimaryForeground, morph: &s.morph, glyph: glyphNew}.layout(th))
+	})
 }
 
 // footer lays the rail's footer out with a project on screen, the account
@@ -37,14 +51,8 @@ func (r *sidebarRail) footer(gtx C, th *ui.Theme, s *sidebar, m *model, act *sid
 		s.setOpen(gtx, true, act)
 		s.header.seek()
 	}
-	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
 	children := []layout.FlexChild{
 		ui.VGap(2),
-		layout.Rigid(func(gtx C) D {
-			return th.DropdownMenu(s.root, &r.foot.newMenu, s.newEntries(act)).Layout(gtx, func(gtx C) D {
-				return r.button(th, s, &r.foot.add, icPlus, i18n.T("sidebar.sessionSidebar.newSession"), "")(gtx)
-			})
-		}),
 		layout.Rigid(r.button(th, s, &r.foot.search, icSearch, i18n.T("sidebar.sessionSidebar.filter"), "")),
 	}
 	if a, ok := s.profile.account(m); ok {

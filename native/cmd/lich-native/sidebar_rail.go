@@ -53,12 +53,10 @@ func (r *sidebarRail) layout(gtx C, th *ui.Theme, s *sidebar, m *model, active s
 	blocks := m.sidebarBlocks(s.header.filter()).blocks
 	layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			// Expand sits in a row of the open header's height, so it lands
-			// where collapse sits in the open sidebar.
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(railHeaderRow)))
-				return layout.Center.Layout(gtx, r.button(th, s, &r.expand, icExpand, i18n.T("sidebar.sidebarRail.expand"), glyphToggle))
-			}),
+			// New, then expand under it, a row each.
+			layout.Rigid(func(gtx C) D { return r.header(gtx, th, s, m, &act) }),
+			ui.VGap(1),
+			layout.Rigid(r.button(th, s, &r.expand, icExpand, i18n.T("sidebar.sidebarRail.expand"), glyphToggle)),
 			ui.VGap(2),
 			layout.Flexed(1, func(gtx C) D {
 				d := r.sessions(gtx, th, s, blocks, active)
@@ -82,20 +80,15 @@ func (r *sidebarRail) button(th *ui.Theme, s *sidebar, click *ui.Clickable, ic *
 	}
 }
 
-// railRow is a rail row's height, a tree row's: its node and the row's
-// padding, so a ring sits where it sits in the open sidebar.
+// railRow is a heading's row and the square buttons', in the rail as in the
+// open sidebar.
 var (
-	// railWidth is the rail's island: a column inside the island's 8px
-	// edge whose nodes centre where the open sidebar's do (rowInset +
-	// sessionTreeRingR from the edge).
-	railWidth = 2*(sessionTreeRingR+rowInset) + 2*ui.Space(2)
-	// railHeaderRow is the open sidebar's header row (sideLabel).
+	railWidth = ui.Space(12)
+	// railHeaderRow is the open sidebar's header row, New's.
 	railHeaderRow = ui.Space(8)
-	railRow       = 2 * (sessionTreeRingR + treeRowPad)
-	// railItemRow is a session's, a bot's: the open sidebar's item row.
-	railItemRow  = itemNode + 2*treeRowPad
-	railChildR   = unit.Dp(8)    // a child's node: smaller, on its mother's line
-	railBlockGap = ui.Space(1.5) // the gap between blocks, blockList's
+	railRow       = ui.RowHeight
+	railChildR    = unit.Dp(7)    // a child's node: smaller, on its mother's line
+	railBlockGap  = ui.Space(1.5) // the gap between blocks, blockList's
 )
 
 // railKind is what a rail row draws.
@@ -254,8 +247,11 @@ func (r *sidebarRail) row(gtx C, th *ui.Theme, s *sidebar, it railItem, active s
 		return D{Size: image.Pt(width, gtx.Dp(railBlockGap))}
 	}
 	height := railRow
-	if it.kind == railCard {
-		height = railItemRow
+	switch {
+	case it.kind == railEditor:
+		height = childRow
+	case it.kind == railCard && it.sv.isBot():
+		height = botRow
 	}
 	size := image.Pt(width, gtx.Dp(height))
 	gtx.Constraints = layout.Exact(size)
@@ -346,7 +342,7 @@ func (r *sidebarRail) session(gtx C, th *ui.Theme, s *sidebar, it railItem, acti
 						if sv.look != "" {
 							// Only a whole multiple of a frame keeps its pixels
 							// square, so a child bot keeps a bot's size.
-							return drawLook(gtx, sv.look, sv.pose(gtx.Now), lookSize)
+							return drawLook(gtx, sv.look, sv.pose(gtx.Now), botFaceSize)
 						}
 						if it.small {
 							return railSmall(gtx, true, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
@@ -368,7 +364,7 @@ func (r *sidebarRail) editorNode(gtx C, th *ui.Theme, it railItem) D {
 	}
 	return sideFace(gtx, gtx.Constraints.Max.X, bg, func(gtx C) D {
 		return railSmall(gtx, it.small, func(gtx C) D {
-			return editorFileNode(gtx, onGround(th, railGround(th, it)), it.editor.rel, it.entry())
+			return editorFileNode(gtx, onGround(th, railGround(th, it)), it.editor.rel, 2*sessionTreeRingR, it.entry())
 		})
 	})
 }

@@ -3,16 +3,13 @@ package main
 import (
 	"image"
 
-	"gioui.org/font"
 	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	driver "github.com/lichdotdev/gio-driver"
 
 	"github.com/lichdotdev/lich/native/backend"
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
@@ -23,10 +20,7 @@ const brandName = "lich"
 var (
 	topbarHeight = ui.Space(9)
 	brandHeight  = ui.Space(8)
-	brandIcon    = ui.Space(5)
-	// brandPadLeft centres the icon over the rail, the column every tree
-	// node sits in, in both shapes, so it never moves.
-	brandPadLeft = (railWidth - brandIcon) / 2
+	brandIcon    = ui.Space(4)
 	barGap       = ui.Space(1)
 	// mainMenuMinWidth is the context menu's min-w-44: two short labels in
 	// the dropdown's min-w-32 read cramped.
@@ -39,14 +33,13 @@ var (
 	icInbox        = icons.Lucide("inbox")
 	icPullRequests = icons.Lucide("git-pull-request-arrow")
 	icSettings     = icons.Lucide("settings")
-	icMainMenu     = icons.Lucide("menu")
 	icGuides       = icons.Lucide("circle-question-mark")
 	icWelcome      = icons.Lucide("book-open")
 )
 
-// topbar is the native window's top strip: the brand over the sidebar's
-// column, the project tabs from the terminal island's edge, and the bell,
-// Pull requests and the menu on the right. The native window has no Home tab.
+// topbar is the native window's top strip, the brand over the app rail, the
+// project tabs from the stage's edge and the extensions' screens on the
+// right, and the app rail itself (rail.go). The native window has no Home tab.
 type topbar struct {
 	root  *ui.Root
 	brand ui.Clickable
@@ -65,6 +58,8 @@ type topbar struct {
 	pulls    ui.Clickable
 	usage    ui.Clickable
 	services ui.Clickable
+
+	agents, extensions, settings ui.Clickable
 	// tour is the window's guided tour, which points at the menu.
 	tour     *driver.Tour
 	confirm  closeConfirm
@@ -95,7 +90,9 @@ type topbarAction struct {
 	reopen     *backend.RecentProject
 	server     string // a server's row: open a folder there
 	addServer  bool
-	// settings is the menu's Settings; projectSettings a tab's "Project
+	agents     bool // the rail's Agents: back to the sessions
+	extensions bool // the rail's Extensions
+	// settings is the rail's Settings; projectSettings a tab's "Project
 	// settings…", by project id. tour is the menu's Basics guide.
 	settings        bool
 	welcome         bool   // the menu's Welcome
@@ -118,17 +115,18 @@ type layoutRename struct{ id, name string }
 
 // topbarFrame is what the window measured for the strip this frame.
 type topbarFrame struct {
-	brandWidth int     // the sidebar's column, rail to panel
-	brandName  float32 // the name's opacity, the panel's own mid-morph
-	stripX     int     // the terminal island's left edge
-	tabs       []projectTab
-	active     string
-	pending    []notification
-	settings   bool // the Settings screen is open
-	guides     []guideItem
-	pulls      bool   // the Pulls screen is open
-	usage      bool   // the Usage screen is open
-	forge      string // the active project's forge, which names the Pulls button
+	stripX   int // the stage's left edge
+	tabs     []projectTab
+	active   string
+	pending  []notification
+	settings bool // the Settings screen is open
+	guides   []guideItem
+	pulls    bool   // the Pulls screen is open
+	usage    bool   // the Usage screen is open
+	forge    string // the active project's forge, which names the Pulls button
+	// agents is that no screen covers the sessions; extensionsOpen and
+	// extensionUpdates are the rail's Extensions button and its dot.
+	agents, extensionsOpen, extensionUpdates bool
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.
 	project       bool
@@ -165,9 +163,8 @@ func (t *topbar) layout(gtx C, th *ui.Theme, f topbarFrame) topbarAction {
 	g := gtx.Dp(gutter)
 	right := t.rightSide(gtx, th, f, &act)
 	left := t.leftSide(gtx, th, f, &act)
-	f.brandWidth = max(f.brandWidth-left, gtx.Dp(brandHeight))
-	f.stripX = max(f.stripX, g+left+f.brandWidth+gtx.Dp(barGap))
-	t.place(gtx, image.Pt(g+left, 0), func(gtx C) D { return t.brandButton(gtx, th, f) })
+	f.stripX = max(f.stripX, left+gtx.Dp(appRailWidth+barGap))
+	t.place(gtx, image.Pt(left+g, 0), func(gtx C) D { return t.brandButton(gtx, th) })
 	stripW := gtx.Constraints.Max.X - right - g - gtx.Dp(barGap) - f.stripX
 	t.place(gtx, image.Pt(f.stripX, 0), func(gtx C) D {
 		gtx.Constraints = layout.Exact(image.Pt(max(stripW, 0), gtx.Constraints.Max.Y))
@@ -182,31 +179,13 @@ func (t *topbar) place(gtx C, p image.Point, w layout.Widget) {
 	w(gtx)
 }
 
-// rightSide lays the services, the bell, the extensions' surfaces, Pull requests and
-// the menu out flush right, centered in the band, and answers how wide they
-// are.
+// rightSide lays the extensions' surfaces out flush right, then the window's
+// buttons, centered in the band, and answers how wide they are.
 func (t *topbar) rightSide(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) int {
 	macro := op.Record(gtx.Ops)
 	row := gtx
 	row.Constraints.Min = image.Point{}
-	var children []layout.FlexChild
-	if f.project {
-		children = append(children,
-			layout.Rigid(func(gtx C) D { return t.servicesButton(gtx, th, f.services, f.servicesOpen, act) }),
-			ui.Gap(1))
-	}
-	children = append(children,
-		layout.Rigid(func(gtx C) D { return t.usageButton(gtx, th, f.usage, act) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return t.bellButton(gtx, th, f.pending, act) }),
-		ui.Gap(1),
-	)
-	children = append(children, t.extensionButtons(th, f, act)...)
-	children = append(children,
-		layout.Rigid(func(gtx C) D { return t.pullsButton(gtx, th, f.pulls, f.forge, act) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return t.menuButton(gtx, th, f.settings, f.guides, act) }),
-	)
+	children := t.extensionButtons(th, f, act)
 	pad := gtx.Dp(gutter)
 	if f.chrome.buttonsShown(f.windowButtons) && len(f.caption.right) > 0 {
 		children = append(children,
@@ -255,66 +234,17 @@ func (t *topbar) captionButtons(gtx C, th *ui.Theme, f topbarFrame, buttons []ca
 	return d
 }
 
-// brandButton is the mark and the name over the sidebar's column, a
-// rounded-md button to Home, clipped to the column as it narrows.
-func (t *topbar) brandButton(gtx C, th *ui.Theme, f topbarFrame) D {
-	size := image.Pt(f.brandWidth, gtx.Dp(brandHeight))
+// brandButton is the mark over the app rail's buttons, a button to Home.
+func (t *topbar) brandButton(gtx C, th *ui.Theme) D {
+	size := image.Pt(gtx.Dp(appRailButtonW), gtx.Dp(brandHeight))
 	defer op.Offset(image.Pt(0, (gtx.Constraints.Max.Y-size.Y)/2)).Push(gtx.Ops).Pop()
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(size)
 	return t.brand.Layout(gtx, func(gtx C) D {
 		if t.brand.Hovered() {
 			ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 		}
-		layout.Inset{Left: brandPadLeft}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icLichMark.Layout(gtx, brandIcon, th.Foreground) }),
-				ui.Gap(2),
-				layout.Rigid(func(gtx C) D {
-					defer paint.PushOpacity(gtx.Ops, f.brandName).Pop()
-					return th.Text(ui.TextSM, brandName).Weight(font.SemiBold).Layout(gtx)
-				}),
-			)
-		})
+		layout.Center.Layout(gtx, func(gtx C) D { return icLichMark.Layout(gtx, brandIcon, th.Foreground) })
 		return D{Size: size}
-	})
-}
-
-// brandColumn is the brand's width and its name's opacity: the sidebar's
-// column, the rail's width with no name up to the panel's with it, eased
-// along with the collapse morph at p.
-func brandColumn(rail, panel int, open, morphing bool, p float32) (int, float32) {
-	openness := float32(0)
-	if open {
-		openness = 1
-	}
-	if morphing {
-		openness = 1 - p
-		if open {
-			openness = p
-		}
-	}
-	return lerpInt(rail, panel, openness), openness
-}
-
-// menuButton is the strip's menu: Settings, which closes Settings while it
-// is open, the Welcome, and the guides in a submenu. The button is lit while Settings is.
-func (t *topbar) menuButton(gtx C, th *ui.Theme, settingsOpen bool, guides []guideItem, act *topbarAction) D {
-	entries := []ui.MenuEntry{
-		{Label: i18n.T("tabs.projectTabs.settings"), Icon: icSettings, OnClick: func() { act.settings = true }},
-		{Label: i18n.T("tabs.mainMenu.welcome"), Icon: icWelcome, OnClick: func() { act.welcome = true }},
-		{Kind: ui.MenuSeparator},
-		{Kind: ui.MenuSubTrigger, Label: i18n.T("tabs.mainMenu.guides"), Icon: icGuides, Sub: guideEntries(guides, act)},
-	}
-	tip := th.Tooltip(t.root, t.hint("menu"), i18n.T("tabs.mainMenu.open"))
-	tip.Side = ui.SideBottom
-	button := func(gtx C) D {
-		return tip.Layout(gtx, th.BarIconButton(&t.menuOpen, icMainMenu, settingsOpen || t.menu.Opened()).Layout)
-	}
-	return t.tour.Anchor(gtx, tourMenu, func(gtx C) D {
-		menu := th.DropdownMenu(t.root, &t.menu, entries)
-		menu.MinWidth = mainMenuMinWidth
-		return menu.Layout(gtx, button)
 	})
 }
 
@@ -326,42 +256,6 @@ func guideEntries(guides []guideItem, act *topbarAction) []ui.MenuEntry {
 		entries[i] = ui.MenuEntry{Label: g.label, Disabled: g.unavailable != "", Shortcut: g.unavailable, OnClick: func() { act.tour = g.id }}
 	}
 	return entries
-}
-
-// pullsButton opens the Pulls screen, and closes it while it is open.
-func (t *topbar) pullsButton(gtx C, th *ui.Theme, open bool, forge string, act *topbarAction) D {
-	if t.pulls.Clicked(gtx) {
-		act.pulls = true
-	}
-	tip := th.Tooltip(t.root, t.hint("pulls"), i18n.T(forgeKey(forge, "tabs.projectTabs.pullRequests", "tabs.projectTabs.mergeRequests")))
-	tip.Side = ui.SideBottom
-	return t.tour.Anchor(gtx, tourPullsButton, func(gtx C) D {
-		return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&t.pulls, icPullRequests, open).Layout(gtx) })
-	})
-}
-
-// usageButton opens the Usage screen, and closes it while it is open.
-func (t *topbar) usageButton(gtx C, th *ui.Theme, open bool, act *topbarAction) D {
-	if t.usage.Clicked(gtx) {
-		act.usage = true
-	}
-	tip := th.Tooltip(t.root, t.hint("usage"), i18n.T("usage.title"))
-	return tip.Layout(gtx, func(gtx C) D { return th.BarIconButton(&t.usage, icUsage, open).Layout(gtx) })
-}
-
-// servicesButton opens the project's Services screen, and closes it while it
-// is open. Its glyph is in their state's tone and its tooltip counts them.
-func (t *topbar) servicesButton(gtx C, th *ui.Theme, tally servicesTally, open bool, act *topbarAction) D {
-	if t.services.Clicked(gtx) {
-		act.services = true
-	}
-	tip := th.Tooltip(t.root, t.hint("services"), servicesHint(tally))
-	tip.Side = ui.SideBottom
-	b := th.BarIconButton(&t.services, icServices, open)
-	if tally.failed > 0 || tally.up > 0 {
-		b.Ink = servicesInk(th, tally)
-	}
-	return tip.Layout(gtx, b.Layout)
 }
 
 func (t *topbar) hint(key string) *ui.Tooltip {

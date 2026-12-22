@@ -152,7 +152,7 @@ func TestRailDrawsABotAsItsLook(t *testing.T) {
 	if bot == session {
 		t.Error("the rail draws a bot as a session's provider mark, want its look")
 	}
-	if want := int(itemNode + 2*treeRowPad); height != want {
+	if want := int(itemNode); height != want {
 		t.Errorf("a bot's rail row is %dpx tall, want the open sidebar's %d", height, want)
 	}
 }

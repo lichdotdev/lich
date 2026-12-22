@@ -338,7 +338,10 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 				}
 				return s.headerRow(gtx, on, m, &act)
 			}),
-			ui.VGap(2),
+		}
+		// A section's label carries its own room over it (sectionLine).
+		if split || !view.headed() {
+			children = append(children, ui.VGap(1))
 		}
 		if s.header.open && !split {
 			children = append(children, layout.Rigid(func(gtx C) D { return s.filterRow(gtx, on, view) }), ui.VGap(2))

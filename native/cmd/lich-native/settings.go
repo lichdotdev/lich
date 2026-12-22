@@ -269,15 +269,21 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	values := s.snapshot()
 	s.watchPlans(s.planKeys(values)...)
 	gtx.Constraints.Min = gtx.Constraints.Max
+	pane := func(gtx C) D {
+		return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
+	}
+	// Extensions is a screen of the app rail: it has no nav of Settings'.
+	if s.section == sectionExtensions {
+		pane(gtx)
+		return
+	}
 	layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
 			return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.navLayout(gtx, th, values) })
 		}),
 		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
-		layout.Flexed(1, func(gtx C) D {
-			return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
-		}),
+		layout.Flexed(1, pane),
 	)
 }
 

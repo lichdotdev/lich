@@ -228,13 +228,13 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	if sv.split != "" && !sv.guest {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
-	gap := float32(1)
+	gap, height := float32(2), itemNode
 	if sv.isBot() {
-		gap = botRoleGap
+		gap, height = botRoleGap, botRow
 	}
 	row = append(row, ui.Gap(gap), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
+		gtx.Constraints.Min.Y = gtx.Dp(height)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -251,7 +251,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 			// A mother's lead is her fold: it shows the chevron under the pointer.
 			return clickable(s.mothers, sv.ID).Layout(gtx, func(gtx C) D { return s.cardLead(gtx, th, sv, hovered) })
 		}),
-		ui.Gap(1.5),
+		ui.Gap(2),
 	}
 	if sv.sandbox.Confined {
 		row = append(row, layout.Rigid(func(gtx C) D { return s.icShield.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
@@ -271,7 +271,11 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 	if s.renaming(sv.ID) {
 		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
 	}
-	name := th.Text(ui.TextSM, sv.Label).Weight(font.Medium)
+	ink := th.Soft()
+	if th.Surface == th.Accent {
+		ink = th.Foreground
+	}
+	name := th.Text(ui.TextSM, sv.Label).In(ink)
 	if sv.role == "" {
 		return append(row, layout.Flexed(1, name.Layout))
 	}
@@ -284,7 +288,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(name.Truncated().Layout),
 			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextXS, sv.role).Muted().Truncated().Layout),
+			layout.Flexed(1, th.Text(ui.TextXS, sv.role).In(th.Dim()).Truncated().Layout),
 		)
 	}))
 }
@@ -299,7 +303,7 @@ func sessionKind(sv *sessionView) string {
 
 // renameField is the label as a field while the card is being renamed.
 func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineEdit) D {
-	field := th.InlineEdit(rename, ui.TextSM).Weight(font.Medium)
+	field := th.InlineEdit(rename, ui.TextSM)
 	d, res := field.Layout(gtx)
 	if res.Outcome == ui.InlineEditCommitted {
 		s.renamed = sessionRename{id: id, label: res.Value}
@@ -401,10 +405,16 @@ func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D
 	// Tracked under the chevron too, so the eyes leave the pointer on their way
 	// out when the look comes back.
 	pose := s.rowPose(sv, hovered, gtx.Now)
+	// The face is taller than its column, which keeps the name on the rows'
+	// line, so it is drawn centred over it.
+	size := image.Pt(gtx.Dp(2*sessionTreeRingR), gtx.Dp(botFaceSize))
+	gtx.Constraints = layout.Exact(size)
 	if lead == leadFold {
-		size := gtx.Dp(lookSize)
-		gtx.Constraints = layout.Exact(image.Pt(size, size))
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}
-	return drawLook(gtx, sv.look, pose, lookSize)
+	face := gtx.Dp(botFaceSize)
+	defer op.Offset(image.Pt((size.X-face)/2, 0)).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(image.Pt(face, face))
+	drawLook(gtx, sv.look, pose, botFaceSize)
+	return D{Size: size}
 }
