@@ -428,10 +428,11 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ### The screen header
 
-Settings, Usage, Services, Pull requests and Extensions open with one line, `th.ScreenHeader`:
+Settings, Usage, Services, Pull requests, Extensions and Changes open with one line, `th.ScreenHeader`:
 28 tall (`ui.ScreenHeaderHeight`), 8 from the island's top and 8 over the body. The title is `TextSM`
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
-8 from the edge. Pull requests has no title, its filter field starts the line. The title does not scroll with
+8 from the edge. Pull requests has no title, its filter field starts the line, and neither has Changes, whose way
+back to the session does. The title does not scroll with
 the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions and
 Settings once no field, dialog or menu takes it.
 A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and

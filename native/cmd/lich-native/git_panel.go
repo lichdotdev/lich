@@ -269,27 +269,24 @@ func (g *gitPanel) show(t gitTab) { g.tabs.Selected = int(t) }
 // header is the screen's one line: the way back to the session and the tabs,
 // then the Review's actions, the branch and the push or pull it calls for.
 func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return g.backButton(gtx, th, in.back) }),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return icGitCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
-			layout.Flexed(1, func(gtx C) D {
-				return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
-			}),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D {
-				if g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
-					return D{}
-				}
-				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
-			}),
-			layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
-		)
-	})
+	return th.ScreenHeader(gtx, "",
+		layout.Rigid(func(gtx C) D { return g.backButton(gtx, th, in.back) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return icGitCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			if g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
+				return D{}
+			}
+			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
+		}),
+		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
+	)
 }
 
 func (g *gitPanel) backButton(gtx C, th *ui.Theme, name string) D {
