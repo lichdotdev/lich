@@ -164,6 +164,7 @@ func (s *MenuState) menuPrune(entries []MenuEntry) {
 type menuGeometry struct {
 	minWidth, subMinWidth unit.Dp
 	itemPadX, shortcutPL  unit.Dp
+	rowPadY               unit.Dp // 0 is menuRowPadY
 	root, sub             popupPlace
 }
 
@@ -191,6 +192,9 @@ var (
 // data-inset:pl-8 on top.
 func (g *menuGeometry) box(e MenuEntry) (padL, padR, padY unit.Dp) {
 	padL, padR, padY = Space(2), Space(2), menuRowPadY
+	if g.rowPadY > 0 {
+		padY = g.rowPadY
+	}
 	switch e.Kind {
 	case MenuItem:
 		padL, padR = g.itemPadX, g.itemPadX

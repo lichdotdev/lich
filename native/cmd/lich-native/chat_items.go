@@ -279,6 +279,24 @@ func chatFoldLine(gtx C, th *ui.Theme, f *chatFold, lead icons.Glyph, label func
 	})
 }
 
+// chatRunLine is a run of calls' fold line: its chevron leads it.
+func chatRunLine(gtx C, th *ui.Theme, f *chatFold, label func(gtx C, fg color.NRGBA) D) D {
+	ic := icChatClosed
+	if f.open {
+		ic = icChatOpen
+	}
+	return f.click.Layout(gtx, func(gtx C) D {
+		fg := th.MutedForeground
+		if f.click.Hovered() {
+			fg = th.Foreground
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), fg) }),
+			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D { return label(gtx, fg) }))
+	})
+}
+
 // chatLiveLabel is a live step's label: its words shimmering, and the time it
 // has run beside them, counting each second.
 func chatLiveLabel(gtx C, th *ui.Theme, words string, fg color.NRGBA, since time.Time) D {
@@ -328,7 +346,7 @@ func (u *window) chatWork(gtx C, th *ui.Theme, p *chatPane, f *chatFold, sv sess
 	label := func(gtx C, fg color.NRGBA) D { return chatWorkLabel(gtx, th, r, vetoed, fg) }
 	earlier := p.fold("earlier:" + r.run)
 	earlier.update(gtx)
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return chatFoldLine(gtx, th, f, nil, label) })}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return chatRunLine(gtx, th, f, label) })}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, append(children, chatCalls(gtx, th, sv.Kind, f, earlier, r, outcome)...)...)
 }
 

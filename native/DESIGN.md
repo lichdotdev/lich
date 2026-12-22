@@ -93,7 +93,7 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   thickens at the corner. Once the space reaches the outer radius the corners stop reading together, and the
   inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
-  `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
+  `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26, but the composer's mode menu, one of its lists, is 28. A row that holds a control keeps the
   control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
   face is 24 in a channel's lists (New channel, Add member, the members panel), where a face at 28 or over
   touches the next one, and still 32 in the sidebar.
@@ -655,7 +655,7 @@ The answer starts max(32, 1.8×B) under the person's message and its time (`chat
 `chatTurnGapLines`), in the person's message or the day line over it, B the prose size: at the default size 32
 and 48, and both grow with the text. Each gap belongs to one row, so two never stack. Rounds are told apart by
 that space alone, never by a rule. Every row starts on the column's left edge, with the text: a fold's chevron comes
-after its words, and a row that leads with a glyph puts the glyph there.
+after its words, but a run of calls' line leads with its chevron, and a row that leads with a glyph puts the glyph there.
 A conversation shorter than the view rests on the composer, its newest message at the bottom and the older
 ones above, and a new one comes in under them and pushes them up, as in a messaging app; one taller than the
 view stays pinned to its end while items arrive, until the person scrolls up. The list ends `Space(6)`
@@ -922,7 +922,8 @@ never makes the Latest pill show.
   its state on the corner (`ToneWait` waiting, `Primary` working, `TonePass` done), its name, "provider · model ·
   branch · 4m" muted and, while it waits, what on in `ToneWait`; those waiting first, then those working, then
   the rest, muted, with no group labels. A row opens its session.
-  The mode's menu lists the provider's choices, the current one checked, and picking one sets it
+  The mode's menu lists the provider's choices, the current one checked, and picking one sets it, its rows 28 as the other lists'
+  (`DropdownMenuStyle.RowPadY`)
   (`ChatSetOption`). It is a `DropdownMenu` on `Popover`, the surface of the model panel and every other menu;
   a theme whose `popover` sits darker than `background` makes both look sunken, and the fix is the theme's token.
   Every mode is named by lich in the window's language, in sentence case like the rest of the menu, never with

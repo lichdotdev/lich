@@ -460,7 +460,9 @@ func (u *window) optionChip(gtx C, th *ui.Theme, p *chatPane, id, title string, 
 	}
 	menu := p.optionMenu(id)
 	return th.Tooltip(&u.root, &w.tip, title).Layout(gtx, func(gtx C) D {
-		return th.DropdownMenu(&u.root, menu, entries()).Layout(gtx, func(gtx C) D {
+		list := th.DropdownMenu(&u.root, menu, entries())
+		list.RowPadY = ui.Space(1)
+		return list.Layout(gtx, func(gtx C) D {
 			return buttonFace(gtx, th, true, menu.Opened(), false, content)
 		})
 	})

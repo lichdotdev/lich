@@ -27,6 +27,9 @@ type DropdownMenuStyle struct {
 	Entries []MenuEntry
 	// MinWidth widens the panel past min-w-32, for a menu of short labels.
 	MinWidth unit.Dp
+	// RowPadY, over and under a row's line, is for a menu that reads as the
+	// lists beside it: Space(1) makes its rows RowHeight.
+	RowPadY unit.Dp
 	theme    *Theme
 }
 
@@ -46,6 +49,7 @@ func (d DropdownMenuStyle) Layout(gtx C, trigger layout.Widget) D {
 	}
 	geo := dropdownGeometry
 	geo.minWidth = max(geo.minWidth, d.MinWidth)
+	geo.rowPadY = d.RowPadY
 	menuCore{th: d.theme, root: d.Root, s: s, entries: d.Entries, geo: &geo}.layout(gtx)
 	return dims
 }
