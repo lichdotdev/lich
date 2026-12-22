@@ -46,7 +46,7 @@ func (d *commentEditDialog) layout(gtx C, th *ui.Theme, store *commentStore) {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&d.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	save := on.Button(&d.save, i18n.T("diff.commentEdit.save"))
 	save.Disabled, save.Keys = text == "", ctrlEnterCap()
 	dlg := th.Dialog(&d.dialog, open, i18n.T("diff.commentEdit.title"), d.where)

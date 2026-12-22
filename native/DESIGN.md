@@ -150,11 +150,10 @@ the menu row's 26.
 
 Never a hex or OKLCH value in a widget: always a `Theme` token. Themes are JSON (`docs/themes.md`).
 
-Three colors are literals on purpose, each named in a constant that says why: a toast's description is
-sonner's own gray (`ui/toast_body.go`), the browser notes' tag and halo sit on the website and keep one
+Two colors are literals on purpose, each named in a constant that says why: the browser notes' tag and halo sit on the website and keep one
 look on every page (`browser_notes_view.go`), and Windows' close button hovers in the system's red
 (`caption.go`). A page's icon on its browser tab is the site's own picture, in the site's colors
-(`browser_icon.go`). A fifth needs the same kind of reason.
+(`browser_icon.go`). A fourth needs the same kind of reason.
 
 | Token | Role |
 | --- | --- |
@@ -341,7 +340,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
   chips). Its menu opens below the chip, clear of it, never over it.
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
   `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color.
-- **Toasts stand over the composer**, in the stage's column, on a floating panel.
+- **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
+  text, taking another row when one is full.
 
 ## Controls
 
@@ -360,7 +360,8 @@ Buttons side by side share one size. A row that mixes 24px and 28px buttons is a
 
 Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
-`VariantSecondary`, the lifted fill, for the next most likely and for an empty screen's button, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+`VariantSecondary`, the lifted fill, for the next most likely, `VariantRaised`, a barely raised fill, for an
+empty screen's button and the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone. A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
 disabled until it ends (the /plugin detail's Update).
@@ -402,7 +403,7 @@ the current tool reads as a button that can switch tools.
   in the scroll area the kit gives it. A panel's content is laid out with the height it may take as its
   maximum (`DropdownPanelStyle.MaxHeight` caps it lower), so a panel with a fixed part, as the model panel's
   search and effort, keeps it and scrolls the rest itself. `Above()` makes a panel prefer the room over its
-  trigger.
+  trigger; `Beside()` opens it off the trigger's right, their bottoms level, for a trigger on the rail.
 
 ### Pickers, steppers and add rows
 
@@ -417,6 +418,27 @@ the current tool reads as a button that can switch tools.
   while it moves. A drag shows at once and is stored when let go.
 - **An add row** (New profile, Import theme, Add service) is a ghost `SizeSM` button with a plus, at the list's
   left under its last row, never a dashed card or an outline button across the column.
+
+### Key caps, dialogs and empty screens
+
+- **A key cap** (`th.KeyCap`) is the whole chord on one cap ("Ctrl+1", Enter reading ↵): mono `Text2XS` muted on
+  the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink; in
+  a ghost button it is the standalone cap.
+- **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
+  one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
+  and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
+  `Space(3)` apart. Dismissing is `VariantGhost`, whatever the other button is.
+- **An empty screen** (`th.EmptyState`) is a 20 icon in the faintest gray, the title `TextSM` semibold, one muted
+  `TextXS` line and a `VariantRaised` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
+
+### The command palette
+
+640 wide, an island's radius, over the dialog scrim. The field is 44 tall with no box, a rule under it; its glyph
+stands in the rows' 18 mark column, so the query and every title start on one line. Under the rule the segmented
+control, then groups headed by `th.SectionHeading` and `th.NavRow` rows at `ui.RowHeight` (44 for a closed session
+with a snippet): the title in `Soft`, `Foreground` on the cursor, the path in mono `Dim`, the trailing note in
+`TinyTextSize` mono, and on the cursor's row what Enter does and ↵. No match is one muted line where the first row
+would start.
 
 ### Tooltips
 
@@ -1470,22 +1492,25 @@ the window's whole content under the top strip, which keeps the window's control
 on the canvas, inside the `gutter`, as the screens under it are, never a box floating in the middle of the UI.
 It takes every press and the focus off what is under it, cuts a browser page under it (`coverPages`), and
 Escape, Enter and Continue close it, the first launch included. A sign-in dialog it opens draws over it and
-has Escape first.
+has Escape first. It is a poster, so its margins run past the spacing scale: `Space(12)` round the intro and
+under the books' last line, `Space(8)` before a book.
 
-- **Two columns, laid out for the room there is.** The books take half the island or two 300dp cells, the
+- **Two columns, laid out for the room there is.** The books take half the island or two 328dp cells, the
   larger; the intro the rest. With less than 360dp left the intro goes, and its foot (Continue) ends the line
-  under the books. Cells share the island's height and center their row in it.
-- **The intro**: the logo at the largest whole pixel that fits, up to 5dp; the title at 54sp, the line with
-  lich's name muted, where the language puts it; the line under it in `TextBase` muted; the foot, Continue at
-  its end, the view's one `Primary` button at `SizeSM`, wearing `↵`'s cap. Esc closes it too, as it closes every
-  dialog, and no line says so.
+  under the books. Cells share the island's height and center their row in it, each at least `Space(6)` taller
+  than its book; a window too short for that scrolls the books and holds the line under them.
+- **The intro**: the logo at the largest whole pixel that fits, up to 5dp; the title at 44sp, the line with
+  lich's name in `Dim`, where the language puts it; the line under it in `TextSM` muted; then Continue, at the
+  left, the view's one `Primary` button at `SizeSM`, wearing `↵`'s cap. Esc closes it too, as it closes every
+  dialog, and no line says so. Continue and the books' hint stand on one line.
 - **A cell is a row, not a card**: cells, and the intro and the books, stand apart by space, no fill at rest. The
-  book at 3dp a pixel, then the name at 19sp semibold, the state at 13sp in the muted color, a check in
-  `TonePass` once ready (its word the semantic label), the word in `Destructive` for a failure, whose whole line is
-  in the tooltip, and the state's one action as a `SizeXS` secondary button. The default provider's book says Default in text, never a button.
+  book at 3dp a pixel, then the name in `TextBase` semibold, the state in `TextXS` muted, a check in `TonePass`
+  once ready (its word the semantic label), the word in `Destructive` for a failure, whose whole line is in the
+  tooltip, and the state's one action as a `SizeXS` `VariantRaised` button. The default provider's book says
+  Default beside its check, never a button.
 - **Choosing is the cell itself.** A ready book that is not the default is the whole cell's click, hovered
-  in `Alpha(Accent, ghostHoverFill)` with its gem lit. The 46dp line under the books says how to choose
-  only once two are ready.
+  in `Alpha(Accent, ghostHoverFill)` with its gem lit. The line under the books says how to choose only once two
+  are ready; a short window takes the room under it for the books first.
 - **The pixel art is symbols painted with tokens** (`native/grimoire`), the chat flame's four and 5:
   1 `Accent`, 5 `Accent` toward `MutedForeground` at 0.45, 3 `MutedForeground`, 2 `MutedForeground` toward
   `Foreground` at 0.55, 4 `Foreground`; a gray theme draws gray books. Every frame is a function of
@@ -1517,6 +1542,7 @@ else changes: a remote project has no color, badge or border of its own.
   `TonePass` dot once connected or a spinner while it connects, nothing otherwise; a click opens Open folder on
   it. Add server… closes the group with a plus. Where ssh cannot do it (`serversOff`) the row stays at
   `rowOffOpacity` with the reason in its tooltip, instead of a connect that fails with a toast.
+- **The bell** opens beside the rail, 320 wide.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.
@@ -1562,7 +1588,10 @@ else changes: a remote project has no color, badge or border of its own.
 
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
 balloon and ending at its right edge, or over the stage's foot at the window's edge where there are none
-(`layoutToasts`), so a toast's shadow ends before the balloons. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
+(`layoutToasts`), so a toast's shadow ends before the balloons. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the
+next. Its content is a 14 glyph (info muted, success `TonePass`, warning `ToneWait`, error `Destructive`), the
+title `TextSM` medium, the description `TextXS` muted, and under the text, starting where it starts, the buttons at
+28: secondary ones lifted, the action strong. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
 screen keeps its actions at the right of its header, so nothing the window raises stands in the top-right
 corner; a question that waits for an answer goes on the same stack as a passing note, not in a corner of its
 own. The stack stands over a session's browser page too: the page, a window of the system's, is cut under it
@@ -1697,8 +1726,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
   chips stay as they are, a chip resting on its fill with no edge (the ring marks the keyboard's): dragging is
   the editor.
 - **Hotkeys.** The chord is a `KeyCap` that records a new one on a click; recording, it is a bordered box in the
-  ring. A key cap's edge leans from `Border` toward the foreground (`keyCapEdgeMix`), so it stays an edge in a
-  theme whose `Border` is its `Muted`, as Dark's is. Reset is a ghost icon button only while the chord is not the default, and the row's `⋯` holds Record a
+  ring. Reset is a ghost icon button only while the chord is not the default, and the row's `⋯` holds Record a
   new shortcut and Unassign.
 - **Sandbox.** The machine's answer is a line, not a box: a shield in `TonePass` (a crossed one muted when it
   cannot confine), the sentence in medium and the backend in muted mono.
@@ -2142,8 +2170,9 @@ A routine that came due reads in the chat as one muted line, `repeat`, its name 
 
 ### The app rail
 
-The column on the canvas at the window's left (`rail.go`), 44 wide, no island: 32x28 buttons at `RadiusXL`, 16px
-icons, `Space(1.5)` apart, the open screen's filled with `Accent`. At its top Agents, Pull requests, Services
+The column on the canvas at the window's left (`rail.go`), 38 wide, no island: 32x28 buttons at `RadiusXL` a
+gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Space(1.5)` apart, the open screen's
+filled with `Accent`. At its top Agents, Pull requests, Services
 (with a project on screen) and Usage; at its foot Notifications, Extensions, Guides (with the Welcome) and
 Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail,
 the project tabs from the stage's edge and the extensions' own screens. Agents leaves any of them. Notifications

@@ -490,7 +490,7 @@ func (p *reviewPanel) layoutDialogs(gtx C, th *ui.Theme) {
 	confirm := pop.Button(&p.confirm, i18n.T("diff.discardDialog.confirm"))
 	confirm.Variant = ui.VariantDestructive
 	back := pop.Button(&p.back, i18n.T("common.action.cancel"))
-	back.Variant = ui.VariantOutline
+	back.Variant = ui.VariantGhost
 	d.Actions = []layout.Widget{back.Layout, confirm.Layout}
 	if d.Layout(gtx) {
 		p.pendingDiscard = nil

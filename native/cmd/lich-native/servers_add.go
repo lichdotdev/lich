@@ -175,13 +175,13 @@ func (a *serverAdd) fields(gtx C, th *ui.Theme, matches []backend.SSHHost, host,
 	children = append(children,
 		ui.VGap(1.5),
 		layout.Rigid(th.Text(ui.TextXS, i18n.T("servers.add.hostHint")).Muted().Layout),
-		ui.VGap(4),
+		ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("servers.add.name")).Layout),
 		ui.VGap(1.5),
 		layout.Rigid(th.Input(&a.name, host).Layout),
 	)
 	if failure != "" {
-		children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, failure).In(th.Destructive).Wrapped().Layout))
+		children = append(children, ui.VGap(3), layout.Rigid(th.Text(ui.TextXS, failure).In(th.Destructive).Wrapped().Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

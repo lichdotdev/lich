@@ -81,3 +81,32 @@ func TestTheLitTabLeavesAScreenOfTheRail(t *testing.T) {
 		}
 	}
 }
+
+// The app rail's button stands a gutter off the window's edge and a gutter off
+// the island beside it.
+func TestTheAppRailsButtonsStandAGutterFromBothSides(t *testing.T) {
+	bar := newTopbar(&ui.Root{})
+	r := newFrameRig(image.Pt(100, 600), func(gtx C, th *ui.Theme) {
+		var act topbarAction
+		bar.rail(gtx, th, topbarFrame{agents: true}, &act)
+	})
+	r.ground = r.theme.Canvas
+	r.frame()
+	img := renderRig(t, r)
+	// The open screen's button is filled: the first row is Agents.
+	y := int(topbarHeight + appRailPad + ui.RowHeight/2)
+	ground := img.RGBAAt(0, y)
+	first, last := -1, -1
+	for x := range img.Rect.Max.X {
+		if img.RGBAAt(x, y) != ground {
+			if first < 0 {
+				first = x
+			}
+			last = x
+		}
+	}
+	island := int(appRailWidth + gutter) // where body lays the sidebar
+	if left, right := first, island-last-1; left != int(gutter) || right != int(gutter) {
+		t.Errorf("button spans %d..%d: %d off the edge and %d off the island, want %d and %d", first, last+1, left, right, int(gutter), int(gutter))
+	}
+}

@@ -79,13 +79,13 @@ func (s *settingsScreen) serviceFields(gtx C, th *ui.Theme, errText string) D {
 	command.MaxHeight = ui.Space(32)
 	children := []layout.FlexChild{
 		layout.Rigid(serviceField(th, i18n.T("settings.servicesSettings.name"), name.Layout)),
-		ui.VGap(4),
+		ui.VGap(3),
 		layout.Rigid(serviceField(th, i18n.T("settings.servicesSettings.command"), func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(command.Layout), ui.VGap(1.5),
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.servicesSettings.commandNote")).Muted().Wrapped().Layout))
 		})),
-		ui.VGap(4),
+		ui.VGap(3),
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {

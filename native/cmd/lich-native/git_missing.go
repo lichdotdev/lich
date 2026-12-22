@@ -70,7 +70,6 @@ func (u *window) layoutGitMissing(gtx C, th *ui.Theme) {
 	again := on.Button(&g.again, label)
 	again.Variant, again.Disabled = ui.VariantOutline, g.checking.Load()
 	d := th.Dialog(&g.dialog, g.missing.Load(), i18n.T("shell.gitMissingGate.title"), i18n.T("shell.gitMissingGate.description"))
-	d.MaxWidth = optInWidth
 	d.HideClose = true
 	d.Actions = []layout.Widget{notNow.Layout, again.Layout, on.Button(&g.install, i18n.T("shell.gitMissingGate.installGit")).Layout}
 	if d.Layout(gtx) {

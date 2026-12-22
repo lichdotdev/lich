@@ -299,7 +299,7 @@ func (d DialogStyle) content(gtx C) D {
 	})
 }
 
-// header is DialogHeader (flex-col gap-0.5) over DialogTitle (leading-none
+// header is DialogHeader (flex-col gap-1) over DialogTitle (leading-none
 // semibold) and DialogDescription (text-xs text-muted-foreground); both
 // wrap, and a dialog with no description is its title alone.
 func (d DialogStyle) header(gtx C) D {
@@ -311,7 +311,7 @@ func (d DialogStyle) header(gtx C) D {
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(title.Layout),
-		VGap(0.5),
+		VGap(1),
 		layout.Rigid(description.Layout),
 	)
 }

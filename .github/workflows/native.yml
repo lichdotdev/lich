@@ -90,6 +90,14 @@ jobs:
       - name: go fix
         run: go fix -diff ./...
 
+      # gockup-lich draws the kit for mockups from a module of its own, which the
+      # steps above never reach.
+      - name: gockup-lich builds
+        working-directory: native/gockup-lich
+        run: |
+          go build ./...
+          go vet ./...
+
       # The render tests skip where no GPU answers, which on a laptop is a
       # shrug and here would be a gate that checks nothing: a skip fails the job.
       # -noreset: each headless window holds the only X connection and drops it
