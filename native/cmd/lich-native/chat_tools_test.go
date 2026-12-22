@@ -205,3 +205,43 @@ func TestSplitDiffNamesTheFileAndKeepsTheHunks(t *testing.T) {
 		t.Fatalf("body %q", body)
 	}
 }
+
+// A panel whose first read failed says why where its rows would stand, not
+// that they are still on the way.
+func TestAFailedFirstReadIsSaidInThePanel(t *testing.T) {
+	for _, command := range []string{chatMCPCommand, chatHooksCommand, chatPluginCommand} {
+		u, r, f, p := toolsFrames(t, "/mcp")
+		f.mu.Lock()
+		f.fails = map[string]bool{api.ChatMCP.Name: true, api.ChatHooks.Name: true, api.ChatPlugins.Name: true}
+		f.mu.Unlock()
+		p.tools.open(command)
+		u.fetchTools(p, "s1")
+		toolsSettle(r)
+		if !r.showsAll(toolsTitle(command), `exec: "claude": executable file not found in $PATH`) {
+			t.Errorf("%s: the failure is not drawn:\n%s", command, r.drawn())
+		}
+	}
+}
+
+// A list with nothing in it says so instead of standing blank under its title.
+func TestAnEmptyListSaysSo(t *testing.T) {
+	cases := []struct {
+		command, method, note string
+		answer                any
+	}{
+		{chatMCPCommand, api.ChatMCP.Name, "No MCP server is set up.", api.ChatMCPList{Reported: true}},
+		{chatSkillsCommand, api.ChatSkills.Name, "No skill is set up.", api.ChatSkillList{Reported: true}},
+	}
+	for _, c := range cases {
+		u, r, f, p := toolsFrames(t, "/mcp")
+		f.mu.Lock()
+		f.answers[c.method] = c.answer
+		f.mu.Unlock()
+		p.tools.open(c.command)
+		u.fetchTools(p, "s1")
+		toolsSettle(r)
+		if !r.shows(c.note) {
+			t.Errorf("%s: %q is not drawn:\n%s", c.command, c.note, r.drawn())
+		}
+	}
+}

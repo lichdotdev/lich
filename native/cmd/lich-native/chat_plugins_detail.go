@@ -1,7 +1,6 @@
 package main
 
 import (
-	"image"
 	"slices"
 	"strings"
 
@@ -71,17 +70,24 @@ func (t *chatTools) pluginShownActs(l api.ChatPluginList) ([]chatPluginAction, *
 	return chatPluginActions(pl, l), &pl, true
 }
 
-// pluginFoot is the detail's actions for the keys' line: what removes it
-// first, in Destructive, then the rest, an update there is filled at
-// the end.
+// pluginFoot is the detail's actions for the keys' line.
 func (t *chatTools) pluginFoot(th *ui.Theme, l api.ChatPluginList) layout.Widget {
 	acts, pl, ok := t.pluginShownActs(l)
-	if !ok || len(acts) == 0 {
+	if !ok {
 		return nil
 	}
 	t.mu.Lock()
 	running := t.plug.running
 	t.mu.Unlock()
+	return t.actionFoot(th, acts, running, func(a chatPluginAction) bool {
+		return a.action == api.PluginUpdate && pl != nil && pl.Latest != ""
+	})
+}
+
+// actionFoot is a detail's actions for the keys' line: what removes first, in
+// Destructive, then the rest, and the one mends names filled at the end. They
+// wait while running, the key of the one running, is set.
+func (t *chatTools) actionFoot(th *ui.Theme, acts []chatPluginAction, running string, mends func(chatPluginAction) bool) layout.Widget {
 	button := func(a chatPluginAction, v ui.Variant) layout.FlexChild {
 		b := th.Button(t.act(a.key()), a.label)
 		b.Variant, b.Size = v, ui.SizeSM
@@ -94,42 +100,13 @@ func (t *chatTools) pluginFoot(th *ui.Theme, l api.ChatPluginList) layout.Widget
 		switch {
 		case a.removes():
 			first = append(first, button(a, ui.VariantDestructive))
-		case a.action == api.PluginUpdate && pl != nil && pl.Latest != "":
+		case mends(a):
 			last = append(last, button(a, ui.VariantDefault))
 		default:
 			rest = append(rest, button(a, ui.VariantSecondary))
 		}
 	}
 	return footButtons(append(append(first, rest...), last...))
-}
-
-// pluginButtons is a detail's actions at the right of its foot: what removes
-// in Destructive, trusting a hook filled, the rest secondary.
-func (t *chatTools) pluginButtons(gtx C, th *ui.Theme, acts []chatPluginAction, running string) D {
-	if len(acts) == 0 {
-		return D{}
-	}
-	row := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
-	for i, a := range acts {
-		if i > 0 {
-			row = append(row, ui.Gap(1.5))
-		}
-		b := th.Button(t.act(a.key()), a.label)
-		b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
-		switch {
-		case a.removes():
-			b.Variant = ui.VariantDestructive
-		case a.action == api.HookTrust:
-			b.Variant = ui.VariantDefault
-		}
-		b.Busy = running == a.key()
-		b.Disabled = running != "" && !b.Busy
-		row = append(row, layout.Rigid(b.Layout))
-	}
-	return layout.UniformInset(ui.Space(1.5)).Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
-	})
 }
 
 // pluginFacts is a plugin's description, then its version, state, scope,
@@ -162,10 +139,7 @@ func pluginFacts(th *ui.Theme, pl api.ChatPlugin) []layout.Widget {
 	if pl.Enabled {
 		state = i18n.T("chat.plugins.state.on")
 	}
-	lines = append(lines, mcpFact(th, i18n.T("chat.plugins.fact.state"), func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(pluginGlyph(th, pl)), ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, state).Layout))
-	}))
+	lines = append(lines, mcpFact(th, i18n.T("chat.plugins.fact.state"), markedValue(th, pluginGlyph(th, pl), state)))
 	text(i18n.T("chat.plugins.fact.scope"), pluginScopeLabel(pl.Scope))
 	if pl.Parts != nil {
 		text(i18n.T("chat.plugins.fact.brings"), pluginBrings(*pl.Parts))

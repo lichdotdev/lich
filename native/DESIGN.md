@@ -1063,7 +1063,8 @@ never makes the Latest pill show.
   the command, drawn as rows: a head with the title in `TextSM` semibold and its count beside it, told in the
   states' tones (`toolsHeadTones`: "3 connected" muted, "1 failed" in `Destructive`, "1 needs sign-in" and
   "2 updates" in `ToneWait`, a workflow's "3/5" in `TonePass` once done), and a ghost `SizeXS` control at its end, a
-  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space; then the rows
+  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space, the first pill on
+  the rows' fill edge so its word starts on the column of the title; then the rows
   grouped under group labels (`toolsGroupLine`) with their file muted beside them. A row is the model picker's
   28px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
   cross in `Destructive` for failed, `circle-alert` in `ToneWait` for a sign-in it needs, an empty circle muted
@@ -1073,15 +1074,21 @@ never makes the Latest pill show.
   and the row's height), the model picker's search, never a filled box inside the panel: the panel is already
   the box. A click or Enter opens a row's detail in the panel: Back, a ghost `SizeXS` button with a chevron, the
   name and its state's word beside it, in its tone where it asks for something; label and value lines, the label
-  column `Space(32)` muted, a file or a command in mono and a word in the body font. Its actions stand at the
-  right of the foot's line as `SizeSM` buttons (`footButtons`): what removes in `VariantDestructive` first, View
-  tools and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable,
-  Update, Trust) filled at the end. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
+  column `Space(32)` muted, on the value's first line and wrapping where a language needs it, a file or a command in
+  mono and a word in the body font.
+  A long name gives way to the state's word, which is never cut. Its actions stand at the right of the foot's
+  line as `SizeSM` buttons (`actionFoot`, `footButtons`): what removes in `VariantDestructive` first, View tools
+  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update,
+  Trust) filled at the end. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
   the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
-  typing in the box shuts it. A provider that reports nothing for the command says so in one muted line. lich's
+  typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
+  match and a failed first read are one muted line under the title, on the rows' column and at their height
+  (`toolsNote`); a read on its way is three skeleton rows there (`toolsSkeleton`). lich's
   own server, plugin and the like show no action that would cut lich off.
   The head ends in a ghost `SizeIconXS` × that shuts the panel, from a detail too (`toolsClose`, laid over the
-  view, so every head keeps `toolsCloseRoom` free at its end). The panel's foot is set apart by `Space(3)` and no
+  view, so every head keeps `toolsCloseRoom` free at its end; it sits flush with the rows' fill, its glyph on the
+  column of their facts). Text, facts and the foot's buttons stand `Space(3)` in from the panel's sides and
+  bottom; only fills (a row, a tab, a field) come to `Space(1)`. The panel's foot is set apart by `Space(3)` and no
   rule (`withKeys`): Escape's key hint, "close" on a list and "back" in a detail, at the right, or at the left
   with the view's actions at the right (a detail's buttons, a running shell's Stop). No line names the arrows:
   the row under the cursor carries `↵` in a key cap at its end (`toolsPick`), the key where it acts.
