@@ -61,10 +61,9 @@ func runtimeOptions(id string, r botRuntime) api.SetBotRuntimeOptions {
 // runtimePick is the picker of a runtime that is no live chat's: a bot's,
 // which opens on its agents and steps into the composer's model and effort
 // panel (chat_picker.go) for the one picked, or a routine's, which opens on
-// that panel for its bot's agent. It opens at the pointer and is drawn at the
-// window's origin (layout), so it stays inside the window wherever the dock
-// is. What it holds is applied once, as it closes: another agent or login opens
-// the bot a session, and a model with its effort is one change.
+// that panel for its bot's agent. It hangs under its chip (runtimeChip). What
+// it holds is applied once, as it closes (settle): another agent or login
+// opens the bot a session, and a model with its effort is one change.
 type runtimePick struct {
 	picker modelPicker
 	tip    ui.Tooltip
@@ -77,40 +76,44 @@ type runtimePick struct {
 	held  botRuntime
 	// logins are the logged-in profiles of an agent, for the agents list.
 	logins func(kind string) []backend.Profile
-	// now, withKinds and apply are what show opened the picker on.
+	// drawn is whether the chip was on screen since the last settle.
+	drawn bool
+	// now, withKinds and apply are what aim set the picker on.
 	now       botRuntime
 	withKinds bool
 	apply     func(botRuntime)
 }
 
-// show opens the picker at the pointer on now: on the agents withKinds, else
-// on the models of now's agent.
-func (pk *runtimePick) show(root *ui.Root, now botRuntime, withKinds bool, apply func(botRuntime)) {
-	pk.now, pk.withKinds, pk.apply = now, withKinds, apply
-	pk.held, pk.agent, pk.picker.fresh = now, !withKinds, true
-	pk.picker.panel.OpenAtPointer(root)
-}
-
-// layout draws the picker while it is open and applies what it held once it
-// closed, when that differs from what it opened on.
-func (pk *runtimePick) layout(gtx C, th *ui.Theme, root *ui.Root, book *providerBook) {
-	if !pk.picker.panel.Opened() {
-		if pk.open && pk.held != pk.now && pk.apply != nil {
-			pk.apply(pk.held)
-		}
-		pk.open = false
+// aim sets what the picker opens on while it is shut: now, on the agents
+// withKinds, else on the models of now's agent.
+func (pk *runtimePick) aim(now botRuntime, withKinds bool, apply func(botRuntime)) {
+	if pk.picker.panel.Opened() {
 		return
 	}
-	pk.open = true
-	width := pickerChrome
-	for _, c := range pk.columns(gtx, th, book) {
-		width += c.width
+	pk.commit()
+	pk.now, pk.withKinds, pk.apply = now, withKinds, apply
+	pk.held, pk.agent, pk.picker.fresh = now, !withKinds, true
+}
+
+// commit applies what a picker that closed held, when that differs from what
+// it opened on.
+func (pk *runtimePick) commit() {
+	if pk.open && pk.held != pk.now && pk.apply != nil {
+		pk.apply(pk.held)
 	}
-	panel := th.DropdownPanel(root, &pk.picker.panel, width, func(gtx C, th *ui.Theme) D {
-		return pickerColumns(gtx, pk.columns(gtx, th, book))
-	})
-	panel.MaxHeight = pickerMaxH
-	panel.Layout(gtx, func(C) D { return D{} })
+	pk.open = false
+}
+
+// settle ends the frame: it shuts a picker whose chip left the screen and
+// commits one that closed.
+func (pk *runtimePick) settle() {
+	if !pk.drawn && pk.picker.panel.Opened() {
+		pk.picker.panel.Close()
+	}
+	pk.drawn = false
+	if !pk.picker.panel.Opened() {
+		pk.commit()
+	}
 }
 
 // columns are the step on screen: the agents, or the models and efforts the
@@ -227,12 +230,26 @@ func (pk *runtimePick) pickAgent(row runtimeRow, book *providerBook, th *ui.Them
 }
 
 // runtimeChip is the chip of a picker, kind's mark and label, lit while the
-// picker is open; its caller opens it.
-func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, kind, label, tip string) D {
+// picker is open under it.
+func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, book *providerBook, kind, label, tip string) D {
 	content := optionContent(providerIcon(kind), label)
-	return th.Tooltip(root, &pk.tip, tip).Layout(gtx, func(gtx C) D {
-		return pk.chip.Layout(gtx, func(gtx C) D { return buttonFace(gtx, th, true, pk.picker.panel.Opened(), false, content) })
+	chip := th.Tooltip(root, &pk.tip, tip)
+	width := pickerChrome
+	for _, c := range pk.columns(gtx, th, book) {
+		width += c.width
+	}
+	panel := th.DropdownPanel(root, &pk.picker.panel, width, func(gtx C, th *ui.Theme) D {
+		return pickerColumns(gtx, pk.columns(gtx, th, book))
 	})
+	panel.MaxHeight = pickerMaxH
+	dims := panel.Layout(gtx, func(gtx C) D {
+		return chip.Layout(gtx, func(gtx C) D {
+			return pk.chip.Layout(gtx, func(gtx C) D { return buttonFace(gtx, th, true, pk.picker.panel.Opened(), false, content) })
+		})
+	})
+	pk.drawn = true
+	pk.open = pk.open || pk.picker.panel.Opened()
+	return dims
 }
 
 // runtimeLabel is a runtime's model by its provider's name for it, then its

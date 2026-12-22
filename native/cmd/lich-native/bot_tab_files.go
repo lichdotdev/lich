@@ -106,8 +106,8 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(inNodeColumn(func(gtx C) D { return homeIcon(e).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-					ui.Gap(1.5),
+					layout.Rigid(func(gtx C) D { return homeIcon(e).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+					ui.Gap(2),
 					layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, diff, changed) }),
 					ui.Gap(1),
 					layout.Rigid(func(gtx C) D {

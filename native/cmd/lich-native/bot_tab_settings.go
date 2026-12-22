@@ -56,7 +56,7 @@ func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot
 		rows = append(rows, known...)
 	}
 	rows = append(rows, func(gtx C) D {
-		return layout.Inset{Left: ui.Space(0.5), Top: ui.Space(4.5)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Top: ui.Space(4)}.Layout(gtx, func(gtx C) D {
 			return layout.W.Layout(gtx, func(gtx C) D {
 				return th.GhostTextButton(gtx, &t.settings.removeRole, i18n.T("bots.tab.removeRole"), th.Destructive)
 			})
@@ -74,10 +74,10 @@ func (t *botTab) settingsFields(th *ui.Theme, root *ui.Root, sv sessionView, bot
 	look := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, botPose{name: poseIdle, still: true}), lookSize)),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
 				b := th.Button(&t.settings.change, i18n.T("bots.tab.change"))
-				b.Variant, b.Size = ui.VariantOutline, ui.SizeXS
+				b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
 				return t.lookPicker(gtx, th, root, sv.ID, bot.Look, b.Layout)
 			}),
 		)
@@ -139,7 +139,7 @@ func switchRow(th *ui.Theme, name string, detail ui.LabelStyle, sw *ui.SwitchSta
 			s.Size, s.Disabled = ui.SwitchSizeSM, locked
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Text(ui.TextXS, name).Truncated().Layout),
-				ui.Gap(2.5),
+				ui.Gap(2),
 				layout.Flexed(1, detail.Muted().Truncated().Layout),
 				ui.Gap(2),
 				layout.Rigid(s.Layout),

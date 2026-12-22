@@ -77,13 +77,13 @@ func TestRuntimePickerAppliesOnceAsItCloses(t *testing.T) {
 	var applied []botRuntime
 	pk := runtimePick{now: botRuntime{kind: "claude"}, apply: func(r botRuntime) { applied = append(applied, r) }}
 	pk.held, pk.open = botRuntime{kind: "codex", model: "big"}, true
-	pk.layout(C{}, nil, nil, nil)
-	pk.layout(C{}, nil, nil, nil)
+	pk.settle()
+	pk.settle()
 	if len(applied) != 1 || applied[0] != pk.held {
 		t.Fatalf("applied %v, want the held runtime once", applied)
 	}
 	pk.held, pk.open = pk.now, true
-	pk.layout(C{}, nil, nil, nil)
+	pk.settle()
 	if len(applied) != 1 {
 		t.Fatalf("an unchanged pick was applied: %v", applied)
 	}

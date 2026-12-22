@@ -1969,30 +1969,29 @@ foot's start (`DialogStyle.Lead`), apart from Cancel and Save.
 A bot is a session with a role, and its place is the dock's **Bot** tab (`bot_tab.go`), after Artifacts; the
 card's menu (Make it a bot…, or Bot) opens the session with the dock on it. The tab is for using the bot and the gear
 for setting it: one page, no sub-tabs, and a page of its own in the tab's place for the settings or a routine, behind
-a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad`, rows are `TextXS`, and a
+a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad` (8dp past the body's 8dp, the line the artifacts' rows stand on), rows are `TextXS`, and a
 section is its label in the artifacts' group look with a muted count at the right (`botSection`), apart by space alone.
 
 A session that is no bot shows, centred in 300dp, the look a bot made now would take at 64dp, Make *name* a bot, one
 line, the role's field, Make it a bot as wide as the field, and New bot ghost. A terminal gets a `dockEmpty` line under
-`terminal` instead, and no session open `dockEmpty` over New bot outline.
+`terminal` instead, and no session open `dockEmpty` over New bot.
 
 The header (`bot_tab_head.go`) is the bot's look at 64dp (48 would break the sprite's whole multiple), its name in
 `TextBase` `SemiBold` with the role muted after it, one line of state under them, and `settings` as an `IconAction`.
 The line is a 6dp dot and words, the first that holds of: waiting for the person, paused (both all in `ToneWait`),
 "Working on *routine* · *2m*" with a `Primary` dot as the sidebar's corner has it, else "Asleep · *routine* in *12m*" muted, its soonest
 routine. A long name gives way to the role, which keeps up to `botRoleShare` of their line. Paused is no banner: the line says why, the day's limit (the runs counted, of the limit now set) or failures in a row with the last one's first
-line after a colon, wraps, and has Resume outline `xs` at its right, or under it below `botStateWidth`. Resume stays
+line after a colon, wraps, and has Resume `VariantSecondary` `xs` at its right, or under it below `botStateWidth`. Resume stays
 while a paused bot's line says it waits for the person, since the pause still holds; the answer brings the reason back.
 
 **Today** (`bot_tab_runs.go`), its runs counted at the right, is a 28dp `NavRow` a run: time mono, a 6dp dot only
 when the run wants something (`Primary` news, `Destructive` failed, `ToneWait` waiting), the routine in medium, the
-first line of what it said muted, led by "Working" or "Waiting for you" while it runs and by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
+first line of what it said muted, read as rendered (`markdown.FirstLine`, no marks), led by "Working" or "Waiting for you" while it runs and by "Failed", "Skipped" or "Stopped" when it ended so, "Nothing new" for a quiet
 one with no words. The page opens on the newest four, so a busy day does not push the routines out of sight, with
-"Show *n* more runs" under them. A click grows the row on one `Accent` ground: the whole summary as Markdown, its links live, under
+"Show *n* more runs" under them. A click grows the row into one `Card` ground (`RadiusLG`): the whole summary as Markdown at the tab's `TextXS`, not the chat's size, its links live, under
 the name and, muted, how it ended when not well; model · effort · how long at the right of the line, or under it where the name would be cut (what came from the provider's default left out, with
-its separator), and Open in chat outline `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
-**Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over when, the hours, the days, the check and
-"added by" muted, the next run in muted mono ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
+its separator), and Open in chat `VariantSecondary` `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
+**Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over when, the hours, the days, the check and "added by" muted in `Text2XS`, the next run in muted mono `Text2XS` ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button and no menu; a click opens its form. Add routine ghost `xs` closes the section.
 **Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 
@@ -2005,23 +2004,19 @@ only when a command exits 0" behind a chevron, open when the routine has one: a 
 four (`checkRows`) with what each exit status does under it. On an event drops Days, Hours and the command for When, a
 chip over a 320dp panel of the eight events, each over its muted detail; what narrows it (base and label with Skip
 drafts for a pull request, label alone for an issue, branch and workflow for a run); and Look every in minutes, with
-the note that lich looks without AI. An event left without a name takes the event's, its field's placeholder. Run now
-outline `xs` sits at the title's right, disabled while the routine runs or the form holds changes it would not run.
-The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add,
-or Save, at the right.
+the note that lich looks without AI. An event left without a name takes the event's, its field's placeholder. Run now `VariantSecondary` `xs` sits at the title's right, disabled while the routine runs or the form holds changes it would not run.
+The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add, or Save (`VariantPrimary`, the form's one action), at the right.
 
-The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change outline `xs`), Role, Runs on
+The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the
-eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort that opens the picker
-at the pointer (`bot_runtime.go`), drawn at the window's origin so it keeps the menus' margin from the window's
-edges wherever the dock is. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
+eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
 row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat
 offered nothing, is left out, and an agent with nothing to pick is taken at once. The panel holds what is picked
 and applies it once as it closes: a model or effort changes in the bot's own chat, another agent or login opens it a new session. The chat the bot left then keeps a line over its top (`bot_former.go`), a `Muted` `RadiusMD` ground
 inset 8dp: the new provider's mark, "*bot* now runs on *provider*. This chat stays on *old*.", Hand off ghost `xs`
-(gone once asked) and Open new chat outline `xs`.
+(gone once asked) and Open new chat `VariantSecondary` `xs`.
 Under the fields, **GIT** is three 30dp rows (`switchRow`: what it lets the bot do, the command it stands for in muted mono, a small `Switch`, no glyph),
 and under them, only while a switch is off, one `Stat` in `ToneWait` with `triangle-alert` per reason a session of the
 bot does not hold them (an old lich-plugin, a chat that runs no hooks). **MCP SERVERS** is the same row a server of lich's
