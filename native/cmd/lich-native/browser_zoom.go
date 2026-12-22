@@ -15,8 +15,8 @@ import (
 
 var icBrowserMore = icons.Lucide("ellipsis")
 
-// browserMenuWidth fits the Zoom row's label and its three controls.
-const browserMenuWidth = unit.Dp(208)
+// browserMenuWidth fits the Zoom row and the longest reset label beside its chord.
+const browserMenuWidth = unit.Dp(224)
 
 // zoomValueMinWidth keeps the reading as wide as "200%", so stepping never
 // shifts the buttons around it.
@@ -86,6 +86,7 @@ func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session
 		return th.PopoverRow(&z.reset, func(gtx C, th *ui.Theme) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("layouts.browser.zoomReset")).Layout),
+				ui.Gap(2),
 				layout.Rigid(th.KeyCap(zoomChord("0", isMac)).Layout),
 			)
 		}).Layout(gtx)
