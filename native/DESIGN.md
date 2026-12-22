@@ -402,7 +402,7 @@ the current tool reads as a button that can switch tools.
   in the scroll area the kit gives it. A panel's content is laid out with the height it may take as its
   maximum (`DropdownPanelStyle.MaxHeight` caps it lower), so a panel with a fixed part, as the model panel's
   search and effort, keeps it and scrolls the rest itself. `Above()` makes a panel prefer the room over its
-  trigger.
+  trigger; `Beside()` opens it off the trigger's right, their bottoms level, for a trigger on the rail.
 
 ### Pickers, steppers and add rows
 
@@ -1514,6 +1514,7 @@ else changes: a remote project has no color, badge or border of its own.
   `TonePass` dot once connected or a spinner while it connects, nothing otherwise; a click opens Open folder on
   it. Add server… closes the group with a plus. Where ssh cannot do it (`serversOff`) the row stays at
   `rowOffOpacity` with the reason in its tooltip, instead of a connect that fails with a toast.
+- **The bell** opens beside the rail, 320 wide.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.

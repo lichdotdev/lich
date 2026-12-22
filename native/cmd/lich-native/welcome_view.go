@@ -28,6 +28,9 @@ var (
 	welcomePad      = ui.Space(12)
 	welcomeTagTop   = ui.Space(3)
 	welcomeFootTop  = ui.Space(6)
+	// welcomeBookAir is the least a cell stands taller than its book, half over
+	// it and half under; a window too short for that scrolls the books.
+	welcomeBookAir = ui.Space(6)
 	// welcomeHintHeight is the row under the books that says how to choose
 	// the default, as tall as Continue and as far from the island's foot, so
 	// the two stand on one line.

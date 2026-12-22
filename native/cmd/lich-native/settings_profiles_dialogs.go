@@ -95,7 +95,12 @@ func (s *settingsScreen) layoutProfileDialog(gtx C, th *ui.Theme, c *profileSett
 	on := th.On(th.Popover)
 	title, desc := flowHeading(c.provider, d)
 	dlg := th.Dialog(&f.dialog, open, title, desc)
-	dlg.MaxWidth, dlg.Root = ui.DialogWidthXL, s.root
+	dlg.Root = s.root
+	// A confirmation and a one-field rename keep a dialog's own width; the rest
+	// hold plugin lists and sign-in addresses.
+	if d.kind != flowDelete && d.kind != flowRename {
+		dlg.MaxWidth = ui.DialogWidthXL
+	}
 	dlg.Body = func(gtx C) D { return s.flowBody(gtx, on, f, d) }
 	dlg.Actions = s.flowActions(on, f, d)
 	if dlg.Layout(gtx) {

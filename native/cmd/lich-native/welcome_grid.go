@@ -56,33 +56,28 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 	u.welcome.observeMain(main, gtx.Now)
 	line, row := gtx.Dp(1), gtx.Dp(welcomeHintHeight)
 	// A short window takes the room under the hint for the books first.
-	books := rows * grimoire.Rows * max(1, gtx.Dp(welcomeBookPixel))
-	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-books-row-line))
-	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, (gtx.Constraints.Max.Y-hint)/max(rows, 1))
+	least := grimoire.Rows*max(1, gtx.Dp(welcomeBookPixel)) + gtx.Dp(welcomeBookAir)
+	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-rows*least-row-line))
+	view := gtx.Constraints.Max.Y - hint
+	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, max(view/max(rows, 1), least))
+	if rows*cell.Y > view {
+		view -= gtx.Dp(ui.Space(2)) // what scrolls under stops short of Continue
+	}
 	signing, ready := false, 0
-	for i, c := range cells {
-		at := image.Pt(i%welcomeColumns*(cell.X+line), i/welcomeColumns*cell.Y)
-		st := op.Offset(at).Push(gtx.Ops)
-		cgtx := gtx
-		cgtx.Constraints = layout.Exact(cell)
-		u.welcomeTome(cgtx, th, c, c.p.id == main)
-		st.Pop()
+	for _, c := range cells {
 		signing = signing || c.state == tomeSigningIn
 		if c.state == tomeReady {
 			ready++
 		}
 	}
-	for col := 1; col < welcomeColumns; col++ {
-		st := op.Offset(image.Pt(col*cell.X+(col-1)*line, 0)).Push(gtx.Ops)
-		seam(gtx, th, image.Pt(line, rows*cell.Y))
-		st.Pop()
-	}
-	for row := 1; row <= rows; row++ {
-		st := op.Offset(image.Pt(0, row*cell.Y)).Push(gtx.Ops)
-		seam(gtx, th, image.Pt(gtx.Constraints.Max.X, line))
-		st.Pop()
-	}
-	st := op.Offset(image.Pt(0, rows*cell.Y+line)).Push(gtx.Ops)
+	bgtx := gtx
+	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, min(view, rows*cell.Y)))
+	u.welcome.books.Axis = layout.Vertical
+	th.ThinScrollArea(&u.welcome.books).Layout(bgtx, 1, func(gtx C, _ int) D {
+		u.welcomeBooks(gtx, th, cells, main, cell)
+		return D{Size: image.Pt(gtx.Constraints.Max.X, rows*cell.Y)}
+	})
+	st := op.Offset(image.Pt(0, min(view, rows*cell.Y)+line)).Push(gtx.Ops)
 	hgtx := gtx
 	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, row))
 	layout.Inset{Left: welcomeCellPadX, Right: welcomePad}.Layout(hgtx, func(gtx C) D {
@@ -106,6 +101,29 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 	})
 	st.Pop()
 	return D{Size: gtx.Constraints.Max}, signing
+}
+
+// welcomeBooks draws the cells, cell each, and the seams between them.
+func (u *window) welcomeBooks(gtx C, th *ui.Theme, cells []welcomeCell, main string, cell image.Point) {
+	line, rows := gtx.Dp(1), (len(cells)+welcomeColumns-1)/welcomeColumns
+	for i, c := range cells {
+		at := image.Pt(i%welcomeColumns*(cell.X+line), i/welcomeColumns*cell.Y)
+		st := op.Offset(at).Push(gtx.Ops)
+		cgtx := gtx
+		cgtx.Constraints = layout.Exact(cell)
+		u.welcomeTome(cgtx, th, c, c.p.id == main)
+		st.Pop()
+	}
+	for col := 1; col < welcomeColumns; col++ {
+		st := op.Offset(image.Pt(col*cell.X+(col-1)*line, 0)).Push(gtx.Ops)
+		seam(gtx, th, image.Pt(line, rows*cell.Y))
+		st.Pop()
+	}
+	for row := 1; row <= rows; row++ {
+		st := op.Offset(image.Pt(0, row*cell.Y)).Push(gtx.Ops)
+		seam(gtx, th, image.Pt(gtx.Constraints.Max.X, line))
+		st.Pop()
+	}
 }
 
 // welcomeTome is one provider's cell: its book, its name, where it is and the
