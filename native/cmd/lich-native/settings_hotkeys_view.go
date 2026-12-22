@@ -105,8 +105,7 @@ func hotkeyNote(th *ui.Theme, text string) layout.Widget {
 }
 
 // hotkeyRow is HotkeyRow: the action's name, the chord as a key cap that
-// records a new one on a click, Reset while the chord is not the default, and
-// the row's ⋯ under the pointer, its menu holding record and unassign.
+// records a new one on a click, giving its place to the row's buttons.
 func (s *settingsScreen) hotkeyRow(gtx C, th *ui.Theme, a hotkeyAction, conflicts []hotkeyID) D {
 	h := &s.hotkeys
 	r := h.row(a.id)
@@ -135,17 +134,7 @@ func (s *settingsScreen) hotkeyRow(gtx C, th *ui.Theme, a hotkeyAction, conflict
 					return hotkeyName(gtx, th, hotkeyActionText(a.id), hotkeyLabels(conflicts), inTerminalHint(c, runtime.GOOS))
 				}),
 				layout.Rigid(layout.Spacer{Width: hotkeyRowGap}.Layout),
-				layout.Rigid(func(gtx C) D { return captureButton(gtx, th, r, c, recording, len(conflicts) > 0) }),
-				layout.Rigid(layout.Spacer{Width: hotkeyRowGap}.Layout),
-				layout.Rigid(func(gtx C) D {
-					if c == defaultHotkeys()[a.id] {
-						return hotkeySlot(gtx)
-					}
-					return th.Tooltip(s.root, &r.resetTip, i18n.T("settings.hotkeysSettings.resetHint")).Layout(gtx, func(gtx C) D {
-						return hotkeyIconButton(gtx, th, &r.reset, icHotkeyReset)
-					})
-				}),
-				layout.Rigid(func(gtx C) D { return s.hotkeyMore(gtx, th, a, r, c) }),
+				layout.Rigid(func(gtx C) D { return s.hotkeyEnd(gtx, th, a, r, c, recording, len(conflicts) > 0) }),
 			)
 		})
 		call := macro.Stop()
@@ -160,20 +149,49 @@ func (s *settingsScreen) hotkeyRow(gtx C, th *ui.Theme, a hotkeyAction, conflict
 	})
 }
 
-// hotkeyMore is the row's ⋯, drawn under the pointer and while its menu is
-// open, its slot kept at rest so the key cap never moves.
-func (s *settingsScreen) hotkeyMore(gtx C, th *ui.Theme, a hotkeyAction, r *hotkeyRow, c combo) D {
-	if !r.hover.Hovered() && !r.menu.Opened() {
-		return hotkeySlot(gtx)
+// hotkeyEnd is the row's right edge: the chord, and under the pointer, the
+// open menu or the keyboard, Reset and ⋯ in its place. Both stay laid out, so
+// Tab walks them and the line never moves.
+func (s *settingsScreen) hotkeyEnd(gtx C, th *ui.Theme, a hotkeyAction, r *hotkeyRow, c combo, recording, conflict bool) D {
+	// Unseen over the recording box, a button would still take its clicks.
+	if recording {
+		return captureButton(gtx, th, r, c, true, conflict)
 	}
+	acting := r.hover.Hovered() || r.menu.Opened() || r.reset.Focused(gtx) || r.more.Focused(gtx)
+	gtx.Constraints.Min = image.Point{}
+	return layout.Stack{Alignment: layout.E}.Layout(gtx,
+		layout.Stacked(func(gtx C) D {
+			return revealed(gtx, !acting, func(gtx C) D { return captureButton(gtx, th, r, c, false, conflict) })
+		}),
+		layout.Stacked(func(gtx C) D {
+			return revealed(gtx, acting, func(gtx C) D { return s.hotkeyButtons(gtx, th, a, r, c) })
+		}),
+	)
+}
+
+// hotkeyButtons is Reset, while the chord is not the default, and the row's ⋯,
+// its menu holding record and unassign.
+func (s *settingsScreen) hotkeyButtons(gtx C, th *ui.Theme, a hotkeyAction, r *hotkeyRow, c combo) D {
 	entries := []ui.MenuEntry{
 		{Label: i18n.T("settings.hotkeysSettings.record"), OnClick: func() { s.hotkeys.startRecording(a.id) }},
 		{Label: i18n.T("settings.hotkeysSettings.unassign"), Disabled: c.Key == "", OnClick: func() { s.setHotkey(a.id, comboUnassigned) }},
 	}
 	hint := i18n.T("settings.hotkeysSettings.options", i18n.Args{"action": hotkeyActionText(a.id)})
-	return th.DropdownMenu(s.root, &r.menu, entries).Layout(gtx, func(gtx C) D {
-		return th.Tooltip(s.root, &r.moreTip, hint).Layout(gtx, func(gtx C) D { return hotkeyIconButton(gtx, th, &r.more, icHotkeyMore) })
-	})
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			if c == defaultHotkeys()[a.id] {
+				return D{}
+			}
+			return th.Tooltip(s.root, &r.resetTip, i18n.T("settings.hotkeysSettings.resetHint")).Layout(gtx, func(gtx C) D {
+				return hotkeyIconButton(gtx, th, &r.reset, icHotkeyReset)
+			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			return th.DropdownMenu(s.root, &r.menu, entries).Layout(gtx, func(gtx C) D {
+				return th.Tooltip(s.root, &r.moreTip, hint).Layout(gtx, func(gtx C) D { return hotkeyIconButton(gtx, th, &r.more, icHotkeyMore) })
+			})
+		}),
+	)
 }
 
 func hotkeyIconButton(gtx C, th *ui.Theme, click *ui.Clickable, ic *icons.Icon) D {

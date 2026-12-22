@@ -1675,8 +1675,9 @@ the first item of the row's `⋯`, in a dialog with one select each and Cancel a
 Save. Effort shows once a chat offered one. The line saying terminals keep the provider's own setting is the
 dialog's description, not the block's.
 
-A profile's row and a hotkey's row show their `⋯` under the pointer and while its menu is open, its room kept
-at rest so nothing on the line moves. The row's hover is registered over its content with a `pointer.PassOp`,
+A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
+the line moves. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
+button, Reset and `⋯` take the chord's place, both always laid out so Tab reaches them and nothing moves. The row's hover is registered over its content with a `pointer.PassOp`,
 never under it: under, the `⋯` takes the pointer from the row that draws it, the row hides it and finds the
 pointer again, every frame, and the cursor flickers with no click landing.
 
