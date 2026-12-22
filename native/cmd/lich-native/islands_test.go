@@ -352,9 +352,11 @@ func TestALayoutsPanesAreIslandsOnTheCanvas(t *testing.T) {
 	if got := img.RGBAAt(a.Max.X+g/2, rigWindow.Y/2); !inkNear(got, th.Canvas) {
 		t.Errorf("the gutter between the panes is %v, want the canvas %v: no island around them", got, th.Canvas)
 	}
-	over, body := img.RGBAAt(a.Max.X/2, foot+1), img.RGBAAt(a.Max.X/2, foot-1)
-	if over != body {
-		t.Errorf("the ground over the pane's footer is %v, want the island's %v", over, body)
+	if got := img.RGBAAt(a.Max.X/2, foot+1); !inkNear(got, th.Sidebar) {
+		t.Errorf("the ground under the pane's well is %v, want the island's %v", got, th.Sidebar)
+	}
+	if got := img.RGBAAt(1, foot-1); !inkNear(got, th.Sidebar) {
+		t.Errorf("the ground beside the pane's well is %v, want the island's %v", got, th.Sidebar)
 	}
 }
 

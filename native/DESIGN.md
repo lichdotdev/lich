@@ -2103,24 +2103,27 @@ A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`),
 folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
 deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
-(`channelStage`): a 300dp island on `Sidebar`. The thread (`channels_screen.go`) is the chat's own reading: the
+(`channelStage`): a 280dp island on `Sidebar`. The island's header is a screen header's line: `hash`, the
+name in `TextSM` semibold, the topic muted in `TextXS`, and at the right, 16 from the edge, the members' provider
+marks and their count. The thread (`channels_screen.go`) is the chat's own reading: the
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
-member's message under its look, still, in a 40dp column (one that is a bot no more has its provider's mark), the name
-`SemiBold`, role muted, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
+member's message under its 24dp look, still, in a 32dp column (one that is a bot no more has its provider's mark,
+centred in the look's box), the name `SemiBold`, role in `Dim`, the provider's mark, the time muted, the text as an answer's Markdown (paths, `#` refs and
 the images they name, `chatShots`), the file cards it attached under the text at the left (`memberCards`, the
 person's cards on the other side), and the copy button with the time under it on hover. Both take the chat's
 right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
 on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
-nothing more: the @ in it names who takes the task. What is no message is a thread event,
-indented to the text: the member's look, still, and "*name*
-worked *3m* in its session" when a woken member's turn ends (the look in a 22dp box that takes the glyph's height,
+nothing more: the @ in it names who takes the task. What is no message is a thread event, its
+glyph where the look stands and its words on the messages' column (`threadGap` sets the room between rows): the member's look, still, and "*name*
+worked *3m* in its session" when a woken member's turn ends (the look in an 18dp box that takes the glyph's height,
 so the row stays as tall as the others; one that is a bot no more has its provider's mark), `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
-opens the seat it names. Every event's glyph is centred in that 22dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
-the earliest woken first (`channel_live.go`): its look playing its seat's state in the 40dp column, the name line
+opens the seat it names. Every event's glyph is centred in that 24dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
+the earliest woken first (`channel_live.go`): its look playing its seat's state in the 32dp column, the name line
 of a message without the time, then the seat's corner and its step in the chat's running-call words, shimmering,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
-work). Under it a 28dp `NavRow` per session the seat opened that still works or waits: the provider's mark, the
+work). Under it a 28dp `NavRow` per session the seat opened that still works or waits, its mark on the text's column and its
+fill reaching 8 past it: the provider's mark, the
 name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
 handed to is no row: a handoff is the member's own message in the thread. The worked line replaces the block when the
 turn ends. A turn that only reads shows on the member's Members row alone, so a member that reads and stays
@@ -2129,16 +2132,16 @@ from those chevrons, the members panel and the Bot tab, titled "*name* in #*chan
 in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
 chat's. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
-members panel: Members and the count (`MenuHeader`), a 36dp row a member, in the order they answer, top first (its look at 32dp playing its seat's
+members panel: Members and the count on a screen header's line, a 32dp row a member, in the order they answer, top first, read as the sidebar's bot rows (its look at 24dp playing its seat's
 state, name, role, "· First" after the top row's role, never
 cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
 drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
 and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
-at once and is sent whole (`channels.Reorder`). Then the `Footnote` on who wakes, and Add member at its foot, whose popover searches the project's bots
+at once and is sent whole (`channels.Reorder`). Then the note on who wakes, on the title's column, and Add member (`VariantSecondary`) at its foot, whose popover searches the project's bots
 and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
-one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 36dp row
-in both: its box, its look at 32dp, still, name and role, no provider mark. The list stops at six rows and a half
+one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row
+in both: its box, its look at 24dp, still, name and role, no provider mark. The list stops at six rows and a half
 (`channelPicksMax`) and scrolls inside its border on the plain `ScrollArea`, since the thin one's bar would cover
 "First". With no bot in the project the dialog has no field: its description says so, and New bot stands in
 Create's place and opens that dialog.
