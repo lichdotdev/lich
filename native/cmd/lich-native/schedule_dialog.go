@@ -221,7 +221,7 @@ func (d *scheduleDialog) actions(th *ui.Theme, ok bool) []layout.Widget {
 }
 
 func (d *scheduleDialog) body(gtx C, th *ui.Theme) D {
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return d.kindList(gtx, th) }), ui.VGap(4)}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return d.kindList(gtx, th) }), ui.VGap(3)}
 	if d.kind == scheduleAtTime {
 		children = append(children, layout.Rigid(func(gtx C) D { return d.whenField(gtx, th) }))
 	} else {
@@ -231,9 +231,9 @@ func (d *scheduleDialog) body(gtx C, th *ui.Theme) D {
 			return line
 		}))
 	}
-	children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D { return d.promptField(gtx, th) }))
+	children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return d.promptField(gtx, th) }))
 	if who := d.setByLine(); who != "" {
-		children = append(children, ui.VGap(4), layout.Rigid(para(th.Text(ui.TextXS, who).Muted()).Layout))
+		children = append(children, ui.VGap(3), layout.Rigid(para(th.Text(ui.TextXS, who).Muted()).Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

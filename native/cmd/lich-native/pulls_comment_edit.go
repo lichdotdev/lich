@@ -234,7 +234,7 @@ func (u *window) layoutDeleteCommentDialog(gtx C, th *ui.Theme) {
 	confirm := pop.Button(&s.deleteYes, i18n.T("pulls.reviewThread.delete"))
 	confirm.Variant = ui.VariantDestructive
 	back := pop.Button(&s.deleteNo, i18n.T("common.action.cancel"))
-	back.Variant = ui.VariantOutline
+	back.Variant = ui.VariantGhost
 	d.Actions = []layout.Widget{back.Layout, confirm.Layout}
 	d.Root = &u.root
 	if d.Layout(gtx) {

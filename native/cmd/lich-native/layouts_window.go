@@ -147,7 +147,7 @@ func (u *window) layoutMoveConfirm(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	move := on.Button(&c.confirm, i18n.T("layouts.move.confirm"))
 	title, body := c.question()
 	d := th.Dialog(&c.dialog, c.open, title, body)

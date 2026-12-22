@@ -13,9 +13,10 @@ import (
 )
 
 // The app rail's geometry, from the gockup's "DS" frame: a column on the
-// canvas left of the sidebar, its buttons a gutter in from the window's edge.
+// canvas left of the sidebar, its buttons a gutter in from the window's edge
+// and ending where the gutter before the sidebar begins.
 var (
-	appRailWidth   = ui.Space(11)
+	appRailWidth   = gutter + appRailButtonW
 	appRailButtonW = ui.Space(8)
 	appRailGap     = ui.Space(1.5)
 	appRailPad     = ui.Space(2)
@@ -83,7 +84,7 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 		gap,
 		button(railEntry{click: &t.settings, icon: icSettings, hint: i18n.T("tabs.projectTabs.settings"), on: f.settings}),
 	)
-	layout.Inset{Top: appRailPad, Bottom: appRailPad}.Layout(gtx, func(gtx C) D {
+	layout.Inset{Top: appRailPad, Bottom: appRailPad, Left: gutter}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }

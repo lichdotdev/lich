@@ -131,6 +131,8 @@ func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 		{"default is strong", VariantDefault, false, false, color.NRGBA{R: 63, G: 63, B: 63, A: 255}},
 		{"default hover lifts", VariantDefault, true, false, color.NRGBA{R: 70, G: 70, B: 70, A: 255}},
 		{"default disabled is half the fill", VariantDefault, false, true, color.NRGBA{R: 39, G: 39, B: 39, A: 255}},
+		{"raised is one step over the raised ground", VariantRaised, false, false, color.NRGBA{R: 22, G: 22, B: 22, A: 255}},
+		{"raised hover lifts again", VariantRaised, true, false, color.NRGBA{R: 31, G: 31, B: 31, A: 255}},
 		{"secondary is lifted", VariantSecondary, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
 		{"outline is lifted", VariantOutline, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
 		{"ghost hover is raised", VariantGhost, true, false, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},

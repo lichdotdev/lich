@@ -5,7 +5,6 @@ import (
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -19,9 +18,6 @@ const importPlaceholder = "https://github.com/you/lich-themes.git"
 // repositoryManifest is the file a theme repository holds, named in the
 // import dialog's hint.
 const repositoryManifest = "lich-theme.json"
-
-// importDialogWidth is ImportThemeDialog's sm:max-w-lg.
-const importDialogWidth unit.Dp = 512
 
 var (
 	icFileJSON = icons.Lucide("file-braces") // lucide-react FileJson
@@ -139,7 +135,6 @@ func (p *themePicker) importDialog(gtx C, th *ui.Theme, t themeTasks) {
 	}
 	on := th.On(th.Popover)
 	dlg := th.Dialog(&d.imp, t.importOpen, i18n.T("settings.importThemeDialog.title"), i18n.T("settings.importThemeDialog.description"))
-	dlg.MaxWidth = importDialogWidth
 	dlg.Body = func(gtx C) D { return p.importBody(gtx, on, url, t.importing) }
 	dlg.Actions = []layout.Widget{func(gtx C) D { return p.importFooter(gtx, on, t.importing) }}
 	if dlg.Layout(gtx) || closing {
@@ -165,7 +160,7 @@ func (p *themePicker) importBody(gtx C, th *ui.Theme, url string, busy bool) D {
 	choose.Variant, choose.Icon, choose.Disabled = ui.VariantOutline, icFileJSON, busy
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(th.Label(i18n.T("settings.importThemeDialog.repositoryUrl")).Layout),
-		ui.VGap(2),
+		ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, field.Layout),
@@ -178,13 +173,16 @@ func (p *themePicker) importBody(gtx C, th *ui.Theme, url string, busy bool) D {
 		ui.VGap(4),
 		layout.Rigid(func(gtx C) D { return th.OrRule(gtx, i18n.T("settings.importThemeDialog.or")) }),
 		ui.VGap(4),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(choose.Layout),
-				ui.Gap(3),
-				layout.Flexed(1, th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Muted().Layout),
-			)
-		}),
+		layout.Rigid(func(gtx C) D { return importFileRow(gtx, th, choose.Layout) }),
+	)
+}
+
+// importFileRow is Choose file and what a single file does not get, beside it.
+func importFileRow(gtx C, th *ui.Theme, choose layout.Widget) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(choose),
+		ui.Gap(3),
+		layout.Flexed(1, th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Muted().Wrapped().Layout),
 	)
 }
 

@@ -220,7 +220,7 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 				layout.Rigid(lookWidget(d.look, pickedPose(d.picked, gtx.Now, botPose{name: poseIdle, since: d.opened}), lookLarge)),
 				ui.Gap(3),
 				layout.Flexed(1, name))
-		}), ui.VGap(4),
+		}), ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.tab.role")).Layout), ui.VGap(1.5),
 		layout.Rigid(th.Input(&d.role, i18n.T("bots.tab.rolePlaceholder")).Layout),
 		layout.Rigid(func(gtx C) D {
@@ -228,9 +228,9 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 				return D{}
 			}
 			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("bots.newBot.roleTooLong", i18n.Args{"count": botRoleLimit})).In(th.Destructive).Layout)
-		}), ui.VGap(4),
+		}), ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.newBot.agent")).Layout), ui.VGap(1.5),
-		layout.Rigid(func(gtx C) D { return u.botKindSelect(gtx, th) }), ui.VGap(4),
+		layout.Rigid(func(gtx C) D { return u.botKindSelect(gtx, th) }), ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.tab.look")).Layout), ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return d.lookRow(gtx, th) }),
 	)

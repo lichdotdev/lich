@@ -219,7 +219,7 @@ func dialog(c *gockup.Ctx, th *ui.Theme) D {
 func toast(c *gockup.Ctx, th *ui.Theme) D {
 	position := map[string]ui.ToastPosition{"top-left": ui.ToastTopLeft, "bottom-right": ui.ToastBottomRight, "bottom-left": ui.ToastBottomLeft}[c.Enum("position")]
 	draw := func(s *ui.Toaster, gtx C) {
-		t := th.Toaster(s, th.Palette.Background == ui.Light.Background)
+		t := th.Toaster(s)
 		t.Position = position
 		t.Layout(gtx)
 	}

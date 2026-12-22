@@ -199,7 +199,7 @@ func (r *toasterRig) frame() {
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Constraints: layout.Exact(r.size),
 	}
-	toaster := testTheme().Toaster(&r.state, false)
+	toaster := testTheme().Toaster(&r.state)
 	toaster.Position, toaster.Bottom = r.pos, r.bottom
 	toaster.Layout(gtx)
 	r.router.Frame(ops)
@@ -502,7 +502,7 @@ func TestToastLinesStackUnderTheTitleOneLineEach(t *testing.T) {
 
 func TestToastIconOptionReservesTheLeadingBoxOnADefaultToast(t *testing.T) {
 	r := newToasterRig(t)
-	title := strings.Repeat("word ", 44)
+	title := strings.Repeat("word ", 80)
 	r.state.Show(Toast{ID: "bare", Title: title, Duration: ToastForever})
 	r.state.Show(Toast{ID: "icon", Title: title, Duration: ToastForever, Icon: icons.Lucide("bell"),
 		IconColor: func(th *Theme) color.NRGBA { return th.ToneWait }})
@@ -521,5 +521,31 @@ func TestToasterLiveIsTrueUntilTheToastIsDismissed(t *testing.T) {
 	state.Dismiss("update")
 	if state.Live("update") {
 		t.Fatal("a dismissed toast is still live")
+	}
+}
+
+// Buttons too wide for one row wrap to the next instead of running past the
+// panel.
+func TestToastButtonsWrapWhenTheRowIsFull(t *testing.T) {
+	th := testTheme()
+	var st Toaster
+	s := th.Toaster(&st)
+	e := &toastEntry{Title: "t",
+		Cancel:    &ToastButton{Label: "Закрыть сессию"},
+		Secondary: &ToastButton{Label: "Открыть папку журнала"},
+		Action:    &ToastButton{Label: "Обновить и установить"}}
+	const inner = 300
+	gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(inner, 1000)}}
+	body := s.body(gtx, e)
+	rects := []image.Rectangle{e.view.cancelAt, e.view.secondaryAt, e.view.actionAt}
+	for i, r := range rects {
+		if r.Empty() || !r.In(image.Rectangle{Max: body.Size}) || body.Size.X > inner {
+			t.Errorf("button %d at %v runs past the body %v", i, r, body.Size)
+		}
+		for _, o := range rects[i+1:] {
+			if r.Overlaps(o) {
+				t.Errorf("buttons %v and %v overlap", r, o)
+			}
+		}
 	}
 }

@@ -19,8 +19,8 @@ import (
 // entry without turning the menu into a second project list.
 const recentLimit = 5
 
-// menuWidth is both menus' w-72.
-var menuWidth = ui.Space(72)
+// menuWidth is the project menu's w-72, bellWidth the notifications' w-80.
+var menuWidth, bellWidth = ui.Space(72), ui.Space(80)
 
 var (
 	icFolderPlain = icons.Lucide("folder")
@@ -247,7 +247,7 @@ func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topb
 	}
 	tip := th.Tooltip(t.root, t.hint("bell"), i18n.T("tabs.notificationsButton.title"))
 	tip.Side = ui.SideRight
-	pop := th.DropdownPanel(t.root, &b.popover, menuWidth, func(gtx C, th *ui.Theme) D { return b.content(gtx, th, items) }).Above()
+	pop := th.DropdownPanel(t.root, &b.popover, bellWidth, func(gtx C, th *ui.Theme) D { return b.content(gtx, th, items) }).Beside()
 	on := th.On(th.Canvas)
 	return tip.Layout(gtx, func(gtx C) D {
 		return pop.Layout(gtx, func(gtx C) D {

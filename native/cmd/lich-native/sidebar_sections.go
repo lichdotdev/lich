@@ -48,9 +48,14 @@ func (s *sidebar) sectionHeading(th *ui.Theme, h sectionHead, act *sidebarAction
 func sectionLine(gtx C, th *ui.Theme, h sectionHead, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	row := []layout.FlexChild{
-		layout.Rigid(th.SectionHeading(h.title).Layout),
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(h.count)).In(th.Faint()).Mono().Layout),
+		// The count is a size under the label: they share a baseline, not a middle.
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+				layout.Rigid(th.SectionHeading(h.title).Layout),
+				ui.Gap(1.5),
+				layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(h.count)).In(th.Faint()).Mono().Layout),
+			)
+		}),
 	}
 	if h.folded && h.badge != nil {
 		row = append(row, ui.Gap(1.5), layout.Rigid(h.badge))

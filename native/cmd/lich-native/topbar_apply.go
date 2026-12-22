@@ -38,7 +38,7 @@ func (t *topbar) layoutConfirm(gtx C, th *ui.Theme) string {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	anyway := on.Button(&c.confirm, i18n.T("tabs.projectTabs.closeAnyway"))
 	anyway.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, i18n.T("tabs.projectTabs.closeTitle"), closeBody(c.name, c.running))
