@@ -22,7 +22,16 @@ import (
 // panel's default and keeps its bounds.
 const extPanelHeightsKey = "lich.extension.panels"
 
-// extensionPanel is an extension's panel surface in the Git panel's place,
+// The panel's height bounds in rem. The floor keeps a few rows;
+// extPanelStageFloorRem is what it leaves the stage.
+const (
+	extPanelMinRem        = 12
+	extPanelMaxRem        = 60
+	extPanelDefaultRem    = 20.5
+	extPanelStageFloorRem = 10
+)
+
+// extensionPanel is an extension's panel surface at the stage's foot,
 // opened from its footer item: one panel at a time, each with its own
 // height. It reads the active session as the dock does.
 type extensionPanel struct {
@@ -38,8 +47,9 @@ type extensionPanel struct {
 	close    ui.IconActionState
 	full     ui.IconActionState
 	expanded bool
-	// slide opens the panel and grow expands it, as the Git panel's do;
-	// covers and pendingPx mean what they mean there.
+	// slide opens the panel and grow expands it, each on the dock's curve.
+	// covers is a frame where it has finished expanding and takes the stage's
+	// place; pendingPx is the height the stage has yet to give it.
 	slide, grow dockSlide
 	covers      bool
 	pendingPx   int
@@ -66,7 +76,7 @@ func (p *extensionPanel) toggle(k extensionKey) {
 }
 
 // moved is whether this frame began or ended a slide; a window built without
-// the panel has none, as gitPanel.moved says.
+// the panel has none.
 func (p *extensionPanel) moved() bool {
 	return p != nil && (p.slide.began || p.slide.landed || p.grow.began || p.grow.landed)
 }
@@ -92,15 +102,15 @@ func (p *extensionPanel) takeAction() extensionAction {
 	return act
 }
 
-// height is what the panel takes of a column maxY tall, with the Git panel's
-// bounds, reading the frame's drag; released says the drag ended.
+// height is what the panel takes of a column maxY tall, reading the frame's
+// drag; released says the drag ended.
 func (p *extensionPanel) height(gtx C, maxY int) (h int, released bool) {
-	ceiling := min(float32(gitMaxRem*remDp), float32(gtx.Metric.PxToDp(maxY))-gitStageFloorRem*remDp)
-	floor := float32(gitMinRem * remDp)
+	ceiling := min(float32(extPanelMaxRem*remDp), float32(gtx.Metric.PxToDp(maxY))-extPanelStageFloorRem*remDp)
+	floor := float32(extPanelMinRem * remDp)
 	ceiling = max(ceiling, floor)
 	rem, ok := p.heights[panelHeightKey(p.key)]
 	if !ok {
-		rem = gitDefaultRem
+		rem = extPanelDefaultRem
 	}
 	got, released := p.resize.Update(gtx, unit.Dp(rem*remDp), unit.Dp(floor), unit.Dp(ceiling))
 	rem = min(float64(got)/remDp, float64(ceiling)/remDp)
@@ -172,7 +182,7 @@ func parsePanelHeights(raw string) map[string]float64 {
 	out := map[string]float64{}
 	for k, rem := range stored {
 		if rem > 0 {
-			out[k] = min(gitMaxRem, max(gitMinRem, rem))
+			out[k] = min(extPanelMaxRem, max(extPanelMinRem, rem))
 		}
 	}
 	return out
@@ -202,27 +212,8 @@ func (u *window) extPanelShown(v stageView, placed []placedSurface) (placedSurfa
 	return surface, ok
 }
 
-// onePanel leaves one panel at the stage's foot when a click opened the other
-// beside it: the one just opened takes the place of the one there, without a
-// slide down and up. gitWas is whether the Git panel was open on the frame
-// before.
-func onePanel(g *gitPanel, p *extensionPanel, gitWas bool) {
-	if g == nil || p == nil || !g.open || !p.open {
-		return
-	}
-	if gitWas {
-		g.open = false
-		g.slide.snap(false)
-		p.slide.snap(true)
-		return
-	}
-	p.open = false
-	p.slide.snap(false)
-	g.slide.snap(true)
-}
-
 // extPanelRow is the extension panel at the stage's foot, as
-// gitPanelRow lays the Git panel.
+
 func (u *window) extPanelRow(gtx C, v stageView) D {
 	p := u.extPanel
 	if p == nil {

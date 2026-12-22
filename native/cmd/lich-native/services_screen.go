@@ -278,13 +278,10 @@ func (u *window) toggleServices() {
 	if !ok {
 		return
 	}
-	if u.model.servicesShown() && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open {
+	if u.model.servicesShown() && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open && !u.git.open {
 		u.model.closeServices()
 	} else {
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.usageView.hide()
+		u.uncoverStage()
 		u.model.openServices(p.ID)
 	}
 	u.model.invalidate()

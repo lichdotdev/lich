@@ -1,7 +1,6 @@
 {
   "rightDock": {
     "tabCode": "코드",
-    "tabReview": "리뷰",
     "exitFullScreen": "전체 화면 종료",
     "fullScreen": "전체 화면",
     "closePanel": "패널 닫기",
@@ -24,9 +23,9 @@
     "showSource": "소스 보기"
   },
   "artifacts": {
+    "position": "{index}/{total}",
     "empty": "에이전트가 만든 페이지와 파일이 여기에 나타납니다",
     "thisSession": "이 세션",
-    "otherSessions": "다른 세션",
     "options": "{name} 옵션",
     "openInBrowser": "브라우저에서 열기",
     "attachToPrompt": "프롬프트에 첨부",

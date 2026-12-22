@@ -7,6 +7,8 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 // dragFrom presses at from, moves by dx a frame at a time and releases.
@@ -54,8 +56,8 @@ func TestSidebarResizesFromTheGapBesideItAndPaintsNoStrip(t *testing.T) {
 }
 
 func TestDockResizesFromTheGapBesideItAndPaintsNoStrip(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1}}
 	w, g := u.dock.width(gtx), gtx.Dp(gutter)
 	at := rigWindow.X - w

@@ -153,7 +153,11 @@ func (p *pullsScreen) show(project backend.Project, branch string, branchPR int)
 	p.store.stale()
 }
 
-func (p *pullsScreen) hide() { p.open = false }
+func (p *pullsScreen) hide() {
+	if p != nil {
+		p.open = false
+	}
+}
 
 // setFocused follows the window's focus: coming back to it reads again what
 // the screen shows, which may have moved on GitHub meanwhile.

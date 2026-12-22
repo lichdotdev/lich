@@ -63,6 +63,6 @@ func (e *fileExits) layout(gtx C, th *ui.Theme, root *ui.Root) D {
 
 // binaryState is a file the preview cannot draw: title, an optional hint
 // under it, and the exits.
-func binaryState(gtx C, th *ui.Theme, root *ui.Root, title, hint string, exits *fileExits) D {
-	return th.InlineEmptyState(title, hint, func(gtx C) D { return exits.layout(gtx, th, root) }).Layout(gtx)
+func binaryState(th *ui.Theme, root *ui.Root, title, hint string, exits *fileExits) ui.EmptyStateStyle {
+	return th.InlineEmptyState(title, hint, func(gtx C) D { return exits.layout(gtx, th, root) })
 }

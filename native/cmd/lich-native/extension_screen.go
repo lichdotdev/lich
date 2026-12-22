@@ -166,7 +166,7 @@ func (s *extensionScreen) started(id string) {
 }
 
 func (s *extensionScreen) hide() {
-	if !s.open {
+	if s == nil || !s.open {
 		return
 	}
 	s.open = false

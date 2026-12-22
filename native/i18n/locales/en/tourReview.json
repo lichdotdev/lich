@@ -4,11 +4,11 @@
   "chip": {
     "title": "See what changed",
     "body": "This counts the files the agent changed here, with the lines added and removed.",
-    "hint": "Click the count to open Review"
+    "hint": "Click the count to open Changes"
   },
   "panel": {
     "title": "Read it file by file",
-    "body": "The Review tab shows every file the agent changed, each with its diff."
+    "body": "Changes shows every file the agent changed, each with its diff."
   },
   "select": {
     "title": "Comment on lines",

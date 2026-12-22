@@ -35,8 +35,8 @@ var (
 // balloonsShown is whether the stage's foot carries the footer's balloons:
 // a session's terminal, a layout holding an agent's terminal whichever pane
 // has the focus, and a project with no session. A plain terminal, a service's
-// console, the stage editor and Home carry none, nor does a stage the Git
-// panel or an extension's panel rises over, a session alone as a chat or a
+// console, the stage editor and Home carry none, nor does a stage an
+// extension's panel rises over, a session alone as a chat or a
 // layout of chats: a chat's footer stands in its composer.
 func (u *window) balloonsShown(v stageView) bool {
 	switch {
@@ -72,12 +72,9 @@ func (u *window) ptyBand(gtx C, v stageView) int {
 	return gtx.Dp(balloonBand)
 }
 
-// panelShown is whether the Git panel or an extension's panel is up, rising
-// from the stage's foot over the balloons' band.
+// panelShown is whether an extension's panel is up, rising from the stage's
+// foot over the balloons' band.
 func (u *window) panelShown(v stageView) bool {
-	if u.git != nil && u.gitShown(v) {
-		return true
-	}
 	if u.extPanel == nil {
 		return false
 	}

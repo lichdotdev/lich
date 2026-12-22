@@ -161,7 +161,7 @@ func (u *window) runPaletteRow(r paletteRow) {
 		}
 		beside := p.beside
 		p.hide()
-		u.settings.hide()
+		u.uncoverStage()
 		if beside != nil {
 			u.besidePicked(*beside, id)
 			return
@@ -169,7 +169,7 @@ func (u *window) runPaletteRow(r paletteRow) {
 		u.openSession(projectID, id)
 	case rowProject:
 		p.hide()
-		u.settings.hide()
+		u.uncoverStage()
 		u.showProject(r.project.ID)
 	case rowClosed:
 		p.hide()
