@@ -94,13 +94,14 @@ language at the **end** of every list so parallel additions merge as a union.
 - `locales/<tag-lowercase>/`: one JSON file per namespace in `locales/en/` (list it, don't remember it),
   every key English has.
 - Plurals: write the CLDR forms the language uses; a language with forms other than one/other extends
-  `pluralForm` (`plural.go`), as Russian does.
+  `PluralForm` (`extension/i18n/plural.go`, which `native/i18n/plural.go` calls), as Russian does.
 
 **Backend** (`internal/prompt/`)
 - `prompt.go`: a `Lang` const, `Langs` (append), the `catalogs` map.
-- `<tag>.go`: a full `Catalog`, including its `isOne` rule. `Plural` has only `One`/`Other`: a language
-  with more CLDR forms (Russian, Arabic, Polish) extends `Plural` and `Pick` in the same PR.
-- The spawn briefing must stay cmd.exe-safe (no `"` or `<>`); `compose_lang_test.go` checks every
+- `<tag>.go`: a full `Catalog`, including its `isOne` rule. `Plural` has `One`/`Few`/`Many`/`Other`: a language
+  that uses few or many also sets `isFew`/`isMany`, as `ru.go` does; one with a form beyond those (Arabic)
+  extends `Plural` and `Pick` in the same PR.
+- The spawn briefing must stay cmd.exe-safe (no `"` or `<>`); `internal/relay/compose_lang_test.go` checks every
   `Langs` entry, so a new language is covered once it is in `Langs`.
 - Tests that loop `prompt.Langs` cover it automatically; add a language-specific case where the pt-BR
   or es one exists (`prompt_test.go`, `internal/cli/text_lang_test.go`, `internal/drop/notice_lang_test.go`,
