@@ -93,7 +93,7 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   thickens at the corner. Once the space reaches the outer radius the corners stop reading together, and the
   inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
-  `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26, but the composer's mode menu, one of its lists, is 28. A row that holds a control keeps the
+  `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
   control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
   face is 24 in a channel's lists (New channel, Add member, the members panel), where a face at 28 or over
   touches the next one, and still 32 in the sidebar.
@@ -923,8 +923,7 @@ never makes the Latest pill show.
   its state on the corner (`ToneWait` waiting, `Primary` working, `TonePass` done), its name, "provider · model ·
   branch · 4m" muted and, while it waits, what on in `ToneWait`; those waiting first, then those working, then
   the rest, muted, with no group labels. A row opens its session.
-  The mode's menu lists the provider's choices, the current one checked, and picking one sets it, its rows 28 as the other lists'
-  (`DropdownMenuStyle.RowPadY`)
+  The mode's menu lists the provider's choices, the current one checked, and picking one sets it
   (`ChatSetOption`). It is a `DropdownMenu` on `Popover`, the surface of the model panel and every other menu;
   a theme whose `popover` sits darker than `background` makes both look sunken, and the fix is the theme's token.
   Every mode is named by lich in the window's language, in sentence case like the rest of the menu, never with
@@ -1054,8 +1053,7 @@ never makes the Latest pill show.
   `Space(1.5)` under it. No cap on how many. A click opens the cards' preview dialog. A path that does not
   resolve, or is still being read, draws nothing.
   **A file dragged over the session** (anywhere on it, not only the box) shows where it will land, in a chat only;
-  a session in its terminal keeps the drop hint, since there the file becomes a pasted path. The box's edge turns
-  to `Foreground` dashes (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
+  a session in its terminal keeps the drop hint, since there the file becomes a pasted path. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
   square, and "Drop to attach" in `TextXS` `Foreground` sits on the chips' line before Send, in the queue hint's
   place. With no file yet the strip opens for the drag. The ghost is a card's size at 55%
   opacity, dashed in `Foreground`, with Lucide's `file` muted at its center: Gio hands a drag's files over only
