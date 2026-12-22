@@ -279,11 +279,18 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 	return ink
 }
 
+// floatEdgeContrast is the least a light theme's border must stand apart from
+// its popover to be the edge of one.
+const floatEdgeContrast = 1.05
+
 // FloatEdge is the 1px edge of a floating surface, on the surface under it. A
-// light theme's surface is white on white, which takes the theme's own edge.
+// light theme's surface is white on white, which takes the theme's own edge
+// while that edge shows.
 func (th *Theme) FloatEdge() color.NRGBA {
 	if isLight(th) {
-		return th.Over(th.Border)
+		if edge := th.Over(th.Border); Contrast(edge, th.Over(th.Popover)) >= floatEdgeContrast {
+			return edge
+		}
 	}
 	return th.Over(Alpha(th.Foreground, menuRingOpacity))
 }

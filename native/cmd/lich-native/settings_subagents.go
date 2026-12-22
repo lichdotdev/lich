@@ -64,7 +64,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	u := &s.subagents
 	u.init()
 	if s.inProject() {
-		return []layout.Widget{s.pageTitle(th, sec), s.globalElsewhere(th, true)}
+		return []layout.Widget{s.globalElsewhere(th, true)}
 	}
 	if u.store == nil {
 		return nil
@@ -78,7 +78,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 		}
 		u.open = ""
 	}
-	rows := []layout.Widget{titled(th, sec.label(), i18n.T("settings.subagentsSettings.subtitle")),
+	rows := []layout.Widget{subtitled(th, i18n.T("settings.subagentsSettings.subtitle")),
 		groupHeading(th, i18n.T("settings.settings.section.providers"), true)}
 	for _, p := range enabled {
 		if c, ok := u.store.provider(s.shownServer, p.id); ok {
@@ -88,17 +88,10 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	return rows
 }
 
-// titled is a page's title with its subtitle under it.
-func titled(th *ui.Theme, title, subtitle string) layout.Widget {
+// subtitled is the line under the pane header saying what its page decides.
+func subtitled(th *ui.Theme, subtitle string) layout.Widget {
 	return func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, th.Text(settingsTitle, title).Weight(font.SemiBold).Leading(32).Layout)
-			}),
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
-			}),
-		)
+		return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
 	}
 }
 

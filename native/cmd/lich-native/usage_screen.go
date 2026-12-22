@@ -195,8 +195,10 @@ func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput
 // header is the screen's line: the project and period pickers at its end.
 func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
 	return th.ScreenHeader(gtx, i18n.T("usage.title"),
-		ui.FlexSpace(),
-		layout.Rigid(func(gtx C) D { return s.projectPicker(gtx, th, projects) }),
+		// What the period picker leaves: a long project name is cut to it.
+		layout.Flexed(1, func(gtx C) D {
+			return layout.E.Layout(gtx, func(gtx C) D { return s.projectPicker(gtx, th, projects) })
+		}),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
 	)

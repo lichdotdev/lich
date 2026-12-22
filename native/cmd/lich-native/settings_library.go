@@ -115,7 +115,7 @@ func (s *settingsScreen) libraryPaneRows(th *ui.Theme, sec settingsSection) []la
 		}
 		l.open[kind] = ""
 	}
-	rows := []layout.Widget{s.pageTitle(th, sec)}
+	var rows []layout.Widget
 	var found []backend.LibraryFound
 	for _, f := range lib.Found {
 		if f.Kind == kind {

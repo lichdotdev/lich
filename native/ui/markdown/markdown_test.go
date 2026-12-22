@@ -109,7 +109,7 @@ func TestMarkdownReadingColorsAndHierarchy(t *testing.T) {
 		for _, span := range blocks[1].prose.spans {
 			want := markdownProseColor(th)
 			if span.Interactive {
-				want = th.TonePass
+				want = th.Ink(th.TonePass)
 			}
 			if span.Color != want {
 				t.Errorf("span %q color = %v, want %v", span.Content, span.Color, want)

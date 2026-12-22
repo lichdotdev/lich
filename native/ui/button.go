@@ -131,13 +131,13 @@ const disabledContrast = 2.47
 // disabledLabel is Dim, moved toward Foreground where a theme would leave it
 // under disabledContrast on the button's own fill.
 func (th *Theme) disabledLabel(bg color.NRGBA) color.NRGBA {
-	dim := th.Dim()
+	dim, full := Over(bg, th.Dim()), Over(bg, th.Foreground)
 	label := dim
 	for mix := inkStep; Contrast(label, bg) < disabledContrast; mix += inkStep {
 		if mix >= 1 {
-			return th.Foreground
+			return full
 		}
-		label = MixOKLab(dim, th.Foreground, mix)
+		label = MixOKLab(dim, full, mix)
 	}
 	return label
 }

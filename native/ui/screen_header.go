@@ -18,13 +18,16 @@ const ScreenHeaderHeight unit.Dp = 28
 func (th *Theme) ScreenHeader(gtx C, title string, rest ...layout.FlexChild) D {
 	return layout.UniformInset(Space(2)).Layout(gtx, func(gtx C) D {
 		height := gtx.Dp(ScreenHeaderHeight)
-		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, height)
+		// A child handed the line's height would draw at its top; the strut
+		// below holds the line instead.
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 		gtx.Constraints.Max.Y = height
 		var children []layout.FlexChild
 		if title != "" {
 			children = []layout.FlexChild{Gap(2), layout.Rigid(th.Text(TextSM, title).Weight(font.SemiBold).Layout), Gap(2)}
 		}
-		layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(children, rest...)...)
-		return D{Size: gtx.Constraints.Min}
+		strut := layout.Rigid(func(C) D { return D{Size: image.Pt(0, height)} })
+		layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(append(children, rest...), strut)...)
+		return D{Size: image.Pt(gtx.Constraints.Max.X, height)}
 	})
 }
