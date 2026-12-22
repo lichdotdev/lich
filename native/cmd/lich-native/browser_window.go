@@ -67,6 +67,11 @@ func (u *window) offerBrowser(st api.BrowserState) {
 		return
 	}
 	session := st.Owner
+	// Nothing to offer for a page already on screen, as after the person opens
+	// an artifact.
+	if u.onScreenPage(session) {
+		return
+	}
 	u.toaster.Show(ui.Toast{
 		ID:          "browser:" + session,
 		Title:       i18n.T("layouts.browser.opened", i18n.Args{"label": label}),
@@ -75,6 +80,11 @@ func (u *window) offerBrowser(st api.BrowserState) {
 		Cancel:      &ui.ToastButton{Label: i18n.T("layouts.browser.dismiss")},
 		Action:      &ui.ToastButton{Label: i18n.T("layouts.browser.open"), OnClick: func() { u.openBrowser(session) }},
 	})
+}
+
+// onScreenPage is whether session's page is on the stage or open in the dock.
+func (u *window) onScreenPage(session string) bool {
+	return u.model.pageShown(session) || u.dock.visible() && u.dock.openArtifact(session) != nil
 }
 
 // askIdleBrowser asks whether to close session's browser, which nobody used

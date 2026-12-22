@@ -103,25 +103,34 @@ func (t *botTab) homeRow(gtx C, th *ui.Theme, root *ui.Root, id string, e homeEn
 			h := gtx.Dp(botFactHeight)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 			ui.Fill(gtx, cardLayer(th, "", unfolded, hovered), ui.RadiusLG)
-			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return homeIcon(e).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 					ui.Gap(2),
-					layout.Flexed(1, func(gtx C) D { return homeLabel(gtx, th, e, diff, changed) }),
-					ui.Gap(1),
+					layout.Flexed(1, func(gtx C) D {
+						shown := e
+						if hovered {
+							// ⋯ takes the age's place.
+							shown.modified = 0
+						}
+						return homeLabel(gtx, th, shown, diff, changed)
+					}),
 					layout.Rigid(func(gtx C) D {
+						if !hovered && !changed {
+							return D{}
+						}
 						size := gtx.Dp(cardSlotSize)
 						gtx.Constraints = layout.Exact(image.Pt(size, size))
 						switch {
 						case hovered:
-							return layout.Center.Layout(gtx, more)
+							return layout.E.Layout(gtx, more)
 						case changed:
 							chevron := icChevronRight
 							if unfolded {
 								chevron = icChevronDown
 							}
-							return layout.Center.Layout(gtx, func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) })
+							return layout.E.Layout(gtx, func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) })
 						}
 						return D{Size: gtx.Constraints.Min}
 					}),

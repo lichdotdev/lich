@@ -285,9 +285,8 @@ func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput
 				if g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
 					return D{}
 				}
-				return g.review.layoutActions(gtx, th)
+				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
 			}),
-			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
 		)
 	})

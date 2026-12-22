@@ -511,14 +511,14 @@ search with no match stay a `Notice` there too.
 
 The list (`dock_artifacts.go`): `This session` over the session's own files, then each other open session of the
 project under its provider mark and name, both lines in `Text2XS` semibold muted on the rows' text edge. A row is
-`ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in mono `Text2XS` faint, and ⋯
-under the pointer.
+`ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in mono `Text2XS` faint, ending on the rows' text
+edge; under the pointer ⋯ takes its place.
 
 A click opens the file **in the dock**, over the list (`dock_artifact_view.go`). The header keeps the file tree's
 button, then `Artifacts ›`, which goes back, and the file's name with its place ("3 of 4"), which drops the list;
 at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
-and full screen. Under `Space(60)` of header the crumb is a ‹ and the place in the list goes, so the name keeps
-some room. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the
+and full screen. The place in the list goes before the name is cut, and a name that still does not fit turns the
+crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the
 island); any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
 name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
 so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own
@@ -2010,7 +2010,7 @@ The foot stays put while the fields scroll: Delete in `Destructive` at the left 
 
 The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the
-eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 220dp column under an AGENT label, a
+eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 256dp column under an AGENT label, a
 row each (mark, name, then the one in force with its "*model* · *effort*" muted and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,
 with a ghost ‹ and the agent's mark left of the search. A column the agent is not born on, or whose last chat

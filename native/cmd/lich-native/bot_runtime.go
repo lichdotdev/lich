@@ -13,7 +13,7 @@ import (
 )
 
 // pickerAgentW is the agents list, the bot's picker's first step.
-var pickerAgentW = ui.Space(55)
+var pickerAgentW = ui.Space(64)
 
 var icPickerBack = icons.Lucide("chevron-left")
 

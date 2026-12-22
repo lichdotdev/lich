@@ -301,11 +301,7 @@ func gitChangeLine(gtx C, th *ui.Theme, c backend.GitChange) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Flexed(1, th.Text(ui.TextXS, gitCleanLine(path.Base(c.Path))).Truncated().Layout),
 		ui.Gap(2),
-		layout.Rigid(func(gtx C) D {
-			// DiffStat is a Flex: the row's minimum height would stand its counts at the top.
-			gtx.Constraints.Min.Y = 0
-			return th.DiffStat(c.Added, c.Deleted).Layout(gtx)
-		}),
+		layout.Rigid(th.DiffStat(c.Added, c.Deleted).Layout),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Dp(gitStateWidth)

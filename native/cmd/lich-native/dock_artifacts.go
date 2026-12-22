@@ -181,8 +181,8 @@ func (t *artifactsTab) files(gtx C, th *ui.Theme, root *ui.Root, active, owner s
 }
 
 // fileRow is one artifact: its glyph in the node column, its name with the
-// unread dot, how long ago it was written, and the corner slot's ⋯. A click
-// opens it in the dock.
+// unread dot and how long ago it was written, which ⋯ replaces under the
+// pointer. A click opens it in the dock.
 func (t *artifactsTab) fileRow(gtx C, th *ui.Theme, root *ui.Root, active, owner string, f backend.Artifact) D {
 	r := t.row(owner + "\x00" + f.Name)
 	do := t.actions(active, owner, f)
@@ -206,26 +206,37 @@ func (t *artifactsTab) fileRow(gtx C, th *ui.Theme, root *ui.Root, active, owner
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 			ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusLG)
 			unread := t.store.isUnread(owner, f.Name)
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return artifactIcon(f.Name).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 					ui.Gap(2),
 					layout.Flexed(1, func(gtx C) D { return artifactName(gtx, th, f.Name, unread) }),
 					ui.Gap(2),
-					layout.Rigid(func(gtx C) D { return artifactAge(gtx, th, f.Modified) }),
-					ui.Gap(1),
 					layout.Rigid(func(gtx C) D {
-						size := gtx.Dp(cardSlotSize)
-						gtx.Constraints = layout.Exact(image.Pt(size, size))
-						if !hovered {
-							return D{Size: gtx.Constraints.Min}
-						}
-						return layout.Center.Layout(gtx, more)
+						return rowEnd(gtx, hovered, func(gtx C) D { return artifactAge(gtx, th, f.Modified) }, more)
 					}),
 				)
 			})
 		})
+	})
+}
+
+// rowEnd is a row's right end: rest, or more under the pointer, ending where
+// rest did and as wide, so nothing beside it moves.
+func rowEnd(gtx C, hovered bool, rest, more layout.Widget) D {
+	gtx.Constraints.Min = image.Point{}
+	macro := op.Record(gtx.Ops)
+	d := rest(gtx)
+	call := macro.Stop()
+	size := image.Pt(max(d.Size.X, gtx.Dp(cardSlotSize)), gtx.Dp(cardSlotSize))
+	gtx.Constraints = layout.Exact(size)
+	return layout.E.Layout(gtx, func(gtx C) D {
+		if hovered {
+			return more(gtx)
+		}
+		call.Add(gtx.Ops)
+		return d
 	})
 }
 

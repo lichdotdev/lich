@@ -31,11 +31,11 @@ var (
 )
 
 // artifactPickWidth is the picker's, from the approved mockup.
-var (
-	artifactPickWidth = ui.Space(75)
-	// artifactCrumbRoom is the header width under which the crumb is an arrow.
-	artifactCrumbRoom = ui.Space(60)
-)
+var artifactPickWidth = ui.Space(75)
+
+// artifactPickChrome is what the picker takes beside the name: its padding,
+// the file's glyph, the chevron and the two gaps.
+var artifactPickChrome = 2*ui.Space(2) + ui.Space(3.5) + ui.Space(3) + 2*ui.Space(1.5)
 
 type artifactView struct {
 	// active is the session on screen when it was opened, owner the one
@@ -162,15 +162,18 @@ func (t *artifactsTab) viewHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifac
 		t.outside(v.active, v.owner, v.file)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	// A narrow dock keeps the room for the file's name: the way back is an
-	// arrow, and the name's place in the list goes.
-	narrow := gtx.Constraints.Max.X < gtx.Dp(artifactCrumbRoom)
+	crumb := func(gtx C) D {
+		b := th.Button(&w.list, i18n.T("dock.rightDock.tabArtifacts"))
+		b.Variant = ui.VariantGhost
+		return b.Layout(gtx)
+	}
+	// A name that does not fit beside the crumb gets its room: the way back is
+	// then an arrow.
+	tools := 2*ui.BarButtonSize + 2*ui.Space(1)
+	room := gtx.Constraints.Max.X - widgetWidth(gtx, crumb) - gtx.Dp(ui.Space(3)+ui.Space(1)+artifactPickChrome+tools)
+	narrow := textWidth(gtx, artifactPickName(th, v)) > room
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			b := th.Button(&w.list, i18n.T("dock.rightDock.tabArtifacts"))
-			b.Variant = ui.VariantGhost
-			return b.Layout(gtx)
-		}),
+		layout.Rigid(crumb),
 		layout.Rigid(func(gtx C) D { return icArtifactCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
 		ui.Gap(1),
 	}
@@ -202,7 +205,7 @@ func (t *artifactsTab) viewHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifac
 	row = append(row,
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = image.Point{}
-			return t.picker(gtx, th, root, v, !narrow)
+			return t.picker(gtx, th, root, v)
 		}),
 		ui.Gap(1),
 		tool(&w.clip, &w.clipTip, icArtifactClip, i18n.T("dock.artifacts.attachToPrompt")),
@@ -240,7 +243,7 @@ func artifactAddress(gtx C, th *ui.Theme, address string) D {
 
 // picker is the open file's name and place among the list's, which drops the
 // list itself.
-func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactView, placed bool) D {
+func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
 	w := &t.widgets
 	panel := th.DropdownPanel(root, &w.menu, artifactPickWidth, func(gtx C, th *ui.Theme) D { return t.pickerList(gtx, th, v) })
 	return panel.Layout(gtx, func(gtx C) D {
@@ -258,17 +261,17 @@ func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactVie
 							ui.Gap(1.5),
 							layout.Flexed(1, func(gtx C) D {
 								gtx.Constraints.Min = image.Point{}
+								label := artifactPickName(on, v)
 								name := layout.Flexed(1, func(gtx C) D {
 									gtx.Constraints.Min.X = 0
-									return on.Text(ui.TextXS, v.file.Name).Weight(font.Medium).Truncated().Layout(gtx)
+									return label.Layout(gtx)
 								})
-								if !placed {
+								// The place in the list goes before the name is cut.
+								place := on.Text(ui.TextXS, i18n.T("dock.artifacts.position", i18n.Args{"index": t.indexOf(v) + 1, "total": len(t.all(v.active))})).Muted()
+								if textWidth(gtx, label)+gtx.Dp(ui.Space(1.5))+textWidth(gtx, place) > gtx.Constraints.Max.X {
 									return layout.Flex{}.Layout(gtx, name)
 								}
-								return layout.Flex{Alignment: layout.Middle}.Layout(gtx, name,
-									ui.Gap(1.5),
-									layout.Rigid(on.Text(ui.TextXS, i18n.T("dock.artifacts.position", i18n.Args{"index": t.indexOf(v) + 1, "total": len(t.all(v.active))})).Muted().Layout),
-								)
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx, name, ui.Gap(1.5), layout.Rigid(place.Layout))
 							}),
 							ui.Gap(1.5),
 							layout.Rigid(func(gtx C) D { return icArtifactPick.Layout(gtx, ui.Space(3), on.MutedForeground) }),
@@ -277,6 +280,19 @@ func (t *artifactsTab) picker(gtx C, th *ui.Theme, root *ui.Root, v *artifactVie
 				})
 		})
 	})
+}
+
+// artifactPickName is the open file's name as the picker sets it.
+func artifactPickName(th *ui.Theme, v *artifactView) ui.LabelStyle {
+	return th.Text(ui.TextXS, v.file.Name).Weight(font.Medium).Truncated()
+}
+
+// widgetWidth is the width w takes, drawn nowhere.
+func widgetWidth(gtx C, w layout.Widget) int {
+	macro := op.Record(gtx.Ops)
+	defer macro.Stop()
+	gtx.Constraints.Min = image.Point{}
+	return w(gtx).Size.X
 }
 
 func (t *artifactsTab) pickerList(gtx C, th *ui.Theme, v *artifactView) D {
