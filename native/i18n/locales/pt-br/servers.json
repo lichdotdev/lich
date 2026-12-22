@@ -21,6 +21,8 @@
     "install": "Instalando o lich",
     "start": "Iniciando o lich",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "Nenhuma pasta aqui.",
+    "noMatch": "Nenhuma pasta bate com a busca.",
     "open": "Abrir",
     "retry": "Tentar de novo",
     "connectFailed": "Não foi possível conectar a {name}: {error}",

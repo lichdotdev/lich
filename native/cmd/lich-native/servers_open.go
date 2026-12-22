@@ -131,11 +131,17 @@ func (u *window) layoutServerOpen(gtx C, th *ui.Theme) {
 	}
 	ready := s.State == api.ServerReady
 	var matches []string
+	// The read of the directory named is on its way, or it came back with
+	// nothing to list: each says so where the rows stand.
+	var loading bool
+	var empty string
 	if ready {
 		dir, prefix := typedFolder(o.path.Text())
 		u.listFolders(dir)
-		if listing.dir == dir {
+		loading = listing.dir != dir
+		if !loading {
 			matches = folderMatches(listing.folders, prefix)
+			empty = emptyFolders(listing, prefix, len(matches))
 		}
 		o.pathKeys(gtx, len(matches))
 	}
@@ -158,7 +164,16 @@ func (u *window) layoutServerOpen(gtx C, th *ui.Theme) {
 		if !ready {
 			return o.steps(gtx, on, &u.root, s)
 		}
-		return o.folders(gtx, on, matches, listing, failure)
+		switch {
+		case loading:
+			return o.folders(gtx, on, func(gtx C) D { return rowsSkeleton(gtx, on) }, nil, "")
+		case empty != "":
+			return o.folders(gtx, on, func(gtx C) D { return toolsNote(gtx, on, empty) }, nil, failure)
+		}
+		if failure == "" {
+			failure = listing.err
+		}
+		return o.folders(gtx, on, nil, matches, failure)
 	}
 	d.Actions = o.buttons(on, s, opening)
 	if d.Layout(gtx) && shown {
@@ -240,17 +255,30 @@ func (o *serverOpen) steps(gtx C, th *ui.Theme, root *ui.Root, s backend.Server)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// folders is the path field over the folders it narrows to, the one under
-// the cursor carrying the Enter that goes into it.
-func (o *serverOpen) folders(gtx C, th *ui.Theme, matches []string, listing folderListing, failure string) D {
+// emptyFolders is the line for a directory read with no folder to list, "" when
+// there are some, when it could not be read, and before any was named.
+func emptyFolders(l folderListing, prefix string, shown int) string {
+	switch {
+	case shown > 0 || l.err != "" || l.dir == "":
+		return ""
+	case prefix != "":
+		return i18n.T("servers.open.noMatch")
+	}
+	return i18n.T("servers.open.noFolders")
+}
+
+// folders is the path field over state, set where there is no folder to pick,
+// or the folders it narrows to, the one under the cursor carrying the Enter
+// that goes into it.
+func (o *serverOpen) folders(gtx C, th *ui.Theme, state layout.Widget, matches []string, failure string) D {
 	field := th.Input(&o.path, "")
 	field.Mono = true
 	children := []layout.FlexChild{layout.Rigid(field.Layout), ui.VGap(1)}
+	if state != nil {
+		children = append(children, layout.Rigid(state))
+	}
 	for i, name := range matches {
 		children = append(children, layout.Rigid(func(gtx C) D { return o.folderRow(gtx, th, i, name) }))
-	}
-	if failure == "" && listing.err != "" {
-		failure = listing.err
 	}
 	if failure != "" {
 		children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, failure).In(th.Destructive).Wrapped().Layout))

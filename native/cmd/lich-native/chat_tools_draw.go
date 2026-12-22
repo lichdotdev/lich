@@ -122,7 +122,7 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	case !loaded && failed != "":
 		return toolsEmpty(gtx, th, toolsTitle(t.kind), failed)
 	case !loaded:
-		return toolsBlank(gtx, th, toolsTitle(t.kind), func(gtx C) D { return toolsSkeleton(gtx, th) })
+		return toolsBlank(gtx, th, toolsTitle(t.kind), func(gtx C) D { return rowsSkeleton(gtx, th) })
 	case t.kind == chatMCPCommand:
 		return u.mcpView(gtx, th, p, sv, mcp)
 	case t.kind == chatPluginCommand:
@@ -159,8 +159,9 @@ func toolsEmpty(gtx C, th *ui.Theme, title, note string) D {
 	return toolsBlank(gtx, th, title, func(gtx C) D { return toolsNote(gtx, th, note) })
 }
 
-// toolsSkeleton stands for the rows a read is bringing, at their height.
-func toolsSkeleton(gtx C, th *ui.Theme) D {
+// rowsSkeleton stands for the rows a read is bringing, at their height, each
+// an icon and a name: a panel's, and a server dialog's folders.
+func rowsSkeleton(gtx C, th *ui.Theme) D {
 	var rows []layout.FlexChild
 	for _, w := range []unit.Dp{ui.Space(30), ui.Space(44), ui.Space(24)} {
 		rows = append(rows, layout.Rigid(func(gtx C) D {

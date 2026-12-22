@@ -8,6 +8,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // savedBox is a saved server "box" in state.
@@ -272,5 +273,30 @@ func TestRemoteTabPathAndCover(t *testing.T) {
 	tab.detached = false
 	if _, ok := detachedTab([]projectTab{tab}, tab.ID); ok {
 		t.Error("an attached server's tab is covered")
+	}
+}
+
+// A directory read with nothing to list says so under the field, and one that
+// matches nothing typed says that instead.
+func TestAServerFolderListWithNothingSaysSo(t *testing.T) {
+	cases := []struct{ path, note string }{
+		{"~/", "No folder here."},
+		{"~/zz", "No folder matches."},
+	}
+	for _, c := range cases {
+		u := &window{model: newModel(nil, func() {})}
+		u.model.remotes.set([]backend.Server{savedBox(api.ServerReady)})
+		o := &u.servers.open
+		o.start("box")
+		o.path.SetText(c.path)
+		o.listing = folderListing{asked: "~/", dir: "~/"}
+		r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
+			u.theme = th
+			u.layoutServerOpen(gtx, th)
+		})
+		r.frames(3)
+		if !r.shows(c.note) {
+			t.Errorf("%s: %q is not drawn:\n%s", c.path, c.note, r.drawn())
+		}
 	}
 }

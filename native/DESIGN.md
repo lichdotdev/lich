@@ -1083,7 +1083,7 @@ never makes the Latest pill show.
   the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
   typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
   match and a failed first read are one muted line under the title, on the rows' column and at their height
-  (`toolsNote`); a read on its way is three skeleton rows there (`toolsSkeleton`). lich's
+  (`toolsNote`); a read on its way is three skeleton rows there (`rowsSkeleton`). lich's
   own server, plugin and the like show no action that would cut lich off.
   The head ends in a ghost `SizeIconXS` × that shuts the panel, from a detail too (`toolsClose`, laid over the
   view, so every head keeps `toolsCloseRoom` free at its end; it sits flush with the rows' fill, its glyph on the
@@ -1554,8 +1554,9 @@ else changes: a remote project has no color, badge or border of its own.
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.
 - **Add server** (`servers_add.go`) is one dialog of two fields. **Host** takes a `~/.ssh/config` host or
-  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, the name at
-  the left and `user@hostname` in muted mono at the right, a click filling the field. A muted `TextXS` hint under
+  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, `Space(1)`
+  below the field, the name at the left and `user@hostname` in muted mono at the right, giving way to the name, a
+  click filling the field. A muted `TextXS` hint under
   the field says the two shapes. **Name** is optional and its placeholder is the host. The description says lich
   connects over the person's own ssh and installs itself there if it has to: the dialog writes a binary to
   another machine, so it says so before Add. A refusal is a `Destructive` `TextXS` line under the fields. Cancel
@@ -1578,7 +1579,9 @@ else changes: a remote project has no color, badge or border of its own.
   is a mono path field over the folders of the directory it names, the field focused and starting at `~/`: up to
   `folderRows` (6) popover rows, a folder glyph and the name, narrowed as the name is typed (hidden folders once
   it starts with a dot), the one under the keyboard's cursor drawn lit (`PopoverRowStyle.Lit`) and carrying `↵`.
-  The arrows move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
+  While the directory is read, three skeleton rows stand there (`rowsSkeleton`); one with no folder says "No
+  folder here.", and one where nothing starts with what was typed "No folder matches." (`toolsNote`). The arrows
+  move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
   project on that server and puts its tab on screen. Open is `Busy` while it adds; a refusal, or a directory that
   cannot be read, is a `Destructive` `TextXS` line under the list. Cancel is ghost. A project whose folder is gone
   opens this same dialog, its description naming the project and where it was, and Open repoints it there.
