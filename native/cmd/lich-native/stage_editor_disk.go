@@ -8,10 +8,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"image"
 	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
@@ -143,20 +146,30 @@ func (f *fileEditor) diskBanner(gtx C, th *ui.Theme) D {
 	}
 	tint := th.Over(ui.Alpha(th.ToneWait, editorBannerTint))
 	on := th.On(tint)
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, tint, 0) },
-				func(gtx C) D { return f.bannerRow(gtx, on) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y/2, gtx.Dp(diskBannerDiff))
-			gtx.Constraints.Min = gtx.Constraints.Max
-			f.diff.SetTheme(f.env.code)
-			d, _ := f.diff.Layout(gtx)
-			return d
-		}),
-	)
+	return editorStrip(gtx, func(gtx C) D {
+		room := gtx.Constraints.Max.Y / 2
+		macro := op.Record(gtx.Ops)
+		d := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return f.bannerRow(gtx, on) }),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.Y = min(room, gtx.Dp(diskBannerDiff))
+				gtx.Constraints.Min = gtx.Constraints.Max
+				// The diff stands on the code's ground, not on the warning's.
+				code := f.env.code
+				code.Background, code.GutterBackground = th.Over(th.Background), th.Over(th.Background)
+				paint.FillShape(gtx.Ops, code.Background, clip.Rect{Max: gtx.Constraints.Max}.Op())
+				f.diff.SetTheme(code)
+				d, _ := f.diff.Layout(gtx)
+				return d
+			}),
+		)
+		call := macro.Stop()
+		shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusLG))
+		defer shape.Push(gtx.Ops).Pop()
+		paint.Fill(gtx.Ops, tint)
+		call.Add(gtx.Ops)
+		return d
+	})
 }
 
 // diskDiffContext keeps the warning's diff to the changes: git's three lines
@@ -168,19 +181,18 @@ var diskDiffContext = godemirror.Collapse{Margin: 3, MinSize: 4}
 const editorBannerTint = 0.14
 
 func (f *fileEditor) bannerRow(gtx C, th *ui.Theme) D {
+	// The two ways out of the warning weigh the same.
 	keep := th.Button(&f.disk.keep, i18n.T("dock.editor.keepMine"))
-	keep.Size, keep.Variant = ui.SizeSM, ui.VariantOutline
-	// Save is the view's one Primary; the two ways out of the warning weigh
-	// the same.
+	keep.Size, keep.Variant = ui.SizeSM, ui.VariantSecondary
 	reload := th.Button(&f.disk.reload, i18n.T("dock.editor.reload"))
 	reload.Size, reload.Variant = ui.SizeSM, ui.VariantSecondary
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: editorStripEdge, Right: editorStripEdge, Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, para(th.Text(ui.TextSM, i18n.T("dock.editor.changedOnDisk"))).Layout),
 			ui.Gap(2),
 			layout.Rigid(keep.Layout),
-			ui.Gap(1.5),
+			ui.Gap(2),
 			layout.Rigid(reload.Layout),
 		)
 	})

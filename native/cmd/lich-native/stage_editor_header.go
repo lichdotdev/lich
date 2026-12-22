@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -190,20 +189,20 @@ func (f *fileEditor) mustAsk() bool {
 	return f.dirty && (f.saving.failed || f.disk.theirs != nil)
 }
 
-// header is the strip over the code: the folder muted and the file's name
-// in the foreground, the unsaved dot, then the Markdown toggles.
+// header is the strip over the code: the file's glyph, the folder dim and the
+// file's name in the foreground, the unsaved dot, then what the language
+// server says and the Markdown toggles.
 func (f *fileEditor) header(gtx C, th *ui.Theme) D {
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(10))))
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.W.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return f.title(gtx, th) }),
-				layout.Rigid(func(gtx C) D { return f.lspStatus(gtx, th) }), ui.Gap(2)}
-			if isMarkdown(f.rel) && f.kind == blobNone {
-				children = append(children, layout.Rigid(func(gtx C) D { return f.markdownToggles(gtx, th, f.env.root) }), ui.Gap(1.5))
-			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-		})
+	return layout.Inset{Left: editorTextColumn, Right: editorStripEdge, Top: editorStripEdge, Bottom: editorStripEdge}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.ScreenHeaderHeight)))
+		children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+			return f.title(gtx, th)
+		}), layout.Rigid(func(gtx C) D { return f.lspStatus(gtx, th) })}
+		if isMarkdown(f.rel) && f.kind == blobNone {
+			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return f.markdownToggles(gtx, th, f.env.root) }))
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }
 
@@ -212,11 +211,11 @@ func (f *fileEditor) title(gtx C, th *ui.Theme) D {
 	if f.writable {
 		dir = displayPath(f.dir)
 	}
-	children := []layout.FlexChild{}
+	children := []layout.FlexChild{layout.Rigid(th.FileIcon(name, ui.Space(3.5)).Layout), ui.Gap(2)}
 	if dir != "." {
-		children = append(children, layout.Rigid(th.Text(ui.TextSM, strings.TrimSuffix(dir, "/")+"/").Mono().Muted().Layout))
+		children = append(children, layout.Rigid(th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")+"/").Mono().In(th.Dim()).Layout))
 	}
-	children = append(children, layout.Rigid(th.Text(ui.TextSM, name).Mono().Weight(font.Medium).Layout))
+	children = append(children, layout.Rigid(th.Text(ui.TextXS, name).Mono().Layout))
 	if f.dirty {
 		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return ui.Dot(gtx, th.ToneWait, editorDirtyDot) }))
 	}
@@ -226,7 +225,7 @@ func (f *fileEditor) title(gtx C, th *ui.Theme) D {
 			word = i18n.T("dock.editor.readOnly")
 		}
 		// a lock says it; its word is for screen readers
-		children = append(children, ui.Gap(3), layout.Rigid(func(gtx C) D {
+		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
 			return labeledGlyph(gtx, word, func(gtx C) D { return icEditorLock.Layout(gtx, ui.Space(3.5), th.MutedForeground) })
 		}))
 	}

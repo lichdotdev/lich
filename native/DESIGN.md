@@ -1457,30 +1457,38 @@ A file opened from the Code tab, a `path:line` in a terminal or an
 agent's `show_code` takes the whole stage, in place of the session, as a service's console does
 (`stage_editor*.go`). The dock stays beside it, its Code tab the tree and the search.
 
-- The header is a `Space(10)` strip on the 8px edge: the folder in `MutedForeground` mono, the file's name in
-  `Foreground` mono at `font.Medium`, and the unsaved dot (`ToneWait`, 6px) after the name while the text is not
-  the disk's: between an edit and its save, or while a failed save or a disk change waits. Space, not a rule,
-  sets the header and its strips off the code. There are no Undo or Save buttons: the editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left),
-  and Ctrl+Z and Ctrl+S stay on the keyboard.
-- A 1px rule in `Border` (`th.Over(th.Border)` on the editor's fill) runs down the whole code area on the
-  gutter's last column (`Geometry().GutterWidth-1`), between the line numbers and the code, the usual half cell
-  before the text: the one rule inside a view the space rule leaves. The `ToneWait` mark of a changed line stays in the gutter cell, left of it.
-- The code is on the island's own fill. A line the user changed since the file was read or saved wears a
+- The editor stands on the island's `Sidebar`, never on a terminal's ground. Its strips and the code are boxes
+  `Space(2)` from the island's sides, `RadiusLG`, `Space(2)` from the box under them, and every word starts on the
+  column `Space(4)` from the island's edge: a box's `Space(2)` plus as much inside it, the header's inset, a
+  notice and the Vim line.
+- The header is a screen's: a `RowHeight` line inset `Space(2)`, `Space(4)` at the left. The file's glyph, the
+  folder in `th.Dim` and the file's name in `Foreground`, both mono `TextXS`, and the unsaved dot (`ToneWait`, 6px)
+  after the name while the text is not the disk's: between an edit and its save, or while a failed save or a disk
+  change waits. At the right the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
+  Markdown file, Split and Preview in a raised track as a segmented control. There are no Undo or Save buttons: the
+  editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left), and Ctrl+Z and
+  Ctrl+S stay on the keyboard.
+- The code stands in a well (`Background`, `#f6f6f7` in light), the backdrop over it. A 1px rule in `Border` runs
+  down it on the gutter's last column (`Geometry().GutterWidth-1`), between the line numbers and the code, the usual
+  half cell before the text: the one rule inside a view the space rule leaves. The `ToneWait` mark of a changed
+  line stays in the gutter cell, left of it. A line the user changed since the file was read or saved wears a
   `ToneWait` strip down its gutter cell, and a run of deleted lines marks the line that took their place.
+- A rendered Markdown page is on the island, no well, at most `markdownWidth` (720) wide and centered.
+- A file that cannot be read is one muted line where the file would start, with Open and Show in folder under it.
 - The cursor's line, and no other, ends in its blame, `blameGap` (32) past the code: "author, age · summary"
   or "You · Uncommitted changes" for a line not committed or not saved, `TextXS` in `MutedForeground`, leaning
   as italic (Onest has none, so it is sheared, `oblique`), cut with "…" where the code area ends and left out
   under `blameMinRoom` (80). Its tooltip is the short hash and full date, the author, then the whole message.
-- An agent's note and the session comment box sit in a strip under the header, over the code, the note naming
-  its lines: the editor hangs no widget under a line.
-- A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint`
-  (0.14): one sentence, then Keep mine (outline) and Reload (secondary), never filled though Reload resolves the
-  state: Save is the view's one `Primary`, and the two ways out of the warning weigh the same
-  (`stage_editor_disk.go`). Under it
-  the diff of what the disk changed since the read, unchanged runs collapsed to git's three lines of context, at
-  most `diskBannerDiff` (240) tall so the code stays in sight.
+- An agent's note and the session comment box are raised strips under the header, over the code, the note naming
+  its lines: the editor hangs no widget under a line. The note is the provider's glyph, who wrote on which lines in
+  `th.Dim`, then what it says. The comment box is the Review's field and buttons under where the comment goes.
+- A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint` (0.14): one
+  sentence, then Keep mine and Reload, both Secondary, the two ways out of the warning weighing the same
+  (`stage_editor_disk.go`). Under them, in the same box, the diff of what the disk changed since the read on the
+  code's ground, unchanged runs collapsed to git's three lines of context, at most `diskBannerDiff` (240) tall so
+  the code stays in sight.
 - Another file or Close asks nothing: the text is saved first. Only a failed save or an undecided disk change
-  asks, in a dialog: Cancel (outline), Discard (destructive), Save (`Primary`).
+  asks, in a dialog: Cancel (ghost), Discard (destructive), Save (Default, never white).
 - A Markdown file an agent left in the session's artifact folder (the dock's Artifacts tab) opens in the same
   editor, on the stage and already rendered, read only: the header carries a muted `lock` glyph after the name,
   "From the agent · read only" its semantic label, nothing is saved and the unsaved dot never lights, the source view takes

@@ -286,8 +286,8 @@ func (u *window) shownEditor() *fileEditor {
 	return u.editors.byCheckout[ref.checkout][ref.path]
 }
 
-// editorIsland draws the file on the stage over the island, its code on the
-// island's own fill.
+// editorIsland draws the file on the stage over the island, its code in a
+// well of its own.
 func (u *window) editorIsland(gtx C, v stageView) error {
 	f := u.shownEditor()
 	if f == nil {
@@ -296,17 +296,17 @@ func (u *window) editorIsland(gtx C, v stageView) error {
 	fill := u.islandColor(v)
 	th := u.theme.On(fill)
 	code := u.code
-	// The island paints fill and the backdrop over it; the editor paints its
-	// ground in fill with no alpha, which lets the dots through, and still
-	// mixes its selection and line tints over fill's color.
-	ground := fill
+	// The well paints its ground and the backdrop over it; the editor paints
+	// its own in that color with no alpha, which lets the dots through, and
+	// still mixes its selection and line tints over the color.
+	ground := u.theme.Over(u.theme.Background)
 	ground.A = 0
 	code.Background, code.GutterBackground = ground, ground
 	inject := func(string) bool { return false }
 	if id := u.model.referenceTarget(v.editor); id != "" {
 		inject = u.injector(id)
 	}
-	return f.layout(gtx, th, editorEnv{root: &u.root, code: code, inject: inject, comments: &u.comments, notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
+	return f.layout(gtx, th, editorEnv{backdrop: u.editorBackdrop, root: &u.root, code: code, inject: inject, comments: &u.comments, notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
 		relative: u.settings.editor.prefs.relative})
 }
 
