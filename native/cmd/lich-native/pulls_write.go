@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	writeBoxPadX = cardPad
+	writeBoxPadX = ui.Space(3)
 	writeBoxPadY = ui.Space(3)
 	// writeBoxMax is how tall the text grows before it scrolls.
 	writeBoxMax = unit.Dp(320)
@@ -39,7 +39,10 @@ type writeBox struct {
 func (b writeBox) layout(gtx C, th *ui.Theme) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	ground := th.Sidebar
-	if th.Surface == th.Sidebar && !b.plain {
+	switch {
+	case b.plain:
+		ground = th.Surface
+	case th.Surface == th.Sidebar:
 		ground = th.Background
 	}
 	on := th.On(ground)

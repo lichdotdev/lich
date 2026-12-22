@@ -119,9 +119,9 @@
   },
   "resolve": {
     "open": "해결",
-    "left": {
-      "one": "{name} · 남은 충돌 {count}개",
-      "other": "{name} · 남은 충돌 {count}개"
+    "conflictsLeft": {
+      "one": "남은 충돌 {count}개",
+      "other": "남은 충돌 {count}개"
     },
     "prev": "이전 변경",
     "next": "다음 변경",

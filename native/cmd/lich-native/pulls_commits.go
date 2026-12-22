@@ -37,8 +37,8 @@ func (v *pullView) commitRows(gtx C, th *ui.Theme, d backend.PRDetail) []layout.
 				layout.Rigid(line),
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-					return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(0.5), Bottom: ui.Space(2.5)}.Layout(gtx,
-						th.Text(ui.TextSM, body).Muted().Wrapped().Layout)
+					return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(0.5), Bottom: ui.Space(2)}.Layout(gtx,
+						th.Text(ui.TextXS, body).Muted().Wrapped().Layout)
 				}),
 			)
 		}
@@ -60,8 +60,8 @@ func commitRow(gtx C, th *ui.Theme, c backend.PRCommit, click *ui.Clickable, has
 			})),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
 			layout.Flexed(1, ui.Spanning(func(gtx C) D {
-				title := th.Text(ui.TextSM, c.Headline).Weight(font.Medium).Layout
-				return lineText(gtx, naturalWidth(gtx, title), title, th.Text(ui.TextXS, shortOID(c.OID)).Mono().Muted().Layout)
+				title := th.Text(ui.TextXS, c.Headline).Weight(font.Medium).Layout
+				return lineText(gtx, naturalWidth(gtx, title), title, th.Text(ui.TextXS, shortOID(c.OID)).Mono().In(th.Dim()).Layout)
 			})),
 		}
 		if click.Hovered() {

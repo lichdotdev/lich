@@ -304,7 +304,7 @@ func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
 		changes.Trailing = th.Text(ui.TextXS, strconv.Itoa(n)).Muted().Layout
 	}
 	tabs := th.Tabs(&g.tabs, changes, ui.TabsTrigger{Text: i18n.T("git.panel.history")})
-	tabs.Variant = ui.TabsVariantGhost
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
 	return tabs.Layout(gtx)
 }
 
@@ -320,13 +320,20 @@ func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) 
 		return g.changesTab(gtx, th, in)
 	}
 	g.hideReview()
-	switch {
-	case g.selected == "":
-		return g.history(gtx, th, view, true)
+	if g.selected == "" {
+		return g.history(gtx, th, view)
 	}
 	return g.columns(gtx, &g.logCol,
-		func(gtx C) D { return g.history(gtx, th, view, false) },
-		func(gtx C) D { return g.commitPane(gtx, th, in) })
+		func(gtx C) D { return g.history(gtx, th, view) },
+		func(gtx C) D {
+			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					g.commitPane(gtx, th, in)
+					return D{Size: gtx.Constraints.Max}
+				})
+			})
+		})
 }
 
 // columns lays left, as wide as it was dragged, and right, a gap apart with

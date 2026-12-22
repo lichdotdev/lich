@@ -9,7 +9,6 @@ import (
 	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/native/i18n"
-	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A reply stands in by an avatar, under the comment that opens its thread, and
@@ -35,7 +34,7 @@ func TestRepliesStandInFromTheCommentTheyAnswer(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			widths = nil
-			got := replyTree(gtx, testTheme().On(ui.Dark.Sidebar), c.talk)
+			got := replyTree(gtx, c.talk)
 			if got.Size != image.Pt(400, c.height) {
 				t.Errorf("size = %v, want 400x%d", got.Size, c.height)
 			}

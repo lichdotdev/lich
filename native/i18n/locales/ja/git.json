@@ -123,9 +123,9 @@
   },
   "resolve": {
     "open": "解決",
-    "left": {
-      "one": "{name} · 残りのコンフリクト {count} 件",
-      "other": "{name} · 残りのコンフリクト {count} 件"
+    "conflictsLeft": {
+      "one": "残りのコンフリクト {count} 件",
+      "other": "残りのコンフリクト {count} 件"
     },
     "prev": "前の変更",
     "next": "次の変更",

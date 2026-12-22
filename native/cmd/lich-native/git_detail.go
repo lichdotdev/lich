@@ -89,15 +89,28 @@ func gitCommitHead(gtx C, th *ui.Theme, c backend.GitCommitDetail) D {
 	for _, r := range c.Refs {
 		facts = append(facts, r.Name)
 	}
+	added, deleted := 0, 0
+	for _, f := range c.Files {
+		added, deleted = added+f.Added, deleted+f.Deleted
+	}
 	kids := []layout.FlexChild{
-		layout.Rigid(multi(th.Text(ui.TextSM, gitCleanLine(subject)).Weight(font.Medium))),
+		layout.Rigid(multi(th.Text(ui.TextSM, gitCleanLine(subject)).Weight(font.SemiBold))),
 		ui.VGap(1),
-		layout.Rigid(multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, multi(th.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())),
+				ui.Gap(2),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min = image.Point{}
+					return th.DiffStat(added, deleted).Layout(gtx)
+				}),
+			)
+		}),
 	}
 	if body = strings.TrimSpace(body); body != "" {
 		kids = append(kids, ui.VGap(2), layout.Rigid(multi(th.Text(ui.TextXS, strings.ReplaceAll(body, "\t", "    ")).Muted())))
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(3), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
 }
@@ -110,7 +123,7 @@ func (g *gitPanel) detailFile(gtx C, th *ui.Theme, hash string, f backend.GitCom
 		// The pane chose what to draw before this row: draw it again.
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return click.Layout(gtx, func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
 			rowFill(gtx, th, false, click.Hovered())
@@ -164,13 +177,13 @@ func (g *gitPanel) diffPane(gtx C, th *ui.Theme, in gitPanelInput, key gitDiffKe
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(gitRowHeight)))
-			return layout.Inset{Left: left, Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: left, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 			})
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return d.diffBody(gtx, th, g, in, key) })
+			return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return d.diffBody(gtx, th, g, in, key) })
 		}),
 	)
 }

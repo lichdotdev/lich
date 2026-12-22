@@ -2,16 +2,16 @@ package main
 
 import (
 	"fmt"
-	"image"
 	"image/color"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -57,10 +57,6 @@ func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.
 	if p.create.Clicked(gtx) {
 		act.create = true
 	}
-	if p.clearQuery.Clicked(gtx) {
-		p.query.SetText("")
-		gtx.Execute(keyFocus(&p.query))
-	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.indexHeader(gtx, th) }),
 		layout.Flexed(1, func(gtx C) D {
@@ -72,7 +68,11 @@ func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.
 func (p *pullsScreen) indexHeader(gtx C, th *ui.Theme) D {
 	return th.ScreenHeader(gtx, "",
 		layout.Flexed(1, func(gtx C) D {
-			return p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
+			full := gtx.Constraints.Max.X
+			gtx.Constraints.Max.X = min(full, gtx.Dp(pullsFilterWidth))
+			d := p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
+			d.Size.X = full
+			return d
 		}),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return p.stateButton(gtx, th) }),
@@ -85,35 +85,16 @@ func (p *pullsScreen) indexHeader(gtx C, th *ui.Theme) D {
 	)
 }
 
-// bareInputPad is the room a bare ui.Input keeps at its sides.
-var bareInputPad = ui.Space(2.5)
+// pullsFilterWidth is the filter field's, narrower where the header has less.
+var pullsFilterWidth = unit.Dp(320)
 
-// searchField is the filter with no box, a line of the list under it: the
-// magnifier in the glyphs' column, the text where the titles start and the ×
-// that empties it right after.
+// searchField is the filter: a raised field with its magnifier, and the ×
+// that empties it while it has text.
 func (p *pullsScreen) searchField(gtx C, th *ui.Theme) D {
-	hint := i18n.T(forgeKey(p.forge(), "pulls.pullsList.searchHint", "pulls.pullsList.searchHintGitLab"))
-	field := th.Input(&p.query, hint)
-	field.Bare, field.Height = true, ui.ScreenHeaderHeight
-	left := pullsTextX - pullsToolbarPad
-	d := layout.Inset{Left: left - bareInputPad}.Layout(gtx, field.Layout)
-	place := func(x int, w layout.Widget) {
-		macro := op.Record(gtx.Ops)
-		inner := gtx
-		inner.Constraints.Min = image.Point{}
-		size := w(inner).Size
-		call := macro.Stop()
-		defer op.Offset(image.Pt(x, (d.Size.Y-size.Y)/2)).Push(gtx.Ops).Pop()
-		call.Add(gtx.Ops)
-	}
-	place(gtx.Dp(rowInset), inNodeColumn(func(gtx C) D { return icPullSearch.Layout(gtx, ui.Space(3.5), th.MutedForeground) }))
-	if text := p.query.Text(); text != "" {
-		x := gtx.Dp(left) + naturalWidth(gtx, th.Text(ui.TextSM, text).Layout) + gtx.Dp(ui.Space(1.5))
-		b := th.Button(&p.clearQuery, "")
-		b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconXS
-		place(min(x, d.Size.X-gtx.Dp(ui.Space(6))), b.Layout)
-	}
-	return d
+	field := th.Input(&p.query, i18n.T(forgeKey(p.forge(), "pulls.pullsList.searchHint", "pulls.pullsList.searchHintGitLab")))
+	field.Borderless, field.Height, field.TextSize = true, ui.ScreenHeaderHeight, ui.TextXS
+	field.Leading, field.LeadingSize, field.Clear = icPullSearch, ui.Space(3.5), &p.clearQuery
+	return field.Layout(gtx)
 }
 
 // stateButton is the state the index lists, a menu of the states it can list.
@@ -150,7 +131,7 @@ func (p *pullsScreen) rowList(gtx C, th *ui.Theme, list pullsRead[[]backend.PRSu
 		if item.count == 0 {
 			return p.row(gtx, th, rows[item.row], now)
 		}
-		top := ui.Space(4)
+		top := ui.Space(3)
 		if i == 0 {
 			top = ui.Space(2)
 		}
@@ -188,9 +169,9 @@ func (p *pullsScreen) row(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Ti
 func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, forge string, now time.Time, text func(gtx C, w layout.Widget) D) D {
 	ic, fg, fact := rowNeed(th, pr)
 	narrow := gtx.Constraints.Max.X < gtx.Dp(lineWhoMin)
-	facts := []layout.Widget{th.Text(ui.TextXS, changeRef(forge, pr.Number)).Mono().Muted().Layout}
+	facts := []layout.Widget{th.Text(ui.TextXS, changeRef(forge, pr.Number)).Mono().In(th.Dim()).Layout}
 	if pr.HeadRefName != "" {
-		facts = append(facts, th.Text(ui.TextXS, pr.HeadRefName).Mono().Muted().Layout)
+		facts = append(facts, th.Text(ui.TextXS, pr.HeadRefName).Mono().In(th.Dim()).Layout)
 	}
 	word := fact
 	if word == "" {
@@ -287,9 +268,20 @@ const listSkeletonMaxRows = 60
 // skeletonTitles are the lines' title widths, of the room they have.
 var skeletonTitles = []float32{0.42, 0.32, 0.5, 0.38, 0.28, 0.46, 0.35}
 
-// listSkeleton is a list while it loads: as many lines as the island holds.
+// skeletonGroups are the lines of listSkeleton a group's heading stands on.
+var skeletonGroups = []int{0, 2, 5, 8}
+
+// listSkeleton is a list while it loads: as many lines as the island holds,
+// under their groups' headings.
 func listSkeleton(gtx C, th *ui.Theme) D {
 	return skeletonRows.Layout(gtx, func(gtx C, i int) D {
+		if slices.Contains(skeletonGroups, i) {
+			top := ui.Space(3)
+			if i == 0 {
+				top = ui.Space(2)
+			}
+			return skeletonHeadingLine(gtx, th, top)
+		}
 		return skeletonLine(gtx, th, skeletonTitles[i%len(skeletonTitles)])
 	})
 }

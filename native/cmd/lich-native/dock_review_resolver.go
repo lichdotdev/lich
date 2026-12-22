@@ -38,8 +38,8 @@ var (
 // band, and the rest is where the band bends to the result.
 // resolverResultShare is how much wider than a side the result is.
 const (
-	resolverGutter      = unit.Dp(88)
-	resolverButtons     = unit.Dp(56)
+	resolverGutter      = unit.Dp(60)
+	resolverButtons     = unit.Dp(40)
 	resolverResultShare = 1.15
 )
 
@@ -119,14 +119,14 @@ func (r *conflictResolver) doc() string { return r.result.State().Doc() }
 // layout draws the resolver over the Review's body; it answers whether the
 // user asked to go back to the list.
 func (r *conflictResolver) layout(gtx C, th *ui.Theme, p *reviewPanel) (closed bool) {
-	r.result.OnUpdate = func(u godemirror.Update) { r.updated(u, th) }
-	r.redecorate(th)
+	// The panes are wells, so the tints mix over a well's ground.
+	well := th.On(th.Background)
+	r.result.OnUpdate = func(u godemirror.Update) { r.updated(u, well) }
+	r.redecorate(well)
 	closed = r.actions(gtx, p)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return r.header(gtx, th, p) }),
-		layout.Rigid(func(gtx C) D { return r.titles(gtx, th, p.git) }),
 		layout.Flexed(1, func(gtx C) D { return r.panes(gtx, th, p) }),
-		layout.Rigid(func(gtx C) D { return r.footer(gtx, th, p) }),
 	)
 	r.follow()
 	return closed
@@ -303,64 +303,83 @@ func (r *conflictResolver) redecorate(th *ui.Theme) {
 	}
 }
 
+// header names the file and what is left of it, then the steps through the
+// chunks, Apply and the way back.
 func (r *conflictResolver) header(gtx C, th *ui.Theme, p *reviewPanel) D {
-	left, pending := r.model.unresolved(r.doc())
-	title := th.Text(ui.TextSM, i18n.T("git.resolve.left", i18n.Args{"name": r.rel, "count": left})).Weight(font.Medium)
+	left, _ := r.model.unresolved(r.doc())
+	dir, name := splitPath(r.rel)
+	count := th.Text(ui.TextXS, i18n.T("git.resolve.conflictsLeft", i18n.Args{"count": left})).Weight(font.Medium).Muted()
+	why := ""
 	if left > 0 {
-		title = title.In(th.ToneWait)
-	}
-	// Shown only while there is one to apply.
-	var changes []layout.FlexChild
-	if pending > 0 {
-		b := th.Button(&r.changes, i18n.T("git.resolve.applyChanges", i18n.Args{"count": pending}))
-		b.Size, b.Variant = ui.SizeSM, ui.VariantOutline
-		changes = []layout.FlexChild{layout.Rigid(b.Layout), ui.Gap(2)}
+		count, why = count.In(th.ToneWait), i18n.T("git.merge.commitBlocked")
 	}
 	icon := func(s *ui.IconActionState, ic *icons.Icon, label string) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D { return th.IconAction(p.root, s, ic, label, false).Layout(gtx) })
 	}
-	accept := func(s *ui.IconActionState, branch string) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			b := th.Button(&s.Click, i18n.T("git.resolve.accept", i18n.Args{"branch": branch}))
-			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantOutline, left == 0
-			return b.Layout(gtx)
-		})
+	file := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(th.FileIcon(r.rel, ui.Space(3.5)).Layout),
+			ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
+			ui.Gap(2),
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return th.Text(ui.TextXS, dir).In(th.Dim()).Truncated().Layout(gtx)
+			}),
+			ui.Gap(3),
+			layout.Rigid(count.Layout),
+		)
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		row := []layout.FlexChild{
-			layout.Flexed(1, para(title).Layout),
+	apply := func(gtx C) D {
+		b := th.Button(&r.apply, i18n.T("git.resolve.apply"))
+		b.Size, b.Disabled = ui.SizeSM, left > 0
+		return th.Tooltip(p.root, &r.applyTip, why).Layout(gtx, b.Layout)
+	}
+	return layout.Inset{Left: ui.Space(4), Right: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, ui.Spanning(file)),
+			ui.Gap(2),
 			icon(&r.prev, icPrevChunk, i18n.T("git.resolve.prev")), ui.Gap(1),
 			icon(&r.next, icNextChunk, i18n.T("git.resolve.next")), ui.Gap(2),
-		}
-		row = append(append(row, changes...),
-			accept(&r.all[0], branchOrHead(p.git.Branch)), ui.Gap(2),
-			accept(&r.all[1], p.git.Merging), ui.Gap(2),
+			layout.Rigid(apply), ui.Gap(1),
 			icon(&r.close, icDockClose, i18n.T("git.resolve.close")),
 		)
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
 
-// titles names the three panes over them.
-func (r *conflictResolver) titles(gtx C, th *ui.Theme, git backend.DiffStats) D {
-	name := func(branch, role string) layout.Widget {
-		return func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextXS, branch).Mono().Weight(font.Medium).Layout), ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.TextXS, role).Muted().Layout))
-		}
+// paneTitle is the line over a pane: what it holds, then the button that
+// writes to the result from it. It is a row tall with no button too, so the
+// wells under the three start level.
+func paneTitle(gtx C, th *ui.Theme, name, role string, mono bool, button layout.Widget) D {
+	label := th.Text(ui.TextXS, name).Weight(font.Medium).Truncated()
+	if mono {
+		label = label.Mono()
 	}
-	return r.row(gtx, layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: ui.Space(2)},
-		name(branchOrHead(git.Branch), i18n.T("git.resolve.thisCheckout")),
-		th.Text(ui.TextXS, i18n.T("git.resolve.result")).Weight(font.Medium).Layout,
-		name(git.Merging, i18n.T("git.resolve.incoming")),
-		nil, nil)
+	height := gtx.Dp(ui.RowHeight)
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, ui.Spanning(func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(label.Layout), ui.Gap(2),
+					layout.Rigid(th.Text(ui.TextXS, role).Muted().Truncated().Layout))
+			})),
+			layout.Rigid(func(gtx C) D {
+				if button == nil {
+					return D{}
+				}
+				gtx.Constraints.Min = image.Point{}
+				return button(gtx)
+			}),
+			layout.Rigid(func(C) D { return D{Size: image.Pt(0, height)} }),
+		)
+	})
 }
 
 // row lays three columns out at the panes' widths, the two gutters between.
 // The gutters come last: their buttons stand at lines of the panes beside
 // them, which this frame's layout of those panes places.
-func (r *conflictResolver) row(gtx C, in layout.Inset, left, mid, right, gutterL, gutterR layout.Widget) D {
+func (r *conflictResolver) row(gtx C, left, mid, right, gutterL, gutterR layout.Widget) D {
 	gw := gtx.Dp(resolverGutter)
 	rest := max(gtx.Constraints.Max.X-2*gw, 0)
 	wl := int(float32(rest) / (2 + resolverResultShare))
@@ -368,36 +387,14 @@ func (r *conflictResolver) row(gtx C, in layout.Inset, left, mid, right, gutterL
 	xs := [5]int{0, wl, wl + gw, wl + gw + wm, wl + 2*gw + wm}
 	ws := [5]int{wl, gw, wm, gw, rest - wl - wm}
 	cells := [5]layout.Widget{left, gutterL, mid, gutterR, right}
-	height := 0
 	for _, i := range []int{0, 2, 4, 1, 3} {
-		if cells[i] == nil {
-			continue
-		}
 		cgtx := gtx
 		cgtx.Constraints.Min.X, cgtx.Constraints.Max.X = ws[i], ws[i]
 		t := op.Offset(image.Pt(xs[i], 0)).Push(gtx.Ops)
-		dims := in.Layout(cgtx, cells[i])
+		cells[i](cgtx)
 		t.Pop()
-		height = max(height, dims.Size.Y)
 	}
-	return D{Size: image.Pt(gtx.Constraints.Max.X, height)}
-}
-
-func (r *conflictResolver) footer(gtx C, th *ui.Theme, p *reviewPanel) D {
-	left, _ := r.model.unresolved(r.doc())
-	why := ""
-	if left > 0 {
-		why = i18n.T("git.merge.commitBlocked")
-	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-			layout.Rigid(func(gtx C) D {
-				b := th.Button(&r.apply, i18n.T("git.resolve.apply"))
-				b.Size, b.Disabled = ui.SizeSM, left > 0
-				return th.Tooltip(p.root, &r.applyTip, why).Layout(gtx, b.Layout)
-			}))
-	})
+	return D{Size: gtx.Constraints.Max}
 }
 
 // saveResolution writes the result over the file and stages it; the

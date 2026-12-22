@@ -1303,7 +1303,7 @@ header's left, and it closes when the person goes to another session or screen. 
 `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
 - **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
-  tabs (ghost, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
+  tabs (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
   branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
@@ -1327,14 +1327,19 @@ header's left, and it closes when the person goes to another session or screen. 
   file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
   of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
   A folder that stopped being a repository keeps the screen, with one line saying so.
-- **History** (`git_log.go`) is the log on the whole width, under a search with no box. Author, Date and Path are a
+- **A conflict** (`dock_review_resolver.go`) opens over the Review: one header line (the file's icon, name and
+  folder, "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
+  thing), then this checkout, Result and incoming side by side, each a code well under its own title row. Each side's
+  Accept stands over the side it accepts and "Apply N changes" over Result; there is no strip at the foot. An open
+  conflict is the `ToneWait` mixed into the well (`conflictTint`), past the other chunks.
+- **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
-  click clears them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's
-  column; a click on the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one
-  muted line, the message, the files. A file's diff takes that list's place, a back arrow before its name.
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the
+  same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
+  commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
-  and the name, muted: the graph has the color), and who and when in fixed columns at the right. The ref is laid out
-  first, so a long subject is cut short of it.
+  and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
+  left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
 - **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
   on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
   hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes
@@ -1347,41 +1352,42 @@ header's left, and it closes when the person goes to another session or screen. 
 
 ### Pulls
 
-Every tab is one list on the screen's own `Background`, a line a row (`pullsLine`, 34dp): the state's glyph in the
-node column, the text at 42px (`pullsTextX`), the facts after it in muted `TextXS`, who and when in columns at the
-right. No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count
-(`pullsHeading`) and the space over it. A line out of room drops its last facts first and cuts the title last
-(`lineText`).
+Every tab is one list on the island, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
+text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.
+No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count (`pullsHeading`) and
+the space over it. A line out of room drops its last facts first and cuts the title last (`lineText`). A line that
+stands for the whole list (loading failed, nothing there, `gh` signed out) starts 16 from the island.
 
 - **The list is sorted by what each one needs** (`needOf`): Ready to merge, Needs work, In review, Drafts; a group
   with nothing in it is left out, and Closed and Merged have no groups. A row says its one reason (a failed count,
-  Changes requested, checks done of all) and nothing when it is ready. The filter is a `Bare` input on the node
-  column, with no box: it is the head of the list, not a field of a form.
+  Changes requested, checks done of all) and nothing when it is ready. The filter is a search field (raised fill,
+  no edge, 28, 320 wide at most) at the head of the list. No screen the rail opens has a ×.
 - **The head** is two strips: back, the title with its pencil, number and diff size, and the actions at the right;
-  under it the tabs, ghost, and the stepper through the list. The actions are what the state calls for (Fix, Send
-  open threads, Submit review, outline), then Go to session (ghost), Merge (filled) and `⋯` last. In a narrow
+  under it the tabs, segmented at their content's width, and the stepper through the list. The actions are what the
+  state calls for (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never
+  white) and `⋯` last. In a narrow
   island they wrap under the title. A pull request that is over keeps a disabled ghost naming how it ended in
   Merge's place.
 - **Overview** is the description at a reading width and the facts in a column at its right, a line each
   (`factLine`): branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here.
   A fact it does not have is left out, never "none". A narrow island puts the facts on top. Editing swaps the
   description for its box with the text where the prose was, and the facts stay still.
-- **Conversation** has no box around what is said to everyone: an avatar, the name and age, the text under them. What
-  is said about a file's lines is a card where that text starts (`talkCard`): edged, on `Sidebar`, its head the
-  file, the lines, the folder and the fold (folded, what the thread opens with), then the code from edge to edge and
-  the talk at `Space(3)`. A reply stands in by an avatar, on a line from the first comment's that turns into each one
-  (`replyTree`, in the sidebar tree's stroke) and ends at the last. Reply is a field at rest under the talk, not a
-  node of that line, with Send to session and Resolve at its right. The comments of a review not sent yet are cards
-  of the same shape, and so is the box for a comment on the pull request. An entry's own actions are in a `⋯` under
-  the pointer. A box being written in (`writeBox`) has no field in it, `Textarea.Bare`, and is filled with what it
-  does not stand on: `Sidebar` on the screen, `Background` in a card.
-- **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it. Its
+- **Conversation** has no box around what is said to everyone: an avatar (24), `Space(2)`, the name and age, the
+  text under them. What is said about a file's lines is a card where that text starts (`talkCard`): the `Card` fill
+  with no edge, its head the fold, the file, the lines and the folder (folded, what the thread opens with), then the
+  code in a well and the talk at `Space(3)`. A reply stands in by an avatar and its gap, with no line joining it to
+  the comment it answers. Reply is a 28 field at rest under the talk, with Send to session and Resolve at its right.
+  The comments of a review not sent yet are cards of the same shape, and so is the box for a comment on the pull
+  request. An entry's own actions are in a `⋯` under the pointer. A box being written in (`writeBox`) has no field
+  in it, `Textarea.Bare`, and is filled with what it does not stand on: `Sidebar` on the screen, `Background` in a
+  card.
+- **Files** gives each file a header on the island and its code in a well (`codeWell`) under it. Its
   threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
   in their head. The Review on Changes keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
-  the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
+  the checks stay in a column (240) at the left under All checks, and the log is a code well at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
-  `TextXS`; only what the runner marked an error or a warning takes a tone. A narrow island shows the log alone
+  `TextXS` in `Soft`; only what the runner marked an error or a warning takes a tone. A narrow island shows the log alone
   with a back button. A check with no log to read here opens its page.
 - **Viewed is kept** (`pulls_viewed.go`): a file ticked comes back ticked and folded after a restart while its diff
   is the same. One whose diff moved comes back unticked and open, "changed since your review" in `TextXS`

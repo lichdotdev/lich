@@ -209,7 +209,7 @@ func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading, tab
 	lines := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return v.backButton(gtx, th, p) }),
-			ui.Gap(0.5),
+			ui.Gap(1.5),
 			layout.Flexed(1, func(gtx C) D {
 				if heading == nil {
 					return D{}
@@ -333,7 +333,7 @@ func (v *pullView) heading(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDeta
 	if v.edit.editing(d) {
 		return v.titleField(gtx, th, d, act)
 	}
-	title := th.Text(ui.TextSM, d.Title).Weight(font.Medium)
+	title := th.Text(ui.TextSM, d.Title).Weight(font.SemiBold)
 	want, pencil := naturalWidth(gtx, title.Layout), 0
 	if v.forge != api.ForgeGitLab {
 		pencil = gtx.Dp(ui.Space(7))
@@ -358,7 +358,7 @@ func (v *pullView) heading(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDeta
 			}),
 		)
 	}
-	facts := []layout.Widget{th.Text(ui.TextXS, changeRef(v.forge, d.Number)).Mono().Muted().Layout}
+	facts := []layout.Widget{th.Text(ui.TextXS, changeRef(v.forge, d.Number)).Mono().In(th.Dim()).Layout}
 	if d.Additions != 0 || d.Deletions != 0 {
 		facts = append(facts, th.DiffStat(d.Additions, d.Deletions).Layout)
 	}
@@ -466,6 +466,6 @@ func (v *pullView) tabStrip(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 		v.tabs.Selected = 0
 	}
 	tabs := th.Tabs(&v.tabs, triggers...)
-	tabs.Variant = ui.TabsVariantGhost
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
 	return tabs.Layout(gtx)
 }
