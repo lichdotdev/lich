@@ -24,7 +24,7 @@ func Tray(gtx C, fill color.NRGBA, w layout.Widget) D {
 	rec := op.Record(gtx.Ops)
 	d := w(gtx)
 	content := rec.Stop()
-	shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(RadiusMenu))
+	shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(RadiusLG))
 	paint.FillShape(gtx.Ops, fill, shape.Op(gtx.Ops))
 	defer shape.Push(gtx.Ops).Pop()
 	content.Add(gtx.Ops)
@@ -35,7 +35,7 @@ func Tray(gtx C, fill color.NRGBA, w layout.Widget) D {
 // go to if let go.
 func DropTray(gtx C, fill, edge color.NRGBA, w layout.Widget) D {
 	d := Tray(gtx, fill, w)
-	rr := gtx.Dp(RadiusMenu)
+	rr := gtx.Dp(RadiusLG)
 	width := float32(gtx.Dp(dropTrayBorder))
 	inset := int(width / 2)
 	edgeRect := image.Rectangle{Min: image.Pt(inset, inset), Max: d.Size.Sub(image.Pt(inset, inset))}

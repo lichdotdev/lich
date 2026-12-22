@@ -897,6 +897,8 @@ type stageView struct {
 	// hasConsole is whether the Services screen is on the stage in place of
 	// the active session, and console the service it shows, when hasService.
 	hasConsole bool
+	// channel is whether what covers the session is a channel, not Services.
+	channel    bool
 	console    backend.Service
 	hasService bool
 	// editor is the checkout whose stage editor is on screen in place of the
@@ -918,6 +920,7 @@ func (u *window) stageView(now time.Time) stageView {
 	v.layout, v.hasLayout = u.model.shownLayoutTab()
 	if u.model.projectScreenShown() && shown {
 		v.hasConsole, v.hasLayout = true, false
+		v.channel = u.model.channelsShown()
 		v.console, v.hasService = u.model.services.byID(u.model.consoleShown())
 	}
 	if c := u.model.editorShown(); c != "" && shown && !v.hasConsole {
@@ -1018,10 +1021,11 @@ func mixedProjects(panes map[string]sessionView) bool {
 	return false
 }
 
-// sidebarActive is the session the sidebar lights: none while a service's
-// console or the stage editor is on screen.
+// sidebarActive is the session the sidebar lights: none while a channel or
+// the stage editor is on screen. Under a screen of the app rail, Services
+// included, it stays the one Agents goes back to.
 func sidebarActive(v stageView) string {
-	if v.hasConsole || v.hasEditor {
+	if v.channel || v.hasEditor {
 		return ""
 	}
 	return v.active.ID

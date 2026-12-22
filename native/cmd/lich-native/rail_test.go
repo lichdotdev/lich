@@ -50,3 +50,15 @@ func TestEscLeavesUsage(t *testing.T) {
 		t.Error("Esc asked for nothing")
 	}
 }
+
+// The session stays lit under every screen of the rail, Services included,
+// and goes dark under a channel, which is a row of its own.
+func TestTheSidebarKeepsTheSessionLitUnderServices(t *testing.T) {
+	sv := sessionView{ID: "s1"}
+	if got := sidebarActive(stageView{active: sv, hasConsole: true}); got != "s1" {
+		t.Errorf("under Services the sidebar lights %q, want s1", got)
+	}
+	if got := sidebarActive(stageView{active: sv, hasConsole: true, channel: true}); got != "" {
+		t.Errorf("under a channel the sidebar lights %q, want none", got)
+	}
+}

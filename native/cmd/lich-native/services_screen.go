@@ -211,7 +211,11 @@ func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Servi
 								return ui.CenteredIcon(gtx, icServiceOutput, 13, serviceGlyphInk(on, v))
 							}),
 							ui.Gap(1.5),
-							layout.Flexed(1, func(gtx C) D { return serviceLines(gtx, on, v, link) }),
+							layout.Flexed(1, func(gtx C) D {
+								// Held at the row's height the two lines would start at its top.
+								gtx.Constraints.Min.Y = 0
+								return serviceLines(gtx, on, v, link)
+							}),
 							ui.Gap(1),
 							layout.Rigid(func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }),
 						)
