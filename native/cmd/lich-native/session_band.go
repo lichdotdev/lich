@@ -39,7 +39,7 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 	size := gtx.Constraints.Max
 	strip := gtx
 	strip.Constraints = layout.Exact(image.Pt(size.X, band))
-	th := u.theme.On(bg)
+	th := u.theme.Grounded(bg)
 	u.sessionHeader(strip, th, sv, "", th.Foreground, nil)
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))

@@ -361,6 +361,43 @@ func TestALayoutsPanesAreIslandsOnTheCanvas(t *testing.T) {
 	}
 }
 
+// A file dragged over a terminal veils what stands on its island, the footer
+// included, in the island's own color: the ground does not change.
+func TestTheDropVeilKeepsTheIslandsColor(t *testing.T) {
+	for _, lone := range []bool{false, true} {
+		u, r, v := splitFrames(t)
+		if lone {
+			v.hasLayout = false
+		}
+		r.settle(t)
+		still := renderRig(t, r)
+		a, _ := paneBodies(u)
+		ground := []image.Point{{X: 2, Y: a.Min.Y + 2}, {X: 2, Y: rigWindow.Y - 3}}
+		foot := image.Rect(0, rigWindow.Y-gtx1(balloonBand), a.Max.X, rigWindow.Y)
+
+		*flagDropHint = true
+		t.Cleanup(func() { *flagDropHint = false })
+		r.frame()
+		dragged := renderRig(t, r)
+		*flagDropHint = false
+
+		for _, p := range ground {
+			if before, after := still.RGBAAt(p.X, p.Y), dragged.RGBAAt(p.X, p.Y); before != after {
+				t.Errorf("lone %v: the island at %v went from %v to %v under a drag", lone, p, before, after)
+			}
+		}
+		same := true
+		for y := foot.Min.Y; y < foot.Max.Y; y++ {
+			for x := foot.Min.X; x < foot.Max.X; x++ {
+				same = same && still.RGBAAt(x, y) == dragged.RGBAAt(x, y)
+			}
+		}
+		if same {
+			t.Errorf("lone %v: the footer stays lit under a drag", lone)
+		}
+	}
+}
+
 // The balloons' band is the layout's, not the focused pane's: moving the
 // focus resizes no pane's terminal.
 func TestMovingTheFocusResizesNoPane(t *testing.T) {

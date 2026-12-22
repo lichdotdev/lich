@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	// dropHintFill is the accent's opacity over what is dropped on.
-	dropHintFill = 0.45
+	// dropHintVeil is the ground's opacity over what is dropped on: what
+	// stands there fades and the ground keeps its color.
+	dropHintVeil = 0.65
 	// dropHintDetailMin is the height below which the detail line goes.
 	dropHintDetailMin = unit.Dp(120)
 )
@@ -37,8 +38,7 @@ func (th *Theme) DropHint(ic *icons.Icon, before, label, after, detail string) D
 }
 
 func (h DropHintStyle) Layout(gtx C) D {
-	// The fill stays translucent so what is under it reads through.
-	paint.Fill(gtx.Ops, Alpha(h.theme.Accent, dropHintFill))
+	paint.Fill(gtx.Ops, Alpha(h.theme.Surface, dropHintVeil))
 	gtx.Constraints.Min = gtx.Constraints.Max
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		return layout.UniformInset(Space(2)).Layout(gtx, h.panel)

@@ -331,6 +331,10 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A session's terminal** is no well: its island, a lone session's or a layout's pane, is filled whole with the
   theme's terminal background, the header and the footer on it. The text stands 16 from both of the island's
   sides, on the header's mark (`terminalInset`).
+  What stands on it takes its text, icon and selector colors from that ground, all of it 4.5:1 or more: where a
+  theme pairs a light terminal with a dark interface, or the reverse, the header, the footer and what opens from
+  them take the bundled palette that reads there (`Theme.Grounded`). A terminal ground too close to the window's
+  canvas gives the island the interface's `Border` line.
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
   editable. A search field that only filters a list is the raised fill with no edge, 28 tall.
 - **Tabs are the segmented control**, the one the stage's GUI and TUI switch is: 28 tall, a raised `RadiusLG` track
@@ -1122,8 +1126,9 @@ never makes the Latest pill show.
   `Space(1.5)` under it. No cap on how many. A click opens the cards' preview dialog. A path that does not
   resolve, or is still being read, draws nothing.
   **A file dragged over the session** (anywhere on it, not only the box) shows where it will land, in a chat only;
-  a session in its terminal keeps the drop hint, since there the file becomes a pasted path: the area
-  tinted and, at its centre, a floating panel (`Popover`, `FloatEdge`, `RadiusXL`, `ElevationMid`) with the
+  a session in its terminal keeps the drop hint, since there the file becomes a pasted path: the island,
+  footer included, veiled in its own color, so what stands on it fades and the ground does not change, and, at its
+  centre, a floating panel (`Popover`, `FloatEdge`, `RadiusXL`, `ElevationMid`) with the
   headline and what the drop does, a line per part and wrapped where a narrow pane does not hold them. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
   square, and "Drop to attach" in `TextXS` `Foreground` sits on the chips' line before Send, in the queue hint's
   place. With no file yet the strip opens for the drag. The ghost is a card's size at 55%

@@ -198,6 +198,29 @@ func (th *Theme) On(surface color.NRGBA) *Theme {
 	return &on
 }
 
+// Grounded is th for what stands straight on ground, a color the palette need
+// not have been made for, as a terminal theme's is: where its text or its
+// quiet text would not read there, it takes the bundled palette that does.
+func (th *Theme) Grounded(ground color.NRGBA) *Theme {
+	on := th.On(ground)
+	if ground == th.Sidebar {
+		return on
+	}
+	on.Sidebar = ground
+	// a segmented control's track is the quiet text's worst ground
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.MutedForeground, on.Raised()) >= textContrast {
+		return on
+	}
+	// shortcut: a ground near mid gray reads under neither palette; push the
+	// tones apart if a theme ever ships one.
+	on.Palette = Dark
+	if Contrast(Light.Foreground, ground) > Contrast(Dark.Foreground, ground) {
+		on.Palette = Light
+	}
+	on.Sidebar = ground
+	return on
+}
+
 // Over is c composited onto th.Surface as a browser would: every translucent
 // token (bg-accent/60, border-border, ...) goes through it before reaching
 // paint. It panics when no surface was set, since compositing onto nothing

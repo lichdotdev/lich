@@ -200,7 +200,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	area := shape.Push(gtx.Ops)
 	head, foot := gtx.Dp(paneHeader), u.paneBand(gtx, v, sv)
 	u.backdrop(gtx, id, size, bg, head)
-	on := u.theme.On(bg)
+	on := u.theme.Grounded(bg)
 	header := gtx
 	header.Constraints = layout.Exact(image.Pt(size.X, head))
 	u.layoutStage.sort.Item(header, id, func(gtx C) D {
@@ -214,15 +214,18 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	if several && !focused {
 		paint.FillShape(gtx.Ops, ui.Alpha(bg, paneDim), clip.Rect{Max: body.Constraints.Max}.Op())
 	}
-	u.paneDrop(body, on, sv, r.Min.Add(image.Pt(0, head)))
 	off.Pop()
 	if foot > 0 {
 		u.paneFoot(gtx, on, sv)
 	}
+	// after the footer, which its veil covers
+	over := op.Offset(image.Pt(0, head)).Push(gtx.Ops)
+	u.paneDrop(body, on, sv, r.Min.Add(image.Pt(0, head)))
+	over.Pop()
 	u.paneFocusTarget(gtx, id)
 	area.Pop()
 	u.paneDropZones(gtx, id, image.Rectangle{Max: size}, r.Add(u.islandAt), false)
-	on.IslandEdge(gtx, size, bg)
+	u.theme.On(bg).IslandEdge(gtx, size, bg)
 	return err
 }
 

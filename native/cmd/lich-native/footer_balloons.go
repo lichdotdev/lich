@@ -94,7 +94,7 @@ func (u *window) drawBalloons(gtx C, v stageView, inset int) {
 	if v.hasLayout {
 		inset = gtx.Dp(balloonInset)
 	} else {
-		u.footer.layoutBalloons(gtx, u.theme.On(u.islandColor(v)), inset)
+		u.footer.layoutBalloons(gtx, u.theme.Grounded(u.islandColor(v)), inset)
 	}
 	u.toastFloor = gtx.Dp(gutter) + inset + gtx.Dp(footItemHeight)
 	u.toastRight = u.islandAt.X + gtx.Constraints.Max.X - inset
