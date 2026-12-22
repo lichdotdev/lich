@@ -96,7 +96,9 @@ func (p *commandPalette) panel(gtx C, th *ui.Theme, v *paletteView, ring palette
 	room := gtx
 	room.Constraints.Max.Y = max(limit-head.size.Y, 0)
 	listed := record(room, func(gtx C) D {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		// No right inset: the list reaches the edge and its rows pad that side
+		// themselves, so the bar lies in the gap.
+		return layout.Inset{Left: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return p.body(gtx, th, v, ring, now)
 		})
 	})
@@ -267,8 +269,9 @@ func paletteItems(v *paletteView) []paletteItem {
 
 // body is the rows under their group headings, or what stands in for them.
 func (p *commandPalette) body(gtx C, th *ui.Theme, v *paletteView, ring paletteRing, now time.Time) D {
+	gap := layout.Inset{Right: ui.Space(2)}
 	if len(v.rows) == 0 {
-		return p.empty(gtx, th, v)
+		return gap.Layout(gtx, func(gtx C) D { return p.empty(gtx, th, v) })
 	}
 	if len(p.rows) < len(v.rows) {
 		p.rows = make([]ui.Clickable, len(v.rows))
@@ -276,12 +279,14 @@ func (p *commandPalette) body(gtx C, th *ui.Theme, v *paletteView, ring paletteR
 	items := paletteItems(v)
 	p.keepInView(items, v)
 	gtx.Constraints.Min.Y = 0
-	return th.ScrollArea(&p.list).Layout(gtx, len(items), func(gtx C, i int) D {
-		it := items[i]
-		if it.row < 0 {
-			return p.heading(gtx, th, v.groups[it.group])
-		}
-		return p.row(gtx, th, v, it.row, ring, now)
+	return th.ThinScrollArea(&p.list).Layout(gtx, len(items), func(gtx C, i int) D {
+		return gap.Layout(gtx, func(gtx C) D {
+			it := items[i]
+			if it.row < 0 {
+				return p.heading(gtx, th, v.groups[it.group])
+			}
+			return p.row(gtx, th, v, it.row, ring, now)
+		})
 	})
 }
 
