@@ -160,7 +160,7 @@ func (d *dock) holdsKeys(gtx C) bool {
 	case dockCode:
 		return d.code.focused(gtx)
 	case dockArtifacts:
-		return d.artifacts.holdsKeys()
+		return d.artifacts.holdsKeys(gtx)
 	case dockBot:
 		return d.bot.holdsKeys(gtx)
 	case dockExtension:
@@ -292,6 +292,17 @@ func (d *dock) openArtifact(session string) *artifactView {
 		return nil
 	}
 	return d.artifacts.viewing(session)
+}
+
+// showsPage is whether session's artifact page is what the dock draws. Unlike
+// openArtifact it leaves the tab as it was.
+func (d *dock) showsPage(session string) bool {
+	if d.tab != dockArtifacts {
+		return false
+	}
+	t := d.artifacts
+	v := t.view
+	return v != nil && v.editor == nil && v.active == session && t.indexOf(v) >= 0
 }
 
 // artifactHeader is the tabs' place with an artifact open: the file tree,

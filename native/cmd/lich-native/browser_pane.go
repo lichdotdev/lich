@@ -232,7 +232,8 @@ func (u *window) browserCard(gtx C, p *browserPaneUI, session string, st api.Bro
 }
 
 // dockPage draws session's page over the whole of gtx, in the dock, with no
-// tabs or toolbar of its own. It never takes the keys from the prompt.
+// tabs or toolbar of its own. It takes the keys from the prompt only when the
+// person clicks into it.
 func (u *window) dockPage(gtx C, session string) {
 	p := u.browserPane(session)
 	p.onScreen, p.inDock = true, true
@@ -479,6 +480,11 @@ func (u *window) syncBrowserView(gtx C) {
 	u.browserViews.push(browserCall{resize: true, send: func(ctx context.Context) error { return u.client.SetBrowserDefaultView(ctx, want) }})
 }
 
+// holdsKeys is whether the page or one of the pane's fields has the keys.
+func (p *browserPaneUI) holdsKeys(gtx C) bool {
+	return gtx.Focused(&p.tag) || gtx.Focused(&p.url) || gtx.Focused(&p.notes.editor) || gtx.Focused(&p.notes.closing) || gtx.Focused(&p.dialog.field)
+}
+
 // browserInput passes the pane's pointer and keys to the page.
 func (u *window) browserInput(gtx C, p *browserPaneUI, session string, scale float32, focused bool) {
 	filters := append(gioterm.KeyFilters(&p.tag),
@@ -497,7 +503,7 @@ func (u *window) browserInput(gtx C, p *browserPaneUI, session string, scale flo
 		key.Filter{Focus: &p.tag, Name: key.NameReturn, Required: key.ModShortcut},
 		key.Filter{Focus: &p.tag, Name: key.NameEnter, Required: key.ModShortcut},
 		transfer.TargetFilter{Target: &p.tag, Type: "application/text"})
-	if focused && u.terminalTakesKeys(gtx) && !gtx.Focused(&p.url) && !gtx.Focused(&p.tag) && !gtx.Focused(&p.notes.editor) && !gtx.Focused(&p.notes.closing) && !gtx.Focused(&p.dialog.field) {
+	if focused && u.terminalTakesKeys(gtx) && !p.holdsKeys(gtx) {
 		gtx.Execute(key.FocusCmd{Tag: &p.tag})
 	}
 	writeCopied(gtx, p)

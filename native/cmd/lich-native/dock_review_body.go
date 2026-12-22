@@ -40,7 +40,7 @@ type reviewActions struct {
 	bulk, split ui.IconActionState
 }
 
-// layoutActions is the Review tab's part of the dock header: the
+// layoutActions is the diff's part of the Changes header: the
 // unified/split toggle, which starts from Settings › Editor's diff layout and
 // then holds per panel, shown only while the panel is wide enough to split,
 // and collapse/expand all.

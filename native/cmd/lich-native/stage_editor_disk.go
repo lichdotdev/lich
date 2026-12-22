@@ -50,6 +50,16 @@ func (f *fileEditor) recheck() {
 	f.invalidate()
 }
 
+// reread shows what was written to the open file since it was read. An image,
+// or a file whose read failed, is opened again; text is reloaded in place.
+func (f *fileEditor) reread() {
+	if f.kind != blobNone || f.loaded != f.opens {
+		f.opens++
+		return
+	}
+	f.recheck()
+}
+
 // watchDisk reads the file on editorDiskTick and on every recheck, and
 // weighs each new text against what the editor read and holds.
 func (f *fileEditor) watchDisk(gtx C) {

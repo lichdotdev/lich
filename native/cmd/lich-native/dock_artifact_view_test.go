@@ -1,15 +1,26 @@
 package main
 
 import (
+	"encoding/json"
 	"image"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/fonts"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -23,6 +34,7 @@ func viewerTab() (t *artifactsTab, loaded, staged *[]string, onStage *bool) {
 	loaded, staged, onStage = new([]string), new([]string), new(bool)
 	t.peers = func(string) []backend.Session { return []backend.Session{{ID: "s"}, {ID: "o"}} }
 	t.headed = func(string) bool { return false }
+	t.address = func(string) string { return "" }
 	t.onStage = func(string) bool { return *onStage }
 	t.load = func(_, from, name string) { *loaded = append(*loaded, from+"/"+name) }
 	t.open = func(_, from, name string) { *staged = append(*staged, from+"/"+name) }
@@ -135,5 +147,103 @@ func TestTheRowsMenuStandsWhereItsAgeDid(t *testing.T) {
 	// The age is measured both times; only the second draws the menu.
 	if !slices.Equal(shown, []bool{false, false, true}) {
 		t.Errorf("drew %v", shown)
+	}
+}
+
+func TestAViewedFileIsReadAgainWhenTheAgentRewritesIt(t *testing.T) {
+	var text atomic.Value
+	text.Store("first draft")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(text.Load())
+	}))
+	t.Cleanup(srv.Close)
+	at, _ := url.Parse(srv.URL)
+	port, _ := strconv.Atoi(at.Port())
+	client := backend.New(backend.Runtime{Port: port, Token: "tok"})
+	u := &window{}
+	store := new(artifactStore)
+	write := func(modified int64) {
+		store.apply(backend.SessionArtifacts{SessionID: "s", Files: []backend.Artifact{{Name: "notes.md", Path: "/art/s/notes.md", Modified: modified}}})
+	}
+	write(1)
+	tab := newArtifactsTab(store)
+	tab.peers = func(string) []backend.Session { return []backend.Session{{ID: "s"}} }
+	tab.newViewer = func(string) *fileEditor { return newFileEditor(client, func() {}, fonts.SystemMono, 13, "/c") }
+	tab.show("s", "s", tab.all("s")[0].file)
+	var root ui.Root
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+		if v := tab.viewing("s"); v != nil {
+			if err := u.previewArtifact(gtx, th, &root, v.editor); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	// Rendered Markdown has no label to read: the editor's text is what it
+	// renders. The rig's clock stands still, so no disk tick reads it again.
+	holds := func(want string) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); tab.view.editor.base != want; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("the preview holds %q, want %q", tab.view.editor.base, want)
+			}
+			r.frame()
+		}
+	}
+	holds("first draft")
+	text.Store("second draft")
+	write(2)
+	holds("second draft")
+}
+
+func TestAFileTheDockCannotReadOffersItsExits(t *testing.T) {
+	called := make(chan string, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, api.ProjectReadFile.Name) {
+			http.Error(w, "no such file", http.StatusInternalServerError)
+			return
+		}
+		called <- strings.TrimPrefix(r.URL.Path, "/rpc/")
+		_, _ = w.Write([]byte("null"))
+	}))
+	t.Cleanup(srv.Close)
+	at, _ := url.Parse(srv.URL)
+	port, _ := strconv.Atoi(at.Port())
+	client := backend.New(backend.Runtime{Port: port, Token: "tok"})
+	u := &window{}
+	e := newFileEditor(client, func() {}, fonts.SystemMono, 13, "/c")
+	e.openArtifact("/art/s", "notes.md")
+	var root ui.Root
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+		if err := u.previewArtifact(gtx, th, &root, e); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for label, method := range map[string]string{"diff.binaryState.open": api.SystemOpenFile.Name, "diff.binaryState.reveal": api.SystemOpenFolder.Name} {
+		r.waitFor(t, i18n.T(label))
+		r.clickLabel(t, i18n.T(label))
+		select {
+		case got := <-called:
+			if got != method {
+				t.Errorf("%s called %s, want %s", label, got, method)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s did nothing", label)
+		}
+	}
+}
+
+func TestAPageWhoseBrowserClosedGivesWayToTheList(t *testing.T) {
+	tab, _, _, _ := viewerTab()
+	address := ""
+	tab.address = func(string) string { return address }
+	tab.show("s", "s", tab.all("s")[0].file)
+	if tab.viewing("s") == nil {
+		t.Fatal("the page left while its browser was starting")
+	}
+	address = "http://127.0.0.1/report.html"
+	tab.viewing("s")
+	address = ""
+	if tab.viewing("s") != nil {
+		t.Error("the dock still draws the page of a closed browser")
 	}
 }

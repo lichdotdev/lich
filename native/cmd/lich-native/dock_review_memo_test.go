@@ -110,3 +110,26 @@ func TestReviewTooltipShowsAfterItsDelayWhileTheBodyReplays(t *testing.T) {
 		t.Fatalf("the commit button's tooltip never showed:\n%s", r.drawn())
 	}
 }
+
+// A file picked in the list is shown, whatever "collapse all" or an open
+// resolver would have kept over it.
+func TestAPickedFileShowsItsCard(t *testing.T) {
+	p, r, _ := reviewRig(t, changedInput)
+	r.settle(t)
+	card := &fileCard{}
+	p.cards, p.order = map[string]*fileCard{"b": card}, []string{"b"}
+	p.bulkOpen, p.bulk = false, p.bulk+1
+	p.resolving = "a"
+	p.reveal("b")
+	if p.resolving != "" {
+		t.Error("the resolver of another file stays over the picked one")
+	}
+	if !card.open || card.bulkSeen != p.bulk {
+		t.Error("collapse all shuts the picked card again")
+	}
+	p.resolving = "b"
+	p.reveal("b")
+	if p.resolving != "b" {
+		t.Error("picking the file being resolved left its resolver")
+	}
+}

@@ -160,7 +160,7 @@ func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
 					list := gitScroll(th, &f.list)
 					return list.Layout(gtx, len(rows), func(gtx C, i int) D {
 						if r := rows[i]; r.file < 0 {
-							return gitFolderRow(gtx, th, cmp.Or(r.folder, path.Base(in.path)))
+							return gitFolderRow(gtx, th, cmp.Or(r.folder, baseName(in.path)))
 						}
 						return g.changeFile(gtx, th, in.path, files, rows[i].file, st)
 					})
@@ -205,7 +205,7 @@ type gitChangeRow struct {
 	file   int
 }
 
-// gitChangeRows is files under their folders, the root's first.
+// gitChangeRows is files in changeOrder, under their folders' names.
 func gitChangeRows(files []backend.GitChange) []gitChangeRow {
 	order := make([]int, len(files))
 	for i := range order {
@@ -215,7 +215,7 @@ func gitChangeRows(files []backend.GitChange) []gitChangeRow {
 		d, _ := path.Split(files[i].Path)
 		return strings.TrimSuffix(d, "/")
 	}
-	slices.SortStableFunc(order, func(a, b int) int { return strings.Compare(dir(a), dir(b)) })
+	changeOrder(order, func(i int) string { return files[i].Path }, func(i int) bool { return files[i].State == api.FileConflict })
 	var rows []gitChangeRow
 	for n, i := range order {
 		if n == 0 || dir(i) != dir(order[n-1]) {

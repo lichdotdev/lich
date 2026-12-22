@@ -59,6 +59,8 @@ type artifactsTab struct {
 	address         func(session string) string
 	back            func(session string)
 	page            func(gtx C, session string)
+	// typing is whether the page as drawn here, or a field over it, has the keys.
+	typing func(gtx C, session string) bool
 	// newViewer is an editor for session's checkout, nil without one, and
 	// preview draws the file it holds.
 	newViewer func(session string) *fileEditor
@@ -85,8 +87,11 @@ func newArtifactsTab(store *artifactStore) *artifactsTab {
 	return t
 }
 
-// holdsKeys is whether a menu is open, which takes the keys.
-func (t *artifactsTab) holdsKeys() bool {
+// holdsKeys is whether a menu is open or the open page has the keys.
+func (t *artifactsTab) holdsKeys(gtx C) bool {
+	if v := t.view; v != nil && v.editor == nil && t.typing(gtx, v.active) {
+		return true
+	}
 	if t.widgets.menu.Opened() {
 		return true
 	}

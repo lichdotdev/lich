@@ -198,6 +198,7 @@ func (u *window) createBot(name, role, kind, look string) {
 			return
 		} else {
 			u.model.setActive(u.ctx, id)
+			u.uncover.Store(true)
 			u.logErr("set active session", c.SetActiveSession(u.ctx, d.projectID, id))
 		}
 		d.mu.Lock()

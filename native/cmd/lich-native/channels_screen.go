@@ -72,11 +72,8 @@ func newChannelsScreen() channelsScreen {
 
 // openChannel puts channel id on the stage.
 func (u *window) openChannel(id string) {
-	u.settings.hide()
-	u.pulls.hide()
-	u.extension.hide()
-	u.usageView.hide()
 	u.model.openChannel(id)
+	u.uncover.Store(true)
 	u.model.invalidate()
 }
 

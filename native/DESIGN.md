@@ -962,7 +962,8 @@ never makes the Latest pill show.
   along the line: at the left a `TextXS` muted project, a slash and the branch,
   which opens Changes as its balloon did, then the changes, only while there are some
   (files above 0): in the left's style, a small file-diff glyph, the file count and `+added -deleted` (`TonePass`,
-  `Destructive`) in `TextXS`, on the same line and height, no fill at rest and the kit's hover fill under the
+  `Destructive`) in `TextXS`, the conflict mark and their count (`ToneWait`) in their place while files are in
+  conflict, on the same line and height, no fill at rest and the kit's hover fill under the
   pointer, which stands `Space(1.5)` by `Space(1)` (`chatChangesPadX`, `chatChangesPadY`) round the text and grows
   outward from it: the item takes the room of its text alone, so the text ends `chatFootPad` in from the box's
   right edge, as the left side starts, and the fill reaches the edge. A click opens Changes. It is never drawn pressed, as the footer's buttons are while what they open is up:
@@ -1246,7 +1247,7 @@ header's left, and it closes when the person goes to another session or screen. 
 `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
 - **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
-  tabs (ghost, as Pulls'); at the right the Review's hide whitespace and collapse all while Changes has files, the
+  tabs (ghost, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
   branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
@@ -1260,7 +1261,7 @@ header's left, and it closes when the person goes to another session or screen. 
   status read, and lich already fetches origin for the base status.
 - **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
   right. The files stand under their folders, each folder's name in mono `Text2XS` muted (the root's is the
-  repository's); a row is its box, its name, its `DiffStat` and git's letter, the one word in a tone, a deleted file
+  repository's), the conflicted files first, and the Review stands in the same order; a row is its box, its name, its `DiffStat` and git's letter, the one word in a tone, a deleted file
   `D` in `Destructive`. A click brings the file's card up, open, in the Review. A file's box is the index itself
   (checked while it holds the file), a conflicted file's box is disabled with why in its tooltip. The message is
   `writeBox`'s shape: a box filled with `Background`, no field in it, growing with the text, a ghost `IconAction`
@@ -1269,6 +1270,7 @@ header's left, and it closes when the person goes to another session or screen. 
   filled, counting its files, with its keys after the text; disabled, it says why in its tooltip. The box of every
   file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
   of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
+  A folder that stopped being a repository keeps the screen, with one line saying so.
 - **History** (`git_log.go`) is the log on the whole width, under a search with no box. Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
   click clears them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's

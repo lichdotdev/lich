@@ -166,6 +166,9 @@ func (s *settingsScreen) show(scope string, projects []settingsProject) {
 }
 
 func (s *settingsScreen) hide() {
+	if s == nil {
+		return
+	}
 	s.open = false
 	s.watchPlans()
 }

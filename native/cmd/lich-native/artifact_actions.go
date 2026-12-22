@@ -21,6 +21,10 @@ func (u *window) newArtifactsTab() *artifactsTab {
 		u.sendBrowser(session, "back", func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, "back", "") })
 	}
 	t.page = u.dockPage
+	t.typing = func(gtx C, session string) bool {
+		p, ok := u.browserPanes[session]
+		return ok && p.holdsKeys(gtx)
+	}
 	t.newViewer = u.newArtifactViewer
 	t.preview = u.previewArtifact
 	t.attach = u.attachArtifact
@@ -60,6 +64,8 @@ func (u *window) previewArtifact(gtx C, th *ui.Theme, root *ui.Root, e *fileEdit
 	if err := e.take(); err != nil {
 		return err
 	}
+	e.watchDisk(gtx)
+	e.exits.update(gtx, e.client, e.env.notify, e.root(), e.rel)
 	_, err := e.body(gtx, th)
 	return err
 }

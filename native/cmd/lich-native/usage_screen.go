@@ -98,6 +98,9 @@ func (s *usageScreen) show() {
 
 // hide closes the screen and stops the plan readings it kept current.
 func (s *usageScreen) hide() {
+	if s == nil {
+		return
+	}
 	s.open = false
 	s.follow(nil, nil)
 }

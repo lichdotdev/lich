@@ -5,6 +5,7 @@ import (
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // FirstLine is src's first line of text as it reads rendered, without its
@@ -21,7 +22,7 @@ func FirstLine(src string) string {
 		}
 		switch n := n.(type) {
 		case *ast.Text:
-			line.Write(n.Segment.Value(source))
+			line.Write(plainText(n, source))
 			if n.SoftLineBreak() || n.HardLineBreak() {
 				return ast.WalkStop, nil
 			}
@@ -36,4 +37,14 @@ func FirstLine(src string) string {
 		return ast.WalkContinue, nil
 	})
 	return line.String()
+}
+
+// plainText is n's text as it reads: its escapes and entities resolved, unless
+// it is code.
+func plainText(n *ast.Text, source []byte) []byte {
+	content := n.Segment.Value(source)
+	if n.IsRaw() {
+		return content
+	}
+	return util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(content)))
 }

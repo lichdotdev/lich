@@ -447,3 +447,19 @@ func TestTheChangesItemsFillGrowsOutwardFromItsText(t *testing.T) {
 		t.Errorf("the text is %dpx under the fill's top, want %v", text-item.Min.Y, chatChangesPadY)
 	}
 }
+
+// A conflict shows where the line counts stand, a rebase's too, which leaves
+// no merge to name on the branch.
+func TestTheChangesItemShowsConflicts(t *testing.T) {
+	in := busySession()
+	in.git.Conflicted = []string{"a.go", "b.go"}
+	u, r, _ := chatFramesIn(t, api.ViewChat, rigWindow, in)
+	r.settle(t)
+	if !r.shows("2") || r.shows("+0") {
+		t.Fatalf("want the two conflicts where the line counts stand:\n%s", r.drawn())
+	}
+	r.click(t, r.at(t, "2"))
+	if !u.footer.git.open {
+		t.Error("the conflict count did not open Changes")
+	}
+}

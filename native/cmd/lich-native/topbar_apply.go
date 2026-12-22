@@ -188,6 +188,7 @@ func (u *window) showProject(id string) {
 
 // showStripTab puts a strip tab on screen: a project, or a layout.
 func (u *window) showStripTab(id string) {
+	u.uncoverStage()
 	if u.model.showLayout(u.ctx, id) {
 		u.model.invalidate()
 		return
@@ -297,15 +298,15 @@ func (u *window) openSession(projectID, id string) {
 		return
 	}
 	u.model.setActive(u.ctx, id)
+	u.uncover.Store(true)
 	u.model.invalidate()
 	u.saveScreen(projectID)
 	go func() { u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id)) }()
 }
 
-// focusSession is `lich focus`: the card comes up, over Settings too, which
-// the next frame takes down because only the frame may touch it.
+// focusSession is `lich focus`: the card comes up, over any screen covering
+// it too.
 func (u *window) focusSession(projectID, id string) {
-	u.hideSettings.Store(true)
 	u.openSession(projectID, id)
 }
 

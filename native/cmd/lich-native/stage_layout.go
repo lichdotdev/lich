@@ -336,10 +336,6 @@ func (u *window) applyLayoutStage() {
 	st.focus, st.zoom, st.unsplit, st.drop = "", false, "", ui.SortDrop{}
 	if id := st.switchTab; id != "" {
 		st.switchTab = ""
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.usageView.hide()
 		u.showStripTab(id)
 		if carried := u.sidebar.carry.Carrying(); carried != "" {
 			u.model.showOtherThan(u.ctx, carried)

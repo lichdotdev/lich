@@ -53,6 +53,9 @@ type artifactView struct {
 	home string
 	// editor reads a Markdown file or an image, nil for a page.
 	editor *fileEditor
+	// up is set once the page's browser has an address: without one after
+	// that, the browser was closed.
+	up bool
 }
 
 type artifactViewUI struct {
@@ -64,15 +67,29 @@ type artifactViewUI struct {
 }
 
 // viewing is the artifact open over session active's list, nil for the list:
-// another session, a file that is gone, or its page taken to the stage.
+// another session, a file that is gone, or its page taken to the stage or
+// closed with its browser.
 func (t *artifactsTab) viewing(active string) *artifactView {
 	v := t.view
 	if v == nil {
 		return nil
 	}
-	if v.active != active || t.indexOf(v) < 0 || v.editor == nil && t.onStage(active) {
+	i := t.indexOf(v)
+	if v.active != active || i < 0 || v.editor == nil && t.onStage(active) {
 		t.view = nil
 		return nil
+	}
+	if v.editor == nil {
+		if t.address(active) != "" {
+			v.up = true
+		} else if v.up {
+			t.view = nil
+			return nil
+		}
+	}
+	if f := t.all(active)[i].file; v.editor != nil && f.Modified != v.file.Modified {
+		v.file = f
+		v.editor.reread()
 	}
 	return v
 }

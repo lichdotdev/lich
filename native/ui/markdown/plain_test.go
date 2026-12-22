@@ -9,6 +9,8 @@ func TestFirstLineReadsWithoutItsMarks(t *testing.T) {
 		"- [the PR](https://x.dev) is ready": "the PR is ready",
 		"```\ngo test\nok\n```":              "go test",
 		"":                                   "",
+		`snake\_case &amp; &#35;1`:           "snake_case & #1",
+		"run `a\\_b &amp;`":                  `run a\_b &amp;`,
 	} {
 		if got := FirstLine(src); got != want {
 			t.Errorf("FirstLine(%q) = %q, want %q", src, got, want)

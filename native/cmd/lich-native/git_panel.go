@@ -75,7 +75,7 @@ func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
 // reviewTab is the Review as the Changes tab holds it:
 //
 //	layoutBody(gtx, th, in)  the diff of every changed file
-//	layoutActions(gtx, th)   hide whitespace, collapse all, for the header
+//	layoutActions(gtx, th)   split or unified, collapse all, for the header
 //	reveal(path)             bring path's card up, open
 //	hidden()                 off screen: stop polling
 //	holdsKeys(gtx)           a field of its own has focus
@@ -313,9 +313,17 @@ func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
 
 func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
+	// The status answers a folder with no repository in it with nothing.
+	noRepository := in.review.isGit && in.review.git.Branch == "" && in.review.git.Head == ""
 	switch {
+	case noRepository:
+		g.hideReview()
+		return gitNotice(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
 	case g.tab() == gitTabChanges:
 		return g.changesTab(gtx, th, in)
+	}
+	g.hideReview()
+	switch {
 	case g.selected == "":
 		return g.history(gtx, th, view, true)
 	}

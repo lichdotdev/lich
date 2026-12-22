@@ -289,3 +289,38 @@ func TestChangedFilesStandUnderTheirFolders(t *testing.T) {
 		t.Errorf("rows %+v, want %+v", got, want)
 	}
 }
+
+func TestTheDiffStandsInTheListsOrder(t *testing.T) {
+	// git's own order, the repository's paths.
+	files := []backend.GitChange{{Path: "a/b/y.go"}, {Path: "a/x.go"}, {Path: "main.go"}, {Path: "pkg/c.go", State: api.FileConflict}, {Path: "z.go"}}
+	var list []string
+	for _, r := range gitChangeRows(files) {
+		if r.file >= 0 {
+			list = append(list, files[r.file].Path)
+		}
+	}
+	diff := []string{"a/b/y.go", "a/x.go", "main.go", "pkg/c.go", "z.go"}
+	conflictsFirst(diff, []string{"pkg/c.go"})
+	want := []string{"pkg/c.go", "main.go", "z.go", "a/x.go", "a/b/y.go"}
+	if !slices.Equal(list, want) || !slices.Equal(diff, want) {
+		t.Errorf("list %q, diff %q, want both %q", list, diff, want)
+	}
+}
+
+// A checkout on Windows names its root folder, not its whole path.
+func TestTheRootFolderIsNamedUnderEitherSeparator(t *testing.T) {
+	r := newFrameRig(image.Pt(1200, 400), nil)
+	var root ui.Root
+	g := newGitPanel(t.Context(), (&gitWorkBackend{}).client(t), &root, r.invalidate, func(ui.Toast) {}, "monospace", 12)
+	in := gitPanelInput{path: `C:\src\repo`, cur: backend.DiffStats{Files: 2, Head: "aaaaaaaaaaaa"}}
+	r.draw = func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			g.layout(gtx, th, in)
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	r.waitFor(t, "a.go")
+	if !r.shows("repo") {
+		t.Fatalf("the root's files stand under no folder name:\n%s", r.drawn())
+	}
+}

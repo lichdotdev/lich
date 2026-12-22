@@ -198,9 +198,10 @@ type window struct {
 	closeAllConfirm closeAllConfirm
 	// homeOpen is Home's Open project button.
 	homeOpen ui.Clickable
-	// hideSettings is a request, from another goroutine, to take Settings down
-	// at the next frame.
-	hideSettings atomic.Bool
+	// uncover is a request, from any goroutine, to uncover the stage at the
+	// next frame: the screens that cover it are the frame's alone to touch.
+	uncover atomic.Bool
+	offers  browserOffers
 	// codeAsk is a request, from another goroutine, the frame carries out; a
 	// later one replaces it.
 	codeAsk  atomic.Pointer[func()]
@@ -385,10 +386,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	sink := recapping{next: notes, said: func(id string) (string, error) { return client.For(id).LastTurnSaid(ctx, id) }}
 	u.notifier = newNotifier(ctx, client, sink, invalidate)
 	u.model.seen = u.notifier.seen
-	attention := attentionToast{show: func(t ui.Toast) { u.toaster.Show(t) }, open: func(projectID, id string) {
-		u.settings.hide()
-		u.openSession(projectID, id)
-	}}
+	attention := attentionToast{show: func(t ui.Toast) { u.toaster.Show(t) }, open: u.openSession}
 	u.model.notify = func(r statusReport) {
 		u.notifier.report(r)
 		attention.report(r)
@@ -755,10 +753,9 @@ func (u *window) layout(gtx C) error {
 	u.followLanguage()
 	u.extLanguage.follow(u.model.extensions.all())
 	u.takeTheme()
-	if u.hideSettings.CompareAndSwap(true, false) {
-		u.settings.hide()
-	}
+	u.takeUncover()
 	u.takeCodeAsk()
+	u.takeBrowserOffers()
 	u.extension.writeClipboard(gtx)
 	paint.Fill(gtx.Ops, u.theme.Canvas)
 	u.backdrops.sweep(gtx.Now)
@@ -959,7 +956,6 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						u.layoutGit(gtx, v)
 						return D{Size: gtx.Constraints.Max}
 					}
-					u.git.hidden()
 					if u.extPanel != nil && u.extPanel.covers {
 						u.layoutExtPanelCovering(gtx, v)
 						u.applyExtension(u.extPanel.takeAction())
@@ -1281,11 +1277,16 @@ func (u *window) actGit(gtx C, v stageView) {
 	case under != u.git.under:
 		u.git.open = false
 	}
+	// Here rather than where the stage is drawn: whatever covers it, the
+	// panel off screen stops reading.
+	if !u.gitShown(v) {
+		u.git.hidden()
+	}
 }
 
-// gitShown is whether the Git panel has a repository to read and room to draw.
+// gitShown is whether Changes is open and has room to draw.
 func (u *window) gitShown(v stageView) bool {
-	return u.git.open && !v.home && !u.settings.open && v.in.inRepository()
+	return u.git.open && !v.home && !u.settings.open
 }
 
 func (u *window) layoutGit(gtx C, v stageView) {
@@ -1358,6 +1359,13 @@ func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
 	dialog := u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
 	return !typing && !dialog && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
+}
+
+// takeUncover carries out what was asked through uncover.
+func (u *window) takeUncover() {
+	if u.uncover.CompareAndSwap(true, false) {
+		u.uncoverStage()
+	}
 }
 
 // uncoverStage takes away the screens that cover the stage, Settings, Pulls

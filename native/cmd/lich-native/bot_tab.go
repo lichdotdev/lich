@@ -137,7 +137,7 @@ func (t *botTab) holdsKeys(gtx C) bool {
 			return true
 		}
 	}
-	return false
+	return t.look.panel.Opened() || t.runtime.picker.panel.Opened() || t.formRuntime.picker.panel.Opened() || t.form.event.Opened()
 }
 
 // follow resets what the tab holds of the session it showed when another one

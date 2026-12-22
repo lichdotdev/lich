@@ -112,7 +112,7 @@ func (g *gitPanel) merge(row gitRefRow, in gitPanelInput) {
 		}
 		if n := len(res.Conflicts); n > 0 {
 			g.notify(ui.Toast{Variant: ui.ToastWarning, Title: i18n.T("git.merge.stopped", i18n.Args{"count": n}),
-				Action: &ui.ToastButton{Label: i18n.T("dock.rightDock.tabReview"), OnClick: g.showReview}})
+				Action: &ui.ToastButton{Label: i18n.T("git.commit.changes"), OnClick: g.showReview}})
 			return
 		}
 		description := "git merge " + row.name

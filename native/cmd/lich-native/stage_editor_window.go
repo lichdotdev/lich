@@ -219,10 +219,7 @@ func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
 	f, path := u.editors.of(checkout, dir, rel)
 	open(f)
 	u.model.openEditor(checkout, editorNode{path: path, rel: rel})
-	u.settings.hide()
-	u.pulls.hide()
-	u.extension.hide()
-	u.usageView.hide()
+	u.uncoverStage()
 	u.model.invalidate()
 }
 
@@ -230,10 +227,7 @@ func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
 // it, or close the others, asking first about unsaved changes.
 func (u *window) applyEditor(act sidebarAction) {
 	if ref := act.editor; ref != (editorRef{}) {
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.usageView.hide()
+		u.uncoverStage()
 		u.model.showEditor(ref)
 		if f, ok := u.editors.byCheckout[ref.checkout][ref.path]; ok {
 			f.focus = true
