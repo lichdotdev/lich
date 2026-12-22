@@ -1584,6 +1584,12 @@ else changes: a remote project has no color, badge or border of its own.
   default app and Show in folder are disabled `SizeXS` buttons with "Opens on this computer, and this file is on
   a server" in their tooltips.
 
+### The guides
+
+A step is a floating panel (`tour.go`): the title, the body muted, what a waiting step expects by a `ToneWait`
+dot, then the progress in mono and the actions, `Space(4)` from every side. It has no ×, as nothing the rail
+opens has one: Escape leaves it, as Skip tour does on a step that waits and Done on the last.
+
 ### Toasts
 
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
