@@ -368,6 +368,9 @@ disabled until it ends (the /plugin detail's Update).
 
 Buttons do not move when pressed; only their color changes.
 
+Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
+`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label.
+
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
 
 In the browser's drawing toolbar, the shape picker uses the outline variant so
