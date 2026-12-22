@@ -17,6 +17,9 @@ const (
 	shortcutsBodyHeight = 80
 )
 
+// shortcutsRowPadY makes a line a list row, ui.RowHeight, over its TextSM.
+var shortcutsRowPadY = ui.Space(1)
+
 // shortcutGroup is a titled run of listed shortcuts.
 type shortcutGroup struct {
 	title string
@@ -67,7 +70,7 @@ func (o *shortcutsOverlay) body(gtx C, th *ui.Theme, groups []shortcutGroup) D {
 	for _, g := range groups {
 		rows = append(rows, shortcutsHeading(th, g.title))
 		for _, r := range g.rows {
-			rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r) })
+			rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r, shortcutsRowPadY) })
 		}
 	}
 	o.list.Axis = layout.Vertical
@@ -75,7 +78,7 @@ func (o *shortcutsOverlay) body(gtx C, th *ui.Theme, groups []shortcutGroup) D {
 	// The lines pad themselves: pulled out by that, their words start and
 	// their keys end on the title's and the ×'s edges.
 	return layout.Inset{Left: -hotkeyLinePadX, Right: -hotkeyLinePadX}.Layout(gtx, func(gtx C) D {
-		return th.ScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+		return th.ThinScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	})
 }
 

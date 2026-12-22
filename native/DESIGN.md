@@ -438,7 +438,8 @@ stands in the rows' 18 mark column, so the query and every title start on one li
 control, then groups headed by `th.SectionHeading` and `th.NavRow` rows at `ui.RowHeight` (44 for a closed session
 with a snippet): the title in `Soft`, `Foreground` on the cursor, the path in mono `Dim`, the trailing note in
 `TinyTextSize` mono, and on the cursor's row what Enter does and ↵. No match is one muted line where the first row
-would start.
+would start. Rows stand 8 from both edges of the panel; the list reaches the right edge and its thin bar lies
+in that 8, over no row.
 
 ### Tooltips
 
