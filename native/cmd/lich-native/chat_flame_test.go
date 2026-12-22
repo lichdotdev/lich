@@ -34,8 +34,9 @@ func TestTheFlameTakesItsColorsFromTheThemesTokens(t *testing.T) {
 	}
 }
 
-// The turn's line is as tall as the spinner and the verb sits at its middle.
-func TestTheSpinnerCentersOnTheVerbAndTheLineIsNoTaller(t *testing.T) {
+// The turn's line is as tall as its words, the spinner smaller than them and
+// centred on it.
+func TestTheLiveLineIsAsTallAsItsWords(t *testing.T) {
 	var line, label D
 	r := newFrameRig(image.Pt(400, 200), func(gtx C, th *ui.Theme) {
 		gtx.Constraints.Min = image.Point{}
@@ -43,23 +44,25 @@ func TestTheSpinnerCentersOnTheVerbAndTheLineIsNoTaller(t *testing.T) {
 		line = chatLive(gtx, th, "", "s1", chatRow{turn: 1})
 	})
 	r.frame()
-	const foot = 22 // chatSpinnerSize at 1x
-	if line.Size.Y != foot {
-		t.Fatalf("the line is %dpx tall, want the spinner's, %dpx", line.Size.Y, foot)
+	if line.Size.Y != label.Size.Y {
+		t.Errorf("the line is %dpx tall, want its words', %dpx", line.Size.Y, label.Size.Y)
 	}
-	// Both verbs are drawn from the top of the screen: the bare one, then the
-	// line's, which the spinner pushes down by half of what it is taller.
-	var tops []int
-	for _, n := range r.nodes() {
-		if n.Desc.Label == chatVerb("", "s1", 1) {
-			tops = append(tops, n.Desc.Bounds.Min.Y)
+	// the snake's rows over a whole loop, in the column left of the words
+	top, bottom := line.Size.Y, 0
+	for range 20 {
+		img := renderRig(t, r)
+		for y := range line.Size.Y {
+			for x := range int(chatSpinnerColumn) {
+				if img.RGBAAt(x, y).A > 0 {
+					top, bottom = min(top, y), max(bottom, y+1)
+				}
+			}
 		}
+		r.now = r.now.Add(100 * time.Millisecond)
+		r.frame()
 	}
-	if len(tops) != 2 {
-		t.Fatalf("%d verbs drawn, want the bare one and the line's:\n%s", len(tops), r.drawn())
-	}
-	if got, want := tops[1]-tops[0], (foot-label.Size.Y)/2; got != want {
-		t.Errorf("the verb sits %dpx down the line, want %dpx, the middle of the spinner", got, want)
+	if off := top + bottom - line.Size.Y; bottom == 0 || off < -2 || off > 2 {
+		t.Errorf("the spinner spans rows %d to %d of a %dpx line, want it centred", top, bottom, line.Size.Y)
 	}
 }
 
@@ -69,7 +72,7 @@ func TestTheSpinnerScalesWithTheZoom(t *testing.T) {
 	for _, zoom := range []float32{0.8, 0.9, 1, 1.1, 1.25, 1.5, 2} {
 		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: zoom}, Now: time.Unix(0, 0)}
 		got := chatSpinner(gtx, &ui.Theme{}).Size.X
-		if want := 22 * zoom; math.Abs(float64(got)-float64(want)) > 1 {
+		if want := max(11, 11*zoom); math.Abs(float64(got)-float64(want)) > 1 {
 			t.Errorf("at %v the spinner is %dpx, want about %.1fpx", zoom, got, want)
 		}
 	}

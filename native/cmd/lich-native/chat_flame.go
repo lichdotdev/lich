@@ -21,7 +21,14 @@ const (
 
 // chatSpinnerSize is the spinner's side. It scales as a whole: rounding each
 // of its eleven sprite pixels first halved it at a 90% zoom.
-const chatSpinnerSize unit.Dp = 22
+const chatSpinnerSize unit.Dp = spriteCells
+
+// chatSpinnerX is where the spinner stands in the live line, and
+// chatSpinnerColumn where the line's words start.
+var (
+	chatSpinnerX      = ui.Space(1.5)
+	chatSpinnerColumn = ui.Space(7.5)
+)
 
 // chatFlameColor is the color of a sprite symbol: the flame burns in the
 // theme's Primary, as the spinner does, around a core of the same hue,

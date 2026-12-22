@@ -26,7 +26,7 @@ func (u *window) chatProposal(gtx C, th *ui.Theme, p *chatPane, it backend.ChatI
 			if plan == "" {
 				return D{}
 			}
-			return layout.Inset{Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return p.md.LayoutLinks(gtx, th, it.ID, plan, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
 			})
 		}),

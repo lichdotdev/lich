@@ -1,7 +1,6 @@
 package main
 
 import (
-	"gioui.org/font"
 	"image"
 	"runtime"
 	"strings"
@@ -24,18 +23,18 @@ import (
 var (
 	pickerRowH    = ui.RowHeight
 	pickerModelW  = ui.Space(75)
-	pickerEffortW = ui.Space(52)
+	pickerEffortW = ui.Space(45)
 	// pickerChrome is what the panel adds to its columns: the hairline between
 	// them and the popover's p-1 either side.
 	pickerChrome = unit.Dp(9)
 	// pickerMaxH is the tallest the panel grows: past it the models scroll.
 	pickerMaxH = unit.Dp(420)
 	// pickerBarW, pickerBarGap and pickerBarStep draw the signal glyph of an
-	// effort: bars three wide, two apart, each two taller than the one before.
-	pickerBarW    = ui.Space(0.75)
-	pickerBarGap  = ui.Space(0.5)
-	pickerBarBase = ui.Space(1.5)
-	pickerBarStep = ui.Space(0.75)
+	// effort: bars two wide, one apart, each three taller than the one before.
+	pickerBarW    unit.Dp = 2
+	pickerBarGap  unit.Dp = 1
+	pickerBarBase unit.Dp = 2
+	pickerBarStep unit.Dp = 3
 )
 
 const (
@@ -341,7 +340,9 @@ func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.Ch
 func pickerHead(gtx C, th *ui.Theme, title, aside string) D {
 	gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		row := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(title)).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
+		heading := th.SectionHeading(title)
+		heading.Leading = text2XSLeading
+		row := []layout.FlexChild{layout.Rigid(heading.Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
 		if aside != "" {
 			row = append(row, layout.Rigid(th.Text(ui.TextXS, aside).Muted().Layout))
 		}
@@ -394,7 +395,7 @@ func pickerBarsGlyph(gtx C, th *ui.Theme, lit int) D {
 	for i := range pickerBars {
 		c := muted
 		if i < lit {
-			c = th.Foreground
+			c = th.Soft()
 		}
 		h := base + i*step
 		x := i * (w + gap)

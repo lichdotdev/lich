@@ -226,8 +226,10 @@ func toolsHeadRow(gtx C, left unit.Dp, row []layout.FlexChild, end layout.Widget
 // palette's, and its file muted beside it.
 func toolsGroupLine(th *ui.Theme, label, file string) layout.Widget {
 	return func(gtx C) D {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2.5), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-			row := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(label)).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout)}
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			heading := th.SectionHeading(label)
+			heading.Leading = text2XSLeading
+			row := []layout.FlexChild{layout.Rigid(heading.Layout)}
 			if file != "" {
 				row = append(row, ui.Gap(1.5), layout.Flexed(1, th.Text(ui.Text2XS, file).Muted().Truncated().Leading(text2XSLeading).Layout))
 			}

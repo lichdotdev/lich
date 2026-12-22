@@ -46,8 +46,8 @@ func TestTheIdleBoxShowsTheSuggestionWhereItsPlaceholderWas(t *testing.T) {
 		t.Fatalf("the box does not show the suggestion in place of its placeholder:\n%s", r.drawn())
 	}
 	box := composerBox(t, r)
-	if in := labelLeft(t, r, testSuggestion) - box.Min.X; in < 14 || in > 17 {
-		t.Errorf("the suggestion starts %dpx in from the box's edge, want the placeholder's 16", in)
+	if in := labelLeft(t, r, testSuggestion) - box.Min.X; in < 10 || in > 13 {
+		t.Errorf("the suggestion starts %dpx in from the box's edge, want the placeholder's 12", in)
 	}
 	u.model.chat.suggest(api.ChatSuggestion{SessionID: "s1"})
 	r.frame()
