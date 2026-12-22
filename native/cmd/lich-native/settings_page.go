@@ -2,13 +2,11 @@ package main
 
 import (
 	"cmp"
-	"image"
 	"log"
 	"slices"
 	"strings"
 
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -16,7 +14,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// settingsColumn is the pane's reading column, centred in a wider pane.
+// settingsColumn is the widest a page's rows run.
 var settingsColumn = unit.Dp(760)
 
 // pageSeparator joins a section id and a page id in the remembered section
@@ -104,7 +102,8 @@ func (s *settingsScreen) coverWithExtensions() {
 		s.behindSection, s.behindPage = s.section, s.page
 	}
 	s.section, s.page = sectionExtensions, ""
-	s.extensions.view.Selected = extensionsViewCatalog
+	s.extensions.view.Selected = s.extensions.openingView()
+	s.extensions.awaiting = s.extensions.store != nil && !s.extensions.store.landed()
 }
 
 // leaveExtensions puts Settings back on the page Extensions covered.
@@ -121,7 +120,6 @@ func (s *settingsScreen) openPage(section, page string) {
 		return
 	}
 	s.section, s.page = section, page
-	s.extensions.view.Selected = extensionsViewCatalog
 	if s.theme != nil {
 		s.theme.view.Selected = themesViewCatalog
 	}
@@ -136,9 +134,9 @@ func (s *settingsScreen) openPage(section, page string) {
 	}()
 }
 
-// readingColumn lays w out in the pane's reading column, centred. The
-// extension and theme catalogs keep the pane's width: their grids take
-// columns as the pane grows.
+// readingColumn lays w out in the pane's reading column, at its left so a row
+// starts under the header's title at any width. The extension and theme
+// catalogs keep the pane's width: their grids take columns as the pane grows.
 func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 	if s.section == sectionExtensions || s.onThemesPage() {
 		return w(gtx)
@@ -146,7 +144,6 @@ func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 	full := gtx.Constraints.Max.X
 	width := min(full, gtx.Dp(settingsColumn))
 	gtx.Constraints.Max.X, gtx.Constraints.Min.X = width, min(gtx.Constraints.Min.X, width)
-	defer op.Offset(image.Pt((full-width)/2, 0)).Push(gtx.Ops).Pop()
 	d := w(gtx)
 	d.Size.X = full
 	return d

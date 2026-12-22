@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
@@ -270,4 +271,40 @@ func TestPaletteHistoryOfOneProject(t *testing.T) {
 	p.scope = paletteProject{}
 	v = p.view(workspaceForView(), defaultHotkeys(), false, func(hotkeyID) bool { return true })
 	equal(t, "rows without the scope", rowKeys(v.groups), []string{"external:c1", "external:k1"})
+}
+
+// A row stands Space(2) from both edges of the panel, whether the list
+// scrolls or not: the bar lies in the right gap and reserves nothing.
+func TestPaletteRowsKeepTheSameGapOnBothSides(t *testing.T) {
+	ring := func(gtx C, th *ui.Theme, sv *sessionView) D { return D{} }
+	for _, c := range []struct {
+		name string
+		rows int
+	}{{"fits", 3}, {"scrolls", 40}} {
+		t.Run(c.name, func(t *testing.T) {
+			g := paletteGroup{label: "Sessions"}
+			for i := range c.rows {
+				g.rows = append(g.rows, paletteRow{kind: rowSession, session: paletteSession{sessionID: fmt.Sprint(i), label: "Claude"}})
+			}
+			v := &paletteView{groups: []paletteGroup{g}, rows: g.rows, offsets: []int{0}, actionMode: true}
+			p := newCommandPalette(func() {})
+			const width = 640
+			r := newFrameRig(image.Pt(width, 600), func(gtx C, th *ui.Theme) { p.panel(gtx, th, v, ring, time.Time{}) })
+			r.frame()
+			rows := 0
+			for _, n := range r.nodes() {
+				b := n.Desc.Bounds
+				if n.Desc.Gestures&input.ClickGesture == 0 || b.Dy() != int(ui.RowHeight) {
+					continue
+				}
+				rows++
+				if left, right, want := b.Min.X, width-b.Max.X, int(ui.Space(2)); left != want || right != want {
+					t.Fatalf("gaps %d and %d, want %d on both sides", left, right, want)
+				}
+			}
+			if rows == 0 {
+				t.Fatalf("no row drawn:\n%s", r.drawn())
+			}
+		})
+	}
 }

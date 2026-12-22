@@ -7,14 +7,14 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
 var (
-	extensionURLFieldW = ui.Space(72)
-	extensionFieldH    = ui.Space(8)
-	extensionErrorPad  = ui.Space(3)
+	extensionFieldH   = ui.Space(8)
+	extensionErrorPad = ui.Space(3)
 	// The Install from… panel, from the approved mockup (extensions-screen,
 	// frame 3): 400px wide, 12px around its two sources.
 	extensionInstallPanelW   = ui.Space(100)
@@ -22,27 +22,47 @@ var (
 	extensionSourceGap       = ui.Space(3)
 )
 
-// extensionsTitle is the section's title line, Install from… on its right.
-// The panel gives way to the confirmation once a source is staged.
+// extensionsTitle is the section's title line: its two tabs, then the
+// Installed tab's actions and Install from… at the end. The panel gives way to
+// the confirmation once a source is staged.
 func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widget {
 	return func(gtx C) D {
 		p := &s.extensions
 		if p.snapshot().asking {
 			p.installPanel.Close()
 		}
+		if p.awaiting && p.store.landed() {
+			p.awaiting = false
+			p.view.Selected = p.openingView()
+			// The rows were built from the tab before.
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		s.topOnNewTab(p.view.Selected)
+		var list []backend.Extension
+		if p.store != nil {
+			list = p.store.all()
+		}
 		pop := th.DropdownPanel(s.root, &p.installPanel, extensionInstallPanelW, func(gtx C, th *ui.Theme) D {
 			return layout.UniformInset(extensionInstallPanelPad).Layout(gtx, func(gtx C) D { return s.installSources(gtx, th) })
 		})
 		pop.AlignEnd = true
 		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
-		open.Variant, open.Size, open.Icon, open.Lit = ui.VariantOutline, ui.SizeSM, icExtensionAdd, p.installPanel.Opened()
-		return th.ScreenHeader(gtx, label, ui.FlexSpace(),
-			layout.Rigid(func(gtx C) D { return pop.Layout(gtx, open.Layout) }))
+		open.Variant, open.Size, open.TrailingIcon, open.Lit = ui.VariantSecondary, ui.SizeSM, icSettingsOpens, p.installPanel.Opened()
+		var actions []layout.Widget
+		if p.view.Selected == extensionsViewInstalled {
+			actions = s.installedActions(gtx, th, list)
+		}
+		actions = append(actions, func(gtx C) D { return pop.Layout(gtx, open.Layout) })
+		// The folder's error stands under the title, in sight however far the
+		// list is scrolled.
+		return withErrorLine(gtx, th, p.snapshot().errorAt(errAtFolder), ui.Space(4), func(gtx C) D {
+			return titleLine(gtx, th, label, s.extensionsTabs(th, list), actions)
+		})
 	}
 }
 
-// withErrorLine is w over text on one line in the destructive tone, at the
-// row's left edge padX; text "" is w alone.
+// withErrorLine is w over text in the destructive tone, at the row's left
+// edge padX; text "" is w alone.
 func withErrorLine(gtx C, th *ui.Theme, text string, padX unit.Dp, w layout.Widget) D {
 	if text == "" {
 		return w(gtx)
@@ -50,7 +70,7 @@ func withErrorLine(gtx C, th *ui.Theme, text string, padX unit.Dp, w layout.Widg
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(w),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: padX, Right: padX, Bottom: extensionErrorPad}.Layout(gtx, th.Text(ui.TextXS, text).In(th.Destructive).Layout)
+			return layout.Inset{Left: padX, Right: padX, Bottom: extensionErrorPad}.Layout(gtx, th.Text(ui.TextXS, text).In(th.Destructive).Wrapped().Layout)
 		}),
 	)
 }
@@ -142,11 +162,7 @@ func (p *extensionsSettings) gitControl(gtx C, th *ui.Theme, installing string) 
 	field := th.Input(&p.url, extensionPlaceholder)
 	field.Mono, field.TextSize, field.Disabled, field.Height = true, ui.TextXS, installing != "", extensionFieldH
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			w := min(gtx.Constraints.Max.X, gtx.Dp(extensionURLFieldW))
-			gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
-			return field.Layout(gtx)
-		}),
+		layout.Flexed(1, field.Layout),
 		ui.Gap(2),
 		layout.Rigid(install.Layout),
 	)

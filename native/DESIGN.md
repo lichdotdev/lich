@@ -369,7 +369,7 @@ disabled until it ends (the /plugin detail's Update).
 Buttons do not move when pressed; only their color changes.
 
 Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
-`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label.
+`Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label: a label too long for the button is cut before it.
 Two go without it, as drawn: a pull request's Merge and the Git header's branch.
 
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
@@ -442,7 +442,8 @@ stands in the rows' 18 mark column, so the query and every title start on one li
 control, then groups headed by `th.SectionHeading` and `th.NavRow` rows at `ui.RowHeight` (44 for a closed session
 with a snippet): the title in `Soft`, `Foreground` on the cursor, the path in mono `Dim`, the trailing note in
 `TinyTextSize` mono, and on the cursor's row what Enter does and ↵. No match is one muted line where the first row
-would start.
+would start. Rows stand 8 from both edges of the panel; the list reaches the right edge and its thin bar lies
+in that 8, over no row.
 
 ### Tooltips
 
@@ -1432,30 +1433,43 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
 
 ### Usage
 
-The app rail's chart button opens Usage over the stage like Pulls, on the screen's own `Background`
-(`usage_screen.go`, `usage_draw.go`). The screen header is the title, the project and period pickers as ghost
-`SizeSM` buttons with a chevron, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, with
-the Plans column, 280dp, at its right.
+The app rail's `activity` button opens Usage over the stage like Pulls, on the island (`usage_screen.go`,
+`usage_draw.go`). The screen header is the title, then the project and period pickers as ghost `SizeSM` buttons
+with a chevron after the label, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, `Space(4)`
+from the island's edges, with the Plans column, 280dp, `Space(6)` to its right. A body narrower than
+`usageSplitW` puts the plans under the table instead, so the names never give their room away. The scroll bar
+takes the `Space(4)` at the figures' right, so on a narrow body it stands on the island's edge, clear of them.
 
-- **Gray and the providers' marks; color only for state.** The day bars are `Background` mixed toward
-  `MutedForeground` (`usageBarRest`), the hovered one `Foreground`, with its date, cost, tokens and sessions
-  in a `TooltipCard`. A table row's share of the total is a `GaugeBar` in `MutedForeground`. Only the plan
-  gauges take a tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
-- **Four stats, each with the line that says what it leaves out**, muted `TextXS` under the 24sp figure: a
-  cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
-  they miss (a count past one). No line when nothing is left out.
-- **One table, four tabs** (`TabsVariantLine`): Provider, Project, Model, Bot, costliest first. A row is
-  36dp with no fill: the mark (a provider's, a bot's look), the name, the share, then sessions, tokens and
-  cost in mono, right-aligned under `Text2XS` uppercase heads. A figure the provider never reports is a muted
-  "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
-- **Plans** is a `Text2XS` heading and a block per signed-in account: the mark, the name, the plan muted,
-  then a `ui.GaugeRowStyle` per window. It reads the window's quota store; there is no history to chart.
+- **Gray and the providers' marks; color only for state.** The day bars are the gauges' track (`th.Border`),
+  the hovered one `Foreground`, rounded 2 at every corner, with its date, cost, tokens and sessions in a
+  `TooltipCard`. A table row's share of the total is a `GaugeBar` in `Foreground`; any share above zero fills at least a dot.
+  The plans stand at one height with figures or without. Only the plan gauges take a
+  tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
+- **Four stats, each with the line that says what it leaves out**, `Text2XS` in `th.Dim` under the 22sp figure:
+  a cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
+  they miss (a count past one). Nothing under it when nothing is left out. The stats stand `Space(14)` apart
+  and `Space(7)` over the chart, the mockup's, and break into two lines where the four do not fit.
+- **One table, four tabs**, the segmented control: Provider, Project, Model, Bot, costliest first. A row is
+  `ui.RowHeight` with no fill and no side inset, its mark on the title's 16: the mark (a provider's, a bot's
+  look, whose column a bot with none keeps), the name, the share, then sessions, tokens and cost in `TextXS`
+  mono, right-aligned in 90dp columns under `SectionHeading`s. A figure the provider never reports is a
+  `th.Faint` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
+- **Plans** is a `SectionHeading` and a card per signed-in account, `Space(2)` apart: `th.Card`, `RadiusXL`,
+  `Space(3)` of padding and between its lines. The mark, the name, the plan muted, then a `ui.GaugeRowStyle`
+  per window, its reading and time left in `Text2XS` mono. The window names share one column on every card,
+  as wide as the widest of them, from `Space(20)` to `Space(24)`. It reads the window's quota store; there is no
+  history to chart.
 - **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
   with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
   tokens, and the day's card and the table have no cost. **Nothing priced** with the readout on
   (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
-  "$0.00" would read as free. A period with nothing counted is an `EmptyState` with
-  no button.
+  "$0.00" would read as free.
+- **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
+  body as the table is, three rows over the plans. The totals wear their real labels and bars the width of a
+  usual value and note, each in that text's own line, so they break into lines where the loaded ones do and
+  what is under them stays put in every script. A read that failed is
+  one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
+  button, centred in the island: the body leaves under it what the header takes over it.
 
 ### The editor
 
@@ -1619,10 +1633,12 @@ own. The stack stands over a session's browser page too: the page, a window of t
 
 ### Body
 
-A reading pane, a column of prose and settings rows, is the one place that leaves the 8px edge: the Settings
-rows sit at `settingsPanePadX` / `settingsPanePadY` (40px / 32px) under the screen header. Escape closes
-Settings, once no dialog, menu, hotkey recording or theme trial takes it, and from the search once it is
-empty. Every other screen body follows its rows (see the island's edge).
+Settings is one island: the nav (232px), a hairline, the pane. The nav's scrollbar stands in the 8 beside its
+rows, never on them. Every screen body follows its rows (see the
+island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
+card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
+16 from the pane's edge. Escape closes Settings, once no dialog, menu, hotkey recording or theme trial takes
+it, and from the search once it is empty.
 
 ### Settings
 
@@ -1636,7 +1652,8 @@ and Copy on select) and Footer. The entry is named after the group, the page's t
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
 Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
 
-The pane's rows sit in a reading column centred at `settingsColumn` (760px); the
+The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
+they start on the title's line; the
 extension catalog and the Themes page keep the pane's width, since their grids take columns as the pane grows. A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
@@ -1686,10 +1703,11 @@ image) it is not drawn, and plan usage is not shown, since a plan reading names 
 
 #### Providers in Settings
 
-A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at 2dp
-a cell in a box of 30, the room of Cursor's fifteen cells, so every name after one starts on the same line, on
-the provider list, the Add provider list, a provider's title and the Sandbox's rows; at the sidebar's 1dp in a
-picker's row, a select's lead and the plugin rows. A provider with no book keeps its vector mark in that box.
+A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at the
+sidebar's 1dp a cell in a box of 16, the room of Cursor's fifteen cells, so every name after one starts on the
+same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall, its chevron
+`Faint`. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
+where that stays whole (`providerFacts`).
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
 on with its switch alone, "Enabled" in its tooltip.
@@ -1722,8 +1740,9 @@ the first item of the row's `⋯`, in a dialog with one select each and Cancel a
 Save. Effort shows once a chat offered one. The line saying terminals keep the provider's own setting is the
 dialog's description, not the block's.
 
-A profile's row and a hotkey's row show their `⋯` under the pointer and while its menu is open, its room kept
-at rest so nothing on the line moves. The row's hover is registered over its content with a `pointer.PassOp`,
+A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
+the line moves. A settings row's title wraps, never cut. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
+button, Reset and `⋯` take the chord's place, both always laid out so Tab reaches them and nothing moves. The row's hover is registered over its content with a `pointer.PassOp`,
 never under it: under, the `⋯` takes the pointer from the row that draws it, the row hides it and finds the
 pointer again, every frame, and the cursor flickers with no click landing.
 
@@ -1803,7 +1822,7 @@ skeleton that only looks close: compare it with a shot of the loaded screen at t
 Settings › Extensions draws the catalog as the site's extensions page does: a grid of cards, as many to a
 line as keep each 260 to 360px wide (two in the pane at the window's default size; a wider pane takes columns,
 never a bigger cover),
-each a `Card` fill at `RadiusLG` with a 16:10 cover, and a click opens the listing in a dialog instead of
+each a `Card` fill at `RadiusXL` with 8px of it around a 16:10 cover, and a click opens the listing in a dialog instead of
 under its card. Both break rules above on purpose. The catalog is a shop window: the cover and the
 screenshots are what someone chooses by, a row has no room for a picture, and an inline detail would push
 the rest of the grid out of sight while it is read. The site and the window drawing it the same way also
@@ -1812,11 +1831,19 @@ themes are: the cover is how a listed one is known, and the tab reads as the cat
 exception to these two screens; a list of things you have anywhere else stays rows, and an action anchored on
 a row still opens beside it.
 
-The catalog is what the screen opens on, every time. What is not the catalog stays off its page: the
-installed extensions are a second tab, on a line of `TabsVariantLine` tabs set off the grid by space, with the
-actions that belong to one tab at the right of that line and only while it shows; a rare way in (a GitHub
-URL, a folder) is a `DropdownPanel` off a named button on the title line. A tab out of sight says what waits
-on it with a count and a dot in a semantic tone, never by opening itself.
+The screen opens on the installed extensions, or on the catalog while there are none. Installed and Catalog
+are a segmented control on the title line, the actions that belong to one tab at the right of that line and
+only while it shows; a rare way in (a GitHub URL, a folder) is a `DropdownPanel` off a named button there.
+With nothing installed the tab has no count and no Check for updates, and says "Nothing installed yet.". A tab
+out of sight says what waits on it with a count and a dot in a semantic tone, never by opening itself. The
+catalog's categories, search and order share one line, two when the pane is narrow (`stripLine`).
+
+On both screens the title line's actions and tabs stay whole while the island, nav included, is 500 wide or more:
+where they do not share a line, the actions take lines of their own, at the right, and the tabs one under the title
+(`titleLine`). Narrower than that, Themes cuts them in the longest languages. Another tab opens at its top. A folder that would not open
+says so under the title, over the list however far it is scrolled. Opened before the installed list landed, the
+screen moves to Installed when it does, unless a tab was picked. The preview's composer wears the real one's
+`Raised()` over the island, so no theme loses it.
 
 A card's text never changes its height: the name is one line and the description always holds its two, so
 every card on a line stands as tall as the next and the skeleton matches them (a test pins it). The tokens,
@@ -1846,17 +1873,20 @@ clickable makes one press do both, as it once chose a theme while updating it.
 Settings › Appearance › Themes is the extension catalog's shape for themes, and takes its exception for cards
 for the same reason: a theme is chosen by looking at it, the ones you have included. The catalog tab is what the
 page opens on, with All, Dark and Light (a pack is in each scheme one of its themes is in), the search and the
-order over the grid; the installed themes are the second tab, as cards too. Install from… on the title line opens the import dialog (a
+order on one line over the grid; the installed themes are the second tab, as cards too. Catalog and Installed
+are a segmented control on the title line, and Install from… there opens the import dialog (a
 repository URL, a file, the template).
 
 - **A cover is drawn, never a picture.** The catalog carries every theme in full, so a card's 16:10 cover is a
-  small lich window in the pack's first dark theme: a sidebar, a person's message on the theme's accent, a code
+  small lich window in the pack's first dark theme: on the canvas, a sidebar island with New in its primary and a
+  stage island with a person's message on the theme's accent, a code
   block in its syntax colors, a check and two counts in its tones and a strip of its terminal colors
   (`settings_themes_cover.go`). Under it, the name with a check at its right, bright for In use and muted for
   Installed, the word its semantic label, the publisher in mono, a dot per
-  variant in its background, the count of variants and their schemes, and the stars.
-- **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, a
-  sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
+  variant in its background with the stars at the right, then the count of variants and their schemes on a
+  line of its own, whole in every language.
+- **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, the
+  rail, a sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
   composer. The variants are a segmented control over the description; the one Primary is Install, or Use once
   installed. A pack written for a newer lich keeps Install disabled, the version it needs in the tooltip.
 - **Try** paints the window in the variant and stores nothing: a bar on `Popover` at the window's foot, on
@@ -1865,13 +1895,14 @@ repository URL, a file, the template).
   everything else gives the window its theme back: Revert, Escape, closing Settings, a selection from outside,
   the system's light and dark switching, and a Keep that failed.
 - **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
-  its cover larger, the in-use check (its word the semantic label), the name, the pack and its version in mono, the theme it pairs with and Auto light/dark
-  at its foot (`settings_themes_installed.go`). Under Other themes, every other theme is a card of the catalog's
+  its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
+  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover, which then takes
+  the card's whole width, the text on a card's line. Under Other themes, every other theme is a card of the catalog's
   grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
   ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`
   holding Remove, which asks first. A click on a card wears the theme; its press sits under Update and the `⋯`. The imported themes come first, then System and
-  the bundled ones; the themes that cannot load end the page. Check for updates stands at the right of the tabs'
-  line while this tab shows, and the tab wears a dot while an update or a broken theme waits on it.
+  the bundled ones; the themes that cannot load end the page. Check for updates stands on the title line
+  while this tab shows, and the tab wears a dot while an update or a broken theme waits on it.
 
 ### Fixed headings
 
@@ -2034,19 +2065,32 @@ layout's sidebar has the same foot.
 
 The Services screen (`services_screen.go`) opens from the app rail's `server` button while a
 project is on screen, and closes from it, from Agents or with Esc (a focused console keeps Esc). The button's
-glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted with none up; its
-tooltip counts them. That glyph is the quick look: there is no panel. The screen is the stage's: a header line with
-Services, how many run and how many failed in their tones, then Start all and Stop all as ghost buttons while each
-has something to do and New service as the secondary one; under it a 320dp list beside the console of the service
-picked, on a rounded panel of its terminal's background with its own `Border` hairline. It opens on the console it
-showed last when that service is the project's, else on the first; a project with none shows the empty state with
-New service. A service is a row as a session is, on two 48px lines: its glyph where
-the mark sits, in its state's tone (`TonePass` while it is up, `Destructive` once it failed, `MutedForeground`
-while it is down), the name (`MutedForeground` while it is down) with how long it has run or its exit code in
-`Destructive` at its end, and under them the command in mono and, once the service printed one, the local address
-it listens on, which opens in the browser; then the corner slot, the `⋯` under the pointer and the
-souls spinner alone while it stops, with no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
-console. The list scrolls. Adding a service and editing one happen in a dialog over the screen
+glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted
+with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen is the
+stage's: the header has Services, how many run and how many failed in their tones, then Start all and Stop all as
+ghost buttons while each has something to do and New service, with a plus, as the secondary one. Under it,
+`Space(2)` from the island's edges and from each other, a 300dp list (never over two fifths of the body) and the
+console of the service picked, on a `RadiusLG` well with no edge: its terminal's background, or the theme's
+`Background` where that is the island's own color. It opens on the console it showed last when that service is
+the project's, else on the first.
+
+A project with none shows the empty state with New service, centred in the island, and the header drops its own.
+
+A service is a row as a session is, on two lines, `Space(0.5)` from the next: its glyph where the mark sits, in
+its state's tone (`TonePass` while it is up, `Destructive` once it failed, `th.Dim` while it is down), the name
+(muted while it is down) over the command in mono `th.Dim`. At their end, how long it has run or its exit code in
+`Destructive`, over the local address it listens on once it printed one, which opens in the browser. Under the
+pointer, or with its menu open, the `⋯` takes the readout's place, as the souls spinner does while it stops, with
+no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
+console. The list scrolls.
+
+The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
+are never cut; a long name is, before them. While it runs, how to stop it
+from the keyboard stands before them in `th.Dim`. On a narrow bar
+the hint is left out whole, never cut, and after it the state's words, the dot staying: the name yields to it. The bar's text and the
+terminal's start on the same column, `Space(3)` in.
+
+Adding a service and editing one happen in a dialog over the screen
 (`settings_service_dialog.go`), from the screen's New service, a row's Edit or Settings › Services alike,
 whose rows open it on a click: the folder it runs in as the description, the name over the command (mono), each
 the whole row wide, with one muted line under the command on staying in the foreground, Start with lich as a

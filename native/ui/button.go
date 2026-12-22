@@ -262,6 +262,11 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 			if b.Variant == VariantDefault || b.Variant == VariantPrimary {
 				weight = font.SemiBold
 			}
+			if b.TrailingIcon != nil {
+				// The arrow is laid after the label: its room comes off first.
+				gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(geo.gap)-gtx.Dp(trailingIconSize), 0)
+				gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
+			}
 			return b.theme.Text(geo.text, b.Text).In(fg).Weight(weight).Layout(gtx)
 		}))
 	}
