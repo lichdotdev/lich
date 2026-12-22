@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/key"
 
@@ -283,6 +284,44 @@ func TestAMembersFilesAreDrawnUnderItsMessage(t *testing.T) {
 		}
 	}
 	writeShot(t, r, "channel-member-files.png")
+}
+
+// The checkout's listing is read once for a thread, however many of a
+// member's messages are drawn, and again when the thread grows.
+func TestAThreadReadsTheCheckoutOnceUntilItGrows(t *testing.T) {
+	msgs := []api.ChannelMessage{
+		{ID: 1, Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "First.", At: 1},
+		{ID: 2, Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "Second.", At: 2},
+	}
+	u, r, f := channelFrames(t, msgs...)
+	f.answers = map[string]any{api.ProjectTree.Name: pathsListing}
+	u.model.projects[0].Path = pathsCheckout
+	links := u.channels.linksOf("c1", "s1")
+	listed := func() *chatFiles {
+		files, _, _ := links.files.get()
+		return files
+	}
+	waitListing := func(old *chatFiles) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); listed() == old; r.frame() {
+			if time.Now().After(deadline) {
+				t.Fatal("the listing never landed")
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	waitListing(nil)
+	r.settle(t)
+	first, reads := listed(), f.callsOf(api.ProjectTree.Name)
+	for range 20 {
+		r.frame()
+		time.Sleep(time.Millisecond)
+	}
+	if n := f.callsOf(api.ProjectTree.Name) - reads; n > 0 {
+		t.Errorf("20 frames of a still thread read the checkout %d more times", n)
+	}
+	u.model.channels.setThread("c1", append(msgs, api.ChannelMessage{ID: 3, Kind: api.MessagePost, Text: "And now?", At: 3}))
+	waitListing(first)
 }
 
 // A bot that moves to another session keeps its face on the messages of a

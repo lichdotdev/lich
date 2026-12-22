@@ -212,7 +212,7 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 			gap = ui.Space(2)
 		}
 		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:i+1]) })
+			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:i+1], len(msgs)) })
 		})
 	}
 	items = append(items, u.liveItems(th, c, time.Now())...)
@@ -233,8 +233,8 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 
 // channelLine is the last of msgs: the person's in a balloon at the right, a
 // member's under its mark, name, role and time, a handoff as its sender's
-// message, a stopped chain as a thread event.
-func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage) D {
+// message, a stopped chain as a thread event. n is how long the whole thread is.
+func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage, n int) D {
 	m := msgs[len(msgs)-1]
 	switch m.Kind {
 	case api.MessagePaused:
@@ -249,7 +249,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 	if m.Author == "" {
 		return u.channelPersonLine(gtx, th, p, m, upTo)
 	}
-	return u.channelMemberLine(gtx, th, c, p, m, upTo, len(msgs))
+	return u.channelMemberLine(gtx, th, c, p, m, upTo, n)
 }
 
 // channelMemberLine is a member's message under its mark, name, role and
