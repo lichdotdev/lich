@@ -60,22 +60,22 @@ func TestTheNoteTrayNeverCutsSend(t *testing.T) {
 	}
 }
 
-func TestAFailedSendCanBeReadWhole(t *testing.T) {
+func TestAFailedSendStandsWholeUnderSend(t *testing.T) {
+	const line = 16
 	why := "Could not send the notes to session: " + strings.Repeat("the agent is gone ", 6) + "END"
-	_, rig := trayRig(t, 304, false, why)
-	box := labelBox(t, rig, why)
-	if box.Dx() < 250 {
-		t.Errorf("the failure has %d of the tray's 288", box.Dx())
-	}
-	rig.hover(rig.glyphAt(t, why))
-	rig.play(60)
-	said := 0
-	for _, n := range rig.nodes() {
-		if n.Desc.Label == why {
-			said++
+	for width, lines := range map[int]int{200: 4, 304: 3, 336: 2, 800: 1} {
+		calm, _ := trayRig(t, width, false, "")
+		p, rig := trayRig(t, width, false, why)
+		send, said := buttonBox(t, rig, i18n.T("layouts.browser.sendNotes")), labelBox(t, rig, why)
+		if said.Min.Y < send.Max.Y {
+			t.Errorf("%d wide: the failure starts at %d, over Send's foot at %d", width, said.Min.Y, send.Max.Y)
 		}
-	}
-	if said != 2 {
-		t.Errorf("the failure is said %d times under the pointer, want the line and its tooltip", said)
+		took := p.notes.headHeight - calm.notes.headHeight
+		if took < lines*line {
+			t.Errorf("%d wide: the failure takes %d, want at least %d lines of %d", width, took, lines, line)
+		}
+		if grown := p.notes.docked - calm.notes.docked; grown != took {
+			t.Errorf("%d wide: the tray grew %d for a failure of %d", width, grown, took)
+		}
 	}
 }

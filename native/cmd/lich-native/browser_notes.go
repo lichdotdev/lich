@@ -137,7 +137,6 @@ type browserNotes struct {
 	failed           chan string
 	// failure is why the last send failed, shown in the tray until the next.
 	failure    string
-	failureTip ui.Tooltip
 	nextLocate time.Time
 	// reveal is the selector of a note opened from the tray or its pin,
 	// which the next lookup scrolls into view first.

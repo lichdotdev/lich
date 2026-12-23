@@ -534,68 +534,65 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 // notesTrayHead is the tools, how many wait, Clear and Send on one line.
 // Where they do not all fit whole, Clear and Send go under, and each takes a
 // line of its own where even the two do not: Send is never cut. A failed
-// send's line stands under them.
+// send's words stand under them, whole.
 func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 	th := u.theme.On(u.theme.Popover)
 	width := gtx.Constraints.Max.X
-	gtx.Constraints = layout.Constraints{Max: image.Pt(width, gtx.Constraints.Max.Y)}
+	// The head is as tall as it needs: the tray takes its height from it.
+	gtx.Constraints = layout.Constraints{Max: image.Pt(width, math.MaxInt32)}
 	tools := record(gtx, func(gtx C) D { return u.noteTools(gtx, n) })
 	label := th.Text(ui.TextXS, waitingLabel(n)).Muted()
-	clear := record(gtx, func(gtx C) D {
+	count := record(gtx, label.Layout)
+	clear, send := trayActions(gtx, th, n)
+	line := func(children ...layout.FlexChild) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(width, gtx.Dp(noteTrayHead)))
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+		})
+	}
+	gap := gtx.Dp(ui.Space(2))
+	left := []layout.FlexChild{layout.Rigid(tools.layout), ui.Gap(2), layout.Flexed(1, label.Layout)}
+	end := []layout.FlexChild{ui.FlexSpace(), layout.Rigid(clear.layout), ui.Gap(0.5), layout.Rigid(send.layout)}
+	var lines []layout.FlexChild
+	switch actions := clear.size.X + gtx.Dp(ui.Space(0.5)) + send.size.X; {
+	case tools.size.X+gap+count.size.X+gap+actions <= width:
+		lines = append(lines, line(append(left, end[1:]...)...))
+	case actions <= width:
+		lines = append(lines, line(left...), line(end...))
+	default:
+		lines = append(lines, line(left...),
+			line(ui.FlexSpace(), layout.Rigid(clear.layout)), line(ui.FlexSpace(), layout.Rigid(send.layout)))
+	}
+	if n.failure != "" {
+		// Its text starts where the rows' marks do.
+		lines = append(lines, layout.Rigid(func(gtx C) D {
+			return noteRowInset.Layout(gtx, th.Text(ui.TextXS, n.failure).In(th.Destructive).Wrapped().Layout)
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
+}
+
+// trayActions are Clear and Send as wide as they stand whole. In a tray
+// narrower than Send, its key cap goes before its word is cut.
+func trayActions(gtx C, th *ui.Theme, n *browserNotes) (clear, send recorded) {
+	clear = record(gtx, func(gtx C) D {
 		b := th.Button(&n.clear, i18n.T("layouts.browser.clearNotes"))
 		b.Variant, b.Size = ui.VariantDestructiveGhost, ui.SizeSM
 		return b.Layout(gtx)
 	})
-	// Unconstrained, so it answers what it takes whole; in a tray narrower
-	// than that the key cap goes before the word is cut.
-	free := gtx
-	free.Constraints.Max.X = math.MaxInt32
+	width := gtx.Constraints.Max.X
+	gtx.Constraints.Max.X = math.MaxInt32
 	sendWith := func(keys string) recorded {
-		return record(free, func(gtx C) D {
+		return record(gtx, func(gtx C) D {
 			b := th.Button(&n.send, i18n.T("layouts.browser.sendNotes"))
 			b.Icon, b.Size, b.Keys, b.Variant = icBatchSend, ui.SizeSM, keys, ui.VariantPrimary
 			return b.Layout(gtx)
 		})
 	}
-	send := sendWith("↵")
-	if send.size.X > width {
+	if send = sendWith("↵"); send.size.X > width {
 		send = sendWith("")
 	}
-	line := func(gtx C, children ...layout.FlexChild) D {
-		gtx.Constraints = layout.Exact(image.Pt(width, gtx.Dp(noteTrayHead)))
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
-	gap, between := gtx.Dp(ui.Space(2)), gtx.Dp(ui.Space(0.5))
-	count := record(gtx, label.Layout)
-	left := []layout.FlexChild{layout.Rigid(tools.layout), ui.Gap(2), layout.Flexed(1, label.Layout)}
-	end := []layout.FlexChild{layout.Rigid(clear.layout), ui.Gap(0.5), layout.Rigid(send.layout)}
-	var lines []layout.Widget
-	switch actions := clear.size.X + between + send.size.X; {
-	case tools.size.X+gap+count.size.X+gap+actions <= width:
-		lines = append(lines, func(gtx C) D { return line(gtx, append(left, end...)...) })
-	case actions <= width:
-		lines = append(lines,
-			func(gtx C) D { return line(gtx, left...) },
-			func(gtx C) D { return line(gtx, append([]layout.FlexChild{ui.FlexSpace()}, end...)...) })
-	default:
-		lines = append(lines,
-			func(gtx C) D { return line(gtx, left...) },
-			func(gtx C) D { return line(gtx, ui.FlexSpace(), layout.Rigid(clear.layout)) },
-			func(gtx C) D { return line(gtx, ui.FlexSpace(), layout.Rigid(send.layout)) })
-	}
-	if n.failure != "" {
-		lines = append(lines, func(gtx C) D {
-			// The column's text starts where the rows' marks do.
-			return noteRowInset.Layout(gtx, func(gtx C) D {
-				return u.theme.Tooltip(&u.root, &n.failureTip, n.failure).Layout(gtx, th.Text(ui.TextXS, n.failure).In(th.Destructive).Layout)
-			})
-		})
-	}
-	children := make([]layout.FlexChild, len(lines))
-	for i, w := range lines {
-		children[i] = layout.Rigid(w)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	return clear, send
 }
 
 // waitingLabel counts what the tray holds: the notes, the notes and the
