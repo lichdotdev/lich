@@ -269,7 +269,8 @@ type request struct {
 
 // ctx says who is asking (scope.Session): a session opened from inside the
 // sandbox is confined whatever the rung says, since a confined agent that
-// could open an unconfined session would have its way out of the sandbox.
+// could open an unconfined session would have its way out of the sandbox. It
+// opens in its caller's own project only, for the same reason (ensureProject).
 func (s *Service) openSession(ctx context.Context, req request) (Session, error) {
 	if req.base != "" && req.worktree == "" {
 		return Session{}, fmt.Errorf(
@@ -293,7 +294,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	if err := refuseOrphan(req, originID); err != nil {
 		return Session{}, err
 	}
-	projects, target, err := s.ensureProject(projects, req.fromID, req.projectName)
+	projects, target, err := s.ensureProject(ctx, projects, req.fromID, req.projectName)
 	if err != nil {
 		return Session{}, err
 	}

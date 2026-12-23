@@ -8,6 +8,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/project"
+	"github.com/lichdotdev/lich/internal/scope"
 	"github.com/lichdotdev/lich/internal/store"
 
 	"github.com/lichdotdev/lich/internal/events"
@@ -23,9 +24,16 @@ import (
 // row was written: a project reopened from the history comes back with the
 // sessions it was closed with, and its label counter is the one the new card
 // takes its number from.
+//
+// A confined caller gets its own project or a refusal (scope.Project), before
+// anything is written.
 func (s *Service) ensureProject(
-	projects []store.Project, fromID, name string,
+	ctx context.Context, projects []store.Project, fromID, name string,
 ) ([]store.Project, store.Project, error) {
+	if session := scope.Session(ctx); session != "" {
+		own, ok := ownProject(projects, session, name)
+		return projects, own, scope.Project(ctx, name, ok)
+	}
 	if !looksLikePath(name) {
 		target, err := resolveProject(projects, fromID, name)
 		return projects, target, err
@@ -40,6 +48,17 @@ func (s *Service) ensureProject(
 		}
 	}
 	return s.adoptProject(identity)
+}
+
+// ownProject is the project session is in, and whether name is empty or names
+// it.
+func ownProject(projects []store.Project, session, name string) (store.Project, bool) {
+	found, ok := sessionByID(projects, session)
+	if !ok {
+		return store.Project{}, false
+	}
+	match, err := projectFilter(name)
+	return found.project, err == nil && match(found.project)
 }
 
 // adoptProject opens a directory the window is not holding: the row it already

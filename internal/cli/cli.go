@@ -645,7 +645,8 @@ func (c *client) open(args []string) error {
 	project := flags.String(
 		"project", "",
 		"project to open the session in, by name or by directory path; a path lich is "+
-			"not holding open is opened first. Defaults to the caller's own",
+			"not holding open is opened first. Defaults to the caller's own, the only "+
+			"one a session in the sandbox may name",
 	)
 	kind := flags.String("kind", "", "what the session runs; defaults to the caller's own provider")
 	worktree := flags.String("worktree", "", "branch name of a git worktree to root the session in; an existing branch is checked out as it stands")

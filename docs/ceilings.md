@@ -2062,8 +2062,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   zenity hands back — so resolving symlinks here would make the two surfaces disagree about which project a
   directory *is*, which is worse than the duplicate. The trap is a workspace where `/home/you/work` and
   `/home/you/src/work` are the same checkout: nothing on screen says the two tabs are one directory.
-  Any directory on the machine is one `open_session` away from a tab, with no confirmation on the way. It is not a
-  new privilege — the agent already runs as you, in a shell that can read
+  Any directory on the machine is one `open_session` away from a tab, with no confirmation on the way, except from
+  the sandbox (below, Sandbox). It is not a new privilege — the agent already runs as you, in a shell that can read
   the same disk — but it is new visibility, and a card it opens there is a card with a PTY in it.
 - **A diff's context expander reads GitHub, one round-trip per gap** (`internal/project/filelines.go`):
   `FileLines` tries the local object first and asks the contents API when the clone does not have it, which
@@ -2588,7 +2588,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   name their caller (`from`, a browser's `id`) the name must be the token's session, so a confined agent
   cannot speak to the relay as another session. A session it opens (`open_session`, `lich open`, a handoff, a
   subagent card) is confined whatever the rung says, since `SandboxDefault` answers no for the main checkout
-  under "Worktrees only". The token is minted per spawn and lives in the backend's memory: a respawn, a parked
+  under "Worktrees only". It opens in the caller's own project only, a worktree of it included
+  (`scope.Project`, applied in `ensureProject`, `internal/spawn/projects.go`, which every open goes through): the
+  new session's checkout is mounted writable, so a project the agent picked would be its way out. The project is
+  read off the row of the token's session, and any other name or path gets one refusal, whether or not the folder
+  exists, before anything is written. The cost: a confined agent cannot open another project, not even one already
+  on screen; the person opens it. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
   session resumed and a backend restart each issue a new one, and a caller that outlives its process (a
   background agent) is refused from then on and cannot fall back on `runtime.json`, which it cannot read; the
   `lich` CLI says so. The relay stays, held to one more rule where each method resolves its target

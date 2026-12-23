@@ -88,7 +88,8 @@ var commands = []command{
 		about: "Open a new session and start it. --project takes a project already open,\n" +
 			"by name, or the absolute path of a directory, which is opened as a\n" +
 			"project first — one lich closed comes back with the sessions it was\n" +
-			"closed with. --worktree creates a git worktree of that branch name first\n" +
+			"closed with. A session in the sandbox opens in its own project only.\n" +
+			"--worktree creates a git worktree of that branch name first\n" +
 			"and roots the session in it. --model runs the provider on that model, and\n" +
 			"--effort at that reasoning effort, both in the provider's own spelling.\n" +
 			"--ultracode turns Claude Code's ultracode on, at whatever effort it runs.\n" +
