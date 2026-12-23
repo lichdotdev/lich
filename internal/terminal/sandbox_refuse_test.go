@@ -82,9 +82,11 @@ func checkouts(t *testing.T) map[string]string {
 	for _, wt := range found {
 		out[wt.Name] = wt.Path
 	}
-	if out["moved"] != logins || out["ordinary"] == "" {
+	if out["moved"] != "" || out["ordinary"] == "" {
 		t.Fatalf("checkouts = %v", out)
 	}
+	// The listing leaves it out, and a session row may still name it.
+	out["moved"] = logins
 	return out
 }
 

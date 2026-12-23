@@ -2515,7 +2515,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   checkout it checked: lich's own binary, mounted at `/.lich-sandbox`, compares both directories and every mount
   with what `Wrap` judged before it becomes the agent, and exits 1 without it when they differ or cannot be read
   (`checked_linux.go`). A checkout that also holds lich's config directory under another name, where that is a
-  mount, is refused the same way. lich's worktrees and bots' homes open wherever they are, one directory for
+  mount, is refused the same way. A worktree the repository registers counts only when its directory's own `.git`
+  leads back to that repository (`internal/project/worktreelink.go`), since a confined agent writes the
+  registration: any other is left out of every list a session is opened from, and its branch name is refused, not
+  created. It is asked when the worktree is listed, so on a session reopened later in a checkout it already had
+  only the checks above run. lich's worktrees and bots' homes open wherever they are, one directory for
   `XDG_CONFIG_HOME` and `XDG_DATA_HOME` included. The two paths are spelled in `internal/sandbox` as well as where
   lich creates them, and a lich directory moved elsewhere by
   `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is followed, a symlinked one to its target. A confined session is also

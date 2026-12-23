@@ -32,7 +32,11 @@ func (s *Service) ListBranches(_ context.Context, opts api.PathOptions) (Branche
 	if err != nil {
 		return branches, err
 	}
-	branches.Worktrees = append(branches.Worktrees, parseWorktrees(list)...)
+	linked, err := ownCheckouts(opts.Path, parseWorktrees(list))
+	if err != nil {
+		return branches, err
+	}
+	branches.Worktrees = append(branches.Worktrees, linked...)
 
 	// A branch checked out in a linked worktree belongs only to the Worktrees
 	// group, where selecting it resumes that worktree. Drop it from Local so the
@@ -99,7 +103,10 @@ func (s *Service) ListCheckouts(_ context.Context, opts api.PathOptions) ([]Work
 	if err != nil {
 		return nil, err
 	}
-	checkouts := parseCheckouts(out)
+	checkouts, err := ownCheckouts(opts.Path, parseCheckouts(out))
+	if err != nil {
+		return nil, err
+	}
 	// The caller's own directory is handed back spelled the way the caller
 	// named it. A project's path is its identity in the workspace — it is what
 	// projectID hashes and what every stored session carries — so a checkout
@@ -182,6 +189,10 @@ func reserveWorktreePath(projectPath, projectID, name string) (string, error) {
 		return "", err
 	}
 	wtPath := filepath.Join(root, projectID, worktreeDirName(name))
+	// Before the prune, which can drop the entry that says so.
+	if err := refuseForeign(projectPath, name); err != nil {
+		return "", err
+	}
 	if _, err := runGit(projectPath, "worktree", "prune"); err != nil {
 		return "", err
 	}
