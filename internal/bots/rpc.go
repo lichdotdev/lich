@@ -39,9 +39,14 @@ func (s *Service) list() ([]api.Bot, error) {
 		return nil, err
 	}
 	now := s.now()
+	spends, err := s.spends(now)
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range bots {
+		bots[i].Spend = spends[bots[i].SessionID]
 		for _, r := range routines {
 			if r.SessionID == bots[i].SessionID {
 				bots[i].Routines = append(bots[i].Routines, withNext(r, now))
@@ -371,8 +376,24 @@ func (s *Service) Runs(_ context.Context, o api.BotRunsOptions) ([]api.RoutineRu
 	return runs, nil
 }
 
-// Resume lifts a bot's pause, whatever set it.
+// Resume lifts a bot's pause, whatever set it. One its spend limit paused runs
+// past it until midnight, or its next routine would pause it again; one paused
+// for anything else keeps the limit, which its person was not told of.
 func (s *Service) Resume(_ context.Context, o api.SessionIDOptions) (api.None, error) {
+	now := s.now()
+	bot, _, err := s.store.Bot(o.ID)
+	if err != nil {
+		return api.None{}, err
+	}
+	spends, err := s.spends(now)
+	if err != nil {
+		return api.None{}, err
+	}
+	if bot.PausedUntil > now.Unix() && bot.PausedReason == api.PausedSpend && overSpend(spends[o.ID]) {
+		if err := s.store.ResumeBotSpend(o.ID, now.Format(time.DateOnly)); err != nil {
+			return api.None{}, err
+		}
+	}
 	if err := s.store.SetBotPause(o.ID, 0, ""); err != nil {
 		return api.None{}, err
 	}

@@ -319,6 +319,8 @@ type rig struct {
 	sp  *seats
 	db  *store.Service
 	now time.Time
+	// spendings numbers what spend files (spend_test.go).
+	spendings int
 }
 
 func newRig(t *testing.T, sessions ...string) *rig {

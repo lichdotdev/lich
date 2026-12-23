@@ -52,6 +52,7 @@ var migrations = []func(*sql.Tx) error{
 	dropMembersNoBot,
 	addBotGit,
 	addSessionGitKept,
+	addBotSpendLimit,
 }
 
 // addBotGit is version 34: the git actions a bot's sessions may not run, as a

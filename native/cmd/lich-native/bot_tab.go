@@ -71,6 +71,7 @@ type botTab struct {
 	limit             widget.Editor
 	limitFocused      bool
 	limitShown        int
+	spend             spendField
 	make, resume, add ui.Clickable
 	create            ui.Clickable
 	gear              ui.IconActionState
@@ -132,7 +133,7 @@ func (t *botTab) holdsKeys(gtx C) bool {
 	if t == nil {
 		return false
 	}
-	for _, e := range []*widget.Editor{&t.role, &t.limit, &t.form.name, &t.form.value, &t.form.from, &t.form.to, &t.form.prompt, &t.form.check, &t.form.base, &t.form.label} {
+	for _, e := range []*widget.Editor{&t.role, &t.limit, &t.spend.Editor, &t.form.name, &t.form.value, &t.form.from, &t.form.to, &t.form.prompt, &t.form.check, &t.form.base, &t.form.label} {
 		if gtx.Focused(e) {
 			return true
 		}
@@ -154,6 +155,8 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.roleShown = bot.Role
 	t.limit.SetText(strconv.Itoa(bot.DailyLimit))
 	t.limitShown = bot.DailyLimit
+	t.spend.SingleLine, t.spend.Submit = true, true
+	t.spend.fill(spendLimitText(bot.Spend, i18n.Current()))
 	t.form.open, t.settings.open = false, false
 	t.opened, t.allRuns = 0, false
 	t.list.Position = layout.Position{}
@@ -357,6 +360,7 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 		}
 	}
 	t.syncLimit(gtx, bot.DailyLimit)
+	t.handleSpend(gtx, id, bot.Spend)
 	if t.resume.Clicked(gtx) {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.ResumeBot(ctx, id) })
 	}

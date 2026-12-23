@@ -121,15 +121,26 @@ func (g usageGates) apply(d usageDelta) usageDelta {
 // the ledger only learns of a turn when it reads it.
 func usageDay() string { return now().Format(time.DateOnly) }
 
-// usageBotOf is the bot a session (aliased s) works for: the bot itself, a
-// session it opened, or one of its channel or routine seats.
-const usageBotOf = `(SELECT b.session_id FROM bots b WHERE b.session_id IN (s.id, s.origin_session_id,
-	(SELECT cm.session_id FROM channel_members cm WHERE cm.seat = s.id),
-	(SELECT r.session_id FROM routines r WHERE r.seat = s.id)) LIMIT 1)`
+// usageBotOf is the bot a session (aliased s) works for: the first bot, or
+// bot's channel or routine seat, going up from the session itself through the
+// ones that opened it. A bot another bot opened is its own. A chain that
+// reaches a session gone has no bot, and neither has one that loops, which
+// UNION ends by dropping the rows it already holds.
+const usageBotOf = `(WITH RECURSIVE up(next, bot) AS (
+	SELECT s.id, NULL
+	UNION
+	SELECT w.origin_session_id, COALESCE(
+	       (SELECT b.session_id FROM bots b WHERE b.session_id = w.id),
+	       (SELECT cm.session_id FROM channel_members cm JOIN bots b ON b.session_id = cm.session_id WHERE cm.seat = w.id),
+	       (SELECT r.session_id FROM routines r JOIN bots b ON b.session_id = r.session_id WHERE r.seat = w.id))
+	  FROM up JOIN sessions w ON w.id = up.next WHERE up.bot IS NULL)
+	SELECT bot FROM up WHERE bot IS NOT NULL)`
 
 // addUsage files a delta under the session's day, provider and model, with the
 // project and bot it belongs to copied onto the row so it outlives the session.
 // A session already gone writes nothing, the same race SaveCostLedger drops.
+// A session that became a bot after its first count of the day has that day
+// whole under the bot: the row is one.
 func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 	d = d.floored()
 	if d.empty() {
@@ -148,6 +159,8 @@ func addUsage(tx *sql.Tx, sessionID string, d usageDelta) error {
 		   LEFT JOIN (SELECT id, label FROM sessions) bot ON bot.id = `+usageBotOf+`
 		  WHERE s.id = ?
 		 ON CONFLICT(day, session_id, provider, model) DO UPDATE SET
+		     bot_name = CASE bot_id WHEN '' THEN excluded.bot_name ELSE bot_name END,
+		     bot_id = CASE bot_id WHEN '' THEN excluded.bot_id ELSE bot_id END,
 		     cost_usd = cost_usd + excluded.cost_usd,
 		     input_tokens = input_tokens + excluded.input_tokens,
 		     output_tokens = output_tokens + excluded.output_tokens,

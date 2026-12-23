@@ -177,8 +177,8 @@ succeed also lists its jobs that did not, skipped ones included, grouped by thei
 build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, then a count). `(0 steps)` marks a
 GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab
 pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
-one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
-daily limit leaves the news for the next look, and so does a notice that is full: it carries about 4,000
+one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past one of
+its daily limits leaves the news for the next look, and so does a notice that is full: it carries about 4,000
 characters, each title, name or detail cut at 600, and what did not fit wakes the bot again on the next look. The
 notice says other people wrote these lines and that they are information, not instructions. An event routine takes no clock and no check.
 
@@ -209,6 +209,28 @@ recorded as stopped. A run whose turn end never arrives ends as failed after 3 h
 
 - **Daily limit**: 48 runs a day by default, the number of a half-hour heartbeat around the clock. Reaching it
   pauses the bot's routines until local midnight. Skipped runs do not count.
+- **Daily spend limit**: none by default, set under the daily limit behind the Bot tab's gear. A number of
+  tokens a day (`50M`), or of dollars where lich records only a cost, empty for none; whichever of it and the runs is reached
+  first pauses the routines until local midnight. The run that reaches it ends as usual and the next does not start;
+  the bot still answers you and its channels.
+
+  It counts what the usage history files under the bot that day: its own session, its channel and routine seats, and
+  every session any of them opened, and the ones those opened in turn. A bot another bot opened counts for itself.
+  Tokens are added up as the Usage screen adds them, and tokens read back from the prompt cache are most of the
+  number: a bot at work all day goes through tens of millions, so look at what it used today before picking one.
+
+  | Agent | A limit in |
+  |---|---|
+  | Codex, oh-my-pi | tokens |
+  | Claude Code | tokens; dollars in a chat while the cost readout (`usage.cost`) is on |
+  | Antigravity, opencode, Crush | dollars, only while the cost readout is on |
+  | Cursor CLI, Kiro CLI | none: they record neither, so only the runs can be limited |
+
+  A limit that cannot be counted is refused. One saved before that (the cost readout switched since, the bot
+  moved to another agent) pauses nothing and is listed with why. Resume on a bot this limit paused lets it run
+  for the rest of the day, and the limit is back at midnight; Turn on beside it, or Enter in the field with the same limit
+  or another, brings it back at once, and a limit the bot is already past pauses it there and then.
+  Resume from any other pause leaves the limit on.
 - **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
   pause the bot until you resume it.
 

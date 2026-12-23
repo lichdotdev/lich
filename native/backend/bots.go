@@ -82,6 +82,13 @@ func (c *Client) SetBotLimit(ctx context.Context, sessionID string, limit int) e
 	return err
 }
 
+// SetBotSpendLimit sets what a bot spends per day, in the unit its Spend
+// names; 0 is no limit.
+func (c *Client) SetBotSpendLimit(ctx context.Context, sessionID string, limit float64, unit string) error {
+	_, err := callMethod(ctx, c, api.BotsSetSpendLimit, api.SetBotSpendLimitOptions{SessionID: sessionID, Limit: limit, Unit: unit})
+	return err
+}
+
 // SetBotLook sets the character a bot is drawn as, one of api.Looks.
 func (c *Client) SetBotLook(ctx context.Context, sessionID, look string) error {
 	_, err := callMethod(ctx, c, api.BotsSetLook, api.SetBotLookOptions{SessionID: sessionID, Look: look})

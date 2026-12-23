@@ -46,6 +46,11 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) (bool, error) {
 		}
 		moved = moved || n > 0
 	}
+	// Out of the loop: a session that is a bot no more still has days of spend,
+	// and moving them is no bot moving.
+	if _, err := tx.Exec(`UPDATE usage_daily SET bot_id = ? WHERE bot_id = ?`, newID, oldID); err != nil {
+		return false, fmt.Errorf("move the bot usage of %q: %w", oldID, err)
+	}
 	return moved, nil
 }
 
