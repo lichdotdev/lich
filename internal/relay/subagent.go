@@ -95,7 +95,7 @@ func (s *Service) unblockLocked(sessionID string) {
 }
 
 // SetWorkerFinished wires what runs for a worker that finished: it answered its
-// subagent errand and the turn it answered in ended, with no other errand open
+// opener's subagent errand and the turn it answered in ended, with no other errand open
 // at it. The app closes the worker there when it shares its caller's checkout
 // (spawn.CloseFinishedWorker). Called at startup, before any errand exists.
 func (s *Service) SetWorkerFinished(fn func(workerID string) error) {
@@ -103,9 +103,10 @@ func (s *Service) SetWorkerFinished(fn func(workerID string) error) {
 }
 
 // noteWorkerReportedLocked marks the target of a subagent errand that was just
-// answered, for the end of its turn to finish. Called under s.mu.
+// answered, for the end of its turn to finish. Only the session that opened the
+// worker ends it: for any other asker it is somebody's session. Called under s.mu.
 func (s *Service) noteWorkerReportedLocked(t *ticket) {
-	if t.subagent {
+	if t.subagent && !t.borrowed {
 		s.reportedWorkers[t.targetID] = true
 	}
 }

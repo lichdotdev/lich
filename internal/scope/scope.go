@@ -21,8 +21,9 @@
 // goes to anyone, since the recipient reads it as a result.
 //
 // Opening a session, and changing or closing one, a folder or a project, is held
-// to a third (Project): in the caller's own project only. Reading others and
-// the relay are not.
+// to a third (Project): in the caller's own project only. So is raw text at a
+// prompt (relay.Submit, relay.Insert), which can be a command. Reading others
+// and messages, which arrive in lich's envelope, are not.
 package scope
 
 import (

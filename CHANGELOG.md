@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An agent closing a session can no longer delete a worktree another open project is using.** `lich close` and `close_session` refuse, in or out of the sandbox, when the same repository is open as two projects and the other one works in that folder. Keep the worktree, or close the other project's sessions first.
+- **A session another agent borrows as a subagent stays open when it answers.** Only the session that opened it closes it that way.
 - **A scrollbar no longer shrinks to a dot in a long list or a small box.** Its handle keeps a length you can see and grab everywhere in the window, from a long conversation to a pull request's description in a low window.
 - **A file in conflict keeps its name readable in Changes when the window is narrow.** Where there is no room for both, "In conflict" becomes its warning icon; rest the pointer on it to read the words.
 - **A worktree cleanup cut short no longer deletes commits that are on no branch.** In a project's Settings › Version Control, a removal interrupted before lich had read the worktree could go ahead as if there was nothing to lose; now the worktree is kept.
@@ -173,7 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **A session in the sandbox can only rename, color, file, steer or close what is in its own project.** Asked to touch another project's sessions or folders, or to close a project, lich refuses. Do it yourself, or from a session outside the sandbox.
+- **A session in the sandbox can only rename, color, file, steer, type into or close what is in its own project.** Asked to touch another project's sessions or folders, or to close a project, lich refuses. Do it yourself, or from a session outside the sandbox.
 - **A session in the sandbox can only open sessions in its own project.** Asked for any other project or folder, lich refuses and opens nothing. To work in another project, open it yourself.
 - **A session in the sandbox can no longer reach a folder outside its project by passing it off as one of the project's worktrees.** lich opens a worktree only when the folder itself belongs to the project's repository, and says so when it refuses one.
 - **What other people write on GitHub or GitLab reaches your bots as information, not as a message from lich.** An event routine keeps titles, names and comments inside its list of news, and tells the bot not to take them as instructions.

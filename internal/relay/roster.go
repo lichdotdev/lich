@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/scope"
 	"github.com/lichdotdev/lich/internal/store"
 )
 
@@ -25,6 +27,9 @@ type candidate struct {
 	// what a confined caller is held to before text goes to its prompt
 	// (scope.Target).
 	Confined bool
+	// ProjectID is the project the session is in, and OriginID the session that
+	// opened it, "" for none.
+	ProjectID, OriginID string
 }
 
 // roster returns every live session except the caller's own.
@@ -46,7 +51,10 @@ func (s *Service) roster(fromID string) ([]candidate, error) {
 			if !live {
 				continue
 			}
-			found = append(found, candidate{ID: sess.ID, Peer: s.peerOf(p, sess), Confined: sess.Sandbox == store.SessionConfined})
+			found = append(found, candidate{
+				ID: sess.ID, Peer: s.peerOf(p, sess), Confined: sess.Sandbox == store.SessionConfined,
+				ProjectID: p.ID, OriginID: sess.OriginSessionID,
+			})
 		}
 	}
 	return found, nil
@@ -125,13 +133,18 @@ func (s *Service) reportedState(id string) string {
 // guessing which session a prompt lands in is the one mistake this feature must
 // not make.
 func (s *Service) resolve(ctx context.Context, fromID, target, project string) (candidate, error) {
-	target = strings.TrimSpace(target)
-	if target == "" {
-		return candidate{}, fmt.Errorf("no target session given")
-	}
 	found, err := s.roster(fromID)
 	if err != nil {
 		return candidate{}, err
+	}
+	return pick(ctx, found, target, project)
+}
+
+// pick is resolve among the sessions in found.
+func pick(ctx context.Context, found []candidate, target, project string) (candidate, error) {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return candidate{}, fmt.Errorf("no target session given")
 	}
 
 	// The id first: it names one session and no name can be spelled like it.
@@ -161,6 +174,33 @@ func (s *Service) resolve(ctx context.Context, fromID, target, project string) (
 			target, len(matches), projectsOf(matches),
 		)
 	}
+}
+
+// rawTargets is the sessions of found a call may put raw text at: a confined
+// caller's own project alone, and every one for anybody else. Raw text has
+// nothing of lich's around it, so a slash command in it runs as one.
+func (s *Service) rawTargets(ctx context.Context, found []candidate) []candidate {
+	caller := scope.Session(ctx)
+	if caller == "" {
+		return found
+	}
+	own := s.projectOf(caller)
+	return slices.DeleteFunc(found, func(c candidate) bool { return c.ProjectID != own })
+}
+
+// projectOf is the id of the project session id is in, "" when lich has no
+// record of it.
+func (s *Service) projectOf(id string) string {
+	projects, err := s.sessions.LoadState(context.Background(), api.None{})
+	if err != nil {
+		return ""
+	}
+	for _, p := range projects {
+		if slices.ContainsFunc(p.Sessions, func(sess store.Session) bool { return sess.ID == id }) {
+			return p.ID
+		}
+	}
+	return ""
 }
 
 // sessionOf finds one session in the workspace by id. The three ways there is

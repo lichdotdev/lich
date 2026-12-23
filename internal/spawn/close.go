@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/relay"
 	"github.com/lichdotdev/lich/internal/scope"
 	"github.com/lichdotdev/lich/internal/store"
@@ -87,6 +89,13 @@ func (s *Service) Close(ctx context.Context, opts CloseOptions) (Closed, error) 
 
 	active := neighborOf(found.project, found.session.ID)
 	if last && worktree == RemoveWorktree {
+		if usedElsewhere(projects, found) {
+			return Closed{}, fmt.Errorf(
+				"the worktree %s is in use by another open project, so it was not removed: "+
+					"say %q instead, which parks the session and leaves the checkout where it is",
+				found.session.Path, KeepWorktree,
+			)
+		}
 		if err := s.removeCheckout(found, active, fromID, force); err != nil {
 			return Closed{}, err
 		}
@@ -328,6 +337,17 @@ func lastInWorktree(p store.Project, sess store.Session) bool {
 		}
 	}
 	return true
+}
+
+// usedElsewhere is whether another open project sits in the session's checkout,
+// or has a session that does: one repository can be open as two projects, and
+// lastInWorktree sees only the session's own.
+func usedElsewhere(projects []store.Project, found located) bool {
+	in := func(dir string) bool { return dir != "" && project.Holds(found.session.Path, dir) }
+	return slices.ContainsFunc(projects, func(p store.Project) bool {
+		return p.ID != found.project.ID && (in(p.Path) ||
+			slices.ContainsFunc(p.Sessions, func(sess store.Session) bool { return in(sess.Path) }))
+	})
 }
 
 // neighborOf picks the session that takes the closed one's place as the

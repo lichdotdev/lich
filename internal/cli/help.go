@@ -54,7 +54,8 @@ var commands = []command{
 			"--session names the target; without it --project names where to find one, by\n" +
 			"name or by the absolute path of its directory, and exactly one live session\n" +
 			"must be running there. --focused, alone, targets the card lich's window has\n" +
-			"on screen. For an editor or file manager sending a selection or a file.",
+			"on screen. For an editor or file manager sending a selection or a file.\n" +
+			"A session in the sandbox inserts only into those of its own project.",
 	},
 	{
 		name: "focus",
