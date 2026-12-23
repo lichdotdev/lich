@@ -12,7 +12,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -128,12 +127,6 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	width := max(content.X, t.widest)
 	t.offsetX += t.hscroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Horizontal,
 		pointer.ScrollRange{Min: -t.offsetX, Max: width - content.X - t.offsetX}, pointer.ScrollRange{})
-	if d := t.hbar.ScrollDistance(); d != 0 {
-		t.offsetX += int(d * float32(width))
-	}
-	if d := t.vbar.ScrollDistance(); d != 0 {
-		t.List.List.ScrollBy(d * float32(len(rows)))
-	}
 	t.offsetX = min(max(t.offsetX, 0), width-content.X)
 	defer clip.Rect{Max: view}.Push(gtx.Ops).Pop()
 	t.hscroll.Add(gtx.Ops)
@@ -156,7 +149,7 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 
 // bars draws the sideways bar along the bottom and the vertical one on the
 // right, each only once its axis overflows.
-func (t *Rows) bars(gtx C, style material.ScrollbarStyle, view, content image.Point, width, rows int, overflowsY bool) {
+func (t *Rows) bars(gtx C, style ui.ScrollbarStyle, view, content image.Point, width, rows int, overflowsY bool) {
 	bar := func(gtx C, state *widget.Scrollbar, axis layout.Axis, start, end float32) D {
 		style.Scrollbar = state
 		return style.Layout(gtx, axis, start, end)
@@ -168,6 +161,7 @@ func (t *Rows) bars(gtx C, style material.ScrollbarStyle, view, content image.Po
 		layout.S.Layout(under, func(gtx C) D {
 			return bar(gtx, &t.hbar, layout.Horizontal, start, start+float32(content.X)/float32(width))
 		})
+		t.offsetX += int(style.ScrollDistance() * float32(width))
 	}
 	if overflowsY {
 		pos := t.List.Position
@@ -176,6 +170,9 @@ func (t *Rows) bars(gtx C, style material.ScrollbarStyle, view, content image.Po
 		layout.E.Layout(gtx, func(gtx C) D {
 			return bar(gtx, &t.vbar, layout.Vertical, start, start+float32(view.Y)/float32(pos.Length))
 		})
+		if d := style.ScrollDistance(); d != 0 {
+			t.List.List.ScrollBy(d * float32(rows))
+		}
 	}
 }
 

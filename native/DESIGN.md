@@ -351,6 +351,10 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
   text, taking another row when one is full.
 
+- **A scrollbar** (`ui/scrollbar.go`) shows only while there is something to scroll. Its thumb is never shorter than
+  `Space(6)`, or than three quarters of a track too short for that, and at least three times as long as it is wide,
+  so it never reads as a dot.
+
 ## Controls
 
 ### Buttons
@@ -596,7 +600,8 @@ so does another session: the browser is never drawn twice, at two sizes. A brows
 
 A file's header is its chevron, its file icon, its name, its folder muted and its `DiffStat`. The paperclip and
 discard show only while the pointer is on the header, before the `DiffStat`, so nothing there at rest moves. What the
-state asks for stays: a conflict's actions, a Markdown file's preview. On the Pulls screen the paperclip stays too.
+state asks for stays: a conflict's actions, a Markdown file's preview. Where "In conflict" would cut the file's name
+it is its glyph alone, the words in the tooltip; Resolve stays whole. On the Pulls screen the paperclip stays too.
 
 The comments waiting to go to the session are one bar at the panel's foot (`commentBatch`), on `Accent` at
 `RadiusLG`, `Space(2)` off the edges: a chevron and the count, then Clear and Send, the panel's `Primary`. A click on
@@ -1351,7 +1356,7 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   alone drops its key cap. While it draws, the shape (filled as Draw is, unless the eraser is on), the colors and
   the eraser stand on a line over Select and Draw, here and in the bar with nothing waiting, so that Draw stays where it
   was clicked; the tray has them beside where the whole head still fits on one line. A failed send's message stands
-  under the head, `Destructive`, wrapped whole.
+  `Space(1)` under the head, `Destructive`, wrapped whole.
 - **On a short page** the tray stops `Space(2)` from the page's top and its head stays whole (`shareTray`): the rows
   shrink first and scroll, then the closing field, then the failed send's message, each down to one line; with no
   room for those, the rows go, then the field, and what was written is kept.
@@ -2237,7 +2242,7 @@ four (`checkRows`) with what each exit status does under it. On an event drops D
 chip over a 320dp panel of the eight events, each over its muted detail; what narrows it (base and label with Skip
 drafts for a pull request, label alone for an issue, branch and workflow for a run); and Look every in minutes, with
 the note that lich looks without AI. An event left without a name takes the event's, its field's placeholder. Run now `VariantSecondary` `xs` sits at the title's right, disabled while the routine runs or the form holds changes it would not run.
-The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add, or Save (`VariantPrimary`, the form's one action), at the right.
+The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add, or Save (`VariantDefault`, the form's one action), at the right.
 
 The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the

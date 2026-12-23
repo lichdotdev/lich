@@ -180,7 +180,7 @@ func (s TextareaStyle) layoutScrollbar(gtx C, size image.Point) {
 	defer op.Offset(image.Pt(size.X-width, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(width, track))
 	bar.Layout(gtx, layout.Vertical, start, start+view/content)
-	if delta := s.Scrollbar.ScrollDistance(); delta != 0 {
+	if delta := bar.ScrollDistance(); delta != 0 {
 		ed.ScrollRel(0, int(delta*content))
 		gtx.Execute(op.InvalidateCmd{})
 	}

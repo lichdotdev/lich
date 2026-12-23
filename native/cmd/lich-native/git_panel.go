@@ -421,7 +421,7 @@ func rowGround(th *ui.Theme, selected, hovered bool) color.NRGBA {
 }
 
 // gitScroll is a panel list with its bar over the rows.
-func gitScroll(th *ui.Theme, state *widget.List) material.ListStyle {
+func gitScroll(th *ui.Theme, state *widget.List) ui.ListStyle {
 	list := th.ScrollArea(state)
 	list.AnchorStrategy = material.Overlay
 	return list

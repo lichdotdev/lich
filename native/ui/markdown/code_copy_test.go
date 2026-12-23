@@ -112,3 +112,59 @@ func TestTheCopyButtonsRoomHoldsNoTextOfALongFirstLine(t *testing.T) {
 		}
 	}
 }
+
+func (r *copyRig) drag(from, to f32.Point) {
+	r.pointer(pointer.Press, from)
+	for _, at := range []f32.Point{from.Add(to.Sub(from).Mul(0.1)), to} {
+		r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: at})
+		r.frame()
+	}
+	r.pointer(pointer.Release, to)
+	r.frame()
+}
+
+func TestDraggingAFoldedBlocksBarReachesItsLastLine(t *testing.T) {
+	r := &copyRig{t: t, cache: Cache{}, src: numberedCode(codeShown + 400)}
+	r.frame()
+	r.frame()
+	code := r.button()
+	r.drag(f32.Pt(394, 20), f32.Pt(394, 299))
+	r.drag(f32.Pt(394, 290), f32.Pt(394, 2000))
+	end := code.offset
+	code.offset = 1 << 30
+	r.frame()
+	if end == 0 || end < code.offset-1 {
+		t.Errorf("dragged past the foot it is %d down, want %d", end, code.offset)
+	}
+}
+
+func TestDraggingATablesBarReachesItsLastColumn(t *testing.T) {
+	word := strings.Repeat("w", 60)
+	th := markdownTheme()
+	table := renderBlocks(th, "| "+word+" | "+word+" |\n|---|---|\n| a | b |")[0].table
+	var router input.Router
+	var ops op.Ops
+	frame := func() (height int) {
+		ops.Reset()
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
+			Constraints: layout.Constraints{Max: image.Pt(400, 300)}, Source: router.Source()}
+		height = table.layout(gtx, th, Links{}).Size.Y
+		router.Frame(&ops)
+		return height
+	}
+	y := float32(frame() - 4)
+	for _, x := range []float32{20, 40, 399} {
+		kind := pointer.Move
+		if x == 20 {
+			kind = pointer.Press
+		}
+		router.Queue(pointer.Event{Kind: kind, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, y)})
+		frame()
+	}
+	end := table.offset
+	table.offset = 1 << 30
+	frame()
+	if end == 0 || end < table.offset-1 {
+		t.Errorf("dragged past the end it is %d along, want %d", end, table.offset)
+	}
+}
