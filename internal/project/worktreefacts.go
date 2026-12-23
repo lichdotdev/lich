@@ -149,6 +149,9 @@ func (s *Service) openUnder(path string) (bool, error) {
 	return slices.ContainsFunc(open, func(dir string) bool { return holds(path, canonicalPath(dir)) }), nil
 }
 
+// Holds is whether path is the directory at root or under it, links resolved.
+func Holds(root, path string) bool { return holds(canonicalPath(root), canonicalPath(path)) }
+
 // holds is whether path is root or under it, both canonical.
 func holds(root, path string) bool {
 	rel, err := filepath.Rel(root, path)

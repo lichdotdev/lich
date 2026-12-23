@@ -106,6 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An agent closing a session can no longer delete a worktree another open project is using.** `lich close` and `close_session` refuse, in or out of the sandbox, when the same repository is open as two projects and the other one works in that folder. Keep the worktree, or close the other project's sessions first.
+- **A session another agent borrows as a subagent stays open when it answers.** Only the session that opened it closes it that way.
 - **A task handed to a busy Claude Code chat no longer comes back with another turn's answer.** When a command or subagent it left in the background ended just as the task arrived, the task could be answered with what the agent said about that work; now it waits for its own answer.
 - **A scrollbar no longer shrinks to a dot in a long list or a small box.** Its handle keeps a length you can see and grab everywhere in the window, from a long conversation to a pull request's description in a low window.
 - **A file in conflict keeps its name readable in Changes when the window is narrow.** Where there is no room for both, "In conflict" becomes its warning icon; rest the pointer on it to read the words.
@@ -174,6 +176,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **A session in the sandbox can only rename, color, file, steer, type into or close what is in its own project.** Asked to touch another project's sessions or folders, or to close a project, lich refuses. Do it yourself, or from a session outside the sandbox.
 - **A session in the sandbox can only save browser screenshots in its own checkout or artifact folder.** Asked for any other path, lich refuses and writes nothing. With no path, lich picks the file as before.
 - **A session in the sandbox can only open sessions in its own project.** Asked for any other project or folder, lich refuses and opens nothing. To work in another project, open it yourself.
 - **A session in the sandbox can no longer reach a folder outside its project by passing it off as one of the project's worktrees.** lich opens a worktree only when the folder itself belongs to the project's repository, and says so when it refuses one.

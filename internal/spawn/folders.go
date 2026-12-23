@@ -84,7 +84,7 @@ func (s *Service) File(ctx context.Context, opts FileOptions) (Filed, error) {
 	if err != nil {
 		return Filed{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	found, err := targetOrOwn(projects, s.term.AgentName, fromID, target, projectName, "file")
+	found, err := targetOrOwn(ctx, projects, s.term.AgentName, fromID, target, projectName, "file")
 	if err != nil {
 		return Filed{}, err
 	}
@@ -231,6 +231,9 @@ func (s *Service) projectHolding(ctx context.Context, fromID, projectName, folde
 	projects, err := s.sessions.LoadState(context.Background(), api.None{})
 	if err != nil {
 		return store.Project{}, fmt.Errorf("read the workspace: %w", err)
+	}
+	if projects, err = changeable(ctx, projects, projectName); err != nil {
+		return store.Project{}, err
 	}
 	target, err := resolveProject(ctx, projects, fromID, projectName)
 	if err != nil {

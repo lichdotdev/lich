@@ -21,8 +21,14 @@ import (
 // relayed prompt is: it carries text strangers wrote (an issue body, a
 // comment), and an ESC[201~ in it would close the paste and type the rest as
 // keys.
+//
+// A confined caller reaches its own project only, and any other session gets the
+// answer of one that does not exist.
 func (s *Service) Submit(ctx context.Context, opts api.SubmitOptions) (api.None, error) {
 	sess, ok := s.sessionOf(opts.SessionID)
+	if caller := scope.Session(ctx); caller != "" && s.projectOf(caller) != s.projectOf(opts.SessionID) {
+		ok = false
+	}
 	if !ok {
 		return api.None{}, fmt.Errorf("no session %q", opts.SessionID)
 	}
