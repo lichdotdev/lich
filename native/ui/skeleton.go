@@ -27,12 +27,18 @@ const (
 // width past the constraint is clamped to it, as max-w-full does.
 type SkeletonStyle struct {
 	Width, Height unit.Dp
+	radius        unit.Dp
 	theme         *Theme
 }
 
 // Skeleton is a placeholder of width by height.
 func (th *Theme) Skeleton(width, height unit.Dp) SkeletonStyle {
-	return SkeletonStyle{Width: width, Height: height, theme: th}
+	return SkeletonStyle{Width: width, Height: height, radius: RadiusMD, theme: th}
+}
+
+// SkeletonCircle is a placeholder where a round thing size across will stand.
+func (th *Theme) SkeletonCircle(size unit.Dp) SkeletonStyle {
+	return SkeletonStyle{Width: size, Height: size, radius: size / 2, theme: th}
 }
 
 // Layout draws the block and asks for the next frame. Every skeleton pulses
@@ -48,7 +54,7 @@ func (s SkeletonStyle) Layout(gtx C) D {
 	gtx.Constraints.Min = size
 	phase := float64(gtx.Now.UnixNano()%int64(tabsPulsePeriod)) / float64(tabsPulsePeriod)
 	fill := Alpha(Alpha(s.theme.Foreground, 0.2), float32(tabsPulseOpacity(phase)))
-	Fill(gtx, s.theme.Over(fill), RadiusMD)
+	Fill(gtx, s.theme.Over(fill), s.radius)
 	gtx.Execute(op.InvalidateCmd{})
 	return layout.Dimensions{Size: size}
 }

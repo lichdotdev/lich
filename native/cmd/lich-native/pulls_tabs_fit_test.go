@@ -50,7 +50,7 @@ func TestThePullTabsStayWholeBesideAThreeDigitPlace(t *testing.T) {
 			drawn = dims.Size.X
 			return dims
 		}
-		heading := func(gtx C, below layout.Widget) D {
+		heading := func(gtx C, _ int, below layout.Widget) D {
 			if below != nil {
 				aside = naturalWidth(gtx, below)
 			}

@@ -10,7 +10,7 @@ import (
 
 // skeletonHeading is titleRow: the title beside the actions Open in Session,
 // Merge, and ⋯, as blocks of their size.
-func skeletonHeading(gtx C, th *ui.Theme, below layout.Widget) D {
+func skeletonHeading(gtx C, th *ui.Theme, island int, below layout.Widget) D {
 	var session, merge, more ui.Clickable
 	sessionB := th.Button(&session, i18n.T("pulls.pulls.openInSession"))
 	sessionB.Icon, sessionB.Variant, sessionB.Size = icPullSession, ui.VariantSecondary, ui.SizeSM
@@ -25,7 +25,7 @@ func skeletonHeading(gtx C, th *ui.Theme, below layout.Widget) D {
 		)
 	}
 	title := func(gtx C) D { return th.SkeletonText(ui.TextSM, ui.Space(64)).Layout(gtx) }
-	return pullHead(gtx, title, actions, th.SkeletonShape(moreB.Layout).Layout, below)
+	return pullHead(gtx, island, title, actions, th.SkeletonShape(moreB.Layout).Layout, below)
 }
 
 // skeletonTabOrder is every tab a pull request can show, as tabsOf lists them.

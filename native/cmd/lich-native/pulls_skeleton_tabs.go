@@ -46,7 +46,7 @@ func skeletonTalk(th *ui.Theme, n int) []talkRow {
 func skeletonTalkEntry(gtx C, th *ui.Theme, i int) D {
 	return talkColumn(gtx, func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(th.Skeleton(authorAvatarSize, authorAvatarSize).Layout),
+			layout.Rigid(th.SkeletonCircle(authorAvatarSize).Layout),
 			layout.Rigid(layout.Spacer{Width: authorAvatarGap}.Layout),
 			layout.Flexed(1, func(gtx C) D {
 				full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)

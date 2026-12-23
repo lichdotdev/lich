@@ -88,8 +88,10 @@ func TestThePullHeadSkeletonIsAsTallAsTheLoadedOne(t *testing.T) {
 	th := appTheme(t)
 	inEveryLocale(t, func(t *testing.T) {
 		for width := 400; width <= 900; width++ {
-			loaded := v.titleRow(fitContext(width), th, p, d, &pullsAction{}, nil).Size.Y
-			if got := skeletonHeading(fitContext(width), th, nil).Size.Y; got != loaded {
+			// The island is wider than its head by the back button and the insets.
+			island := width + 50
+			loaded := v.titleRow(fitContext(width), th, p, d, &pullsAction{}, island, nil).Size.Y
+			if got := skeletonHeading(fitContext(width), th, island, nil).Size.Y; got != loaded {
 				t.Fatalf("%d wide: the skeleton head is %dpx tall, the loaded one %dpx", width, got, loaded)
 			}
 		}
@@ -110,7 +112,7 @@ func TestThePullMenuStaysOnTheTitlesLine(t *testing.T) {
 	inEveryLocale(t, func(t *testing.T) {
 		r := newFrameRig(image.Pt(width, 200), func(gtx C, _ *ui.Theme) {
 			gtx.Constraints.Min = image.Point{}
-			v.titleRow(gtx, th, p, d, &pullsAction{}, nil)
+			v.titleRow(gtx, th, p, d, &pullsAction{}, narrowPullsIsland, nil)
 		})
 		r.frame()
 		corner := image.Rect(width-int(ui.RowHeight), 0, width, int(ui.RowHeight))

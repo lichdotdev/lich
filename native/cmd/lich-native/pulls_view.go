@@ -189,21 +189,22 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 		v.edit.openForShot(v.shotEdit, d)
 		v.shotEdit = ""
 	}
-	heading := func(gtx C, below layout.Widget) D { return v.titleRow(gtx, th, p, d, act, below) }
+	heading := func(gtx C, island int, below layout.Widget) D { return v.titleRow(gtx, th, p, d, act, island, below) }
 	tabs := func(gtx C) D { return v.tabStrip(gtx, th, p, d) }
 	return v.withToolbar(gtx, th, p, heading, tabs, func(gtx C) D { return v.panelLayout(gtx, th, p, d, act) })
 }
 
 // loadingLayout is the pull request while it is read.
 func (v *pullView) loadingLayout(gtx C, th *ui.Theme, p *pullsScreen) D {
-	heading := func(gtx C, below layout.Widget) D { return skeletonHeading(gtx, th, below) }
+	heading := func(gtx C, island int, below layout.Widget) D { return skeletonHeading(gtx, th, island, below) }
 	return v.withToolbar(gtx, th, p, heading,
 		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th) })
 }
 
-// pullHeading is the title row over the tabs; below is the place in the index
-// when the tabs' line has no room for it, nil while it has.
-type pullHeading func(gtx C, below layout.Widget) D
+// pullHeading is the title row over the tabs, on an island that wide; below is
+// the place in the index when the tabs' line has no room for it, nil while it
+// has.
+type pullHeading func(gtx C, island int, below layout.Widget) D
 
 // withToolbar lays the pull request's head over w: back beside heading, the
 // title row or its skeleton, then the tabs beside the place in the index.
@@ -222,6 +223,7 @@ func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pull
 
 func (v *pullView) toolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHeading, tabs layout.Widget) D {
 	place := func(gtx C) D { return v.stepper(gtx, th, p) }
+	island := gtx.Constraints.Max.X + 2*gtx.Dp(pullsToolbarPad)
 	// The tabs neither shrink nor cut: the place moves off their line instead.
 	var below layout.Widget
 	if tabs != nil && naturalWidth(gtx, tabs)+naturalWidth(gtx, place) > gtx.Constraints.Max.X {
@@ -235,7 +237,7 @@ func (v *pullView) toolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHead
 				if heading == nil {
 					return D{}
 				}
-				return heading(gtx, below)
+				return heading(gtx, island, below)
 			}),
 		)
 	})}
@@ -269,7 +271,7 @@ func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
 }
 
 // titleRow is the pull request's title and actions, as pullHead places them.
-func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, below layout.Widget) D {
+func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, island int, below layout.Widget) D {
 	v.editClicks(gtx, d, act)
 	title := func(gtx C) D { return v.heading(gtx, th, p, d, act) }
 	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
@@ -277,14 +279,16 @@ func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if !v.edit.editing(d) {
 		more = func(gtx C) D { return v.moreButton(gtx, th, p, d, act) }
 	}
-	return pullHead(gtx, title, actions, more, below)
+	return pullHead(gtx, island, title, actions, more, below)
 }
 
 // pullHead is the title beside the actions, or over them where both do not
 // fit, with more, when there is one, at the right end of the title's line
 // either way; below, when there is one, stands under the title at the left.
-// The loading head is laid out by it too, so nothing moves when the read lands.
-func pullHead(gtx C, title, actions, more, below layout.Widget) D {
+// The loading head is laid out by it too. On a narrow island, the whole one
+// island wide, the actions are always under: the loading head cannot know how
+// many there will be.
+func pullHead(gtx C, island int, title, actions, more, below layout.Widget) D {
 	heading := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.W.Layout(gtx, title)
@@ -296,7 +300,7 @@ func pullHead(gtx C, title, actions, more, below layout.Widget) D {
 		end = []layout.FlexChild{ui.Gap(2), layout.Rigid(more)}
 	}
 	line, size := recordActions(gtx, actions)
-	stacked := size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X-moreRoom < gtx.Dp(pullsTitleMinWidth)
+	stacked := island < gtx.Dp(factsSplitWidth) || size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X-moreRoom < gtx.Dp(pullsTitleMinWidth)
 	if stacked {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {

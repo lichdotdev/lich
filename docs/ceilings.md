@@ -2020,6 +2020,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `internal/project/pravatar.go`): gh's `pr view` carries none, so it rides the required-checks lookup, and a pull
   request with no checks takes the github.com address of the login instead. A bot or a GitHub Enterprise instance
   with no checks shows the initial.
+- **A pull request's loading head can still be shorter than the loaded one** (`pullHead`,
+  `native/cmd/lich-native/pulls_view.go`): it knows Open in Session and Merge, not the buttons the pull request's
+  state adds. The content moves down when they wrap to a second line on a narrow island, or push the actions under
+  the title on an island just past narrow.
 - **A pull request's image costs GitHub calls the clone could not answer** (`internal/project/blob.go`): `/blob`
   reads an object this clone lacks from the contents API, the way `FileLines` does, and the old side stands on
   the merge base, which gh does not report (`baseRefOid` is the base branch's tip, wrong once the base moved).

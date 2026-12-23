@@ -1378,8 +1378,10 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   right end; under it the tabs (Conversation, Commits, Files, Checks), segmented at their content's width, and the
   stepper through the list. Tabs never shrink or cut: where the stepper does not fit beside them it moves whole
   under the title, at the left of the actions when they leave it room. The actions are what the state calls for
-  (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never white). Where
-  the title would keep less than 300 beside them they go under it, and `⋯` stays on the title's line. A pull
+  (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never white). On a
+  narrow island (where the facts go on top) they always take the line under the title, so the loading head, which
+  cannot know how many there will be, stands as tall; on a wider one they go under it only where the title would
+  keep less than 300 beside them. `⋯` stays on the title's line. A pull
   request that is over keeps a disabled ghost naming how it ended in Merge's place. The loading head is laid out
   by the same code (`pullHead`), so nothing moves when the read lands.
 - **Conversation** opens first, with the facts in a column (260) at its right, a line each (`factLine`):

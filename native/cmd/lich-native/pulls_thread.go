@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -196,10 +198,18 @@ func (v *pullView) threadCode(gtx C, th *ui.Theme, p *pullsScreen, t backend.PRR
 		log.Printf("thread code: %v", err)
 		return D{}
 	}
-	height := code.files[0].rows * cell
+	file := &code.files[0]
+	// A thread expands no gap, so the separator over the hunk is scrolled out
+	// of the well: the code starts at its first line.
+	lead := file.lead * cell
+	height := file.rows*cell - lead
 	return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
-		gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
-		return code.files[0].layout(gtx, th, codeview.OnSurface(th, p.files.code), height)
+		size := image.Pt(gtx.Constraints.Max.X, height)
+		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+		defer op.Offset(image.Pt(0, -lead)).Push(gtx.Ops).Pop()
+		gtx.Constraints = layout.Exact(image.Pt(size.X, height+lead))
+		file.layout(gtx, th, codeview.OnSurface(th, p.files.code), height+lead)
+		return D{Size: size}
 	})
 }
 

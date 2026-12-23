@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"image"
 	"net/http"
 	"sync"
 	"testing"
@@ -19,6 +20,8 @@ func conversationRig(t *testing.T, d backend.PRDetail, answer func(method string
 	d.Title, d.HeadRefName, d.BaseRefName = "Fix the thing", "fix", "main"
 	stub := &rpcStub{answer: func(method string, _ []json.RawMessage) (any, int) {
 		if method == "project.PullRequestDetail" {
+			// Asked first, so a test can hold the detail back.
+			answer(method)
 			return d, http.StatusOK
 		}
 		return answer(method)
@@ -134,5 +137,50 @@ func TestThePencilBringsTheEditorIntoView(t *testing.T) {
 	}
 	if first := p.view.panel.Position.First; first != 0 {
 		t.Errorf("the editor opened with the conversation scrolled to row %d", first)
+	}
+}
+
+// narrowHeadIsland is a narrow island whole, its toolbar's inset included.
+const narrowHeadIsland = 604
+
+// Nothing under a narrow head moves when the pull request arrives, however
+// many buttons it turns out to have.
+func TestANarrowHeadKeepsTheContentWhereItLands(t *testing.T) {
+	failing := backend.ChecksRollup{Total: 1, Failed: 1}
+	for name, c := range map[string]struct {
+		checks backend.ChecksRollup
+		conv   *backend.PRConversation
+	}{
+		"two buttons":  {conv: &backend.PRConversation{}},
+		"four buttons": {checks: failing, conv: talkFixture()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			hold := make(chan struct{})
+			_, r := conversationRig(t, backend.PRDetail{Checks: c.checks}, func(method string) (any, int) {
+				switch method {
+				case "project.PullRequestDetail":
+					<-hold
+				case "project.PullRequestConversation":
+					return c.conv, http.StatusOK
+				}
+				return nil, http.StatusOK
+			})
+			r.size = image.Pt(narrowHeadIsland, 700)
+			release := sync.OnceFunc(func() { close(hold) })
+			t.Cleanup(release)
+			// The skeleton pulses, so it never settles: frame until its tabs show.
+			for range maxSettleFrames {
+				if r.frame(); r.shows(tabConversation.label()) {
+					break
+				}
+			}
+			skeleton := r.glyph(t, tabConversation.label()).Y
+			release()
+			r.waitFor(t, "fix → main")
+			r.settle(t)
+			if loaded := r.glyph(t, tabConversation.label()).Y; loaded != skeleton {
+				t.Errorf("the tabs sit at y=%d while loading and y=%d loaded", skeleton, loaded)
+			}
+		})
 	}
 }

@@ -42,7 +42,10 @@ type chatEditDiff struct {
 }
 
 type chatDiffFile struct {
-	rows   int
+	rows int
+	// lead is the separator row over a first hunk that starts past the file's
+	// top.
+	lead   int
 	patch  godemirror.FilePatch
 	view   *diffview.View
 	blocks diffview.Blocks
@@ -94,7 +97,13 @@ func (d *chatEditDiff) build(diff, family string, size unit.Sp) {
 			log.Printf("chat diff %s: %v", f.path, err)
 			return
 		}
-		d.files = append(d.files, chatDiffFile{rows: diffRows(f, false, nil), patch: patch, view: view})
+		lead := 0
+		if len(f.hunks) > 0 {
+			if _, _, gap := gapBefore(nil, f.hunks[0]); gap {
+				lead = 1
+			}
+		}
+		d.files = append(d.files, chatDiffFile{rows: diffRows(f, false, nil), lead: lead, patch: patch, view: view})
 	}
 }
 
