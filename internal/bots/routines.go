@@ -247,17 +247,7 @@ func (s *Service) overLimit(bot api.Bot, now time.Time) bool {
 		s.pauseForToday(bot.SessionID, day, api.PausedLimit, fmt.Sprintf("daily limit of %d routine runs reached", bot.DailyLimit))
 		return true
 	}
-	spends, err := s.spends(now)
-	if err != nil {
-		slog.Warn("bots: read what the bots spent", "err", err)
-		return false
-	}
-	spend := spends[bot.SessionID]
-	if !overSpend(spend) {
-		return false
-	}
-	s.pauseForToday(bot.SessionID, day, api.PausedSpend, fmt.Sprintf("daily limit of %s reached", spendText(spend.Limit, spend.Unit)))
-	return true
+	return s.pauseOverSpend(bot.SessionID, now)
 }
 
 func (s *Service) pauseForToday(bot string, day time.Time, reason, why string) {

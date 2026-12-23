@@ -1659,7 +1659,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   report carries no tokens; dollars on Antigravity, opencode and Crush with the readout on; nothing on Cursor CLI and
   Kiro CLI, nor on those three with it off. So the readout, the view or the agent changing under a saved limit turns it off
   (`api.BotSpend.Off`) until it is set again or the unit is back, while a pause it had already set stays until
-  midnight or Resume. The limit is looked at when a routine comes due and never cuts a turn, so a run, or a worker
+  midnight or Resume. The limit is looked at when it is set and when a routine comes due, and never cuts a turn, so a run, or a worker
   the bot opened, can go past it by any amount. A turn's tokens are read as its end is reported and again 0.5
   seconds later (`turnEndFlushLag`), and routines are looked at every 30 seconds, so a look landing in that gap
   starts one more run; a chat's reported cost lands only at a turn's end, and a turn read after a restart of lich
