@@ -89,3 +89,20 @@ func TestTabShareKeepsTheCapsule(t *testing.T) {
 		}
 	}
 }
+
+// The counter's digits move nothing: the plus and the capsule are where they
+// were, and the capsule keeps its least width.
+func TestTheCounterKeepsItsWidthPastTenPages(t *testing.T) {
+	for _, width := range []int{342, 448, 700} {
+		one, _ := narrowRig(t, width, api.BrowserState{Open: true, Tabs: narrowPages(1)})
+		for _, pages := range []int{10, 11, 101} {
+			p, _ := narrowRig(t, width, api.BrowserState{Open: true, Tabs: narrowPages(pages)})
+			if p.tabs.newAt != one.tabs.newAt {
+				t.Errorf("%d wide, %d pages: the plus is at %v, was at %v", width, pages, p.tabs.newAt, one.tabs.newAt)
+			}
+			if got := p.tabs.at["p1"].Dx(); got < 120 {
+				t.Errorf("%d wide, %d pages: the capsule is %d wide, want 120 or more", width, pages, got)
+			}
+		}
+	}
+}

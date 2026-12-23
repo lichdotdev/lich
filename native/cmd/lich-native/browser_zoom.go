@@ -92,13 +92,13 @@ func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session
 			menuItem(th, &p.back.Click, i18n.T("layouts.browser.back")),
 			menuItem(th, &p.forward.Click, i18n.T("layouts.browser.forward")),
 			menuItem(th, &p.reload.Click, i18n.T("layouts.browser.reload")),
-			menuSeparator(th),
+			layout.Rigid(th.MenuSeparator),
 		)
 	}
 	rows = append(rows, u.menuZoomRows(th, p)...)
 	if p.band == bandMenu {
 		rows = append(rows,
-			menuSeparator(th),
+			layout.Rigid(th.MenuSeparator),
 			menuItem(th, &p.zoom.Click, i18n.T("layouts.pane.zoom")),
 			menuItem(th, &p.minimize.Click, i18n.T("sidebar.browserRow.minimize")),
 			menuItem(th, &p.close.Click, i18n.T("layouts.browser.close")),
@@ -113,9 +113,9 @@ func (u *window) menuPageRows(th *ui.Theme, p *browserPaneUI, tabs []api.Browser
 	behind := slices.DeleteFunc(slices.Clone(tabs), func(t api.BrowserTab) bool { return t.Front })
 	rows := u.pageRows(th, p, behind)
 	if len(rows) > 0 {
-		rows = append(rows, menuSeparator(th))
+		rows = append(rows, layout.Rigid(th.MenuSeparator))
 	}
-	return append(rows, menuItem(th, &p.tabs.newTab.Click, i18n.T("layouts.browser.newTab")), menuSeparator(th))
+	return append(rows, menuItem(th, &p.tabs.newTab.Click, i18n.T("layouts.browser.newTab")), layout.Rigid(th.MenuSeparator))
 }
 
 // menuZoomRows are the Zoom row with out, the reading and in, Reset to 100%
@@ -166,13 +166,6 @@ func (u *window) menuZoomRow(gtx C, th *ui.Theme, z *browserMenuState, isMac boo
 func menuItem(th *ui.Theme, click *ui.Clickable, label string) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
 		return browserMenuRow(gtx, th, click, func(gtx C, th *ui.Theme) D { return th.Text(ui.TextSM, label).Layout(gtx) })
-	})
-}
-
-// menuSeparator is the line between a menu's groups, 4 clear of each.
-func menuSeparator(th *ui.Theme) layout.FlexChild {
-	return layout.Rigid(func(gtx C) D {
-		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.Separator)
 	})
 }
 

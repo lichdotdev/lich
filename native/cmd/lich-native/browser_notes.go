@@ -124,7 +124,9 @@ type browserNotes struct {
 	// closing is the tray's note about all of them, the message's last words.
 	closing widget.Editor
 	// closingHeight is how tall closing stood last frame, for the tray's height.
-	closingHeight    int
+	closingHeight int
+	// headHeight is how tall the tray's head stood last frame, the same way.
+	headHeight       int
 	add, cancel, del ui.Clickable
 	clear, send      ui.Clickable
 	list             []*browserNote
@@ -135,6 +137,7 @@ type browserNotes struct {
 	failed           chan string
 	// failure is why the last send failed, shown in the tray until the next.
 	failure    string
+	failureTip ui.Tooltip
 	nextLocate time.Time
 	// reveal is the selector of a note opened from the tray or its pin,
 	// which the next lookup scrolls into view first.

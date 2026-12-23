@@ -1286,8 +1286,8 @@ moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`
 | under 342 | the front page's capsule, with no icon, and `⋯`, which takes the rest |
 
 Under 342 the menu holds, in this order: every other page as a row with its ×, New tab, Back, Forward, Reload, the
-Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by a 1px line
-`Space(1)` clear of each. In a short window it scrolls.
+Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by space
+(`MenuSeparator`). In a short window it scrolls.
 
 - **Navigation**: back, forward and reload, `MutedForeground`.
 - **The pages**, the middle island, taking what the other two leave: the tabs in their order, then the new-tab
@@ -1299,7 +1299,8 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   title is `Foreground` in the focused pane and `MutedForeground` in the others. Every other page is a `RowHeight`
   square on `Raised` with its icon, its name in a tooltip; a click brings it into the capsule. The squares never
   shrink and the capsule keeps `Space(30)` (120): the pages that do not fit go behind a button before `+`, their
-  number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. Its list is a menu of 26 rows,
+  number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. It is `Space(9)` wide whatever it
+  counts, so a second digit moves nothing and the capsule keeps its 120. Its list is a menu of 26 rows,
   icon and title, the × on the row the pointer or the keyboard is on.
 - **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
   8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
@@ -1336,10 +1337,12 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   white) with a plus, or Save, wearing `↵`'s cap and disabled while the field is blank, so Enter keeps nothing then
   either; Delete (`VariantDestructiveGhost`) stands at the left end while a note is edited. It has no ×: Cancel and Esc close it.
 - **The notes tray** floats `Space(2)` from the page's edges. Every box in it is `Space(1)` from its edge and every
-  content starts on the column `Space(3)` in: the head (Select, Draw, how many wait, a failed send's line, Clear
+  content starts on the column `Space(3)` in: the head (Select, Draw, how many wait, Clear
   (`VariantDestructiveGhost`) and Send, the one white button), a `RowHeight` row per note, and the closing field, both note fields
   padded `Space(2)` at the sides and on the popover's ground. A row's × ends `Space(3)` from the tray's right edge. It does not name the
-  session, and the tools' chords are in their tooltips.
+  session, and the tools' chords are in their tooltips. Send is never cut: where the head does not fit on one line
+  Clear and Send go under, each on a line of its own where even the two do not, and a tray narrower than Send
+  alone drops its key cap. A failed send takes a line under them, `Destructive`, the whole message in its tooltip.
 - **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
   what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
   sketch's pencil stands in the same column. From ten notes on, every number in the tray is `Space(5.5)` (22) wide.
