@@ -218,7 +218,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 	key := channelKey(m)
 	cp := p.copyOf(key)
 	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
-	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, func(gtx C) D {
+	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, nil, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.sentCards(gtx, th, p, key, m.Files) }),

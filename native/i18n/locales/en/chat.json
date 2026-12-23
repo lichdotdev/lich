@@ -438,6 +438,26 @@
     },
     "incomplete": "(incomplete)"
   },
+  "rewind": {
+    "edit": "Edit from here",
+    "working": "while it works",
+    "background": "work in the background",
+    "last": "This message and its answer leave the conversation.",
+    "leaves": {
+      "one": "Your {count} message from here on and its answer leave the conversation.",
+      "other": "Your {count} messages from here on and their answers leave the conversation."
+    },
+    "files": {
+      "one": "Also put back the file changed since (+{added} −{deleted})",
+      "other": "Also put back the {count} files changed since (+{added} −{deleted})"
+    },
+    "counting": "Also put back the files changed since",
+    "filesStay": "The files changed since stay as they are.",
+    "refused": "{reason}. The conversation is as it was.",
+    "partial": "{provider} stopped before it got back to your message of {time}. What is shown here is still in the conversation.",
+    "notStarted": "The conversation went back to your message of {time}, but {provider} did not start again.",
+    "filesFailed": "The conversation went back to your message of {time}, but {provider} did not put the files back."
+  },
   "plugins": {
     "title": "Plugins",
     "installedCount": {

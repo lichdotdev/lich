@@ -1227,13 +1227,24 @@ never makes the Latest pill show.
   set them twice as far from the row under them as from the one above. Their right click still copies.
   A right click on a message, the person's or an answer, opens its menu (`chat_copy_menu.go`, opened through
   `MenuState.OpenFrom` from the message's hover area, since a `ContextMenu` trigger clips its content and would cut
-  the floating Quote): Copy, what the hover button takes; Copy conversation up to here; and, under a separator,
-  Quote while text in that message is selected. The conversation is Markdown built from its rows in the
+  the floating Quote): Copy, what the hover button takes; Copy conversation up to here; under a separator,
+  Quote while text in that message is selected; and, last and set apart on the person's own message, Edit from here. The conversation is Markdown built from its rows in the
   order they went, folded or not, never past the clicked message: each message under "## You" or "## <Provider> (<model>)", a run of
   calls as its fold's sentence, an edit as its path and lines, files by name with a line saying their bytes
   were not copied, a compaction as one line, and "(incomplete)" closing a turn still running. Thoughts,
   notices, questions and permissions stay out. Its words are the interface language's: lich types none of it
   into a session. Both copies answer with the copy button's check, no toast.
+- **Edit from here** (`chat_rewind.go`, `chat_rewind_draw.go`) takes the conversation back to before one of the
+  person's messages. Its menu row is there only for a provider the backend says goes back (`chat.RewindKinds`), dead
+  with "while it works" or "work in the background" as its note. It asks in place, not in a dialog: a strip under
+  the message, as far from it as an answer is, on the permission box's raised fill and inset with no edge, says how
+  many of the person's messages leave, then offers the files changed since behind a checked box with their
+  `+a −b`, dead with a spinner after its words while they are counted, a muted line when they cannot come back, or
+  nothing when none changed. Cancel, a ghost wearing Esc, and Edit from here, destructive and busy until it is
+  answered, stand at the right. What would leave is drawn at 0.45 (`chatLeavingOpacity`), the message itself whole.
+  The strip opens in view. Then the message is in the box, unsent, ahead of a draft already there. A refusal that
+  changed nothing is a muted `TextSM` line in the strip's place until Esc or the next turn; one that did change the
+  conversation is a muted notice at its end, until the next turn.
 - **A message's time** is a `Text2XS` mono line in `Faint`, the window's short clock ("14:32") under a tooltip that holds
   the footer clock's full date: under the person's box at the right edge, always, led by its day when that is
   not today ("Nov 17 · 23:05", the year too past this one); under an answer's text at the

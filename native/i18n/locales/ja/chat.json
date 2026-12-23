@@ -403,6 +403,24 @@
     },
     "incomplete": "(未完了)"
   },
+  "rewind": {
+    "edit": "ここから編集",
+    "working": "作業中は不可",
+    "background": "バックグラウンドで作業中",
+    "last": "このメッセージと回答が会話から消えます。",
+    "leaves": {
+      "other": "ここから先のあなたのメッセージ {count} 件と、その回答が会話から消えます。"
+    },
+    "files": {
+      "other": "それ以降に変更された {count} 個のファイルも元に戻す (+{added} −{deleted})"
+    },
+    "counting": "それ以降に変更されたファイルも元に戻す",
+    "filesStay": "それ以降に変更されたファイルはそのまま残ります。",
+    "refused": "{reason}。会話は元のままです。",
+    "partial": "{provider} は {time} のメッセージまで戻る前に止まりました。ここに表示されているメッセージは会話に残っています。",
+    "notStarted": "会話は {time} のメッセージまで戻りましたが、{provider} が再起動しませんでした。",
+    "filesFailed": "会話は {time} のメッセージまで戻りましたが、{provider} はファイルを元に戻しませんでした。"
+  },
   "plugins": {
     "title": "プラグイン",
     "installedCount": {

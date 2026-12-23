@@ -403,6 +403,24 @@
     },
     "incomplete": "(미완료)"
   },
+  "rewind": {
+    "edit": "여기서부터 편집",
+    "working": "작업 중에는 불가",
+    "background": "백그라운드 작업 중",
+    "last": "이 메시지와 답변이 대화에서 사라집니다.",
+    "leaves": {
+      "other": "여기서부터 내 메시지 {count}개와 그 답변이 대화에서 사라집니다."
+    },
+    "files": {
+      "other": "이후 변경된 파일 {count}개도 되돌리기 (+{added} −{deleted})"
+    },
+    "counting": "이후 변경된 파일도 되돌리기",
+    "filesStay": "이후 변경된 파일은 그대로 남습니다.",
+    "refused": "{reason}. 대화는 그대로입니다.",
+    "partial": "{provider}: {time} 메시지까지 돌아가기 전에 멈췄습니다. 여기 보이는 메시지는 대화에 남아 있습니다.",
+    "notStarted": "대화는 {time} 메시지로 돌아갔지만 {provider} 세션이 다시 시작되지 않았습니다.",
+    "filesFailed": "대화는 {time} 메시지로 돌아갔지만 {provider}에서 파일을 되돌리지 못했습니다."
+  },
   "plugins": {
     "title": "플러그인",
     "installedCount": {

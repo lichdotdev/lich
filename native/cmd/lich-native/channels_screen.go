@@ -284,7 +284,7 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 			return d
 		}),
 		layout.Flexed(1, func(gtx C) D {
-			return u.messageMenu(gtx, th, p, cp, upTo, key, m.Text, func(gtx C) D {
+			return u.messageMenu(gtx, th, p, cp, upTo, key, m.Text, nil, func(gtx C) D {
 				return cp.hover(gtx, func(gtx C, over bool) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {

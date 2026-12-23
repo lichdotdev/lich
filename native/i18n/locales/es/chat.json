@@ -438,6 +438,26 @@
     },
     "incomplete": "(incompleto)"
   },
+  "rewind": {
+    "edit": "Editar desde aquí",
+    "working": "mientras trabaja",
+    "background": "trabajo en segundo plano",
+    "last": "Este mensaje y su respuesta salen de la conversación.",
+    "leaves": {
+      "one": "Tu {count} mensaje a partir de aquí y su respuesta salen de la conversación.",
+      "other": "Tus {count} mensajes a partir de aquí y sus respuestas salen de la conversación."
+    },
+    "files": {
+      "one": "Revertir también el archivo modificado desde entonces (+{added} −{deleted})",
+      "other": "Revertir también los {count} archivos modificados desde entonces (+{added} −{deleted})"
+    },
+    "counting": "Revertir también los archivos modificados desde entonces",
+    "filesStay": "Los archivos modificados desde entonces se quedan como están.",
+    "refused": "{reason}. La conversación sigue como estaba.",
+    "partial": "{provider} se detuvo antes de llegar a tu mensaje de {time}. Los mensajes que ves aquí siguen en la conversación.",
+    "notStarted": "La conversación volvió a tu mensaje de {time}, pero {provider} no se inició de nuevo.",
+    "filesFailed": "La conversación volvió a tu mensaje de {time}, pero {provider} no revirtió los archivos."
+  },
   "plugins": {
     "title": "Plugins",
     "installedCount": {

@@ -403,6 +403,24 @@
     },
     "incomplete": "(未完成)"
   },
+  "rewind": {
+    "edit": "从这里编辑",
+    "working": "工作时不可用",
+    "background": "后台有任务",
+    "last": "这条消息及其回答将从对话中移除。",
+    "leaves": {
+      "other": "从这里开始，你的 {count} 条消息及其回答将从对话中移除。"
+    },
+    "files": {
+      "other": "同时还原此后更改的 {count} 个文件 (+{added} −{deleted})"
+    },
+    "counting": "同时还原此后更改的文件",
+    "filesStay": "此后更改的文件保持不变。",
+    "refused": "{reason}。对话保持原样。",
+    "partial": "{provider} 在回到你 {time} 的消息之前停下了。这里显示的消息仍在对话中。",
+    "notStarted": "对话已回到你 {time} 的消息，但 {provider} 没有重新启动。",
+    "filesFailed": "对话已回到你 {time} 的消息，但 {provider} 没有还原文件。"
+  },
   "plugins": {
     "title": "插件",
     "installedCount": {

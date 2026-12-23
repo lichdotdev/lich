@@ -49,6 +49,13 @@ type chatStore struct {
 	// (retry), or a chat whose agent cannot start is read ten times a second.
 	failed map[string]bool
 
+	// rewindKinds is the providers whose chat goes back to an earlier
+	// message, by server id, "" for the window's own backend.
+	rewindKinds map[string][]string
+	// rewindNotes is what each session's last Edit from here left undone,
+	// the last row of its conversation until a turn starts.
+	rewindNotes map[string]string
+
 	// serverKinds is each server's kinds, by id, as kinds is the window's own
 	// backend's.
 	serverKinds map[string][]string
@@ -59,17 +66,31 @@ func (s *chatStore) loadKinds(ctx context.Context, client *backend.Client) error
 	if err != nil {
 		return err
 	}
+	s.setKinds(client.Server(), kinds)
+	rewinds, err := client.ChatRewindKinds(ctx)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if server := client.Server(); server != "" {
-		if s.serverKinds == nil {
-			s.serverKinds = map[string][]string{}
-		}
-		s.serverKinds[server] = kinds
-		return nil
+	if s.rewindKinds == nil {
+		s.rewindKinds = map[string][]string{}
 	}
-	s.kinds = kinds
+	s.rewindKinds[client.Server()] = rewinds
 	return nil
+}
+
+func (s *chatStore) setKinds(server string, kinds []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if server == "" {
+		s.kinds = kinds
+		return
+	}
+	if s.serverKinds == nil {
+		s.serverKinds = map[string][]string{}
+	}
+	s.serverKinds[server] = kinds
 }
 
 // offers reports whether session, of provider kind, can be drawn as a chat:
@@ -90,6 +111,7 @@ func (s *chatStore) forgetKinds(server string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.serverKinds, server)
+	delete(s.rewindKinds, server)
 	for id := range s.failed {
 		if backend.ServerOf(id) == server {
 			delete(s.failed, id)
@@ -120,6 +142,9 @@ func (s *chatStore) history(id string, items []backend.ChatItem) {
 	// The turns' numbers are the conversation's own, and a history read back
 	// may number them anew: an end kept from before would close another turn.
 	delete(s.ends, id)
+	if s.rewindNotes[id] != "" {
+		s.putRewindNote(id)
+	}
 }
 
 // apply replaces the item with the update's id, or appends it.
@@ -217,6 +242,7 @@ func (s *chatStore) turn(t api.ChatTurn) {
 	}
 	s.running[t.SessionID] = t.Running
 	if t.Running {
+		delete(s.rewindNotes, t.SessionID)
 		return
 	}
 	s.forgetSent(t.SessionID)

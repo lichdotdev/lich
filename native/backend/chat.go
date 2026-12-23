@@ -28,6 +28,23 @@ func (c *Client) ChatKinds(ctx context.Context) ([]string, error) {
 	return callMethod(ctx, c, api.ChatKinds, api.None{})
 }
 
+// ChatRewindKinds is the providers whose chat goes back to an earlier
+// message.
+func (c *Client) ChatRewindKinds(ctx context.Context) ([]string, error) {
+	return callMethod(ctx, c, api.ChatRewindKinds, api.None{})
+}
+
+// ChatRewind takes session id's chat back to before the person's message
+// turn, putting back the files edited since when files is set.
+func (c *Client) ChatRewind(ctx context.Context, id string, turn int, files bool) (api.ChatRewound, error) {
+	return callMethod(ctx, c, api.ChatRewind, api.ChatRewindOptions{ID: id, Turn: turn, Files: files})
+}
+
+// ChatRewindFiles is what ChatRewind with files would put back.
+func (c *Client) ChatRewindFiles(ctx context.Context, id string, turn int) (api.ChatRewindPreview, error) {
+	return callMethod(ctx, c, api.ChatRewindFiles, api.ChatRewindOptions{ID: id, Turn: turn})
+}
+
 // ChatSetView asks for session id to be drawn in view; SessionViewEvent says
 // when it is.
 func (c *Client) ChatSetView(ctx context.Context, id, view string) error {

@@ -136,6 +136,7 @@ distinto.
 | Cuánto queda de tu plan | sí | sí | sí | solo OpenCode Go | no | no | sí | no |
 | En un chat, un aviso en el cuadro de mensaje dice cuánto llevas del límite de tu plan cuando pasa del 80%, con un enlace al uso del plan | sí | sí | sí | solo OpenCode Go | no | no | sin verificar | no |
 | Un chat que abres después de iniciar lich muestra su conversación antes de que arranque su agente | sí | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | no | cuando arranca el agente | cuando arranca el agente |
+| En el chat, volver a uno de tus mensajes, editarlo y seguir desde ahí | sí; también puede revertir los archivos que las herramientas de edición de Claude Code cambiaron desde entonces, no lo que cambió un comando | no | no | no | no | sin chat | no | no |
 | Lo que has gastado más allá de tu plan y su tope, en el tooltip de uso | sí | no | no | no | no | no | no | no |
 | Usar un restablecimiento de límite que da tu plan, desde el panel del perfil en la barra lateral | sí | no | no | no | no | no | no | no |
 | Los restablecimientos a demanda que tiene tu cuenta, en el tooltip de uso | no | sí | no | no | no | no | no | no |

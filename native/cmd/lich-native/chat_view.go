@@ -14,6 +14,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -198,6 +199,8 @@ type chatView struct {
 	quotes    []string
 	quoteRows []chatQuoteRow
 	quoteSel  ui.Clickable
+	// rewind is Edit from here on one of the person's messages, nil for none.
+	rewind *chatRewind
 	// unsent is a message the backend refused, handed back to the composer,
 	// ahead of what was typed since, on the next frame.
 	mu     sync.Mutex
@@ -410,6 +413,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	list := func(gtx C) D {
 		shown := p.enter(gtx.Now, rows, u.model.chat.holds(sv.ID), changed)
 		room := p.room(gtx, shown, gtx.Constraints.Max.Y)
+		leaving := p.leavingFrom(shown)
 		n := len(shown)
 		if room > 0 {
 			n++
@@ -435,6 +439,9 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 				// stretch of the viewport can show, one viewport either side
 				// so a scroll lands on drawn blocks.
 				p.window = markdown.ViewportWindow(-p.rowTop(shown, i), viewport)
+				if i >= leaving {
+					defer paint.PushOpacity(gtx.Ops, chatLeavingOpacity).Pop()
+				}
 				dims := p.rows.LayoutFlat(gtx, key, func(gtx C) D {
 					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D { return u.chatRow(gtx, th, p, sv, p.seen[key]) })
 				})
@@ -458,6 +465,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 			}
 		}
 		call.Add(gtx.Ops)
+		p.revealRewind(gtx, shown, d.Size.Y)
 		p.scrollbar(gtx, th, shown, room, d)
 		p.jumpToLatest(gtx, th, d.Size.Y, u.model.chat.isRunning(sv.ID))
 		// A row's window was placed by the height it had before, with a
@@ -575,6 +583,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 		p.restore(m)
 	}
 	p.dragging = u.drop.hinting(sv.ID) || *flagDropHint
+	u.rewindActs(gtx, p, sv)
 	u.attachActs(gtx, p, sv)
 	p.cardActs(gtx)
 	p.quoteActs(gtx)
@@ -670,7 +679,7 @@ func (u *window) submitChat(gtx C, p *chatPane, id string, working bool, asking 
 }
 
 // escapeChat runs Esc on the box once the slash list and the panel took
-// theirs; the search reads its own on its field, as Claude Code's prompt does: it takes a waiting message
+// theirs; the search reads its own on its field, as Claude Code's prompt does: it shuts Edit from here, takes a waiting message
 // back, rejects a waiting permission on an empty box, and otherwise stops the
 // turn running as Stop does, the box's text kept. A waiting question has the
 // keys on its card.
@@ -681,7 +690,7 @@ func (u *window) escapeChat(gtx C, p *chatPane, id string, waiting, asking *back
 			return
 		}
 		e, ok := ev.(key.Event)
-		if !ok || e.State != key.Press || u.unholdChat(p, id) {
+		if !ok || e.State != key.Press || p.shutRewind() || u.unholdChat(p, id) {
 			continue
 		}
 		switch {

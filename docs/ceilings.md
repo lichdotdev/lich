@@ -205,12 +205,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and Edit tools made in a chat spawned with checkpoints** (`internal/chat/rewind.go`, `claude_rewind.go`,
   `docs/providers/claude.md` › Chat rewind): `chat.Rewind` takes the message and every one after it out, then
   starts the chat again on the conversation, so the window reads what Claude Code resumes. The other providers
-  refuse it for now. It is refused while a turn runs or the agent has work in the background, since only ACP's
+  refuse it for now, and `chat.RewindKinds` leaves them out, so their messages' menu has no Edit from here. It is refused while a turn runs or the agent has work in the background, since only ACP's
   draft promises to stop the work of the messages it takes out, and while it runs the chat takes no message.
   Claude Code takes back one line per call, newest first: a refusal part way leaves the conversation cut there,
   and the chat restarts on it and says so. The files go back after the conversation, so a refused cut leaves them
   alone; once the conversation went back, the message comes back for the box even if the files or the restart
   failed. An edit made through Bash, or by a chat spawned before lich turned checkpoints on, never comes back.
+  The strip offers to put files back only where Claude Code's dry run lists some; that the rest stay is said only
+  when a call of the conversation shows a file changed, and an older backend's chats offer no rewind at all.
   The conversation read back leaves out what a rewind cut, but the cost and token ledger keeps it: those answers
   were billed. Crush has no chat.
 - **A session drawn as a chat takes the relay's tasks and notes as its next message, and nothing that needs its
