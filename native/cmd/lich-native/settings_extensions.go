@@ -100,7 +100,7 @@ type extensionRowState struct {
 	moreTip, state ui.Tooltip
 }
 
-// extensionsSettings is Settings › Extensions: Install from… on the title
+// extensionsSettings is Extensions: Install from… on the title
 // line, then every extension the store holds or, on its own tab, the catalog.
 type extensionsSettings struct {
 	store   *extensionStore

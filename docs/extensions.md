@@ -21,8 +21,8 @@ Each extension is one directory under lich's config directory:
 name is the extension's id. A symlinked directory works too, the way to develop an extension in place.
 
 `extensions.Restart` reads the directory again, so an edited `manifest.json` is what runs after it. One that no
-longer validates shows invalid with its reason and does not start; fix it and call Restart again, which Settings >
-Extensions offers in the menu of a row that is not running. A directory added by hand is found when lich starts.
+longer validates shows invalid with its reason and does not start; fix it and call Restart again, which Extensions
+offers in the menu of a row that is not running. A directory added by hand is found when lich starts.
 Changing `id` does not rename the extension, it makes the manifest invalid, since the id must equal the directory
 name.
 
@@ -62,8 +62,8 @@ release tag, or the folder, it came from. Do not ship a file by that name.
   stage's foot (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
   `place` shows every surface as a full screen.
 - A surface's `icon` names a glyph from the sets the window draws: a Lucide name, `lobe:name` or `devicon:name`.
-  `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the top bar and in Settings ›
-  Extensions: a PNG of at most 256 KB and 512 × 512 pixels, centered on a square, under the same path rules as
+  `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the top bar and in Extensions:
+  a PNG of at most 256 KB and 512 × 512 pixels, centered on a square, under the same path rules as
   `executable`. It keeps its own colors; one whose every visible pixel is black is a silhouette, drawn in the
   theme's colors as `icon` is, so export a black one to have it follow the theme. Keep `icon` set beside it: a
   lich older than `iconFile` draws that one.
@@ -352,7 +352,7 @@ locales/pt-br/board.json
   catalog can be named `other` unless its object is a plural.
 - lich reads the name and each surface's title from the namespace `extension`: `manifest.name` and
   `manifest.surfaces.<surface id>.title`, so `locales/pt-br/extension.json` is
-  `{"manifest": {"name": "Quadro", "surfaces": {"main": {"title": "Quadro"}}}}`. The top bar and Settings show
+  `{"manifest": {"name": "Quadro", "surfaces": {"main": {"title": "Quadro"}}}}`. The top bar and Extensions show
   the one for the interface's language, then English's, then the manifest's own text. A plural there is ignored.
 - Discovery and install read `locales/` and list the extension as invalid, with the reason, when a catalog is
   not valid JSON or holds something other than strings and objects, when anything inside `locales/` is a link,
@@ -422,7 +422,7 @@ title := cat.In(lang.Tag(), "board.count", i18n.Args{"count": len(cards)})
 
 ## Installing
 
-A person installs an extension the catalog does not list from **Install from…** in Settings › Extensions, in one
+A person installs an extension the catalog does not list from **Install from…** in Extensions, in one
 of two ways:
 
 - **From a folder** on disk holding `manifest.json` and the executable at its root. lich copies it into a staging
@@ -461,7 +461,7 @@ fails the old directory goes back and starts again. The [data directory](#keepin
 has to ship the same id as the extension it replaces.
 
 The window offers an update in a toast, once per release: Later puts that release off for good, and the row in
-Settings > Extensions keeps its Update button either way. An update whose manifest lists only permissions the
+Extensions keeps its Update button either way. An update whose manifest lists only permissions the
 installed version already has is installed on the click. One that lists a new permission opens the install
 confirmation first, with the new lines marked. One installed from a folder or placed by hand has no
 release to compare, and is updated by removing it and installing it again.
@@ -558,6 +558,6 @@ extension whose repository is revoked is stopped when lich next reads the catalo
 (`removed from the lich catalog: <reason>`), and never started again, nor updated; Remove still works and keeps its
 data. An install of a revoked repository is refused with the reason.
 
-Settings › Extensions shows the catalog lich holds, and reads it when lich holds none. Its covers, screenshots and
+Extensions shows the catalog lich holds, and reads it when lich holds none. Its covers, screenshots and
 icons go through lich, which fetches only an address the catalog names and holds each to the listing's limit. The
 reason a repository was revoked is shown as the catalog wrote it, in English, in every interface language.
