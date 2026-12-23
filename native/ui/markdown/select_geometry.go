@@ -3,18 +3,20 @@ package markdown
 // Where each rune of a cell is drawn, for selecting it. styledtext draws a
 // cell span by span and tells its callback only a piece's size, not where
 // the piece stands nor which runes it holds, so this file lays the spans out
-// again the way styledtext.TextStyle.Layout does (gioui.org/x v0.10.3) and
+// again the way styledtext.TextStyle.Layout does (lichdotdev/gio-x) and
 // keeps every rune's box. TestTheGeometryLaysOutAsStyledtextDraws pins the
 // two together.
 
 import (
 	"image"
 	"slices"
+	"unicode"
 	"unicode/utf8"
 
 	"gioui.org/f32"
 	"gioui.org/text"
 	"gioui.org/unit"
+	"gioui.org/x/richtext"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -65,14 +67,20 @@ func (c *markdownCell) geometry(gtx C, shaper *text.Shaper) *cellGeometry {
 	for k := 0; k < len(spans); k++ {
 		q := spans[k]
 		maxWidth := gtx.Constraints.Max.X - line.x
-		res := c.shapeSpan(gtx, shaper, maxWidth, q, true)
+		res := c.shapeSpan(gtx, shaper, maxWidth, q, true, false)
 		if res.multiLine && res.runes == 0 {
 			// a word wider than the line: styledtext lays it out wrapped
-			res = c.shapeSpan(gtx, shaper, maxWidth, q, false)
+			res = c.shapeSpan(gtx, shaper, maxWidth, q, false, false)
+		}
+		if last, _ := utf8.DecodeLastRuneInString(q.content); !res.multiLine && unicode.IsSpace(last) && last != '\n' {
+			if spaced := c.shapeSpan(gtx, shaper, maxWidth, q, true, true); spaced.runes == res.runes && spaced.width <= maxWidth {
+				res = spaced
+			}
 		}
 		force := line.x > 0 && res.width > maxWidth
 		if !force {
-			line.add(res)
+			ascent, descent := fontExtent(gtx, shaper, c.spans[q.i])
+			line.add(res, ascent, descent)
 		}
 		if res.multiLine || res.endedWithNewline || k == len(spans)-1 || force {
 			g.boxes = line.end(g.boxes, gtx.Sp(c.lineSize()), c.lineHeightScale())
@@ -89,15 +97,31 @@ func (c *markdownCell) geometry(gtx C, shaper *text.Shaper) *cellGeometry {
 	return g
 }
 
-// lineRunes is the line being laid out: its runes so far, how far they reach
-// and the height of its tallest piece, and the top of the line.
-type lineRunes struct {
-	boxes   []runeBox
-	x, h, y int
+// fontExtent is how far a span's own font rises over the baseline and falls
+// under it, styledtext's fontAscent.
+func fontExtent(gtx C, shaper *text.Shaper, span richtext.SpanStyle) (ascent, descent int) {
+	shaper.LayoutString(text.Parameters{
+		Font:     span.Font,
+		PxPerEm:  fixed.I(gtx.Sp(span.Size)),
+		MaxWidth: gtx.Constraints.Max.X,
+		Locale:   gtx.Locale,
+	}, "x")
+	g, _ := shaper.NextGlyph()
+	return int(g.Y), g.Descent.Ceil()
 }
 
-// add puts a piece at the end of the line.
-func (l *lineRunes) add(res shapedPiece) {
+// lineRunes is the line being laid out: its runes so far, how far they reach,
+// the most its spans' own fonts rise over the baseline and fall under it, and
+// the top of the line.
+type lineRunes struct {
+	boxes           []runeBox
+	x, y            int
+	ascent, descent int
+}
+
+// add puts a piece of a span at the end of the line, the span's font rising
+// ascent and falling descent.
+func (l *lineRunes) add(res shapedPiece, ascent, descent int) {
 	if n := len(res.boxes); n > 0 && res.boxes[n-1].top == 0 {
 		// the next piece starts at this one's width, a rounded-up edge:
 		// the last rune reaches it, or a gap shows between
@@ -108,44 +132,45 @@ func (l *lineRunes) add(res shapedPiece) {
 		l.boxes = append(l.boxes, b)
 	}
 	l.x += res.width
-	l.h = max(l.h, res.height)
+	l.ascent, l.descent = max(l.ascent, ascent), max(l.descent, descent)
 }
 
-// end appends the line's runes to boxes, each piece standing on the line's
-// top as tall as its tallest, and starts the next line one line height,
+// end appends the line's runes to boxes, each from the line's top to its
+// bottom, and starts the next line one line height,
 // size scaled, under it, as styledtext does.
 func (l *lineRunes) end(boxes []runeBox, size int, scale float32) []runeBox {
 	for _, b := range l.boxes {
 		if b.top == 0 {
-			b.height = l.h
+			b.height = l.ascent + l.descent
 		}
 		b.top += l.y
 		boxes = append(boxes, b)
 	}
 	l.boxes = l.boxes[:0]
 	l.y += int(float32(size) * scale)
-	l.x, l.h = 0, 0
+	l.x, l.ascent, l.descent = 0, 0, 0
 	return boxes
 }
 
 // shapeSpan is styledtext's layoutSpan and iterateSpan for what is left of a
 // span, on maxWidth of line.
-func (c *markdownCell) shapeSpan(gtx C, shaper *text.Shaper, maxWidth int, q queuedSpan, truncate bool) shapedPiece {
+func (c *markdownCell) shapeSpan(gtx C, shaper *text.Shaper, maxWidth int, q queuedSpan, truncate, keepSpace bool) shapedPiece {
 	span := c.spans[q.i]
 	maxLines := 0
 	if truncate {
 		maxLines = 1
 	}
 	shaper.LayoutString(text.Parameters{
-		Font:            span.Font,
-		PxPerEm:         fixed.I(gtx.Sp(span.Size)),
-		MaxLines:        maxLines,
-		MaxWidth:        maxWidth,
-		Truncator:       "\u200b",
-		Locale:          gtx.Locale,
-		WrapPolicy:      text.WrapWords,
-		LineHeight:      fixed.I(gtx.Sp(c.lineSize())),
-		LineHeightScale: c.lineHeightScale(),
+		Font:             span.Font,
+		PxPerEm:          fixed.I(gtx.Sp(span.Size)),
+		MaxLines:         maxLines,
+		MaxWidth:         maxWidth,
+		Truncator:        "\u200b",
+		Locale:           gtx.Locale,
+		WrapPolicy:       text.WrapWords,
+		LineHeight:       fixed.I(gtx.Sp(c.lineSize())),
+		LineHeightScale:  c.lineHeightScale(),
+		DisableSpaceTrim: keepSpace,
 	}, q.content)
 	res := readPiece(shaper, image.Rectangle{Max: gtx.Constraints.Max})
 	if res.runes < utf8.RuneCountInString(q.content) {

@@ -281,9 +281,12 @@ their text with the tone itself.
   semibold, both in the tone, `Space(0.5)` over the text. The text is prose's color, not a quote's muted one:
   an alert is meant to be read. These are GitHub's five colors, kept as GitHub draws them so an alert reads
   the same here as on the agent's pull request.
-- Markdown text is selectable inside one cell (a paragraph, a heading, a list item's text, a table cell, a code
-  block): a drag past 3dp selects by character, a double click a word, a triple click the cell, and the text
-  cursor shows over it. The selection fills each rune's glyph box, not the line's leading, in the code views'
+- Markdown text is selectable, across the paragraphs, headings, list items and code blocks of one message: a drag
+  past 3dp selects by character, a double click (its presses within 6dp of each other) a word, a triple click the
+  whole block, a drag after either goes on by word or by block, Shift+click extends to the click, and the text
+  cursor shows over it. Inside one table cell a drag selects its characters; from one cell to another it takes the
+  rectangle of whole cells between them, so a drag down a column takes that column alone, and one that leaves the
+  table takes its rows whole. Ctrl+C puts a tab between the cells of a row, a Quote a bar. The selection fills each rune's glyph box, not the line's leading, in the code views'
   `Theme.Code.Selection` composited on the surface, under the glyphs. A plain click still opens a link, a
   Ctrl+click a path; a press that becomes a drag selects instead. Ctrl+C copies what is read (no room around
   inline code or before a mark), Escape or a press anywhere else lets go, and the composer keeps the keyboard.
