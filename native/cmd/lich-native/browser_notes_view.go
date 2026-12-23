@@ -57,6 +57,7 @@ var (
 	noteTrayInset = ui.Space(2)
 	// noteMarkSide is a note's number tag, and the sketch's pencil column.
 	noteMarkSide = ui.Space(4)
+	noteMarkWide = ui.Space(5.5)
 	// noteRowsShown is how many notes the tray shows before it scrolls.
 	noteRowsShown = 3
 	// noteClosingMax is the closing note's ceiling; a longer one scrolls.
@@ -217,16 +218,18 @@ func (u *window) notePin(gtx C, n *browserNotes, i int, r image.Rectangle) {
 }
 
 // noteTab is a note's number on the pick's color, a noteMarkSide square that
-// widens only past what the digits need: square at the bottom when it sits on
-// an outline (onOutline), rounded all round in the popover and the tray.
+// widens only past what the digits need or what its column asks for as the
+// minimum width: square at the bottom when it sits on an outline (onOutline),
+// rounded all round in the popover and the tray.
 func (u *window) noteTab(gtx C, num int, onOutline bool) D {
 	white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
 	side := gtx.Dp(noteMarkSide)
+	column := gtx.Constraints.Min.X
 	gtx.Constraints.Min = image.Point{}
 	macro := op.Record(gtx.Ops)
 	digits := u.theme.Text(ui.Text2XS, strconv.Itoa(num)).Mono().In(white).Weight(font.SemiBold).Layout(gtx)
 	call := macro.Stop()
-	size := image.Pt(max(side, digits.Size.X+gtx.Dp(ui.Space(2))), side)
+	size := image.Pt(max(side, column, digits.Size.X+gtx.Dp(ui.Space(2))), side)
 	radius := gtx.Dp(ui.RadiusSM)
 	shape := clip.RRect{Rect: image.Rectangle{Max: size}, NW: radius, NE: radius, SE: radius, SW: radius}
 	if onOutline {
@@ -566,7 +569,7 @@ func (u *window) sketchRow(gtx C, n *browserNotes) D {
 	return noteRowInset.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(noteMarkSide), gtx.Dp(noteMarkSide)))
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(n.markColumn()), gtx.Dp(noteMarkSide)))
 				return layout.Center.Layout(gtx, func(gtx C) D { return icBrowserDraw.Layout(gtx, ui.Space(3.5), notePick) })
 			}),
 			ui.Gap(2),
@@ -576,6 +579,15 @@ func (u *window) sketchRow(gtx C, n *browserNotes) D {
 			}),
 		)
 	})
+}
+
+// markColumn is the width of the tray's numbers, the same in every row: from
+// ten notes on it fits two digits.
+func (n *browserNotes) markColumn() unit.Dp {
+	if len(n.list) >= 10 {
+		return noteMarkWide
+	}
+	return noteMarkSide
 }
 
 // noteRowInset is a tray row's padding: its mark on the tray's text column,
@@ -600,7 +612,10 @@ func (u *window) noteRow(gtx C, n *browserNotes, i int) D {
 		}
 		return noteRowInset.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.noteTab(gtx, i+1, false) }),
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min.X = gtx.Dp(n.markColumn())
+					return u.noteTab(gtx, i+1, false)
+				}),
 				ui.Gap(2),
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(ui.Space(48)))

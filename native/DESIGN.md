@@ -1310,7 +1310,7 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
   session, and the tools' chords are in their tooltips.
 - **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
   what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
-  sketch's pencil stands in the same column.
+  sketch's pencil stands in the same column. From ten notes on, every number in the tray is `Space(5.5)` (22) wide.
 - **The new-tab page** is the backend's HTML, drawn with the window's tokens sent over `browser.NewTabPage`
   (`browser_newtab.go`): `Background` for the page, `Card` for the address field, `Accent` for a hovered row,
   `Border` for the field's edge and `MutedForeground` for the section labels, the commands and the ages. One
