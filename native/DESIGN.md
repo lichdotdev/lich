@@ -1434,7 +1434,9 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   cannot know how many there will be, stands as tall; on a wider one they go under it only where the title would
   keep less than 300 beside them. `⋯` stays on the title's line. A pull
   request that is over keeps a disabled ghost naming how it ended in Merge's place. The loading head is laid out
-  by the same code (`pullHead`), so nothing moves when the read lands.
+  by the same code (`pullHead`), so nothing moves when the read lands. Under it, the loading
+  Conversation already has the session and checkout lines where the index row or the checkout's chip names the
+  branch.
 - **Conversation** opens first, with the facts in a column (260) at its right, a line each (`factLine`):
   branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here. A fact it
   does not have is left out, never "none". The facts stand still while the conversation scrolls; a narrow island

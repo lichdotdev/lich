@@ -198,7 +198,7 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 func (v *pullView) loadingLayout(gtx C, th *ui.Theme, p *pullsScreen) D {
 	heading := func(gtx C, island int, below layout.Widget) D { return skeletonHeading(gtx, th, island, below) }
 	return v.withToolbar(gtx, th, p, heading,
-		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th) })
+		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th, p) })
 }
 
 // pullHeading is the title row over the tabs, on an island that wide; below is

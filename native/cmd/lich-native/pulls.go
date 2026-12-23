@@ -100,6 +100,20 @@ type pullsScreen struct {
 	tour *driver.Tour
 }
 
+// knownHead is the head branch of the open pull request before its detail is
+// read: the index's row or the checkout's chip has it, "" while neither does.
+func (p *pullsScreen) knownHead() string {
+	for _, row := range p.store.list(p.project.Path, p.state).val {
+		if row.Number == p.selected {
+			return row.HeadRefName
+		}
+	}
+	if p.selected == p.branchPR {
+		return p.branch
+	}
+	return ""
+}
+
 // reviewSession is where the pull request's comments go: a session in the
 // checkout of its head branch, the window's active one when it sits there and
 // the first otherwise, "" when none does. target keys its comment batch: that checkout, shared with its

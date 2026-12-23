@@ -93,20 +93,28 @@ func (v *pullView) facts(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail
 		lines = append(lines, func(gtx C) D { return factLine(gtx, th, &v.checksFact, ic, fg, text, "") })
 	}
 	lines = append(lines, v.reviewerLines(th, p, d)...)
-	if wt, ok := p.checkedOut(d.HeadRefName); ok {
-		lines = append(lines, layout.Spacer{Height: ui.Space(3)}.Layout)
-		for _, id := range p.sessionsIn(p.project.ID, wt.Path) {
-			lines = append(lines, func(gtx C) D {
-				return factLine(gtx, th, nil, icPullSession, th.MutedForeground, p.sessionLabel(id), "")
-			})
-		}
-		lines = append(lines, func(gtx C) D { return factLine(gtx, th, nil, icCheckout, th.MutedForeground, checkoutName(wt), "") })
-	}
+	lines = append(lines, p.hereLines(th, d.HeadRefName)...)
 	children := make([]layout.FlexChild, len(lines))
 	for i, w := range lines {
 		children[i] = layout.Rigid(w)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// hereLines are the sessions and the checkout branch has here, set off from
+// what GitHub says; none while no checkout holds it.
+func (p *pullsScreen) hereLines(th *ui.Theme, branch string) []layout.Widget {
+	wt, ok := p.checkedOut(branch)
+	if !ok {
+		return nil
+	}
+	lines := []layout.Widget{layout.Spacer{Height: ui.Space(3)}.Layout}
+	for _, id := range p.sessionsIn(p.project.ID, wt.Path) {
+		lines = append(lines, func(gtx C) D {
+			return factLine(gtx, th, nil, icPullSession, th.MutedForeground, p.sessionLabel(id), "")
+		})
+	}
+	return append(lines, func(gtx C) D { return factLine(gtx, th, nil, icCheckout, th.MutedForeground, checkoutName(wt), "") })
 }
 
 // shownLogin drops the "app/" gh puts before a bot's login on a pull request,

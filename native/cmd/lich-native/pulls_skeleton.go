@@ -45,8 +45,8 @@ func (v *pullView) skeletonTabs(gtx C, th *ui.Theme) D {
 
 // skeletonConversationTab is conversationTab: the messages' shapes beside the
 // facts, stacked the same way on an island too narrow for both.
-func skeletonConversationTab(gtx C, th *ui.Theme) D {
-	facts := func(gtx C) D { return skeletonFacts(gtx, th) }
+func skeletonConversationTab(gtx C, th *ui.Theme, here []layout.Widget) D {
+	facts := func(gtx C) D { return skeletonFacts(gtx, th, here) }
 	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
 		rows := func(gtx C) D { return skeletonConversation(gtx, th) }
 		if over == nil {
@@ -60,17 +60,20 @@ func skeletonConversationTab(gtx C, th *ui.Theme) D {
 // reading width.
 var skeletonProseLines = []float32{1, 0.96, 0.98, 0.93, 0.6}
 
-// skeletonFacts is facts' first lines.
-func skeletonFacts(gtx C, th *ui.Theme) D {
+// skeletonFacts is facts' first lines over here, the ones already known.
+func skeletonFacts(gtx C, th *ui.Theme, here []layout.Widget) D {
 	var children []layout.FlexChild
 	for _, w := range []unit.Dp{ui.Space(35), ui.Space(27), ui.Space(40)} {
 		children = append(children, layout.Rigid(th.SkeletonBar(w, factHeight, ui.Space(3)).Layout))
+	}
+	for _, line := range here {
+		children = append(children, layout.Rigid(line))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
 // skeletonTab is the open tab's content while the pull request loads.
-func (v *pullView) skeletonTab(gtx C, th *ui.Theme) D {
+func (v *pullView) skeletonTab(gtx C, th *ui.Theme, p *pullsScreen) D {
 	tab := tabConversation
 	if i := v.tabs.Selected; i >= 0 && i < len(skeletonTabOrder) {
 		tab = skeletonTabOrder[i]
@@ -83,5 +86,5 @@ func (v *pullView) skeletonTab(gtx C, th *ui.Theme) D {
 	case tabChecks:
 		return skeletonList(gtx, th)
 	}
-	return skeletonConversationTab(gtx, th)
+	return skeletonConversationTab(gtx, th, p.hereLines(th, p.knownHead()))
 }

@@ -2023,7 +2023,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A pull request's loading head can still be shorter than the loaded one** (`pullHead`,
   `native/cmd/lich-native/pulls_view.go`): it knows Open in Session and Merge, not the buttons the pull request's
   state adds. The content moves down when they wrap to a second line on a narrow island, or push the actions under
-  the title on an island just past narrow.
+  the title on an island just past narrow. On a narrow island the conversation under the facts also moves by a
+  line for each fact past or short of the three drawn loading, and by the session and checkout lines where neither
+  the index row nor the checkout's chip named the branch in time.
 - **A pull request's image costs GitHub calls the clone could not answer** (`internal/project/blob.go`): `/blob`
   reads an object this clone lacks from the contents API, the way `FileLines` does, and the old side stands on
   the merge base, which gh does not report (`baseRefOid` is the base branch's tip, wrong once the base moved).

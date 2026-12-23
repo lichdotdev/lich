@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -249,6 +250,73 @@ func TestANarrowHeadKeepsTheContentWhereItLands(t *testing.T) {
 			r.settle(t)
 			if loaded := r.glyph(t, tabConversation.label()).Y; loaded != skeleton {
 				t.Errorf("the tabs sit at y=%d while loading and y=%d loaded", skeleton, loaded)
+			}
+		})
+	}
+}
+
+// avatarTop is where the first avatar, or its shape, starts in column x under
+// from: the facts' glyphs and lines over it are all shorter.
+func avatarTop(t *testing.T, r *frameRig, img *image.RGBA, x, from int) int {
+	t.Helper()
+	ground, run := img.RGBAAt(2, r.size.Y/2), 0
+	for y := from; y < r.size.Y; y++ {
+		if run++; img.RGBAAt(x, y) == ground {
+			run = 0
+		}
+		if run == int(authorAvatarSize)-4 {
+			return y - run + 1
+		}
+	}
+	t.Fatalf("no avatar in column %d", x)
+	return 0
+}
+
+// The sessions and checkout of the pull request's branch stand while it loads,
+// so the conversation under a narrow island's facts stays where it was.
+func TestTheSessionLinesStandWhileThePullRequestLoads(t *testing.T) {
+	for name, checkouts := range map[string][]backend.Worktree{
+		"with a session": {{Name: "fix", Path: "/wt/fix"}},
+		"without one":    nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			hold := make(chan struct{})
+			// Three fact lines, as many as the loading tab draws shapes for.
+			d := backend.PRDetail{Mergeable: "MERGEABLE", Checks: backend.ChecksRollup{Total: 1, Failed: 1}, Reviewers: []backend.PRReviewer{{Login: "lia"}}}
+			p, r := conversationRig(t, d, func(method string) (any, int) {
+				switch method {
+				case "project.PullRequestDetail":
+					<-hold
+				case "project.ListPullRequests":
+					return []backend.PRSummary{{Number: 7, State: "OPEN", HeadRefName: "fix"}}, http.StatusOK
+				case "project.ListCheckouts":
+					return checkouts, http.StatusOK
+				case "project.PullRequestConversation":
+					return talkFixture(), http.StatusOK
+				}
+				return nil, http.StatusOK
+			})
+			p.sessionsIn = func(string, string) []string { return []string{"s1"} }
+			p.sessionLabel = func(string) string { return "Fix the LSP hover" }
+			r.size = image.Pt(narrowHeadIsland, 700)
+			release := sync.OnceFunc(func() { close(hold) })
+			t.Cleanup(release)
+			// The skeleton pulses, so it never settles: frame while its reads land.
+			for deadline := time.Now().Add(time.Second); time.Now().Before(deadline) && !r.shows("Fix the LSP hover"); time.Sleep(time.Millisecond) {
+				r.frame()
+			}
+			tabs := r.glyph(t, tabConversation.label()).Y
+			during := r.shows("Fix the LSP hover")
+			if during != (checkouts != nil) {
+				t.Errorf("a session line while loading: %v", during)
+			}
+			loading := renderRig(t, r)
+			release()
+			r.waitFor(t, "octo")
+			x := r.glyph(t, "ana").X - 2 - int(authorAvatarGap+authorAvatarSize/2)
+			loaded := avatarTop(t, r, renderRig(t, r), x, tabs+30)
+			if was := avatarTop(t, r, loading, x, tabs+30); was != loaded {
+				t.Errorf("the conversation starts at y=%d while loading and y=%d loaded", was, loaded)
 			}
 		})
 	}
