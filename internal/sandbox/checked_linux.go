@@ -133,7 +133,7 @@ func (s Spec) checked() (checks, error) {
 			return checks{}, err
 		}
 	}
-	config := lichConfigDir(s.Home)
+	config := lichConfigDirs(s.Home)[0]
 	lich, err := locate(config)
 	if errors.Is(err, fs.ErrNotExist) {
 		return c, nil

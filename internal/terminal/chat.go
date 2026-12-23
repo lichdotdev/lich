@@ -304,7 +304,7 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 	if opts.Kind == providers.Claude {
 		l.spec.env = append(l.spec.env, claudeCheckpointEnv+"=true")
 	}
-	started := spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), chat: true, plugin: l.plugin, checkout: l.spec.checkout}
+	started := spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), chat: true, plugin: l.plugin, checkout: l.spec.checkout, confined: l.confined, holdsHidden: l.confined && holdsHidden(l.spec.checkout)}
 	// Dropped before Done closes, so whoever waited the process out can start
 	// the terminal at once; only this process's own entry, in case one started
 	// after it under the same id. The turn is left to the chat to close: it

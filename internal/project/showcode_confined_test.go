@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/sandbox"
 	"github.com/lichdotdev/lich/internal/scope"
 )
 
@@ -118,5 +119,70 @@ func TestShowCodeStillShowsAConfinedSessionItsCheckout(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "src"), 0o755) })
 	if _, err := s.ShowCode(ctx, api.ShowCodeOptions{ID: "s1", Path: "src/a.go"}); err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("err = %v, want its own folder's permission named", err)
+	}
+}
+
+// The checkout itself swapped for a link gets one answer, wherever it goes.
+func TestShowCodeRefusesAConfinedSessionASwappedCheckout(t *testing.T) {
+	s, dir, emitted := showCodeRig(t)
+	born, err := sandbox.Identity(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetConfinedView(func(dir string) (*sandbox.View, bool, error) {
+		root, err := sandbox.OpenSame(dir, born)
+		if err != nil {
+			return nil, true, err
+		}
+		return sandbox.NewView(root, nil), true, nil
+	})
+	out := t.TempDir()
+	if err := os.WriteFile(filepath.Join(out, "file"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, dir+"-was"); err != nil {
+		t.Skipf("cannot move the checkout: %v", err)
+	}
+	for _, target := range []string{out, filepath.Join(out, "absent")} {
+		if err := os.Symlink(target, dir); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		for _, path := range []string{"file", "absent", filepath.Join(out, "file")} {
+			_, err := s.ShowCode(scope.With(t.Context(), "s1"), api.ShowCodeOptions{ID: "s1", Path: path, Line: 1})
+			if want := "outside this session's checkout: " + path; err == nil || err.Error() != want {
+				t.Errorf("%s with the checkout at %s: err = %v, want %q", path, target, err, want)
+			}
+		}
+		if err := os.Remove(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(*emitted) != 0 {
+		t.Errorf("a refused request reached the window: %v", *emitted)
+	}
+}
+
+// Moved away between the open and the lookup, the checkout gets that answer too.
+func TestShowCodeTellsAConfinedSessionNothingOfACheckoutThatWent(t *testing.T) {
+	s, dir, _ := showCodeRig(t)
+	s.SetConfinedView(func(string) (*sandbox.View, bool, error) {
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			return nil, true, err
+		}
+		return sandbox.NewView(root, nil), true, os.RemoveAll(dir)
+	})
+	_, err := s.ShowCode(scope.With(t.Context(), "s1"), api.ShowCodeOptions{ID: "s1", Path: "src/a.go", Line: 1})
+	if want := "outside this session's checkout: src/a.go"; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+// A session set to run confined where the machine has no sandbox.
+func TestShowCodeReadsTheCheckoutWhenNothingIsHidden(t *testing.T) {
+	s, _, _ := showCodeRig(t)
+	s.SetConfinedView(func(string) (*sandbox.View, bool, error) { return nil, false, nil })
+	if _, err := s.ShowCode(scope.With(t.Context(), "s1"), api.ShowCodeOptions{ID: "s1", Path: "src/a.go", Line: 1}); err != nil {
+		t.Error(err)
 	}
 }

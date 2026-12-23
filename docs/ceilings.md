@@ -3413,7 +3413,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`confinedShot`, `internal/browser/confined_shot.go`), since lich writes the file from outside the sandbox: any
   other path gets one refusal, a checkout whose path came to name another directory since the session started does
   too (`sandbox.OpenSame`), and a checkout that holds what the sandbox hides, a project opened on the home,
-  leaves the artifact folder alone (`sandbox.HoldsHidden`). It is not a
+  leaves the artifact folder alone (`terminal.HoldsHidden`, as it was at the start or is now). It is not a
   sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
   keeps its logins (below).
 - **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,
@@ -3531,7 +3531,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   checkout is asked for and holds the port until lich exits; a port something else holds moves it to the next
   free one in the window, so that checkout's origin, and the storage a page keeps under it, changes until it
   gets its port back. Everything under the directory is served, ignored files included, and the root is
-  the spawn directory, so a session started in the home directory serves all of it. `os.Root` refuses `..` and
+  the spawn directory, so a session started in the home directory serves all of it. Once a session has run in the
+  sandbox, and until lich exits, a checkout that holds what the sandbox hides is served without it
+  (`terminal.ConfinedView`, `sandbox.View`), to whoever asks, since the sandbox does not close a loopback port:
+  lich's config directory, what the sandbox mounts back of it included, and the worktrees folder answer as missing
+  files, also through a link or after a folder above them is renamed. The end of the session does not lift it: a page
+  outlives its session's process. A checkout no session was started in, one whose path came to name another
+  directory, and every checkout while one of those two folders cannot be read are not served at all. So a session
+  outside the sandbox started in the home cannot preview a file in those two until lich restarts. A worktree a
+  session was started in is a checkout of its own and is served as such. `project.ShowCode` reads a confined session's checkout the same way. `os.Root` refuses `..` and
   symlinks leading out, and a request whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` is refused,
   so a page elsewhere cannot rebind a name of its own to the machine and read the checkout through it. It is a static server: no reload on save, no SPA fallback, no headers of the project's.
   The root stays the checkout whatever file is opened, so a build in a subdirectory that links its assets from
