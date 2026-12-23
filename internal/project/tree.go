@@ -196,22 +196,29 @@ func (s *Service) ReadFile(_ context.Context, opts api.CheckoutFileOptions) (str
 		}
 		return "", fmt.Errorf("stat %s: %w", opts.Rel, pathErr.Err)
 	}
-	info, err := os.Stat(full)
+	return previewText(opts.Rel,
+		func() (os.FileInfo, error) { return os.Stat(full) },
+		func() ([]byte, error) { return os.ReadFile(full) })
+}
+
+// previewText is the text of the file rel names, or why ReadFile refuses it.
+func previewText(rel string, stat func() (os.FileInfo, error), read func() ([]byte, error)) (string, error) {
+	info, err := stat()
 	if err != nil {
-		return "", fmt.Errorf("stat %s: %w", opts.Rel, err)
+		return "", fmt.Errorf("stat %s: %w", rel, err)
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file", opts.Rel)
+		return "", fmt.Errorf("%s is not a regular file", rel)
 	}
 	if info.Size() > maxReadFileSize {
-		return "", fmt.Errorf("%s is too large to preview (%d bytes)", opts.Rel, info.Size())
+		return "", fmt.Errorf("%s is too large to preview (%d bytes)", rel, info.Size())
 	}
-	data, err := os.ReadFile(full)
+	data, err := read()
 	if err != nil {
-		return "", fmt.Errorf("read %s: %w", opts.Rel, err)
+		return "", fmt.Errorf("read %s: %w", rel, err)
 	}
 	if isBinary(data) {
-		return "", fmt.Errorf("%s is a binary file", opts.Rel)
+		return "", fmt.Errorf("%s is a binary file", rel)
 	}
 	return displayText(data), nil
 }

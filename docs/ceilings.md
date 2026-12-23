@@ -3585,6 +3585,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   screen is saved first, and asks Save, Discard or Cancel only when its save failed or a disk change waits on
   the user; an agent's `show_code` never asks: while the editor is on the stage, or holds such a file, it only
   offers the lines in a toast. A path outside the session's checkout (a dependency's sources, the JDK, another worktree) is refused.
+  A session in the sandbox gets that refusal whatever is there (`confinedText`, `internal/project/showcode.go`):
+  its path is read as spelled, from the checkout's own path or the one its links resolve to, and only links that
+  never leave the checkout are followed, so an absolute link is refused even when it points back inside.
   The terminal underlines by the text alone, because the
   hover runs every frame and cannot touch the disk: a `path:line` naming nothing still underlines, and the
   click answers with a toast, as it does for a host written like `example.com:443`. Only a soft-wrapped path is
