@@ -1264,8 +1264,9 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
   button, `Space(1)` between them. The front page is a capsule: its 14px icon (corners `RadiusSM`), its title in
   `TextXS` medium, its address muted (`shortURL`), then, only when they say something, the zoom off 100% and a
   `key-round` while the page keeps its logins ("Logins are kept" in its tooltip, a click opens the project's
-  Settings › Browser). The × is up only under the pointer. The title is `Foreground` in the focused pane and
-  `MutedForeground` in the others. Every other page is a `RowHeight` square on `Raised` with its icon, its name in
+  Settings › Browser). The × is up only under the pointer, its room kept without it, so the key beside it holds
+  still. A long title is cut where the address would have less than its own width, or half the line. The title is
+  `Foreground` in the focused pane and `MutedForeground` in the others. Every other page is a `RowHeight` square on `Raised` with its icon, its name in
   a tooltip; a click brings it into the capsule. Short of room the squares shrink and the gaps close before the
   capsule does.
 - **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
@@ -1275,7 +1276,8 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
 - **Loading** runs a 2px line along the capsule's foot, over and over: it says nothing of how far. A page behind
   spins in its square.
 - **The address** is typed in the capsule's place: a click on it shows the whole URL, selected, on a
-  `Background` well edged in the page's color at 0.60. A blank page and the new-tab page show the placeholder.
+  `Background` well edged in the page's color at 0.60. Esc drops what was not sent and gives the keys back to the
+  page. A blank page and the new-tab page show the placeholder.
 - **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. The `⋯` menu is the
   page zoom (its reset wears the chord in a key cap) and Open DevTools, in a menu's 26 rows under the Zoom row's
   28. Open in a window is not here: it is an
@@ -1293,7 +1295,8 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,
   the message and a prompt's field, the ghost `SizeIconXS` × at its top right, which answers as Esc does, and the
   buttons at the right, Cancel (outline) wearing Esc's cap and the answer wearing `↵`'s.
-- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, `Space(80)` (320) wide, on
+- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, `Space(80)` (320) wide or what the page holds with
+  `Space(2)` at its sides, on
   `Popover` in `RadiusLG` on `ui.ElevationMid` with the floating ring: it floats over a website, often a light
   one, where a hairline alone is lost. `Space(3)` in and `Space(2)` between its parts: the number tag, "Note"
   ("Note 2" while editing one) in `TextSM` medium and the element in mono `Text2XS` muted on one line, cut with an

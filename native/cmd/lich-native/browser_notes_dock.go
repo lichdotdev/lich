@@ -200,8 +200,10 @@ func (u *window) notesPill(gtx C, n *browserNotes) D {
 // noteTools is Select and Draw, the one that is on filled, and the pencil's
 // colors beside them while it draws.
 func (u *window) noteTools(gtx C, n *browserNotes) D {
+	// The bar is the popover's surface: a fill is a step over it.
+	bar := u.theme.On(u.theme.Popover)
 	tool := func(click *ui.Clickable, ic *icons.Icon, label string, on bool) layout.Widget {
-		b := u.theme.Button(click, label)
+		b := bar.Button(click, label)
 		b.Icon, b.Size, b.Variant = ic, ui.SizeSM, ui.VariantGhost
 		if on {
 			b.Variant = ui.VariantSecondary

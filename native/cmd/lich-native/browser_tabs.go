@@ -211,30 +211,16 @@ func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, c
 	return closeAt
 }
 
-// capsuleLine is the capsule's words and controls on one line.
+// capsuleLine is the capsule's words, marks and × on one line.
 func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.BrowserTab, closer *ui.Clickable, closeTip *ui.Tooltip, closing, focused bool) image.Rectangle {
 	size := gtx.Constraints.Max
 	pad := ui.Space(2)
-	title, address := tabLabel(tab), p.url.Text()
-	if address == "" && !tab.DevTools && (tab.NewTab || tab.Title == "") {
-		title, address = "", i18n.T("layouts.browser.address")
-	} else if tab.Title == "" && !tab.DevTools {
-		title = ""
-	}
 	// The title reads as the pane's focus.
 	ink := th.Foreground
 	if !focused {
 		ink = th.MutedForeground
 	}
-	words := func(gtx C) D {
-		gtx.Constraints.Min.Y = 0
-		var line []layout.FlexChild
-		if title != "" {
-			line = append(line, layout.Rigid(th.Text(ui.TextXS, title).Weight(font.Medium).In(ink).Layout), ui.Gap(2))
-		}
-		line = append(line, layout.Flexed(1, th.Text(ui.TextXS, address).Muted().Layout))
-		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
-	}
+	title, address := capsuleText(tab, p.url.Text())
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			if tab.Paused {
@@ -244,26 +230,19 @@ func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.Brow
 			return u.siteMark(gtx, th, tab)
 		}),
 		ui.Gap(2),
-		layout.Flexed(1, words),
+		layout.Flexed(1, func(gtx C) D { return capsuleWords(gtx, th, title, address, ink) }),
 	}
-	if u.browserZoom != defaultZoom {
-		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, zoomDisplay(u.browserZoom)).Muted().Layout))
-	}
-	if p.keepsLogins {
-		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-			tip := th.Tooltip(&u.root, &p.loginsTip, i18n.T("layouts.browser.loginsKept"))
-			return tip.Layout(gtx, func(gtx C) D {
-				return p.logins.Layout(gtx, func(gtx C) D { return icBrowserLogins.Layout(gtx, browserGlyph, th.MutedForeground) })
-			})
-		}))
-	}
+	children = append(children, u.capsuleMarks(p, th)...)
 	closeSide := gtx.Dp(ui.Space(4))
-	if closing {
-		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-			tip := th.Tooltip(&u.root, closeTip, i18n.T("layouts.browser.closeTab"))
-			return tip.Layout(gtx, th.CornerButton(closer, icTabClose, p.tabFlash(gtx, "close "+tab.ID)).Layout)
-		}))
-	}
+	// The ×'s room is there before it shows: what stands beside it must not
+	// move under the pointer.
+	children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+		if !closing {
+			return D{Size: image.Pt(closeSide, 0)}
+		}
+		tip := th.Tooltip(&u.root, closeTip, i18n.T("layouts.browser.closeTab"))
+		return tip.Layout(gtx, th.CornerButton(closer, icTabClose, p.tabFlash(gtx, "close "+tab.ID)).Layout)
+	}))
 	layout.Inset{Left: pad, Right: pad}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = gtx.Constraints.Max
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -273,6 +252,59 @@ func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.Brow
 	}
 	right := size.X - gtx.Dp(pad)
 	return image.Rect(right-closeSide, (size.Y-closeSide)/2, right, (size.Y+closeSide)/2)
+}
+
+// capsuleText is the capsule's title and address for a field reading typed: a
+// blank page shows the field's placeholder alone.
+func capsuleText(tab api.BrowserTab, typed string) (title, address string) {
+	if typed == "" && !tab.DevTools && (tab.NewTab || tab.Title == "") {
+		return "", i18n.T("layouts.browser.address")
+	}
+	if tab.Title == "" && !tab.DevTools {
+		return "", typed
+	}
+	return tabLabel(tab), typed
+}
+
+// capsuleWords is the title and the address on one baseline. A long title is
+// cut where the address would have less than its own width, or half the line.
+func capsuleWords(gtx C, th *ui.Theme, title, address string, ink color.NRGBA) D {
+	gtx.Constraints.Min.Y = 0
+	shown := th.Text(ui.TextXS, address).Muted()
+	var line []layout.FlexChild
+	if title != "" {
+		room := gtx.Constraints.Max.X
+		unseen := op.Record(gtx.Ops)
+		probe := gtx
+		probe.Constraints.Min = image.Point{}
+		wide := shown.Layout(probe).Size.X
+		unseen.Stop()
+		most := max(room-wide-gtx.Dp(ui.Space(2)), room/2)
+		line = append(line, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, most)
+			return th.Text(ui.TextXS, title).Weight(font.Medium).In(ink).Layout(gtx)
+		}), ui.Gap(2))
+	}
+	line = append(line, layout.Flexed(1, shown.Layout))
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
+}
+
+// capsuleMarks are what the capsule says only while there is something to
+// say: the zoom off 100% and the logins' key.
+func (u *window) capsuleMarks(p *browserPaneUI, th *ui.Theme) []layout.FlexChild {
+	var marks []layout.FlexChild
+	if u.browserZoom != defaultZoom {
+		marks = append(marks, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, zoomDisplay(u.browserZoom)).Muted().Layout))
+	}
+	if p.keepsLogins {
+		marks = append(marks, ui.Gap(2), layout.Rigid(func(gtx C) D {
+			tip := th.Tooltip(&u.root, &p.loginsTip, i18n.T("layouts.browser.loginsKept"))
+			return tip.Layout(gtx, func(gtx C) D {
+				return p.logins.Layout(gtx, func(gtx C) D { return icBrowserLogins.Layout(gtx, browserGlyph, th.MutedForeground) })
+			})
+		}))
+	}
+	return marks
 }
 
 // typingAddress is whether the capsule is the address field: the person is in

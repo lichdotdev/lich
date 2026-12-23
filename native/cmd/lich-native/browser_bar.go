@@ -139,6 +139,11 @@ func (u *window) browserBar(gtx C, p *browserPaneUI, session string, st api.Brow
 // browserBarInput runs the bar's clicks of the last frame and the address
 // field's events, and settles what the field shows.
 func (u *window) browserBarInput(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
+	u.browserBarClicks(gtx, p, session, st)
+	u.browserAddressInput(gtx, p, session, st)
+}
+
+func (u *window) browserBarClicks(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
 	pane := browserPaneOf(session)
 	nav := func(action string) {
 		u.sendBrowser(session, action, func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, action, "") })
@@ -171,6 +176,11 @@ func (u *window) browserBarInput(gtx C, p *browserPaneUI, session string, st api
 	if p.logins.Clicked(gtx) {
 		u.openLogins(session)
 	}
+}
+
+// browserAddressInput sends what was typed, hands the keys between the field
+// and the page, and settles what the field shows.
+func (u *window) browserAddressInput(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
 	for {
 		ev, ok := p.url.Update(gtx)
 		if !ok {
@@ -182,6 +192,7 @@ func (u *window) browserBarInput(gtx C, p *browserPaneUI, session string, st api
 			gtx.Execute(key.FocusCmd{Tag: &p.tag})
 		}
 	}
+	u.leaveAddress(gtx, p, pageURL(st))
 	u.tabClicks(gtx, p, session, st.Tabs)
 	// A click on the front capsule, or a new tab, takes the keys to the
 	// address: the field is drawn on this frame.
@@ -190,6 +201,22 @@ func (u *window) browserBarInput(gtx C, p *browserPaneUI, session string, st api
 	}
 	u.syncAddress(gtx, p, pageURL(st))
 	p.url.Submit = true
+}
+
+// leaveAddress gives the keys back to the page on Esc, dropping what was
+// typed and not sent.
+func (u *window) leaveAddress(gtx C, p *browserPaneUI, raw string) {
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: &p.url, Name: key.NameEscape})
+		if !ok {
+			return
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			p.editing = false
+			p.url.SetText(shortURL(raw))
+			gtx.Execute(key.FocusCmd{Tag: &p.tag})
+		}
+	}
 }
 
 // frontedTabs is st's tabs with one in front, for the capsule the address

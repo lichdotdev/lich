@@ -43,6 +43,8 @@ var (
 
 var (
 	notePopoverWidth = ui.Space(80)
+	// notePopoverMargin is the least the popover keeps from the page's sides.
+	notePopoverMargin = ui.Space(2)
 	// noteFieldMin is the mockup's min-height: 80px, so the field reads as one.
 	noteFieldMin = ui.Space(20)
 	// noteFieldPad is a note field's side padding.
@@ -277,7 +279,8 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 		n.focusEditor = false
 		gtx.Execute(key.FocusCmd{Tag: &n.editor})
 	}
-	width := gtx.Dp(notePopoverWidth)
+	// A dock at its narrowest has a page under the popover's width.
+	width := min(gtx.Dp(notePopoverWidth), gtx.Constraints.Max.X-2*gtx.Dp(notePopoverMargin))
 	macro := op.Record(gtx.Ops)
 	body := gtx
 	body.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
@@ -352,7 +355,8 @@ func notePopoverAt(r image.Rectangle, size, page image.Point, gap int) image.Poi
 			at.Y = r.Min.Y - gap - size.Y
 		}
 	}
-	at.X = min(max(at.X, gap), page.X-size.X-gap)
+	side := min(gap, (page.X-size.X)/2)
+	at.X = min(max(at.X, side), page.X-size.X-side)
 	at.Y = min(max(at.Y, gap), page.Y-size.Y-gap)
 	return at
 }
