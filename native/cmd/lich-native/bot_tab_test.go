@@ -333,7 +333,7 @@ func botCalls(t *testing.T) (*backend.Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []string
-	changes := []string{api.BotsSetRole.Name, api.BotsSetLimit.Name, api.BotsSetGit.Name, api.BotsRunNow.Name, api.BotsDeleteRoutine.Name}
+	changes := []string{api.BotsSetRole.Name, api.BotsSetLimit.Name, api.BotsSetSpendLimit.Name, api.BotsSetGit.Name, api.BotsRunNow.Name, api.BotsDeleteRoutine.Name}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if name := strings.TrimPrefix(r.URL.Path, "/rpc/"); slices.Contains(changes, name) {

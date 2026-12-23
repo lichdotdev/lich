@@ -141,11 +141,18 @@ func (t *botTab) workingIn(bot api.Bot, sv sessionView) sessionView {
 	return sv
 }
 
-// pausedWhy is why the bot's routines stopped: its day's limit, or failures in
-// a row with the last one's words.
+// pausedWhy is why the bot's routines stopped: one of its day's limits, or
+// failures in a row with the last one's words.
 func (t *botTab) pausedWhy(bot api.Bot, now time.Time) string {
 	if bot.PausedReason == api.PausedLimit {
 		return i18n.T("bots.tab.pausedLimit", i18n.Args{"used": countedRuns(t.today(now)), "count": bot.DailyLimit})
+	}
+	if bot.PausedReason == api.PausedSpend {
+		key := "bots.tab.pausedTokens"
+		if bot.Spend.LimitUnit == api.SpendUSD {
+			key = "bots.tab.pausedCost"
+		}
+		return i18n.T(key, i18n.Args{"limit": spendAmount(bot.Spend.Limit, bot.Spend.LimitUnit, i18n.Current())})
 	}
 	text := i18n.T("bots.tab.pausedFailures", i18n.Args{"count": bot.Failures})
 	if why := t.lastFailure(); why != "" {

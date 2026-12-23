@@ -2240,7 +2240,11 @@ the note that lich looks without AI. An event left without a name takes the even
 The foot stays put while the fields scroll: Delete in `Destructive` at the left for a routine there is, Cancel and Add, or Save (`VariantPrimary`, the form's one action), at the right.
 
 The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
-and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Change opens a 316dp panel of the
+and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Under it,
+the spend limit (`bot_tab_spend.go`) in the unit the backend names, Daily token limit ("2M", "tokens · *1.3M* used today") or Daily cost
+limit ("$5", "*$1.80* used today"), "none" while empty; what is no limit stays in the field, `Invalid`, with how to write one in `Destructive`
+in place of its sentence. A bot that can have none gets a `Stat` in `ToneWait` with `info` in the row's place, and so does, under the row, a saved
+limit in a unit its agent no longer reports. Change opens a 316dp panel of the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 256dp column under an AGENT label, a
 row each (mark, name, then the one in force with its "*model* · *effort*" muted ("Default" for no model picked, the name being beside it) and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,

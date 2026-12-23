@@ -207,8 +207,8 @@ recorded as stopped. A run whose turn end never arrives ends as failed after 3 h
 
 - **Daily limit**: 48 runs a day by default, the number of a half-hour heartbeat around the clock. Reaching it
   pauses the bot's routines until local midnight. Skipped runs do not count.
-- **Daily spend limit**: none by default. A number of tokens a day, or of dollars where lich records only a
-  cost; whichever of it and the runs is reached first pauses the routines until local midnight. It counts what
+- **Daily spend limit**: none by default, set under the daily limit behind the Bot tab's gear. A number of
+  tokens a day (`2M`, `500k`), or of dollars where lich records only a cost, empty for none; whichever of it and the runs is reached first pauses the routines until local midnight. It counts what
   the usage history files under the bot that day: its own session, the ones it opened and its channel and
   routine seats, tokens added up as the Usage screen adds them, cache included. The run that reaches it ends as
   usual and the next does not start; the bot still answers you and its channels.

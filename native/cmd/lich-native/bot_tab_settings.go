@@ -69,7 +69,7 @@ func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot
 }
 
 // settingsFields are the bot's look, its role, what it runs on and its daily
-// limit.
+// limits.
 func (t *botTab) settingsFields(th *ui.Theme, root *ui.Root, sv sessionView, bot api.Bot) layout.Widget {
 	look := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -83,24 +83,29 @@ func (t *botTab) settingsFields(th *ui.Theme, root *ui.Root, sv sessionView, bot
 		)
 	}
 	chip := func(gtx C) D { return t.botChip(gtx, th, root, sv) }
-	fields := ui.Stack(2.5,
+	rows := []layout.Widget{
 		labelledRow(th, i18n.T("bots.tab.look"), look),
 		labelledRow(th, i18n.T("bots.tab.role"), smallInput(th, &t.role, i18n.T("bots.tab.rolePlaceholder"), 0)),
 		labelledRow(th, i18n.T("bots.tab.runsOn"), chip),
 		labelledRow(th, i18n.T("bots.tab.dailyLimit"), t.limitField(th)),
-	)
+	}
+	fields := ui.Stack(2.5, append(rows, t.spendRows(th, sv.Kind, bot.Spend)...)...)
 	return func(gtx C) D {
 		return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, fields)
 	}
 }
 
-// limitField is the daily limit's field and how much of it the day used. The
-// sentence comes whole from the catalog, so each language keeps its own order
-// around the field.
+// limitField is the daily limit's field and how much of it the day used.
 func (t *botTab) limitField(th *ui.Theme) layout.Widget {
 	used := countedRuns(t.today(time.Now()))
-	before, after, _ := strings.Cut(i18n.T("bots.tab.usage", i18n.Args{"count": used, "limit": "{limit}"}), "{limit}")
-	row := []layout.Widget{smallInput(th, &t.limit, "", botLimitWidth), th.Text(ui.TextXS, strings.TrimSpace(after)).Muted().Layout}
+	return inSentence(th, smallInput(th, &t.limit, "", botLimitWidth), i18n.T("bots.tab.usage", i18n.Args{"count": used, "limit": "{limit}"}))
+}
+
+// inSentence is field where sentence says {limit}. The sentence comes whole
+// from the catalog, so each language keeps its own order around the field.
+func inSentence(th *ui.Theme, field layout.Widget, sentence string) layout.Widget {
+	before, after, _ := strings.Cut(sentence, "{limit}")
+	row := []layout.Widget{field, th.Text(ui.TextXS, strings.TrimSpace(after)).Muted().Layout}
 	if before = strings.TrimSpace(before); before != "" {
 		row = append([]layout.Widget{th.Text(ui.TextXS, before).Muted().Layout}, row...)
 	}
