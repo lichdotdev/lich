@@ -24,7 +24,7 @@ var (
 	overviewFactsWidth = unit.Dp(260)
 	overviewSplitWidth = unit.Dp(760)
 	// overviewTop is the room between the head and the panel's content.
-	overviewTop = ui.Space(3.5)
+	overviewTop = ui.Space(2)
 	// editorTop and editorEdge set the description's box out by the room it
 	// keeps around its text, which stays where the prose was.
 	editorTop  = ui.Space(1.5)
@@ -53,9 +53,9 @@ func (v *pullView) overview(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 			}
 			return v.panelList(gtx, th, []layout.Widget{func(gtx C) D { return v.description(gtx, th, p, d, act, 0) }})
 		})),
-		ui.Gap(4),
+		ui.Gap(6),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: overviewTop, Right: pullsRowEdge}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Top: overviewTop, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(overviewFactsWidth), gtx.Dp(overviewFactsWidth)
 				return facts(gtx)
 			})
@@ -99,7 +99,7 @@ func (v *pullView) prose(gtx C, th *ui.Theme, url, body string, act *pullsAction
 // lists' rows.
 func proseColumn(gtx C, w layout.Widget) D {
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2.5), Bottom: ui.Space(5)}.Layout(gtx, w)
+	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: overviewTop, Bottom: ui.Space(6)}.Layout(gtx, w)
 }
 
 // factHeight is a fact's line, closer than a list's: the facts are one block.
@@ -110,7 +110,7 @@ var factHeight = unit.Dp(26)
 func factLine(gtx C, th *ui.Theme, click *ui.Clickable, ic *icons.Icon, fg color.NRGBA, text, note string) D {
 	content := func(gtx C, th *ui.Theme) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		label := th.Text(ui.TextXS, text)
+		label := th.Text(ui.TextXS, text).In(th.Soft())
 		children := []layout.FlexChild{
 			layout.Rigid(inNodeColumn(func(gtx C) D { return pullGlyph(gtx, th, ic, ui.Space(3.5), fg) })),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),

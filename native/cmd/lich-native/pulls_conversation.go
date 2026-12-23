@@ -128,46 +128,88 @@ func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backe
 	items, resolved := conversationTimeline(read.val)
 	now := gtx.Now
 	v.talkClicks(gtx, v.pendingOf(d.URL))
-	var rows []layout.Widget
+	var rows []talkRow
+	say := func(w layout.Widget) { rows = append(rows, talkRow{talkSaid, w}) }
+	card := func(w layout.Widget) { rows = append(rows, talkRow{talkThread, w}) }
 	for _, it := range items {
 		switch {
 		case it.review != nil:
 			r := *it.review
 			target := commentTarget{kind: reviewSummary, id: r.DatabaseID, body: r.Body, canEdit: r.CanEdit}
-			rows = append(rows, v.talkEntry(th, p, "review:"+r.ID, author{r.Author, r.Avatar}, verdictLine(r), target, r.Date, now, act))
+			say(v.talkEntry(th, p, "review:"+r.ID, author{r.Author, r.Avatar}, verdictLine(r), target, r.Date, now, act))
 		case it.comment != nil:
 			c := *it.comment
 			target := commentTarget{kind: prComment, id: c.ID, body: c.Body, canEdit: c.CanEdit, canDelete: c.CanDelete}
-			rows = append(rows, v.talkEntry(th, p, "comment:"+c.Date+c.Author, author{c.Author, c.Avatar}, "", target, c.Date, now, act))
+			say(v.talkEntry(th, p, "comment:"+c.Date+c.Author, author{c.Author, c.Avatar}, "", target, c.Date, now, act))
 		default:
-			row := v.threadRow(th, p, d, *it.thread, act, now)
-			if len(rows) == 0 {
-				card := row
-				row = func(gtx C) D { return layout.Inset{Top: talkGap}.Layout(gtx, card) }
-			}
-			rows = append(rows, row)
+			card(v.threadRow(th, p, d, *it.thread, act, now))
 		}
 	}
 	if len(resolved) > 0 {
-		rows = append(rows, func(gtx C) D { return v.resolvedToggle(gtx, th, len(resolved)) })
+		card(func(gtx C) D { return v.resolvedToggle(gtx, th, len(resolved)) })
 		if v.talk.showResolved.Value {
 			for _, t := range resolved {
-				rows = append(rows, v.threadRow(th, p, d, t, act, now))
+				card(v.threadRow(th, p, d, t, act, now))
 			}
 		}
 	}
-	rows = append(rows, v.pendingRows(th, p, v.pendingOf(d.URL))...)
-	return append(rows, func(gtx C) D { return v.commentBox(gtx, th, act) })
+	for _, w := range v.pendingRows(th, p, v.pendingOf(d.URL)) {
+		card(w)
+	}
+	rows = append(rows, talkRow{talkBox, func(gtx C) D { return v.commentBox(gtx, th, act) }})
+	return talkSpaced(rows)
 }
 
-// talkGap is half the room between two entries.
-var talkGap = ui.Space(2.5)
+// talkRow is a row of the conversation and what it is, which the room over it
+// goes by.
+type talkRow struct {
+	kind talkKind
+	w    layout.Widget
+}
 
-// talkColumn is an entry of the conversation: the description's column, with
-// its half of the room between entries.
+type talkKind uint8
+
+const (
+	talkSaid talkKind = iota
+	talkThread
+	talkBox
+)
+
+// The room over a row of the conversation: the first one's, and between two
+// things said.
+var (
+	talkTop     = ui.Space(2)
+	talkSaidGap = ui.Space(6)
+)
+
+// talkSpaced sets each row off the one before: two things said a section
+// apart, two cards a card apart.
+func talkSpaced(rows []talkRow) []layout.Widget {
+	out := make([]layout.Widget, len(rows))
+	for i, r := range rows {
+		var in layout.Inset
+		switch {
+		case i == 0:
+			in.Top = talkTop
+		case r.kind == talkSaid && rows[i-1].kind == talkSaid:
+			in.Top = talkSaidGap
+		case r.kind == talkThread && rows[i-1].kind == talkThread:
+			in.Top = ui.Space(2)
+		default:
+			in.Top = ui.Space(3)
+		}
+		if r.kind == talkBox {
+			in.Bottom = ui.Space(4)
+		}
+		out[i] = func(gtx C) D { return in.Layout(gtx, r.w) }
+	}
+	return out
+}
+
+// talkColumn is an entry of the conversation, in the description's column.
 func talkColumn(gtx C, w layout.Widget) D {
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: talkGap, Bottom: talkGap}.Layout(gtx, w)
+	return layout.Inset{Left: pullsPadX, Right: pullsPadX}.Layout(gtx, w)
 }
 
 func verdictLine(r backend.PRReview) string {
@@ -204,10 +246,10 @@ func byline(gtx C, th *ui.Theme, author, verdict, date string, now time.Time) D 
 	}
 	children := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, author).Weight(font.Medium).Layout)}
 	if verdict != "" {
-		children = append(children, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, verdict).Muted().Layout))
+		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, verdict).Muted().Layout))
 	}
 	if date != "" {
-		children = append(children, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, shortAge(date, now)).Mono().Muted().Layout))
+		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, shortAge(date, now)).Mono().In(th.Dim()).Layout))
 	}
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
 }
@@ -217,12 +259,12 @@ func (v *pullView) resolvedToggle(gtx C, th *ui.Theme, n int) D {
 	s := &v.talk
 	label := i18n.T("pulls.pullsConversation.resolved", i18n.Args{"count": n})
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return layout.Inset{Left: pullsTextX, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: pullsPadX + authorAvatarSize + authorAvatarGap, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
 		return th.NavRow(gtx, &s.resolvedTap, false, pullsLineHeight, cardPad, func(gtx C, th *ui.Theme) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(inNodeColumn(func(gtx C) D { return foldIcon(s.showResolved.Value).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-				layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-				layout.Rigid(th.Text(ui.TextSM, label).Muted().Layout),
+				layout.Rigid(func(gtx C) D { return foldIcon(s.showResolved.Value).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+				ui.Gap(2),
+				layout.Rigid(th.Text(ui.TextXS, label).Muted().Layout),
 			)
 		})
 	})
@@ -246,7 +288,7 @@ func (v *pullView) commentBox(gtx C, th *ui.Theme, act *pullsAction) D {
 	if box.busy {
 		box.action = i18n.T("pulls.commentBox.sending")
 	}
-	return layout.Inset{Top: talkGap, Bottom: 2 * talkGap}.Layout(gtx, func(gtx C) D { return talkCardRow(gtx, th, box.layout) })
+	return talkCardRow(gtx, th, box.layout)
 }
 
 // pendingRows is the review being written: each line comment as a card of the
@@ -257,12 +299,13 @@ func (v *pullView) pendingRows(th *ui.Theme, p *pullsScreen, r *pendingReview) [
 	for i, c := range comments {
 		rows[i] = func(gtx C) D {
 			return talkCardRow(gtx, th, func(gtx C, th *ui.Theme) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return pendingHead(gtx, th, c) }),
-					layout.Rigid(func(gtx C) D {
-						return layout.Inset{Left: cardPad, Right: cardPad, Bottom: cardPad}.Layout(gtx, func(gtx C) D { return v.pendingEntry(gtx, th, p, i, c) })
-					}),
-				)
+				return cardInset.Layout(gtx, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return pendingHead(gtx, th, c) }),
+						ui.VGap(1),
+						layout.Rigid(func(gtx C) D { return v.pendingEntry(gtx, th, p, i, c) }),
+					)
+				})
 			})
 		}
 	}
@@ -275,7 +318,7 @@ func pendingHead(gtx C, th *ui.Theme, c backend.ReviewComment) D {
 	return layout.Inset{Left: cardPad, Right: cardPad}.Layout(gtx, func(gtx C) D {
 		return layout.W.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(cardFile(th, c.Path),
-				layout.Rigid(th.Text(ui.TextXS, lineAnchor(c.StartLine, c.Line)).Mono().Layout))...)
+				layout.Rigid(th.Text(ui.TextXS, lineAnchor(c.StartLine, c.Line)).Mono().Muted().Layout))...)
 		})
 	})
 }
