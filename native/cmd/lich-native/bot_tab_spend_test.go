@@ -97,7 +97,7 @@ func TestBotSpendRows(t *testing.T) {
 		"nothing recorded": {api.BotSpend{Off: api.SpendOffNotRecorded}, []string{"claude reports no tokens or cost: only runs a day holds this bot"}, []string{"Daily token limit", "Daily cost limit"}},
 		"cost now":         {api.BotSpend{Unit: api.SpendUSD, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffUnitChanged}, []string{"Daily cost limit", "The 2M token limit is off: its agent now reports cost"}, nil},
 		"tokens now":       {api.BotSpend{Unit: api.SpendTokens, Limit: 5, LimitUnit: api.SpendUSD, Off: api.SpendOffUnitChanged}, []string{"Daily token limit", "The $5 limit is off: its agent now reports tokens"}, nil},
-		"resumed":          {api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}, []string{"Daily token limit", "Off until midnight. Press Enter in the field to turn it back on"}, nil},
+		"resumed":          {api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}, []string{"Daily token limit", "Off until midnight: you resumed this bot", "Turn on"}, nil},
 		"an older backend": {api.BotSpend{}, []string{"Daily limit"}, []string{"Daily token limit", "Daily cost limit"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -187,7 +187,7 @@ func TestSpendFieldSavesAndRefuses(t *testing.T) {
 }
 
 // A limit Resume switched off, or one in a unit gone, is sent again when it is
-// submitted or typed over, and never for only passing through the field.
+// submitted, and never for only passing through the field.
 func TestSpendFieldSetsAgainALimitThatIsOff(t *testing.T) {
 	resumed := api.BotSpend{Unit: api.SpendTokens, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}
 	holds := resumed
@@ -201,7 +201,7 @@ func TestSpendFieldSetsAgainALimitThatIsOff(t *testing.T) {
 		want  string
 	}{
 		"resumed, Enter":              {resumed, "", true, twoM},
-		"resumed, the same typed":     {resumed, "2M", false, twoM},
+		"resumed, the same typed":     {resumed, "2M", true, twoM},
 		"resumed, the same in digits": {resumed, "2000000", false, twoM},
 		"resumed, only visited":       {resumed, "", false, ""},
 		"holds, Enter":                {holds, "", true, ""},
@@ -241,6 +241,83 @@ func TestSpendFieldSetsAgainALimitThatIsOff(t *testing.T) {
 				t.Errorf("calls %q, want %q alone", got, c.want)
 			}
 		})
+	}
+}
+
+// Turn on sends the saved limit in its unit, or the one typed and not saved
+// yet, once.
+func TestTurnOnSetsTheLimitAgain(t *testing.T) {
+	tokens := api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}
+	cost := api.BotSpend{Unit: api.SpendUSD, Used: 1, Limit: 12.5, LimitUnit: api.SpendUSD, Off: api.SpendOffResumed}
+	for name, c := range map[string]struct {
+		spend api.BotSpend
+		typed string
+		want  string
+	}{
+		"tokens, past it":        {tokens, "", `[{"sessionId":"s1","limit":2000000,"unit":"tokens"}]`},
+		"cost, below it":         {cost, "", `[{"sessionId":"s1","limit":12.5,"unit":"usd"}]`},
+		"another typed just now": {tokens, "80M", `[{"sessionId":"s1","limit":80000000,"unit":"tokens"}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bot := api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: c.spend}
+			client, calls := botCalls(t)
+			tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return client }, ctx: t.Context(), fail: func(error) {}}
+			tab.follow("s1", bot)
+			rig := newFrameRig(image.Pt(480, 200), func(gtx C, th *ui.Theme) {
+				tab.handle(gtx, "s1", bot)
+				ui.Stack(1, tab.spendRows(th, "claude", bot.Spend)...)(gtx)
+			})
+			rig.frame()
+			if c.typed != "" {
+				rig.focus(&tab.spend.Editor)
+				rig.router.Queue(key.EditEvent{Range: key.Range{End: tab.spend.Len()}, Text: c.typed})
+				rig.frame()
+			}
+			rig.clickLabel(t, "Turn on")
+			rig.frame()
+			waitCall(t, calls, api.BotsSetSpendLimit.Name+" "+c.want)
+			time.Sleep(20 * time.Millisecond)
+			if got := calls(); len(got) != 1 {
+				t.Errorf("calls %q, want one", got)
+			}
+			bot.Spend.Off = ""
+			rig.frame()
+			if rig.shows("Turn on") || rig.shows("Off until midnight: you resumed this bot") {
+				t.Error("the limit is on and still reads off")
+			}
+		})
+	}
+}
+
+// In the narrowest dock the words give way and Turn on stays as wide as it is
+// with room, in every language.
+func TestTurnOnStaysWholeInTheNarrowDock(t *testing.T) {
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	const dock = 288
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		tab := &botTab{}
+		at := func(width int) (words, button image.Rectangle) {
+			rig := newFrameRig(image.Pt(width, 400), func(gtx C, th *ui.Theme) {
+				gtx.Constraints.Min = image.Point{}
+				tab.spendRows(th, "claude", api.BotSpend{Unit: api.SpendTokens, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed})[1](gtx)
+			})
+			rig.frame()
+			for _, n := range rig.nodes() {
+				switch n.Desc.Label {
+				case i18n.T("bots.tab.spendResumed"):
+					words = n.Desc.Bounds
+				case i18n.T("bots.tab.spendTurnOn"):
+					button, _ = rig.smallestClickAt(n.Desc.Bounds.Min.Add(image.Pt(1, 1)))
+				}
+			}
+			return words, button
+		}
+		_, roomy := at(900)
+		words, button := at(dock)
+		if words.Empty() || button.Empty() || button.Dx() != roomy.Dx() || button.Max.X != dock || words.Max.X > button.Min.X {
+			t.Errorf("%s: words %v, button %v in %d, want it %d wide", l, words, button, dock, roomy.Dx())
+		}
 	}
 }
 

@@ -228,8 +228,8 @@ recorded as stopped. A run whose turn end never arrives ends as failed after 3 h
 
   A limit that cannot be counted is refused. One saved before that (the cost readout switched since, the bot
   moved to another agent) pauses nothing and is listed with why. Resume on a bot this limit paused lets it run
-  for the rest of the day, and the limit is back at midnight; setting the limit again, the same one included,
-  brings it back at once. Resume from any other pause leaves the limit on.
+  for the rest of the day, and the limit is back at midnight; Turn on beside it, or Enter in the field with the same limit
+  or another, brings it back at once, and a bot still past it pauses at its next routine. Resume from any other pause leaves the limit on.
 - **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
   pause the bot until you resume it.
 

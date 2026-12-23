@@ -21,38 +21,41 @@ var icBotNoSpend = icons.Lucide("info")
 
 // spendField is the bot's daily spend limit as typed: shown is the text the
 // store's limit reads as, refused the text that was no limit, which stays in
-// the field until it changes. edited is whether it was typed in since it last
-// saved, even back into the same text.
+// the field until it changes. turnOn sets again the one Resume switched off.
 type spendField struct {
 	widget.Editor
-	focused, edited bool
-	shown, refused  string
+	focused        bool
+	shown, refused string
+	turnOn         ui.Clickable
 }
 
 func (f *spendField) invalid() bool { return f.refused != "" && f.Text() == f.refused }
 
 func (f *spendField) fill(text string) {
 	f.SetText(text)
-	f.shown, f.refused, f.edited = text, "", false
+	f.shown, f.refused = text, ""
 }
 
 // handleSpend saves the limit on Enter or on leaving the field, an empty one
 // as no limit. A saved limit that holds nothing now is sent again as it reads
-// when it is typed or submitted, never for only leaving the field.
+// on Enter or Turn on, never for only leaving the field.
 func (t *botTab) handleSpend(gtx C, id string, spend api.BotSpend) {
 	stored := spendLimitText(spend, i18n.Current())
-	done, touched := t.committed(gtx, &t.spend.Editor, &t.spend.focused)
-	t.spend.edited = t.spend.edited || touched
-	again := t.spend.edited && (spend.Off == api.SpendOffResumed || spend.Off == api.SpendOffUnitChanged)
-	if done {
-		t.spend.edited = false
+	clicked := t.spend.turnOn.Clicked(gtx)
+	if t.spend.turnOn.Pressed() {
+		// The press takes the focus from the field: what was typed there is
+		// saved once, by the click.
+		return
 	}
-	if text := strings.TrimSpace(t.spend.Text()); done && (again || text != t.spend.shown) {
+	left := t.committed(gtx, &t.spend.Editor, &t.spend.focused)
+	off := spend.Off == api.SpendOffResumed || spend.Off == api.SpendOffUnitChanged
+	again := off && (clicked || left && t.spend.focused)
+	if text := strings.TrimSpace(t.spend.Text()); again || left && text != t.spend.shown {
 		limit, ok := parseSpend(text, spend.Unit, i18n.Current())
 		switch {
 		case !ok:
 			t.spend.refused = t.spend.Text()
-		case !again && limit == spend.Limit && spend.LimitUnit == spend.Unit:
+		case !off && limit == spend.Limit && spend.LimitUnit == spend.Unit:
 			t.spend.fill(stored)
 		default:
 			t.spend.shown, t.spend.refused = text, ""
@@ -111,7 +114,12 @@ func (t *botTab) spendRows(th *ui.Theme, kind string, spend api.BotSpend) []layo
 	case api.SpendOffUnitChanged:
 		rows = append(rows, note(old))
 	case api.SpendOffResumed:
-		rows = append(rows, note(i18n.T("bots.tab.spendResumed")))
+		on := th.Button(&t.spend.turnOn, i18n.T("bots.tab.spendTurnOn"))
+		on.Variant, on.Size = ui.VariantSecondary, ui.SizeXS
+		rows = append(rows, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, note(i18n.T("bots.tab.spendResumed"))), ui.Gap(2), layout.Rigid(on.Layout))
+		})
 	}
 	return rows
 }

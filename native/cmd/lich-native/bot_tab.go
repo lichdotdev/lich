@@ -345,13 +345,12 @@ func (t *botTab) makeBot(gtx C, th *ui.Theme, id string) D {
 func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 	// A field left as it was filled sends nothing: what an agent set while it
 	// had the keys stays, and the sync below shows it.
-	done, _ := t.committed(gtx, &t.role, &t.roleFocused)
-	if role := strings.TrimSpace(t.role.Text()); done && role != "" && role != t.roleShown && role != bot.Role {
+	if role := strings.TrimSpace(t.role.Text()); t.committed(gtx, &t.role, &t.roleFocused) && role != "" && role != t.roleShown && role != bot.Role {
 		t.roleShown = role
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, role) })
 	}
 	t.syncRole(gtx, bot.Role)
-	if done, _ := t.committed(gtx, &t.limit, &t.limitFocused); done {
+	if t.committed(gtx, &t.limit, &t.limitFocused) {
 		if n, err := strconv.Atoi(strings.TrimSpace(t.limit.Text())); err == nil && n > 0 && n != t.limitShown && n != bot.DailyLimit {
 			t.limitShown = n
 			t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotLimit(ctx, id, n) })
@@ -418,20 +417,16 @@ func (t *botTab) syncLimit(gtx C, limit int) {
 }
 
 // committed reports whether e was submitted or lost the focus this frame;
-// focused carries whether it had the focus the frame before. touched is whether
-// it was typed in or submitted.
-func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) (done, touched bool) {
+// focused carries whether it had the focus the frame before.
+func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) bool {
+	done := false
 	for {
 		ev, ok := e.Update(gtx)
 		if !ok {
 			break
 		}
-		switch ev.(type) {
-		case widget.SubmitEvent:
-			done, touched = true, true
-		case widget.ChangeEvent:
-			// SetText tells of its change on the next frame too.
-			touched = touched || *focused
+		if _, ok := ev.(widget.SubmitEvent); ok {
+			done = true
 		}
 	}
 	now := gtx.Focused(e)
@@ -439,7 +434,7 @@ func (t *botTab) committed(gtx C, e *widget.Editor, focused *bool) (done, touche
 		done = true
 	}
 	*focused = now
-	return done, touched
+	return done
 }
 
 // botItem is the card menu's way to the Bot tab.

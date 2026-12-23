@@ -280,6 +280,36 @@ func TestResumePastTheSpendLimit(t *testing.T) {
 	}
 }
 
+// The same limit set again after Resume, which Turn on does, holds at once: a
+// bot past it pauses at its next routine, and one below it runs.
+func TestTheSameSpendLimitSetAgainAfterResume(t *testing.T) {
+	for name, tc := range map[string]struct {
+		spent  int64
+		reason string
+		runs   int
+	}{"past it": {150, api.PausedSpend, 0}, "below it": {40, "", 1}} {
+		t.Run(name, func(t *testing.T) {
+			r := spendRig(t, providers.Claude)
+			r.limitSpend(t, "atlas", 100, api.SpendTokens)
+			r.spend(t, "atlas", tc.spent, 0)
+			if err := r.db.ResumeBotSpend("atlas", r.now.Format(time.DateOnly)); err != nil {
+				t.Fatal(err)
+			}
+			if b := r.listed(t, "atlas"); b.Spend.Off != api.SpendOffResumed {
+				t.Fatalf("spend = %+v, want it off", b.Spend)
+			}
+			r.limitSpend(t, "atlas", 100, api.SpendTokens)
+			if b := r.listed(t, "atlas"); b.Spend.Off != "" || b.PausedUntil != 0 {
+				t.Fatalf("bot = %+v, want the limit on and no pause yet", b)
+			}
+			r.advance(30 * time.Minute)
+			if b := r.listed(t, "atlas"); b.PausedReason != tc.reason || len(r.runs(t, "atlas")) != tc.runs {
+				t.Fatalf("bot = %+v, want paused %q after %d runs", b, tc.reason, tc.runs)
+			}
+		})
+	}
+}
+
 // Resuming a bot paused for anything else leaves the limit it is past in force:
 // the pause said nothing of it, so its next routine pauses it by its own reason.
 func TestResumeFromAnotherPauseKeepsTheSpendLimit(t *testing.T) {
