@@ -102,6 +102,8 @@ func (t *chatTools) actionFoot(th *ui.Theme, acts []chatPluginAction, running st
 			first = append(first, button(a, ui.VariantDestructive))
 		case mends(a):
 			last = append(last, button(a, ui.VariantDefault))
+		case a.action == api.HookTrust:
+			rest = append(rest, button(a, ui.VariantDefault))
 		default:
 			rest = append(rest, button(a, ui.VariantSecondary))
 		}

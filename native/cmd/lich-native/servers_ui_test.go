@@ -290,7 +290,7 @@ func TestAServerFolderListWithNothingSaysSo(t *testing.T) {
 		o := &u.servers.open
 		o.start("box")
 		o.path.SetText(c.path)
-		o.listing = folderListing{asked: "~/", dir: "~/"}
+		o.listing = folderListing{asked: "~/", read: true, dir: "~/"}
 		r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
 			u.theme = th
 			u.layoutServerOpen(gtx, th)
@@ -313,4 +313,53 @@ func TestAServerFolderRowIsAListRow(t *testing.T) {
 	if got != want {
 		t.Errorf("folder row is %d tall, want %d", got, want)
 	}
+}
+
+// folderDialog is "Open folder on" box as drawn, over a ready server.
+func folderDialog(u *window) *frameRig {
+	u.model.remotes.set([]backend.Server{savedBox(api.ServerReady)})
+	u.servers.open.start("box")
+	return newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.layoutServerOpen(gtx, th)
+	})
+}
+
+// Why Open refused stays said while the folder typed next is being read.
+func TestARefusedOpenStaysSaidWhileAFolderLoads(t *testing.T) {
+	u := &window{model: newModel(nil, func() {})}
+	r := folderDialog(u)
+	o := &u.servers.open
+	o.path.SetText("/srv/nope/")
+	o.listing, o.failure = folderListing{asked: "/srv/nope/", dir: "~/"}, "no such folder"
+	r.frames(3)
+	if !r.shows("no such folder") {
+		t.Errorf("the refusal is not drawn:\n%s", r.drawn())
+	}
+}
+
+// A folder with only hidden ones is not empty: typing a dot lists them.
+func TestOnlyHiddenFoldersAreNotNoFolder(t *testing.T) {
+	u, _, box := twoBackends(t)
+	box.answer[api.ProjectFolders.Name] = backend.Folders{Folders: []string{".ssh"}}
+	r := folderDialog(u)
+	r.settle(t)
+	box.await(t, api.ProjectFolders.Name)
+	u.servers.open.path.SetText("~/.")
+	r.waitFor(t, ".ssh")
+	u.servers.open.path.SetText("~/")
+	r.frames(3)
+	if r.shows("No folder here.") {
+		t.Errorf("a folder with a hidden one is called empty:\n%s", r.drawn())
+	}
+}
+
+// A name typed with no slash narrows the start folder's read as "~/zz" does.
+func TestANameWithNoSlashThatMatchesNothingSaysSo(t *testing.T) {
+	u, _, box := twoBackends(t)
+	box.answer[api.ProjectFolders.Name] = backend.Folders{Folders: []string{"api"}}
+	r := folderDialog(u)
+	r.waitFor(t, "api")
+	u.servers.open.path.SetText("zz")
+	r.waitFor(t, "No folder matches.")
 }

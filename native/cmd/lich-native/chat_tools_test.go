@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 var toolsServers = api.ChatMCPList{
@@ -243,5 +245,81 @@ func TestAnEmptyListSaysSo(t *testing.T) {
 		if !r.shows(c.note) {
 			t.Errorf("%s: %q is not drawn:\n%s", c.command, c.note, r.drawn())
 		}
+	}
+}
+
+// Trust leaves the detail once clicked: what stands there next must not be
+// Turn off, or a double click trusts the hook and switches it off.
+func TestADoubleClickOnTrustLeavesTheHookOn(t *testing.T) {
+	u, r, f, p := toolsFrames(t, "/mcp")
+	h := api.ChatHook{Event: "PreToolUse", Matcher: "Bash", Source: api.SettingsUser, Type: "command", Command: "echo pre", Key: "k1", Hash: "h", Trust: api.HookUntrusted}
+	list := func(h api.ChatHook) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.answers[api.ChatHooks.Name] = api.ChatHookList{Reported: true, Actions: []string{api.HookTrust, api.HookEnable, api.HookDisable}, Hooks: []api.ChatHook{h}}
+	}
+	list(h)
+	p.tools.open(chatHooksCommand)
+	u.fetchTools(p, "s1")
+	toolsSettle(r)
+	p.tools.detail = hookKey(h)
+	r.frames(20)
+	trust := r.at(t, "Trust")
+
+	h.Trust = api.HookTrusted
+	list(h)
+	r.click(t, trust)
+	toolsSettle(r)
+	r.click(t, trust)
+	toolsSettle(r)
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var acts []string
+	for _, c := range f.calls {
+		if method, body, _ := strings.Cut(c, " "); method == api.ChatHookAct.Name {
+			acts = append(acts, body)
+		}
+	}
+	if len(acts) != 1 || !strings.Contains(acts[0], `"`+api.HookTrust+`"`) {
+		t.Errorf("two clicks where Trust stood asked for %v, want the one trust", acts)
+	}
+}
+
+// A marketplace's long name gives way to the plugin's, which is what the
+// detail is about.
+func TestALongMarketplaceLeavesThePluginItsName(t *testing.T) {
+	const name, market = "security-guidance", "acme-platform-engineering-internal-plugins"
+	// room is how far the marketplace stands from the start of the name.
+	room := func(window int) int {
+		u, r, f := chatFramesIn(t, api.ViewChat, image.Pt(window, 640), busySession())
+		u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
+		f.mu.Lock()
+		f.answers = map[string]any{api.ChatPlugins.Name: api.ChatPluginList{Reported: true, Plugins: []api.ChatPlugin{{ID: "a", Name: name, Marketplace: market, Installed: true, Enabled: true}}}}
+		f.mu.Unlock()
+		r.settle(t)
+		p := u.chats.pane("s1")
+		p.tools.open(chatPluginCommand)
+		u.fetchTools(p, "s1")
+		r.waitFor(t, name)
+		p.tools.detail = "a"
+		r.frames(20)
+		starts := map[string]int{}
+		for _, n := range r.nodes() {
+			starts[n.Desc.Label] = n.Desc.Bounds.Min.X
+		}
+		return starts[market] - starts[name]
+	}
+	if narrow, wide := room(480), room(1400); narrow != wide {
+		t.Errorf("at 480 the plugin's name has %d, want the %d it has with room to spare", narrow, wide)
+	}
+}
+
+func TestAnEmptySubagentsPanelKeepsItsTitle(t *testing.T) {
+	_, r, _, p := toolsFrames(t, "/mcp")
+	p.openPanel(chatSubagentsPanel)
+	r.frames(20)
+	if !r.showsAll(i18n.T("chat.subagents.title"), i18n.T("chat.subagents.none")) {
+		t.Errorf("the empty panel is not drawn under its title:\n%s", r.drawn())
 	}
 }

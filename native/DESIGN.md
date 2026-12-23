@@ -1080,10 +1080,12 @@ never makes the Latest pill show.
   name and its state's word beside it, in its tone where it asks for something; label and value lines, the label
   column `Space(32)` muted, on the value's first line and wrapping where a language needs it, a file or a command in
   mono and a word in the body font.
-  A long name gives way to the state's word, which is never cut. Its actions stand at the right of the foot's
+  A long name gives way to the state's word, which is never cut; a plugin's marketplace gives way to its name,
+  down to a third of the line (`toolsCapped`). Its actions stand at the right of the foot's
   line as `SizeSM` buttons (`actionFoot`, `footButtons`): what removes in `VariantDestructive` first, View tools
-  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update,
-  Trust) filled at the end. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
+  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update)
+  filled at the end. A hook's Trust is filled too and stands before Turn off: it leaves once clicked, and nothing may
+  take its place under the pointer. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
   the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
   typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
   match and a failed first read are one muted line under the title, on the rows' column and at their height
@@ -1596,11 +1598,12 @@ else changes: a remote project has no color, badge or border of its own.
   is a mono path field over the folders of the directory it names, the field focused and starting at `~/`: up to
   `folderRows` (6) popover rows, a folder glyph and the name, narrowed as the name is typed (hidden folders once
   it starts with a dot), the one under the keyboard's cursor drawn lit (`PopoverRowStyle.Lit`) and carrying `↵`.
-  While the directory is read, three skeleton rows stand there (`rowsSkeleton`); one with no folder says "No
-  folder here.", and one where nothing starts with what was typed "No folder matches." (`toolsNote`). The arrows
+  While the directory is read, three skeleton rows stand there (`rowsSkeleton`); one with no folder at all says "No
+  folder here." (hidden ones count), and one where nothing starts with what was typed "No folder matches."
+  (`toolsNote`). The arrows
   move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
   project on that server and puts its tab on screen. Open is `Busy` while it adds; a refusal, or a directory that
-  cannot be read, is a `Destructive` `TextXS` line under the list. Cancel is ghost. A project whose folder is gone
+  cannot be read, is a `Destructive` `TextXS` line under the list, and a refusal stays while the next one is read. Cancel is ghost. A project whose folder is gone
   opens this same dialog, its description naming the project and where it was, and Open repoints it there.
 - **Outdated** is a confirm that replaces Open folder on when the server runs another lich: "Update lich on
   <name>?", the version and how many sessions updating ends (or that they could not be counted) as its

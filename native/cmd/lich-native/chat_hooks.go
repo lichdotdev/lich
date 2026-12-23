@@ -214,7 +214,9 @@ func (t *chatTools) hookFoot(th *ui.Theme, l api.ChatHookList) layout.Widget {
 	for _, a := range hookActions(l.Hooks[i], l) {
 		acts = append(acts, chatPluginAction{action: a, label: hookActLabel(a)})
 	}
-	return t.actionFoot(th, acts, "", func(a chatPluginAction) bool { return a.action == api.HookTrust })
+	// Trust leaves once clicked, so it never ends the row: Turn off would
+	// slide under the pointer for a double click to take.
+	return t.actionFoot(th, acts, "", func(chatPluginAction) bool { return false })
 }
 
 func hooksBlockedNote(why string) string {

@@ -23,6 +23,9 @@ const (
 	toolsMetaGap = 3
 	// toolsNameShare is how much of a row its name may take.
 	toolsNameShare = 0.6
+	// toolsSubShare is the least of a detail's line what stands beside its
+	// title keeps, when both are too long for it.
+	toolsSubShare = 1.0 / 3
 )
 
 var (
@@ -237,27 +240,44 @@ func toolsHeadTones(gtx C, th *ui.Theme, title string, count []toned, end layout
 // with a chevron, in the title's place, then the title, sub muted beside it
 // and an optional control at the end.
 func toolsBackHead(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, sub string, end layout.Widget) D {
-	return toolsBackHeadIn(gtx, th, back, label, title, sub, th.MutedForeground, end)
+	return toolsBackHeadRow(gtx, th, back, label, title, toolsCapped(title, th.Text(ui.TextXS, sub).Muted()), end)
 }
 
-// toolsBackHeadIn is toolsBackHead with sub in ink: a state's tone.
-func toolsBackHeadIn(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, sub string, ink color.NRGBA, end layout.Widget) D {
+// toolsBackHeadIn is toolsBackHead with a state's word in its tone, which is
+// never cut.
+func toolsBackHeadIn(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, state string, ink color.NRGBA, end layout.Widget) D {
+	return toolsBackHeadRow(gtx, th, back, label, title, th.Text(ui.TextXS, state).In(ink).Truncated().Layout, end)
+}
+
+func toolsBackHeadRow(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, aside, end layout.Widget) D {
 	b := th.Button(back, label)
 	b.Icon, b.Variant, b.Size = icToolsBack, ui.VariantGhost, ui.SizeXS
 	return toolsHeadRow(gtx, 0, []layout.FlexChild{
 		layout.Rigid(b.Layout),
 		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D { return toolsTitleAside(gtx, title, th.Text(ui.TextXS, sub).In(ink)) }),
+		layout.Flexed(1, func(gtx C) D { return toolsTitleAside(gtx, title, aside) }),
 	}, end)
 }
 
-// toolsTitleAside is title with aside after it, the title giving way first:
-// aside is a state's word, which is never cut.
-func toolsTitleAside(gtx C, title, aside ui.LabelStyle) D {
+// toolsCapped is sub at what title leaves of the row, and never less than
+// toolsSubShare of it: a marketplace's name gives way to a plugin's.
+func toolsCapped(title ui.LabelStyle, sub ui.LabelStyle) layout.Widget {
+	return func(gtx C) D {
+		m := op.Record(gtx.Ops)
+		t := title.Truncated().Layout(gtx)
+		m.Stop()
+		room := gtx.Constraints.Max.X
+		gtx.Constraints.Max.X = max(room-t.Size.X-gtx.Dp(ui.Space(2)), int(float32(room)*toolsSubShare))
+		return sub.Truncated().Layout(gtx)
+	}
+}
+
+// toolsTitleAside is title with aside after it, the title giving way to it.
+func toolsTitleAside(gtx C, title ui.LabelStyle, aside layout.Widget) D {
 	m := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints.Min = image.Point{}
-	a := aside.Truncated().Layout(g)
+	a := aside(g)
 	call := m.Stop()
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -629,16 +649,6 @@ func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l 
 	}
 	shown := t.shownSkills(l.Skills)
 	t.ensureRows(len(shown))
-	var sort layout.Widget
-	if slices.ContainsFunc(l.Skills, func(s api.ChatSkill) bool { return s.Tokens > 0 }) {
-		label := i18n.T("chat.tools.sortName")
-		if t.byTokens {
-			label = i18n.T("chat.tools.sortTokens")
-		}
-		b := th.Button(&t.sortBtn, label)
-		b.Variant, b.Size = ui.VariantGhost, ui.SizeXS
-		sort = b.Layout
-	}
 	lines := make([]layout.Widget, len(shown))
 	for i, s := range shown {
 		lines[i] = func(gtx C) D {
@@ -652,14 +662,30 @@ func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l 
 		}
 		lines = append(lines, func(gtx C) D { return toolsNote(gtx, th, note) })
 	}
+	return t.scrolled(gtx, th, t.skillsHead(th, l.Skills), lines, nil)
+}
+
+// skillsHead is the panel's title with how many skills are on, the sort
+// control where a skill tells its cost, and the search under them.
+func (t *chatTools) skillsHead(th *ui.Theme, skills []api.ChatSkill) layout.Widget {
+	var sort layout.Widget
+	if slices.ContainsFunc(skills, func(s api.ChatSkill) bool { return s.Tokens > 0 }) {
+		label := i18n.T("chat.tools.sortName")
+		if t.byTokens {
+			label = i18n.T("chat.tools.sortTokens")
+		}
+		b := th.Button(&t.sortBtn, label)
+		b.Variant, b.Size = ui.VariantGhost, ui.SizeXS
+		sort = b.Layout
+	}
 	on := 0
-	for _, s := range l.Skills {
+	for _, s := range skills {
 		if s.State != api.SkillOff {
 			on++
 		}
 	}
-	count := i18n.T("chat.tools.skillsOn", i18n.Args{"on": on, "count": len(l.Skills)})
-	head := func(gtx C) D {
+	count := i18n.T("chat.tools.skillsOn", i18n.Args{"on": on, "count": len(skills)})
+	return func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				return toolsHead(gtx, th, i18n.T("chat.tools.skillsTitle"), count, sort)
@@ -671,7 +697,6 @@ func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l 
 			}),
 		)
 	}
-	return t.scrolled(gtx, th, head, lines, nil)
 }
 
 // skillsFoot is the note on the keys' line when a plugin brings a skill:

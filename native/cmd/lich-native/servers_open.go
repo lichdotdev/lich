@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"strings"
 	"sync"
 
@@ -58,9 +59,11 @@ type serverOpen struct {
 }
 
 // folderListing is the folders of dir, or why it could not be read; asked is
-// the directory last asked for.
+// the directory last asked for, and read whether any read has landed, since
+// dir is "" both before one and for a name typed with no slash.
 type folderListing struct {
 	asked   string
+	read    bool
 	dir     string
 	folders []string
 	err     string
@@ -130,50 +133,26 @@ func (u *window) layoutServerOpen(gtx C, th *ui.Theme) {
 		u.showProject(opened)
 	}
 	ready := s.State == api.ServerReady
-	var matches []string
-	// The read of the directory named is on its way, or it came back with
-	// nothing to list: each says so where the rows stand.
-	var loading bool
-	var empty string
+	on := th.On(th.Popover)
+	var folders folderView
 	if ready {
-		dir, prefix := typedFolder(o.path.Text())
-		u.listFolders(dir)
-		loading = listing.dir != dir
-		if !loading {
-			matches = folderMatches(listing.folders, prefix)
-			empty = emptyFolders(listing, prefix, len(matches))
-		}
-		o.pathKeys(gtx, len(matches))
+		folders = u.serverFolders(gtx, on, listing, failure)
 	}
+	matches := folders.matches
 	o.cursor = min(o.cursor, max(len(matches)-1, 0))
 	u.serverOpenActions(gtx, s, matches, opening)
-	on := th.On(th.Popover)
 	// A question about this server, ssh's or Update's, stands in for the
 	// dialog until it is answered.
 	_, asking := pendingQuestion([]backend.Server{s}, u.servers.ask.answered)
 	shown := o.open && !asking && s.State != api.ServerOutdated
 	d := th.Dialog(&o.dialog, shown, i18n.T("servers.open.title", i18n.Args{"name": s.Name}), "")
-	switch {
-	case !ready:
-		d.Description = s.Destination
-	case o.relocating.project != "":
-		d.Description = i18n.T("servers.open.relocate", i18n.Args{"name": o.relocating.name, "path": backend.IDOf(o.relocating.path)})
-	}
+	d.Description = o.description(s)
 	d.Root = &u.root
 	d.Body = func(gtx C) D {
 		if !ready {
 			return o.steps(gtx, on, &u.root, s)
 		}
-		switch {
-		case loading:
-			return o.folders(gtx, on, func(gtx C) D { return rowsSkeleton(gtx, on) }, nil, "")
-		case empty != "":
-			return o.folders(gtx, on, func(gtx C) D { return toolsNote(gtx, on, empty) }, nil, failure)
-		}
-		if failure == "" {
-			failure = listing.err
-		}
-		return o.folders(gtx, on, nil, matches, failure)
+		return o.folders(gtx, on, folders)
 	}
 	d.Actions = o.buttons(on, s, opening)
 	if d.Layout(gtx) && shown {
@@ -255,33 +234,75 @@ func (o *serverOpen) steps(gtx C, th *ui.Theme, root *ui.Root, s backend.Server)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
+// description is where the server is while it connects, or the project whose
+// folder moved.
+func (o *serverOpen) description(s backend.Server) string {
+	switch {
+	case s.State != api.ServerReady:
+		return s.Destination
+	case o.relocating.project != "":
+		return i18n.T("servers.open.relocate", i18n.Args{"name": o.relocating.name, "path": backend.IDOf(o.relocating.path)})
+	}
+	return ""
+}
+
+// folderView is what stands under the path field: the folders to pick, or the
+// skeleton or the line that stands for them, and why something failed.
+type folderView struct {
+	matches []string
+	state   layout.Widget
+	failure string
+}
+
+// serverFolders reads the directory the path field names and says what stands
+// under it, failure being why Open refused.
+func (u *window) serverFolders(gtx C, th *ui.Theme, listing folderListing, failure string) folderView {
+	o := &u.servers.open
+	dir, prefix := typedFolder(o.path.Text())
+	u.listFolders(dir)
+	v := folderView{failure: failure}
+	if !listing.read || listing.dir != dir {
+		v.state = func(gtx C) D { return rowsSkeleton(gtx, th) }
+	} else {
+		v.matches = folderMatches(listing.folders, prefix)
+		v.failure = cmp.Or(failure, listing.err)
+		if note := emptyFolders(listing, prefix, len(v.matches)); note != "" {
+			v.state = func(gtx C) D { return toolsNote(gtx, th, note) }
+		}
+	}
+	o.pathKeys(gtx, len(v.matches))
+	return v
+}
+
 // emptyFolders is the line for a directory read with no folder to list, "" when
-// there are some, when it could not be read, and before any was named.
+// there are some, when it could not be read, and when the only ones there are
+// hidden, which a dot lists.
 func emptyFolders(l folderListing, prefix string, shown int) string {
 	switch {
-	case shown > 0 || l.err != "" || l.dir == "":
+	case shown > 0 || l.err != "":
 		return ""
 	case prefix != "":
 		return i18n.T("servers.open.noMatch")
+	case len(l.folders) > 0:
+		return ""
 	}
 	return i18n.T("servers.open.noFolders")
 }
 
-// folders is the path field over state, set where there is no folder to pick,
-// or the folders it narrows to, the one under the cursor carrying the Enter
-// that goes into it.
-func (o *serverOpen) folders(gtx C, th *ui.Theme, state layout.Widget, matches []string, failure string) D {
+// folders is the path field over v's state, or over the folders it narrows to,
+// the one under the cursor carrying the Enter that goes into it.
+func (o *serverOpen) folders(gtx C, th *ui.Theme, v folderView) D {
 	field := th.Input(&o.path, "")
 	field.Mono = true
 	children := []layout.FlexChild{layout.Rigid(field.Layout), ui.VGap(1)}
-	if state != nil {
-		children = append(children, layout.Rigid(state))
+	if v.state != nil {
+		children = append(children, layout.Rigid(v.state))
 	}
-	for i, name := range matches {
+	for i, name := range v.matches {
 		children = append(children, layout.Rigid(func(gtx C) D { return o.folderRow(gtx, th, i, name) }))
 	}
-	if failure != "" {
-		children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, failure).In(th.Destructive).Wrapped().Layout))
+	if v.failure != "" {
+		children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, v.failure).In(th.Destructive).Wrapped().Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

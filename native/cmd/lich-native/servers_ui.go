@@ -120,7 +120,7 @@ func (u *window) listFolders(dir string) {
 		f, err := u.client.For(backend.Key(id, "")).Folders(u.ctx, dir)
 		o.mu.Lock()
 		if o.listing.asked == dir && o.gen == gen {
-			o.listing = folderListing{asked: dir, dir: dir, folders: f.Folders}
+			o.listing = folderListing{asked: dir, read: true, dir: dir, folders: f.Folders}
 			if err != nil {
 				o.listing.err = backend.ErrorText(err)
 			}
