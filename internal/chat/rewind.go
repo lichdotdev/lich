@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 var (
@@ -25,6 +28,14 @@ type rewindDriver interface {
 	rewind(ctx context.Context, turn int, files bool) (cut int, whole bool, err error)
 	// rewindFiles is what rewind with files would put back.
 	rewindFiles(ctx context.Context, turn int) (api.ChatRewindPreview, error)
+}
+
+// rewindKinds is the providers whose driver is a rewindDriver.
+var rewindKinds = []string{providers.Claude}
+
+// RewindKinds answers api.ChatRewindKinds.
+func (s *Service) RewindKinds(context.Context, api.None) ([]string, error) {
+	return slices.Clone(rewindKinds), nil
 }
 
 // Rewind answers api.ChatRewind. Once the provider went back, the chat is
@@ -55,14 +66,22 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 	if serr == nil {
 		_, serr = s.restart(ctx, c, conversation)
 	}
+	if serr != nil {
+		// Only a restart that worked says so itself, and the messages are out
+		// either way.
+		events.Send(s.hub.Emit, api.SessionViewEvent, api.SessionView{ID: c.id, View: api.ViewChat})
+	}
 	if !whole {
 		return api.ChatRewound{}, errors.Join(err, serr)
 	}
 	// The conversation went back: the message goes back to the box whatever
 	// failed after, which an error would not carry.
 	got := msg
-	if err := errors.Join(err, serr); err != nil {
+	if err != nil {
 		got.Failed = err.Error()
+	}
+	if serr != nil {
+		got.NotStarted = serr.Error()
 	}
 	return got, nil
 }

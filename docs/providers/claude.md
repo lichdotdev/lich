@@ -71,8 +71,10 @@ them from the chosen message on (`claudeTarget`). A user line of several text bl
 per block and goes back whole, so going back to a later block hands back the blocks before it too. Then, when the files
 are asked back, `rewind_files {user_message_id}` puts them as they were before that message: it still finds the
 message once the conversation lost it, so a refused cut leaves the files alone. With `dry_run` it lists them
-(`filesChanged`, `insertions`, `deletions`). Once the conversation went back, the message comes back for the box
-even when the files or the restart failed, with what failed (`ChatRewound.Failed`): an RPC error would carry no
+(`filesChanged`, `insertions`, `deletions`, the lines putting them back writes and takes out: a file created since
+counts as deletions, measured on 2.1.357). Once the conversation went back, the message comes back for the box
+even when the files or the restart failed, with what failed (`ChatRewound.Failed` for the files, `NotStarted` for
+the restart, after which the windows are still told to read the conversation again): an RPC error would carry no
 text. While a rewind runs, the chat takes no message, `!` command or steer.
 
 Files come back only from checkpoints: the chat is spawned with `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true`

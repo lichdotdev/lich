@@ -500,3 +500,42 @@ func TestRelayedMessageWaitsOutTheSwitch(t *testing.T) {
 		})
 	}
 }
+
+// A chat that went back and could not start again hands the message back
+// saying so, apart from the files, and still has every window read the
+// conversation: the messages it took out are gone.
+func TestClaudeRewindWhoseChatDoesNotStartAgain(t *testing.T) {
+	for id, filesFailed := range map[string]bool{"u2": false, "nocheck-2": true} {
+		t.Run(id, func(t *testing.T) {
+			r := newRewindChat(t, "u1", id)
+			if _, err := r.db.SetSetting(t.Context(), api.SetSettingOptions{Key: "claude.bin", Value: r.home + "/gone"}); err != nil {
+				t.Fatal(err)
+			}
+			views := r.viewSends()
+			got, err := r.rewind(2, true)
+			if err != nil {
+				t.Fatalf("Rewind: %v", err)
+			}
+			if r.viewSends() == views {
+				t.Error("no window was told to read the conversation again")
+			}
+			if got.Text != "message 2" || got.NotStarted == "" || (got.Failed != "") != filesFailed {
+				t.Errorf("rewound = %+v, want message 2, why the chat did not start, and the files' failure %v", got, filesFailed)
+			}
+		})
+	}
+}
+
+// The providers the window offers a rewind on are those whose driver has one.
+func TestRewindKindsAreTheDriversThatGoBack(t *testing.T) {
+	for _, kind := range Kinds {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			_, can := r.svc.running("s1").drv.(rewindDriver)
+			listed, err := r.svc.RewindKinds(t.Context(), api.None{})
+			if err != nil || slices.Contains(listed, kind) != can {
+				t.Errorf("RewindKinds = %v, %v; the driver goes back = %v", listed, err, can)
+			}
+		})
+	}
+}
