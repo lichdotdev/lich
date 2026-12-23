@@ -19,7 +19,7 @@ var icMarket = icons.Lucide("store")
 func (u *window) pluginsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatPluginList) D {
 	t := &p.tools
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.plugins.none", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.plugins.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	if t.detail != "" {
 		return u.pluginDetailView(gtx, th, t, l)
@@ -36,6 +36,9 @@ func (u *window) pluginsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l
 		lines = t.pluginLines(th, t.discovered(l.Plugins, gen), false, i18n.T("chat.plugins.noneFound"))
 	case pluginTabMarkets:
 		lines, foot = t.marketLines(th, l.Marketplaces), t.addMarketLine(th)
+		if len(l.Marketplaces) == 0 {
+			lines = []layout.Widget{func(gtx C) D { return toolsNote(gtx, th, i18n.T("chat.plugins.noMarkets")) }}
+		}
 	default:
 		lines = t.pluginLines(th, installedPlugins(l.Plugins), true, i18n.T("chat.plugins.noneInstalled"))
 	}
@@ -69,7 +72,7 @@ func (t *chatTools) pluginsHead(gtx C, th *ui.Theme, l api.ChatPluginList, searc
 		}),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = 0
-			d := layout.Inset{Left: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return tabs.Layout(gtx) })
+			d := layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return tabs.Layout(gtx) })
 			// The tabs read their clicks as they draw, after the rows of the
 			// old one: the next frame draws the new one, from its top.
 			if t.plug.tabs.Changed() {
@@ -205,11 +208,12 @@ func (t *chatTools) addMarketLine(th *ui.Theme) layout.Widget {
 		t.mu.Lock()
 		running := t.plug.running
 		t.mu.Unlock()
-		return layout.UniformInset(ui.Space(1.5)).Layout(gtx, func(gtx C) D {
+		// the field and the button end where the rows' fill does
+		return layout.Inset{Top: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 			in := th.Input(&t.plug.source, i18n.T("chat.plugins.sourceHint"))
 			in.Height, in.TextSize = ui.Space(8), ui.TextXS
 			b := th.Button(&t.plug.add, i18n.T("chat.plugins.act.marketAdd"))
-			b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
+			b.Variant, b.Size = ui.VariantSecondary, ui.SizeMD
 			b.Busy = running == chatPluginAction{action: api.MarketplaceAdd}.key()
 			b.Disabled = running != "" && !b.Busy
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

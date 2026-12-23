@@ -118,7 +118,7 @@ func (u *window) layoutSubmitDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&s.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	label := i18n.T("pulls.pullsSubmit.send")
 	if busy {
 		label = i18n.T("pulls.pullsSubmit.sending")

@@ -64,7 +64,7 @@ func Schema() ([]byte, error) {
 					"version": map[string]any{"type": "string", "pattern": `^v?\d+\.\d+\.\d+$`},
 				},
 			},
-			"app":      colorObject(appTokens, "#/$defs/appColor", sortedKeys(appTokens)),
+			"app":      colorObject(appAllowedTokens, "#/$defs/appColor", sortedKeys(appTokens)),
 			"terminal": colorObject(terminalTokens, "#/$defs/terminalColor", []string{"background", "foreground"}),
 			"syntax":   syntaxObject(),
 			"pair": map[string]any{

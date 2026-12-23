@@ -84,7 +84,7 @@ func chatCompacting(gtx C, th *ui.Theme, r chatRow) D {
 				}),
 			)
 		}),
-		ui.VGap(2.5),
+		ui.VGap(2),
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: chatCompactGlyph + ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(chatCompactBarW))

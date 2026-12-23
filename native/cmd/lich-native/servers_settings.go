@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"image"
 	"log"
 	"time"
 
@@ -63,10 +62,10 @@ func (p *serverSettings) row(id string) *serverRowState {
 	return p.rows[id]
 }
 
-// serverSettingsRows is the Servers pane: its title with Add server, then a
+// serverSettingsRows is the Servers pane under its header: a
 // row per saved server.
 func (u *window) serverSettingsRows(th *ui.Theme) []layout.Widget {
-	rows := []layout.Widget{func(gtx C) D { return u.serverSettingsTitle(gtx, th) }}
+	var rows []layout.Widget
 	for _, s := range u.model.remotes.all() {
 		rows = append(rows, func(gtx C) D { return u.serverSettingsRow(gtx, th, s) })
 	}
@@ -78,12 +77,8 @@ func (u *window) serverSettingsTitle(gtx C, th *ui.Theme) D {
 	if p.add.Clicked(gtx) {
 		u.startServerAdd()
 	}
-	return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, th.Text(settingsTitle, i18n.T("settings.settings.section.servers")).Weight(font.SemiBold).Leading(32).Layout),
-			layout.Rigid(func(gtx C) D { return addServerButton(gtx, th, &u.root, p, serversOff) }),
-		)
-	})
+	return th.ScreenHeader(gtx, i18n.T("settings.settings.section.servers"), ui.FlexSpace(),
+		layout.Rigid(func(gtx C) D { return addServerButton(gtx, th, &u.root, p, serversOff) }))
 }
 
 // addServerButton is Add server, disabled with off's reason in its tooltip on
@@ -103,7 +98,7 @@ func (u *window) serverSettingsRow(gtx C, th *ui.Theme, s backend.Server) D {
 	st := u.servers.settings.row(s.ID)
 	hovered := st.hover.Update(gtx.Source)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	d := layout.Inset{Top: serverRowPadY, Bottom: serverRowPadY}.Layout(gtx, func(gtx C) D {
+	d := layout.Inset{Left: rowPadX, Right: rowPadX, Top: serverRowPadY, Bottom: serverRowPadY}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return u.serverSettingsName(gtx, th, st, s, gtx.Now) }),
 			ui.Gap(2),
@@ -111,8 +106,7 @@ func (u *window) serverSettingsRow(gtx C, th *ui.Theme, s backend.Server) D {
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if !hovered && !st.menu.Opened() {
-					side := gtx.Dp(ui.Space(8))
-					return D{Size: image.Pt(side, side)}
+					return hotkeySlot(gtx)
 				}
 				return u.serverSettingsMenu(gtx, th, st, s)
 			}),
@@ -133,9 +127,9 @@ func (u *window) serverSettingsName(gtx C, th *ui.Theme, st *serverRowState, s b
 	line := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return icServer.Layout(gtx, ui.Space(4), th.MutedForeground) }),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextSM, s.Name).Weight(font.Medium).Layout),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, s.Destination).Muted().Mono().Layout),
 		)
 	}

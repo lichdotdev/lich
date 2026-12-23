@@ -8,11 +8,6 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-const (
-	emptyStateTitleSize    unit.Sp = 18
-	emptyStateTitleLeading unit.Sp = 28
-)
-
 // EmptyStateStyle is what a screen or panel with nothing to show draws
 // instead: a glyph, a title, a line of description and the actions out.
 type EmptyStateStyle struct {
@@ -44,9 +39,9 @@ type EmptyStateStyle struct {
 func (th *Theme) EmptyState(icon *icons.Icon, title, description string, actions layout.Widget) EmptyStateStyle {
 	return EmptyStateStyle{
 		Icon: icon, Title: title, Description: description, Actions: actions,
-		IconSize: Space(12), IconGap: 4, ActionsGap: 4,
-		TitleSize: emptyStateTitleSize, TitleLeading: emptyStateTitleLeading, TitleWeight: font.SemiBold,
-		DescriptionSize: TextSM, MaxLines: 1,
+		IconSize: Space(5), IconGap: 3, DescriptionGap: 1.5, ActionsGap: 4,
+		TitleSize: TextSM, TitleWeight: font.SemiBold,
+		DescriptionSize: TextXS, MaxLines: 1,
 		Anchor: layout.Center, Align: layout.Middle, theme: th,
 	}
 }
@@ -76,7 +71,7 @@ func (e EmptyStateStyle) children() []layout.FlexChild {
 	var kids []layout.FlexChild
 	if e.Icon != nil {
 		kids = append(kids,
-			layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, e.IconSize, th.MutedForeground) }),
+			layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, e.IconSize, th.Faint()) }),
 			VGap(e.IconGap))
 	}
 	title := th.Text(e.TitleSize, e.Title).Weight(e.TitleWeight)

@@ -35,14 +35,13 @@ const (
 )
 
 var (
-	// chatFootPad is the composer's inset around its chips, so their
-	// RadiusMD hover sits concentric in the box's RadiusLG.
-	chatFootPad = ui.Space(1.5)
+	// chatFootPad is the room right of and under the composer's tools, where
+	// Send stands concentric in the box; their left is the text's.
+	chatFootPad = ui.Space(2)
 	// chatCrumbsPad is the room over the line, between the box and it, and
-	// under it, between it and the pane's island's bottom edge (over the
-	// composer's own pad). chatCrumbGlyph sizes the line's glyphs, a step
+	// under it, over the composer's own pad. chatCrumbGlyph sizes the line's glyphs, a step
 	// under the footer's, on a TextXS line.
-	chatCrumbsPad  = ui.Space(2)
+	chatCrumbsPad  = ui.Space(1.5)
 	chatCrumbGlyph = ui.Space(3)
 	// chatChangesPadX and chatChangesPadY are the room the changes item's hover
 	// fill keeps round its text: a ghost button's, which the line's left side has
@@ -94,8 +93,8 @@ func chatFootSlots(l footerLayout, in footerInput) chatFooter {
 }
 
 // chatChips is the foot of the composer's box: the attach "+", then the
-// provider's chips, on one line, and Send or Stop at the right. A chip that
-// does not fit is left out with the ones after it. In
+// provider's chips, on one line, and Send or Stop at the right. A chip short
+// of room is cut. In
 // shell mode the chips, which do not apply to a command, give their place to
 // the mode's name.
 func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bool, ft chatFooter) func(gtx C) D {
@@ -105,7 +104,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		chips = append(chips, *ft.context)
 	}
 	return func(gtx C) D {
-		pad, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
+		pad, left, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(chatComposerPadX), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
 		width := gtx.Constraints.Max.X
 		gtx.Constraints.Min = image.Point{}
 		_, shell := p.shellLine(sv.Kind)
@@ -138,33 +137,33 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			}
 			return f.slot(gtx, th, s, in)
 		}
-		room := width - 2*pad - action.Size.X - gap - hint.Size.X
-		h := max(itemH, action.Size.Y)
+		room := width - left - pad - action.Size.X - gap - hint.Size.X
+		// the action sets the row (Send as far from foot as side); chips center on it
+		h := action.Size.Y
 		// while Ctrl+R searches its field takes the chips' place, and in shell
 		// mode the mode's name does, lined up with the text over it
 		var lead func(gtx C) D
-		leadX := pad
 		switch {
 		case p.search.open:
 			lead = func(gtx C) D { return chatSearchLine(gtx, th, &p.search) }
 		case shell:
-			lead, leadX = th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout, gtx.Dp(chatComposerPadX)
+			lead = th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout
 		}
 		if lead != nil {
-			w := max(room-leadX+pad, 0)
+			w := max(room, 0)
 			g := gtx
 			g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, h)}
 			m = op.Record(gtx.Ops)
 			line := lead(g)
 			call := m.Stop()
-			t := op.Offset(image.Pt(leadX, (h-line.Size.Y)/2)).Push(gtx.Ops)
+			t := op.Offset(image.Pt(left, (h-line.Size.Y)/2)).Push(gtx.Ops)
 			call.Add(gtx.Ops)
 			t.Pop()
 			chips = nil
 		}
-		items, _ := f.fit(gtx, chips, room, gap, itemH, draw)
+		items, _ := f.fitCut(gtx, chips, room, gap, itemH, draw)
 		for _, it := range items {
-			t := op.Offset(it.at.Add(image.Pt(pad, (h-itemH)/2))).Push(gtx.Ops)
+			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
 			t.Pop()
 		}
@@ -180,26 +179,34 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 	}
 }
 
+// composerSendIcon is Send's and Stop's glyph.
+var composerSendIcon = ui.Space(3.5)
+
+// composerSendRadius is Send's corner, concentric in the composer's box.
+var composerSendRadius = ui.InnerRadius(ui.RadiusXL, chatFootPad)
+
 // chatAction is Send, or Stop while the agent works: an icon under a tooltip
-// that names it. In shell mode Send wears Enter's cap, the key that runs the
+// that names it. In shell mode Send wears Enter's glyph, the key that runs the
 // command.
 func (u *window) chatAction(gtx C, th *ui.Theme, p *chatPane, working, shell bool) D {
 	if working {
 		b := th.Button(&p.stop, "")
-		b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeIconSM, icChatStop
+		b.Variant, b.Size, b.Icon, b.Radius = ui.VariantOutline, ui.SizeIconSM, icChatStop, composerSendRadius
+		b.IconSize = composerSendIcon
 		return th.Tooltip(&u.root, &p.stopTip, i18n.T("chat.composer.stop")).Layout(gtx, b.Layout)
 	}
 	b := th.Button(&p.send, "")
-	b.Size, b.Icon = ui.SizeIconSM, icChatSend
+	b.Size, b.Icon, b.Variant, b.Radius = ui.SizeIconSM, icChatSend, ui.VariantPrimary, composerSendRadius
+	b.IconSize = composerSendIcon
 	if shell {
-		b.Icon, b.Keys = nil, "↵"
+		b.Icon = icChatRun
 	}
 	return th.Tooltip(&u.root, &p.sendTip, i18n.T("chat.composer.send")).Layout(gtx, b.Layout)
 }
 
 // chatCrumbs is the line under the composer's box, with no fill: at the left
 // the project, a slash and the branch, which opens the Git panel as its
-// balloon does, then the changes item, which opens Review, and the branch's
+// balloon does, then the changes item, which opens Changes, and the branch's
 // pull request.
 func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput, ft chatFooter, size unit.Sp) D {
 	f := u.footer
@@ -211,7 +218,7 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 	if ft.checkout == nil && ft.changes == nil && (sv.pr == nil || sv.prForge() == "") {
 		return D{}
 	}
-	// The footer's clicks (the Git panel, Review, the pull request) act on the
+	// The footer's clicks (the Git panel, Changes, the pull request) act on the
 	// session it follows. Another pane's items are the same text under widgets
 	// of their own, which take no click, so that pane cannot open the other's.
 	followed := sv.ID == f.shown.sessionID
@@ -223,6 +230,8 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 				s.Pane = suffix
 			}
 		}
+		// nor may they look as if they did: no hover fill, no tooltip
+		gtx = gtx.Disabled()
 	}
 	tail, reserve := u.crumbsTail(gtx, th, sv, in, ft, followed, size)
 	var left []layout.FlexChild
@@ -243,13 +252,13 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 		}))
 	}
 	left = append(left, tail...)
-	return layout.Inset{Top: chatCrumbsPad, Bottom: chatCrumbsPad, Left: chatFootPad, Right: chatFootPad}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: chatCrumbsPad, Bottom: chatCrumbsPad, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, left...)
 	})
 }
 
-// crumbsTail is what follows the branch, the changes' line counts and the pull
+// crumbsTail is what follows the branch, the changes item and the pull
 // request, laid out ahead of it, and the room they take with their gaps.
 func (u *window) crumbsTail(gtx C, th *ui.Theme, sv sessionView, in footerInput, ft chatFooter, followed bool, size unit.Sp) ([]layout.FlexChild, int) {
 	var items []layout.Widget
@@ -328,48 +337,58 @@ func (f *footer) crumb(gtx C, th *ui.Theme, id string, ic icons.Glyph, s footerS
 	})
 }
 
-// crumbChanges is the changes after the branch: the line counts in size, with
-// no fill at rest and the kit's hover fill under the pointer. Its click opens
-// Review, for the session the footer follows. It is never drawn pressed, as the Review button of the footer is
-// while the dock shows Review: on this line a lit item reads as a button
+// crumbChanges is the changes after the branch: the conflicts while there are
+// any, else the line counts in size, with no fill at rest and the kit's hover
+// fill under the pointer. Its click opens Changes, for the session the footer
+// follows. It is never drawn pressed, as the Changes button of the footer is
+// while Changes is on the stage: on this line a lit item reads as a button
 // switched on for no reason.
 func (f *footer) crumbChanges(gtx C, th *ui.Theme, s footerSlot, git backend.DiffStats, followed bool, size unit.Sp) D {
 	w := f.w(s.ID + s.Pane)
-	return th.Tooltip(f.root, &w.tip, i18n.T("shell.footerBar.reviewChanges")).Layout(gtx, func(gtx C) D {
-		// The hover fill grows outward from the text: the item takes the room
-		// of its text alone, so the text stands where the left side's does,
-		// chatFootPad in from the box's edge.
-		padX, padY := gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY)
-		m := op.Record(gtx.Ops)
-		out := op.Offset(image.Pt(-padX, -padY)).Push(gtx.Ops)
-		d := w.click.Layout(gtx, func(gtx C) D {
-			var bg color.NRGBA
-			if w.click.Hovered() {
-				bg = th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill))
-			}
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D {
-					if followed {
-						area := clip.Rect{Max: gtx.Constraints.Min}.Push(gtx.Ops)
-						pointer.CursorPointer.Add(gtx.Ops)
-						area.Pop()
-					}
-					return ui.FillIf(gtx, bg, ui.RadiusMD)
-				},
-				func(gtx C) D {
-					return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {
-						stat := th.DiffStat(git.Added, git.Deleted)
-						stat.Size = size
-						return stat.Layout(gtx)
-					})
-				},
-			)
+	chip := func(gtx C) D {
+		return th.Tooltip(f.root, &w.tip, i18n.T("shell.footerBar.reviewChanges")).Layout(gtx, func(gtx C) D {
+			// The hover fill grows outward from the text: the item takes the room
+			// of its text alone, so the text stands where the left side's does,
+			// chatFootPad in from the box's edge.
+			padX, padY := gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY)
+			m := op.Record(gtx.Ops)
+			out := op.Offset(image.Pt(-padX, -padY)).Push(gtx.Ops)
+			d := w.click.Layout(gtx, func(gtx C) D {
+				var bg color.NRGBA
+				if w.click.Hovered() {
+					bg = th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill))
+				}
+				return layout.Background{}.Layout(gtx,
+					func(gtx C) D {
+						if followed {
+							area := clip.Rect{Max: gtx.Constraints.Min}.Push(gtx.Ops)
+							pointer.CursorPointer.Add(gtx.Ops)
+							area.Pop()
+						}
+						return ui.FillIf(gtx, bg, ui.RadiusLG)
+					},
+					func(gtx C) D {
+						return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {
+							if len(git.Conflicted) > 0 {
+								return changesBadge(th, git)(gtx)
+							}
+							stat := th.DiffStat(git.Added, git.Deleted)
+							stat.Size = size
+							return stat.Layout(gtx)
+						})
+					},
+				)
+			})
+			out.Pop()
+			call := m.Stop()
+			call.Add(gtx.Ops)
+			return D{Size: image.Pt(d.Size.X-2*padX, d.Size.Y-2*padY), Baseline: d.Baseline - padY}
 		})
-		out.Pop()
-		call := m.Stop()
-		call.Add(gtx.Ops)
-		return D{Size: image.Pt(d.Size.X-2*padX, d.Size.Y-2*padY), Baseline: d.Baseline - padY}
-	})
+	}
+	if !followed {
+		return chip(gtx)
+	}
+	return f.tour.Anchor(gtx, tourReviewChip, chip)
 }
 
 // crumbText is an icon and a name in muted text, with no action.
@@ -498,7 +517,11 @@ func chipFace(gtx C, fg color.NRGBA, glyph layout.Widget, name ui.LabelStyle) D 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(glyph),
 		ui.Gap(1.5),
-		layout.Rigid(name.Truncated().Layout),
+		// flexed, so the name is cut short of the chevron
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return name.Truncated().Layout(gtx)
+		}),
 		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, fg) }),
 	)

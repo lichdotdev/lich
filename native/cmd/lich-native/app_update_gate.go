@@ -92,7 +92,7 @@ func (u *window) promptAppUpdate(st backend.AppUpdateStatus) {
 // has no Later, and swiping it away raises it again.
 func (u *window) appUpdateToast(st backend.AppUpdateStatus) ui.Toast {
 	version := st.LatestVersion
-	t := ui.Toast{ID: appUpdateToastID, Title: i18n.T("shell.appUpdateGate.available", i18n.Args{"version": version}), Duration: ui.ToastForever}
+	t := ui.Toast{ID: appUpdateToastID, Variant: ui.ToastInfo, Title: i18n.T("shell.appUpdateGate.available", i18n.Args{"version": version}), Duration: ui.ToastForever}
 	if st.Required {
 		t.Variant, t.Title = ui.ToastWarning, i18n.T("shell.appUpdateGate.required", i18n.Args{"version": version})
 		t.Description = i18n.T("shell.appUpdateGate.requiredDetail")

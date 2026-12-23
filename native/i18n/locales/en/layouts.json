@@ -35,6 +35,7 @@
     "openInWindow": "Open in a window",
     "loginsKept": "Logins are kept",
     "openDevTools": "Open DevTools",
+    "more": "More actions",
     "devtools": "DevTools",
     "paused": "Paused in the debugger",
     "opened": "{label} opened a browser",
@@ -55,7 +56,6 @@
     "eraser": "Eraser",
     "foldNotes": "Collapse",
     "pickHint": "Click an element to leave a note",
-    "zoom": "Page zoom",
     "zoomReset": "Reset to 100%",
     "notePlaceholder": "What should change here?",
     "noteTitle": "Note",
@@ -68,7 +68,6 @@
       "one": "{count} note",
       "other": "{count} notes"
     },
-    "notesFor": "for {label}",
     "notesAndSketch": {
       "one": "{count} note and a sketch",
       "other": "{count} notes and a sketch"

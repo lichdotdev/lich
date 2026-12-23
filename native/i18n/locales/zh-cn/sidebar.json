@@ -61,9 +61,6 @@
     "schedule": "定时发送提示词…",
     "scheduled": "已定时…"
   },
-  "settingsCard": {
-    "close": "关闭设置"
-  },
   "sessionSidebar": {
     "newSession": "新建会话",
     "newSessionButton": "新建",

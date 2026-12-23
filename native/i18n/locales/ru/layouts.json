@@ -39,6 +39,7 @@
     "openInWindow": "Открыть в окне",
     "loginsKept": "Вход на сайты сохраняется",
     "openDevTools": "Открыть DevTools",
+    "more": "Другие действия",
     "devtools": "DevTools",
     "paused": "Остановлено в отладчике",
     "opened": "{label} открыла браузер",
@@ -59,7 +60,6 @@
     "eraser": "Ластик",
     "foldNotes": "Свернуть",
     "pickHint": "Нажмите на элемент, чтобы оставить заметку",
-    "zoom": "Масштаб страницы",
     "zoomReset": "Сбросить до 100%",
     "notePlaceholder": "Что здесь изменить?",
     "noteTitle": "Заметка",
@@ -74,7 +74,6 @@
       "many": "{count} заметок",
       "other": "{count} заметки"
     },
-    "notesFor": "для {label}",
     "notesAndSketch": {
       "one": "{count} заметка и рисунок",
       "few": "{count} заметки и рисунок",

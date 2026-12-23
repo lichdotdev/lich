@@ -26,7 +26,7 @@ func handScreens() map[string]func(*testing.T) *frameRig {
 		"code":  func(t *testing.T) *frameRig { _, r, _ := codeFrames(t); r.waitFor(t, "a.go"); return r },
 		"chat":  func(t *testing.T) *frameRig { _, r, _ := chatFrames(t, api.ViewChat); return r },
 	}
-	for name, tab := range map[string]dockTab{"review": dockReview, "code tab": dockCode, "artifacts": dockArtifacts} {
+	for name, tab := range map[string]dockTab{"code tab": dockCode, "artifacts": dockArtifacts} {
 		screens["dock "+name] = func(t *testing.T) *frameRig { _, r := stageFrames(t, tab); return r }
 	}
 	for _, section := range []string{sectionGeneral, "general/window", "general/notifications", sectionHotkeys, sectionProviders, sectionSandbox, sectionVersionControl, sectionEditor, sectionUpdates, sectionHelp, sectionServices, sectionExtensions} {
@@ -80,14 +80,16 @@ func TestEveryClickableShowsTheHand(t *testing.T) {
 // no Clickable, so only the tooltip over it takes presses (and passes them
 // on), and the arrow is right. Keyed by screen and bounds.
 var disabledAtRest = map[string]bool{
-	"dock review(10,758)-(42,790)":    true, // Attach, with no session
-	"dock code tab(10,758)-(42,790)":  true,
-	"dock artifacts(10,758)-(42,790)": true,
-	"git(895,758)-(978,790)":          true, // the pull request, with none
-	// the font stepper's minus, at its minimum (contract changed: the pane's
-	// rows leave a column for the ×, so it stands 20px further left)
-	"settings editor(941,165)-(973,197)": true,
-	"settings editor(941,166)-(973,198)": true, // same button at the other text rounding
+	"dock review(8,764)-(36,792)":    true, // Attach, with no session
+	"dock code tab(8,764)-(36,792)":  true,
+	"dock artifacts(8,764)-(36,792)": true,
+	"git(895,758)-(978,790)":         true, // the pull request, with none
+	// the font stepper's minus, at its minimum (contract changed: an icon
+	// button is 28px, so the track is narrower; then the screen header took
+	// the title and the × column left the pane; then the reading column stopped
+	// being centred and the group gap shrank)
+	"settings editor(869,123)-(897,151)": true,
+	"settings editor(869,121)-(897,149)": true, // same button, as CI rounds the text
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.

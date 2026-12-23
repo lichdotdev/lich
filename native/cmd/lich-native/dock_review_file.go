@@ -152,24 +152,23 @@ func (c *fileCard) layout(gtx C, p *reviewPanel) D {
 			case !c.open:
 				return D{}
 			case p.pr != nil:
-				return codeIsland(gtx, p.th, func(gtx C) D { return c.body(gtx, p) })
+				return codeWell(gtx, p.th, func(gtx C, _ *ui.Theme) D { return c.body(gtx, p) })
 			}
 			return c.body(gtx, p)
 		}),
 	)
 }
 
-// codeIsland is w on th's surface with rounded corners and a hairline, as tall
-// as w.
-func codeIsland(gtx C, th *ui.Theme, w layout.Widget) D {
+// codeWell is w in a well: th's Background with rounded corners and no edge,
+// as tall as w.
+func codeWell(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
+	on := th.On(th.Background)
 	macro := op.Record(gtx.Ops)
-	dims := layout.Inset{Left: 1, Right: 1}.Layout(gtx, w)
+	dims := w(gtx, on)
 	call := macro.Stop()
-	r := gtx.Dp(ui.RadiusLG)
-	defer clip.UniformRRect(image.Rectangle{Max: dims.Size}, r).Push(gtx.Ops).Pop()
-	paint.Fill(gtx.Ops, th.Surface)
+	defer clip.UniformRRect(image.Rectangle{Max: dims.Size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, on.Surface)
 	call.Add(gtx.Ops)
-	ui.IslandBorder(gtx, dims.Size, r, th.Over(th.Border))
 	return dims
 }
 
@@ -177,9 +176,6 @@ func codeIsland(gtx C, th *ui.Theme, w layout.Widget) D {
 // screen it is on the screen's own surface, over the island of its code.
 func (c *fileCard) header(gtx C, p *reviewPanel) D {
 	on := p.th.On(p.th.Sidebar)
-	if p.pr != nil {
-		on = p.th.On(p.th.Background)
-	}
 	c.over.read(gtx)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	dims := layout.Background{}.Layout(gtx,

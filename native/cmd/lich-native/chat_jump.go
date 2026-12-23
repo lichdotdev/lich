@@ -64,14 +64,14 @@ func chatJumpPill(gtx C, th *ui.Theme, hovered, live bool) D {
 		layout.Rigid(words.Layout),
 	)
 	m := op.Record(gtx.Ops)
-	d := layout.Inset{Left: ui.Space(2.5), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	d := layout.Inset{Left: ui.Space(2), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 	content := m.Stop()
 	r := d.Size.Y / 2
 	ui.ElevationLow.Paint(gtx, th, d.Size, r)
 	paint.FillShape(gtx.Ops, th.Popover, clip.UniformRRect(image.Rectangle{Max: d.Size}, r).Op(gtx.Ops))
-	ui.InsetBorder(gtx, d.Size, r, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)))
+	ui.InsetBorder(gtx, d.Size, r, th.FloatEdge())
 	content.Add(gtx.Ops)
 	return d
 }

@@ -163,13 +163,13 @@ func drawDropHint(r *Renderer, gtx C, th *ui.Theme, n extension.Node, _ string) 
 
 func drawTray(r *Renderer, gtx C, th *ui.Theme, n extension.Node, id string) D {
 	fill := r.color(th, props[extension.TrayProps](n).Fill, th.Accent)
-	return ui.Tray(gtx, fill, r.stacked(th.On(fill), n, id))
+	return ui.Tray(gtx, fill, r.stacked(th.On(th.Over(fill)), n, id))
 }
 
 func drawDropTray(r *Renderer, gtx C, th *ui.Theme, n extension.Node, id string) D {
 	p := props[extension.DropTrayProps](n)
 	fill := r.color(th, p.Fill, th.Accent)
-	return ui.DropTray(gtx, fill, r.color(th, p.Edge, th.MutedForeground), r.stacked(th.On(fill), n, id))
+	return ui.DropTray(gtx, fill, r.color(th, p.Edge, th.MutedForeground), r.stacked(th.On(th.Over(fill)), n, id))
 }
 
 func drawFillIf(r *Renderer, gtx C, th *ui.Theme, n extension.Node, _ string) D {

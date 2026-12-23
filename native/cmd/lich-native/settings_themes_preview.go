@@ -14,16 +14,19 @@ import (
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The detail's preview, the whole window in the theme, from the approved
-// mockup's .bp (temas-catalogo, frame 2).
+// The detail's preview, the whole window in the theme: the app rail on the
+// canvas, the sidebar and the stage as its two islands.
 var (
 	previewTabsH     = unit.Dp(30) // .tabsrow height 30px
 	previewTabPad    = layout.Inset{Left: unit.Dp(9), Right: unit.Dp(9), Top: unit.Dp(2), Bottom: unit.Dp(2)}
 	previewAreaGap   = unit.Dp(5) // .areas gap 5px, padding 0 6px 6px
 	previewAreaPad   = unit.Dp(6)
 	previewSideW     = unit.Dp(170) // .sb width 170px
+	previewRailW     = ui.Space(6)
+	previewRailIcon  = ui.Space(3)
 	previewSidePad   = unit.Dp(7)
 	previewRowH      = ui.Space(6) // .sb .r height 24px
 	previewRowPadX   = unit.Dp(6)
@@ -45,9 +48,6 @@ const (
 	previewTextLeading = unit.Sp(17)
 	previewSmall       = unit.Sp(11) // .bp pre, .termp, .tabsrow span
 	previewCodeLeading = unit.Sp(16.5)
-	// previewComposerMix is the composer's edge, the border 40% of the way to
-	// the primary.
-	previewComposerMix = 0.4
 )
 
 // previewSession is a row of the preview's sidebar: the provider it runs, the
@@ -60,8 +60,8 @@ var previewSessions = []previewSession{
 	{"crush", "settings.themesPage.preview.sessionReview", "pr-42"},
 }
 
-// themePreview is the window in t: the tabs, the sidebar and a session's chat,
-// in size.
+// themePreview is the window in t: the tabs, the rail, the sidebar and a
+// session's chat, in size.
 func themePreview(gtx C, th *ui.Theme, t themeLook, size image.Point) D {
 	p := t.palette
 	gtx.Constraints = layout.Exact(size)
@@ -69,10 +69,12 @@ func themePreview(gtx C, th *ui.Theme, t themeLook, size image.Point) D {
 	paint.Fill(gtx.Ops, p.Canvas)
 	tabsH, gap, pad := gtx.Dp(previewTabsH), gtx.Dp(previewAreaGap), gtx.Dp(previewAreaPad)
 	previewTabs(gtx, th, p, tabsH)
-	side := image.Rect(pad, tabsH, pad+gtx.Dp(previewSideW), size.Y-pad)
+	rail := gtx.Dp(previewRailW)
+	previewRail(gtx, p, image.Rect(pad, tabsH, pad+rail, size.Y-pad))
+	side := image.Rect(pad+rail+gap, tabsH, pad+rail+gap+gtx.Dp(previewSideW), size.Y-pad)
 	stage := image.Rect(side.Max.X+gap, tabsH, size.X-pad, size.Y-pad)
-	previewIsland(gtx, th, p.Sidebar, p.Border, side, func(gtx C, th *ui.Theme) D { return previewSidebar(gtx, th, p) })
-	previewIsland(gtx, th, p.Background, p.Border, stage, func(gtx C, th *ui.Theme) D { return previewStage(gtx, th, t) })
+	previewIsland(gtx, th, p, side, func(gtx C, th *ui.Theme) D { return previewSidebar(gtx, th, p) })
+	previewIsland(gtx, th, p, stage, func(gtx C, th *ui.Theme) D { return previewStage(gtx, th, t) })
 	ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), th.Over(th.Border))
 	return D{Size: size}
 }
@@ -85,7 +87,7 @@ func previewTabs(gtx C, th *ui.Theme, p ui.Palette, height int) {
 			gtx.Constraints.Min.Y = 0
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					return inkBox(gtx, p.Accent, ui.RadiusSM, previewTabPad, th.Text(previewSmall, "lich").In(p.Foreground).Layout)
+					return inkBox(gtx, p.Card, ui.RadiusMD, previewTabPad, th.Text(previewSmall, "lich").In(p.Foreground).Layout)
 				}),
 				ui.Gap(1.5),
 				layout.Rigid(func(gtx C) D {
@@ -96,26 +98,47 @@ func previewTabs(gtx C, th *ui.Theme, p ui.Palette, height int) {
 	})
 }
 
-// previewIsland is w on a rounded island of bg at box, its hairline edge in
-// border.
-func previewIsland(gtx C, th *ui.Theme, bg, border color.NRGBA, box image.Rectangle, w func(gtx C, th *ui.Theme) D) {
+// previewRail is the app rail's icons on the canvas, Agents lit.
+func previewRail(gtx C, p ui.Palette, box image.Rectangle) {
+	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(box.Size())
+	entries := []*icons.Icon{icRailAgents, icRailPulls, icRailServer, icRailUsage}
+	children := make([]layout.FlexChild, len(entries))
+	for i, ic := range entries {
+		bg, ink := p.Canvas, p.MutedForeground
+		if i == 0 {
+			bg, ink = p.Accent, p.Foreground
+		}
+		children[i] = layout.Rigid(func(gtx C) D {
+			return previewRow(gtx, bg, func(gtx C) D { return ic.Layout(gtx, previewRailIcon, ink) })
+		})
+	}
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// previewIsland is w on a rounded island of the theme at box, edged only
+// where the theme's islands would blend into its canvas.
+func previewIsland(gtx C, th *ui.Theme, p ui.Palette, box image.Rectangle, w func(gtx C, th *ui.Theme) D) {
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	size := box.Size()
 	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(previewIslandR)).Push(gtx.Ops).Pop()
-	paint.Fill(gtx.Ops, bg)
+	paint.Fill(gtx.Ops, p.Sidebar)
 	gtx.Constraints = layout.Exact(size)
 	w(gtx, th)
-	ui.InsetBorder(gtx, size, gtx.Dp(previewIslandR), border)
+	if p.Sidebar == p.Canvas {
+		ui.InsetBorder(gtx, size, gtx.Dp(previewIslandR), p.Border)
+	}
 }
 
-// previewSidebar is New Session over three sessions, the first selected.
+// previewSidebar is New, the primary button, over three sessions, the first
+// selected.
 func previewSidebar(gtx C, th *ui.Theme, p ui.Palette) D {
 	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		return previewRow(gtx, p.Sidebar, func(gtx C) D {
+		return previewRow(gtx, p.Primary, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return icPlus.Layout(gtx, ui.Space(3), p.Foreground) }),
+				layout.Rigid(func(gtx C) D { return icPlus.Layout(gtx, ui.Space(3), p.PrimaryForeground) }),
 				ui.Gap(1.5),
-				layout.Rigid(th.Text(previewSmall, i18n.T("sidebar.sessionSidebar.newSessionButton")).In(p.Foreground).Layout),
+				layout.Rigid(th.Text(previewSmall, i18n.T("sidebar.sessionSidebar.newSessionButton")).In(p.PrimaryForeground).Layout),
 			)
 		})
 	})}
@@ -146,7 +169,12 @@ func previewRow(gtx C, bg color.NRGBA, w layout.Widget) D {
 	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Op(gtx.Ops))
 	gtx.Constraints = layout.Exact(size)
 	layout.Inset{Left: previewRowPadX, Right: previewRowPadX}.Layout(gtx, func(gtx C) D {
-		return layout.W.Layout(gtx, w)
+		return layout.W.Layout(gtx, func(gtx C) D {
+			// W keeps the row's height as a minimum, and a label draws at the
+			// top of one.
+			gtx.Constraints.Min = image.Point{}
+			return w(gtx)
+		})
 	})
 	return D{Size: size}
 }
@@ -175,7 +203,7 @@ func previewStage(gtx C, th *ui.Theme, t themeLook) D {
 			gap,
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return inkBox(gtx, p.Card, ui.RadiusMD, previewCodePad, func(gtx C) D {
+				return inkBox(gtx, p.Background, ui.RadiusMD, previewCodePad, func(gtx C) D {
 					return codeLines(gtx, th, previewCode(t), previewSmall, previewCodeLeading)
 				})
 			}),
@@ -239,7 +267,6 @@ func previewTerminal(gtx C, th *ui.Theme, t themeLook) D {
 	call := macro.Stop()
 	paint.FillShape(gtx.Ops, c.Background, clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusSM)).Op(gtx.Ops))
 	call.Add(gtx.Ops)
-	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusSM), t.palette.Border)
 	return d
 }
 
@@ -253,19 +280,23 @@ func ansiSwatches(gtx C, t themeLook) D {
 	return D{Size: image.Pt(len(ansiTokens)*(w+gap)-gap, h)}
 }
 
-// previewComposer is the composer's outline leaning to the primary, its
-// placeholder, and the send button in the primary.
+// previewComposerFill is the real composer's fill over the preview's island:
+// a theme's card may be the sidebar's own color, and the box would vanish.
+func previewComposerFill(p ui.Palette) color.NRGBA {
+	return (&ui.Theme{Palette: p, Surface: p.Sidebar}).Raised()
+}
+
+// previewComposer is the composer's raised box, its placeholder, and the send
+// button in the primary.
 func previewComposer(gtx C, th *ui.Theme, p ui.Palette) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	d := previewCodePad.Layout(gtx, func(gtx C) D {
+	return inkBox(gtx, previewComposerFill(p), ui.RadiusLG, previewCodePad, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, th.Text(previewText, i18n.T("chat.composer.placeholder", i18n.Args{"provider": "Claude Code"})).In(p.MutedForeground).Truncated().Layout),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(previewSendSize), gtx.Dp(previewSendSize)))
-				return ui.Fill(gtx, p.Primary, ui.RadiusMD)
+				return ui.Fill(gtx, p.Primary, ui.RadiusSM)
 			}),
 		)
 	})
-	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), ui.MixOKLab(p.Border, p.Primary, previewComposerMix))
-	return d
 }

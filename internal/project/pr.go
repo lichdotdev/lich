@@ -68,7 +68,7 @@ type githubForge struct{ s *Service }
 func (githubForge) kind() string { return api.ForgeGitHub }
 
 // prViewFields is the gh `pr view --json` selection backing the Pulls panel.
-const prViewFields = "number,url,state,title,body,author,isDraft,mergeable,mergeStateStatus,reviewDecision,reviewRequests,latestReviews,baseRefName,headRefName,isCrossRepository,maintainerCanModify,statusCheckRollup,changedFiles,additions,deletions,commits"
+const prViewFields = "number,url,state,title,body,author,isDraft,mergeable,mergeStateStatus,reviewDecision,reviewRequests,latestReviews,baseRefName,headRefName,isCrossRepository,maintainerCanModify,statusCheckRollup,changedFiles,additions,deletions,commits,createdAt"
 
 // prSelector renders the pull request argument gh's subcommands take ahead of
 // their flags. Zero means "the branch checked out at path" — gh's own default,
@@ -103,6 +103,7 @@ type ghPRView struct {
 	Title               string            `json:"title"`
 	Body                string            `json:"body"`
 	Author              ghPRAuthor        `json:"author"`
+	CreatedAt           string            `json:"createdAt"`
 	IsDraft             bool              `json:"isDraft"`
 	Mergeable           string            `json:"mergeable"`
 	MergeStateStatus    string            `json:"mergeStateStatus"`
@@ -165,7 +166,7 @@ func (g githubForge) pullRequestDetail(path string, number int, openOnly bool) (
 	if err != nil || detail == nil || len(detail.CheckRuns) == 0 {
 		return detail, err
 	}
-	if err := g.s.markRequiredChecks(path, detail.Number, detail.CheckRuns); err != nil {
+	if err := g.s.readRequiredChecks(path, detail); err != nil {
 		return nil, err
 	}
 	return detail, nil
@@ -190,6 +191,8 @@ func parsePRDetail(out []byte, openOnly bool) (*PRDetail, error) {
 		Body:                v.Body,
 		Author:              firstNonEmpty(v.Author.Login, v.Author.Name),
 		AuthorLogin:         v.Author.Login,
+		Avatar:              loginAvatar(v.URL, v.Author.Login),
+		CreatedAt:           v.CreatedAt,
 		State:               v.State,
 		IsDraft:             v.IsDraft,
 		Mergeable:           v.Mergeable,

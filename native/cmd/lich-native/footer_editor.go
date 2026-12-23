@@ -176,7 +176,7 @@ func (f *footer) zone(th *ui.Theme, zone string, items []string, in footerInput)
 }
 
 // zoneBox is the drop area: wrapping chips from the start, rounded, a side
-// filled with the sidebar color and taller than available, which is bare. It
+// raised and taller than available, which is bare. It
 // is ringed only while the item in the air would land on it. The sides wrap,
 // and stop lining up once one does, because the layouts that never wrap are
 // lists, where moving an item stops being a drag between the sides. A chip
@@ -186,7 +186,7 @@ func (f *footer) zoneBox(gtx C, th *ui.Theme, zone string, items []string, in fo
 	var bg color.NRGBA
 	minHeight := ui.Space(11)
 	if zone != footerAvailable {
-		bg, minHeight = th.Sidebar, ui.Space(18)
+		bg, minHeight = th.Raised(), ui.Space(18)
 	}
 	on := onFill(th, bg)
 	justify := ui.JustifyStart
@@ -314,8 +314,8 @@ func (f *footer) previewLayout(gtx C, th *ui.Theme, l footerLayout, in footerInp
 		if len(l.Left)+len(l.Right) == 0 {
 			return layout.Center.Layout(gtx, th.Text(ui.TextXS, i18n.T("settings.footerLayoutEditor.previewEmpty")).Muted().Layout)
 		}
-		inset, on := gtx.Dp(balloonInset), th.On(th.Sidebar)
-		y := size.Y - inset - gtx.Dp(balloonItemHeight) - 2*gtx.Dp(balloonPad)
+		inset, on := gtx.Dp(balloonInset), th.On(th.Over(th.Background))
+		y := size.Y - inset - gtx.Dp(footItemHeight)
 		right, rw := f.previewBalloon(gtx, on, l.Right, in, size.X-2*inset)
 		left, lw := f.previewBalloon(gtx, on, l.Left, in, size.X-3*inset-rw)
 		for _, b := range []struct {
@@ -341,11 +341,10 @@ func (f *footer) previewBalloon(gtx C, th *ui.Theme, ids []string, in footerInpu
 	for i, id := range ids {
 		slots[i] = footerSlot{ID: id}
 	}
-	pad, itemH := gtx.Dp(balloonPad), gtx.Dp(balloonItemHeight)
-	items, iw := f.fit(gtx, slots, maxW-2*pad, gtx.Dp(balloonGap), itemH, func(gtx C, s footerSlot) D {
+	items, iw := f.fit(gtx, slots, maxW, 0, gtx.Dp(footItemHeight), func(gtx C, s footerSlot) D {
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return itemReading(gtx, th, s.ID, th.MutedForeground, in)
 		})
 	})
-	return balloonPill(gtx, th, items, iw)
+	return footLine(gtx, items, iw)
 }

@@ -103,7 +103,7 @@ func chatFramesIn(t testing.TB, view string, size image.Point, in footerInput) (
 	f, client := newChatBackend(t)
 	foot := newFooterRig(t, nil).f
 	foot.dock, foot.git = new(dock), new(gitPanel)
-	u := &window{ctx: t.Context(), client: client, model: chatModel(view), footer: foot, terms: &terminals{byID: map[string]*termView{}, invalidate: r.invalidate},
+	u := &window{ctx: t.Context(), client: client, model: chatModel(view), footer: foot, git: foot.git, terms: &terminals{byID: map[string]*termView{}, invalidate: r.invalidate},
 		editors: stageEditors{family: fonts.SystemMono, size: 13}}
 	u.sidebar = newSidebar(&u.root)
 	u.model.invalidate = r.invalidate
@@ -116,7 +116,7 @@ func chatFramesIn(t testing.TB, view string, size image.Point, in footerInput) (
 			u.footer.actGit(gtx)
 			sv, _ := u.model.sessionViewOf("s1")
 			band := u.sessionBand(gtx, stageView{active: sv, hasActive: true})
-			if err := u.bandedSession(gtx, sv, band, th.Background, true); err != nil {
+			if err := u.bandedSession(gtx, sv, band, 0, th.Background, true); err != nil {
 				t.Fatal(err)
 			}
 			return D{Size: gtx.Constraints.Max}

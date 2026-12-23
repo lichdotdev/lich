@@ -4,7 +4,6 @@ import (
 	"image"
 	"path"
 
-	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -17,94 +16,55 @@ import (
 // What is said about a file's lines is a card on the Pulls screen, the same in
 // the conversation and between a diff's lines.
 var (
-	cardPad        = ui.Space(3)
+	cardPad        = ui.Space(2)
 	cardInset      = layout.UniformInset(cardPad)
-	cardHeadHeight = ui.Space(9)
+	cardHeadHeight = ui.RowHeight
 	// replyGap is the room between a thread's comments.
-	replyGap = ui.Space(4)
-	// replyElbow is the turn of the line into a reply.
-	replyElbow = ui.Space(2)
-	// replyAir is what the line keeps off the avatars it joins.
-	replyAir = ui.Space(1)
+	replyGap = ui.Space(3)
 )
 
-// talkCard is w in an edged box on Sidebar, as wide as it is given and as tall
-// as w.
+// talkCard is w on a raised card, as wide as it is given and as tall as w.
 func talkCard(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	on := th.On(th.Sidebar)
+	on := th.On(th.Card)
 	record := op.Record(gtx.Ops)
 	dims := w(gtx, on)
 	draw := record.Stop()
-	r := gtx.Dp(ui.RadiusLG)
-	box := clip.UniformRRect(image.Rectangle{Max: dims.Size}, r).Push(gtx.Ops)
+	defer clip.UniformRRect(image.Rectangle{Max: dims.Size}, gtx.Dp(ui.RadiusXL)).Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, on.Surface)
 	draw.Add(gtx.Ops)
-	box.Pop()
-	ui.IslandBorder(gtx, dims.Size, r, on.Over(on.Border))
 	return dims
 }
 
-// talkCardRow is a card of the conversation, closer to the entry it follows
-// and to the next card than two entries are.
+// talkCardRow is a card of the conversation, where the entries' text starts.
 func talkCardRow(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(0.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D { return talkCard(gtx, th, w) })
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth+2*pullsPadX))
+	return layout.Inset{Left: pullsPadX + authorAvatarSize + authorAvatarGap, Right: pullsPadX}.Layout(gtx, func(gtx C) D { return talkCard(gtx, th, w) })
 }
 
-// cardFile names the file a card is about, its icon over the avatars under it.
+// cardFile names the file a card is about.
 func cardFile(th *ui.Theme, file string) []layout.FlexChild {
 	return []layout.FlexChild{
-		layout.Rigid(inNodeColumn(th.FileIcon(file, ui.Space(3.5)).Layout)),
-		layout.Rigid(layout.Spacer{Width: authorAvatarGap}.Layout),
-		layout.Rigid(th.Text(ui.TextSM, path.Base(file)).Weight(font.Medium).Layout),
+		layout.Rigid(th.FileIcon(file, ui.Space(3.5)).Layout),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, path.Base(file)).Weight(font.Medium).Layout),
 		ui.Gap(2),
 	}
 }
 
 // replyTree is a thread's comments: the one that opens it, and the others in
-// by an avatar, each on the line down from the first one's.
-func replyTree(gtx C, th *ui.Theme, entries []layout.Widget) D {
-	indent, width := gtx.Dp(authorAvatarSize+authorAvatarGap), gtx.Constraints.Max.X
-	var replies []int
-	y := 0
+// by an avatar.
+func replyTree(gtx C, entries []layout.Widget) D {
+	children := make([]layout.FlexChild, 0, 2*len(entries))
 	for i, entry := range entries {
-		x := 0
+		var indent layout.Inset
 		if i > 0 {
-			x = indent
-			y += gtx.Dp(replyGap)
-			replies = append(replies, y)
+			children = append(children, layout.Rigid(layout.Spacer{Height: replyGap}.Layout))
+			indent.Left = authorAvatarSize + authorAvatarGap
 		}
-		g := gtx
-		room := max(width-x, 0)
-		g.Constraints = layout.Constraints{Min: image.Pt(room, 0), Max: image.Pt(room, gtx.Constraints.Max.Y)}
-		at := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
-		y += entry(g).Size.Y
-		at.Pop()
+		children = append(children, layout.Rigid(func(gtx C) D { return indent.Layout(gtx, entry) }))
 	}
-	replyLinks(gtx, th, replies)
-	return D{Size: image.Pt(width, y)}
-}
-
-// replyLinks draws the line from the first comment's avatar into each reply
-// that starts at tops, in the sidebar tree's stroke.
-func replyLinks(gtx C, th *ui.Theme, tops []int) {
-	if len(tops) == 0 {
-		return
-	}
-	size, air, elbow := gtx.Dp(authorAvatarSize), gtx.Dp(replyAir), float32(gtx.Dp(replyElbow))
-	x, end := float32(size)/2, float32(gtx.Dp(authorAvatarSize+authorAvatarGap)-air)
-	last := tops[len(tops)-1] + size
-	links := []linkSeg{vline(x, float32(size+air), float32(last)-x-elbow)}
-	for _, top := range tops {
-		mid := float32(top) + x
-		links = append(links, func(p *clip.Path) {
-			p.MoveTo(f32.Pt(x, mid-elbow))
-			p.QuadTo(f32.Pt(x, mid), f32.Pt(x+elbow, mid))
-			p.LineTo(f32.Pt(end, mid))
-		})
-	}
-	strokeLinks(gtx, links, image.Pt(int(end), last), th.Over(ui.Alpha(th.MutedForeground, treeLinkAlpha)), float32(gtx.Dp(sessionTreeStroke)))
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
 // entryHead is the line beside an avatar: who, and end at its end, neither

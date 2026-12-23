@@ -129,7 +129,7 @@ func TestTooltipOpensAfterTheDelay(t *testing.T) {
 		t.Fatal("nothing drawn after the open delay and the enter animation")
 	}
 	if ink.Max.Y > r.triggerAt.Y || ink.Min.Y >= r.triggerAt.Y-4 {
-		t.Errorf("bubble at %v, want it above the trigger at y=%d with its arrow reaching down to it", ink, r.triggerAt.Y)
+		t.Errorf("bubble at %v, want it just above the trigger at y=%d", ink, r.triggerAt.Y)
 	}
 	if center := (ink.Min.X + ink.Max.X) / 2; abs(center-(r.triggerAt.X+tooltipTestTrigger.X/2)) > 1 {
 		t.Errorf("bubble centered at x=%d, want the trigger's center", center)
@@ -153,22 +153,12 @@ func TestTooltipFlipsAcrossOnTheSide(t *testing.T) {
 	}
 }
 
-// Near the left edge the bubble slides in to the collision padding, while
-// the arrow still points at the trigger's center.
-func TestTooltipShiftsInsideTheWindowAndAimsTheArrow(t *testing.T) {
+// Near the left edge the bubble slides in to the collision padding.
+func TestTooltipShiftsInsideTheWindow(t *testing.T) {
 	r := newTooltipRig(t, "Open the pull requests of this project", image.Pt(0, 100))
-	img := r.openFully()
-	ink := tooltipInk(img)
+	ink := tooltipInk(r.openFully())
 	if ink.Min.X != int(collisionPadding) {
 		t.Errorf("bubble starts at x=%d, want the collision padding %v", ink.Min.X, collisionPadding)
-	}
-	tipRow := r.triggerAt.Y - 2
-	center := tooltipTestTrigger.X / 2
-	if img.RGBAAt(center, tipRow).A <= tooltipInkAlpha {
-		t.Errorf("no arrow above the trigger's center at (%d,%d)", center, tipRow)
-	}
-	if far := ink.Max.X - 20; img.RGBAAt(far, tipRow).A > tooltipInkAlpha {
-		t.Errorf("ink at (%d,%d), want the arrow only at the trigger's center", far, tipRow)
 	}
 }
 

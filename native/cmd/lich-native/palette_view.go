@@ -10,6 +10,8 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -23,32 +25,26 @@ const (
 	// paletteTop is the popup's offset from the top, as a fraction of the
 	// window height.
 	paletteTop = 0.14
-	// paletteScrim is the opacity of the black scrim.
-	paletteScrim = 0.5
 	// paletteMaxHeight is the popup's height cap, in percent of the window.
 	paletteMaxHeight = 70
-	// paletteEmptyWidth is the widest the empty hint grows, in dp.
-	paletteEmptyWidth     unit.Dp = 330
-	paletteInputSize      unit.Sp = 15
-	paletteTabSize        unit.Sp = 13
+	// paletteMarkWidth is the column of a row's mark, and of the field's
+	// glyph, so the query and every title start on one line.
+	paletteMarkWidth      unit.Dp = 18
 	paletteTinySize       unit.Sp = ui.TinyTextSize
 	paletteTinyLeading    unit.Sp = ui.TinyTextLeading
-	paletteInputHeight    unit.Dp = 42 // the field of the mockup the palette was redrawn from
-	paletteGlyphSize              = 16
+	paletteInputHeight    unit.Dp = 44
+	paletteSaidHeight     unit.Dp = 44 // a row with a snippet under its title
+	paletteGlyphSize              = 14
 	paletteDimOpacity             = 0.4 // a tab with nothing in it
 	paletteCountOpacity           = 0.7 // the count's
 	paletteSnippetOpacity         = 0.8 // the snippet's
-	paletteQueryOpacity           = 0.8 // the query's
 )
 
-// The filter tabs are the dock's tab pill: a faint accent tray, the current
-// tab filled in it.
+// The filter tabs are the segmented control: the current one filled in a
+// raised track.
 var (
-	paletteTrayPad  = ui.Space(1)
-	paletteTrayGap  = ui.Space(0.5)
-	paletteTabPadX  = ui.Space(2.5)
-	paletteTabPadY  = ui.Space(0.75)
-	paletteTrayDrop = ui.Space(2) // between the field and the tray
+	paletteTrayPad = ui.Space(0.5)
+	paletteTabPadX = ui.Space(2.5)
 )
 
 var (
@@ -89,72 +85,91 @@ func (r recorded) place(gtx C, y int) {
 	r.call.Add(gtx.Ops)
 }
 
-// panel is the popup: the field and the filters over the list, the hint bar
-// under it. The list takes what the field, the filters and the bar leave of 70%
-// of the window, and no more than its rows need, so the panel is as tall as its
-// content.
+// panel is the popup: the field, a rule, then the filters and the list. The
+// list takes what is over it leaves of 70% of the window, and no more than its
+// rows need, so the panel is as tall as its content.
 func (p *commandPalette) panel(gtx C, th *ui.Theme, v *paletteView, ring paletteRing, now time.Time) D {
-	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		width := gtx.Constraints.Max.X
-		gtx.Constraints.Min = image.Pt(width, 0)
-		limit := gtx.Constraints.Max.Y * paletteMaxHeight / 100
-		head := record(gtx, func(gtx C) D { return p.header(gtx, th, v) })
-		room := gtx
-		room.Constraints.Max.Y = max(limit-head.size.Y, 0)
-		listed := record(room, func(gtx C) D { return p.body(gtx, th, v, ring, now) })
-		head.place(gtx, 0)
-		listed.place(gtx, head.size.Y)
-		return D{Size: image.Pt(width, head.size.Y+listed.size.Y)}
+	width := gtx.Constraints.Max.X
+	gtx.Constraints.Min = image.Pt(width, 0)
+	limit := gtx.Constraints.Max.Y * paletteMaxHeight / 100
+	head := record(gtx, func(gtx C) D { return p.header(gtx, th, v) })
+	room := gtx
+	room.Constraints.Max.Y = max(limit-head.size.Y, 0)
+	listed := record(room, func(gtx C) D {
+		// No right inset: the list reaches the edge and its rows pad that side
+		// themselves, so the bar lies in the gap.
+		return layout.Inset{Left: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return p.body(gtx, th, v, ring, now)
+		})
 	})
+	head.place(gtx, 0)
+	listed.place(gtx, head.size.Y)
+	return D{Size: image.Pt(width, head.size.Y+listed.size.Y)}
 }
 
 // header is the query field over the filter tray: an action search has no
 // kinds to filter, so no tray.
 func (p *commandPalette) header(gtx C, th *ui.Theme, v *paletteView) D {
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return p.field(gtx, th) })}
+	children := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return p.field(gtx, th) }),
+		layout.Rigid(func(gtx C) D {
+			size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(1))
+			paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Rect{Max: size}.Op())
+			return D{Size: size}
+		}),
+	}
 	if !v.actionMode {
 		children = append(children, layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: paletteTrayDrop}.Layout(gtx, func(gtx C) D { return p.filters(gtx, th, v) })
+			return layout.Inset{Top: ui.Space(2), Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return p.filters(gtx, th, v) })
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// field is the search glyph and the bare input in a box with the input's
-// edge but not its focus ring: the field never loses the focus, so the ring
-// would be on for as long as the palette is.
+// field is the search glyph and the bare input, no box: it never loses the
+// focus, and the rule under it parts it from the rows.
 func (p *commandPalette) field(gtx C, th *ui.Theme) D {
-	d := layout.Inset{Left: ui.Space(3.5), Right: ui.Space(3.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(4), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icPaletteSearch.Layout(gtx, ui.Space(4), th.MutedForeground) }),
-			// The input carries its own 10px of horizontal padding; the gap
-			// makes up the rest of the 12px between glyph and text.
-			ui.Gap(0.5),
+			layout.Rigid(paletteMark(func(gtx C) D { return icPaletteSearch.Layout(gtx, paletteGlyphSize, th.MutedForeground) })),
 			layout.Flexed(1, func(gtx C) D {
-				in := th.Input(&p.query, i18n.T("palette.commandPalette.placeholder"))
-				in.Bare, in.TextSize, in.Height = true, paletteInputSize, paletteInputHeight
-				return in.Layout(gtx)
+				// The input pads itself Space(2.5): pulled back, the query starts
+				// Space(2) after the glyph's column, as a row's title does.
+				return layout.Inset{Left: -ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+					in := th.Input(&p.query, i18n.T("palette.commandPalette.placeholder"))
+					in.Bare, in.Height = true, paletteInputHeight
+					return in.Layout(gtx)
+				})
 			}),
 		)
 	})
-	ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusMD), th.Over(th.Palette.Input))
-	return d
+}
+
+// paletteMark centres mark in the mark column.
+func paletteMark(mark layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		cgtx := gtx
+		cgtx.Constraints.Min = image.Point{}
+		r := record(cgtx, mark)
+		width := gtx.Dp(paletteMarkWidth)
+		defer op.Offset(image.Pt((width-r.size.X)/2, 0)).Push(gtx.Ops).Pop()
+		r.call.Add(gtx.Ops)
+		return D{Size: image.Pt(width, r.size.Y)}
+	}
 }
 
 // filters is the tab tray. A tab with no match is dimmed rather than dropped:
 // a row of tabs that reshuffles as the query changes costs more to aim at than
 // the space it saves.
 func (p *commandPalette) filters(gtx C, th *ui.Theme, v *paletteView) D {
-	tray := th.Over(ui.Alpha(th.Accent, folderTrayAlpha))
+	tray := th.Raised()
 	on := th.On(tray)
 	var children []layout.FlexChild
-	for i, tab := range paletteTabs {
-		if i > 0 {
-			children = append(children, layout.Rigid(layout.Spacer{Width: paletteTrayGap}.Layout))
-		}
+	for _, tab := range paletteTabs {
 		children = append(children, layout.Rigid(func(gtx C) D { return p.filterTab(gtx, on, v, tab) }))
 	}
 	trayed := func(gtx C) D {
+		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, tray, ui.RadiusLG) },
 			func(gtx C) D {
@@ -171,7 +186,7 @@ func (p *commandPalette) filters(gtx C, th *ui.Theme, v *paletteView) D {
 		layout.Rigid(trayed),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Right: ui.Space(3)}.Layout(gtx, func(gtx C) D { return p.scopeChip(gtx, th, v.scope) })
+			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return p.scopeChip(gtx, th, v.scope) })
 		}),
 	)
 }
@@ -187,7 +202,7 @@ func (p *commandPalette) scopeChip(gtx C, th *ui.Theme, name string) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return icPaletteFolder.Layout(gtx, ui.Space(3.5), fg) }),
 			ui.Gap(1),
-			layout.Rigid(th.Text(paletteTabSize, name).In(fg).Leading(20).Layout),
+			layout.Rigid(th.Text(ui.TextXS, name).In(fg).Layout),
 			ui.Gap(1),
 			layout.Rigid(func(gtx C) D { return icPaletteScopeClear.Layout(gtx, ui.Space(3.5), fg) }),
 		)
@@ -217,15 +232,19 @@ func (p *commandPalette) filterTab(gtx C, th *ui.Theme, v *paletteView, tab pale
 	}
 	return click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Over(fill), ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, th.Over(fill), ui.InnerRadius(ui.RadiusLG, paletteTrayPad)) },
 			func(gtx C) D {
-				return layout.Inset{Left: paletteTabPadX, Right: paletteTabPadX, Top: paletteTabPadY, Bottom: paletteTabPadY}.Layout(gtx, func(gtx C) D {
-					children := []layout.FlexChild{layout.Rigid(on.Text(paletteTabSize, tab.label()).In(fg).Leading(20).Layout)}
+				gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight - 2*paletteTrayPad)
+				return layout.Inset{Left: paletteTabPadX, Right: paletteTabPadX}.Layout(gtx, func(gtx C) D {
+					children := []layout.FlexChild{layout.Rigid(on.Text(ui.TextXS, tab.label()).In(fg).Weight(font.Medium).Layout)}
 					if counted {
 						num := on.Text(paletteTinySize, fmt.Sprint(count)).Leading(paletteTinyLeading).Mono().In(on.Over(ui.Alpha(fg, paletteCountOpacity)))
-						children = append(children, ui.Gap(1), layout.Rigid(num.Layout))
+						children = append(children, ui.Gap(1.5), layout.Rigid(num.Layout))
 					}
-					return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
+					return layout.W.Layout(gtx, func(gtx C) D {
+						gtx.Constraints.Min = image.Point{}
+						return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
+					})
 				})
 			})
 	})
@@ -250,8 +269,9 @@ func paletteItems(v *paletteView) []paletteItem {
 
 // body is the rows under their group headings, or what stands in for them.
 func (p *commandPalette) body(gtx C, th *ui.Theme, v *paletteView, ring paletteRing, now time.Time) D {
+	gap := layout.Inset{Right: ui.Space(2)}
 	if len(v.rows) == 0 {
-		return p.empty(gtx, th, v)
+		return gap.Layout(gtx, func(gtx C) D { return p.empty(gtx, th, v) })
 	}
 	if len(p.rows) < len(v.rows) {
 		p.rows = make([]ui.Clickable, len(v.rows))
@@ -259,12 +279,14 @@ func (p *commandPalette) body(gtx C, th *ui.Theme, v *paletteView, ring paletteR
 	items := paletteItems(v)
 	p.keepInView(items, v)
 	gtx.Constraints.Min.Y = 0
-	return th.ScrollArea(&p.list).Layout(gtx, len(items), func(gtx C, i int) D {
-		it := items[i]
-		if it.row < 0 {
-			return p.heading(gtx, th, v.groups[it.group])
-		}
-		return p.row(gtx, th, v, it.row, ring, now)
+	return th.ThinScrollArea(&p.list).Layout(gtx, len(items), func(gtx C, i int) D {
+		return gap.Layout(gtx, func(gtx C) D {
+			it := items[i]
+			if it.row < 0 {
+				return p.heading(gtx, th, v.groups[it.group])
+			}
+			return p.row(gtx, th, v, it.row, ring, now)
+		})
 	})
 }
 
@@ -305,10 +327,10 @@ func (p *commandPalette) heading(gtx C, th *ui.Theme, g paletteGroup) D {
 	if trailing == "" && g.total > len(g.rows) {
 		trailing = i18n.T("palette.commandPalette.shownOfTotal", i18n.Args{"shown": len(g.rows), "total": g.total})
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		children := []layout.FlexChild{
-			layout.Flexed(1, th.Text(ui.Text2XS, strings.ToUpper(g.label)).Muted().Weight(font.SemiBold).Leading(text2XSLeading).Layout),
-		}
+	return layout.Inset{Left: rowInset, Right: rowInset, Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		label := th.SectionHeading(g.label)
+		label.Leading = text2XSLeading
+		children := []layout.FlexChild{layout.Flexed(1, label.Layout)}
 		if trailing != "" {
 			children = append(children, layout.Rigid(th.Text(ui.Text2XS, trailing).Mono().Muted().Leading(text2XSLeading).Layout))
 		}
@@ -316,86 +338,61 @@ func (p *commandPalette) heading(gtx C, th *ui.Theme, g paletteGroup) D {
 	})
 }
 
-// empty is the palette's empty state. Two different empties, deliberately not
-// sharing a sentence: one says the query found nothing, the other says nothing
-// has ever been closed, and states the retention rule where somebody wondering
-// what this remembers will read it.
+// empty stands where the first row would. Two different empties, deliberately
+// not sharing a sentence: one says the query found nothing, the other says
+// nothing has ever been closed, and states the retention rule where somebody
+// wondering what this remembers will read it.
 func (p *commandPalette) empty(gtx C, th *ui.Theme, v *paletteView) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(8), Bottom: ui.Space(8)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowInset, Right: rowInset, Top: ui.Space(3), Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
+		line := func(s string) layout.Widget {
+			l := th.Text(ui.TextSM, s).Muted()
+			l.MaxLines = 0
+			return l.Layout
+		}
 		if v.emptyHistory {
-			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextSM, i18n.T("palette.commandPalette.nothingClosed")).Centered().Layout),
-				ui.VGap(2),
-				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(paletteEmptyWidth))
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					l := th.Text(ui.TextSM, i18n.T("palette.commandPalette.nothingClosedHint")).Muted().Leading(22.75).Centered()
-					l.MaxLines = 0
-					return l.Layout(gtx)
-				}),
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextSM, i18n.T("palette.commandPalette.nothingClosed")).Layout),
+				ui.VGap(0.5),
+				layout.Rigid(line(i18n.T("palette.commandPalette.nothingClosedHint"))),
 			)
 		}
-		key, rest := "palette.commandPalette.noMatches", i18n.Args{}
+		key, args := "palette.commandPalette.noMatches", i18n.Args{"query": v.query}
 		if !v.actionMode && p.tab != tabAll {
-			key, rest = "palette.commandPalette.noMatchesInTab", i18n.Args{"tab": strings.ToLower(p.tab.label())}
+			key, args["tab"] = "palette.commandPalette.noMatchesInTab", strings.ToLower(p.tab.label())
 		}
-		before, after := aroundValue(key, "query", rest)
-		parts := []layout.FlexChild{
-			layout.Rigid(th.Text(ui.TextSM, before).Muted().Layout),
-			layout.Rigid(th.Text(ui.TextSM, v.query).Mono().In(th.Over(ui.Alpha(th.Foreground, paletteQueryOpacity))).Layout),
-			layout.Rigid(th.Text(ui.TextSM, after).Muted().Layout),
-		}
-		return layout.Center.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, parts...)
-		})
+		return line(i18n.T(key, args))(gtx)
 	})
 }
 
-// row is one result, accent while the cursor is on it, with what Enter does to
+// row is one result, filled while the cursor is on it, with what Enter does to
 // it at its end.
 func (p *commandPalette) row(gtx C, th *ui.Theme, v *paletteView, i int, ring paletteRing, now time.Time) D {
 	row := v.rows[i]
-	click := &p.rows[i]
 	selected := i == p.active(len(v.rows))
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return click.Layout(gtx, func(gtx C) D {
-		bg, fg := th.Surface, th.Foreground
-		if selected {
-			bg, fg = th.Accent, th.AccentForeground
-		}
-		on := th.On(bg)
-		face := paletteFaceOf(on, v, row, fg, ring, now)
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
-			func(gtx C) D {
-				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-					children := []layout.FlexChild{
-						layout.Rigid(face.lead), ui.Gap(3),
-						layout.Flexed(1, face.text),
-					}
-					if face.trailing != nil {
-						children = append(children, ui.Gap(3), layout.Rigid(face.trailing))
-					}
-					if selected {
-						children = append(children, ui.Gap(3), layout.Rigid(paletteEnterHint(on, rowVerb(row))))
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-				})
-			},
-		)
-	})
-}
-
-// paletteEnterHint is the selected row's verb and the Enter key cap.
-func paletteEnterHint(th *ui.Theme, verb string) layout.Widget {
-	return func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, verb).Muted().Layout),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D { return th.KeyCap("↵").Layout(gtx) }),
-		)
+	height := ui.RowHeight
+	if row.kind == rowHistory && (row.history.Snippet != "" || v.query != "" && historyIndexNote(row.history) != "") {
+		height = paletteSaidHeight
 	}
+	return th.NavRow(gtx, &p.rows[i], selected, height, rowInset, func(gtx C, on *ui.Theme) D {
+		fg := on.Soft()
+		if selected {
+			fg = on.Foreground
+		}
+		face := paletteFaceOf(on, v, row, fg, ring, now)
+		gtx.Constraints.Min.Y = 0
+		children := []layout.FlexChild{
+			layout.Rigid(paletteMark(face.lead)), ui.Gap(2),
+			layout.Flexed(1, face.text),
+		}
+		if face.trailing != nil {
+			children = append(children, ui.Gap(2), layout.Rigid(face.trailing))
+		}
+		if selected {
+			children = append(children, ui.Gap(4), layout.Rigid(paletteSmall(on, rowVerb(row)+"  ↵")))
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	})
 }
 
 // paletteFace is what a row says of itself: its leading mark, its lines and
@@ -453,7 +450,7 @@ func paletteFaceOf(on *ui.Theme, v *paletteView, r paletteRow, fg color.NRGBA, r
 		return paletteFace{
 			lead:     paletteRingOf(on, ring, e.Kind, "", false, ""),
 			text:     paletteLine(on, fg, externalLabel(e), shortPath(dir)),
-			trailing: paletteSmall(on, agoLabel(e.UpdatedAt, now)),
+			trailing: paletteSmall(on, shortAgo(e.UpdatedAt, now)),
 		}
 	}
 	return paletteFace{
@@ -513,9 +510,9 @@ func paletteHistoryFace(on *ui.Theme, h paletteHistory, query string, fg color.N
 		trailing: func(gtx C) D {
 			children := []layout.FlexChild{}
 			if h.gone || h.branch != "" {
-				children = append(children, layout.Rigid(mark), ui.Gap(2.5))
+				children = append(children, layout.Rigid(mark), ui.Gap(2))
 			}
-			children = append(children, layout.Rigid(paletteSmall(on, agoLabel(h.ClosedAt, now))))
+			children = append(children, layout.Rigid(paletteSmall(on, shortAgo(h.ClosedAt, now))))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		},
 	}
@@ -545,8 +542,8 @@ func paletteLine(on *ui.Theme, fg color.NRGBA, title, note string) layout.Widget
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(on.Text(ui.TextSM, title).In(fg).Layout),
-			ui.Gap(2.5),
-			layout.Flexed(1, on.Text(ui.TextXS, note).Mono().Muted().LayoutTail),
+			ui.Gap(2),
+			layout.Flexed(1, on.Text(ui.TextXS, note).Mono().In(on.Dim()).LayoutTail),
 		)
 	}
 }

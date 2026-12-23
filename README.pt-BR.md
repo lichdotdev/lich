@@ -146,7 +146,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Quando o chat de um bot bate o limite de uso e outro login ainda tem cota, um aviso oferece mover o bot, as sessões de canal e as rotinas para lá | sim | sim | não | não | não | não | não | não |
 | Spinner enquanto o turno roda, anel quando termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | O card ganha o nome da conversa | sim | pelo seu primeiro prompt | pelo seu primeiro prompt | sim | sim, a partir do segundo turno | quando o primeiro turno termina, a partir do Crush 0.99.0 | sim, quando o primeiro turno termina | pelo seu primeiro prompt, quando o primeiro turno termina |
-| Escrever a mensagem de commit pelo painel Git com o agente da sessão | sim | sim | não | sim | sim | não | não | não |
+| Escrever a mensagem de commit pela tela Mudanças com o agente da sessão | sim | sim | não | sim | sim | não | não | não |
 | Um pull request aberto pelo agente aparece no card quando o turno termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, só quando a janela volta ao foco | sim | sim |
 | Uma tarefa que você entrega a um agente volta sozinha quando o turno dele termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, ele responde com reply_to_session | no chat; no terminal ele responde com reply_to_session | sim |
 | A rotina de um bot que não achou nada termina quieta, pela tool routine_quiet do lich ou por uma última linha [[quiet]] | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; antes, a execução conta como falha depois de 3 horas | no chat; no terminal só com routine_quiet | sim |
@@ -176,7 +176,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Além das ferramentas para falar com as suas outras sessões, o agente é avisado de quando usá-las (passar trabalho para uma sessão na própria worktree) | sim | sim, a não ser que o seu `config.toml` defina `developer_instructions` | sim | sim | sim | sim | não medido | sim |
 | Impede a máquina de suspender por inatividade enquanto um turno roda | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | Sessões trocando mensagens sem trabalho entre elas, duas ou num ciclo de várias, são paradas | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
-| **Último turno** na aba Revisão, com o resumo do agente | sim | sim | sim | sim | sim | não | sim | sim |
+| **Último turno** em Mudanças, com o resumo do agente | sim | sim | sim | sim | sim | não | sim | sim |
 | Buscar na conversa pela paleta | sim | sim | sim | sim | sim | sim | não | sim |
 | Retomar, pela aba Histórico da paleta, uma conversa iniciada fora do lich | sim | sim | sim | sim | sim | Linux; macOS e Windows sem teste | sim | sim; não uma iniciada no motor V3 do Kiro |
 | Um paste longo pode entrar como texto editável em vez de um placeholder recolhido (Configurações › Provedores, desligado por padrão) | sim | não | não | sim | não medido | não, vira o anexo `paste_N.txt` | não | sim |

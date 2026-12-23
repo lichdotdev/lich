@@ -334,12 +334,12 @@ func bodySplit(gtx C, depth int) int {
 // the ring, so the share of the fill before it fades here.
 func treeRowFill(gtx C, fill color.NRGBA, p treePlace) D {
 	if p.entry.body == 0 {
-		return ui.Fill(gtx, fill, ui.RadiusMD)
+		return ui.Fill(gtx, fill, ui.RadiusLG)
 	}
 	size, split := gtx.Constraints.Min, bodySplit(gtx, p.depth)
 	left := clip.Rect{Max: image.Pt(split, size.Y)}.Push(gtx.Ops)
-	ui.Fill(gtx, ui.Alpha(fill, 1-p.entry.body), ui.RadiusMD)
+	ui.Fill(gtx, ui.Alpha(fill, 1-p.entry.body), ui.RadiusLG)
 	left.Pop()
 	defer clip.Rect{Min: image.Pt(split, 0), Max: size}.Push(gtx.Ops).Pop()
-	return ui.Fill(gtx, fill, ui.RadiusMD)
+	return ui.Fill(gtx, fill, ui.RadiusLG)
 }

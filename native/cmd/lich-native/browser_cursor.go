@@ -74,6 +74,9 @@ type agentCursor struct {
 	pending []browserMark
 	// busy is whether the agent's turn ran at the last frame.
 	busy bool
+	// clipped is set each frame while a page that is a window of its own
+	// would cut the badge, which then does not show.
+	clipped bool
 	// rings are the rings of clicks the cursor already moved on from, left
 	// to fade where they were: the cursor goes on once a click has dipped,
 	// rather than waiting out its ring.
@@ -219,6 +222,9 @@ func (c *agentCursor) played() time.Time {
 // badgeAlpha is the badge's opacity at now: whole while its action plays and
 // for cursorBadgeHold after, then fading out over cursorBadgeFade.
 func (c *agentCursor) badgeAlpha(now time.Time) float32 {
+	if c.clipped {
+		return 0
+	}
 	return 1 - progress(now.Sub(c.played())-cursorBadgeHold, cursorBadgeFade)
 }
 
@@ -449,7 +455,7 @@ func chevronMotion(landed, span time.Duration, dir int) (shift, alpha float32, o
 
 // cursorBadge is the pill beside the arrow: the provider's icon and what the
 // cursor is doing in ink on tint, outlined like the arrow.
-func (u *window) cursorBadge(gtx C, tint, outline color.NRGBA, verb string, icon *icons.Icon) {
+func (u *window) cursorBadge(gtx C, tint, outline color.NRGBA, verb string, icon *icons.Icon) D {
 	th := u.theme.On(tint)
 	fg := inkOn(tint, outline)
 	gtx.Constraints.Min = image.Point{}
@@ -467,6 +473,17 @@ func (u *window) cursorBadge(gtx C, tint, outline color.NRGBA, verb string, icon
 	paint.FillShape(gtx.Ops, tint, pill.Op(gtx.Ops))
 	paint.FillShape(gtx.Ops, outline, clip.Stroke{Path: pill.Path(gtx.Ops), Width: float32(gtx.Dp(cursorBadgeOutline))}.Op())
 	call.Add(gtx.Ops)
+	return d
+}
+
+// badgeBox is where the badge would stand at this frame.
+func (u *window) badgeBox(gtx C, c *agentCursor, tint, outline color.NRGBA, icon *icons.Icon) image.Rectangle {
+	at := c.position(gtx.Now)
+	origin := image.Pt(int(at.X)+gtx.Dp(cursorBadgeX), int(at.Y)+gtx.Dp(cursorBadgeY))
+	unseen := op.Record(gtx.Ops)
+	d := u.cursorBadge(gtx, tint, outline, cursorVerb(c.action), icon)
+	unseen.Stop()
+	return image.Rectangle{Min: origin, Max: origin.Add(d.Size)}
 }
 
 // inkOn is the text color on tint: the theme's primary-foreground, which is

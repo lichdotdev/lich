@@ -28,7 +28,6 @@
     "revert": "Revert"
   },
   "panel": {
-    "close": "Close the Git panel",
     "searchPlaceholder": "Search commits",
     "pathPlaceholder": "Path",
     "branchPlaceholder": "Find or create a branch",
@@ -124,9 +123,9 @@
   },
   "resolve": {
     "open": "Resolve",
-    "left": {
-      "one": "{name} · {count} conflict left",
-      "other": "{name} · {count} conflicts left"
+    "conflictsLeft": {
+      "one": "{count} conflict left",
+      "other": "{count} conflicts left"
     },
     "prev": "Previous change",
     "next": "Next change",
@@ -159,7 +158,6 @@
     "readPart": "Read the first {read} lines of {total}",
     "writeFailed": "Couldn't write the message: {error}",
     "readFailed": "Couldn't read the changes: {error}",
-    "none": "No uncommitted changes.",
     "all": "All",
     "allFiles": "Check every file",
     "commitFiles": {

@@ -144,7 +144,7 @@ what lich can read back out of it, since each CLI records different things.
 | When a bot's chat hits its usage limit and another login has quota, a notice offers to move the bot, its seats and its routines there | yes | yes | no | no | no | no | no | no |
 | Spinner while a turn runs, ring when it ends | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | The card names itself after the conversation | yes | after your first prompt | after your first prompt | yes | yes, from the second turn | once the first turn ends, from Crush 0.99.0 | yes, once the first turn ends | after your first prompt, once the first turn ends |
-| Write a commit message from the Git panel with the session's agent | yes | yes | no | yes | yes | no | no | no |
+| Write a commit message from the Changes screen with the session's agent | yes | yes | no | yes | yes | no | no | no |
 | A pull request the agent opens shows on its card when the turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, once the window regains focus | yes | yes |
 | A task you hand an agent comes back by itself when its turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it answers with reply_to_session | in the chat; in a terminal it answers with reply_to_session | yes |
 | A bot's routine that found nothing ends quietly, by lich's routine_quiet tool or by a last line of [[quiet]] | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, a run counts as failed after 3 hours | in the chat; in a terminal only with routine_quiet | yes |
@@ -174,7 +174,7 @@ what lich can read back out of it, since each CLI records different things.
 | Besides the tools for reaching your other sessions, the agent is told when to use them (hand work to a session on its own worktree) | yes | yes, unless your `config.toml` sets `developer_instructions` | yes | yes | yes | yes | not measured | yes |
 | Machine kept out of idle sleep while a turn runs | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | Sessions trading messages with no work in between, two of them or round a loop of several, are stopped | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
-| Review tab's **Last turn**, with the agent's recap | yes | yes | yes | yes | yes | no | yes | yes |
+| **Last turn** in Changes, with the agent's recap | yes | yes | yes | yes | yes | no | yes | yes |
 | Search the conversation from the palette | yes | yes | yes | yes | yes | yes | no | yes |
 | Resume a conversation started outside lich, from the palette's History tab | yes | yes | yes | yes | yes | Linux; macOS and Windows untested | yes | yes; not one started on Kiro's V3 engine |
 | A long paste can land as editable text instead of a folded placeholder (Settings › Providers, off by default) | yes | no | no | yes | not measured | no, it becomes a `paste_N.txt` attachment | no | yes |

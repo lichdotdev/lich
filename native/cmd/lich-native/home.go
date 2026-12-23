@@ -13,7 +13,7 @@ import (
 // fills.
 func homeView(gtx C, th *ui.Theme, open *ui.Clickable) D {
 	button := th.Button(open, i18n.T("shell.home.openProject"))
-	button.Icon = icFolderOpen
+	button.Icon, button.Variant = icFolderOpen, ui.VariantRaised
 	return th.EmptyState(icFolderOpen, i18n.T("shell.home.title"), i18n.T("shell.home.description"), button.Layout).Layout(gtx)
 }
 
@@ -26,7 +26,7 @@ var icSquareTerminal = icons.Lucide("square-terminal")
 // a layout: where they are, and the way to a session of its own.
 func allInLayoutView(gtx C, th *ui.Theme, open *ui.Clickable, spot func(C, string, layout.Widget) D) D {
 	button := th.Button(open, i18n.T("shell.emptySessions.newSession"))
-	button.Icon = icPlus
+	button.Icon, button.Variant = icPlus, ui.VariantRaised
 	return th.EmptyState(icSquareTerminal, i18n.T("shell.emptySessions.allInLayoutTitle"), i18n.T("shell.emptySessions.allInLayout"), func(gtx C) D { return spot(gtx, tourNewEmpty, button.Layout) }).Layout(gtx)
 }
 
@@ -34,7 +34,7 @@ func allInLayoutView(gtx C, th *ui.Theme, open *ui.Clickable, spot func(C, strin
 // installed: the way to Settings › Providers in that server's scope.
 func noAgentOnView(gtx C, th *ui.Theme, install *ui.Clickable, server string) D {
 	button := th.Button(install, i18n.T("shell.emptySessions.installAgentOn", i18n.Args{"server": server}))
-	button.Variant = ui.VariantSecondary
+	button.Variant = ui.VariantRaised
 	title := i18n.T("shell.emptySessions.noAgentOnTitle", i18n.Args{"server": server})
 	description := i18n.T("shell.emptySessions.noAgentOn", i18n.Args{"server": server})
 	return th.EmptyState(icSquareTerminal, title, description, button.Layout).Layout(gtx)
@@ -46,6 +46,6 @@ func emptySessionsView(gtx C, th *ui.Theme, open *ui.Clickable, noAgent bool, sp
 		description, text, icon = i18n.T("shell.emptySessions.noAgent"), i18n.T("shell.emptySessions.newTerminal"), icSquareTerminal
 	}
 	button := th.Button(open, text)
-	button.Icon = icon
+	button.Icon, button.Variant = icon, ui.VariantRaised
 	return th.EmptyState(icSquareTerminal, i18n.T("shell.emptySessions.title"), description, func(gtx C) D { return spot(gtx, tourNewEmpty, button.Layout) }).Layout(gtx)
 }

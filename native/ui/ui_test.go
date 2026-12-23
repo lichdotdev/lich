@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/font/gofont"
 	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -62,9 +63,9 @@ func TestButtonSizes(t *testing.T) {
 	cases := []struct {
 		size Size
 		h    int
-	}{{SizeMD, 36}, {SizeXS, 24}, {SizeSM, 32}, {SizeLG, 40}}
-	if d := layoutAt(th.Button(click, "Shell").Layout, 0, 500); d.Size.Y != 32 {
-		t.Errorf("a button with no size set: height %d, want SizeSM's 32", d.Size.Y)
+	}{{SizeMD, 32}, {SizeXS, 24}, {SizeSM, 28}, {SizeLG, 40}}
+	if d := layoutAt(th.Button(click, "Shell").Layout, 0, 500); d.Size.Y != 28 {
+		t.Errorf("a button with no size set: height %d, want SizeSM's 28", d.Size.Y)
 	}
 	for _, tc := range cases {
 		b := th.Button(click, "Shell")
@@ -75,8 +76,29 @@ func TestButtonSizes(t *testing.T) {
 	}
 	b := th.Button(click, "")
 	b.Icon, b.Size = ic, SizeIconSM
-	if d := layoutAt(b.Layout, 0, 500); d.Size != image.Pt(32, 32) {
-		t.Errorf("icon-sm: got %v, want 32x32", d.Size)
+	if d := layoutAt(b.Layout, 0, 500); d.Size != image.Pt(28, 28) {
+		t.Errorf("icon-sm: got %v, want 28x28", d.Size)
+	}
+}
+
+// An icon after the label widens the button by the gap and the arrow, less
+// what its end gives back, at the same height.
+func TestButtonTrailingIconStandsAfterTheLabel(t *testing.T) {
+	th, ic := testTheme(), icons.Lucide("chevron-down")
+	for _, size := range []Size{SizeXS, SizeSM, SizeMD} {
+		b := th.Button(new(Clickable), "Last 30 days")
+		b.Size = size
+		bare := layoutAt(b.Layout, 0, 500)
+		b.TrailingIcon = ic
+		with := layoutAt(b.Layout, 0, 500)
+		geo := buttonSizes[size]
+		want := int(geo.gap + trailingIconSize - (geo.padX - Space(2)))
+		if got := with.Size.X - bare.Size.X; got != want || with.Size.Y != bare.Size.Y {
+			t.Errorf("size %d: %v over %v, want %d wider", size, with.Size, bare.Size, want)
+		}
+		if d := layoutAt(b.Layout, 200, 500); d.Size.X != 200 {
+			t.Errorf("size %d: width %d under a 200 minimum, want 200", size, d.Size.X)
+		}
 	}
 }
 
@@ -96,8 +118,8 @@ func TestButtonMinimumWidthBelowMaximumIsTheWidth(t *testing.T) {
 	}
 }
 
-// What the browser paints for each translucent class, over the page (#101012),
-// composited in sRGB; Gio would blend each about twice as bright.
+// The fills of each variant over the page (#101010): steps of Foreground for
+// the gray ones, the white Primary, all composited in sRGB.
 func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 	th := testTheme()
 	cases := []struct {
@@ -107,35 +129,25 @@ func TestButtonVariantFillsAreTheBrowsersColors(t *testing.T) {
 		disabled bool
 		want     color.NRGBA
 	}{
-		{"outline dark:bg-input/30", VariantOutline, false, false, color.NRGBA{R: 26, G: 26, B: 28, A: 255}},
-		{"outline dark:hover:bg-input/50", VariantOutline, true, false, color.NRGBA{R: 34, G: 34, B: 36, A: 255}},
-		{"ghost dark:hover:bg-muted/50", VariantGhost, true, false, color.NRGBA{R: 27, G: 27, B: 30, A: 255}},
-		{"destructive dark:bg-destructive/20", VariantDestructive, false, false, color.NRGBA{R: 64, G: 33, B: 35, A: 255}},
-		{"default hover:bg-primary/80", VariantDefault, true, false, color.NRGBA{R: 184, G: 184, B: 187, A: 255}},
-		{"default disabled:opacity-50", VariantDefault, false, true, color.NRGBA{R: 122, G: 122, B: 124, A: 255}},
+		{"default is strong", VariantDefault, false, false, color.NRGBA{R: 63, G: 63, B: 63, A: 255}},
+		{"default hover lifts", VariantDefault, true, false, color.NRGBA{R: 70, G: 70, B: 70, A: 255}},
+		{"default disabled is half the fill", VariantDefault, false, true, color.NRGBA{R: 39, G: 39, B: 39, A: 255}},
+		{"raised is one step over the raised ground", VariantRaised, false, false, color.NRGBA{R: 22, G: 22, B: 22, A: 255}},
+		{"raised hover lifts again", VariantRaised, true, false, color.NRGBA{R: 31, G: 31, B: 31, A: 255}},
+		{"secondary is lifted", VariantSecondary, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
+		{"outline is lifted", VariantOutline, false, false, color.NRGBA{R: 35, G: 35, B: 35, A: 255}},
+		{"ghost hover is raised", VariantGhost, true, false, color.NRGBA{R: 23, G: 23, B: 23, A: 255}},
+		{"destructive dark:bg-destructive/20", VariantDestructive, false, false, color.NRGBA{R: 61, G: 36, B: 36, A: 255}},
+		{"primary is white", VariantPrimary, false, false, Dark.Primary},
+		{"primary hover:bg-primary/80", VariantPrimary, true, false, color.NRGBA{R: 198, G: 198, B: 199, A: 255}},
 	}
 	for _, tc := range cases {
 		b := th.Button(new(Clickable), "Shell")
 		b.Variant, b.Disabled = tc.variant, tc.disabled
 		img := toggleRender(t, image.Pt(80, 36), time.Time{}, func(gtx C) D { return b.draw(gtx, tc.hovered) })
-		if !toggleIs(img, image.Pt(4, 18), tc.want) {
-			t.Errorf("%s: pixel %v, want %v", tc.name, img.RGBAAt(4, 18), tc.want)
+		if !toggleIs(img, image.Pt(4, 14), tc.want) {
+			t.Errorf("%s: pixel %v, want %v", tc.name, img.RGBAAt(4, 14), tc.want)
 		}
-	}
-}
-
-// border-input is on the page, not on the fill: bg-clip-padding stops the fill
-// short of it. A whole pixel row, not half of two.
-func TestButtonOutlineBorderIsInputOverThePage(t *testing.T) {
-	b := testTheme().Button(new(Clickable), "Shell")
-	b.Variant, b.Size = VariantOutline, SizeMD
-	img := toggleRender(t, image.Pt(80, 36), time.Time{}, func(gtx C) D { return b.draw(gtx, false) })
-	want := color.NRGBA{R: 52, G: 52, B: 53, A: 255}
-	if !toggleIs(img, image.Pt(20, 0), want) {
-		t.Errorf("top row %v, want input over the page %v", img.RGBAAt(20, 0), want)
-	}
-	if got := img.RGBAAt(20, 35); !near2(color.NRGBA(got), want) {
-		t.Errorf("bottom row %v, want input over the page %v", got, want)
 	}
 }
 
@@ -317,4 +329,46 @@ func TestBusyButtonSpinsInTheIconsPlaceAndTakesNoClick(t *testing.T) {
 	if clicked != 1 {
 		t.Errorf("the button, no longer busy, took %d clicks, want 1", clicked)
 	}
+}
+
+// An island wears its line only where its ground cannot be told from the
+// canvas.
+func TestIslandEdgeOnlyWhereTheGroundIsTheCanvas(t *testing.T) {
+	th := testTheme()
+	edge := func(ground color.NRGBA) color.RGBA {
+		return toggleRender(t, image.Pt(40, 40), time.Time{}, func(gtx C) D {
+			th.IslandEdge(gtx, image.Pt(40, 40), ground)
+			return D{Size: image.Pt(40, 40)}
+		}).RGBAAt(20, 0)
+	}
+	if got := edge(th.Sidebar); got.A != 0 {
+		t.Errorf("an island clear of the canvas has an edge %v", got)
+	}
+	if got := edge(th.Canvas); got.A == 0 {
+		t.Error("an island the color of the canvas has no edge")
+	}
+}
+
+// A label too long for the button is cut before its arrow is. The key cap, laid
+// after the arrow, says where that one ended.
+func TestButtonTrailingIconKeepsItsRoomUnderALongLabel(t *testing.T) {
+	const room = 160
+	th := testTheme()
+	b := th.Button(new(Clickable), "a-project-with-a-very-long-name-that-never-fits")
+	b.TrailingIcon, b.Size, b.Keys = icons.Lucide("chevron-down"), SizeSM, "K"
+	var r input.Router
+	ops := new(op.Ops)
+	b.content(C{Ops: ops, Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(room, 100)}}, buttonSizes[b.Size], th.Foreground)
+	r.Frame(ops)
+	// The content's end, then the room before a cap and inside it.
+	limit := room + int(Space(2))
+	for _, n := range r.AppendSemantics(nil) {
+		if n.Desc.Label == "K" {
+			if at := n.Desc.Bounds.Min.X; at > limit {
+				t.Errorf("the cap starts at %d, past %d: the arrow is past the end", at, limit)
+			}
+			return
+		}
+	}
+	t.Fatal("no key cap")
 }

@@ -23,6 +23,24 @@ func InsetRing(gtx C, size image.Point, r, width int, c color.NRGBA) {
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * width)}.Op())
 }
 
+// blendContrast is the ratio under which a fill and the canvas read as one:
+// the bundled themes' islands stand at 1.08 and over, published themes' tabs
+// that vanish at 1.03 and under.
+const blendContrast = 1.05
+
+// Blends reports whether fill needs a line to be told apart from the canvas.
+func (th *Theme) Blends(fill color.NRGBA) bool { return Contrast(fill, th.Canvas) < blendContrast }
+
+// IslandEdge strokes an island's 1px line only when the theme leaves its
+// ground too close to the canvas to be seen: the islands wear none, and a
+// published theme may paint both alike.
+func (th *Theme) IslandEdge(gtx C, size image.Point, ground color.NRGBA) {
+	if !th.Blends(ground) {
+		return
+	}
+	IslandBorder(gtx, size, gtx.Dp(RadiusIsland), Over(ground, th.Border))
+}
+
 // IslandBorder strokes a 1px line just inside size, its corners of radius r.
 func IslandBorder(gtx C, size image.Point, r int, c color.NRGBA) {
 	w := float32(gtx.Dp(1))

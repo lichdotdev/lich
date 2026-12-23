@@ -64,7 +64,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	u := &s.subagents
 	u.init()
 	if s.inProject() {
-		return []layout.Widget{s.pageTitle(th, sec), s.globalElsewhere(th, true)}
+		return []layout.Widget{s.globalElsewhere(th, true)}
 	}
 	if u.store == nil {
 		return nil
@@ -78,7 +78,7 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 		}
 		u.open = ""
 	}
-	rows := []layout.Widget{titled(th, sec.label(), i18n.T("settings.subagentsSettings.subtitle")),
+	rows := []layout.Widget{subtitled(th, i18n.T("settings.subagentsSettings.subtitle")),
 		groupHeading(th, i18n.T("settings.settings.section.providers"), true)}
 	for _, p := range enabled {
 		if c, ok := u.store.provider(s.shownServer, p.id); ok {
@@ -88,17 +88,10 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 	return rows
 }
 
-// titled is a page's title with its subtitle under it.
-func titled(th *ui.Theme, title, subtitle string) layout.Widget {
+// subtitled is the line under the pane header saying what its page decides.
+func subtitled(th *ui.Theme, subtitle string) layout.Widget {
 	return func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, th.Text(settingsTitle, title).Weight(font.SemiBold).Leading(32).Layout)
-			}),
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
-			}),
-		)
+		return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
 	}
 }
 
@@ -118,7 +111,7 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 		layout.Expanded(func(gtx C) D {
 			return open.Layout(gtx, func(gtx C) D {
 				if open.Hovered() {
-					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusMD)
+					ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 				}
 				return D{Size: gtx.Constraints.Min}
 			})
@@ -132,13 +125,13 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 			}
 			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 					ui.Gap(2),
 					layout.Flexed(1, text),
 					ui.Gap(2),
 					layout.Rigid(th.Switch(sw).Layout),
-					ui.Gap(3),
-					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, ui.Space(4), th.MutedForeground) }),
+					layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
+					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
 				)
 			})
 		}),
@@ -240,7 +233,7 @@ func (s *settingsScreen) subagentProviderRows(th *ui.Theme, sec settingsSection,
 	}
 	if p.id == "opencode" {
 		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Left: rowPadX, Top: ui.Space(3)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("settings.subagentsSettings.opencodePlugins")).Muted().Wrapped().Layout)
+			return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(3)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("settings.subagentsSettings.opencodePlugins")).Muted().Wrapped().Layout)
 		})
 	}
 	return rows
@@ -279,9 +272,9 @@ func subagentGroupHeading(th *ui.Theme, kind string, items []api.SubagentCardIte
 	}
 	return func(gtx C) D {
 		return inset.Layout(gtx, func(gtx C) D {
-			line := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(label)).Muted().Weight(font.SemiBold).Layout)}
+			line := []layout.FlexChild{layout.Rigid(th.SectionHeading(label).Layout)}
 			if count != "" {
-				line = append(line, ui.Gap(1.5), layout.Rigid(th.Text(ui.Text2XS, count).Muted().Mono().Layout))
+				line = append(line, ui.Gap(1.5), layout.Rigid(th.Text(ui.Text2XS, count).In(th.Faint()).Mono().Layout))
 			}
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
 		})
@@ -329,7 +322,7 @@ func (s *settingsScreen) subagentBack(th *ui.Theme, sec settingsSection) layout.
 			u.open = ""
 			s.invalidate()
 		}
-		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
 			return u.back.Layout(gtx, func(gtx C) D {
 				ink := th.MutedForeground
 				if u.back.Hovered() {
@@ -352,18 +345,15 @@ func (s *settingsScreen) subagentTitle(th *ui.Theme, p providerInfo, c api.Subag
 	title := func(gtx C) D {
 		sw := s.cardsSwitch(gtx, p.id, c.Cards)
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 				ui.Gap(2),
-				layout.Rigid(th.Text(settingsTitle, p.name).Weight(font.SemiBold).Leading(32).Layout),
+				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
 				layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
 				layout.Rigid(func(gtx C) D {
-					// the switch says whether cards are on; its name is its tooltip.
-					// Inset as the rows' are, so it lines up with theirs.
-					return layout.Inset{Right: rowPadX}.Layout(gtx, func(gtx C) D {
-						return th.Tooltip(s.root, u.tipOf(p.id), i18n.T("settings.subagentsSettings.cardsSwitch")).Layout(gtx, th.Switch(sw).Layout)
-					})
+					// the switch says whether cards are on; its name is its tooltip
+					return th.Tooltip(s.root, u.tipOf(p.id), i18n.T("settings.subagentsSettings.cardsSwitch")).Layout(gtx, th.Switch(sw).Layout)
 				}),
 			)
 		})
@@ -372,7 +362,7 @@ func (s *settingsScreen) subagentTitle(th *ui.Theme, p providerInfo, c api.Subag
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(title),
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(ui.TextXS, subagentSubtitle(c, p.name)).Muted().Wrapped().Layout)
+				return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, subagentSubtitle(c, p.name)).Muted().Wrapped().Layout)
 			}),
 		)
 	}

@@ -20,18 +20,18 @@ import (
 )
 
 func (k kit) surfaces() {
-	k.holder("Island", "a region of the window (sidebar, stage, dock): a rounded surface with a hairline, filling the space given; islands float on the canvas 6dp apart; children stack in a column",
+	k.holder("Island", "a region of the window (sidebar, stage, dock): a rounded surface, outlined only where the theme cannot tell it from the canvas, filling the space given; islands float on the canvas 6dp apart; children stack in a column",
 		func(c *gockup.Ctx, th *ui.Theme) D {
 			bg := ground(c, th)
 			gtx := c.Gtx
 			size := gtx.Constraints.Max
 			gtx.Constraints = layout.Exact(size)
-			ui.Fill(gtx, bg, ui.RadiusLG)
+			ui.Fill(gtx, bg, ui.RadiusIsland)
 			body := children(c, th.On(bg), layout.Vertical, 0)
-			area := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops)
+			area := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops)
 			layout.UniformInset(c.Dp("padding")).Layout(gtx, body)
 			area.Pop()
-			ui.IslandBorder(gtx, size, gtx.Dp(ui.RadiusLG), th.On(bg).Over(th.Border))
+			th.IslandEdge(gtx, size, bg)
 			return D{Size: size}
 		}, groundProp("sidebar"), num("padding", 0, "dp"))
 
@@ -219,7 +219,7 @@ func dialog(c *gockup.Ctx, th *ui.Theme) D {
 func toast(c *gockup.Ctx, th *ui.Theme) D {
 	position := map[string]ui.ToastPosition{"top-left": ui.ToastTopLeft, "bottom-right": ui.ToastBottomRight, "bottom-left": ui.ToastBottomLeft}[c.Enum("position")]
 	draw := func(s *ui.Toaster, gtx C) {
-		t := th.Toaster(s, th.Palette.Background == ui.Light.Background)
+		t := th.Toaster(s)
 		t.Position = position
 		t.Layout(gtx)
 	}

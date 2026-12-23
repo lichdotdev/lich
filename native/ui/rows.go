@@ -26,7 +26,7 @@ func (th *Theme) NavRow(gtx C, click *Clickable, on bool, height, padX unit.Dp, 
 			bg = th.Over(Alpha(th.Accent, GhostHoverFill))
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return Fill(gtx, bg, RadiusMD) },
+			func(gtx C) D { return Fill(gtx, bg, RadiusLG) },
 			func(gtx C) D {
 				gtx.Constraints.Min.Y = gtx.Dp(height)
 				return layout.Inset{Left: padX, Right: padX}.Layout(gtx, func(gtx C) D {
@@ -49,7 +49,7 @@ func (th *Theme) PanelRow(gtx C, click *Clickable, live bool, edge, padX unit.Dp
 			bg = th.Over(Alpha(th.Accent, GhostHoverFill))
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return Fill(gtx, bg, RadiusMD) },
+			func(gtx C) D { return Fill(gtx, bg, RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: edge + padX, Right: edge + padX, Top: Space(2), Bottom: Space(2)}.Layout(gtx, func(gtx C) D {
 					return content(gtx, th.On(bg))
@@ -62,7 +62,7 @@ func (th *Theme) PanelRow(gtx C, click *Clickable, live bool, edge, padX unit.Dp
 func (th *Theme) FillRow(gtx C, size image.Point, alpha float32) {
 	fill := gtx
 	fill.Constraints = layout.Exact(size)
-	Fill(fill, th.Over(Alpha(th.Accent, alpha)), RadiusMD)
+	Fill(fill, th.Over(Alpha(th.Accent, alpha)), RadiusLG)
 }
 
 // MenuHeader is a menu's title in text-xs semibold with its count, muted, at

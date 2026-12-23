@@ -1,7 +1,6 @@
 {
   "rightDock": {
     "tabCode": "Код",
-    "tabReview": "Ревью",
     "exitFullScreen": "Выйти из полноэкранного режима",
     "fullScreen": "Во весь экран",
     "closePanel": "Закрыть панель",
@@ -24,9 +23,9 @@
     "showSource": "Показать исходный код"
   },
   "artifacts": {
+    "position": "{index} из {total}",
     "empty": "Здесь появляются страницы и файлы, которые создают агенты",
     "thisSession": "Эта сессия",
-    "otherSessions": "Другие сессии",
     "options": "Действия для {name}",
     "openInBrowser": "Открыть в браузере",
     "attachToPrompt": "Прикрепить к промпту",

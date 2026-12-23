@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gioui.org/font"
@@ -19,14 +20,9 @@ import (
 
 const channelRowPrefix = "__channel__:"
 
-// channelRowMarks is how many members' provider marks a channel's row shows.
-const channelRowMarks = 3
-
-// channelView is what a channel's row shows: the channel, the provider of
-// each member, and whether it is the one on the stage.
+// channelView is what a channel's row shows: the channel, and whether it is the one on the stage.
 type channelView struct {
 	api.Channel
-	kinds []string
 	shown bool
 }
 
@@ -40,11 +36,6 @@ func (m *model) channelViews(projectID string) []channelView {
 	var out []channelView
 	for _, c := range m.channels.of(projectID) {
 		v := channelView{Channel: c, shown: c.ID == shown}
-		for _, mem := range c.Members {
-			if p, i := m.sessionAt(mem.SessionID); p != nil {
-				v.kinds = append(v.kinds, p.Sessions[i].Kind)
-			}
-		}
 		out = append(out, v)
 	}
 	return out
@@ -81,7 +72,7 @@ func channelMenu(id string, act *sidebarAction) []ui.MenuEntry {
 }
 
 // channelRow is a channel in the sidebar: the hash in the node column, its
-// name, its members' marks and what the person has not read there. A click
+// name, bold with a count while the person has not read it there. A click
 // opens it on the stage.
 func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarAction) D {
 	c := r.channel
@@ -96,29 +87,36 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 	p := r.place(false)
 	line := func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		row := append(treeLead(p),
-			layout.Rigid(inNodeColumn(func(gtx C) D { return icChannel.Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextSM, c.Name).Weight(font.Medium).Truncated().Layout),
-		)
-		for _, kind := range c.kinds[:min(len(c.kinds), channelRowMarks)] {
-			row = append(row, layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, kind, ui.Space(3.5), markPixel) }), ui.Gap(0.5))
+		name := th.Text(ui.TextSM, c.Name).Muted().Truncated()
+		if c.Unread > 0 || c.shown {
+			name = name.In(th.Foreground)
 		}
 		if c.Unread > 0 {
-			row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return th.CountBadge(gtx, c.Unread) }))
+			name = name.Weight(font.SemiBold)
 		}
-		row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D {
-			size := gtx.Dp(cardSlotSize)
-			gtx.Constraints = layout.Exact(image.Pt(size, size))
-			if !hovered {
-				return D{Size: gtx.Constraints.Min}
-			}
-			return layout.Center.Layout(gtx, func(gtx C) D {
-				return th.DropdownMenu(s.root, more, entries()).Layout(gtx, func(gtx C) D {
-					return th.CornerButton(clickable(s.moreClicks, r.key), icGroupMore, more.Opened()).Layout(gtx)
-				})
-			})
-		}))
+		row := append(treeLead(p),
+			layout.Rigid(inNodeColumn(func(gtx C) D { return icChannel.Layout(gtx, ui.Space(3.5), th.Dim()) })),
+			ui.Gap(2),
+			layout.Flexed(1, name.Layout),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D {
+				size := gtx.Dp(cardSlotSize)
+				slot := image.Pt(size, size)
+				switch {
+				case hovered:
+					gtx.Constraints = layout.Exact(slot)
+					return layout.Center.Layout(gtx, func(gtx C) D {
+						return th.DropdownMenu(s.root, more, entries()).Layout(gtx, func(gtx C) D {
+							return th.CornerButton(clickable(s.moreClicks, r.key), icGroupMore, more.Opened()).Layout(gtx)
+						})
+					})
+				case c.Unread > 0:
+					gtx.Constraints = layout.Constraints{Min: image.Pt(size, 0), Max: gtx.Constraints.Max}
+					return layout.Center.Layout(gtx, func(gtx C) D { return unreadPill(gtx, th, c.Unread) })
+				}
+				return D{Size: slot}
+			}),
+		)
 		return treeRowInset.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
@@ -132,4 +130,16 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 			)
 		})
 	})
+}
+
+// unreadPill is a channel's unread count, in gray.
+func unreadPill(gtx C, th *ui.Theme, n int) D {
+	gtx.Constraints.Min = image.Point{}
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, th.Over(th.Border), ui.RadiusLG) },
+		func(gtx C) D {
+			return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx,
+				th.Text(ui.Text2XS, strconv.Itoa(n)).Weight(font.SemiBold).Mono().Layout)
+		},
+	)
 }

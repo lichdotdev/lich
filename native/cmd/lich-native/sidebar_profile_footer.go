@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"strings"
 	"time"
 
 	"gioui.org/font"
@@ -160,44 +162,83 @@ func (m *model) footerEntries(th *ui.Theme, f profileFocus, act *sidebarAction) 
 		ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sidebarProfile.otherProviders"), Sub: sub})
 }
 
-// layout is the account row: the provider's mark in the rows' node column, the
-// profile's name (the provider's with no profiles), its five-hour usage, and
-// the chevrons of the panel, width wide.
+// layout is the account card: the provider's mark in the rows' node column,
+// the profile's name (the provider's with no profiles), its plan and the
+// chevrons of the panel, over its five-hour usage, width wide.
 func (pf *profileFooter) layout(gtx C, th *ui.Theme, root *ui.Root, m *model, a sidebarAccount, act *sidebarAction, width unit.Dp) D {
+	card := func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return pf.hover.Layout(gtx, func(gtx C) D { return pf.card(gtx, th, a) })
+	}
+	return pf.dropdown(th, root, m, a, act, width).Above().Layout(gtx, card)
+}
+
+func (pf *profileFooter) card(gtx C, th *ui.Theme, a sidebarAccount) D {
 	f := a.profile
 	name := a.plan.Name
 	if f.book != nil {
 		name = f.book.nameOf(f.choice.shown)
 	}
-	usage, hasUsage := planReadout(a.plan)
-	row := func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return pf.hover.Layout(gtx, func(gtx C) D {
-			h := gtx.Dp(ui.Space(8))
-			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-			bg := th.Surface
-			if pf.panel.Opened() || pf.hover.Hovered() {
-				bg = th.Over(ui.Alpha(th.Muted, ghostHoverFill))
-				ui.Fill(gtx, bg, ui.RadiusMD)
-			}
-			on := th.On(bg)
-			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, a.kind, 2*sessionTreeRingR, markPixel) }),
-				ui.Gap(1.5),
-				layout.Flexed(1, on.Text(ui.TextSM, name).Weight(font.Medium).Truncated().Layout),
-			}
-			if a.loaded && hasUsage {
-				t := on.Text(ui.TextXS, usage.Text).Mono().In(toneColor(on, usage.Tone))
-				children = append(children, ui.Gap(2), layout.Rigid(t.Layout))
-			}
-			children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D { return icProfileFooter.Layout(gtx, 14, on.MutedForeground) }))
-			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.Y = h
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-			})
-		})
+	bg := th.Raised()
+	if pf.panel.Opened() || pf.hover.Hovered() {
+		bg = th.Lifted()
 	}
-	return pf.dropdown(th, root, m, a, act, width).Above().Layout(gtx, row)
+	on := th.On(bg)
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		row := []layout.FlexChild{
+			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, a.kind, 2*sessionTreeRingR, markPixel) }),
+			ui.Gap(2),
+			layout.Flexed(1, func(gtx C) D { return accountName(gtx, on, name, a.plan.Plan) }),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D { return icProfileFooter.Layout(gtx, ui.Space(3.5), on.MutedForeground) }),
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	})}
+	if w, ok := footerWindow(a.plan); a.loaded && ok {
+		rows = append(rows, ui.VGap(2), layout.Rigid(func(gtx C) D { return accountUsage(gtx, on, w) }))
+	}
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
+		func(gtx C) D {
+			return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+			})
+		},
+	)
+}
+
+// accountName is the profile's name and its plan: the plan is measured first,
+// so a long name truncates instead of squeezing it out.
+func accountName(gtx C, th *ui.Theme, name, plan string) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout(gtx)
+		}),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, plan).Muted().Truncated().Layout),
+	)
+}
+
+// accountUsage is the card's second line: the window's length, its bar and
+// what is spent of it, or that it is locked.
+func accountUsage(gtx C, th *ui.Theme, w backend.QuotaWindow) D {
+	tone := toneOf(float64(w.Percent))
+	reading := fmt.Sprintf("%d%%", w.Percent)
+	if w.LockedReason != "" {
+		tone, reading = toneDestructive, i18n.T("shell.planQuota.locked")
+	}
+	ink, bar := th.Foreground, th.Foreground
+	if c := toneColor(th, tone); c != th.MutedForeground {
+		ink, bar = c, c
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(shortWindow(w.Seconds))).In(th.Faint()).Weight(font.SemiBold).Layout),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D { return th.GaugeBar(gtx, w.Percent, bar) }),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.Text2XS, reading).In(ink).Mono().Layout),
+	)
 }
 
 // dropdown is the account's panel, width wide: the row's, or the rail's

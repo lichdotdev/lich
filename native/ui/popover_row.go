@@ -9,8 +9,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// PopoverRowStyle is a DropdownMenuItem drawn by hand: px-2 py-1.5,
-// rounded-sm, bg-accent while the pointer is on it. Content draws on the
+// PopoverRowStyle is a panel's row drawn by hand: RowHeight at least,
+// RadiusLG, Accent while the pointer is on it. Content draws on the
 // row's own fill.
 type PopoverRowStyle struct {
 	Click   *Clickable
@@ -33,10 +33,16 @@ func (r PopoverRowStyle) Layout(gtx C) D {
 			bg = th.Accent
 		}
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return Fill(gtx, bg, RadiusSM) },
+			func(gtx C) D { return Fill(gtx, bg, RadiusLG) },
 			func(gtx C) D {
-				return layout.Inset{Left: Space(2), Right: Space(2), Top: Space(1.5), Bottom: Space(1.5)}.Layout(gtx, func(gtx C) D {
-					return r.Content(gtx, th.On(bg))
+				gtx.Constraints.Min.Y = gtx.Dp(RowHeight)
+				return layout.W.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Left: Space(2), Right: Space(2), Top: Space(1), Bottom: Space(1)}.Layout(gtx, func(gtx C) D {
+						// the insets leave the height to the row: a Flex would take the
+						// row's own minimum and add them on top
+						gtx.Constraints.Min.Y = 0
+						return r.Content(gtx, th.On(bg))
+					})
 				})
 			},
 		)
@@ -58,11 +64,11 @@ func (th *Theme) SelectTrigger(value string, width unit.Dp) SelectTriggerStyle {
 
 func (s SelectTriggerStyle) Layout(gtx C) D {
 	th := s.theme
-	size := image.Pt(gtx.Dp(s.Width), gtx.Dp(Space(9)))
+	size := image.Pt(gtx.Dp(s.Width), gtx.Dp(inputHeight))
 	gtx.Constraints = layout.Exact(size)
-	bg := th.Over(Alpha(th.Palette.Input, 0.3))
-	Fill(gtx, bg, RadiusMD)
-	InsetBorder(gtx, size, gtx.Dp(RadiusMD), th.Over(th.Palette.Input))
+	bg := inputFill(th)
+	Fill(gtx, bg, RadiusLG)
+	InsetBorder(gtx, size, gtx.Dp(RadiusLG), th.Over(th.Palette.Input))
 	on := th.On(bg)
 	return layout.Inset{Left: Space(2.5), Right: Space(2.5)}.Layout(gtx, func(gtx C) D {
 		var children []layout.FlexChild

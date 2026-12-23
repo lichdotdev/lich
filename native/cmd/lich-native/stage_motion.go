@@ -2,6 +2,8 @@ package main
 
 import (
 	"image"
+	"image/color"
+	"strings"
 	"time"
 
 	"gioui.org/op"
@@ -152,14 +154,17 @@ func (u *window) paneLeaf(gtx C, id string, r image.Rectangle, draw func() error
 	}
 	shape := clip.UniformRRect(frame, gtx.Dp(paneRadius))
 	bg := u.terms.backgroundOf(id)
-	if bg.A == 0 {
-		bg = u.theme.Background
+	if strings.HasPrefix(id, browserPanePrefix) {
+		// A page pane is islands on the canvas, not one island.
+		bg = u.theme.Canvas
+	} else if bg.A == 0 {
+		bg = u.theme.Sidebar
 	}
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
 	area := shape.Push(gtx.Ops)
 	err := draw()
 	area.Pop()
-	paneBorder(gtx, u.theme, shape)
+	paneBorder(gtx, u.theme, frame, bg)
 	return err
 }
 
@@ -169,15 +174,16 @@ func (u *window) endPaneMotion(gtx C) {
 	m := &u.layoutStage.motion
 	for _, r := range m.end() {
 		shape := clip.UniformRRect(r, gtx.Dp(paneRadius))
-		paint.FillShape(gtx.Ops, u.theme.Background, shape.Op(gtx.Ops))
-		paneBorder(gtx, u.theme, shape)
+		paint.FillShape(gtx.Ops, u.theme.Sidebar, shape.Op(gtx.Ops))
+		paneBorder(gtx, u.theme, r, u.theme.Sidebar)
 	}
 	if m.from != nil {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 
-func paneBorder(gtx C, th *ui.Theme, shape clip.RRect) {
-	on := th.On(th.Background)
-	paint.FillShape(gtx.Ops, on.Over(on.Border), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+// paneBorder is a pane's island edge at r, where the motion has it.
+func paneBorder(gtx C, th *ui.Theme, r image.Rectangle, ground color.NRGBA) {
+	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
+	th.IslandEdge(gtx, r.Size(), ground)
 }

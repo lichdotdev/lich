@@ -311,7 +311,6 @@
     "editMessageBypass": "{method}, изменить сообщение… (в обход правил)",
     "refresh": "Обновить",
     "tab": {
-      "overview": "Обзор",
       "commits": "Коммиты",
       "conversation": "Обсуждение",
       "checks": "Проверки"

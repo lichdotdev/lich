@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"strings"
@@ -30,13 +31,10 @@ var (
 	// paragraph at the prose size without the eye losing its line.
 	chatPadX   = ui.Space(6)
 	chatBoxMax = unit.Dp(960)
-	// chatTextInset is how far the conversation sits inside the composer's
-	// edges, so its text lines up inside the box rather than with its border.
-	chatTextInset = ui.Space(4)
-	chatRowGap    = ui.Space(3.5)
+	chatRowGap = ui.Space(3)
 	// chatPartGap is the room over a finished turn's answer when its work is
 	// open above it, and over the files it changed.
-	chatPartGap = ui.Space(5)
+	chatPartGap = ui.Space(3)
 	// The room before an answer's first row, under the person's message, and
 	// before a turn starts, in the person's message or the day line over it:
 	// the turn's rhythm approved in review (2026-11), max(32, 1.8×B) and
@@ -51,24 +49,25 @@ var (
 	// mockup A's max-w-[78%].
 	chatUserShare   = float32(0.70)
 	chatComposerMax = ui.Space(48)
-	// chatComposerMin is the text's floor: three body lines (15sp at 1.5) and
-	// the field's padding above and under them.
-	chatComposerMin = ui.Space(24)
-	chatComposerPad = ui.Space(2)
+	// chatComposerMin is the text's floor, which makes the box 96 tall with
+	// its tools' row.
+	chatComposerMin = ui.Space(15)
+	// chatComposerPad is under the line under the box: with chatCrumbsPad it
+	// stands the line 12 over the island's edge.
+	chatComposerPad = ui.Space(1.5)
 	// chatComposerGap is the room between the end of the conversation and the
 	// top of the composer's box: the last message, and its time under it, never
 	// touch the box, whether the list rests on it or is pinned to its end.
 	chatComposerGap = ui.Space(6)
-	// chatComposerTint is how far the box's edge goes from the input color
-	// toward the theme's primary (centre-mix mockup), and chatComposerFillTint
-	// its fill, which the user wanted near the theme's own ground.
-	chatComposerTint     = 0.45
-	chatComposerFillTint = 0.08
+	// chatComposerTint is the ToneWait in the box's edge in shell mode, over
+	// the box's ground, and chatComposerFillTint in its fill.
+	chatComposerTint     float32 = 0.21
+	chatComposerFillTint float32 = 0.05
 	// chatComposerPadX and chatComposerPadY are the room the text and its
-	// placeholder keep from the box's left and top, a body line's worth, so a
-	// question has air around it.
-	chatComposerPadX = ui.Space(4)
-	chatComposerPadY = ui.Space(3.5)
+	// placeholder keep from the box's left and top, and the line under the box
+	// from its left.
+	chatComposerPadX = ui.Space(3)
+	chatComposerPadY = ui.Space(3)
 )
 
 // chatView is one session's chat, kept across frames.
@@ -405,7 +404,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	}})
 	u.terms.readLinkKey(gtx)
 	p.paths = u.chatPaths(p, sv, len(items))
-	th := u.theme.On(u.theme.Background)
+	th := u.theme.On(u.theme.Sidebar)
 	p.refs = u.chatRefs(th, sv.path)
 	p.slashRoom = gtx.Constraints.Max.Y
 	list := func(gtx C) D {
@@ -437,7 +436,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 				// so a scroll lands on drawn blocks.
 				p.window = markdown.ViewportWindow(-p.rowTop(shown, i), viewport)
 				dims := p.rows.LayoutFlat(gtx, key, func(gtx C) D {
-					return chatColumn(gtx, u.chatWidth, top, 0, chatTextInset, func(gtx C) D { return u.chatRow(gtx, th, p, sv, p.seen[key]) })
+					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D { return u.chatRow(gtx, th, p, sv, p.seen[key]) })
 				})
 				moved := dims.Size.Y - p.heights[key]
 				resized = resized || max(moved, -moved) > viewport
@@ -784,17 +783,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			// the box's fill keeps near the theme's own ground and its edge
-			// leans to the theme's primary, as the backdrop around it does
-			// in shell mode it leans to ToneWait instead, the tone of the bolt
-			// on a mode that runs unchecked: the command runs with no
-			// permission check
-			lean := th.Primary
-			if _, shell := p.shellLine(sv.Kind); shell {
-				lean = th.ToneWait
-			}
-			tinted := *th
-			tinted.Palette.Input = ui.MixOKLab(th.Palette.Input, lean, chatComposerFillTint)
+			_, shell := p.shellLine(sv.Kind)
+			fill := composerFill(th, shell)
+			on := th.On(fill)
 			hint := u.shownSuggestion(p, sv.ID)
 			if hint == "" {
 				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
@@ -802,16 +793,15 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 					hint = i18n.T("bots.channels.seatComposer", i18n.Args{"name": m.Label, "channel": c.Name})
 				}
 			}
-			ta := tinted.Textarea(&p.editor, hint)
-			ta.MaxHeight, ta.MinHeight, ta.Radius, ta.Steady, ta.History = chatComposerMax, chatComposerMin, ui.RadiusLG, true, &p.undo
-			ta.Size, ta.Leading, ta.PadX, ta.PadY = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale, chatComposerPadX, chatComposerPadY
+			ta := composerField(on, p, hint)
+			ta.Size, ta.Leading = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale
 			// the shells, the cards and the quotes stand over the text, adding to the
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, tinted.InputFill()) }),
+				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, fill) }),
 				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
-				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
+				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)
 			headCall := m.Stop()
@@ -820,13 +810,8 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 				headCall.Add(gtx.Ops)
 				return head
 			}
-			ta.Foot = u.chatChips(th, p, sv, working, ft)
-			d := ta.Layout(gtx)
-			if p.dragging {
-				dragRing(gtx, th, d.Size)
-			} else {
-				ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Palette.Input, lean, chatComposerTint)))
-			}
+			ta.Foot = u.chatChips(on, p, sv, working, ft)
+			d := drawComposerBox(gtx, th, p, ta, shell)
 			p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind))
 			gtx.Constraints.Max.X = d.Size.X
 			p.slash.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
@@ -854,8 +839,45 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 	)
 }
 
+// composerFill is the composer's box: Raised, leaning to ToneWait in shell
+// mode, where the command runs with no permission check.
+func composerFill(th *ui.Theme, shell bool) color.NRGBA {
+	if shell {
+		return th.Over(ui.Alpha(th.ToneWait, chatComposerFillTint))
+	}
+	return th.Raised()
+}
+
+// composerField is the composer's text, on the theme of its box's fill.
+func composerField(on *ui.Theme, p *chatPane, hint string) ui.TextareaStyle {
+	ta := on.Textarea(&p.editor, hint)
+	ta.Bare, ta.History = true, &p.undo
+	ta.MaxHeight, ta.MinHeight = chatComposerMax, chatComposerMin
+	ta.PadX, ta.PadY = chatComposerPadX, chatComposerPadY
+	return ta
+}
+
+// drawComposerBox draws ta on the composer's fill. The box has no edge at rest,
+// the caret says where the keyboard is; a file dragged over it and shell mode
+// draw one.
+func drawComposerBox(gtx C, th *ui.Theme, p *chatPane, ta ui.TextareaStyle, shell bool) D {
+	fill := composerFill(th, shell)
+	d := layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusXL) },
+		ta.Layout,
+	)
+	switch {
+	case p.dragging:
+		dragRing(gtx, th, d.Size)
+	case shell:
+		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusXL), th.Over(ui.Alpha(th.ToneWait, chatComposerTint)))
+	}
+	return d
+}
+
 // chatUser is the person's message, in an Accent balloon against the column's
-// right edge, its corner by that edge tighter than the others, its text Markdown as the answers' is; key names it in p's cache.
+// right edge, its text
+// Markdown as the answers' is; key names it in p's cache.
 func (u *window) chatUser(gtx C, th *ui.Theme, p *chatPane, key, text string) D {
 	return chatBalloon(gtx, th, func(gtx C) D { return u.userMarkdown(gtx, th.On(th.Accent), p, key, text) })
 }

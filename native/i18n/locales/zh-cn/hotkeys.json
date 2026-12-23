@@ -33,7 +33,7 @@
     "shortcuts": "键盘快捷键",
     "quit": "退出 lich",
     "startServices": "启动项目的服务",
-    "toggleGit": "切换 Git 面板",
+    "toggleGit": "显示或隐藏“更改”",
     "tour": "开始导览",
     "textLarger": "放大文字",
     "textSmaller": "缩小文字",

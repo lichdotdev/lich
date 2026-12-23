@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"strings"
 	"sync"
 
-	"gioui.org/font"
 	"gioui.org/gesture"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -102,13 +100,13 @@ func (p *themePicker) brokenList(gtx C, th *ui.Theme, broken []backend.BrokenThe
 		return D{}
 	}
 	children := []layout.FlexChild{
-		ui.VGap(4),
+		ui.VGap(3),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: rowPadX, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: rowPadX, Bottom: groupGapBelow}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return icTriangleAlert.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 					ui.Gap(1.5),
-					layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(i18n.T("settings.brokenThemeList.heading", i18n.Args{"count": len(broken)}))).Leading(text2XSLeading).Muted().Weight(font.Medium).Layout),
+					layout.Rigid(th.SectionHeading(i18n.T("settings.brokenThemeList.heading", i18n.Args{"count": len(broken)})).Layout),
 				)
 			})
 		}),
@@ -158,7 +156,7 @@ func (p *themePicker) brokenRow(gtx C, th *ui.Theme, b backend.BrokenTheme, row 
 	if bg != th.Surface {
 		box := gtx
 		box.Constraints = layout.Exact(d.Size)
-		ui.Fill(box, bg, ui.RadiusMD)
+		ui.Fill(box, bg, ui.RadiusLG)
 	}
 	call.Add(gtx.Ops)
 	return d

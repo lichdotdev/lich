@@ -1,11 +1,9 @@
 package main
 
 import (
-	"image"
 	"slices"
 	"strconv"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -30,18 +28,14 @@ const (
 	themesViewInstalled
 )
 
-var (
-	themesTitleBelow = ui.Space(4)
-	themesViewsBelow = ui.Space(4)
-)
-
 // onThemesPage is whether the pane shows the Themes page.
 func (s *settingsScreen) onThemesPage() bool {
 	return s.section == sectionAppearance && s.page == themesPage
 }
 
-// themesTitle is the page's title with Install from… at its right, which
-// opens the import dialog: a repository URL or a file.
+// themesTitle is the page's title line: its two tabs, then the Installed tab's
+// actions and Install from… at the end, which opens the import dialog: a
+// repository URL or a file.
 func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 	return func(gtx C) D {
 		p := s.theme
@@ -51,51 +45,38 @@ func (s *settingsScreen) themesTitle(th *ui.Theme, label string) layout.Widget {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		open := th.Button(&p.installFrom, i18n.T("settings.themesPage.installFrom"))
-		open.Variant, open.Size, open.Icon = ui.VariantOutline, ui.SizeSM, icImportTheme
-		return layout.Inset{Bottom: themesTitleBelow}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(settingsTitle, label).Weight(font.SemiBold).Leading(32).Layout),
-				layout.Rigid(open.Layout),
-			)
-		})
+		open.Variant, open.Size, open.TrailingIcon = ui.VariantSecondary, ui.SizeSM, icSettingsOpens
+		s.topOnNewTab(p.view.Selected)
+		v := p.look.view()
+		var actions []layout.Widget
+		if p.view.Selected == themesViewInstalled {
+			actions = p.installedActions(gtx, th, v)
+		}
+		return titleLine(gtx, th, label, s.themesTabs(th, v), append(actions, open.Layout))
 	}
 }
 
-// themesPaneRows is the page under its title: the tabs, then the catalog or
-// the installed themes.
+// themesPaneRows is the page under its title: the catalog or the installed
+// themes.
 func (s *settingsScreen) themesPaneRows(th *ui.Theme) []layout.Widget {
 	p := s.theme
 	v := p.look.view()
-	rows := []layout.Widget{s.themesViews(th, v)}
 	if p.view.Selected == themesViewInstalled {
-		return append(rows, s.installedThemeRows(th, v)...)
+		return s.installedThemeRows(th, v)
 	}
-	return append(rows, s.themeCatalogRows(th, v)...)
+	return s.themeCatalogRows(th, v)
 }
 
-// themesViews is the line of tabs on the seam over the view, and on Installed
-// Check for updates at the right while a theme from a repository is installed. The view was built from the tab
-// before this lays out, so a change here asks for the frame that shows it.
-func (s *settingsScreen) themesViews(th *ui.Theme, v appearanceView) layout.Widget {
+// themesTabs is Catalog and Installed, on the title's line. The view was built
+// from the tab before this lays out, so a change here asks for the frame that
+// shows it.
+func (s *settingsScreen) themesTabs(th *ui.Theme, v appearanceView) layout.Widget {
 	return func(gtx C) D {
 		p := s.theme
-		tabs := th.Tabs(&p.view,
+		d := th.Tabs(&p.view,
 			ui.TabsTrigger{Text: i18n.T("settings.themesPage.catalogTab")},
 			ui.TabsTrigger{Text: i18n.T("settings.themesPage.installedTab"), Trailing: installedThemesMark(th, v)},
-		)
-		tabs.Variant = ui.TabsVariantLine
-		line := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return tabs.Layout(gtx) }),
-			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 0)} }),
-		}
-		if p.view.Selected == themesViewInstalled {
-			line = append(line, p.installedActions(gtx, th, v)...)
-		}
-		d := layout.Inset{Bottom: themesViewsBelow}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, line...) }),
-			)
-		})
+		).Layout(gtx)
 		if p.view.Changed() {
 			gtx.Execute(op.InvalidateCmd{})
 		}
@@ -103,9 +84,9 @@ func (s *settingsScreen) themesViews(th *ui.Theme, v appearanceView) layout.Widg
 	}
 }
 
-// installedActions are the Installed view's controls on the tabs' line;
-// Auto light/dark stands on the in-use theme's card.
-func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []layout.FlexChild {
+// installedActions are the Installed view's controls at the end of the title's
+// line; Auto light/dark stands on the in-use theme's card.
+func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []layout.Widget {
 	if !slices.ContainsFunc(v.themes, func(e themeEntry) bool { return e.def.Source != nil }) {
 		return nil
 	}
@@ -115,7 +96,7 @@ func (p *themePicker) installedActions(gtx C, th *ui.Theme, v appearanceView) []
 	}
 	b := th.Button(&p.check, i18n.T("settings.themePicker.checkUpdates"))
 	b.Variant, b.Size, b.Icon, b.Disabled = ui.VariantGhost, ui.SizeSM, icRefresh, checking
-	return []layout.FlexChild{layout.Rigid(b.Layout)}
+	return []layout.Widget{b.Layout}
 }
 
 // installedThemesMark is what follows the Installed tab's name: how many
@@ -133,7 +114,7 @@ func installedThemesMark(th *ui.Theme, v appearanceView) layout.Widget {
 		return nil
 	}
 	return func(gtx C) D {
-		mark := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Mono().Muted().Layout)}
+		mark := []layout.FlexChild{layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(n)).Mono().In(th.Faint()).Layout)}
 		switch {
 		case len(v.broken) > 0:
 			mark = append(mark, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, th.Destructive) }))

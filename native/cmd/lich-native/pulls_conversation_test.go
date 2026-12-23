@@ -52,7 +52,7 @@ func layoutTalk(t *testing.T, conv *backend.PRConversation, prepare func(*talkSt
 	ops := new(op.Ops)
 	gtx := layout.Context{Ops: ops, Now: time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC), Constraints: layout.Exact(size)}
 	var act pullsAction
-	rows := p.view.conversationRows(gtx, th, p, d, &act)
+	rows := p.view.conversationRows(gtx, th, p, d, &act, size.Y)
 	y := 0
 	for _, row := range rows {
 		stack := op.Offset(image.Pt(0, y)).Push(ops)

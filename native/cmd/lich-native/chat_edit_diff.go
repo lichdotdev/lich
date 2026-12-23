@@ -42,7 +42,10 @@ type chatEditDiff struct {
 }
 
 type chatDiffFile struct {
-	rows   int
+	rows int
+	// lead is the separator row over a first hunk that starts past the file's
+	// top.
+	lead   int
 	patch  godemirror.FilePatch
 	view   *diffview.View
 	blocks diffview.Blocks
@@ -94,7 +97,13 @@ func (d *chatEditDiff) build(diff, family string, size unit.Sp) {
 			log.Printf("chat diff %s: %v", f.path, err)
 			return
 		}
-		d.files = append(d.files, chatDiffFile{rows: diffRows(f, false, nil), patch: patch, view: view})
+		lead := 0
+		if len(f.hunks) > 0 {
+			if _, _, gap := gapBefore(nil, f.hunks[0]); gap {
+				lead = 1
+			}
+		}
+		d.files = append(d.files, chatDiffFile{rows: diffRows(f, false, nil), lead: lead, patch: patch, view: view})
 	}
 }
 
@@ -123,11 +132,11 @@ func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell i
 		}
 	}
 	// The code view is drawn on th.Surface; the room around it takes the same
-	// color, rounded where it meets the box's bottom corners.
+	// color.
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
-			r := gtx.Dp(ui.RadiusMD)
-			paint.FillShape(gtx.Ops, th.Surface, clip.RRect{Rect: image.Rectangle{Max: gtx.Constraints.Min}, SE: r, SW: r}.Op(gtx.Ops))
+			r := gtx.Dp(ui.RadiusLG)
+			paint.FillShape(gtx.Ops, th.Surface, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Min}, r).Op(gtx.Ops))
 			return D{Size: gtx.Constraints.Min}
 		},
 		func(gtx C) D {

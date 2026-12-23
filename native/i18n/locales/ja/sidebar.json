@@ -61,9 +61,6 @@
     "schedule": "プロンプトを予約…",
     "scheduled": "予約済み…"
   },
-  "settingsCard": {
-    "close": "設定を閉じる"
-  },
   "sessionSidebar": {
     "newSession": "新しいセッション",
     "newSessionButton": "新規",

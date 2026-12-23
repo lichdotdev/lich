@@ -108,12 +108,13 @@ func usageBotsRest(r api.UsageReport) string {
 	return ""
 }
 
-// usageShare is a row's weight as a whole percent of the total's.
+// usageShare is a row's weight as a whole percent of the total's, at least one
+// for any weight at all: the row's bar draws nothing for zero.
 func usageShare(weight, total float64) int {
-	if total <= 0 {
+	if total <= 0 || weight <= 0 {
 		return 0
 	}
-	return int(math.Round(weight / total * 100))
+	return max(int(math.Round(weight/total*100)), 1)
 }
 
 // usageMoney is a dollar figure in the interface language's way of writing

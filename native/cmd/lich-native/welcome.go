@@ -4,6 +4,8 @@ import (
 	"log"
 	"slices"
 
+	"gioui.org/widget"
+
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/grimoire"
 	"github.com/lichdotdev/lich/native/ui"
@@ -49,6 +51,7 @@ type welcome struct {
 	tag     bool
 	signing bool
 	cont    ui.Clickable
+	books   widget.List
 	tomes   map[string]*tome
 	// main is the default provider the screen last showed, the book with the
 	// flame; mainSeen that it showed one at all.

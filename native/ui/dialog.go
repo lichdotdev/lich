@@ -22,10 +22,11 @@ import (
 
 // The classes of shadcn's DialogOverlay and DialogContent.
 const (
-	dialogExit        = 100 * time.Millisecond // duration-100
-	dialogRadius      = RadiusXL               // rounded-xl
-	dialogRingOpacity = 0.1                    // ring-foreground/10
-	dialogScrim       = 0.1                    // bg-black/10
+	dialogExit       = 100 * time.Millisecond // duration-100
+	dialogRadius     = RadiusXL
+	dialogPad        = unit.Dp(24)
+	dialogScrim      = 0.65
+	dialogScrimLight = 0.1 // bg-black/10
 )
 
 // scrimAlpha is bg-black/<opacity> as Gio draws it. The scrim covers whatever
@@ -224,7 +225,11 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 // sits over the scrim, composited as if the window under it were the
 // surface the dialog was laid out on.
 func (d DialogStyle) panel(gtx C) D {
-	ring := Over(d.theme.Over(Alpha(black, float32(d.scrim()))), Alpha(d.theme.Foreground, dialogRingOpacity))
+	ring := d.theme.On(d.theme.Over(Alpha(black, float32(d.scrim())))).FloatEdge()
+	if isLight(d.theme) {
+		// The edge sits on the white panel's rim, not on the scrim.
+		ring = d.theme.On(d.theme.Popover).FloatEdge()
+	}
 	d.theme = d.theme.On(d.theme.Popover)
 	macro := op.Record(gtx.Ops)
 	content := d.content(gtx)
@@ -264,45 +269,49 @@ func (d DialogStyle) radius() unit.Dp {
 	return dialogRadius
 }
 
-// scrim is the backdrop's opacity: Scrim, else the dialog's bg-black/10.
+// scrim is the backdrop's opacity: Scrim, else the dialog's, lighter on a
+// light theme.
 func (d DialogStyle) scrim() float64 {
 	if d.Scrim > 0 {
 		return d.Scrim
 	}
+	if isLight(d.theme) {
+		return dialogScrimLight
+	}
 	return dialogScrim
 }
 
-// content is the grid of DialogContent: p-6 gap-6 over header, body, footer.
+// content is the grid of DialogContent: p-6 gap-4 over header, body, footer.
 func (d DialogStyle) content(gtx C) D {
 	if d.Raw != nil {
 		return d.Raw(gtx)
 	}
 	children := []layout.FlexChild{layout.Rigid(d.header)}
 	if d.Body != nil {
-		children = append(children, VGap(6), layout.Rigid(d.Body))
+		children = append(children, VGap(4), layout.Rigid(d.Body))
 	}
 	if len(d.Actions) > 0 {
-		children = append(children, VGap(6), layout.Rigid(d.footer))
+		children = append(children, VGap(4), layout.Rigid(d.footer))
 	}
-	return layout.UniformInset(Space(6)).Layout(gtx, func(gtx C) D {
+	return layout.UniformInset(dialogPad).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
 
-// header is DialogHeader (flex-col gap-2) over DialogTitle (leading-none
-// font-medium) and DialogDescription (text-sm text-muted-foreground); both
+// header is DialogHeader (flex-col gap-1) over DialogTitle (leading-none
+// semibold) and DialogDescription (text-xs text-muted-foreground); both
 // wrap, and a dialog with no description is its title alone.
 func (d DialogStyle) header(gtx C) D {
-	title := d.theme.Text(TextSM, d.Title).Weight(font.Medium).Leading(TextSM)
-	description := d.theme.Text(TextSM, d.Description).Muted()
+	title := d.theme.Text(TextSM, d.Title).Weight(font.SemiBold).Leading(TextSM)
+	description := d.theme.Text(TextXS, d.Description).Muted()
 	title.MaxLines, description.MaxLines = 0, 0
 	if d.Description == "" {
 		return title.Layout(gtx)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(title.Layout),
-		VGap(2),
+		VGap(1),
 		layout.Rigid(description.Layout),
 	)
 }
@@ -324,11 +333,11 @@ func (d DialogStyle) footer(gtx C) D {
 }
 
 // closeButton is the ghost icon-xs × at the top right, the × of every
-// floating surface, centred where shadcn's icon-sm stood.
+// floating surface, centred on the title's line.
 func (d DialogStyle) closeButton(gtx C, panelWidth int) {
 	b := d.theme.Button(&d.State.close, "")
 	b.Icon, b.Variant, b.Size = icons.Lucide("x"), VariantGhost, SizeIconXS
-	inset := gtx.Dp(Space(4)) + (gtx.Dp(buttonSizes[SizeIconSM].height)-gtx.Dp(buttonSizes[SizeIconXS].height))/2
+	inset := gtx.Dp(dialogPad) - (gtx.Dp(buttonSizes[SizeIconXS].height)-gtx.Sp(TextSM))/2
 	defer op.Offset(image.Pt(panelWidth-inset-gtx.Dp(buttonSizes[SizeIconXS].height), inset)).Push(gtx.Ops).Pop()
 	gtx.Constraints.Min = image.Point{}
 	b.Layout(gtx)

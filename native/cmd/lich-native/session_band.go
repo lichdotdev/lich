@@ -13,9 +13,9 @@ import (
 )
 
 // sessionBandHeight is what a lone agent session's terminal gives up at its
-// top: the GUI | TUI selector with the island's edge over and under it, the
-// mirror of balloonBand, in whole rows once the grid rounds it down.
-var sessionBandHeight = balloonInset + chatSwitchBox + balloonInset
+// top: a header's line with the island's edge over and under it, the mirror of
+// balloonBand, in whole rows once the grid rounds it down.
+var sessionBandHeight = balloonInset + ui.ScreenHeaderHeight + balloonInset
 
 // sessionBand is the height the stage's lone session leaves the strip at its
 // top, 0 where there is none. It follows the session's kind, as ptyBand does,
@@ -32,18 +32,18 @@ func (u *window) sessionBand(gtx C, v stageView) int {
 
 // bandedSession lays out session sv over gtx's area under the strip it names
 // itself in, band tall: the terminal or the chat takes what the strip leaves.
-func (u *window) bandedSession(gtx C, sv sessionView, band int, bg color.NRGBA, keys bool) error {
+func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.NRGBA, keys bool) error {
 	if band == 0 {
-		return u.content(gtx, sv, keys)
+		return u.content(gtx, sv, terminalInset(band, foot), keys)
 	}
 	size := gtx.Constraints.Max
 	strip := gtx
 	strip.Constraints = layout.Exact(image.Pt(size.X, band))
-	th := u.theme.On(bg)
+	th := u.theme.Grounded(bg)
 	u.sessionHeader(strip, th, sv, "", th.Foreground, nil)
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))
-	err := u.content(gtx, sv, keys)
+	err := u.content(gtx, sv, terminalInset(band, foot), keys)
 	if bot, ok := u.model.bots.leftBy(sv.ID); ok {
 		u.former.layout(gtx, u.theme, u, sv, bot)
 	}
@@ -57,7 +57,8 @@ func (u *window) bandedSession(gtx C, sv sessionView, band int, bg color.NRGBA, 
 // leads the name; ink is the name's color.
 func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA, controls layout.Widget) {
 	gtx.Constraints.Min = gtx.Constraints.Max
-	layout.Inset{Left: balloonInset, Right: balloonInset}.Layout(gtx, func(gtx C) D {
+	// the name on the text's column, the controls' boxes on the boxes' one
+	layout.Inset{Left: ui.Space(4), Right: balloonInset}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return u.sessionName(gtx, th, sv, project, ink) }),
 			layout.Rigid(func(gtx C) D { return u.chatSwitch(gtx, th, sv) }),
@@ -85,7 +86,7 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 		look = member.look
 	}
 	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now) }),
+		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now, lookSize) }),
 		ui.Gap(2),
 	}
 	if project != "" {
@@ -93,4 +94,18 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 	}
 	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated().Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+}
+
+// terminalInset is what a session's terminal keeps in its island beyond
+// terminalPadding: its text 16 from both sides, on the header's column, and
+// the island's edge from the top and the foot where no band keeps it.
+func terminalInset(head, foot int) layout.Inset {
+	in := layout.Inset{Left: ui.Space(4) - terminalPadding.Left, Right: ui.Space(4) - terminalPadding.Right}
+	if head == 0 {
+		in.Top = balloonInset
+	}
+	if foot == 0 {
+		in.Bottom = balloonInset
+	}
+	return in
 }

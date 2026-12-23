@@ -29,12 +29,11 @@ type lookState struct {
 	picked time.Time
 }
 
-// showRuntime opens the bot's picker at the pointer, on its agents; another
-// agent or login moves the bot to a new session, a model or effort changes in
-// the one it has.
-func (t *botTab) showRuntime(root *ui.Root, sv sessionView) {
+// aimRuntime sets the bot's picker on its agents; another agent or login moves
+// the bot to a new session, a model or effort changes in the one it has.
+func (t *botTab) aimRuntime(sv sessionView) {
 	t.runtime.logins = t.logins
-	t.runtime.show(root, sessionRuntime(sv), true, func(r botRuntime) {
+	t.runtime.aim(sessionRuntime(sv), true, func(r botRuntime) {
 		t.do(sv.ID, func(ctx context.Context, c *backend.Client) error {
 			return c.SetBotRuntime(ctx, runtimeOptions(sv.ID, r))
 		})
@@ -44,14 +43,12 @@ func (t *botTab) showRuntime(root *ui.Root, sv sessionView) {
 // botChip is what the bot runs on, its agent, model and effort; a click opens
 // the picker.
 func (t *botTab) botChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
-	if t.runtime.chip.Clicked(gtx) {
-		t.showRuntime(root, sv)
-	}
+	t.aimRuntime(sv)
 	label := runtimeLabel(t.providers, sessionRuntime(sv))
 	if sv.Model != "" {
 		label = t.providers.nameOf(sv.Kind) + " · " + label
 	}
-	return runtimeChip(gtx, th, root, &t.runtime, sv.Kind, label, i18n.T("bots.runtime.agentAndModel"))
+	return runtimeChip(gtx, th, root, &t.runtime, t.providers, sv.Kind, label, i18n.T("bots.runtime.agentAndModel"))
 }
 
 func sessionRuntime(sv sessionView) botRuntime {
@@ -63,15 +60,13 @@ func sessionRuntime(sv sessionView) botRuntime {
 func (t *botTab) routineChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
 	f := &t.form
 	now := botRuntime{kind: sv.Kind, model: cmp.Or(f.model, sv.Model), effort: cmp.Or(f.effort, sv.Effort)}
-	if t.formRuntime.chip.Clicked(gtx) {
-		t.formRuntime.show(root, now, false, func(r botRuntime) {
-			f.model, f.effort = r.model, r.effort
-			if r.model == sv.Model && r.effort == sv.Effort {
-				f.model, f.effort = "", ""
-			}
-		})
-	}
-	return runtimeChip(gtx, th, root, &t.formRuntime, now.kind, runtimeLabel(t.providers, now), i18n.T("bots.runtime.routineTip"))
+	t.formRuntime.aim(now, false, func(r botRuntime) {
+		f.model, f.effort = r.model, r.effort
+		if r.model == sv.Model && r.effort == sv.Effort {
+			f.model, f.effort = "", ""
+		}
+	})
+	return runtimeChip(gtx, th, root, &t.formRuntime, t.providers, now.kind, runtimeLabel(t.providers, now), i18n.T("bots.runtime.routineTip"))
 }
 
 // lookPicker is the bot's look as the trigger of its grid of every look, the

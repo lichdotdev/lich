@@ -264,7 +264,6 @@ func (s *settingsScreen) pictureToggle(gtx C, th *ui.Theme, titleKey, descKey st
 	}
 	return r.layout(gtx, th, true, func(gtx C, th *ui.Theme) D {
 		group := th.ToggleGroup(g, items...)
-		group.Size = ui.ToggleSizeSM
 		return group.Layout(gtx)
 	})
 }

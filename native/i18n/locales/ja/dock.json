@@ -1,7 +1,6 @@
 {
   "rightDock": {
     "tabCode": "コード",
-    "tabReview": "レビュー",
     "exitFullScreen": "全画面表示を終了",
     "fullScreen": "全画面表示",
     "closePanel": "パネルを閉じる",
@@ -24,9 +23,9 @@
     "showSource": "ソースを表示"
   },
   "artifacts": {
+    "position": "{index}/{total}",
     "empty": "エージェントが作ったページやファイルがここに並びます",
     "thisSession": "このセッション",
-    "otherSessions": "ほかのセッション",
     "options": "{name} のオプション",
     "openInBrowser": "ブラウザーで開く",
     "attachToPrompt": "プロンプトに添付",

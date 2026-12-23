@@ -45,7 +45,7 @@ func tokens(th *ui.Theme) map[string]color.NRGBA {
 		"muted": th.Muted, "muted-foreground": th.MutedForeground,
 		"accent": th.Accent, "accent-foreground": th.AccentForeground,
 		"destructive": th.Destructive, "tone-pass": th.TonePass, "tone-wait": th.ToneWait,
-		"border": th.Border, "input": th.Palette.Input, "ring": th.Palette.Ring,
+		"border": th.Border, "input": th.Over(th.Palette.Input), "ring": th.Palette.Ring,
 		"sidebar": th.Sidebar, "sidebar-foreground": th.SidebarForeground,
 		"sidebar-accent": th.SidebarAccent, "sidebar-accent-foreground": th.SidebarAccentForeground,
 		"sidebar-border": th.SidebarBorder,

@@ -141,7 +141,8 @@ func TestEachProfileShowsTheModelItsChatsStartOn(t *testing.T) {
 func TestAProfileRowsMenuOpensFromItsDots(t *testing.T) {
 	_, r := chatPrefFrames(t)
 	r.settle(t)
-	name := r.at(t, "Work")
+	// The name itself: the only clickable around it is the whole pane.
+	name := r.glyphAt(t, "Work")
 	r.hover(name)
 	y := int(name.Y)
 	dots := r.smallestClickIn(t, image.Rect(rigWindow.X/2, y-48, rigWindow.X, y+48))

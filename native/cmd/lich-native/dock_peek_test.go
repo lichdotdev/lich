@@ -9,6 +9,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -16,8 +17,8 @@ import (
 var collapseButton = image.Rect(rigWindow.X-72, 0, rigWindow.X-36, 48)
 
 func TestDockCollapseTakesItOffTheStageInTheFrameAfterTheClick(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.click(t, r.smallestClickIn(t, collapseButton))
 	if !u.dock.collapsed {
 		t.Fatal("the click missed collapse")
@@ -27,17 +28,17 @@ func TestDockCollapseTakesItOffTheStageInTheFrameAfterTheClick(t *testing.T) {
 	if u.dock.slide.shown != 0 || u.dock.visible() {
 		t.Fatalf("still on the stage once collapsed: %v of it out", u.dock.slide.shown)
 	}
-	if u.dock.tab != dockReview {
+	if u.dock.tab != dockArtifacts {
 		t.Errorf("collapsing closed the dock: on %v", u.dock.tab)
 	}
 }
 
-// peekDockFrames is the stage row with the dock collapsed on Review, the
+// peekDockFrames is the stage row with the dock collapsed on Artifacts, the
 // window's right gutter left free beside it as the window leaves it.
 func peekDockFrames(t *testing.T) (*window, *frameRig) {
 	t.Helper()
-	u, r := stageFrames(t, dockReview)
-	u.dock.collapsed, u.dock.peek.tab = true, dockReview
+	u, r := stageFrames(t, dockArtifacts)
+	u.dock.collapsed, u.dock.peek.tab = true, dockArtifacts
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th
 		u.root.Layout(gtx, func(gtx C) D {
@@ -66,7 +67,7 @@ func TestCollapsedDockComesOutFromTheWindowEdge(t *testing.T) {
 	if !u.dock.peek.shown {
 		t.Fatal("still in the moment the pointer touched the window's edge")
 	}
-	r.waitFor(t, "No uncommitted changes")
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.hover(f32.Pt(100, 300))
 	r.now = r.now.Add(peekCloseDelay)
 	r.settle(t)
@@ -80,7 +81,7 @@ func TestDockExpandFromThePeekPutsItBackOnTheStage(t *testing.T) {
 	r.settle(t)
 	r.hover(edgePoint)
 	r.now = r.now.Add(peekOpenDelay)
-	r.waitFor(t, "No uncommitted changes")
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-72-6, 0, rigWindow.X-36-6, 48)))
 	if u.dock.collapsed {
 		t.Fatal("the click missed expand")
@@ -93,7 +94,7 @@ func TestDockExpandFromThePeekPutsItBackOnTheStage(t *testing.T) {
 func TestCollapsedDockStaysAtTheEdgeWhenTheWindowOpens(t *testing.T) {
 	u, r := stageFrames(t, dockClosed)
 	u.dock.collapsed = true
-	u.dock.restore(dockReview)
+	u.dock.restore(dockArtifacts)
 	r.settle(t)
 	if u.dock.visible() {
 		t.Error("the stored tab brought the collapsed dock out at start")
@@ -102,9 +103,9 @@ func TestCollapsedDockStaysAtTheEdgeWhenTheWindowOpens(t *testing.T) {
 
 func TestBalloonBringsTheCollapsedDockOutAndNeverClosesIt(t *testing.T) {
 	d := &dock{collapsed: true}
-	d.show(dockReview)
-	if !d.showing(dockReview) {
-		t.Fatal("the balloon's Review did not bring the collapsed dock out")
+	d.show(dockArtifacts)
+	if !d.showing(dockArtifacts) {
+		t.Fatal("the balloon's tab did not bring the collapsed dock out")
 	}
 	d.show(dockCode)
 	if !d.showing(dockCode) {
@@ -117,10 +118,10 @@ func TestBalloonBringsTheCollapsedDockOutAndNeverClosesIt(t *testing.T) {
 }
 
 func TestBalloonBringsOutTheCollapsedDockItsTabIsHiddenIn(t *testing.T) {
-	d := &dock{collapsed: true, tab: dockReview}
-	d.show(dockReview)
-	if d.tab != dockReview || !d.visible() {
-		t.Fatalf("Review on the hidden Review tab closed it: on %v, visible %v", d.tab, d.visible())
+	d := &dock{collapsed: true, tab: dockArtifacts}
+	d.show(dockArtifacts)
+	if d.tab != dockArtifacts || !d.visible() {
+		t.Fatalf("the hidden tab, shown again, closed it: on %v, visible %v", d.tab, d.visible())
 	}
 }
 
@@ -140,8 +141,8 @@ func TestDockCollapsedIsStored(t *testing.T) {
 func TestDockShownFromElsewhereComesOutOnTheTabItIsHiddenIn(t *testing.T) {
 	u, r := peekDockFrames(t)
 	r.settle(t)
-	u.dock.show(dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u.dock.show(dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	if !u.dock.peek.shown {
 		t.Fatal("a path opened in the hidden Code tab left the collapsed dock in")
 	}
@@ -182,8 +183,8 @@ func TestDockStaysOutWhileThePointerIsOutOfTheWindowPastTheEdge(t *testing.T) {
 }
 
 func TestDockCollapsedUnderThePointerStaysIn(t *testing.T) {
-	u, r := stageFrames(t, dockReview)
-	r.waitFor(t, "No uncommitted changes")
+	u, r := stageFrames(t, dockArtifacts)
+	r.waitFor(t, i18n.T("dock.artifacts.empty"))
 	r.click(t, r.smallestClickIn(t, collapseButton))
 	r.now = r.now.Add(time.Minute)
 	r.settle(t)

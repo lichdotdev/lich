@@ -97,6 +97,7 @@ type browserNotes struct {
 	// pointer, and docked how tall it stood last frame, off the page's bottom.
 	selectTool, drawTool, unfold, sketchGone ui.Clickable
 	selectHint                               ui.Tooltip
+	drawHint                                 ui.Tooltip
 	shapeMenuTrigger                         ui.Clickable
 	shapeMenuMenu                            ui.MenuState
 	shapeMenuHint                            ui.Tooltip
@@ -121,11 +122,8 @@ type browserNotes struct {
 	trayShown time.Time
 	editor    widget.Editor
 	// closing is the tray's note about all of them, the message's last words.
-	closing widget.Editor
-	// closingHeight is how tall closing stood last frame, for the tray's height.
-	closingHeight    int
+	closing          widget.Editor
 	add, cancel, del ui.Clickable
-	dismiss          ui.Clickable
 	clear, send      ui.Clickable
 	list             []*browserNote
 	rows             layout.List
@@ -134,8 +132,9 @@ type browserNotes struct {
 	sent             chan sentNotes
 	failed           chan string
 	// failure is why the last send failed, shown in the tray until the next.
-	failure    string
-	nextLocate time.Time
+	failure     string
+	failureList widget.List
+	nextLocate  time.Time
 	// reveal is the selector of a note opened from the tray or its pin,
 	// which the next lookup scrolls into view first.
 	reveal string
@@ -363,7 +362,7 @@ func (u *window) takeFound(gtx C, p *browserPaneUI, session string) {
 				n.closing.SetText("")
 			}
 		case why := <-n.failed:
-			n.failure = why
+			n.failure, n.failureList.Position = why, layout.Position{}
 		default:
 			done = true
 		}

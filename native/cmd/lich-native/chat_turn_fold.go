@@ -195,7 +195,7 @@ func (f turnFold) files(edits []backend.ChatItem, turn int) []chatRow {
 	n := strconv.Itoa(turn)
 	var rows []chatRow
 	if len(paths) > 1 {
-		rows = append(rows, chatRow{kind: chatRowFiles, turn: turn, edits: edits, count: len(paths)})
+		rows = append(rows, chatRow{kind: chatRowFiles, turn: turn, edits: edits, count: len(paths), cardTop: true})
 	}
 	// One more is as tall as the line that would hide it.
 	shown := len(paths)
@@ -208,10 +208,12 @@ func (f turnFold) files(edits []backend.ChatItem, turn int) []chatRow {
 		if i >= shown {
 			r.tucked = "files-rest:" + n
 		}
+		r.cardTop = i == 0 && len(paths) == 1
+		r.cardEnd = i == len(paths)-1 && shown == len(paths)
 		rows = append(rows, r)
 	}
 	if hidden := len(paths) - shown; hidden > 0 {
-		rows = append(rows, chatRow{kind: chatRowFilesRest, turn: turn, run: "files-rest:" + n, count: hidden, editAbove: true})
+		rows = append(rows, chatRow{kind: chatRowFilesRest, turn: turn, run: "files-rest:" + n, count: hidden, editAbove: true, cardEnd: true})
 	}
 	return rows
 }

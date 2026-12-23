@@ -51,16 +51,14 @@ func (e Elevation) Paint(gtx C, th *Theme, size image.Point, radius int) {
 
 // on is the shadows th's ground takes: the light ones on a light theme.
 func (e Elevation) on(th *Theme) []BoxShadow {
-	if toOKLab(th.Background)[0] > lightGroundL {
+	if isLight(th) {
 		return e.light
 	}
 	return e.dark
 }
 
-// FloatRingOpacity is the 1px ring in Foreground every floating surface
-// wears over its shadow, the menus' ring-foreground/10: a shadow is lost on a
-// light theme, the ring is not.
-const FloatRingOpacity = menuRingOpacity
+// isLight reports a theme whose Background reads as light.
+func isLight(th *Theme) bool { return toOKLab(th.Background)[0] > lightGroundL }
 
 // Reach is how far under its box the elevation's shadow falls: what a
 // surface standing over something it must not darken keeps clear.

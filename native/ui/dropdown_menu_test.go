@@ -17,7 +17,7 @@ import (
 // its rows start after p-1, and an item is py-2 around a 20px line.
 const (
 	dropdownTop   = 30 + 30 + 4
-	dropdownRow   = 36
+	dropdownRow   = 26
 	dropdownWidth = 128 // min-w-32
 )
 
@@ -349,6 +349,27 @@ func TestDropdownPanelAboveStandsAGapOverItsTrigger(t *testing.T) {
 	}
 }
 
+// A panel beside a trigger stands a gap off its right edge, their bottoms
+// level.
+func TestDropdownPanelBesideEndsLevelWithItsTrigger(t *testing.T) {
+	g, s, th := &menuRig{size: image.Pt(400, 400)}, new(DropdownPanelState), testTheme()
+	frame := func() {
+		g.frame(func(gtx C, trigger layout.Widget) D {
+			return th.DropdownPanel(&g.root, s, 120, func(gtx C, th *Theme) D {
+				return D{Size: image.Pt(gtx.Constraints.Max.X, 20)}
+			}).Beside().Layout(gtx, trigger)
+		})
+	}
+	frame()
+	g.click(pointer.ButtonPrimary, triggerAt.Add(image.Pt(10, 10)))
+	frame()
+	frame()
+	box := s.Box()
+	if left, bottom := box.Min.X-s.anchor.Max.X, box.Max.Y-s.anchor.Max.Y; left != 8 || bottom != 0 {
+		t.Errorf("panel %v off trigger %v: left gap %d, bottoms %d apart, want 8 and 0", box, s.anchor, left, bottom)
+	}
+}
+
 // A menu with more rows than the room has is cut to the room, and the wheel
 // scrolls its rows under the pointer.
 func TestDropdownMenuTallerThanTheRoomScrolls(t *testing.T) {
@@ -365,7 +386,7 @@ func TestDropdownMenuTallerThanTheRoomScrolls(t *testing.T) {
 	g.click(pointer.ButtonPrimary, triggerAt.Add(image.Pt(10, 10)))
 	frame()
 	frame()
-	// The room under the trigger is 200-64-5 = 131px: three rows and a bit.
+	// The room under the trigger is 200-64-5 = 131px: four rows and a bit.
 	g.click(pointer.ButtonPrimary, image.Pt(triggerAt.X+20, dropdownTop+131-2))
 	frame()
 	if !s.Opened() {

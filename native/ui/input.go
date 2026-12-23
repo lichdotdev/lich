@@ -23,7 +23,7 @@ import (
 // The geometry of shadcn's input: h-9, px-2.5, py-1, and the pl-8 + left-2.5
 // of an icon tucked into the field.
 var (
-	inputHeight        = Space(9)
+	inputHeight        = Space(8)
 	inputPadX          = Space(2.5)
 	inputPadY          = Space(1)
 	inputLeadingPadX   = Space(8)
@@ -57,7 +57,7 @@ type inputState struct {
 	// steady keeps the frame as it is unfocused: the caret says where the
 	// keyboard is.
 	steady bool
-	// radius is the frame's corner, RadiusMD when 0.
+	// radius is the frame's corner, RadiusLG when 0.
 	radius unit.Dp
 }
 
@@ -65,9 +65,17 @@ type inputState struct {
 // is not drawn.
 type inputPaint struct{ fill, border, ring color.NRGBA }
 
-// inputFill is dark:bg-input/30 composited onto the surface. The fill runs under
-// the border (background-clip is border-box), so the border lands on it.
-func inputFill(th *Theme) color.NRGBA { return th.Over(Alpha(th.Palette.Input, inputFillAlpha)) }
+// inputFill is the input color washed over the surface. The fill runs under
+// the border (background-clip is border-box), so the border lands on it. A
+// translucent input is the edge's color, far stronger than a fill: it washes by
+// half as much, which in the bundled themes is Raised.
+func inputFill(th *Theme) color.NRGBA {
+	in := th.Palette.Input
+	if in.A < 255 {
+		return th.Over(Alpha(in, inputFillAlpha/2))
+	}
+	return th.Over(Alpha(in, inputFillAlpha))
+}
 
 // InputFill is the opaque fill an input or a textarea paints on th's surface,
 // for what is drawn inside one and tints its own ground from it.
@@ -113,7 +121,7 @@ type InputStyle struct {
 	// Leading is an icon inside the left edge, like common/SearchInput.
 	Leading     *icons.Icon
 	LeadingSize unit.Dp // 0 is size-4
-	Height      unit.Dp // 0 is h-9; the dense fields are Space(7) and Space(8)
+	Height      unit.Dp // 0 is h-8; the dense fields are Space(7) and Space(8)
 	Width       unit.Dp // 0 is w-full
 	TextSize    unit.Sp // 0 is text-sm; the dense fields use TextXS
 	Mono        bool
@@ -399,7 +407,7 @@ func inputFrame(gtx C, th *Theme, editor *widget.Editor, st inputState, borderle
 	// frame, and the ring must not trail the caret by one.
 	st.focused = gtx.Focused(editor)
 	col := inputPaintFor(th, st, borderless)
-	radius := gtx.Dp(RadiusMD)
+	radius := gtx.Dp(RadiusLG)
 	if st.radius > 0 {
 		radius = gtx.Dp(st.radius)
 	}
