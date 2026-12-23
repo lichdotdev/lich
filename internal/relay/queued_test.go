@@ -227,7 +227,7 @@ func TestATaskWaitingOnBackgroundWorkIsNotFailedByTheNextOne(t *testing.T) {
 }
 
 // A provider that takes a queued message into the turn running (Claude Code at
-// a tool's end, Codex, opencode, Crush) ends no other turn for it: the turn it
+// a tool's end) ends no other turn for it: the turn it
 // was read in is the one that answers.
 func TestATaskReadInsideTheTurnRunningIsAnsweredByItsEnd(t *testing.T) {
 	t.Parallel()

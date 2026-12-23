@@ -1322,8 +1322,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   itself, on every provider that has one, runs one message a turn and says when each starts. In a terminal the
   queue is the provider's, so at a turn's end lich looks for the task's envelope among the messages that
   provider's conversation says the agent was given, however it runs its queue: Claude Code joins a queued message
-  into the turn running when a tool ends (measured), Codex takes one as a steer, and for the others neither
-  the order nor the joining was measured. What the person typed at that session is never reported to the relay
+  into the turn running when a tool ends (measured), and for the others neither the order nor the joining was
+  measured. What the person typed at that session is never reported to the relay
   in either view: it is only known not to be the task, so its turn ends no task still queued behind it. What stays:
   - Two tasks read inside one turn cannot be told apart by its end. Both come back `unanswered` and the worker is
     asked to name each ticket, which still takes its answer.
