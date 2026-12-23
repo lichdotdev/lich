@@ -85,6 +85,17 @@ func TestAFailedSendStandsWholeUnderSend(t *testing.T) {
 	}
 }
 
+func TestAFailedSendStandsOffSend(t *testing.T) {
+	why := "Could not send the notes: " + strings.Repeat("the agent is gone ", 20)
+	for _, page := range []image.Point{{X: 304, Y: 500}, {X: 800, Y: 500}, {X: 400, Y: 180}} {
+		_, rig := trayRigOn(t, page, 3, false, why)
+		send, said := buttonBox(t, rig, i18n.T("layouts.browser.sendNotes")), labelBox(t, rig, why)
+		if got := said.Min.Y - send.Max.Y; got != 4 {
+			t.Errorf("%v: the failure starts %d under Send, want 4", page, got)
+		}
+	}
+}
+
 func TestAShortPageKeepsTheTraysHeadWhole(t *testing.T) {
 	long := strings.Repeat("the agent is gone ", 20)
 	for _, page := range []image.Point{{X: 280, Y: 180}, {X: 400, Y: 180}, {X: 400, Y: 200}, {X: 336, Y: 250}, {X: 336, Y: 276}, {X: 336, Y: 300}, {X: 800, Y: 180}} {
