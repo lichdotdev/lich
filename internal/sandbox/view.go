@@ -92,7 +92,8 @@ func (v *View) Open(name string) (fs.File, error) {
 // walk calls found with the directory name's last element is in, that element
 // and what it is, never a link.
 func (v *View) walk(op, name string, found func(dir *os.Root, base string, info fs.FileInfo) error) error {
-	if !fs.ValidPath(name) {
+	// More than fs.ValidPath: on Windows a "\\" would put two elements in one.
+	if _, err := filepath.Localize(name); err != nil {
 		return &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
 	w := walker{dirs: []*os.Root{v.root}, rest: elements(name)}
