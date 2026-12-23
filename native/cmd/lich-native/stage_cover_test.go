@@ -49,3 +49,45 @@ func TestTheSearchHotkeyUncoversTheDock(t *testing.T) {
 		t.Error("Changes still covers the dock, whose search is open")
 	}
 }
+
+func TestACommitMessageOutlivesASearch(t *testing.T) {
+	u, r := gitFrames(t)
+	u.terms = &terminals{client: u.client, byID: map[string]*termView{}}
+	u.dock = newDock(&codeTab{}, &artifactsTab{}, u.extension)
+	v := stageView{in: busySession()}
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.root.Layout(gtx, func(gtx C) D {
+			u.footer.frame(gtx, v.in)
+			u.actGit(gtx, v)
+			if u.gitShown(v) {
+				u.layoutGit(gtx, v)
+			}
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	const settle = 5
+	frames := func() {
+		for range settle {
+			r.frame()
+		}
+	}
+	u.git.open = true
+	frames()
+	if !u.gitShown(v) {
+		t.Fatal("rig: Changes never stood")
+	}
+	u.git.form.message.SetText("fix: half a mess")
+	frames()
+
+	u.hotkeySearch(C{})
+	frames()
+	if u.gitShown(v) {
+		t.Fatal("Changes still covers the dock")
+	}
+	u.git.open = true
+	frames()
+	if got := u.git.form.message.Text(); got != "fix: half a mess" {
+		t.Errorf("the message came back as %q", got)
+	}
+}
