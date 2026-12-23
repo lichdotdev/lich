@@ -533,14 +533,15 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 
 // notesTrayHead is the tools, how many wait, Clear and Send on one line.
 // Where they do not all fit whole, Clear and Send go under, and each takes a
-// line of its own where even the two do not: Send is never cut. A failed
-// send's words stand under them, whole.
+// line of its own where even the two do not: Send is never cut. The pencil's
+// controls go under the tools where they do not fit beside them. A failed
+// send's words stand under it all, whole.
 func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 	th := u.theme.On(u.theme.Popover)
 	width := gtx.Constraints.Max.X
 	// The head is as tall as it needs: the tray takes its height from it.
 	gtx.Constraints = layout.Constraints{Max: image.Pt(width, math.MaxInt32)}
-	tools := record(gtx, func(gtx C) D { return u.noteTools(gtx, n) })
+	tools, sketch := u.noteTools(gtx, n)
 	label := th.Text(ui.TextXS, waitingLabel(n)).Muted()
 	count := record(gtx, label.Layout)
 	clear, send := trayActions(gtx, th, n)
@@ -551,17 +552,26 @@ func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 		})
 	}
 	gap := gtx.Dp(ui.Space(2))
-	left := []layout.FlexChild{layout.Rigid(tools.layout), ui.Gap(2), layout.Flexed(1, label.Layout)}
+	left, used := []layout.FlexChild{layout.Rigid(tools.layout)}, tools.size.X
+	beside := used + gtx.Dp(ui.Space(1)) + sketch.size.X
+	under := n.drawing && beside+gap+count.size.X > width
+	if n.drawing && !under {
+		left, used = append(left, ui.Gap(1), layout.Rigid(sketch.layout)), beside
+	}
+	left = append(left, ui.Gap(2), layout.Flexed(1, label.Layout))
 	end := []layout.FlexChild{ui.FlexSpace(), layout.Rigid(clear.layout), ui.Gap(0.5), layout.Rigid(send.layout)}
 	var lines []layout.FlexChild
 	switch actions := clear.size.X + gtx.Dp(ui.Space(0.5)) + send.size.X; {
-	case tools.size.X+gap+count.size.X+gap+actions <= width:
+	case used+gap+count.size.X+gap+actions <= width:
 		lines = append(lines, line(append(left, end[1:]...)...))
 	case actions <= width:
 		lines = append(lines, line(left...), line(end...))
 	default:
 		lines = append(lines, line(left...),
 			line(ui.FlexSpace(), layout.Rigid(clear.layout)), line(ui.FlexSpace(), layout.Rigid(send.layout)))
+	}
+	if under {
+		lines = slices.Insert(lines, 1, line(layout.Rigid(sketch.layout)))
 	}
 	if n.failure != "" {
 		// Its text starts where the rows' marks do.

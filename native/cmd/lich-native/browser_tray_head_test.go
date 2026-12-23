@@ -79,3 +79,62 @@ func TestAFailedSendStandsWholeUnderSend(t *testing.T) {
 		}
 	}
 }
+
+// pencilBoxes counts the colors drawn whole and finds the eraser after them,
+// empty when it is cut.
+func pencilBoxes(rig *frameRig) (swatches int, eraser image.Rectangle) {
+	const swatch, erase, gap = 20, 24, 2
+	seen := map[image.Rectangle]bool{}
+	var last image.Rectangle
+	for _, n := range rig.nodes() {
+		seen[n.Desc.Bounds] = true
+	}
+	for b := range seen {
+		if b.Size() == image.Pt(swatch, swatch) {
+			swatches++
+			if b.Max.X > last.Max.X {
+				last = b
+			}
+		}
+	}
+	at := image.Pt(last.Max.X+gap, last.Min.Y-(erase-swatch)/2)
+	if want := (image.Rectangle{Min: at, Max: at.Add(image.Pt(erase, erase))}); seen[want] {
+		eraser = want
+	}
+	return swatches, eraser
+}
+
+// The eraser is the last of the pencil's controls, so it is the one a narrow
+// page would cut.
+func TestThePencilsControlsStayOnANarrowPage(t *testing.T) {
+	defer i18n.SetCurrent(i18n.EN)
+	for _, locale := range i18n.Locales {
+		i18n.SetCurrent(locale)
+		for _, waiting := range []bool{true, false} {
+			for _, width := range []int{304, 336, 448, 520, 800} {
+				u := &window{browserZoom: defaultZoom, model: newModel(nil, func() {})}
+				p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
+				p.notes.drawing = true
+				if waiting {
+					p.notes.list = []*browserNote{{text: "x"}}
+				}
+				rig := newFrameRig(image.Pt(width, 500), func(gtx C, th *ui.Theme) {
+					u.theme = th
+					u.root.Layout(gtx, func(gtx C) D {
+						u.notesDock(gtx, p, "s")
+						return D{Size: gtx.Constraints.Max}
+					})
+				})
+				rig.settle(t)
+				swatches, eraser := pencilBoxes(rig)
+				draw := buttonBox(t, rig, i18n.T("layouts.browser.toolDraw"))
+				if swatches != len(cardColorNames) || eraser.Empty() || !eraser.In(image.Rect(8, 0, width-8, 492)) {
+					t.Errorf("%s, %d wide, waiting %v: %d colors whole, the eraser %v", locale, width, waiting, swatches, eraser)
+				}
+				if eraser.Overlaps(draw) {
+					t.Errorf("%s, %d wide, waiting %v: the eraser %v covers Draw %v", locale, width, waiting, eraser, draw)
+				}
+			}
+		}
+	}
+}

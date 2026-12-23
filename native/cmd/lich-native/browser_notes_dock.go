@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"math"
 	"runtime"
 	"strconv"
 	"time"
@@ -185,21 +186,36 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 }
 
 // notesPill is the bar with nothing waiting: the tools and the arrow that
-// folds it.
+// folds it, the pencil's controls under them on a page too narrow for one line.
 func (u *window) notesPill(gtx C, n *browserNotes) D {
-	th := u.theme
+	room := gtx.Constraints.Max.X - 2*gtx.Dp(notesPillPad) - 2*gtx.Dp(notesPillLift)
+	gap := ui.Space(1)
+	tools, sketch := u.noteTools(gtx, n)
+	fold := record(gtx, u.theme.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout)
+	line := tools.size.X + gtx.Dp(gap) + fold.size.X
 	return layout.UniformInset(notesPillPad).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.noteTools(gtx, n) }),
-			ui.Gap(1),
-			layout.Rigid(th.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout),
+		switch {
+		case !n.drawing:
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(tools.layout), ui.Gap(1), layout.Rigid(fold.layout))
+		case line+gtx.Dp(gap)+sketch.size.X <= room:
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(tools.layout), ui.Gap(1), layout.Rigid(sketch.layout), ui.Gap(1), layout.Rigid(fold.layout))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(max(line, sketch.size.X), tools.size.Y))
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(tools.layout), ui.FlexSpace(), layout.Rigid(fold.layout))
+			}),
+			layout.Rigid(layout.Spacer{Height: gap}.Layout),
+			layout.Rigid(sketch.layout),
 		)
 	})
 }
 
-// noteTools is Select and Draw, the one that is on filled, and the pencil's
-// colors beside them while it draws.
-func (u *window) noteTools(gtx C, n *browserNotes) D {
+// noteTools are Select and Draw, the one that is on filled, and, while it
+// draws, the pencil's shape, colors and eraser. Each is as wide as it stands
+// whole, for the bar to place beside or under the other.
+func (u *window) noteTools(gtx C, n *browserNotes) (tools, sketch recorded) {
 	// The bar is the popover's surface: a fill is a step over it.
 	bar := u.theme.On(u.theme.Popover)
 	tool := func(click *ui.Clickable, ic *icons.Icon, label string, on bool) layout.Widget {
@@ -210,32 +226,33 @@ func (u *window) noteTools(gtx C, n *browserNotes) D {
 		}
 		return b.Layout
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			hint := u.theme.Tooltip(&u.root, &n.selectHint, toolHint(i18n.T("layouts.browser.pickHint"), "X"))
-			return u.spot(gtx, tourBrowserPick, func(gtx C) D {
-				return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
-			})
-		}),
-		ui.Gap(0.5),
-		layout.Rigid(func(gtx C) D {
-			label := i18n.T("layouts.browser.toolDraw")
-			hint := u.theme.Tooltip(&u.root, &n.drawHint, toolHint(label, "D"))
-			return hint.Layout(gtx, tool(&n.drawTool, icBrowserDraw, label, n.drawing))
-		}),
-		layout.Rigid(func(gtx C) D {
-			if !n.drawing {
-				return D{}
-			}
-			return layout.Inset{Left: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.sketchModePicker(gtx, n) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			if !n.drawing {
-				return D{}
-			}
-			return layout.Inset{Left: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.inkSwatches(gtx, n) })
-		}),
-	)
+	gtx.Constraints = layout.Constraints{Max: image.Pt(math.MaxInt32, gtx.Constraints.Max.Y)}
+	tools = record(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				hint := u.theme.Tooltip(&u.root, &n.selectHint, toolHint(i18n.T("layouts.browser.pickHint"), "X"))
+				return u.spot(gtx, tourBrowserPick, func(gtx C) D {
+					return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
+				})
+			}),
+			ui.Gap(0.5),
+			layout.Rigid(func(gtx C) D {
+				label := i18n.T("layouts.browser.toolDraw")
+				hint := u.theme.Tooltip(&u.root, &n.drawHint, toolHint(label, "D"))
+				return hint.Layout(gtx, tool(&n.drawTool, icBrowserDraw, label, n.drawing))
+			}),
+		)
+	})
+	if n.drawing {
+		sketch = record(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return u.sketchModePicker(gtx, n) }),
+				ui.Gap(1),
+				layout.Rigid(func(gtx C) D { return u.inkSwatches(gtx, n) }),
+			)
+		})
+	}
+	return tools, sketch
 }
 
 // toolHint is a note tool's tooltip: what it does and the chord that turns it
