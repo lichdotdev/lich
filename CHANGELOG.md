@@ -104,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A worktree cleanup cut short no longer deletes commits that are on no branch.** In a project's Settings › Version Control, a removal interrupted before lich had read the worktree could go ahead as if there was nothing to lose; now the worktree is kept.
 - **The note tray over a narrow browser page always shows Send.** Clear and Send go to a line of their own when they do not fit, in every language, and a send that failed says why in full under them.
 - **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Services, Usage, a channel or an extension open, lich offers the file in a notice; click it to open the file.
 - **A service's console says which service it is under a light terminal theme in a dark window, or the reverse.** Its name and state take the terminal's colors.
