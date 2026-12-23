@@ -272,6 +272,40 @@ func TestWorktreeChangesAreAnnouncedOnceTrue(t *testing.T) {
 	}
 }
 
+// The cancel lands once the base is known, so nothing but the unread facts can
+// refuse the removal.
+func TestCleanUpCancelledBeforeItReadsKeepsTheWorktree(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	addLocalOrigin(t, git)
+	s := withGH(&fakeGH{out: []byte(`{"data":{"repository":{"c0":null}}}`)})
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "loose", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loose := gitIn(t, wt.Path)
+	loose("checkout", "--detach")
+	loose("commit", "--allow-empty", "-m", "on no branch")
+	head := strings.TrimSpace(loose("rev-parse", "HEAD"))
+	ctx, cancel := context.WithCancel(t.Context())
+	s.SetOpenCheckouts(func() ([]string, error) {
+		cancel()
+		return nil, nil
+	})
+
+	_, err = s.CleanUpWorktree(ctx, api.CleanUpWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path, Head: head})
+	if err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+		t.Errorf("CleanUpWorktree = %v, want the cancel said", err)
+	}
+	if _, err := os.Stat(wt.Path); err != nil {
+		t.Fatalf("the worktree is gone: %v", err)
+	}
+	// --all takes in the HEAD of every worktree, the only thing holding it.
+	if !strings.Contains(git("rev-list", "--all"), head) {
+		t.Errorf("nothing reaches %s any more", head)
+	}
+}
+
 // The list is a moment old by the time of the yes, so the removal goes by what
 // it reads then.
 func TestCleanUpRefusesWhatARemovalWouldLose(t *testing.T) {

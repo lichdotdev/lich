@@ -224,7 +224,8 @@ func parseWorktreeFacts(out string) []api.WorktreeFacts {
 // readWorktreeFacts fills what git has to walk the worktree or its history for,
 // and Error when it could not.
 func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) {
-	if ctx.Err() != nil {
+	if err := ctx.Err(); err != nil {
+		wt.Error = err.Error()
 		return
 	}
 	var err error
