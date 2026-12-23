@@ -36,6 +36,8 @@ type selectRig struct {
 	paths  *Paths
 	at     time.Duration
 	theme  *ui.Theme
+	// height is the room the body is laid out in, 400 when 0.
+	height int
 }
 
 const selectWidth = 240
@@ -55,8 +57,12 @@ func (r *selectRig) th() *ui.Theme {
 }
 
 func (r *selectRig) gtx(ops *op.Ops) C {
+	height := r.height
+	if height == 0 {
+		height = 400
+	}
 	return layout.Context{Ops: ops, Now: time.Unix(1, 0), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
-		Constraints: layout.Constraints{Max: image.Pt(selectWidth, 400)}, Source: r.router.Source()}
+		Constraints: layout.Constraints{Max: image.Pt(selectWidth, height)}, Source: r.router.Source()}
 }
 
 func (r *selectRig) frame() {
@@ -649,5 +655,72 @@ func TestAnEmojiOfSeveralRunesIsSelectedWhole(t *testing.T) {
 	}
 	if from, to := wordAt([]rune("a ⚠️ b"), 3); from != 2 || to != 4 {
 		t.Errorf("a double click on ⚠️ takes [%d,%d), want [2,4)", from, to)
+	}
+}
+
+// A folded code block takes the pointer only where its lines show: the ones
+// behind the fold lie under what comes after the block.
+func TestAPressUnderAFoldedCodeBlockSelectsNoHiddenLine(t *testing.T) {
+	r := &selectRig{t: t, cache: Cache{}, height: 4000, src: "Top.\n\n```\n" + strings.Repeat("code line\n", 60) + "```\n\nAfter the fold."}
+	r.frame()
+	after := r.cellOrigin(2)
+	r.at += time.Second
+	r.click(after.Add(f32.Pt(20, 5)), 0)
+	if got := r.copied(); got != "" {
+		t.Errorf("a click after the block selected %q", got)
+	}
+	r.at += time.Second
+	r.drag(after.Add(f32.Pt(0, 5)), after.Add(f32.Pt(60, 5)))
+	if got := r.copied(); len(got) < 3 || !strings.HasPrefix("After the fold.", got) {
+		t.Errorf("a drag after the block copied %q, want the start of its own text", got)
+	}
+}
+
+// A row that arrives while the button is down heard no press, so where it
+// stands to the pointer is not known.
+func TestARowArrivingDuringADragIsNotSelected(t *testing.T) {
+	r := newSelectRig(t, "| a | b |\n|---|---|\n| d1 | e1 |\n| d2 | e2 |")
+	at := r.cellOrigin(2).Add(f32.Pt(0, 5))
+	r.at += time.Second
+	r.send(pointer.Press, at, 0)
+	r.src += "\n| d3 | e3 |"
+	r.frame()
+	r.send(pointer.Move, at.Add(f32.Pt(8, 0)), 0)
+	r.send(pointer.Release, at.Add(f32.Pt(8, 0)), 0)
+	if got := r.copied(); got != "d" {
+		t.Errorf("copied %q, want d", got)
+	}
+}
+
+// An empty cell keeps its place in what is copied, or the ones after it land
+// in the wrong column.
+func TestAnEmptyCellKeepsItsPlaceInTheCopy(t *testing.T) {
+	r := newSelectRig(t, "| a | b | c |\n|---|---|---|\n| d1 |  | f1 |\n| d2 | e2 | f2 |")
+	in := f32.Pt(3, 5)
+	b, d1, f1, e2 := r.cellOrigin(1).Add(in), r.cellOrigin(3).Add(in), r.cellOrigin(5).Add(in), r.cellOrigin(7).Add(in)
+	r.at += time.Second
+	r.drag(d1, f1)
+	if got := r.copied(); got != "d1\t\tf1" {
+		t.Errorf("the row copied as %q", got)
+	}
+	if got := r.cache.Selection("k"); got != "d1 |  | f1" {
+		t.Errorf("the row reads %q", got)
+	}
+	r.at += time.Second
+	r.drag(b, e2)
+	if got := r.copied(); got != "b\n\ne2" {
+		t.Errorf("the column copied as %q", got)
+	}
+}
+
+func TestAShiftClickStartsOverWhenTheTextUnderItsAnchorChanged(t *testing.T) {
+	r := newSelectRig(t, "one two three four")
+	r.click(r.edgeOf(8), 0)
+	r.src = "Hi"
+	r.frame()
+	r.at += time.Second
+	r.click(r.edgeOf(1), key.ModShift)
+	if got := r.copied(); got != "" {
+		t.Errorf("a Shift+click in the new text selected %q", got)
 	}
 }

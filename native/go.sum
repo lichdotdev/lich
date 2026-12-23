@@ -27,8 +27,8 @@ github.com/lichdotdev/gio v0.0.0-20261223190307-0805e7220ed7 h1:SkILvoNVMWf2dXbf
 github.com/lichdotdev/gio v0.0.0-20261223190307-0805e7220ed7/go.mod h1:x8MAOooc/v4UUaB5o6BS/FpYdxnzh3LBvZlTBmYpnlQ=
 github.com/lichdotdev/gio-driver v0.0.0-20261111143827-fb7064d51698 h1:F0uUKZW1r+ZtfLzWZqkUwy0AvW4Xmh3/jyQdd1Ic3L0=
 github.com/lichdotdev/gio-driver v0.0.0-20261111143827-fb7064d51698/go.mod h1:oMHgzM+KvxqOH0rwg2uS66YLAMfM2ZCzT+YW2H2Hmsw=
-github.com/lichdotdev/gio-x v0.0.0-20261223190309-05f9daeea0a0 h1:QxqHM7WubuLkKUi8bfQT7boJ9RXf5MoRl1/p8CIlQm8=
-github.com/lichdotdev/gio-x v0.0.0-20261223190309-05f9daeea0a0/go.mod h1:zAKc92Mp1xlficmcPkUFOcREY01zMiqLmO4qhiJEEO4=
+github.com/lichdotdev/gio-x v0.0.0-20261223192307-4a8a69d9007f h1:DT0qvjCblGMCZ+Txc3dLAD11O66t8SKCOEHgk1O1YZI=
+github.com/lichdotdev/gio-x v0.0.0-20261223192307-4a8a69d9007f/go.mod h1:zAKc92Mp1xlficmcPkUFOcREY01zMiqLmO4qhiJEEO4=
 github.com/lichdotdev/godemirror v0.16.0 h1:awwnXHxQlx5mGkQIQKWc6rfNxn2xv4Eof/1mHIBw7LI=
 github.com/lichdotdev/godemirror v0.16.0/go.mod h1:Bpzw5JlSRuXiEVRcX2gD+nsP0ix8cDpy9TTH5Q3n3XY=
 github.com/neovim/go-client v1.2.1 h1:kl3PgYgbnBfvaIoGYi3ojyXH0ouY6dJY/rYUCssZKqI=

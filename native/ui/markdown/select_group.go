@@ -111,24 +111,20 @@ func (t *markdownText) cellUnder() int {
 	if at < 0 || t.cells[at].table == nil {
 		return at
 	}
-	return t.cells[at].table.cellUnder(g).sel.index
+	return t.cells[at].tableCellUnder(g).sel.index
 }
 
-// cellUnder is the cell in the last row that begins over the pointer and the
-// last column that begins left of it.
-func (t *markdownTable) cellUnder(g *selectGroup) *markdownCell {
-	row, column := 0, 0
-	for i := range t.rows {
-		if first := t.rows[i][0]; int(g.inCell(first).Y) >= first.sel.bounds.Min.Y {
-			row = i
+// tableCellUnder is the cell of c's row in the last column that begins left of
+// the pointer, among those that heard the press, as c did: one that arrived
+// since does not know where it stands.
+func (c *markdownCell) tableCellUnder(g *selectGroup) *markdownCell {
+	var under *markdownCell
+	for _, cell := range c.table.rows[c.row] {
+		if cell.sel.pressStamp == g.stamp && (under == nil || int(g.inCell(cell).X) >= cell.sel.bounds.Min.X) {
+			under = cell
 		}
 	}
-	for i, c := range t.rows[row] {
-		if int(g.inCell(c).X) >= c.sel.bounds.Min.X {
-			column = i
-		}
-	}
-	return t.rows[row][column]
+	return under
 }
 
 // unitAt is the runes a press or a drag at p takes: none by rune, only the
@@ -178,6 +174,7 @@ func (t *markdownText) selectTo(target, from, to int) {
 			c.sel.clear()
 			if c.table == a.table && between(c.row, a.row, b.row) && between(c.column, a.column, b.column) {
 				c.selectAll()
+				c.sel.whole = true
 			}
 		}
 		return
@@ -205,6 +202,7 @@ func (t *markdownText) selectTo(target, from, to int) {
 			continue
 		}
 		c.selectAll()
+		c.sel.whole = c.table != nil && first != last
 		if i == first {
 			c.sel.anchor = min(start, c.sel.caret)
 		}

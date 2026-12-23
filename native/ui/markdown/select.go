@@ -44,7 +44,10 @@ const (
 // renders its cells again on every change, and a drag must go on over them.
 type textSelection struct {
 	anchor, caret int
-	pressed       bool
+	// whole is a table cell selected with others of its table: an empty one
+	// has no runes to select and still holds its place among them.
+	whole   bool
+	pressed bool
 	// dragged is whether the last press moved past dragSlop: it selected,
 	// and a link under it does not open.
 	dragged   bool
@@ -72,7 +75,7 @@ type textSelection struct {
 
 func (s *textSelection) empty() bool { return s == nil || s.anchor == s.caret }
 
-func (s *textSelection) clear() { s.anchor, s.caret = 0, 0 }
+func (s *textSelection) clear() { s.anchor, s.caret, s.whole = 0, 0, false }
 
 func (s *textSelection) span() (from, to int) {
 	return min(s.anchor, s.caret), max(s.anchor, s.caret)
@@ -231,12 +234,16 @@ const (
 )
 
 // selection is the selected text of every cell of t as read, a line each, the
-// cells of one table row on one line with cellGap between them.
+// cells of one table row on one line with cellGap between them, an empty cell
+// among them included.
 func (t *markdownText) selection(cellGap string) string {
+	if !t.selected() {
+		return ""
+	}
 	var b strings.Builder
 	var last *markdownCell
 	for _, c := range t.cells {
-		if c.sel.empty() {
+		if c.sel.empty() && (!c.sel.whole || c.table == nil) {
 			continue
 		}
 		switch {
@@ -422,6 +429,10 @@ func wordAt(runes []rune, i int) (from, to int) {
 func (t *markdownText) keepSelections() {
 	before := t.cells
 	t.cells = cellsOf(t.blocks)
+	if g := &t.group; g.anchored {
+		g.anchored = g.anchor < min(len(before), len(t.cells)) &&
+			samePrefix(before[g.anchor].cellText(), t.cells[g.anchor].cellText(), g.to)
+	}
 	for i, c := range t.cells {
 		if i == len(t.sels) {
 			t.sels = append(t.sels, new(textSelection))

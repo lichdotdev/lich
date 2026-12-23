@@ -67,6 +67,11 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	if offset > 0 {
 		view = image.Rect(0, pad, width, pad+height)
 	}
+	if folded && c.sel != nil {
+		// the lines behind the fold lie under what comes after the block
+		c.sel.bounds.Min.Y = max(c.sel.bounds.Min.Y, view.Min.Y-pad+offset)
+		c.sel.bounds.Max.Y = min(c.sel.bounds.Max.Y, view.Max.Y-pad+offset)
+	}
 	panel := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Push(gtx.Ops)
 	paint.ColorOp{Color: fill}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)

@@ -70,4 +70,4 @@ replace github.com/lichdotdev/lich/extension => ../extension
 // lichdotdev/gio-x, branch lich, is gioui.org/x with styledtext painting
 // bitmap glyphs (the chat's markdown drew no color emoji) and laying out lines
 // that mix fonts or have accents (words after an emoji were not drawn).
-replace gioui.org/x => github.com/lichdotdev/gio-x v0.0.0-20261223190309-05f9daeea0a0
+replace gioui.org/x => github.com/lichdotdev/gio-x v0.0.0-20261223192307-4a8a69d9007f
