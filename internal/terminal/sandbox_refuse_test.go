@@ -82,9 +82,11 @@ func checkouts(t *testing.T) map[string]string {
 	for _, wt := range found {
 		out[wt.Name] = wt.Path
 	}
-	if out["moved"] != logins || out["ordinary"] == "" {
+	if out["moved"] != "" || out["ordinary"] == "" {
 		t.Fatalf("checkouts = %v", out)
 	}
+	// The listing leaves it out, and a session row may still name it.
+	out["moved"] = logins
 	return out
 }
 
@@ -129,6 +131,32 @@ func TestAConfinedSessionIsRefusedInsideLichsConfigDirectory(t *testing.T) {
 					})
 				}
 			}
+		}
+	}
+}
+
+func TestAConfinedSessionIsRefusedAnotherRepositorysGitDirectory(t *testing.T) {
+	withSandbox(t)
+	home, repo, other := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, dir := range []string{repo, other} {
+		if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+	}
+	for _, provider := range providers.Registry {
+		spec := ptySpec{bin: "/bin/sh", dir: repo}
+		if _, _, err := wrapSandbox(spec, provider.ID, home, nil, nil, "", true, sandboxCreds{}); err != nil {
+			t.Fatalf("%s: its own repository was refused: %v", provider.ID, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "commondir"), []byte(filepath.Join(other, ".git")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, provider := range providers.Registry {
+		spec := ptySpec{bin: "/bin/sh", dir: repo}
+		got, _, err := wrapSandbox(spec, provider.ID, home, nil, nil, "", true, sandboxCreds{})
+		if err == nil {
+			t.Errorf("%s: started as %v, want it refused", provider.ID, got.args)
 		}
 	}
 }
