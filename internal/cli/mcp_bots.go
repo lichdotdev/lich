@@ -122,7 +122,7 @@ var botTools = []mcpTool{
 	},
 	{
 		Name:        "list_routines",
-		Description: "The routines of the bot you run as, each with its id and when it runs next (unix seconds).",
+		Description: "The routines of the bot you run as, each with its id and when it runs next (unix seconds). One with off set was switched off by the person, and only they switch it on.",
 		Schema:      schema(map[string]any{}),
 		ReadOnly:    true,
 		Run: func(ctx context.Context, c *client, _ mcpArgs) (string, error) {

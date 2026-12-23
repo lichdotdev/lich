@@ -53,6 +53,16 @@ var migrations = []func(*sql.Tx) error{
 	addBotGit,
 	addSessionGitKept,
 	addBotSpendLimit,
+	addRoutineOff,
+}
+
+// addRoutineOff is version 37: whether the person switched a routine off
+// (SwitchRoutine). Every routine there was stays on.
+func addRoutineOff(tx *sql.Tx) error {
+	if _, err := tx.Exec(`ALTER TABLE routines ADD COLUMN off INTEGER NOT NULL DEFAULT 0`); err != nil && !migrationApplied(err) {
+		return err
+	}
+	return nil
 }
 
 // addBotGit is version 34: the git actions a bot's sessions may not run, as a

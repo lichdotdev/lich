@@ -457,3 +457,90 @@ func runStopsWaitingOnceAnswered(t *testing.T, kind string) {
 		t.Errorf("notified %q, want the first wait alone", r.f.notified)
 	}
 }
+
+// A routine switched off runs only by hand. Switched on again it waits for its
+// next time, with nothing of what it missed, and switching on one already on
+// loses nothing it owes.
+func TestARoutineSwitchedOffRunsOnlyByHand(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	rt := r.routine(t, "atlas", api.Routine{Every: 30})
+	turnRoutine := func(on bool) {
+		t.Helper()
+		if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: rt.ID, On: on}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func() api.Routine {
+		t.Helper()
+		bots, err := r.List(t.Context(), api.None{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return bots[0].Routines[0]
+	}
+	turnRoutine(false)
+	if got := listed(); !got.Off || got.Next != 0 {
+		t.Errorf("off, it is listed as %+v, want off with no next run", got)
+	}
+	r.advance(2 * time.Hour)
+	if runs := r.runs(t, "atlas"); len(runs) != 0 {
+		t.Fatalf("off, it ran: %+v", runs)
+	}
+	if _, err := r.RunNow(t.Context(), api.RoutineIDOptions{ID: rt.ID}); err != nil {
+		t.Fatal(err)
+	}
+	r.turn("atlas", "done", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 {
+		t.Fatalf("Run now while off left runs %+v, want one", runs)
+	}
+
+	r.advance(10 * time.Minute)
+	turnRoutine(true)
+	r.advance(10 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 {
+		t.Fatalf("on again, it caught up on what it missed: %+v", runs)
+	}
+	if got := listed(); got.Off || got.Next == 0 {
+		t.Errorf("on again, it is listed as %+v, want its next run", got)
+	}
+	r.advance(10 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 2 {
+		t.Fatalf("on again, its next time left runs %+v, want two", runs)
+	}
+	r.turn("atlas", "done", stateDone)
+
+	r.f.set(&r.f.busy, "atlas", true)
+	r.advance(30 * time.Minute)
+	turnRoutine(true)
+	r.f.set(&r.f.busy, "atlas", false)
+	r.advance(time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 3 {
+		t.Errorf("switched on while on, it dropped the run it owed: %+v", runs)
+	}
+}
+
+// Saving a routine, by the person or by its bot, leaves its switch alone: only
+// the switch turns it back on.
+func TestSavingARoutineKeepsItsSwitch(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	rt := r.routine(t, "atlas", api.Routine{Every: 30})
+	if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: rt.ID}); err != nil {
+		t.Fatal(err)
+	}
+	rt.Prompt, rt.Off = "look twice", false
+	saved, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: rt})
+	if err != nil || !saved.Off || saved.Next != 0 {
+		t.Errorf("saved by its bot: %+v %v, want it off still", saved, err)
+	}
+	if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err != nil {
+		t.Fatal(err)
+	}
+	if stored, _, err := r.db.Routine(rt.ID); err != nil || !stored.Off || stored.Prompt != "look twice" {
+		t.Errorf("saved by the person: %+v %v, want the new prompt and off still", stored, err)
+	}
+	if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: "gone", On: true}); err == nil {
+		t.Error("switched a routine there is none of")
+	}
+}

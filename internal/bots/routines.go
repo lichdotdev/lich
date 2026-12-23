@@ -157,6 +157,9 @@ func (s *Service) endStaleRuns(now time.Time) {
 
 // consider runs r if an occurrence of it came due and its session can take it.
 func (s *Service) consider(r store.StoredRoutine, now time.Time) {
+	if r.Off {
+		return
+	}
 	since := time.Unix(max(r.LastDue, r.Anchor), 0)
 	due, ok := latest(r.Routine, time.Unix(r.Anchor, 0), since, now)
 	if !ok {

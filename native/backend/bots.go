@@ -28,6 +28,12 @@ func (c *Client) DeleteRoutine(ctx context.Context, id string) error {
 	return err
 }
 
+// SwitchRoutine turns a routine on or off.
+func (c *Client) SwitchRoutine(ctx context.Context, id string, on bool) error {
+	_, err := callMethod(ctx, c, api.BotsSwitchRoutine, api.SwitchRoutineOptions{ID: id, On: on})
+	return err
+}
+
 // RunRoutineNow runs a routine at once when its session is free.
 func (c *Client) RunRoutineNow(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.BotsRunNow, api.RoutineIDOptions{ID: id})

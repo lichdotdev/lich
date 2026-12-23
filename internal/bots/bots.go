@@ -60,6 +60,7 @@ type Store interface {
 	SaveRoutine(store.StoredRoutine) error
 	DeleteRoutine(id string) error
 	SetRoutineDue(id string, due int64) error
+	SwitchRoutine(id string, on bool, now int64) error
 	SetRoutineSeen(id string, keys []string) error
 	SetRoutineSeat(id, seat string) error
 	RoutineSeatOf(seat string) (bot string, ok bool, err error)

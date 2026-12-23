@@ -35,6 +35,7 @@ bots.SetOwnRole(SetOwnRoleOptions) None
 bots.SetRole(SetBotRoleOptions) None
 bots.SetRuntime(SetBotRuntimeOptions) None
 bots.SetSpendLimit(SetBotSpendLimitOptions) None
+bots.SwitchRoutine(SwitchRoutineOptions) None
 browser.Answer(BrowserDialogOptions) None
 browser.AnswerDialog(BrowserDialogOptions) BrowserPageInfo
 browser.Attach(BrowserViewOptions) BrowserHandle
@@ -700,6 +701,7 @@ Routine {
 	prompt string
 	check string
 	by string
+	off bool
 	event string
 	filter RoutineFilter
 	model string
@@ -779,6 +781,11 @@ SetBotSpendLimitOptions {
 	sessionId string
 	limit float64
 	unit string
+}
+
+SwitchRoutineOptions {
+	id string
+	on bool
 }
 
 BrowserDialogOptions {

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
@@ -311,5 +313,46 @@ func TestChannelFiles(t *testing.T) {
 	}
 	if svc.ChannelExists("c1") {
 		t.Error("a deleted channel still exists")
+	}
+}
+
+// The routines of an older lich stay on, and one switched on again owes nothing
+// from while it was off.
+func TestAnOlderRoutineIsOn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lich.db")
+	svc, err := open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = svc.Close()
+	seedDB(t, path, `
+ALTER TABLE routines DROP COLUMN off;
+INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
+INSERT INTO sessions (id, project_id, label, kind) VALUES ('atlas', 'p1', 'atlas', 'claude');
+INSERT INTO bots (session_id, role, daily_limit) VALUES ('atlas', 'Lead', 7);
+INSERT INTO routines (id, session_id, name, every_min, prompt, anchor, last_due, seen) VALUES ('r1', 'atlas', 'Heartbeat', 30, 'look', 5, 9, '["a"]');
+PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addRoutineOff)))
+	if svc, err = open(path); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Close() })
+	r, ok, err := svc.Routine("r1")
+	if err != nil || !ok || r.Off || r.Name != "Heartbeat" || r.LastDue != 9 || !r.Looked {
+		t.Fatalf("routine = %+v %v %v, want it on and as it was", r, ok, err)
+	}
+	for _, on := range []bool{false, true} {
+		if err := svc.SwitchRoutine("r1", on, 50); err != nil {
+			t.Fatal(err)
+		}
+		r, _, err := svc.Routine("r1")
+		if err != nil || r.Off == on {
+			t.Errorf("switched %v: %+v %v", on, r, err)
+		}
+		if on && (r.LastDue != 50 || r.Looked) {
+			t.Errorf("on again: due %d, looked %v, want it to start from now", r.LastDue, r.Looked)
+		}
+		if !on && (r.LastDue != 9 || !r.Looked) {
+			t.Errorf("off: due %d, looked %v, want nothing else to change", r.LastDue, r.Looked)
+		}
 	}
 }
