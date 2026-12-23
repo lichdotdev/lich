@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gioui.org/io/key"
+	"gioui.org/layout"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -129,7 +130,7 @@ func (v *pullView) editClicks(gtx C, d backend.PRDetail, act *pullsAction) {
 	s := &v.edit
 	if s.open.Click.Clicked(gtx) {
 		s.start(d)
-		v.showTab(d, tabOverview)
+		v.showDescription(d)
 		gtx.Execute(keyFocus(&s.title))
 	}
 	busy := v.busyNow() == editBusy
@@ -139,6 +140,13 @@ func (v *pullView) editClicks(gtx C, d backend.PRDetail, act *pullsAction) {
 	if s.save.Clicked(gtx) && !busy {
 		s.submit(d, gtx.Now, act)
 	}
+}
+
+// showDescription brings the conversation's top into view, where the
+// description is edited.
+func (v *pullView) showDescription(d backend.PRDetail) {
+	v.showTab(d, tabConversation)
+	v.panel.Position = layout.Position{}
 }
 
 // titleField is the title being edited. Enter and Tab go on to the
@@ -167,11 +175,11 @@ func (v *pullView) titleField(gtx C, th *ui.Theme, d backend.PRDetail, act *pull
 	}
 	if next {
 		s.previewing = false
-		v.showTab(d, tabOverview)
+		v.showDescription(d)
 		gtx.Execute(keyFocus(&s.body))
 	}
 	in := th.Input(&s.title, "")
-	in.Height, in.Disabled = ui.Space(8), busy
+	in.Height, in.Disabled = ui.SizeSM.Height(), busy
 	return in.Layout(gtx)
 }
 
@@ -224,7 +232,7 @@ func (v *pullView) descriptionEditor(gtx C, th *ui.Theme, d backend.PRDetail, ac
 	ta := th.Textarea(&s.body, i18n.T("pulls.pullsOverview.descriptionPlaceholder"))
 	ta.Mono, ta.Disabled, ta.Scrollbar = true, busy, &s.bodyBar
 	ta.MinHeight, ta.MaxHeight = h, h
-	ta.PadRight = previewInset + ui.Space(6) + previewInset
+	ta.PadRight = previewRoom
 	return ta.Layout(gtx)
 }
 

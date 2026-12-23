@@ -9,14 +9,14 @@ import (
 )
 
 // dropdownGeometry transcribes shadcn's dropdown menu: min-w-32 content below the
-// trigger (sideOffset 4), items px-2.5 py-2, submenus min-w-[6rem] to the
+// trigger (sideOffset 4), items px-2 py-2, submenus min-w-[6rem] to the
 // right (alignOffset -3). A submenu stands menuSubGap off its parent, where
 // shadcn lays it over the parent's padding.
 var dropdownGeometry = menuGeometry{
 	minWidth: Space(32), subMinWidth: Space(24),
-	itemPadX: Space(2.5), itemPadY: Space(2),
-	root: popupPlace{side: SideBottom, align: alignStart, sideOffset: 4},
-	sub:  popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: -3},
+	itemPadX: Space(2),
+	root:     popupPlace{side: SideBottom, align: alignStart, sideOffset: 4},
+	sub:      popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: -3},
 }
 
 // DropdownMenuStyle draws a shadcn DropdownMenu: a trigger that opens Entries
@@ -31,7 +31,7 @@ type DropdownMenuStyle struct {
 }
 
 func (th *Theme) DropdownMenu(root *Root, state *MenuState, entries []MenuEntry) DropdownMenuStyle {
-	return DropdownMenuStyle{Root: root, State: state, Entries: entries, theme: th}
+	return DropdownMenuStyle{Root: root, State: state, Entries: entries, theme: th.Floating()}
 }
 
 // Layout lays out trigger, typically a Button, and the menu when open.

@@ -17,10 +17,10 @@ import (
 // The Pulls screen's lists are one line a row, the sidebar's: a glyph in the
 // rings' column, the text in the names', who and when in columns at the right.
 var (
-	pullsLineHeight = unit.Dp(34)
+	pullsLineHeight = ui.RowHeight
 	pullsLineGap    = ui.Space(1.5)
 	lineWhoWidth    = ui.Space(22)
-	lineWhenWidth   = ui.Space(10)
+	lineWhenWidth   = ui.Space(13) // "57 sem.", the widest age of any locale
 	// pullsTextX is where the lines' text starts, from the island's edge.
 	pullsTextX = pullsPadX + 2*sessionTreeRingR + pullsLineGap
 )
@@ -74,16 +74,23 @@ func naturalWidth(gtx C, w layout.Widget) int {
 	return w(gtx).Size.X
 }
 
+// naturalHeight is how tall w stands at the width it is given.
+func naturalHeight(gtx C, w layout.Widget) int {
+	defer op.Record(gtx.Ops).Stop()
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = 0, maxLineWidth
+	return w(gtx).Size.Y
+}
+
 // maxLineWidth is wider than any line; the shaper overflows past 1<<24.
 const maxLineWidth = 1 << 20
 
 // lineWho is who and when in their columns at a line's end.
 func lineWho(th *ui.Theme, narrow bool, who, when string) []layout.FlexChild {
-	age := ui.FixedColumn(lineWhenWidth, ui.AlignEnd(th.Text(ui.TextXS, when).Mono().Muted().Layout))
+	age := ui.FixedColumn(lineWhenWidth, ui.AlignEnd(th.Text(ui.TextXS, when).Mono().In(th.Dim()).Layout))
 	if narrow {
 		return []layout.FlexChild{ui.Gap(2), age}
 	}
-	return []layout.FlexChild{ui.Gap(6), ui.FixedColumn(lineWhoWidth, th.Text(ui.TextXS, who).Muted().Layout), age}
+	return []layout.FlexChild{ui.Gap(6), ui.FixedColumn(lineWhoWidth, ui.AlignEnd(th.Text(ui.TextXS, who).Muted().Truncated().Layout)), ui.Gap(2), age}
 }
 
 // pullsHeading is the heading over a group of lines and how many it has,
@@ -95,33 +102,46 @@ func pullsHeading(gtx C, th *ui.Theme, label string, count int, top unit.Dp) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(heading.Layout),
 			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(count)).Muted().Layout),
+			layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Faint()).Layout),
 		)
 	})
 }
 
-// pullsNote is the one muted line a list says in place of its rows.
+// pullsNote is the one muted line a list says in place of its rows, where a
+// row's glyph starts.
 func pullsNote(gtx C, th *ui.Theme, text string) D {
-	return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(2)}.Layout(gtx, th.Text(ui.TextSM, text).Muted().Wrapped().Layout)
+	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2)}.Layout(gtx, th.Text(ui.TextSM, text).Muted().Wrapped().Layout)
 }
 
 // skeletonLine is a line while its list loads: the glyph, a title title wide
-// of the room, and what its right columns hold.
+// of the room, the number and branch after it, who and when in their columns.
 func skeletonLine(gtx C, th *ui.Theme, title float32) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	bar := func(width unit.Dp) layout.Widget {
+		return th.SkeletonBar(width, pullsLineHeight, ui.Space(3)).Layout
+	}
 	return layout.Inset{Left: pullsPadX, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
+		full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(inNodeColumn(th.SkeletonBar(ui.Space(3.5), pullsLineHeight, ui.Space(3.5)).Layout)),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-			layout.Flexed(1, func(gtx C) D {
-				full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
-				d := th.SkeletonBar(full*unit.Dp(title), pullsLineHeight, ui.Space(3)).Layout(gtx)
-				d.Size.X = gtx.Constraints.Max.X
-				return d
-			}),
-			layout.Rigid(th.SkeletonBar(ui.Space(18), pullsLineHeight, ui.Space(3)).Layout),
+			layout.Rigid(bar(full*unit.Dp(title))),
+			ui.Gap(2),
+			layout.Rigid(bar(ui.Space(9))),
+			ui.Gap(2),
+			layout.Rigid(bar(ui.Space(16))),
+			layout.Flexed(1, layout.Spacer{}.Layout),
+			ui.FixedColumn(lineWhoWidth, ui.AlignEnd(bar(ui.Space(6)))),
+			ui.Gap(2),
+			ui.FixedColumn(lineWhenWidth, ui.AlignEnd(bar(ui.Space(4)))),
 		)
 	})
+}
+
+// skeletonHeadingLine is a group's heading while its list loads.
+func skeletonHeadingLine(gtx C, th *ui.Theme, top unit.Dp) D {
+	return layout.Inset{Left: pullsPadX, Top: top, Bottom: ui.Space(1)}.Layout(gtx,
+		th.SkeletonBar(ui.Space(24), ui.Space(4), ui.Space(2.5)).Layout)
 }
 
 // authorOf is the name a commit is credited to, its GitHub login when it has

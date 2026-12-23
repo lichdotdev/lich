@@ -36,7 +36,6 @@
     "revert": "Откатить"
   },
   "panel": {
-    "close": "Закрыть панель Git",
     "searchPlaceholder": "Поиск коммитов",
     "pathPlaceholder": "Путь",
     "branchPlaceholder": "Найти или создать ветку",
@@ -144,11 +143,11 @@
   },
   "resolve": {
     "open": "Разрешить",
-    "left": {
-      "one": "{name} · остался {count} конфликт",
-      "few": "{name} · осталось {count} конфликта",
-      "many": "{name} · осталось {count} конфликтов",
-      "other": "{name} · осталось {count} конфликта"
+    "conflictsLeft": {
+      "one": "остался {count} конфликт",
+      "few": "осталось {count} конфликта",
+      "many": "осталось {count} конфликтов",
+      "other": "осталось {count} конфликта"
     },
     "prev": "Предыдущее изменение",
     "next": "Следующее изменение",
@@ -183,7 +182,6 @@
     "readPart": "Прочитаны первые {read} строк из {total}",
     "writeFailed": "Не удалось написать сообщение: {error}",
     "readFailed": "Не удалось прочитать изменения: {error}",
-    "none": "Незакоммиченных изменений нет.",
     "all": "Все",
     "allFiles": "Отметить все файлы",
     "commitFiles": {

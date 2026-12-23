@@ -28,7 +28,6 @@
     "revert": "元に戻す"
   },
   "panel": {
-    "close": "Git パネルを閉じる",
     "searchPlaceholder": "コミットを検索",
     "pathPlaceholder": "パス",
     "branchPlaceholder": "ブランチを検索または作成",
@@ -124,9 +123,9 @@
   },
   "resolve": {
     "open": "解決",
-    "left": {
-      "one": "{name} · 残りのコンフリクト {count} 件",
-      "other": "{name} · 残りのコンフリクト {count} 件"
+    "conflictsLeft": {
+      "one": "残りのコンフリクト {count} 件",
+      "other": "残りのコンフリクト {count} 件"
     },
     "prev": "前の変更",
     "next": "次の変更",
@@ -159,7 +158,6 @@
     "readPart": "{total} 行のうち最初の {read} 行を読みました",
     "writeFailed": "メッセージを作成できませんでした: {error}",
     "readFailed": "変更を読み取れませんでした: {error}",
-    "none": "未コミットの変更はありません。",
     "all": "すべて",
     "allFiles": "すべてのファイルを選択",
     "commitFiles": {

@@ -4,7 +4,6 @@ import (
 	"runtime"
 	"strings"
 
-	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -24,9 +23,12 @@ const (
 )
 
 var (
-	navRowHeight   = ui.Space(8)
-	navRowPadX     = rowInset // a tree row's, so the nav reads on the sidebar's grid
+	navRowHeight   = ui.RowHeight
+	navInset       = ui.Space(2) // around the nav's rows, the scrollbar's room at their right
+	navRowPadX     = rowInset    // a tree row's, so the nav reads on the sidebar's grid
 	navScopeHeight = ui.Space(10)
+	navIconSize    = ui.Space(3.5)
+	navSearchIcon  = ui.Space(3.5)
 	navScopeMenuW  = settingsNavWidth - 2*ui.Space(2) // the trigger's width, the nav's inside
 	navBadgeSize   = unit.Dp(18)
 	navBadgePadX   = unit.Dp(5)
@@ -36,7 +38,7 @@ var (
 	icNavSearch    = icons.Lucide("search")
 )
 
-// settingsNav is the nav island's state: the scope selector, the search
+// settingsNav is the nav column's state: the scope selector, the search
 // field and the rows under it.
 type settingsNav struct {
 	scopeMenu  ui.DropdownPanelState
@@ -50,7 +52,6 @@ type settingsNav struct {
 	hits       []ui.Clickable
 	list       widget.List
 	sections   widget.List
-	closeTip   ui.Tooltip
 	scopeTip   ui.Tooltip
 }
 
@@ -95,8 +96,8 @@ func (s *settingsScreen) on(e navEntry) bool {
 	return !split || p.id == e.page
 }
 
-// navLayout is the nav island: py-3 px-2, the scope selector, the search
-// field, the sections (or the results while searching), and the footer group.
+// navLayout is the nav column: the scope selector, the search field, the
+// sections (or the results while searching), and the footer group.
 func (s *settingsScreen) navLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	n := &s.nav
 	hits := s.searchHits()
@@ -105,19 +106,19 @@ func (s *settingsScreen) navLayout(gtx C, th *ui.Theme, values scopedValues) D {
 	}
 	s.searchKeys(gtx, hits)
 	s.focusSearchKey(gtx)
-	return layout.Inset{Top: ui.Space(2), Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.UniformInset(navInset).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 					return s.scopeSelector(gtx, th, values)
 				})
 			}),
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 					field := th.Input(&n.query, i18n.T("settings.settings.search"))
-					field.Leading, field.LeadingSize, field.Height, field.TextSize, field.Clear = icNavSearch, unit.Dp(15), ui.Space(8), 13, &n.clear
+					field.Leading, field.LeadingSize, field.Height, field.TextSize, field.Clear = icNavSearch, navSearchIcon, ui.Space(7), ui.TextXS, &n.clear
 					field.Trailing = th.KeyCap(formatCombo(searchShortcut, runtime.GOOS == "darwin")).Layout
-					return field.Layout(gtx)
+					return filterField(gtx, th, field)
 				})
 			}),
 			layout.Flexed(1, func(gtx C) D {
@@ -201,21 +202,19 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 	var children []layout.Widget
 	heading := ""
 	for _, e := range navEntries(footer) {
-		if !s.shows(e.section, s.scope) {
+		if e.section == sectionExtensions || !s.shows(e.section, s.scope) {
 			continue
 		}
 		if g := e.sec.navGroupKey; g != heading {
 			children = append(children, navHeading(th, i18n.T(g), heading == ""))
 			heading = g
 		}
-		children = append(children, func(gtx C) D {
-			return layout.Inset{Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return s.sectionRow(gtx, th, e, values) })
-		})
+		children = append(children, func(gtx C) D { return s.sectionRow(gtx, th, e, values) })
 	}
 	if !footer && s.inProject() {
 		children = append(children, func(gtx C) D {
-			return layout.Inset{Top: ui.Space(2.5), Left: ui.Space(2.5), Right: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-				l := th.Text(ui.TextXS, i18n.T("settings.settingsNav.scopeNote")).Muted().Leading(17.4)
+			return layout.Inset{Top: ui.Space(3), Left: navRowPadX, Right: navRowPadX}.Layout(gtx, func(gtx C) D {
+				l := th.Text(ui.TextXS, i18n.T("settings.settingsNav.scopeNote")).Muted()
 				l.MaxLines = 0
 				return l.Layout(gtx)
 			})
@@ -228,27 +227,31 @@ func (s *settingsScreen) sectionList(gtx C, th *ui.Theme, values scopedValues, f
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, flex...)
 	}
-	return th.ThinScrollArea(&s.nav.sections).Layout(gtx, len(children), func(gtx C, i int) D { return children[i](gtx) })
+	// The list reaches over the nav's inset, so its scrollbar stands beside the
+	// rows rather than on them.
+	gutter := gtx.Dp(navInset)
+	gtx.Constraints.Max.X += gutter
+	d := th.ThinScrollArea(&s.nav.sections).Layout(gtx, len(children), func(gtx C, i int) D {
+		return layout.Inset{Right: navInset}.Layout(gtx, children[i])
+	})
+	d.Size.X -= gutter
+	return d
 }
 
-// navHeading is a group's label over its entries: small, muted and
-// uppercase.
+// navHeading is a group's label over its entries.
 func navHeading(th *ui.Theme, label string, first bool) layout.Widget {
-	inset := layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: ui.Space(2.5), Bottom: ui.Space(1)}
+	h := th.SectionHeading(label)
+	h.Inset = layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: groupGapAbove, Bottom: groupGapBelow}
 	if first {
-		inset.Top = ui.Space(0.5)
+		h.Inset.Top = ui.Space(1)
 	}
-	return func(gtx C) D {
-		return inset.Layout(gtx, func(gtx C) D {
-			return th.Text(ui.Text2XS, strings.ToUpper(label)).Muted().Weight(font.SemiBold).Layout(gtx)
-		})
-	}
+	return h.Layout
 }
 
 // navFooter is the footer group, Updates and Help, set apart by space.
 func (s *settingsScreen) navFooter(gtx C, th *ui.Theme, values scopedValues) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		ui.VGap(2.5),
+		ui.VGap(3),
 		layout.Rigid(func(gtx C) D { return s.sectionList(gtx, th, values, true) }),
 	)
 }
@@ -286,12 +289,12 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 			icon = fg
 		}
 		children := []layout.FlexChild{
-			layout.Rigid(inNodeColumn(func(gtx C) D { return sec.icon.Layout(gtx, ui.Space(4), icon) })),
-			ui.Gap(1.5),
+			layout.Rigid(inNodeColumn(func(gtx C) D { return sec.icon.Layout(gtx, navIconSize, icon) })),
+			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextSM, sec.label()).In(fg).Layout),
 		}
 		if where != "" {
-			children = append(children, layout.Rigid(th.Text(ui.TextXS, where).In(th.Over(ui.Alpha(fg, navWhereOpacity))).Layout), ui.Gap(1.5))
+			children = append(children, layout.Rigid(th.Text(ui.TextXS, where).In(th.Over(ui.Alpha(fg, navWhereOpacity))).Layout), ui.Gap(2))
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			append(children, layout.Rigid(func(gtx C) D { return th.CountBadge(gtx, badge) }))...)
@@ -303,7 +306,7 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 func (s *settingsScreen) results(gtx C, th *ui.Theme, hits []settingHit) D {
 	n := &s.nav
 	if len(hits) == 0 {
-		return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 			l := th.Text(ui.TextXS, i18n.T("settings.settings.noMatch", i18n.Args{"query": strings.TrimSpace(n.query.Text())})).Muted()
 			l.MaxLines = 0
 			return l.Layout(gtx)
@@ -321,12 +324,12 @@ func (s *settingsScreen) results(gtx C, th *ui.Theme, hits []settingHit) D {
 	count := i18n.T("settings.settings.resultCount", i18n.Args{"count": len(hits)})
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Bottom: ui.Space(0.5)}.Layout(gtx, th.Text(ui.Text2XS, strings.ToUpper(count)).Muted().Mono().Layout)
+			h := th.SectionHeading(count)
+			h.Inset = layout.Inset{Left: navRowPadX, Top: ui.Space(1), Bottom: groupGapBelow}
+			return h.Layout(gtx)
 		}),
 		layout.Flexed(1, func(gtx C) D {
-			return n.list.Layout(gtx, len(hits), func(gtx C, i int) D {
-				return layout.Inset{Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D { return s.hitRow(gtx, th, i, hits[i]) })
-			})
+			return n.list.Layout(gtx, len(hits), func(gtx C, i int) D { return s.hitRow(gtx, th, i, hits[i]) })
 		}),
 	)
 }
@@ -344,17 +347,27 @@ func (s *settingsScreen) hitRow(gtx C, th *ui.Theme, i int, h settingHit) D {
 		}
 		on := th.On(bg)
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
 				return layout.Inset{Left: navRowPadX, Right: navRowPadX, Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 					children := []layout.FlexChild{}
 					if p := h.path(); p != "" {
-						children = append(children, layout.Rigid(on.Text(ui.Text2XS, p).Muted().Mono().Layout))
+						children = append(children, layout.Rigid(on.Text(ui.Text2XS, p).Muted().Layout))
 					}
-					children = append(children, layout.Rigid(on.Text(ui.TextSM, h.title).Leading(19).Layout))
+					children = append(children, layout.Rigid(on.Text(ui.TextSM, h.title).Layout))
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 				})
 			},
 		)
 	})
+}
+
+// filterField is a search that only filters a list: the raised fill with no
+// edge.
+func filterField(gtx C, th *ui.Theme, field ui.InputStyle) D {
+	field.Bare = true
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, th.Raised(), ui.RadiusLG) },
+		field.Layout,
+	)
 }

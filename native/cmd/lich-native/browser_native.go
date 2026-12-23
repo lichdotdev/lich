@@ -64,7 +64,7 @@ func (u *window) placeNativePages(src input.Source) {
 		if origin, ok := src.Origin(&p.tag); ok {
 			at := origin.Round()
 			r := image.Rectangle{Min: at, Max: at.Add(p.nativeSize)}
-			if p.native.Place(r, pageCuts(r, p.notes.cuts, u.covers)) {
+			if p.native.Place(r, pageCuts(r, p.notes.cuts, u.coversOf(p))) {
 				u.win.Invalidate()
 			}
 		}
@@ -80,6 +80,15 @@ func (u *window) coverPages(r image.Rectangle) {
 	u.covers = append(u.covers, r)
 }
 
+// coversOf is what is drawn over p's page: the floating dock is not over the
+// page it draws itself.
+func (u *window) coversOf(p *browserPaneUI) []image.Rectangle {
+	if !p.inDock {
+		return u.covers
+	}
+	return slices.DeleteFunc(slices.Clone(u.covers), func(r image.Rectangle) bool { return r == u.dock.peek.box })
+}
+
 // cutNativePages cuts each shown page, where it stands, before the frame is
 // handed to the window: a cut made after it showed the window's background
 // for a frame where a sliding layer had just moved onto the page, a band on 20
@@ -93,7 +102,7 @@ func (u *window) cutNativePages() {
 			continue
 		}
 		if r := p.native.Placed(); !r.Empty() {
-			p.native.Place(r, pageCuts(r, p.notes.cuts, u.covers))
+			p.native.Place(r, pageCuts(r, p.notes.cuts, u.coversOf(p)))
 		}
 		o := pageOverlayOf(&p.notes)
 		o.Cursor = p.pageCursor

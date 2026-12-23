@@ -3,7 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"image"
+	"runtime"
+	"slices"
 	"testing"
+
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/key"
 )
 
 func TestTheHotkeysSectionIsSearchableByEveryActionLabel(t *testing.T) {
@@ -112,4 +119,38 @@ func TestPassthroughRowsSpellTheImageChordPerPlatform(t *testing.T) {
 			t.Errorf("%s: %q, want %q", goos, got, want)
 		}
 	}
+}
+
+// A row's chord ends where its column does, Reset and ⋯ take that place
+// under the pointer, and the keyboard reaches them without it.
+func TestHotkeyButtonsTakeTheChordsPlace(t *testing.T) {
+	s, r := settingsFrames(t, sectionHotkeys)
+	r.settle(t)
+	chord := r.glyph(t, formatCombo(defaultHotkeys()[hotkeyNewSession], runtime.GOOS == "darwin"))
+	cap, ok := r.smallestClickAt(chord)
+	if !ok {
+		t.Fatalf("no chord to click:\n%s", r.drawn())
+	}
+	r.hover(centre(cap))
+	r.frame()
+	// Looked up by shape: the unseen chord under it may be the smaller of the two.
+	at := image.Pt(cap.Max.X-2, (cap.Min.Y+cap.Max.Y)/2)
+	if !slices.ContainsFunc(r.nodes(), func(n input.SemanticNode) bool {
+		b := n.Desc.Bounds
+		return n.Desc.Gestures&input.ClickGesture != 0 && at.In(b) && b.Dx() == b.Dy() && b.Max.X == cap.Max.X
+	}) {
+		t.Errorf("under the pointer no square button ends at %d:\n%s", cap.Max.X, r.drawn())
+	}
+
+	r.hover(f32.Pt(0, 0))
+	row := s.hotkeys.row(hotkeyNewSession)
+	for range 80 {
+		// The router moves focus on Tab only for the window driver's events.
+		r.router.MoveFocus(key.FocusForward)
+		r.frame()
+		if r.router.Source().Focused(&row.more.Clickable) {
+			return
+		}
+	}
+	t.Error("Tab never reached the row's ⋯")
 }

@@ -76,7 +76,7 @@ func hoverRow(gtx C, th *ui.Theme, click *ui.Clickable, content func(gtx C, th *
 					return D{Size: gtx.Constraints.Min}
 				}
 				on = th.On(th.Accent)
-				return ui.Fill(gtx, th.Accent, ui.RadiusMD)
+				return ui.Fill(gtx, th.Accent, ui.RadiusLG)
 			},
 			func(gtx C) D {
 				gtx.Constraints.Min.Y = gtx.Dp(ui.Space(7))

@@ -79,7 +79,7 @@ func (m menuCore) layoutGrid(gtx C, lv *menuLevel, entries []MenuEntry, cols int
 	}
 	lines := (len(entries) + cols - 1) / cols
 	size := image.Pt(2*pad+cols*cell.X+(cols-1)*gap, 2*pad+lines*cell.Y+(lines-1)*gap)
-	m.drawSurface(gtx, size)
+	m.drawSurface(gtx, size, RadiusMenu)
 	lv.rows = lv.rows[:0]
 	for i, c := range cells {
 		at := image.Pt(pad+i%cols*(cell.X+gap), pad+i/cols*(cell.Y+gap))

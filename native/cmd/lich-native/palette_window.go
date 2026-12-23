@@ -89,7 +89,7 @@ func (u *window) layoutPalette(gtx C, th *ui.Theme) {
 	}
 	v := p.last
 	dlg := th.Dialog(&p.dialog, p.open, "", "")
-	dlg.MaxWidth, dlg.Top, dlg.Scrim, dlg.Radius = paletteWidth, paletteTop, paletteScrim, ui.RadiusLG
+	dlg.MaxWidth, dlg.Top, dlg.Radius = paletteWidth, paletteTop, ui.RadiusIsland
 	dlg.Raw = func(gtx C) D {
 		if p.focus || !gtx.Focused(&p.query) {
 			gtx.Execute(key.FocusCmd{Tag: &p.query})
@@ -161,7 +161,7 @@ func (u *window) runPaletteRow(r paletteRow) {
 		}
 		beside := p.beside
 		p.hide()
-		u.settings.hide()
+		u.uncoverStage()
 		if beside != nil {
 			u.besidePicked(*beside, id)
 			return
@@ -169,7 +169,7 @@ func (u *window) runPaletteRow(r paletteRow) {
 		u.openSession(projectID, id)
 	case rowProject:
 		p.hide()
-		u.settings.hide()
+		u.uncoverStage()
 		u.showProject(r.project.ID)
 	case rowClosed:
 		p.hide()

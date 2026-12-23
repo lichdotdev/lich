@@ -184,36 +184,45 @@ func TestHottestWindow(t *testing.T) {
 	}
 }
 
-func TestPlanReadout(t *testing.T) {
-	plan := quotaPlan(
+func TestFooterWindow(t *testing.T) {
+	locked := quotaPlan(
 		backend.QuotaWindow{Label: "Session", Seconds: 18000, Percent: 96},
 		backend.QuotaWindow{Label: "Weekly", Seconds: 604800, Percent: 20, LockedReason: "Out of credits"},
 	)
-	plan.Plan = "Max"
-	r, ok := planReadout(plan)
-	if !ok || r.Text != "wk Locked" || r.Tone != toneDestructive || r.Title != "Claude · Max" {
-		t.Errorf("a locked window must stay visible: %+v", r)
+	locked.Plan = "Max"
+	if got := planTitle(locked); got != "Claude · Max" {
+		t.Errorf("the plan's title is %q", got)
 	}
-	r, _ = planReadout(quotaPlan(backend.QuotaWindow{Label: "Session", Seconds: 18000, Percent: 82}))
-	if r.Text != "5h 82%" || r.Tone != toneWait || r.Title != "Claude" {
-		t.Errorf("got %+v", r)
+	if got := planTitle(quotaPlan()); got != "Claude" {
+		t.Errorf("a plan with no name is titled %q", got)
 	}
-	r, _ = planReadout(quotaPlan(
-		backend.QuotaWindow{Kind: api.QuotaWindowSession, Seconds: 18000, Percent: 11},
-		backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 604800, Percent: 86},
-		backend.QuotaWindow{Label: "Fable", Seconds: 604800, Percent: 100},
-	))
-	if r.Text != "5h 11%" {
-		t.Errorf("the strip shows the session, never a fuller weekly or model window: %+v", r)
+	cases := []struct {
+		name    string
+		plan    backend.QuotaPlan
+		window  string
+		percent int
+	}{
+		{"a locked window stays visible", locked, "wk", 20},
+		{"the session alone", quotaPlan(backend.QuotaWindow{Label: "Session", Seconds: 18000, Percent: 82}), "5h", 82},
+		{"the session, never a fuller weekly or model window", quotaPlan(
+			backend.QuotaWindow{Kind: api.QuotaWindowSession, Seconds: 18000, Percent: 11},
+			backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 604800, Percent: 86},
+			backend.QuotaWindow{Label: "Fable", Seconds: 604800, Percent: 100},
+		), "5h", 11},
+		{"its fullest without a session window", quotaPlan(
+			backend.QuotaWindow{Kind: api.QuotaWindowMonthly, Seconds: 2592000, Percent: 40},
+		), "30d", 40},
 	}
-	r, _ = planReadout(quotaPlan(backend.QuotaWindow{Kind: api.QuotaWindowMonthly, Seconds: 2592000, Percent: 40}))
-	if r.Text != "30d 40%" {
-		t.Errorf("a plan with no session window shows its fullest: %+v", r)
+	for _, c := range cases {
+		got, ok := footerWindow(c.plan)
+		if !ok || shortWindow(got.Seconds) != c.window || got.Percent != c.percent {
+			t.Errorf("%s: got %+v, %v", c.name, got, ok)
+		}
 	}
 	signedOut := quotaPlan(backend.QuotaWindow{Label: "Session", Percent: 1})
 	signedOut.Status = "signed-out"
-	if _, ok := planReadout(signedOut); ok {
-		t.Error("a reading that is not ok drew a readout")
+	if _, ok := footerWindow(signedOut); ok {
+		t.Error("a reading that is not ok has a window")
 	}
 }
 

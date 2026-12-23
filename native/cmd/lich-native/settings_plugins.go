@@ -28,7 +28,7 @@ func (s *settingsScreen) pluginsPaneRows(th *ui.Theme, sec settingsSection, lib 
 		}
 		l.open[api.LibraryPluginKind] = ""
 	}
-	rows := []layout.Widget{s.pageTitle(th, sec), func(gtx C) D { return s.lichPluginRow(gtx, th, lib.Plugin) }}
+	rows := []layout.Widget{func(gtx C) D { return s.lichPluginRow(gtx, th, lib.Plugin) }}
 	for _, it := range lib.Plugins {
 		rows = append(rows, func(gtx C) D { return s.pluginRow(gtx, th, it) })
 	}
@@ -114,13 +114,13 @@ func (s *settingsScreen) lichPluginRow(gtx C, th *ui.Theme, p api.LibraryPlugin)
 	}
 	brings := i18n.T("settings.librarySettings.pluginBrings", i18n.Args{"hooks": p.Hooks, "skills": p.Skills, "mcp": p.MCP})
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextSM, "lich").Weight(font.Medium).Layout),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, version).Muted().Mono().Layout),
 			layout.Flexed(1, func(gtx C) D { return layout.E.Layout(gtx, th.Text(ui.TextXS, brings).Muted().Layout) }),
-			ui.Gap(2.5),
+			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
 				return th.Tooltip(s.root, &l.lockTip, i18n.T("settings.librarySettings.pluginLocked")).Layout(gtx, func(gtx C) D {
 					return icLibraryLock.Layout(gtx, ui.Space(3.5), th.MutedForeground)

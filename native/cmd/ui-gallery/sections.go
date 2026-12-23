@@ -78,7 +78,9 @@ var buttonVariants = []struct {
 	name    string
 	variant ui.Variant
 }{
+	{"primary", ui.VariantPrimary},
 	{"default", ui.VariantDefault},
+	{"raised", ui.VariantRaised},
 	{"outline", ui.VariantOutline},
 	{"secondary", ui.VariantSecondary},
 	{"ghost", ui.VariantGhost},

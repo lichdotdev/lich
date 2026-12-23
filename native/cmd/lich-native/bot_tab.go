@@ -27,7 +27,7 @@ const botHistory = 500
 var (
 	// botRowPad is where every line of the tab starts: a row's text, a
 	// section's label and a field's.
-	botRowPad    = ui.Space(2.5)
+	botRowPad    = ui.Space(2)
 	botMakeWidth = ui.Space(75)
 	// botDotSize is the dot of the bot's state and of a run.
 	botDotSize = ui.Space(1.5)
@@ -137,7 +137,7 @@ func (t *botTab) holdsKeys(gtx C) bool {
 			return true
 		}
 	}
-	return false
+	return t.look.panel.Opened() || t.runtime.picker.panel.Opened() || t.formRuntime.picker.panel.Opened() || t.form.event.Opened()
 }
 
 // follow resets what the tab holds of the session it showed when another one
@@ -211,7 +211,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)
 	if sv, _ := t.session(id); sv.Kind == "shell" {
-		return dockEmpty(gtx, th, icInTerminal, i18n.T("bots.tab.shell"))
+		return dockEmpty(gtx, th, i18n.T("bots.tab.shell"))
 	}
 	if !isBot {
 		t.form.open, t.settings.open = false, false
@@ -259,7 +259,7 @@ func (t *botTab) rowsOf(th *ui.Theme, id string, bot api.Bot) []layout.Widget {
 	rows = append(rows, func(gtx C) D {
 		b := th.Button(&t.add, i18n.T("bots.tab.addRoutine"))
 		b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeXS
-		return layout.Inset{Left: ui.Space(0.5), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
+		return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
 	})
 	if seats := t.seatRows(th, id); len(seats) > 0 {
 		rows = append(rows, botSection(th, i18n.T("bots.tab.channels"), countMeta(len(seats))))
@@ -280,7 +280,7 @@ func botSection(th *ui.Theme, title, meta string) layout.Widget {
 	return func(gtx C) D {
 		heading := th.SectionHeading(title)
 		heading.Size, heading.Leading = ui.Text2XS, text2XSLeading
-		return layout.Inset{Left: botRowPad, Right: botRowPad, Top: ui.Space(4.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: botRowPad, Right: botRowPad, Top: ui.Space(4), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Flexed(1, heading.Layout),
 				layout.Rigid(th.Text(ui.Text2XS, meta).Leading(text2XSLeading).Muted().Layout),
@@ -324,15 +324,15 @@ func (t *botTab) makeBot(gtx C, th *ui.Theme, id string) D {
 		}
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(lookWidget(t.nextLook(), botPose{name: poseIdle, still: true}, lookLarge)),
-			ui.VGap(3.5),
+			ui.VGap(3),
 			layout.Rigid(title.Wrapped().Centered().Layout),
 			ui.VGap(1),
 			layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.makeDescription")).Muted().Wrapped().Centered().Layout),
-			ui.VGap(3.5),
+			ui.VGap(3),
 			full(in.Layout),
-			ui.VGap(2.5),
+			ui.VGap(2),
 			full(b.Layout),
-			ui.VGap(2.5),
+			ui.VGap(2),
 			layout.Rigid(other.Layout),
 		)
 	})
@@ -449,10 +449,10 @@ func (t *botTab) noSession(gtx C, th *ui.Theme) D {
 		t.newBot()
 	}
 	b := th.Button(&t.create, i18n.T("bots.tab.newBot"))
-	b.Variant, b.Size, b.Icon = ui.VariantOutline, ui.SizeSM, icPlus
+	b.Variant, b.Size, b.Icon = ui.VariantSecondary, ui.SizeSM, icPlus
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return dockEmpty(gtx, th, icBot, i18n.T("bots.tab.noSession")) }),
+			layout.Rigid(func(gtx C) D { return dockEmpty(gtx, th, i18n.T("bots.tab.noSession")) }),
 			layout.Rigid(b.Layout))
 	})
 }

@@ -58,7 +58,7 @@ func TestSchemaCoversEveryToken(t *testing.T) {
 	if err := json.Unmarshal(data, &schema); err != nil {
 		t.Fatalf("decode generated schema: %v", err)
 	}
-	assertTokens(t, "app", schema.Properties.App, appTokens, sortedKeys(appTokens))
+	assertTokens(t, "app", schema.Properties.App, appAllowedTokens, sortedKeys(appTokens))
 	assertTokens(t, "terminal", schema.Properties.Terminal, terminalTokens, []string{"background", "foreground"})
 }
 

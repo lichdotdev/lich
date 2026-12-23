@@ -1,8 +1,8 @@
 package main
 
-// The dock's Review tab: the active session's working-tree diff, one
-// collapsible card per file, with the comment batch at its foot. It is the
-// dock's reviewTab; the dock owns the chrome around it.
+// The Changes tab's diff: the active session's working tree, one collapsible
+// card per file, with the comment batch at its foot. It is the Git panel's
+// reviewTab; the panel owns the chrome around it.
 //
 // The window lays the discard confirmation out at its own level, before the
 // content, as it does every dialog: review.layoutDialogs(gtx, th).
@@ -285,8 +285,25 @@ func (p *reviewPanel) memoVersion(in dockInput) uint64 {
 	})
 }
 
-// bodyWithBatch is the files over the comment batch at their foot.
+// resolverShown takes what was read or saved since the last frame, and
+// reports whether a conflict is open.
+func (p *reviewPanel) resolverShown(in dockInput) bool {
+	p.git = in.git
+	p.takeResolvers()
+	return p.resolvers[p.resolving] != nil
+}
+
+// bodyWithBatch is the files over the comment batch at their foot, or the
+// conflict open in their place.
 func (p *reviewPanel) bodyWithBatch(gtx C, th *ui.Theme) error {
+	if r := p.resolvers[p.resolving]; r != nil {
+		if r.layout(gtx, th, p) {
+			// Opened again, it takes the keys again.
+			p.resolving, r.focused = "", false
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return nil
+	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.layoutMerge(gtx, th) }),
 		layout.Flexed(1, func(gtx C) D {
@@ -343,6 +360,19 @@ func (p *reviewPanel) cellHeight(gtx C) int {
 		log.Printf("review: %v", err)
 	}
 	return p.cells.CellH()
+}
+
+// reveal opens path's card and brings it to the top: the file picked in the
+// list beside it.
+func (p *reviewPanel) reveal(path string) {
+	if p.resolving != path {
+		p.resolving = ""
+	}
+	if c, ok := p.cards[path]; ok {
+		c.open, c.bulkSeen = true, p.bulk
+		p.scrollToFile(path)
+	}
+	p.version.Add(1)
 }
 
 // scrollToFile brings path's card to the top of the list.
@@ -477,7 +507,7 @@ func (p *reviewPanel) layoutDialogs(gtx C, th *ui.Theme) {
 	confirm := pop.Button(&p.confirm, i18n.T("diff.discardDialog.confirm"))
 	confirm.Variant = ui.VariantDestructive
 	back := pop.Button(&p.back, i18n.T("common.action.cancel"))
-	back.Variant = ui.VariantOutline
+	back.Variant = ui.VariantGhost
 	d.Actions = []layout.Widget{back.Layout, confirm.Layout}
 	if d.Layout(gtx) {
 		p.pendingDiscard = nil

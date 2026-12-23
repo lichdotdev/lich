@@ -16,10 +16,7 @@ func (u *window) applyService(r serviceRequest) {
 	case serviceNone:
 		return
 	case serviceShow:
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.usageView.hide()
+		u.uncoverStage()
 		u.model.openConsole(r.id)
 		u.model.invalidate()
 	case serviceEdit:
@@ -76,7 +73,7 @@ func (u *window) revealService(id string) {
 	if !ok || !u.model.setActiveProject(v.ProjectID) {
 		return
 	}
-	u.hideSettings.Store(true)
+	u.uncover.Store(true)
 	u.model.openConsole(id)
 	u.model.invalidate()
 	u.saveScreen(v.ProjectID)

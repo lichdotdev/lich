@@ -402,7 +402,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   has no safe way to delete (Antigravity has no delete command; Kiro's id is printed only by an engine v2 JSON
   mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model.
   Crush has no chat.
-- **The Git panel's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
+- **The Changes screen's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
   (`internal/commitmsg`). The sparkle runs the print mode of the provider of the session working in that checkout,
   on its profile, or with none the provider a new session would start with (the window's default, switched off
   providers left out) on Personal, once and outside any session: the same split and
@@ -1890,7 +1890,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and their threads, comments, editing the title or the description, fixing a thread, avatars, the base
   branch's rules, the merge base an image's old side is read at, and `#N` from an issue are gh calls, and on a
   GitLab checkout gh answers "This checkout's git remotes do not point at GitHub." The conflicting files are
-  read from GitHub's own `refs/pull/<n>/head`, which a GitLab remote does not have, so that fetch fails. Within
+  read from GitHub's own `refs/pull/<n>/head`, which a GitLab remote does not have, so that fetch fails. The Conversation tab
+  of a merge request holds the description and the facts alone. Within
   what works, GitLab answers less than GitHub:
   - glab runs as its own signed-in account. The project's Version Control account, the token a session is
     spawned with (`GHTokenEnv`) and the account picker are gh's, so a session's own glab answers as whoever
@@ -1925,7 +1926,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   worktree.
 - **The Worktrees list removes a checkout and never its branch** (a project's Settings › Version Control;
   `internal/project/worktreefacts.go`, `native/cmd/lich-native/settings_worktrees.go`): cleaning up leaves a branch
-  per worktree behind, deleted one by one in the Git panel. What else it does not say or do:
+  per worktree behind, deleted one by one in the Changes screen. What else it does not say or do:
   - Nothing is forced, so a worktree with uncommitted files, one lich did not create, one git could not read, one with
     another worktree inside it and one with a session or a project open in it cannot be picked; nor can one on no branch whose commits are in
     no merged pull request, since nothing else would reach them. A locked worktree, or one with submodules, can be
@@ -1973,7 +1974,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   nothing is lost there.
 - **git status is polled**: every shown path is re-read each `gitPoll` (`native/cmd/lich-native/model.go`,
   `pollGit`); the lich plugin's `session-touched` hook nudges an immediate refresh.
-- **The Git panel's history is paged by re-walking it** (`internal/project/gitlog.go`): every page is a `git log
+- **The History tab is paged by re-walking it** (`internal/project/gitlog.go`): every page is a `git log
   --date-order --skip=N`, and ordering walks the whole history first, so on a very large repository without a
   commit-graph each page costs seconds and one over `gitLogBudget` (30s) fails with a message rather than a partial
   list. `--skip` also means a commit landing while you scroll can repeat or hide a row until the next read, which
@@ -2024,6 +2025,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   And there is no expanding *past the last hunk*: a unified diff carries
   no file length, so nothing here knows whether anything follows it, and an affordance drawn there would
   be a no-op on every file whose change reaches the end.
+- **The description's author has no picture on some pull requests** (`loginAvatar`,
+  `internal/project/pravatar.go`): gh's `pr view` carries none, so it rides the required-checks lookup, and a pull
+  request with no checks takes the github.com address of the login instead. A bot or a GitHub Enterprise instance
+  with no checks shows the initial.
+- **A pull request's loading head can still be shorter than the loaded one** (`pullHead`,
+  `native/cmd/lich-native/pulls_view.go`): it knows Open in Session and Merge, not the buttons the pull request's
+  state adds. The content moves down when they wrap to a second line on a narrow island, or push the actions under
+  the title on an island just past narrow. On a narrow island the conversation under the facts also moves by a
+  line for each fact past or short of the three drawn loading, and by the session and checkout lines where neither
+  the index row nor the checkout's chip named the branch in time.
 - **A pull request's image costs GitHub calls the clone could not answer** (`internal/project/blob.go`): `/blob`
   reads an object this clone lacks from the contents API, the way `FileLines` does, and the old side stands on
   the merge base, which gh does not report (`baseRefOid` is the base branch's tip, wrong once the base moved).
@@ -3253,6 +3264,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   graphical session, build lich-browser from `native/`); the card's Browser item opens an empty pane, the error
   only in the window's log, which nothing on screen points at yet; a lich-browser that stops
   before it answers names its log file, which on Windows says the WebView2 runtime is missing.
+- **A narrow browser pane says less about its front page** (`native/cmd/lich-native/browser_tabs.go`): with the
+  capsule under 240 the address, the zoom off 100% and the kept-logins key are not drawn, the key's click into the
+  project's Settings › Browser with them; under a 342 pane the site's icon goes too, and with it the pause glyph of
+  a DevTools tab whose page is paused.
 - **A session's browser is one lich-browser page per card, beside its terminal** (`internal/browser`,
   `docs/browser-tab.md`). Where the pane draws it from frames (Wayland without X), a frame past what the window's
   `/events` socket reads, 8 MiB as base64 (`maxFrameData`), is not sent, since it would end that socket for every
@@ -3261,7 +3276,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a photo, 11 times its JPEG and no sharper, keeps the JPEG (measured 2026-11-12); a still page gets two captures
   at most (`stillTries`). The page is a pane of no stored layout (`native/cmd/lich-native/pages.go`): it sits
   after the terminal, at its right or under it, and cannot be dragged anywhere else or dropped on. Minimize on
-  its header hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
+  its bar hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
   session (`sidebar_browser_row.go`), named by the page's host and muted while minimized or in a window of its
   own, so the name does not say which of the two; the tooltip does. The row is no session: it files nowhere,
   a drag leaves it where it was, a folded mother hides it behind a globe on her own row, and the collapsed

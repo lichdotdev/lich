@@ -39,8 +39,10 @@
     "closeProjectFailed": "无法关闭项目：{error}",
     "reorderFailed": "无法重新排序项目：{error}"
   },
+  "rail": {
+    "agents": "智能体"
+  },
   "mainMenu": {
-    "open": "菜单",
     "guides": "指南",
     "basics": "基础入门",
     "welcome": "欢迎"

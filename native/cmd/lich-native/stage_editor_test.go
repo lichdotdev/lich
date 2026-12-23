@@ -5,6 +5,7 @@ import (
 	"image"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -443,5 +444,25 @@ func TestVimKeepsItsOwnBracketsAndTab(t *testing.T) {
 	f.syncVim()
 	if f.ed.CloseBrackets || f.ed.IndentWithTab {
 		t.Fatalf("CloseBrackets %v, IndentWithTab %v; want both off while Neovim runs the keys", f.ed.CloseBrackets, f.ed.IndentWithTab)
+	}
+}
+
+// The disk's warning is as tall as its diff, up to the cap.
+func TestTheDiskBannerIsAsTallAsItsDiff(t *testing.T) {
+	srv, d := diskBackend(t)
+	banner := func(disk string) int {
+		f := loadedEditor(t, srv, d, "one\n")
+		f.disk.theirs = &disk
+		f.diff.SetDocs(f.rel, f.base, disk)
+		th := newFrameRig(image.Pt(1, 1), nil).theme
+		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(600, 2000)}, Now: time.Unix(0, 0)}
+		return f.diskBanner(gtx, th).Size.Y
+	}
+	short, long := banner("one\ntwo\n"), banner("one\n"+strings.Repeat("more\n", 200))
+	if got := long - short; got < 100 {
+		t.Errorf("a diff of two lines takes %d and a long one %d: want the short one to end with its lines", short, long)
+	}
+	if most := int(diskBannerDiff) + 80; long > most {
+		t.Errorf("a long diff takes %d, want at most %d", long, most)
 	}
 }

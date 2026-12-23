@@ -300,10 +300,10 @@ func (m *model) isWaiting(id string) bool {
 	return m.phaseOfSession(id) == phaseWaiting
 }
 
-// hotkeyFocusTerminal leaves Settings, which renders over the terminals, and
+// hotkeyFocusTerminal leaves the screens that render over the terminals, and
 // drops the focus so the active session's terminal takes it back this frame.
 func (u *window) hotkeyFocusTerminal(gtx C) {
-	u.settings.hide()
+	u.uncoverStage()
 	gtx.Execute(key.FocusCmd{})
 }
 
@@ -327,7 +327,7 @@ func (u *window) hotkeyTab(step int) {
 	if !ok {
 		return
 	}
-	u.settings.hide()
+	u.uncoverStage()
 	if target == "" {
 		u.model.showHome()
 		u.saveScreen("")
@@ -357,7 +357,7 @@ func (u *window) hotkeyDock(C) {
 
 // hotkeySearch opens the Code tab with its search bar open and the field focused.
 func (u *window) hotkeySearch(C) {
-	u.settings.hide()
+	u.uncoverStage()
 	u.dock.show(dockCode)
 	u.dock.code.openSearch()
 }
@@ -368,6 +368,7 @@ func (u *window) hotkeyOpenSettings(C) {
 		return
 	}
 	tabs, _ := u.model.projectTabs()
+	u.settings.leaveExtensions()
 	u.settings.show(p.ID, settingsProjectsOf(tabs))
 }
 
@@ -384,7 +385,6 @@ func tabHandler(n int) hotkeyHandler {
 	return hotkeyHandler{
 		run: func(u *window, _ C) {
 			if id, ok := u.stripTab(n); ok {
-				u.settings.hide()
 				u.showStripTab(id)
 			}
 		},

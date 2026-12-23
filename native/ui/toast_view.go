@@ -18,10 +18,10 @@ import (
 // sonner 2.0.7's geometry (dist/index.mjs, dist/styles.css) and the toast
 // offset.
 const (
-	toastWidth          unit.Dp = 356 // TOAST_WIDTH
-	toastGap            unit.Dp = 14  // GAP
+	toastWidth          unit.Dp = 380
+	toastGap            unit.Dp = 8
 	toastBorder         unit.Dp = 1
-	toastPadding        unit.Dp = 16
+	toastPadding        unit.Dp = 12
 	toastSwipeThreshold unit.Dp = 45 // SWIPE_THRESHOLD
 	// toastSwipeVelocity is the px/ms past which a short swipe still
 	// dismisses.
@@ -134,9 +134,6 @@ type toastDrag struct {
 type ToasterStyle struct {
 	State    *Toaster
 	Position ToastPosition
-	// Light is the scheme sonner's theme prop follows: the description and
-	// cancel colors are sonner's own, not the popover tokens.
-	Light bool
 	// Expand is sonner's expand prop: the stack drawn expanded without a
 	// hover.
 	Expand bool
@@ -148,8 +145,8 @@ type ToasterStyle struct {
 }
 
 // Toaster is sonner's Toaster over state.
-func (th *Theme) Toaster(state *Toaster, light bool) ToasterStyle {
-	return ToasterStyle{State: state, Light: light, theme: th}
+func (th *Theme) Toaster(state *Toaster) ToasterStyle {
+	return ToasterStyle{State: state, theme: th}
 }
 
 // Layout draws the stack deferred above the rest of the frame. Call it at
@@ -188,7 +185,7 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	t.covers = t.covers[:0]
 	for _, e := range slices.Backward(entries) {
 		if place, ok := s.paint(gtx, e); ok {
-			t.covers = append(t.covers, coverOf(place, at, e.view.boxSize, gtx.Dp(RadiusLG), gtx.Dp(toastBorder)))
+			t.covers = append(t.covers, coverOf(place, at, e.view.boxSize, gtx.Dp(RadiusXL), gtx.Dp(toastBorder)))
 		}
 	}
 	s.areas(gtx)

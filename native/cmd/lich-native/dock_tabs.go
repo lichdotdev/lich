@@ -17,10 +17,10 @@ import (
 // The dock's tabs stand at the left of its header: the one on screen spells
 // out its name and what it holds, the others are icons.
 var (
-	dockTabGap = ui.Space(1.5)
+	dockTabGap = ui.Space(0.5)
 	// dockTabPadX, dockTabPartGap and dockTabIcon are the open tab's side
 	// padding, the gap between its parts and its glyph.
-	dockTabPadX    = ui.Space(2.5)
+	dockTabPadX    = ui.Space(2)
 	dockTabPartGap = ui.Space(1.5)
 	dockTabIcon    = ui.Space(3.5)
 	// dockTabOpenMin is the least room the open tab is left with: its icon and
@@ -39,28 +39,18 @@ type dockTabButton struct {
 }
 
 // dockTabSpec is a tab as the header draws it. count is how much the tab
-// holds (changed files, artifacts): a dot on its icon, in ToneWait while
-// waiting is set (Review over a checkout with conflicts), and the number on
-// the open tab, with added and deleted after it.
+// holds (artifacts): a dot on its icon, and the number on the open tab.
 type dockTabSpec struct {
-	glyph          icons.Glyph
-	label          string
-	count          int
-	added, deleted int
-	waiting        bool
+	glyph icons.Glyph
+	label string
+	count int
 }
 
 // tabSpecs are lich's tabs and then the extensions', in the order selectedTab
 // and pickTab count them.
 func (d *dock) tabSpecs(in dockInput) []dockTabSpec {
-	review := dockTabSpec{glyph: icDockReview, label: i18n.T("dock.rightDock.tabReview")}
-	if in.isGit {
-		review.count, review.added, review.deleted = in.git.Files, in.git.Added, in.git.Deleted
-		review.waiting = len(in.git.Conflicted) > 0
-	}
 	specs := []dockTabSpec{
 		{glyph: icDockCode, label: i18n.T("dock.rightDock.tabCode")},
-		review,
 		{glyph: icDockArtifacts, label: i18n.T("dock.rightDock.tabArtifacts"), count: d.artifacts.count(in.sessionID)},
 		{glyph: icBot, label: i18n.T("bots.tab.title")},
 	}
@@ -114,9 +104,8 @@ func tabsNeed(gtx C, n int) int {
 	return gtx.Dp(dockTabOpenMin) + (n-1)*gtx.Dp(ui.BarButtonSize+dockTabGap) + actions*gtx.Dp(ui.IconActionSize) + gtx.Dp(dockHeaderSpare)
 }
 
-// openDockTab is the tab on screen: its icon, its name, how much it holds and
-// the lines changed. What does not fit goes, the lines first and then the
-// count, and a name too long is cut.
+// openDockTab is the tab on screen: its icon, its name and how much it holds.
+// What does not fit goes, the count first, and a name too long is cut.
 func openDockTab(gtx C, th *ui.Theme, b *dockTabButton, s dockTabSpec) D {
 	ground := th.Over(th.Accent)
 	on := th.On(ground)
@@ -126,7 +115,7 @@ func openDockTab(gtx C, th *ui.Theme, b *dockTabButton, s dockTabSpec) D {
 	}
 	return b.click.Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
 			openDockTabRow(on, s, face))
 	})
 }
@@ -134,12 +123,9 @@ func openDockTab(gtx C, th *ui.Theme, b *dockTabButton, s dockTabSpec) D {
 // openDockTabFace is what the open tab says after its icon, the last of it
 // the first to go.
 func openDockTabFace(th *ui.Theme, s dockTabSpec) []layout.Widget {
-	face := []layout.Widget{th.Text(ui.TextSM, s.label).Weight(font.Medium).Truncated().Layout}
+	face := []layout.Widget{th.Text(ui.TextXS, s.label).Weight(font.Medium).Truncated().Layout}
 	if s.count > 0 {
 		face = append(face, th.Text(ui.TextXS, strconv.Itoa(s.count)).Muted().Layout)
-	}
-	if s.added > 0 || s.deleted > 0 {
-		face = append(face, th.DiffStat(s.added, s.deleted).Layout)
 	}
 	return face
 }
@@ -169,11 +155,7 @@ func dockTabButtonLayout(gtx C, th *ui.Theme, root *ui.Root, b *dockTabButton, s
 		layout.Stacked(func(gtx C) D {
 			return layout.Inset{Top: dockTabMarkOffset, Right: dockTabMarkOffset}.Layout(gtx, func(gtx C) D {
 				side := gtx.Dp(dockTabMark)
-				tone := th.Foreground
-				if s.waiting {
-					tone = th.ToneWait
-				}
-				paint.FillShape(gtx.Ops, tone, clip.Ellipse{Max: image.Pt(side, side)}.Op(gtx.Ops))
+				paint.FillShape(gtx.Ops, th.Foreground, clip.Ellipse{Max: image.Pt(side, side)}.Op(gtx.Ops))
 				return D{Size: image.Pt(side, side)}
 			})
 		}),

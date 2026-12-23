@@ -39,7 +39,7 @@ type InputGroupStyle struct {
 	Placeholder string
 	Start, End  InputGroupAddon
 	Width       unit.Dp // 0 is w-full
-	Height      unit.Dp // 0 is h-9; the dense fields are Space(7) and Space(8)
+	Height      unit.Dp // 0 is h-8; the dense fields are Space(7) and Space(8)
 	TextSize    unit.Sp // 0 is text-sm; the dense fields use TextXS
 	// Clear, when set, is a ghost X at the end while the field has text, as
 	// on Input.

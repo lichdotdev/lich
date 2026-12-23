@@ -39,8 +39,10 @@
     "closeProjectFailed": "プロジェクトを閉じられませんでした: {error}",
     "reorderFailed": "プロジェクトを並べ替えられませんでした: {error}"
   },
+  "rail": {
+    "agents": "エージェント"
+  },
   "mainMenu": {
-    "open": "メニュー",
     "guides": "ガイド",
     "basics": "基本",
     "welcome": "ようこそ"

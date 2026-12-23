@@ -28,7 +28,7 @@ func drawBox(r *Renderer, gtx C, th *ui.Theme, n extension.Node, id string) D {
 	}
 	inner := th
 	if p.Background != "" {
-		inner = th.On(r.color(th, p.Background, th.Background))
+		inner = th.On(th.Over(r.color(th, p.Background, th.Background)))
 	}
 	body := func(gtx C) D { return boxInset(p).Layout(gtx, boxFlex(r, inner, n, id, p)) }
 	if p.Background == "" {

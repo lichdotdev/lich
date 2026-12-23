@@ -1,7 +1,6 @@
 package main
 
 import (
-	"gioui.org/io/input"
 	"image"
 	"slices"
 	"strings"
@@ -241,11 +240,9 @@ func TestKeepInstallsTheListedPackThenChoosesTheTheme(t *testing.T) {
 func TestClosingSettingsLetsTheTrialGo(t *testing.T) {
 	s, r, f := themesFrames(t)
 	tryMossNight(t, r)
-	// the × stands on the title's line (contract changed: it was in the corner)
-	r.click(t, r.smallestClickIn(t, image.Rect(rigWindow.X-80, 0, rigWindow.X, 80)))
-	if s.open {
-		t.Fatal("the × left Settings open")
-	}
+	// contract changed: Settings has no ×; leaving from the window is hide
+	s.hide()
+	r.frames(1)
 	if _, ok := s.theme.look.trying(); ok {
 		t.Error("closing Settings kept the trial")
 	}
@@ -294,28 +291,6 @@ func TestUpdatingAnInstalledThemeDoesNotChooseIt(t *testing.T) {
 	}
 	r.clickLabel(t, "Rose Test")
 	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
-}
-
-// The pane's × stands on the title's line after the page's own action, with
-// room between them, rather than over the pane's corner where it met Install
-// from….
-func TestTheCloseStandsAfterThePagesActionOnTheTitlesLine(t *testing.T) {
-	_, r, _ := themesFrames(t)
-	r.settle(t)
-	writeShot(t, r, "settings-themes-head.png")
-	at := r.at(t, i18n.T("settings.themesPage.installFrom"))
-	var install image.Rectangle
-	for _, n := range r.nodes() {
-		b := n.Desc.Bounds
-		if n.Desc.Gestures&input.ClickGesture != 0 && image.Pt(int(at.X), int(at.Y)).In(b) && (install.Empty() || area(b) < area(install)) {
-			install = b
-		}
-	}
-	gap := int(ui.Space(2))
-	x := r.smallestClickIn(t, image.Rect(install.Max.X+gap, install.Min.Y-install.Dy(), r.size.X, install.Max.Y+install.Dy()))
-	if mid := float32(install.Min.Y+install.Max.Y) / 2; x.Y < mid-2 || x.Y > mid+2 {
-		t.Errorf("the × stands at y %v, off the line of Install from… at %v", x.Y, mid)
-	}
 }
 
 // Escape closes Settings when nothing in it took the key: a trial's bar
@@ -386,5 +361,45 @@ func TestEscapeWhileRecordingAHotkeyOnlyCancelsIt(t *testing.T) {
 	r.frame()
 	if !s.open || s.hotkeys.recording != "" {
 		t.Errorf("Escape while recording: open %v, recording %q", s.open, s.hotkeys.recording)
+	}
+}
+
+func TestTheThemeInUseWearsItsCheckBesideItsName(t *testing.T) {
+	s, r, _ := themesFrames(t)
+	r.clickLabel(t, i18n.T("settings.themesPage.installedTab"))
+	if s.theme.view.Selected != themesViewInstalled {
+		t.Fatal("still on the catalog")
+	}
+	r.settle(t)
+	check := r.glyph(t, i18n.T("settings.themesPage.inUse"))
+	name := r.glyph(t, i18n.T("settings.themePicker.system"))
+	if check.X <= name.X || check.Y < name.Y-4 || check.Y > name.Y+16 {
+		t.Errorf("check at %v, name at %v, want them on one line", check, name)
+	}
+}
+
+// The longest variants line, dark and light, on the narrowest card a line of
+// the grid draws.
+func TestTheVariantsLineIsWholeInEveryLanguage(t *testing.T) {
+	cat := readThemeCatalog(testThemeCatalog())
+	pack := cat.packs[slices.IndexFunc(cat.packs, func(p themePack) bool { return p.def.ID == "moss" })]
+	// Six variants, as a pack of accents has: the dots take their room too.
+	pack.themes = slices.Repeat(pack.themes, 3)
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	width := 0
+	r := newFrameRig(image.Point{}, nil)
+	r.draw = func(gtx C, th *ui.Theme) { themeCardMeta(gtx, th, pack) }
+	r.size = image.Pt(int(catalogCardMin-2*(catalogCardPad+catalogTextX)), 200)
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		line := variantsLine(pack)
+		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(10000, 100)}}
+		width = r.theme.Text(ui.TextXS, line).Truncated().Layout(gtx).Size.X
+		r.frame()
+		for _, n := range r.nodes() {
+			if n.Desc.Label == line && n.Desc.Bounds.Dx() < width {
+				t.Errorf("%s: %q needs %d, gets %d", l, line, width, n.Desc.Bounds.Dx())
+			}
+		}
 	}
 }

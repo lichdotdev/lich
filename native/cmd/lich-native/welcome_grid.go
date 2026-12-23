@@ -54,10 +54,64 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 		u.welcome.tome(c.p.id).observe(c.p.id, c.state, c.facts.known || !c.facts.needsLogin, gtx.Now)
 	}
 	u.welcome.observeMain(main, gtx.Now)
-	hint := gtx.Dp(welcomeHintHeight)
-	line := gtx.Dp(1)
-	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, (gtx.Constraints.Max.Y-hint)/max(rows, 1))
+	line, row := gtx.Dp(1), gtx.Dp(welcomeHintHeight)
+	// A short window takes the room under the hint for the books first.
+	least := grimoire.Rows*max(1, gtx.Dp(welcomeBookPixel)) + gtx.Dp(welcomeBookAir)
+	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-rows*least-row-line))
+	view := gtx.Constraints.Max.Y - hint
+	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, max(view/max(rows, 1), least))
+	if rows*cell.Y > view {
+		view -= gtx.Dp(ui.Space(2)) // what scrolls under stops short of Continue
+	}
 	signing, ready := false, 0
+	for _, c := range cells {
+		signing = signing || c.state == tomeSigningIn
+		if c.state == tomeReady {
+			ready++
+		}
+	}
+	bgtx := gtx
+	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, min(view, rows*cell.Y)))
+	u.welcome.books.Axis = layout.Vertical
+	th.ThinScrollArea(&u.welcome.books).Layout(bgtx, 1, func(gtx C, _ int) D {
+		u.welcomeBooks(gtx, th, cells, main, cell)
+		return D{Size: image.Pt(gtx.Constraints.Max.X, rows*cell.Y)}
+	})
+	st := op.Offset(image.Pt(0, min(view, rows*cell.Y)+line)).Push(gtx.Ops)
+	hgtx := gtx
+	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, row))
+	welcomeHintLine(hgtx, th, ready > 1, foot)
+	st.Pop()
+	return D{Size: gtx.Constraints.Max}, signing
+}
+
+// welcomeHintLine is the line under the books: how to choose the default once
+// there is a choice, and foot at its end when it is given.
+func welcomeHintLine(gtx C, th *ui.Theme, choice bool, foot layout.Widget) {
+	layout.Inset{Left: welcomeCellPadX, Right: welcomePad}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				if !choice {
+					// Still as wide as its share: Continue keeps the line's end.
+					return D{Size: image.Pt(gtx.Constraints.Min.X, 0)}
+				}
+				gtx.Constraints.Min.Y = 0
+				return th.Text(ui.TextXS, i18n.T("shell.welcome.chooseHint")).Muted().Layout(gtx)
+			}),
+			layout.Rigid(func(gtx C) D {
+				if foot == nil {
+					return D{}
+				}
+				gtx.Constraints.Min = image.Point{}
+				return foot(gtx)
+			}),
+		)
+	})
+}
+
+// welcomeBooks draws the cells, cell each, and the seams between them.
+func (u *window) welcomeBooks(gtx C, th *ui.Theme, cells []welcomeCell, main string, cell image.Point) {
+	line, rows := gtx.Dp(1), (len(cells)+welcomeColumns-1)/welcomeColumns
 	for i, c := range cells {
 		at := image.Pt(i%welcomeColumns*(cell.X+line), i/welcomeColumns*cell.Y)
 		st := op.Offset(at).Push(gtx.Ops)
@@ -65,10 +119,6 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 		cgtx.Constraints = layout.Exact(cell)
 		u.welcomeTome(cgtx, th, c, c.p.id == main)
 		st.Pop()
-		signing = signing || c.state == tomeSigningIn
-		if c.state == tomeReady {
-			ready++
-		}
 	}
 	for col := 1; col < welcomeColumns; col++ {
 		st := op.Offset(image.Pt(col*cell.X+(col-1)*line, 0)).Push(gtx.Ops)
@@ -80,29 +130,6 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 		seam(gtx, th, image.Pt(gtx.Constraints.Max.X, line))
 		st.Pop()
 	}
-	st := op.Offset(image.Pt(0, rows*cell.Y+line)).Push(gtx.Ops)
-	hgtx := gtx
-	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, hint-line))
-	layout.Inset{Left: welcomeCellPadX, Right: welcomeCellPadX}.Layout(hgtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				if ready < 2 {
-					return D{}
-				}
-				gtx.Constraints.Min.Y = 0
-				return th.Text(welcomeStatusSize, i18n.T("shell.welcome.chooseHint")).Muted().Layout(gtx)
-			}),
-			layout.Rigid(func(gtx C) D {
-				if foot == nil {
-					return D{}
-				}
-				gtx.Constraints.Min = image.Point{}
-				return foot(gtx)
-			}),
-		)
-	})
-	st.Pop()
-	return D{Size: gtx.Constraints.Max}, signing
 }
 
 // welcomeTome is one provider's cell: its book, its name, where it is and the
@@ -181,10 +208,10 @@ func welcomeFlame(gtx C, th *ui.Theme, id string, still bool) grimoire.Grid {
 }
 
 // welcomeGapUnits is the gap between a book and its labels, and
-// welcomeActionGap the one over the action, on the spacing scale.
+// welcomeLabelGap the one between two of them, on the spacing scale.
 const (
-	welcomeGapUnits  = 4
-	welcomeActionGap = 2
+	welcomeGapUnits = 4
+	welcomeLabelGap = 1.5
 )
 
 func welcomeBook(gtx C, th *ui.Theme, g grimoire.Grid) D {
@@ -197,18 +224,22 @@ func welcomeBook(gtx C, th *ui.Theme, g grimoire.Grid) D {
 // action, or Default on the default's book.
 func (u *window) welcomeLabels(gtx C, th *ui.Theme, c welcomeCell, t *tome, main, playing bool) D {
 	children := []layout.FlexChild{
-		layout.Rigid(th.Text(welcomeNameSize, c.p.name).Weight(font.SemiBold).Truncated().Layout),
-		layout.Rigid(func(gtx C) D { return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts) }),
+		layout.Rigid(th.Text(ui.TextBase, c.p.name).Weight(font.SemiBold).Truncated().Layout),
+		ui.VGap(welcomeLabelGap),
+		layout.Rigid(func(gtx C) D {
+			status := func(gtx C) D { return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts) }
+			if c.state != tomeReady || !main {
+				return status(gtx)
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(status), ui.Gap(1.5),
+				layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.Medium).Layout))
+		}),
 	}
-	verb := welcomeVerb(c.p, c.state)
-	switch {
-	case c.state == tomeReady && main:
-		children = append(children, ui.VGap(welcomeActionGap),
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.SemiBold).Layout))
-	case verb != "" && !playing:
-		children = append(children, ui.VGap(welcomeActionGap), layout.Rigid(func(gtx C) D {
+	if verb := welcomeVerb(c.p, c.state); verb != "" && !playing && !(c.state == tomeReady && main) {
+		children = append(children, ui.VGap(welcomeLabelGap), layout.Rigid(func(gtx C) D {
 			b := th.Button(&t.action, verb)
-			b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
+			b.Variant, b.Size = ui.VariantRaised, ui.SizeXS
 			if c.state == tomeSignedOut && u.signInBlocked(c.p) {
 				b.Disabled = true
 				return th.Tooltip(&u.root, &t.tip, i18n.T("shell.welcome.signInNeedsProject")).Layout(gtx, b.Layout)

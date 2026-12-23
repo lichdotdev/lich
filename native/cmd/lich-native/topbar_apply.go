@@ -38,7 +38,7 @@ func (t *topbar) layoutConfirm(gtx C, th *ui.Theme) string {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	anyway := on.Button(&c.confirm, i18n.T("tabs.projectTabs.closeAnyway"))
 	anyway.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, i18n.T("tabs.projectTabs.closeTitle"), closeBody(c.name, c.running))
@@ -67,10 +67,17 @@ func (u *window) applyTopbar(act topbarAction) {
 		// is holding.
 		go u.performCaption(act.caption)
 	}
+	if act.agents {
+		u.showAgents()
+	}
+	if act.extensions {
+		u.toggleExtensionsScreen()
+	}
 	if act.home || act.show != "" {
 		u.pulls.hide()
 		u.extension.hide()
 		u.usageView.hide()
+		u.git.open = false
 	}
 	if act.pulls {
 		u.togglePulls()
@@ -151,18 +158,43 @@ func (u *window) applyTopbar(act topbarAction) {
 func (u *window) applySettingsAction(act topbarAction) {
 	open := func(scope string) {
 		tabs, _ := u.model.projectTabs()
+		u.settings.leaveExtensions()
 		u.settings.show(scope, settingsProjectsOf(tabs))
 	}
 	leaving := act.home || act.show != ""
 	switch {
 	case act.projectSettings != "":
 		open(act.projectSettings)
-	case act.settings && u.settings.open, leaving && u.settings.open:
+	case act.settings && u.settings.open && u.settings.section != sectionExtensions, leaving && u.settings.open:
 		u.settings.hide()
 	case act.settings:
 		open("")
 	default:
 		return
+	}
+	u.model.invalidate()
+}
+
+// showAgents is the rail's way back to the sessions from any screen it
+// opened.
+func (u *window) showAgents() {
+	u.uncoverStage()
+	if u.model.servicesShown() {
+		u.model.closeServices()
+	}
+	u.model.invalidate()
+}
+
+// toggleExtensionsScreen opens the extensions, this computer's, or closes them
+// while they are open.
+func (u *window) toggleExtensionsScreen() {
+	if u.settings.open && u.settings.section == sectionExtensions {
+		u.settings.hide()
+	} else {
+		u.uncoverStage()
+		tabs, _ := u.model.projectTabs()
+		u.settings.openSection(sectionExtensions)
+		u.settings.show("", settingsProjectsOf(tabs))
 	}
 	u.model.invalidate()
 }
@@ -187,6 +219,7 @@ func (u *window) showProject(id string) {
 
 // showStripTab puts a strip tab on screen: a project, or a layout.
 func (u *window) showStripTab(id string) {
+	u.uncoverStage()
 	if u.model.showLayout(u.ctx, id) {
 		u.model.invalidate()
 		return
@@ -296,15 +329,15 @@ func (u *window) openSession(projectID, id string) {
 		return
 	}
 	u.model.setActive(u.ctx, id)
+	u.uncover.Store(true)
 	u.model.invalidate()
 	u.saveScreen(projectID)
 	go func() { u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id)) }()
 }
 
-// focusSession is `lich focus`: the card comes up, over Settings too, which
-// the next frame takes down because only the frame may touch it.
+// focusSession is `lich focus`: the card comes up, over any screen covering
+// it too.
 func (u *window) focusSession(projectID, id string) {
-	u.hideSettings.Store(true)
 	u.openSession(projectID, id)
 }
 

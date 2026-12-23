@@ -1,9 +1,9 @@
 package main
 
-// The Git panel: the region at the stage's foot, opened from the branch's
-// balloon, on the repository of the active session. It shows one job at a
-// time: Changes, what to commit, or History, what was. The branch in its
-// header opens the branches.
+// Changes: the screen that takes the stage for the repository of the active
+// session, opened from its line counts or its branch. It shows one job at a
+// time: Changes, what was touched and what to commit, or History, what was.
+// The branch in its header opens the branches.
 
 import (
 	"context"
@@ -22,21 +22,15 @@ import (
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
+	driver "github.com/lichdotdev/gio-driver"
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The panel's height key, a backend setting, and its bounds in rem. The floor
-// keeps a few rows of the log; gitStageFloorRem is what it leaves the stage.
 const (
-	gitHeightKey     = "lich.git.height"
-	gitMinRem        = 12
-	gitMaxRem        = 60
-	gitDefaultRem    = 20.5
-	gitStageFloorRem = 10
-
 	gitChangesWidthKey = "lich.git.changes.width"
 	gitLogWidthKey     = "lich.git.log.width"
 	// gitFilesFloorRem is what a message growing leaves the files over it.
@@ -51,6 +45,8 @@ const gitColumnGap = gutter
 
 // gitBranchMax is how much of the branch's name the header shows.
 var gitBranchMax = unit.Dp(280)
+
+var icGitCrumb = icons.Lucide("chevron-right")
 
 // gitTab is the panel's tab, the index the strip keeps.
 type gitTab int
@@ -76,6 +72,23 @@ func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
 	return gtx.Dp(unit.Dp(c.rem * remDp)), released
 }
 
+// reviewTab is the Review as the Changes tab holds it:
+//
+//	layoutBody(gtx, th, in)  the diff of every changed file
+//	layoutActions(gtx, th)   split or unified, collapse all, for the header
+//	reveal(path)             bring path's card up, open
+//	hidden()                 off screen: stop polling
+//	holdsKeys(gtx)           a field of its own has focus
+//	resolverShown(in)        a conflict is open over the screen
+type reviewTab interface {
+	layoutBody(gtx C, th *ui.Theme, in dockInput) error
+	layoutActions(gtx C, th *ui.Theme) D
+	reveal(path string)
+	hidden()
+	holdsKeys(gtx C) bool
+	resolverShown(in dockInput) bool
+}
+
 // gitPanelInput is what the panel reads of the window each frame. sessions
 // are the project's, by the branch they are on.
 type gitPanelInput struct {
@@ -93,6 +106,17 @@ type gitPanelInput struct {
 	// off ones left out: it writes the commit message when no session works
 	// in path.
 	newKind string
+	// back names the session the screen was opened over, and review is what
+	// the Review reads of it.
+	back   string
+	review dockInput
+}
+
+// gitUnder is what the screen stands on: a change of any of it means the
+// person went somewhere else, and the screen closes.
+type gitUnder struct {
+	session, console, editor          string
+	settings, pulls, usage, extension bool
 }
 
 // gitRowState is a list row's clickable and its menus.
@@ -109,19 +133,16 @@ type gitPanel struct {
 	family string
 	size   unit.Sp
 
-	open      bool
-	heightRem float64
-	resize    ui.ResizeHandle
-	close     ui.IconActionState
-	full      ui.IconActionState
-	expanded  bool
-	// slide opens the panel and grow expands it, each on the dock's curve.
-	slide, grow dockSlide
-	// covers is a frame where the panel has finished expanding and takes the
-	// stage's place; pendingPx is the height the stage has yet to give it.
-	covers    bool
-	pendingPx int
-	path      string
+	open bool
+	// standing is that open has been seen by a frame, which under was taken on.
+	standing bool
+	under    gitUnder
+	back     ui.Clickable
+	// review is the Changes tab's right side: every changed file's diff.
+	review reviewTab
+	// tour is the window's guided tour, which points at the Review.
+	tour *driver.Tour
+	path string
 	// changesCol is the files of Changes; logCol the log once a commit is open
 	// beside it.
 	changesCol, logCol gitColumn
@@ -156,9 +177,8 @@ type gitPanel struct {
 }
 
 func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, invalidate func(), notify func(ui.Toast), family string, size unit.Sp) *gitPanel {
-	g := &gitPanel{root: root, family: family, size: size, heightRem: gitDefaultRem,
+	g := &gitPanel{root: root, family: family, size: size,
 		notify: notify, invalidate: invalidate,
-		resize:     ui.ResizeHandle{Edge: ui.PanelEdgeTop},
 		changesCol: gitColumn{key: gitChangesWidthKey, rem: 21.25, minRem: 14, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
 		logCol:     gitColumn{key: gitLogWidthKey, rem: 31.25, minRem: 16, maxRem: 60, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
 		store:      &gitStore{ctx: ctx, client: client, invalidate: invalidate},
@@ -171,24 +191,17 @@ func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, inv
 	return g
 }
 
-// moved is whether this frame began or ended a slide, when the terminal takes
-// its new size at once. A window built without the panel has none.
-func (g *gitPanel) moved() bool {
-	return g != nil && (g.slide.began || g.slide.landed || g.grow.began || g.grow.landed)
-}
-
-// pending is the height the stage has yet to give the panel, 0 without one.
-func (g *gitPanel) pending() int {
-	if g == nil {
-		return 0
-	}
-	return g.pendingPx
-}
-
-// hidden stops the reads of a panel off the screen.
+// hidden stops the reads of a screen nobody is looking at.
 func (g *gitPanel) hidden() {
 	g.store.close()
+	g.hideReview()
 	g.shown = false
+}
+
+func (g *gitPanel) hideReview() {
+	if g.review != nil {
+		g.review.hidden()
+	}
 }
 
 func (g *gitPanel) holdsKeys(gtx C) bool {
@@ -197,29 +210,21 @@ func (g *gitPanel) holdsKeys(gtx C) bool {
 	}
 	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.form.message) ||
 		g.picker.panel.Opened() || g.authorMenu.Opened() || g.dateMenu.Opened() ||
-		g.editing != nil || g.menuOpen
+		g.editing != nil || g.menuOpen ||
+		g.tab() == gitTabChanges && g.review != nil && g.review.holdsKeys(gtx)
 }
 
-// height is what the panel takes of a column maxY tall, reading the frame's
-// drag; released says the drag ended, the moment to store it.
-func (g *gitPanel) height(gtx C, maxY int) (h int, released bool) {
-	ceiling := min(float32(gitMaxRem*remDp), float32(gtx.Metric.PxToDp(maxY))-gitStageFloorRem*remDp)
-	floor := float32(gitMinRem * remDp)
-	ceiling = max(ceiling, floor)
-	got, released := g.resize.Update(gtx, unit.Dp(g.heightRem*remDp), unit.Dp(floor), unit.Dp(ceiling))
-	g.heightRem = min(float64(got)/remDp, float64(ceiling)/remDp)
-	return gtx.Dp(unit.Dp(g.heightRem * remDp)), released
-}
-
-// act runs the header's clicks before the window reads whether the panel is
-// open and how much it covers, so the frame shows their outcome.
+// act runs the back button before the window reads whether the screen is up.
 func (g *gitPanel) act(gtx C) {
-	for g.close.Click.Clicked(gtx) {
+	for g.back.Clicked(gtx) {
 		g.open = false
 	}
-	for g.full.Click.Clicked(gtx) {
-		g.expanded = !g.expanded
-	}
+}
+
+// reveal opens the screen on Changes.
+func (g *gitPanel) reveal() {
+	g.open, g.shown = true, true
+	g.show(gitTabChanges)
 }
 
 // layout draws the panel in gtx.Constraints.Max.
@@ -236,17 +241,29 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
-		layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
-	)
-	if !g.expanded {
-		g.resize.Layout(gtx, on)
+	defer on.IslandEdge(gtx, size, th.Sidebar)
+	conflict := g.conflictShown(in)
+	if conflict {
+		g.reviewBody(gtx, on, in)
+	} else {
+		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
+			layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
+		)
 	}
+	// A click inside this frame opens or closes a conflict after the screen
+	// was chosen.
+	if conflict != g.conflictShown(in) {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+// conflictShown is whether a conflict open on Changes has the whole screen.
+func (g *gitPanel) conflictShown(in gitPanelInput) bool {
+	return g.tab() == gitTabChanges && g.review != nil && g.review.resolverShown(in.review)
 }
 
 // openOnWork picks the tab as the panel opens: Changes when there is something
@@ -266,31 +283,35 @@ func (g *gitPanel) tab() gitTab { return gitTab(g.tabs.Selected) }
 
 func (g *gitPanel) show(t gitTab) { g.tabs.Selected = int(t) }
 
-// header is the panel's one line: its tabs, then the branch, the push or pull
-// it calls for and the panel's own actions at the right.
+// header is the screen's one line: the way back to the session and the tabs,
+// then the Review's actions, the branch and the push or pull it calls for.
 func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
-			layout.Flexed(1, func(gtx C) D {
-				return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
-			}),
-			layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D {
-				ic, label := icDockMaximize, i18n.T("dock.rightDock.fullScreen")
-				if g.expanded {
-					ic, label = icDockMinimize, i18n.T("dock.rightDock.exitFullScreen")
-				}
-				return th.IconAction(g.root, &g.full, ic, label, false).Layout(gtx)
-			}),
-			ui.Gap(1),
-			layout.Rigid(func(gtx C) D {
-				return th.IconAction(g.root, &g.close, icDockClose, i18n.T("git.panel.close"), false).Layout(gtx)
-			}),
-		)
-	})
+	return th.ScreenHeader(gtx, "",
+		layout.Rigid(func(gtx C) D { return g.backButton(gtx, th, in.back) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return icGitCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			if g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
+				return D{}
+			}
+			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
+		}),
+		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
+	)
+}
+
+func (g *gitPanel) backButton(gtx C, th *ui.Theme, name string) D {
+	gtx.Constraints.Min = image.Point{}
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitBranchMax))
+	b := th.Button(&g.back, gitCleanLine(name))
+	b.Variant, b.Icon = ui.VariantSecondary, icGitBack
+	return b.Layout(gtx)
 }
 
 func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
@@ -300,21 +321,36 @@ func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
 		changes.Trailing = th.Text(ui.TextXS, strconv.Itoa(n)).Muted().Layout
 	}
 	tabs := th.Tabs(&g.tabs, changes, ui.TabsTrigger{Text: i18n.T("git.panel.history")})
-	tabs.Variant = ui.TabsVariantGhost
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
 	return tabs.Layout(gtx)
 }
 
 func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
+	// The status answers a folder with no repository in it with nothing.
+	noRepository := in.review.isGit && in.review.git.Branch == "" && in.review.git.Head == ""
 	switch {
+	case noRepository:
+		g.hideReview()
+		return gitNotice(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
 	case g.tab() == gitTabChanges:
 		return g.changesTab(gtx, th, in)
-	case g.selected == "":
-		return g.history(gtx, th, view, true)
+	}
+	g.hideReview()
+	if g.selected == "" {
+		return g.history(gtx, th, view)
 	}
 	return g.columns(gtx, &g.logCol,
-		func(gtx C) D { return g.history(gtx, th, view, false) },
-		func(gtx C) D { return g.commitPane(gtx, th, in) })
+		func(gtx C) D { return g.history(gtx, th, view) },
+		func(gtx C) D {
+			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					g.commitPane(gtx, th, in)
+					return D{Size: gtx.Constraints.Max}
+				})
+			})
+		})
 }
 
 // columns lays left, as wide as it was dragged, and right, a gap apart with
@@ -362,13 +398,13 @@ func (g *gitPanel) loadColumns(ctx context.Context, c *backend.Client) error {
 // gitNotice is the quiet line a pane shows instead of its content, on the
 // rows' 14px edge.
 func gitNotice(gtx C, th *ui.Theme, text string) D {
-	return th.PanelNotice(text, ui.Space(3.5)).Layout(gtx)
+	return th.PanelNotice(text, ui.Space(4)).Layout(gtx)
 }
 
 // rowFill paints a row's selection or hover, the window's lists' language.
 func rowFill(gtx C, th *ui.Theme, selected, hovered bool) {
 	if selected || hovered {
-		ui.Fill(gtx, rowGround(th, selected, hovered), ui.RadiusMD)
+		ui.Fill(gtx, rowGround(th, selected, hovered), ui.RadiusLG)
 	}
 }
 
@@ -406,10 +442,6 @@ func gitCleanLine(s string) string {
 	return strings.NewReplacer("\t", "    ", "\n", " ", "\r", "").Replace(s)
 }
 
-func parseGitHeight(raw string) float64 {
-	return parseGitRem(raw, gitDefaultRem, gitMinRem, gitMaxRem)
-}
-
 // parseGitRem is a stored size within its bounds: garbage, negatives and an
 // unset value fall back to the default.
 func parseGitRem(raw string, fallback, lo, hi float64) float64 {
@@ -418,13 +450,4 @@ func parseGitRem(raw string, fallback, lo, hi float64) float64 {
 		return fallback
 	}
 	return min(hi, max(lo, rem))
-}
-
-func loadGitHeight(ctx context.Context, c *backend.Client) (float64, error) {
-	raw, err := c.GetSetting(ctx, gitHeightKey, "")
-	return parseGitHeight(raw), err
-}
-
-func saveGitHeight(ctx context.Context, c *backend.Client, rem float64) error {
-	return c.SetSetting(ctx, gitHeightKey, "", strconv.FormatFloat(rem, 'f', -1, 64))
 }

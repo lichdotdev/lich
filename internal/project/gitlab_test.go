@@ -102,7 +102,7 @@ func TestGitLabDetailReadsAMergeRequestInGitHubsWords(t *testing.T) {
 		Mergeable: prMergeable, MergeStateStatus: prBlocked, ReviewDecision: prReviewRequired,
 		Reviewers:   []PRReviewer{{Login: "jay_mccure"}, {Login: "GitLabDuo", State: prApproved}},
 		BaseRefName: "main", HeadRefName: "feat/8154-ci-compile-job-script", ChangedFiles: 3,
-		IsCrossRepository: true, MaintainerCanModify: true,
+		IsCrossRepository: true, MaintainerCanModify: true, CreatedAt: "2026-11-22T13:31:11.37Z",
 	}
 	got := *d
 	got.URL, got.Title, got.Body, got.Commits, got.CheckRuns = "", "", "", nil, nil

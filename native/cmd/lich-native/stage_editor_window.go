@@ -174,7 +174,7 @@ func (s *stageEditors) layoutAsk(gtx C, th *ui.Theme, root *ui.Root) {
 	}
 	pop := th.On(th.Popover)
 	cancel := pop.Button(&a.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	discard := pop.Button(&a.discard, i18n.T("dock.editor.discard"))
 	discard.Variant = ui.VariantDestructive
 	save := pop.Button(&a.save, i18n.T("dock.editor.save"))
@@ -190,11 +190,10 @@ func (s *stageEditors) layoutAsk(gtx C, th *ui.Theme, root *ui.Root) {
 }
 
 // openInEditor puts rel of checkout on the stage, on lines line to end. A
-// file in conflict goes to the Review tab's resolver instead, as from its
-// card.
+// file in conflict goes to the Review's resolver instead, as from its card.
 func (u *window) openInEditor(checkout, rel string, line, end int, note agentNote) {
 	if slices.Contains(u.model.gitOf(checkout).Conflicted, rel) {
-		u.dock.show(dockReview)
+		u.git.reveal()
 		u.review.resolveNext = rel
 		u.model.invalidate()
 		return
@@ -220,10 +219,7 @@ func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
 	f, path := u.editors.of(checkout, dir, rel)
 	open(f)
 	u.model.openEditor(checkout, editorNode{path: path, rel: rel})
-	u.settings.hide()
-	u.pulls.hide()
-	u.extension.hide()
-	u.usageView.hide()
+	u.uncoverStage()
 	u.model.invalidate()
 }
 
@@ -231,10 +227,7 @@ func (u *window) stageFile(checkout, dir, rel string, open func(*fileEditor)) {
 // it, or close the others, asking first about unsaved changes.
 func (u *window) applyEditor(act sidebarAction) {
 	if ref := act.editor; ref != (editorRef{}) {
-		u.settings.hide()
-		u.pulls.hide()
-		u.extension.hide()
-		u.usageView.hide()
+		u.uncoverStage()
 		u.model.showEditor(ref)
 		if f, ok := u.editors.byCheckout[ref.checkout][ref.path]; ok {
 			f.focus = true
@@ -293,8 +286,8 @@ func (u *window) shownEditor() *fileEditor {
 	return u.editors.byCheckout[ref.checkout][ref.path]
 }
 
-// editorIsland draws the file on the stage over the island, its code on the
-// island's own fill.
+// editorIsland draws the file on the stage over the island, its code in a
+// well of its own.
 func (u *window) editorIsland(gtx C, v stageView) error {
 	f := u.shownEditor()
 	if f == nil {
@@ -303,17 +296,17 @@ func (u *window) editorIsland(gtx C, v stageView) error {
 	fill := u.islandColor(v)
 	th := u.theme.On(fill)
 	code := u.code
-	// The island paints fill and the backdrop over it; the editor paints its
-	// ground in fill with no alpha, which lets the dots through, and still
-	// mixes its selection and line tints over fill's color.
-	ground := fill
+	// The well paints its ground and the backdrop over it; the editor paints
+	// its own in that color with no alpha, which lets the dots through, and
+	// still mixes its selection and line tints over the color.
+	ground := u.theme.Over(u.theme.Background)
 	ground.A = 0
 	code.Background, code.GutterBackground = ground, ground
 	inject := func(string) bool { return false }
 	if id := u.model.referenceTarget(v.editor); id != "" {
 		inject = u.injector(id)
 	}
-	return f.layout(gtx, th, editorEnv{root: &u.root, code: code, inject: inject, comments: &u.comments, notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
+	return f.layout(gtx, th, editorEnv{backdrop: u.editorBackdrop, root: &u.root, code: code, inject: inject, comments: &u.comments, notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
 		relative: u.settings.editor.prefs.relative})
 }
 

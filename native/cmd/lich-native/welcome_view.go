@@ -22,20 +22,23 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The Welcome's geometry, from the approved mockup (welcome-sim.html).
+// The Welcome's geometry: a poster, so its margins run past the scale.
 var (
-	welcomeCellPadX = ui.Space(4.5)
-	welcomePadY     = ui.Space(9)
-	welcomePadX     = ui.Space(10)
+	welcomeCellPadX = ui.Space(8)
+	welcomePad      = ui.Space(12)
 	welcomeTagTop   = ui.Space(3)
-	welcomeFootTop  = ui.Space(8.5)
+	welcomeFootTop  = ui.Space(6)
+	// welcomeBookAir is the least a cell stands taller than its book, half over
+	// it and half under; a window too short for that scrolls the books.
+	welcomeBookAir = ui.Space(6)
 	// welcomeHintHeight is the row under the books that says how to choose
-	// the default, .hint's 13px line in 14px of padding, centered in it.
-	welcomeHintHeight unit.Dp = 46
+	// the default, as tall as Continue and as far from the island's foot, so
+	// the two stand on one line.
+	welcomeHintHeight = ui.RowHeight
 	// welcomeCellMinWidth is the narrowest a book's cell reads in: the book,
-	// its gap and a name; welcomeIntroMinWidth the narrowest the logo and the
+	// its gap and the longest action in any language; welcomeIntroMinWidth the narrowest the logo and the
 	// title fit, under which the intro gives its room to the books.
-	welcomeCellMinWidth  unit.Dp = 300
+	welcomeCellMinWidth  unit.Dp = 328
 	welcomeIntroMinWidth unit.Dp = 360
 	// welcomeBookPixel is a book pixel's side, three device pixels at 1x;
 	// welcomeLogoPixel the most a logo pixel takes, less in a short window.
@@ -45,13 +48,12 @@ var (
 )
 
 const (
-	welcomeTitleSize    unit.Sp = 54
-	welcomeTitleLeading unit.Sp = 55 // leading-[1.02]
-	welcomeNameSize     unit.Sp = 19
-	welcomeStatusSize   unit.Sp = 13
+	welcomeTitleSize    unit.Sp = 44
+	welcomeTitleLeading unit.Sp = 46
 	// welcomeAccentMuted is how far symbol 5 goes from Accent toward
 	// MutedForeground (the mockup's INK).
 	welcomeAccentMuted = 0.45
+	welcomeCheck       = 14 // the ready check
 )
 
 // layoutWelcome is the Welcome, over the window's whole content under the top
@@ -123,7 +125,7 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 		books = island.Dx()
 	}
 	signing := false
-	pullsIsland(gtx, th, th.Background, func(gtx C, on *ui.Theme) D {
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, on *ui.Theme) D {
 		var children []layout.FlexChild
 		if books < island.Dx() {
 			children = append(children,
@@ -155,12 +157,12 @@ func seam(gtx C, th *ui.Theme, size image.Point) D {
 // welcomeIntro is the left half: the logo burning, the title, the line under
 // it and the way out.
 func (u *window) welcomeIntro(gtx C, th *ui.Theme) D {
-	return layout.Inset{Top: welcomePadY, Bottom: welcomePadY, Left: welcomePadX, Right: welcomePadX}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: welcomePad, Bottom: welcomePad, Left: welcomePad, Right: ui.Space(4)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return welcomeLogo(gtx, th) }),
 			layout.Rigid(func(gtx C) D { return welcomeTitle(gtx, th) }),
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: welcomeTagTop}.Layout(gtx, th.Text(ui.TextBase, i18n.T("shell.welcome.tagline")).Muted().Layout)
+				return layout.Inset{Top: welcomeTagTop}.Layout(gtx, th.Text(ui.TextSM, i18n.T("shell.welcome.tagline")).Muted().Layout)
 			}),
 			layout.Rigid(func(gtx C) D {
 				return layout.Inset{Top: welcomeFootTop}.Layout(gtx, func(gtx C) D { return u.welcomeFoot(gtx, th) })
@@ -169,15 +171,13 @@ func (u *window) welcomeIntro(gtx C, th *ui.Theme) D {
 	})
 }
 
-// welcomeFoot is the way out: Continue at the end of the line, wearing
-// Enter's cap; Esc closes it too, as it closes every dialog.
+// welcomeFoot is the way out: Continue, wearing Enter's cap; Esc closes it
+// too, as it closes every dialog.
 func (u *window) welcomeFoot(gtx C, th *ui.Theme) D {
 	cont := th.Button(&u.welcome.cont, i18n.T("shell.welcome.continue"))
-	cont.Size, cont.Keys = ui.SizeSM, "↵"
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-		layout.Rigid(cont.Layout),
-	)
+	cont.Size, cont.Keys, cont.Variant = ui.SizeSM, "↵", ui.VariantPrimary
+	gtx.Constraints.Min = image.Point{}
+	return cont.Layout(gtx)
 }
 
 // welcomeTitle is the title a line at a time, the line with lich's name in
@@ -187,7 +187,7 @@ func welcomeTitle(gtx C, th *ui.Theme) D {
 	for line := range strings.SplitSeq(i18n.T("shell.welcome.title", i18n.Args{"name": brandName}), "\n") {
 		l := th.Text(welcomeTitleSize, line).Weight(font.SemiBold).Leading(welcomeTitleLeading)
 		if strings.Contains(line, brandName) {
-			l = l.Muted()
+			l = l.In(th.Dim())
 		}
 		lines = append(lines, layout.Rigid(l.Layout))
 	}
@@ -213,13 +213,13 @@ func welcomeLogo(gtx C, th *ui.Theme) D {
 // welcomeStatus is where the provider is, in one line; a failure is the
 // install's own line, whole in its tooltip.
 func welcomeStatus(gtx C, th *ui.Theme, root *ui.Root, t *tome, s tomeState, f tomeFacts) D {
-	l := th.Text(welcomeStatusSize, welcomeStatusText(s)).Muted().Truncated()
+	l := th.Text(ui.TextXS, welcomeStatusText(s)).Muted().Truncated()
 	switch s {
 	case tomeReady:
 		// the check says it is ready; its word is for screen readers
-		return labeledGlyph(gtx, welcomeStatusText(s), func(gtx C) D { return icCheck.Layout(gtx, ui.Space(3.5), th.TonePass) })
+		return labeledGlyph(gtx, welcomeStatusText(s), func(gtx C) D { return icCheck.Layout(gtx, welcomeCheck, th.TonePass) })
 	case tomeFailed:
-		l = th.Text(welcomeStatusSize, f.install.failure).In(th.Destructive).Truncated()
+		l = th.Text(ui.TextXS, f.install.failure).In(th.Destructive).Truncated()
 		return th.Tooltip(root, &t.tip, f.install.failure).Layout(gtx, l.Layout)
 	}
 	return l.Layout(gtx)

@@ -5,7 +5,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -13,13 +12,13 @@ import (
 )
 
 const (
-	shortcutsWidth unit.Dp = 544
-	// shortcutsScrim is the scrim's opacity, the palette's and not a dialog's.
-	shortcutsScrim = 0.5
 	// shortcutsBodyHeight is the share of the room the panel has left that the
 	// list may take.
 	shortcutsBodyHeight = 80
 )
+
+// shortcutsRowPadY makes a line a list row, ui.RowHeight, over its TextSM.
+var shortcutsRowPadY = ui.Space(1)
 
 // shortcutGroup is a titled run of listed shortcuts.
 type shortcutGroup struct {
@@ -59,7 +58,7 @@ func (o *shortcutsOverlay) layout(gtx C, th *ui.Theme, bound hotkeyBindings) {
 	}
 	on := th.On(th.Popover)
 	dlg := th.Dialog(&o.dialog, o.open, i18n.T("shell.shortcutsOverlay.title"), i18n.T("shell.shortcutsOverlay.rebind"))
-	dlg.MaxWidth, dlg.Scrim = shortcutsWidth, shortcutsScrim
+	dlg.MaxWidth = ui.DialogWidthXL
 	dlg.Body = func(gtx C) D { return o.body(gtx, on, shortcutGroupsOf(bound, runtime.GOOS)) }
 	if dlg.Layout(gtx) {
 		o.open = false
@@ -71,12 +70,16 @@ func (o *shortcutsOverlay) body(gtx C, th *ui.Theme, groups []shortcutGroup) D {
 	for _, g := range groups {
 		rows = append(rows, shortcutsHeading(th, g.title))
 		for _, r := range g.rows {
-			rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r) })
+			rows = append(rows, func(gtx C) D { return shortcutLine(gtx, th, r, shortcutsRowPadY) })
 		}
 	}
 	o.list.Axis = layout.Vertical
 	gtx.Constraints.Max.Y = gtx.Constraints.Max.Y * shortcutsBodyHeight / 100
-	return th.ScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	// The lines pad themselves: pulled out by that, their words start and
+	// their keys end on the title's and the ×'s edges.
+	return layout.Inset{Left: -hotkeyLinePadX, Right: -hotkeyLinePadX}.Layout(gtx, func(gtx C) D {
+		return th.ThinScrollArea(&o.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	})
 }
 
 // shortcutsHeading is the group's px-3 pt-3 pb-1 uppercase label.

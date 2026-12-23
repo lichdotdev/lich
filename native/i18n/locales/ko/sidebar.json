@@ -60,9 +60,6 @@
     "schedule": "프롬프트 예약…",
     "scheduled": "예약됨…"
   },
-  "settingsCard": {
-    "close": "설정 닫기"
-  },
   "sessionSidebar": {
     "newSession": "새 세션",
     "newSessionButton": "새로 만들기",

@@ -108,11 +108,10 @@ func (s *sidebar) splitHeader(gtx C, th *ui.Theme, name string, act *sidebarActi
 
 // splitList is the layout's sessions, each project's under its name and in
 // the project sidebar's tree and motion (blockCards): checkouts, mothers and
-// children, browsers. No card is dragged or lit: the order is the project's,
-// and the panes beside the list show which sessions are open and which has
-// the focus.
-func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []splitGroup, act *sidebarAction) D {
-	f := blockFrame{settled: s.splitShown == layoutID, act: act}
+// children, browsers. No card is dragged, the order being the project's;
+// active, the focused pane's session, is the lit one.
+func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []splitGroup, active string, act *sidebarAction) D {
+	f := blockFrame{active: active, settled: s.splitShown == layoutID, act: act}
 	s.splitShown = layoutID
 	var rows []layout.FlexChild
 	for g, group := range groups {

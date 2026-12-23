@@ -54,10 +54,13 @@ func (u *window) tellShowCode(s api.ShowCode) {
 }
 
 // agentPointed opens the lines when the person is looking at the session's
-// terminal. From anywhere else, the stage editor included, it only offers
-// them: taking the screen would pull them off what they are typing into.
+// terminal. From anywhere else, the stage editor and a screen over the stage
+// included, it only offers them: taking the screen would pull them off what
+// they are typing into.
 func (u *window) agentPointed(t codeTarget) {
-	if !u.settings.open && u.model.sessionOnScreen(t.session) && u.model.editorShown() == "" {
+	covered := u.settings.open || u.git.open || u.pulls.open || u.usageView.open || u.extension.open ||
+		u.model.projectScreenShown()
+	if !covered && u.model.sessionOnScreen(t.session) && u.model.editorShown() == "" {
 		u.openCode(t)
 		return
 	}

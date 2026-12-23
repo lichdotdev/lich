@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"math"
 
 	"gioui.org/font"
 	"gioui.org/text"
@@ -98,33 +99,32 @@ func FileIconsFor(light bool) icons.FileIcons {
 
 // Dark is the dark theme (themes/dark.json).
 var Dark = Palette{
-	Background: color.NRGBA{R: 0x10, G: 0x10, B: 0x12, A: 0xff},
-	Foreground: OKLCH(0.985, 0, 0, 1),
-	// color-mix(in oklab, var(--background) 65%, black).
-	Canvas:                  MixOKLab(color.NRGBA{R: 0x10, G: 0x10, B: 0x12, A: 0xff}, color.NRGBA{A: 255}, 0.35),
-	Card:                    OKLCH(0.21, 0.006, 285.885, 1),
-	CardForeground:          OKLCH(0.985, 0, 0, 1),
-	Popover:                 OKLCH(0.21, 0.006, 285.885, 1),
-	PopoverForeground:       OKLCH(0.985, 0, 0, 1),
-	Primary:                 OKLCH(0.92, 0.004, 286.32, 1),
-	PrimaryForeground:       OKLCH(0.21, 0.006, 285.885, 1),
-	Secondary:               OKLCH(0.274, 0.006, 286.033, 1),
-	SecondaryForeground:     OKLCH(0.985, 0, 0, 1),
-	Muted:                   OKLCH(0.274, 0.006, 286.033, 1),
-	MutedForeground:         OKLCH(0.705, 0.015, 286.067, 1),
-	Accent:                  OKLCH(0.274, 0.006, 286.033, 1),
-	AccentForeground:        OKLCH(0.985, 0, 0, 1),
-	Destructive:             OKLCH(0.704, 0.191, 22.216, 1),
-	TonePass:                OKLCH(0.696, 0.17, 162.48, 1),
-	ToneWait:                OKLCH(0.769, 0.188, 70.08, 1),
-	Border:                  OKLCH(1, 0, 0, 0.10),
-	Input:                   OKLCH(1, 0, 0, 0.15),
-	Ring:                    OKLCH(0.552, 0.016, 285.938, 1),
-	Sidebar:                 OKLCH(0.21, 0.006, 285.885, 1),
-	SidebarForeground:       OKLCH(0.985, 0, 0, 1),
-	SidebarAccent:           OKLCH(0.274, 0.006, 286.033, 1),
-	SidebarAccentForeground: OKLCH(0.985, 0, 0, 1),
-	SidebarBorder:           OKLCH(1, 0, 0, 0.10),
+	Background:              color.NRGBA{R: 0x10, G: 0x10, B: 0x10, A: 0xff},
+	Foreground:              color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Canvas:                  color.NRGBA{R: 0x08, G: 0x08, B: 0x0a, A: 0xff},
+	Card:                    color.NRGBA{R: 0x1b, G: 0x1b, B: 0x1b, A: 0xff},
+	CardForeground:          color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Popover:                 color.NRGBA{R: 0x1b, G: 0x1b, B: 0x1b, A: 0xff},
+	PopoverForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Primary:                 color.NRGBA{R: 0xf4, G: 0xf4, B: 0xf5, A: 0xff},
+	PrimaryForeground:       color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Secondary:               color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	SecondaryForeground:     color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Muted:                   color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	MutedForeground:         color.NRGBA{R: 0xa3, G: 0xa3, B: 0xa3, A: 0xff},
+	Accent:                  color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	AccentForeground:        color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Destructive:             color.NRGBA{R: 0xf8, G: 0x71, B: 0x71, A: 0xff},
+	TonePass:                color.NRGBA{R: 0x4a, G: 0xde, B: 0x80, A: 0xff},
+	ToneWait:                color.NRGBA{R: 0xf5, G: 0x9e, B: 0x0b, A: 0xff},
+	Border:                  color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
+	Input:                   color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0x33},
+	Ring:                    color.NRGBA{R: 0x52, G: 0x52, B: 0x52, A: 0xff},
+	Sidebar:                 color.NRGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff},
+	SidebarForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	SidebarAccent:           color.NRGBA{R: 0x26, G: 0x26, B: 0x26, A: 0xff},
+	SidebarAccentForeground: color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	SidebarBorder:           color.NRGBA{R: 0x2a, G: 0x2a, B: 0x2a, A: 0xff},
 	GraphLanes:              graphLanesDark,
 	ToneMerged:              toneMergedDark,
 	ToneNote:                toneNoteDark,
@@ -133,33 +133,32 @@ var Dark = Palette{
 
 // Light is the light theme (themes/light.json).
 var Light = Palette{
-	Background: OKLCH(0.94, 0.003, 286.32, 1),
-	Foreground: OKLCH(0.21, 0.006, 285.885, 1),
-	// color-mix(in oklab, var(--background) 92%, black).
-	Canvas:                  MixOKLab(OKLCH(0.94, 0.003, 286.32, 1), color.NRGBA{A: 255}, 0.08),
-	Card:                    OKLCH(0.98, 0.002, 286.32, 1),
-	CardForeground:          OKLCH(0.21, 0.006, 285.885, 1),
-	Popover:                 OKLCH(0.98, 0.002, 286.32, 1),
-	PopoverForeground:       OKLCH(0.21, 0.006, 285.885, 1),
-	Primary:                 OKLCH(0.21, 0.006, 285.885, 1),
-	PrimaryForeground:       OKLCH(0.985, 0, 0, 1),
-	Secondary:               OKLCH(0.92, 0.003, 286.32, 1),
-	SecondaryForeground:     OKLCH(0.21, 0.006, 285.885, 1),
-	Muted:                   OKLCH(0.935, 0.003, 286.32, 1),
-	MutedForeground:         OKLCH(0.505, 0.016, 285.938, 1),
-	Accent:                  OKLCH(0.9, 0.004, 286.32, 1),
-	AccentForeground:        OKLCH(0.21, 0.006, 285.885, 1),
-	Destructive:             OKLCH(0.577, 0.245, 27.325, 1),
-	TonePass:                OKLCH(0.508, 0.118, 165.612, 1),
-	ToneWait:                OKLCH(0.555, 0.163, 48.998, 1),
-	Border:                  OKLCH(0.888, 0.004, 286.32, 1),
-	Input:                   OKLCH(0.888, 0.004, 286.32, 1),
-	Ring:                    OKLCH(0.6, 0.015, 286.067, 1),
-	Sidebar:                 OKLCH(0.98, 0.002, 286.32, 1),
-	SidebarForeground:       OKLCH(0.21, 0.006, 285.885, 1),
-	SidebarAccent:           OKLCH(0.9, 0.004, 286.32, 1),
-	SidebarAccentForeground: OKLCH(0.21, 0.006, 285.885, 1),
-	SidebarBorder:           OKLCH(0.888, 0.004, 286.32, 1),
+	Background:              color.NRGBA{R: 0xf6, G: 0xf6, B: 0xf7, A: 0xff},
+	Foreground:              color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Canvas:                  color.NRGBA{R: 0xf0, G: 0xf0, B: 0xf1, A: 0xff},
+	Card:                    color.NRGBA{R: 0xf4, G: 0xf4, B: 0xf5, A: 0xff},
+	CardForeground:          color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Popover:                 color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+	PopoverForeground:       color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Primary:                 color.NRGBA{R: 0x18, G: 0x18, B: 0x1b, A: 0xff},
+	PrimaryForeground:       color.NRGBA{R: 0xfa, G: 0xfa, B: 0xfa, A: 0xff},
+	Secondary:               color.NRGBA{R: 0xe2, G: 0xe2, B: 0xe5, A: 0xff},
+	SecondaryForeground:     color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Muted:                   color.NRGBA{R: 0xe2, G: 0xe2, B: 0xe5, A: 0xff},
+	MutedForeground:         color.NRGBA{R: 0x52, G: 0x52, B: 0x52, A: 0xff},
+	Accent:                  color.NRGBA{R: 0xe2, G: 0xe2, B: 0xe5, A: 0xff},
+	AccentForeground:        color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	Destructive:             color.NRGBA{R: 0xdc, G: 0x26, B: 0x26, A: 0xff},
+	TonePass:                color.NRGBA{R: 0x16, G: 0xa3, B: 0x4a, A: 0xff},
+	ToneWait:                color.NRGBA{R: 0xd9, G: 0x77, B: 0x06, A: 0xff},
+	Border:                  color.NRGBA{R: 0xdc, G: 0xdc, B: 0xdf, A: 0xff},
+	Input:                   color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0x33},
+	Ring:                    color.NRGBA{R: 0xa3, G: 0xa3, B: 0xa3, A: 0xff},
+	Sidebar:                 color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+	SidebarForeground:       color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	SidebarAccent:           color.NRGBA{R: 0xe2, G: 0xe2, B: 0xe5, A: 0xff},
+	SidebarAccentForeground: color.NRGBA{R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	SidebarBorder:           color.NRGBA{R: 0xdc, G: 0xdc, B: 0xdf, A: 0xff},
 	GraphLanes:              graphLanesLight,
 	ToneMerged:              toneMergedLight,
 	ToneNote:                toneNoteLight,
@@ -190,6 +189,9 @@ type Theme struct {
 	// Code is the code views' palette, which a Markdown code block is
 	// highlighted with so it matches them; with no Highlight, blocks stay plain.
 	Code godemirror.Theme
+	// ungrounded is the interface's theme, kept where Grounded changed a
+	// color of it.
+	ungrounded *Theme
 }
 
 // On returns a copy of th drawing on surface, for the children of a widget
@@ -198,6 +200,46 @@ func (th *Theme) On(surface color.NRGBA) *Theme {
 	on := *th
 	on.Surface = surface
 	return &on
+}
+
+// Grounded is th for what stands straight on ground, a color the palette need
+// not have been made for, as a terminal theme's is. Its colors stay while its
+// text reads there, the quiet text deepened as far as it must to read too;
+// where the text itself would not, it takes the bundled palette that does.
+func (th *Theme) Grounded(ground color.NRGBA) *Theme {
+	on := th.On(ground)
+	if ground == th.Sidebar {
+		return on
+	}
+	on.Sidebar = ground
+	// a segmented control's track is the quiet text's worst ground
+	track := on.Raised()
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.MutedForeground, track) >= textContrast {
+		return on
+	}
+	on.ungrounded = th.Floating()
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.Foreground, track) >= textContrast {
+		on.MutedForeground = on.readable(on.MutedForeground, track)
+		return on
+	}
+	// shortcut: a ground near mid gray reads under neither palette; push the
+	// tones apart if a theme ever ships one.
+	on.Palette = Dark
+	if Contrast(Light.Foreground, ground) > Contrast(Dark.Foreground, ground) {
+		on.Palette = Light
+	}
+	on.Sidebar = ground
+	return on
+}
+
+// Floating is th for what floats over the window on a surface of its own, a
+// tooltip, a menu or a popover: the interface's palette, even where th is
+// Grounded.
+func (th *Theme) Floating() *Theme {
+	if th.ungrounded == nil {
+		return th
+	}
+	return th.ungrounded.On(th.Surface)
 }
 
 // Over is c composited onto th.Surface as a browser would: every translucent
@@ -209,6 +251,136 @@ func (th *Theme) Over(c color.NRGBA) color.NRGBA {
 		panic("ui: Theme.Over without an opaque Surface; set it, or draw under th.On(background)")
 	}
 	return Over(th.Surface, c)
+}
+
+// The tones a theme file has no token for are derived from the ones it has,
+// so every published theme gets them.
+const (
+	// textContrast is the WCAG 2.1 AA ratio for body text (SC 1.4.3).
+	textContrast = 4.5
+
+	softMix    = 0.43 // Foreground toward MutedForeground
+	dimMix     = 0.35 // MutedForeground toward Sidebar
+	faintMix   = 0.52 // MutedForeground toward Sidebar
+	raisedFill = 0.03 // Foreground over the surface
+	liftedFill = 0.08 // Foreground over the surface
+	strongFill = 0.2  // Foreground over the surface
+
+	strongFloor = 0.12 // still apart from liftedFill
+	strongStep  = 0.01
+
+	inkStep = 0.05
+)
+
+// Soft is the text of a row at rest, between Foreground and MutedForeground,
+// or Foreground where the theme would leave that tone hard to read.
+func (th *Theme) Soft() color.NRGBA {
+	soft := MixOKLab(th.Foreground, th.MutedForeground, softMix)
+	if Contrast(soft, th.Surface) < textContrast {
+		return th.Foreground
+	}
+	return soft
+}
+
+// Dim is a group label, a meta fact, a placeholder.
+func (th *Theme) Dim() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, dimMix) }
+
+// Faint is the quietest text: a count beside a label, a time.
+func (th *Theme) Faint() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, faintMix) }
+
+// Raised is the fill one step above th.Surface: a composer, a tray, a card.
+func (th *Theme) Raised() color.NRGBA { return th.Over(Alpha(th.Foreground, raisedFill)) }
+
+// Lifted is the fill of a button that stands beside the one that answers: a
+// Secondary or an Outline one, over a dialog as over an island.
+func (th *Theme) Lifted() color.NRGBA { return th.Over(Alpha(th.Foreground, liftedFill)) }
+
+// Strong is the fill of the button that answers a dialog or a toast. Where a
+// theme's Foreground would not read on it, it is the strongest fill it does
+// read on, never under strongFloor.
+func (th *Theme) Strong() color.NRGBA {
+	for step := 0; ; step++ {
+		share := max(strongFill-float32(step)*strongStep, strongFloor)
+		fill := th.Over(Alpha(th.Foreground, share))
+		if share == strongFloor || Contrast(th.Foreground, fill) >= textContrast {
+			return fill
+		}
+	}
+}
+
+// Ink is c as text. A light theme's state tones are picked for dots and icons,
+// so one used as text is deepened toward Foreground until it reads on the
+// darkest surface it stands on, the active row. Every other color is kept.
+func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
+	if c != th.TonePass && c != th.ToneWait && c != th.Destructive || !isLight(th) {
+		return c
+	}
+	return th.readable(c, Over(th.Sidebar, th.Accent))
+}
+
+// readable is c deepened toward Foreground until it reads on ground.
+func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
+	ink := c
+	// half a step past 1, which the additions fall short of or overshoot
+	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1+inkStep/2; mix += inkStep {
+		ink = MixOKLab(c, th.Foreground, mix)
+	}
+	return ink
+}
+
+// floatEdgeContrast is the least a light theme's border must stand apart from
+// its popover to be the edge of one.
+const floatEdgeContrast = 1.05
+
+// FloatEdge is the 1px edge of a floating surface, on the surface under it. A
+// light theme's surface is white on white, which takes the theme's own edge
+// while that edge shows.
+func (th *Theme) FloatEdge() color.NRGBA {
+	if isLight(th) {
+		if edge := th.Over(th.Border); Contrast(edge, th.Over(th.Popover)) >= floatEdgeContrast {
+			return edge
+		}
+	}
+	return th.Over(Alpha(th.Foreground, menuRingOpacity))
+}
+
+// The amber of an open conflict on a light theme, #fbe9b8 on the default one.
+// Mixing ToneWait into white only reaches a peach, so its hue is turned as far
+// as amberHue; a hue already past it is kept, short of reading green.
+const (
+	amberLightness = 0.937
+	amberChroma    = 0.066
+	amberTurn      = 32
+	amberHue       = 90.3
+	// amberDepth is how much of a deeper share goes to lightness and chroma.
+	amberDepth = 0.3
+)
+
+// ConflictShare is how much of ToneWait an open conflict's lines take on a
+// dark theme, past a changed line's tint so that what waits reads first.
+const ConflictShare = 0.27
+
+// ConflictFill is the fill under what waits on the person, on th.Surface:
+// ConflictShare for an open conflict's line, more for the words in it, less
+// for the strip that announces it.
+func (th *Theme) ConflictFill(share float64) color.NRGBA {
+	if !isLight(th) {
+		return MixOKLab(th.Surface, th.ToneWait, share)
+	}
+	tone := toOKLab(th.ToneWait)
+	hue := math.Atan2(tone[2], tone[1]) * 180 / math.Pi
+	deeper := (share - ConflictShare) * amberDepth
+	return OKLCH(amberLightness-deeper, amberChroma+deeper, max(hue, min(hue+amberTurn, amberHue)), 1)
+}
+
+// CodeCard is the fill and edge of a card standing between lines of code. A
+// light theme's card tone is its code's, so there it takes the island's fill
+// with the theme's edge; a dark one has no edge.
+func (th *Theme) CodeCard() (fill, edge color.NRGBA) {
+	if !isLight(th) {
+		return th.Card, color.NRGBA{}
+	}
+	return th.Sidebar, Over(th.Sidebar, th.Border)
 }
 
 // Space is Tailwind's spacing scale: p-2.5 is Space(2.5).
@@ -230,3 +402,16 @@ const (
 	RadiusLG unit.Dp = 8
 	RadiusXL unit.Dp = 12
 )
+
+// The radii with a role: an island, and a menu or a tray inside one.
+const (
+	RadiusIsland         = RadiusXL
+	RadiusMenu   unit.Dp = 10
+)
+
+// RowHeight is a list row's: sidebar, palette, popover, pull requests.
+const RowHeight unit.Dp = 28
+
+// InnerRadius is the radius of what stands gap inside a corner of radius
+// outer, so the two curves share a center.
+func InnerRadius(outer, gap unit.Dp) unit.Dp { return max(outer-gap, 0) }

@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/io/input"
 	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestAChatCarriesNoBalloonsAndNoBand(t *testing.T) {
@@ -23,19 +25,21 @@ func TestAChatCarriesNoBalloonsAndNoBand(t *testing.T) {
 		name string
 		v    stageView
 		want int
+		// a layout's panes keep their own band, so the stage's is none
+		shown bool
 	}{
-		{"a chat", stageView{active: chat, hasActive: true}, 0},
-		{"a layout whose focus is a chat", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 42},
-		{"a layout of chats", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "b": {ID: "b", Kind: "codex", View: api.ViewChat}}}, 0},
-		{"a layout whose focus is a terminal", stageView{active: terminal, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 42},
-		{"the same agent as a terminal", stageView{active: terminal, hasActive: true}, 52},
+		{"a chat", stageView{active: chat, hasActive: true}, 0, false},
+		{"a layout whose focus is a chat", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 0, true},
+		{"a layout of chats", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "b": {ID: "b", Kind: "codex", View: api.ViewChat}}}, 0, false},
+		{"a layout whose focus is a terminal", stageView{active: terminal, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 0, true},
+		{"the same agent as a terminal", stageView{active: terminal, hasActive: true}, 44, true},
 	}
 	for _, c := range cases {
 		if got := u.ptyBand(pxGtx(), c.v); got != c.want {
 			t.Errorf("%s: band %d, want %d", c.name, got, c.want)
 		}
-		if got := u.balloonsShown(c.v); got != (c.want > 0) {
-			t.Errorf("%s: balloons shown %v with a band of %d", c.name, got, c.want)
+		if got := u.balloonsShown(c.v); got != c.shown {
+			t.Errorf("%s: balloons shown %v, want %v", c.name, got, c.shown)
 		}
 	}
 }
@@ -100,7 +104,7 @@ func TestSendAndStopAreIconsThatNameThemselvesInATooltip(t *testing.T) {
 	f.waitCall(t, api.ChatCancel.Name)
 }
 
-func TestTheComposerGrowsFromThreeLinesToACeiling(t *testing.T) {
+func TestTheComposerGrowsFromItsFloorToACeiling(t *testing.T) {
 	u, r, _ := chatFrames(t, api.ViewChat)
 	r.settle(t)
 	height := func() int {
@@ -113,8 +117,8 @@ func TestTheComposerGrowsFromThreeLinesToACeiling(t *testing.T) {
 		return 0
 	}
 	empty := height()
-	if empty < 3*22+2*14+32 {
-		t.Errorf("empty box %dpx tall, want three lines of text, its padding and the foot", empty)
+	if empty != 96 {
+		t.Errorf("empty box %dpx tall, want 96", empty)
 	}
 	p := u.chats.pane("s1")
 	p.editor.SetText(strings.Repeat("line\n", 3))
@@ -143,8 +147,8 @@ func TestTheChangesFollowTheBranchUnderTheBox(t *testing.T) {
 		t.Errorf("branch at y=%v, changes at y=%v: want them on the line under the box", branch.Y, changes.Y)
 	}
 	r.click(t, changes)
-	if !u.footer.dock.showing(dockReview) {
-		t.Error("the changes item did not open Review")
+	if !u.footer.git.open || u.footer.git.tab() != gitTabChanges {
+		t.Error("the changes item did not open Changes")
 	}
 }
 
@@ -375,7 +379,7 @@ func TestTheChangesItemHasNoFillAtRestAndNeverTheLitOne(t *testing.T) {
 	r.settle(t)
 	rest := r.drawn()
 	u.footer.w("changes").pressed = true
-	u.footer.dock.show(dockReview)
+	u.footer.git.reveal()
 	r.settle(t)
 	if r.drawn() != rest {
 		t.Error("the item changed with Review open: it must not be drawn pressed")
@@ -390,11 +394,11 @@ func TestTheChangesItemHasNoFillAtRestAndNeverTheLitOne(t *testing.T) {
 // The line under the box has chatCrumbsPad over it, between the box and the
 // line, and under it, between the line and the bottom edge of the island, over
 // the composer's own pad.
-func TestTheLineUnderTheBoxHasSpace2OnBothSides(t *testing.T) {
+func TestTheLineUnderTheBoxHasSpace1AndAHalfOverIt(t *testing.T) {
 	_, r, _ := chatFrames(t, api.ViewChat)
 	r.settle(t)
-	if chatCrumbsPad != 8 {
-		t.Errorf("the room around the line is %v, want Space(2), 8dp", chatCrumbsPad)
+	if chatCrumbsPad != 6 {
+		t.Errorf("the room around the line is %v, want Space(1.5), 6dp", chatCrumbsPad)
 	}
 	top := labelTop(t, r, "main")
 	boxBottom := -1
@@ -445,5 +449,77 @@ func TestTheChangesItemsFillGrowsOutwardFromItsText(t *testing.T) {
 	}
 	if text := labelTop(t, r, "+0"); text-item.Min.Y != int(chatChangesPadY) {
 		t.Errorf("the text is %dpx under the fill's top, want %v", text-item.Min.Y, chatChangesPadY)
+	}
+}
+
+// A conflict shows where the line counts stand, a rebase's too, which leaves
+// no merge to name on the branch.
+func TestTheChangesItemShowsConflicts(t *testing.T) {
+	in := busySession()
+	in.git.Conflicted = []string{"a.go", "b.go"}
+	u, r, _ := chatFramesIn(t, api.ViewChat, rigWindow, in)
+	r.settle(t)
+	if !r.shows("2") || r.shows("+0") {
+		t.Fatalf("want the two conflicts where the line counts stand:\n%s", r.drawn())
+	}
+	r.click(t, r.at(t, "2"))
+	if !u.footer.git.open {
+		t.Error("the conflict count did not open Changes")
+	}
+}
+
+// A chat's chips are cut to the room, never left out as the footer's items
+// are: the mode says what the agent may do without asking.
+func TestANarrowChatKeepsItsModeChip(t *testing.T) {
+	for _, mode := range []backend.ChatChoice{
+		{ID: "bypassPermissions", Label: "Bypass permissions", Danger: true},
+		{ID: "plan", Label: "Plan mode"},
+	} {
+		u, r, _ := chatFramesIn(t, api.ViewChat, image.Pt(377, 700), busySession())
+		opts := chatOptions()
+		opts[2].Current, opts[2].Choices = mode.ID, []backend.ChatChoice{mode}
+		u.model.chat.setOptions("s1", opts)
+		r.settle(t)
+		if !r.shows(mode.Label) {
+			t.Errorf("%s is gone from a 377 wide chat:\n%s", mode.Label, r.drawn())
+		}
+	}
+}
+
+// The line under another pane's composer is inert: no click target, no hand
+// cursor, no tooltip and no hover fill.
+func TestAnUnfocusedPanesComposerLineIsInert(t *testing.T) {
+	u, r := stageFrames(t, dockArtifacts)
+	in := busySession()
+	in.sessionID = "b"
+	checkout := footerSlot{ID: "checkout", Text: "feat/b", Hint: "Where b works"}
+	changes := footerSlot{ID: "changes"}
+	u.footer.shown.sessionID = "a"
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.root.Layout(gtx, func(gtx C) D {
+			u.chatCrumbs(gtx, th, sessionView{ID: "b"}, in, chatFooter{checkout: &checkout, changes: &changes}, ui.TextXS)
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	r.settle(t)
+	line := r.glyph(t, "feat/b")
+	for _, n := range r.nodes() {
+		// the root's own area fills the window
+		if b := n.Desc.Bounds; n.Desc.Gestures&input.ClickGesture != 0 && !b.Empty() && b.Dy() < int(ui.RowHeight) {
+			t.Errorf("a click target at %v", b)
+		}
+	}
+	rest := r.drawn()
+	for x := 4; x < rigWindow.X/2; x += 8 {
+		r.hover(f32.Pt(float32(x), float32(line.Y)))
+		if r.router.Cursor() == pointer.CursorPointer {
+			t.Fatalf("a hand cursor at x=%d", x)
+		}
+		r.now = r.now.Add(2 * time.Second)
+		r.settle(t)
+		if got := r.drawn(); got != rest {
+			t.Fatalf("hovering x=%d drew something more:\n%s", x, got)
+		}
 	}
 }

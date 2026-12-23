@@ -1,41 +1,49 @@
 package main
 
 import (
+	"image"
 	"testing"
 	"time"
+
+	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// reviewRig is stageFrames on the Review tab of a checkout in, keeping the
-// backend so a test can change the diff it answers.
+// reviewRig is the Review on its own under a header with its actions, as the
+// Changes screen holds it, over a checkout in, keeping the backend so a test
+// can change the diff it answers.
 func reviewRig(t *testing.T, in footerInput) (*reviewPanel, *frameRig, *sidebarBackend) {
 	t.Helper()
 	r := newFrameRig(rigWindow, nil)
-	u := &window{model: newModel(nil, r.invalidate), terms: &terminals{byID: map[string]*termView{}, invalidate: r.invalidate}}
-	u.topbar = newTopbar(&u.root)
-	u.sidebar = newSidebar(&u.root)
+	var root ui.Root
 	f, client := newSidebarBackend(t)
-	u.ctx, u.client = t.Context(), client
-	comments := new(commentStore)
-	code := newCodeTab(client, r.invalidate, comments, func(ui.Toast) {}, func(string, string, int) {})
-	review, err := newReviewPanel(client, &u.root, comments, "monospace", 12, r.invalidate, func(ui.Toast) {})
+	review, err := newReviewPanel(client, &root, new(commentStore), "monospace", 12, r.invalidate, func(ui.Toast) {})
 	if err != nil {
 		t.Fatal(err)
 	}
-	u.dock = newDock(code, review, newArtifactsTab(new(artifactStore)), nil)
-	u.dock.tab = dockReview
-	u.footer = newFooter(u.ctx, client, &u.root, newFooterUsage(), newPlanQuota(quotaReader(client), r.invalidate), r.invalidate)
-	u.footer.dock = u.dock
+	read := dockInput{sessionID: in.sessionID, checkout: in.path, git: in.git, isGit: in.isGit}
 	r.draw = func(gtx C, th *ui.Theme) {
-		u.theme = th
-		u.root.Layout(gtx, func(gtx C) D {
-			if err := u.stageRow(gtx, stageView{in: in}); err != nil {
-				t.Fatal(err)
-			}
-			return D{Size: gtx.Constraints.Max}
+		root.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(dockHeaderHeight)))
+					if !in.isGit || in.git.Files == 0 {
+						return D{Size: gtx.Constraints.Max}
+					}
+					layout.E.Layout(gtx, func(gtx C) D { return review.layoutActions(gtx, th) })
+					return D{Size: gtx.Constraints.Max}
+				}),
+				layout.Flexed(1, func(gtx C) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					if err := review.layoutBody(gtx, th, read); err != nil {
+						t.Fatal(err)
+					}
+					return D{Size: gtx.Constraints.Max}
+				}),
+			)
 		})
 	}
 	return review, r, f
@@ -100,5 +108,28 @@ func TestReviewTooltipShowsAfterItsDelayWhileTheBodyReplays(t *testing.T) {
 	}
 	if !r.shows(blocked) {
 		t.Fatalf("the commit button's tooltip never showed:\n%s", r.drawn())
+	}
+}
+
+// A file picked in the list is shown, whatever "collapse all" or an open
+// resolver would have kept over it.
+func TestAPickedFileShowsItsCard(t *testing.T) {
+	p, r, _ := reviewRig(t, changedInput)
+	r.settle(t)
+	card := &fileCard{}
+	p.cards, p.order = map[string]*fileCard{"b": card}, []string{"b"}
+	p.bulkOpen, p.bulk = false, p.bulk+1
+	p.resolving = "a"
+	p.reveal("b")
+	if p.resolving != "" {
+		t.Error("the resolver of another file stays over the picked one")
+	}
+	if !card.open || card.bulkSeen != p.bulk {
+		t.Error("collapse all shuts the picked card again")
+	}
+	p.resolving = "b"
+	p.reveal("b")
+	if p.resolving != "b" {
+		t.Error("picking the file being resolved left its resolver")
 	}
 }

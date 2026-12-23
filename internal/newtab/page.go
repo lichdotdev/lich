@@ -21,8 +21,8 @@ const maxArtifacts = 8
 var Fallback = api.BrowserNewTabPageOptions{
 	Lang: "en",
 	Colors: api.BrowserNewTabColors{
-		Background: "#101012", Card: "#18181b", Foreground: "#fafafa", Muted: "#a1a1aa",
-		Border: "#ffffff1a", Accent: "#27272a", Pass: "#10b981",
+		Background: "#101010", Card: "#1b1b1b", Foreground: "#fafafa", Muted: "#a3a3a3",
+		Border: "#2a2a2a", Accent: "#262626", Pass: "#4ade80",
 	},
 	Text: api.BrowserNewTabText{
 		Title: "New tab", Address: "Enter an address, or pick below", AddressError: "That address cannot be opened.",

@@ -61,9 +61,6 @@
     "schedule": "Programar prompt…",
     "scheduled": "Programado…"
   },
-  "settingsCard": {
-    "close": "Cerrar ajustes"
-  },
   "sessionSidebar": {
     "newSession": "Nueva sesión",
     "newSessionButton": "Nueva",

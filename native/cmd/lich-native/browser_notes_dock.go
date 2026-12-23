@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	"log"
+	"math"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -34,7 +36,8 @@ var (
 )
 
 var (
-	notesPillPad = ui.Space(1)
+	notesPillPad  = ui.Space(1)
+	notesPillLift = ui.Space(3)
 	// notesTab is the folded bar: wide enough to hit, low enough to cover
 	// nothing of the page.
 	notesTabWidth  = unit.Dp(44)
@@ -88,7 +91,7 @@ func (u *window) notesDock(gtx C, p *browserPaneUI, session string) {
 		u.notesTray(gtx, p, session)
 	case n.picking || n.drawing || !u.notesBar.folded:
 		n.trayShown = time.Time{}
-		n.docked = u.notesChip(gtx, n, gtx.Dp(gutter), paneRadius, func(gtx C) D { return u.notesPill(gtx, n) })
+		n.docked = u.notesChip(gtx, n, gtx.Dp(notesPillLift), paneRadius, func(gtx C) D { return u.notesPill(gtx, n) })
 	default:
 		n.trayShown, n.docked = time.Time{}, 0
 		u.notesChip(gtx, n, 0, ui.RadiusLG, func(gtx C) D {
@@ -174,56 +177,81 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Foreground, ui.FloatRingOpacity)), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	// A stroke twice as wide clipped to the shape: the inside half, the only
+	// one a native page leaves showing, on a tab's square foot too.
+	inside := shape.Push(gtx.Ops)
+	paint.FillShape(gtx.Ops, th.On(th.Popover).FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(2))}.Op())
+	inside.Pop()
 	return d.Size.Y + lift
 }
 
 // notesPill is the bar with nothing waiting: the tools and the arrow that
-// folds it.
+// folds it, and the pencil's controls over them. The bar is centered and
+// grows up, so its line in its middle leaves Draw under the pointer that
+// turned it on.
 func (u *window) notesPill(gtx C, n *browserNotes) D {
-	th := u.theme
-	return layout.UniformInset(notesPillPad).Layout(gtx, func(gtx C) D {
+	tools, sketch := u.noteTools(gtx, n)
+	line := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.noteTools(gtx, n) }),
-			ui.Gap(1),
-			layout.Rigid(th.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout),
-		)
+			layout.Rigid(tools.layout), ui.Gap(1),
+			layout.Rigid(u.theme.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout))
+	}
+	return layout.UniformInset(notesPillPad).Layout(gtx, func(gtx C) D {
+		if !n.drawing {
+			return line(gtx)
+		}
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(sketch.layout), layout.Rigid(layout.Spacer{Height: ui.Space(1)}.Layout), layout.Rigid(line))
 	})
 }
 
-// noteTools is Select and Draw, the one that is on filled, and the pencil's
-// colors beside them while it draws.
-func (u *window) noteTools(gtx C, n *browserNotes) D {
+// noteTools are Select and Draw, the one that is on filled, and, while it
+// draws, the pencil's shape, colors and eraser. Each is as wide as it stands
+// whole, for the bar to place beside or over the other.
+func (u *window) noteTools(gtx C, n *browserNotes) (tools, sketch recorded) {
+	// The bar is the popover's surface: a fill is a step over it.
+	bar := u.theme.On(u.theme.Popover)
 	tool := func(click *ui.Clickable, ic *icons.Icon, label string, on bool) layout.Widget {
-		b := u.theme.Button(click, label)
+		b := bar.Button(click, label)
 		b.Icon, b.Size, b.Variant = ic, ui.SizeSM, ui.VariantGhost
 		if on {
 			b.Variant = ui.VariantSecondary
 		}
 		return b.Layout
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			hint := u.theme.Tooltip(&u.root, &n.selectHint, i18n.T("layouts.browser.pickHint"))
-			return u.spot(gtx, tourBrowserPick, func(gtx C) D {
-				return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
-			})
-		}),
-		ui.Gap(0.5),
-		layout.Rigid(tool(&n.drawTool, icBrowserDraw, i18n.T("layouts.browser.toolDraw"), n.drawing)),
-		layout.Rigid(func(gtx C) D {
-			if !n.drawing {
-				return D{}
-			}
-			return layout.Inset{Left: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.sketchModePicker(gtx, n) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			if !n.drawing {
-				return D{}
-			}
-			return layout.Inset{Left: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.inkSwatches(gtx, n) })
-		}),
-	)
+	gtx.Constraints = layout.Constraints{Max: image.Pt(math.MaxInt32, gtx.Constraints.Max.Y)}
+	tools = record(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				hint := u.theme.Tooltip(&u.root, &n.selectHint, toolHint(i18n.T("layouts.browser.pickHint"), "X"))
+				return u.spot(gtx, tourBrowserPick, func(gtx C) D {
+					return hint.Layout(gtx, tool(&n.selectTool, icBrowserPick, i18n.T("layouts.browser.toolSelect"), n.picking))
+				})
+			}),
+			ui.Gap(0.5),
+			layout.Rigid(func(gtx C) D {
+				label := i18n.T("layouts.browser.toolDraw")
+				hint := u.theme.Tooltip(&u.root, &n.drawHint, toolHint(label, "D"))
+				return hint.Layout(gtx, tool(&n.drawTool, icBrowserDraw, label, n.drawing))
+			}),
+		)
+	})
+	if n.drawing {
+		sketch = record(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return u.sketchModePicker(gtx, n) }),
+				ui.Gap(1),
+				layout.Rigid(func(gtx C) D { return u.inkSwatches(gtx, n) }),
+			)
+		})
+	}
+	return tools, sketch
+}
+
+// toolHint is a note tool's tooltip: what it does and the chord that turns it
+// on, Ctrl+Shift (or ⌘⇧) and key.
+func toolHint(label, key string) string {
+	return label + " · " + formatCombo(combo{Mod: true, Shift: true, Key: key}, runtime.GOOS == "darwin")
 }
 
 func (u *window) sketchModePicker(gtx C, n *browserNotes) D {
@@ -240,8 +268,11 @@ func (u *window) sketchModePicker(gtx C, n *browserNotes) D {
 			n.drawMode, n.erasing = mode, false
 		}}
 	}
-	trigger := u.theme.Button(&n.shapeMenuTrigger, "")
-	trigger.Icon, trigger.Size, trigger.Variant = sketchModeIcon(n.drawMode), ui.SizeIconSM, ui.VariantOutline
+	trigger := u.theme.On(u.theme.Popover).Button(&n.shapeMenuTrigger, "")
+	trigger.Icon, trigger.Size, trigger.Variant = sketchModeIcon(n.drawMode), ui.SizeIconSM, ui.VariantSecondary
+	if n.erasing {
+		trigger.Variant = ui.VariantGhost
+	}
 	menu := u.theme.DropdownMenu(&u.root, &n.shapeMenuMenu, entries[:])
 	hint := u.theme.Tooltip(&u.root, &n.shapeMenuHint, i18n.T("layouts.browser.sketchTool"))
 	return menu.Layout(gtx, func(gtx C) D { return hint.Layout(gtx, trigger.Layout) })

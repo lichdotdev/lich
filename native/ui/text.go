@@ -104,7 +104,7 @@ func (l LabelStyle) Layout(gtx layout.Context) layout.Dimensions {
 
 func (l LabelStyle) draw(gtx layout.Context) layout.Dimensions {
 	colorMacro := op.Record(gtx.Ops)
-	paint.ColorOp{Color: l.Color}.Add(gtx.Ops)
+	paint.ColorOp{Color: l.theme.Ink(l.Color)}.Add(gtx.Ops)
 	material := colorMacro.Stop()
 	w := widget.Label{MaxLines: l.MaxLines, Truncator: "…", LineHeight: l.LineHeight, Alignment: l.Align}
 	if l.LineHeight != 0 {

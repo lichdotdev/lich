@@ -73,6 +73,11 @@ func (p *reviewPanel) scrollArea(gtx C, th *ui.Theme, count int, item layout.Lis
 		bulk: p.bulk, family: p.family, size: p.size}, count)
 	bar := th.ScrollArea(&p.list).ScrollbarStyle
 	barWidth := gtx.Dp(bar.Width())
+	// On Pulls the cards end a gutter off the island, under the header's
+	// buttons, and the bar lies over that gutter instead of taking a lane.
+	if p.pr != nil {
+		barWidth = 0
+	}
 	inner := gtx
 	inner.Constraints.Max.X = max(inner.Constraints.Max.X-barWidth, 0)
 	inner.Constraints.Min.X = max(inner.Constraints.Min.X-barWidth, 0)

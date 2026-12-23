@@ -132,7 +132,7 @@ func (u *window) childrenChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView) 
 	return footerButton(gtx, th, &u.root, &p.childrenChip, i18n.T("chat.children.title"), true, false, func(gtx C, th *ui.Theme, fg color.NRGBA) D {
 		var row []layout.FlexChild
 		for i := range shown[:min(len(shown), chatChildCorners)] {
-			row = append(row, layout.Rigid(func(gtx C) D { return u.childCorner(gtx, th, &shown[i]) }), ui.Gap(0.75))
+			row = append(row, layout.Rigid(func(gtx C) D { return u.childCorner(gtx, th, &shown[i]) }), ui.Gap(1))
 		}
 		if extra := len(shown) - chatChildCorners; extra > 0 {
 			row = append(row, layout.Rigid(th.Text(ui.TextXS, "+"+strconv.Itoa(extra)).Mono().Muted().Layout))
@@ -141,7 +141,7 @@ func (u *window) childrenChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView) 
 		if len(parts) == 0 {
 			parts = []toned{{text: i18n.T("chat.children.count", i18n.Args{"count": len(kids)}), ink: fg}}
 		}
-		row = append(row, ui.Gap(0.75), layout.Rigid(func(gtx C) D { return tonedParts(gtx, th, parts) }))
+		row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return tonedParts(gtx, th, parts) }))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }

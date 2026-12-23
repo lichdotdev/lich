@@ -823,6 +823,14 @@ func (m *model) shownPaths() []string {
 	for _, s := range p.Sessions {
 		add(m.shownPath(*p, s))
 	}
+	// A layout's panes each keep a footer, another project's included.
+	if t, ok := m.shownLayoutLocked(); ok {
+		for _, id := range t.sessions() {
+			if p, i := m.sessionAt(id); p != nil {
+				add(m.shownPath(*p, p.Sessions[i]))
+			}
+		}
+	}
 	// The footer reads the project's own checkout while no card is active.
 	if !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		add(p.Path)

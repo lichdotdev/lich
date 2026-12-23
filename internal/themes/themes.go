@@ -459,10 +459,10 @@ func validateTheme(theme Theme) error {
 	if err := validateSource(theme.Source); err != nil {
 		return err
 	}
-	if err := validateColors("app", theme.App, appTokens, appColorValue, true); err != nil {
+	if err := validateColors("app", theme.App, appAllowedTokens, appTokens, appColorValue); err != nil {
 		return err
 	}
-	if err := validateColors("terminal", theme.Terminal, terminalTokens, terminalColorValue, false); err != nil {
+	if err := validateColors("terminal", theme.Terminal, terminalTokens, nil, terminalColorValue); err != nil {
 		return err
 	}
 	for _, key := range []string{"background", "foreground"} {
@@ -515,9 +515,8 @@ func validateID(id string) error {
 func validateColors(
 	group string,
 	colors map[string]string,
-	allowed map[string]struct{},
+	allowed, required map[string]struct{},
 	value *regexp.Regexp,
-	requireAll bool,
 ) error {
 	if colors == nil {
 		return fmt.Errorf("%s colors are required", group)
@@ -530,11 +529,9 @@ func validateColors(
 			return err
 		}
 	}
-	if requireAll {
-		for key := range allowed {
-			if _, ok := colors[key]; !ok {
-				return fmt.Errorf("%s.%s is required", group, key)
-			}
+	for key := range required {
+		if _, ok := colors[key]; !ok {
+			return fmt.Errorf("%s.%s is required", group, key)
 		}
 	}
 	return nil

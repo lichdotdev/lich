@@ -28,7 +28,6 @@
     "revert": "Revertir"
   },
   "panel": {
-    "close": "Cerrar el panel de Git",
     "searchPlaceholder": "Buscar commits",
     "pathPlaceholder": "Ruta",
     "branchPlaceholder": "Buscar o crear una rama",
@@ -124,9 +123,9 @@
   },
   "resolve": {
     "open": "Resolver",
-    "left": {
-      "one": "{name} · queda {count} conflicto",
-      "other": "{name} · quedan {count} conflictos"
+    "conflictsLeft": {
+      "one": "queda {count} conflicto",
+      "other": "quedan {count} conflictos"
     },
     "prev": "Cambio anterior",
     "next": "Siguiente cambio",
@@ -159,7 +158,6 @@
     "readPart": "Leyó las primeras {read} líneas de {total}",
     "writeFailed": "No se pudo escribir el mensaje: {error}",
     "readFailed": "No se pudieron leer los cambios: {error}",
-    "none": "No hay cambios sin commit.",
     "all": "Todos",
     "allFiles": "Marcar todos los archivos",
     "commitFiles": {

@@ -4,7 +4,11 @@ package main
 // tab renders a Markdown card, in place of its source or beside it.
 
 import (
+	"image"
+
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -55,15 +59,22 @@ func (p *fileEditor) markdownToggles(gtx C, th *ui.Theme, root *ui.Root) D {
 	case mdSplit:
 		splitLabel = i18n.T("dock.filesPanel.showSource")
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return th.IconAction(root, &p.md.splits, icSplit, splitLabel, p.md.mode == mdSplit).Layout(gtx)
-		}),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D {
-			return th.IconAction(root, &p.md.toggle, icMarkdownPreview, label, p.md.mode == mdRendered).Layout(gtx)
-		}),
-	)
+	// The two read as one segmented control: a raised track around them.
+	row := func(gtx C) D {
+		return layout.UniformInset(ui.Space(0.5)).Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					return th.IconAction(root, &p.md.splits, icSplit, splitLabel, p.md.mode == mdSplit).Layout(gtx)
+				}),
+				ui.Gap(0.5),
+				layout.Rigid(func(gtx C) D {
+					return th.IconAction(root, &p.md.toggle, icMarkdownPreview, label, p.md.mode == mdRendered).Layout(gtx)
+				}),
+			)
+		})
+	}
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, th.Raised(), ui.RadiusLG) }, row)
 }
 
 func (m *codeMarkdown) pick(mode markdownMode) markdownMode {
@@ -73,14 +84,26 @@ func (m *codeMarkdown) pick(mode markdownMode) markdownMode {
 	return mode
 }
 
+// markdownWidth is the widest a rendered page runs, centered on the stage.
+const markdownWidth = unit.Dp(720)
+
 // markdownBody renders what the editor holds, unsaved changes included.
 func (p *fileEditor) markdownBody(gtx C, th *ui.Theme) D {
 	text := p.ed.State().Doc()
-	inset, viewport := ui.Space(3), gtx.Constraints.Max.Y
+	inset := layout.Inset{Top: ui.Space(2), Bottom: editorTextColumn, Left: ui.Space(6), Right: ui.Space(6)}
+	if p.edge != 0 {
+		inset.Left, inset.Right = p.edge, p.edge
+	}
+	viewport := gtx.Constraints.Max.Y
 	return th.ScrollArea(&p.md.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
-		window := markdown.ViewportWindow(p.md.scroll.Position.Offset-gtx.Dp(inset), viewport)
-		return layout.UniformInset(inset).Layout(gtx, func(gtx C) D {
-			return p.md.rendered.LayoutDocumentWindow(gtx, th, p.rel, text, func(url string) { openLink(p.client, p.env.notify, url) }, window)
+		window := markdown.ViewportWindow(p.md.scroll.Position.Offset-gtx.Dp(inset.Top), viewport)
+		return inset.Layout(gtx, func(gtx C) D {
+			full := gtx.Constraints.Max.X
+			width := min(full, gtx.Dp(markdownWidth))
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
+			defer op.Offset(image.Pt((full-width)/2, 0)).Push(gtx.Ops).Pop()
+			d := p.md.rendered.LayoutDocumentWindow(gtx, th, p.rel, text, func(url string) { openLink(p.client, p.env.notify, url) }, window)
+			return D{Size: image.Pt(full, d.Size.Y)}
 		})
 	})
 }

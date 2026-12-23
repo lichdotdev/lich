@@ -3,7 +3,6 @@ package main
 import (
 	"image"
 	"slices"
-	"strings"
 
 	"gioui.org/font"
 	"gioui.org/io/semantic"
@@ -20,33 +19,28 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The detail, the site's dialog in the window's (settings-catalog, frame 3).
+// The detail, from gockup's DS · Extensions, detail: a floating panel with its
+// cover and screenshots in wells.
 var (
-	detailPad        = ui.Space(6) // .xd .sb padding 24px 24px 8px
+	detailPad        = ui.Space(6)
 	detailBodyBelow  = ui.Space(2)
-	detailMargin     = ui.Space(16)  // max-height calc(100% - 64px)
-	detailMinWidth   = unit.Dp(736)  // .xd width 46rem
-	detailIconSize   = ui.Space(14)  // .xd-icon 56px
-	detailIconRadius = unit.Dp(10)   // .xd-icon rounded 10px
-	detailIconGlyph  = ui.Space(7)   // .xd-icon .i 28px
-	detailHeadGap    = ui.Space(3.5) // .xd-head gap 14px
-	detailCloseInset = ui.Space(3)   // .xd .x top-3 right-3
-	detailDescAbove  = ui.Space(4)
-	detailShotsAbove = ui.Space(4.5)
+	detailMargin     = ui.Space(16) // max-height calc(100% - 64px)
+	detailMinWidth   = unit.Dp(736) // the site's 46rem
+	detailIconSize   = ui.Space(12)
+	detailIconGlyph  = ui.Space(6)
+	detailHeadGap    = ui.Space(3)
+	detailDescAbove  = ui.Space(3)
+	detailShotsAbove = ui.Space(4)
 	detailShotGap    = ui.Space(2)
-	detailSecAbove   = ui.Space(5) // .xd-facts and .xd-sec margin-top 20px
-	detailFactsGapX  = ui.Space(7)
-	detailFactsGapY  = ui.Space(2.5)
-	detailPlatsGapX  = ui.Space(3.5)
-	detailFootTop    = ui.Space(4) // .xd .ft padding 16px 24px 20px
-	detailFootBelow  = ui.Space(5)
+	detailSecAbove   = ui.Space(4)
+	detailFactsGapX  = ui.Space(6)
+	detailFactsGapY  = ui.Space(2)
+	detailPlatsGapX  = ui.Space(3)
+	detailFootTop    = ui.Space(4)
+	detailFootBelow  = ui.Space(6)
 )
 
 const (
-	detailNameSize    = unit.Sp(18) // .xd-head h4
-	detailNameLeading = unit.Sp(26)
-	detailDescSize    = unit.Sp(15) // .xd-desc, prose at the Markdown size
-	detailDescLeading = unit.Sp(23)
 	// detailShotShare is how much of the body's width one screenshot takes,
 	// so the next one shows at the edge: grid-auto-columns 88%.
 	detailShotShare = 0.88
@@ -174,7 +168,10 @@ func (s *settingsScreen) detailPanel(gtx C, th *ui.Theme, cat *backend.Extension
 	stack := op.Offset(image.Pt(0, bd.Size.Y)).Push(gtx.Ops)
 	footCall.Add(gtx.Ops)
 	stack.Pop()
-	closeAt := op.Offset(image.Pt(width-gtx.Dp(detailCloseInset)-gtx.Dp(ui.Space(8)), gtx.Dp(detailCloseInset))).Push(gtx.Ops)
+	// The × of every dialog: as far from the top as from the right.
+	closeSize := gtx.Dp(ui.SizeIconXS.Height())
+	closeInset := gtx.Dp(detailPad) - (closeSize-gtx.Sp(ui.TextSM))/2
+	closeAt := op.Offset(image.Pt(width-closeInset-closeSize, closeInset)).Push(gtx.Ops)
 	b := th.Button(&d.close, "")
 	b.Icon, b.Variant, b.Size = icDetailClose, ui.VariantGhost, ui.SizeIconXS
 	b.Layout(gtx)
@@ -190,7 +187,7 @@ type detailSection struct {
 }
 
 func (s *settingsScreen) detailSections(th *ui.Theme, cat *backend.ExtensionCatalog, e extension.CatalogEntry) []detailSection {
-	desc := th.Text(detailDescSize, entryDescription(e)).Muted().Leading(detailDescLeading).Wrapped()
+	desc := th.Text(ui.TextSM, entryDescription(e)).Muted().Wrapped()
 	out := []detailSection{
 		{w: func(gtx C) D { return s.detailHead(gtx, th, e) }},
 		{w: func(gtx C) D { return layout.Inset{Top: detailDescAbove}.Layout(gtx, desc.Layout) }},
@@ -215,11 +212,11 @@ func (s *settingsScreen) detailHead(gtx C, th *ui.Theme, e extension.CatalogEntr
 	icon := func(gtx C) D {
 		size := gtx.Dp(detailIconSize)
 		gtx.Constraints = layout.Exact(image.Pt(size, size))
-		defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Min}, gtx.Dp(detailIconRadius)).Push(gtx.Ops).Pop()
+		defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Min}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 		if img := s.extensions.catalog.image(e.Icon); img != nil {
 			return ui.ImageStyle{Src: img, Fit: widget.Cover, Position: layout.Center}.Layout(gtx)
 		}
-		ui.Fill(gtx, ui.MixOKLab(th.Surface, th.Background, catalogCoverMix), 0)
+		ui.Fill(gtx, th.Background, 0)
 		return ui.CenteredIcon(gtx, s.extensions.glyph(string(e.Glyph)), detailIconGlyph, th.MutedForeground)
 	}
 	return layout.Inset{Right: ui.Space(9)}.Layout(gtx, func(gtx C) D {
@@ -228,7 +225,7 @@ func (s *settingsScreen) detailHead(gtx C, th *ui.Theme, e extension.CatalogEntr
 			layout.Rigid(layout.Spacer{Width: detailHeadGap}.Layout),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(th.Text(detailNameSize, entryName(e)).Weight(font.SemiBold).Leading(detailNameLeading).Truncated().Layout),
+					layout.Rigid(th.Text(ui.TextBase, entryName(e)).Weight(font.SemiBold).Truncated().Layout),
 					ui.VGap(0.5),
 					layout.Rigid(func(gtx C) D { return publisherLine(gtx, th, e) }),
 				)
@@ -260,17 +257,11 @@ func (s *settingsScreen) detailShots(gtx C, th *ui.Theme, shots []extension.Cata
 			if img := s.extensions.catalog.image(shots[i].URL); img != nil {
 				ui.ImageStyle{Src: img, Fit: widget.Cover, Position: layout.NW}.Layout(gtx)
 			} else {
-				ui.Fill(gtx, th.Over(th.Accent), 0)
+				ui.Fill(gtx, th.Background, 0)
 			}
-			ui.InsetBorder(gtx, gtx.Constraints.Min, gtx.Dp(ui.RadiusLG), th.Over(th.Border))
 			return D{Size: gtx.Constraints.Min}
 		})
 	})
-}
-
-// capsLabel is a section's uppercase label.
-func capsLabel(th *ui.Theme, text string) layout.Widget {
-	return th.Text(ui.Text2XS, strings.ToUpper(text)).Weight(font.SemiBold).Leading(text2XSLeading).Muted().Layout
 }
 
 // detailFacts is Version, Released and License, each under its label.
@@ -278,9 +269,9 @@ func detailFacts(gtx C, th *ui.Theme, e extension.CatalogEntry) D {
 	fact := func(label, value string) ui.WrapChild {
 		return ui.WrapItem(func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(capsLabel(th, label)),
+				layout.Rigid(th.SectionHeading(label).Layout),
 				ui.VGap(1),
-				layout.Rigid(th.Text(ui.TextSM, value).Layout),
+				layout.Rigid(th.Text(ui.TextXS, value).Layout),
 			)
 		})
 	}
@@ -298,9 +289,9 @@ func detailFacts(gtx C, th *ui.Theme, e extension.CatalogEntry) D {
 // confirmation's words and tones.
 func detailPermissions(gtx C, th *ui.Theme, e extension.CatalogEntry) D {
 	children := []layout.FlexChild{
-		layout.Rigid(capsLabel(th, i18n.T("settings.extensionsSettings.catalog.permissions"))),
-		ui.VGap(1.5),
-		layout.Rigid(th.Text(ui.TextSM, i18n.T("settings.extensionsSettings.catalog.runsAsYou")).Muted().Wrapped().Layout),
+		layout.Rigid(th.SectionHeading(i18n.T("settings.extensionsSettings.catalog.permissions")).Layout),
+		ui.VGap(1),
+		layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.runsAsYou")).Muted().Wrapped().Layout),
 	}
 	if len(e.Permissions) > 0 {
 		names := make([]string, len(e.Permissions))
@@ -317,15 +308,15 @@ func detailPermissions(gtx C, th *ui.Theme, e extension.CatalogEntry) D {
 func detailPlatforms(gtx C, th *ui.Theme, cat *backend.ExtensionCatalog, e extension.CatalogEntry) D {
 	plats := make([]ui.WrapChild, len(catalogPlatforms))
 	for i, p := range catalogPlatforms {
-		l := th.Text(settingsDescSize, p.name)
+		l := th.Text(ui.TextXS, p.name)
 		if _, ok := e.Builds[p.key]; !ok {
 			l = l.Muted()
 		}
 		plats[i] = ui.WrapItem(l.Layout)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(capsLabel(th, i18n.T("settings.extensionsSettings.catalog.platforms"))),
-		ui.VGap(1.5),
+		layout.Rigid(th.SectionHeading(i18n.T("settings.extensionsSettings.catalog.platforms")).Layout),
+		ui.VGap(1),
 		layout.Rigid(func(gtx C) D { return ui.Wrap{GapX: detailPlatsGapX, GapY: ui.Space(1)}.Layout(gtx, plats...) }),
 	)
 }
@@ -367,7 +358,7 @@ func (s *settingsScreen) detailAction(th *ui.Theme, cat *backend.ExtensionCatalo
 		b.Size, b.Disabled = ui.SizeSM, t.installing != ""
 		return note, b.Layout
 	case !built:
-		return th.Text(settingsDescSize, i18n.T("settings.extensionsSettings.catalog.noBuild", i18n.Args{"platform": platformName(cat.Platform)})).Muted().Wrapped().Layout, nil
+		return th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.noBuild", i18n.Args{"platform": platformName(cat.Platform)})).Muted().Wrapped().Layout, nil
 	}
 	b := th.Button(&d.install, i18n.T("settings.extensionsSettings.install"))
 	if t.installing == installFromCatalog {

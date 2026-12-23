@@ -3,8 +3,6 @@ package main
 import (
 	"flag"
 
-	"gioui.org/layout"
-
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -13,7 +11,7 @@ import (
 // description and Restore default. The layout is global, so a project's
 // scope leaves the row out.
 func (s *settingsScreen) footerRow(gtx C, th *ui.Theme, r settingRow, first bool) D {
-	return layout.Inset{Bottom: rowPadY}.Layout(gtx, func(gtx C) D { return s.footer.editorPanel(gtx, th) })
+	return bodyInset(rowPadY).Layout(gtx, func(gtx C) D { return s.footer.editorPanel(gtx, th) })
 }
 
 // reveal opens Settings on section with the row titled title scrolled into

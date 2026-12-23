@@ -110,7 +110,7 @@ type gallery struct {
 
 	icons map[string]*icons.Icon
 
-	buttons  [5][8]ui.Clickable
+	buttons  [6][8]ui.Clickable
 	inert    ui.Clickable
 	inputs   [6]widget.Editor
 	textarea widget.Editor
@@ -194,7 +194,7 @@ func (g *gallery) layout(gtx C) D {
 	return g.root.Layout(gtx, func(gtx C) D {
 		g.layoutDialog(gtx)
 		g.layoutCoverageDialogs(gtx)
-		toaster := g.th.Toaster(&g.toaster, false)
+		toaster := g.th.Toaster(&g.toaster)
 		toaster.Expand = *flagToastsExpanded
 		toaster.Position = toastPositions[*flagToastsAt]
 		toaster.Layout(gtx)

@@ -21,7 +21,7 @@ const stemProbe = "lHEximno"
 // The bundled themes' terminal colors, themes/dark.json and themes/light.json.
 var (
 	darkTerminal  = Colors{Foreground: color.NRGBA{R: 0xf1, G: 0xf1, B: 0xf4, A: 0xff}, Background: color.NRGBA{R: 0x10, G: 0x10, B: 0x12, A: 0xff}}
-	lightTerminal = Colors{Foreground: color.NRGBA{R: 0x1f, G: 0x23, B: 0x28, A: 0xff}, Background: color.NRGBA{R: 0xe8, G: 0xe8, B: 0xea, A: 0xff}}
+	lightTerminal = Colors{Foreground: color.NRGBA{R: 0x1f, G: 0x23, B: 0x28, A: 0xff}, Background: color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}}
 )
 
 // maxEdgeError is how far, in 8-bit sRGB levels, an edge pixel may land from

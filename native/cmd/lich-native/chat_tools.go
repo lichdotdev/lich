@@ -12,6 +12,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -46,6 +47,8 @@ type chatTools struct {
 	plugins  api.ChatPluginList
 	loaded   bool
 	fetching bool
+	// failed is why the read for a panel that shows nothing yet failed.
+	failed string
 	// again is the panel that asked for a read while one was running, which
 	// may be another panel's or older than what asked.
 	again string
@@ -87,7 +90,7 @@ func (t *chatTools) open(kind string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.kind, t.loaded, t.detail, t.showTools, t.cursor, t.moved, t.next, t.focus = kind, false, "", false, 0, true, time.Time{}, true
-	t.base = 0
+	t.base, t.failed = 0, ""
 	t.query.SetText("")
 	t.plug.reset()
 	t.set.reset()
@@ -158,7 +161,7 @@ func (u *window) fetchTools(p *chatPane, id string) {
 		t.mu.Unlock()
 		return
 	}
-	t.fetching = true
+	t.fetching, t.failed = true, ""
 	t.mu.Unlock()
 	go func() {
 		var (
@@ -195,6 +198,9 @@ func (u *window) fetchTools(p *chatPane, id string) {
 			t.set.perms, t.set.hooks = perms, hooks
 			t.mem.list, t.mem.agents = memory, agents
 			t.gen++
+		}
+		if err != nil && t.kind == kind {
+			t.failed = strings.TrimSpace(backend.ErrorText(err))
 		}
 		t.mu.Unlock()
 		if again {

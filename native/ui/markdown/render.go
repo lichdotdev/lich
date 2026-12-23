@@ -19,7 +19,6 @@ import (
 	"github.com/yuin/goldmark/extension"
 	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
 
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -358,16 +357,13 @@ func (w *spanWriter) link(url string, entering bool) {
 	}
 	w.linkIcon = nil
 	if entering {
-		w.cur.Color = w.th.TonePass
+		w.cur.Color = w.th.Ink(w.th.TonePass)
 		w.linkIcon = linkMark(url)
 	}
 }
 
 func (w *spanWriter) text(n *ast.Text) {
-	content := n.Segment.Value(w.source)
-	if !n.IsRaw() {
-		content = util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(content)))
-	}
+	content := plainText(n, w.source)
 	switch {
 	case n.HardLineBreak():
 		w.emit(string(bytes.TrimRight(content, " ")) + "\n")

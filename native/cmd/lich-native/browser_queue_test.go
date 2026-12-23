@@ -82,15 +82,19 @@ func TestBrowserQueueKeepsTheLastLookupOfAKindAndEveryOpen(t *testing.T) {
 	}
 }
 
-func TestToolbarPointsFollowTheToolbarsLayout(t *testing.T) {
-	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
-	back, fwd, reload, addr := toolbarPoint(gtx, "back", 30, 36), toolbarPoint(gtx, "forward", 30, 36), toolbarPoint(gtx, "reload", 30, 36), toolbarPoint(gtx, "navigate", 30, 36)
-	side := float32(gtx.Dp(ui.Space(6)))
-	if fwd.X-back.X != side || reload.X-fwd.X != side || addr.X <= reload.X+side/2 {
-		t.Fatalf("back %v forward %v reload %v address %v: buttons one side apart, the address after them", back, fwd, reload, addr)
+func TestToolbarPointsFollowTheBarsLayout(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(700, 400))}
+	p := &browserPaneUI{}
+	p.tabs.widgets("T1")
+	p.tabs.at["T1"], p.tabs.front = image.Rect(114, 8, 500, 36), "T1"
+	point := func(action string) f32.Point { return toolbarPoint(gtx, p, action, 44) }
+	back, fwd, reload, addr := point("back"), point("forward"), point("reload"), point("navigate")
+	side := float32(gtx.Dp(ui.RowHeight))
+	if fwd.X-back.X != side || reload.X-fwd.X != side || back.Y != 22 {
+		t.Fatalf("back %v forward %v reload %v: buttons one side apart, mid bar", back, fwd, reload)
 	}
-	if back.Y != 48 || addr.Y != 48 {
-		t.Fatalf("y %v, want the toolbar's middle under the header", back.Y)
+	if addr != f32.Pt(307, 22) {
+		t.Fatalf("address %v, want the middle of the front page's capsule", addr)
 	}
 }
 

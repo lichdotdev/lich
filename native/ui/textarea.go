@@ -42,7 +42,7 @@ type TextareaStyle struct {
 	// Head and Foot are drawn inside the frame over and under the text, full
 	// width, and their height comes out of MaxHeight.
 	Head, Foot func(gtx C) D
-	// Radius is the frame's corner, RadiusMD when 0.
+	// Radius is the frame's corner, RadiusLG when 0.
 	Radius unit.Dp
 	// Size and Leading set the text's size and line height, TextSM and its
 	// Tailwind leading when 0; PadX and PadY set the room around the text,

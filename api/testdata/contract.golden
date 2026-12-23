@@ -1908,6 +1908,8 @@ PRDetail {
 	body string
 	author string
 	authorLogin string
+	avatar,omitempty string
+	createdAt,omitempty string
 	state string
 	isDraft bool
 	mergeable string

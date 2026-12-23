@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	variantProp = enum("variant", "default is the view's one filled button", "default", "outline", "secondary", "ghost", "destructive")
-	variants    = map[string]ui.Variant{"outline": ui.VariantOutline, "secondary": ui.VariantSecondary, "ghost": ui.VariantGhost, "destructive": ui.VariantDestructive}
+	variantProp = enum("variant", "default answers a dialog, raised is an empty screen's action, primary is the white New and Send", "default", "raised", "outline", "secondary", "ghost", "destructive", "destructive-ghost", "primary")
+	variants    = map[string]ui.Variant{"raised": ui.VariantRaised, "outline": ui.VariantOutline, "secondary": ui.VariantSecondary, "ghost": ui.VariantGhost, "destructive": ui.VariantDestructive, "destructive-ghost": ui.VariantDestructiveGhost, "primary": ui.VariantPrimary}
 	sizeProp    = enum("size", "the icon sizes are for a button with no text", "sm", "xs", "md", "lg", "icon", "icon-xs", "icon-sm", "icon-lg")
 	sizes       = map[string]ui.Size{"md": ui.SizeMD, "xs": ui.SizeXS, "sm": ui.SizeSM, "lg": ui.SizeLG,
 		"icon": ui.SizeIcon, "icon-xs": ui.SizeIconXS, "icon-sm": ui.SizeIconSM, "icon-lg": ui.SizeIconLG}

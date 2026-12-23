@@ -137,9 +137,9 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 	}
 	members := d.members()
 	count := i18n.T("bots.channels.picked", i18n.Args{"count": len(members), "total": len(d.bots)})
-	children = append(children, ui.VGap(4),
+	children = append(children, ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.channels.topic")).Layout), ui.VGap(1.5),
-		layout.Rigid(th.Input(&d.topic, i18n.T("bots.channels.topicPlaceholder")).Layout), ui.VGap(4),
+		layout.Rigid(th.Input(&d.topic, i18n.T("bots.channels.topicPlaceholder")).Layout), ui.VGap(3),
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Flexed(1, th.Label(i18n.T("bots.channels.members")).Layout),
@@ -148,7 +148,7 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 		layout.Rigid(func(gtx C) D { return u.dialogPicks(gtx, th) }),
 	)
 	if len(members) > 1 {
-		children = append(children, ui.VGap(4),
+		children = append(children, ui.VGap(3),
 			layout.Rigid(th.Label(i18n.T("bots.channels.first")).Layout), ui.VGap(1.5),
 			layout.Rigid(func(gtx C) D { return u.firstSelect(gtx, th, members) }), ui.VGap(1.5),
 			layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.channels.firstHint")).Muted().Layout),
@@ -171,7 +171,7 @@ func (u *window) dialogPicks(gtx C, th *ui.Theme) D {
 			return u.memberPick(gtx, th, d.member[s.ID], s, note)
 		})
 	})
-	ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusMD), th.Border)
+	ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusLG), th.Border)
 	return dims
 }
 

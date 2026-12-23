@@ -1,19 +1,15 @@
 package main
 
 import (
-	"strings"
-
-	"gioui.org/font"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// SettingGroup's pt-8 above a group past the first, and its mb-1 under the
-// heading.
+// The room above a group past the first, and under its label.
 var (
-	groupGapAbove = ui.Space(8)
+	groupGapAbove = ui.Space(3)
 	groupGapBelow = ui.Space(1)
 )
 
@@ -53,16 +49,13 @@ func (s *settingsScreen) notifyRow(gtx C, key string) (string, func(gtx C, th *u
 	return desc, func(gtx C, th *ui.Theme) D { return th.Switch(sw).Layout(gtx) }, true
 }
 
-// groupHeading is SettingGroup's label: small, muted and uppercase, set apart
-// by the gap above it, dropped for the section's first group.
+// groupHeading is a group's label, set apart by the gap above it, dropped
+// for the section's first group.
 func groupHeading(th *ui.Theme, label string, first bool) layout.Widget {
-	inset := layout.Inset{Left: rowPadX, Top: groupGapAbove, Bottom: groupGapBelow}
+	h := th.SectionHeading(label)
+	h.Inset = layout.Inset{Left: rowPadX, Top: groupGapAbove, Bottom: groupGapBelow}
 	if first {
-		inset.Top = 0
+		h.Inset.Top = 0
 	}
-	return func(gtx C) D {
-		return inset.Layout(gtx, func(gtx C) D {
-			return th.Text(ui.Text2XS, strings.ToUpper(label)).Muted().Weight(font.SemiBold).Layout(gtx)
-		})
-	}
+	return h.Layout
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gioui.org/op"
+	"gioui.org/unit"
 )
 
 var toggleGroupItems = []ToggleItem{
@@ -43,17 +44,17 @@ func TestToggleGroupSkipsADisabledItem(t *testing.T) {
 	}
 }
 
-// border-border is white at 10% over the page.
-func TestToggleGroupTrackBorderIsBorderOverThePage(t *testing.T) {
+// The track is raised, one step over the page, with no edge.
+func TestToggleGroupTrackIsRaised(t *testing.T) {
 	group := testTheme().ToggleGroup(new(Enum), toggleGroupItems...)
 	size := layoutAt(group.Layout, 0, 500).Size
 	img := toggleRender(t, size, time.Time{}, group.Layout)
-	if want := (color.NRGBA{R: 40, G: 40, B: 42, A: 255}); !toggleIs(img, image.Pt(size.X/2, 0), want) {
-		t.Errorf("top edge %v, want border over the page %v", img.RGBAAt(size.X/2, 0), want)
+	if want := (color.NRGBA{R: 23, G: 23, B: 23, A: 255}); !toggleIs(img, image.Pt(size.X/2, 0), want) {
+		t.Errorf("top edge %v, want the raised track %v", img.RGBAAt(size.X/2, 0), want)
 	}
 }
 
-// A track of border 1 and padding 3 around the options, 4 apart.
+// A track of padding 2 around the options, side by side.
 func TestToggleGroupSizesTheTrackAroundItsItems(t *testing.T) {
 	th := testTheme()
 	group := th.ToggleGroup(new(Enum), toggleGroupItems...)
@@ -62,7 +63,7 @@ func TestToggleGroupSizesTheTrackAroundItsItems(t *testing.T) {
 	first.Size, second.Size = ToggleSizeSM, ToggleSizeSM
 	w1, w2 := layoutAt(first.Layout, 0, 500).Size.X, layoutAt(second.Layout, 0, 500).Size.X
 
-	want := image.Pt(w1+w2+4+2*4, 32+2*4)
+	want := image.Pt(w1+w2+2*2, 32+2*2)
 	if d := layoutAt(group.Layout, 0, 500); d.Size != want {
 		t.Errorf("got %v, want %v", d.Size, want)
 	}
@@ -77,14 +78,14 @@ func TestToggleGroupIsAsWideAsItsItems(t *testing.T) {
 	}
 }
 
-// className h-6 px-2.5 on every item: the height changes, the size's min-w-8
+// An h-6 on every item: the height changes, the size's min-w-8
 // does not.
 func TestToggleGroupItemOverrides(t *testing.T) {
 	th := testTheme()
 	group := th.ToggleGroup(new(Enum), ToggleItem{Value: "a", Text: "i"})
 	group.Size = ToggleSizeSM
 	group.ItemHeight = Space(6)
-	if d := layoutAt(group.Layout, 0, 500); d.Size != image.Pt(32+2*4, 24+2*4) {
+	if d := layoutAt(group.Layout, 0, 500); d.Size != image.Pt(32+2*2, 24+2*2) {
 		t.Errorf("got %v, want a 32 wide, 24 tall item inside the track", d.Size)
 	}
 }
@@ -113,7 +114,19 @@ func paintDigest(ops *op.Ops) [sha256.Size]byte {
 func TestToggleGroupHeightIsTheTrackAroundItsItems(t *testing.T) {
 	group := testTheme().ToggleGroup(new(Enum), toggleGroupItems...)
 	group.ItemHeight, group.ItemIcon = 20, 12
-	if got, want := layoutAt(group.Layout, 0, 500).Size.Y, int(ToggleGroupHeight(20)); got != want || want != 28 {
-		t.Errorf("group %dpx tall, ToggleGroupHeight says %d, want 28", got, want)
+	if got, want := layoutAt(group.Layout, 0, 500).Size.Y, int(ToggleGroupHeight(20)); got != want || want != 24 {
+		t.Errorf("group %dpx tall, ToggleGroupHeight says %d, want 24", got, want)
+	}
+}
+
+func TestToggleGroupTextIsExtraSmallUnlessASizeIsAskedFor(t *testing.T) {
+	th := testTheme()
+	width := func(text unit.Sp) int {
+		group := th.ToggleGroup(new(Enum), toggleGroupItems...)
+		group.ItemText = text
+		return layoutAt(group.Layout, 0, 500).Size.X
+	}
+	if got, want := width(0), width(12); got != want || got >= width(14) {
+		t.Errorf("group %dpx wide, want %dpx, its items in 12sp text", got, want)
 	}
 }

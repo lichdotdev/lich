@@ -202,7 +202,7 @@ func (s *settingsScreen) layoutLoginsDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	cancel := on.Button(&b.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant, cancel.Size, cancel.Disabled = ui.VariantOutline, ui.SizeSM, d.running
+	cancel.Variant, cancel.Size, cancel.Disabled = ui.VariantGhost, ui.SizeSM, d.running
 	title, desc, action := d.copy()
 	confirm := on.Button(&b.confirm, action)
 	confirm.Size, confirm.Busy = ui.SizeSM, d.running
