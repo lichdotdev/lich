@@ -27,6 +27,7 @@ type DropdownPanelState struct {
 	// content did not keep to the height it was given.
 	scroll widget.List
 	box    image.Rectangle
+	byKeys bool
 }
 
 // Box is where the panel last stood, in window coordinates: empty until it has
@@ -45,6 +46,19 @@ func (s *DropdownPanelState) OpenAtPointer(root *Root) { s.OpenAt(root.pointer.R
 func (s *DropdownPanelState) OpenAt(at image.Point) {
 	s.open, s.focus, s.origin = true, true, image.Point{}
 	s.anchor = image.Rectangle{Min: at, Max: at}
+	s.panel = menuLevel{}
+}
+
+// OpenFromKeys asks for the panel under its trigger on the next Layout, for a
+// trigger the keyboard activated: Layout opens it on a press alone. On a panel
+// already open it does nothing.
+func (s *DropdownPanelState) OpenFromKeys() { s.byKeys = true }
+
+// openUnder opens the panel on a trigger of size standing at origin in the
+// window.
+func (s *DropdownPanelState) openUnder(origin, size image.Point) {
+	s.open, s.focus, s.origin = true, true, origin
+	s.anchor = image.Rectangle{Min: origin, Max: origin.Add(size)}
 	s.panel = menuLevel{}
 }
 
@@ -94,11 +108,14 @@ func (p DropdownPanelStyle) Layout(gtx C, trigger layout.Widget) D {
 	s := p.State
 	dims := menuLayoutTrigger(gtx, &s.trigger, func(gtx C) D { return hand(gtx, trigger) })
 	if at, ok := menuTriggerPress(gtx, &s.trigger, pointer.ButtonPrimary); ok && !s.open {
-		origin := p.Root.origin(at)
-		s.open, s.focus, s.origin = true, true, origin
-		s.anchor = image.Rectangle{Min: origin, Max: origin.Add(dims.Size)}
-		s.panel = menuLevel{}
+		s.openUnder(p.Root.origin(at), dims.Size)
 	}
+	if s.byKeys && !s.open {
+		if at, ok := gtx.Source.Origin(&s.trigger); ok {
+			s.openUnder(at.Round(), dims.Size)
+		}
+	}
+	s.byKeys = false
 	if !s.open {
 		return dims
 	}
