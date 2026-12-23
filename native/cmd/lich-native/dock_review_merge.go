@@ -100,8 +100,13 @@ func (p *reviewPanel) layoutMerge(gtx C, th *ui.Theme) D {
 		tone = th.TonePass
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	fill := ui.MixOKLab(th.Background, tone, mergeStripTint)
+	if tone == th.ToneWait {
+		fill = th.On(th.Background).ConflictFill(mergeStripTint)
+		tone = th.Ink(tone)
+	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, ui.MixOKLab(th.Background, tone, mergeStripTint), 0) },
+		func(gtx C) D { return ui.Fill(gtx, fill, 0) },
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(th, tone, left)...)

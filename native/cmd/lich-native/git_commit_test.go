@@ -269,6 +269,7 @@ func (f *fakeReview) layoutActions(C, *ui.Theme) D             { return D{} }
 func (f *fakeReview) reveal(path string)                       { f.revealed = path }
 func (f *fakeReview) hidden()                                  {}
 func (f *fakeReview) holdsKeys(C) bool                         { return false }
+func (f *fakeReview) resolverShown(dockInput) bool             { return false }
 
 func TestPickingAChangedFileBringsItUpInTheReview(t *testing.T) {
 	r, g := gitWorkRig(t, &gitWorkBackend{}, nil)

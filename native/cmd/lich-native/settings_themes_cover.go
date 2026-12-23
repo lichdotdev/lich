@@ -26,6 +26,7 @@ var (
 	coverRowH      = unit.Dp(5) // .ms i height 5px
 	coverRowGap    = ui.Space(1)
 	coverRowRadius = unit.Dp(2)
+	coverNewH      = unit.Dp(8)
 	coverMainPadY  = unit.Dp(7) // .mm padding 7px 8px
 	coverMainPadX  = ui.Space(2)
 	coverLineGap   = ui.Space(1)
@@ -57,15 +58,15 @@ type inkSpan struct {
 	ink  color.NRGBA
 }
 
-// themeCover is the cover, 16:10 across the card: a sidebar of rows, and a
-// pane with a bubble in the accent, a code block in the theme's syntax, the
+// themeCover is the cover, 16:10 across the card: on the canvas, a sidebar
+// island with New over its rows and a stage island with a bubble in the accent, a code block in the theme's syntax, the
 // Done line in its tones and a strip of the terminal's colors.
 func themeCover(gtx C, th *ui.Theme, t themeLook) D {
 	w := gtx.Constraints.Max.X
 	size := image.Pt(w, w*catalogCoverH/catalogCoverW)
 	gtx.Constraints = layout.Exact(size)
 	p := t.palette
-	paint.FillShape(gtx.Ops, p.Background, clip.Rect{Max: size}.Op())
+	paint.FillShape(gtx.Ops, p.Canvas, clip.Rect{Max: size}.Op())
 	pad, gap := gtx.Dp(coverPad), gtx.Dp(coverGap)
 	inner := image.Rect(pad, pad, size.X-pad, size.Y-pad)
 	side := int(math.Round(float64(inner.Dx()) * coverSideCut))
@@ -74,11 +75,14 @@ func themeCover(gtx C, th *ui.Theme, t themeLook) D {
 	return D{Size: size}
 }
 
-// coverSidebar is the sidebar's fill and its rows.
+// coverSidebar is the sidebar's island: New, in the primary, over its rows.
 func coverSidebar(gtx C, p ui.Palette, box image.Rectangle) {
 	paint.FillShape(gtx.Ops, p.Sidebar, clip.UniformRRect(box, gtx.Dp(coverRadius)).Op(gtx.Ops))
 	padX, y := gtx.Dp(coverSidePadX), box.Min.Y+gtx.Dp(coverSidePadY)
 	room := float64(box.Dx() - 2*padX)
+	create := image.Rect(box.Min.X+padX, y, box.Max.X-padX, y+gtx.Dp(coverNewH))
+	paint.FillShape(gtx.Ops, p.Primary, clip.UniformRRect(create, gtx.Dp(coverRowRadius)).Op(gtx.Ops))
+	y += gtx.Dp(coverNewH) + gtx.Dp(coverRowGap)
 	for i, share := range coverRowWidths {
 		ink := ui.MixOKLab(p.Sidebar, p.MutedForeground, coverRowMuted)
 		if i == 0 {
@@ -90,12 +94,13 @@ func coverSidebar(gtx C, p ui.Palette, box image.Rectangle) {
 	}
 }
 
-// coverMain is the pane: the bubble, the code, the Done line, and the strip
-// along its foot.
+// coverMain is the stage's island: the bubble, the code, the Done line, and the
+// strip along its foot.
 func coverMain(gtx C, th *ui.Theme, t themeLook, box image.Rectangle) {
 	p := t.palette
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
-	defer clip.Rect{Max: box.Size()}.Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: box.Size()}, gtx.Dp(coverRadius)).Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, p.Sidebar)
 	gtx.Constraints = layout.Exact(box.Size())
 	layout.Inset{Top: coverMainPadY, Bottom: coverMainPadY, Left: coverMainPadX, Right: coverMainPadX}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -107,7 +112,7 @@ func coverMain(gtx C, th *ui.Theme, t themeLook, box image.Rectangle) {
 			layout.Rigid(layout.Spacer{Height: coverLineGap}.Layout),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
-				return inkBox(gtx, p.Card, coverCodeR, coverCodePad, func(gtx C) D { return codeLines(gtx, th, coverCode(t), coverText, coverLeading) })
+				return inkBox(gtx, p.Background, coverCodeR, coverCodePad, func(gtx C) D { return codeLines(gtx, th, coverCode(t), coverText, coverLeading) })
 			}),
 			layout.Rigid(layout.Spacer{Height: coverLineGap}.Layout),
 			layout.Rigid(func(gtx C) D { return doneLine(gtx, th, p, coverText, coverLeading) }),

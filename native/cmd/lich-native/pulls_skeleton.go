@@ -41,7 +41,7 @@ func (v *pullView) skeletonTabs(gtx C, th *ui.Theme) D {
 		triggers = append(triggers, ui.TabsTrigger{Text: t.label()})
 	}
 	tabs := th.Tabs(&v.tabs, triggers...)
-	tabs.Variant = ui.TabsVariantGhost
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
 	return tabs.Layout(gtx)
 }
 
@@ -57,16 +57,16 @@ func skeletonOverview(gtx C, th *ui.Theme) D {
 	if gtx.Constraints.Max.X < gtx.Dp(overviewSplitWidth) {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(3)}.Layout(gtx, facts)
+				return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2)}.Layout(gtx, facts)
 			}),
 			layout.Flexed(1, prose),
 		)
 	}
 	return layout.Flex{}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return layout.Inset{Top: ui.Space(1)}.Layout(gtx, prose) }),
-		ui.Gap(4),
+		layout.Flexed(1, prose),
+		ui.Gap(6),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: overviewTop, Right: pullsRowEdge}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Top: overviewTop, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(overviewFactsWidth), gtx.Dp(overviewFactsWidth)
 				return facts(gtx)
 			})

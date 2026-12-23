@@ -114,7 +114,7 @@ func (u *window) showThemeUpdates() {
 // themeUpdateToast is the app update's prompt for theme packs: one pack
 // updates from the toast, several lead to Settings.
 func themeUpdateToast(fresh []themePackUpdate, later func(), update func(theme string), settings func()) ui.Toast {
-	t := ui.Toast{ID: themeUpdateToastID, Duration: ui.ToastForever,
+	t := ui.Toast{ID: themeUpdateToastID, Variant: ui.ToastInfo, Duration: ui.ToastForever,
 		Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later"), OnClick: later}}
 	if len(fresh) == 1 {
 		p := fresh[0]

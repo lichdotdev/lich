@@ -17,9 +17,9 @@ import (
 )
 
 // actions is the header's buttons, left to right: what the pull request's
-// state asks for, outlined (the hand-off a failing or conflicting one offers,
-// Send open threads, Submit review while one is written), the session, Merge
-// and ⋯. While the title and description are edited they are Cancel and Save.
+// state asks for (the hand-off a failing or conflicting one offers, Send open
+// threads, Submit review while one is written) and the session, secondary,
+// then Merge, outlined, and ⋯. While the title and description are edited they are Cancel and Save.
 func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	if v.edit.editing(d) {
 		return v.editActions(gtx, th)
@@ -106,7 +106,7 @@ func (v *pullView) handoffButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 	}
 	return func(gtx C) D {
 		b := th.Button(&v.handoff, label)
-		b.Icon, b.Variant, b.Size, b.Disabled = icPullWrench, ui.VariantOutline, ui.SizeSM, disabled
+		b.Icon, b.Variant, b.Size, b.Disabled = icPullWrench, ui.VariantSecondary, ui.SizeSM, disabled
 		return v.withTip(gtx, th, p, "handoff", blocked, b.Layout)
 	}
 }
@@ -122,7 +122,7 @@ func (v *pullView) sessionButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 		label = i18n.T("pulls.pullRequestView.opening")
 	}
 	b := th.Button(&v.session, label)
-	b.Icon, b.Variant, b.Size, b.Disabled = icPullSession, ui.VariantGhost, ui.SizeSM, blocked != "" || busy != ""
+	b.Icon, b.Variant, b.Size, b.Disabled = icPullSession, ui.VariantSecondary, ui.SizeSM, blocked != "" || busy != ""
 	return p.tour.Anchor(gtx, tourPullsSession, func(gtx C) D { return v.withTip(gtx, th, p, "session", blocked, b.Layout) })
 }
 
@@ -175,7 +175,7 @@ func (v *pullView) mergeButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 		label = i18n.T("pulls.pullRequestView.merging")
 	}
 	b := th.Button(&v.mergeClick, label)
-	b.Icon, b.Size, b.Disabled = icPullMerged, ui.SizeSM, blocked || busy != ""
+	b.Icon, b.Variant, b.Size, b.Disabled = icPullMerged, ui.VariantOutline, ui.SizeSM, blocked || busy != ""
 	if b.Disabled {
 		return v.withTip(gtx, th, p, "merge", mergeHint(d, rules, v.forge), b.Layout)
 	}
@@ -277,7 +277,7 @@ func (v *pullView) panelList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 	list := th.ScrollArea(&v.panel)
 	// The bar overlays the rows so their hover keeps the same edge on both sides.
 	list.AnchorStrategy = material.Overlay
-	return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	})
 }

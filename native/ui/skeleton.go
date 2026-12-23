@@ -102,21 +102,23 @@ func (b SkeletonBarStyle) Layout(gtx C) D {
 	return D{Size: image.Pt(d.Size.X, line)}
 }
 
-// SkeletonTextStyle is a bar of Width standing for a line of text at Size: as
-// tall as the font, centred in the line the text takes.
+// SkeletonTextStyle is a bar of Width standing for a line of text: as tall as
+// the font, centred in the line Like takes.
 type SkeletonTextStyle struct {
-	Size  unit.Sp
+	// Like is text in the face and script the line will have: another one may
+	// stand taller.
+	Like  LabelStyle
 	Width unit.Dp
 	theme *Theme
 }
 
 func (th *Theme) SkeletonText(size unit.Sp, width unit.Dp) SkeletonTextStyle {
-	return SkeletonTextStyle{Size: size, Width: width, theme: th}
+	return SkeletonTextStyle{Like: th.Text(size, "Ag"), Width: width, theme: th}
 }
 
 func (t SkeletonTextStyle) Layout(gtx C) D {
-	line := measured(gtx, t.theme.Text(t.Size, "Ag").Layout).Y
-	bar := min(gtx.Sp(t.Size), line)
+	line := measured(gtx, t.Like.Layout).Y
+	bar := min(gtx.Sp(t.Like.Size), line)
 	defer op.Offset(image.Pt(0, (line-bar)/2)).Push(gtx.Ops).Pop()
 	t.theme.Skeleton(t.Width, gtx.Metric.PxToDp(bar)).Layout(gtx)
 	return D{Size: image.Pt(min(gtx.Dp(t.Width), gtx.Constraints.Max.X), line)}

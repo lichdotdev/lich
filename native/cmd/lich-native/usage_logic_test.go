@@ -92,3 +92,13 @@ func TestUsageDaysCrossAMidnightClockChange(t *testing.T) {
 		seen[d.Key] = true
 	}
 }
+
+// A share too small to round to one percent still gets its dot.
+func TestUsageShareAboveZeroIsNeverZero(t *testing.T) {
+	if got := usageShare(1, 1000); got != 1 {
+		t.Errorf("share of 1 in 1000 = %d, want 1", got)
+	}
+	if got := usageShare(0, 1000); got != 0 {
+		t.Errorf("share of nothing = %d, want 0", got)
+	}
+}

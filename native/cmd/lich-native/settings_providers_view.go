@@ -2,13 +2,13 @@ package main
 
 import (
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -19,16 +19,17 @@ import (
 
 var (
 	providerRowPadX = ui.Space(2)
-	providerRowPadY = ui.Space(2.5)
-	providerAddPadY = ui.Space(1.5)
-	// A provider's mark takes 2dp a cell in a box that holds the largest
-	// book mark, Cursor's 15 cells, so every name starts on one line; a
-	// picker's row keeps the sidebar's 1dp.
-	providerMarkBox   = ui.Space(7.5)
-	providerMarkCell  = unit.Dp(2)
-	providerPickBox   = ui.Space(4)
-	providerTriggerW  = ui.Space(64) // ProviderSelect's w-64
-	providerAddInsetR = ui.Space(9)  // pr-9: under the switches, not the chevrons
+	providerRowPadY = ui.Space(2) // a row 36 tall
+	// The same 36 around a row that may hold a button: the box is its height.
+	providerRowFit = ui.Space(1)
+	// The box holds the largest book mark, Cursor's 15 cells at the
+	// sidebar's 1dp, so every name starts on one line.
+	providerMarkBox    = ui.Space(4)
+	providerTriggerW   = ui.Space(64) // ProviderSelect's w-64
+	providerChevron    = ui.Space(3.5)
+	providerChevronGap = ui.Space(3)
+	// Under the switches, not the chevrons.
+	providerAddInsetR = providerRowPadX + providerChevron + providerChevronGap
 	providerTitleGap  = ui.Space(4)
 	icProviderOpen    = icons.Lucide("chevron-right")
 	icProviderBack    = icons.Lucide("chevron-left")
@@ -43,7 +44,7 @@ var (
 func (s *settingsScreen) providerPaneRows(th *ui.Theme, values scopedValues, base int) []layout.Widget {
 	m := s.providers.snapshot()
 	if !m.loaded {
-		return []layout.Widget{th.Text(settingsDescSize, i18n.T("settings.providersPane.detecting")).Muted().Layout}
+		return []layout.Widget{mutedLine(th, i18n.T("settings.providersPane.detecting"))}
 	}
 	if p, ok := s.providerScreen(); ok {
 		return s.providerScreenRows(th, values, m, p, base)
@@ -176,7 +177,7 @@ func (s *settingsScreen) providerPicker(gtx C, th *ui.Theme, m providersMachine,
 	})
 	trigger := th.SelectTrigger(m.nameOf(shown), providerTriggerW)
 	if shown != "" {
-		trigger.Lead = func(gtx C) D { return providerGlyph(gtx, th, shown, providerPickBox, markPixel) }
+		trigger.Lead = func(gtx C) D { return providerGlyph(gtx, th, shown, providerMarkBox, markPixel) }
 	}
 	return pop.Layout(gtx, trigger.Layout)
 }
@@ -198,12 +199,12 @@ func (s *settingsScreen) providerOption(gtx C, th *ui.Theme, p providerInfo, cho
 		bg := th.Surface
 		if click.Hovered() {
 			bg = th.Accent
-			ui.Fill(gtx, bg, ui.RadiusSM)
+			ui.Fill(gtx, bg, ui.RadiusLG)
 		}
 		on := th.On(bg)
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, p.id, providerPickBox, markPixel) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, on, p.id, providerMarkBox, markPixel) }),
 				ui.Gap(2),
 				layout.Flexed(1, on.Text(ui.TextSM, p.name).Layout),
 				layout.Rigid(func(gtx C) D {
@@ -244,8 +245,9 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		projectDefault, _ = values.set(providerDefaultKey, s.scope)
 	}
 	tags := append(providerTags(p.id, projectDefault, m.skipLevel(p.id)), s.profileTags(p.id, values, m)...)
+	notice := ""
 	if len(versions.others(spawned.Path)) > 0 {
-		tags = append(tags, i18n.T("settings.settingsProviders.otherVersionsOnPath"))
+		notice = i18n.T("settings.settingsProviders.otherVersionsOnPath")
 	}
 
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -260,7 +262,7 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		}),
 		layout.Stacked(func(gtx C) D {
 			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 				ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
 				ui.Gap(3),
@@ -268,28 +270,54 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 			sum := th.Text(ui.TextXS, summary).Muted()
 			if mono {
 				sum = sum.Mono()
+			} else {
+				// A sign-in state or a plan's reading is never cut.
+				sum = sum.Wrapped()
 			}
 			line, install, missing := s.providerInstall(gtx, th, p)
 			if !missing {
 				line = sum.Layout
 			}
-			children = append(children, layout.Flexed(1, line))
-			for _, tag := range tags {
-				children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, tag).Muted().Layout))
-			}
+			children = append(children, layout.Flexed(1, func(gtx C) D { return providerFacts(gtx, th, line, tags, notice) }))
 			if missing {
 				children = append(children, ui.Gap(2), layout.Rigid(install))
 			}
 			children = append(children,
 				ui.Gap(2),
 				layout.Rigid(th.Switch(&st.toggle).Layout),
-				ui.Gap(3),
-				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, ui.Space(4), th.MutedForeground) }),
+				layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
+				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
 			)
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx,
-				func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) })
+			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx,
+				func(gtx C) D {
+					gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+				})
 		}),
 	)
+}
+
+// providerFacts is a row's summary with its tags at its end, then notice, the
+// warning of other versions on $PATH, only where the summary stays whole.
+func providerFacts(gtx C, th *ui.Theme, summary layout.Widget, tags []string, notice string) D {
+	tag := func(text string) layout.Widget { return th.Text(ui.TextXS, text).Muted().Layout }
+	if notice != "" {
+		loose := gtx
+		loose.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
+		need := record(loose, summary).size.X
+		all := append(slices.Clip(tags), notice)
+		for _, t := range all {
+			need += gtx.Dp(ui.Space(2)) + record(loose, tag(t)).size.X
+		}
+		if need <= gtx.Constraints.Max.X {
+			tags = all
+		}
+	}
+	children := []layout.FlexChild{layout.Flexed(1, summary)}
+	for _, t := range tags {
+		children = append(children, ui.Gap(2), layout.Rigid(tag(t)))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
 // providerAddToggle is the fold that holds the providers that are off.
@@ -389,10 +417,10 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 		sub, trailing = []layout.FlexChild{layout.Flexed(1, line)}, install
 	}
 	row := func(gtx C) D {
-		return layout.Inset{Top: providerAddPadY, Bottom: providerAddPadY}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Inset{Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 				ui.Gap(2),
 				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
 				ui.Gap(3),
@@ -410,7 +438,7 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.Widget {
 	back := func(gtx C) D {
 		pr := &s.providers
-		return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
 			return pr.back.Layout(gtx, func(gtx C) D {
 				ink := th.MutedForeground
 				if pr.back.Hovered() {
@@ -433,15 +461,15 @@ func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.W
 		if pr.docs.Clicked(gtx) {
 			s.openExternal(p.docs)
 		}
-		return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
+		return bodyInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			loose := gtx
 			loose.Constraints.Min = image.Point{}
 			name := record(loose, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, providerMarkCell) }),
+					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 					ui.Gap(2),
-					layout.Rigid(th.Text(settingsTitle, p.name).Weight(font.SemiBold).Leading(32).Layout),
+					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
 				)
 			})
 			var docs *recorded

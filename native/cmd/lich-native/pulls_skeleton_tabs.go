@@ -11,41 +11,51 @@ import (
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
-// The tab skeletons' rows: bounded for an unbounded height, the panel's form
-// inset as panelList is.
-var (
-	skeletonRows      = ui.SkeletonFill{MaxRows: listSkeletonMaxRows}
-	skeletonPanelRows = ui.SkeletonFill{MaxRows: listSkeletonMaxRows, PadY: ui.Space(1)}
-)
+// skeletonRows fills a tab with rows, bounded for an unbounded height; its
+// first one stands where the loaded list's does.
+var skeletonRows = ui.SkeletonFill{MaxRows: listSkeletonMaxRows}
 
 // skeletonList is the Commits or Checks tab: lines filling the panel.
 func skeletonList(gtx C, th *ui.Theme) D {
-	return skeletonPanelRows.Layout(gtx, func(gtx C, i int) D {
+	return skeletonRows.Layout(gtx, func(gtx C, i int) D {
 		return skeletonLine(gtx, th, skeletonTitles[i%len(skeletonTitles)])
 	})
 }
 
-// skeletonConversation is talkEntry after talkEntry: the avatar beside the
-// byline and a few lines of Markdown.
+// skeletonConversation is the conversation while it is read, its entries as
+// far apart as the loaded ones.
 func skeletonConversation(gtx C, th *ui.Theme) D {
-	return skeletonPanelRows.Layout(gtx, func(gtx C, i int) D {
-		return talkColumn(gtx, func(gtx C) D {
-			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(th.Skeleton(authorAvatarSize, authorAvatarSize).Layout),
-				layout.Rigid(layout.Spacer{Width: authorAvatarGap}.Layout),
-				layout.Flexed(1, func(gtx C) D {
-					full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
-					children := []layout.FlexChild{
-						layout.Rigid(th.SkeletonText(ui.TextSM, ui.Space(40)).Layout),
-						ui.VGap(0.5),
-					}
-					for j := range 1 + i%3 {
-						children = append(children, layout.Rigid(skeletonMarkdownLine(th, full*unit.Dp(skeletonProseLines[j]))))
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-				}),
-			)
-		})
+	rows := skeletonTalkRows(th, listSkeletonMaxRows)
+	return skeletonRows.Layout(gtx, func(gtx C, i int) D { return rows[i](gtx) })
+}
+
+func skeletonTalkRows(th *ui.Theme, n int) []layout.Widget {
+	rows := make([]talkRow, n)
+	for i := range rows {
+		rows[i] = talkRow{talkSaid, func(gtx C) D { return skeletonTalkEntry(gtx, th, i) }}
+	}
+	return talkSpaced(rows)
+}
+
+// skeletonTalkEntry is talkEntry's shape: the avatar beside the byline and a
+// few lines of Markdown.
+func skeletonTalkEntry(gtx C, th *ui.Theme, i int) D {
+	return talkColumn(gtx, func(gtx C) D {
+		return layout.Flex{}.Layout(gtx,
+			layout.Rigid(th.Skeleton(authorAvatarSize, authorAvatarSize).Layout),
+			layout.Rigid(layout.Spacer{Width: authorAvatarGap}.Layout),
+			layout.Flexed(1, func(gtx C) D {
+				full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
+				children := []layout.FlexChild{
+					layout.Rigid(th.SkeletonText(ui.TextSM, ui.Space(40)).Layout),
+					ui.VGap(0.5),
+				}
+				for j := range 1 + i%3 {
+					children = append(children, layout.Rigid(skeletonMarkdownLine(th, full*unit.Dp(skeletonProseLines[j]))))
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+			}),
+		)
 	})
 }
 
@@ -97,8 +107,9 @@ func skeletonTree(gtx C, th *ui.Theme) D {
 		return skeletonRows.Layout(gtx, func(gtx C, i int) D {
 			depth := min(i%4, 2)
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			indent := filetree.IndentBase + filetree.Indent*unit.Dp(depth)
-			return layout.Inset{Left: indent, Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+			indent := ui.Space(2) + filetree.IndentBase + filetree.Indent*unit.Dp(depth)
+			gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+			return layout.Inset{Left: indent, Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(th.SkeletonText(ui.TextXS, ui.Space(16+4*float32(i%3))).Layout),
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),

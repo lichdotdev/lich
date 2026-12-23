@@ -123,9 +123,9 @@
   },
   "resolve": {
     "open": "Resolver",
-    "left": {
-      "one": "{name} · falta {count} conflito",
-      "other": "{name} · faltam {count} conflitos"
+    "conflictsLeft": {
+      "one": "falta {count} conflito",
+      "other": "faltam {count} conflitos"
     },
     "prev": "Mudança anterior",
     "next": "Próxima mudança",

@@ -5,17 +5,16 @@ import (
 	"image"
 
 	"gioui.org/layout"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// An author's avatar sits in the lists' glyph column, GitHub's way: the
-// column of faces is what the eye scans a conversation by.
+// An author's avatar leads what they wrote, GitHub's way: the column of faces
+// is what the eye scans a conversation by.
 var (
-	authorAvatarSize = unit.Dp(22)
-	authorAvatarGap  = pullsLineGap
+	authorAvatarSize = ui.Space(6)
+	authorAvatarGap  = ui.Space(2)
 )
 
 // author is who wrote an entry: their login and the address of their picture,
