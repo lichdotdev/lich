@@ -190,9 +190,9 @@ func (r *conflictResolver) actions(gtx C, th *ui.Theme, p *reviewPanel) bool {
 // closeAsked is the header's × or Esc.
 func (r *conflictResolver) closeAsked(gtx C, th *ui.Theme) bool {
 	closed := r.close.Click.Clicked(gtx)
-	// Esc is an open menu's or dialog's first, then the editor's while it
-	// has more than one cursor.
-	if th.Overlays.Open() || len(r.result.State().Selection().Ranges()) > 1 {
+	// Esc is an open menu's or dialog's first, then the focused editor's while
+	// it has more than one cursor.
+	if th.Overlays.Open() || r.result.HasFocus(gtx) && len(r.result.State().Selection().Ranges()) > 1 {
 		return closed
 	}
 	for {

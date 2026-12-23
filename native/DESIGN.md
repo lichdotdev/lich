@@ -1386,8 +1386,8 @@ header's left, and it closes when the person goes to another session or screen. 
 - **A conflict** (`dock_review_resolver.go`) takes the whole island, the screen's header included: each side
   needs the width a column beside the files cannot give. × and Esc return to Changes, where the conflicted files,
   Abort and Commit merge are; what was resolved stays. An open menu or dialog takes Esc first, and so does the
-  Result while it has more than one cursor. In the strip over the files, Abort and Commit merge go under the text
-  where the two do not fit on one line. One header line (the file's icon, name and folder,
+  Result while it has the keys and more than one cursor. In the strip over the files, Abort and Commit merge go under the text
+  where the two do not fit on one line, the abort question's two buttons as well. One header line (the file's icon, name and folder,
   "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
   thing), then this checkout, Result and incoming side by side, each a code well under its own title row; a title
   row out of room leaves the side's role out rather than cut it. Each side's Accept stands over the side it
@@ -1440,7 +1440,8 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   does not have is left out, never "none". The facts stand still while the conversation scrolls; a narrow island
   puts them on top. The first message is the description, by whoever opened the pull request, with no `⋯` and
   out of the tab's count; with none it says so in one muted line. The head's pencil edits title and description,
-  the box open in the message's place and as tall as the panel. While the comments are read, or when the read
+  the box open in the message's place and as tall as the panel, and nothing is said under it until the edit
+  closes. While the comments are read, or when the read
   fails, the skeleton or the error stands where they will, under a description that does not move. A merge
   request ends at its description: lich reads no GitLab threads, so it has no count and no comment box.
 - **What is said** has no box around it when it is to everyone: an avatar (24), `Space(2)`, the name and age, the

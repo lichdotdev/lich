@@ -1,11 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -16,7 +22,7 @@ import (
 // facts beside it; answer stands for the backend past the detail.
 func conversationRig(t *testing.T, d backend.PRDetail, answer func(method string) (any, int)) (*pullsScreen, *frameRig) {
 	t.Helper()
-	d.Number, d.URL, d.State, d.Author = 7, "https://github.com/o/r/pull/7", "OPEN", "ana"
+	d.Number, d.URL, d.State, d.Author = 7, "https://github.com/o/r/pull/7", "OPEN", cmp.Or(d.Author, "ana")
 	d.Title, d.HeadRefName, d.BaseRefName = "Fix the thing", "fix", "main"
 	stub := &rpcStub{answer: func(method string, _ []json.RawMessage) (any, int) {
 		if method == "project.PullRequestDetail" {
@@ -121,22 +127,85 @@ func TestAMergeRequestSaysNothingAfterItsDescription(t *testing.T) {
 	}
 }
 
-func TestThePencilBringsTheEditorIntoView(t *testing.T) {
-	p, r := conversationRig(t, backend.PRDetail{Body: "The body."}, func(method string) (any, int) {
-		if method == "project.PullRequestConversation" {
-			return talkFixture(), http.StatusOK
-		}
+// longTalk stands for the backend of a conversation taller than the window.
+func longTalk(method string) (any, int) {
+	if method != "project.PullRequestConversation" {
 		return nil, http.StatusOK
-	})
+	}
+	conv := talkFixture()
+	for range 40 {
+		conv.Comments = append(conv.Comments, conv.Comments[0])
+	}
+	return conv, http.StatusOK
+}
+
+func TestThePencilBringsTheEditorIntoView(t *testing.T) {
+	p, r := conversationRig(t, backend.PRDetail{Body: "The body."}, longTalk)
+	// Facts on top, so the description has a row over it to be scrolled past.
+	r.size = image.Pt(narrowHeadIsland, 700)
 	r.waitFor(t, "octo")
 	p.view.panel.Position.First, p.view.panel.Position.BeforeEnd = 3, true
 	r.settle(t)
+	if p.view.panel.Position.First == 0 {
+		t.Fatal("the conversation is not scrolled")
+	}
 	r.click(t, r.controlOf(t, "Fix the thing"))
 	if !p.view.edit.editing(*p.store.detail("/repo", 7).val) {
 		t.Fatal("the click missed the pencil")
 	}
-	if first := p.view.panel.Position.First; first != 0 {
-		t.Errorf("the editor opened with the conversation scrolled to row %d", first)
+	if at := p.view.panel.Position; at.First != 0 || at.Offset != 0 {
+		t.Errorf("the editor opened scrolled to row %d, %dpx in", at.First, at.Offset)
+	}
+}
+
+func TestTheWheelKeepsTheDescriptionEditorInHand(t *testing.T) {
+	p, r := conversationRig(t, backend.PRDetail{Body: "The body."}, longTalk)
+	r.waitFor(t, "octo")
+	r.click(t, r.controlOf(t, "Fix the thing"))
+	r.router.Queue(key.Event{Name: key.NameReturn, State: key.Press})
+	r.frames(3)
+	at := r.glyph(t, "ana").Add(image.Pt(0, 100))
+	r.hover(f32.Pt(float32(at.X), float32(at.Y)))
+	for range 6 {
+		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(float32(at.X), float32(at.Y)), Scroll: f32.Pt(0, 200)})
+		r.frames(2)
+	}
+	end := p.view.edit.body.Len()
+	r.router.Queue(key.EditEvent{Range: key.Range{Start: end, End: end}, Text: " Typed."})
+	r.frames(2)
+	if got := p.view.edit.body.Text(); got != "The body. Typed." {
+		t.Errorf("after the wheel the description is %q", got)
+	}
+}
+
+func TestABotIsNamedWithoutItsAppPrefix(t *testing.T) {
+	const login = "app/dependabot"
+	p, r := conversationRig(t, backend.PRDetail{Author: login}, func(method string) (any, int) {
+		switch method {
+		case "project.ListPullRequests":
+			return []backend.PRSummary{{Number: 7, Title: "Bump a thing", State: "OPEN", Author: login}}, http.StatusOK
+		case "project.PullRequestConversation":
+			return talkFixture(), http.StatusOK
+		}
+		return nil, http.StatusOK
+	})
+	named := func(where string) {
+		t.Helper()
+		if strings.Contains(r.drawn(), "app/") {
+			t.Errorf("%s names the bot with its prefix:\n%s", where, r.drawn())
+		}
+	}
+	p.selected = 0
+	r.waitFor(t, "dependabot")
+	named("the list")
+	p.selected = 7
+	r.waitFor(t, "octo")
+	named("the description")
+	at := r.glyph(t, "fix → main")
+	r.hover(f32.Pt(float32(at.X), float32(at.Y)))
+	r.frames(2)
+	if by := i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": "dependabot"}); !r.shows(by) {
+		t.Errorf("no %q over the branches:\n%s", by, r.drawn())
 	}
 }
 

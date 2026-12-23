@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strings"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -108,6 +109,10 @@ func (v *pullView) facts(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
+// shownLogin drops the "app/" gh puts before a bot's login on a pull request,
+// which its comments do not carry.
+func shownLogin(login string) string { return strings.TrimPrefix(login, "app/") }
+
 // branchesFact is the head and base under the state's glyph; who opened the
 // pull request is in its tooltip.
 func (v *pullView) branchesFact(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
@@ -116,7 +121,7 @@ func (v *pullView) branchesFact(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 	if d.IsDraft && d.State == "OPEN" {
 		note = word
 	}
-	by := i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": d.Author})
+	by := i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": shownLogin(d.Author)})
 	return v.withTip(gtx, th, p, "branches", by, func(gtx C) D {
 		return factLine(gtx, th, nil, ic, fg, d.HeadRefName+" → "+d.BaseRefName, note)
 	})

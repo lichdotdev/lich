@@ -138,6 +138,11 @@ func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backe
 	now := gtx.Now
 	v.talkClicks(gtx, v.pendingOf(d.URL))
 	rows := []talkRow{{talkSaid, v.opening(th, p, d, act, height, now)}}
+	// Alone while edited: scrolled out of the list, the editor is not laid
+	// out and loses the keys.
+	if v.edit.editing(d) {
+		return talkSpaced(rows)
+	}
 	read := p.store.conversation(p.project.Path, d.Number)
 	switch {
 	case v.forge == api.ForgeGitLab:
@@ -186,7 +191,7 @@ func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backe
 // opening is the description as the conversation's first message, by whoever
 // opened the pull request.
 func (v *pullView) opening(th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int, now time.Time) layout.Widget {
-	who := author{d.Author, d.Avatar}
+	who := author{shownLogin(d.Author), d.Avatar}
 	return func(gtx C) D {
 		return talkColumn(gtx, func(gtx C) D {
 			return p.withAvatar(gtx, th, who, func(gtx C) D {

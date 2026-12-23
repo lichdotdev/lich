@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 
@@ -78,5 +79,22 @@ func TestEscapeWithSeveralCursorsGoesBackToOne(t *testing.T) {
 	pressEscape(r)
 	if !*closed {
 		t.Error("Escape with one cursor no longer closes the conflict")
+	}
+}
+
+// Several cursors the keys are not on do not hold Escape back.
+func TestEscapeFromASideClosesWithSeveralCursorsInTheResult(t *testing.T) {
+	r, res, _, closed := resolverRig(t)
+	two := godemirror.NewSelection([]godemirror.SelectionRange{
+		godemirror.SingleSelection(0, 0).Main(), godemirror.SingleSelection(2, 2).Main(),
+	}, 0)
+	if err := res.result.Dispatch(godemirror.TransactionSpec{Selection: two}); err != nil {
+		t.Fatal(err)
+	}
+	r.frame()
+	r.click(t, f32.Pt(150, 160))
+	pressEscape(r)
+	if !*closed {
+		t.Error("Escape from a side left the conflict open")
 	}
 }

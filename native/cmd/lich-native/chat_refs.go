@@ -109,6 +109,6 @@ func refCard(gtx C, th *ui.Theme, ref api.Ref, now time.Time) D {
 		ui.Gap(1),
 		layout.Rigid(title.Layout),
 		ui.Gap(1),
-		layout.Rigid(on.Text(ui.TextXS, ref.Author).Muted().Layout),
+		layout.Rigid(on.Text(ui.TextXS, shownLogin(ref.Author)).Muted().Layout),
 	)
 }

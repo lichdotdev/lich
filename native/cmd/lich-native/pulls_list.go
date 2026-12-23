@@ -192,7 +192,7 @@ func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, forge string, now tim
 		ui.Gap(2),
 		layout.Rigid(th.Text(ui.TextXS, fact).Muted().Layout),
 	}
-	children = append(children, lineWho(th, narrow, pr.Author, shortAge(pr.UpdatedAt, now))...)
+	children = append(children, lineWho(th, narrow, shownLogin(pr.Author), shortAge(pr.UpdatedAt, now))...)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 

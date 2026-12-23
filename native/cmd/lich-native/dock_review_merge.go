@@ -117,38 +117,7 @@ func (p *reviewPanel) layoutMerge(gtx C, th *ui.Theme) D {
 // mergeRow is the strip's content: the buttons go under the text where the two
 // do not fit on one line, or the text is squeezed into pieces of words.
 func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
-	m := &p.merge
-	if m.asking {
-		abort := th.Button(&m.confirm, i18n.T("git.merge.abort"))
-		abort.Size, abort.Variant = ui.SizeSM, ui.VariantDestructive
-		keep := th.Button(&m.keep, i18n.T("git.merge.keep"))
-		keep.Size, keep.Variant = ui.SizeSM, ui.VariantGhost
-		return []layout.FlexChild{
-			layout.Flexed(1, ui.Stack(0.5,
-				para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(tone)).Layout,
-				th.Text(ui.TextXS, "git merge --abort").Muted().Mono().Layout,
-			)),
-			ui.Gap(2), layout.Rigid(keep.Layout), ui.Gap(2), layout.Rigid(abort.Layout),
-		}
-	}
-	commit := th.Button(&m.commit, i18n.T("git.merge.commit"))
-	commit.Size, commit.Disabled = ui.SizeSM, left > 0
-	if left > 0 {
-		commit.Variant = ui.VariantOutline
-	}
-	abort := th.Button(&m.abort, i18n.T("git.merge.abort"))
-	abort.Size, abort.Variant = ui.SizeSM, ui.VariantGhost
-	blocked := ""
-	if left > 0 {
-		blocked = i18n.T("git.merge.commitBlocked")
-	}
-	text := para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout
-	buttons := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(abort.Layout), ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout) }),
-		)
-	}
+	text, buttons := p.mergeSides(th, tone, left)
 	if naturalWidth(gtx, text)+gtx.Dp(ui.Space(2))+naturalWidth(gtx, buttons) <= gtx.Constraints.Max.X {
 		return []layout.FlexChild{layout.Flexed(1, text), ui.Gap(2), layout.Rigid(buttons)}
 	}
@@ -161,6 +130,42 @@ func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) 
 			}),
 		)
 	})}
+}
+
+// mergeSides is what the strip says and its two buttons: the merge in
+// progress, or the question before aborting it.
+func (p *reviewPanel) mergeSides(th *ui.Theme, tone color.NRGBA, left int) (text, buttons layout.Widget) {
+	m := &p.merge
+	row := func(first, second layout.Widget) layout.Widget {
+		return func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(first), ui.Gap(2), layout.Rigid(second))
+		}
+	}
+	if m.asking {
+		abort := th.Button(&m.confirm, i18n.T("git.merge.abort"))
+		abort.Size, abort.Variant = ui.SizeSM, ui.VariantDestructive
+		keep := th.Button(&m.keep, i18n.T("git.merge.keep"))
+		keep.Size, keep.Variant = ui.SizeSM, ui.VariantGhost
+		text = ui.Stack(0.5,
+			para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(tone)).Layout,
+			th.Text(ui.TextXS, "git merge --abort").Muted().Mono().Layout,
+		)
+		return text, row(keep.Layout, abort.Layout)
+	}
+	commit := th.Button(&m.commit, i18n.T("git.merge.commit"))
+	commit.Size, commit.Disabled = ui.SizeSM, left > 0
+	if left > 0 {
+		commit.Variant = ui.VariantOutline
+	}
+	abort := th.Button(&m.abort, i18n.T("git.merge.abort"))
+	abort.Size, abort.Variant = ui.SizeSM, ui.VariantGhost
+	blocked := ""
+	if left > 0 {
+		blocked = i18n.T("git.merge.commitBlocked")
+	}
+	return para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout, row(abort.Layout, func(gtx C) D {
+		return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout)
+	})
 }
 
 // endMerge commits the merge, or aborts it.
