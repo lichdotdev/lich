@@ -21,30 +21,38 @@ var icBotNoSpend = icons.Lucide("info")
 
 // spendField is the bot's daily spend limit as typed: shown is the text the
 // store's limit reads as, refused the text that was no limit, which stays in
-// the field until it changes.
+// the field until it changes. edited is whether it was typed in since it last
+// saved, even back into the same text.
 type spendField struct {
 	widget.Editor
-	focused        bool
-	shown, refused string
+	focused, edited bool
+	shown, refused  string
 }
 
 func (f *spendField) invalid() bool { return f.refused != "" && f.Text() == f.refused }
 
 func (f *spendField) fill(text string) {
 	f.SetText(text)
-	f.shown, f.refused = text, ""
+	f.shown, f.refused, f.edited = text, "", false
 }
 
 // handleSpend saves the limit on Enter or on leaving the field, an empty one
-// as no limit.
+// as no limit. A saved limit that holds nothing now is sent again as it reads
+// when it is typed or submitted, never for only leaving the field.
 func (t *botTab) handleSpend(gtx C, id string, spend api.BotSpend) {
 	stored := spendLimitText(spend, i18n.Current())
-	if text := strings.TrimSpace(t.spend.Text()); t.committed(gtx, &t.spend.Editor, &t.spend.focused) && text != t.spend.shown {
+	done, touched := t.committed(gtx, &t.spend.Editor, &t.spend.focused)
+	t.spend.edited = t.spend.edited || touched
+	again := t.spend.edited && (spend.Off == api.SpendOffResumed || spend.Off == api.SpendOffUnitChanged)
+	if done {
+		t.spend.edited = false
+	}
+	if text := strings.TrimSpace(t.spend.Text()); done && (again || text != t.spend.shown) {
 		limit, ok := parseSpend(text, spend.Unit, i18n.Current())
 		switch {
 		case !ok:
 			t.spend.refused = t.spend.Text()
-		case limit == spend.Limit && spend.LimitUnit == spend.Unit:
+		case !again && limit == spend.Limit && spend.LimitUnit == spend.Unit:
 			t.spend.fill(stored)
 		default:
 			t.spend.shown, t.spend.refused = text, ""
@@ -99,8 +107,11 @@ func (t *botTab) spendRows(th *ui.Theme, kind string, spend api.BotSpend) []layo
 		}
 	}
 	rows := []layout.Widget{labelledRow(th, label, field)}
-	if spend.Off == api.SpendOffUnitChanged {
+	switch spend.Off {
+	case api.SpendOffUnitChanged:
 		rows = append(rows, note(old))
+	case api.SpendOffResumed:
+		rows = append(rows, note(i18n.T("bots.tab.spendResumed")))
 	}
 	return rows
 }
@@ -131,7 +142,7 @@ func spendAmount(n float64, unit string, l i18n.Locale) string {
 }
 
 var (
-	spendNumber = regexp.MustCompile(`^\d+([.,]\d+)?$`)
+	spendNumber = regexp.MustCompile(`^(\d+([.,]\d+)?|[.,]\d+)$`)
 	// spendSuffixes are compactCount's, in either case and as a Cyrillic
 	// keyboard types them.
 	spendSuffixes = map[string]float64{"k": 1e3, "m": 1e6, "b": 1e9, "к": 1e3, "м": 1e6}
@@ -142,7 +153,7 @@ var (
 )
 
 // parseSpend reads a limit as a person writes it, "2M", "500k", "1.5M",
-// "2,000,000", "$5", 0 for an empty one; false for what is no limit in unit.
+// "2,000,000", "1,500k", "$5", 0 for an empty one; false for what is no limit in unit.
 // Either decimal mark is taken, but where l groups thousands with one, three
 // digits after it are thousands.
 func parseSpend(text, unit string, l i18n.Locale) (float64, bool) {
@@ -162,7 +173,7 @@ func parseSpend(text, unit string, l i18n.Locale) (float64, bool) {
 		}
 	}
 	comma := decimalComma(l)
-	if scale == 1 && spendGrouped[comma].MatchString(text) {
+	if spendGrouped[comma].MatchString(text) {
 		group := ","
 		if comma {
 			group = "."

@@ -101,6 +101,7 @@
     "costLimitHint": "$5 のように金額で入力",
     "tokenLimitOff": "{limit} トークンの上限は無効です。エージェントの報告がコストに変わりました",
     "costLimitOff": "{limit} の上限は無効です。エージェントの報告がトークンに変わりました",
+    "spendResumed": "深夜 0 時まで無効です。入力欄で Enter を押すと有効に戻ります",
     "spendCostHidden": "コストが非表示で、{provider} はトークンを報告しないため、このボットに効くのは実行回数の上限だけです",
     "spendNotRecorded": "{provider} はトークンもコストも報告しないため、このボットに効くのは実行回数の上限だけです",
     "pausedTokens": "深夜 0 時まで一時停止 · 今日 {limit} トークン",

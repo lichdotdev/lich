@@ -105,6 +105,7 @@
     "costLimitHint": "Write an amount, like $5",
     "tokenLimitOff": "The {limit} token limit is off: its agent now reports cost",
     "costLimitOff": "The {limit} limit is off: its agent now reports tokens",
+    "spendResumed": "Off until midnight. Press Enter in the field to turn it back on",
     "spendCostHidden": "Cost is hidden, and {provider} reports no tokens: only runs a day holds this bot",
     "spendNotRecorded": "{provider} reports no tokens or cost: only runs a day holds this bot",
     "pausedTokens": "Paused until midnight · {limit} tokens today",

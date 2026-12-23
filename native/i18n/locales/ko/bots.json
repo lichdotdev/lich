@@ -101,6 +101,7 @@
     "costLimitHint": "$5처럼 금액으로 입력하세요",
     "tokenLimitOff": "{limit} 토큰 한도는 꺼져 있습니다. 이제 에이전트가 비용을 알려 줍니다",
     "costLimitOff": "{limit} 한도는 꺼져 있습니다. 이제 에이전트가 토큰을 알려 줍니다",
+    "spendResumed": "자정까지 꺼져 있습니다. 입력란에서 Enter를 누르면 다시 켜집니다",
     "spendCostHidden": "비용이 숨겨져 있고 {provider}은(는) 토큰을 알려 주지 않아, 이 봇에는 실행 횟수 한도만 적용됩니다",
     "spendNotRecorded": "{provider}은(는) 토큰도 비용도 알려 주지 않아, 이 봇에는 실행 횟수 한도만 적용됩니다",
     "pausedTokens": "자정까지 일시 중지 · 오늘 {limit} 토큰",
