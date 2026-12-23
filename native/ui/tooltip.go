@@ -95,6 +95,7 @@ type TooltipStyle struct {
 
 // Tooltip is Hint: a few words on a popover bubble on top of the trigger.
 func (th *Theme) Tooltip(root *Root, state *Tooltip, label string) TooltipStyle {
+	th = th.Floating()
 	t := TooltipStyle{State: state, Root: root, theme: th}
 	if label != "" {
 		text := th.On(th.Popover).Text(TextXS, label)
@@ -107,7 +108,7 @@ func (th *Theme) Tooltip(root *Root, state *Tooltip, label string) TooltipStyle 
 // TooltipCard is a tooltip with several lines; content draws its own text, in
 // PopoverForeground at TextXS to match, with th.On(th.Popover).
 func (th *Theme) TooltipCard(root *Root, state *Tooltip, content layout.Widget) TooltipStyle {
-	return TooltipStyle{State: state, Root: root, Content: content, theme: th}
+	return TooltipStyle{State: state, Root: root, Content: content, theme: th.Floating()}
 }
 
 // Layout draws trigger, then the bubble deferred above everything else.

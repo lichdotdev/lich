@@ -189,6 +189,9 @@ type Theme struct {
 	// Code is the code views' palette, which a Markdown code block is
 	// highlighted with so it matches them; with no Highlight, blocks stay plain.
 	Code godemirror.Theme
+	// ungrounded is the interface's theme, kept where Grounded took another
+	// palette.
+	ungrounded *Theme
 }
 
 // On returns a copy of th drawing on surface, for the children of a widget
@@ -197,6 +200,40 @@ func (th *Theme) On(surface color.NRGBA) *Theme {
 	on := *th
 	on.Surface = surface
 	return &on
+}
+
+// Grounded is th for what stands straight on ground, a color the palette need
+// not have been made for, as a terminal theme's is: where its text or its
+// quiet text would not read there, it takes the bundled palette that does.
+func (th *Theme) Grounded(ground color.NRGBA) *Theme {
+	on := th.On(ground)
+	if ground == th.Sidebar {
+		return on
+	}
+	on.Sidebar = ground
+	// a segmented control's track is the quiet text's worst ground
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.MutedForeground, on.Raised()) >= textContrast {
+		return on
+	}
+	// shortcut: a ground near mid gray reads under neither palette; push the
+	// tones apart if a theme ever ships one.
+	on.ungrounded = th.Floating()
+	on.Palette = Dark
+	if Contrast(Light.Foreground, ground) > Contrast(Dark.Foreground, ground) {
+		on.Palette = Light
+	}
+	on.Sidebar = ground
+	return on
+}
+
+// Floating is th for what floats over the window on a surface of its own, a
+// tooltip, a menu or a popover: the interface's palette, even where th is
+// Grounded.
+func (th *Theme) Floating() *Theme {
+	if th.ungrounded == nil {
+		return th
+	}
+	return th.ungrounded.On(th.Surface)
 }
 
 // Over is c composited onto th.Surface as a browser would: every translucent
@@ -272,7 +309,11 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 	if c != th.TonePass && c != th.ToneWait && c != th.Destructive || !isLight(th) {
 		return c
 	}
-	ground := Over(th.Sidebar, th.Accent)
+	return th.readable(c, Over(th.Sidebar, th.Accent))
+}
+
+// readable is c deepened toward Foreground until it reads on ground.
+func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
 	ink := c
 	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1; mix += inkStep {
 		ink = MixOKLab(c, th.Foreground, mix)

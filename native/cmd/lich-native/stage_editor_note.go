@@ -1,8 +1,6 @@
 package main
 
 import (
-	"image"
-
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -27,26 +25,44 @@ func (f *fileEditor) notes(gtx C, th *ui.Theme) D {
 			if f.note.text == "" {
 				return D{}
 			}
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2)}.Layout(gtx, f.noteBlock)
+			return editorStrip(gtx, f.noteBlock)
 		}),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				return f.composer.layout(gtx, th, f.env.comments, f.checkout)
-			})
+			if !f.composer.ready(gtx, f.env.comments, f.checkout) {
+				return D{}
+			}
+			return editorStrip(gtx, func(gtx C) D { return f.composerStrip(gtx, th) })
 		}),
-		ui.VGap(2),
 	)
 }
 
-// noteBlock is a comment box on Background, which sets it off the stage the
-// code is drawn on, the author's mark in the avatar's gutter.
-func (f *fileEditor) noteBlock(gtx C) D {
-	th := f.th
+// stripBox is a raised box over the code, editorStripEdge around what it holds.
+func stripBox(gtx C, th *ui.Theme, body func(gtx C, on *ui.Theme) D) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	bg := th.Raised()
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Background, ui.RadiusLG) },
-		func(gtx C) D { return f.noteBody(gtx, th.On(th.Background)) },
-	)
+		func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
+		func(gtx C) D {
+			return layout.UniformInset(editorStripEdge).Layout(gtx, func(gtx C) D { return body(gtx, th.On(bg)) })
+		})
+}
+
+// composerStrip is the session's comment box in the editor's strip: the
+// Review's field and buttons under where the comment goes.
+func (f *fileEditor) composerStrip(gtx C, th *ui.Theme) D {
+	return stripBox(gtx, th, func(gtx C, on *ui.Theme) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(on.Text(ui.TextXS, f.composer.heading()).In(on.Dim()).Layout),
+			ui.VGap(2),
+			layout.Rigid(f.composer.box(on)),
+		)
+	})
+}
+
+// noteBlock is the agent's note in its strip: the author's mark, then who
+// wrote on which lines over what it says.
+func (f *fileEditor) noteBlock(gtx C) D {
+	return stripBox(gtx, f.th.On(f.th.Sidebar), f.noteBody)
 }
 
 func (f *fileEditor) noteBody(gtx C, th *ui.Theme) D {
@@ -54,27 +70,19 @@ func (f *fileEditor) noteBody(gtx C, th *ui.Theme) D {
 	if f.line > 0 {
 		author = i18n.T("dock.editor.noteOn", i18n.Args{"author": f.note.author, "lines": formatLineRef(f.line, max(f.line, f.endLine))})
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return f.noteMark(gtx, th) }),
-			ui.Gap(2.5),
-			layout.Flexed(1, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextXS, author).Muted().Layout),
-					ui.VGap(0.5),
-					layout.Rigid(func(gtx C) D { return th.Text(ui.TextSM, f.note.text).Wrapped().Layout(gtx) }),
-				)
-			}),
-		)
-	})
-}
-
-// noteMark is the provider's glyph on the disc a comment's avatar sits on.
-func (f *fileEditor) noteMark(gtx C, th *ui.Theme) D {
-	side := gtx.Dp(authorAvatarSize)
-	gtx.Constraints = layout.Exact(image.Pt(side, side))
-	ui.Fill(gtx, th.Accent, ui.Space(3))
-	return layout.Center.Layout(gtx, func(gtx C) D {
-		return providerIcon(f.note.kind).Layout(gtx, ui.Space(3.5), th.MutedForeground)
-	})
+	return layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+				return providerIcon(f.note.kind).Layout(gtx, ui.Space(3.5), th.MutedForeground)
+			})
+		}),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextXS, author).In(th.Dim()).Layout),
+				ui.VGap(0.5),
+				layout.Rigid(func(gtx C) D { return th.Text(ui.TextSM, f.note.text).Wrapped().Layout(gtx) }),
+			)
+		}),
+	)
 }

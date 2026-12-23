@@ -62,7 +62,8 @@ func TestTheFooterEditorsSidesStandOutOfSettings(t *testing.T) {
 	wantSetApart(t, r, "the drop area", image.Pt(20, 20))
 }
 
-func TestAFooterBalloonStandsOutOfTheTerminal(t *testing.T) {
+// A session's footer is a line on its island, with no pill under its items.
+func TestASessionsFooterStandsOnItsIslandsGround(t *testing.T) {
 	f := newFooterRig(t, nil).f
 	f.dock, f.git, f.shown = new(dock), new(gitPanel), busySession()
 	const inset = 10
@@ -70,7 +71,10 @@ func TestAFooterBalloonStandsOutOfTheTerminal(t *testing.T) {
 	r.ground = r.theme.Sidebar
 	r.frame()
 	r.frame()
-	wantSetApart(t, r, "the balloon", image.Pt(inset+2, 200-inset-int(balloonItemHeight)/2-int(balloonPad)))
+	at := image.Pt(inset+2, 200-inset-int(footItemHeight)/2)
+	if got := renderRig(t, r).RGBAAt(at.X, at.Y); !inkNear(got, r.theme.Sidebar) {
+		t.Errorf("the footer at %v is %v, want its island's %v", at, got, r.theme.Sidebar)
+	}
 }
 
 func TestATranslucentCanvasAndCardAreMadeOpaque(t *testing.T) {

@@ -17,6 +17,7 @@ func TestDiffStatColorsFollowThePalette(t *testing.T) {
 	}{
 		{"light: emerald-600 / red-600", Light, [3]float64{0.596, 0.145, 163.225}, [3]float64{0.577, 0.245, 27.325}},
 		{"dark: emerald-400 / red-400", Dark, [3]float64{0.765, 0.177, 163.223}, [3]float64{0.704, 0.191, 22.216}},
+		{"an installed light theme takes the light shades", installedLight(), [3]float64{0.596, 0.145, 163.225}, [3]float64{0.577, 0.245, 27.325}},
 	}
 	for _, tc := range cases {
 		added, deleted := diffStatColors(&Theme{Palette: tc.palette})
@@ -26,6 +27,13 @@ func TestDiffStatColorsFollowThePalette(t *testing.T) {
 			t.Errorf("%s: got %v / %v, want %v / %v", tc.name, added, deleted, wantAdded, wantDeleted)
 		}
 	}
+}
+
+// installedLight is a light palette the window does not know by name.
+func installedLight() Palette {
+	p := Light
+	p.Accent = p.Muted
+	return p
 }
 
 func TestDiffStatKeepsItsTextHeightInATallerRow(t *testing.T) {

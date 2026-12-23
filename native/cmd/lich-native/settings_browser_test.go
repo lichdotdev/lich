@@ -310,13 +310,13 @@ func TestTheToolbarsKeyOpensTheProjectsBrowserPage(t *testing.T) {
 	u.browserZoom = defaultZoom
 	p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
 	st := api.BrowserState{Open: true, Tabs: []api.BrowserTab{{ID: "a", Title: "Alpha", Front: true}}}
-	r := newFrameRig(image.Pt(700, 40), func(gtx C, th *ui.Theme) {
+	r := newFrameRig(image.Pt(700, 44), func(gtx C, th *ui.Theme) {
 		u.theme = th
-		u.browserToolbar(gtx, p, "s", st)
+		u.browserBar(gtx, p, "s", st, true)
 	})
 	buttons := func() (xs []int) {
 		for _, n := range r.nodes() {
-			if d := n.Desc; d.Gestures != 0 && d.Bounds.Dx() == int(ui.IconActionSize) {
+			if d := n.Desc; d.Gestures != 0 && d.Bounds.Dx() == int(browserGlyph) {
 				xs = append(xs, d.Bounds.Min.X)
 			}
 		}
@@ -331,7 +331,7 @@ func TestTheToolbarsKeyOpensTheProjectsBrowserPage(t *testing.T) {
 	if len(with) != len(without)+1 {
 		t.Fatalf("buttons at %v, and at %v while logins are kept", without, with)
 	}
-	r.click(t, f32.Pt(float32(with[3])+5, 20)) // after back, forward and reload
+	r.click(t, f32.Pt(float32(with[0])+5, 22))
 	if s := u.settings; !s.open || s.scope != "p" || s.section != sectionBrowser {
 		t.Fatalf("Settings open %v on scope %q, section %q", s.open, s.scope, s.section)
 	}

@@ -7,6 +7,8 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/op/clip"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A collapsed panel comes out once the pointer rests on its rail or its edge
@@ -95,6 +97,12 @@ func (p *panelPeek) hold() { p.shown, p.held, p.muted = true, !p.over, false }
 // dismiss sends the panel back at once, and keeps it in until the pointer
 // leaves: what was clicked in it is done.
 func (p *panelPeek) dismiss() { p.shown, p.held, p.muted = false, false, p.over }
+
+// peekEdge is the 1px edge of an island floating over the stage, which an
+// island at rest has none of: on a light theme the shadow alone loses it.
+func peekEdge(gtx C, th *ui.Theme, size image.Point) {
+	ui.IslandBorder(gtx, size, gtx.Dp(ui.RadiusIsland), th.On(th.Sidebar).FloatEdge())
+}
 
 // hoverArea is an area that reads whether the pointer is over it, and only
 // that: it takes no motion, so a move inside it draws no frame.

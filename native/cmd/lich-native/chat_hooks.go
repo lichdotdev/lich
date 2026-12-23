@@ -82,7 +82,7 @@ func (u *window) hooksView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
 	l := t.set.hooks
 	t.mu.Unlock()
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.hooks.none", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.hooks.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	if i := slices.IndexFunc(l.Hooks, func(h api.ChatHook) bool { return hookKey(h) == t.detail }); i >= 0 {
 		return t.hookDetail(gtx, th, l.Hooks[i], l)
@@ -171,9 +171,7 @@ func hookSourceLabel(h api.ChatHook) string {
 func (t *chatTools) hookDetail(gtx C, th *ui.Theme, h api.ChatHook, l api.ChatHookList) D {
 	glyph, state := hookState(th, h)
 	lines := []layout.Widget{
-		mcpFact(th, i18n.T("chat.tools.fact.status"), func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(glyph), ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, state).Layout))
-		}),
+		mcpFact(th, i18n.T("chat.tools.fact.status"), markedValue(th, glyph, state)),
 		mcpFact(th, i18n.T("chat.hooks.fact.event"), th.Text(ui.TextSM, h.Event).Layout),
 	}
 	text := func(label, value string, mono bool) {
@@ -194,11 +192,10 @@ func (t *chatTools) hookDetail(gtx C, th *ui.Theme, h api.ChatHook, l api.ChatHo
 		text(i18n.T("chat.hooks.fact.timeout"), i18n.T("chat.hooks.seconds", i18n.Args{"count": h.Timeout}), false)
 	}
 	text(i18n.T("chat.permissions.fact.source"), hookSourceLabel(h), false)
-	acts := hookActions(h, l)
 	var foot layout.Widget
 	switch {
-	case len(acts) > 0:
-		foot = func(gtx C) D { return t.pluginButtons(gtx, th, hookButtons(acts), "") }
+	case len(hookActions(h, l)) > 0:
+		// the actions stand on the keys' line (hookFoot)
 	case len(l.Actions) == 0:
 		foot = toolsFootNote(th, i18n.T("chat.hooks.readOnly"))
 	case h.Managed:
@@ -207,13 +204,19 @@ func (t *chatTools) hookDetail(gtx C, th *ui.Theme, h api.ChatHook, l api.ChatHo
 	return t.scrolled(gtx, th, t.detailHead(th, i18n.T("chat.hooks.back"), cleanLine(cmp.Or(h.Label, h.Command))), lines, foot)
 }
 
-// hookButtons is acts as the detail's buttons, which pluginButtons draws.
-func hookButtons(acts []string) []chatPluginAction {
-	out := make([]chatPluginAction, len(acts))
-	for i, a := range acts {
-		out[i] = chatPluginAction{action: a, label: hookActLabel(a)}
+// hookFoot is the actions of the hook the detail shows, for the keys' line.
+func (t *chatTools) hookFoot(th *ui.Theme, l api.ChatHookList) layout.Widget {
+	i := slices.IndexFunc(l.Hooks, func(h api.ChatHook) bool { return hookKey(h) == t.detail })
+	if t.detail == "" || i < 0 {
+		return nil
 	}
-	return out
+	var acts []chatPluginAction
+	for _, a := range hookActions(l.Hooks[i], l) {
+		acts = append(acts, chatPluginAction{action: a, label: hookActLabel(a)})
+	}
+	// Trust leaves once clicked, so it never ends the row: Turn off would
+	// slide under the pointer for a double click to take.
+	return t.actionFoot(th, acts, "", func(chatPluginAction) bool { return false })
 }
 
 func hooksBlockedNote(why string) string {

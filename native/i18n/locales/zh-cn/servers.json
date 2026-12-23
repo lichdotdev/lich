@@ -21,6 +21,8 @@
     "install": "正在安装 lich",
     "start": "正在启动 lich",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "这里没有文件夹。",
+    "noMatch": "没有匹配的文件夹。",
     "open": "打开",
     "retry": "重试",
     "connectFailed": "无法连接到 {name}：{error}",

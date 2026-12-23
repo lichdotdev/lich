@@ -80,10 +80,10 @@ func TestEveryClickableShowsTheHand(t *testing.T) {
 // no Clickable, so only the tooltip over it takes presses (and passes them
 // on), and the arrow is right. Keyed by screen and bounds.
 var disabledAtRest = map[string]bool{
-	"dock review(10,758)-(42,790)":    true, // Attach, with no session
-	"dock code tab(10,758)-(42,790)":  true,
-	"dock artifacts(10,758)-(42,790)": true,
-	"git(895,758)-(978,790)":          true, // the pull request, with none
+	"dock review(8,764)-(36,792)":    true, // Attach, with no session
+	"dock code tab(8,764)-(36,792)":  true,
+	"dock artifacts(8,764)-(36,792)": true,
+	"git(895,758)-(978,790)":         true, // the pull request, with none
 	// the font stepper's minus, at its minimum (contract changed: an icon
 	// button is 28px, so the track is narrower; then the screen header took
 	// the title and the × column left the pane; then the reading column stopped

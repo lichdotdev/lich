@@ -4,37 +4,46 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"slices"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/api"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icBrowserZoom = icons.Lucide("zoom-in")
+var icBrowserMore = icons.Lucide("ellipsis")
 
-// browserZoomPanelWidth fits the Zoom row's label and its three controls.
-const browserZoomPanelWidth = unit.Dp(208)
+// browserMenuWidth fits the Zoom row and the longest reset label beside its chord.
+const browserMenuWidth = unit.Dp(224)
+
+// browserMenuRowHeight is a menu's row, ui.Menu's.
+const browserMenuRowHeight = unit.Dp(26)
 
 // zoomValueMinWidth keeps the reading as wide as "200%", so stepping never
 // shifts the buttons around it.
 var zoomValueMinWidth = ui.Space(10)
 
-// browserZoomState is the toolbar's zoom control: the button, its panel and
-// the panel's rows.
-type browserZoomState struct {
-	button         ui.IconActionState
-	panel          ui.DropdownPanelState
-	out, in, reset ui.Clickable
-	outTip, inTip  ui.Tooltip
+// browserMenuState is the bar's ⋯: the button, its panel and the panel's rows.
+type browserMenuState struct {
+	button                   ui.IconActionState
+	panel                    ui.DropdownPanelState
+	out, in, reset, devtools ui.Clickable
+	outTip, inTip            ui.Tooltip
 }
 
-// browserZoomControl is the page zoom's reading, when it is not 100%, and the
-// button beside it that opens the panel to step and reset it.
-func (u *window) browserZoomControl(gtx C, z *browserZoomState) D {
-	th := u.theme
+// browserMenu is the ⋯ button and its panel: the page's zoom and DevTools, and
+// in a narrow pane what the bar has no room for.
+func (u *window) browserMenu(gtx C, p *browserPaneUI, session string, tabs []api.BrowserTab) D {
+	th := u.theme.On(u.theme.Sidebar)
+	z := &p.menu
+	if z.button.Click.Clicked(gtx) {
+		z.panel.OpenFromKeys()
+	}
 	if z.out.Clicked(gtx) {
 		u.setBrowserZoom(clampZoom(u.browserZoom - zoomStep))
 	}
@@ -44,31 +53,94 @@ func (u *window) browserZoomControl(gtx C, z *browserZoomState) D {
 	if z.reset.Clicked(gtx) {
 		u.setBrowserZoom(defaultZoom)
 	}
-	pop := th.DropdownPanel(&u.root, &z.panel, browserZoomPanelWidth, func(gtx C, th *ui.Theme) D {
-		return u.browserZoomPanel(gtx, th, z)
+	pop := u.theme.DropdownPanel(&u.root, &z.panel, browserMenuWidth, func(gtx C, th *ui.Theme) D {
+		return u.browserMenuPanel(gtx, th, p, session, tabs)
 	})
 	pop.AlignEnd = true
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			if u.browserZoom == defaultZoom {
-				return D{}
-			}
-			return layout.Inset{Right: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, zoomDisplay(u.browserZoom)).In(th.MutedForeground).Layout)
-		}),
-		// The reading stays out of the trigger: the panel keeps the place the
-		// trigger had when it opened, and the reading showing up moves it.
-		layout.Rigid(func(gtx C) D {
-			return pop.Layout(gtx, func(gtx C) D {
-				return th.IconAction(&u.root, &z.button, icBrowserZoom, i18n.T("layouts.browser.zoom"), z.panel.Opened()).Layout(gtx)
-			})
-		}),
-	)
+	lit := z.panel.Opened() || p.menuFlashed(gtx, tabs)
+	return pop.Layout(gtx, func(gtx C) D {
+		return u.chromeButton(gtx, &z.button, icBrowserMore, i18n.T("layouts.browser.more"), th.MutedForeground, lit)
+	})
 }
 
-// browserZoomPanel is a menu: the Zoom row with out, the reading and in,
-// then Reset to 100% with its chord.
-func (u *window) browserZoomPanel(gtx C, th *ui.Theme, z *browserZoomState) D {
+// menuFlashed is whether the agent's cursor lit something the bar keeps in ⋯.
+func (p *browserPaneUI) menuFlashed(gtx C, tabs []api.BrowserTab) bool {
+	if p.band == bandFull {
+		return false
+	}
+	if p.flashing(gtx, "back") || p.flashing(gtx, "forward") || p.flashing(gtx, "reload") {
+		return true
+	}
+	return p.band == bandMenu && (p.tabFlash(gtx, "new") ||
+		slices.ContainsFunc(tabs, func(t api.BrowserTab) bool { return !t.Front && p.tabFlashed(gtx, t.ID) }))
+}
+
+// browserMenuPanel is the menu. Under the bar's widest band navigation comes
+// first; in the narrowest the other pages come before it and the pane's
+// controls last.
+func (u *window) browserMenuPanel(gtx C, th *ui.Theme, p *browserPaneUI, session string, tabs []api.BrowserTab) D {
+	if p.menu.devtools.Clicked(gtx) {
+		p.menu.panel.Close()
+		u.openDevTools(session)
+	}
+	var rows []layout.FlexChild
+	if p.band == bandMenu {
+		rows = u.menuPageRows(th, p, tabs)
+	}
+	if p.band != bandFull {
+		rows = append(rows,
+			menuItem(th, &p.back.Click, i18n.T("layouts.browser.back")),
+			menuItem(th, &p.forward.Click, i18n.T("layouts.browser.forward")),
+			menuItem(th, &p.reload.Click, i18n.T("layouts.browser.reload")),
+			menuSeparator(th),
+		)
+	}
+	rows = append(rows, u.menuZoomRows(th, p)...)
+	if p.band == bandMenu {
+		rows = append(rows,
+			menuSeparator(th),
+			menuItem(th, &p.zoom.Click, i18n.T("layouts.pane.zoom")),
+			menuItem(th, &p.minimize.Click, i18n.T("sidebar.browserRow.minimize")),
+			menuItem(th, &p.close.Click, i18n.T("layouts.browser.close")),
+		)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+// menuPageRows are the narrowest bar's pages: every one behind the front, then
+// a new one.
+func (u *window) menuPageRows(th *ui.Theme, p *browserPaneUI, tabs []api.BrowserTab) []layout.FlexChild {
+	behind := slices.DeleteFunc(slices.Clone(tabs), func(t api.BrowserTab) bool { return t.Front })
+	rows := u.pageRows(th, p, behind)
+	if len(rows) > 0 {
+		rows = append(rows, menuSeparator(th))
+	}
+	return append(rows, menuItem(th, &p.tabs.newTab.Click, i18n.T("layouts.browser.newTab")), menuSeparator(th))
+}
+
+// menuZoomRows are the Zoom row with out, the reading and in, Reset to 100%
+// with its chord, then Open DevTools.
+func (u *window) menuZoomRows(th *ui.Theme, p *browserPaneUI) []layout.FlexChild {
+	z := &p.menu
 	isMac := runtime.GOOS == "darwin"
+	resetRow := func(gtx C) D {
+		return browserMenuRow(gtx, th, &z.reset, func(gtx C, th *ui.Theme) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("layouts.browser.zoomReset")).Layout),
+				ui.Gap(2),
+				layout.Rigid(th.KeyCap(zoomChord("0", isMac)).Layout),
+			)
+		})
+	}
+	return []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return u.menuZoomRow(gtx, th, z, isMac) }),
+		ui.VGap(0.5),
+		layout.Rigid(resetRow),
+		menuItem(th, &z.devtools, i18n.T("layouts.browser.openDevTools")),
+	}
+}
+
+func (u *window) menuZoomRow(gtx C, th *ui.Theme, z *browserMenuState, isMac bool) D {
 	step := func(click *ui.Clickable, tip *ui.Tooltip, ic *icons.Icon, label, key string, disabled bool) layout.Widget {
 		b := th.Button(click, "")
 		b.Icon, b.Variant, b.Size, b.Disabled = ic, ui.VariantGhost, ui.SizeIconXS, disabled
@@ -76,33 +148,52 @@ func (u *window) browserZoomPanel(gtx C, th *ui.Theme, z *browserZoomState) D {
 			return th.Tooltip(&u.root, tip, label+" · "+zoomChord(key, isMac)).Layout(gtx, b.Layout)
 		}
 	}
-	zoomRow := func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Inset{Left: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("settings.appearanceSettings.zoomTitle")).Layout),
-				layout.Rigid(step(&z.out, &z.outTip, icMinus, i18n.T("settings.appearanceSettings.zoomOut"), "-", u.browserZoom <= zoomMin)),
-				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Dp(zoomValueMinWidth)
-					return layout.Center.Layout(gtx, th.Text(ui.TextSM, zoomDisplay(u.browserZoom)).Layout)
-				}),
-				layout.Rigid(step(&z.in, &z.inTip, icPlus, i18n.T("settings.appearanceSettings.zoomIn"), "=", u.browserZoom >= zoomMax)),
-			)
-		})
-	}
-	resetRow := func(gtx C) D {
-		return th.PopoverRow(&z.reset, func(gtx C, th *ui.Theme) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Text(ui.TextSM, i18n.T("layouts.browser.zoomReset")).Layout),
-				layout.Rigid(th.KeyCap(zoomChord("0", isMac)).Layout),
-			)
-		}).Layout(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(zoomRow),
-		ui.VGap(2),
-		layout.Rigid(resetRow),
-	)
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return layout.Inset{Left: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, th.Text(ui.TextSM, i18n.T("settings.appearanceSettings.zoomTitle")).Layout),
+			layout.Rigid(step(&z.out, &z.outTip, icMinus, i18n.T("settings.appearanceSettings.zoomOut"), "-", u.browserZoom <= zoomMin)),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Dp(zoomValueMinWidth)
+				return layout.Center.Layout(gtx, th.Text(ui.TextSM, zoomDisplay(u.browserZoom)).Layout)
+			}),
+			layout.Rigid(step(&z.in, &z.inTip, icPlus, i18n.T("settings.appearanceSettings.zoomIn"), "=", u.browserZoom >= zoomMax)),
+		)
+	})
+}
+
+// menuItem is a menu row that says label.
+func menuItem(th *ui.Theme, click *ui.Clickable, label string) layout.FlexChild {
+	return layout.Rigid(func(gtx C) D {
+		return browserMenuRow(gtx, th, click, func(gtx C, th *ui.Theme) D { return th.Text(ui.TextSM, label).Layout(gtx) })
+	})
+}
+
+// menuSeparator is the line between a menu's groups, 4 clear of each.
+func menuSeparator(th *ui.Theme) layout.FlexChild {
+	return layout.Rigid(func(gtx C) D {
+		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.Separator)
+	})
+}
+
+// browserMenuRow is one of the menu's clickable rows.
+func browserMenuRow(gtx C, th *ui.Theme, click *ui.Clickable, content func(C, *ui.Theme) D) D {
+	return click.Layout(gtx, func(gtx C) D {
+		bg := th.Surface
+		if click.Hovered() || click.Focused(gtx) {
+			bg = th.Accent
+		}
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+			func(gtx C) D {
+				gtx.Constraints.Min.Y = gtx.Dp(browserMenuRowHeight)
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.W.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return content(gtx, th.On(bg)) })
+				})
+			},
+		)
+	})
 }
 
 func zoomDisplay(zoom float64) string { return fmt.Sprintf("%d%%", int(math.Round(zoom*100))) }

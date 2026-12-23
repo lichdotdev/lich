@@ -352,7 +352,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 			// inside it end on the island's edge (blockList).
 			gtx.Constraints.Max.X += gtx.Dp(ui.Space(2)) - gtx.Dp(ui.ResizeWidth)
 			if split {
-				return s.splitList(gtx, on, splitID, groups, &act)
+				return s.splitList(gtx, on, splitID, groups, active, &act)
 			}
 			return s.blockList(gtx, on, view, active, &act)
 		}))

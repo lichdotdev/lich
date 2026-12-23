@@ -29,13 +29,13 @@ type ContextMenuStyle struct {
 }
 
 func (th *Theme) ContextMenu(root *Root, state *MenuState, entries []MenuEntry) ContextMenuStyle {
-	return ContextMenuStyle{Root: root, State: state, Entries: entries, theme: th}
+	return ContextMenuStyle{Root: root, State: state, Entries: entries, theme: th.Floating()}
 }
 
 // ContextMenuLazy is ContextMenu whose entries are built only while the menu
 // is open, for a trigger that draws every frame and carries a large menu.
 func (th *Theme) ContextMenuLazy(root *Root, state *MenuState, entries func() []MenuEntry) ContextMenuStyle {
-	return ContextMenuStyle{Root: root, State: state, build: entries, theme: th}
+	return ContextMenuStyle{Root: root, State: state, build: entries, theme: th.Floating()}
 }
 
 // Layout lays out trigger, the area that answers a right press, and the

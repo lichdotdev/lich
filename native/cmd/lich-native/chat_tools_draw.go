@@ -23,6 +23,9 @@ const (
 	toolsMetaGap = 3
 	// toolsNameShare is how much of a row its name may take.
 	toolsNameShare = 0.6
+	// toolsSubShare is the least of a detail's line what stands beside its
+	// title keeps, when both are too long for it.
+	toolsSubShare = 1.0 / 3
 )
 
 var (
@@ -86,6 +89,7 @@ func (u *window) toolsFootAct(th *ui.Theme, p *chatPane, sv sessionView) layout.
 	t := &p.tools
 	t.mu.Lock()
 	mcp, skills, plugins := t.mcp, t.skills, t.plugins
+	rules, hooks, running := t.set.perms, t.set.hooks, t.set.running
 	t.mu.Unlock()
 	switch t.kind {
 	case chatPluginCommand:
@@ -94,6 +98,10 @@ func (u *window) toolsFootAct(th *ui.Theme, p *chatPane, sv sessionView) layout.
 		return t.mcpFoot(th, mcp)
 	case chatSkillsCommand:
 		return skillsFoot(th, skills)
+	case chatPermissionsCommand:
+		return t.ruleFoot(th, rules, running)
+	case chatHooksCommand:
+		return t.hookFoot(th, hooks)
 	}
 	return nil
 }
@@ -102,7 +110,7 @@ func (u *window) toolsFootAct(th *ui.Theme, p *chatPane, sv sessionView) layout.
 func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool) D {
 	t := &p.tools
 	t.mu.Lock()
-	mcp, skills, plugins, loaded := t.mcp, t.skills, t.plugins, t.loaded
+	mcp, skills, plugins, loaded, failed := t.mcp, t.skills, t.plugins, t.loaded, t.failed
 	memory, agents := t.mem.list, t.mem.agents
 	t.mu.Unlock()
 	switch {
@@ -114,8 +122,10 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 		return u.subagentsView(gtx, th, p, sv)
 	case t.kind == chatWorkflowsPanel:
 		return u.workflowsView(gtx, th, p, sv)
+	case !loaded && failed != "":
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), failed)
 	case !loaded:
-		return toolsNote(gtx, th, i18n.T("chat.tools.loading"))
+		return toolsBlank(gtx, th, toolsTitle(t.kind), func(gtx C) D { return rowsSkeleton(gtx, th) })
 	case t.kind == chatMCPCommand:
 		return u.mcpView(gtx, th, p, sv, mcp)
 	case t.kind == chatPluginCommand:
@@ -132,13 +142,61 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	return u.skillsView(gtx, th, p, sv, skills)
 }
 
-// toolsNote is the panel's empty state: a list with nothing in it, or a
-// provider that reports nothing for the command.
+// toolsNote is one muted line where the first row would start, on its
+// column: a list with nothing in it, or a read that failed.
 func toolsNote(gtx C, th *ui.Theme, s string) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	e := th.InlineEmptyState(s, "", nil)
-	e.Pad = ui.Space(3)
-	return e.Layout(gtx)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.Text(ui.TextSM, s).Muted().Wrapped().Layout)
+}
+
+// toolsBlank is a panel with no list to show: its title over body.
+func toolsBlank(gtx C, th *ui.Theme, title string, body layout.Widget) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return toolsHead(gtx, th, title, "", nil) }),
+		layout.Rigid(body),
+	)
+}
+
+// toolsEmpty is toolsBlank saying why in one line.
+func toolsEmpty(gtx C, th *ui.Theme, title, note string) D {
+	return toolsBlank(gtx, th, title, func(gtx C) D { return toolsNote(gtx, th, note) })
+}
+
+// rowsSkeleton stands for the rows a read is bringing, at their height, each
+// an icon and a name: a panel's, and a server dialog's folders.
+func rowsSkeleton(gtx C, th *ui.Theme) D {
+	var rows []layout.FlexChild
+	for _, w := range []unit.Dp{ui.Space(30), ui.Space(44), ui.Space(24)} {
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(th.SkeletonBar(toolsGlyph, ui.RowHeight, toolsGlyph).Layout),
+					ui.Gap(2),
+					layout.Rigid(th.SkeletonBar(w, ui.RowHeight, ui.Space(3)).Layout),
+				)
+			})
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+}
+
+// toolsTitle is the panel's title for the command that opens it.
+func toolsTitle(kind string) string {
+	switch kind {
+	case chatMCPCommand:
+		return i18n.T("chat.tools.mcpTitle")
+	case chatSkillsCommand:
+		return i18n.T("chat.tools.skillsTitle")
+	case chatPluginCommand:
+		return i18n.T("chat.plugins.title")
+	case chatPermissionsCommand:
+		return i18n.T("chat.permissions.title")
+	case chatHooksCommand:
+		return i18n.T("chat.hooks.title")
+	case chatMemoryCommand:
+		return i18n.T("chat.memory.title")
+	}
+	return i18n.T("chat.agents.title")
 }
 
 // toolsHead is the panel's title, its count muted beside it and an optional
@@ -182,20 +240,56 @@ func toolsHeadTones(gtx C, th *ui.Theme, title string, count []toned, end layout
 // with a chevron, in the title's place, then the title, sub muted beside it
 // and an optional control at the end.
 func toolsBackHead(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, sub string, end layout.Widget) D {
-	return toolsBackHeadIn(gtx, th, back, label, title, sub, th.MutedForeground, end)
+	return toolsBackHeadRow(gtx, th, back, label, title, toolsCapped(title, th.Text(ui.TextXS, sub).Muted()), end)
 }
 
-// toolsBackHeadIn is toolsBackHead with sub in ink: a state's tone.
-func toolsBackHeadIn(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, sub string, ink color.NRGBA, end layout.Widget) D {
+// toolsBackHeadIn is toolsBackHead with a state's word in its tone, which is
+// never cut.
+func toolsBackHeadIn(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, state string, ink color.NRGBA, end layout.Widget) D {
+	return toolsBackHeadRow(gtx, th, back, label, title, th.Text(ui.TextXS, state).In(ink).Truncated().Layout, end)
+}
+
+func toolsBackHeadRow(gtx C, th *ui.Theme, back *ui.Clickable, label string, title ui.LabelStyle, aside, end layout.Widget) D {
 	b := th.Button(back, label)
 	b.Icon, b.Variant, b.Size = icToolsBack, ui.VariantGhost, ui.SizeXS
-	return toolsHeadRow(gtx, ui.Space(1), []layout.FlexChild{
+	return toolsHeadRow(gtx, 0, []layout.FlexChild{
 		layout.Rigid(b.Layout),
 		ui.Gap(2),
-		layout.Rigid(title.Truncated().Layout),
-		ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextXS, sub).In(ink).Truncated().Layout),
+		layout.Flexed(1, func(gtx C) D { return toolsTitleAside(gtx, title, aside) }),
 	}, end)
+}
+
+// toolsCapped is sub at what title leaves of the row, and never less than
+// toolsSubShare of it: a marketplace's name gives way to a plugin's.
+func toolsCapped(title ui.LabelStyle, sub ui.LabelStyle) layout.Widget {
+	return func(gtx C) D {
+		m := op.Record(gtx.Ops)
+		t := title.Truncated().Layout(gtx)
+		m.Stop()
+		room := gtx.Constraints.Max.X
+		gtx.Constraints.Max.X = max(room-t.Size.X-gtx.Dp(ui.Space(2)), int(float32(room)*toolsSubShare))
+		return sub.Truncated().Layout(gtx)
+	}
+}
+
+// toolsTitleAside is title with aside after it, the title giving way to it.
+func toolsTitleAside(gtx C, title ui.LabelStyle, aside layout.Widget) D {
+	m := op.Record(gtx.Ops)
+	g := gtx
+	g.Constraints.Min = image.Point{}
+	a := aside(g)
+	call := m.Stop()
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-a.Size.X-gtx.Dp(ui.Space(2)), 0)
+			return title.Truncated().Layout(gtx)
+		}),
+		ui.Gap(2),
+		layout.Rigid(func(C) D {
+			call.Add(gtx.Ops)
+			return a
+		}),
+	)
 }
 
 // toolsName is a row's name, cut at toolsNameShare of the row so a long one
@@ -247,7 +341,7 @@ func toolsKeysLine(gtx C, hint, act layout.Widget) D {
 	if act != nil {
 		row = []layout.FlexChild{layout.Rigid(hint), fill, layout.Rigid(act)}
 	}
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(3), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
@@ -277,7 +371,8 @@ func toolsClose(gtx C, th *ui.Theme, t *chatTools, width int) {
 	m := op.Record(gtx.Ops)
 	d := b.Layout(gtx)
 	call := m.Stop()
-	at := image.Pt(width-d.Size.X-gtx.Dp(ui.Space(1)), (gtx.Dp(toolsHeadH)-d.Size.Y)/2)
+	// flush with the rows' fill, its glyph on the column of their facts
+	at := image.Pt(width-d.Size.X, (gtx.Dp(toolsHeadH)-d.Size.Y)/2)
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 }
@@ -359,7 +454,7 @@ func mcpStatus(th *ui.Theme, s api.ChatMCPServer) (*icons.Icon, color.NRGBA, str
 func (u *window) mcpView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatMCPList) D {
 	t := &p.tools
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.tools.mcpNone", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.tools.mcpNone", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	servers := mcpOrdered(l.Servers)
 	if i := slices.IndexFunc(servers, func(s api.ChatMCPServer) bool { return s.Name == t.detail }); i >= 0 {
@@ -376,6 +471,9 @@ func (u *window) mcpView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api
 		lines = append(lines, func(gtx C) D {
 			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return mcpRow(gtx, th, s) })
 		})
+	}
+	if len(servers) == 0 {
+		lines = append(lines, func(gtx C) D { return toolsNote(gtx, th, i18n.T("chat.tools.noServers")) })
 	}
 	count := mcpCounts(th, servers)
 	head := func(gtx C) D {
@@ -547,12 +645,31 @@ func skillLockLabel(why string) string {
 func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatSkillList) D {
 	t := &p.tools
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.tools.skillsNone", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.tools.skillsNone", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	shown := t.shownSkills(l.Skills)
 	t.ensureRows(len(shown))
+	lines := make([]layout.Widget, len(shown))
+	for i, s := range shown {
+		lines[i] = func(gtx C) D {
+			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return skillRow(gtx, th, s) })
+		}
+	}
+	if len(shown) == 0 {
+		note := i18n.T("chat.tools.noSkillMatch")
+		if len(l.Skills) == 0 {
+			note = i18n.T("chat.tools.noSkills")
+		}
+		lines = append(lines, func(gtx C) D { return toolsNote(gtx, th, note) })
+	}
+	return t.scrolled(gtx, th, t.skillsHead(th, l.Skills), lines, nil)
+}
+
+// skillsHead is the panel's title with how many skills are on, the sort
+// control where a skill tells its cost, and the search under them.
+func (t *chatTools) skillsHead(th *ui.Theme, skills []api.ChatSkill) layout.Widget {
 	var sort layout.Widget
-	if slices.ContainsFunc(l.Skills, func(s api.ChatSkill) bool { return s.Tokens > 0 }) {
+	if slices.ContainsFunc(skills, func(s api.ChatSkill) bool { return s.Tokens > 0 }) {
 		label := i18n.T("chat.tools.sortName")
 		if t.byTokens {
 			label = i18n.T("chat.tools.sortTokens")
@@ -561,20 +678,14 @@ func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l 
 		b.Variant, b.Size = ui.VariantGhost, ui.SizeXS
 		sort = b.Layout
 	}
-	lines := make([]layout.Widget, len(shown))
-	for i, s := range shown {
-		lines[i] = func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return skillRow(gtx, th, s) })
-		}
-	}
 	on := 0
-	for _, s := range l.Skills {
+	for _, s := range skills {
 		if s.State != api.SkillOff {
 			on++
 		}
 	}
-	count := i18n.T("chat.tools.skillsOn", i18n.Args{"on": on, "count": len(l.Skills)})
-	head := func(gtx C) D {
+	count := i18n.T("chat.tools.skillsOn", i18n.Args{"on": on, "count": len(skills)})
+	return func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				return toolsHead(gtx, th, i18n.T("chat.tools.skillsTitle"), count, sort)
@@ -586,7 +697,6 @@ func (u *window) skillsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l 
 			}),
 		)
 	}
-	return t.scrolled(gtx, th, head, lines, nil)
 }
 
 // skillsFoot is the note on the keys' line when a plugin brings a skill:

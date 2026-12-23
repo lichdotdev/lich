@@ -22,12 +22,11 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/gioterm"
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/internal/webview"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -56,12 +55,15 @@ const doubleClick = 400 * time.Millisecond
 // browserPaneUI is one page pane's widgets and what it last told the
 // backend, kept across frames by session.
 type browserPaneUI struct {
-	back, forward, reload          ui.IconActionState
-	devtools, logins               ui.IconActionState
-	pageZoom                       browserZoomState
-	zoom, minimize, close          ui.Clickable
-	zoomTip, minimizeTip, closeTip ui.Tooltip
-	url                            widget.Editor
+	back, forward, reload ui.IconActionState
+	zoom, minimize, close ui.IconActionState
+	menu                  browserMenuState
+	logins                ui.Clickable
+	loginsTip             ui.Tooltip
+	url                   widget.Editor
+	// keepsLogins is whether the bar shows the key; wantAddress asks the next
+	// capsule drawn to turn into the focused address field.
+	keepsLogins, wantAddress bool
 	// shownURL is the page's URL the field last showed: a navigation
 	// replaces the field's text unless the person is editing it; editing is
 	// the field holding the focus, showing the whole address.
@@ -81,8 +83,10 @@ type browserPaneUI struct {
 	queue     *browserQueue
 	// copied is the page selection a copy read, for the next frame to write
 	// to the system clipboard.
-	copied                chan string
-	cursor                agentCursor
+	copied chan string
+	cursor agentCursor
+	// band is what the bar has room for, as last drawn.
+	band                  browserBand
 	onScreen, wasOnScreen bool
 	// flash is the toolbar or dialog button the agent's cursor pressed, and
 	// when; typing is the address it types into the field, from when.
@@ -145,27 +149,8 @@ func (u *window) sendBrowser(session, what string, call func(context.Context) er
 	}})
 }
 
-// browserChromeGap is the one gap of a page pane's chrome: from the pane's top
-// edge to the tabs, from the tabs to the toolbar, from the toolbar to the
-// page's card, and from the card to the pane's sides and foot.
-var browserChromeGap = ui.Space(2)
-
-// browserAddressHeight is the address pill's height.
-var browserAddressHeight = ui.Space(7)
-
-// browserChrome is where a page pane of size lays out: head is the tabs' row
-// with the gap over it, bar the toolbar's row with a gap above and below its
-// pill, and card the page.
-func browserChrome(gtx C, size image.Point) (head, bar int, card image.Rectangle) {
-	gap := gtx.Dp(browserChromeGap)
-	head = gap + gtx.Dp(browserTabHeight)
-	bar = gap + gtx.Dp(browserAddressHeight) + gap
-	card = image.Rect(gap, head+bar, max(size.X-gap, gap), max(size.Y-gap, head+bar))
-	return head, bar, card
-}
-
-// browserPaneAt draws session's page pane in r, the way paneAt draws a
-// session's: the tabs, the toolbar, and the page as a card.
+// browserPaneAt draws session's page pane in r: the bar's islands and the
+// page in its own.
 func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Rectangle) {
 	pane := browserPaneOf(session)
 	p := u.browserPane(session)
@@ -177,36 +162,25 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	u.spot(gtx, tourBrowserPane, func(C) D { return D{Size: size} })
 	focused := pane == v.layout.Focus
 	p.inDock = false
-	th := u.theme
-	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(paneRadius))
-	paint.FillShape(gtx.Ops, th.Background, shape.Op(gtx.Ops))
-	area := shape.Push(gtx.Ops)
-	head, bar, card := browserChrome(gtx, size)
-	u.playAgentCursor(gtx, p, marks, head, bar, card)
+	area := clip.Rect{Max: size}.Push(gtx.Ops)
+	defer area.Pop()
+	bar, card := browserChrome(gtx, size)
+	u.playAgentCursor(gtx, p, marks, bar, card)
 	p.dialog.sync(st.Dialog, p.answering(gtx.Now))
-	header := gtx
-	header.Constraints = layout.Exact(image.Pt(size.X, head))
-	u.browserHeader(header, p, session, st, focused)
-	line := th.Over(th.Border)
-	tool := op.Offset(image.Pt(0, head)).Push(gtx.Ops)
-	toolbar := gtx
-	toolbar.Constraints = layout.Exact(image.Pt(size.X, bar))
-	u.browserToolbar(toolbar, p, session, st)
-	tool.Pop()
+	head := gtx
+	head.Constraints = layout.Exact(image.Pt(size.X, bar))
+	u.browserBar(head, p, session, st, focused)
 	u.browserCard(gtx, p, session, st, frame, card, focused)
 	u.paneFocusTarget(gtx, pane)
-	area.Pop()
-	paint.FillShape(gtx.Ops, line, clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
 }
 
 // browserCard draws session's page in card: the page, the notes over it, its
 // dialog and the agent's cursor.
 func (u *window) browserCard(gtx C, p *browserPaneUI, session string, st api.BrowserState, frame browserFrame, card image.Rectangle, focused bool) {
-	line := u.theme.Over(u.theme.Border)
 	page := gtx
 	page.Constraints = layout.Exact(card.Size())
 	off := op.Offset(card.Min).Push(gtx.Ops)
-	cardShape := clip.UniformRRect(image.Rectangle{Max: card.Size()}, gtx.Dp(ui.RadiusLG))
+	cardShape := clip.UniformRRect(image.Rectangle{Max: card.Size()}, gtx.Dp(p.pageRadius()))
 	cardArea := cardShape.Push(gtx.Ops)
 	// Unlike a terminal, the page is not dimmed out of focus: the person keeps
 	// the session's prompt in focus nearly always, and watches the page.
@@ -223,7 +197,11 @@ func (u *window) browserCard(gtx C, p *browserPaneUI, session string, st api.Bro
 	}
 	u.dialogCardAt(page, p, session, card.Min)
 	cardArea.Pop()
-	paint.FillShape(gtx.Ops, line, clip.Stroke{Path: cardShape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	if p.inDock {
+		paint.FillShape(gtx.Ops, u.theme.Over(u.theme.Border), clip.Stroke{Path: cardShape.Path(gtx.Ops), Width: float32(gtx.Dp(1))}.Op())
+	} else {
+		u.theme.IslandEdge(gtx, card.Size(), u.theme.Background)
+	}
 	off.Pop()
 	p.pageCursor = nil
 	if !inspecting {
@@ -239,121 +217,18 @@ func (u *window) dockPage(gtx C, session string) {
 	p.onScreen, p.inDock = true, true
 	st, frame, marks := u.model.browserView(session)
 	card := image.Rectangle{Max: gtx.Constraints.Max}
-	u.playAgentCursor(gtx, p, marks, 0, 0, card)
+	u.playAgentCursor(gtx, p, marks, 0, card)
 	p.dialog.sync(st.Dialog, p.answering(gtx.Now))
 	u.browserCard(gtx, p, session, st, frame, card, false)
 }
 
-// browserHeader is the page pane's top row: the page's tabs, then zoom,
-// minimize, which leaves the browser running off screen, and close.
-func (u *window) browserHeader(gtx C, p *browserPaneUI, session string, st api.BrowserState, focused bool) {
-	th := u.theme
-	pane := browserPaneOf(session)
-	if p.zoom.Clicked(gtx) {
-		u.layoutStage.focus, u.layoutStage.zoom = pane, true
+// pageRadius is the page's corner: its own island's in a pane, a card's in the
+// dock, which has an island around it.
+func (p *browserPaneUI) pageRadius() unit.Dp {
+	if p.inDock {
+		return ui.RadiusLG
 	}
-	if p.minimize.Clicked(gtx) {
-		u.model.minimizePage(session)
-		u.model.invalidate()
-	}
-	if p.close.Clicked(gtx) {
-		session := paneSession(pane)
-		u.sendBrowser(session, "close", func(ctx context.Context) error { return u.client.For(session).CloseBrowser(ctx, session) })
-	}
-	layout.Inset{Left: browserChromeGap, Right: browserChromeGap, Top: browserChromeGap}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return u.browserTabs(gtx, p, session, st, focused) }),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D {
-				zoom := th.Tooltip(&u.root, &p.zoomTip, i18n.T("layouts.pane.zoom"))
-				return zoom.Layout(gtx, func(gtx C) D { return th.CornerButton(&p.zoom, icPaneZoom, false).Layout(gtx) })
-			}),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D {
-				minimize := th.Tooltip(&u.root, &p.minimizeTip, i18n.T("layouts.browser.minimize"))
-				return minimize.Layout(gtx, func(gtx C) D { return th.CornerButton(&p.minimize, icMinimize, false).Layout(gtx) })
-			}),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D {
-				closer := th.Tooltip(&u.root, &p.closeTip, i18n.T("layouts.browser.close"))
-				return closer.Layout(gtx, func(gtx C) D { return th.CornerButton(&p.close, icPaneUnsplit, false).Layout(gtx) })
-			}),
-		)
-	})
-}
-
-// browserToolbar is back, forward, reload, the address, the key while the
-// page keeps its logins, the zoom and
-// DevTools. On DevTools, the notes' tools go off and the rest acts on the
-// page.
-func (u *window) browserToolbar(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
-	th := u.theme
-	nav := func(action string) {
-		u.sendBrowser(session, action, func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, action, "") })
-	}
-	if p.back.Click.Clicked(gtx) {
-		nav("back")
-	}
-	if p.forward.Click.Clicked(gtx) {
-		nav("forward")
-	}
-	if p.reload.Click.Clicked(gtx) {
-		nav("reload")
-	}
-	devtools, _ := devtoolsOf(st.Tabs)
-	if !notesOnPage(st) && (p.notes.picking || p.notes.drawing) {
-		p.notes.setPicking(false)
-		p.notes.setDrawing(false)
-	}
-	if p.logins.Click.Clicked(gtx) {
-		u.openLogins(session)
-	}
-	if p.devtools.Click.Clicked(gtx) {
-		u.openDevTools(session)
-	}
-	for {
-		ev, ok := p.url.Update(gtx)
-		if !ok {
-			break
-		}
-		if submit, ok := ev.(widget.SubmitEvent); ok {
-			target := typedURL(submit.Text)
-			u.sendBrowser(session, "go", func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, "go", target) })
-			gtx.Execute(key.FocusCmd{Tag: &p.tag})
-		}
-	}
-	u.syncAddress(gtx, p, pageURL(st))
-	p.url.Submit = true
-	field := th.Input(&p.url, i18n.T("layouts.browser.address"))
-	field.Height, field.TextSize, field.Bare = browserAddressHeight, ui.TextXS, true
-	layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return th.IconAction(&u.root, &p.back, icBrowserBack, i18n.T("layouts.browser.back"), p.flashing(gtx, "back")).Layout(gtx)
-			}),
-			layout.Rigid(func(gtx C) D {
-				return th.IconAction(&u.root, &p.forward, icBrowserForward, i18n.T("layouts.browser.forward"), p.flashing(gtx, "forward")).Layout(gtx)
-			}),
-			layout.Rigid(func(gtx C) D {
-				return th.IconAction(&u.root, &p.reload, icBrowserReload, i18n.T("layouts.browser.reload"), p.flashing(gtx, "reload")).Layout(gtx)
-			}),
-			ui.Gap(1.5),
-			layout.Flexed(1, func(gtx C) D { return u.spot(gtx, tourBrowserAddr, u.addressPill(field)) }),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D {
-				if !st.KeepsLogins || backend.ServerOf(session) != "" {
-					return D{}
-				}
-				return th.IconAction(&u.root, &p.logins, icBrowserLogins, i18n.T("layouts.browser.loginsKept"), false).Layout(gtx)
-			}),
-			layout.Rigid(func(gtx C) D { return u.browserZoomControl(gtx, &p.pageZoom) }),
-			layout.Rigid(func(gtx C) D {
-				return th.IconAction(&u.root, &p.devtools, icDevTools, i18n.T("layouts.browser.openDevTools"), devtools).Layout(gtx)
-			}),
-		)
-	})
+	return ui.RadiusIsland
 }
 
 // syncAddress keeps the address field's text: the agent's typing, the whole
@@ -391,16 +266,6 @@ func movedUnderEdit(editedFrom, raw, text string) bool {
 	return raw != editedFrom && text == displayURL(editedFrom)
 }
 
-// addressPill is field on the accent fill, with no border.
-func (u *window) addressPill(field ui.InputStyle) layout.Widget {
-	return func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(field.Height)
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, u.theme.Accent, ui.RadiusLG) },
-			field.Layout)
-	}
-}
-
 // browserPage draws the page's last frame over gtx's area, keeps the
 // backend's page the area's size, and passes the pointer and keys on.
 func (u *window) browserPage(gtx C, p *browserPaneUI, session string, st api.BrowserState, frame browserFrame, focused bool) {
@@ -423,7 +288,7 @@ func (u *window) browserPage(gtx C, p *browserPaneUI, session string, st api.Bro
 	if native {
 		// The page is a window of the system's, square: the card's rounding
 		// is cut out of it.
-		p.notes.cuts = append(p.notes.cuts, ui.RoundedCorners(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG))...)
+		p.notes.cuts = append(p.notes.cuts, ui.RoundedCorners(image.Rectangle{Max: size}, gtx.Dp(p.pageRadius()))...)
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 		u.nativePageInput(gtx, p, session, scale, focused)
 		event.Op(gtx.Ops, &p.tag)
@@ -673,20 +538,19 @@ const (
 )
 
 // playAgentCursor takes the agent's new actions and starts the next one, at
-// its point of the page under the header and toolbar, on the toolbar, or on
-// the dialog's card.
-func (u *window) playAgentCursor(gtx C, p *browserPaneUI, marks []browserMark, head, bar int, card image.Rectangle) {
+// its point of the page under the bar, on the bar, or on the dialog's card.
+func (u *window) playAgentCursor(gtx C, p *browserPaneUI, marks []browserMark, bar int, card image.Rectangle) {
 	p.cursor.take(marks)
 	scale := u.pageScale(gtx)
 	place := func(m browserMark) f32.Point {
 		if toolbarActions[m.action] {
-			return toolbarPoint(gtx, m.action, head, bar)
+			return toolbarPoint(gtx, p, m.action, bar)
 		}
 		if headerActions[m.action] {
-			return tabPoint(gtx, p, m, head)
+			return tabPoint(gtx, p, m)
 		}
 		if dialogActions[m.action] {
-			return p.dialog.point(m.action, gtx.Constraints.Max.X, head+bar)
+			return p.dialog.point(m.action, gtx.Constraints.Max.X, card.Min.Y)
 		}
 		return pagePoint(*m.x, *m.y, scale, card)
 	}
@@ -718,18 +582,23 @@ func pagePoint(x, y float64, scale float32, page image.Rectangle) f32.Point {
 	return f32.Pt(px, py)
 }
 
-// toolbarPoint is where on the toolbar the cursor plays action: the middle of
-// its button, or into the address field. It follows browserToolbar's layout:
-// an inset, then back, forward and reload of one iconAction side each, a gap,
-// and the field.
-func toolbarPoint(gtx C, action string, head, bar int) f32.Point {
-	inset, side, gap := gtx.Dp(ui.Space(1.5)), gtx.Dp(ui.Space(6)), gtx.Dp(ui.Space(1.5))
-	y := float32(head + bar/2)
+// toolbarPoint is where on a bar high the cursor plays action: the middle of
+// its navigation button, or into the address, on the front tab.
+func toolbarPoint(gtx C, p *browserPaneUI, action string, bar int) f32.Point {
+	nav, pages, win := browserIslands(gtx, gtx.Constraints.Max.X)
+	side, pad := gtx.Dp(ui.RowHeight), gtx.Dp(browserBarPad)
 	slot := map[string]int{"back": 0, "forward": 1, "reload": 2}
 	if i, ok := slot[action]; ok {
-		return f32.Pt(float32(inset+side*i+side/2), y)
+		if nav.Empty() {
+			// They are rows of the ⋯ menu, the island's first button.
+			return f32.Pt(float32(win.Min.X+pad+side/2), float32(bar/2))
+		}
+		return f32.Pt(float32(nav.Min.X+pad+side*i+side/2), float32(bar/2))
 	}
-	return f32.Pt(float32(inset+3*side+gap+gtx.Dp(ui.Space(10))), y)
+	if r := p.tabs.at[p.tabs.front]; !r.Empty() {
+		return middle(r)
+	}
+	return f32.Pt(float32(pages.Min.X+pad+side), float32(bar/2))
 }
 
 // paintAgentCursor draws the agent's cursor over the whole pane.
@@ -739,6 +608,7 @@ func (u *window) paintAgentCursor(gtx C, p *browserPaneUI, session string, card 
 	}
 	tint, icon, busy := u.agentLook(session)
 	p.cursor.observe(gtx.Now, busy)
+	p.cursor.clipped = p.native != nil && !u.badgeBox(gtx, &p.cursor, tint, u.theme.PrimaryForeground, icon).In(card)
 	if p.native != nil {
 		p.pageCursor = pageCursorOf(gtx, &p.cursor, tint, u.theme.PrimaryForeground, icon, card, u.pageScale(gtx))
 	}

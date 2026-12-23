@@ -21,6 +21,8 @@
     "install": "lich 설치 중",
     "start": "lich 시작 중",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "여기에는 폴더가 없습니다.",
+    "noMatch": "맞는 폴더가 없습니다.",
     "open": "열기",
     "retry": "다시 시도",
     "connectFailed": "{name}에 연결하지 못했습니다: {error}",

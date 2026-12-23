@@ -269,6 +269,10 @@ func (f *footer) w(id string) *footerWidgets {
 // slot draws one item, a control or a reading.
 func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 	w := f.w(s.ID + s.Pane)
+	if s.Pane != "" {
+		// another pane's items take no click, so none may look as if it did
+		gtx = gtx.Disabled()
+	}
 	if it, ok := in.extItem(s.ID); ok {
 		if it.text == "" {
 			return footerButton(gtx, th, f.root, w, s.Hint, false, false, iconOnly(it.glyph))
@@ -278,7 +282,7 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 	}
 	switch s.ID {
 	case "attach":
-		return f.attachButton(gtx, th, in, icAttach)
+		return f.attachButton(gtx, th, w, in, icAttach)
 	case "changes":
 		chip := func(gtx C) D {
 			return footerButton(gtx, th, f.root, w, i18n.T("shell.footerBar.reviewChanges"), true, false, changesContent(in.git))
@@ -288,18 +292,7 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 		}
 		return f.tour.Anchor(gtx, tourReviewChip, chip)
 	case "checkout":
-		ic := icFolder
-		if in.git.Branch != "" {
-			ic = icBranch
-		}
-		if f.git != nil && in.inRepository() {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
-			return f.tour.Anchor(gtx, worktreesBranch, func(gtx C) D {
-				return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
-			})
-		}
-		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }
-		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, checkoutMaxWidth, glyph, s.Text)
+		return f.checkoutSlot(gtx, th, w, s, in)
 	case "model":
 		glyph := func(gtx C) D { return providerIcon(in.provider).Layout(gtx, 14, th.MutedForeground) }
 		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, modelMaxWidth, glyph, s.Text)
@@ -311,15 +304,36 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 	return f.readout(gtx, th, w, s, in)
 }
 
+// checkoutSlot is the checkout: its branch as a button into the worktrees
+// where there is a repository to list, else its name, read only.
+func (f *footer) checkoutSlot(gtx C, th *ui.Theme, w *footerWidgets, s footerSlot, in footerInput) D {
+	ic := icFolder
+	if in.git.Branch != "" {
+		ic = icBranch
+	}
+	if f.git == nil || !in.inRepository() {
+		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }
+		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, checkoutMaxWidth, glyph, s.Text)
+	}
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
+	branch := func(gtx C) D {
+		return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
+	}
+	if s.Pane != "" {
+		return branch(gtx)
+	}
+	return f.tour.Anchor(gtx, worktreesBranch, branch)
+}
+
 // attachButton is the attach item drawn with glyph.
-func (f *footer) attachButton(gtx C, th *ui.Theme, in footerInput, glyph icons.Glyph) D {
-	return footerButton(gtx, th, f.root, f.w("attach"), i18n.T("shell.footerBar.attachFile"), false, in.sessionID == "", iconOnly(glyph))
+func (f *footer) attachButton(gtx C, th *ui.Theme, w *footerWidgets, in footerInput, glyph icons.Glyph) D {
+	return footerButton(gtx, th, f.root, w, i18n.T("shell.footerBar.attachFile"), false, in.sessionID == "", iconOnly(glyph))
 }
 
 // readout draws the readings that carry a tooltip.
 func (f *footer) readout(gtx C, th *ui.Theme, w *footerWidgets, s footerSlot, in footerInput) D {
 	r := s.Readout
-	pop := th.On(th.Popover)
+	pop := th.Floating().On(th.Floating().Popover)
 	switch s.ID {
 	case "context":
 		return footerReadoutFace(gtx, th, f.root, w, r, contextTip(pop, in.usage), ringContent(in.usage.Percent, r.Text))

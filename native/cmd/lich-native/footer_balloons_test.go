@@ -9,6 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -26,9 +27,9 @@ func TestTheTerminalGivesTheBalloonsABandOnlyWhereTheyFloat(t *testing.T) {
 		v    stageView
 		want int
 	}{
-		{"an agent's terminal", stageView{active: agent, hasActive: true}, 52},
+		{"an agent's terminal", stageView{active: agent, hasActive: true}, 44},
 		{"a plain terminal", stageView{active: shell, hasActive: true}, 0},
-		{"a layout with an agent", stageView{hasLayout: true, panes: map[string]sessionView{"s": shell, "a": agent}}, 42},
+		{"a layout with an agent", stageView{hasLayout: true, panes: map[string]sessionView{"s": shell, "a": agent}}, 0},
 		{"a layout of plain terminals", stageView{hasLayout: true, panes: map[string]sessionView{"s": shell}}, 0},
 		{"a service's console", stageView{active: agent, hasActive: true, hasConsole: true}, 0},
 		{"Home", stageView{home: true}, 0},
@@ -37,6 +38,13 @@ func TestTheTerminalGivesTheBalloonsABandOnlyWhereTheyFloat(t *testing.T) {
 	for _, c := range cases {
 		if got := u.ptyBand(pxGtx(), c.v); got != c.want {
 			t.Errorf("%s: band %d, want %d", c.name, got, c.want)
+		}
+	}
+	// a layout's panes keep their own, a terminal's alone
+	chat := sessionView{ID: "c", Kind: "claude", View: api.ViewChat}
+	for sv, want := range map[*sessionView]int{&agent: 44, &shell: 0, &chat: 0} {
+		if got := u.paneBand(pxGtx(), stageView{hasLayout: true}, *sv); got != want {
+			t.Errorf("pane %s: band %d, want %d", sv.ID, got, want)
 		}
 	}
 	if !u.balloonsShown(stageView{}) {
