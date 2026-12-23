@@ -122,6 +122,11 @@ func (v *pullView) conversationTab(gtx C, th *ui.Theme, p *pullsScreen, d backen
 	facts := func(gtx C) D { return v.facts(gtx, th, p, d) }
 	height := gtx.Constraints.Max.Y
 	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
+		height := height
+		// the editor gets what the facts over it leave
+		if over != nil && v.edit.editing(d) {
+			height -= naturalHeight(gtx, over)
+		}
 		rows := v.conversationRows(gtx, th, p, d, act, height)
 		if over != nil {
 			rows = append([]layout.Widget{over}, rows...)
@@ -133,7 +138,8 @@ func (v *pullView) conversationTab(gtx C, th *ui.Theme, p *pullsScreen, d backen
 // conversationRows is everything said on the pull request in one column: the
 // description, the timeline, the resolved threads behind their count, the
 // review being written and the box for a comment on the pull request itself.
-// height is the panel's, which the description's editor fills.
+// height is the panel's less what stands over the rows, which the
+// description's editor fills.
 func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int) []layout.Widget {
 	now := gtx.Now
 	v.talkClicks(gtx, v.pendingOf(d.URL))
@@ -222,8 +228,8 @@ func (v *pullView) description(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 				return layout.Inset{Right: previewRoom}.Layout(gtx, func(gtx C) D { return v.prose(gtx, th, d.URL, s.body.Text(), act) })
 			}
 			// What stands over the box in its message, and the room under it.
-			around := gtx.Dp(talkTop + authorAvatarSize + ui.Space(0.5) + pullsPadX)
-			return v.descriptionEditor(gtx, th, d, act, max(height-around, 0))
+			around := gtx.Dp(talkTop + authorAvatarSize + ui.Space(0.5) + ui.Space(4))
+			return v.descriptionEditor(gtx, th, d, act, max(height-around, gtx.Dp(editorMinHeight)))
 		}),
 		layout.Stacked(func(gtx C) D {
 			return layout.UniformInset(previewInset).Layout(gtx, func(gtx C) D { return v.previewToggle(gtx, th, p) })
@@ -295,6 +301,10 @@ var (
 	previewInset = ui.Space(1.5)
 	previewRoom  = previewInset + ui.Space(6) + previewInset
 )
+
+// editorMinHeight is the least the description's editor keeps on a short
+// window, where the page scrolls instead.
+var editorMinHeight = unit.Dp(120)
 
 // pullsProseWidth is the reading width of what is written on a pull request.
 var pullsProseWidth = unit.Dp(748)

@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/io/input"
 	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestAChatCarriesNoBalloonsAndNoBand(t *testing.T) {
@@ -480,6 +482,44 @@ func TestANarrowChatKeepsItsModeChip(t *testing.T) {
 		r.settle(t)
 		if !r.shows(mode.Label) {
 			t.Errorf("%s is gone from a 377 wide chat:\n%s", mode.Label, r.drawn())
+		}
+	}
+}
+
+// The line under another pane's composer is inert: no click target, no hand
+// cursor, no tooltip and no hover fill.
+func TestAnUnfocusedPanesComposerLineIsInert(t *testing.T) {
+	u, r := stageFrames(t, dockArtifacts)
+	in := busySession()
+	in.sessionID = "b"
+	checkout := footerSlot{ID: "checkout", Text: "feat/b", Hint: "Where b works"}
+	changes := footerSlot{ID: "changes"}
+	u.footer.shown.sessionID = "a"
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.root.Layout(gtx, func(gtx C) D {
+			u.chatCrumbs(gtx, th, sessionView{ID: "b"}, in, chatFooter{checkout: &checkout, changes: &changes}, ui.TextXS)
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	r.settle(t)
+	line := r.glyph(t, "feat/b")
+	for _, n := range r.nodes() {
+		// the root's own area fills the window
+		if b := n.Desc.Bounds; n.Desc.Gestures&input.ClickGesture != 0 && !b.Empty() && b.Dy() < int(ui.RowHeight) {
+			t.Errorf("a click target at %v", b)
+		}
+	}
+	rest := r.drawn()
+	for x := 4; x < rigWindow.X/2; x += 8 {
+		r.hover(f32.Pt(float32(x), float32(line.Y)))
+		if r.router.Cursor() == pointer.CursorPointer {
+			t.Fatalf("a hand cursor at x=%d", x)
+		}
+		r.now = r.now.Add(2 * time.Second)
+		r.settle(t)
+		if got := r.drawn(); got != rest {
+			t.Fatalf("hovering x=%d drew something more:\n%s", x, got)
 		}
 	}
 }

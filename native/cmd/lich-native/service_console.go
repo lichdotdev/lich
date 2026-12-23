@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/color"
 	"sync"
 	"time"
 
@@ -122,12 +123,12 @@ func (ts *terminals) showStoppedService(gtx layout.Context, id string, tail []by
 
 // consoleIsland is the stage with a service's console on it: its bar, then
 // its terminal, live while it runs and what it printed last once it stopped.
-func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int) error {
+func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int, ground color.NRGBA) error {
 	u.consoleClicks(gtx, v)
 	size := gtx.Constraints.Max
 	var err error
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.On(u.theme.Sidebar), v) }),
+		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.Grounded(ground), v) }),
 		layout.Flexed(1, func(gtx C) D {
 			term := gtx
 			// With the terminal's own padding, its text starts on the bar's 12.

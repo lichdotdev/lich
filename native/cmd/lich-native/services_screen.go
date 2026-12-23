@@ -112,7 +112,7 @@ func (u *window) consolePanel(gtx C, v backend.Service) error {
 	}
 	paint.Fill(gtx.Ops, fill)
 	gtx.Constraints.Min = size
-	return u.consoleIsland(gtx, v, size.X)
+	return u.consoleIsland(gtx, v, size.X, fill)
 }
 
 // header is the screen's first line: its title and how its services stand,

@@ -74,6 +74,13 @@ func naturalWidth(gtx C, w layout.Widget) int {
 	return w(gtx).Size.X
 }
 
+// naturalHeight is how tall w stands at the width it is given.
+func naturalHeight(gtx C, w layout.Widget) int {
+	defer op.Record(gtx.Ops).Stop()
+	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = 0, maxLineWidth
+	return w(gtx).Size.Y
+}
+
 // maxLineWidth is wider than any line; the shaper overflows past 1<<24.
 const maxLineWidth = 1 << 20
 

@@ -28,3 +28,26 @@ func TestAGroundedThemesPopupsTakeTheInterfacesPalette(t *testing.T) {
 		}
 	}
 }
+
+// A theme whose text reads on the ground keeps its own colors there: only its
+// quiet text is deepened, until it reads on a segmented control's track.
+func TestGroundedKeepsAThemesColorsAndOnlyDeepensTheQuietText(t *testing.T) {
+	theme := Dark
+	theme.Foreground = color.NRGBA{R: 0xcd, G: 0xd6, B: 0xf4, A: 0xff}
+	theme.MutedForeground = color.NRGBA{R: 0x6c, G: 0x70, B: 0x86, A: 0xff}
+	theme.TonePass = color.NRGBA{R: 0xa6, G: 0xe3, B: 0xa1, A: 0xff}
+	th := &Theme{Palette: theme}
+	ground := color.NRGBA{R: 0x1e, G: 0x1e, B: 0x2e, A: 0xff}
+	got := th.Grounded(ground)
+	want := theme
+	want.Sidebar, want.MutedForeground = ground, got.MutedForeground
+	if got.Palette != want {
+		t.Errorf("the palette changed past the quiet text: %+v", got.Palette)
+	}
+	if ratio := Contrast(got.MutedForeground, got.Raised()); ratio < textContrast || ratio > textContrast+0.5 {
+		t.Errorf("the quiet text reads at %.2f:1, want it just past %v", ratio, textContrast)
+	}
+	if float := got.Floating(); float.MutedForeground != theme.MutedForeground || float.Sidebar != theme.Sidebar {
+		t.Errorf("what floats took the ground's colors: %v on %v", float.MutedForeground, float.Sidebar)
+	}
+}

@@ -268,11 +268,14 @@ func (v *pullView) panelScroll(d backend.PRDetail) {
 	}
 }
 
+// panelListFoot is the room under a tab's list.
+var panelListFoot = ui.Space(1)
+
 func (v *pullView) panelList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 	list := th.ScrollArea(&v.panel)
 	// The bar overlays the rows so their hover keeps the same edge on both sides.
 	list.AnchorStrategy = material.Overlay
-	return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Bottom: panelListFoot}.Layout(gtx, func(gtx C) D {
 		return list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	})
 }

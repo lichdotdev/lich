@@ -330,10 +330,11 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A session's terminal** is no well: its island, a lone session's or a layout's pane, is filled whole with the
   theme's terminal background, the header and the footer on it. The text stands 16 from both of the island's
   sides, on the header's mark (`terminalInset`).
-  What stands on it takes its text, icon and selector colors from that ground, all of it 4.5:1 or more: where a
-  theme pairs a light terminal with a dark interface, or the reverse, the header and the footer take the bundled
-  palette that reads there (`Theme.Grounded`), while the tooltips, menus and popovers opened from them float on
-  their own surface in the interface's (`Theme.Floating`). The color is the terminal's only while the island
+  What stands on it keeps the theme's own colors where its text reads at 4.5:1 or more on that ground, and only
+  the muted text is deepened toward `Foreground`, as far as it must to read at 4.5:1 too; where a theme pairs a
+  light terminal with a dark interface, or the reverse, it takes the bundled palette that reads there
+  (`Theme.Grounded`). The tooltips, menus and popovers opened from it float on their own surface in the
+  interface's own colors (`Theme.Floating`). The color is the terminal's only while the island
   shows the terminal: a session drawn as a chat, header and all, stands on the interface's. A terminal ground too close to the window's
   canvas gives the island the interface's `Border` line.
 - **A field** is the island's fill with the 1px `Border` edge, `RadiusLG`: the edge is what says it is
@@ -648,7 +649,8 @@ only loses whole rows. The band follows the session's kind, not the agent live i
 resized once, not each time an agent starts or ends. In a layout each terminal's pane keeps a footer and a band
 of its own, whichever pane has the focus, so moving the focus resizes no pane. The focused pane's is the
 footer of the session it follows; another pane's tells what its own checkout does, its items take no click,
-light up on no hover, carry no tooltip and have no context menu, and a press on the pane focuses it.
+light up on no hover, carry no tooltip and have no context menu, and a press on the pane focuses it. The line
+under another pane's composer is inert the same way.
 
 A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal
 takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
@@ -1442,8 +1444,9 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   does not have is left out, never "none". The facts stand still while the conversation scrolls; a narrow island
   puts them on top. The first message is the description, by whoever opened the pull request, with no `⋯` and
   out of the tab's count; with none it says so in one muted line. The head's pencil edits title and description,
-  the box open in the message's place and as tall as the panel, and nothing is said under it until the edit
-  closes. While the comments are read, or when the read
+  the box open in the message's place and down to `Space(4)` from the island's foot, its text scrolling inside it
+  and the panel not at all, and nothing is said under it until the edit closes. A window too short leaves it its
+  floor (`editorMinHeight`), and the panel scrolls. While the comments are read, or when the read
   fails, the skeleton or the error stands where they will, under a description that does not move. A merge
   request ends at its description: lich reads no GitLab threads, so it has no count and no comment box.
 - **What is said** has no box around it when it is to everyone: an avatar (24), `Space(2)`, the name and age, the
@@ -2163,6 +2166,9 @@ its state's tone (`TonePass` while it is up, `Destructive` once it failed, `th.D
 pointer, or with its menu open, the `⋯` takes the readout's place, as the souls spinner does while it stops, with
 no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
 console. The list scrolls.
+
+The console's bar stands on the console's ground and takes its colors from it, as a session's header does
+(`Theme.Grounded`).
 
 The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
 are never cut; a long name is, before them. While it runs, how to stop it

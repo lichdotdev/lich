@@ -321,3 +321,38 @@ func TestTheSessionLinesStandWhileThePullRequestLoads(t *testing.T) {
 		})
 	}
 }
+
+// The description's editor takes what is left of the panel under what stands
+// over it, Space(4) short of its foot, so the page has nothing to scroll; on a
+// window too short for its floor, it keeps the floor and the page scrolls.
+func TestTheDescriptionEditorEndsSpace4OverThePanelsFoot(t *testing.T) {
+	long := strings.Repeat("A line of the description.\n", 200)
+	for name, c := range map[string]struct {
+		size    image.Point
+		scrolls bool
+	}{
+		"beside the facts":  {rigWindow, false},
+		"under the facts":   {image.Pt(narrowHeadIsland, 800), false},
+		"a very short pane": {image.Pt(narrowHeadIsland, 320), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, r := conversationRig(t, backend.PRDetail{Body: long}, longTalk)
+			r.size = c.size
+			r.waitFor(t, "octo")
+			r.click(t, r.controlOf(t, "Fix the thing"))
+			r.settle(t)
+			at := p.view.panel.Position
+			if c.scrolls {
+				if !at.BeforeEnd {
+					t.Error("the editor shrank under its floor: the page does not scroll")
+				}
+				return
+			}
+			// the list's own foot pad is under what it leaves
+			want := int(ui.Space(4) - panelListFoot)
+			if at.First != 0 || at.Offset != 0 || at.BeforeEnd || at.OffsetLast != want {
+				t.Errorf("the panel is at %+v, want the editor %dpx over the list's end and nothing to scroll", at, want)
+			}
+		})
+	}
+}
