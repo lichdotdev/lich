@@ -230,7 +230,11 @@ func (f *fake) claudeShell(command string) {
 
 func (f *fake) claudeResult(isError bool, terminal, text string) {
 	result := map[string]any{"type": "result", "subtype": "success", "is_error": isError, "terminal_reason": terminal, "result": text}
-	if f.answering != "" && os.Getenv(fakeNoIDsEnv) == "" {
+	switch {
+	case f.answering == "" || os.Getenv(fakeNoIDsEnv) != "":
+	case f.answering == claudeOwnTurn:
+		result["origin"] = map[string]any{"kind": claudeOwnTurn}
+	default:
 		result["user_message_uuids"] = []any{f.answering}
 	}
 	f.send(result)
@@ -307,9 +311,9 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 	case "background":
 		f.claudeStoppedTurn(msg)
 	case "wake":
-		f.claudeWakeTurn(msg, false)
-	case "wake-late":
-		f.claudeWakeTurn(msg, true)
+		f.claudeWakeTurn(msg, "")
+	case wakeLate, wakeBehind, wakeMidTurn:
+		f.claudeWakeTurn(msg, text)
 	case "nap":
 		// a turn with no tool left to end: what is steered in is the next one's
 		msg("m-nap", map[string]any{"type": "text", "text": "napping"})

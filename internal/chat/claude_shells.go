@@ -348,9 +348,8 @@ func outputTail(text string, cut bool) string {
 // backgroundTasks reads background_tasks_changed: n tasks run in the
 // background, shells, monitors and subagents alike (measured on 2.1.330).
 func (d *claudeDriver) backgroundTasks(n int) {
-	idle := !d.c.turnRunning()
 	d.mu.Lock()
-	if n < d.bgTasks && idle {
+	if n < d.bgTasks && !d.inTurn {
 		d.wake = true
 	}
 	d.bgTasks = n
@@ -372,9 +371,7 @@ func (d *claudeDriver) claudeWake() {
 	}
 	began := d.c.beginTurn() == nil
 	d.mu.Lock()
-	if began {
-		d.sent = ""
-	}
+	d.own = d.own || began
 	d.woke = !began
 	d.mu.Unlock()
 	if began {
