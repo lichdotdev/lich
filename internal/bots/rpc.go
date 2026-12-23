@@ -377,7 +377,7 @@ func (s *Service) RunNow(_ context.Context, o api.RoutineIDOptions) (api.None, e
 		return api.None{}, errors.New("the session is busy or not running; try again once its turn is over")
 	}
 	now := s.now()
-	s.start(r, now, now)
+	s.startChecked(r, s.checked(r), now, now)
 	return api.None{}, nil
 }
 

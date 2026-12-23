@@ -38,10 +38,10 @@ func (t *botTab) routinePage(gtx C, th *ui.Theme, root *ui.Root, id string, bot 
 	var run layout.Widget
 	var top []layout.Widget
 	if f.editing != "" {
-		title = f.opened.Name
+		title = f.stored.Name
 		b := th.Button(&f.run, i18n.T("bots.tab.runNow"))
 		b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
-		b.Disabled = bot.Running == f.opened.Name || f.changed()
+		b.Disabled = bot.Running == f.stored.Name || f.changed()
 		run = b.Layout
 	}
 	if saved {
@@ -110,16 +110,25 @@ func (t *botTab) shownOn(r api.Routine) bool {
 	return !r.Off
 }
 
-// switchRoutine tells the backend; a refusal puts the switch back.
+// switchRoutine tells the backend, after the clicks before this one; a refusal
+// puts the switch back.
 func (t *botTab) switchRoutine(session, id string, on bool) {
 	t.mu.Lock()
 	t.form.turning = &on
 	t.mu.Unlock()
+	before, done := t.switched, make(chan struct{})
+	t.switched = done
 	t.do(session, func(ctx context.Context, c *backend.Client) error {
+		defer close(done)
+		if before != nil {
+			<-before
+		}
 		err := c.SwitchRoutine(ctx, id, on)
 		if err != nil {
 			t.mu.Lock()
-			t.form.turning = nil
+			if t.form.turning == &on {
+				t.form.turning = nil
+			}
 			t.mu.Unlock()
 			t.invalidate()
 		}
@@ -287,14 +296,16 @@ func (t *botTab) kept(id string) string {
 	}
 	if id == t.id {
 		if f.away {
-			f.asking, f.away = false, false
+			f.stay()
 		}
 		return id
 	}
 	if _, still := t.bots.of(t.id); !still || !f.changed() {
 		return id
 	}
-	f.asking, f.away, f.then = true, true, nil
+	if !f.away {
+		f.asking, f.away, f.then = true, true, nil
+	}
 	return t.id
 }
 
@@ -309,23 +320,37 @@ func (t *botTab) handleForm(gtx C, id string, bot api.Bot) {
 		f.close()
 		return
 	}
-	select {
-	case err := <-f.saving:
-		f.saving = nil
-		if err == nil {
-			f.close()
-			gtx.Execute(op.InvalidateCmd{})
-			return
-		}
-	default:
+	if f.landed() {
+		gtx.Execute(op.InvalidateCmd{})
+		return
 	}
 	if f.asking && !f.changed() {
-		f.asking, f.away, f.then = false, false, nil
+		f.stay()
 	}
+	f.handleLeaving(gtx)
+	rid := f.editing
+	if f.run.Clicked(gtx) {
+		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.RunRoutineNow(ctx, rid) })
+	}
+	if f.remove.Clicked(gtx) {
+		f.close()
+		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.DeleteRoutine(ctx, rid) })
+	}
+	if r, ok := f.routine(id); f.save.Clicked(gtx) && ok && f.saving == nil {
+		t.saveForm(id, r)
+	}
+}
+
+// stay drops the question and where leaving was headed.
+func (f *routineForm) stay() { f.asking, f.away, f.then = false, false, nil }
+
+// handleLeaving runs the form's ways out: Escape in a field, which with the
+// question open goes back to the edit, the way back, Cancel and Discard.
+func (f *routineForm) handleLeaving(gtx C) {
 	for _, e := range f.editors() {
 		if _, pressed := pressedKey(gtx, key.Filter{Focus: e, Name: key.NameEscape}); pressed {
 			if f.asking && !f.away {
-				f.asking = false
+				f.stay()
 			} else if !f.asking {
 				f.leave(nil)
 			}
@@ -336,25 +361,48 @@ func (t *botTab) handleForm(gtx C, id string, bot api.Bot) {
 	}
 	if f.cancel.Clicked(gtx) || f.discard.Clicked(gtx) {
 		f.close()
+		// Where it was headed, another session or dock tab, is drawn next frame.
+		gtx.Execute(op.InvalidateCmd{})
 	}
-	rid := f.editing
-	if f.run.Clicked(gtx) {
-		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.RunRoutineNow(ctx, rid) })
+}
+
+// savedRoutine is how a save of the fields sent ended.
+type savedRoutine struct {
+	sent    routineEdit
+	routine api.Routine
+	err     error
+}
+
+func (t *botTab) saveForm(id string, r api.Routine) {
+	sent, done := t.form.edit(), make(chan savedRoutine, 1)
+	t.form.saving = done
+	t.do(id, func(ctx context.Context, c *backend.Client) error {
+		saved, err := c.SaveRoutine(ctx, r)
+		done <- savedRoutine{sent, saved, err}
+		t.invalidate()
+		return err
+	})
+}
+
+// landed takes a save that came back and is whether it closed the page: what
+// was typed meanwhile keeps it open, as an edit of the routine saved.
+func (f *routineForm) landed() bool {
+	var saved savedRoutine
+	select {
+	case saved = <-f.saving:
+	default:
+		return false
 	}
-	if f.remove.Clicked(gtx) {
-		f.close()
-		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.DeleteRoutine(ctx, rid) })
+	f.saving = nil
+	if saved.err != nil {
+		return false
 	}
-	if r, ok := f.routine(id); f.save.Clicked(gtx) && ok && f.saving == nil {
-		done := make(chan error, 1)
-		f.saving = done
-		t.do(id, func(ctx context.Context, c *backend.Client) error {
-			_, err := c.SaveRoutine(ctx, r)
-			done <- err
-			t.invalidate()
-			return err
-		})
+	f.editing, f.stored, f.filled = saved.routine.ID, saved.routine, saved.sent
+	if f.changed() {
+		return false
 	}
+	f.close()
+	return true
 }
 
 // pressedKey is the next press filter lets through.

@@ -81,10 +81,13 @@ type botTab struct {
 	gear              ui.IconActionState
 	settings          botSettings
 	form              routineForm
-	rows              map[string]*ui.Clickable
-	look              lookState
-	seats             map[string]*ui.Clickable
-	runtime           runtimePick
+	// switched is closed once the last click on a routine's switch was
+	// answered, which the next one waits for.
+	switched chan struct{}
+	rows     map[string]*ui.Clickable
+	look     lookState
+	seats    map[string]*ui.Clickable
+	runtime  runtimePick
 	// runs are the Today rows, opened the one unfolded (0 for none), openRun
 	// its way to its session; md draws its report and link opens a link in it.
 	// moreRuns shows the rows past runsShown, which

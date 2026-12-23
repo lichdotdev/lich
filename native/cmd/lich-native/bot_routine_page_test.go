@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"io"
@@ -44,7 +45,9 @@ type routineFrames struct {
 	renamed string
 	mu      sync.Mutex
 	calls   []string
-	runs    []api.RoutineRun
+	// hold keeps a change from being answered until it is closed.
+	hold chan struct{}
+	runs []api.RoutineRun
 }
 
 func newRoutineFrames(t *testing.T, width int, runs ...api.RoutineRun) *routineFrames {
@@ -84,13 +87,35 @@ func (f *routineFrames) answer(w http.ResponseWriter, r *http.Request) {
 	case api.BotsSaveRoutine.Name, api.BotsSwitchRoutine.Name, api.BotsResume.Name:
 		f.mu.Lock()
 		f.calls = append(f.calls, name+" "+strings.TrimSpace(string(body)))
+		hold := f.hold
 		f.mu.Unlock()
+		if hold != nil {
+			<-hold
+		}
 		if f.refuse.Load() {
 			http.Error(w, "no", http.StatusInternalServerError)
 			return
 		}
+		var saved []api.SaveRoutineOptions
+		if name == api.BotsSaveRoutine.Name && json.Unmarshal(body, &saved) == nil {
+			saved[0].Routine.ID = cmp.Or(saved[0].Routine.ID, "made")
+			_ = json.NewEncoder(w).Encode(saved[0].Routine)
+			return
+		}
 	}
 	_, _ = w.Write([]byte("null"))
+}
+
+// holdAnswers keeps the tab's changes unanswered until release, which the end
+// of the test calls too, or its server would wait for them for good.
+func (f *routineFrames) holdAnswers(t *testing.T) (release func()) {
+	hold := make(chan struct{})
+	f.mu.Lock()
+	f.hold = hold
+	f.mu.Unlock()
+	release = sync.OnceFunc(func() { close(hold) })
+	t.Cleanup(release)
+	return release
 }
 
 func (f *routineFrames) called() []string {
@@ -255,6 +280,135 @@ func TestARefusedSaveLosesNothing(t *testing.T) {
 	f.await(t, "the tab", func() bool { return !f.tab.form.open })
 }
 
+// What was typed while a save was on its way stays, on a page that now edits
+// what was saved: a new routine is made once.
+func TestTypingDuringASaveIsKept(t *testing.T) {
+	for name, open := range map[string]func(*routineFrames){
+		"r1": func(f *routineFrames) { f.tab.openForm(heartbeat()) },
+		"made": func(f *routineFrames) {
+			f.tab.openForm(api.Routine{})
+			f.tab.form.name.SetText("Fresh")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRoutineFrames(t, 484)
+			release := f.holdAnswers(t)
+			open(f)
+			f.tab.form.prompt.SetText("look twice")
+			f.frame()
+			save := map[bool]string{true: "Add", false: "Save"}[name == "made"]
+			f.click(t, f.at(t, save))
+			f.await(t, "the call", func() bool { return len(f.called()) == 1 })
+			f.tab.form.prompt.SetText("look three times")
+			f.frame()
+			release()
+			f.await(t, "the answer", func() bool { return f.tab.form.saving == nil })
+			if !f.tab.form.open || f.tab.form.prompt.Text() != "look three times" || !f.shows("Save") {
+				t.Fatalf("the save dropped what was typed after it:\n%s", f.drawn())
+			}
+			f.click(t, f.at(t, "Save"))
+			f.await(t, "the tab", func() bool { return !f.tab.form.open })
+			if got := f.called(); len(got) != 2 || !strings.Contains(got[1], `"id":"`+name+`"`) || !strings.Contains(got[1], "look three times") {
+				t.Errorf("saved %q, want the second into %s", got, name)
+			}
+		})
+	}
+}
+
+// Any field changed is an edit, a new routine's before it has a name included.
+func TestAnUnfinishedRoutineIsAnEdit(t *testing.T) {
+	for name, edit := range map[string]func(*routineForm){
+		"interval":              func(f *routineForm) { f.value.SetText("2h") },
+		"no longer an interval": func(f *routineForm) { f.value.SetText("soon") },
+		"hours":                 func(f *routineForm) { f.from.SetText("") },
+		"model":                 func(f *routineForm) { f.model = "opus" },
+	} {
+		f := newRoutineFrames(t, 484)
+		f.tab.openForm(api.Routine{})
+		f.frame()
+		edit(&f.tab.form)
+		f.focus(&f.tab.form.value)
+		f.press(key.NameEscape)
+		f.frame()
+		if !f.shows(askSave) {
+			t.Errorf("%s: left without asking", name)
+		}
+	}
+	f := newRoutineFrames(t, 484)
+	f.tab.openForm(api.Routine{})
+	f.frame()
+	f.focus(&f.tab.form.value)
+	f.press(key.NameEscape)
+	f.frame()
+	if f.tab.form.open {
+		t.Error("an untouched new routine asked before leaving")
+	}
+}
+
+// Escape calls the way out off with the question: a later save goes nowhere.
+func TestEscapeForgetsWhereLeavingWasHeaded(t *testing.T) {
+	f := newRoutineFrames(t, 484)
+	f.edit(t)
+	left := false
+	f.tab.holds(func() { left = true })
+	f.focus(&f.tab.form.prompt)
+	f.press(key.NameEscape)
+	f.frame()
+	f.click(t, f.at(t, "Save"))
+	f.await(t, "the save", func() bool { return !f.tab.form.open })
+	if left {
+		t.Error("the save went on to the dock tab the person had called off")
+	}
+}
+
+// A dock tab clicked while the tab asks about another session's switch opens
+// once the edit is dropped, and coming back to the routine calls it off.
+func TestADockTabClickedWhileAwayOpens(t *testing.T) {
+	for _, back := range []bool{false, true} {
+		f := newRoutineFrames(t, 484)
+		f.edit(t)
+		f.shown = "s2"
+		f.frame()
+		left := false
+		f.tab.holds(func() { left = true })
+		f.frame()
+		f.frame()
+		answer := "Discard"
+		if back {
+			f.shown, answer = "s1", "Save"
+			f.frame()
+			f.frame()
+		}
+		f.click(t, f.at(t, answer))
+		f.await(t, "the page to close", func() bool { return !f.tab.form.open || f.shown != "s1" })
+		if left == back {
+			t.Errorf("back on the routine %v: the dock tab opened %v", back, left)
+		}
+	}
+}
+
+// Two quick clicks on the switch reach the backend in the order they were made.
+func TestSwitchClicksArriveInOrder(t *testing.T) {
+	f := newRoutineFrames(t, 484)
+	f.tab.openForm(heartbeat())
+	f.frame()
+	release := f.holdAnswers(t)
+	for range 2 {
+		f.click(t, f.smallestClickIn(t, image.Rect(0, 36, 80, 76)))
+		f.frame()
+	}
+	f.await(t, "the first call", func() bool { return len(f.called()) > 0 })
+	time.Sleep(50 * time.Millisecond)
+	if got := f.called(); len(got) != 1 || !strings.Contains(got[0], `"on":false`) {
+		t.Fatalf("sent %q while the first waits, want it alone", got)
+	}
+	release()
+	f.await(t, "the second call", func() bool { return len(f.called()) == 2 })
+	if got := f.called()[1]; !strings.Contains(got, `"on":true`) {
+		t.Errorf("last sent %q, want the last click", got)
+	}
+}
+
 // The switch acts at once, without Save, and a refusal puts it back.
 func TestRoutineSwitchActsAtOnce(t *testing.T) {
 	f := newRoutineFrames(t, 484)
@@ -342,7 +496,7 @@ func TestAClockTimeIsSavedWithoutHours(t *testing.T) {
 	f.start(api.Routine{})
 	f.name.SetText("Heartbeat")
 	f.prompt.SetText("look")
-	for _, hours := range [][2]string{{"09:00", "18:00"}, {"10:00", "11:30"}, {"10:00", ""}} {
+	for _, hours := range [][2]string{{"09:00", "18:00"}, {"10:00", "11:30"}, {"10:00", ""}, {"", ""}} {
 		f.pick(routineEvery)
 		f.from.SetText(hours[0])
 		f.to.SetText(hours[1])

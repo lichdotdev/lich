@@ -2,6 +2,7 @@ package bots
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -517,6 +518,106 @@ func TestARoutineSwitchedOffRunsOnlyByHand(t *testing.T) {
 	r.advance(time.Minute)
 	if runs := r.runs(t, "atlas"); len(runs) != 3 {
 		t.Errorf("switched on while on, it dropped the run it owed: %+v", runs)
+	}
+}
+
+// A routine switched off while the sweep waits on a check, another bot's or its
+// own, does not run in that sweep; run by hand, its check does not stop it.
+func TestARoutineSwitchedOffDuringACheckDoesNotRun(t *testing.T) {
+	off := func(t *testing.T, r *rig, id string) {
+		t.Helper()
+		if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: id, On: false}); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Run("another's", func(t *testing.T) {
+		r := newRig(t, "ada", "bob")
+		r.bot(t, "ada")
+		r.bot(t, "bob")
+		r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+		later := r.routine(t, "bob", api.Routine{Every: 30})
+		r.check = func(context.Context, string, string) checkResult {
+			off(t, r, later.ID)
+			return checkResult{checkWake, ""}
+		}
+		r.advance(31 * time.Minute)
+		if ada, bob := r.runs(t, "ada"), r.runs(t, "bob"); len(ada) != 1 || len(bob) != 0 {
+			t.Errorf("runs %+v and %+v, want only the one still on", ada, bob)
+		}
+	})
+	for name, verdict := range map[string]int{"wakes": checkWake, "quiet": checkQuiet, "fails": checkFailed} {
+		t.Run("its own "+name, func(t *testing.T) {
+			r := newRig(t, "ada")
+			r.bot(t, "ada")
+			rt := r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+			r.check = func(context.Context, string, string) checkResult {
+				off(t, r, rt.ID)
+				return checkResult{verdict, "out"}
+			}
+			r.advance(31 * time.Minute)
+			if got := r.runs(t, "ada"); len(got) != 0 || len(wakes(r)) != 0 {
+				t.Errorf("runs %+v, wakes %q, want none", got, wakes(r))
+			}
+		})
+	}
+	t.Run("by hand", func(t *testing.T) {
+		r := newRig(t, "ada")
+		r.bot(t, "ada")
+		rt := r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+		r.check = func(context.Context, string, string) checkResult { off(t, r, rt.ID); return checkResult{checkWake, ""} }
+		if _, err := r.RunNow(t.Context(), api.RoutineIDOptions{ID: rt.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if got := wakes(r); len(got) != 1 {
+			t.Errorf("Run now woke it %d times, want once", len(got))
+		}
+	})
+}
+
+// hookedForge calls back during a look, or while it fills the news in.
+type hookedForge struct {
+	*fakeForge
+	look, detail func()
+}
+
+func (h hookedForge) Events(path, event string) ([]api.ForgeNews, error) {
+	h.look()
+	return h.fakeForge.Events(path, event)
+}
+
+func (h hookedForge) Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews {
+	h.detail()
+	return h.fakeForge.Detailed(path, event, news)
+}
+
+func TestARoutineSwitchedOffDuringALookDoesNotRun(t *testing.T) {
+	for _, during := range []string{"look", "detail", "failing look"} {
+		t.Run(during, func(t *testing.T) {
+			r, ff := eventRig(t, api.RoutineFilter{})
+			r.advance(2 * time.Minute)
+			ff.set(pr(1, "main", false))
+			if during == "failing look" {
+				ff.err = errors.New("no answer")
+			}
+			off := func() {
+				bots, err := r.List(t.Context(), api.None{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: bots[0].Routines[0].ID, On: false}); err != nil {
+					t.Error(err)
+				}
+			}
+			h := hookedForge{fakeForge: ff, look: off, detail: func() {}}
+			if during == "detail" {
+				h.look, h.detail = func() {}, off
+			}
+			r.SetForge(h)
+			r.advance(2 * time.Minute)
+			if got := r.runs(t, "ada"); len(got) != 0 || len(wakes(r)) != 0 {
+				t.Errorf("runs %+v, wakes %q, want none", got, wakes(r))
+			}
+		})
 	}
 }
 

@@ -2273,7 +2273,8 @@ The foot stays put while the page scrolls: Delete in `Destructive` at the left f
 (`VariantDefault`) join it only once something changed; a new routine has Cancel and Add. A way out that would lose the
 edit (‹, Escape, another dock tab, another session) turns the foot into "Save your changes?" with Discard and Save, and
 goes on where it was headed once answered; until then the tab stays on that routine, whichever session is on the stage.
-Collapsing the dock keeps the edit, so it asks nothing. A save the backend refuses leaves the page as it was.
+Collapsing the dock keeps the edit, so it asks nothing. A save the backend refuses leaves the page as it was, and one it takes closes it
+unless something was typed meanwhile, which stays as an edit.
 
 The settings (`bot_tab_settings.go`) open on who the bot is: its look at 64dp over Change `VariantSecondary` `xs`, beside
 Name, which renames its session, and Role. Under them Runs on is a line with its chip at the end, and **DAILY LIMITS** a

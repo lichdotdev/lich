@@ -261,8 +261,7 @@ func modelName(id string) string {
 	if !strings.HasPrefix(id, "claude-") {
 		return id
 	}
-	s := formatModel(id)
-	return strings.ToUpper(s[:1]) + s[1:]
+	return cmp.Or(capitalized(formatModel(id)), id)
 }
 
 // childAge is how long k has been in its state: working or waiting, or

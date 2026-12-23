@@ -84,9 +84,10 @@ type routineForm struct {
 	checkOpen, whenOpen bool
 	whenFold            ui.Clickable
 	list                widget.List
-	// opened is the routine as the form was filled with, which an edit is told
-	// from, and stored the one it was filled from.
-	opened, stored api.Routine
+	// stored is the routine the form was filled from, or last saved, and filled
+	// the fields as they were then, which an edit is told from.
+	stored api.Routine
+	filled routineEdit
 	// asking is whether the foot asks what to do with the edit, then what
 	// leaving goes on to, nil for the tab's page, and away whether it asks
 	// because another session is on screen.
@@ -95,7 +96,7 @@ type routineForm struct {
 	discard      ui.Clickable
 	// saving is the save in flight: the form stays until it is through, so a
 	// refused one loses nothing.
-	saving chan error
+	saving chan savedRoutine
 	// on is the routine's switch, and turning what it was last set to until the
 	// store says the same.
 	on      ui.SwitchState
@@ -157,13 +158,21 @@ func (f *routineForm) fill(r api.Routine) {
 	for i, d := range weekOrder {
 		f.days[i].Value = len(days) == 0 || slices.Contains(days, d)
 	}
-	f.opened, _ = f.routine(r.SessionID)
+	f.filled = f.edit()
 }
+
+// routineEdit is all a person can change in the form, as it stands: a schedule
+// or a routine not finished yet counts too.
+type routineEdit struct {
+	routineFields
+	model, effort string
+}
+
+func (f *routineForm) edit() routineEdit { return routineEdit{f.held(), f.model, f.effort} }
 
 // changed is whether the form holds what no save has.
 func (f *routineForm) changed() bool {
-	r, _ := f.routine(f.opened.SessionID)
-	return !reflect.DeepEqual(r, f.opened)
+	return !reflect.DeepEqual(f.edit(), f.filled)
 }
 
 // follow fills an untouched form again with a routine changed elsewhere, by
@@ -433,7 +442,10 @@ func routineSentence(r api.Routine) string { return sentence(routineParts(r)) }
 
 // sentence is parts one after the other, its first letter a capital.
 func sentence(parts []string) string {
-	s := strings.Join(parts, i18n.T("bots.routine.separator"))
+	return capitalized(strings.Join(parts, i18n.T("bots.routine.separator")))
+}
+
+func capitalized(s string) string {
 	first, size := utf8.DecodeRuneInString(s)
 	if size == 0 {
 		return ""
