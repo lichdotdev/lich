@@ -67,7 +67,7 @@ func (s *Service) insert(ctx context.Context, fromID, target, project, text stri
 		return Inserted{}, fmt.Errorf("text is %d bytes, over the %d limit: "+
 			"insert the path of the file instead of its contents", len(text), insertLimit)
 	}
-	dest, err := s.insertTarget(fromID, target, project)
+	dest, err := s.insertTarget(ctx, fromID, target, project)
 	if err != nil {
 		return Inserted{}, err
 	}
@@ -94,9 +94,9 @@ func (s *Service) insert(ctx context.Context, fromID, target, project, text stri
 }
 
 // insertTarget is resolve for a call that may name no session at all.
-func (s *Service) insertTarget(fromID, target, project string) (candidate, error) {
+func (s *Service) insertTarget(ctx context.Context, fromID, target, project string) (candidate, error) {
 	if strings.TrimSpace(target) != "" {
-		return s.resolve(fromID, target, project)
+		return s.resolve(ctx, fromID, target, project)
 	}
 	if strings.TrimSpace(project) == "" {
 		return candidate{}, errors.New("no session or project given: name the session, " +
@@ -106,7 +106,7 @@ func (s *Service) insertTarget(fromID, target, project string) (candidate, error
 	if err != nil {
 		return candidate{}, err
 	}
-	matches := narrowToDirectory(found, project)
+	matches := narrowToDirectory(ctx, found, project)
 	switch len(matches) {
 	case 1:
 		return matches[0], nil
@@ -123,14 +123,14 @@ func (s *Service) insertTarget(fromID, target, project string) (candidate, error
 // narrowToDirectory keeps the sessions living in project: those running in the
 // directory itself when project is one and any do, otherwise those of the
 // project it names or roots.
-func narrowToDirectory(found []candidate, project string) []candidate {
+func narrowToDirectory(ctx context.Context, found []candidate, project string) []candidate {
 	var inProject, inDir []candidate
 	for _, c := range found {
-		if !inProjectNamed(c.Peer, project) {
+		if !inProjectNamed(ctx, c.Peer, project) {
 			continue
 		}
 		inProject = append(inProject, c)
-		if samePath(c.Peer.Path, project) {
+		if sameDirectory(ctx, c.Peer.Path, project) {
 			inDir = append(inDir, c)
 		}
 	}
@@ -143,14 +143,14 @@ func narrowToDirectory(found []candidate, project string) []candidate {
 // inProjectNamed is whether a peer belongs to the project the argument names:
 // a directory matches the project rooted there or a session running there,
 // anything else matches the project's name. Empty narrows nothing.
-func inProjectNamed(peer Peer, project string) bool {
+func inProjectNamed(ctx context.Context, peer Peer, project string) bool {
 	if project == "" {
 		return true
 	}
 	if !looksLikePath(project) {
 		return strings.EqualFold(peer.Project, project)
 	}
-	return samePath(peer.ProjectPath, project) || samePath(peer.Path, project)
+	return sameDirectory(ctx, peer.ProjectPath, project) || sameDirectory(ctx, peer.Path, project)
 }
 
 func looksLikePath(name string) bool {
@@ -159,17 +159,32 @@ func looksLikePath(name string) bool {
 		name == "~" || strings.HasPrefix(name, "~/")
 }
 
+// sameDirectory is samePath, by the spelling alone for a confined caller: a link
+// it made can run through any folder and back, and matching only when the folder
+// is there would tell it which exist.
+func sameDirectory(ctx context.Context, stored, asked string) bool {
+	if scope.Session(ctx) != "" {
+		return sameSpelling(stored, asked)
+	}
+	return samePath(stored, asked)
+}
+
+func sameSpelling(a, b string) bool {
+	a, b = expandHome(a), expandHome(b)
+	return filepath.IsAbs(a) && filepath.IsAbs(b) && filepath.Clean(a) == filepath.Clean(b)
+}
+
 // samePath is whether two directories are the same one. The filesystem decides
 // where it can — case, symlinks and a trailing separator are not differences
 // between two spellings of one directory — and the cleaned strings where one
 // of them no longer exists.
 func samePath(a, b string) bool {
-	a, b = expandHome(a), expandHome(b)
-	if a == "" || b == "" || !filepath.IsAbs(a) || !filepath.IsAbs(b) {
-		return false
-	}
-	if filepath.Clean(a) == filepath.Clean(b) {
+	if sameSpelling(a, b) {
 		return true
+	}
+	a, b = expandHome(a), expandHome(b)
+	if !filepath.IsAbs(a) || !filepath.IsAbs(b) {
+		return false
 	}
 	infoA, errA := os.Stat(a)
 	infoB, errB := os.Stat(b)

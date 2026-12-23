@@ -677,7 +677,7 @@ var mcpTools = append([]mcpTool{
 				"Project to open the session in: the name of one already open, or the "+
 					"absolute path of a directory, which is opened as a project first — a "+
 					"directory lich closed comes back with the sessions it was closed with. "+
-					"Defaults to your own project."),
+					"Defaults to your own project, the only one you may name if you run in the sandbox."),
 			"kind": property("string",
 				"What the session runs: claude, codex, antigravity, opencode, omp, crush, "+
 					"cursor, kiro, or shell. Defaults to the same agent you are."),

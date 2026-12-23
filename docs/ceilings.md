@@ -2071,8 +2071,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   zenity hands back — so resolving symlinks here would make the two surfaces disagree about which project a
   directory *is*, which is worse than the duplicate. The trap is a workspace where `/home/you/work` and
   `/home/you/src/work` are the same checkout: nothing on screen says the two tabs are one directory.
-  Any directory on the machine is one `open_session` away from a tab, with no confirmation on the way. It is not a
-  new privilege — the agent already runs as you, in a shell that can read
+  Any directory on the machine is one `open_session` away from a tab, with no confirmation on the way, except from
+  the sandbox (below, Sandbox). It is not a new privilege — the agent already runs as you, in a shell that can read
   the same disk — but it is new visibility, and a card it opens there is a card with a PTY in it.
 - **A diff's context expander reads GitHub, one round-trip per gap** (`internal/project/filelines.go`):
   `FileLines` tries the local object first and asks the contents API when the clone does not have it, which
@@ -2597,7 +2597,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   name their caller (`from`, a browser's `id`) the name must be the token's session, so a confined agent
   cannot speak to the relay as another session. A session it opens (`open_session`, `lich open`, a handoff, a
   subagent card) is confined whatever the rung says, since `SandboxDefault` answers no for the main checkout
-  under "Worktrees only". The token is minted per spawn and lives in the backend's memory: a respawn, a parked
+  under "Worktrees only". It opens in the caller's own project only, a worktree of it included
+  (`scope.Project`, applied in `ensureProject`, `internal/spawn/projects.go`, which every open goes through): the
+  new session's checkout is mounted writable, so a project the agent picked would be its way out. The project is
+  read off the row of the token's session, and any other name or path gets one refusal, whether or not the folder
+  exists, before anything is written. The cost: a confined agent cannot open another project, not even one already
+  on screen; the person opens it. The calls that only narrow by project (`projectFilter`) compare the path with the
+  open projects and never ask the disk, for every caller, so they do not tell a missing folder from one nobody has
+  open, and their errors name no open project to a confined session. `list_sessions` still names the project of each
+  live session. The relay's calls match a project's path for it by the spelling alone too (`sameDirectory`,
+  `internal/relay/insert.go`), so a project named through a link is found only from outside the sandbox. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
   session resumed and a backend restart each issue a new one, and a caller that outlives its process (a
   background agent) is refused from then on and cannot fall back on `runtime.json`, which it cannot read; the
   `lich` CLI says so. The relay stays, held to one more rule where each method resolves its target
@@ -3586,6 +3595,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   screen is saved first, and asks Save, Discard or Cancel only when its save failed or a disk change waits on
   the user; an agent's `show_code` never asks: while the editor is on the stage, or holds such a file, it only
   offers the lines in a toast. A path outside the session's checkout (a dependency's sources, the JDK, another worktree) is refused.
+  A session in the sandbox gets that refusal whatever is there (`confinedText`, `internal/project/showcode.go`):
+  its path is read as spelled, from the checkout's own path or the one its links resolve to, and only links that
+  never leave the checkout are followed, so an absolute link is refused even when it points back inside.
   The terminal underlines by the text alone, because the
   hover runs every frame and cannot touch the disk: a `path:line` naming nothing still underlines, and the
   click answers with a toast, as it does for a host written like `example.com:443`. Only a soft-wrapped path is

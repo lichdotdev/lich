@@ -122,3 +122,19 @@ func TestForceIsRefusedToAConfinedCaller(t *testing.T) {
 		t.Errorf("the launch token was held to the rule: %v", err)
 	}
 }
+
+func TestProjectHoldsAConfinedCallerToItsOwn(t *testing.T) {
+	scoped := With(context.Background(), "mine")
+	if err := Project(scoped, "web", false); err == nil || !strings.Contains(err.Error(), `"web"`) {
+		t.Errorf("another project was allowed, or not named: %v", err)
+	}
+	if err := Project(scoped, "", false); err == nil || !strings.Contains(err.Error(), "in no project") {
+		t.Errorf("a caller in no project was allowed, or not told so: %v", err)
+	}
+	if err := Project(scoped, "lich", true); err != nil {
+		t.Errorf("its own project was refused: %v", err)
+	}
+	if err := Project(context.Background(), "web", false); err != nil {
+		t.Errorf("the launch token was held to the rule: %v", err)
+	}
+}

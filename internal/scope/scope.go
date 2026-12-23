@@ -19,6 +19,9 @@
 // prompt is carried out by that session as its task, so the target has to be
 // confined too, or the message is terminal.Write under another name. A reply
 // goes to anyone, since the recipient reads it as a result.
+//
+// Opening a session is held to a third (Project): in the caller's own project
+// only.
 package scope
 
 import (
@@ -192,5 +195,28 @@ func Force(ctx context.Context, force bool) error {
 	return fmt.Errorf(
 		"a confined session may not force a close: the checkout it would remove is outside " +
 			"its sandbox, and the uncommitted work there exists nowhere else. Close it without force",
+	)
+}
+
+// Project refuses a confined caller every project but the one its session is
+// in: the checkout it opens a session in is mounted writable, so a project it
+// chose would be its way out of the sandbox. own is whether name resolved to
+// that project. The message is the same whatever name turned out to be, or it
+// would tell which folders exist.
+func Project(ctx context.Context, name string, own bool) error {
+	if Session(ctx) == "" || own {
+		return nil
+	}
+	if name == "" {
+		return fmt.Errorf(
+			"a confined session may only open sessions in its own project, and this one is in " +
+				"no project lich has open. Ask the person to open the project, or the session, themselves",
+		)
+	}
+	return fmt.Errorf(
+		"%q is not this session's own project, and a confined session may only open sessions "+
+			"there: a session elsewhere would write outside its sandbox. Leave the project out to "+
+			"open one in your own, or ask the person to open it there",
+		name,
 	)
 }

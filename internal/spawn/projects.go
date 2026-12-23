@@ -8,6 +8,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/project"
+	"github.com/lichdotdev/lich/internal/scope"
 	"github.com/lichdotdev/lich/internal/store"
 
 	"github.com/lichdotdev/lich/internal/events"
@@ -23,11 +24,18 @@ import (
 // row was written: a project reopened from the history comes back with the
 // sessions it was closed with, and its label counter is the one the new card
 // takes its number from.
+//
+// A confined caller gets its own project or a refusal (scope.Project), before
+// anything is written.
 func (s *Service) ensureProject(
-	projects []store.Project, fromID, name string,
+	ctx context.Context, projects []store.Project, fromID, name string,
 ) ([]store.Project, store.Project, error) {
+	if session := scope.Session(ctx); session != "" {
+		own, ok := ownProject(projects, session, name)
+		return projects, own, scope.Project(ctx, name, ok)
+	}
 	if !looksLikePath(name) {
-		target, err := resolveProject(projects, fromID, name)
+		target, err := resolveProject(ctx, projects, fromID, name)
 		return projects, target, err
 	}
 	identity, err := project.Identify(name)
@@ -40,6 +48,17 @@ func (s *Service) ensureProject(
 		}
 	}
 	return s.adoptProject(identity)
+}
+
+// ownProject is the project session is in, and whether name is empty or names
+// it.
+func ownProject(projects []store.Project, session, name string) (store.Project, bool) {
+	found, ok := sessionByID(projects, session)
+	if !ok {
+		return store.Project{}, false
+	}
+	match, err := projectFilter(name)
+	return found.project, err == nil && match(found.project)
 }
 
 // adoptProject opens a directory the window is not holding: the row it already
@@ -110,7 +129,8 @@ func looksLikePath(name string) bool {
 //
 // One reading of the argument for every command that takes it. A path resolves
 // the same everywhere — it just cannot open a project anywhere but an open, and
-// nothing else here writes.
+// nothing else here writes. The disk is not asked: an answer that told a missing
+// directory from one not open would tell a confined session which exist.
 func projectFilter(name string) (func(store.Project) bool, error) {
 	if name == "" {
 		return func(store.Project) bool { return true }, nil
@@ -118,9 +138,9 @@ func projectFilter(name string) (func(store.Project) bool, error) {
 	if !looksLikePath(name) {
 		return func(p store.Project) bool { return strings.EqualFold(p.Name, name) }, nil
 	}
-	identity, err := project.Identify(name)
+	path, err := project.AbsPath(name)
 	if err != nil {
 		return nil, err
 	}
-	return func(p store.Project) bool { return p.Path == identity.Path }, nil
+	return func(p store.Project) bool { return p.Path == path }, nil
 }

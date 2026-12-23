@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -12,6 +13,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/relpath"
+	"github.com/lichdotdev/lich/internal/scope"
 )
 
 // maxCodeComment keeps the note on the lines readable at a glance, without
@@ -32,11 +34,11 @@ func (s *Service) ShowCode(ctx context.Context, opts api.ShowCodeOptions) (api.S
 	if dir == "" {
 		return api.ShowCode{}, fmt.Errorf("session %q is not running", opts.ID)
 	}
-	rel, err := checkoutRel(dir, opts.Path)
-	if err != nil {
-		return api.ShowCode{}, err
+	read := s.checkoutText
+	if scope.Session(ctx) != "" {
+		read = confinedText
 	}
-	text, err := s.ReadFile(ctx, api.CheckoutFileOptions{Path: dir, Rel: rel})
+	rel, text, err := read(dir, opts.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return api.ShowCode{}, fmt.Errorf("no such file in this checkout: %s", rel)
 	}
@@ -55,6 +57,51 @@ func (s *Service) ShowCode(ctx context.Context, opts api.ShowCodeOptions) (api.S
 		events.Send(s.emit, api.ShowCodeEvent, shown)
 	}
 	return shown, nil
+}
+
+// checkoutText is path relative to dir and its text.
+func (s *Service) checkoutText(dir, path string) (string, string, error) {
+	rel, err := checkoutRel(dir, path)
+	if err != nil {
+		return "", "", err
+	}
+	text, err := s.ReadFile(context.Background(), api.CheckoutFileOptions{Path: dir, Rel: rel})
+	return rel, text, err
+}
+
+// confinedText is checkoutText for a session in the sandbox, which could tell
+// what exists outside it from how checkoutText fails, its own links included.
+// path is placed by its spelling, and only links that never leave the checkout
+// are followed (os.Root), so the answer depends on nothing outside.
+func confinedText(dir, path string) (string, string, error) {
+	outside := fmt.Errorf("outside this session's checkout: %s", path)
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve checkout %s: %w", dir, err)
+	}
+	rel := filepath.Clean(path)
+	for _, root := range []string{dir, resolved} {
+		if in, err := filepath.Rel(root, rel); err == nil && !relpath.Escapes(in) {
+			rel = in
+			break
+		}
+	}
+	if filepath.IsAbs(rel) || relpath.Escapes(rel) {
+		return "", "", outside
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", "", fmt.Errorf("open checkout %s: %w", dir, err)
+	}
+	defer func() { _ = root.Close() }()
+	text, err := previewText(rel,
+		func() (fs.FileInfo, error) { return root.Stat(rel) },
+		func() ([]byte, error) { return root.ReadFile(rel) })
+	var refused *fs.PathError
+	if errors.As(err, &refused) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission) {
+		return "", "", outside
+	}
+	return filepath.ToSlash(rel), text, err
 }
 
 // checkoutRel is path relative to dir, with both sides' links resolved when

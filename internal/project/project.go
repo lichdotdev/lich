@@ -371,25 +371,10 @@ func projectID(path string) string {
 // launched from, which is not the caller's, and the project that opened would be
 // a different one than the one asked for with nothing on screen saying so.
 func Identify(path string) (*Project, error) {
-	path = strings.TrimSpace(path)
-	if path == "" {
-		return nil, fmt.Errorf("no path given")
+	path, err := AbsPath(path)
+	if err != nil {
+		return nil, err
 	}
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("resolve home dir: %w", err)
-		}
-		path = filepath.Join(home, strings.TrimPrefix(path[1:], "/"))
-	}
-	if !filepath.IsAbs(path) {
-		return nil, fmt.Errorf(
-			"%q is a relative path, and lich would resolve it against its own window's "+
-				"directory rather than yours — give the absolute path",
-			path,
-		)
-	}
-	path = filepath.Clean(path)
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("no directory at %q", path)
@@ -398,4 +383,29 @@ func Identify(path string) (*Project, error) {
 		return nil, fmt.Errorf("%q is a file, and a project is a directory", path)
 	}
 	return newProject(path), nil
+}
+
+// AbsPath is the path Identify reads path as, without looking at the disk: what
+// a caller comparing it with the projects already open needs, and an answer
+// that says nothing about whether the directory exists.
+func AbsPath(path string) (string, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return "", fmt.Errorf("no path given")
+	}
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("resolve home dir: %w", err)
+		}
+		path = filepath.Join(home, strings.TrimPrefix(path[1:], "/"))
+	}
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf(
+			"%q is a relative path, and lich would resolve it against its own window's "+
+				"directory rather than yours — give the absolute path",
+			path,
+		)
+	}
+	return filepath.Clean(path), nil
 }

@@ -736,7 +736,7 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode, w
 			"name the paths to read instead of pasting their contents", len(prompt), PromptLimit)
 	}
 
-	dest, err := s.resolve(fromID, target, project)
+	dest, err := s.resolve(ctx, fromID, target, project)
 	if err != nil {
 		return Result{}, err
 	}
