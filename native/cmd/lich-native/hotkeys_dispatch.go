@@ -357,7 +357,7 @@ func (u *window) hotkeyDock(C) {
 
 // hotkeySearch opens the Code tab with its search bar open and the field focused.
 func (u *window) hotkeySearch(C) {
-	u.settings.hide()
+	u.uncoverStage()
 	u.dock.show(dockCode)
 	u.dock.code.openSearch()
 }
