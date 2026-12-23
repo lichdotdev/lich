@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -9,18 +10,12 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-)
-
-// The live block's geometry, from the approved mockup: a session row is 28dp
-// with 6dp at its sides.
-var (
-	liveWorkerHeight = ui.Space(7)
-	liveWorkerPadX   = ui.Space(1.5)
 )
 
 // liveMember is a member working on a wake in a channel, read off its seat,
@@ -123,7 +118,7 @@ func (u *window) liveItems(th *ui.Theme, c api.Channel, now time.Time) []layout.
 	var items []layout.Widget
 	for _, l := range liveMembers(c, u.model.sessionViewOf, func(id string) []sessionView { return u.model.childrenOf(id, now) }, now) {
 		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: ui.Space(5)}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l) })
+			return layout.Inset{Top: ui.Space(3)}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l) })
 		})
 	}
 	return items
@@ -135,7 +130,7 @@ func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember) D {
 	owner, _ := u.model.sessionViewOf(l.member.SessionID)
 	rows := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return u.memberLineHead(gtx, th, owner, l.member.Label, "") }),
-		ui.VGap(1.5),
+		ui.VGap(0.5),
 		layout.Rigid(func(gtx C) D { return u.liveStepRow(gtx, th, l) }),
 	}
 	if len(l.workers) > 0 {
@@ -146,7 +141,7 @@ func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember) D {
 	}
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			d := memberAvatar(gtx, th, owner.look, l.seat, gtx.Now)
+			d := memberFace(gtx, th, owner.look, l.seat, gtx.Now)
 			d.Size.X = gtx.Dp(channelMarkColumn)
 			return d
 		}),
@@ -177,7 +172,11 @@ func (u *window) workerLine(gtx C, th *ui.Theme, k sessionView) D {
 	if open.Clicked(gtx) {
 		u.openSession(k.projectID, k.ID)
 	}
-	return th.NavRow(gtx, open, false, liveWorkerHeight, liveWorkerPadX, func(gtx C, th *ui.Theme) D {
+	// The row's fill reaches past the column, so its mark starts on the text's.
+	out := gtx.Dp(rowInset)
+	defer op.Offset(image.Pt(-out, 0)).Push(gtx.Ops).Pop()
+	gtx.Constraints.Max.X += out
+	d := th.NavRow(gtx, open, false, ui.RowHeight, rowInset, func(gtx C, th *ui.Theme) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, childKind(k), ui.Space(3.5), markPixel) }),
@@ -189,4 +188,6 @@ func (u *window) workerLine(gtx C, th *ui.Theme, k sessionView) D {
 			layout.Rigid(func(gtx C) D { return icOpenCard.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 		)
 	})
+	d.Size.X -= out
+	return d
 }

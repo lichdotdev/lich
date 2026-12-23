@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 	"path/filepath"
+	"sync"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -46,6 +47,7 @@ func (u *window) openBrowser(session string) {
 		}()
 		return
 	}
+	u.uncoverStage()
 	axis := u.model.pageAxis(session)
 	if d := &u.layoutStage.pointer; !u.model.pageShown(session) && d.drawn(session) {
 		edge, ok := d.besideEdge(u.shownTree(session), session, edgeOfAxis(axis))
@@ -59,14 +61,44 @@ func (u *window) openBrowser(session string) {
 	u.model.invalidate()
 }
 
-// offerBrowser tells the person the agent of a session opened a browser,
-// with Open to put it on screen.
+// browserOffers are the browsers agents opened since the last frame.
+type browserOffers struct {
+	mu     sync.Mutex
+	states []api.BrowserState
+}
+
+// offerBrowser hands a browser an agent opened to the next frame: it arrives
+// off the frame, which alone knows whether the page is already on screen.
 func (u *window) offerBrowser(st api.BrowserState) {
+	u.offers.mu.Lock()
+	u.offers.states = append(u.offers.states, st)
+	u.offers.mu.Unlock()
+	u.model.invalidate()
+}
+
+func (u *window) takeBrowserOffers() {
+	u.offers.mu.Lock()
+	states := u.offers.states
+	u.offers.states = nil
+	u.offers.mu.Unlock()
+	for _, st := range states {
+		u.toastBrowser(st)
+	}
+}
+
+// toastBrowser tells the person the agent of a session opened a browser, with
+// Open to put it on screen.
+func (u *window) toastBrowser(st api.BrowserState) {
 	label := u.model.sessionLabel(st.Owner)
 	if label == "" {
 		return
 	}
 	session := st.Owner
+	// Nothing to offer for a page already on screen, as after the person opens
+	// an artifact.
+	if u.onScreenPage(session) {
+		return
+	}
 	u.toaster.Show(ui.Toast{
 		ID:          "browser:" + session,
 		Title:       i18n.T("layouts.browser.opened", i18n.Args{"label": label}),
@@ -75,6 +107,13 @@ func (u *window) offerBrowser(st api.BrowserState) {
 		Cancel:      &ui.ToastButton{Label: i18n.T("layouts.browser.dismiss")},
 		Action:      &ui.ToastButton{Label: i18n.T("layouts.browser.open"), OnClick: func() { u.openBrowser(session) }},
 	})
+}
+
+// onScreenPage is whether session's page is on the stage or open in the dock,
+// with no screen over the stage.
+func (u *window) onScreenPage(session string) bool {
+	covered := u.settings.open || u.git.open || u.pulls.open || u.usageView.open || u.extension.open
+	return !covered && (u.model.pageShown(session) || u.dock.visible() && u.dock.showsPage(session))
 }
 
 // askIdleBrowser asks whether to close session's browser, which nobody used

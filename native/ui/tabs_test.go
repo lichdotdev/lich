@@ -63,17 +63,20 @@ func TestTabsListGeometry(t *testing.T) {
 		name    string
 		variant TabsVariant
 		gaps    int
+		height  int
+		pad     int
 	}{
-		{"default", TabsVariantDefault, 0},
-		{"line", TabsVariantLine, 2 * 4}, // gap-1 between three triggers
+		{"default", TabsVariantDefault, 0, 28, 2},
+		{"line", TabsVariantLine, 2 * 4, 36, 3}, // gap-1 between three triggers
 	}
 	for _, tc := range cases {
 		s := th.Tabs(new(TabsState), tabsNames("Account", "Password", "Billing")...)
 		s.Variant = tc.variant
 		d := layoutAt(func(gtx C) D { return s.Layout(gtx) }, 0, 600)
-		// h-9, and p-[0.1875rem] around three equally wide triggers.
-		if d.Size.Y != 36 || (d.Size.X-6-tc.gaps)%3 != 0 {
-			t.Errorf("%s: got %v, want height 36 and three equal triggers inside 3px padding", tc.name, d.Size)
+		// The segmented control is a list row tall with 2px around three equally
+		// wide triggers; the line one stays h-9 with 3px.
+		if d.Size.Y != tc.height || (d.Size.X-2*tc.pad-tc.gaps)%3 != 0 {
+			t.Errorf("%s: got %v, want height %d and three equal triggers inside %dpx padding", tc.name, d.Size, tc.height, tc.pad)
 		}
 	}
 }
@@ -108,10 +111,10 @@ func TestTabsVerticalStacksTriggers(t *testing.T) {
 	s := th.Tabs(new(TabsState), tabsNames("Account", "Password", "Billing")...)
 	s.Orientation = TabsVertical
 	d := layoutAt(func(gtx C) D { return s.Layout(gtx) }, 0, 600)
-	h := (d.Size.Y - 6) / 3
-	// h-fit: py-1 and the border around a 20px line.
-	if (d.Size.Y-6)%3 != 0 || h < 30 {
-		t.Errorf("got %v, want three equal rows of at least 30px inside 3px padding", d.Size)
+	h := (d.Size.Y - 4) / 3
+	// h-fit: py-0.5 and the border around a 16px line.
+	if (d.Size.Y-4)%3 != 0 || h < 22 {
+		t.Errorf("got %v, want three equal rows of at least 22px inside 2px padding", d.Size)
 	}
 }
 
@@ -145,8 +148,8 @@ func TestTabsClickSelectsAndReportsOnce(t *testing.T) {
 	w := func(gtx C) D { return th.Tabs(state, tabsNames("One", "Two", "Three")...).Layout(gtx) }
 	var list image.Point
 	tabsFrame(&r, time.Unix(0, 0), func(gtx C) D { list = w(gtx).Size; return D{} })
-	trigger := (list.X - 6) / 3
-	at := f32.Pt(float32(3+trigger+trigger/2), float32(list.Y/2))
+	trigger := (list.X - 4) / 3
+	at := f32.Pt(float32(2+trigger+trigger/2), float32(list.Y/2))
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: at, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
 		pointer.Event{Kind: pointer.Release, Position: at, Source: pointer.Mouse},
@@ -168,8 +171,8 @@ func TestTabsDisabledTriggerIgnoresClicks(t *testing.T) {
 	w := func(gtx C) D { return th.Tabs(state, triggers...).Layout(gtx) }
 	var list image.Point
 	tabsFrame(&r, time.Unix(0, 0), func(gtx C) D { list = w(gtx).Size; return D{} })
-	trigger := (list.X - 6) / 2
-	at := f32.Pt(float32(3+trigger+trigger/2), float32(list.Y/2))
+	trigger := (list.X - 4) / 2
+	at := f32.Pt(float32(2+trigger+trigger/2), float32(list.Y/2))
 	r.Queue(
 		pointer.Event{Kind: pointer.Press, Position: at, Buttons: pointer.ButtonPrimary, Source: pointer.Mouse},
 		pointer.Event{Kind: pointer.Release, Position: at, Source: pointer.Mouse},
@@ -197,8 +200,8 @@ func TestTabsOnlySelectedPanelIsLaidOut(t *testing.T) {
 func TestTabsNoPanelForSelectionDrawsListOnly(t *testing.T) {
 	s := testTheme().Tabs(&TabsState{Selected: 2}, tabsNames("One", "Two", "Three")...)
 	d := layoutAt(func(gtx C) D { return s.Layout(gtx, func(gtx C) D { return D{Size: image.Pt(1, 1000)} }) }, 0, 600)
-	if d.Size.Y != 36 {
-		t.Errorf("got height %d, want the bare list (36)", d.Size.Y)
+	if d.Size.Y != 28 {
+		t.Errorf("got height %d, want the bare list (28)", d.Size.Y)
 	}
 }
 
@@ -229,20 +232,14 @@ func TestTabsDefaultActiveTriggerIsFilled(t *testing.T) {
 	var list image.Point
 	ops := tabsFrame(new(input.Router), time.Unix(0, 0), func(gtx C) D { list = s.Layout(gtx).Size; return D{} })
 	img := tabsRender(t, ops)
-	trigger := (list.X - 6) / 2
+	trigger := (list.X - 4) / 2
 	y := list.Y / 2
-	active, inactive := tabsPixel(img, 3+4, y), tabsPixel(img, 3+trigger+4, y)
-	// dark:data-active:bg-input/30 over the list's bg-muted (#27272a), the list
-	// itself where no trigger is active.
-	if want := (color.NRGBA{R: 49, G: 49, B: 52, A: 255}); !toggleIs(img, image.Pt(3+4, y), want) {
-		t.Errorf("active %v, want input/30 over the list %v", active, want)
+	// Accent on the active trigger, the raised track elsewhere, no edge.
+	if !toggleIs(img, image.Pt(2+4, y), th.Accent) {
+		t.Errorf("active %v, want the accent %v", tabsPixel(img, 2+4, y), th.Accent)
 	}
-	if !toggleIs(img, image.Pt(3+trigger+4, y), th.Muted) {
-		t.Errorf("inactive %v, want the list's muted %v", inactive, th.Muted)
-	}
-	// dark:data-active:border-input lands on that fill.
-	if want := (color.NRGBA{R: 80, G: 80, B: 83, A: 255}); !toggleIs(img, image.Pt(3, list.Y/2), want) {
-		t.Errorf("border %v, want input over the active fill %v", tabsPixel(img, 3, list.Y/2), want)
+	if !toggleIs(img, image.Pt(2+trigger+4, y), th.Raised()) {
+		t.Errorf("inactive %v, want the raised track %v", tabsPixel(img, 2+trigger+4, y), th.Raised())
 	}
 }
 

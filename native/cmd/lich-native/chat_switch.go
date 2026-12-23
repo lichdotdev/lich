@@ -26,7 +26,6 @@ var (
 	chatSwitchItem = ui.Space(5)
 	chatSwitchPadX = ui.Space(1.5)
 	chatSwitchIcon = ui.Space(3)
-	chatSwitchBox  = ui.ToggleGroupHeight(chatSwitchItem)
 )
 
 // chatSwitch draws session sv's GUI | TUI selector, on th's ground, for a

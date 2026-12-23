@@ -8,6 +8,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -19,15 +20,15 @@ import (
 // any or not.
 var extensionFootH = ui.Space(6)
 
-// extensionsPaneRows is the pane under its title line: the tabs, then the view
-// the selected one names.
+// extensionsPaneRows is the pane under its title line: the view the selected
+// tab names.
 func (s *settingsScreen) extensionsPaneRows(th *ui.Theme) []layout.Widget {
 	p := &s.extensions
 	var list []backend.Extension
 	if p.store != nil {
 		list = p.store.all()
 	}
-	rows := []layout.Widget{s.extensionsViews(th, list)}
+	var rows []layout.Widget
 	if p.view.Selected == extensionsViewInstalled {
 		return append(rows, s.installedRows(th, list)...)
 	}
@@ -41,12 +42,12 @@ func (s *settingsScreen) extensionsPaneRows(th *ui.Theme) []layout.Widget {
 // or the line saying there is none.
 func (s *settingsScreen) installedRows(th *ui.Theme, list []backend.Extension) []layout.Widget {
 	if len(list) == 0 {
-		return []layout.Widget{func(gtx C) D {
-			return layout.Inset{Left: rowPadX}.Layout(gtx, th.Text(ui.TextSM, i18n.T("settings.extensionsSettings.installedEmpty")).Muted().Layout)
-		}}
+		return []layout.Widget{mutedLine(th, i18n.T("settings.extensionsSettings.installedEmpty"))}
 	}
 	return []layout.Widget{func(gtx C) D {
-		return catalogCards(gtx, len(list), func(gtx C, i int) D { return s.extensionCard(gtx, th, list[i]) })
+		return inRowLine(gtx, func(gtx C) D {
+			return catalogCards(gtx, len(list), func(gtx C, i int) D { return s.extensionCard(gtx, th, list[i]) })
+		})
 	}}
 }
 
@@ -123,7 +124,7 @@ func (s *settingsScreen) extensionCover(gtx C, th *ui.Theme, e backend.Extension
 	}
 	w := gtx.Constraints.Max.X
 	gtx.Constraints = layout.Exact(image.Pt(w, w*catalogCoverH/catalogCoverW))
-	ui.Fill(gtx, ui.MixOKLab(th.Surface, th.Background, catalogCoverMix), 0)
+	ui.Fill(gtx, th.Background, 0)
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		return s.extensions.extensionIcon(e).Layout(gtx, catalogGlyphSize, th.MutedForeground)
 	})
@@ -156,12 +157,18 @@ func (s *settingsScreen) extensionCardText(gtx C, th *ui.Theme, e backend.Extens
 	)
 }
 
+// extensionDotInset is the air ui.StatusDot keeps inside its box: the card's
+// foot pulls it back so the dot starts where the name does.
+const extensionDotInset = unit.Dp(3)
+
 // extensionCardFoot is the status on the left and, on the right, Remove for
 // a revoked extension, Restart for a failed one and Update while a newer
 // release waits.
 func (s *settingsScreen) extensionCardFoot(gtx C, th *ui.Theme, e backend.Extension, r *extensionRowState) D {
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return s.extensionStatus(gtx, th, e, r) }),
+		layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: -extensionDotInset}.Layout(gtx, func(gtx C) D { return s.extensionStatus(gtx, th, e, r) })
+		}),
 		layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 	}
 	button := func(c *ui.Clickable, key string, v ui.Variant) {

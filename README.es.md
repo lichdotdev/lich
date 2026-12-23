@@ -148,7 +148,7 @@ distinto.
 | Cuando el chat de un bot llega a su límite de uso y otro login tiene cuota, un aviso ofrece mover al bot, sus sesiones de canal y sus rutinas allí | sí | sí | no | no | no | no | no | no |
 | Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | cuando termina el primer turno, desde Crush 0.99.0 | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
-| Escribir el mensaje de commit desde el panel de Git con el agente de la sesión | sí | sí | no | sí | sí | no | no | no |
+| Escribir el mensaje de commit desde la pantalla Cambios con el agente de la sesión | sí | sí | no | sí | sí | no | no | no |
 | Un pull request que abre el agente aparece en su tarjeta al terminar el turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, cuando la ventana recupera el foco | sí | sí |
 | Una tarea que le das a un agente vuelve sola cuando termina su turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, responde con reply_to_session | en el chat; en una terminal responde con reply_to_session | sí |
 | La rutina de un bot que no encontró nada termina en silencio, con la herramienta routine_quiet de lich o con una última línea [[quiet]] | sí | sí | sí | sí | sí | desde Crush 0.99.0; antes, una ejecución cuenta como fallida a las 3 horas | en el chat; en una terminal solo con routine_quiet | sí |
@@ -176,7 +176,7 @@ distinto.
 | Además de las herramientas para llegar a tus otras sesiones, al agente se le indica cuándo usarlas (pasar trabajo a una sesión en su propio worktree) | sí | sí, salvo que tu `config.toml` defina `developer_instructions` | sí | sí | sí | sí | no medido | sí |
 | La máquina no entra en reposo mientras corre un turno | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | Las sesiones que se pasan mensajes sin trabajar entre ellos, dos o en un ciclo de varias, se detienen | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
-| **Último turno** de la pestaña Revisión, con el resumen del agente | sí | sí | sí | sí | sí | no | sí | sí |
+| **Último turno** en Cambios, con el resumen del agente | sí | sí | sí | sí | sí | no | sí | sí |
 | Buscar en la conversación desde la paleta | sí | sí | sí | sí | sí | sí | no | sí |
 | Reanudar una conversación iniciada fuera de lich, desde la pestaña Historial de la paleta | sí | sí | sí | sí | sí | Linux; macOS y Windows sin probar | sí | sí; no una iniciada en el motor V3 de Kiro |
 | Un pegado largo puede llegar como texto editable en vez de un marcador plegado (Ajustes › Proveedores, desactivado por defecto) | sí | no | no | sí | no medido | no, se convierte en un adjunto `paste_N.txt` | no | sí |

@@ -291,7 +291,6 @@
     "editMessageBypass": "{method}, editar mensaje… (omite las reglas)",
     "refresh": "Actualizar",
     "tab": {
-      "overview": "Resumen",
       "commits": "Commits",
       "conversation": "Conversación",
       "checks": "Comprobaciones"

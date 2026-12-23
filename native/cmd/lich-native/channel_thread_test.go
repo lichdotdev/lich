@@ -345,3 +345,25 @@ func TestALoadedThreadFollowsABotToItsNewSession(t *testing.T) {
 		t.Errorf("authors = %q, want %q", authors, want)
 	}
 }
+
+// A member's copy button shows on hover, and Tab reaches it with no pointer
+// over the message.
+func TestAMembersCopyButtonIsReachedByTheKeyboard(t *testing.T) {
+	msg := api.ChannelMessage{ID: 1, ChannelID: "c1", Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "On it."}
+	u, r, _ := channelFrames(t, msg)
+	r.settle(t)
+	cp := u.channels.pane("c1").copyOf(channelKey(msg))
+	for range 20 {
+		r.router.MoveFocus(key.FocusForward)
+		r.frame()
+		if r.router.Source().Focused(&cp.click.Clickable) {
+			r.press(key.NameReturn)
+			r.frame()
+			if _, copied, ok := r.router.WriteClipboard(); !ok || string(copied) != msg.Text {
+				t.Fatalf("Enter on the button copied %q", copied)
+			}
+			return
+		}
+	}
+	t.Fatal("Tab never reached the message's copy button")
+}

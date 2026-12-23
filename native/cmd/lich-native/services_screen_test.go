@@ -2,9 +2,14 @@ package main
 
 import (
 	"image"
+	"image/color"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -12,34 +17,23 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The Services button stands first among the top bar's buttons while a
-// project is on screen, and a click on it asks for the screen.
-func TestTheTopBarsServicesButtonOpensTheScreen(t *testing.T) {
-	f := topbarFrame{brandWidth: 200, stripX: 240}
-	// widthOf is how wide the bar's buttons stand for frame f, drawn on a bar
-	// of its own so its clicks stay apart from the bar under test.
-	widthOf := func(f topbarFrame) (w int) {
-		measured := newTopbar(&ui.Root{})
-		newFrameRig(image.Pt(1200, 60), func(gtx C, th *ui.Theme) { w = measured.rightSide(gtx, th, f, new(topbarAction)) }).frame()
-		return w
-	}
-	without := widthOf(f)
-	f.project, f.services = true, servicesTally{up: 1, total: 2}
-	right := widthOf(f)
-	// The rig draws at one pixel a dp.
-	button := int(ui.BarButtonSize)
-	if grew := right - without; grew <= button {
-		t.Fatalf("a project on screen grew the buttons by %dpx, want a %dpx button and its gap", grew, button)
-	}
+// The Services button is the app rail's third while a project is on screen,
+// and a click on it asks for the screen.
+func TestTheRailsServicesButtonOpensTheScreen(t *testing.T) {
+	f := topbarFrame{project: true, services: servicesTally{up: 1, total: 2}}
 	bar := newTopbar(&ui.Root{})
 	var act topbarAction
-	r := newFrameRig(image.Pt(1200, 60), func(gtx C, th *ui.Theme) {
-		if a := bar.layout(gtx, th, f); a.services {
+	r := newFrameRig(image.Pt(400, 600), func(gtx C, th *ui.Theme) {
+		var a topbarAction
+		bar.rail(gtx, th, f, &a)
+		if a.services {
 			act = a
 		}
 	})
 	r.frame()
-	r.click(t, f32.Pt(float32(1200-int(gutter)-right+button/2), float32(int(topbarHeight)/2)))
+	// The rig draws at one pixel a dp.
+	row := float32(ui.RowHeight + appRailGap)
+	r.click(t, f32.Pt(float32(appRailWidth)/2, float32(topbarHeight+appRailPad)+2*row+float32(ui.RowHeight)/2))
 	if !act.services {
 		t.Error("a click on the Services button asked for nothing")
 	}
@@ -118,5 +112,158 @@ func TestTheServicesScreenOfAProjectWithNone(t *testing.T) {
 	r.click(t, r.at(t, i18n.T("sidebar.services.newService")))
 	if act.service != (serviceRequest{op: serviceAdd, project: "p"}) {
 		t.Errorf("New service asked %+v", act.service)
+	}
+}
+
+// With no service, New service is the empty screen's button alone.
+func TestTheServicesHeaderLeavesNewServiceToTheEmptyScreen(t *testing.T) {
+	label := i18n.T("sidebar.services.newService")
+	for total, want := range map[int]bool{0: false, 1: true} {
+		s := newServicesScreen()
+		var act sidebarAction
+		r := newFrameRig(image.Pt(640, 100), func(gtx C, th *ui.Theme) {
+			s.header(gtx, th, "p", servicesTally{total: total}, &act)
+		})
+		r.frame()
+		if r.shows(label) != want {
+			t.Errorf("with %d services the header draws %s", total, r.drawn())
+		}
+	}
+}
+
+// Under the pointer the … takes the readout's place, and leaves the address.
+func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
+	s := newServicesScreen()
+	web := svc("web", "p", api.ServiceFailed)
+	code := 1
+	web.ExitCode, web.URL = &code, "http://localhost:5173/"
+	var act sidebarAction
+	r := newFrameRig(image.Pt(320, 100), func(gtx C, th *ui.Theme) {
+		s.rowList(gtx, th, new(ui.Root), []backend.Service{web}, "", func(string) {}, &act)
+	})
+	r.frame()
+	if !r.shows("exit 1") {
+		t.Fatalf("a failed row at rest draws %s", r.drawn())
+	}
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: r.at(t, "web")})
+	r.frame()
+	r.frame()
+	if r.shows("exit 1") || !r.shows("localhost:5173") {
+		t.Errorf("a hovered row draws %s", r.drawn())
+	}
+}
+
+// In every language the Ctrl+C hint is whole or absent, and the buttons keep
+// their width on the narrow window's console, whatever the name and state ask.
+func TestTheConsoleBarCutsNeitherItsHintNorItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	const wide, narrow = 900, 300
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		hint := i18n.T("sidebar.services.console.ctrlC")
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped} {
+			buttons := map[int][]int{}
+			for _, width := range []int{wide, narrow} {
+				u := &window{model: newTestModel(nil), console: newServiceConsole()}
+				r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+					u.consoleBar(gtx, th, svc("a-storybook-with-a-long-name", "p", state))
+				})
+				r.frame()
+				if running := state == api.ServiceRunning; r.shows(hint) != (running && width == wide) {
+					t.Errorf("%s %s at %d: the bar draws %s", l, state, width, r.drawn())
+				}
+				for _, n := range r.nodes() {
+					if n.Desc.Class == semantic.Button {
+						buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
+					}
+				}
+			}
+			slices.Sort(buttons[wide])
+			slices.Sort(buttons[narrow])
+			if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
+				t.Errorf("%s %s: buttons %v wide, %v narrow", l, state, buttons[wide], buttons[narrow])
+			}
+		}
+	}
+}
+
+// The terminal is not zoomed, so its own padding is taken off at its scale and
+// its text stays on the bar's column at any zoom.
+func TestTheConsolesTextStaysOnTheBarsColumnWhenZoomed(t *testing.T) {
+	unzoomed := unit.Metric{PxPerDp: 1, PxPerSp: 1}
+	for _, zoom := range []float32{0.75, 1, 1.5, 2} {
+		gtx := C{Metric: unit.Metric{PxPerDp: zoom, PxPerSp: zoom}}
+		if got, want := consoleLead(gtx, unzoomed)+unzoomed.Dp(terminalPadding.Left), gtx.Dp(consolePadX); got != want {
+			t.Errorf("zoom %v: the text starts at %d, the bar's at %d", zoom, got, want)
+		}
+	}
+}
+
+// The state's dot keeps its room: the name yields before the buttons reach it.
+func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	for _, l := range i18n.Locales {
+		i18n.SetCurrent(l)
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopped, api.ServiceFailed} {
+			for _, name := range []string{"web", "a-storybook-with-a-long-name"} {
+				for _, width := range []int{260, 300, 420, 900} {
+					u := &window{model: newTestModel(nil), console: newServiceConsole()}
+					r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
+						u.consoleBar(gtx, th, svc(name, "p", state))
+					})
+					r.frame()
+					var dot image.Rectangle
+					button := width
+					for _, n := range r.nodes() {
+						if n.Desc.Description != "" {
+							dot = n.Desc.Bounds
+						}
+						if n.Desc.Class == semantic.Button {
+							button = min(button, n.Desc.Bounds.Min.X)
+						}
+					}
+					if dot.Empty() || dot.Max.X > button {
+						t.Errorf("%s %s %q at %d: the dot is at %v, the buttons start at %d", l, state, name, width, dot, button)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A service's console takes its terminal's ground, so its bar reads there under
+// an interface of the other palette.
+func TestTheConsoleBarReadsOnItsTerminalsGround(t *testing.T) {
+	for name, c := range map[string]struct {
+		palette ui.Palette
+		ground  color.NRGBA
+	}{
+		"light terminal, dark interface": {ui.Dark, rgb(0xffffff)},
+		"dark terminal, light interface": {ui.Light, rgb(0x141414)},
+	} {
+		u, r := stageFrames(t, dockArtifacts)
+		v := svc("web", "p", api.ServiceStopped)
+		u.terms.byID[v.Terminal] = &termView{id: v.Terminal, background: c.ground}
+		r.draw = func(gtx C, th *ui.Theme) {
+			on := *th
+			on.Palette, on.Surface = c.palette, c.palette.Sidebar
+			u.theme = &on
+			if err := u.consolePanel(gtx, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.frame()
+		img := renderRig(t, r)
+		at := r.glyph(t, "web")
+		best := 1.0
+		for y := at.Y - 8; y < at.Y+8; y++ {
+			for x := at.X - 4; x < at.X+24; x++ {
+				p := img.RGBAAt(x, y)
+				best = max(best, ui.Contrast(color.NRGBA{R: p.R, G: p.G, B: p.B, A: 0xff}, c.ground))
+			}
+		}
+		if best < 4.5 {
+			t.Errorf("%s: the service's name reads at %.2f:1, want 4.5", name, best)
+		}
 	}
 }

@@ -74,6 +74,8 @@ type chatRow struct {
 	// editAbove marks an edit row with another right above it, with nothing
 	// between them: they read as one group.
 	editAbove bool
+	// cardTop and cardEnd mark the ends of the card of a turn's files.
+	cardTop, cardEnd bool
 }
 
 // chatRun is one run of a turn's tool calls, from one of the agent's texts to

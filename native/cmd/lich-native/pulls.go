@@ -46,8 +46,7 @@ var (
 type pullsTab int
 
 const (
-	tabOverview pullsTab = iota
-	tabConversation
+	tabConversation pullsTab = iota
 	tabCommits
 	tabFiles
 	tabChecks
@@ -99,6 +98,20 @@ type pullsScreen struct {
 	onAccount func()
 	// tour is the window's guided tour, which points at the index and Open in Session.
 	tour *driver.Tour
+}
+
+// knownHead is the head branch of the open pull request before its detail is
+// read: the index's row or the checkout's chip has it, "" while neither does.
+func (p *pullsScreen) knownHead() string {
+	for _, row := range p.store.list(p.project.Path, p.state).val {
+		if row.Number == p.selected {
+			return row.HeadRefName
+		}
+	}
+	if p.selected == p.branchPR {
+		return p.branch
+	}
+	return ""
 }
 
 // reviewSession is where the pull request's comments go: a session in the
@@ -153,7 +166,11 @@ func (p *pullsScreen) show(project backend.Project, branch string, branchPR int)
 	p.store.stale()
 }
 
-func (p *pullsScreen) hide() { p.open = false }
+func (p *pullsScreen) hide() {
+	if p != nil {
+		p.open = false
+	}
+}
 
 // setFocused follows the window's focus: coming back to it reads again what
 // the screen shows, which may have moved on GitHub meanwhile.
@@ -201,7 +218,7 @@ func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	if p.selected != 0 {
 		p.view.navClicks(gtx, p, p.visible(rows.val))
 	}
-	pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
 		if _, known := p.store.forges.of(p.project.Path); !known {
 			return p.awaitAccount(gtx, th, &act)
 		}
@@ -253,13 +270,13 @@ func (p *pullsScreen) backToIndex() {
 	p.store.invalidate()
 }
 
-// pullsIsland is a rounded-lg box of bg the size of gtx.
+// pullsIsland is an island of bg the size of gtx.
 func pullsIsland(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
-	r := gtx.Dp(ui.RadiusLG)
+	r := gtx.Dp(ui.RadiusIsland)
 	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Op(gtx.Ops))
 	on := th.On(bg)
-	defer ui.IslandBorder(gtx, gtx.Constraints.Max, r, on.Over(on.Border))
+	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
 	return w(gtx, on)
 }
 

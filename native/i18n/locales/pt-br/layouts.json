@@ -35,6 +35,7 @@
     "openInWindow": "Abrir em janela",
     "loginsKept": "Os logins ficam salvos",
     "openDevTools": "Abrir o DevTools",
+    "more": "Mais ações",
     "devtools": "DevTools",
     "paused": "Pausada no depurador",
     "opened": "{label} abriu um navegador",
@@ -55,7 +56,6 @@
     "eraser": "Borracha",
     "foldNotes": "Recolher",
     "pickHint": "Clique num elemento para deixar uma nota",
-    "zoom": "Zoom da página",
     "zoomReset": "Voltar a 100%",
     "notePlaceholder": "O que deve mudar aqui?",
     "noteTitle": "Nota",
@@ -68,7 +68,6 @@
       "one": "{count} nota",
       "other": "{count} notas"
     },
-    "notesFor": "para {label}",
     "notesAndSketch": {
       "one": "{count} nota e um desenho",
       "other": "{count} notas e um desenho"

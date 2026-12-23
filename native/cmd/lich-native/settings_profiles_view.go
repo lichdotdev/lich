@@ -20,7 +20,7 @@ var (
 	profilePickerW   = ui.Space(56)
 	profileAvatarRow = ui.Space(7)
 	profileAvatarSel = ui.Space(5)
-	profileRowPadY   = ui.Space(2.5)
+	profileRowPadY   = ui.Space(2)
 	icProfileMore    = icons.Lucide("ellipsis")
 	icProfileLogIn   = icons.Lucide("log-in")
 	icProfileCopy    = icons.Lucide("copy")
@@ -137,7 +137,7 @@ func (s *settingsScreen) profileOption(gtx C, th *ui.Theme, c *profileSettings, 
 		bg := th.Surface
 		if click.Hovered() {
 			bg = th.Accent
-			ui.Fill(gtx, bg, ui.RadiusSM)
+			ui.Fill(gtx, bg, ui.RadiusLG)
 		}
 		on := th.On(bg)
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
@@ -240,8 +240,7 @@ func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings,
 		}
 		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
 			if !hovered && !st.menu.Opened() {
-				side := gtx.Dp(ui.Space(8))
-				return D{Size: image.Pt(side, side)}
+				return hotkeySlot(gtx)
 			}
 			return s.profileMenu(gtx, th, c, m, len(cols) > 0, p, st)
 		}))

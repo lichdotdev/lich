@@ -63,6 +63,9 @@
         "border": {
           "$ref": "#/$defs/appColor"
         },
+        "canvas": {
+          "$ref": "#/$defs/appColor"
+        },
         "card": {
           "$ref": "#/$defs/appColor"
         },

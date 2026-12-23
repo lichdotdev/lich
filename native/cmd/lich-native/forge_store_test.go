@@ -124,13 +124,13 @@ func TestMergeRequestCopySaysMergeRequest(t *testing.T) {
 	}
 }
 
-func TestMergeRequestShowsNoConversationTab(t *testing.T) {
+// A merge request has the Conversation tab for its description and facts: the
+// tabs are GitHub's.
+func TestAPullRequestOpensOnConversation(t *testing.T) {
 	d := backend.PRDetail{Checks: backend.ChecksRollup{Total: 1}}
-	if got := tabsOf(d, api.ForgeGitLab); slices.Contains(got, tabConversation) || len(got) != 4 {
-		t.Errorf("GitLab tabs = %v, want Overview, Commits, Files, Checks", got)
-	}
-	if got := tabsOf(d, api.ForgeGitHub); !slices.Contains(got, tabConversation) {
-		t.Errorf("GitHub tabs = %v, want Conversation", got)
+	want := []pullsTab{tabConversation, tabCommits, tabFiles, tabChecks}
+	if got := tabsOf(d); !slices.Equal(got, want) {
+		t.Errorf("tabs = %v, want Conversation, Commits, Files, Checks", got)
 	}
 }
 
@@ -224,8 +224,8 @@ func TestPullsScreenOnGitLabWaitsForTheForgeAndNeverAsksGitHub(t *testing.T) {
 	}
 	r.clickLabel(t, "Fix the thing")
 	r.waitFor(t, "fix → main")
-	if r.shows(i18n.T("pulls.pullRequestView.tab.conversation")) {
-		t.Error("a merge request shows Conversation")
+	if r.shows(i18n.T("pulls.pullsConversation.commentOn")) {
+		t.Error("a merge request offers a comment box")
 	}
 	for _, m := range gitHubOnly {
 		if got := stub.calls(m); got != 0 {

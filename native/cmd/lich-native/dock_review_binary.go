@@ -9,7 +9,6 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
-	"gioui.org/font"
 	"image"
 	"image/color"
 	"strings"
@@ -52,7 +51,7 @@ func (c *fileCard) binaryBody(gtx C, p *reviewPanel) D {
 			if c.git.status == statusDeleted {
 				return D{}
 			}
-			return layout.Inset{Left: ui.Space(9), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D { return c.bin.exits.layout(gtx, p.th, p.root) })
+			return layout.Inset{Left: ui.Space(8), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D { return c.bin.exits.layout(gtx, p.th, p.root) })
 		}),
 	)
 }
@@ -124,9 +123,9 @@ func (c *fileCard) imageSides(gtx C, p *reviewPanel) D {
 	default:
 		wantBefore()
 		c.bin.after.want(p.client, p.checkout, c.git.path, afterRef, c.git.blobs)
-		sides = append(sides, side(c.bin.before, i18n.T("diff.binaryPreview.before"), p.th.Destructive), ui.Gap(2.5), side(c.bin.after, i18n.T("diff.binaryPreview.after"), p.th.TonePass))
+		sides = append(sides, side(c.bin.before, i18n.T("diff.binaryPreview.before"), p.th.Destructive), ui.Gap(2), side(c.bin.after, i18n.T("diff.binaryPreview.after"), p.th.TonePass))
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(3.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{}.Layout(gtx, sides...)
 	})
 }
@@ -143,7 +142,7 @@ func sideColumn(gtx C, th *ui.Theme, v *blobView, label string, tone color.NRGBA
 					return ui.Fill(gtx, tone, ui.Space(0.75))
 				}),
 				ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(label)).Leading(text2XSLeading).Muted().Weight(font.SemiBold).Layout),
+				layout.Rigid(sectionLabel(th, label)),
 			)
 		}),
 		ui.VGap(1),

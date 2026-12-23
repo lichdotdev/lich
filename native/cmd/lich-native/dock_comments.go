@@ -277,11 +277,11 @@ func (c *commentComposer) layout(gtx C, th *ui.Theme, store *commentStore, targe
 		return D{}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	on := th.On(th.Sidebar)
+	on := th.On(th.Card)
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Sidebar, ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, th.Card, ui.RadiusLG) },
 		func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(on.Text(ui.TextXS, c.heading()).Mono().Muted().Layout),
 					ui.VGap(1.5),
@@ -545,10 +545,10 @@ func (b *commentBatch) row(gtx C, th *ui.Theme, c reviewComment) D {
 // noteField is the note box, a line tall until it is written in; Enter adds
 // the note to the batch, Shift+Enter is a new line.
 func (b *commentBatch) noteField(th *ui.Theme) layout.Widget {
-	on := th.On(th.Sidebar)
+	on := th.On(th.Card)
 	return func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusMD) },
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
 			func(gtx C) D {
 				ta := on.Textarea(&b.note, i18n.T("diff.commentBatch.notePlaceholder"))
 				ta.Bare, ta.MaxHeight = true, batchNoteMax

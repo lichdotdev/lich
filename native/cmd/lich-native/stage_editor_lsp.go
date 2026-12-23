@@ -220,7 +220,7 @@ func (f *fileEditor) lspStatus(gtx C, th *ui.Theme) D {
 	if warns > 0 {
 		children = append(children, layout.Rigid(lspCount(th, &l.warnings, icTriangleAlert, warns, th.ToneWait)), ui.Gap(1))
 	}
-	label := th.Text(ui.TextSM, text).Mono().Muted()
+	label := th.Text(ui.TextXS, text).Mono().In(th.Dim())
 	if text == "" {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	}
@@ -266,7 +266,7 @@ func lspCount(th *ui.Theme, c *ui.Clickable, icon *icons.Icon, n int, tone color
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return icon.Layout(gtx, ui.Space(3.5), tone) }),
 					ui.Gap(1),
-					layout.Rigid(th.Text(ui.TextSM, strconv.Itoa(n)).Mono().In(tone).Layout))
+					layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Mono().In(tone).Layout))
 			})
 		})
 	}

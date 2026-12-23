@@ -161,7 +161,7 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	title, desc, action := c.copy()
 	on := th.On(th.Popover)
 	cancel := on.Button(c.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantOutline
+	cancel.Variant = ui.VariantGhost
 	remove := on.Button(c.confirm, action)
 	remove.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, title, desc)

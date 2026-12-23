@@ -1,29 +1,12 @@
 package main
 
-// The right dock: the panel at the terminal's right, on its Code, its Review,
-// its Artifacts or its Bot tab, and the tab it was last on when the window opens. It
-// never closes: it stands beside the terminal or, collapsed, comes out from
+// The right dock: the panel at the terminal's right, on its Code, its
+// Artifacts or its Bot tab, and the tab it was last on when the window opens.
+// It never closes: it stands beside the terminal or, collapsed, comes out from
 // the window's edge. It owns the chrome around the bodies: the drag-resizable
 // width (one, persisted, for every tab) and the header: the tabs at its left,
-// collapse and full screen at its right.
-//
-// The Review tab is a body the dock hands the frame to, through reviewTab:
-//
-//	type reviewTab interface {
-//		layoutBody(gtx C, th *ui.Theme, in dockInput) error // the panel under the header
-//		layoutActions(gtx C, th *ui.Theme) D                // hide whitespace, collapse all
-//		hidden()                                            // off screen: stop polling
-//		holdsKeys(gtx C) bool                               // a field of its own has focus
-//	}
-//
-// layoutActions is drawn at the header's right, before collapse, only while
-// the Review tab is on and the checkout has changes. th is the header's: the
-// actions sit on the sidebar surface. holdsKeys keeps the terminal, which takes
-// focus every frame it is not told otherwise, off a field of the body; the
-// terminal asks before the dock is laid out, so a flag the body sets during its
-// own layout answers one frame late, and that frame is the one the terminal
-// takes the focus back in. iconAction is what both halves draw them with, and
-// notice is the panels' quiet line.
+// collapse and full screen at its right. iconAction is what both halves draw
+// them with, and notice is the panels' quiet line.
 
 import (
 	"context"
@@ -38,7 +21,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 
-	driver "github.com/lichdotdev/gio-driver"
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -47,8 +29,7 @@ import (
 )
 
 var (
-	icDockCode     = icons.Lucide("code")
-	icDockReview   = icons.Lucide("file-diff")
+	icDockCode     = icons.Lucide("folder-tree")
 	icDockMaximize = icons.Lucide("maximize-2")
 	icDockMinimize = icons.Lucide("minimize-2")
 	icDockClose    = icons.Lucide("x")
@@ -56,8 +37,8 @@ var (
 	icDockExpand   = icons.Lucide("panel-right")
 )
 
-// The dock's width key, a backend setting, and its bounds in rem: wide enough for a diff line at the
-// review's 12px font, short of eating the terminal whole.
+// The dock's width key, a backend setting, and its bounds in rem: wide enough for a line of code at
+// 12px, short of eating the terminal whole.
 const (
 	dockWidthKey = "lich.dock.width"
 	// dockCollapsedKey stores whether the dock comes out from the window's
@@ -80,7 +61,6 @@ type dockTab uint8
 const (
 	dockClosed dockTab = iota
 	dockCode
-	dockReview
 	dockArtifacts
 	// dockBot is the active session's role and routines.
 	dockBot
@@ -95,16 +75,10 @@ const dockBuiltinTabs = int(dockBot)
 // insets and gaps, and a gap's room between the two.
 var dockHeaderSpare = ui.Space(8)
 
-// dockEmptyIcon is an empty tab's glyph, dockEmptyPad what keeps its line off
-// the dock's edges.
-var (
-	dockEmptyIcon = ui.Space(5)
-	dockEmptyPad  = ui.Space(8)
-)
-
 // dockInput is what the dock reads of the active session each frame. checkout
-// is where the session works now (useActiveSession's path), which is what both
-// tabs browse and review; git is its status, isGit false outside a repository.
+// is where the session works now (useActiveSession's path), which is what the
+// Code tab browses and the Review reads; git is its status, isGit false outside
+// a repository.
 type dockInput struct {
 	sessionID string
 	inject    func(string) bool
@@ -117,18 +91,8 @@ type dockInput struct {
 	placed []placedSurface
 }
 
-type reviewTab interface {
-	layoutBody(gtx C, th *ui.Theme, in dockInput) error
-	layoutActions(gtx C, th *ui.Theme) D
-	hidden()
-	holdsKeys(gtx C) bool
-}
-
 type dock struct {
-	// tour is the window's guided tour, which points at the dock's tabs and
-	// body.
-	tour *driver.Tour
-	tab  dockTab
+	tab dockTab
 	// shown is the tab the dock last opened on, which it keeps drawing while
 	// it slides out.
 	shown      dockTab
@@ -147,7 +111,6 @@ type dock struct {
 	saved     dockTab
 	peek      dockPeek
 	code      *codeTab
-	review    reviewTab
 	artifacts *artifactsTab
 	// bot is the Bot tab, set by the window after newDock.
 	bot *botTab
@@ -165,8 +128,8 @@ type dock struct {
 	minRem float64
 }
 
-func newDock(code *codeTab, review reviewTab, artifacts *artifactsTab, extensions *extensionScreen) *dock {
-	return &dock{tour: new(driver.Tour), widthRem: dockDefaultRem, minRem: dockMinRem, resize: ui.ResizeHandle{Edge: ui.PanelEdgeLeft}, code: code, review: review, artifacts: artifacts, extensions: extensions}
+func newDock(code *codeTab, artifacts *artifactsTab, extensions *extensionScreen) *dock {
+	return &dock{widthRem: dockDefaultRem, minRem: dockMinRem, resize: ui.ResizeHandle{Edge: ui.PanelEdgeLeft}, code: code, artifacts: artifacts, extensions: extensions}
 }
 
 // showsExtension is whether the dock is open on surface k.
@@ -196,10 +159,8 @@ func (d *dock) holdsKeys(gtx C) bool {
 	switch d.tab {
 	case dockCode:
 		return d.code.focused(gtx)
-	case dockReview:
-		return d.review.holdsKeys(gtx)
 	case dockArtifacts:
-		return d.artifacts.holdsKeys()
+		return d.artifacts.holdsKeys(gtx)
 	case dockBot:
 		return d.bot.holdsKeys(gtx)
 	case dockExtension:
@@ -220,12 +181,9 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 	if d.tab != dockCode {
 		d.code.hidden()
 	}
-	if d.tab != dockReview {
-		d.review.hidden()
-	}
 	if d.tab == dockExtension {
 		if _, ok := findPlaced(in.placed, d.ext); !ok {
-			d.tab = dockReview
+			d.tab = dockCode
 		}
 	}
 	// The peek, cut by a narrow stage, has no edge to drag: a drag would start
@@ -242,29 +200,26 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 		// clip.
 		d.resize.LayoutGap(gtx, gtx.Dp(gutter))
 	}
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
 	on := th.On(th.Sidebar)
-	rr := gtx.Dp(ui.RadiusLG)
-	defer ui.IslandBorder(gtx, size, rr, on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return d.header(gtx, on, root, in) }),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return d.tour.Anchor(gtx, tourReviewPanel, func(gtx C) D {
-				err = d.body(gtx, on, root, in)
-				return D{Size: gtx.Constraints.Max}
-			})
+			err = d.body(gtx, on, root, in)
+			return D{Size: gtx.Constraints.Max}
 		}),
 	)
-	d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
+	if d.openArtifact(in.sessionID) == nil {
+		d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
+	}
 	return saveWidth, err
 }
 
 func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
 	switch d.tab {
-	case dockReview:
-		return d.review.layoutBody(gtx, th, in)
 	case dockArtifacts:
 		d.artifacts.layout(gtx, th, root, in.sessionID)
 		return nil
@@ -281,24 +236,16 @@ func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
 	return nil
 }
 
-// dockEmpty is a tab with nothing to show: why, under a quiet glyph, in the
-// middle of the body.
-func dockEmpty(gtx C, th *ui.Theme, glyph *icons.Icon, why string) D {
-	return layout.Center.Layout(gtx, func(gtx C) D {
-		return layout.UniformInset(dockEmptyPad).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, dockEmptyIcon, th.MutedForeground) }),
-				ui.VGap(2.5),
-				layout.Rigid(th.Text(ui.TextSM, why).Muted().Wrapped().Centered().Layout),
-			)
-		})
-	})
+// dockEmpty is a tab with nothing to show: why, in one line where its first
+// row would start.
+func dockEmpty(gtx C, th *ui.Theme, why string) D {
+	gtx.Constraints.Min = image.Point{X: gtx.Constraints.Max.X}
+	return th.PanelNotice(why, ui.Space(4)).Layout(gtx)
 }
 
 // header is the strip over the body: the tabs at its left, and at its right
-// the Review tab's actions or the Code tab's search, collapse and full screen.
+// the Code tab's search, collapse and full screen.
 func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
-	changed := in.isGit && in.git.Files > 0
 	fullIcon, fullLabel := icDockMaximize, i18n.T("dock.rightDock.fullScreen")
 	if d.fullscreen {
 		fullIcon, fullLabel = icDockMinimize, i18n.T("dock.rightDock.exitFullScreen")
@@ -308,15 +255,11 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				width := gtx.Constraints.Max.X
+				if v := d.openArtifact(in.sessionID); v != nil {
+					return d.artifactHeader(gtx, th, root, v)
+				}
 				return D{Size: image.Pt(width, d.tabs(gtx, th, root, in).Size.Y)}
 			}),
-			layout.Rigid(func(gtx C) D {
-				if d.tab != dockReview || !changed {
-					return D{}
-				}
-				return d.review.layoutActions(gtx, th)
-			}),
-			ui.Gap(1),
 			layout.Rigid(func(gtx C) D {
 				if d.tab != dockCode {
 					return D{}
@@ -340,6 +283,43 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 			}),
 		)
 	})
+}
+
+// openArtifact is the artifact the Artifacts tab shows over its list, nil for
+// none or for another tab.
+func (d *dock) openArtifact(session string) *artifactView {
+	if d.tab != dockArtifacts {
+		return nil
+	}
+	return d.artifacts.viewing(session)
+}
+
+// showsPage is whether session's artifact page is what the dock draws. Unlike
+// openArtifact it leaves the tab as it was.
+func (d *dock) showsPage(session string) bool {
+	if d.tab != dockArtifacts {
+		return false
+	}
+	t := d.artifacts
+	v := t.view
+	return v != nil && v.editor == nil && v.active == session && t.indexOf(v) >= 0
+}
+
+// artifactHeader is the tabs' place with an artifact open: the file tree,
+// which leaves it, and the artifact's own half.
+func (d *dock) artifactHeader(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
+	// The first tab's button, so a click on it is the one actTabs reads.
+	d.tabButtons = d.tabButtons[:min(len(d.tabButtons), 1)]
+	if len(d.tabButtons) == 0 {
+		d.tabButtons = append(d.tabButtons, new(dockTabButton))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return dockTabButtonLayout(gtx, th, root, d.tabButtons[0], dockTabSpec{glyph: icDockCode, label: i18n.T("dock.rightDock.tabCode")})
+		}),
+		ui.Gap(1),
+		layout.Flexed(1, func(gtx C) D { return d.artifacts.viewHeader(gtx, th, root, v) }),
+	)
 }
 
 // fitTabs keeps the dock at least as wide as its header needs, px, and redraws
@@ -422,17 +402,18 @@ func saveDockCollapsed(ctx context.Context, c *backend.Client, collapsed bool) e
 
 // dockTabNames are the tabs stored by name. An extension's tab is not stored:
 // its surface is placed only once the extensions report in, after the first
-// frames, and a dock that fell back to Review meanwhile would store that.
-var dockTabNames = map[dockTab]string{dockCode: "code", dockReview: "review", dockArtifacts: "artifacts", dockBot: "bot"}
+// frames, and a dock that fell back to Code meanwhile would store that.
+var dockTabNames = map[dockTab]string{dockCode: "code", dockArtifacts: "artifacts", dockBot: "bot"}
 
-// parseDockTab reads a stored tab; anything else, unset included, is Review.
+// parseDockTab reads a stored tab; anything else, unset included, is Code. A
+// stored "review" is such: the Review is on the stage now.
 func parseDockTab(raw string) dockTab {
 	for t, name := range dockTabNames {
 		if name == raw {
 			return t
 		}
 	}
-	return dockReview
+	return dockCode
 }
 
 func loadDockTab(ctx context.Context, c *backend.Client) (dockTab, error) {

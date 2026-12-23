@@ -8,8 +8,6 @@
 //     they alias ("house", "ellipsis").
 //   - Lobe (github.com/lobehub/lobe-icons, MIT): the AI provider marks lich
 //     uses.
-//   - Sonner (sonner.emilkowal.ski, MIT): the four type icons its toasts
-//     draw, Heroicons solid paths sonner 2.0.7 ships in its bundle.
 //   - Material Icon Theme (github.com/material-extensions/vscode-material-icon-theme
 //     5.40.0, MIT): the file icons, every one its manifest gives a file name
 //     or extension, rendered to PNG by material/gen.sh since they are
@@ -20,7 +18,7 @@
 //     Modern, the agent's pointer over its browser page.
 //
 // Each set's license sits beside it (lucide/LICENSE, lobe/LICENSE,
-// sonner/LICENSE, material/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
+// material/LICENSE, devicon/LICENSE, bibata/LICENSE) and must travel with any copy, the binary's third-party
 // notices included.
 package icons
 

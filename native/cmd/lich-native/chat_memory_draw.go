@@ -26,7 +26,7 @@ var (
 func (u *window) memoryView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatMemoryList) D {
 	t := &p.tools
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.memory.none", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, i18n.T("chat.memory.title"), i18n.T("chat.memory.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	rows := memoryRows(l)
 	t.ensureRows(len(rows))
@@ -122,7 +122,7 @@ func toolsLine(gtx C, th *ui.Theme, ic *icons.Icon, ink color.NRGBA, name ui.Lab
 func (u *window) agentsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatAgentList) D {
 	t := &p.tools
 	if !l.Reported {
-		return toolsNote(gtx, th, i18n.T("chat.agents.none", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, i18n.T("chat.agents.title"), i18n.T("chat.agents.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	agents := agentsOrdered(l.Agents)
 	t.ensureRows(len(agents))

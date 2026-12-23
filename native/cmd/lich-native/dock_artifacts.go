@@ -31,13 +31,10 @@ var (
 	icArtifactAttach = icons.Lucide("clipboard-paste")
 )
 
-// The tab's rows, from the approved mockup: a file row is a sidebar row's
-// 34dp, a session's line under Other sessions a shorter 30dp, and the unread
-// dot 6dp across.
+// The tab's rows, from the approved mockup, and the unread dot 6dp across.
 var (
-	artifactRowHeight     = unit.Dp(34)
-	artifactSessionHeight = unit.Dp(30)
-	artifactDotRadius     = unit.Dp(3)
+	artifactRowHeight = ui.RowHeight
+	artifactDotRadius = unit.Dp(3)
 )
 
 // artifactsTab is the dock's Artifacts tab: the pages the active session's
@@ -47,11 +44,30 @@ var (
 type artifactsTab struct {
 	store *artifactStore
 	peers func(id string) []backend.Session
-	open  func(session, from, name string)
+	// open takes a page to the stage, in session's browser; load only loads it
+	// there, for the dock to draw.
+	open, load func(session, from, name string)
 	// stage puts a Markdown file on the stage, in the session's editor.
 	stage  func(session string, f backend.Artifact)
 	attach func(target, from, name string)
 	reveal func(dir string)
+
+	// The session's browser, as the open page reads and draws it: whether it
+	// has a window of its own or stands on the stage, its address, a step
+	// back and the page itself.
+	headed, onStage func(session string) bool
+	address         func(session string) string
+	back            func(session string)
+	page            func(gtx C, session string)
+	// typing is whether the page as drawn here, or a field over it, has the keys.
+	typing func(gtx C, session string) bool
+	// newViewer is an editor for session's checkout, nil without one, and
+	// preview draws the file it holds.
+	newViewer func(session string) *fileEditor
+	preview   func(gtx C, th *ui.Theme, root *ui.Root, e *fileEditor) error
+
+	view    *artifactView
+	widgets artifactViewUI
 
 	list     widget.List
 	rows     map[string]*artifactRowState
@@ -71,8 +87,14 @@ func newArtifactsTab(store *artifactStore) *artifactsTab {
 	return t
 }
 
-// holdsKeys is whether a row's menu is open, which takes the keys.
-func (t *artifactsTab) holdsKeys() bool {
+// holdsKeys is whether a menu is open or the open page has the keys.
+func (t *artifactsTab) holdsKeys(gtx C) bool {
+	if v := t.view; v != nil && v.editor == nil && t.typing(gtx, v.active) {
+		return true
+	}
+	if t.widgets.menu.Opened() {
+		return true
+	}
 	for _, r := range t.rows {
 		if r.menu.Opened() || r.context.Opened() {
 			return true
@@ -112,9 +134,12 @@ func (t *artifactsTab) motion(owner string) *ui.Presence {
 }
 
 func (t *artifactsTab) layout(gtx C, th *ui.Theme, root *ui.Root, active string) D {
+	if v := t.viewing(active); v != nil {
+		return t.viewBody(gtx, th, root, v)
+	}
 	own, others := t.groups(active)
 	if len(own) == 0 && len(others) == 0 {
-		return dockEmpty(gtx, th, icDockArtifacts, i18n.T("dock.artifacts.empty"))
+		return dockEmpty(gtx, th, i18n.T("dock.artifacts.empty"))
 	}
 	var items []layout.Widget
 	add := func(w layout.Widget) { items = append(items, w) }
@@ -123,7 +148,6 @@ func (t *artifactsTab) layout(gtx C, th *ui.Theme, root *ui.Root, active string)
 		t.files(gtx, th, root, active, active, own, add)
 	}
 	if len(others) > 0 {
-		add(func(gtx C) D { return artifactGroupLabel(gtx, th, i18n.T("dock.artifacts.otherSessions")) })
 		for _, g := range others {
 			add(func(gtx C) D { return artifactSessionLine(gtx, th, g.session) })
 			t.files(gtx, th, root, active, g.session.ID, g.files, add)
@@ -162,13 +186,14 @@ func (t *artifactsTab) files(gtx C, th *ui.Theme, root *ui.Root, active, owner s
 }
 
 // fileRow is one artifact: its glyph in the node column, its name with the
-// unread dot, how long ago it was written, and the corner slot's ⋯. A click
-// opens it in the active session's browser, or a Markdown file on the stage.
+// unread dot and how long ago it was written, which ⋯ replaces under the
+// pointer. A click opens it in the dock.
 func (t *artifactsTab) fileRow(gtx C, th *ui.Theme, root *ui.Root, active, owner string, f backend.Artifact) D {
 	r := t.row(owner + "\x00" + f.Name)
 	do := t.actions(active, owner, f)
 	if r.click.Clicked(gtx) {
-		do.open()
+		t.show(active, owner, f)
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	entries := func() []ui.MenuEntry { return artifactMenu(owner == active, do) }
 	more := func(gtx C) D {
@@ -184,29 +209,49 @@ func (t *artifactsTab) fileRow(gtx C, th *ui.Theme, root *ui.Root, active, owner
 			hovered := r.click.Hovered() || r.menu.Opened() || r.context.Opened()
 			h := gtx.Dp(artifactRowHeight)
 			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-			ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusMD)
+			ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusLG)
 			unread := t.store.isUnread(owner, f.Name)
-			return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(inNodeColumn(func(gtx C) D { return artifactIcon(f.Name).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-					ui.Gap(1.5),
+					layout.Rigid(func(gtx C) D { return artifactIcon(f.Name).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+					ui.Gap(2),
 					layout.Flexed(1, func(gtx C) D { return artifactName(gtx, th, f.Name, unread) }),
-					ui.Gap(1.5),
-					layout.Rigid(func(gtx C) D { return artifactAge(gtx, th, f.Modified) }),
-					ui.Gap(1),
+					ui.Gap(2),
 					layout.Rigid(func(gtx C) D {
-						size := gtx.Dp(cardSlotSize)
-						gtx.Constraints = layout.Exact(image.Pt(size, size))
-						if !hovered {
-							return D{Size: gtx.Constraints.Min}
-						}
-						return layout.Center.Layout(gtx, more)
+						return rowEnd(gtx, hovered, func(gtx C) D { return artifactAge(gtx, th, f.Modified) }, more)
 					}),
 				)
 			})
 		})
 	})
+}
+
+// rowEnd is a row's right end: rest, or more under the pointer, ending where
+// rest did and as wide, so nothing beside it moves.
+func rowEnd(gtx C, hovered bool, rest, more layout.Widget) D {
+	gtx.Constraints.Min = image.Point{}
+	macro := op.Record(gtx.Ops)
+	d := rest(gtx)
+	call := macro.Stop()
+	size := image.Pt(max(d.Size.X, gtx.Dp(cardSlotSize)), gtx.Dp(cardSlotSize))
+	gtx.Constraints = layout.Exact(size)
+	return layout.E.Layout(gtx, func(gtx C) D {
+		if hovered {
+			return more(gtx)
+		}
+		call.Add(gtx.Ops)
+		return d
+	})
+}
+
+// outside opens owner's file f on the stage for active.
+func (t *artifactsTab) outside(active, owner string, f backend.Artifact) {
+	if isMarkdown(f.Path) {
+		t.stage(active, f)
+		return
+	}
+	t.open(active, owner, f.Name)
 }
 
 // artifactActions is what a row's click and menu entries do to the file at
@@ -221,11 +266,7 @@ func (t *artifactsTab) actions(active, owner string, f backend.Artifact) artifac
 		path: f.Path,
 		open: func() {
 			t.store.markRead(owner, f.Name)
-			if isMarkdown(f.Path) {
-				t.stage(active, f)
-				return
-			}
-			t.open(active, owner, f.Name)
+			t.outside(active, owner, f)
 		},
 		attach: func() { t.attach(active, owner, f.Name) },
 		copy:   func() { t.copyText = backend.IDOf(f.Path) },
@@ -274,7 +315,7 @@ func artifactName(gtx C, th *ui.Theme, name string, unread bool) D {
 	}
 	ngtx := gtx
 	ngtx.Constraints = layout.Constraints{Max: image.Pt(max(full-dot, 0), gtx.Constraints.Max.Y)}
-	d := th.Text(ui.TextSM, name).Layout(ngtx)
+	d := th.Text(ui.TextXS, name).Truncated().Layout(ngtx)
 	if unread {
 		r := float32(gtx.Dp(artifactDotRadius))
 		center := f32.Pt(float32(d.Size.X+gtx.Dp(ui.Space(2)))+r, float32(d.Size.Y)/2)
@@ -288,34 +329,28 @@ func artifactName(gtx C, th *ui.Theme, name string, unread bool) D {
 func artifactAge(gtx C, th *ui.Theme, modified int64) D {
 	elapsed := gtx.Now.Sub(time.UnixMilli(modified))
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(elapsed))})
-	return th.Text(ui.TextXS, formatAge(elapsed)).Mono().Muted().Layout(gtx)
+	// A row hands down its height as the minimum, which would stand the age at its top.
+	gtx.Constraints.Min = image.Point{}
+	return th.Text(ui.Text2XS, formatAge(elapsed)).Mono().In(th.Faint()).Layout(gtx)
 }
 
-// artifactGroupLabel is a group's uppercase label and the rule to the row's
-// end, in the node column's start.
+// artifactGroupLabel is the label over the session's own files, on the rows'
+// text edge.
 func artifactGroupLabel(gtx C, th *ui.Theme, text string) D {
-	heading := th.SectionHeading(text)
-	heading.Size, heading.Weight, heading.Leading = ui.Text2XS, font.SemiBold, text2XSLeading
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Top: ui.Space(2.5), Bottom: ui.Space(1), Left: ui.Space(3.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(heading.Layout),
-		)
-	})
+	return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(1), Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx,
+		th.Text(ui.Text2XS, text).Weight(font.SemiBold).Muted().Layout)
 }
 
 // artifactSessionLine names the session the rows under it came from: its
-// provider mark in the node column and its name.
+// provider mark where their glyph stands, and its name as a group's label.
 func artifactSessionLine(gtx C, th *ui.Theme, s backend.Session) D {
-	h := gtx.Dp(artifactSessionHeight)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-	return layout.Inset{Left: rowInset, Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = h
+	return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(1), Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(inNodeColumn(func(gtx C) D { return providerIcon(s.Kind).Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
-			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextXS, s.Label).Muted().Layout),
+			layout.Rigid(func(gtx C) D { return providerIcon(s.Kind).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+			ui.Gap(2),
+			layout.Flexed(1, th.Text(ui.Text2XS, s.Label).Weight(font.SemiBold).Muted().Truncated().Layout),
 		)
 	})
 }

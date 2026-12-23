@@ -259,7 +259,6 @@
     "done": "{done} of {total} done"
   },
   "tools": {
-    "loading": "Loading…",
     "keys": {
       "close": "close",
       "back": "back"
@@ -284,7 +283,10 @@
       "disabled": "off in this project"
     },
     "mcpNone": "{provider} does not tell lich its MCP servers. Switch to TUI and use its own /mcp.",
+    "noServers": "No MCP server is set up.",
     "skillsNone": "{provider} does not tell lich its skills apart from its commands. They are in the / list.",
+    "noSkills": "No skill is set up.",
+    "noSkillMatch": "No skill matches.",
     "back": "Servers",
     "act": {
       "signIn": "Sign in",
@@ -450,6 +452,7 @@
     "search": "Search plugins",
     "none": "{provider} does not tell lich its plugins. Switch to TUI and use its own /plugin.",
     "noneFound": "No plugin matches.",
+    "noMarkets": "No marketplace is added.",
     "noneInstalled": "No plugin is installed here.",
     "scope": {
       "user": "user",

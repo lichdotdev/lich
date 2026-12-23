@@ -259,7 +259,6 @@
     "done": "{done} de {total} concluídas"
   },
   "tools": {
-    "loading": "Carregando…",
     "keys": {
       "close": "fechar",
       "back": "voltar"
@@ -284,7 +283,10 @@
       "disabled": "desligado neste projeto"
     },
     "mcpNone": "O {provider} não informa ao lich os servidores MCP. Mude para TUI e use o /mcp dele.",
+    "noServers": "Nenhum servidor MCP configurado.",
     "skillsNone": "O {provider} não separa as skills dos outros comandos. Elas estão na lista do /.",
+    "noSkills": "Nenhuma skill configurada.",
+    "noSkillMatch": "Nenhuma skill bate com a busca.",
     "back": "Servidores",
     "act": {
       "signIn": "Entrar",
@@ -450,6 +452,7 @@
     "search": "Buscar plugin",
     "none": "O {provider} não informa ao lich os plugins. Mude para TUI e use o /plugin dele.",
     "noneFound": "Nenhum plugin bate com a busca.",
+    "noMarkets": "Nenhum marketplace adicionado.",
     "noneInstalled": "Nenhum plugin instalado aqui.",
     "scope": {
       "user": "usuário",

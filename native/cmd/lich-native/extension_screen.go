@@ -166,7 +166,7 @@ func (s *extensionScreen) started(id string) {
 }
 
 func (s *extensionScreen) hide() {
-	if !s.open {
+	if s == nil || !s.open {
 		return
 	}
 	s.open = false
@@ -427,7 +427,7 @@ func restartingStrip(gtx C, th *ui.Theme, text string) {
 	box.Constraints = layout.Exact(d.Size)
 	ui.ElevationLow.Paint(gtx, th, d.Size, gtx.Dp(ui.RadiusMD))
 	ui.Fill(box, th.Popover, ui.RadiusMD)
-	ui.InsetBorder(box, d.Size, gtx.Dp(ui.RadiusMD), on.Over(ui.Alpha(on.Foreground, ui.FloatRingOpacity)))
+	ui.InsetBorder(box, d.Size, gtx.Dp(ui.RadiusMD), on.FloatEdge())
 	call.Add(gtx.Ops)
 }
 
@@ -447,7 +447,7 @@ func (s *extensionScreen) failed(gtx C, th *ui.Theme, k extensionKey, name, reas
 	}
 	restart := th.Button(&b.restart, i18n.T("shell.extensionScreen.restart"))
 	folder := th.Button(&b.folder, i18n.T("shell.extensionScreen.openFolder"))
-	folder.Variant = ui.VariantOutline
+	folder.Variant, restart.Variant = ui.VariantGhost, ui.VariantRaised
 	actions := func(gtx C) D {
 		return layout.Flex{}.Layout(gtx, layout.Rigid(folder.Layout), ui.Gap(2), layout.Rigid(restart.Layout))
 	}

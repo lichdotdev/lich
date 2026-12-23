@@ -86,7 +86,7 @@ func (v *pullView) checkRows(gtx C, th *ui.Theme, d backend.PRDetail, beside boo
 			rows = rows[:heading]
 			continue
 		}
-		top := ui.Space(4)
+		top := ui.Space(3)
 		if heading == 0 {
 			top = ui.Space(1)
 			if beside {
@@ -106,15 +106,15 @@ var checkTimeWidth = unit.Dp(64)
 func checkRow(gtx C, th *ui.Theme, c backend.CheckItem, click *ui.Clickable, on, short bool, took string) D {
 	return pullsLine(gtx, th, click, on, func(gtx C, th *ui.Theme) D {
 		ic, fg := checkGlyph(th, c.State)
-		title := th.Text(ui.TextSM, c.Name).Weight(font.Medium).Layout
-		time := th.Text(ui.TextXS, took).Mono().Muted().Layout
+		title := th.Text(ui.TextXS, c.Name).Weight(font.Medium).Layout
+		time := th.Text(ui.TextXS, took).Mono().In(th.Dim()).Layout
 		lead := []layout.FlexChild{
 			layout.Rigid(lineGlyph(th, ic, checkGroupLabel(c.State), fg)),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
 		}
 		if short {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(lead,
-				layout.Flexed(1, ui.Spanning(title)), ui.Gap(2), layout.Rigid(time))...)
+				layout.Flexed(1, ui.Spanning(th.Text(ui.TextXS, c.Name).In(th.Soft()).Layout)), ui.Gap(2), layout.Rigid(time))...)
 		}
 		required := ""
 		if c.Required {

@@ -63,9 +63,6 @@
     "schedule": "Запланировать промпт…",
     "scheduled": "Запланировано…"
   },
-  "settingsCard": {
-    "close": "Закрыть настройки"
-  },
   "sessionSidebar": {
     "newSession": "Новая сессия",
     "newSessionButton": "Новая",

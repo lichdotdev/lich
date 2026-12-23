@@ -4,11 +4,11 @@
   "chip": {
     "title": "Mira qué cambió",
     "body": "Aquí ves cuántos archivos cambió el agente, con las líneas añadidas y eliminadas.",
-    "hint": "Haz clic en el recuento para abrir Revisión"
+    "hint": "Haz clic en el recuento para abrir Cambios"
   },
   "panel": {
     "title": "Léelo archivo por archivo",
-    "body": "La pestaña Revisión muestra todos los archivos que cambió el agente, cada uno con su diff."
+    "body": "Cambios muestra todos los archivos que cambió el agente, cada uno con su diff."
   },
   "select": {
     "title": "Comenta unas líneas",

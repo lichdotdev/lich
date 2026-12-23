@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strconv"
 
 	"gioui.org/layout"
@@ -23,8 +24,8 @@ type sectionHead struct {
 	badge layout.Widget
 }
 
-// sectionHeading is a section's heading, a row's height: a click folds the
-// section, the fold's chevron shows under the pointer, and a folded one counts
+// sectionHeading is a section's heading: a click folds the
+// section, the fold's chevron shows under the pointer, and a folded one says
 // what it hides.
 func (s *sidebar) sectionHeading(th *ui.Theme, h sectionHead, act *sidebarAction) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
@@ -42,30 +43,42 @@ func (s *sidebar) sectionHeading(th *ui.Theme, h sectionHead, act *sidebarAction
 	})
 }
 
+// sectionLine is the heading's row: the label under the room that parts it
+// from the rows before.
 func sectionLine(gtx C, th *ui.Theme, h sectionHead, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	row := []layout.FlexChild{layout.Rigid(th.SectionHeading(h.title).Layout)}
-	if h.folded {
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(h.count)).Muted().Layout))
-		if h.badge != nil {
-			row = append(row, ui.Gap(1.5), layout.Rigid(h.badge))
-		}
+	row := []layout.FlexChild{
+		// The count is a size under the label: they share a baseline, not a middle.
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+				layout.Rigid(th.SectionHeading(h.title).Layout),
+				ui.Gap(1.5),
+				layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(h.count)).In(th.Faint()).Mono().Layout),
+			)
+		}),
+	}
+	if h.folded && h.badge != nil {
+		row = append(row, ui.Gap(1.5), layout.Rigid(h.badge))
 	}
 	row = append(row, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }))
 	if hovered {
 		row = append(row, layout.Rigid(func(gtx C) D { return foldIcon(!h.folded).Layout(gtx, ui.Space(3), th.MutedForeground) }))
 	}
 	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusMD) },
+		func(gtx C) D { return ui.Fill(gtx, cardLayer(th, "", false, hovered), ui.RadiusLG) },
 		func(gtx C) D {
-			gtx.Constraints.Min.Y = gtx.Dp(railRow)
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(railRow)
+			return layout.Inset{Top: sectionHeadPad, Bottom: sectionFoot, Left: rowInset, Right: rowInset}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 			})
 		},
 	)
 }
+
+// The room over and under a section's label (DESIGN.md › Spacing).
+var (
+	sectionHeadPad = ui.Space(3)
+	sectionFoot    = ui.Space(1)
+)
 
 // markBadge is a folded section's dot in the mark's tone, nil for no mark.
 func markBadge(th *ui.Theme, mark string) layout.Widget {
@@ -90,7 +103,7 @@ func channelsHead(th *ui.Theme, view sidebarView) sectionHead {
 	}
 	h := sectionHead{key: channelsSectionKey, title: i18n.T("bots.channels.section"), folded: view.channelsFolded, count: len(view.channels)}
 	if unread > 0 {
-		h.badge = func(gtx C) D { return th.CountBadge(gtx, unread) }
+		h.badge = func(gtx C) D { return unreadPill(gtx, th, unread) }
 	}
 	return h
 }
@@ -104,4 +117,10 @@ func botsHead(th *ui.Theme, b blockView) sectionHead {
 func sessionsHead(th *ui.Theme, view sidebarView, count int) sectionHead {
 	return sectionHead{key: sessionsSectionKey, title: i18n.T("bots.channels.sessionsSection"), folded: view.sessionsFolded,
 		count: count, badge: markBadge(th, view.sessionsMark)}
+}
+
+// headed reports whether the list is split into sections: a project of
+// sessions alone has no heading.
+func (v sidebarView) headed() bool {
+	return len(v.channels) > 0 || slices.ContainsFunc(v.blocks, func(b blockView) bool { return b.kind == blockBots })
 }

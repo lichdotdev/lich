@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -16,14 +15,19 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icUsage = icons.Lucide("chart-column")
-
 var (
-	usageTitleSize = unit.Sp(20)
-	usagePlansW    = unit.Dp(280)
+	usagePlansW = unit.Dp(280)
+	// usageSplitW is the narrowest body that holds the table beside the Plans
+	// column; a narrower one stacks the plans under the table.
+	usageSplitW     = unit.Dp(860)
+	usageBodyTop    = ui.Space(2)
+	usageBodyBottom = ui.Space(4)
+	// The gauges' label column grows for a longer language, and stops where the
+	// bar would be too short to read.
+	usageLabelMin = ui.Space(20)
+	usageLabelMax = ui.Space(24)
 )
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
@@ -39,13 +43,13 @@ type usageScreen struct {
 	period  int    // days, ending today
 	project string // a project id, "" for all of them
 
-	close, periodClick, projectClick, count ui.Clickable
-	periodMenu, projectMenu                 ui.MenuState
-	tabs                                    ui.TabsState
-	list                                    widget.List
-	dayClicks                               []ui.Clickable
-	dayTips                                 []ui.Tooltip
-	cellTips                                map[string]*ui.Tooltip
+	periodClick, projectClick, count ui.Clickable
+	periodMenu, projectMenu          ui.MenuState
+	tabs                             ui.TabsState
+	list                             widget.List
+	dayClicks                        []ui.Clickable
+	dayTips                          []ui.Tooltip
+	cellTips                         map[string]*ui.Tooltip
 	// unwatch stops the plan readings the Plans column keeps current, by key.
 	unwatch map[string]func()
 
@@ -66,10 +70,12 @@ type usageRead struct {
 
 // usageInput is what the window hands the screen each frame.
 type usageInput struct {
-	projects []projectTab
-	plans    []usageAccount
-	name     func(kind string) string
-	look     func(botID string) string
+	// fieldHeld is whether a field holds the keyboard, whose Esc is not the screen's.
+	fieldHeld bool
+	projects  []projectTab
+	plans     []usageAccount
+	name      func(kind string) string
+	look      func(botID string) string
 }
 
 // usageAccount is one logged-in account's plan reading; profile is the profile's
@@ -98,6 +104,9 @@ func (s *usageScreen) show() {
 
 // hide closes the screen and stops the plan readings it kept current.
 func (s *usageScreen) hide() {
+	if s == nil {
+		return
+	}
 	s.open = false
 	s.follow(nil, nil)
 }
@@ -153,63 +162,71 @@ func (s *usageScreen) current() usageRead {
 
 func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	var act usageAction
-	act.close = s.close.Clicked(gtx)
+	act.close = !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
-	pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
-		return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
-				ui.VGap(6),
-				layout.Flexed(1, func(gtx C) D {
-					return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-						return s.body(gtx, th, read, in)
-					})
-				}),
-			)
-		})
+	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
+			layout.Flexed(1, func(gtx C) D {
+				body := layout.Inset{Top: usageBodyTop, Left: ui.Space(4), Right: ui.Space(4), Bottom: usageBodyBottom}
+				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
+			}),
+		)
 	})
 	return act
 }
 
 // body is the figures, or what stands in for them, beside the Plans column.
 func (s *usageScreen) body(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
-	children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return s.figures(gtx, th, read, in) })}
-	if len(in.plans) > 0 {
-		children = append(children, ui.Gap(12), ui.FixedColumn(usagePlansW, s.plansColumn(th, in.plans)))
+	// The first read stacks as the table it stands for does, so nothing moves
+	// when it lands.
+	table := !read.loaded || read.err == nil && !read.empty()
+	if len(in.plans) == 0 || table && gtx.Constraints.Max.X < gtx.Dp(usageSplitW) {
+		return s.figures(gtx, th, read, in)
 	}
-	return layout.Flex{Alignment: layout.Start}.Layout(gtx, children...)
+	plans := s.plansColumn(th, in.plans)
+	// The plans the figures are handed are the ones the report draws itself.
+	in.plans = nil
+	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D { return s.figures(gtx, th, read, in) }),
+		ui.Gap(6),
+		ui.FixedColumn(usagePlansW, plans),
+	)
 }
 
-// figures is the report: nothing while the first one is read, or the reason it
-// could not be.
+// empty is a read that answered with nothing counted.
+func (r usageRead) empty() bool {
+	return r.loaded && r.err == nil && r.report.Total.Sessions == 0
+}
+
+// figures is the report, its skeleton while the first one is read, or the
+// reason it could not be.
 func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
 	switch {
 	case !read.loaded:
-		return D{Size: gtx.Constraints.Max}
+		return s.skeleton(gtx, th, in)
 	case read.err != nil:
-		return th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped().Layout(gtx)
-	case read.report.Total.Sessions == 0:
-		return th.EmptyState(icUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
+		notice := th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped()
+		return layout.Inset{Top: ui.Space(1)}.Layout(gtx, notice.Layout)
+	case read.empty():
+		// The empty screen centres in the island, so it leaves under it what
+		// the header and the body's insets take more over it.
+		under := layout.Inset{Bottom: ui.ScreenHeaderHeight + 2*ui.Space(2) + usageBodyTop - usageBodyBottom}
+		return under.Layout(gtx, th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout)
 	}
 	return s.report(gtx, th, read.report, in)
 }
 
-// header is the title, then the project and period pickers and the close.
+// header is the screen's line: the project and period pickers at its end.
 func (s *usageScreen) header(gtx C, th *ui.Theme, projects []projectTab) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		ui.Gap(1.5),
-		layout.Flexed(1, th.Text(usageTitleSize, i18n.T("usage.title")).Weight(font.SemiBold).Layout),
-		layout.Rigid(func(gtx C) D { return s.projectPicker(gtx, th, projects) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D {
-			b := th.Button(&s.close, "")
-			b.Icon, b.Variant, b.Size = icPullX, ui.VariantGhost, ui.SizeIconSM
-			return b.Layout(gtx)
+	return th.ScreenHeader(gtx, i18n.T("usage.title"),
+		// What the period picker leaves: a long project name is cut to it.
+		layout.Flexed(1, func(gtx C) D {
+			return layout.E.Layout(gtx, func(gtx C) D { return s.projectPicker(gtx, th, projects) })
 		}),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return s.periodPicker(gtx, th) }),
 	)
 }
 
@@ -237,7 +254,7 @@ func (s *usageScreen) periodPicker(gtx C, th *ui.Theme) D {
 
 func (s *usageScreen) picker(gtx C, th *ui.Theme, click *ui.Clickable, menu *ui.MenuState, label string, entries []ui.MenuEntry) D {
 	b := th.Button(click, label)
-	b.Icon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
+	b.TrailingIcon, b.Variant, b.Size = icPullDown, ui.VariantGhost, ui.SizeSM
 	return th.DropdownMenu(s.root, menu, entries).Layout(gtx, b.Layout)
 }
 
@@ -274,21 +291,40 @@ func usagePeriodLabel(days int) string {
 // plansColumn is every logged-in account's plan as it reads now. There is no
 // history of a plan to chart, so it is the reading alone.
 func (s *usageScreen) plansColumn(th *ui.Theme, plans []usageAccount) layout.Widget {
-	blocks := []layout.Widget{th.Text(ui.Text2XS, strings.ToUpper(i18n.T("usage.plans"))).Weight(font.SemiBold).Muted().Layout}
-	for _, p := range plans {
-		blocks = append(blocks, usagePlanBlock(th, p))
+	heading := th.SectionHeading(i18n.T("usage.plans"))
+	heading.Inset = layout.Inset{Bottom: ui.Space(0.5)}
+	return func(gtx C) D {
+		labelW := usageLabelW(gtx, th, plans)
+		blocks := []layout.Widget{heading.Layout}
+		for _, p := range plans {
+			blocks = append(blocks, usagePlanCard(th, p, labelW))
+		}
+		return ui.Stack(2, blocks...)(gtx)
 	}
-	return ui.Stack(7, blocks...)
 }
 
-// usagePlanBlock is one account: its provider's mark, name and plan, then a
+// usageLabelW is the gauges' label column, the same on every card: the widest
+// window name they list, between usageLabelMin and usageLabelMax.
+func usageLabelW(gtx C, th *ui.Theme, plans []usageAccount) unit.Dp {
+	w := gtx.Dp(usageLabelMin)
+	for _, p := range plans {
+		for _, g := range quotaGauges(p.plan, gtx.Now) {
+			w = max(w, textWidth(gtx, th.Text(ui.TextXS, g.Label)))
+		}
+	}
+	return min(gtx.Metric.PxToDp(w), usageLabelMax)
+}
+
+// usagePlanCard is one account: its provider's mark, name and plan, then a
 // gauge per window.
-func usagePlanBlock(th *ui.Theme, p usageAccount) layout.Widget {
+func usagePlanCard(th *ui.Theme, p usageAccount, labelW unit.Dp) layout.Widget {
+	fill := th.Over(th.Card)
+	th = th.On(fill)
 	head := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.plan.Provider, ui.Space(3.5), markPixel) }),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextSM, joinNonEmpty(" · ", p.plan.Name, p.profile)).Weight(font.Medium).Layout),
+			layout.Rigid(th.Text(ui.TextSM, joinNonEmpty(" · ", p.plan.Name, p.profile)).Weight(font.SemiBold).Layout),
 			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, p.plan.Plan).Muted().Truncated().Layout),
 		)
@@ -296,24 +332,33 @@ func usagePlanBlock(th *ui.Theme, p usageAccount) layout.Widget {
 	return func(gtx C) D {
 		lines := []layout.Widget{head}
 		for _, g := range quotaGauges(rankedWindows(p.plan), gtx.Now) {
-			lines = append(lines, usageGaugeRow(th, g))
+			lines = append(lines, usageGaugeRow(th, g, labelW))
 		}
-		return ui.Stack(2.5, lines...)(gtx)
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusXL) },
+			func(gtx C) D { return layout.UniformInset(ui.Space(3)).Layout(gtx, ui.Stack(3, lines...)) },
+		)
 	}
 }
 
 // usageGaugeRow is a window on one line: its name, the bar and share in the
 // tone of how full it is, and when it resets; a locked one in Destructive.
-func usageGaugeRow(th *ui.Theme, g quotaGauge) layout.Widget {
-	fg := contextBarColor(th, g.Percent)
+func usageGaugeRow(th *ui.Theme, g quotaGauge, labelW unit.Dp) layout.Widget {
+	bar := contextBarColor(th, g.Percent)
+	ink := bar
+	if bar == th.Foreground {
+		ink = th.Soft()
+	}
 	if g.Locked != "" {
-		fg = th.Destructive
+		bar, ink = th.Destructive, th.Destructive
 	}
 	return ui.GaugeRowStyle{
-		LabelW: ui.Space(20), ReadingW: ui.Space(10), LeftW: ui.Space(16),
+		// The reading holds "locked" as well as a share.
+		LabelW: labelW, ReadingW: ui.Space(10), LeftW: ui.Space(12),
 		Label:   th.Text(ui.TextXS, g.Label).Muted().Truncated().Layout,
-		Bar:     func(gtx C) D { return th.GaugeBar(gtx, g.Percent, fg) },
-		Reading: th.Text(ui.TextXS, g.Reading).In(fg).Layout,
-		Left:    th.Text(ui.TextXS, g.Left).Muted().Layout,
+		Bar:     func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) },
+		Reading: th.Text(ui.Text2XS, g.Reading).Mono().In(ink).Layout,
+		Left:    th.Text(ui.Text2XS, g.Left).Mono().In(th.Dim()).Layout,
 	}.Layout
 }

@@ -146,7 +146,7 @@
   "diffLayoutSetting": {
     "title": "Diseño del diff",
     "searchWords": "lado a lado dividido unificado revisión side by side split unified review",
-    "description": "Cómo se muestran los cambios en la pestaña Revisión y en los pull requests. El modo dividido pasa a unificado si el panel es demasiado estrecho.",
+    "description": "Cómo se muestran los cambios en Cambios y en los pull requests. El modo dividido pasa a unificado si el panel es demasiado estrecho.",
     "layout": {
       "unified": "Unificado",
       "split": "Dividido"
@@ -576,7 +576,7 @@
     "editorSizeReset": "Restablecer el tamaño del texto del editor"
   },
   "settingsEditor": {
-    "hideWhitespaceDescription": "Omite los cambios que solo afectan al espaciado en la pestaña Revisión.",
+    "hideWhitespaceDescription": "Omite los cambios que solo afectan al espaciado en Cambios.",
     "vimDescription": "Edita archivos con las teclas del propio Vim, ejecutadas por tu Neovim y su configuración.",
     "vimMissing": "Necesita Neovim 0.10 o posterior en el PATH.",
     "vimEditConfig": "Editar configuración",

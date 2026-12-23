@@ -168,7 +168,8 @@ func TestDialogCloseRunsTheTransitionOut(t *testing.T) {
 }
 
 // The panel is centered at max-w-md over a scrim that darkens the content by
-// bg-black/10 as a browser does: 0xff blue under it reads 0xff*0.9.
+// black at 65% scaled in linear light, as scrimAlpha does: 0xff blue under
+// it reads 81.
 func TestDialogRendersCenteredPanelOverScrim(t *testing.T) {
 	r := newDialogRig()
 	r.settle()
@@ -184,7 +185,7 @@ func TestDialogRendersCenteredPanelOverScrim(t *testing.T) {
 	if w := right - left + 1; w != int(DialogWidthMD) || left+right+1 != dialogTestWindow.X {
 		t.Errorf("panel spans x %d..%d, want %v wide and centered", left, right, DialogWidthMD)
 	}
-	if got, want := img.NRGBAAt(5, 5).B, uint8(230); got > want+1 || got+1 < want {
+	if got, want := img.NRGBAAt(5, 5).B, uint8(81); got > want+1 || got+1 < want {
 		t.Errorf("content under the scrim: blue %d, want %d", got, want)
 	}
 }

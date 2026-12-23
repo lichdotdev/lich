@@ -30,17 +30,81 @@ const resolverTint = 0.12
 // line.
 const resolverWordTint = 0.3
 
+// conflictTint is how deep an open conflict's lines are tinted, past
+// resolverTint so that what still waits reads first.
+const conflictTint = ui.ConflictShare
+
+var resolverWellPad = ui.Space(2)
+
+// tintOf is how much of its tone chunk i's lines take.
+func (r *conflictResolver) tintOf(i int, doc string) float64 {
+	if r.model.chunks[i].Kind == api.GitChunkConflict && r.model.state(i, doc) == chunkPending {
+		return conflictTint
+	}
+	return resolverTint
+}
+
+// panes is the three wells, each under its title, and the gutters between
+// them, level with the wells' text.
 func (r *conflictResolver) panes(gtx C, th *ui.Theme, p *reviewPanel) D {
-	r.paneHeight = gtx.Constraints.Max.Y
-	code := codeview.OnSurface(th, p.code)
+	well := th.On(th.Background)
+	code := codeview.OnSurface(well, p.code)
 	r.ours.Theme, r.theirs.Theme, r.result.Theme = code, code, code
 	doc := r.doc()
-	return r.row(gtx, layout.Inset{},
-		func(gtx C) D { return r.side(gtx, th, r.ours, true, doc) },
-		func(gtx C) D { dims, _ := r.result.Layout(gtx); return dims },
-		func(gtx C) D { return r.side(gtx, th, r.theirs, false, doc) },
-		func(gtx C) D { return r.gutter(gtx, th, p, true, doc) },
-		func(gtx C) D { return r.gutter(gtx, th, p, false, doc) })
+	ours, theirs := branchOrHead(p.git.Branch), p.git.Merging
+	left, pending := r.model.unresolved(doc)
+	var takeChanges layout.Widget
+	if pending > 0 {
+		takeChanges = func(gtx C) D {
+			b := th.Button(&r.changes, i18n.T("git.resolve.applyChanges", i18n.Args{"count": pending}))
+			b.Size, b.Variant = ui.SizeSM, ui.VariantSecondary
+			return b.Layout(gtx)
+		}
+	}
+	// textTop is where a pane's text starts, under its title and in its well.
+	textTop := ui.RowHeight + ui.Space(1) + resolverWellPad
+	gutter := func(ours bool) layout.Widget {
+		return func(gtx C) D {
+			return layout.Inset{Top: textTop}.Layout(gtx, func(gtx C) D { return r.gutter(gtx, th, p, ours, doc) })
+		}
+	}
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		r.paneHeight = gtx.Constraints.Max.Y - gtx.Dp(textTop)
+		return r.row(gtx,
+			resolverPane(th, ours, i18n.T("git.resolve.thisCheckout"), true, r.accept(th, &r.all[0], ours, left),
+				func(gtx C) D { return r.side(gtx, well, r.ours, true, doc) }),
+			resolverPane(th, i18n.T("git.resolve.result"), "", false, takeChanges,
+				func(gtx C) D { dims, _ := r.result.Layout(gtx); return dims }),
+			resolverPane(th, theirs, i18n.T("git.resolve.incoming"), true, r.accept(th, &r.all[1], theirs, left),
+				func(gtx C) D { return r.side(gtx, well, r.theirs, false, doc) }),
+			gutter(true), gutter(false))
+	})
+}
+
+// accept takes a whole side into the result, dead once nothing is left.
+func (r *conflictResolver) accept(th *ui.Theme, s *ui.IconActionState, branch string, left int) layout.Widget {
+	return func(gtx C) D {
+		b := th.Button(&s.Click, i18n.T("git.resolve.accept", i18n.Args{"branch": branch}))
+		b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, left == 0
+		return b.Layout(gtx)
+	}
+}
+
+// resolverPane is one of the three: its title row over its text in a well.
+func resolverPane(th *ui.Theme, name, role string, mono bool, button, text layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return paneTitle(gtx, th, name, role, mono, button) }),
+			ui.VGap(1),
+			layout.Flexed(1, func(gtx C) D {
+				return codeWell(gtx, th, func(gtx C, _ *ui.Theme) D {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					layout.Inset{Top: resolverWellPad}.Layout(gtx, text)
+					return D{Size: gtx.Constraints.Max}
+				})
+			}),
+		)
+	}
 }
 
 // side draws our version or the incoming one, the chunks it changed tinted as
@@ -75,20 +139,30 @@ func (r *conflictResolver) sideDecorations(th *ui.Theme, ours bool, doc string) 
 		if ours {
 			run = ch.Ours
 		}
+		weight := r.tintOf(i, doc)
 		for l := run.From; l < run.To; l++ {
-			deco[l] = chunkLine(th, tone)
+			deco[l] = chunkLine(th, tone, weight)
 			if base, paired := pairedLine(r.model.base, ch.Base, run, l); paired {
-				deco[l].Spans = wordSpan(lines[l], []string{base}, ui.MixOKLab(th.Surface, tone, resolverWordTint))
+				deco[l].Spans = wordSpan(lines[l], []string{base}, chunkFill(th, tone, weight+resolverWordTint-resolverTint))
 			}
 		}
 	}
 	return deco
 }
 
+// chunkFill is tone weight deep into the well: an open conflict, the one chunk
+// that waits, takes the theme's conflict fill.
+func chunkFill(th *ui.Theme, tone color.NRGBA, weight float64) color.NRGBA {
+	if tone == th.ToneWait && weight >= ui.ConflictShare {
+		return th.ConflictFill(weight)
+	}
+	return ui.MixOKLab(th.Surface, tone, weight)
+}
+
 // chunkLine tints a chunk's line, its line number with it: the band in the
 // gutter beside it runs into the pane unbroken.
-func chunkLine(th *ui.Theme, tone color.NRGBA) godemirror.LineDecoration {
-	fill := ui.MixOKLab(th.Surface, tone, resolverTint)
+func chunkLine(th *ui.Theme, tone color.NRGBA, weight float64) godemirror.LineDecoration {
+	fill := chunkFill(th, tone, weight)
 	return godemirror.LineDecoration{Background: fill, GutterBackground: fill}
 }
 
@@ -164,7 +238,7 @@ func (r *conflictResolver) gutter(gtx C, th *ui.Theme, p *reviewPanel, ours bool
 	if ours {
 		v, btns, branch, take = r.ours, r.oursBtn, branchOrHead(p.git.Branch), icTakeRight
 	}
-	r.bands(gtx, th, ours, doc)
+	r.bands(gtx, th.On(th.Background), ours, doc)
 	for i, ch := range r.model.chunks {
 		off := ch.theirsOff
 		if ours {
@@ -210,7 +284,7 @@ func (r *conflictResolver) gutter(gtx C, th *ui.Theme, p *reviewPanel, ours bool
 }
 
 // resultDecorations tints each chunk's lines in the result as chunkTone has
-// them, a conflict still open hatched, and marks in a pending chunk the words
+// them, and marks in a pending chunk the words
 // its sides changed. A pending chunk with no lines marks the line it would go
 // before. The key says when they changed.
 func (r *conflictResolver) resultDecorations(th *ui.Theme) (godemirror.Decorations, string) {
@@ -233,16 +307,14 @@ func (r *conflictResolver) resultDecorations(th *ui.Theme) (godemirror.Decoratio
 			}
 			continue
 		}
-		deco := chunkLine(th, tone)
-		if st == chunkPending && ch.Kind == api.GitChunkConflict {
-			deco.Hatch = tint(tone)
-		}
+		weight := r.tintOf(i, doc)
+		deco := chunkLine(th, tone, weight)
 		n := 0
 		for pos := ch.from; pos < ch.to; n++ {
 			line := state.LineAt(pos)
 			at := deco
 			if st == chunkPending {
-				at.Spans = wordSpan(line.Text, r.sidesOf(ch, n), ui.MixOKLab(th.Surface, tone, resolverWordTint))
+				at.Spans = wordSpan(line.Text, r.sidesOf(ch, n), chunkFill(th, tone, weight+resolverWordTint-resolverTint))
 			}
 			d.Lines = append(d.Lines, godemirror.LineDecorationAt{Pos: line.From, Decoration: at})
 			pos = line.To + 1
@@ -264,8 +336,6 @@ func (r *conflictResolver) sidesOf(ch resolveChunk, n int) []string {
 	}
 	return out
 }
-
-func tint(c color.NRGBA) color.NRGBA { return ui.Alpha(c, 0.35) }
 
 // follow keeps the other two panes level with the one the user scrolled at
 // the middle of the panes, where the eye is: the line there, and how far into
@@ -411,7 +481,7 @@ func (r *conflictResolver) bands(gtx C, th *ui.Theme, ours bool, doc string) {
 			from, to = 0, float32(size.X-gtx.Dp(resolverButtons))
 		}
 		fillBand(gtx, float32(size.X), from, to, [4]float32{float32(l1), float32(l2), float32(r1), float32(r2)},
-			ui.MixOKLab(th.Surface, tone, resolverTint))
+			chunkFill(th, tone, r.tintOf(i, doc)))
 	}
 }
 

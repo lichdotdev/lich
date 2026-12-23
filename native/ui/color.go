@@ -94,3 +94,16 @@ func Over(backdrop, c color.NRGBA) color.NRGBA {
 	blend := func(b, f uint8) uint8 { return uint8(float32(b) + (float32(f)-float32(b))*a + 0.5) }
 	return color.NRGBA{R: blend(backdrop.R, c.R), G: blend(backdrop.G, c.G), B: blend(backdrop.B, c.B), A: 255}
 }
+
+// Contrast is the WCAG 2.1 contrast ratio between two opaque colors, from 1
+// (alike) to 21.
+func Contrast(a, b color.NRGBA) float64 {
+	luminance := func(c color.NRGBA) float64 {
+		return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
+	}
+	high, low := luminance(a), luminance(b)
+	if low > high {
+		high, low = low, high
+	}
+	return (high + 0.05) / (low + 0.05)
+}

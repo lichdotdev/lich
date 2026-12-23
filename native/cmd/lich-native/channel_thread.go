@@ -173,14 +173,11 @@ func (u *window) attachToChannel(id string) {
 // channelComposer is the channel's message box, the chat's: cards and quotes
 // over the text, "+" and Send under it, the @ and # lists over it.
 func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel) D {
-	tinted := *th
-	tinted.Palette.Input = ui.MixOKLab(th.Palette.Input, th.Primary, chatComposerFillTint)
-	ta := tinted.Textarea(&p.editor, i18n.T("bots.channels.composer", i18n.Args{"name": c.Name}))
-	ta.MaxHeight, ta.Radius, ta.History = chatComposerMax, ui.RadiusLG, &p.undo
-	ta.PadX, ta.PadY = chatComposerPadX, chatComposerPadY
+	on := th.On(composerFill(th, false))
+	ta := composerField(on, p, i18n.T("bots.channels.composer", i18n.Args{"name": c.Name}))
 	m := op.Record(gtx.Ops)
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, tinted.Palette.Input) }),
+		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 	)
 	headCall := m.Stop()
@@ -189,13 +186,8 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 		headCall.Add(gtx.Ops)
 		return head
 	}
-	ta.Foot = u.chatChips(th, p, sessionView{ID: c.ID}, false, chatFooter{})
-	d := ta.Layout(gtx)
-	if p.dragging {
-		dragRing(gtx, th, d.Size)
-	} else {
-		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), th.Over(ui.MixOKLab(th.Palette.Input, th.Primary, chatComposerTint)))
-	}
+	ta.Foot = u.chatChips(on, p, sessionView{ID: c.ID}, false, chatFooter{})
+	d := drawComposerBox(gtx, th, p, ta, false)
 	gtx.Constraints.Max.X = d.Size.X
 	checkout := u.model.projectPath(c.ProjectID)
 	files, _, _ := p.files.get()
@@ -225,7 +217,7 @@ func (u *window) channelFiles(p *chatPane, c api.Channel, items int) {
 func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.ChannelMessage, upTo func() string) D {
 	key := channelKey(m)
 	cp := p.copyOf(key)
-	stamp := th.Text(ui.TextXS, time.Unix(m.At, 0).Format("15:04")).Muted().Layout
+	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
 	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
@@ -236,7 +228,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 					}
 					return u.chatUser(gtx, th, p, key, m.Text)
 				}),
-				ui.VGap(1.5),
+				ui.VGap(1),
 				layout.Rigid(func(gtx C) D {
 					return layout.E.Layout(gtx, func(gtx C) D { return u.chatStampRow(gtx, th, cp, m.Text, stamp, over, true) })
 				}),

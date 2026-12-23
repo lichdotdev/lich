@@ -200,9 +200,9 @@ func accountState(st *vcsToolState, accounts []string, signIn string) {
 }
 
 var (
-	vcsTileSize = ui.Space(9)    // the mark's square, 36px
-	vcsMarkSize = ui.Space(4.75) // the mark in it, 19px
-	vcsRowGap   = ui.Space(3.5)
+	vcsTileSize = ui.Space(9) // the mark's square, 36px
+	vcsMarkSize = ui.Space(4)
+	vcsRowGap   = ui.Space(3)
 	// vcsUnderInset lines what goes under a row up with its text, past the
 	// tile and its gap.
 	vcsUnderInset = vcsTileSize + vcsRowGap
@@ -267,7 +267,7 @@ func (s *settingsScreen) vcsToolLine(gtx C, th *ui.Theme, t vcsTool, st vcsToolS
 func vcsTile(gtx C, th *ui.Theme, t vcsTool) D {
 	size := gtx.Dp(vcsTileSize)
 	gtx.Constraints = layout.Exact(image.Pt(size, size))
-	ui.Fill(gtx, th.Over(th.Muted), ui.RadiusMD)
+	ui.Fill(gtx, th.Over(th.Muted), ui.RadiusLG)
 	return layout.Center.Layout(gtx, func(gtx C) D { return t.icon.Layout(gtx, vcsMarkSize, th.Foreground) })
 }
 

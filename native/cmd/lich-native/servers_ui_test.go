@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // savedBox is a saved server "box" in state.
@@ -273,4 +275,91 @@ func TestRemoteTabPathAndCover(t *testing.T) {
 	if _, ok := detachedTab([]projectTab{tab}, tab.ID); ok {
 		t.Error("an attached server's tab is covered")
 	}
+}
+
+// A directory read with nothing to list says so under the field, and one that
+// matches nothing typed says that instead.
+func TestAServerFolderListWithNothingSaysSo(t *testing.T) {
+	cases := []struct{ path, note string }{
+		{"~/", "No folder here."},
+		{"~/zz", "No folder matches."},
+	}
+	for _, c := range cases {
+		u := &window{model: newModel(nil, func() {})}
+		u.model.remotes.set([]backend.Server{savedBox(api.ServerReady)})
+		o := &u.servers.open
+		o.start("box")
+		o.path.SetText(c.path)
+		o.listing = folderListing{asked: "~/", read: true, dir: "~/"}
+		r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
+			u.theme = th
+			u.layoutServerOpen(gtx, th)
+		})
+		r.frames(3)
+		if !r.shows(c.note) {
+			t.Errorf("%s: %q is not drawn:\n%s", c.path, c.note, r.drawn())
+		}
+	}
+}
+
+func TestAServerFolderRowIsAListRow(t *testing.T) {
+	var o serverOpen
+	var got, want int
+	r := newFrameRig(image.Pt(400, 200), func(gtx C, th *ui.Theme) {
+		gtx.Constraints.Min = image.Point{}
+		got, want = o.folderRow(gtx, th, 0, "api").Size.Y, gtx.Dp(ui.RowHeight)
+	})
+	r.frames(1)
+	if got != want {
+		t.Errorf("folder row is %d tall, want %d", got, want)
+	}
+}
+
+// folderDialog is "Open folder on" box as drawn, over a ready server.
+func folderDialog(u *window) *frameRig {
+	u.model.remotes.set([]backend.Server{savedBox(api.ServerReady)})
+	u.servers.open.start("box")
+	return newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.layoutServerOpen(gtx, th)
+	})
+}
+
+// Why Open refused stays said while the folder typed next is being read.
+func TestARefusedOpenStaysSaidWhileAFolderLoads(t *testing.T) {
+	u := &window{model: newModel(nil, func() {})}
+	r := folderDialog(u)
+	o := &u.servers.open
+	o.path.SetText("/srv/nope/")
+	o.listing, o.failure = folderListing{asked: "/srv/nope/", dir: "~/"}, "no such folder"
+	r.frames(3)
+	if !r.shows("no such folder") {
+		t.Errorf("the refusal is not drawn:\n%s", r.drawn())
+	}
+}
+
+// A folder with only hidden ones is not empty: typing a dot lists them.
+func TestOnlyHiddenFoldersAreNotNoFolder(t *testing.T) {
+	u, _, box := twoBackends(t)
+	box.answer[api.ProjectFolders.Name] = backend.Folders{Folders: []string{".ssh"}}
+	r := folderDialog(u)
+	r.settle(t)
+	box.await(t, api.ProjectFolders.Name)
+	u.servers.open.path.SetText("~/.")
+	r.waitFor(t, ".ssh")
+	u.servers.open.path.SetText("~/")
+	r.frames(3)
+	if r.shows("No folder here.") {
+		t.Errorf("a folder with a hidden one is called empty:\n%s", r.drawn())
+	}
+}
+
+// A name typed with no slash narrows the start folder's read as "~/zz" does.
+func TestANameWithNoSlashThatMatchesNothingSaysSo(t *testing.T) {
+	u, _, box := twoBackends(t)
+	box.answer[api.ProjectFolders.Name] = backend.Folders{Folders: []string{"api"}}
+	r := folderDialog(u)
+	r.waitFor(t, "api")
+	u.servers.open.path.SetText("zz")
+	r.waitFor(t, "No folder matches.")
 }

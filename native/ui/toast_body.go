@@ -17,47 +17,32 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// sonner 2.0.7's toast classes (dist/styles.css), and the wrap a toast with a
-// description gets.
-const (
-	toastItemGap       unit.Dp = 6  // gap: 6px
-	toastWrapRowGap    unit.Dp = 12 // row-gap: 12px
-	toastContentGap    unit.Dp = 2  // [data-content] gap: 2px
-	toastProgressGap   unit.Dp = 10 // gap-2.5
-	toastTitleSize     unit.Sp = 13 // font-size: 13px
-	toastTitleLeading  unit.Sp = 13 * 1.5
-	toastDescLeading   unit.Sp = 13 * 1.4
-	toastButtonHeight  unit.Dp = 24
-	toastButtonPadX    unit.Dp = 8
-	toastButtonRadius  unit.Dp = 4
-	toastIconBox       unit.Dp = 16
-	toastIconMarginEnd unit.Dp = 4
-	// The icon box sits 3px into the padding, and its 20px svg 1px further.
-	toastIconMarginStart unit.Dp = 3
-	toastIconSVG         unit.Dp = 20
-	toastIconSVGStart    unit.Dp = 1
-	// A line under the title: mt-0.5, and its glyph size-3 with gap-1.
-	toastLineGap     unit.Dp = 2
-	toastLineIcon    unit.Dp = 12
-	toastLineIconGap unit.Dp = 4
-	// cancel's background: rgba(0,0,0,.08), or rgba(255,255,255,.3) dark.
-	toastCancelLight = 0.08
-	toastCancelDark  = 0.3
+// A toast's content: the glyph, the title over its description, and the
+// buttons on a row of their own under the text.
+var (
+	toastItemGap     = Space(2) // glyph to text
+	toastContentGap  = Space(0.5)
+	toastProgressGap = Space(2)
+	toastButtonsGap  = Space(2)
+	toastButtonGap   = Space(1.5)
+	toastButtonPadX  = Space(2.5)
+	// A line under the title: its glyph size-3 with gap-1.
+	toastLineGap     = Space(0.5)
+	toastLineIcon    = Space(3)
+	toastLineIconGap = Space(1)
 )
 
-// The description's color is sonner's own, not a token: #3f3f3f, and
-// hsl(0, 0%, 91%) dark.
-var (
-	toastDescLight = color.NRGBA{R: 0x3f, G: 0x3f, B: 0x3f, A: 0xff}
-	toastDescDark  = color.NRGBA{R: 0xe8, G: 0xe8, B: 0xe8, A: 0xff}
-	white          = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+const (
+	toastButtonRadius         = RadiusLG
+	toastIconSize     unit.Dp = 14
+	toastTitleLeading unit.Sp = 20 // text-sm's line
 )
 
 var toastIcons = map[ToastVariant]*icons.Icon{
-	ToastSuccess: icons.Sonner("success"),
-	ToastInfo:    icons.Sonner("info"),
-	ToastWarning: icons.Sonner("warning"),
-	ToastError:   icons.Sonner("error"),
+	ToastSuccess: icons.Lucide("circle-check"),
+	ToastInfo:    icons.Lucide("info"),
+	ToastWarning: icons.Lucide("triangle-alert"),
+	ToastError:   icons.Lucide("circle-alert"),
 }
 
 // toastSlot is where a toast stands in the stack this frame, in pixels.
@@ -181,11 +166,11 @@ func (s ToasterStyle) measure(gtx C, e *toastEntry, inner int) {
 // popover fill, the floating surfaces' ring and the content.
 func (s ToasterStyle) drawBox(gtx C, v *toastView) {
 	th := s.theme
-	r := gtx.Dp(RadiusLG)
+	r := gtx.Dp(RadiusXL)
 	ElevationMid.Paint(gtx, th, v.boxSize, r)
 	rect := clip.UniformRRect(image.Rectangle{Max: v.boxSize}, r)
 	paint.FillShape(gtx.Ops, th.Popover, rect.Op(gtx.Ops))
-	border := th.On(th.Popover).Over(Alpha(th.Foreground, menuRingOpacity))
+	border := th.On(th.Popover).FloatEdge()
 	paint.FillShape(gtx.Ops, border, clip.Stroke{Path: rect.Path(gtx.Ops), Width: float32(gtx.Dp(toastBorder))}.Op())
 	if v.inside <= 0 {
 		return
@@ -212,28 +197,41 @@ func (r recorded) at(gtx C, p image.Point) {
 	r.call.Add(gtx.Ops)
 }
 
-// body lays the toast's content out as sonner's flex row: icon, title and
-// description, then cancel and action, each button pushed right by its
-// margin-left: auto. With a description, the buttons wrap onto a row of their
-// own under the text, grouped at the right edge; three buttons take that row
-// too.
+// body lays the toast's content out: the glyph, the title and description
+// beside it, and cancel, secondary and action on a row under the text, starting
+// where it starts and taking another row when one is full.
 func (s ToasterStyle) body(gtx C, e *toastEntry) D {
 	th := s.theme.On(s.theme.Popover)
 	gtx.Constraints.Min = image.Point{}
-	buttons, rects := s.buttons(gtx, th, e)
 	ic := toastGlyphOf(th, e)
-	lead := 0
+	lead, height := 0, 0
 	if ic != nil {
-		lead = gtx.Dp(toastIconBox) + gtx.Dp(toastIconMarginEnd) - gtx.Dp(toastIconMarginStart) + gtx.Dp(toastItemGap)
+		lead = gtx.Dp(toastIconSize) + gtx.Dp(toastItemGap)
+		height = gtx.Dp(toastIconSize)
+		ic.layout(gtx, th, (gtx.Sp(toastTitleLeading)-height)/2)
 	}
-	var d D
-	if e.Description != "" || e.Secondary != nil || e.Progress != nil {
-		d = s.wrappedBody(gtx, th, e, ic, lead, buttons)
-	} else {
-		d = s.rowBody(gtx, th, e, ic, lead, buttons)
+	inner := gtx.Constraints.Max.X
+	cgtx := gtx
+	cgtx.Constraints.Max.X = max(inner-lead, 0)
+	content := record(cgtx, func(gtx C) D { return s.content(gtx, th, e) })
+	buttons, rects := s.buttons(cgtx, th, e)
+	content.at(gtx, image.Pt(lead, 0))
+	height = max(height, content.size.Y)
+	if len(buttons) > 0 {
+		row := height + gtx.Dp(toastButtonsGap)
+		x := lead
+		for _, b := range buttons {
+			if x > lead && x+b.size.X > inner {
+				x, row = lead, height+gtx.Dp(toastButtonGap)
+			}
+			b.at = image.Pt(x, row)
+			b.recorded.at(gtx, b.at)
+			x += b.size.X + gtx.Dp(toastButtonGap)
+			height = max(height, row+b.size.Y)
+		}
 	}
 	e.view.cancelAt, e.view.secondaryAt, e.view.actionAt = rects(e.Cancel), rects(e.Secondary), rects(e.Action)
-	return d
+	return D{Size: image.Pt(inner, height)}
 }
 
 // placedButton is a recorded button and where the body put it.
@@ -247,18 +245,17 @@ type placedButton struct {
 // of where each landed once the body placed them.
 func (s ToasterStyle) buttons(gtx C, th *Theme, e *toastEntry) ([]*placedButton, func(*ToastButton) image.Rectangle) {
 	var out []*placedButton
-	cancelBg := th.Over(Alpha(black, toastCancelLight))
-	if !s.Light {
-		cancelBg = th.Over(Alpha(white, toastCancelDark))
-	}
+	cancelBg := th.Lifted()
 	for _, b := range []*ToastButton{e.Cancel, e.Secondary} {
 		if b != nil {
-			r := record(gtx, func(gtx C) D { return toastButton(gtx, th, b.Label, cancelBg, th.PopoverForeground) })
+			r := record(gtx, func(gtx C) D { return toastButton(gtx, th, b.Label, cancelBg, th.PopoverForeground, font.Medium) })
 			out = append(out, &placedButton{recorded: r, of: b})
 		}
 	}
 	if e.Action != nil {
-		r := record(gtx, func(gtx C) D { return toastButton(gtx, th, e.Action.Label, th.PopoverForeground, th.Popover) })
+		r := record(gtx, func(gtx C) D {
+			return toastButton(gtx, th, e.Action.Label, th.Strong(), th.PopoverForeground, font.SemiBold)
+		})
 		out = append(out, &placedButton{recorded: r, of: e.Action})
 	}
 	return out, func(b *ToastButton) image.Rectangle {
@@ -271,70 +268,10 @@ func (s ToasterStyle) buttons(gtx C, th *Theme, e *toastEntry) ([]*placedButton,
 	}
 }
 
-func (s ToasterStyle) rowBody(gtx C, th *Theme, e *toastEntry, ic *toastGlyph, lead int, buttons []*placedButton) D {
-	gap := gtx.Dp(toastItemGap)
-	inner := gtx.Constraints.Max.X
-	used := lead
-	height := 0
-	for _, b := range buttons {
-		used += gap + b.size.X
-		height = max(height, b.size.Y)
-	}
-	cgtx := gtx
-	cgtx.Constraints.Max.X = max(inner-used, 0)
-	content := record(cgtx, func(gtx C) D { return s.content(gtx, th, e) })
-	height = max(height, content.size.Y)
-	if ic != nil {
-		height = max(height, gtx.Dp(toastIconBox))
-		ic.layout(gtx, th, (height-gtx.Dp(toastIconBox))/2)
-	}
-	content.at(gtx, image.Pt(lead, (height-content.size.Y)/2))
-	x := lead + content.size.X
-	if len(buttons) > 0 {
-		share := max(inner-used-content.size.X, 0) / len(buttons)
-		for _, b := range buttons {
-			x += gap + share
-			b.at = image.Pt(x, (height-b.size.Y)/2)
-			b.recorded.at(gtx, b.at)
-			x += b.size.X
-		}
-	}
-	return D{Size: image.Pt(inner, height)}
-}
-
-func (s ToasterStyle) wrappedBody(gtx C, th *Theme, e *toastEntry, ic *toastGlyph, lead int, buttons []*placedButton) D {
-	inner := gtx.Constraints.Max.X
-	cgtx := gtx
-	cgtx.Constraints.Max.X = max(inner-lead, 0)
-	content := record(cgtx, func(gtx C) D { return s.content(gtx, th, e) })
-	height := content.size.Y
-	if ic != nil {
-		height = max(height, gtx.Dp(toastIconBox))
-		ic.layout(gtx, th, 0)
-	}
-	content.at(gtx, image.Pt(lead, 0))
-	if len(buttons) == 0 {
-		return D{Size: image.Pt(inner, height)}
-	}
-	gap := gtx.Dp(toastItemGap)
-	row := height + gtx.Dp(toastWrapRowGap)
-	x := inner + gap
-	for _, b := range buttons {
-		x -= gap + b.size.X
-	}
-	for _, b := range buttons {
-		b.at = image.Pt(x, row)
-		b.recorded.at(gtx, b.at)
-		x += b.size.X + gap
-		height = max(height, row+b.size.Y)
-	}
-	return D{Size: image.Pt(inner, height)}
-}
-
 // content is [data-content]: the title with its lines, and the description
 // under it.
 func (s ToasterStyle) content(gtx C, th *Theme, e *toastEntry) D {
-	title := th.Text(toastTitleSize, e.Title).Weight(font.Medium).Leading(toastTitleLeading).In(th.PopoverForeground)
+	title := th.Text(TextSM, e.Title).Weight(font.Medium).Leading(toastTitleLeading).In(th.PopoverForeground)
 	title.MaxLines = 0
 	head := title.Layout
 	if len(e.Lines) > 0 {
@@ -349,11 +286,7 @@ func (s ToasterStyle) content(gtx C, th *Theme, e *toastEntry) D {
 			layout.Rigid(th.Progress(e.Progress.Percent).Layout))
 	}
 	if e.Description != "" {
-		descColor := toastDescDark
-		if s.Light {
-			descColor = toastDescLight
-		}
-		desc := th.Text(toastTitleSize, e.Description).Leading(toastDescLeading).In(descColor)
+		desc := th.Text(TextXS, e.Description).Muted()
 		desc.MaxLines = 0
 		rows = append(rows, layout.Rigid(layout.Spacer{Height: toastContentGap}.Layout), layout.Rigid(desc.Layout))
 	}
@@ -379,11 +312,10 @@ func toastLines(gtx C, th *Theme, title layout.Widget, lines []ToastLine) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// toastGlyph is the toast's leading glyph: the variant's 20px svg, or the
-// icon option's, drawn at the box's own 16px.
+// toastGlyph is the toast's leading glyph: the variant's, or the icon
+// option's.
 type toastGlyph struct {
 	icon  *icons.Icon
-	size  unit.Dp
 	color color.NRGBA
 	spin  bool
 	track color.NRGBA
@@ -392,7 +324,7 @@ type toastGlyph struct {
 // toastGlyphOf is the icon option over the variant's, nil for neither.
 func toastGlyphOf(th *Theme, e *toastEntry) *toastGlyph {
 	if e.Icon != nil || e.Spin {
-		g := &toastGlyph{icon: e.Icon, size: toastIconBox, color: th.PopoverForeground, spin: e.Spin}
+		g := &toastGlyph{icon: e.Icon, color: th.PopoverForeground, spin: e.Spin}
 		if e.IconColor != nil {
 			g.color = e.IconColor(th)
 		}
@@ -401,29 +333,36 @@ func toastGlyphOf(th *Theme, e *toastEntry) *toastGlyph {
 		}
 		return g
 	}
-	if ic := toastIcons[e.Variant]; ic != nil {
-		return &toastGlyph{icon: ic, size: toastIconSVG, color: th.PopoverForeground}
+	ic := toastIcons[e.Variant]
+	if ic == nil {
+		return nil
 	}
-	return nil
+	c := th.MutedForeground
+	switch e.Variant {
+	case ToastSuccess:
+		c = th.TonePass
+	case ToastWarning:
+		c = th.ToneWait
+	case ToastError:
+		c = th.Destructive
+	}
+	return &toastGlyph{icon: ic, color: c}
 }
 
-// layout draws the glyph in its 16px box, top pixels down, as [data-icon]
-// and its svg's negative margins place it: a 20px one overflows the box.
+// layout draws the glyph top pixels down.
 func (g *toastGlyph) layout(gtx C, th *Theme, top int) {
-	x := -gtx.Dp(toastIconMarginStart) - gtx.Dp(toastIconSVGStart)
-	y := top + (gtx.Dp(toastIconBox)-gtx.Dp(g.size))/2
-	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(0, top)).Push(gtx.Ops).Pop()
 	if g.spin {
-		th.BusyRing(gtx, g.size, g.color, g.track)
+		th.BusyRing(gtx, toastIconSize, g.color, g.track)
 		return
 	}
-	g.icon.Layout(gtx, g.size, g.color)
+	g.icon.Layout(gtx, toastIconSize, g.color)
 }
 
-// toastButton is [data-button]: h-24px px-8px rounded-4px, 12px medium.
-func toastButton(gtx C, th *Theme, label string, bg, fg color.NRGBA) D {
-	text := record(gtx, th.Text(TextXS, label).Weight(font.Medium).In(fg).Layout)
-	size := image.Pt(text.size.X+2*gtx.Dp(toastButtonPadX), gtx.Dp(toastButtonHeight))
+// toastButton is a toast's button: a SizeSM button's box and label.
+func toastButton(gtx C, th *Theme, label string, bg, fg color.NRGBA, weight font.Weight) D {
+	text := record(gtx, th.Text(TextXS, label).Weight(weight).In(fg).Layout)
+	size := image.Pt(text.size.X+2*gtx.Dp(toastButtonPadX), gtx.Dp(RowHeight))
 	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(toastButtonRadius)).Op(gtx.Ops))
 	text.at(gtx, image.Pt(gtx.Dp(toastButtonPadX), (size.Y-text.size.Y)/2))
 	return D{Size: size}

@@ -90,7 +90,12 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 			return layout.Inset{Bottom: ui.Space(1.5) * unit.Dp(head.height)}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
 		}
 		return s.motion.motion.Layout(gtx, b.key, func(gtx C) D {
-			return layout.Inset{Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
+			// The Sessions label under the bots carries its own room over it.
+			foot := ui.Space(1.5)
+			if b.kind == blockBots {
+				foot = 0
+			}
+			return layout.Inset{Bottom: foot}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
 		})
 	}
 	var children []layout.FlexChild
@@ -106,11 +111,10 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 		if !h.folded {
 			children = append(children, s.channelRows(th, view.channels, act)...)
 		}
-		children = append(children, ui.VGap(2))
 	}
 	if bots != nil {
 		children = append(children, s.sectionHeading(th, botsHead(th, *bots), act),
-			layout.Rigid(func(gtx C) D { return item(gtx, *bots) }), ui.VGap(0.5))
+			layout.Rigid(func(gtx C) D { return item(gtx, *bots) }))
 	}
 	sessions := pinned != nil || len(movable) > 0
 	if headed && sessions {
@@ -426,6 +430,9 @@ func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r s
 // folderTrayAlpha is how strongly the accent tints a folder's tray.
 const folderTrayAlpha = 0.45
 
+// trayFoot is the room under a tray's last row.
+var trayFoot = ui.Space(0.5)
+
 // trayColor is a folder's tray: the accent, or the folder's color.
 func trayColor(th *ui.Theme, tint string) color.NRGBA {
 	if c, ok := cardColors[tint]; ok {
@@ -439,7 +446,9 @@ func trayColor(th *ui.Theme, tint string) color.NRGBA {
 // wears it on the whole tray, as its cards wore it at rest. The rows run to
 // the tray's edges, clipped to its corners, so a lit row fills it to the end.
 func folderTray(gtx C, th *ui.Theme, tint string, w layout.Widget) D {
-	return ui.Tray(gtx, trayColor(th, tint), w)
+	return ui.Tray(gtx, trayColor(th, tint), func(gtx C) D {
+		return layout.Inset{Bottom: trayFoot}.Layout(gtx, w)
+	})
 }
 
 // dropTray is the tray of a block a carried card would go to if let go:

@@ -140,6 +140,9 @@ func TestRailDrawsABotAsItsLook(t *testing.T) {
 	draw := func(look string) (string, int) {
 		sv := treeSession("bot", "", "/repo")
 		sv.look = look
+		if look != "" {
+			sv.role = "Builder"
+		}
 		var height int
 		rig := newFrameRig(image.Pt(34, 60), func(gtx C, th *ui.Theme) {
 			height = r.row(gtx, th, s, railItem{kind: railCard, id: "bot", sv: &sv}, "").Size.Y
@@ -152,7 +155,7 @@ func TestRailDrawsABotAsItsLook(t *testing.T) {
 	if bot == session {
 		t.Error("the rail draws a bot as a session's provider mark, want its look")
 	}
-	if want := int(itemNode + 2*treeRowPad); height != want {
+	if want := int(botRow); height != want {
 		t.Errorf("a bot's rail row is %dpx tall, want the open sidebar's %d", height, want)
 	}
 }

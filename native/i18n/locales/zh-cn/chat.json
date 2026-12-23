@@ -238,7 +238,6 @@
     "done": "已完成 {done}/{total}"
   },
   "tools": {
-    "loading": "加载中…",
     "keys": {
       "close": "关闭",
       "back": "返回"
@@ -262,7 +261,10 @@
       "disabled": "在此项目中已关闭"
     },
     "mcpNone": "{provider} 不会告诉 lich 它的 MCP 服务器。切换到 TUI，使用它自己的 /mcp。",
+    "noServers": "没有设置 MCP 服务器。",
     "skillsNone": "{provider} 不区分技能和其他命令。它们在 / 列表里。",
+    "noSkills": "没有设置技能。",
+    "noSkillMatch": "没有匹配的技能。",
     "back": "服务器",
     "act": {
       "signIn": "登录",
@@ -414,6 +416,7 @@
     "search": "搜索插件",
     "none": "{provider} 不会告诉 lich 它的插件。切换到 TUI，使用它自己的 /plugin。",
     "noneFound": "没有匹配的插件。",
+    "noMarkets": "尚未添加任何市场。",
     "noneInstalled": "这里没有安装任何插件。",
     "scope": {
       "user": "用户",

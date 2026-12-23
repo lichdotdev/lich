@@ -1,14 +1,12 @@
 package main
 
 import (
-	"image"
+	"cmp"
 	"log"
 	"slices"
 	"strings"
 
-	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -16,7 +14,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// settingsColumn is the pane's reading column, centred in a wider pane.
+// settingsColumn is the widest a page's rows run.
 var settingsColumn = unit.Dp(760)
 
 // pageSeparator joins a section id and a page id in the remembered section
@@ -97,10 +95,31 @@ func (s *settingsScreen) shown() settingsSection {
 	return sec
 }
 
+// coverWithExtensions shows Extensions over Settings' own page, which is kept:
+// Extensions is the rail's screen, never the page Settings reopens on.
+func (s *settingsScreen) coverWithExtensions() {
+	if s.section != sectionExtensions {
+		s.behindSection, s.behindPage = s.section, s.page
+	}
+	s.section, s.page = sectionExtensions, ""
+	s.extensions.view.Selected = s.extensions.openingView()
+	s.extensions.awaiting = s.extensions.store != nil && !s.extensions.store.landed()
+}
+
+// leaveExtensions puts Settings back on the page Extensions covered.
+func (s *settingsScreen) leaveExtensions() {
+	if s.section == sectionExtensions {
+		s.section, s.page = cmp.Or(s.behindSection, defaultSection), s.behindPage
+	}
+}
+
 // openPage opens section on page, "" for its first, and remembers both.
 func (s *settingsScreen) openPage(section, page string) {
+	if section == sectionExtensions {
+		s.coverWithExtensions()
+		return
+	}
 	s.section, s.page = section, page
-	s.extensions.view.Selected = extensionsViewCatalog
 	if s.theme != nil {
 		s.theme.view.Selected = themesViewCatalog
 	}
@@ -115,9 +134,9 @@ func (s *settingsScreen) openPage(section, page string) {
 	}()
 }
 
-// readingColumn lays w out in the pane's reading column, centred. The
-// extension and theme catalogs keep the pane's width: their grids take
-// columns as the pane grows.
+// readingColumn lays w out in the pane's reading column, at its left so a row
+// starts under the header's title at any width. The extension and theme
+// catalogs keep the pane's width: their grids take columns as the pane grows.
 func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 	if s.section == sectionExtensions || s.onThemesPage() {
 		return w(gtx)
@@ -125,43 +144,35 @@ func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 	full := gtx.Constraints.Max.X
 	width := min(full, gtx.Dp(settingsColumn))
 	gtx.Constraints.Max.X, gtx.Constraints.Min.X = width, min(gtx.Constraints.Min.X, width)
-	defer op.Offset(image.Pt((full-width)/2, 0)).Push(gtx.Ops).Pop()
 	d := w(gtx)
 	d.Size.X = full
 	return d
 }
 
-// pageTitle is the pane's title, the page's count beside it where it has
-// one. The Footer page's title also carries the editor's description and its
-// Restore default, which its own row would otherwise repeat under the same
-// name.
+// pageTitle is the pane's header, the page's count beside the title where it
+// has one. The Footer page's also carries the editor's Restore default, which
+// its own row would otherwise repeat under the same name.
 func (s *settingsScreen) pageTitle(th *ui.Theme, sec settingsSection) layout.Widget {
 	return func(gtx C) D {
-		footer := sec.labelKey == groupFooter && s.scope == ""
-		title := func(gtx C) D {
-			line := []layout.FlexChild{layout.Rigid(th.Text(settingsTitle, sec.label()).Weight(font.SemiBold).Leading(32).Layout)}
-			if count := s.pageCount(sec); count != "" {
-				line = append(line, ui.Gap(2.5), layout.Rigid(th.Text(ui.TextXS, count).Muted().Mono().Layout))
-			}
-			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
+		var rest []layout.FlexChild
+		if count := s.pageCount(sec); count != "" {
+			rest = append(rest, layout.Rigid(th.Text(ui.TextXS, count).Muted().Mono().Layout))
 		}
-		if !footer {
-			return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, title)
+		if _, ok := s.footerDescription(sec); ok {
+			rest = append(rest, ui.FlexSpace(),
+				layout.Rigid(func(gtx C) D { return s.footer.restoreButton(gtx, th) }))
 		}
-		desc, _ := s.footer.editorState()
-		return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, title),
-						layout.Rigid(func(gtx C) D { return s.footer.restoreButton(gtx, th) }),
-					)
-				}),
-				ui.VGap(1),
-				layout.Rigid(th.Text(settingsDescSize, desc).Muted().Leading(20).Layout),
-			)
-		})
+		return th.ScreenHeader(gtx, sec.label(), rest...)
 	}
+}
+
+// footerDescription is what the Footer page's editor does, ok on that page.
+func (s *settingsScreen) footerDescription(sec settingsSection) (string, bool) {
+	if sec.labelKey != groupFooter || s.scope != "" {
+		return "", false
+	}
+	desc, _ := s.footer.editorState()
+	return desc, true
 }
 
 // pageCount is the count beside a page's title: how many of the

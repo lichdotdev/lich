@@ -11,7 +11,7 @@ import (
 // card it opens on, so the menu is min-w-44.
 var contextGeometry = menuGeometry{
 	minWidth: Space(44), subMinWidth: Space(44),
-	itemPadX: Space(2), itemPadY: Space(1.5), shortcutPL: Space(5),
+	itemPadX: Space(2), shortcutPL: Space(4),
 	root: popupPlace{side: SideRight, align: alignStart, alignOffset: 4},
 	sub:  popupPlace{side: SideRight, align: alignStart, sideOffset: menuSubGap, alignOffset: 4},
 }
@@ -29,13 +29,13 @@ type ContextMenuStyle struct {
 }
 
 func (th *Theme) ContextMenu(root *Root, state *MenuState, entries []MenuEntry) ContextMenuStyle {
-	return ContextMenuStyle{Root: root, State: state, Entries: entries, theme: th}
+	return ContextMenuStyle{Root: root, State: state, Entries: entries, theme: th.Floating()}
 }
 
 // ContextMenuLazy is ContextMenu whose entries are built only while the menu
 // is open, for a trigger that draws every frame and carries a large menu.
 func (th *Theme) ContextMenuLazy(root *Root, state *MenuState, entries func() []MenuEntry) ContextMenuStyle {
-	return ContextMenuStyle{Root: root, State: state, build: entries, theme: th}
+	return ContextMenuStyle{Root: root, State: state, build: entries, theme: th.Floating()}
 }
 
 // Layout lays out trigger, the area that answers a right press, and the

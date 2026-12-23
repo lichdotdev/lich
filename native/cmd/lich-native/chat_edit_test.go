@@ -297,8 +297,8 @@ func TestTheFilesATurnChangedAreHeadedAndOpenReview(t *testing.T) {
 		}
 	}
 	r.clickLabel(t, chatFilesCount(3))
-	if u.dock.tab != dockReview {
-		t.Errorf("the group's head opened tab %v, want Review", u.dock.tab)
+	if !u.git.open || u.git.tab() != gitTabChanges {
+		t.Errorf("the group's head left Changes open %v on tab %v", u.git.open, u.git.tab())
 	}
 	r.clickLabel(t, "ceilings.md")
 	r.settle(t)

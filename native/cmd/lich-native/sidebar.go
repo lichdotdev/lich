@@ -317,9 +317,9 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	s.widthRem, act.saveWidth = float64(width)/remDp, released
 	size := image.Pt(gtx.Dp(width), gtx.Constraints.Max.Y)
 	gtx.Constraints = layout.Exact(size)
-	ui.Fill(gtx, th.Sidebar, ui.RadiusLG)
+	ui.Fill(gtx, th.Sidebar, ui.RadiusIsland)
 	on := th.On(th.Sidebar)
-	defer ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), on.Over(on.Border))
+	defer on.IslandEdge(gtx, size, th.Sidebar)
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
 	view := m.sidebarBlocks(s.header.filter())
@@ -338,7 +338,10 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 				}
 				return s.headerRow(gtx, on, m, &act)
 			}),
-			ui.VGap(2),
+		}
+		// A section's label carries its own room over it (sectionLine).
+		if split || s.header.open || !view.headed() {
+			children = append(children, ui.VGap(1))
 		}
 		if s.header.open && !split {
 			children = append(children, layout.Rigid(func(gtx C) D { return s.filterRow(gtx, on, view) }), ui.VGap(2))
@@ -349,7 +352,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 			// inside it end on the island's edge (blockList).
 			gtx.Constraints.Max.X += gtx.Dp(ui.Space(2)) - gtx.Dp(ui.ResizeWidth)
 			if split {
-				return s.splitList(gtx, on, splitID, groups, &act)
+				return s.splitList(gtx, on, splitID, groups, active, &act)
 			}
 			return s.blockList(gtx, on, view, active, &act)
 		}))

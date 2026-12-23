@@ -50,7 +50,7 @@ func (th *Theme) PanelNotice(text string, padX unit.Dp) PanelNoticeStyle {
 }
 
 func (n PanelNoticeStyle) Layout(gtx C) D {
-	return layout.Inset{Left: n.PadX, Right: n.PadX, Top: Space(5), Bottom: Space(5)}.Layout(gtx,
+	return layout.Inset{Left: n.PadX, Right: n.PadX, Top: Space(4), Bottom: Space(4)}.Layout(gtx,
 		n.theme.Text(TextSM, n.Text).Muted().Layout)
 }
 

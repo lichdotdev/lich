@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
@@ -20,6 +21,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/codeview"
 	"github.com/lichdotdev/lich/native/ui/diffview"
 	"github.com/lichdotdev/lich/native/ui/filetree"
 )
@@ -61,6 +63,9 @@ type filesTree struct {
 	// builtFor is the file order the tree was built from.
 	builtFor string
 	active   string
+	// clicked is the file picked in the tree, marked while the diff cannot
+	// bring it to its top.
+	clicked string
 }
 
 // filesInput is what the Files tab needs from the window this frame: the
@@ -146,7 +151,9 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if target != d.URL {
 		files.comments.move(d.URL, target)
 	}
-	files.th, files.code, files.target, files.checkout = th.On(th.Sidebar), in.code, target, p.prCheckout(d)
+	// The cards' code sits in wells; their headers put the island back.
+	well := th.On(th.Background)
+	files.th, files.code, files.target, files.checkout = well, codeview.OnSurface(well, in.code), target, p.prCheckout(d)
 	files.inject, files.submit = in.injector(session), in.submitter(session)
 	switch {
 	// The cards fold by their ticks when first read, so they wait for them.
@@ -226,6 +233,7 @@ func (v *pullView) filesBody(gtx C, th *ui.Theme) D {
 			return D{Size: gtx.Constraints.Max}
 		}),
 	)
+	v.markFile(gtx)
 	if !v.tree.hidden {
 		v.treeHandle(gtx, th)
 	}
@@ -281,11 +289,40 @@ func (v *pullView) treeLayout(gtx C, th *ui.Theme) D {
 			t.closed[node.Path] = !t.closed[node.Path]
 			continue
 		}
-		t.active = node.Path
+		t.active, t.clicked = node.Path, node.Path
 		files.scrollToFile(node.Path)
 	}
 	rows := filetree.VisibleRows(t.rows.Tree, func(path string) bool { return !t.closed[path] })
-	return t.rows.Layout(gtx, th, rows, t.active)
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return t.rows.LayoutList(gtx, th, rows, t.active)
+	})
+}
+
+// markedFile is the file the tree marks: the one the diff's top stands in, or
+// the clicked one while the diff, at its end, shows it but cannot lift it
+// there.
+func markedFile(order []string, pos layout.Position, clicked string) string {
+	if i := slices.Index(order, clicked); !pos.BeforeEnd && i >= pos.First && i < pos.First+pos.Count {
+		return clicked
+	}
+	if pos.First < len(order) {
+		return order[pos.First]
+	}
+	return ""
+}
+
+// markFile marks the tree after the diff was laid out, which is when a scroll
+// moves it: the tree, drawn first, needs another frame.
+func (v *pullView) markFile(gtx C) {
+	t := &v.tree
+	active := markedFile(v.files.order, v.files.list.Position, t.clicked)
+	if active != t.clicked {
+		t.clicked = ""
+	}
+	if active != t.active {
+		t.active = active
+		gtx.Execute(op.InvalidateCmd{})
+	}
 }
 
 // filesToolbar is the tree's toggle, the commit picker, the files changed
@@ -301,12 +338,12 @@ func (v *pullView) filesToolbar(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 	if v.tree.hidden {
 		treeIcon, treeLabel = icPullShow, i18n.T("pulls.pullsFiles.showTree")
 	}
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: pullsToolbarPad, Right: pullsToolbarPad, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return th.IconAction(v.root, &v.tree.toggle, treeIcon, treeLabel, false).Layout(gtx) }),
-			ui.Gap(2),
+			ui.Gap(1),
 			layout.Rigid(func(gtx C) D { return v.commitPicker(gtx, th, p, d) }),
-			ui.Gap(3),
+			ui.Gap(1),
 			layout.Flexed(1, ui.Spanning(func(gtx C) D { return v.filesProgress(gtx, th) })),
 			layout.Rigid(func(gtx C) D { return files.layoutActions(gtx, th) }),
 		)
@@ -401,9 +438,14 @@ func (v *pullView) inlineThread(gtx C, id string) D {
 
 // inlineCard is a card between the diff's lines, at the conversation's width.
 func inlineCard(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
-	return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2.5), Bottom: ui.Space(2.5)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth))
-		return talkCard(gtx, th, w)
+	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth))
+		card := *th
+		fill, edge := th.CodeCard()
+		card.Card = fill
+		dims := talkCard(gtx, &card, w)
+		ui.InsetBorder(gtx, dims.Size, gtx.Dp(ui.RadiusXL), edge)
+		return dims
 	})
 }
 
@@ -416,23 +458,26 @@ func (v *pullView) threadInline(gtx C, th *ui.Theme, t backend.PRReviewThread) D
 	if open && !t.IsResolved {
 		return cardInset.Layout(gtx, talk)
 	}
+	ends := layout.Inset{Top: cardPad, Bottom: cardPad}
 	fact := threadFact(f.p, t, open)
 	if t.IsResolved {
 		fact = i18n.T("pulls.reviewThread.resolved")
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, cardHeadHeight, cardPad, func(gtx C, th *ui.Theme) D {
-				return threadHead(gtx, th, t, open, fact, false)
-			})
-		}),
-		layout.Rigid(func(gtx C) D {
-			if !open {
-				return D{}
-			}
-			return layout.Inset{Left: cardPad, Right: cardPad, Bottom: cardPad}.Layout(gtx, talk)
-		}),
-	)
+	return ends.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				return th.NavRow(gtx, v.talk.foldClicks[t.ID], false, cardHeadHeight, cardPad, func(gtx C, th *ui.Theme) D {
+					return threadHead(gtx, th, t, open, fact, false)
+				})
+			}),
+			layout.Rigid(func(gtx C) D {
+				if !open {
+					return D{}
+				}
+				return layout.Inset{Left: cardPad, Right: cardPad, Top: ui.Space(1)}.Layout(gtx, talk)
+			}),
+		)
+	})
 }
 
 // inlinePending is a comment waiting for the review to be submitted, with

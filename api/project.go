@@ -540,6 +540,10 @@ type PRDetail struct {
 	// a name matches no login, so a PR whose author gh reports without one would
 	// read as every commit landing under the wrong account.
 	AuthorLogin string `json:"authorLogin"`
+	// Avatar is the address of the author's picture, "" where lich has none,
+	// and CreatedAt is when the pull request was opened.
+	Avatar    string `json:"avatar,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty"`
 	// State is gh's OPEN | CLOSED | MERGED. Only a number-addressed lookup can
 	// return a non-OPEN one; the branch lookup still gates them out.
 	State     string `json:"state"`

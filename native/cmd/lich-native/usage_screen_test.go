@@ -7,7 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -342,4 +348,180 @@ func TestNothingPricedTips(t *testing.T) {
 			t.Errorf("%s: %q, %q, want no tokens or cost, %q", key, row.missing, row.why, why)
 		}
 	}
+}
+
+// TestTheUsageSkeletonsRowsAreAsTallAsTheLoadedOnes: nothing may move when
+// the report lands.
+func TestTheUsageSkeletonsRowsAreAsTallAsTheLoadedOnes(t *testing.T) {
+	var loaded, skeleton int
+	r := newFrameRig(image.Pt(800, 100), func(gtx C, th *ui.Theme) {
+		loaded = usageRowLine(gtx, th, usageRow{name: "lich"}, 50, nil).Size.Y
+		skeleton = usageSkeletonRow(gtx, th).Size.Y
+	})
+	r.frame()
+	if loaded != skeleton {
+		t.Errorf("a skeleton row is %d tall, a loaded one %d", skeleton, loaded)
+	}
+}
+
+// TestTheFirstReadShowsItsSkeleton: the tabs, known before the report, stand
+// while it is out, and no empty screen claims there is nothing.
+func TestTheFirstReadShowsItsSkeleton(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	r := newFrameRig(image.Pt(1000, 700), func(gtx C, th *ui.Theme) { s.figures(gtx, th, usageRead{}, usageInput{}) })
+	r.frame()
+	writeShot(t, r, "usage-loading.png")
+	if !r.shows(i18n.T("usage.tab.provider")) || r.shows(i18n.T("usage.empty")) {
+		t.Errorf("the first read drew %s", r.drawn())
+	}
+}
+
+// TestANarrowUsageKeepsNamesAndPlans: beside the Plans column a narrow body
+// squeezed the table's names away, so the plans go under it.
+func TestANarrowUsageKeepsNamesAndPlans(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	read := usageRead{report: usageSample(), loaded: true}
+	read.report.Readout = true
+	in := usageInput{
+		name:  func(kind string) string { return kind },
+		plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}},
+	}
+	r := newFrameRig(image.Pt(600, 1000), func(gtx C, th *ui.Theme) { s.body(gtx, th, read, in) })
+	r.frame()
+	writeShot(t, r, "usage-narrow.png")
+	if !r.shows("claude") || !r.shows("PLANS") {
+		t.Fatalf("a narrow body drew %s", r.drawn())
+	}
+	if plans, row := r.glyph(t, "PLANS"), r.glyph(t, "claude"); plans.Y <= row.Y {
+		t.Errorf("the plans at %v are not under the table's first row at %v", plans, row)
+	}
+}
+
+// The windows Claude Code and Codex file keep their period on the card, in
+// every language.
+func TestAPlansWindowNameIsNotCut(t *testing.T) {
+	plan := backend.QuotaPlan{Windows: []backend.QuotaWindow{
+		{Kind: api.QuotaWindowSession, Seconds: 5 * hour},
+		{Kind: api.QuotaWindowWeekly, Seconds: 7 * day},
+		{Kind: api.QuotaWindowMonthly, Seconds: 30 * day},
+		{Kind: api.QuotaWindowUsage},
+		{Kind: api.QuotaWindowOnDemand},
+	}}
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(280, 1000)}}
+		room := gtx.Dp(usageLabelW(gtx, th, []usageAccount{{plan: plan}}))
+		for _, g := range quotaGauges(plan, time.Now()) {
+			if w := drawn(th.Text(ui.TextXS, g.Label).Layout, 5000).X; w > room {
+				t.Errorf("%q takes %d of a %d column", g.Label, w, room)
+			}
+		}
+	})
+}
+
+// A narrow body stacks the plans from the first frame, so they do not move from
+// beside the skeleton to under the table when the report lands.
+func TestANarrowUsageStacksThePlansWhileItReads(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	r := newFrameRig(image.Pt(600, 900), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, in) })
+	r.frame()
+	writeShot(t, r, "usage-loading-narrow.png")
+	plans, tabs := r.glyph(t, "PLANS"), r.glyph(t, i18n.T("usage.tab.provider"))
+	if plans.Y <= tabs.Y || plans.X > tabs.X {
+		t.Errorf("the plans at %v are not under the tabs at %v", plans, tabs)
+	}
+}
+
+// A body too narrow for the four totals in a line shows them all on two.
+func TestTheUsageTotalsAreAllShownWhenNarrow(t *testing.T) {
+	const width = 420
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	report := usageSample()
+	report.Readout = true
+	r := newFrameRig(image.Pt(width, 300), func(gtx C, th *ui.Theme) { s.stats(gtx, th, report) })
+	r.frame()
+	for _, label := range []string{"usage.stat.cost", "usage.stat.tokens", "usage.stat.sessions", "usage.stat.handsOn"} {
+		want := i18n.T(label)
+		// A text's node starts where the text does and ends with its clip.
+		at, w := r.glyph(t, want), drawn(r.theme.Text(ui.TextXS, want).Layout, 5000).X
+		if at.X+w > width {
+			t.Errorf("%s at %v, %d wide, leaves a %d body", want, at, w, width)
+		}
+	}
+}
+
+// The plans under a loading table keep their spacing in a window too short for
+// them: they are cut at the foot, as the loaded list cuts them.
+func TestTheStackedPlansAreNotSqueezedWhileLoading(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	gap := func(height int) int {
+		r := newFrameRig(image.Pt(600, height), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, in) })
+		r.frame()
+		return r.glyph(t, "Weekly · 7d").Y - r.glyph(t, "Session · 5h").Y
+	}
+	if short, tall := gap(520), gap(900); short != tall {
+		t.Errorf("the plan's rows stand %d apart in a short window, %d in a tall one", short, tall)
+	}
+}
+
+// The plans stand at one height with figures or without, their heading on the
+// cards' edge.
+func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
+	at := func(sessions int) (plans, gauge image.Point) {
+		s.read = usageRead{loaded: true, report: api.UsageReport{Total: api.UsageFigures{Sessions: sessions}}}
+		r := newFrameRig(image.Pt(1150, 850), func(gtx C, th *ui.Theme) { s.layout(gtx, th, in) })
+		r.frame()
+		return r.glyph(t, "PLANS"), r.glyph(t, "Session · 5h")
+	}
+	counted, gauge := at(1)
+	if empty, _ := at(0); empty != counted {
+		t.Errorf("the plans stand at %v on an empty period, %v with figures", empty, counted)
+	}
+	if edge := gauge.X - int(ui.Space(3)); counted.X != edge {
+		t.Errorf("the heading starts at %d, the card at %d", counted.X, edge)
+	}
+}
+
+// The skeleton's totals break into lines where the loaded ones do, so the tabs
+// stay put when the report lands.
+func TestTheSkeletonsTotalsBreakWhereTheLoadedOnesDo(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+		in := usageInput{name: func(kind string) string { return kind }, look: func(string) string { return "" }}
+		tabs := func(width int, read usageRead) int {
+			r := newFrameRig(image.Pt(width, 900), func(gtx C, rig *ui.Theme) { s.body(gtx, rig, read, in) })
+			r.theme.Shaper, r.theme.Sans = th.Shaper, th.Sans
+			r.frame()
+			return r.glyph(t, i18n.T("usage.tab.provider")).Y
+		}
+		report := usageSample()
+		report.Readout = true
+		for _, width := range []int{420, 572, 800, 1100} {
+			loading, loaded := tabs(width, usageRead{}), tabs(width, usageRead{loaded: true, report: report})
+			if loading != loaded {
+				t.Errorf("%s at %d: the tabs are at %d while loading, %d loaded", i18n.Current(), width, loading, loaded)
+			}
+		}
+	})
+}
+
+// A bar takes the line of the very text it stands for, in its face and its
+// script, which may stand taller than a Latin "Ag" in the sans.
+func TestASkeletonBarTakesItsSamplesLine(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		th.Mono = fonts.Sans
+		for _, sample := range []ui.LabelStyle{
+			th.Text(ui.Text2XS, i18n.T("usage.stat.uncounted", i18n.Args{"count": 3})),
+			th.Text(ui.Text2XS, "Nov 23").Mono(),
+			th.Text(usageStatSize, "Nov 23").Mono(),
+		} {
+			want, got := drawn(sample.Layout, 5000).Y, drawn(usageSkeletonBar(th, sample), 5000).Y
+			if got != want {
+				t.Errorf("%s: a bar for %q takes a %d line, the text %d", i18n.Current(), sample.Text, got, want)
+			}
+		}
+	})
 }

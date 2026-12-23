@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
@@ -28,6 +27,7 @@ type DropdownPanelState struct {
 	// content did not keep to the height it was given.
 	scroll widget.List
 	box    image.Rectangle
+	byKeys bool
 }
 
 // Box is where the panel last stood, in window coordinates: empty until it has
@@ -46,6 +46,19 @@ func (s *DropdownPanelState) OpenAtPointer(root *Root) { s.OpenAt(root.pointer.R
 func (s *DropdownPanelState) OpenAt(at image.Point) {
 	s.open, s.focus, s.origin = true, true, image.Point{}
 	s.anchor = image.Rectangle{Min: at, Max: at}
+	s.panel = menuLevel{}
+}
+
+// OpenFromKeys asks for the panel under its trigger on the next Layout, for a
+// trigger the keyboard activated: Layout opens it on a press alone. On a panel
+// already open it does nothing.
+func (s *DropdownPanelState) OpenFromKeys() { s.byKeys = true }
+
+// openUnder opens the panel on a trigger of size standing at origin in the
+// window.
+func (s *DropdownPanelState) openUnder(origin, size image.Point) {
+	s.open, s.focus, s.origin = true, true, origin
+	s.anchor = image.Rectangle{Min: origin, Max: origin.Add(size)}
 	s.panel = menuLevel{}
 }
 
@@ -69,19 +82,28 @@ type DropdownPanelStyle struct {
 	// scrolls inside it if it asks for more.
 	MaxHeight unit.Dp
 	above     bool
+	beside    bool
 	span      bool
+	centered  bool
 	theme     *Theme
 }
 
 // Above makes the panel prefer the room above its trigger to the room below.
 func (p DropdownPanelStyle) Above() DropdownPanelStyle { p.above = true; return p }
 
+// Centered centres the panel on its trigger, for one centred in its column.
+func (p DropdownPanelStyle) Centered() DropdownPanelStyle { p.centered = true; return p }
+
+// Beside opens the panel to the right of its trigger, their bottoms level, for
+// a trigger in the column at the window's left, which a panel above it covers.
+func (p DropdownPanelStyle) Beside() DropdownPanelStyle { p.beside = true; return p }
+
 // Spanning makes the panel as wide as its trigger, on the same left and right
 // edges and following it as it resizes; Width is then ignored.
 func (p DropdownPanelStyle) Spanning() DropdownPanelStyle { p.span = true; return p }
 
 func (th *Theme) DropdownPanel(root *Root, state *DropdownPanelState, width unit.Dp, content func(gtx C, th *Theme) D) DropdownPanelStyle {
-	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, theme: th}
+	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, theme: th.Floating()}
 }
 
 // Layout lays out trigger, and the panel when open, which a press on the
@@ -90,11 +112,14 @@ func (p DropdownPanelStyle) Layout(gtx C, trigger layout.Widget) D {
 	s := p.State
 	dims := menuLayoutTrigger(gtx, &s.trigger, func(gtx C) D { return hand(gtx, trigger) })
 	if at, ok := menuTriggerPress(gtx, &s.trigger, pointer.ButtonPrimary); ok && !s.open {
-		origin := p.Root.origin(at)
-		s.open, s.focus, s.origin = true, true, origin
-		s.anchor = image.Rectangle{Min: origin, Max: origin.Add(dims.Size)}
-		s.panel = menuLevel{}
+		s.openUnder(p.Root.origin(at), dims.Size)
 	}
+	if s.byKeys && !s.open {
+		if at, ok := gtx.Source.Origin(&s.trigger); ok {
+			s.openUnder(at.Round(), dims.Size)
+		}
+	}
+	s.byKeys = false
 	if !s.open {
 		return dims
 	}
@@ -142,25 +167,25 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	if p.above {
 		place.side = SideTop
 	}
+	if p.centered {
+		place.align = alignCenter
+	}
+	if p.beside {
+		place.side, place.sideOffset = SideRight, Space(2)
+	}
 	window := image.Rectangle{Max: p.Root.window}
 	maxH := p.Root.window.Y
 	if p.MaxHeight > 0 {
 		maxH = min(maxH, gtx.Dp(p.MaxHeight))
 	}
 	size, call := p.measure(gtx, core, on, maxH)
-	anchor := s.anchor
-	if p.AlignEnd {
-		anchor.Min.X = anchor.Max.X - size.X
-	}
+	anchor := p.anchor(size)
 	// A panel taller than the room on its side is laid out again in what the
 	// room is, so its content holds to it, never moved over the trigger.
 	if lim := place.limit(gtx, anchor, size, window); size.Y > lim.Y {
 		size, call = p.measure(gtx, core, on, min(maxH, lim.Y))
 	}
-	anchor = s.anchor
-	if p.AlignEnd {
-		anchor.Min.X = anchor.Max.X - size.X
-	}
+	anchor = p.anchor(size)
 	box, side := place.box(gtx, anchor, size, window)
 	s.box = box
 	area := clip.Rect(box).Push(gtx.Ops)
@@ -169,8 +194,21 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	enter, motion := menuEnter(gtx, &s.panel, side, s.anchor.Min.Sub(box.Min), size)
 	defer enter()
-	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size))
+	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, RadiusXL))
 	call.Add(gtx.Ops)
+}
+
+// anchor is the trigger's box, its start moved so that a panel of size ends
+// level with it where the panel is aligned that way.
+func (p DropdownPanelStyle) anchor(size image.Point) image.Rectangle {
+	a := p.State.anchor
+	if p.AlignEnd {
+		a.Min.X = a.Max.X - size.X
+	}
+	if p.beside {
+		a.Min.Y = a.Max.Y - size.Y
+	}
+	return a
 }
 
 // measure records the panel, no taller than maxH, and answers its size.
@@ -203,7 +241,7 @@ func (p DropdownPanelStyle) panel(gtx C, core menuCore, on *Theme, maxH int) ima
 		content = macro.Stop()
 	}
 	size := image.Pt(gtx.Dp(p.Width), d.Size.Y+2*pad)
-	core.drawSurface(gtx, size)
+	core.drawSurface(gtx, size, RadiusXL)
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	content.Add(gtx.Ops)
 	return size
@@ -222,20 +260,8 @@ func (th *Theme) PopoverPanel(gtx C, content func(gtx C, th *Theme) D) D {
 	d := content(inner, th.On(th.Popover))
 	call := macro.Stop()
 	size := image.Pt(gtx.Constraints.Max.X, d.Size.Y+2*pad)
-	th.popoverSurface(gtx, size)
+	th.floatSurface(gtx, size, RadiusXL)
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 	return D{Size: size}
-}
-
-// popoverSurface is a menu's surface, rounded-lg and on the middle elevation:
-// a PopoverPanel stands over the conversation's text, not over a trigger,
-// and without the shadow it reads as part of it.
-func (th *Theme) popoverSurface(gtx C, size image.Point) {
-	r := gtx.Dp(RadiusLG)
-	ElevationMid.Paint(gtx, th, size, r)
-	rr := clip.UniformRRect(image.Rectangle{Max: size}, r)
-	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
-	paint.FillShape(gtx.Ops, th.Over(Alpha(th.Foreground, menuRingOpacity)), ring)
-	paint.FillShape(gtx.Ops, th.Popover, rr.Op(gtx.Ops))
 }

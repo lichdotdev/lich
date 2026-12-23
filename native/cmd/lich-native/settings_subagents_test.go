@@ -124,7 +124,7 @@ func TestSubagentPagesWithNothingToChoose(t *testing.T) {
 	s, r, f := subagentFrames(t)
 	s.subagents.open = "omp"
 	r.settle(t)
-	if !r.shows(i18n.T("settings.subagentsSettings.subtitleOff", i18n.Args{"provider": "oh-my-pi"})) || r.shows(i18n.T("settings.subagentsSettings.extensions")) {
+	if !r.shows(i18n.T("settings.subagentsSettings.subtitleOff", i18n.Args{"provider": "oh-my-pi"})) || r.shows(i18n.T("settings.subagentsSettings.extensionsDetail")) {
 		t.Fatalf("cards off, drawn: %s", r.drawn())
 	}
 	s.subagents.open = "codex"

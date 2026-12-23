@@ -32,7 +32,7 @@ func tabsFrames(t *testing.T) (*topbar, *frameRig) {
 	t.Helper()
 	r := newFrameRig(image.Pt(1400, 120), nil)
 	bar := newTopbar(&ui.Root{})
-	f := topbarFrame{brandWidth: 200, stripX: 240, active: "b", tabs: []projectTab{
+	f := topbarFrame{stripX: 240, active: "b", tabs: []projectTab{
 		{ID: "p", Name: "p", pinned: true}, {ID: "a", Name: "a"}, {ID: "b", Name: "b"}, {ID: "c", Name: "c"}, {ID: "d", Name: "d"},
 	}}
 	r.draw = func(gtx C, th *ui.Theme) {
@@ -70,9 +70,9 @@ func dragTab(t *testing.T, bar *topbar, r *frameRig, id string, dx float32) f32.
 	return to
 }
 
-// Every tab is a pill on the canvas, a gutter clear of the islands: the
-// active one uses the Sidebar surface and Border, a hovered one gets the
-// foreground's 4% fill, and one hairline marks where pinned tabs end.
+// Every tab is a pill on the canvas, centred in the band: the active one is
+// filled with Card, a hovered one gets the foreground's 4% fill, neither has an
+// edge, and space marks where pinned tabs end.
 func TestTabsArePillsOnTheCanvas(t *testing.T) {
 	bar, r := tabsFrames(t)
 	r.settle(t)
@@ -93,14 +93,13 @@ func TestTabsArePillsOnTheCanvas(t *testing.T) {
 	mid, cmid := b.Min.X+b.Dx()/2, c.Min.X+c.Dx()/2
 	separatorX := a.Min.X - margin - separatorWidth
 	hover := th.Over(ui.Alpha(th.Foreground, tabHoverFill))
-	activeBorder := th.On(th.Sidebar).Over(th.Border)
 	for _, c := range []struct {
 		name string
 		x, y int
 		want color.NRGBA
 	}{
-		{"the active pill", mid, top + pill/2, th.Sidebar},
-		{"the active pill's top border", mid, top, activeBorder},
+		{"the active pill", mid, top + pill/2, th.Card},
+		{"the active pill's top edge, no border", mid, top, th.Card},
 		{"the gutter under the active pill", mid, top + pill + 2, th.Canvas},
 		{"the active pill's rounded corner", b.Min.X, top, th.Canvas},
 		{"a tab at rest", a.Min.X + a.Dx()/2, top + 3, th.Canvas},
@@ -161,7 +160,7 @@ func TestPinnedGroupGapStaysEmptyDuringDrag(t *testing.T) {
 func TestPinnedGroupGapScrollsWithTheTabs(t *testing.T) {
 	r := newFrameRig(image.Pt(900, 120), nil)
 	bar := newTopbar(&ui.Root{})
-	f := topbarFrame{brandWidth: 200, stripX: 240, active: "b"}
+	f := topbarFrame{stripX: 240, active: "b"}
 	for i, id := range []string{"p", "q", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
 		f.tabs = append(f.tabs, projectTab{ID: id, Name: id, pinned: i < 2})
 	}
@@ -202,9 +201,8 @@ func TestTabMarginsRoundSeparatelyAtFractionalScale(t *testing.T) {
 
 // A tab takes hover and clicks on its pill only, not the gutter under it.
 func TestATabTakesOnlyItsPill(t *testing.T) {
-	// The spec's pill: 32px tall, 6px under the band's top, a 6px gutter
-	// under it.
-	const pillTop, pillFoot = 6, 38
+	// The spec's pill: 26px tall, 5px under the 36px band's top.
+	const pillTop, pillFoot = 5, 31
 	bar, r := tabsFrames(t)
 	r.settle(t)
 	c := laidOf(t, bar, "c")
@@ -294,7 +292,10 @@ func splitFrames(t *testing.T) (*window, *frameRig, *stageView) {
 	agentTerm(t, u, "b")
 	u.terms.client, u.terms.unzoomed = u.client, unit.Metric{PxPerDp: 1, PxPerSp: 1}
 	agent := func(id string) sessionView { return sessionView{ID: id, Kind: "claude"} }
-	v := &stageView{hasLayout: true, hasActive: true, active: agent("a"), in: busySession(),
+	// the footer follows the focused pane, as the window's does
+	in := busySession()
+	in.sessionID = "a"
+	v := &stageView{hasLayout: true, hasActive: true, active: agent("a"), in: in,
 		layout: layoutTab{ID: "l", Focus: "a", Root: &paneNode{Axis: splitRow, Ratio: 0.5, First: &paneNode{Session: "a"}, Second: &paneNode{Session: "b"}}},
 		panes:  map[string]sessionView{"a": agent("a"), "b": agent("b")},
 	}
@@ -322,15 +323,15 @@ func paneBodies(u *window) (a, b image.Rectangle) {
 }
 
 // A layout's panes are islands on the canvas: they run to the stage's
-// edges, a gutter apart, and stop a gutter over the balloons, which stand
-// flush on the stage's foot and sides.
+// edges, a gutter apart, and each keeps its own footer inside it, the
+// island's edge from its sides and its foot.
 func TestALayoutsPanesAreIslandsOnTheCanvas(t *testing.T) {
 	u, r, _ := splitFrames(t)
 	r.settle(t)
 	row := rigWindow.X - gtx1(gutter)
 	a, b := paneBodies(u)
 	head, g := gtx1(paneHeader), gtx1(gutter)
-	foot := rigWindow.Y - gtx1(layoutBalloonBand)
+	foot := rigWindow.Y - gtx1(balloonBand)
 	if a.Min != image.Pt(0, head) || b.Max.X != row {
 		t.Errorf("panes at %v and %v, want them from the stage's corner at (0,%d) to its edge at %d", a, b, head, row)
 	}
@@ -338,21 +339,62 @@ func TestALayoutsPanesAreIslandsOnTheCanvas(t *testing.T) {
 		t.Errorf("the panes are %d apart, want the gutter's %d", b.Min.X-a.Max.X, g)
 	}
 	if a.Max.Y != foot || b.Max.Y != foot {
-		t.Errorf("the panes end at y=%d and %d, want %d, a gutter over the balloons", a.Max.Y, b.Max.Y, foot)
+		t.Errorf("the panes end at y=%d and %d, want %d, over their footers", a.Max.Y, b.Max.Y, foot)
 	}
-	pad := gtx1(balloonPad)
-	first, _ := r.smallestClickAt(image.Pt(pad+1, rigWindow.Y-pad-1))
-	last, _ := r.smallestClickAt(image.Pt(row-pad-1, rigWindow.Y-pad-1))
-	if first.Min.X != pad || first.Max.Y != rigWindow.Y-pad || last.Max.X != row-pad {
-		t.Errorf("the balloons' end items at %v and %v, want them %d inside the stage's sides and foot", first, last, pad)
+	in := gtx1(balloonInset)
+	first, _ := r.smallestClickAt(image.Pt(in+1, rigWindow.Y-in-1))
+	last, _ := r.smallestClickAt(image.Pt(a.Max.X-in-1, rigWindow.Y-in-1))
+	if first.Min.X != in || first.Max.Y != rigWindow.Y-in || last.Max.X != a.Max.X-in {
+		t.Errorf("the footer's end items at %v and %v, want them %d inside the focused pane's sides and foot", first, last, in)
 	}
 	img := renderRig(t, r)
 	th := r.theme
 	if got := img.RGBAAt(a.Max.X+g/2, rigWindow.Y/2); !inkNear(got, th.Canvas) {
 		t.Errorf("the gutter between the panes is %v, want the canvas %v: no island around them", got, th.Canvas)
 	}
-	if got := img.RGBAAt(rigWindow.X/2, foot+g/2); !inkNear(got, th.Canvas) {
-		t.Errorf("the gutter over the balloons is %v, want the canvas %v", got, th.Canvas)
+	bg := u.terms.backgroundOf("a")
+	if got := img.RGBAAt(a.Max.X/2, foot+1); !inkNear(got, bg) {
+		t.Errorf("the ground under the pane's terminal is %v, want the terminal's %v: one island", got, bg)
+	}
+	if got := img.RGBAAt(1, foot-1); !inkNear(got, bg) {
+		t.Errorf("the ground beside the pane's terminal is %v, want the terminal's %v: one island", got, bg)
+	}
+}
+
+// A file dragged over a terminal veils what stands on its island, the footer
+// included, in the island's own color: the ground does not change.
+func TestTheDropVeilKeepsTheIslandsColor(t *testing.T) {
+	for _, lone := range []bool{false, true} {
+		u, r, v := splitFrames(t)
+		if lone {
+			v.hasLayout = false
+		}
+		r.settle(t)
+		still := renderRig(t, r)
+		a, _ := paneBodies(u)
+		ground := []image.Point{{X: 2, Y: a.Min.Y + 2}, {X: 2, Y: rigWindow.Y - 3}}
+		foot := image.Rect(0, rigWindow.Y-gtx1(balloonBand), a.Max.X, rigWindow.Y)
+
+		*flagDropHint = true
+		t.Cleanup(func() { *flagDropHint = false })
+		r.frame()
+		dragged := renderRig(t, r)
+		*flagDropHint = false
+
+		for _, p := range ground {
+			if before, after := still.RGBAAt(p.X, p.Y), dragged.RGBAAt(p.X, p.Y); before != after {
+				t.Errorf("lone %v: the island at %v went from %v to %v under a drag", lone, p, before, after)
+			}
+		}
+		same := true
+		for y := foot.Min.Y; y < foot.Max.Y; y++ {
+			for x := foot.Min.X; x < foot.Max.X; x++ {
+				same = same && still.RGBAAt(x, y) == dragged.RGBAAt(x, y)
+			}
+		}
+		if same {
+			t.Errorf("lone %v: the footer stays lit under a drag", lone)
+		}
 	}
 }
 
@@ -447,8 +489,8 @@ func TestAPanesHeaderIsTheLoneSessionsHeader(t *testing.T) {
 	}
 	img := renderRig(t, pane)
 	head := gtx1(paneHeader)
-	if got := img.RGBAAt(w/3, head-1); !inkNear(got, pane.theme.Background) {
-		t.Errorf("the header's foot is %v, want the pane's ground %v: no hairline", got, pane.theme.Background)
+	if got := img.RGBAAt(w/3, head-1); !inkNear(got, pane.theme.Sidebar) {
+		t.Errorf("the header's foot is %v, want the pane's ground %v: no hairline", got, pane.theme.Sidebar)
 	}
 }
 
@@ -480,8 +522,8 @@ func mixedFrames(t *testing.T, root *paneNode, focus string) (*window, *frameRig
 	return u, r, v
 }
 
-// The balloons' band stays under a layout holding an agent's terminal while
-// the focus moves between a chat and that terminal: no pane is resized.
+// A terminal's pane keeps its footer's band while the focus moves between a
+// chat and it: no pane is resized.
 func TestMovingTheFocusFromAChatToATerminalResizesNoPane(t *testing.T) {
 	root := &paneNode{Axis: splitRow, Ratio: 0.5, First: &paneNode{Session: "s1"}, Second: &paneNode{Session: "s2"}}
 	u, r, v := mixedFrames(t, root, "s1")
@@ -494,8 +536,8 @@ func TestMovingTheFocusFromAChatToATerminalResizesNoPane(t *testing.T) {
 	}
 	chat0, term0 := bodies()
 	c0, r0 := term.vt.Size()
-	if foot := r.size.Y - gtx1(layoutBalloonBand); term0.Max.Y != foot || chat0.Max.Y != foot {
-		t.Fatalf("with the chat in focus the panes end at y=%d and %d, want %d, over the band", chat0.Max.Y, term0.Max.Y, foot)
+	if foot := r.size.Y - gtx1(balloonBand); term0.Max.Y != foot || chat0.Max.Y != r.size.Y {
+		t.Fatalf("with the chat in focus the panes end at y=%d and %d, want the chat at %d and the terminal at %d", chat0.Max.Y, term0.Max.Y, r.size.Y, foot)
 	}
 	v.layout.Focus, v.active = "s2", v.panes["s2"]
 	settledCols(t, r, term)
@@ -520,6 +562,49 @@ func TestALayoutOfChatsHasNoBand(t *testing.T) {
 			t.Errorf("chat %s ends at y=%d, want the stage's foot at %d", id, b.Max.Y, r.size.Y)
 		}
 	}
+}
+
+// The pane out of focus fades, and its quietest line still reads (WCAG AA), on
+// a light ground as on a dark one.
+func TestAPaneOutOfFocusStillReads(t *testing.T) {
+	for name, palette := range map[string]ui.Palette{"dark": ui.Dark, "light": ui.Light} {
+		t.Run(name, func(t *testing.T) {
+			root := &paneNode{Axis: splitRow, Ratio: 0.5, First: &paneNode{Session: "s1"}, Second: &paneNode{Session: "s3"}}
+			_, r, v := mixedFrames(t, root, "s1")
+			r.theme.Palette, r.theme.Surface, r.ground = palette, palette.Background, palette.Background
+			placeholder := func() float64 {
+				r.settle(t)
+				box := labelBox(t, r, startPlaceholder)
+				if box.Min.X >= r.size.X/2 {
+					t.Fatalf("the first placeholder is at %v, want it in the left pane", box)
+				}
+				// its line alone, past the caret: the label's box is the whole field
+				line := image.Rect(box.Min.X+4, box.Min.Y, box.Min.X+180, box.Min.Y+24)
+				return strongestInk(renderRig(t, r), line)
+			}
+			focused := placeholder()
+			v.layout.Focus, v.active = "s3", v.panes["s3"]
+			faded := placeholder()
+			if faded >= focused || faded < 4.5 {
+				t.Errorf("the placeholder reads at %.1f:1 out of focus and %.1f:1 in it, want it fainter but at 4.5:1 or more", faded, focused)
+			}
+		})
+	}
+}
+
+// strongestInk is the best contrast any pixel of box has with its corner.
+func strongestInk(img *image.RGBA, box image.Rectangle) float64 {
+	at := func(x, y int) color.NRGBA {
+		c := img.RGBAAt(x, y)
+		return color.NRGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
+	}
+	ground, best := at(box.Min.X, box.Min.Y), 0.0
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			best = max(best, contrast(at(x, y), ground))
+		}
+	}
+	return best
 }
 
 // In a layout of several projects a pane's header leads with the project, in
@@ -559,5 +644,36 @@ func TestMixedProjectsNeedsTwo(t *testing.T) {
 	two := map[string]sessionView{"a": {projectID: "lich"}, "b": {projectID: "skipo"}}
 	if mixedProjects(one) || !mixedProjects(two) || mixedProjects(nil) {
 		t.Errorf("mixed: one project %v, two %v, none %v", mixedProjects(one), mixedProjects(two), mixedProjects(nil))
+	}
+}
+
+// The terminal's color is the island's only while the island shows the
+// terminal: a session switched to its chat stands on the interface's.
+func TestAChatsIslandIsNotTheTerminalsColor(t *testing.T) {
+	u, r, v := splitFrames(t)
+	v.hasLayout = false
+	r.settle(t)
+	if got := u.islandColor(*v); got == u.theme.Sidebar {
+		t.Fatalf("the terminal's island is %v, the theme's own: the rig's terminal must differ", got)
+	}
+	u.gate = &spawnGate{probe: &fakeProbe{live: true}, invalidate: r.invalidate, deciding: "another"}
+	u.enterChat("a")
+	v.active.View = api.ViewChat
+	if got := u.islandColor(*v); got != u.theme.Sidebar {
+		t.Errorf("the chat's island is %v, want the interface's %v", got, u.theme.Sidebar)
+	}
+}
+
+func TestAnEditorsIslandIsNotTheTerminalsColor(t *testing.T) {
+	light := color.NRGBA{R: 250, G: 250, B: 250, A: 255}
+	u := &window{theme: &ui.Theme{Palette: ui.Dark}, terms: &terminals{byID: map[string]*termView{"s": {background: light}}}}
+	v := stageView{hasActive: true}
+	v.active.ID = "s"
+	if got := u.islandColor(v); got != light {
+		t.Errorf("a terminal alone stands on %v, want its own %v", got, light)
+	}
+	v.hasEditor = true
+	if got := u.islandColor(v); got != ui.Dark.Sidebar {
+		t.Errorf("an editor over an inverted terminal stands on %v, want the theme's %v", got, ui.Dark.Sidebar)
 	}
 }

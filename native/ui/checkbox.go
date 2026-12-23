@@ -16,9 +16,6 @@ var (
 	toggleCheckIcon    = icons.Lucide("check")
 )
 
-// toggleCheckboxFill is dark:bg-input/30.
-const toggleCheckboxFill = 0.3
-
 // CheckboxStyle draws a shadcn Checkbox around a caller-owned Bool.
 // shadow-xs is not drawn: a 5% black shadow is below what the dark canvas
 // can show.
@@ -50,7 +47,7 @@ func (c CheckboxStyle) draw(gtx C) D {
 	focused := !c.Disabled && c.Checked.Focused(gtx)
 
 	// The fill runs under the border, which lands on it.
-	bg := th.Over(Alpha(p.Input, toggleCheckboxFill))
+	bg := inputFill(th)
 	border, fg := th.On(bg).Over(p.Input), p.PrimaryForeground
 	switch {
 	case checked:
