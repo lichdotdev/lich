@@ -22,9 +22,9 @@ func TestTheStripTopsOnlyALoneAgentSession(t *testing.T) {
 		v    stageView
 		want int
 	}{
-		{"an agent's terminal", stageView{active: agent, hasActive: true}, 40},
-		{"an agent's chat", stageView{active: chat, hasActive: true}, 40},
-		{"a provider with no chat", stageView{active: codex, hasActive: true}, 40},
+		{"an agent's terminal", stageView{active: agent, hasActive: true}, 44},
+		{"an agent's chat", stageView{active: chat, hasActive: true}, 44},
+		{"a provider with no chat", stageView{active: codex, hasActive: true}, 44},
 		{"a plain terminal", stageView{active: shell, hasActive: true}, 0},
 		{"a split, whose panes have a header", stageView{hasLayout: true, active: agent, hasActive: true, panes: map[string]sessionView{"a": agent}}, 0},
 		{"a service's console", stageView{active: agent, hasActive: true, hasConsole: true}, 0},
@@ -44,8 +44,8 @@ func TestTheGitPanelLeavesTheStripAlone(t *testing.T) {
 	u.git = newGitPanel(t.Context(), client, &u.root, func() {}, func(ui.Toast) {}, "monospace", 12)
 	u.git.open = true
 	v := stageView{active: sessionView{ID: "a", Kind: "claude"}, hasActive: true, in: busySession()}
-	if got := u.sessionBand(pxGtx(), v); got != 40 {
-		t.Errorf("strip %d under an open Git panel, want 40: the grid is not resized from the top", got)
+	if got := u.sessionBand(pxGtx(), v); got != 44 {
+		t.Errorf("strip %d under an open Git panel, want 44: the grid is not resized from the top", got)
 	}
 }
 

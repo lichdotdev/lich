@@ -38,6 +38,9 @@ func (r PopoverRowStyle) Layout(gtx C) D {
 				gtx.Constraints.Min.Y = gtx.Dp(RowHeight)
 				return layout.W.Layout(gtx, func(gtx C) D {
 					return layout.Inset{Left: Space(2), Right: Space(2), Top: Space(1), Bottom: Space(1)}.Layout(gtx, func(gtx C) D {
+						// the insets leave the height to the row: a Flex would take the
+						// row's own minimum and add them on top
+						gtx.Constraints.Min.Y = 0
 						return r.Content(gtx, th.On(bg))
 					})
 				})

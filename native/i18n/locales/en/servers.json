@@ -21,6 +21,8 @@
     "install": "Installing lich",
     "start": "Starting lich",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "No folder here.",
+    "noMatch": "No folder matches.",
     "open": "Open",
     "retry": "Retry",
     "connectFailed": "Could not connect to {name}: {error}",

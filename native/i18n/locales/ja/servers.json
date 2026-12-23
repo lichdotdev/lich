@@ -21,6 +21,8 @@
     "install": "lich をインストールしています",
     "start": "lich を起動しています",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "ここにフォルダーはありません。",
+    "noMatch": "一致するフォルダーはありません。",
     "open": "開く",
     "retry": "再試行",
     "connectFailed": "{name} に接続できませんでした: {error}",

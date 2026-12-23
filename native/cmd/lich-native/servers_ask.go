@@ -115,7 +115,11 @@ func (u *window) drawServerAsk(gtx C, th *ui.Theme) {
 			children = append(children, layout.Rigid(on.Text(ui.TextXS, detail).Mono().Wrapped().Layout))
 		}
 		if !a.q.Confirm {
-			children = append(children, ui.VGap(2), layout.Rigid(on.Input(&a.secret, "").Layout))
+			// the gap is between ssh's words and the field: a password has none
+			if detail != "" {
+				children = append(children, ui.VGap(2))
+			}
+			children = append(children, layout.Rigid(on.Input(&a.secret, "").Layout))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	}

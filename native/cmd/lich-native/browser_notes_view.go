@@ -293,10 +293,10 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	room.Y -= n.docked
 	el := cssRect(n.draftBox(), scale)
 	at := notePopoverAt(el, d.Size, room, gtx.Dp(ui.Space(3)))
-	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(ui.RadiusLG), gtx.Dp(ui.RadiusLG))
+	n.cut(image.Rectangle{Min: at, Max: at.Add(d.Size)}, gtx.Dp(paneRadius), gtx.Dp(paneRadius))
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	defer noteEnter(gtx, n.openedAt, el.Sub(at), d.Size)()
-	radius := gtx.Dp(ui.RadiusLG)
+	radius := gtx.Dp(paneRadius)
 	ui.ElevationMid.Paint(gtx, th, d.Size, radius)
 	shape := clip.UniformRRect(image.Rectangle{Max: d.Size}, radius)
 	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))

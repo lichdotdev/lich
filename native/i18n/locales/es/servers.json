@@ -21,6 +21,8 @@
     "install": "Instalando lich",
     "start": "Iniciando lich",
     "megabytes": "{received} / {total} MB",
+    "noFolders": "Aquí no hay carpetas.",
+    "noMatch": "Ninguna carpeta coincide.",
     "open": "Abrir",
     "retry": "Reintentar",
     "connectFailed": "No se pudo conectar con {name}: {error}",

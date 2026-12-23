@@ -1,9 +1,11 @@
 package main
 
 import (
+	"image"
 	"testing"
 
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestFirstTourOpensOnlyAfterAFirstRunSetup(t *testing.T) {
@@ -104,5 +106,37 @@ func TestHandoffNeverWaitsOnTheAgent(t *testing.T) {
 	}
 	if handoffTour[0].anchor != tourStage {
 		t.Fatal("the guide does not open on the terminal, where the agent is asked")
+	}
+}
+
+// A step with Back and Next, or one that waits, must not strand somebody with
+// only a mouse: the × on its card closes the guide.
+func TestEveryGuideStepHasAClickableExit(t *testing.T) {
+	size := image.Pt(1200, 800)
+	for _, g := range guides {
+		for i := range g.steps {
+			u := &window{model: newModel(nil, func() {})}
+			r := newFrameRig(size, func(gtx C, th *ui.Theme) {
+				u.theme = th
+				u.tour.Layout(gtx, func(gtx C) D { return D{Size: gtx.Constraints.Max} })
+			})
+			u.startGuide(g.id)
+			// A waiting step still waits, without a window to read its action off.
+			for j := range u.tour.Steps {
+				if u.tour.Steps[j].Until != nil {
+					u.tour.Steps[j].Until = func() bool { return false }
+				}
+			}
+			u.tour.GoTo(i)
+			r.frames(3)
+			if !u.tour.Active() || u.tour.Index() != i {
+				t.Fatalf("guide %s, step %d: the tour is not on the step", g.id, i)
+			}
+			r.click(t, r.smallestClickIn(t, image.Rectangle{Max: size}))
+			r.frames(1)
+			if u.tour.Active() {
+				t.Errorf("guide %s, step %d: the × did not close the guide", g.id, i)
+			}
+		}
 	}
 }

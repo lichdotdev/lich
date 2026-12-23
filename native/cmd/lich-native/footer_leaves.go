@@ -54,7 +54,7 @@ func buttonFace(gtx C, th *ui.Theme, wide, lit, disabled bool, content footerCon
 	if disabled {
 		fg = th.Over(ui.Alpha(fg, footerDisabledOpacity))
 	}
-	h := gtx.Dp(ui.Space(8))
+	h := min(gtx.Dp(balloonItemHeight), gtx.Constraints.Max.Y)
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	pad := ui.Space(2)
 	if !wide {
@@ -81,14 +81,14 @@ func onFill(th *ui.Theme, bg color.NRGBA) *ui.Theme {
 // footerReadoutView is FooterReadout: a reading in its tone, h-8 px-2
 // gap-1.5, hover:bg-accent/50, over a card tooltip of its title and detail.
 func footerReadoutView(gtx C, th *ui.Theme, root *ui.Root, w *footerWidgets, r footerReadout, detail layout.Widget, content footerContent) D {
+	pop := th.Floating().On(th.Floating().Popover)
 	if detail == nil {
-		detail = readoutDetail(th.On(th.Popover), r.Detail)
+		detail = readoutDetail(pop, r.Detail)
 	}
 	title := r.Title
 	if title == "" {
 		title = r.Label
 	}
-	pop := th.On(th.Popover)
 	return footerReadoutFace(gtx, th, root, w, r, ui.Stack(1.5, pop.Text(ui.TextXS, title).Weight(font.Medium).Layout, detail), content)
 }
 
@@ -102,7 +102,7 @@ func footerReadoutFace(gtx C, th *ui.Theme, root *ui.Root, w *footerWidgets, r f
 			if w.click.Hovered() {
 				bg = th.Over(ui.Alpha(th.Accent, readoutHoverOpacity))
 			}
-			gtx.Constraints.Min.Y = gtx.Dp(ui.Space(8))
+			gtx.Constraints.Min.Y = min(gtx.Dp(balloonItemHeight), gtx.Constraints.Max.Y)
 			return layout.Background{}.Layout(gtx,
 				func(gtx C) D { return ui.FillIf(gtx, bg, ui.RadiusMD) },
 				func(gtx C) D {
@@ -206,7 +206,7 @@ func footerText(text string) footerContent {
 func footerSpan(gtx C, th *ui.Theme, root *ui.Root, tip *ui.Tooltip, hint string, maxWidth unit.Dp, glyph layout.Widget, text string) D {
 	return th.Tooltip(root, tip, hint).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(maxWidth))
-		gtx.Constraints.Min.Y = gtx.Dp(ui.Space(8))
+		gtx.Constraints.Min.Y = min(gtx.Dp(balloonItemHeight), gtx.Constraints.Max.Y)
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.W.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

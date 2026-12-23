@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -22,7 +21,7 @@ import (
 // Rows of the members panel and the Add member popover, from the mockup.
 var (
 	memberRowHeight    = ui.Space(8)
-	addMemberWidth     = ui.Space(74)
+	addMemberWidth     = channelMembersWidth - 2*ui.Space(2)
 	addMemberMaxHeight = ui.Space(90)
 	memberFaceSize     = ui.Space(6)
 	// mentionFaceSize keeps a look inside a row of the @ list.
@@ -48,26 +47,33 @@ func (u *window) channelMembers(gtx C, th *ui.Theme, c api.Channel) D {
 	ids := memberIDs(members)
 	rows := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			return th.MenuHeader(gtx, i18n.T("bots.channels.members"), strconv.Itoa(len(c.Members)))
-		}),
-		ui.VGap(1),
-		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return s.order.List(gtx, ui.SortList{Within: true}, ids, func(gtx C, i int) D {
 				return s.order.Item(gtx, ids[i], func(gtx C) D { return u.memberRow(gtx, th, members[i], i == 0 && s.order.Dragging() == "", dragEnded) }, nil)
 			})
 		}),
-		ui.VGap(2),
+		ui.VGap(4),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, th.Footnote(i18n.T("bots.channels.howItWakes")).Layout)
+			// not th.Footnote, whose own sides would set it in past the title
+			note := th.Text(ui.TextXS, i18n.T("bots.channels.howItWakes")).Muted()
+			note.MaxLines = 0
+			return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, note.Layout)
 		}),
 		layout.Flexed(1, layout.Spacer{}.Layout),
 		layout.Rigid(func(gtx C) D { return layout.Center.Layout(gtx, func(gtx C) D { return u.addMember(gtx, th, c) }) }),
 	}
-	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min = gtx.Constraints.Max
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	})
+	gtx.Constraints.Min = gtx.Constraints.Max
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return th.ScreenHeader(gtx, i18n.T("bots.channels.members"), layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(len(c.Members))).Muted().Layout))
+		}),
+		layout.Flexed(1, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min = gtx.Constraints.Max
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+			})
+		}),
+	)
 }
 
 func memberIDs(members []api.ChannelMember) []string {
@@ -152,14 +158,14 @@ func (u *window) memberRow(gtx C, th *ui.Theme, m api.ChannelMember, first, drag
 		ui.ElevationMid.Paint(gtx, th, image.Pt(gtx.Constraints.Max.X, gtx.Dp(memberRowHeight)), r)
 		th = th.On(th.Popover)
 	}
-	d := th.NavRow(gtx, click, false, memberRowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
+	d := th.NavRow(gtx, click, false, memberRowHeight, rowInset, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, member.look, sv, gtx.Now, memberFaceSize) }),
+			layout.Rigid(func(gtx C) D { return memberFace(gtx, th, member.look, sv, gtx.Now) }),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextSM, m.Label).Weight(font.Medium).Truncated().Layout),
+			layout.Rigid(th.Text(ui.TextSM, m.Label).In(th.Soft()).Truncated().Layout),
 			ui.Gap(1.5),
 			layout.Flexed(1, func(gtx C) D {
-				return roleWithNote(gtx, th.Text(ui.TextXS, member.role).Muted().Truncated().Layout, th.Text(ui.TextXS, note).Muted().Layout)
+				return roleWithNote(gtx, th.Text(ui.TextXS, member.role).In(th.Dim()).Truncated().Layout, th.Text(ui.TextXS, note).In(th.Dim()).Layout)
 			}),
 			ui.Gap(botRoleGap),
 			layout.Rigid(func(gtx C) D {
@@ -200,6 +206,14 @@ func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Tim
 		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
 	}
 	return drawLook(gtx, look, sv.pose(now), size)
+}
+
+// memberFace is memberAvatar in a channel's lists and thread, a provider's
+// mark centred in the box a look takes, so the text after either starts on one
+// column.
+func memberFace(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(memberFaceSize), gtx.Dp(memberFaceSize)))
+	return layout.Center.Layout(gtx, func(gtx C) D { return memberAvatar(gtx, th, look, sv, now, memberFaceSize) })
 }
 
 // mentionMembers is c's members as the @ list offers them, each with its
@@ -246,10 +260,10 @@ func (u *window) addMember(gtx C, th *ui.Theme, c api.Channel) D {
 	candidates := u.model.bots.among(p.ID)
 	panel := th.DropdownPanel(&u.root, &s.addMember, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberPicks(gtx, th, c, candidates)
-	}).Above()
+	}).Above().Centered()
 	panel.MaxHeight = addMemberMaxHeight
 	b := th.Button(&s.addButton, i18n.T("bots.channels.addMember"))
-	b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeSM
+	b.Icon, b.Variant, b.Size = icPlus, ui.VariantSecondary, ui.SizeSM
 	return panel.Layout(gtx, b.Layout)
 }
 
@@ -327,10 +341,10 @@ func (u *window) memberPick(gtx C, th *ui.Theme, b *ui.Bool, sess backend.Sessio
 				ui.Gap(2),
 				layout.Rigid(lookWidget(bot.Look, botPose{name: poseIdle, still: true}, memberFaceSize)),
 				ui.Gap(2),
-				layout.Rigid(th.Text(ui.TextSM, sess.Label).Weight(font.Medium).Truncated().Layout),
+				layout.Rigid(th.Text(ui.TextSM, sess.Label).In(th.Soft()).Truncated().Layout),
 				ui.Gap(1.5),
-				layout.Flexed(1, th.Text(ui.TextXS, bot.Role).Muted().Truncated().Layout),
-				layout.Rigid(th.Text(ui.TextXS, note).Muted().Layout),
+				layout.Flexed(1, th.Text(ui.TextXS, bot.Role).In(th.Dim()).Truncated().Layout),
+				layout.Rigid(th.Text(ui.TextXS, note).In(th.Dim()).Layout),
 			)
 		})
 	})

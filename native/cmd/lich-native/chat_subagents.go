@@ -102,7 +102,7 @@ func (u *window) subagentsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 	t := &p.tools
 	subagents := subagentsOrdered(u.model.chat.subagentsOf(sv.ID))
 	if len(subagents) == 0 {
-		return toolsNote(gtx, th, i18n.T("chat.subagents.none"))
+		return toolsEmpty(gtx, th, i18n.T("chat.subagents.title"), i18n.T("chat.subagents.none"))
 	}
 	running := slices.IndexFunc(subagents, func(a backend.ChatSubagent) bool { return a.State != api.SubagentRunning })
 	if running < 0 {

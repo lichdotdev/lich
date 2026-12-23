@@ -11,6 +11,7 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 
 	driver "github.com/lichdotdev/gio-driver"
@@ -332,6 +333,8 @@ func (u *window) tourActions(gtx C, th *ui.Theme, s driver.StepState) D {
 func forward(gtx C, from *ui.Clickable, to *widget.Clickable) {
 	if from.Clicked(gtx) {
 		to.Click()
+		// the driver has read its input for this frame already
+		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 

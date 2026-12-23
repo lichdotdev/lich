@@ -259,7 +259,6 @@
     "done": "{done} de {total} hechas"
   },
   "tools": {
-    "loading": "Cargando…",
     "keys": {
       "close": "cerrar",
       "back": "volver"
@@ -284,7 +283,10 @@
       "disabled": "desactivado en este proyecto"
     },
     "mcpNone": "{provider} no le dice a lich cuáles son sus servidores MCP. Cambia a TUI y usa su propio /mcp.",
+    "noServers": "No hay ningún servidor MCP configurado.",
     "skillsNone": "{provider} no separa sus skills de los demás comandos. Están en la lista de /.",
+    "noSkills": "No hay ninguna skill configurada.",
+    "noSkillMatch": "Ninguna skill coincide.",
     "back": "Servidores",
     "act": {
       "signIn": "Iniciar sesión",
@@ -450,6 +452,7 @@
     "search": "Buscar plugins",
     "none": "{provider} no le dice a lich cuáles son sus plugins. Cambia a TUI y usa su propio /plugin.",
     "noneFound": "Ningún plugin coincide.",
+    "noMarkets": "No hay ningún marketplace añadido.",
     "noneInstalled": "No hay ningún plugin instalado aquí.",
     "scope": {
       "user": "usuario",
