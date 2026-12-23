@@ -38,5 +38,17 @@ func TestANarrowMergeStripAsksWithItsButtonsUnderTheQuestion(t *testing.T) {
 		if text.Max.X <= keep.Min.X {
 			t.Errorf("Keep at %v stands beside the question at %v and squeezes it", keep, text)
 		}
+		// Two buttons wider than the column take a line each, or one is cut.
+		wide := func(key string) int {
+			button := r.theme.Button(new(ui.Clickable), i18n.T(key))
+			button.Size = ui.SizeSM
+			return naturalWidth(fitContext(900), button.Layout)
+		}
+		abort := labelBox(t, r, i18n.T("git.merge.abort"))
+		// The strip's insets and the gap between the two.
+		room := narrowDiffColumn - int(ui.Space(3)+ui.Space(2)+ui.Space(2))
+		if wide("git.merge.keep")+wide("git.merge.abort") > room && abort.Min.Y <= keep.Min.Y {
+			t.Errorf("Abort at %v shares the line of Keep at %v, wider than the column", abort, keep)
+		}
 	})
 }

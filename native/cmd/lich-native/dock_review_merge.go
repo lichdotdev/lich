@@ -138,7 +138,7 @@ func (p *reviewPanel) mergeSides(th *ui.Theme, tone color.NRGBA, left int) (text
 	m := &p.merge
 	row := func(first, second layout.Widget) layout.Widget {
 		return func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(first), ui.Gap(2), layout.Rigid(second))
+			return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx, ui.WrapItem(first), ui.WrapItem(second))
 		}
 	}
 	if m.asking {
