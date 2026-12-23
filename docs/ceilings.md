@@ -3613,7 +3613,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   with SIGBUS; the window took the session that ran the gate down with it. `/tmp` is tmpfs on many distributions, so the Go
   build's temporaries count as RAM too. Nothing in lich bounds what a session spends; a
   session's own scope (Spawn, start and resume) only keeps the kill off the window. The way around it is
-  in CLAUDE.md › Local Gate: one step at a time, in a `systemd-run --user --scope` with `MemoryMax`, with
+  in CLAUDE.md › Local Gate: every step through `.claude/skills/lich-build-dev/gate.sh`, which puts the steps of
+  every session in one systemd slice with a single memory and CPU limit sized from the machine, with
   `GOTMPDIR`/`TMPDIR` on a short path on disk (`/var/tmp/lich-gate`; under `~/.cache` the sandbox suite's
   Unix sockets outgrew the 108-byte limit); there a step over the limit is the one killed. macOS and Windows have no
   equivalent here.
