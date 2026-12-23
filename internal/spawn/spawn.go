@@ -615,7 +615,11 @@ func (s *Service) resolveCheckout(target store.Project, worktree, base string) (
 	if labelTaken(target, worktree, "") {
 		label = ""
 	}
-	if path, ok := s.checkoutAt(target, worktree); ok {
+	path, ok, err := s.checkoutAt(target, worktree)
+	if err != nil {
+		return checkout{}, err
+	}
+	if ok {
 		return checkout{path: path, label: label}, nil
 	}
 	wt, err := s.addWorktree(target, worktree, base)

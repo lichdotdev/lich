@@ -95,6 +95,85 @@ func TestAForgedWorktreeIsNoCheckout(t *testing.T) {
 	}
 }
 
+func TestAProjectRedirectedToAnotherRepositoryIsRefused(t *testing.T) {
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	replaceGit := func(t *testing.T, repo string) string {
+		t.Helper()
+		link := filepath.Join(repo, ".git")
+		if err := os.RemoveAll(link); err != nil {
+			t.Fatal(err)
+		}
+		return link
+	}
+	for name, redirect := range map[string]func(t *testing.T, repo, other, linked string){
+		"by its common directory": func(t *testing.T, repo, other, _ string) {
+			write(t, filepath.Join(repo, ".git", "commondir"), filepath.Join(other, ".git"))
+		},
+		"by a git file": func(t *testing.T, repo, other, _ string) {
+			write(t, replaceGit(t, repo), "gitdir: "+filepath.ToSlash(filepath.Join(other, ".git")))
+		},
+		"by a symlink": func(t *testing.T, repo, other, _ string) {
+			if err := os.Symlink(filepath.Join(other, ".git"), replaceGit(t, repo)); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+		},
+		"to a worktree's entry": func(t *testing.T, repo, _, linked string) {
+			content, err := os.ReadFile(filepath.Join(linked, ".git"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, replaceGit(t, repo), strings.TrimSpace(string(content)))
+		},
+		"by a symlink to a worktree's git file": func(t *testing.T, repo, _, linked string) {
+			if err := os.Symlink(filepath.Join(linked, ".git"), replaceGit(t, repo)); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			repo, _ := initRepo(t)
+			other, git := initRepo(t)
+			linked := filepath.Join(t.TempDir(), "theirs")
+			git("worktree", "add", "-b", "theirs", linked)
+			redirect(t, repo, other, linked)
+			if list := gitIn(t, repo)("worktree", "list", "--porcelain"); !strings.Contains(list, "refs/heads/theirs") {
+				t.Fatalf("git does not follow the redirection, so this proves nothing:\n%s", list)
+			}
+			svc := &Service{}
+			refused := func(what string, err error) {
+				t.Helper()
+				if err == nil || !strings.Contains(err.Error(), "does not name it as a checkout") {
+					t.Errorf("%s = %v, want it refused", what, err)
+				}
+			}
+			checkouts, err := svc.ListCheckouts(t.Context(), api.PathOptions{Path: repo})
+			refused("ListCheckouts", err)
+			if len(checkouts) != 0 {
+				t.Errorf("ListCheckouts = %+v, want none", checkouts)
+			}
+			branches, err := svc.ListBranches(t.Context(), api.PathOptions{Path: repo})
+			refused("ListBranches", err)
+			if len(branches.Worktrees) != 0 {
+				t.Errorf("ListBranches offers %+v, want none", branches.Worktrees)
+			}
+			_, err = svc.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "proj", Name: "fresh", Base: "main"})
+			refused("CreateWorktree", err)
+			if branchExists(other, "fresh") {
+				t.Error("the refused worktree left a branch in the other repository")
+			}
+			if common, err := OwnCommonDir(repo); err == nil {
+				t.Errorf("OwnCommonDir = %q, want it refused", common)
+			}
+		})
+	}
+}
+
 func TestALinkedWorktreeIsACheckout(t *testing.T) {
 	outside := func(t *testing.T) string { return filepath.Join(t.TempDir(), "wt") }
 	for name, arrange := range map[string]func(t *testing.T) (project, worktree string){
@@ -130,6 +209,34 @@ func TestALinkedWorktreeIsACheckout(t *testing.T) {
 			git("init", "-q", "--separate-git-dir", filepath.Join(t.TempDir(), "meta"))
 			git("worktree", "add", "-b", "feature", wt)
 			return repo, wt
+		},
+		"of a submodule": func(t *testing.T) (string, string) {
+			_, git := initRepo(t)
+			source, _ := initRepo(t)
+			wt := outside(t)
+			git("-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "sub")
+			sub := filepath.Join(strings.TrimSpace(git("rev-parse", "--show-toplevel")), "sub")
+			gitIn(t, sub)("worktree", "add", "-b", "feature", wt)
+			return sub, wt
+		},
+		"of a project in a directory of the repository": func(t *testing.T) (string, string) {
+			repo, git := initRepo(t)
+			project, wt := filepath.Join(repo, "packages", "app"), outside(t)
+			if err := os.MkdirAll(project, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			git("worktree", "add", "-b", "feature", wt)
+			return project, wt
+		},
+		"of a project linked by relative paths": func(t *testing.T) (string, string) {
+			repo, git := initRepo(t)
+			project := filepath.Join(repo, "project")
+			if _, ok := gitQuiet(repo, "worktree", "add", "--relative-paths", "-b", "own", project); !ok {
+				t.Skip("this git links worktrees by absolute paths only")
+			}
+			wt := outside(t)
+			git("worktree", "add", "-b", "feature", wt)
+			return project, wt
 		},
 		"reached through a symlink": func(t *testing.T) (string, string) {
 			repo, git := initRepo(t)

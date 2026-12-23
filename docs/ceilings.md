@@ -2518,8 +2518,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   mount, is refused the same way. A worktree the repository registers counts only when its directory's own `.git`
   leads back to that repository (`internal/project/worktreelink.go`), since a confined agent writes the
   registration: any other is left out of every list a session is opened from, and its branch name is refused, not
-  created. It is asked when the worktree is listed, so on a session reopened later in a checkout it already had
-  only the checks above run. lich's worktrees and bots' homes open wherever they are, one directory for
+  created. The repository has to name the project back too (`OwnCommonDir`), or nothing of it is listed and the
+  confined session is refused: a linked worktree moved by hand is, until `git worktree repair`. A separate git
+  directory, a bare one named by a `.git` file and a submodule's name no checkout, so any of those is taken at the
+  `.git` file's word. The listing is checked when it is read: a session reopened in a checkout it already had gets
+  the repository's check and the ones above, not the listing's. lich's worktrees and bots' homes open wherever they are, one directory for
   `XDG_CONFIG_HOME` and `XDG_DATA_HOME` included. The two paths are spelled in `internal/sandbox` as well as where
   lich creates them, and a lich directory moved elsewhere by
   `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is followed, a symlinked one to its target. A confined session is also

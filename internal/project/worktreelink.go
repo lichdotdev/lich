@@ -10,11 +10,95 @@ import (
 	"strings"
 )
 
+// OwnCommonDir is GitCommonDir for a directory whose repository also answers
+// for it, and an error when it does not: what a checkout's .git says is a
+// confined agent's to write, and must not reach another repository. It is ""
+// outside a repository.
+func OwnCommonDir(dir string) (string, error) {
+	path := GitCommonDir(dir)
+	if path == "" {
+		return "", nil
+	}
+	common, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("read the repository of %s: %w", dir, err)
+	}
+	for top := canonicalPath(dir); ; top = filepath.Dir(top) {
+		if link, err := os.Lstat(filepath.Join(top, ".git")); err == nil {
+			if ownedBy(top, link, common) {
+				return path, nil
+			}
+			break
+		}
+		// A bare repository is its own common directory.
+		if isDir(top, common) {
+			return path, nil
+		}
+		if filepath.Dir(top) == top {
+			break
+		}
+	}
+	return "", fmt.Errorf("%s uses the git repository at %s, which does not name it as a checkout, so lich will not use it. If you moved this checkout yourself, run git worktree repair in it.", dir, path)
+}
+
+// ownedBy reports whether the repository at common has top, whose .git is link,
+// for a checkout.
+func ownedBy(top string, link, common os.FileInfo) bool {
+	gitDir, err := gitDirOf(top)
+	if err != nil {
+		return false
+	}
+	if link.IsDir() {
+		return isDir(gitDir, common)
+	}
+	if isDir(gitDir, common) {
+		// A separate git directory or a submodule's names no checkout. One
+		// that is the .git of a directory is that directory's.
+		other, err := os.Lstat(filepath.Join(filepath.Dir(gitDir), ".git"))
+		return errors.Is(err, fs.ErrNotExist) || err == nil && !os.SameFile(other, common)
+	}
+	if !linkedTo(gitDir, common) {
+		return false
+	}
+	back, err := os.ReadFile(filepath.Join(gitDir, "gitdir"))
+	if err != nil {
+		return false
+	}
+	own, err := os.Stat(top)
+	return err == nil && isDir(filepath.Dir(pathIn(gitDir, string(back))), own)
+}
+
+// isDir reports whether path is the directory info describes.
+func isDir(path string, info os.FileInfo) bool {
+	got, err := os.Stat(path)
+	return err == nil && os.SameFile(got, info)
+}
+
+// linkedTo reports whether gitDir is a linked worktree's entry in the
+// repository at common.
+func linkedTo(gitDir string, common os.FileInfo) bool {
+	entries := filepath.Dir(gitDir)
+	return filepath.Base(entries) == "worktrees" && isDir(filepath.Dir(entries), common)
+}
+
+// pathIn is the path a git link file in dir holds, relative to dir or not.
+func pathIn(dir, content string) string {
+	path := strings.TrimRight(content, "\r\n")
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	return path
+}
+
 // ownCheckouts keeps the listed entries that are checkouts of the repository at
 // projectPath. git lists whatever directory an entry under .git/worktrees
 // names, and a confined agent writes there, so the directory has to say it too.
 func ownCheckouts(projectPath string, listed []Worktree) ([]Worktree, error) {
-	common, err := os.Stat(GitCommonDir(projectPath))
+	path, err := OwnCommonDir(projectPath)
+	if err != nil {
+		return nil, err
+	}
+	common, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("find the repository of %s: %w", projectPath, err)
 	}
@@ -26,15 +110,7 @@ func ownCheckouts(projectPath string, listed []Worktree) ([]Worktree, error) {
 // answers for a repository around path, and by a configuration the agent writes.
 func checkoutOf(path string, common os.FileInfo) bool {
 	gitDir, err := gitDirOf(path)
-	if err != nil {
-		return false
-	}
-	isCommon := func(dir string) bool {
-		info, err := os.Stat(dir)
-		return err == nil && os.SameFile(info, common)
-	}
-	entries := filepath.Dir(gitDir)
-	return isCommon(gitDir) || filepath.Base(entries) == "worktrees" && isCommon(filepath.Dir(entries))
+	return err == nil && (isDir(gitDir, common) || linkedTo(gitDir, common))
 }
 
 // gitDirOf is the metadata directory path's own .git is or, in a linked
@@ -56,14 +132,11 @@ func gitDirOf(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir, ok := strings.CutPrefix(strings.TrimRight(string(content), "\r\n"), "gitdir: ")
+	dir, ok := strings.CutPrefix(string(content), "gitdir: ")
 	if !ok {
 		return "", fmt.Errorf("%s names no git directory", link)
 	}
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(path, dir)
-	}
-	return canonicalPath(dir), nil
+	return canonicalPath(pathIn(path, dir)), nil
 }
 
 // refuseForeign is an error when a directory that is no checkout of the

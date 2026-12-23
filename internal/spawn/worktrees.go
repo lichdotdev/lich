@@ -70,10 +70,10 @@ func sessionsIn(p store.Project, path string) []string {
 
 // checkoutAt finds an existing worktree by branch name, so opening a session in
 // one is not the same operation as creating it.
-func (s *Service) checkoutAt(target store.Project, name string) (string, bool) {
+func (s *Service) checkoutAt(target store.Project, name string) (string, bool, error) {
 	found, err := s.worktrees.ListCheckouts(context.Background(), api.PathOptions{Path: target.Path})
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
 	// Case-insensitively, as every other name lookup here reads a branch
 	// (resolveBase, labelTaken, findSession): an exact match would tell an
@@ -81,8 +81,8 @@ func (s *Service) checkoutAt(target store.Project, name string) (string, bool) {
 	// by creating a second branch beside it.
 	for _, wt := range found {
 		if strings.EqualFold(wt.Name, name) {
-			return wt.Path, true
+			return wt.Path, true, nil
 		}
 	}
-	return "", false
+	return "", false, nil
 }

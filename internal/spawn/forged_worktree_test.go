@@ -87,3 +87,39 @@ func sameDir(t *testing.T, got os.FileInfo, path string) bool {
 	}
 	return os.SameFile(got, want)
 }
+
+func TestAConfinedSessionOpensNoCheckoutOfARedirectedProject(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, other := t.TempDir(), t.TempDir()
+	for dir, branch := range map[string]string{repo: "main", other: "theirs"} {
+		for _, args := range [][]string{
+			{"init", "-q", "-b", branch},
+			{"-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "x"},
+		} {
+			if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "commondir"), []byte(filepath.Join(other, ".git")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range providers.Registry {
+		sessions := &fakeSessions{projects: []store.Project{{
+			ID: "p1", Name: "proj", Path: repo, Sessions: []store.Session{{ID: "s1", Label: "S", Kind: p.ID}},
+		}}}
+		term := &fakeTerminal{}
+		svc := New(sessions, project.New(nil), term, &fakeEvents{})
+		ctx := scope.With(t.Context(), "s1")
+		_, opened := svc.Open(ctx, OpenOptions{From: "s1", Worktree: "theirs"})
+		_, subagent := svc.OpenSubagent(ctx, OpenSubagentOptions{From: "s1", Worktree: "theirs"})
+		for way, err := range map[string]error{"open": opened, "subagent": subagent} {
+			if err == nil || !strings.Contains(err.Error(), "does not name it as a checkout") {
+				t.Errorf("%s/%s: err = %v, want the project refused", p.ID, way, err)
+			}
+		}
+		if len(term.spawns) != 0 {
+			t.Errorf("%s: a session started in %s", p.ID, term.spawns[0].cwd)
+		}
+	}
+}
