@@ -101,6 +101,11 @@ func shareTray(gtx C, room, rows, failure int) trayShare {
 		*part, spare = *part+more, spare-more
 	}
 	grow(&s.failure, failure)
+	if s.failure < failure {
+		// Whole lines: half of one reads as a cut.
+		part := s.failure % gtx.Dp(noteFailureMin)
+		s.failure, spare = s.failure-part, spare+part
+	}
 	if s.closing > 0 {
 		grow(&s.closing, gtx.Dp(noteClosingMax))
 	}
@@ -561,7 +566,7 @@ func (u *window) trayParts(gtx C, n *browserNotes, room image.Point) ([]layout.F
 		height += gtx.Dp(gap) + size
 	}
 	if share.failure > 0 {
-		add(0, share.failure, func(gtx C) D { return trayFailure(gtx, th, n) })
+		add(0, share.failure, func(gtx C) D { return trayFailure(gtx, th, n, share.failure < why) })
 	}
 	var closing recorded
 	left := room.Y - height
@@ -649,12 +654,16 @@ func failureLabel(th *ui.Theme, n *browserNotes) ui.LabelStyle {
 }
 
 // trayFailure is why the last send failed, its text starting where the rows'
-// marks do.
-func trayFailure(gtx C, th *ui.Theme, n *browserNotes) D {
+// marks do. Where it scrolls, its lines end before the bar.
+func trayFailure(gtx C, th *ui.Theme, n *browserNotes, scrolls bool) D {
 	n.failureList.Axis = layout.Vertical
+	var bar unit.Dp
+	if scrolls {
+		bar = ui.Space(3)
+	}
 	return noteRowInset.Layout(gtx, func(gtx C) D {
 		return th.ThinScrollArea(&n.failureList).Layout(gtx, 1, func(gtx C, _ int) D {
-			return failureLabel(th, n).Layout(gtx)
+			return layout.Inset{Right: bar}.Layout(gtx, failureLabel(th, n).Layout)
 		})
 	})
 }

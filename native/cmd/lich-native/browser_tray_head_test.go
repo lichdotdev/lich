@@ -108,7 +108,8 @@ func TestAShortPageKeepsTheTraysHeadWhole(t *testing.T) {
 	}
 }
 
-// The rows give way first, then the closing note, then the failure.
+// The rows give way first, then the closing note, then the failure,
+// which keeps whole lines.
 func TestTheTraySharesAShortPageInOrder(t *testing.T) {
 	const rows, failure = 84, 64
 	gtx := C{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
@@ -119,11 +120,11 @@ func TestTheTraySharesAShortPageInOrder(t *testing.T) {
 		{400, trayShare{rows: 28, closing: 96, failure: 64}},
 		{150, trayShare{rows: 28, closing: 50, failure: 64}},
 		{136, trayShare{rows: 28, closing: 36, failure: 64}},
-		{100, trayShare{rows: 28, closing: 36, failure: 28}},
+		{100, trayShare{rows: 28, closing: 48, failure: 16}},
 		{88, trayShare{rows: 28, closing: 36, failure: 16}},
-		{87, trayShare{closing: 36, failure: 47}},
+		{87, trayShare{closing: 51, failure: 32}},
 		{56, trayShare{closing: 36, failure: 16}},
-		{55, trayShare{failure: 55}},
+		{55, trayShare{failure: 48}},
 	} {
 		if got := shareTray(gtx, tc.room, rows, failure); got != tc.want {
 			t.Errorf("%d of room: %+v, want %+v", tc.room, got, tc.want)
