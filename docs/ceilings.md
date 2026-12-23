@@ -1667,8 +1667,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Code seat drawn the other way with the readout on, is left out. `usageBotOf` finds the bot by going up the
   sessions that opened one another, as they stand when the spend is filed, so a chain broken on the way up leaves
   what is under the break to no bot: a session deleted, a closed card resumed (it comes back under a new id, which
-  the sessions it had opened do not name), or a bot moved to another agent, whose old seats' sessions lead to the
-  chat it left. A seat that starts a new conversation keeps its id, and one replaced after its card closed still
+  the sessions it had opened do not name), or a bot moved to another agent, login or session: the ones it and its
+  old seats had opened still lead to the chat it left, so what they spend after the move counts for no bot. A seat that starts a new conversation keeps its id, and one replaced after its card closed still
   leads to its member. Days filed before stay under the bot, or none, they were filed under. A session made a bot mid-day has that whole day
   counted, and a chat a bot left for another agent still counts under the bot until midnight when it had spent
   that day. The window hears of new spend within a tick (`noteSpend`).

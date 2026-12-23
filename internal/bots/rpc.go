@@ -376,15 +376,20 @@ func (s *Service) Runs(_ context.Context, o api.BotRunsOptions) ([]api.RoutineRu
 	return runs, nil
 }
 
-// Resume lifts a bot's pause, whatever set it. One past its spend limit runs
-// past it until midnight, or its next routine would pause it again.
+// Resume lifts a bot's pause, whatever set it. One its spend limit paused runs
+// past it until midnight, or its next routine would pause it again; one paused
+// for anything else keeps the limit, which its person was not told of.
 func (s *Service) Resume(_ context.Context, o api.SessionIDOptions) (api.None, error) {
 	now := s.now()
+	bot, _, err := s.store.Bot(o.ID)
+	if err != nil {
+		return api.None{}, err
+	}
 	spends, err := s.spends(now)
 	if err != nil {
 		return api.None{}, err
 	}
-	if overSpend(spends[o.ID]) {
+	if bot.PausedUntil > now.Unix() && bot.PausedReason == api.PausedSpend && overSpend(spends[o.ID]) {
 		if err := s.store.ResumeBotSpend(o.ID, now.Format(time.DateOnly)); err != nil {
 			return api.None{}, err
 		}
