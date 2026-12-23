@@ -36,6 +36,8 @@ type selectRig struct {
 	paths  *Paths
 	at     time.Duration
 	theme  *ui.Theme
+	// height is the room the body is laid out in, 400 when 0.
+	height int
 }
 
 const selectWidth = 240
@@ -55,8 +57,12 @@ func (r *selectRig) th() *ui.Theme {
 }
 
 func (r *selectRig) gtx(ops *op.Ops) C {
+	height := r.height
+	if height == 0 {
+		height = 400
+	}
 	return layout.Context{Ops: ops, Now: time.Unix(1, 0), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
-		Constraints: layout.Constraints{Max: image.Pt(selectWidth, 400)}, Source: r.router.Source()}
+		Constraints: layout.Constraints{Max: image.Pt(selectWidth, height)}, Source: r.router.Source()}
 }
 
 func (r *selectRig) frame() {
@@ -397,6 +403,7 @@ func TestEscapeAndAPressElsewhereDropTheSelection(t *testing.T) {
 func TestASelectionSurvivesARenderUnlessItsTextChanged(t *testing.T) {
 	r := newSelectRig(t, "First paragraph stays.\n\nSecond one grows")
 	r.click(r.runeAt(0), 0)
+	r.at += time.Second
 	r.drag(r.edgeOf(0), r.edgeOf(5))
 	r.src += " as it streams"
 	r.frame()
@@ -419,6 +426,7 @@ func TestASelectionSurvivesARenderUnlessItsTextChanged(t *testing.T) {
 func TestADragSurvivesTheAnswerGrowing(t *testing.T) {
 	r := newSelectRig(t, wrapped)
 	r.click(r.runeAt(0), 0)
+	r.at += time.Second
 	r.send(pointer.Press, r.edgeOf(0), 0)
 	r.send(pointer.Move, r.edgeOf(3), 0)
 	r.src += " further"
@@ -517,27 +525,202 @@ func (r *selectRig) cellOrigin(n int) f32.Point {
 	return f32.Pt(0, 0).Sub(r.cell(n).sel.press)
 }
 
-// A table is read row by row, left to right: a cell beside the pointer is
-// before or after it, never cut at the pointer's height.
-func TestADragAcrossATableSelectsItsCellsInReadingOrder(t *testing.T) {
+// A drag inside a table takes the rectangle of cells between the press and the
+// pointer: down a column selects that column alone.
+func TestADragInATableSelectsTheCellsBetween(t *testing.T) {
 	r := newSelectRig(t, acrossTable)
-	alpha, one, gamma := r.cellOrigin(2), r.cellOrigin(3), r.cellOrigin(4)
+	what, alpha, one, gamma := r.cellOrigin(1), r.cellOrigin(2), r.cellOrigin(3), r.cellOrigin(4)
 	if alpha.Y != one.Y || r.cell(2).sel.bounds.Max.Y <= 30 {
 		t.Fatal("alpha beta does not wrap beside the long cell")
 	}
-	r.drag(alpha.Add(f32.Pt(1, 5)), one.Add(f32.Pt(20, 5)))
-	if got := r.selected(2); got != "alpha beta" {
-		t.Errorf("dragged right into the next cell, the first one selected %q, want all of it", got)
+	in := f32.Pt(10, 5)
+	for _, c := range []struct {
+		name     string
+		from, to f32.Point
+		want     string
+	}{
+		{"down the first column", r.cellOrigin(0).Add(in), gamma.Add(in), "Name\nalpha beta\ngamma"},
+		{"up the first column", gamma.Add(in), alpha.Add(in), "alpha beta\ngamma"},
+		{"down the second column", what.Add(in), one.Add(in), "What it does here\none two three four five six seven eight nine ten eleven"},
+		{"along a row", alpha.Add(in), one.Add(in), "alpha beta\tone two three four five six seven eight nine ten eleven"},
+		{"across both", one.Add(in), gamma.Add(in), "alpha beta\tone two three four five six seven eight nine ten eleven\ngamma\tshort"},
+		{"past the table's end", alpha.Add(in), gamma.Add(f32.Pt(10, 80)), "alpha beta\ngamma"},
+	} {
+		r.at += time.Second
+		r.drag(c.from, c.to)
+		if got := r.copied(); got != c.want {
+			t.Errorf("%s: copied %q, want %q", c.name, got, c.want)
+		}
 	}
-	r.drag(r.cellOrigin(1).Add(f32.Pt(1, 5)), alpha.Add(f32.Pt(1, float32(r.cell(2).sel.bounds.Max.Y-6))))
-	if got := r.selected(3); got != "" {
-		t.Errorf("dragged down into the first column, the cell after the pointer selected %q", got)
+	if got := r.cache.Selection("k"); got != "alpha beta\ngamma" {
+		t.Errorf("Selection is %q", got)
 	}
-	r.drag(gamma.Add(f32.Pt(10, 5)), one.Add(f32.Pt(20, 5)))
-	if got := r.selected(2); got != "" {
-		t.Errorf("dragged up into the second column, the cell before the pointer selected %q", got)
+	r.at += time.Second
+	r.drag(alpha.Add(in), one.Add(in))
+	if got, want := r.cache.Selection("k"), "alpha beta | one two three four five six seven eight nine ten eleven"; got != want {
+		t.Errorf("a row reads %q, want %q", got, want)
 	}
-	if got := r.selected(3); got == "" {
-		t.Error("dragged up into the second column, the cell under the pointer selected nothing")
+}
+
+// Inside one cell a drag still selects by character.
+func TestADragInsideATableCellSelectsItsCharacters(t *testing.T) {
+	r := newSelectRig(t, acrossTable)
+	name := r.cellOrigin(0)
+	r.drag(name.Add(f32.Pt(0, 5)), name.Add(f32.Pt(18, 5)))
+	if got := r.copied(); got == "" || got == "Name" || !strings.HasPrefix("Name", got) {
+		t.Errorf("copied %q, want the start of Name", got)
+	}
+}
+
+func TestASelectionThatLeavesATableTakesItsRowsWhole(t *testing.T) {
+	r := newSelectRig(t, "Before.\n\n| a | b |\n|---|---|\n| c | d |\n| e | f |\n\nAfter it.")
+	d := r.cellOrigin(4)
+	end := r.cellOrigin(7).Add(f32.Pt(200, 5))
+	r.at += time.Second
+	r.drag(d.Add(f32.Pt(2, 5)), end)
+	if got, want := r.copied(), "c\td\ne\tf\nAfter it."; got != want {
+		t.Errorf("out of the table, copied %q, want %q", got, want)
+	}
+	r.at += time.Second
+	r.drag(r.edgeOf(0), d.Add(f32.Pt(2, 5)))
+	if got, want := r.copied(), "Before.\na\tb\nc\td"; got != want {
+		t.Errorf("into the table, copied %q, want %q", got, want)
+	}
+}
+
+func TestAShiftClickExtendsTheSelection(t *testing.T) {
+	r := newSelectRig(t, "Read [the docs](https://example.com/docs) first\n\nSecond paragraph.")
+	text := r.cell(0).cellText()
+	r.click(r.edgeOf(0), 0)
+	r.at += time.Second
+	r.click(r.edgeOf(runeIndex(text, "docs")), key.ModShift)
+	if got := r.copied(); got != "Read the " {
+		t.Errorf("copied %q, want %q", got, "Read the ")
+	}
+	r.click(r.edgeOf(runeIndex(text, "cs")), key.ModShift)
+	if got := r.copied(); got != "Read the do" {
+		t.Errorf("a second Shift+click copied %q, want %q", got, "Read the do")
+	}
+	if len(r.opened) != 0 {
+		t.Errorf("a Shift+click opened %q", r.opened)
+	}
+	r.at += time.Second
+	second := r.cellOrigin(1)
+	r.at += time.Second
+	r.click(r.edgeOf(runeIndex(text, "first")), 0)
+	r.click(second.Add(f32.Pt(200, 5)).Sub(f32.Pt(80, 0)), key.ModShift)
+	if got := r.copied(); !strings.HasPrefix(got, "first\nSecond") {
+		t.Errorf("a Shift+click in the next paragraph copied %q", got)
+	}
+	r.click(f32.Pt(10, 390), key.ModShift)
+	if got := r.copied(); got != "" {
+		t.Errorf("a Shift+click outside the text left %q selected", got)
+	}
+}
+
+// The pointer moves a little between the two clicks of a double click, and
+// while the button is down in the second.
+func TestADoubleClickWithAShakyHandSelectsTheWord(t *testing.T) {
+	r := newSelectRig(t, wrapped)
+	r.click(r.runeAt(0), 0)
+	r.at += time.Second
+	at := r.runeAt(runeIndex(r.cell(0).cellText(), "paragraph") + 4)
+	r.click(at, 0)
+	r.send(pointer.Press, at.Add(f32.Pt(4, 1)), 0)
+	r.send(pointer.Move, at.Add(f32.Pt(8, 1)), 0)
+	r.send(pointer.Release, at.Add(f32.Pt(8, 1)), 0)
+	if got := r.selected(0); got != "paragraph" {
+		t.Errorf("selected %q, want paragraph", got)
+	}
+}
+
+func TestADragAfterADoubleClickSelectsByWord(t *testing.T) {
+	r := newSelectRig(t, wrapped)
+	r.click(r.runeAt(0), 0)
+	r.at += time.Second
+	text := r.cell(0).cellText()
+	bold, tail := r.runeAt(runeIndex(text, "bold")+1), r.runeAt(runeIndex(text, "tail")+1)
+	r.click(bold, 0)
+	r.drag(bold, tail)
+	if got, want := r.selected(0), "bold part and go test ./... before the long tail"; got != want {
+		t.Errorf("selected %q, want %q", got, want)
+	}
+}
+
+func TestAnEmojiOfSeveralRunesIsSelectedWhole(t *testing.T) {
+	r := newSelectRig(t, "a 🇧🇷 b")
+	runes := []rune(r.cell(0).cellText())
+	if got := graphemeEdge(runes, 3); got != 4 {
+		t.Errorf("a place inside the flag moved to %d, want its end, 4", got)
+	}
+	if from, to := wordAt([]rune("a ⚠️ b"), 3); from != 2 || to != 4 {
+		t.Errorf("a double click on ⚠️ takes [%d,%d), want [2,4)", from, to)
+	}
+}
+
+// A folded code block takes the pointer only where its lines show: the ones
+// behind the fold lie under what comes after the block.
+func TestAPressUnderAFoldedCodeBlockSelectsNoHiddenLine(t *testing.T) {
+	r := &selectRig{t: t, cache: Cache{}, height: 4000, src: "Top.\n\n```\n" + strings.Repeat("code line\n", 60) + "```\n\nAfter the fold."}
+	r.frame()
+	after := r.cellOrigin(2)
+	r.at += time.Second
+	r.click(after.Add(f32.Pt(20, 5)), 0)
+	if got := r.copied(); got != "" {
+		t.Errorf("a click after the block selected %q", got)
+	}
+	r.at += time.Second
+	r.drag(after.Add(f32.Pt(0, 5)), after.Add(f32.Pt(60, 5)))
+	if got := r.copied(); len(got) < 3 || !strings.HasPrefix("After the fold.", got) {
+		t.Errorf("a drag after the block copied %q, want the start of its own text", got)
+	}
+}
+
+// A row that arrives while the button is down heard no press, so where it
+// stands to the pointer is not known.
+func TestARowArrivingDuringADragIsNotSelected(t *testing.T) {
+	r := newSelectRig(t, "| a | b |\n|---|---|\n| d1 | e1 |\n| d2 | e2 |")
+	at := r.cellOrigin(2).Add(f32.Pt(0, 5))
+	r.at += time.Second
+	r.send(pointer.Press, at, 0)
+	r.src += "\n| d3 | e3 |"
+	r.frame()
+	r.send(pointer.Move, at.Add(f32.Pt(8, 0)), 0)
+	r.send(pointer.Release, at.Add(f32.Pt(8, 0)), 0)
+	if got := r.copied(); got != "d" {
+		t.Errorf("copied %q, want d", got)
+	}
+}
+
+// An empty cell keeps its place in what is copied, or the ones after it land
+// in the wrong column.
+func TestAnEmptyCellKeepsItsPlaceInTheCopy(t *testing.T) {
+	r := newSelectRig(t, "| a | b | c |\n|---|---|---|\n| d1 |  | f1 |\n| d2 | e2 | f2 |")
+	in := f32.Pt(3, 5)
+	b, d1, f1, e2 := r.cellOrigin(1).Add(in), r.cellOrigin(3).Add(in), r.cellOrigin(5).Add(in), r.cellOrigin(7).Add(in)
+	r.at += time.Second
+	r.drag(d1, f1)
+	if got := r.copied(); got != "d1\t\tf1" {
+		t.Errorf("the row copied as %q", got)
+	}
+	if got := r.cache.Selection("k"); got != "d1 |  | f1" {
+		t.Errorf("the row reads %q", got)
+	}
+	r.at += time.Second
+	r.drag(b, e2)
+	if got := r.copied(); got != "b\n\ne2" {
+		t.Errorf("the column copied as %q", got)
+	}
+}
+
+func TestAShiftClickStartsOverWhenTheTextUnderItsAnchorChanged(t *testing.T) {
+	r := newSelectRig(t, "one two three four")
+	r.click(r.edgeOf(8), 0)
+	r.src = "Hi"
+	r.frame()
+	r.at += time.Second
+	r.click(r.edgeOf(1), key.ModShift)
+	if got := r.copied(); got != "" {
+		t.Errorf("a Shift+click in the new text selected %q", got)
 	}
 }

@@ -107,6 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Text in a chat message no longer disappears or shifts after an emoji.** The words after one are drawn, the spaces around it are the text's own, and a line with accents is no longer followed by an empty one.
+- **Selecting text in a chat table picks the column you drag down, not the ones beside it.** Drag across columns to take a block of cells; copied, it pastes into a spreadsheet as columns.
+- **A double click in a chat message selects the word even if your hand moves a little, and Shift+click extends the selection.** Keep dragging after a double click to select word by word.
 - **An agent closing a session can no longer delete a worktree another open project is using.** `lich close` and `close_session` refuse, in or out of the sandbox, when the same repository is open as two projects and the other one works in that folder. Keep the worktree, or close the other project's sessions first.
 - **A session another agent borrows as a subagent stays open when it answers.** Only the session that opened it closes it that way.
 - **A task handed to a busy Claude Code chat no longer comes back with another turn's answer.** When a command or subagent it left in the background ended just as the task arrived, the task could be answered with what the agent said about that work; now it waits for its own answer.

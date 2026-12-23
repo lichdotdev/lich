@@ -60,13 +60,14 @@ require (
 // cache), and a surface refresh the window system is not ready for retried
 // (the window stayed black after a resize under XWayland), and emoji
 // sequences drawn whole with the color emoji face (a text face covering the
-// first rune drew them monochrome). Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261208143957-ec9feea31113
+// first rune drew them monochrome) with the text's own space beside them. Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261223190307-0805e7220ed7
 
 replace github.com/lichdotdev/lich => ../
 
 replace github.com/lichdotdev/lich/extension => ../extension
 
 // lichdotdev/gio-x, branch lich, is gioui.org/x with styledtext painting
-// bitmap glyphs (the chat's markdown drew no color emoji).
-replace gioui.org/x => github.com/lichdotdev/gio-x v0.0.0-20261208144006-8bc51f3ecbbd
+// bitmap glyphs (the chat's markdown drew no color emoji) and laying out lines
+// that mix fonts or have accents (words after an emoji were not drawn).
+replace gioui.org/x => github.com/lichdotdev/gio-x v0.0.0-20261223192307-4a8a69d9007f

@@ -112,9 +112,15 @@ type markdownCell struct {
 	// sel is the cell's selection, nil for text no selection is made in.
 	sel *textSelection
 	geo *cellGeometry
-	// inRow is a table cell, read after the cell on its left: a pointer
-	// beside it is before or after it, not on one of its lines.
-	inRow bool
+	// table is the table the cell stands in, nil outside one, and row and
+	// column its place there.
+	table       *markdownTable
+	row, column int
+	// laid is the room and scale the cell was last laid out with.
+	laid struct {
+		constraints layout.Constraints
+		metric      unit.Metric
+	}
 }
 
 // Cache keeps each body's markdownText by a key of the caller's, so
@@ -172,7 +178,7 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 	t.selectKeys(gtx)
 	t.group.kept = false
 	if l.quoteAt = t.quoteAt(l); l.quoteAt >= 0 {
-		l.quoteText = t.selection()
+		l.quoteText = t.selection(readCellGap)
 	}
 	estimate := t.estimate(gtx)
 	y, width, left := 0, gtx.Constraints.Min.X, 0
@@ -201,6 +207,7 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 		y += dims.Size.Y
 		width = max(width, left+dims.Size.X)
 	}
+	t.settleSelection(gtx, th)
 	return D{Size: image.Pt(width, y)}
 }
 
@@ -297,6 +304,7 @@ func (b markdownBlock) layout(gtx C, th *ui.Theme, l Links) D {
 }
 
 func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
+	c.laid.constraints, c.laid.metric = gtx.Constraints, gtx.Metric
 	c.selectEvents(gtx, th)
 	if c.sel != nil {
 		c.sel.keep = image.Rectangle{}

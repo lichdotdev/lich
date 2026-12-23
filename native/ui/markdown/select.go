@@ -29,6 +29,9 @@ const (
 	// dragSlop is how far a press travels before it selects instead of
 	// clicking: gesture.Drag's touchSlop.
 	dragSlop = unit.Dp(3)
+	// multiClickSlop is how far apart the presses of a double click may land:
+	// the pointer rarely stands still between two of them.
+	multiClickSlop = unit.Dp(6)
 	// selectionSlack is the room past the text a press still lands in, so a
 	// glyph overhanging its advance is not clipped.
 	selectionSlack = unit.Dp(2)
@@ -41,7 +44,10 @@ const (
 // renders its cells again on every change, and a drag must go on over them.
 type textSelection struct {
 	anchor, caret int
-	pressed       bool
+	// whole is a table cell selected with others of its table: an empty one
+	// has no runes to select and still holds its place among them.
+	whole   bool
+	pressed bool
 	// dragged is whether the last press moved past dragSlop: it selected,
 	// and a link under it does not open.
 	dragged   bool
@@ -65,30 +71,11 @@ type textSelection struct {
 	// are one point, which gives where the cells stand to each other.
 	press      f32.Point
 	pressStamp time.Duration
-	// seen is the group version the cell last followed.
-	seen int
-}
-
-// selectGroup is a drag that began in one cell and may end in another. The
-// cells' places are only known to each other through the press all of them
-// heard, so the pointer travels in the anchor cell's pixels and each cell
-// finds itself in them.
-type selectGroup struct {
-	anchor  int
-	pressAt f32.Point
-	stamp   time.Duration
-	// pos is the pointer in the anchor cell's pixels; version counts its moves.
-	pos     f32.Point
-	version int
-	active  bool
-	// kept is a press of this frame on Links.Quote, which no cell lets its
-	// selection go for.
-	kept bool
 }
 
 func (s *textSelection) empty() bool { return s == nil || s.anchor == s.caret }
 
-func (s *textSelection) clear() { s.anchor, s.caret = 0, 0 }
+func (s *textSelection) clear() { s.anchor, s.caret, s.whole = 0, 0, false }
 
 func (s *textSelection) span() (from, to int) {
 	return min(s.anchor, s.caret), max(s.anchor, s.caret)
@@ -143,12 +130,9 @@ func (c *markdownCell) selectEvents(gtx C, th *ui.Theme) {
 			continue
 		}
 		s.press, s.pressStamp = e.Position, e.Time
-		switch at := e.Position.Round(); {
-		case at.In(s.keep):
+		s.group.heard = e.Time
+		if e.Position.Round().In(s.keep) {
 			s.group.kept = true
-		case !at.In(s.bounds) && !s.group.kept:
-			s.clear()
-			s.seen = s.group.version
 		}
 	}
 	for {
@@ -160,7 +144,6 @@ func (c *markdownCell) selectEvents(gtx C, th *ui.Theme) {
 			c.selectPointer(gtx, th, e)
 		}
 	}
-	c.followGroup(gtx, th)
 }
 
 func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, e pointer.Event) {
@@ -168,42 +151,42 @@ func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, e pointer.Event) {
 	switch e.Kind {
 	case pointer.Press:
 		if !e.Buttons.Contain(pointer.ButtonPrimary) {
+			s.group.kept = s.group.kept || !s.empty()
 			return
 		}
-		near := e.Position.Sub(s.pressAt)
-		if s.clicks > 0 && e.Time-s.pressedAt < multiClick && near.X*near.X+near.Y*near.Y <= slop(gtx) {
+		extend := e.Modifiers.Contain(key.ModShift) && s.group.anchored
+		switch {
+		case extend:
+			s.clicks = 0
+		case s.clicks > 0 && e.Time-s.pressedAt < multiClick && within(gtx, e.Position.Sub(s.pressAt), multiClickSlop):
 			s.clicks++
-		} else {
+		default:
 			s.clicks = 1
 		}
-		s.pressed, s.dragged, s.pid, s.pressAt, s.pressedAt = true, false, e.PointerID, e.Position, e.Time
-		*s.group = selectGroup{anchor: s.index, pressAt: e.Position, stamp: e.Time, version: s.group.version}
-		g := c.geometry(gtx, th.Shaper)
-		switch s.clicks {
-		case 1:
-			s.anchor = g.hit(e.Position, false)
-			s.caret = s.anchor
-		case 2:
-			s.anchor, s.caret = wordAt([]rune(c.cellText()), g.hit(e.Position, true))
-		default:
-			s.anchor, s.caret = 0, utf8.RuneCountInString(c.cellText())
+		// a Shift+click selects as a drag does, and opens no link under it
+		s.pressed, s.dragged, s.pid, s.pressAt, s.pressedAt = true, extend, e.PointerID, e.Position, e.Time
+		if !extend {
+			unit := selectUnit(s.clicks)
+			from, to := c.unitAt(gtx, th, e.Position, unit)
+			s.group.anchored, s.group.anchor, s.group.from, s.group.to, s.group.unit = true, s.index, from, to, unit
+		}
+		s.group.stamp, s.group.pressAt = e.Time, e.Position
+		s.group.moveTo(e.Position)
+		if extend {
+			gtx.Execute(pointer.GrabCmd{Tag: s, ID: e.PointerID})
 		}
 	case pointer.Drag:
 		if !s.pressed || e.PointerID != s.pid {
 			return
 		}
 		if !s.dragged {
-			d := e.Position.Sub(s.pressAt)
-			if d.X*d.X+d.Y*d.Y <= slop(gtx) {
+			if within(gtx, e.Position.Sub(s.pressAt), dragSlop) {
 				return
 			}
 			s.dragged = true
 			gtx.Execute(pointer.GrabCmd{Tag: s, ID: e.PointerID})
 		}
-		s.caret = c.caretAt(gtx, th, e.Position)
-		s.group.active, s.group.pos = true, e.Position
-		s.group.version++
-		gtx.Execute(op.InvalidateCmd{})
+		s.group.moveTo(e.Position)
 	case pointer.Release, pointer.Cancel:
 		// Links.Quote waits for the press to end, and this frame was laid
 		// out from where the press was still on. A cell's first frame hears a
@@ -215,73 +198,10 @@ func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, e pointer.Event) {
 	}
 }
 
-func slop(gtx C) float32 {
-	d := float32(gtx.Dp(dragSlop))
-	return d * d
-}
-
-// caretAt is the rune a drag from this cell reaches at p: the cell's end for
-// a pointer under it and its start for one over it, since the cells it holds
-// are not the only ones the drag can select.
-func (c *markdownCell) caretAt(gtx C, th *ui.Theme, p f32.Point) int {
-	switch c.relate(p) {
-	case after:
-		return utf8.RuneCountInString(c.cellText())
-	case before:
-		return 0
-	}
-	return c.geometry(gtx, th.Shaper).hit(p, false)
-}
-
-// where is a pointer's place against a cell, in reading order.
-type where int
-
-const (
-	before where = iota
-	inside
-	after
-)
-
-func (c *markdownCell) relate(p f32.Point) where {
-	switch b := c.sel.bounds; {
-	case int(p.Y) < b.Min.Y:
-		return before
-	case int(p.Y) >= b.Max.Y:
-		return after
-	case c.inRow && int(p.X) < b.Min.X:
-		return before
-	case c.inRow && int(p.X) >= b.Max.X:
-		return after
-	}
-	return inside
-}
-
-// followGroup selects the part of the cell that lies between a drag's anchor,
-// in another cell, and the pointer.
-func (c *markdownCell) followGroup(gtx C, th *ui.Theme) {
-	s := c.sel
-	g := s.group
-	if !g.active || s.seen == g.version || s.index == g.anchor {
-		return
-	}
-	s.seen = g.version
-	s.clear()
-	if s.pressStamp != g.stamp {
-		return
-	}
-	p := g.pos.Sub(g.pressAt.Sub(s.press))
-	n := utf8.RuneCountInString(c.cellText())
-	rel := c.relate(p)
-	switch {
-	case s.index > g.anchor && rel == after:
-		s.caret = n
-	case s.index > g.anchor && rel == inside:
-		s.caret = c.geometry(gtx, th.Shaper).hit(p, false)
-	case s.index < g.anchor && rel == before:
-		s.caret = n
-	case s.index < g.anchor && rel == inside:
-		s.anchor, s.caret = c.geometry(gtx, th.Shaper).hit(p, false), n
-	}
+// within is whether d is no longer than limit.
+func within(gtx C, d f32.Point, limit unit.Dp) bool {
+	l := float32(gtx.Dp(limit))
+	return d.X*d.X+d.Y*d.Y <= l*l
 }
 
 // selectKeys copies the selected text of every cell of t on Ctrl+C (Cmd+C on
@@ -301,33 +221,56 @@ func (t *markdownText) selectKeys(gtx C) {
 			t.dropSelection()
 			return
 		}
-		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(t.selection()))})
+		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(t.selection(copiedCellGap)))})
 	}
 }
 
-// selection is the selected text of every cell of t as read, a line each.
-func (t *markdownText) selection() string {
-	var parts []string
-	for _, c := range t.cells {
-		if !c.sel.empty() {
-			from, to := c.sel.span()
-			parts = append(parts, c.visibleText(from, to))
-		}
+// What stands between two cells of a table's row in the selected text: a tab
+// on the clipboard, which a spreadsheet pastes as columns, and a bar where the
+// text is read or sent, since no font draws a tab.
+const (
+	copiedCellGap = "\t"
+	readCellGap   = " | "
+)
+
+// selection is the selected text of every cell of t as read, a line each, the
+// cells of one table row on one line with cellGap between them, an empty cell
+// among them included.
+func (t *markdownText) selection(cellGap string) string {
+	if !t.selected() {
+		return ""
 	}
-	return strings.Join(parts, "\n")
+	var b strings.Builder
+	var last *markdownCell
+	for _, c := range t.cells {
+		if c.sel.empty() && (!c.sel.whole || c.table == nil) {
+			continue
+		}
+		switch {
+		case last == nil:
+		case c.table != nil && c.table == last.table && c.row == last.row:
+			b.WriteString(cellGap)
+		default:
+			b.WriteByte('\n')
+		}
+		b.WriteString(c.visibleText(c.sel.span()))
+		last = c
+	}
+	return b.String()
 }
 
 func (t *markdownText) dropSelection() {
 	for _, c := range t.cells {
 		c.sel.clear()
 	}
+	t.group.anchored = false
 }
 
-// Selection is the selected text of the body drawn under key, as Ctrl+C
-// copies it: "" for none.
+// Selection is the selected text of the body drawn under key as it reads, ""
+// for none.
 func (m Cache) Selection(key string) string {
 	if t, ok := m[key]; ok {
-		return t.selection()
+		return t.selection(readCellGap)
 	}
 	return ""
 }
@@ -448,9 +391,13 @@ func (c *markdownCell) selectArea(gtx C, size image.Point, text op.CallOp) {
 
 // wordClass sorts runes into words, spaces and the rest, so a double click
 // takes a run of one of them.
-func wordClass(r rune) int {
-	switch {
-	case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '_':
+// A mark, an accent or the selector of an emoji, goes with the rune it is on.
+func wordClass(runes []rune, i int) int {
+	for i > 0 && unicode.IsMark(runes[i]) {
+		i--
+	}
+	switch r := runes[i]; {
+	case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_':
 		return 0
 	case unicode.IsSpace(r):
 		return 1
@@ -464,12 +411,12 @@ func wordAt(runes []rune, i int) (from, to int) {
 		return 0, 0
 	}
 	i = min(max(i, 0), len(runes)-1)
-	class := wordClass(runes[i])
+	class := wordClass(runes, i)
 	from, to = i, i+1
-	for from > 0 && wordClass(runes[from-1]) == class {
+	for from > 0 && wordClass(runes, from-1) == class {
 		from--
 	}
-	for to < len(runes) && wordClass(runes[to]) == class {
+	for to < len(runes) && wordClass(runes, to) == class {
 		to++
 	}
 	return from, to
@@ -482,6 +429,10 @@ func wordAt(runes []rune, i int) (from, to int) {
 func (t *markdownText) keepSelections() {
 	before := t.cells
 	t.cells = cellsOf(t.blocks)
+	if g := &t.group; g.anchored {
+		g.anchored = g.anchor < min(len(before), len(t.cells)) &&
+			samePrefix(before[g.anchor].cellText(), t.cells[g.anchor].cellText(), g.to)
+	}
 	for i, c := range t.cells {
 		if i == len(t.sels) {
 			t.sels = append(t.sels, new(textSelection))
