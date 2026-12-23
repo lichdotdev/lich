@@ -465,3 +465,21 @@ func TestTheChangesItemShowsConflicts(t *testing.T) {
 		t.Error("the conflict count did not open Changes")
 	}
 }
+
+// A chat's chips are cut to the room, never left out as the footer's items
+// are: the mode says what the agent may do without asking.
+func TestANarrowChatKeepsItsModeChip(t *testing.T) {
+	for _, mode := range []backend.ChatChoice{
+		{ID: "bypassPermissions", Label: "Bypass permissions", Danger: true},
+		{ID: "plan", Label: "Plan mode"},
+	} {
+		u, r, _ := chatFramesIn(t, api.ViewChat, image.Pt(377, 700), busySession())
+		opts := chatOptions()
+		opts[2].Current, opts[2].Choices = mode.ID, []backend.ChatChoice{mode}
+		u.model.chat.setOptions("s1", opts)
+		r.settle(t)
+		if !r.shows(mode.Label) {
+			t.Errorf("%s is gone from a 377 wide chat:\n%s", mode.Label, r.drawn())
+		}
+	}
+}

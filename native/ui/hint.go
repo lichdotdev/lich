@@ -50,7 +50,27 @@ func (h DropHintStyle) panel(gtx C) D {
 	under := h.theme.Floating()
 	on := under.On(under.Over(under.Popover))
 	pad := gtx.Dp(Space(4))
-	room := max(gtx.Constraints.Max.X-2*pad, 0)
+	width, rows := h.lines(gtx, on, max(gtx.Constraints.Max.X-2*pad, 0))
+
+	macro := op.Record(gtx.Ops)
+	cgtx := gtx
+	cgtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
+	content := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(cgtx, rows...)
+	body := macro.Stop()
+
+	size := content.Size.Add(image.Pt(2*pad, 2*pad))
+	r := gtx.Dp(RadiusXL)
+	ElevationMid.Paint(gtx, under, size, r)
+	paint.FillShape(gtx.Ops, on.Surface, clip.UniformRRect(image.Rectangle{Max: size}, r).Op(gtx.Ops))
+	InsetBorder(gtx, size, r, under.FloatEdge())
+	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
+	body.Add(gtx.Ops)
+	return D{Size: size}
+}
+
+// lines is the panel's content in room: the icon, the headline and the detail,
+// with the width of the widest of them on one line.
+func (h DropHintStyle) lines(gtx C, on *Theme, room int) (int, []layout.FlexChild) {
 	showDetail := gtx.Constraints.Max.Y >= gtx.Dp(dropHintDetailMin)
 	parts := []LabelStyle{on.Text(TextSM, h.Before), on.Text(TextSM, h.Label).Weight(font.SemiBold), on.Text(TextSM, h.After)}
 	detail := on.Text(TextXS, h.Detail).Muted()
@@ -85,21 +105,7 @@ func (h DropHintStyle) panel(gtx C) D {
 	if showDetail {
 		rows = append(rows, VGap(1.5), layout.Rigid(detail.Centered().Wrapped().Layout))
 	}
-
-	macro := op.Record(gtx.Ops)
-	cgtx := gtx
-	cgtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
-	content := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(cgtx, rows...)
-	body := macro.Stop()
-
-	size := content.Size.Add(image.Pt(2*pad, 2*pad))
-	r := gtx.Dp(RadiusXL)
-	ElevationMid.Paint(gtx, under, size, r)
-	paint.FillShape(gtx.Ops, on.Surface, clip.UniformRRect(image.Rectangle{Max: size}, r).Op(gtx.Ops))
-	InsetBorder(gtx, size, r, under.FloatEdge())
-	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
-	body.Add(gtx.Ops)
-	return D{Size: size}
+	return width, rows
 }
 
 // naturalWidth is how wide l is on one line with all the room it asks for.

@@ -93,8 +93,8 @@ func chatFootSlots(l footerLayout, in footerInput) chatFooter {
 }
 
 // chatChips is the foot of the composer's box: the attach "+", then the
-// provider's chips, on one line, and Send or Stop at the right. A chip that
-// does not fit is left out with the ones after it. In
+// provider's chips, on one line, and Send or Stop at the right. A chip short
+// of room is cut. In
 // shell mode the chips, which do not apply to a command, give their place to
 // the mode's name.
 func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bool, ft chatFooter) func(gtx C) D {
@@ -161,7 +161,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			t.Pop()
 			chips = nil
 		}
-		items, _ := f.fit(gtx, chips, room, gap, itemH, draw)
+		items, _ := f.fitCut(gtx, chips, room, gap, itemH, draw)
 		for _, it := range items {
 			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
@@ -515,7 +515,11 @@ func chipFace(gtx C, fg color.NRGBA, glyph layout.Widget, name ui.LabelStyle) D 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(glyph),
 		ui.Gap(1.5),
-		layout.Rigid(name.Truncated().Layout),
+		// flexed, so the name is cut short of the chevron
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return name.Truncated().Layout(gtx)
+		}),
 		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, fg) }),
 	)

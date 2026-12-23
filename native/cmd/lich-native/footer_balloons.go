@@ -164,13 +164,26 @@ type fitted struct {
 // room wide: an item that does not fit is left out with the ones after it.
 // It answers them and their width, 0 when not one fits.
 func (f *footer) fit(gtx C, slots []footerSlot, room, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
+	// unbounded: an item measured in the room left squeezes into it
+	whole := func(int) int { return 1 << 20 }
+	return fitLine(gtx, slots, room, gap, itemH, whole, draw)
+}
+
+// fitCut is fit for items that cut their own text: each is given the room
+// left, so a chat's mode, what the agent may do unasked, stays in sight.
+func (f *footer) fitCut(gtx C, slots []footerSlot, room, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
+	left := func(x int) int { return max(room-x, 0) }
+	return fitLine(gtx, slots, room, gap, itemH, left, draw)
+}
+
+// fitLine is fit and fitCut with the width the item starting at x is offered.
+func fitLine(gtx C, slots []footerSlot, room, gap, itemH int, offer func(x int) int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
 	var items []fitted
 	x := 0
 	for _, s := range slots {
 		m := op.Record(gtx.Ops)
 		cg := gtx
-		// unbounded: an item measured in the room left squeezes into it
-		cg.Constraints = layout.Constraints{Max: image.Pt(1<<20, itemH)}
+		cg.Constraints = layout.Constraints{Max: image.Pt(offer(x), itemH)}
 		d := draw(cg, s)
 		call := m.Stop()
 		if x+d.Size.X > room {

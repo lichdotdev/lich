@@ -292,22 +292,7 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 		}
 		return f.tour.Anchor(gtx, tourReviewChip, chip)
 	case "checkout":
-		ic := icFolder
-		if in.git.Branch != "" {
-			ic = icBranch
-		}
-		if f.git != nil && in.inRepository() {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
-			branch := func(gtx C) D {
-				return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
-			}
-			if s.Pane != "" {
-				return branch(gtx)
-			}
-			return f.tour.Anchor(gtx, worktreesBranch, branch)
-		}
-		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }
-		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, checkoutMaxWidth, glyph, s.Text)
+		return f.checkoutSlot(gtx, th, w, s, in)
 	case "model":
 		glyph := func(gtx C) D { return providerIcon(in.provider).Layout(gtx, 14, th.MutedForeground) }
 		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, modelMaxWidth, glyph, s.Text)
@@ -317,6 +302,27 @@ func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 		})
 	}
 	return f.readout(gtx, th, w, s, in)
+}
+
+// checkoutSlot is the checkout: its branch as a button into the worktrees
+// where there is a repository to list, else its name, read only.
+func (f *footer) checkoutSlot(gtx C, th *ui.Theme, w *footerWidgets, s footerSlot, in footerInput) D {
+	ic := icFolder
+	if in.git.Branch != "" {
+		ic = icBranch
+	}
+	if f.git == nil || !in.inRepository() {
+		glyph := func(gtx C) D { return ic.Layout(gtx, footerGlyph, th.MutedForeground) }
+		return footerSpan(gtx, th, f.root, &w.tip, s.Hint, checkoutMaxWidth, glyph, s.Text)
+	}
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(checkoutMaxWidth))
+	branch := func(gtx C) D {
+		return footerButton(gtx, th, f.root, w, s.Hint, true, false, syncedBranchContent(ic, s.Text, s.Sync))
+	}
+	if s.Pane != "" {
+		return branch(gtx)
+	}
+	return f.tour.Anchor(gtx, worktreesBranch, branch)
 }
 
 // attachButton is the attach item drawn with glyph.

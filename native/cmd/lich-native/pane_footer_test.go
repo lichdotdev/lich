@@ -129,6 +129,23 @@ func TestTheReviewGuidePointsAtAChatsChanges(t *testing.T) {
 	}
 }
 
+// ownShare is the least of a blank terminal that keeps its own color under the
+// dots: they leave 97%, and a mesh over it 60%.
+const ownShare = 0.9
+
+// inkShare is the share of area's pixels drawn in c.
+func inkShare(img *image.RGBA, area image.Rectangle, c color.NRGBA) float64 {
+	n := 0
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		for x := area.Min.X; x < area.Max.X; x++ {
+			if inkNear(img.RGBAAt(x, y), c) {
+				n++
+			}
+		}
+	}
+	return float64(n) / float64(area.Dx()*area.Dy())
+}
+
 // A terminal colored apart from the interface, under the dotted backdrop, is
 // the whole island: the dots run on its color, another pane's dim stays in it,
 // and no frame of a split shows another ground.
@@ -139,11 +156,12 @@ func TestATerminalsOwnColorIsTheWholeIsland(t *testing.T) {
 	u.backdropStyle, u.grainStrength = backdropGrain, 1
 	v.hasLayout = false
 	r.settle(t)
-	beside := image.Pt(1, rigWindow.Y/2)
+	// across the island: what a pane gives up as it moves is at its right
+	beside := image.Rect(16, rigWindow.Y/3, rigWindow.X-16, rigWindow.Y*2/3)
 	ground := func(when string) {
 		t.Helper()
-		if got := renderRig(t, r).RGBAAt(beside.X, beside.Y); !inkNear(got, own) {
-			t.Fatalf("%s: the ground beside the terminal is %v, want its %v", when, got, own)
+		if got := inkShare(renderRig(t, r), beside, own); got < ownShare {
+			t.Fatalf("%s: %.0f%% of the island is the terminal's %v, want the dots over it and no other ground", when, got*100, own)
 		}
 	}
 	ground("alone")
@@ -160,17 +178,8 @@ func TestATerminalsOwnColorIsTheWholeIsland(t *testing.T) {
 		if got := img.RGBAAt(pane.Min.X+1, pane.Max.Y-1); !inkNear(got, own) {
 			t.Errorf("%s pane's margin is %v, want the terminal's %v", name, got, own)
 		}
-		flat, all := 0, 0
-		for y := pane.Min.Y; y < pane.Max.Y; y++ {
-			for x := pane.Min.X; x < pane.Max.X; x++ {
-				all++
-				if inkNear(img.RGBAAt(x, y), own) {
-					flat++
-				}
-			}
-		}
-		if flat*2 < all {
-			t.Errorf("%s pane: %d of %d pixels are the terminal's color, want the dots over it, not a mesh", name, flat, all)
+		if got := inkShare(img, pane, own); got < ownShare {
+			t.Errorf("%s pane: %.0f%% of it is the terminal's color, want the dots over it, not a mesh", name, got*100)
 		}
 	}
 }

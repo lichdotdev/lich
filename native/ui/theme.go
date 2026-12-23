@@ -308,7 +308,11 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 	if c != th.TonePass && c != th.ToneWait && c != th.Destructive || !isLight(th) {
 		return c
 	}
-	ground := Over(th.Sidebar, th.Accent)
+	return th.readable(c, Over(th.Sidebar, th.Accent))
+}
+
+// readable is c deepened toward Foreground until it reads on ground.
+func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
 	ink := c
 	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1; mix += inkStep {
 		ink = MixOKLab(c, th.Foreground, mix)
