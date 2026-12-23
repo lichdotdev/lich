@@ -45,13 +45,12 @@ func TestNextAtClockSkipsDaysNotListed(t *testing.T) {
 	}
 }
 
-// A clock time outside the routine's hours never comes due, the closing hour
-// included.
-func TestNextAtClockOutsideItsHoursIsNever(t *testing.T) {
-	for clock, want := range map[string]bool{"08:59": false, "09:00": true, "18:00": false, "20:00": false} {
-		r := api.Routine{Clock: clock, ActiveFrom: "09:00", ActiveTo: "18:00"}
-		if got, ok := next(r, time.Time{}, at(7, "00:00")); ok != want {
-			t.Errorf("at %s: next = %v %v, want %v", clock, got, ok, want)
+// Hours bound an interval alone: a clock time runs in them or out, on its days.
+func TestNextAtClockIgnoresHours(t *testing.T) {
+	for _, clock := range []string{"08:59", "09:00", "18:00", "20:00"} {
+		r := api.Routine{Clock: clock, Days: []int{3}, ActiveFrom: "09:00", ActiveTo: "18:00"}
+		if got, ok := next(r, time.Time{}, at(7, "00:00")); !ok || !got.Equal(at(9, clock)) {
+			t.Errorf("at %s on wednesdays: next = %v %v", clock, got, ok)
 		}
 	}
 }

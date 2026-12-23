@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -353,6 +354,43 @@ PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addRoutineOff)))
 		}
 		if !on && (r.LastDue != 9 || !r.Looked) {
 			t.Errorf("off: due %d, looked %v, want nothing else to change", r.LastDue, r.Looked)
+		}
+	}
+}
+
+// Hours stopped bounding a clock time: a routine they kept from ever running
+// starts from the update, owing nothing, and no other is touched.
+func TestAClockRoutineItsHoursKeptOutStartsFromTheUpdate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lich.db")
+	svc, err := open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = svc.Close()
+	kept := map[string]bool{"before": false, "opening": true, "inside": true, "closing": false, "after": false, "free": true, "every": true, "event": true}
+	seedDB(t, path, `
+INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
+INSERT INTO sessions (id, project_id, label, kind) VALUES ('atlas', 'p1', 'atlas', 'claude');
+INSERT INTO bots (session_id, role, daily_limit) VALUES ('atlas', 'Lead', 7);
+INSERT INTO routines (id, session_id, name, every_min, clock, active_from, active_to, event, prompt, anchor, last_due) VALUES
+('before', 'atlas', 'r', 0, '08:59', '09:00', '18:00', '', 'look', 5, 9),
+('opening', 'atlas', 'r', 0, '09:00', '09:00', '18:00', '', 'look', 5, 9),
+('inside', 'atlas', 'r', 0, '12:00', '09:00', '18:00', '', 'look', 5, 9),
+('closing', 'atlas', 'r', 0, '18:00', '09:00', '18:00', '', 'look', 5, 9),
+('after', 'atlas', 'r', 0, '20:00', '09:00', '18:00', '', 'look', 5, 9),
+('free', 'atlas', 'r', 0, '20:00', '', '', '', 'look', 5, 9),
+('every', 'atlas', 'r', 30, '', '09:00', '18:00', '', 'look', 5, 9),
+('event', 'atlas', 'r', 2, '', '', '', 'pr_opened', 'look', 5, 9);
+PRAGMA user_version = `+strconv.Itoa(versionBefore(t, ownNoClockRuns)))
+	updated := time.Now().Unix()
+	if svc, err = open(path); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Close() })
+	for id, same := range kept {
+		r, ok, err := svc.Routine(id)
+		if err != nil || !ok || r.Anchor != 5 || (r.LastDue == 9) != same || !same && r.LastDue < updated {
+			t.Errorf("%s: due %d %v %v, want it kept %v", id, r.LastDue, ok, err, same)
 		}
 	}
 }

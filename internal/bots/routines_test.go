@@ -621,6 +621,29 @@ func TestARoutineSwitchedOffDuringALookDoesNotRun(t *testing.T) {
 	}
 }
 
+// A clock routine an older lich kept from running by its hours owes nothing from
+// then: the store starts it from the update (store.ownNoClockRuns), and it first
+// runs at its next time. From there one missed while lich was closed is caught up.
+func TestAClockRoutineOutsideItsHoursStartsAtItsNextTime(t *testing.T) {
+	r := newRig(t, "ada")
+	r.bot(t, "ada")
+	rt := r.routine(t, "ada", api.Routine{Clock: "09:00", ActiveFrom: "10:00", ActiveTo: "18:00"})
+	r.now = r.now.Add(3 * 24 * time.Hour)
+	if err := r.db.SetRoutineDue(rt.ID, r.now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		wait time.Duration
+		want int
+	}{{time.Minute, 0}, {22*time.Hour + 58*time.Minute, 0}, {time.Minute, 1}, {50 * time.Hour, 2}} {
+		r.advance(step.wait)
+		if got := r.runs(t, "ada"); len(got) != step.want {
+			t.Fatalf("at %v: %d runs, want %d", r.now, len(got), step.want)
+		}
+		r.turn("ada", "done", stateDone)
+	}
+}
+
 // Saving a routine, by the person or by its bot, leaves its switch alone: only
 // the switch turns it back on.
 func TestSavingARoutineKeepsItsSwitch(t *testing.T) {

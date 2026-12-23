@@ -270,8 +270,8 @@ type BotSkill struct {
 
 // Routine is a prompt typed at a bot again and again: every Every minutes, or
 // at Clock (HH:MM) on Days (0 is Sunday; empty is every day). ActiveFrom and
-// ActiveTo (HH:MM, both or neither) bound when it may run. Check is a command
-// run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
+// ActiveTo (HH:MM, both or neither) bound when an interval may run and mean
+// nothing to a clock time. Check is a command run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
 // else is a failure. By is "" for the person, ScheduledByAgent for the bot.
 type Routine struct {
 	ID         string `json:"id"`

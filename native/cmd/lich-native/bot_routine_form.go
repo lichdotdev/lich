@@ -112,10 +112,7 @@ func (f *routineForm) when(th *ui.Theme, root *ui.Root) layout.Widget {
 }
 
 func (f *routineForm) whenSaid(gtx C, th *ui.Theme) D {
-	r := f.stored
-	if f.changed() {
-		r, _ = f.routine(f.stored.SessionID)
-	}
+	r, _ := f.routine(f.stored.SessionID)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return f.whenFold.Layout(gtx, func(gtx C) D {
 		on := th.On(th.Raised())

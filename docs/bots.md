@@ -112,9 +112,9 @@ A routine is a prompt lich hands the bot again and again:
 | Check | optional shell command run first in the session's checkout |
 | Model and effort | optional; set, the routine runs in a session of its own born on them |
 
-The routine's page offers hours only on Every, and saves an At routine without them. `schedule_routine` still takes
-both, and an At time outside its hours never runs: its page then shows no next run, and saving any change there drops
-the hours.
+Hours bound an interval alone: an At routine runs at its time on its days, whatever hours were saved with it. The
+routine's page offers them only on Every and saves an At routine without them; `schedule_routine` takes them with a
+clock time and they change nothing.
 
 An interval routine that is outside its hours starts again at the opening of the next allowed window, not at
 the next point of its grid: a half-hour heartbeat from 9:00 to 18:00 runs at 9:00.

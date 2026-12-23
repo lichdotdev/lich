@@ -72,7 +72,7 @@ var botTools = []mcpTool{
 	{
 		Name: bots.ToolSaveRoutine,
 		Description: "Add or change a routine of the bot you run as: a prompt lich types at you again and again, " +
-			"every N minutes or at a clock time, optionally only on some days and inside active hours. Give " +
+			"every N minutes or at a clock time, optionally only on some days and, for every N minutes, inside active hours. Give " +
 			"every_minutes or at, not both. A check command, when given, runs first in your checkout: exit 0 " +
 			"wakes you with its output, exit 1 skips the run quietly, anything else is a failure. With event, " +
 			"lich looks at the repository's GitHub or GitLab every every_minutes (2 suggested) and wakes you " +
@@ -86,8 +86,8 @@ var botTools = []mcpTool{
 			"every_minutes": property("number", "Repeat every N minutes, at least 5."),
 			"at":            property("string", "Or run at this clock time, HH:MM."),
 			"days":          property("string", "Comma-separated days: mon,tue,wed,thu,fri,sat,sun. Omit for every day."),
-			"active_from":   property("string", "Start of the hours it may run in, HH:MM. Give with active_to."),
-			"active_to":     property("string", "End of the hours it may run in, HH:MM, later than active_from."),
+			"active_from":   property("string", "With every_minutes: start of the hours it may run in, HH:MM. Give with active_to. Ignored with at."),
+			"active_to":     property("string", "With every_minutes: end of the hours it may run in, HH:MM, later than active_from. Ignored with at."),
 			"prompt":        property("string", "What to do when it runs. Capped at 8 KB."),
 			"check":         property("string", "A shell command run first; see the description."),
 			"event": property("string", "Wake on a forge event instead of a schedule: "+strings.Join(api.RoutineEvents, ", ")+

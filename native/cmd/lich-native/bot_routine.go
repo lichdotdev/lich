@@ -294,7 +294,7 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 		return r, err == nil && every >= api.EventEveryMin && r.Name != "" && r.Prompt != ""
 	}
 	if in.mode == routineAt {
-		// A clock time outside the hours would never run.
+		// Hours bound an interval alone.
 		r.ActiveFrom, r.ActiveTo = "", ""
 	}
 	every, clock, ok := parseRoutineWhen(in.value)
@@ -454,7 +454,7 @@ func capitalized(s string) string {
 }
 
 // routineParts are what routineSentence says: the event, how often lich looks
-// and its filters, or the interval or clock, the days, the hours and the check.
+// and its filters, or the interval or clock, the days, an interval's hours and the check.
 func routineParts(r api.Routine) []string {
 	if r.Event != "" {
 		return append([]string{eventTitle(r.Event), i18n.T("bots.routine.looks", i18n.Args{"count": r.Every})}, routineFilters(r.Filter)...)
@@ -466,7 +466,7 @@ func routineParts(r api.Routine) []string {
 	if len(r.Days) > 0 {
 		parts = append(parts, daysSaid(r.Days))
 	}
-	if r.ActiveFrom != "" {
+	if r.ActiveFrom != "" && r.Clock == "" {
 		parts = append(parts, i18n.T("bots.routine.between", i18n.Args{"from": r.ActiveFrom, "to": r.ActiveTo}))
 	}
 	if r.Check != "" {

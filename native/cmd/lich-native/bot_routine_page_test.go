@@ -489,7 +489,7 @@ func TestANewRoutineStartsWithItsHours(t *testing.T) {
 	}
 }
 
-// At has no hours: a clock time outside them would never run. They come back
+// At has no hours, which bound an interval alone. They come back
 // with Every, as they were.
 func TestAClockTimeIsSavedWithoutHours(t *testing.T) {
 	var f routineForm
@@ -521,24 +521,22 @@ func TestAClockTimeIsSavedWithoutHours(t *testing.T) {
 	}
 }
 
-// A clock routine saved with hours opens unchanged, claims no next run when
-// they keep it from running, and loses them with the first change saved.
+// A clock routine saved with hours says none, on its row or its page, opens
+// unchanged and loses them with the first change saved.
 func TestAClockRoutineWithHoursOpensUnchanged(t *testing.T) {
 	f := newRoutineFrames(t, 484)
 	r := heartbeat()
 	r.Every, r.Clock = 0, "20:00"
+	if got := routineWhen(r, ""); got != "At 20:00, weekdays" {
+		t.Errorf("its row reads %q", got)
+	}
 	f.bot.Routines = []api.Routine{r}
 	f.tab.bots.set("", []api.Bot{f.bot})
 	f.frame()
 	f.click(t, f.at(t, "Heartbeat"))
 	f.frame()
-	if f.tab.form.changed() || f.shows("Save") || !f.showsAll("On", "At 20:00, weekdays, 09:00 to 18:00") {
+	if f.tab.form.changed() || f.shows("Save") || !f.showsAll("On", "At 20:00, weekdays") {
 		t.Fatalf("opened untouched: drew\n%s", f.drawn())
-	}
-	for _, n := range f.nodes() {
-		if strings.HasPrefix(n.Desc.Label, "next run") {
-			t.Errorf("it claims %q", n.Desc.Label)
-		}
 	}
 	f.tab.form.prompt.SetText("look twice")
 	f.frame()
