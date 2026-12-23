@@ -15,12 +15,18 @@ import (
 // test would be measuring the kernel instead of the shell.
 func startTrapped(t *testing.T, trap string) ptyHandle {
 	t.Helper()
-	p, err := startPTY(ptySpec{
+	return startArmed(t, ptySpec{
 		bin:  "/bin/sh",
 		args: []string{"-c", "trap '" + trap + "' TERM; echo armed; while :; do sleep 0.05; done"},
 		cols: 80,
 		rows: 24,
 	})
+}
+
+// startArmed starts spec and returns once it has written "armed".
+func startArmed(t *testing.T, spec ptySpec) ptyHandle {
+	t.Helper()
+	p, err := startPTY(spec)
 	if err != nil {
 		t.Fatalf("startPTY: %v", err)
 	}

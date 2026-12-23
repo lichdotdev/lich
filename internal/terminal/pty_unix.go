@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+
+	"github.com/lichdotdev/lich/internal/sandbox"
 )
 
 // startPTY starts spec's child attached to a fresh PTY sized cols x rows.
@@ -26,7 +28,7 @@ func startPTY(spec ptySpec) (ptyHandle, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &unixPTY{File: ptmx, cmd: cmd, exited: make(chan struct{})}
+	p := &unixPTY{File: ptmx, cmd: cmd, sandboxed: spec.sandboxed, exited: make(chan struct{})}
 	go p.reap()
 	return p, nil
 }
@@ -38,6 +40,8 @@ func startPTY(spec ptySpec) (ptyHandle, error) {
 type unixPTY struct {
 	*os.File
 	cmd *exec.Cmd
+	// sandboxed is ptySpec's.
+	sandboxed bool
 
 	// exited is closed once the child is reaped; code and err are written
 	// before that close and read only after it.
@@ -93,6 +97,9 @@ func (p *unixPTY) Close() error {
 			case <-p.exited:
 			case <-time.After(closeGrace):
 				_ = p.cmd.Process.Kill()
+			}
+			if p.sandboxed {
+				sandbox.End(p.cmd.Process.Pid, closeGrace)
 			}
 		}
 		p.closeErr = p.File.Close()
