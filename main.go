@@ -289,6 +289,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// process.
 	brows := browser.New(hub.Emit, filepath.Join(configDir, "lich"))
 	previews := preview.New()
+	previews.SetView(term.ConfinedView)
 	artifacts := artifact.Dir(configDir)
 	artifactURL := func(session, raw string) (string, bool, error) {
 		_, port := term.SessionCheckout(session)
@@ -303,8 +304,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	})
 	brows.SetShotDirs(func(owner string) []browser.ShotDir {
 		var dirs []browser.ShotDir
-		home, err := os.UserHomeDir()
-		if dir, born := term.ConfinedCheckout(owner); err == nil && born != nil && !sandbox.HoldsHidden(home, born) {
+		if dir, born := term.ConfinedCheckout(owner); born != nil && !term.HoldsHidden(owner) {
 			dirs = append(dirs, browser.ShotDir{Path: dir, Open: func() (*os.Root, error) { return sandbox.OpenSame(dir, born) }})
 		}
 		if dir := artifact.SessionDir(artifacts, db.SessionFilesKey(owner)); dir != "" {
@@ -327,6 +327,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	proj.SetClosedSessions(db.ClosedSessionsByPath)
 	proj.SetOpenCheckouts(db.OpenCheckouts)
 	proj.SetEmit(hub.Emit)
+	proj.SetConfinedView(term.ConfinedView)
 	proj.SetSessionCheckout(func(id string) string {
 		dir, _ := term.SessionCheckout(id)
 		return dir

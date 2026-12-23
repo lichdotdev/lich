@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/relpath"
+	"github.com/lichdotdev/lich/internal/sandbox"
 	"github.com/lichdotdev/lich/internal/scope"
 )
 
@@ -23,6 +25,27 @@ const maxCodeComment = 360
 // SetSessionCheckout wires the directory a live session runs in, "" for one
 // that is gone. Set once at startup.
 func (s *Service) SetSessionCheckout(checkout func(id string) string) { s.sessionCheckout = checkout }
+
+// SetConfinedView wires how a checkout is opened for a confined session, as it
+// sees it (terminal.ConfinedView). Set once at startup.
+func (s *Service) SetConfinedView(view func(dir string) (*sandbox.View, bool, error)) {
+	s.confinedView = view
+}
+
+func (s *Service) openConfined(dir string) (*sandbox.View, error) {
+	if s.confinedView != nil {
+		view, ok, err := s.confinedView(dir)
+		if err == nil && !ok {
+			err = errors.New("no confined session is running")
+		}
+		return view, err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	return sandbox.NewView(root, nil), nil
+}
 
 // ShowCode refuses what the preview could not show, so the agent hears it and
 // corrects itself instead of the person finding an error in the panel.
@@ -36,7 +59,7 @@ func (s *Service) ShowCode(ctx context.Context, opts api.ShowCodeOptions) (api.S
 	}
 	read := s.checkoutText
 	if scope.Session(ctx) != "" {
-		read = confinedText
+		read = s.confinedText
 	}
 	rel, text, err := read(dir, opts.Path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -72,9 +95,17 @@ func (s *Service) checkoutText(dir, path string) (string, string, error) {
 // confinedText is checkoutText for a session in the sandbox, which could tell
 // what exists outside it from how checkoutText fails, its own links included.
 // path is placed by its spelling, and only links that never leave the checkout
-// are followed (os.Root), so the answer depends on nothing outside.
-func confinedText(dir, path string) (string, string, error) {
+// are followed (sandbox.View), so the answer depends on nothing outside, nor on
+// what the sandbox hides inside it.
+func (s *Service) confinedText(dir, path string) (string, string, error) {
 	outside := fmt.Errorf("outside this session's checkout: %s", path)
+	// First: a checkout swapped for a link gets one answer, wherever it goes.
+	view, err := s.openConfined(dir)
+	if err != nil {
+		slog.Warn("show code: open a confined checkout", "dir", dir, "err", err)
+		return "", "", outside
+	}
+	defer func() { _ = view.Close() }()
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return "", "", fmt.Errorf("resolve checkout %s: %w", dir, err)
@@ -89,19 +120,15 @@ func confinedText(dir, path string) (string, string, error) {
 	if filepath.IsAbs(rel) || relpath.Escapes(rel) {
 		return "", "", outside
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return "", "", fmt.Errorf("open checkout %s: %w", dir, err)
-	}
-	defer func() { _ = root.Close() }()
+	name := filepath.ToSlash(rel)
 	text, err := previewText(rel,
-		func() (fs.FileInfo, error) { return root.Stat(rel) },
-		func() ([]byte, error) { return root.ReadFile(rel) })
+		func() (fs.FileInfo, error) { return view.Stat(name) },
+		func() ([]byte, error) { return fs.ReadFile(view, name) })
 	var refused *fs.PathError
 	if errors.As(err, &refused) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission) {
 		return "", "", outside
 	}
-	return filepath.ToSlash(rel), text, err
+	return name, text, err
 }
 
 // checkoutRel is path relative to dir, with both sides' links resolved when

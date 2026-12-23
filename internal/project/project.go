@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/sandbox"
 )
 
 type Project = api.OpenedProject
@@ -64,6 +65,7 @@ type Service struct {
 	// sessionCheckout is the directory a live session runs in (showcode.go);
 	// nil knows none.
 	sessionCheckout func(id string) string
+	confinedView    func(dir string) (*sandbox.View, bool, error)
 	// emit reports a pull request write (prchanged.go); nil reports nothing.
 	emit func(name string, data any)
 	// closedSessions counts a project's closed sessions by the path they ran in

@@ -81,8 +81,8 @@ var allowed = map[string]string{
 	"spawn.Project":      "from",
 
 	// The session's own browser. A local file it opens is served from its
-	// own checkout only (internal/preview), which the sandbox mounts anyway,
-	// and a screenshot is saved there or in its artifact folder.
+	// own checkout only (internal/preview), without what the sandbox
+	// hides there, and a screenshot is saved there or in its artifact folder.
 	"browser.Open":         "id",
 	"browser.Info":         "id",
 	"browser.Click":        "id",
@@ -101,7 +101,8 @@ var allowed = map[string]string{
 	"browser.TabAction":    "id",
 	"browser.AnswerDialog": "id",
 
-	// Refused outside the session's own checkout (project.ShowCode).
+	// Refused outside the session's own checkout (project.ShowCode), where what
+	// the sandbox hides is a missing file.
 	"project.ShowCode": "id",
 	// A read of the session's own pull request, as the gh it already runs
 	// with the project's token could make.

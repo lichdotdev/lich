@@ -24,9 +24,11 @@ type ptySpec struct {
 	dir        string
 	env        []string
 	cols, rows int
-	// checkout is the directory dir named when a confined spawn was prepared
-	// (sandbox.Identity), nil for any other spawn.
+	// checkout is the directory dir named when the spawn was prepared
+	// (sandbox.Identity), nil when it could not be read.
 	checkout os.FileInfo
+	// confined is what the sandbox hides from it, nil outside one.
+	confined *confinedView
 }
 
 // noExitStatus is the code Wait reports for a child that left none behind — one

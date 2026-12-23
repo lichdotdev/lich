@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/sandbox"
 )
 
 // A checkout's preview port is first tried one window above the dev-server
@@ -45,7 +46,10 @@ const newTabKey = "\x00new-tab"
 
 const readHeaderTimeout = 10 * time.Second
 
-var errNoCheckout = errors.New("this session has no checkout to serve files from")
+var (
+	errNoCheckout = errors.New("this session has no checkout to serve files from")
+	errSwapped    = errors.New("this session's checkout is not the folder it was started in, so lich serves no file from it")
+)
 
 // Service holds one listener per served directory, opened the first time a page from
 // it is asked for and kept until Close.
@@ -54,7 +58,15 @@ type Service struct {
 	servers map[string]*server
 	listen  func(port int) (net.Listener, error)
 	newTab  http.Handler
+	view    View
 }
+
+// View opens the checkout at dir as the confined sessions running now see it
+// (terminal.ConfinedView), and answers false when there are none.
+type View func(dir string) (*sandbox.View, bool, error)
+
+// SetView wires View. Startup wiring; unset, every checkout is served whole.
+func (s *Service) SetView(view View) { s.view = view }
 
 type server struct {
 	port int
@@ -88,11 +100,18 @@ func (s *Service) URL(dir string, devPort int, raw string) (string, error) {
 		return "", err
 	}
 	dir = filepath.Clean(dir)
+	// Before anything asks the disk about dir: a checkout swapped for a link gets
+	// one answer, wherever the link goes.
+	if view, ok, err := s.openView(dir); err != nil {
+		return "", errSwapped
+	} else if ok {
+		_ = view.Close()
+	}
 	rel, ok := within(dir, path)
 	if !ok {
 		return "", fmt.Errorf("%q is outside this session's checkout %q", path, dir)
 	}
-	port, err := s.serve(dir, portBase, devPort+portOffset, rootHandler(dir))
+	port, err := s.serve(dir, portBase, devPort+portOffset, s.checkoutHandler(dir))
 	if err != nil {
 		return "", err
 	}
@@ -212,6 +231,33 @@ func loopbackHostOnly(port int, next http.Handler) http.Handler {
 	})
 }
 
+func (s *Service) openView(dir string) (*sandbox.View, bool, error) {
+	if s.view == nil {
+		return nil, false, nil
+	}
+	return s.view(dir)
+}
+
+// checkoutHandler serves the checkout at dir, without what the sandbox hides
+// while any confined session runs. The view is asked for on each request: a page
+// opened before a session started, or by another one, is on the same port.
+func (s *Service) checkoutHandler(dir string) http.Handler {
+	whole := rootHandler(dir)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		view, ok, err := s.openView(dir)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if !ok {
+			whole.ServeHTTP(w, r)
+			return
+		}
+		defer func() { _ = view.Close() }()
+		serveFiles(w, r, view)
+	})
+}
+
 // rootHandler serves dir through an os.Root opened for each request. One held
 // for the server's life keeps the directory open, and Windows refuses to
 // remove an open directory, so a worktree could not be deleted while its
@@ -224,11 +270,15 @@ func rootHandler(dir string) http.Handler {
 			return
 		}
 		defer func() { _ = root.Close() }()
-		// The files are the agent's to edit, and with only a Last-Modified
-		// Chrome reuses one for a tenth of its age without asking.
-		w.Header().Set("Cache-Control", "no-cache")
-		http.FileServerFS(root.FS()).ServeHTTP(w, r)
+		serveFiles(w, r, root.FS())
 	})
+}
+
+func serveFiles(w http.ResponseWriter, r *http.Request, files fs.FS) {
+	// The files are the agent's to edit, and with only a Last-Modified
+	// Chrome reuses one for a tenth of its age without asking.
+	w.Header().Set("Cache-Control", "no-cache")
+	http.FileServerFS(files).ServeHTTP(w, r)
 }
 
 // mark is a copy of docs/media/appicon.svg, the site's favicon: go:embed
