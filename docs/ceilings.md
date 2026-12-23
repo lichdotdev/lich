@@ -3244,6 +3244,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   graphical session, build lich-browser from `native/`); the card's Browser item opens an empty pane, the error
   only in the window's log, which nothing on screen points at yet; a lich-browser that stops
   before it answers names its log file, which on Windows says the WebView2 runtime is missing.
+- **A narrow browser pane says less about its front page** (`native/cmd/lich-native/browser_tabs.go`): with the
+  capsule under 240 the address, the zoom off 100% and the kept-logins key are not drawn, the key's click into the
+  project's Settings › Browser with them; under a 342 pane the site's icon goes too, and with it the pause glyph of
+  a DevTools tab whose page is paused.
 - **A session's browser is one lich-browser page per card, beside its terminal** (`internal/browser`,
   `docs/browser-tab.md`). Where the pane draws it from frames (Wayland without X), a frame past what the window's
   `/events` socket reads, 8 MiB as base64 (`maxFrameData`), is not sent, since it would end that socket for every
@@ -3252,7 +3256,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a photo, 11 times its JPEG and no sharper, keeps the JPEG (measured 2026-11-12); a still page gets two captures
   at most (`stillTries`). The page is a pane of no stored layout (`native/cmd/lich-native/pages.go`): it sits
   after the terminal, at its right or under it, and cannot be dragged anywhere else or dropped on. Minimize on
-  its header hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
+  its bar hides it and leaves the page running. A running browser is a row of the sidebar's tree under its
   session (`sidebar_browser_row.go`), named by the page's host and muted while minimized or in a window of its
   own, so the name does not say which of the two; the tooltip does. The row is no session: it files nowhere,
   a drag leaves it where it was, a folded mother hides it behind a globe on her own row, and the collapsed

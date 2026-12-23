@@ -26,6 +26,9 @@ const (
 	VariantPrimary
 	// VariantRaised is the barely raised fill: an empty screen's button.
 	VariantRaised
+	// VariantDestructiveGhost is red words with no fill until hovered, as a
+	// menu's destructive item, ringed while it holds the keyboard.
+	VariantDestructiveGhost
 )
 
 // Size is shadcn's button size; the Icon sizes are square.
@@ -182,6 +185,11 @@ func (b ButtonStyle) enabledColors(hovered bool) buttonColors {
 			bg = th.Over(Alpha(p.Destructive, 0.3))
 		}
 		return buttonColors{bg: bg, fg: p.Destructive}
+	case VariantDestructiveGhost:
+		if !hovered {
+			return buttonColors{fg: p.Destructive}
+		}
+		return buttonColors{bg: th.Over(Alpha(p.Destructive, menuDestructiveFill)), fg: p.Destructive}
 	case VariantRaised:
 		return buttonColors{bg: lift(th.Raised()), fg: p.Foreground}
 	case VariantPrimary:
@@ -224,6 +232,9 @@ func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	semantic.Button.Add(gtx.Ops)
 	face.Add(gtx.Ops)
+	if b.Variant == VariantDestructiveGhost && b.Click.Focused(gtx) {
+		InsetRing(gtx, d.Size, gtx.Dp(geo.radius), gtx.Dp(buttonFocusRing), b.theme.Ring)
+	}
 	return d
 }
 
@@ -293,6 +304,8 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
+
+const buttonFocusRing unit.Dp = 2
 
 // buttonKeysGap sets a button's keys a little apart from its word, so the
 // caps read as a hint after it and not as part of it.

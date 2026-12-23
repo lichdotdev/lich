@@ -620,3 +620,17 @@ func TestAChatsIslandIsNotTheTerminalsColor(t *testing.T) {
 		t.Errorf("the chat's island is %v, want the interface's %v", got, u.theme.Sidebar)
 	}
 }
+
+func TestAnEditorsIslandIsNotTheTerminalsColor(t *testing.T) {
+	light := color.NRGBA{R: 250, G: 250, B: 250, A: 255}
+	u := &window{theme: &ui.Theme{Palette: ui.Dark}, terms: &terminals{byID: map[string]*termView{"s": {background: light}}}}
+	v := stageView{hasActive: true}
+	v.active.ID = "s"
+	if got := u.islandColor(v); got != light {
+		t.Errorf("a terminal alone stands on %v, want its own %v", got, light)
+	}
+	v.hasEditor = true
+	if got := u.islandColor(v); got != ui.Dark.Sidebar {
+		t.Errorf("an editor over an inverted terminal stands on %v, want the theme's %v", got, ui.Dark.Sidebar)
+	}
+}

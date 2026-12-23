@@ -369,7 +369,9 @@ Variants: `VariantPrimary` is the white one, and only the four Color names wear 
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
 `VariantSecondary`, the lifted fill, for the next most likely, `VariantRaised`, a barely raised fill, for an
 empty screen's button and the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
-the rest, `VariantDestructive` for what removes or cannot be undone. A disabled button says why in a tooltip. A button
+the rest, `VariantDestructive` for what removes or cannot be undone, or `VariantDestructiveGhost`, red words
+filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
+(the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
 disabled until it ends (the /plugin detail's Update).
 
@@ -584,7 +586,7 @@ button, then `Artifacts ›`, which goes back, and the file's name with its plac
 at the right attach to prompt, open outside (the stage's editor for Markdown, its browser for the rest), collapse
 and full screen. The place in the list goes before the name is cut, and a name that still does not fit turns the
 crumb into a ‹. Markdown is rendered and an image shown in a well (`Surface`, `RadiusLG`, `Space(2)` in from the island), what is read in it `Space(2)` further, on the rows' text
-column; any other file is a page of the session's browser with no tabs or toolbar. A link to another site swaps the
+column; any other file is a page of the session's browser with no tabs or bar. A link to another site swaps the
 name for a back arrow and the address, which is no field. A page taken to the stage leaves the dock on the list, and
 so does another session: the browser is never drawn twice, at two sizes. A browser with a window of its own
 (headed) is never drawn in the dock.
@@ -1269,49 +1271,84 @@ draws the block.
 
 ### The session's browser
 
-A page pane (`browser_pane.go`, `browser_tabs.go`) is three rows on the pane's fill, no seam between them.
+A page pane (`browser_bar.go`, `browser_tabs.go`, `browser_pane.go`) is four islands on the canvas: a row of
+three, `Space(11)` (44) high whatever is open in them, and under it, a `gutter` away, the page in its own. Nothing
+moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). Each island of the row holds
+`RowHeight` controls inset `Space(2)`; an icon button is `RowHeight` square with a `Space(3.5)` glyph, filled
+`Accent` under the pointer.
 
-One gap, `Space(2)` (8px, `browserChromeGap`), sets the whole rhythm: from the pane's top edge to the tabs, from
-the tabs to the address, from the address to the page's card, and from the card to the pane's sides and foot. The
-tabs also keep it from the pane's left side. `TestPageChromeKeepsOneGapBetweenItsRows` measures them; a row added
-to the chrome takes the same gap rather than a number of its own.
+**What the row shows follows the pane's width alone**, never the number of pages (`browserBandOf`):
 
-- **Tabs** on the top row, the page's tabs always, even one, then the new-tab button, and the pane's expand,
-  minimize and close at the right. A tab is its page's 12px icon (`BrowserTab.Icon`), a neutral 12px square
-  where the page has none or it did not load, and the page's title in `TextXS`; while the tab's page loads
-  (`BrowserTab.Loading`) the kit's `Spinner` takes the icon's place, same 12px, in the title's color; the front tab is filled `Accent`, its title `Foreground` in the focused
-  pane and `MutedForeground` in the others. A tab behind has no fill until hovered. There is no pane title and
-  no globe.
-- **The toolbar** is back, forward and reload as icons in `MutedForeground`, the address, then the zoom (its
-  percentage shows only off 100%; its panel's reset wears the chord in a key cap) and DevTools. While the page keeps
-  its logins a `key-round` stands before the zoom, "Logins are kept" in its tooltip, and a click opens the project's
-  Settings › Browser; a page that keeps none shows nothing there. The address is a pill, `Accent` fill, `RadiusMD`, no border, in
-  the interface font: at rest the page's host and path with no scheme (`shortURL`), while edited the whole URL,
-  selected; on a blank page and on the new-tab page the placeholder. What a button says lives in its tooltip: the Select tool's is
-  "Click an element to leave a note". Open in a window is not here: it is an item of the browser row's menu in
-  the sidebar.
-- **The page** is a card `Space(2)` under the toolbar and from the pane's left, right and bottom, `RadiusLG`, its edge the 1px
-  `Border` hairline. The notes bar floats over it on `ui.ElevationLow` with the floating ring, growing in as the
-  composer's panels do, except on the new-tab page; while a note or a sketch waits it becomes the head of the notes
-  tray, on `ui.ElevationMid`, whose Clear is destructive and Send filled at its end.
+| The pane | The row |
+| --- | --- |
+| 448 or more | navigation, the pages, the pane's controls |
+| 342 to 447 | the pages and the controls; Back, Forward and Reload head the `⋯` menu |
+| under 342 | the front page's capsule, with no icon, and `⋯`, which takes the rest |
+
+Under 342 the menu holds, in this order: every other page as a row with its ×, New tab, Back, Forward, Reload, the
+Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by a 1px line
+`Space(1)` clear of each. In a short window it scrolls.
+
+- **Navigation**: back, forward and reload, `MutedForeground`.
+- **The pages**, the middle island, taking what the other two leave: the tabs in their order, then the new-tab
+  button, `Space(1)` between them. The front page is a capsule: its 14px icon (corners `RadiusSM`), its title in
+  `TextXS` medium, its address muted (`shortURL`), then, only when they say something, the zoom off 100% and a
+  `key-round` while the page keeps its logins ("Logins are kept" in its tooltip, a click opens the project's
+  Settings › Browser). The × is always up. Beside an address a long title is cut at half the capsule; under
+  `Space(60)` (240) the capsule drops the address, the zoom and the key, and a click still opens the address. The
+  title is `Foreground` in the focused pane and `MutedForeground` in the others. Every other page is a `RowHeight`
+  square on `Raised` with its icon, its name in a tooltip; a click brings it into the capsule. The squares never
+  shrink and the capsule keeps `Space(30)` (120): the pages that do not fit go behind a button before `+`, their
+  number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. Its list is a menu of 26 rows,
+  icon and title, the × on the row the pointer or the keyboard is on.
+- **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
+  8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
+  light alike; the text takes the theme's colors. A page with no icon is gray under a globe; a DevTools tab wears
+  `code-xml`, or a `ToneWait` pause while its page is paused.
+- **Loading** runs a 2px line along the capsule's foot, over and over: it says nothing of how far. A page behind
+  spins in its square.
+- **The address** is typed in the capsule's place: a click on it shows the whole URL, selected, on a
+  `Background` well edged in the page's color at 0.60. Esc drops what was not sent and gives the keys back to the
+  page. A blank page and the new-tab page show the placeholder.
+- **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. At 448 or more the `⋯` menu is the
+  page zoom (its reset wears the chord in a key cap) and Open DevTools, in a menu's 26 rows under the Zoom row's
+  28. Open in a window is not here: it is an
+  item of the browser row's menu in the sidebar.
+- **The page** is an island, `RadiusIsland`, edged only where the theme needs it (`IslandEdge`). Where the page is
+  a window of the system's, the corners are cut out of it on whole pixels, without smoothing. In the dock it is a
+  `RadiusLG` card with its hairline, as before. The notes bar floats over it on `ui.ElevationLow` with the
+  floating ring, growing in as the composer's panels do, except on the new-tab page; while a note or a sketch
+  waits it becomes the head of the notes tray, on `ui.ElevationMid`, whose Clear is red words and Send filled at
+  its end.
+- **What floats over the page** (the pill, the tray, a popover, the dialog) wears one line, the popover color's
+  `th.On(th.Popover).FloatEdge()`, never darker than its ground, whole inside its box: a page that is a window of its own shows nothing drawn past the box cut for it. For the same
+  reason the agent's cursor shows its badge there only when the badge fits the page whole.
 - **A JavaScript dialog** (`browser_dialog.go`) the page holds open is a card over the top of the page, with no
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,
   the message and a prompt's field, the ghost `SizeIconXS` × at its top right, which answers as Esc does, and the
   buttons at the right, Cancel (outline) wearing Esc's cap and the answer wearing `↵`'s.
-- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, 280dp wide, on `Popover` in
-  `RadiusLG` on `ui.ElevationMid` with the floating ring: it floats over a website, often a light one, where a
-  hairline alone is lost. Its head
-  is the note's number tab, then "Note" ("Note 2" while editing one) in `TextSM` semibold over the element in
-  mono `TextXS` muted, cut with an ellipsis, and a ghost `SizeIconXS` × at the right. The field is at least
-  80dp tall. The buttons stand at the right, Cancel (ghost) wearing Esc's cap then the primary wearing `↵`'s, Add
-  note with a plus or Save, disabled while the field is blank, so Enter keeps nothing then either; Delete
-  (destructive) stands at the left end while a note is edited.
+- **A note's popover** (`browser_notes_view.go`) opens beside the picked element, `Space(80)` (320) wide or what the page holds with
+  `Space(2)` at its sides, on
+  `Popover` in `RadiusIsland` on `ui.ElevationMid` with the floating ring: it floats over a website, often a light
+  one, where a hairline alone is lost. `Space(3)` in and `Space(2)` between its parts: the number tag, "Note"
+  ("Note 2" while editing one) in `TextSM` medium and the element in mono `Text2XS` muted on one line, cut with an
+  ellipsis; the field, at least 80dp tall; the buttons at the right, Cancel (ghost) then Add note (Default, never
+  white) with a plus, or Save, wearing `↵`'s cap and disabled while the field is blank, so Enter keeps nothing then
+  either; Delete (`VariantDestructiveGhost`) stands at the left end while a note is edited. It has no ×: Cancel and Esc close it.
+- **The notes tray** floats `Space(2)` from the page's edges. Every box in it is `Space(1)` from its edge and every
+  content starts on the column `Space(3)` in: the head (Select, Draw, how many wait, a failed send's line, Clear
+  (`VariantDestructiveGhost`) and Send, the one white button), a `RowHeight` row per note, and the closing field, both note fields
+  padded `Space(2)` at the sides and on the popover's ground. A row's × ends `Space(3)` from the tray's right edge. It does not name the
+  session, and the tools' chords are in their tooltips.
+- **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
+  what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
+  sketch's pencil stands in the same column. From ten notes on, every number in the tray is `Space(5.5)` (22) wide.
 - **The new-tab page** is the backend's HTML, drawn with the window's tokens sent over `browser.NewTabPage`
   (`browser_newtab.go`): `Background` for the page, `Card` for the address field, `Accent` for a hovered row,
   `Border` for the field's edge and `MutedForeground` for the section labels, the commands and the ages. One
   column, 560px wide, centered, with nothing over it: the address field (42px, 9px radius, an inset `Border`) 104px
   under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
-  tab is named New tab, the toolbar's address is empty, and there is no Select and Draw bar.
+  tab is named New tab, its capsule shows the address placeholder, and there is no Select and Draw bar.
 
 ### Changes
 
@@ -1491,30 +1528,38 @@ A file opened from the Code tab, a `path:line` in a terminal or an
 agent's `show_code` takes the whole stage, in place of the session, as a service's console does
 (`stage_editor*.go`). The dock stays beside it, its Code tab the tree and the search.
 
-- The header is a `Space(10)` strip on the 8px edge: the folder in `MutedForeground` mono, the file's name in
-  `Foreground` mono at `font.Medium`, and the unsaved dot (`ToneWait`, 6px) after the name while the text is not
-  the disk's: between an edit and its save, or while a failed save or a disk change waits. Space, not a rule,
-  sets the header and its strips off the code. There are no Undo or Save buttons: the editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left),
-  and Ctrl+Z and Ctrl+S stay on the keyboard.
-- A 1px rule in `Border` (`th.Over(th.Border)` on the editor's fill) runs down the whole code area on the
-  gutter's last column (`Geometry().GutterWidth-1`), between the line numbers and the code, the usual half cell
-  before the text: the one rule inside a view the space rule leaves. The `ToneWait` mark of a changed line stays in the gutter cell, left of it.
-- The code is on the island's own fill. A line the user changed since the file was read or saved wears a
+- The editor stands on the island's `Sidebar`, never on a terminal's ground. Its strips and the code are boxes
+  `Space(2)` from the island's sides, `RadiusLG`, `Space(2)` from the box under them, and every word starts on the
+  column `Space(4)` from the island's edge: a box's `Space(2)` plus as much inside it, the header's inset, a
+  notice and the Vim line.
+- The header is a screen's: a `RowHeight` line inset `Space(2)`, `Space(4)` at the left. The file's glyph, the
+  folder in `th.Dim` and the file's name in `Foreground`, both mono `TextXS`, and the unsaved dot (`ToneWait`, 6px)
+  after the name while the text is not the disk's: between an edit and its save, or while a failed save or a disk
+  change waits. At the right the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
+  Markdown file, Split and Preview in a raised track as a segmented control. There are no Undo or Save buttons: the
+  editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left), and Ctrl+Z and
+  Ctrl+S stay on the keyboard.
+- The code stands in a well (`Background`, `#f6f6f7` in light), the backdrop over it. A 1px rule in `Border` runs
+  down it on the gutter's last column (`Geometry().GutterWidth-1`), between the line numbers and the code, the usual
+  half cell before the text: the one rule inside a view the space rule leaves. The `ToneWait` mark of a changed
+  line stays in the gutter cell, left of it. A line the user changed since the file was read or saved wears a
   `ToneWait` strip down its gutter cell, and a run of deleted lines marks the line that took their place.
+- A rendered Markdown page is on the island, no well, at most `markdownWidth` (720) wide and centered.
+- A file that cannot be read is one muted line where the file would start, with Open and Show in folder under it.
 - The cursor's line, and no other, ends in its blame, `blameGap` (32) past the code: "author, age · summary"
   or "You · Uncommitted changes" for a line not committed or not saved, `TextXS` in `MutedForeground`, leaning
   as italic (Onest has none, so it is sheared, `oblique`), cut with "…" where the code area ends and left out
   under `blameMinRoom` (80). Its tooltip is the short hash and full date, the author, then the whole message.
-- An agent's note and the session comment box sit in a strip under the header, over the code, the note naming
-  its lines: the editor hangs no widget under a line.
-- A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint`
-  (0.14): one sentence, then Keep mine (outline) and Reload (secondary), never filled though Reload resolves the
-  state: Save is the view's one `Primary`, and the two ways out of the warning weigh the same
-  (`stage_editor_disk.go`). Under it
-  the diff of what the disk changed since the read, unchanged runs collapsed to git's three lines of context, at
-  most `diskBannerDiff` (240) tall so the code stays in sight.
+- An agent's note and the session comment box are raised strips under the header, over the code, the note naming
+  its lines: the editor hangs no widget under a line. The note is the provider's glyph, who wrote on which lines in
+  `th.Dim`, then what it says. The comment box is the Review's field and buttons under where the comment goes.
+- A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint` (0.14): one
+  sentence, then Keep mine and Reload, both Secondary, the two ways out of the warning weighing the same
+  (`stage_editor_disk.go`). Under them, in the same box, the diff of what the disk changed since the read on the
+  code's ground, unchanged runs collapsed to git's three lines of context, as tall as its lines and at most
+  `diskBannerDiff` (240), so the code stays in sight.
 - Another file or Close asks nothing: the text is saved first. Only a failed save or an undecided disk change
-  asks, in a dialog: Cancel (outline), Discard (destructive), Save (`Primary`).
+  asks, in a dialog: Cancel (ghost), Discard (destructive), Save (Default, never white).
 - A Markdown file an agent left in the session's artifact folder (the dock's Artifacts tab) opens in the same
   editor, on the stage and already rendered, read only: the header carries a muted `lock` glyph after the name,
   "From the agent · read only" its semantic label, nothing is saved and the unsaved dot never lights, the source view takes

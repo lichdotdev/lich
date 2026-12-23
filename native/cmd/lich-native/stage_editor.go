@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -118,6 +119,9 @@ type editorEnv struct {
 	lsp *lspHost
 	// relative numbers the lines by their distance from the cursor's.
 	relative bool
+	// backdrop paints the window's backdrop over the code's well, nil where
+	// the editor stands on none.
+	backdrop func(gtx C, size image.Point, ground color.NRGBA)
 }
 
 func newFileEditor(client *backend.Client, invalidate func(), family string, size unit.Sp, checkout string) *fileEditor {
@@ -379,7 +383,7 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 	switch f.kind {
 	case blobImage:
 		return th.ScrollArea(&f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
-			return f.readInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
+			return f.readInset(editorTextColumn).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
 		return f.unshown(gtx, th, i18n.T("diff.binaryState.pdf"), i18n.T("diff.binaryState.pdfHint")), nil
@@ -390,12 +394,9 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		return f.markdownBody(gtx, th), nil
 	case f.loaded == f.opens:
 	case err != nil:
-		return f.unshown(gtx, th, backend.ErrorText(err), ""), nil
+		return f.failed(gtx, th, backend.ErrorText(err)), nil
 	case loading || f.loaded != f.opens:
-		if f.edge != 0 {
-			return th.PanelNotice(i18n.T("dock.filesPanel.loading"), f.edge).Layout(gtx), nil
-		}
-		return th.Notice(i18n.T("dock.filesPanel.loading")).Layout(gtx), nil
+		return f.line_(gtx, th, i18n.T("dock.filesPanel.loading")), nil
 	}
 	if f.md.mode != mdSplit {
 		return f.source(gtx, th)
@@ -413,6 +414,44 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 	return d, viewErr
 }
 
+// editorTextColumn is where the editor's words start, from the island's edge: its
+// strips are boxes editorStripEdge in with as much again inside them.
+var (
+	editorStripEdge  = ui.Space(2)
+	editorTextColumn = ui.Space(4)
+)
+
+// editorStrip sets a strip over the code, and the code's well, in from the
+// island's sides, the gap to what follows under it.
+func editorStrip(gtx C, w layout.Widget) D {
+	return layout.Inset{Left: editorStripEdge, Right: editorStripEdge, Bottom: editorStripEdge}.Layout(gtx, w)
+}
+
+// line_ is the one muted line that stands where the file would start while
+// there is none to show.
+func (f *fileEditor) line_(gtx C, th *ui.Theme, text string) D {
+	return f.textColumn().Layout(gtx, th.Text(ui.TextXS, text).Muted().Wrapped().Layout)
+}
+
+// failed is a file that could not be read: the line, and the ways out to
+// another program under it.
+func (f *fileEditor) failed(gtx C, th *ui.Theme, text string) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return f.line_(gtx, th, text) }),
+		ui.VGap(2),
+		layout.Rigid(func(gtx C) D {
+			return f.textColumn().Layout(gtx, func(gtx C) D { return f.exits.layout(gtx, th, f.env.root) })
+		}),
+	)
+}
+
+// textColumn is the sides of what stands on the island itself.
+func (f *fileEditor) textColumn() layout.Inset {
+	in := f.readInset(editorTextColumn)
+	in.Top, in.Bottom = 0, 0
+	return in
+}
+
 // readInset is own on every side, the sides replaced by edge where it is set.
 func (f *fileEditor) readInset(own unit.Dp) layout.Inset {
 	in := layout.UniformInset(own)
@@ -425,7 +464,7 @@ func (f *fileEditor) readInset(own unit.Dp) layout.Inset {
 // unshown is binaryState for the editor's file, its sides on readInset's.
 func (f *fileEditor) unshown(gtx C, th *ui.Theme, title, hint string) D {
 	state := binaryState(th, f.env.root, title, hint, &f.exits)
-	in := f.readInset(state.Pad)
+	in := f.readInset(editorTextColumn)
 	state.Pad = 0
 	return layout.NW.Layout(gtx, func(gtx C) D { return in.Layout(gtx, state.Layout) })
 }
@@ -443,13 +482,8 @@ func (f *fileEditor) source(gtx C, th *ui.Theme) (D, error) {
 		if f.vimOn() {
 			f.ed.Theme = vimHideCaret(f.ed.Theme)
 		}
-		d, err := f.ed.Layout(gtx)
+		d, err := f.well(gtx, th)
 		viewErr = err
-		if err == nil {
-			paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect(gutterRule(f.ed.Geometry(), d.Size.Y)).Op())
-			f.paintVimCursor(gtx)
-			f.vimResize(d.Size)
-		}
 		return d
 	}
 	if f.dir != "" {
@@ -460,6 +494,28 @@ func (f *fileEditor) source(gtx C, th *ui.Theme) (D, error) {
 	entries := injectEntries(f.rel, lines, f.env.inject, func() { f.composer.open(f.rel, lines) })
 	dims := th.ContextMenu(f.env.root, &f.menu, entries).Layout(gtx, code)
 	return dims, viewErr
+}
+
+// well draws the text on the code's own ground, a box set in from the island.
+func (f *fileEditor) well(gtx C, th *ui.Theme) (D, error) {
+	var err error
+	d := editorStrip(gtx, func(gtx C) D {
+		size := gtx.Constraints.Max
+		defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+		ground := th.Over(th.Background)
+		paint.Fill(gtx.Ops, ground)
+		if f.env.backdrop != nil {
+			f.env.backdrop(gtx, size, ground)
+		}
+		var d D
+		if d, err = f.ed.Layout(gtx); err == nil {
+			paint.FillShape(gtx.Ops, th.On(ground).Over(th.Border), clip.Rect(gutterRule(f.ed.Geometry(), d.Size.Y)).Op())
+			f.paintVimCursor(gtx)
+			f.vimResize(d.Size)
+		}
+		return D{Size: size}
+	})
+	return d, err
 }
 
 // selectedLines is the selection as formatLineRef spells it, "" for a cursor.

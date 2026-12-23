@@ -1060,9 +1060,7 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
 	switch {
 	case u.backdropStyle == backdropNone:
-	case v.hasEditor:
-		u.editorBackdrop(gtx, size, fill)
-	case !v.hasConsole:
+	case !v.hasConsole && !v.hasEditor:
 		u.backdrop(gtx, stageBackdropID(v), size, fill, u.sessionBand(gtx, v))
 	}
 	if u.homeOpen.Clicked(gtx) {
@@ -1160,7 +1158,7 @@ func focusedCard(v stageView) string {
 // islandColor is the terminal's own background while it is on the island,
 // else the theme's.
 func (u *window) islandColor(v stageView) color.NRGBA {
-	if v.home || v.hasConsole || !v.hasActive || v.hasLayout {
+	if v.home || v.hasConsole || v.hasEditor || !v.hasActive || v.hasLayout {
 		return u.theme.Sidebar
 	}
 	if bg := u.terms.backgroundOf(v.active.ID); bg.A != 0 {
