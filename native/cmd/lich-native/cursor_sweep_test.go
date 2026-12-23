@@ -86,9 +86,10 @@ var disabledAtRest = map[string]bool{
 	"git(895,758)-(978,790)":         true, // the pull request, with none
 	// the font stepper's minus, at its minimum (contract changed: an icon
 	// button is 28px, so the track is narrower; then the screen header took
-	// the title and the × column left the pane)
-	"settings editor(969,138)-(997,166)": true,
-	"settings editor(969,137)-(997,165)": true, // same button at the other text rounding
+	// the title and the × column left the pane; then the reading column stopped
+	// being centred and the group gap shrank)
+	"settings editor(869,123)-(897,151)": true,
+	"settings editor(869,121)-(897,149)": true, // same button, as CI rounds the text
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.

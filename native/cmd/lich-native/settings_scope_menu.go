@@ -66,7 +66,7 @@ func projectIDs(projects []settingsProject) []string {
 }
 
 // scopeButton is the trigger, as tall as two lines: the scope's name over its
-// path, the agents open in it and the chevrons, on the nav's hover fill.
+// path, the agents open in it and the chevrons, on the raised fill.
 // "Scope" is its tooltip; the menu it opens says the rest.
 func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 	n := &s.nav
@@ -76,11 +76,11 @@ func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 		return n.scopeHover.Layout(gtx, func(gtx C) D {
 			size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(navScopeHeight))
 			gtx.Constraints = layout.Exact(size)
-			bg := th.Surface
+			bg := th.Raised()
 			if n.scopeHover.Hovered() || n.scopeMenu.Opened() {
 				bg = th.Over(ui.Alpha(th.Accent, ghostHoverFill))
-				ui.Fill(gtx, bg, ui.RadiusLG)
 			}
+			ui.Fill(gtx, bg, ui.RadiusLG)
 			on := th.On(bg)
 			p := s.scopeOf()
 			return layout.Inset{Left: navRowPadX, Right: navRowPadX}.Layout(gtx, func(gtx C) D {
@@ -89,8 +89,8 @@ func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Flexed(1, s.scopeLabel(on, p, font.Medium)),
 						layout.Rigid(scopeLive(on, p)),
-						ui.Gap(1.5),
-						layout.Rigid(func(gtx C) D { return icScopeChevron.Layout(gtx, ui.Space(4), on.MutedForeground) }),
+						ui.Gap(2),
+						layout.Rigid(func(gtx C) D { return icScopeChevron.Layout(gtx, ui.Space(3.5), on.MutedForeground) }),
 					)
 				})
 			})
@@ -120,8 +120,8 @@ func (s *settingsScreen) scopeLine(p settingsProject) string {
 	return shortPath(p.path)
 }
 
-// scopeLabel is the name over the muted mono line under it, both cut with an
-// ellipsis when the row is short; a remote project's server leads its name in
+// scopeLabel is the name over the muted line under it, a path in mono, both cut
+// with an ellipsis when the row is short; a remote project's server leads its name in
 // mono.
 func (s *settingsScreen) scopeLabel(th *ui.Theme, p settingsProject, weight font.Weight) layout.Widget {
 	return func(gtx C) D {
@@ -129,12 +129,16 @@ func (s *settingsScreen) scopeLabel(th *ui.Theme, p settingsProject, weight font
 		if p.server != "" {
 			host := th.Text(ui.TextXS, p.server).Muted().Mono().Layout
 			name = func(gtx C) D {
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(host), ui.Gap(1.5), layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout))
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(host), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout))
 			}
+		}
+		line := th.Text(ui.Text2XS, s.scopeLine(p)).Muted()
+		if p.id != "" {
+			line = line.Mono()
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(name),
-			layout.Rigid(th.Text(ui.TextXS, s.scopeLine(p)).Muted().Mono().Layout),
+			layout.Rigid(line.Layout),
 		)
 	}
 }
@@ -184,8 +188,8 @@ func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// scopeMenuIcon is the menu's 15px icons.
-var scopeMenuIcon = ui.Space(3.75)
+// scopeMenuIcon is the menu's icons.
+var scopeMenuIcon = ui.Space(3.5)
 
 // changesCount is how many settings a project changed, in mono after its
 // agents, a dot between them; "" for none.
@@ -213,7 +217,7 @@ func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, change
 				if changes == "" {
 					return D{}
 				}
-				return layout.Inset{Left: ui.Space(1.5)}.Layout(gtx, th.Text(ui.TextXS, changes).Muted().Mono().Layout)
+				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, changes).Muted().Mono().Layout)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if p.id != s.scope {

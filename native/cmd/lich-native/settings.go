@@ -33,16 +33,17 @@ const (
 	settingsDescCh = 62
 )
 
-// The two islands' geometry, from the approved mockup.
+// The island's geometry, from gockup's DS · Settings.
 var (
-	settingsNavWidth = unit.Dp(236)
-	settingsPanePadX = ui.Space(10)
-	settingsPanePadY = ui.Space(8)
-	settingsTitle    = unit.Sp(24)
-	settingsDescSize = unit.Sp(13)
+	settingsNavWidth = unit.Dp(232)
+	// The list stands on the island's edge, as every screen's: a row adds its
+	// own rowPadX, so its mark lands with the header's title at 16, and a body
+	// that is not a row adds it by hand (bodyInset).
+	settingsPanePadX = ui.Space(2)
+	settingsPanePadY = ui.Space(4) // under the last row
 )
 
-// settingsScreen is the Settings screen: the nav island and the pane island
+// settingsScreen is the Settings screen: one island, its nav and its pane,
 // over the stage, the sessions sidebar left beside it. It owns its backend
 // reads and writes, as the footer does.
 type settingsScreen struct {
@@ -84,9 +85,11 @@ type settingsScreen struct {
 	mu     sync.Mutex
 	values scopedValues
 
-	nav    settingsNav
-	pane   widget.List
-	resets map[string]*ui.Clickable
+	nav  settingsNav
+	pane widget.List
+	// paneTab is the tab of a tabbed pane the list was last laid out for.
+	paneTab int
+	resets  map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
 	// lit is the row the search sent the user to, lit until litUntil.
@@ -215,8 +218,12 @@ func (s *settingsScreen) choose(gtx C, h settingHit) {
 		s.scope = ""
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
-	if h.section == sectionExtensions && h.title == i18n.T("settings.extensionsSettings.listRow") {
-		s.extensions.view.Selected = extensionsViewInstalled
+	if h.section == sectionExtensions {
+		s.extensions.awaiting = false
+		s.extensions.view.Selected = extensionsViewCatalog
+		if h.title == i18n.T("settings.extensionsSettings.listRow") {
+			s.extensions.view.Selected = extensionsViewInstalled
+		}
 	}
 	if s.theme != nil && h.title == i18n.T("settings.themesPage.installedRow") {
 		s.theme.view.Selected = themesViewInstalled
@@ -253,7 +260,7 @@ func (s *settingsScreen) useGlobal(key, projectID string) {
 	}()
 }
 
-// layout draws the two islands across gtx; th is on the window's canvas.
+// layout draws the island across gtx; th is on the window's canvas.
 func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject) {
 	s.projects = projects
 	s.scope = resolveScope(s.scope, projects, s.scopeServers())
@@ -273,22 +280,27 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	values := s.snapshot()
 	s.watchPlans(s.planKeys(values)...)
 	gtx.Constraints.Min = gtx.Constraints.Max
-	pane := func(gtx C) D {
-		return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
-	}
 	// Extensions is a screen of the app rail: it has no nav of Settings'.
 	if s.section == sectionExtensions {
-		pane(gtx)
+		s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
 		return
 	}
-	layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
-			return s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.navLayout(gtx, th, values) })
-		}),
-		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
-		layout.Flexed(1, pane),
-	)
+	s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
+				return s.navLayout(gtx, th, values)
+			}),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(1), gtx.Constraints.Max.Y))
+				return ui.Fill(gtx, th.Over(th.Border), 0)
+			}),
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min = gtx.Constraints.Max
+				return s.paneLayout(gtx, th, values)
+			}),
+		)
+	})
 }
 
 // escapeTaken is whether an Escape is another's to take: a dialog's or a
@@ -324,9 +336,14 @@ func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D 
 	sec := s.shown()
 	rows := s.paneRows(sec, th, values)
 	list := func(gtx C) D {
-		top := settingsPanePadY
-		if !s.onDetailPage(sec) {
+		// A detail page's way back stands where the other pages' title does; the
+		// header already leaves its own room under it.
+		var top unit.Dp
+		switch {
+		case s.onDetailPage(sec):
 			top = ui.Space(2)
+		case sec.id == sectionExtensions || s.onThemesPage():
+			top = ui.Space(1) // a grid or its filters, off the header's tabs
 		}
 		return layout.Inset{Left: settingsPanePadX, Top: top, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
 			return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
@@ -386,7 +403,7 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	var rows []layout.Widget
 	if s.scope != "" {
 		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return s.scopePill(gtx, th) })
+			return bodyInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return s.scopePill(gtx, th) })
 		})
 	}
 	if sec.id == sectionSkills || sec.id == sectionMCP || sec.id == sectionPlugins {
@@ -403,7 +420,7 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	}
 	if desc, ok := s.footerDescription(sec); ok {
 		rows = append(rows, func(gtx C) D {
-			return layout.Inset{Bottom: ui.Space(4)}.Layout(gtx, th.Text(settingsDescSize, desc).Muted().Leading(20).Layout)
+			return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, desc).Muted().Layout)
 		})
 	}
 	if sec.id == sectionServices {
@@ -422,7 +439,7 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 		return append(rows, s.providerPaneRows(th, values, len(rows))...)
 	}
 	if len(sec.rows) == 0 {
-		return append(rows, th.Text(settingsDescSize, i18n.T("settings.settings.notYet")).Muted().Layout)
+		return append(rows, mutedLine(th, i18n.T("settings.settings.notYet")))
 	}
 	headerRows := len(rows)
 	shown, group, elsewhere := 0, "", 0
@@ -472,7 +489,6 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 		}
 		return layout.Inset{Top: ui.Space(6)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				ui.VGap(3.5),
 				layout.Rigid(func(gtx C) D {
 					return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -552,7 +568,8 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 // open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 	name := scopeTitle(s.scopeOf())
-	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, ui.Space(2.25), ui.Space(2.25)).Layout(gtx)
+	// A pill has no box, so side padding would only indent it off the title.
+	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, 0, 0).Layout(gtx)
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {
