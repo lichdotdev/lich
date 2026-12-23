@@ -3399,7 +3399,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   asks for. Screenshots are files, their longest side at most 1280 pixels, so a wide pane's is smaller than the
   page and x and y are read off it. An annotated screenshot draws its index labels into the page itself, so the
   person's pane shows them for the capture, and a label covers the start of its element's text; a dialog
-  opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. It is not a
+  opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. A session in the
+  sandbox saves a screenshot only in its checkout or its artifact folder, through no link that leaves them
+  (`confinedShot`, `internal/browser/confined_shot.go`), since lich writes the file from outside the sandbox: any
+  other path gets one refusal, a checkout whose path came to name another directory since the session started does
+  too (`sandbox.OpenSame`), and a checkout that holds what the sandbox hides, a project opened on the home,
+  leaves the artifact folder alone (`sandbox.HoldsHidden`). It is not a
   sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
   keeps its logins (below).
 - **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,

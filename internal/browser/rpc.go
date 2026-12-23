@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/scope"
 )
 
 // The methods below are the RPC surface (api.Browser*). The ones they call
@@ -118,11 +119,15 @@ func (s *Service) heldOr(id string, err error) (api.BrowserPageInfo, error) {
 }
 
 // Capture writes a PNG of this session's page and returns its path.
-func (s *Service) Capture(_ context.Context, opts api.BrowserScreenshotOptions) (string, error) {
+func (s *Service) Capture(ctx context.Context, opts api.BrowserScreenshotOptions) (string, error) {
+	shoot := s.Screenshot
 	if opts.Annotate {
-		return s.AnnotatedScreenshot(opts.ID, opts.Path)
+		shoot = s.AnnotatedScreenshot
 	}
-	return s.Screenshot(opts.ID, opts.Path)
+	if scope.Session(ctx) != "" && opts.Path != "" {
+		return s.confinedShot(opts.ID, opts.Path, shoot)
+	}
+	return shoot(opts.ID, opts.Path)
 }
 
 // Go loads a URL in this session's already-open browser.

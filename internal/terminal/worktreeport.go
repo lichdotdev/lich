@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"net"
+	"os"
 	"path/filepath"
 	"strconv"
 )
@@ -105,6 +106,15 @@ func portFree(port int) bool {
 	}
 	_ = ln.Close()
 	return true
+}
+
+// ConfinedCheckout is the directory a live confined session was started in: its
+// path, and what the path named then, nil for a session that is not confined or
+// is gone. Whoever writes there for the session opens it with sandbox.OpenSame,
+// since the path can come to name another.
+func (s *Service) ConfinedCheckout(id string) (dir string, born os.FileInfo) {
+	started := s.spawnOf(id)
+	return started.cwd, started.checkout
 }
 
 // SessionCheckout is the directory a live session was spawned in and the

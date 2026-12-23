@@ -146,7 +146,8 @@ from a listener of its own at `LICH_WORKTREE_PORT` plus 2000, so those pages
 never share the checkout's origin.
 Page info never includes form values. Screenshots are files, their longest
 side at most 1280 pixels (`shotMax`); a click at x and y is in that image's
-pixels and lands scaled back to the page's. An annotated screenshot reads the
+pixels and lands scaled back to the page's. A session in the sandbox saves one
+only in its checkout or its artifact folder. An annotated screenshot reads the
 page first and draws each element's index on the image (`script.go`);
 that read is not told, as its list never reached the agent in text. A click, key, tab or dialog
 answer whose element list is the one the agent's last page answer gave says

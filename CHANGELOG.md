@@ -174,6 +174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **A session in the sandbox can only save browser screenshots in its own checkout or artifact folder.** Asked for any other path, lich refuses and writes nothing. With no path, lich picks the file as before.
 - **A session in the sandbox can only open sessions in its own project.** Asked for any other project or folder, lich refuses and opens nothing. To work in another project, open it yourself.
 - **A session in the sandbox can no longer reach a folder outside its project by passing it off as one of the project's worktrees.** lich opens a worktree only when the folder itself belongs to the project's repository, and says so when it refuses one.
 - **What other people write on GitHub or GitLab reaches your bots as information, not as a message from lich.** An event routine keeps titles, names and comments inside its list of news, and tells the bot not to take them as instructions.
