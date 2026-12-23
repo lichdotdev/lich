@@ -124,9 +124,11 @@ func toCheckItems(items []checkItem) []CheckItem {
 // isRequired, which takes the pull request as an argument. The aliases fold a
 // StatusContext into a CheckRun's field names.
 // ponytail: first 100 checks only; a check past that never reads Required.
+// The author's picture rides along, exact for bots and enterprise instances.
 const requiredChecksQuery = `query($owner:String!,$repo:String!,$number:Int!){
   repository(owner:$owner,name:$repo){
     pullRequest(number:$number){
+      author{avatarUrl(size:96)}
       commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
         ... on CheckRun{name detailsUrl isRequired(pullRequestNumber:$number)}
         ... on StatusContext{name:context detailsUrl:targetUrl isRequired(pullRequestNumber:$number)}
@@ -135,34 +137,37 @@ const requiredChecksQuery = `query($owner:String!,$repo:String!,$number:Int!){
   }
 }`
 
-// markRequiredChecks flags the checks that gate the merge of pull request
-// number. Checks are matched by name and URL: a name alone repeats across
-// workflows ("test" in two of them), and the URL names the run.
-func (s *Service) markRequiredChecks(path string, number int, checks []CheckItem) error {
+// readRequiredChecks flags the checks that gate the merge of d, and takes the
+// author's picture from the same answer. Checks are matched by name and URL: a
+// name alone repeats across workflows ("test" in two of them), and the URL
+// names the run.
+func (s *Service) readRequiredChecks(path string, d *PRDetail) error {
 	out, err := s.gh(prReadTimeout, path, "api", "graphql",
 		"-F", "owner={owner}", "-F", "repo={repo}",
-		"-F", fmt.Sprintf("number=%d", number),
+		"-F", fmt.Sprintf("number=%d", d.Number),
 		"-f", "query="+requiredChecksQuery)
 	if err != nil {
 		return err
 	}
-	required, err := parseRequiredChecks(out)
+	required, avatar, err := parseRequiredChecks(out)
 	if err != nil {
 		return err
 	}
-	for i := range checks {
-		checks[i].Required = required[checkKey(checks[i].Name, checks[i].URL)]
+	for i := range d.CheckRuns {
+		d.CheckRuns[i].Required = required[checkKey(d.CheckRuns[i].Name, d.CheckRuns[i].URL)]
 	}
+	d.Avatar = firstNonEmpty(avatar, d.Avatar)
 	return nil
 }
 
 func checkKey(name, url string) string { return name + "\n" + url }
 
-func parseRequiredChecks(out []byte) (map[string]bool, error) {
+func parseRequiredChecks(out []byte) (map[string]bool, string, error) {
 	var payload struct {
 		Data struct {
 			Repository struct {
 				PullRequest struct {
+					Author  ghActor `json:"author"`
 					Commits struct {
 						Nodes []struct {
 							Commit struct {
@@ -183,7 +188,7 @@ func parseRequiredChecks(out []byte) (map[string]bool, error) {
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(out, &payload); err != nil {
-		return nil, errUnreadableAnswer(err)
+		return nil, "", errUnreadableAnswer(err)
 	}
 	required := map[string]bool{}
 	for _, c := range payload.Data.Repository.PullRequest.Commits.Nodes {
@@ -196,5 +201,5 @@ func parseRequiredChecks(out []byte) (map[string]bool, error) {
 			}
 		}
 	}
-	return required, nil
+	return required, payload.Data.Repository.PullRequest.Author.AvatarURL, nil
 }
