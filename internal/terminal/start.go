@@ -200,7 +200,7 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the
 	// registration so no report can arrive for a session whose kind is unknown.
-	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout, confined: l.spec.confined})
+	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout, confined: l.confined, holdsHidden: l.confined && holdsHidden(l.spec.checkout)})
 	go s.stream(opts.ID, sess)
 	return sess, opts.Cwd, nil
 }
@@ -353,11 +353,6 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	if spec.checkout, err = sandbox.Identity(opts.Cwd); err != nil {
 		slog.Warn("identify a checkout", "session", opts.ID, "dir", opts.Cwd, "err", err)
 	}
-	if inSandbox {
-		if spec.confined, err = newConfinedView(spec.checkout); err != nil {
-			return spawnLaunch{}, err
-		}
-	}
 	creds := s.sandboxCredentials(opts.ProjectID, opts.Cwd, inSandbox)
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
 	writes := []string{artifacts, botHome}
@@ -365,6 +360,9 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	spec, skippedLinks, err := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
 	if err != nil {
 		return spawnLaunch{}, err
+	}
+	if err := s.views.start(opts.Cwd, spec.checkout, spec.sandboxed); err != nil {
+		return spawnLaunch{}, fmt.Errorf("read what the sandbox hides: %w", err)
 	}
 	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP}, nil
 }
@@ -399,8 +397,10 @@ type spawn struct {
 	// checkout is the directory cwd named when the session was started
 	// (ptySpec.checkout), nil when it could not be read.
 	checkout os.FileInfo
-	// confined is what the sandbox hid from it, nil for a session outside one.
-	confined *confinedView
+	// confined is whether it is set to run in the sandbox, and holdsHidden
+	// whether its checkout then held what the sandbox hides (HoldsHidden).
+	confined    bool
+	holdsHidden bool
 }
 
 // spawnOf is how a live session's PTY was started, or the zero spawn once it is

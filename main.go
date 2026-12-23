@@ -279,6 +279,21 @@ func resolveEnv(configDir string, noWindow bool) (launchEnv, env []string) {
 	return launchEnv, env
 }
 
+// newPreviews serves checkouts without what the sandbox hides from a confined
+// session.
+func newPreviews(term *terminal.Service) *preview.Service {
+	previews := preview.New()
+	previews.SetView(term.ConfinedView)
+	return previews
+}
+
+// newProjects reads a confined session's checkout as newPreviews does.
+func newProjects(term *terminal.Service) *project.Service {
+	proj := project.New(project.ZenityPicker{})
+	proj.SetConfinedView(term.ConfinedView)
+	return proj
+}
+
 // registerServices wires every service the window reaches over the loopback RPC,
 // in the order main built them: a service that hands another one a callback has
 // to exist first. It is lifted out of main only for its length; nothing here
@@ -288,8 +303,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// One page per session in lich-browser, closed with the card and with the
 	// process.
 	brows := browser.New(hub.Emit, filepath.Join(configDir, "lich"))
-	previews := preview.New()
-	previews.SetView(term.ConfinedView)
+	previews := newPreviews(term)
 	artifacts := artifact.Dir(configDir)
 	artifactURL := func(session, raw string) (string, bool, error) {
 		_, port := term.SessionCheckout(session)
@@ -318,7 +332,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	brows.SetLogins(browser.Logins{
 		Dir: filepath.Join(configDir, "lich", "browser"), Project: db.LoginsProject, Keeps: db.KeepsLogins, SetKeep: db.SetKeepsLogins,
 	})
-	proj := project.New(project.ZenityPicker{})
+	proj := newProjects(term)
 	// gh has one active account per host; a project can name a different one.
 	proj.SetAccounts(db.GHAccountForPath)
 	// Relocating a project is the one flow that can point two rows at the same
@@ -327,7 +341,6 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	proj.SetClosedSessions(db.ClosedSessionsByPath)
 	proj.SetOpenCheckouts(db.OpenCheckouts)
 	proj.SetEmit(hub.Emit)
-	proj.SetConfinedView(term.ConfinedView)
 	proj.SetSessionCheckout(func(id string) string {
 		dir, _ := term.SessionCheckout(id)
 		return dir

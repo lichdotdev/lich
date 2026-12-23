@@ -272,32 +272,22 @@ func Describe(providerID, home, cwd, gitCommon string, extraRead []string, sshAg
 	spec.Write = m.keep(write)
 	spec.Read = m.keep(read)
 	spec.Hidden = hidden(home)
-	spec.Session = m.keep(nil, []string{pluginHooksDir(home), libraryDir(home)}, extraRead)
+	spec.Session = m.keep(nil, sharedLichDirs(home), extraRead)
 	spec.SkippedLinks = m.links
 	return spec
 }
 
-// lichConfigDir is lich's own directory under the config home, where
-// internal/store, internal/singleton and the profiles keep theirs. Spelled
-// here as well because the sandbox has to name what it hides, and resolved the
-// way os.UserConfigDir resolves it on Linux and the providers' config homes
-// are resolved above.
-func lichConfigDir(home string) string {
-	return filepath.Join(configHome(home), "lich")
-}
-
-// pluginHooksDir holds the hook scripts lich installs for the providers that
-// have no plugin system of their own (internal/agentplugin, pluginScriptDir)
-// and the plugin releases sessions load (BundleDir): the one part of lich's
-// directory every confined session may read.
-func pluginHooksDir(home string) string {
-	return filepath.Join(lichConfigDir(home), "plugin")
-}
-
-// libraryDir is lich's library of skills and MCP servers (internal/library),
-// which sessions are handed folders of: readable, like the plugin's.
-func libraryDir(home string) string {
-	return filepath.Join(lichConfigDir(home), "library")
+// sharedLichDirs are the parts of lich's directory every confined session may
+// read: plugin, with the hook scripts lich installs for the providers that have
+// no plugin system of their own (internal/agentplugin, pluginScriptDir) and the
+// plugin releases sessions load (BundleDir), and library, the skills and MCP
+// servers sessions are handed folders of (internal/library).
+func sharedLichDirs(home string) []string {
+	var out []string
+	for _, dir := range lichConfigDirs(home) {
+		out = append(out, filepath.Join(dir, "plugin"), filepath.Join(dir, "library"))
+	}
+	return out
 }
 
 // worktreesDir is where lich creates the worktrees its sessions work in
@@ -312,17 +302,28 @@ func worktreesDir(home string) string {
 // hole, and a mount over the link itself would land somewhere else. A path
 // that is not there is left out, since there is nothing to hide.
 func hidden(home string) []string {
+	out, _ := hiddenDirs(home)
+	return out
+}
+
+// hiddenDirs is hidden, and an error for a path that is there and could not be
+// resolved.
+func hiddenDirs(home string) ([]string, error) {
 	var out []string
-	for _, path := range []string{lichConfigDir(home), worktreesDir(home)} {
+	var errs []error
+	for _, path := range append(lichConfigDirs(home), worktreesDir(home)) {
 		resolved, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			continue
+		if err == nil {
+			var info os.FileInfo
+			if info, err = os.Stat(resolved); err == nil && info.IsDir() {
+				out = append(out, resolved)
+			}
 		}
-		if info, err := os.Stat(resolved); err == nil && info.IsDir() {
-			out = append(out, resolved)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
 		}
 	}
-	return out
+	return out, errors.Join(errs...)
 }
 
 // ErrLichDir refuses a confined spawn whose checkout would hand the session
@@ -334,7 +335,16 @@ var ErrLichDir = errors.New("the sandbox does not open a session inside lich's o
 // session's to read and write whatever Hidden says. One that does not exist
 // is the backend's to report.
 func (s Spec) refuse() error {
-	lich, err := os.Stat(lichConfigDir(s.Home))
+	for _, dir := range lichConfigDirs(s.Home) {
+		if err := s.refuseIn(dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s Spec) refuseIn(config string) error {
+	lich, err := os.Stat(config)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

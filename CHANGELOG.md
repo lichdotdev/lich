@@ -176,7 +176,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **A session in the sandbox can no longer read lich's own files or another session's worktree through its browser.** It mattered in a project opened on your home or config folder; the rest of that project still opens. While such a session runs, no session's browser opens local files from those two folders.
+- **What the sandbox hides stays out of the files a session's browser opens.** In a project whose folder holds lich's own files, a local page from them no longer loads; the rest of the project does. Once a session has run in the sandbox, that holds for every session until lich restarts.
+- **On macOS, the sandbox hides the folder lich really uses.** Sessions in the sandbox can also read the plugin and the library lich keeps there.
 - **A session in the sandbox can only rename, color, file, steer, type into or close what is in its own project.** Asked to touch another project's sessions or folders, or to close a project, lich refuses. Do it yourself, or from a session outside the sandbox.
 - **A session in the sandbox can only save browser screenshots in its own checkout or artifact folder.** Asked for any other path, lich refuses and writes nothing. With no path, lich picks the file as before.
 - **A session in the sandbox can only open sessions in its own project.** Asked for any other project or folder, lich refuses and opens nothing. To work in another project, open it yourself.

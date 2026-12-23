@@ -114,7 +114,7 @@ func portFree(port int) bool {
 // since the path can come to name another.
 func (s *Service) ConfinedCheckout(id string) (dir string, born os.FileInfo) {
 	started := s.spawnOf(id)
-	if started.confined == nil {
+	if !started.confined {
 		return started.cwd, nil
 	}
 	return started.cwd, started.checkout

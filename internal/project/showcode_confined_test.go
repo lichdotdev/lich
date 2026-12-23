@@ -161,3 +161,28 @@ func TestShowCodeRefusesAConfinedSessionASwappedCheckout(t *testing.T) {
 		t.Errorf("a refused request reached the window: %v", *emitted)
 	}
 }
+
+// Moved away between the open and the lookup, the checkout gets that answer too.
+func TestShowCodeTellsAConfinedSessionNothingOfACheckoutThatWent(t *testing.T) {
+	s, dir, _ := showCodeRig(t)
+	s.SetConfinedView(func(string) (*sandbox.View, bool, error) {
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			return nil, true, err
+		}
+		return sandbox.NewView(root, nil), true, os.RemoveAll(dir)
+	})
+	_, err := s.ShowCode(scope.With(t.Context(), "s1"), api.ShowCodeOptions{ID: "s1", Path: "src/a.go", Line: 1})
+	if want := "outside this session's checkout: src/a.go"; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+// A session set to run confined where the machine has no sandbox.
+func TestShowCodeReadsTheCheckoutWhenNothingIsHidden(t *testing.T) {
+	s, _, _ := showCodeRig(t)
+	s.SetConfinedView(func(string) (*sandbox.View, bool, error) { return nil, false, nil })
+	if _, err := s.ShowCode(scope.With(t.Context(), "s1"), api.ShowCodeOptions{ID: "s1", Path: "src/a.go", Line: 1}); err != nil {
+		t.Error(err)
+	}
+}

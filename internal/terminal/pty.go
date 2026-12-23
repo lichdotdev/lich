@@ -27,8 +27,9 @@ type ptySpec struct {
 	// checkout is the directory dir named when the spawn was prepared
 	// (sandbox.Identity), nil when it could not be read.
 	checkout os.FileInfo
-	// confined is what the sandbox hides from it, nil outside one.
-	confined *confinedView
+	// sandboxed is whether the sandbox was put around it (wrapSandbox), which a
+	// machine without one does not do for a session set to run confined.
+	sandboxed bool
 }
 
 // noExitStatus is the code Wait reports for a child that left none behind — one

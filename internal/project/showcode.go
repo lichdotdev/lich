@@ -34,11 +34,11 @@ func (s *Service) SetConfinedView(view func(dir string) (*sandbox.View, bool, er
 
 func (s *Service) openConfined(dir string) (*sandbox.View, error) {
 	if s.confinedView != nil {
-		view, ok, err := s.confinedView(dir)
-		if err == nil && !ok {
-			err = errors.New("no confined session is running")
+		// Not ok is a session set to run confined on a machine without a sandbox,
+		// which hides nothing.
+		if view, ok, err := s.confinedView(dir); ok || err != nil {
+			return view, err
 		}
-		return view, err
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -108,7 +108,8 @@ func (s *Service) confinedText(dir, path string) (string, string, error) {
 	defer func() { _ = view.Close() }()
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return "", "", fmt.Errorf("resolve checkout %s: %w", dir, err)
+		slog.Warn("show code: resolve a confined checkout", "dir", dir, "err", err)
+		return "", "", outside
 	}
 	rel := filepath.Clean(path)
 	for _, root := range []string{dir, resolved} {

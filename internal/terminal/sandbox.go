@@ -76,9 +76,14 @@ func wrapSandbox(
 			sb.Write = append(sb.Write, store)
 		}
 	}
-	if spec.bin, spec.args, err = sandbox.Wrap(sb, spec.bin, spec.args); err != nil {
+	bin, args, err := sandbox.Wrap(sb, spec.bin, spec.args)
+	if err != nil {
 		return ptySpec{}, nil, err
 	}
+	// Wrap looks for the backend again, and hands the command back as it was
+	// when it is gone.
+	spec.sandboxed = bin != spec.bin
+	spec.bin, spec.args = bin, args
 	if setting, ok := confinedEnv[kind]; ok {
 		spec.env = append(spec.env, setting)
 	}

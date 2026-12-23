@@ -3,7 +3,6 @@ package sandbox
 import (
 	"errors"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,18 +33,25 @@ func NewView(root *os.Root, hidden []os.FileInfo) *View {
 // Close closes the checkout.
 func (v *View) Close() error { return v.root.Close() }
 
-// HiddenIn is the directories the sandbox hides from a session started now.
-func HiddenIn(home string) []os.FileInfo {
+// HiddenIn is the directories the sandbox hides from a session started now. The
+// error is for one that is there and could not be read: a reader that goes on
+// without it would show it.
+func HiddenIn(home string) ([]os.FileInfo, error) {
+	paths, err := hiddenDirs(home)
+	errs := []error{err}
 	var out []os.FileInfo
-	for _, path := range hidden(home) {
+	for _, path := range paths {
 		info, err := Identity(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
-			slog.Warn("sandbox: identify a hidden directory", "dir", path, "err", err)
+			errs = append(errs, err)
 			continue
 		}
 		out = append(out, info)
 	}
-	return out
+	return out, errors.Join(errs...)
 }
 
 // Stat is fs.StatFS: a named pipe is told apart without being opened.

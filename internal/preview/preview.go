@@ -48,7 +48,7 @@ const readHeaderTimeout = 10 * time.Second
 
 var (
 	errNoCheckout = errors.New("this session has no checkout to serve files from")
-	errSwapped    = errors.New("this session's checkout is not the folder it was started in, so lich serves no file from it")
+	errSwapped    = errors.New("lich serves no file from this session's checkout: it is not the folder the session was started in, or what the sandbox hides could not be read")
 )
 
 // Service holds one listener per served directory, opened the first time a page from
@@ -61,8 +61,8 @@ type Service struct {
 	view    View
 }
 
-// View opens the checkout at dir as the confined sessions running now see it
-// (terminal.ConfinedView), and answers false when there are none.
+// View opens the checkout at dir without what the sandbox hides
+// (terminal.ConfinedView), and answers false when no session ran in one.
 type View func(dir string) (*sandbox.View, bool, error)
 
 // SetView wires View. Startup wiring; unset, every checkout is served whole.
@@ -101,7 +101,7 @@ func (s *Service) URL(dir string, devPort int, raw string) (string, error) {
 	}
 	dir = filepath.Clean(dir)
 	// Before anything asks the disk about dir: a checkout swapped for a link gets
-	// one answer, wherever the link goes.
+	// one answer, wherever the link goes. terminal.ConfinedView logs why.
 	if view, ok, err := s.openView(dir); err != nil {
 		return "", errSwapped
 	} else if ok {
@@ -239,7 +239,7 @@ func (s *Service) openView(dir string) (*sandbox.View, bool, error) {
 }
 
 // checkoutHandler serves the checkout at dir, without what the sandbox hides
-// while any confined session runs. The view is asked for on each request: a page
+// once any session ran in it. The view is asked for on each request: a page
 // opened before a session started, or by another one, is on the same port.
 func (s *Service) checkoutHandler(dir string) http.Handler {
 	whole := rootHandler(dir)
