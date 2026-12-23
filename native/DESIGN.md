@@ -316,8 +316,8 @@ surfaces: they stay flat, with no edge at all.
 | `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
-The balloons and a layout's drop label stand on their ground with no ring; the dragged tab and the peeks keep the
-`Border` hairline they wear at rest. `Elevation.Reach` is how far under its
+The balloons and a layout's drop label stand on their ground with no ring; the dragged tab keeps the `Border`
+hairline it wears at rest, and a peek takes the floating edge while it floats. `Elevation.Reach` is how far under its
 box a shadow falls: the toast stack stands `ElevationMid.Reach()` above the balloons, so a toast's shadow never
 darkens them.
 
@@ -1068,7 +1068,8 @@ never makes the Latest pill show.
   the command, drawn as rows: a head with the title in `TextSM` semibold and its count beside it, told in the
   states' tones (`toolsHeadTones`: "3 connected" muted, "1 failed" in `Destructive`, "1 needs sign-in" and
   "2 updates" in `ToneWait`, a workflow's "3/5" in `TonePass` once done), and a ghost `SizeXS` control at its end, a
-  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space; then the rows
+  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space, the first pill on
+  the rows' fill edge so its word starts on the column of the title; then the rows
   grouped under group labels (`toolsGroupLine`) with their file muted beside them. A row is the model picker's
   28px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
   cross in `Destructive` for failed, `circle-alert` in `ToneWait` for a sign-in it needs, an empty circle muted
@@ -1078,15 +1079,23 @@ never makes the Latest pill show.
   and the row's height), the model picker's search, never a filled box inside the panel: the panel is already
   the box. A click or Enter opens a row's detail in the panel: Back, a ghost `SizeXS` button with a chevron, the
   name and its state's word beside it, in its tone where it asks for something; label and value lines, the label
-  column `Space(32)` muted, a file or a command in mono and a word in the body font. Its actions stand at the
-  right of the foot's line as `SizeSM` buttons (`footButtons`): what removes in `VariantDestructive` first, View
-  tools and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable,
-  Update, Trust) filled at the end. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
+  column `Space(32)` muted, on the value's first line and wrapping where a language needs it, a file or a command in
+  mono and a word in the body font.
+  A long name gives way to the state's word, which is never cut; a plugin's marketplace gives way to its name,
+  down to a third of the line (`toolsCapped`). Its actions stand at the right of the foot's
+  line as `SizeSM` buttons (`actionFoot`, `footButtons`): what removes in `VariantDestructive` first, View tools
+  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update)
+  filled at the end. A hook's Trust is filled too and stands before Turn off: it leaves once clicked, and nothing may
+  take its place under the pointer. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
   the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
-  typing in the box shuts it. A provider that reports nothing for the command says so in one muted line. lich's
+  typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
+  match and a failed first read are one muted line under the title, on the rows' column and at their height
+  (`toolsNote`); a read on its way is three skeleton rows there (`rowsSkeleton`). lich's
   own server, plugin and the like show no action that would cut lich off.
   The head ends in a ghost `SizeIconXS` × that shuts the panel, from a detail too (`toolsClose`, laid over the
-  view, so every head keeps `toolsCloseRoom` free at its end). The panel's foot is set apart by `Space(3)` and no
+  view, so every head keeps `toolsCloseRoom` free at its end; it sits flush with the rows' fill, its glyph on the
+  column of their facts). Text, facts and the foot's buttons stand `Space(3)` in from the panel's sides and
+  bottom; only fills (a row, a tab, a field) come to `Space(1)`. The panel's foot is set apart by `Space(3)` and no
   rule (`withKeys`): Escape's key hint, "close" on a list and "back" in a detail, at the right, or at the left
   with the view's actions at the right (a detail's buttons, a running shell's Stop). No line names the arrows:
   the row under the cursor carries `↵` in a key cap at its end (`toolsPick`), the key where it acts.
@@ -1581,8 +1590,9 @@ else changes: a remote project has no color, badge or border of its own.
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.
 - **Add server** (`servers_add.go`) is one dialog of two fields. **Host** takes a `~/.ssh/config` host or
-  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, the name at
-  the left and `user@hostname` in muted mono at the right, a click filling the field. A muted `TextXS` hint under
+  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, `Space(1)`
+  below the field, the name at the left and `user@hostname` in muted mono at the right, giving way to the name, a
+  click filling the field. A muted `TextXS` hint under
   the field says the two shapes. **Name** is optional and its placeholder is the host. The description says lich
   connects over the person's own ssh and installs itself there if it has to: the dialog writes a binary to
   another machine, so it says so before Add. A refusal is a `Destructive` `TextXS` line under the fields. Cancel
@@ -1605,9 +1615,12 @@ else changes: a remote project has no color, badge or border of its own.
   is a mono path field over the folders of the directory it names, the field focused and starting at `~/`: up to
   `folderRows` (6) popover rows, a folder glyph and the name, narrowed as the name is typed (hidden folders once
   it starts with a dot), the one under the keyboard's cursor drawn lit (`PopoverRowStyle.Lit`) and carrying `↵`.
-  The arrows move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
+  While the directory is read, three skeleton rows stand there (`rowsSkeleton`); one with no folder at all says "No
+  folder here." (hidden ones count), and one where nothing starts with what was typed "No folder matches."
+  (`toolsNote`). The arrows
+  move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
   project on that server and puts its tab on screen. Open is `Busy` while it adds; a refusal, or a directory that
-  cannot be read, is a `Destructive` `TextXS` line under the list. Cancel is ghost. A project whose folder is gone
+  cannot be read, is a `Destructive` `TextXS` line under the list, and a refusal stays while the next one is read. Cancel is ghost. A project whose folder is gone
   opens this same dialog, its description naming the project and where it was, and Open repoints it there.
 - **Outdated** is a confirm that replaces Open folder on when the server runs another lich: "Update lich on
   <name>?", the version and how many sessions updating ends (or that they could not be counted) as its
@@ -1617,6 +1630,13 @@ else changes: a remote project has no color, badge or border of its own.
   on a server" as the note, while Open in › Terminal stays, since it opens a shell there. On a binary file Open in
   default app and Show in folder are disabled `SizeXS` buttons with "Opens on this computer, and this file is on
   a server" in their tooltips.
+
+### The guides
+
+A step is a floating panel (`tour.go`): the title with × at its end, the body muted, what a waiting step expects
+by a `ToneWait` dot, then the progress in mono and the actions, `Space(4)` from every side. The × is there on
+every step: the card floats over the window, it is not a screen the rail opens, and on a step with Back and Next
+it is the one way out for the mouse. Escape leaves from any step too.
 
 ### Toasts
 
@@ -2261,7 +2281,8 @@ the dock from the window's right gutter once its collapse button took it off the
 when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
 sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
 the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
-keeping the panel open, from its button or the hotkey, gives it the stage's room. Through the dock's slide
+keeping the panel open, from its button or the hotkey, gives it the stage's room. While it floats the island
+wears the 1px floating edge (`peekEdge`), which it drops once docked. Through the dock's slide
 beside the stage, the chat follows the stage's edge on every frame and a terminal keeps its grid until the slide
 lands, so the agent redraws once, after the motion. A page in the stage is a window of the system's that nothing
 the window draws covers, so the panel's box each frame (`floatingBoxes`) is what the page will cut out of itself

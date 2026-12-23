@@ -238,7 +238,6 @@
     "done": "{done}/{total} 완료"
   },
   "tools": {
-    "loading": "불러오는 중…",
     "keys": {
       "close": "닫기",
       "back": "뒤로"
@@ -262,7 +261,10 @@
       "disabled": "이 프로젝트에서 꺼짐"
     },
     "mcpNone": "{provider}는 lich에 MCP 서버를 알려 주지 않습니다. TUI로 바꾸고 {provider}의 /mcp를 사용하세요.",
+    "noServers": "설정된 MCP 서버가 없습니다.",
     "skillsNone": "{provider}는 스킬을 다른 명령과 구분하지 않습니다. / 목록에 있습니다.",
+    "noSkills": "설정된 스킬이 없습니다.",
+    "noSkillMatch": "맞는 스킬이 없습니다.",
     "back": "서버",
     "act": {
       "signIn": "로그인",
@@ -414,6 +416,7 @@
     "search": "플러그인 검색",
     "none": "{provider}는 lich에 플러그인을 알려 주지 않습니다. TUI로 바꾸고 {provider}의 /plugin을 사용하세요.",
     "noneFound": "맞는 플러그인이 없습니다.",
+    "noMarkets": "추가한 마켓플레이스가 없습니다.",
     "noneInstalled": "여기에 설치된 플러그인이 없습니다.",
     "scope": {
       "user": "사용자",

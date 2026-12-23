@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"gioui.org/font"
@@ -28,7 +29,7 @@ func (u *window) permissionsView(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 	case permAddDetail:
 		return t.addRuleView(gtx, th, l, running)
 	default:
-		return t.ruleDetail(gtx, th, l, running)
+		return t.ruleDetail(gtx, th, l)
 	}
 	var lines []layout.Widget
 	if t.set.tabs.Selected == permTabFolders {
@@ -63,7 +64,7 @@ func (t *chatTools) permissionsHead(gtx C, th *ui.Theme, l api.ChatPermissionLis
 		}),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X = 0
-			d := layout.Inset{Left: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return tabs.Layout(gtx) })
+			d := layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return tabs.Layout(gtx) })
 			if t.set.tabs.Changed() {
 				t.cursor, t.moved, t.focus = 0, true, true
 				t.mu.Lock()
@@ -196,13 +197,8 @@ func (t *chatTools) addRuleView(gtx C, th *ui.Theme, l api.ChatPermissionList, r
 
 // ruleDetail is a rule, its text the title: what it means, where it comes
 // from and whether it applies, with Remove where it can be removed.
-func (t *chatTools) ruleDetail(gtx C, th *ui.Theme, l api.ChatPermissionList, running bool) D {
-	var r api.ChatPermissionRule
-	for _, rule := range l.Rules {
-		if ruleKey(rule) == t.detail {
-			r = rule
-		}
-	}
+func (t *chatTools) ruleDetail(gtx C, th *ui.Theme, l api.ChatPermissionList) D {
+	r := t.ruleShown(l)
 	var lines []layout.Widget
 	if r.Description != "" {
 		lines = append(lines, mcpFact(th, i18n.T("chat.permissions.fact.means"), th.Text(ui.TextSM, r.Description).Wrapped().Layout))
@@ -212,14 +208,7 @@ func (t *chatTools) ruleDetail(gtx C, th *ui.Theme, l api.ChatPermissionList, ru
 	switch {
 	case r.Ignored:
 		foot = toolsFootNote(th, i18n.T("chat.permissions.ignored"))
-	case r.Removable:
-		remove := []chatPluginAction{{action: api.PermissionRemove, label: i18n.T("chat.permissions.remove")}}
-		busy := ""
-		if running {
-			busy = remove[0].key()
-		}
-		foot = func(gtx C) D { return t.pluginButtons(gtx, th, remove, busy) }
-	default:
+	case !r.Removable:
 		foot = toolsFootNote(th, i18n.T("chat.permissions.readOnly"))
 	}
 	// the rule stands whole under the head, wrapped: Remove names it as the
@@ -230,12 +219,34 @@ func (t *chatTools) ruleDetail(gtx C, th *ui.Theme, l api.ChatPermissionList, ru
 	return t.scrolled(gtx, th, t.detailHead(th, i18n.T("chat.permissions.back"), ""), append([]layout.Widget{rule}, lines...), foot)
 }
 
+// ruleShown is the rule the detail names, zero when it is gone.
+func (t *chatTools) ruleShown(l api.ChatPermissionList) api.ChatPermissionRule {
+	i := slices.IndexFunc(l.Rules, func(r api.ChatPermissionRule) bool { return ruleKey(r) == t.detail })
+	if i < 0 {
+		return api.ChatPermissionRule{}
+	}
+	return l.Rules[i]
+}
+
+// ruleFoot is Remove for the keys' line, where the rule shown takes it.
+func (t *chatTools) ruleFoot(th *ui.Theme, l api.ChatPermissionList, running bool) layout.Widget {
+	if r := t.ruleShown(l); r.Ignored || !r.Removable {
+		return nil
+	}
+	remove := chatPluginAction{action: api.PermissionRemove, label: i18n.T("chat.permissions.remove")}
+	busy := ""
+	if running {
+		busy = remove.key()
+	}
+	return t.actionFoot(th, []chatPluginAction{remove}, busy, func(chatPluginAction) bool { return false })
+}
+
 // modesView is Codex's /permissions: its modes, the one in force checked
 // and a dangerous one marked, as the mode chip's menu has them.
 func (u *window) modesView(gtx C, th *ui.Theme, t *chatTools, sv sessionView) D {
 	opt, ok := u.model.chat.optionOf(sv.ID, api.OptionMode)
 	if !ok {
-		return toolsNote(gtx, th, i18n.T("chat.permissions.none", i18n.Args{"provider": u.providerName(sv)}))
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.permissions.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
 	t.ensureRows(len(opt.Choices))
 	lines := make([]layout.Widget, len(opt.Choices))

@@ -6,6 +6,7 @@ import (
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/text"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -162,12 +163,19 @@ func (a *serverAdd) fields(gtx C, th *ui.Theme, matches []backend.SSHHost, host,
 		ui.VGap(1.5),
 		layout.Rigid(th.Input(&a.host, "").Layout),
 	}
+	if len(matches) > 0 {
+		children = append(children, ui.VGap(1))
+	}
 	for i, h := range matches {
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return th.PopoverRow(&a.picks[i], func(gtx C, th *ui.Theme) D {
+				// the address gives way to the name, which is what a click takes
+				detail := th.Text(ui.TextXS, hostDetail(h)).Muted().Mono().Truncated()
+				detail.Align = text.End
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, th.Text(ui.TextSM, h.Name).Layout),
-					layout.Rigid(th.Text(ui.TextXS, hostDetail(h)).Muted().Mono().Layout),
+					layout.Rigid(th.Text(ui.TextSM, h.Name).Truncated().Layout),
+					ui.Gap(2),
+					layout.Flexed(1, detail.Layout),
 				)
 			}).Layout(gtx)
 		}))
