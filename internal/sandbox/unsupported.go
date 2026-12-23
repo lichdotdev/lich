@@ -2,6 +2,8 @@
 
 package sandbox
 
+import "time"
+
 // Available reports whether this machine can confine a session. Windows has no
 // backend here: its isolation primitives (AppContainer, a Job object with a
 // restricted token) confine an application built for them rather than an
@@ -15,6 +17,9 @@ func Available() bool { return false }
 func Wrap(_ Spec, bin string, args []string) (string, []string, error) {
 	return bin, args, nil
 }
+
+// End has nothing to do where nothing is confined.
+func End(int, time.Duration) {}
 
 // backendName is unused here: Backend answers "" before it is read.
 const backendName = ""
