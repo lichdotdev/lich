@@ -29,6 +29,26 @@ type botsStore struct {
 	// what the person last opened (api.BotMemoryEvent), for the Bot tab to read
 	// the diff again.
 	memory map[string]int
+	// runs counts the runs of each bot that started, waited or ended
+	// (api.BotRunEvent), for the Bot tab to read its history again.
+	runs map[string]int
+}
+
+// ran takes a BotRunEvent.
+func (s *botsStore) ran(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.runs == nil {
+		s.runs = map[string]int{}
+	}
+	s.runs[id]++
+}
+
+// runGeneration is how many run events bot id had.
+func (s *botsStore) runGeneration(id string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runs[id]
 }
 
 // memoryChanged takes a BotMemoryEvent.

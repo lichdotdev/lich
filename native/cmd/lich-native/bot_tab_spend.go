@@ -73,53 +73,39 @@ func (t *botTab) handleSpend(gtx C, id string, spend api.BotSpend) {
 // in, or why it counts none. A backend older than the limit names neither.
 func (t *botTab) spendRows(th *ui.Theme, kind string, spend api.BotSpend) []layout.Widget {
 	l := i18n.Current()
-	note := func(text string) layout.Widget {
-		return func(gtx C) D {
-			return th.Stat(gtx, func(gtx C) D { return icBotNoSpend.Layout(gtx, ui.Space(3.5), th.ToneWait) }, text, th.ToneWait)
-		}
-	}
 	switch spend.Off {
 	case api.SpendOffCostHidden:
-		return []layout.Widget{note(i18n.T("bots.tab.spendCostHidden", i18n.Args{"provider": t.providers.nameOf(kind)}))}
+		return []layout.Widget{limitNote(th, i18n.T("bots.tab.spendCostHidden", i18n.Args{"provider": t.providers.nameOf(kind)}), nil, "")}
 	case api.SpendOffNotRecorded:
-		return []layout.Widget{note(i18n.T("bots.tab.spendNotRecorded", i18n.Args{"provider": t.providers.nameOf(kind)}))}
+		return []layout.Widget{limitNote(th, i18n.T("bots.tab.spendNotRecorded", i18n.Args{"provider": t.providers.nameOf(kind)}), nil, "")}
 	}
-	var label, sentence, wrong, old string
+	var label, used, wrong, old string
 	saved := spendAmount(spend.Limit, spend.LimitUnit, l)
 	switch spend.Unit {
 	case api.SpendTokens:
-		label, wrong = i18n.T("bots.tab.dailyTokenLimit"), i18n.T("bots.tab.tokenLimitHint")
-		sentence = i18n.T("bots.tab.tokensUsed", i18n.Args{"limit": "{limit}", "count": compactCount(int(spend.Used), l)})
+		label, wrong = i18n.T("bots.tab.limitTokens"), i18n.T("bots.tab.tokenLimitHint")
+		used = i18n.T("bots.tab.tokensUsed", i18n.Args{"count": compactCount(int(spend.Used), l)})
 		old = i18n.T("bots.tab.costLimitOff", i18n.Args{"limit": saved})
 	case api.SpendUSD:
-		label, wrong = i18n.T("bots.tab.dailyCostLimit"), i18n.T("bots.tab.costLimitHint")
-		sentence = i18n.T("bots.tab.costUsed", i18n.Args{"limit": "{limit}", "cost": usageMoney(spend.Used)})
+		label, wrong = i18n.T("bots.tab.limitCost"), i18n.T("bots.tab.costLimitHint")
+		used = i18n.T("bots.tab.costUsed", i18n.Args{"cost": usageMoney(spend.Used)})
 		old = i18n.T("bots.tab.tokenLimitOff", i18n.Args{"limit": saved})
 	default:
 		return nil
 	}
 	in := th.Input(&t.spend.Editor, i18n.T("bots.tab.noLimit"))
 	in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, true, botLimitWidth
-	field := inSentence(th, in.Layout, sentence)
+	detail := usedToday(th, used)
 	if t.spend.invalid() {
 		in.Invalid = true
-		field = func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(in.Layout), ui.Gap(2),
-				layout.Flexed(1, th.Text(ui.TextXS, wrong).In(th.Destructive).Wrapped().Layout))
-		}
+		detail = th.Text(ui.Text2XS, wrong).Leading(text2XSLeading).In(th.Destructive).Wrapped()
 	}
-	rows := []layout.Widget{labelledRow(th, label, field)}
+	rows := []layout.Widget{limitRow(th, label, detail, in.Layout)}
 	switch spend.Off {
 	case api.SpendOffUnitChanged:
-		rows = append(rows, note(old))
+		rows = append(rows, limitNote(th, old, nil, ""))
 	case api.SpendOffResumed:
-		on := th.Button(&t.spend.turnOn, i18n.T("bots.tab.spendTurnOn"))
-		on.Variant, on.Size = ui.VariantSecondary, ui.SizeXS
-		rows = append(rows, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, note(i18n.T("bots.tab.spendResumed"))), ui.Gap(2), layout.Rigid(on.Layout))
-		})
+		rows = append(rows, limitNote(th, i18n.T("bots.tab.spendResumed"), &t.spend.turnOn, i18n.T("bots.tab.spendTurnOn")))
 	}
 	return rows
 }

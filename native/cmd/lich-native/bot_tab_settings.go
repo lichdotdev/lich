@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"image"
 	"strings"
 	"time"
 
@@ -18,6 +19,12 @@ import (
 var (
 	botLimitWidth = ui.Space(18)
 	botFactHeight = ui.RowHeight
+	// settingRowH is a setting's row: a field's height, with a switch or a chip
+	// at its end too.
+	settingRowH = ui.Space(8)
+	// identityLabelW is the column of Name and Role, which a longer word in
+	// another language widens.
+	identityLabelW = ui.Space(12)
 )
 
 // botSettings is the page behind the gear: what the bot is, what it may do and
@@ -41,40 +48,62 @@ func (t *botTab) handleSettings(gtx C, id string) {
 	if t.settings.back.Clicked(gtx) {
 		t.settings.open = false
 	}
+	sv, _ := t.session(id)
+	if name := strings.TrimSpace(t.name.Text()); t.committed(gtx, &t.name, &t.nameFocused) && name != "" && name != t.nameShown && name != sv.Label {
+		t.nameShown = name
+		t.rename(id, name)
+	}
+	t.syncName(gtx, sv.Label)
 	if t.settings.removeRole.Clicked(gtx) {
 		t.settings.open = false
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.SetBotRole(ctx, id, "") })
 	}
 }
 
+// syncName fills the name field with a name the session took elsewhere, unless
+// the person is typing in it.
+func (t *botTab) syncName(gtx C, name string) {
+	if (name != t.nameShown || t.name.Text() == "") && !gtx.Focused(&t.name) {
+		t.name.SetText(name)
+		t.nameShown = name
+	}
+}
+
 func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot) D {
 	sv, _ := t.session(id)
-	rows := []layout.Widget{t.settingsFields(th, root, sv, bot)}
+	rows := []layout.Widget{
+		func(gtx C) D { return t.identity(gtx, th, root, sv, bot) },
+		botSettingLine(chipRow(th.Text(ui.TextXS, i18n.T("bots.tab.runsOn")), func(gtx C) D { return t.botChip(gtx, th, root, sv) })),
+		botSection(th, i18n.T("bots.tab.dailyLimits"), ""),
+		t.runLimitRow(th),
+	}
+	rows = append(rows, t.spendRows(th, sv.Kind, bot.Spend)...)
+	if now := time.Now(); botPaused(bot, now) && bot.PausedReason == api.PausedSpend {
+		rows = append(rows, limitNote(th, t.pausedWhy(bot, now), &t.resume, i18n.T("bots.tab.resume")))
+	}
 	rows = append(rows, t.accessRows(th, id, bot)...)
 	if known := t.homeRows(th, root, id); len(known) > 0 {
 		rows = append(rows, botSection(th, i18n.T("bots.tab.knows"), ""))
 		rows = append(rows, known...)
 	}
-	rows = append(rows, func(gtx C) D {
-		return layout.Inset{Top: ui.Space(4)}.Layout(gtx, func(gtx C) D {
-			return layout.W.Layout(gtx, func(gtx C) D {
-				return th.GhostTextButton(gtx, &t.settings.removeRole, i18n.T("bots.tab.removeRole"), th.Destructive)
-			})
-		})
-	})
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(botPageHead(th, &t.settings.back, i18n.T("bots.tab.settings", i18n.Args{"name": sv.Label}), nil)),
 		layout.Flexed(1, func(gtx C) D { return scrolled(gtx, th, &t.settings.list, rows) }),
+		layout.Rigid(func(gtx C) D {
+			remove := th.Button(&t.settings.removeRole, i18n.T("bots.tab.removeRole"))
+			remove.Variant = ui.VariantDestructiveGhost
+			return layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, remove.Layout) })
+		}),
 	)
 }
 
-// settingsFields are the bot's look, its role, what it runs on and its daily
-// limits.
-func (t *botTab) settingsFields(th *ui.Theme, root *ui.Root, sv sessionView, bot api.Bot) layout.Widget {
+// identity is the bot's look over the button that changes it, beside its name
+// and its role.
+func (t *botTab) identity(gtx C, th *ui.Theme, root *ui.Root, sv sessionView, bot api.Bot) D {
 	look := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, botPose{name: poseIdle, still: true}), lookSize)),
-			ui.Gap(2),
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, botPose{name: poseIdle, still: true}), lookLarge)),
+			ui.VGap(1),
 			layout.Rigid(func(gtx C) D {
 				b := th.Button(&t.settings.change, i18n.T("bots.tab.change"))
 				b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
@@ -82,34 +111,75 @@ func (t *botTab) settingsFields(th *ui.Theme, root *ui.Root, sv sessionView, bot
 			}),
 		)
 	}
-	chip := func(gtx C) D { return t.botChip(gtx, th, root, sv) }
-	rows := []layout.Widget{
-		labelledRow(th, i18n.T("bots.tab.look"), look),
-		labelledRow(th, i18n.T("bots.tab.role"), smallInput(th, &t.role, i18n.T("bots.tab.rolePlaceholder"), 0)),
-		labelledRow(th, i18n.T("bots.tab.runsOn"), chip),
-		labelledRow(th, i18n.T("bots.tab.dailyLimit"), t.limitField(th)),
+	name, role := i18n.T("bots.newBot.name"), i18n.T("bots.tab.role")
+	column := gtx.Dp(identityLabelW)
+	for _, label := range []string{name, role} {
+		column = max(column, textWidth(gtx, th.Text(ui.TextXS, label))+gtx.Dp(ui.Space(2)))
 	}
-	fields := ui.Stack(2.5, append(rows, t.spendRows(th, sv.Kind, bot.Spend)...)...)
+	field := func(label string, e *widget.Editor, hint string) layout.Widget {
+		return func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min.X = column
+					return th.Text(ui.TextXS, label).Muted().Layout(gtx)
+				}),
+				layout.Flexed(1, smallInput(th, e, hint, 0)))
+		}
+	}
+	return layout.Inset{Left: botRowPad, Right: botRowPad, Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(look), ui.Gap(4),
+			layout.Flexed(1, ui.Stack(2, field(name, &t.name, ""), field(role, &t.role, i18n.T("bots.tab.rolePlaceholder")))))
+	})
+}
+
+// botSettingLine is w centred on a setting's row.
+func botSettingLine(w layout.Widget) layout.Widget {
 	return func(gtx C) D {
-		return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, fields)
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(settingRowH))
+		return layout.W.Layout(gtx, w)
 	}
 }
 
-// limitField is the daily limit's field and how much of it the day used.
-func (t *botTab) limitField(th *ui.Theme) layout.Widget {
-	used := countedRuns(t.today(time.Now()))
-	return inSentence(th, smallInput(th, &t.limit, "", botLimitWidth), i18n.T("bots.tab.usage", i18n.Args{"count": used, "limit": "{limit}"}))
+// limitRow is a daily limit: its name, how much of it the day used, and its
+// field.
+func limitRow(th *ui.Theme, name string, detail ui.LabelStyle, field layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Inset{Left: botRowPad, Right: botRowPad, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextXS, name).Layout), ui.Gap(2),
+				layout.Flexed(1, detail.Layout), ui.Gap(2),
+				layout.Rigid(field))
+		})
+	}
 }
 
-// inSentence is field where sentence says {limit}. The sentence comes whole
-// from the catalog, so each language keeps its own order around the field.
-func inSentence(th *ui.Theme, field layout.Widget, sentence string) layout.Widget {
-	before, after, _ := strings.Cut(sentence, "{limit}")
-	row := []layout.Widget{field, th.Text(ui.TextXS, strings.TrimSpace(after)).Muted().Layout}
-	if before = strings.TrimSpace(before); before != "" {
-		row = append([]layout.Widget{th.Text(ui.TextXS, before).Muted().Layout}, row...)
+// usedToday is what a limit's row says of the day.
+func usedToday(th *ui.Theme, words string) ui.LabelStyle {
+	return th.Text(ui.Text2XS, words).Leading(text2XSLeading).In(th.Dim()).Truncated()
+}
+
+func (t *botTab) runLimitRow(th *ui.Theme) layout.Widget {
+	used := usedToday(th, i18n.T("bots.tab.runsUsed", i18n.Args{"count": countedRuns(t.today(time.Now()))}))
+	return limitRow(th, i18n.T("bots.tab.limitRuns"), used, smallInput(th, &t.limit, "", botLimitWidth))
+}
+
+// limitNote is the amber line under the limits, with a button at its right when
+// there is something to press.
+func limitNote(th *ui.Theme, text string, click *ui.Clickable, press string) layout.Widget {
+	row := []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
+		return th.Stat(gtx, func(gtx C) D { return icBotNoSpend.Layout(gtx, ui.Space(3.5), th.ToneWait) }, text, th.ToneWait)
+	})}
+	if click != nil {
+		b := th.Button(click, press)
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
+		row = append(row, ui.Gap(2), layout.Rigid(b.Layout))
 	}
-	return ui.Row(2, row...)
+	return func(gtx C) D {
+		return layout.Inset{Left: botRowPad, Right: botRowPad, Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+		})
+	}
 }
 
 // botPageHead is the title of a page that took the tab's place, behind the way
@@ -125,7 +195,7 @@ func botPageHead(th *ui.Theme, back *ui.Clickable, title string, end layout.Widg
 		if end != nil {
 			row = append(row, ui.Gap(2), layout.Rigid(end))
 		}
-		return layout.Inset{Left: ui.Space(0.5), Right: ui.Space(1), Top: ui.Space(1), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: ui.Space(0.5), Top: ui.Space(1), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.Y = gtx.Dp(ui.Space(6))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
@@ -136,7 +206,7 @@ func botPageHead(th *ui.Theme, back *ui.Clickable, title string, end layout.Widg
 // the switch.
 func switchRow(th *ui.Theme, name string, detail ui.LabelStyle, sw *ui.SwitchState, locked bool) layout.Widget {
 	return func(gtx C) D {
-		h := gtx.Dp(botFactHeight)
+		h := gtx.Dp(settingRowH)
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 		return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, func(gtx C) D {
@@ -145,7 +215,7 @@ func switchRow(th *ui.Theme, name string, detail ui.LabelStyle, sw *ui.SwitchSta
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Text(ui.TextXS, name).Truncated().Layout),
 				ui.Gap(2),
-				layout.Flexed(1, detail.Muted().Truncated().Layout),
+				layout.Flexed(1, detail.In(th.Dim()).Leading(text2XSLeading).Truncated().Layout),
 				ui.Gap(2),
 				layout.Rigid(s.Layout),
 			)

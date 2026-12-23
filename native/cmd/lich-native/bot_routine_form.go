@@ -1,27 +1,42 @@
 package main
 
 import (
-	"reflect"
+	"image"
 	"strconv"
 	"strings"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 var (
-	// routineLabelW is the column the labels of the tab's forms share, and
-	// stackedBelow the width under which a label goes over its field instead,
-	// so the week's seven days stay in the dock.
-	routineLabelW = ui.Space(26)
-	stackedBelow  = ui.Space(95)
-	eventPickW    = ui.Space(80)
+	// narrowBelow is the width of a form under which its schedule stacks: the
+	// interval on a line of its own and the week's days smaller.
+	narrowBelow = ui.Space(95)
+	eventPickW  = ui.Space(80)
+	// whenPad is the schedule card's padding, and whenRowH its height folded.
+	whenPad  = ui.Space(3)
+	whenRowH = ui.Space(9)
+	// whenLabelW is the column of the schedule's labels, which a longer one in
+	// another language widens up to whenLabelMax, then wraps.
+	whenLabelW, whenLabelNarrow = ui.Space(18), ui.Space(13)
+	whenLabelMax                = ui.Space(26)
+	// chipPad is a chip's own padding, which hangs out of the line its words
+	// stand on.
+	chipPad = ui.Space(2)
+	// dayNarrow is a day's side in a narrow dock, less where the labels leave
+	// no room.
+	dayNarrow = ui.Space(7)
 )
+
+var icFoldUp = icons.Lucide("chevron-up")
 
 // The wake check's lines: it is one tall until typed in, and stops growing at
 // checkRows; checkLeading is its line height.
@@ -29,30 +44,6 @@ const (
 	checkRows    = 4
 	checkLeading = unit.Sp(16)
 )
-
-// layout draws the form: its title with Run now, the fields, and Delete,
-// Cancel and Save at its foot. running is the bot's run in flight.
-func (f *routineForm) layout(gtx C, th *ui.Theme, root *ui.Root, sessionID, running string) D {
-	f.update(gtx)
-	r, ok := f.routine(sessionID)
-	title := i18n.T("bots.tab.newRoutine")
-	var run layout.Widget
-	if f.editing != "" {
-		title = f.opened.Name
-		b := th.Button(&f.run, i18n.T("bots.tab.runNow"))
-		b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
-		b.Disabled = running == f.opened.Name || !reflect.DeepEqual(r, f.opened)
-		run = b.Layout
-	}
-	fields := func(gtx C) D {
-		return layout.Inset{Left: botRowPad, Right: botRowPad, Bottom: ui.Space(3)}.Layout(gtx, ui.Stack(3, f.fields(th, root)...))
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(botPageHead(th, &f.back, title, run)),
-		layout.Flexed(1, func(gtx C) D { return scrolled(gtx, th, &f.list, []layout.Widget{fields}) }),
-		layout.Rigid(f.foot(th, ok)),
-	)
-}
 
 func (f *routineForm) update(gtx C) {
 	if f.wakes.Update(gtx) && f.wakes.Value != wakesOf(f.mode) {
@@ -65,6 +56,11 @@ func (f *routineForm) update(gtx C) {
 	if f.more.Clicked(gtx) {
 		f.checkOpen = !f.checkOpen
 	}
+	if f.whenFold.Clicked(gtx) {
+		f.whenOpen = !f.whenOpen
+	}
+	// A schedule that cannot be one has no sentence to fold into.
+	f.whenOpen = f.whenOpen || !f.scheduled()
 	keepClock(&f.from)
 	keepClock(&f.to)
 	if f.mode == routineAt {
@@ -72,56 +68,193 @@ func (f *routineForm) update(gtx C) {
 	}
 }
 
-// fields are the form's rows: an event's, which has no days, hours or check,
-// or a schedule's.
+// fields are the form's rows: its name, what it does, when it runs and what it
+// runs on.
 func (f *routineForm) fields(th *ui.Theme, root *ui.Root) []layout.Widget {
-	hint := i18n.T("bots.tab.namePlaceholder")
+	name, does := i18n.T("bots.tab.namePlaceholder"), i18n.T("bots.tab.promptPlaceholder")
 	if isEvent(f.mode) {
-		hint = eventTitle(f.mode)
+		name, does = eventTitle(f.mode), i18n.T("bots.kind.promptPlaceholder")
 	}
-	rows := []layout.Widget{
-		labelledRow(th, i18n.T("bots.tab.name"), smallInput(th, &f.name, hint, 0)),
-		labelledRow(th, i18n.T("bots.tab.wakes"), f.wakesField(th)),
+	return []layout.Widget{
+		underLabel(th, i18n.T("bots.tab.name"), smallInput(th, &f.name, name, 0)),
+		underLabel(th, i18n.T("bots.tab.does"), f.does(th, does)),
+		underLabel(th, i18n.T("bots.tab.whenRuns"), f.when(th, root)),
+		chipRow(th.Text(ui.TextXS, i18n.T("bots.tab.runsOn")).Muted(), f.runsOn),
 	}
-	runsOn := labelledRow(th, i18n.T("bots.tab.runsOn"), f.runsOn)
-	if isEvent(f.mode) {
-		rows = append(rows, f.eventFields(th, root)...)
-		return append(rows, f.does(th, i18n.T("bots.kind.promptPlaceholder")), runsOn)
-	}
-	hours := ui.Row(2,
-		smallInput(th, &f.from, "09:00", routineFieldW),
-		th.Text(ui.TextXS, "–").Muted().Layout,
-		smallInput(th, &f.to, "18:00", routineFieldW))
-	return append(rows,
-		labelledRow(th, i18n.T("bots.tab.days"), func(gtx C) D { return f.dayToggles(gtx, th) }),
-		labelledRow(th, i18n.T("bots.tab.hours"), hours),
-		f.does(th, i18n.T("bots.tab.promptPlaceholder")),
-		runsOn,
-		labelledRow(th, "", f.checkFold(th)))
-}
-
-// wakesField is Every, At or On an event, a schedule's value beside it or, in
-// a dock too narrow for both, under it.
-func (f *routineForm) wakesField(th *ui.Theme) layout.Widget {
-	group := th.ToggleGroup(&f.wakes,
-		ui.ToggleItem{Value: routineEvery, Text: i18n.T("bots.tab.every")},
-		ui.ToggleItem{Value: routineAt, Text: i18n.T("bots.tab.at")},
-		ui.ToggleItem{Value: routineOnEvent, Text: i18n.T("bots.tab.onEvent")})
-	group.Size, group.ItemHeight, group.ItemText = ui.ToggleSizeSM, ui.Space(6), ui.TextXS
-	children := []ui.WrapChild{ui.WrapItem(group.Layout)}
-	switch f.mode {
-	case routineEvery:
-		children = append(children, ui.WrapItem(smallInput(th, &f.value, i18n.T("bots.tab.everyHint"), routineFieldW)))
-	case routineAt:
-		children = append(children, ui.WrapItem(smallInput(th, &f.value, i18n.T("bots.tab.atHint"), routineFieldW)))
-	}
-	return func(gtx C) D { return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2)}.Layout(gtx, children...) }
 }
 
 func (f *routineForm) does(th *ui.Theme, hint string) layout.Widget {
 	area := th.Textarea(&f.prompt, hint)
 	area.MinHeight, area.MaxHeight, area.Size, area.Leading = routineDoesH, schedulePromptH, ui.TextXS, checkLeading
-	return labelledRow(th, i18n.T("bots.tab.does"), area.Layout)
+	return area.Layout
+}
+
+// when is the schedule as one sentence, or unfolded to its fields.
+func (f *routineForm) when(th *ui.Theme, root *ui.Root) layout.Widget {
+	if !f.whenOpen {
+		return func(gtx C) D { return f.whenSaid(gtx, th) }
+	}
+	on := th.On(th.Raised())
+	return func(gtx C) D {
+		narrow := gtx.Constraints.Max.X < gtx.Dp(narrowBelow)
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusXL) },
+			func(gtx C) D {
+				return layout.UniformInset(whenPad).Layout(gtx, func(gtx C) D {
+					rows := append([]layout.Widget{f.wakesRow(on, narrow)}, f.whenRows(gtx, on, root, narrow)...)
+					return ui.Stack(3, rows...)(gtx)
+				})
+			})
+	}
+}
+
+func (f *routineForm) whenSaid(gtx C, th *ui.Theme) D {
+	r, _ := f.routine(f.opened.SessionID)
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return f.whenFold.Layout(gtx, func(gtx C) D {
+		on := th.On(th.Raised())
+		if f.whenFold.Hovered() {
+			on = th.On(th.Lifted())
+		}
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusXL) },
+			func(gtx C) D {
+				return layout.Inset{Left: whenPad, Right: whenPad, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+					gtx.Constraints.Min.Y = gtx.Dp(whenRowH - ui.Space(4))
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(iconGlyph(routineGlyph(r), th.MutedForeground)), ui.Gap(2),
+						layout.Flexed(1, func(gtx C) D {
+							gtx.Constraints.Min.Y = 0
+							return on.Text(ui.TextXS, routineSentence(r)).Wrapped().Layout(gtx)
+						}),
+						ui.Gap(2), layout.Rigid(iconGlyph(icChevronDown, on.Dim())))
+				})
+			})
+	})
+}
+
+// wakesRow is Every, At or On an event, a schedule's value beside it unless
+// the dock is narrow, and the way back to the sentence.
+func (f *routineForm) wakesRow(th *ui.Theme, narrow bool) layout.Widget {
+	group := th.ToggleGroup(&f.wakes,
+		ui.ToggleItem{Value: routineEvery, Text: i18n.T("bots.tab.every")},
+		ui.ToggleItem{Value: routineAt, Text: i18n.T("bots.tab.at")},
+		ui.ToggleItem{Value: routineOnEvent, Text: i18n.T("bots.tab.onEvent")})
+	group.Size, group.ItemHeight, group.ItemText = ui.ToggleSizeSM, ui.Space(6), ui.TextXS
+	row := []layout.FlexChild{layout.Rigid(group.Layout)}
+	if !narrow && !isEvent(f.mode) {
+		row = append(row, ui.Gap(2), layout.Rigid(f.valueField(th, routineFieldW)))
+	}
+	row = append(row, ui.FlexSpace(), layout.Rigid(func(gtx C) D {
+		return f.whenFold.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, iconGlyph(icFoldUp, th.Dim()))
+		})
+	}))
+	return func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...) }
+}
+
+func (f *routineForm) valueField(th *ui.Theme, width unit.Dp) layout.Widget {
+	hint := i18n.T("bots.tab.everyHint")
+	if f.mode == routineAt {
+		hint = i18n.T("bots.tab.atHint")
+	}
+	return smallInput(th, &f.value, hint, width)
+}
+
+// whenRow is a row of the schedule: a label in the column they share, then its
+// field, a chip hanging left to stand its words on the column.
+type whenRow struct {
+	label string
+	field layout.Widget
+}
+
+// whenRows are the rows under the schedule's kind: an event's, or a clock's
+// days, hours and check.
+func (f *routineForm) whenRows(gtx C, th *ui.Theme, root *ui.Root, narrow bool) []layout.Widget {
+	if isEvent(f.mode) {
+		return laidRows(gtx, th, narrow, f.eventRows(th, root, narrow))
+	}
+	width, gap := routineFieldW, float32(2)
+	var rows []whenRow
+	if narrow {
+		width, gap = routineFieldNarrow, 1.5
+		label := i18n.T("bots.tab.interval")
+		if f.mode == routineAt {
+			label = i18n.T("bots.tab.time")
+		}
+		rows = append(rows, whenRow{label, f.valueField(th, width)})
+	}
+	rows = append(rows,
+		whenRow{i18n.T("bots.tab.days"), func(gtx C) D { return f.dayToggles(gtx, th, narrow) }},
+		whenRow{i18n.T("bots.tab.hours"), ui.Row(gap,
+			smallInput(th, &f.from, "09:00", width),
+			th.Text(ui.TextXS, "–").Muted().Layout,
+			smallInput(th, &f.to, "18:00", width))})
+	return append(laidRows(gtx, th, narrow, rows), f.checkFold(th))
+}
+
+// laidRows are rows with their labels in one column, as wide as the longest.
+func laidRows(gtx C, th *ui.Theme, narrow bool, rows []whenRow) []layout.Widget {
+	least := whenLabelW
+	if narrow {
+		least = whenLabelNarrow
+	}
+	column := gtx.Dp(least)
+	for _, r := range rows {
+		column = max(column, textWidth(gtx, th.Text(ui.TextXS, r.label))+gtx.Dp(ui.Space(2)))
+	}
+	column = min(column, gtx.Dp(whenLabelMax))
+	out := make([]layout.Widget, len(rows))
+	for i, r := range rows {
+		out[i] = func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					gtx.Constraints.Min.X, gtx.Constraints.Max.X = column, column
+					return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, r.label).Muted().Wrapped().Layout)
+				}),
+				layout.Flexed(1, func(gtx C) D {
+					gtx.Constraints.Min.Y = 0
+					return layout.W.Layout(gtx, r.field)
+				}))
+		}
+	}
+	return out
+}
+
+// eventRows are an event's own: which event, which of its things count and how
+// often lich looks.
+func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []whenRow {
+	filter := func(e *widget.Editor, hint string) layout.Widget { return smallInput(th, e, hint, 0) }
+	both := func(base, label string) layout.Widget {
+		if narrow {
+			return ui.Stack(2, filter(&f.base, base), filter(&f.label, label))
+		}
+		return ui.Columns(2, filter(&f.base, base), filter(&f.label, label))
+	}
+	only := i18n.T("bots.kind.only")
+	rows := []whenRow{{i18n.T("bots.kind.when"), f.eventPick(th, root)}}
+	switch f.mode {
+	case api.EventIssueOpened:
+		rows = append(rows, whenRow{only, filter(&f.label, i18n.T("bots.kind.label"))})
+	case api.EventRunFinished:
+		rows = append(rows, whenRow{only, both(i18n.T("bots.kind.branch"), i18n.T("bots.kind.workflow"))})
+	default:
+		rows = append(rows, whenRow{only, both(i18n.T("bots.kind.base"), i18n.T("bots.kind.label"))},
+			whenRow{"", func(gtx C) D { return checkLine(gtx, th, &f.skipDrafts, i18n.T("bots.kind.skipDrafts")) }})
+	}
+	return append(rows, whenRow{i18n.T("bots.kind.lookEvery"), func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(smallInput(th, &f.value, strconv.Itoa(api.EventEveryDefault), ui.Space(14))), ui.Gap(2),
+			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("bots.kind.minutes")).Muted().Wrapped().Layout))
+	}})
+}
+
+// checkLine is a checkbox and its label at the form's own size.
+func checkLine(gtx C, th *ui.Theme, box *ui.Bool, label string) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Checkbox(box).Layout), ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, label).Layout))
 }
 
 // checkFold is the wake check behind its line: a mono field that grows as it is
@@ -134,7 +267,7 @@ func (f *routineForm) checkFold(th *ui.Theme) layout.Widget {
 	line := func(gtx C) D {
 		return f.more.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(iconGlyph(icon, th.MutedForeground)), ui.Gap(1.5),
+				layout.Rigid(iconGlyph(icon, th.Dim())), ui.Gap(1.5),
 				layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.checkFold")).Muted().Wrapped().Layout))
 		})
 	}
@@ -159,64 +292,61 @@ func (f *routineForm) runsOn(gtx C) D {
 	return f.chip(gtx)
 }
 
-func (f *routineForm) dayToggles(gtx C, th *ui.Theme) D {
+func (f *routineForm) dayToggles(gtx C, th *ui.Theme, narrow bool) D {
 	letters := strings.Split(i18n.T("bots.tab.dayLetters"), ",")
+	gap, side := float32(1), unit.Dp(0)
+	if narrow {
+		gap = 0.5
+		room := gtx.Constraints.Max.X - (len(weekOrder)-1)*gtx.Dp(ui.Space(gap))
+		side = min(dayNarrow, gtx.Metric.PxToDp(room/len(weekOrder)))
+	}
 	row := make([]layout.Widget, len(weekOrder))
 	for i := range weekOrder {
 		t := th.Toggle(&f.days[i], letters[i%len(letters)])
 		t.Size = ui.ToggleSizeSM
-		row[i] = t.Layout
+		if narrow {
+			t.Height, t.PadX, t.TextSize = side, ui.Space(0.5), ui.TextXS
+		}
+		row[i] = func(gtx C) D {
+			if narrow {
+				// A toggle is at least its size's own square, unless there is
+				// no room for it.
+				gtx.Constraints.Max.X = gtx.Dp(side)
+			}
+			return t.Layout(gtx)
+		}
 	}
-	return ui.Row(1, row...)(gtx)
+	return ui.Row(gap, row...)(gtx)
 }
 
-// foot is Delete for a routine there is, then Cancel and Add, or Save.
-func (f *routineForm) foot(th *ui.Theme, ok bool) layout.Widget {
-	cancel := th.Button(&f.cancel, i18n.T("common.action.cancel"))
-	cancel.Variant = ui.VariantGhost
-	label := i18n.T("bots.tab.add")
-	if f.editing != "" {
-		label = i18n.T("bots.tab.save")
-	}
-	save := th.Button(&f.save, label)
-	save.Disabled = !ok
+// underLabel is a field under its label.
+func underLabel(th *ui.Theme, label string, field layout.Widget) layout.Widget {
 	return func(gtx C) D {
-		remove := layout.Spacer{}.Layout
-		if f.editing != "" {
-			remove = func(gtx C) D {
-				return th.GhostTextButton(gtx, &f.remove, i18n.T("bots.tab.delete"), th.Destructive)
-			}
-		}
-		return layout.Inset{Right: botRowPad, Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, ui.Stack(1.5, th.Text(ui.TextXS, label).Muted().Layout, field))
+	}
+}
+
+// chipRow is a label with a chip at the row's end, hung out by its own padding
+// so its words end where the fields do.
+func chipRow(label ui.LabelStyle, chip layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Inset{Left: botRowPad, Right: botRowPad - chipPad}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(remove), layout.Flexed(1, layout.Spacer{}.Layout),
-				layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(save.Layout))
+				layout.Rigid(label.Layout), ui.Gap(2), layout.Flexed(1, ui.AlignEnd(chip)))
 		})
 	}
 }
 
-// labelledRow is a label in the shared column, then its field, or over it in a
-// dock narrower than stackedBelow. A row with no label keeps the column.
-func labelledRow(th *ui.Theme, label string, field layout.Widget) layout.Widget {
-	text := th.Text(ui.TextXS, label).Muted()
+// hungLeft is a chip hung left by its own padding, its words on the line the
+// fields above and under it start on.
+func hungLeft(chip layout.Widget) layout.Widget {
 	return func(gtx C) D {
-		if gtx.Constraints.Max.X < gtx.Dp(stackedBelow) {
-			under := func(gtx C) D { return layout.W.Layout(gtx, field) }
-			if label == "" {
-				return under(gtx)
-			}
-			return ui.Stack(1.5, text.Layout, under)(gtx)
-		}
-		return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-			ui.FixedColumn(routineLabelW, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(2)}.Layout(gtx, text.Wrapped().Layout)
-			}),
-			ui.Gap(3),
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.Y = 0
-				return layout.W.Layout(gtx, field)
-			}),
-		)
+		pad := gtx.Dp(chipPad)
+		defer op.Offset(image.Pt(-pad, 0)).Push(gtx.Ops).Pop()
+		gtx.Constraints.Max.X += pad
+		d := chip(gtx)
+		d.Size.X -= pad
+		return d
 	}
 }
 
@@ -224,30 +354,4 @@ func smallInput(th *ui.Theme, e *widget.Editor, hint string, width unit.Dp) layo
 	in := th.Input(e, hint)
 	in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, width != 0, width
 	return in.Layout
-}
-
-// eventFields are an event's own: which event, which of its things count and
-// how often lich looks.
-func (f *routineForm) eventFields(th *ui.Theme, root *ui.Root) []layout.Widget {
-	filter := func(e *widget.Editor, hint string) layout.Widget { return smallInput(th, e, hint, 0) }
-	rows := []layout.Widget{labelledRow(th, i18n.T("bots.kind.when"), f.eventPick(th, root))}
-	switch f.mode {
-	case api.EventIssueOpened:
-		rows = append(rows, labelledRow(th, i18n.T("bots.kind.onlyIssues"), filter(&f.label, i18n.T("bots.kind.label"))))
-	case api.EventRunFinished:
-		rows = append(rows, labelledRow(th, i18n.T("bots.kind.onlyRuns"),
-			ui.Columns(2, filter(&f.base, i18n.T("bots.kind.branch")), filter(&f.label, i18n.T("bots.kind.workflow")))))
-	default:
-		rows = append(rows,
-			labelledRow(th, i18n.T("bots.kind.onlyPRs"),
-				ui.Columns(2, filter(&f.base, i18n.T("bots.kind.base")), filter(&f.label, i18n.T("bots.kind.label")))),
-			labelledRow(th, "", func(gtx C) D {
-				return th.CheckRow(gtx, &f.skipDrafts, i18n.T("bots.kind.skipDrafts"), "")
-			}))
-	}
-	look := ui.Row(2,
-		smallInput(th, &f.value, strconv.Itoa(api.EventEveryDefault), routineFieldW),
-		th.Text(ui.TextXS, i18n.T("bots.kind.minutes")).Muted().Layout)
-	note := th.Text(ui.TextXS, i18n.T("bots.kind.footnote")).Muted().Wrapped().Layout
-	return append(rows, labelledRow(th, i18n.T("bots.kind.lookEvery"), ui.Stack(2, look, note)))
 }

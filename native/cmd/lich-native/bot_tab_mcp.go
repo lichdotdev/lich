@@ -107,11 +107,9 @@ func (t *botTab) mcpNone(gtx C, th *ui.Theme) D {
 		t.openMCPSettings()
 	}
 	return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, i18n.T("bots.tab.mcpNone")).Muted().Layout),
-			ui.Gap(1.5),
-			layout.Rigid(func(gtx C) D { return th.HoverLink(gtx, &t.mcp.settings, i18n.T("bots.tab.mcpAddInSettings")) }),
-		)
+		return ui.Wrap{GapX: ui.Space(1.5)}.Layout(gtx,
+			ui.WrapItem(th.Text(ui.TextXS, i18n.T("bots.tab.mcpNone")).Muted().Layout),
+			ui.WrapItem(func(gtx C) D { return th.HoverLink(gtx, &t.mcp.settings, i18n.T("bots.tab.mcpAddInSettings")) }))
 	})
 }
 
@@ -124,9 +122,9 @@ func (t *botTab) mcpRow(gtx C, th *ui.Theme, id string, sv api.BotMCPServer) D {
 	} else {
 		sw.Value = sv.On
 	}
-	detail := th.Text(ui.TextXS, sv.Command).Mono()
+	detail := th.Text(ui.Text2XS, sv.Command).Mono()
 	if sv.Everywhere {
-		detail = th.Text(ui.TextXS, i18n.T("bots.tab.mcpEverywhere"))
+		detail = th.Text(ui.Text2XS, i18n.T("bots.tab.mcpEverywhere"))
 	}
 	return switchRow(th, sv.Name, detail, sw, sv.Everywhere)(gtx)
 }

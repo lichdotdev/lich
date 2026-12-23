@@ -88,7 +88,7 @@ func (t *botTab) gitRow(gtx C, th *ui.Theme, id string, bot api.Bot, sw *ui.Swit
 	} else {
 		sw.Value = s.on(git)
 	}
-	return switchRow(th, i18n.T(s.key), th.Text(ui.TextXS, s.command).Mono(), sw, false)(gtx)
+	return switchRow(th, i18n.T(s.key), th.Text(ui.Text2XS, s.command).Mono(), sw, false)(gtx)
 }
 
 // shownGit is the switches to draw: the ones last clicked until the store

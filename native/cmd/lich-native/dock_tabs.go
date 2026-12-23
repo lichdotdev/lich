@@ -60,12 +60,16 @@ func (d *dock) tabSpecs(in dockInput) []dockTabSpec {
 	return specs
 }
 
-// actTabs opens the tab a click picked. It runs before the stage row reads the
+// actTabs opens the tab a click picked, once the Bot tab has no edit to lose. It runs before the stage row reads the
 // dock, so the frame that took the click already draws the tab.
 func (d *dock) actTabs(gtx C) {
 	for i, b := range d.tabButtons {
 		for b.click.Clicked(gtx) {
-			d.pickTab(i, d.placed)
+			placed := d.placed
+			if d.tab == dockBot && i != int(dockBot)-1 && d.bot.holds(func() { d.pickTab(i, placed) }) {
+				continue
+			}
+			d.pickTab(i, placed)
 		}
 	}
 }
