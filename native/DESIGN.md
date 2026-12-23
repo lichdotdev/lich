@@ -1306,8 +1306,8 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   floating ring, growing in as the composer's panels do, except on the new-tab page; while a note or a sketch
   waits it becomes the head of the notes tray, on `ui.ElevationMid`, whose Clear is red words and Send filled at
   its end.
-- **What floats over the page** (the pill, the tray, a popover, the dialog) has its `th.FloatEdge()` line whole
-  inside its box: a page that is a window of its own shows nothing drawn past the box cut for it. For the same
+- **What floats over the page** (the pill, the tray, a popover, the dialog) wears one line, the popover color's
+  `th.On(th.Popover).FloatEdge()`, never darker than its ground, whole inside its box: a page that is a window of its own shows nothing drawn past the box cut for it. For the same
   reason the agent's cursor shows its badge there only when the badge fits the page whole.
 - **A JavaScript dialog** (`browser_dialog.go`) the page holds open is a card over the top of the page, with no
   scrim, on `ui.ElevationHigh` with the floating ring, growing in as the composer's panels do: who asks, muted,

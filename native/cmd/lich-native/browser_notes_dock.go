@@ -179,7 +179,7 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 	// A stroke twice as wide clipped to the shape: the inside half, the only
 	// one a native page leaves showing, on a tab's square foot too.
 	inside := shape.Push(gtx.Ops)
-	paint.FillShape(gtx.Ops, th.FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(2))}.Op())
+	paint.FillShape(gtx.Ops, th.On(th.Popover).FloatEdge(), clip.Stroke{Path: shape.Path(gtx.Ops), Width: float32(gtx.Dp(2))}.Op())
 	inside.Pop()
 	return d.Size.Y + lift
 }

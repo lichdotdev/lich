@@ -18,7 +18,8 @@ import (
 
 // A native page covers everything outside the box cut for a surface, so the
 // surface's line has to stand whole inside it: its first row is the line's own
-// color, where a stroke centered on the edge left half of it.
+// color, where a stroke centered on the edge left half of it. The four wear
+// the same line, the popover color's own, in both themes.
 func TestAFloatingSurfacesLineStandsInsideItsCut(t *testing.T) {
 	draws := map[string]func(u *window, p *browserPaneUI, gtx C){
 		"dialog": func(u *window, p *browserPaneUI, gtx C) {
@@ -33,44 +34,52 @@ func TestAFloatingSurfacesLineStandsInsideItsCut(t *testing.T) {
 			p.notes.picking = true
 			u.notesDock(gtx, p, "s")
 		},
+		"popover": func(u *window, p *browserPaneUI, gtx C) {
+			p.notes.picking = true
+			if !p.notes.open {
+				p.notes.openNote(api.BrowserElement{Label: "h1", Selector: "h1", Box: api.BrowserRect{X: 10, Y: 10, W: 100, H: 20}}, -1)
+			}
+			u.notePopover(gtx, p, 1)
+		},
 	}
 	for name, draw := range draws {
-		t.Run(name, func(t *testing.T) {
-			u := &window{browserZoom: defaultZoom}
-			p := &browserPaneUI{queue: newBrowserQueue(), notes: newBrowserNotes()}
-			var edge = ui.Dark.Foreground
-			size := image.Pt(700, 400)
-			rig := newFrameRig(size, func(gtx C, th *ui.Theme) {
-				u.theme = th
-				edge = th.FloatEdge()
-				if name == "dialog" {
+		for mode, palette := range map[string]ui.Palette{"dark": ui.Dark, "light": ui.Light} {
+			t.Run(name+" "+mode, func(t *testing.T) {
+				u := &window{browserZoom: defaultZoom}
+				p := &browserPaneUI{queue: newBrowserQueue(), notes: newBrowserNotes()}
+				var edge = ui.Dark.Foreground
+				size := image.Pt(700, 400)
+				rig := newFrameRig(size, func(gtx C, th *ui.Theme) {
+					u.theme = th
 					edge = th.On(th.Popover).FloatEdge()
+					p.notes.cuts = p.notes.cuts[:0]
+					draw(u, p, gtx)
+				})
+				rig.theme.Palette, rig.theme.Surface = palette, palette.Background
+				rig.settle(t)
+				rig.play(60) // past the surfaces' growing in
+				var box image.Rectangle
+				for _, cut := range p.notes.cuts {
+					box = box.Union(cut)
 				}
-				p.notes.cuts = p.notes.cuts[:0]
-				draw(u, p, gtx)
+				win, err := headless.NewWindow(size.X, size.Y)
+				if err != nil {
+					t.Skipf("no headless GPU: %v", err)
+				}
+				defer win.Release()
+				if err := win.Frame(&rig.ops); err != nil {
+					t.Fatal(err)
+				}
+				img := image.NewRGBA(image.Rectangle{Max: size})
+				if err := win.Screenshot(img); err != nil {
+					t.Fatal(err)
+				}
+				got := img.RGBAAt((box.Min.X+box.Max.X)/2, box.Min.Y)
+				if got.R != edge.R || got.G != edge.G || got.B != edge.B {
+					t.Errorf("the first row inside %v is %v, want the line's %v", box, got, edge)
+				}
 			})
-			rig.settle(t)
-			var box image.Rectangle
-			for _, cut := range p.notes.cuts {
-				box = box.Union(cut)
-			}
-			win, err := headless.NewWindow(size.X, size.Y)
-			if err != nil {
-				t.Skipf("no headless GPU: %v", err)
-			}
-			defer win.Release()
-			if err := win.Frame(&rig.ops); err != nil {
-				t.Fatal(err)
-			}
-			img := image.NewRGBA(image.Rectangle{Max: size})
-			if err := win.Screenshot(img); err != nil {
-				t.Fatal(err)
-			}
-			got := img.RGBAAt((box.Min.X+box.Max.X)/2, box.Min.Y)
-			if got.R != edge.R || got.G != edge.G || got.B != edge.B {
-				t.Errorf("the first row inside %v is %v, want the line's %v", box, got, edge)
-			}
-		})
+		}
 	}
 }
 

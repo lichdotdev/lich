@@ -310,7 +310,7 @@ func (u *window) notePopover(gtx C, p *browserPaneUI, scale float32) {
 	}
 	call.Add(gtx.Ops)
 	area.Pop()
-	ui.InsetBorder(gtx, d.Size, radius, th.FloatEdge())
+	ui.InsetBorder(gtx, d.Size, radius, th.On(th.Popover).FloatEdge())
 }
 
 // noteEnterDuration and noteZoomFrom are a lich menu's animate-in, slowed a
@@ -521,7 +521,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 		)
 	})
 	area.Pop()
-	ui.InsetBorder(gtx, size, gtx.Dp(paneRadius), th.FloatEdge())
+	ui.InsetBorder(gtx, size, gtx.Dp(paneRadius), th.On(th.Popover).FloatEdge())
 }
 
 func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
