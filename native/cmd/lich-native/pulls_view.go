@@ -32,7 +32,7 @@ var (
 
 // pullsTitleMinWidth is the least the title keeps beside the actions; less
 // and the actions move to their own line under it.
-var pullsTitleMinWidth = unit.Dp(320)
+var pullsTitleMinWidth = unit.Dp(300)
 
 // pullsAction is what the screen asks of the window this frame.
 type pullsAction struct {
@@ -75,7 +75,6 @@ type pullView struct {
 	panel                       widget.List
 	panelAt                     panelAt
 	checksFact, branchFact      ui.Clickable
-	reviewerFacts               map[string]*ui.Clickable
 	commitOpen                  map[string]*ui.Bool
 	commitClicks                map[string]*ui.Clickable
 	checkClicks                 map[string]*ui.Clickable
@@ -149,7 +148,6 @@ func (v *pullView) init() {
 	v.commitClicks = map[string]*ui.Clickable{}
 	v.checkClicks = map[string]*ui.Clickable{}
 	v.viewed = map[string]*viewedTicks{}
-	v.reviewerFacts = map[string]*ui.Clickable{}
 	v.pending = map[string]*pendingReview{}
 	v.talk.init()
 	v.md = markdown.Cache{}
@@ -275,35 +273,48 @@ func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	v.editClicks(gtx, d, act)
 	title := func(gtx C) D { return v.heading(gtx, th, p, d, act) }
 	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
-	return pullHead(gtx, title, actions, below)
+	var more layout.Widget
+	if !v.edit.editing(d) {
+		more = func(gtx C) D { return v.moreButton(gtx, th, p, d, act) }
+	}
+	return pullHead(gtx, title, actions, more, below)
 }
 
 // pullHead is the title beside the actions, or over them where both do not
-// fit; below, when there is one, stands under the title at the left. The
-// loading head is laid out by it too, so nothing moves when the read lands.
-func pullHead(gtx C, title, actions, below layout.Widget) D {
+// fit, with more, when there is one, at the right end of the title's line
+// either way; below, when there is one, stands under the title at the left.
+// The loading head is laid out by it too, so nothing moves when the read lands.
+func pullHead(gtx C, title, actions, more, below layout.Widget) D {
 	heading := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.W.Layout(gtx, title)
 	}
+	moreRoom := 0
+	var end []layout.FlexChild
+	if more != nil {
+		moreRoom = naturalWidth(gtx, more) + gtx.Dp(ui.Space(2))
+		end = []layout.FlexChild{ui.Gap(2), layout.Rigid(more)}
+	}
 	line, size := recordActions(gtx, actions)
-	stacked := size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X < gtx.Dp(pullsTitleMinWidth)
+	stacked := size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X-moreRoom < gtx.Dp(pullsTitleMinWidth)
 	if stacked {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(heading),
+			layout.Rigid(func(gtx C) D {
+				return layout.Flex{}.Layout(gtx, append([]layout.FlexChild{layout.Flexed(1, heading)}, end...)...)
+			}),
 			ui.VGap(1),
 			layout.Rigid(func(gtx C) D { return actionsLine(gtx, actions, size.Y, below) }),
 		)
 	}
 	beside := func(gtx C) D {
-		return layout.Flex{}.Layout(gtx,
+		return layout.Flex{}.Layout(gtx, append([]layout.FlexChild{
 			layout.Flexed(1, heading),
 			ui.Gap(4),
 			layout.Rigid(func(gtx C) D {
 				line.Add(gtx.Ops)
 				return D{Size: size}
 			}),
-		)
+		}, end...)...)
 	}
 	if below == nil {
 		return beside(gtx)
@@ -460,14 +471,9 @@ func mergeableStat(th *ui.Theme, d backend.PRDetail) (*icons.Icon, string, color
 }
 
 // tabsOf is the tabs a pull request shows, in order: Checks only when it has
-// any, Conversation not on a GitLab merge request, whose threads lich does not
-// read yet.
-func tabsOf(d backend.PRDetail, forge string) []pullsTab {
-	tabs := []pullsTab{tabOverview}
-	if forge != api.ForgeGitLab {
-		tabs = append(tabs, tabConversation)
-	}
-	tabs = append(tabs, tabCommits, tabFiles)
+// any.
+func tabsOf(d backend.PRDetail) []pullsTab {
+	tabs := []pullsTab{tabConversation, tabCommits, tabFiles}
 	if d.Checks.Total > 0 {
 		tabs = append(tabs, tabChecks)
 	}
@@ -475,17 +481,17 @@ func tabsOf(d backend.PRDetail, forge string) []pullsTab {
 }
 
 // openTab is the tab on screen; one the PR does not show falls back to
-// Overview.
+// Conversation.
 func (v *pullView) openTab(d backend.PRDetail) pullsTab {
-	tabs := tabsOf(d, v.forge)
+	tabs := tabsOf(d)
 	if v.tabs.Selected < 0 || v.tabs.Selected >= len(tabs) {
-		return tabOverview
+		return tabConversation
 	}
 	return tabs[v.tabs.Selected]
 }
 
 func (v *pullView) showTab(d backend.PRDetail, tab pullsTab) {
-	for i, t := range tabsOf(d, v.forge) {
+	for i, t := range tabsOf(d) {
 		if t == tab {
 			v.tabs.Selected = i
 		}
@@ -494,8 +500,6 @@ func (v *pullView) showTab(d backend.PRDetail, tab pullsTab) {
 
 func (t pullsTab) label() string {
 	switch t {
-	case tabConversation:
-		return i18n.T("pulls.pullRequestView.tab.conversation")
 	case tabCommits:
 		return i18n.T("pulls.pullRequestView.tab.commits")
 	case tabFiles:
@@ -503,21 +507,21 @@ func (t pullsTab) label() string {
 	case tabChecks:
 		return i18n.T("pulls.pullRequestView.tab.checks")
 	}
-	return i18n.T("pulls.pullRequestView.tab.overview")
+	return i18n.T("pulls.pullRequestView.tab.conversation")
 }
 
 func (v *pullView) tabStrip(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	items, resolved := conversationTimeline(p.store.conversation(p.project.Path, d.Number).val)
 	counts := map[pullsTab]int{tabConversation: len(items) + len(resolved), tabCommits: len(d.Commits), tabFiles: v.filesCount(d), tabChecks: d.Checks.Total}
 	var triggers []ui.TabsTrigger
-	for _, t := range tabsOf(d, v.forge) {
+	for _, t := range tabsOf(d) {
 		trigger := ui.TabsTrigger{Text: t.label()}
 		if n := counts[t]; n > 0 {
 			trigger.Trailing = th.Text(ui.TextXS, fmt.Sprint(n)).Muted().Layout
 		}
 		triggers = append(triggers, trigger)
 	}
-	if v.openTab(d) == tabOverview {
+	if v.openTab(d) == tabConversation {
 		v.tabs.Selected = 0
 	}
 	tabs := th.Tabs(&v.tabs, triggers...)

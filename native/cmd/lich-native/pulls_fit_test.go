@@ -95,3 +95,25 @@ func TestThePullHeadSkeletonIsAsTallAsTheLoadedOne(t *testing.T) {
 		}
 	})
 }
+
+// ⋯ keeps the title's line, at its right end, however narrow the head.
+func TestThePullMenuStaysOnTheTitlesLine(t *testing.T) {
+	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) { return nil, http.StatusNotFound }}
+	p := newPullsScreen(newPullsStore(t.Context(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {}), new(ui.Root))
+	p.show(backend.Project{ID: "p", Path: "/repo"}, "main", 0)
+	d := backend.PRDetail{Number: 7, Title: "A title", URL: "https://github.com/o/r/pull/7", State: "OPEN", Mergeable: "CONFLICTING"}
+	var v pullView
+	v.init()
+	th := appTheme(t)
+	v.pendingOf(d.URL).add("a.go", "3-5", "Rename this.")
+	const width = 538
+	inEveryLocale(t, func(t *testing.T) {
+		r := newFrameRig(image.Pt(width, 200), func(gtx C, _ *ui.Theme) {
+			gtx.Constraints.Min = image.Point{}
+			v.titleRow(gtx, th, p, d, &pullsAction{}, nil)
+		})
+		r.frame()
+		corner := image.Rect(width-int(ui.RowHeight), 0, width, int(ui.RowHeight))
+		r.smallestClickIn(t, corner)
+	})
+}

@@ -286,7 +286,6 @@
     "editMessageBypass": "{method}，编辑消息…（绕过规则）",
     "refresh": "刷新",
     "tab": {
-      "overview": "概览",
       "commits": "提交",
       "conversation": "对话",
       "checks": "检查"

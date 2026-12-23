@@ -1881,7 +1881,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and their threads, comments, editing the title or the description, fixing a thread, avatars, the base
   branch's rules, the merge base an image's old side is read at, and `#N` from an issue are gh calls, and on a
   GitLab checkout gh answers "This checkout's git remotes do not point at GitHub." The conflicting files are
-  read from GitHub's own `refs/pull/<n>/head`, which a GitLab remote does not have, so that fetch fails. Within
+  read from GitHub's own `refs/pull/<n>/head`, which a GitLab remote does not have, so that fetch fails. The Conversation tab
+  of a merge request holds the description and the facts alone. Within
   what works, GitLab answers less than GitHub:
   - glab runs as its own signed-in account. The project's Version Control account, the token a session is
     spawned with (`GHTokenEnv`) and the account picker are gh's, so a session's own glab answers as whoever
@@ -2015,6 +2016,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   And there is no expanding *past the last hunk*: a unified diff carries
   no file length, so nothing here knows whether anything follows it, and an affordance drawn there would
   be a no-op on every file whose change reaches the end.
+- **The description's author has no picture on some pull requests** (`loginAvatar`,
+  `internal/project/pravatar.go`): gh's `pr view` carries none, so it rides the required-checks lookup, and a pull
+  request with no checks takes the github.com address of the login instead. A bot or a GitHub Enterprise instance
+  with no checks shows the initial.
 - **A pull request's image costs GitHub calls the clone could not answer** (`internal/project/blob.go`): `/blob`
   reads an object this clone lacks from the contents API, the way `FileLines` does, and the old side stands on
   the merge base, which gh does not report (`baseRefOid` is the base branch's tip, wrong once the base moved).

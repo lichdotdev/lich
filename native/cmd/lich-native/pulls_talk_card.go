@@ -38,7 +38,7 @@ func talkCard(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
 
 // talkCardRow is a card of the conversation, where the entries' text starts.
 func talkCardRow(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth+2*pullsPadX))
 	return layout.Inset{Left: pullsPadX + authorAvatarSize + authorAvatarGap, Right: pullsPadX}.Layout(gtx, func(gtx C) D { return talkCard(gtx, th, w) })
 }
 

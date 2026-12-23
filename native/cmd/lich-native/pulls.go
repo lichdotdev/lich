@@ -46,8 +46,7 @@ var (
 type pullsTab int
 
 const (
-	tabOverview pullsTab = iota
-	tabConversation
+	tabConversation pullsTab = iota
 	tabCommits
 	tabFiles
 	tabChecks

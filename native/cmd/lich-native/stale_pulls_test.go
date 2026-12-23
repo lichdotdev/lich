@@ -79,7 +79,7 @@ func pullsFramesHeld(t *testing.T, hold chan struct{}) (*window, *frameRig) {
 }
 
 // pullsDetailShown opens pull request 7 from the index and waits for its
-// overview.
+// conversation.
 func pullsDetailShown(t *testing.T) (*window, *frameRig) {
 	t.Helper()
 	u, r := pullsFrames(t)
@@ -272,19 +272,19 @@ func TestPullsDetailSkeletonKeepsTheTabsWhereTheyLand(t *testing.T) {
 	t.Cleanup(release)
 	r.waitFor(t, "Fix the thing")
 	r.queueClick(r.at(t, "Fix the thing"))
-	overview := i18n.T("pulls.pullRequestView.tab.overview")
+	conversation := tabConversation.label()
 	// The skeleton pulses, so it never settles: frame until its tabs show.
 	for range maxSettleFrames {
-		if r.frame(); r.shows(overview) {
+		if r.frame(); r.shows(conversation) {
 			break
 		}
 	}
-	skeleton := r.at(t, overview)
+	skeleton := r.at(t, conversation)
 	release()
 	r.waitFor(t, "fix → main")
 	// Only the height: the tabs' widths follow counts the skeleton cannot know.
-	if loaded := r.at(t, overview); loaded.Y != skeleton.Y {
-		t.Errorf("the Overview tab sits at y=%v in the skeleton and y=%v loaded", skeleton.Y, loaded.Y)
+	if loaded := r.at(t, conversation); loaded.Y != skeleton.Y {
+		t.Errorf("the Conversation tab sits at y=%v in the skeleton and y=%v loaded", skeleton.Y, loaded.Y)
 	}
 }
 

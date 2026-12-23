@@ -1334,7 +1334,9 @@ header's left, and it closes when the person goes to another session or screen. 
   A folder that stopped being a repository keeps the screen, with one line saying so.
 - **A conflict** (`dock_review_resolver.go`) takes the whole island, the screen's header included: each side
   needs the width a column beside the files cannot give. × and Esc return to Changes, where the conflicted files,
-  Abort and Commit merge are; what was resolved stays. One header line (the file's icon, name and folder,
+  Abort and Commit merge are; what was resolved stays. An open menu or dialog takes Esc first, and so does the
+  Result while it has more than one cursor. In the strip over the files, Abort and Commit merge go under the text
+  where the two do not fit on one line. One header line (the file's icon, name and folder,
   "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
   thing), then this checkout, Result and incoming side by side, each a code well under its own title row; a title
   row out of room leaves the side's role out rather than cut it. Each side's Accept stands over the side it
@@ -1372,19 +1374,23 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   with nothing in it is left out, and Closed and Merged have no groups. A row says its one reason (a failed count,
   Changes requested, checks done of all) and nothing when it is ready. The filter is a search field (raised fill,
   no edge, 28, 320 wide at most) at the head of the list. No screen the rail opens has a ×.
-- **The head** is two strips: back, the title with its pencil, number and diff size, and the actions at the right;
-  under it the tabs, segmented at their content's width, and the stepper through the list. Tabs never
-  shrink or cut: where the stepper does not fit beside them it moves whole under the title, at the left of the
-  actions when they leave it room. The actions are what the
-  state calls for (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never
-  white) and `⋯` last. In a narrow
-  island they wrap under the title. A pull request that is over keeps a disabled ghost naming how it ended in
-  Merge's place.
-- **Overview** is the description at a reading width and the facts in a column at its right, a line each
-  (`factLine`): branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here.
-  A fact it does not have is left out, never "none". A narrow island puts the facts on top. Editing swaps the
-  description for its box with the text where the prose was, and the facts stay still.
-- **Conversation** has no box around what is said to everyone: an avatar (24), `Space(2)`, the name and age, the
+- **The head** is two strips: back, the title with its pencil, number and diff size, the actions and `⋯` at the
+  right end; under it the tabs (Conversation, Commits, Files, Checks), segmented at their content's width, and the
+  stepper through the list. Tabs never shrink or cut: where the stepper does not fit beside them it moves whole
+  under the title, at the left of the actions when they leave it room. The actions are what the state calls for
+  (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never white). Where
+  the title would keep less than 300 beside them they go under it, and `⋯` stays on the title's line. A pull
+  request that is over keeps a disabled ghost naming how it ended in Merge's place. The loading head is laid out
+  by the same code (`pullHead`), so nothing moves when the read lands.
+- **Conversation** opens first, with the facts in a column (260) at its right, a line each (`factLine`):
+  branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here. A fact it
+  does not have is left out, never "none". The facts stand still while the conversation scrolls; a narrow island
+  puts them on top. The first message is the description, by whoever opened the pull request, with no `⋯` and
+  out of the tab's count; with none it says so in one muted line. The head's pencil edits title and description,
+  the box open in the message's place and as tall as the panel. While the comments are read, or when the read
+  fails, the skeleton or the error stands where they will, under a description that does not move. A merge
+  request ends at its description: lich reads no GitLab threads, so it has no count and no comment box.
+- **What is said** has no box around it when it is to everyone: an avatar (24), `Space(2)`, the name and age, the
   text under them. What is said about a file's lines is a card where that text starts (`talkCard`): the `Card` fill
   with no edge, its head the fold, the file, the lines and the folder (folded, what the thread opens with), then the
   code in a well and the talk at `Space(3)`. A reply stands in by an avatar and its gap, with no line joining it to
@@ -1906,13 +1912,12 @@ repository URL, a file, the template).
 
 ### Fixed headings
 
-A heading that stays put while the content under it scrolls (the Overview's Description) stands apart from it by
-space, never a rule.
+A heading that stays put while the content under it scrolls stands apart from it by space, never a rule.
 
 ### Boxes inside a screen
 
 A pending comment or a composer is a box on `Sidebar` with `RadiusMD` and `Space(3)` padding. Its children draw on
-`th.On(th.Sidebar)`. On Pulls they and the threads are its cards (see Pulls › Conversation), where the lines a thread
+`th.On(th.Sidebar)`. On Pulls they and the threads are its cards (see Pulls › What is said), where the lines a thread
 is about are a diff from edge to edge and its comments stand `Space(4)` apart.
 
 A notice about the box's own session (the usage limit's) is a balloon in the composer's head, over the text:

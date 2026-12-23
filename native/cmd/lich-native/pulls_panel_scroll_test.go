@@ -19,10 +19,10 @@ func TestPanelOpensAtTheTopOfANewTabOrPullRequest(t *testing.T) {
 	if v.panel.Position.First != 12 {
 		t.Fatalf("the same tab lost its scroll: %+v", v.panel.Position)
 	}
-	v.showTab(d, tabConversation)
+	v.showTab(d, tabCommits)
 	v.panelScroll(d)
 	if v.panel.Position.First != 0 || v.panel.Position.Offset != 0 {
-		t.Fatalf("Conversation opened scrolled to the last tab's place: %+v", v.panel.Position)
+		t.Fatalf("Commits opened scrolled to the last tab's place: %+v", v.panel.Position)
 	}
 	scrolled()
 	other := backend.PRDetail{Number: 8, URL: "https://github.com/o/r/pull/8"}

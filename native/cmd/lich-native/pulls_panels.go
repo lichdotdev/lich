@@ -19,7 +19,7 @@ import (
 // actions is the header's buttons, left to right: what the pull request's
 // state asks for (the hand-off a failing or conflicting one offers, Send open
 // threads, Submit review while one is written) and the session, secondary,
-// then Merge, outlined, and ⋯. While the title and description are edited they are Cancel and Save.
+// then Merge, outlined. While the title and description are edited they are Cancel and Save.
 func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	if v.edit.editing(d) {
 		return v.editActions(gtx, th)
@@ -46,15 +46,15 @@ func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDeta
 	items = append(items,
 		ui.WrapItem(func(gtx C) D { return v.sessionButton(gtx, th, p, d, busy, blocked) }),
 		ui.WrapItem(func(gtx C) D { return v.mergeButton(gtx, th, p, d, busy, act) }),
-		ui.WrapItem(func(gtx C) D { return v.moreButton(gtx, th, p, d, busy, reviewBlocked, act) }),
 	)
 	return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx, items...)
 }
 
-// moreButton is ⋯: Approve while no review is being written on somebody
+// moreButton is ⋯, at the right end of the title's line: Approve while no review is being written on somebody
 // else's pull request (never on a GitLab merge request), the link and the
 // description to copy, Refresh and Open on GitHub.
-func (v *pullView) moreButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, busy, reviewBlocked string, act *pullsAction) D {
+func (v *pullView) moreButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
+	busy, reviewBlocked := v.busyNow(), mergeReasonForReview(d)
 	var entries []ui.MenuEntry
 	if len(v.pendingOf(d.URL).snapshot()) == 0 && !v.ownPR(p, d) && v.forge != api.ForgeGitLab {
 		label := i18n.T("pulls.pullRequestView.approve")
@@ -248,17 +248,12 @@ func (v *pullView) panelLayout(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 	switch v.openTab(d) {
 	case tabFiles:
 		return v.filesTab(gtx, th, p, d, act)
-	case tabConversation:
-		if read := p.store.conversation(p.project.Path, d.Number); read.val == nil && read.err == "" {
-			return skeletonConversation(gtx, th)
-		}
-		rows = v.conversationRows(gtx, th, p, d, act)
 	case tabCommits:
 		rows = v.commitRows(gtx, th, d)
 	case tabChecks:
 		return v.checksTab(gtx, th, p, d, act)
 	default:
-		return v.overview(gtx, th, p, d, act)
+		return v.conversationTab(gtx, th, p, d, act)
 	}
 	return v.panelList(gtx, th, rows)
 }
