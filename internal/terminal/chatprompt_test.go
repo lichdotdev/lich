@@ -90,3 +90,17 @@ func TestAChatNobodyOpenedStartsOnItsFirstMessage(t *testing.T) {
 		t.Error("a session drawn as its terminal was started as a chat")
 	}
 }
+
+// A chat says which message each turn carries, so its transcript is not read
+// for it.
+func TestTookLeavesAChatToItsOwnQueue(t *testing.T) {
+	writeTranscript(t, "uuid-1", `{"type":"user","message":{"content":"the task"}}`+"\n")
+	svc := New(stubBins{providerSession: "uuid-1", views: map[string]string{"chat": api.ViewChat}}, nil, events.New())
+	svc.SetChat(&wakeSink{})
+	if took, known := svc.Took("chat", "the task"); took || known {
+		t.Errorf("Took(chat) = %v, %v, want false, false", took, known)
+	}
+	if took, known := svc.Took("term", "the task"); !took || !known {
+		t.Errorf("Took(term) = %v, %v, want true, true", took, known)
+	}
+}

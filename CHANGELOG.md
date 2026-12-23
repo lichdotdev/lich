@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A task sent to a busy session no longer comes back as failed while it still waits its turn.** With several tasks or messages queued at one session, each report now reaches the task it answers. A session that leaves an earlier task open is asked to answer it.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
 - **A channel on screen no longer keeps the computer busy listing your files.** With two messages of one bot in view, lich listed the project's files again on every redraw and filled its log with errors. The paths in those messages now open with Ctrl+click as they should.
 - **Changing only a bot's model or effort keeps its conversation.** Pick another in Runs on, behind the Bot tab's gear, and the same chat and its channel conversations carry on with it. A bot in its terminal is changed there, or after you switch it to GUI.

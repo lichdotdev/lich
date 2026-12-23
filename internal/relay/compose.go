@@ -126,6 +126,12 @@ func pickTicketNudge(lang prompt.Lang, count int, errands string) string {
 	return noticeEnvelope(TopicUnanswered, fmt.Sprintf(prompt.For(lang).PickTicketNudge, count, errands), "").String()
 }
 
+// leftOpenNudge is what a worker is told after a turn that answered another
+// errand and left these open.
+func leftOpenNudge(lang prompt.Lang, errands string) string {
+	return noticeEnvelope(TopicUnanswered, fmt.Sprintf(prompt.For(lang).LeftOpenNudge, errands), "").String()
+}
+
 // compactReminder is what a worker is told after its conversation was
 // compacted while it still owed answers: each errand with the reply that
 // closes it, the same lines a refused ticketless answer lists.

@@ -26,6 +26,8 @@ var ptBR = Catalog{
 		"aquele turno, e por isso nenhum pôde ser respondido por você. Um em que você ainda está " +
 		"trabalhando ainda aceita a resposta, e toda resposta daqui em diante precisa nomear o " +
 		"seu ticket: lich reply <ticket> \"<resposta>\".",
+	LeftOpenNudge: "O seu turno respondeu outro pedido, e o que está listado aqui continua aberto, de um turno anterior:\n%[1]s\n" +
+		"Se o trabalho dele já terminou, responda agora pelo ticket. Se não, termine primeiro.",
 	CompactReminder: Plural{
 		One: "A sua conversa acabou de ser compactada, e %[1]d pedido enviado a esta sessão " +
 			"ainda espera a sua resposta:\n%[2]s\nQuem enviou está bloqueado nesse ticket e não lê " +

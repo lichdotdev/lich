@@ -216,8 +216,13 @@ const defaultFinalSettle = 1500 * time.Millisecond
 const finalPoll = 100 * time.Millisecond
 
 // newFinalMessage is workerID's final message once it differs from before,
-// "" when it is blank or never moved off before within finalSettle.
+// "" when it is blank or never moved off before within finalSettle. A chat has
+// the last turn's own at once: waiting there would read the next turn's words.
 func (s *Service) newFinalMessage(workerID, before string) string {
+	if s.term.Chat(workerID) {
+		text, _ := s.term.FinalMessage(workerID)
+		return strings.TrimSpace(text)
+	}
 	deadline := s.now().Add(s.finalSettle)
 	for {
 		text, _ := s.term.FinalMessage(workerID)

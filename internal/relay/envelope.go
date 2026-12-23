@@ -54,6 +54,10 @@ const resultCap = 4000
 // envelopeOpen is how every envelope begins.
 const envelopeOpen = "<lich-notification "
 
+// ticketMark is how an errand's envelope names its ticket, which finds the
+// errand in what an agent was given to read.
+func ticketMark(id string) string { return `ticket="` + id + `"` }
+
 // envelopeVersion moves only when a kind, attribute or element is renamed or
 // removed.
 const envelopeVersion = "1"

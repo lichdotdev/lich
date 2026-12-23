@@ -99,6 +99,9 @@ type fakeTerminal struct {
 	// background is whether each session's agent has work running in the
 	// background, standing in for its chat or its turn-end hook.
 	background map[string]bool
+	// reads is the text each session's agent has read, standing in for its
+	// provider's record of the conversation (see queued_test.go).
+	reads map[string]string
 	// contexts is each session's context in tokens, standing in for the
 	// footer's context readout (see largecontext_test.go).
 	contexts map[string]int
@@ -1963,7 +1966,7 @@ func TestErrandOrderSurvivesAClockThatCannotTellThemApart(t *testing.T) {
 			"second": {fromID: "s3", targetID: "s2", delivered: tick, deliverySeq: 2, sawBusy: true},
 			"first":  {fromID: "s1", targetID: "s2", delivered: tick, deliverySeq: 1, sawBusy: true},
 		}
-		got := svc.turnCandidates("s2", false)
+		got, _ := svc.turnCandidates("s2", false, nil)
 		if len(got) != 2 || got[0] != "first" {
 			t.Fatalf("candidates = %v, want the first delivered at the front", got)
 		}

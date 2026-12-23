@@ -231,6 +231,10 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		}})
 		return "completed", ""
 	}
+	if answer, ok := taskAnswer(text); ok {
+		c.say("task-"+turn, answer)
+		return "completed", ""
+	}
 	switch text {
 	case "hi":
 		c.item("item/started", map[string]any{"type": "reasoning", "id": "rs1", "summary": []any{}})

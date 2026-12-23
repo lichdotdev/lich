@@ -85,6 +85,7 @@ func (*wiredTerminal) ChatPrompt(string, string, []api.DropAttachment) (relay.Ha
 func (*wiredTerminal) ChatOpened(string) bool             { return false }
 func (*wiredTerminal) Chat(string) bool                   { return false }
 func (*wiredTerminal) FinalMessage(string) (string, bool) { return "", false }
+func (*wiredTerminal) Took(string, string) (bool, bool)   { return false, false }
 func (*wiredTerminal) BackgroundWork(string) bool         { return false }
 func (*wiredTerminal) ContextTokens(string) (int, bool)   { return 0, false }
 

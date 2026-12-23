@@ -2,7 +2,9 @@ package relay
 
 import (
 	"log/slog"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -35,6 +37,13 @@ func (s *Service) Observe(sessionID, state string) {
 	// Asked outside the lock: the terminal reads it off the chat or the hook
 	// report, and either may be the one reporting this state.
 	background := state == stateDone && s.term.BackgroundWork(sessionID)
+	var read map[string]bool
+	switch state {
+	case stateBusy:
+		s.renewSaidBefore(sessionID)
+	case stateDone:
+		read = s.readQueued(sessionID)
+	}
 	s.mu.Lock()
 	blocked := s.noteBlockLocked(sessionID, state)
 	finished := s.finishedWorkerLocked(sessionID, state)
@@ -43,7 +52,7 @@ func (s *Service) Observe(sessionID, state string) {
 	if state == stateBusy {
 		s.seeNewsLocked(sessionID)
 	}
-	ended, notice, byTurn := s.endedErrands(sessionID, state, background)
+	ended, notice, byTurn := s.endedErrands(sessionID, state, background, read)
 	reminder := s.compactReminderLocked(sessionID)
 	// A waiter still holding the line carries the news out through its own
 	// select; an errand nobody is attending is stashed for the sender instead,
@@ -226,13 +235,14 @@ func (s *Service) compactReminderLocked(sessionID string) string {
 // stall channel, for Observe to announce outside the lock. Called with s.mu
 // held.
 //
-// It returns two more things: for a turn that could have been either of two
-// errands, the notice asking the worker to name the ticket next time, for
-// Observe to type outside the lock; and for a turn that was the one errand its
-// worker answers by finishing its turn, that errand, left open for
-// answerByTurn to read the answer of. background is whether the turn ended
-// with work of its own still running in the background (turnCandidates).
-func (s *Service) endedErrands(sessionID, state string, background bool) ([]endedErrand, string, *endedErrand) {
+// It returns two more things: the notice asking the worker to name a ticket,
+// for Observe to type outside the lock, after a turn that could have been
+// either of two errands or one that left an earlier errand open; and for a turn
+// that was the one errand its worker answers by finishing its turn, that errand,
+// left open for answerByTurn to read the answer of. background is whether the
+// turn ended with work of its own still running in the background, read what
+// readQueued found (turnCandidates).
+func (s *Service) endedErrands(sessionID, state string, background bool, read map[string]bool) ([]endedErrand, string, *endedErrand) {
 	var ended []endedErrand
 	var byTurn *endedErrand
 	notice := ""
@@ -258,12 +268,15 @@ func (s *Service) endedErrands(sessionID, state string, background bool) ([]ende
 			}
 		}
 	case stateDone:
-		candidates := s.turnCandidates(sessionID, background)
+		candidates, left := s.turnCandidates(sessionID, background, read)
 		// Worded before the tickets go, because it is read off them — and only
 		// where the turn could have been either: with one candidate there is
 		// nothing to pick between.
 		if len(candidates) > 1 {
 			notice = pickTicketNudge(s.lang(), len(candidates), namedErrands(s.tickets, candidates))
+		}
+		if reminder := s.leftOpenLocked(left); reminder != "" {
+			notice = strings.TrimSpace(notice + "\n\n" + reminder)
 		}
 		if len(candidates) == 1 && s.tickets[candidates[0]].turnAnswers {
 			byTurn = &endedErrand{candidates[0], s.tickets[candidates[0]]}
@@ -287,11 +300,82 @@ func (s *Service) endedErrands(sessionID, state string, background bool) ([]ende
 	return ended, notice, byTurn
 }
 
+// readQueued is what lich can tell of the messages still queued at a session in
+// its terminal: whether the agent has read each errand's, by ticket, with an
+// errand it cannot tell about left out. A chat says so itself (ticket.began).
+// Called outside s.mu: it reads the provider's record of the conversation.
+func (s *Service) readQueued(sessionID string) map[string]bool {
+	s.mu.Lock()
+	var queued []string
+	for id, t := range s.tickets {
+		if t.targetID == sessionID && t.queued && !t.begun && t.began == nil {
+			queued = append(queued, id)
+		}
+	}
+	s.mu.Unlock()
+	read := make(map[string]bool, len(queued))
+	for _, id := range queued {
+		if took, known := s.term.Took(sessionID, ticketMark(id)); known {
+			read[id] = took
+		}
+	}
+	return read
+}
+
+// renewSaidBefore takes a session's final message again, as a turn starts, for
+// the errands queued at its terminal: the turn before them wrote one after they
+// were handed over, and read back at their own turn's end, before the transcript
+// holds the new words, it would pass for their answer.
+func (s *Service) renewSaidBefore(sessionID string) {
+	waiting := func(t *ticket) bool {
+		return t.targetID == sessionID && t.queued && t.turnAnswers && !t.begun && t.began == nil
+	}
+	s.mu.Lock()
+	renew := false
+	for _, t := range s.tickets {
+		renew = renew || waiting(t) && s.state[sessionID] != stateBusy
+	}
+	s.mu.Unlock()
+	if !renew {
+		return
+	}
+	said, _ := s.term.FinalMessage(sessionID)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range s.tickets {
+		if waiting(t) {
+			t.saidBefore = said
+		}
+	}
+}
+
+// leftOpenLocked asks the worker, once per errand, for the ones a turn of
+// another errand's left open. Their turn ended earlier on work or an outcome it
+// waited for, which may have come back inside the turn that just ended, so no
+// turn of their own may ever follow: the one this notice starts is it. Called
+// under s.mu.
+func (s *Service) leftOpenLocked(left []string) string {
+	left = slices.DeleteFunc(left, func(id string) bool { return s.tickets[id].askedFor })
+	if len(left) == 0 {
+		return ""
+	}
+	for _, id := range left {
+		s.tickets[id].askedFor = true
+	}
+	return leftOpenNudge(s.lang(), openErrands(s.tickets, left))
+}
+
 // turnCandidates is every errand of a target's the turn that just ended could
-// have been, oldest delivery first. A turn answers for at most one errand:
-// every provider queues typed input, so two messages delivered to one session
-// run as two turns, and a single done closing both would report "answered
-// elsewhere" about a request the target had not read yet.
+// have been, oldest delivery first, and the errands of earlier turns it left
+// open. A turn answers for at most one errand: two messages delivered to one
+// session mostly run as two turns, and a single done closing both would report
+// "answered elsewhere" about a request the target had not read yet.
+//
+// Which errand a turn read is known where the chat says its turn started or
+// the provider's conversation holds the message (begins). That holds whether
+// the provider runs its queue one message a turn or joins it into the turn
+// running, and whatever the person typed there runs in between. An errand first
+// read in this turn is this turn's, over one an earlier turn left waiting.
 //
 // One candidate is that turn's errand and nothing else's. Two are a turn
 // nothing here can attribute — the target's screen is the only place that says
@@ -302,8 +386,9 @@ func (s *Service) endedErrands(sessionID, state string, background bool) ([]ende
 //
 // A message delivered mid-turn is not a candidate for that turn's end: the turn
 // was already running, so its ending says nothing about the task pasted into
-// it. That is what skipTurns counts, and it is why the case a second task
-// arrives inside the first's turn is attributable rather than ambiguous.
+// it. That is what skipTurns counts where nothing says what the agent has read,
+// and it is why the case a second task arrives inside the first's turn is
+// attributable rather than ambiguous.
 //
 // A turn the target ended awaiting an outcome of its own (awaitsOutcomeLocked)
 // has no candidate either, nor one it ended with background work still running:
@@ -313,39 +398,58 @@ func (s *Service) endedErrands(sessionID, state string, background bool) ([]ende
 //
 // Called under s.mu. It consumes the skip counts and clears the busy marks, so
 // one turn ending is read exactly once and the next starts clean.
-func (s *Service) turnCandidates(sessionID string, background bool) []string {
-	var candidates []string
+func (s *Service) turnCandidates(sessionID string, background bool, read map[string]bool) (candidates, left []string) {
 	for id, t := range s.tickets {
 		if t.targetID != sessionID || t.delivered.IsZero() {
 			continue
 		}
-		// The turn that was already running when the message was delivered. Its
-		// own busy reports say nothing about this request either.
-		if t.skipTurns > 0 {
-			t.skipTurns--
-			t.sawBusy = false
-			continue
+		took, known := read[id]
+		switch {
+		case t.begun && t.sawBusy:
+			left = append(left, id)
+		case !t.begun && t.begins(took, known):
+			t.begun = true
+			candidates = append(candidates, id)
 		}
-		if !t.sawBusy {
-			continue
-		}
-		candidates = append(candidates, id)
-	}
-	for _, t := range s.tickets {
-		if t.targetID == sessionID {
-			t.sawBusy = false
-		}
+		t.sawBusy = false
 	}
 	// A target awaiting an outcome of its own ended this turn to wait for it, a
 	// subagent of its own in the background: the outcome reaching its prompt
 	// resumes it, and that turn is the one that answers.
 	if background || s.awaitsOutcomeLocked(sessionID) {
-		return nil
+		return nil, nil
 	}
-	sort.Slice(candidates, func(i, j int) bool {
-		return s.tickets[candidates[i]].deliverySeq < s.tickets[candidates[j]].deliverySeq
-	})
-	return candidates
+	if len(candidates) == 0 {
+		candidates, left = left, nil
+	}
+	for _, ids := range [][]string{candidates, left} {
+		sort.Slice(ids, func(i, j int) bool {
+			return s.tickets[ids[i]].deliverySeq < s.tickets[ids[j]].deliverySeq
+		})
+	}
+	return candidates, left
+}
+
+// begins is whether the turn that just ended is the first to have read this
+// errand's message. took and known are readQueued's answer for it. Called under
+// s.mu, once per turn's end: it spends the skip count.
+func (t *ticket) begins(took, known bool) bool {
+	skipped := t.skipTurns > 0
+	if skipped {
+		t.skipTurns--
+	}
+	if t.began != nil {
+		select {
+		case <-t.began:
+			return true
+		default:
+			return false
+		}
+	}
+	if known {
+		return took
+	}
+	return !skipped && t.sawBusy
 }
 
 // announce raises or clears one session's mark. Called outside s.mu on every

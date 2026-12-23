@@ -201,6 +201,7 @@ distinto.
 | Una sesión reanudada conserva el modelo y el esfuerzo que tenía | solo el modelo | sí | no | modelo | sí | no | modelo | modelo; esfuerzo sin probar |
 | Un resultado te sigue esperando después de interrumpir la espera | sí | sí | sí | sí | no | sí | sí | sí |
 | Una tarea que entregas a otra sesión informa "sin respuesta" en cuanto ese agente termina su turno sin responder | sí | sí | sí | sí | sí | no, espera al plazo | sí | sí |
+| Las tareas en cola en una sesión ocupada vuelven cada una con su propia respuesta | sí; en su terminal, dos leídas en un mismo turno vuelven como "sin respuesta" hasta que responde cada una | sí en un chat; su terminal sin verificar | sí en un chat; su terminal sin verificar | sí en un chat; su terminal sin verificar | sí en un chat; su terminal sin verificar | sin verificar | sí en un chat; en su terminal, una en cola detrás de otro mensaje puede volver como "sin respuesta" antes de tiempo | sí en un chat; su terminal sin verificar |
 | Los mensajes propios de lich al agente (tareas entregadas, resultados listos, avisos) en el idioma de prompt que elijas | sí | sí | sí | sí | sí | sí | sí | sí |
 | Se le indica al iniciarse, en el idioma de prompt, que reparta el trabajo como sesiones de lich en vez de subagentes ocultos | sí | no | no | no | sí | no | no | no |
 | La tarjeta de la sesión abre un navegador que el agente conduce, junto al terminal de la sesión | sí | sí | sí | sí | sí | sí | sí | sí |

@@ -308,6 +308,19 @@ func (c *conversation) replaying() bool {
 	return c.quiet
 }
 
+// lastSaid is the agent's last message among the items from the from-th on, ""
+// when it wrote none.
+func (c *conversation) lastSaid(from int) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, it := range slices.Backward(c.items[min(from, len(c.items)):]) {
+		if it.Kind == api.ItemAgent {
+			return it.Text
+		}
+	}
+	return ""
+}
+
 // snapshot is every item so far.
 func (c *conversation) snapshot() []api.ChatItem {
 	c.mu.Lock()

@@ -199,6 +199,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Uma sessão retomada mantém o modelo e o esforço que estava usando | só o modelo | sim | não | modelo | sim | não | modelo | modelo; esforço sem teste |
 | Um resultado continua esperando por você mesmo se você interromper a espera | sim | sim | sim | sim | não | sim | sim | sim |
 | Uma tarefa passada para outra sessão volta como "sem resposta" assim que aquele agente encerra o turno sem responder | sim | sim | sim | sim | sim | não, espera o prazo | sim | sim |
+| Tarefas na fila de uma sessão ocupada voltam cada uma com a própria resposta | sim; no terminal, duas lidas no mesmo turno voltam como "sem resposta" até ele responder cada uma | sim no chat; terminal não verificado | sim no chat; terminal não verificado | sim no chat; terminal não verificado | sim no chat; terminal não verificado | não verificado | sim no chat; no terminal, uma na fila atrás de outra mensagem pode voltar como "sem resposta" antes da hora | sim no chat; terminal não verificado |
 | As mensagens do próprio lich para o agente (tarefas delegadas, resultados prontos, avisos) no idioma de prompt que você escolher | sim | sim | sim | sim | sim | sim | sim | sim |
 | Instruído na criação, no idioma de prompt, a distribuir o trabalho em sessões do lich em vez de subagentes ocultos | sim | não | não | não | sim | não | não | não |
 | O card da sessão abre um navegador que o agente dirige, ao lado do terminal da sessão | sim | sim | sim | sim | sim | sim | sim | sim |

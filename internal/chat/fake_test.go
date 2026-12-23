@@ -243,6 +243,11 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.claudeResult(false, "completed", "")
 		return
 	}
+	if answer, ok := taskAnswer(text); ok {
+		msg("m-"+answer, map[string]any{"type": "text", "text": answer})
+		f.claudeResult(false, "completed", answer)
+		return
+	}
 	// an envelope plays as "suggest" does: lich, not the fake, drops its
 	// suggestion
 	if strings.HasPrefix(text, "<lich-notification ") {
@@ -455,8 +460,23 @@ func (f *fake) acpLoad(id any, session string, opts *fakeACP) {
 	f.result(id, opts.session(map[string]any{}))
 }
 
+// fakeTask opens a relayed task the fakes answer with words of its own.
+const fakeTask = "do "
+
+// taskAnswer is what a fake answers a relayed fakeTask with.
+func taskAnswer(text string) (string, bool) {
+	_, task, ok := strings.Cut(text, "<prompt>"+fakeTask)
+	task, _, _ = strings.Cut(task, "</prompt>")
+	return "did " + task, ok && strings.HasPrefix(text, "<lich-notification ")
+}
+
 func (f *fake) acpTurn(id any, text string) {
 	if f.acpCompactTurn(id, text) {
+		return
+	}
+	if answer, ok := taskAnswer(text); ok {
+		f.update(chunk("agent_message_chunk", answer))
+		f.result(id, map[string]any{"stopReason": "end_turn"})
 		return
 	}
 	// an envelope plays as "suggest" does: lich drops its suggestion
