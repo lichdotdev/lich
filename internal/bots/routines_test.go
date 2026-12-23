@@ -254,6 +254,37 @@ func TestBecomingABotWritesItsFilesAndTellsIt(t *testing.T) {
 }
 
 // A provider that never reports the turn's end does not hold its bot forever.
+// A run lich died under is stopped when lich is back: no failure, and its
+// routine waits for its next occurrence instead of running again.
+func TestARunLichDiedUnderIsStoppedAtTheNextStart(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	if err := r.db.SetBotFailures("atlas", failureLimit-1); err != nil {
+		t.Fatal(err)
+	}
+	r.advance(30 * time.Minute)
+	r.Observe("atlas", stateBusy)
+	delivered := len(r.f.sent("atlas"))
+
+	r.Service.runs = map[string]*run{} // the backend's memory, gone with it
+	if err := r.db.StopOpenRuns(); err != nil {
+		t.Fatal(err)
+	}
+	r.advance(tick)
+
+	runs, err := r.Runs(t.Context(), api.BotRunsOptions{SessionID: "atlas"})
+	if err != nil || len(runs) != 1 || runs[0].Outcome != api.RunStopped || runs[0].Ended != runs[0].Started {
+		t.Fatalf("runs = %+v (%v), want the cut one stopped and no other", runs, err)
+	}
+	if b, _, _ := r.db.Bot("atlas"); b.Failures != failureLimit-1 || b.PausedUntil != 0 {
+		t.Errorf("bot = %+v, want its failures as they were and no pause", b)
+	}
+	if got := len(r.f.sent("atlas")); got != delivered {
+		t.Errorf("the routine was delivered %d times more, want none", got-delivered)
+	}
+}
+
 func TestStaleRunEndsAsFailure(t *testing.T) {
 	r := newRig(t, "atlas")
 	r.bot(t, "atlas")

@@ -1621,6 +1621,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   routine was handed over, and is skipped; a provider that reports no busy leaves its run waiting for the same
   3 hours. Five failed runs in a row pause the bot until the person resumes it, and the daily limit (48 runs by
   default) pauses it until local midnight.
+- **A run lich ended under is stopped at the next start, with no length and no second try**
+  (`internal/store/bots.go`, `StopOpenRuns`): nothing written on the way out is trusted, so when it was cut is not
+  known and the run ends where it started. It neither counts as a failure nor clears the ones before it, and the
+  occurrence is spent: the routine runs again when it next comes due.
 - **A routine's check command runs on the routine clock, one at a time** (`internal/bots`, `runCheck`), through
   `/bin/sh -c` or `cmd.exe /C`, with lich's own environment rather than a login shell's, for at most 60 seconds.
   Exit 0 wakes the agent with the output, exit 1 skips quietly, anything else is a failure. A slow check delays

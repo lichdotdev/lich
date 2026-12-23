@@ -370,6 +370,17 @@ func (s *Service) EndRun(id, ended int64, outcome, summary string) error {
 	return nil
 }
 
+// StopOpenRuns ends as stopped every run the last lich left in flight. Called
+// once, by the lich that holds the port, as CutOpenTurns is. When a run was cut
+// is not on record, so it ends where it started and shows no length.
+func (s *Service) StopOpenRuns() error {
+	if _, err := s.db.Exec(`UPDATE routine_runs SET ended = started, outcome = ? WHERE outcome = ?`,
+		api.RunStopped, api.RunRunning); err != nil {
+		return fmt.Errorf("stop the runs the last lich left in flight: %w", err)
+	}
+	return nil
+}
+
 // Runs is a bot's history, newest first.
 func (s *Service) Runs(sessionID string, limit int) ([]api.RoutineRun, error) {
 	rows, err := s.db.Query(
