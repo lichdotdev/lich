@@ -14,7 +14,7 @@ func (s *Service) Project(ctx context.Context, opts api.ProjectRefOptions) (api.
 	if err != nil {
 		return api.ProjectRef{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	p, err := resolveProject(projects, opts.From, opts.Project)
+	p, err := resolveProject(ctx, projects, opts.From, opts.Project)
 	if err != nil {
 		return api.ProjectRef{}, err
 	}

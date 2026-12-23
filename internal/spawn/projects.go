@@ -35,7 +35,7 @@ func (s *Service) ensureProject(
 		return projects, own, scope.Project(ctx, name, ok)
 	}
 	if !looksLikePath(name) {
-		target, err := resolveProject(projects, fromID, name)
+		target, err := resolveProject(ctx, projects, fromID, name)
 		return projects, target, err
 	}
 	identity, err := project.Identify(name)
@@ -129,7 +129,8 @@ func looksLikePath(name string) bool {
 //
 // One reading of the argument for every command that takes it. A path resolves
 // the same everywhere — it just cannot open a project anywhere but an open, and
-// nothing else here writes.
+// nothing else here writes. The disk is not asked: an answer that told a missing
+// directory from one not open would tell a confined session which exist.
 func projectFilter(name string) (func(store.Project) bool, error) {
 	if name == "" {
 		return func(store.Project) bool { return true }, nil
@@ -137,9 +138,9 @@ func projectFilter(name string) (func(store.Project) bool, error) {
 	if !looksLikePath(name) {
 		return func(p store.Project) bool { return strings.EqualFold(p.Name, name) }, nil
 	}
-	identity, err := project.Identify(name)
+	path, err := project.AbsPath(name)
 	if err != nil {
 		return nil, err
 	}
-	return func(p store.Project) bool { return p.Path == identity.Path }, nil
+	return func(p store.Project) bool { return p.Path == path }, nil
 }

@@ -1,12 +1,16 @@
 package spawn
 
 import (
+	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/scope"
@@ -195,5 +199,79 @@ func TestAnUnconfinedSessionStillOpensOtherProjects(t *testing.T) {
 				t.Errorf("started in %v, want %v", cwds, want)
 			}
 		})
+	}
+}
+
+// Every call that only narrows by project answers a confined session about a
+// folder nobody has open in one way, whether or not it exists, and names no
+// project it did not ask about.
+func TestAConfinedSessionLearnsNoFolderByNarrowing(t *testing.T) {
+	calls := map[string]func(r ownProjectRig, ctx context.Context, named string) error{
+		"project": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Project(ctx, api.ProjectRefOptions{From: "s1", Project: named})
+			return err
+		},
+		"worktrees": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Worktrees(ctx, WorktreesOptions{From: "s1", Project: named})
+			return err
+		},
+		"folders": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Folders(ctx, FoldersOptions{From: "s1", Project: named})
+			return err
+		},
+		"rename folder": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.RenameFolder(ctx, RenameFolderOptions{From: "s1", Project: named, Folder: "a", To: "b"})
+			return err
+		},
+		"color folder": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.ColorFolder(ctx, ColorFolderOptions{From: "s1", Project: named, Folder: "a", Color: "red"})
+			return err
+		},
+		"close project": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.CloseProject(ctx, CloseProjectOptions{From: "s1", Project: named})
+			return err
+		},
+		"close": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Close(ctx, CloseOptions{From: "s1", Target: "Session 1", Project: named})
+			return err
+		},
+		"control": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Control(ctx, ControlOptions{From: "s1", Target: "Session 1", Project: named, Action: "prompt", Value: "x"})
+			return err
+		},
+		"file": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.File(ctx, FileOptions{From: "s1", Target: "Session 1", Project: named, Folder: "a"})
+			return err
+		},
+		"rename": func(r ownProjectRig, ctx context.Context, named string) error {
+			_, err := r.svc.Rename(ctx, RenameOptions{From: "s1", Target: "Session 1", Project: named, Label: "x"})
+			return err
+		},
+	}
+	for _, p := range providers.Registry {
+		for name, call := range calls {
+			t.Run(p.ID+"/"+name, func(t *testing.T) {
+				r := newOwnProjectRig(t, p.ID)
+				file := filepath.Join(r.plain, "file")
+				if err := os.WriteFile(file, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				answers := map[string]bool{}
+				for _, named := range []string{r.plain, filepath.Join(r.plain, "absent"), file, r.shut} {
+					err := call(r, scope.With(t.Context(), "s1"), named)
+					if err == nil {
+						t.Fatalf("%q was taken for an open project", named)
+					}
+					if strings.Contains(err.Error(), "own, ") || strings.Contains(err.Error(), "other") {
+						t.Errorf("the answer lists the open projects: %v", err)
+					}
+					answers[strings.ReplaceAll(err.Error(), strconv.Quote(named), "PATH")] = true
+				}
+				if len(answers) != 1 {
+					t.Errorf("the answers tell the folders apart: %v", slices.Collect(maps.Keys(answers)))
+				}
+				r.wantUntouched(t)
+			})
+		}
 	}
 }

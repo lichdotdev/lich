@@ -2593,7 +2593,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   new session's checkout is mounted writable, so a project the agent picked would be its way out. The project is
   read off the row of the token's session, and any other name or path gets one refusal, whether or not the folder
   exists, before anything is written. The cost: a confined agent cannot open another project, not even one already
-  on screen; the person opens it. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
+  on screen; the person opens it. The calls that only narrow by project (`projectFilter`) compare the path with the
+  open projects and never ask the disk, for every caller, so they do not tell a missing folder from one nobody has
+  open, and their errors name no open project to a confined session. `list_sessions` still names the project of each
+  live session. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
   session resumed and a backend restart each issue a new one, and a caller that outlives its process (a
   background agent) is refused from then on and cannot fall back on `runtime.json`, which it cannot read; the
   `lich` CLI says so. The relay stays, held to one more rule where each method resolves its target

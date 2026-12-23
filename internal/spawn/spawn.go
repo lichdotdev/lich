@@ -705,7 +705,7 @@ func (s *Service) newerOf(target store.Project, branch string) (string, bool, er
 // caller's own when nothing is named. A name reaches only the projects the
 // window is holding, and so does a path — opening one that is not on screen is
 // ensureProject's, and only an open does it.
-func resolveProject(projects []store.Project, fromID, name string) (store.Project, error) {
+func resolveProject(ctx context.Context, projects []store.Project, fromID, name string) (store.Project, error) {
 	if name == "" {
 		for _, p := range projects {
 			for _, sess := range p.Sessions {
@@ -716,7 +716,7 @@ func resolveProject(projects []store.Project, fromID, name string) (store.Projec
 		}
 		return store.Project{}, fmt.Errorf(
 			"no project given, and this is not running in a lich session — name one. %s",
-			knownProjects(projects),
+			knownProjects(ctx, projects),
 		)
 	}
 
@@ -735,9 +735,9 @@ func resolveProject(projects []store.Project, fromID, name string) (store.Projec
 		return matches[0], nil
 	case 0:
 		if looksLikePath(name) {
-			return store.Project{}, fmt.Errorf("no open project at %q. %s", name, knownProjects(projects))
+			return store.Project{}, fmt.Errorf("no open project at %q. %s", name, knownProjects(ctx, projects))
 		}
-		return store.Project{}, fmt.Errorf("no open project named %q. %s", name, knownProjects(projects))
+		return store.Project{}, fmt.Errorf("no open project named %q. %s", name, knownProjects(ctx, projects))
 	default:
 		return store.Project{}, fmt.Errorf(
 			"%q names %d open projects — they cannot be told apart by name", name, len(matches),
@@ -798,7 +798,10 @@ func labelTaken(p store.Project, label, exceptID string) bool {
 	return false
 }
 
-func knownProjects(projects []store.Project) string {
+func knownProjects(ctx context.Context, projects []store.Project) string {
+	if scope.Session(ctx) != "" {
+		return "A confined session is not told which projects are open."
+	}
 	if len(projects) == 0 {
 		return "No project is open."
 	}

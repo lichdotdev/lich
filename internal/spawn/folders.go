@@ -39,7 +39,7 @@ func (s *Service) Folders(ctx context.Context, opts FoldersOptions) ([]Folder, e
 	if err != nil {
 		return nil, fmt.Errorf("read the workspace: %w", err)
 	}
-	target, err := resolveProject(projects, fromID, projectName)
+	target, err := resolveProject(ctx, projects, fromID, projectName)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) RenameFolder(ctx context.Context, opts RenameFolderOptions) (R
 		return Refiled{}, errors.New("no folder was named to rename")
 	}
 
-	target, err := s.projectHolding(fromID, projectName, from)
+	target, err := s.projectHolding(ctx, fromID, projectName, from)
 	if err != nil {
 		return Refiled{}, err
 	}
@@ -196,7 +196,7 @@ type ColorFolderOptions = api.ColorFolderOptions
 // reason RenameFolder gives. The colour is one of the window's palette names,
 // in any case; a name outside it is refused, since the window would draw it as
 // no colour and the caller would be told otherwise.
-func (s *Service) ColorFolder(_ context.Context, opts ColorFolderOptions) (Colored, error) {
+func (s *Service) ColorFolder(ctx context.Context, opts ColorFolderOptions) (Colored, error) {
 	fromID, projectName := opts.From, opts.Project
 	folder, color := strings.TrimSpace(opts.Folder), strings.ToLower(strings.TrimSpace(opts.Color))
 	if folder == "" {
@@ -209,7 +209,7 @@ func (s *Service) ColorFolder(_ context.Context, opts ColorFolderOptions) (Color
 		)
 	}
 
-	target, err := s.projectHolding(fromID, projectName, folder)
+	target, err := s.projectHolding(ctx, fromID, projectName, folder)
 	if err != nil {
 		return Colored{}, err
 	}
@@ -227,12 +227,12 @@ func (s *Service) ColorFolder(_ context.Context, opts ColorFolderOptions) (Color
 // projectHolding resolves the project a folder-wide write is aimed at (project
 // names it; empty takes the caller's own) and refuses a folder no session in it
 // carries: the store would match no row and answer success.
-func (s *Service) projectHolding(fromID, projectName, folder string) (store.Project, error) {
+func (s *Service) projectHolding(ctx context.Context, fromID, projectName, folder string) (store.Project, error) {
 	projects, err := s.sessions.LoadState(context.Background(), api.None{})
 	if err != nil {
 		return store.Project{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	target, err := resolveProject(projects, fromID, projectName)
+	target, err := resolveProject(ctx, projects, fromID, projectName)
 	if err != nil {
 		return store.Project{}, err
 	}

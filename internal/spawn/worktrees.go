@@ -25,7 +25,7 @@ func (s *Service) Worktrees(ctx context.Context, opts WorktreesOptions) ([]Check
 	if err != nil {
 		return nil, fmt.Errorf("read the workspace: %w", err)
 	}
-	target, err := resolveProject(projects, fromID, projectName)
+	target, err := resolveProject(ctx, projects, fromID, projectName)
 	if err != nil {
 		return nil, err
 	}
