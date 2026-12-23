@@ -1345,7 +1345,8 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   session, and the tools' chords are in their tooltips. Send is never cut: where the head does not fit on one line
   Clear and Send go under, each on a line of its own where even the two do not, and a tray narrower than Send
   alone drops its key cap. While it draws, the shape, the colors and the eraser stand beside Select and Draw,
-  and on a line under them, here and in the bar with nothing waiting, where the page is too narrow. A failed send's message stands under them, `Destructive`, wrapped whole.
+  and on a line under them, here and in the bar with nothing waiting, where the page is too narrow. A failed send's message stands under them, `Destructive`, wrapped whole: it scrolls past
+  what the rest of the tray leaves of the page, so Send stays on it.
 - **A note's number** is a `Space(4)` square of the pick's color, `RadiusSM`, the digits centered, wider only past
   what they need: in the tray, in the popover and on the page, where its bottom is square on the outline. The
   sketch's pencil stands in the same column. From ten notes on, every number in the tray is `Space(5.5)` (22) wide.

@@ -62,6 +62,8 @@ var (
 	noteRowsShown = 3
 	// noteClosingMax is the closing note's ceiling; a longer one scrolls.
 	noteClosingMax = unit.Dp(96)
+	// noteFailureMin is one line of a failed send's words.
+	noteFailureMin = unit.Dp(16)
 )
 
 // noteScrollRange takes every wheel turn over the popover and the tray, so it
@@ -475,8 +477,12 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 		n.trayShown = gtx.Now
 	}
 	edge := gtx.Dp(noteTrayInset)
-	n.docked = height + edge
 	page := gtx.Constraints.Max
+	// The head may take what the rest leaves of the page; on one too short for
+	// both, the rows give way to it.
+	headRoom := page.Y - 2*edge - (height - n.headHeight)
+	height = min(height, page.Y-2*edge)
+	n.docked = height + edge
 	size := image.Pt(max(page.X-2*edge, 0), height)
 	at := image.Pt(edge, page.Y-height-edge)
 	n.cut(image.Rectangle{Min: at, Max: at.Add(size)}, gtx.Dp(paneRadius), gtx.Dp(paneRadius))
@@ -498,7 +504,7 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	layout.UniformInset(noteTrayPad).Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				d := u.notesTrayHead(gtx, n)
+				d := u.notesTrayHead(gtx, n, headRoom)
 				if d.Size.Y != n.headHeight {
 					n.headHeight = d.Size.Y
 					gtx.Execute(op.InvalidateCmd{})
@@ -535,8 +541,8 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 // Where they do not all fit whole, Clear and Send go under, and each takes a
 // line of its own where even the two do not: Send is never cut. The pencil's
 // controls go under the tools where they do not fit beside them. A failed
-// send's words stand under it all, whole.
-func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
+// send's words stand under it all, whole, and scroll past the page's room.
+func (u *window) notesTrayHead(gtx C, n *browserNotes, room int) D {
 	th := u.theme.On(u.theme.Popover)
 	width := gtx.Constraints.Max.X
 	// The head is as tall as it needs: the tray takes its height from it.
@@ -574,12 +580,24 @@ func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 		lines = slices.Insert(lines, 1, line(layout.Rigid(sketch.layout)))
 	}
 	if n.failure != "" {
-		// Its text starts where the rows' marks do.
+		left := max(room-len(lines)*gtx.Dp(noteTrayHead), gtx.Dp(noteFailureMin))
 		lines = append(lines, layout.Rigid(func(gtx C) D {
-			return noteRowInset.Layout(gtx, th.Text(ui.TextXS, n.failure).In(th.Destructive).Wrapped().Layout)
+			gtx.Constraints.Max.Y = left
+			return trayFailure(gtx, th, n)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
+}
+
+// trayFailure is why the last send failed, its text starting where the rows'
+// marks do.
+func trayFailure(gtx C, th *ui.Theme, n *browserNotes) D {
+	n.failureList.Axis = layout.Vertical
+	return noteRowInset.Layout(gtx, func(gtx C) D {
+		return th.ThinScrollArea(&n.failureList).Layout(gtx, 1, func(gtx C, _ int) D {
+			return th.Text(ui.TextXS, n.failure).In(th.Destructive).Wrapped().Layout(gtx)
+		})
+	})
 }
 
 // trayActions are Clear and Send as wide as they stand whole. In a tray

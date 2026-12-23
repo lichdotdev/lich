@@ -104,7 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The note tray over a narrow browser page always shows Send.** Clear and Send go to a line of their own when they do not fit, in every language, and a send that failed says why in full under them.
-- **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Usage or an extension open, lich offers the file in a notice; click it to open the file.
+- **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Services, Usage, a channel or an extension open, lich offers the file in a notice; click it to open the file.
 - **A service's console says which service it is under a light terminal theme in a dark window, or the reverse.** Its name and state take the terminal's colors.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
 - **A channel on screen no longer keeps the computer busy listing your files.** With two messages of one bot in view, lich listed the project's files again on every redraw and filled its log with errors. The paths in those messages now open with Ctrl+click as they should.

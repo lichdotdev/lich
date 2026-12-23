@@ -41,6 +41,22 @@ func TestAnAgentsPointerLeavesTheOpenScreen(t *testing.T) {
 	}
 }
 
+func TestAnAgentsPointerLeavesServicesAndChannels(t *testing.T) {
+	for name, open := range map[string]func(*model){
+		"services": func(m *model) { m.openServices("p1") },
+		"channel":  func(m *model) { m.openChannel("c1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := coveredWindow(t)
+			open(u.model)
+			u.agentPointed(codeTarget{session: "a1", rel: "a.go", line: 1})
+			if !u.model.projectScreenShown() || u.model.editorShown() != "" {
+				t.Error("show_code took the person off the screen they were on")
+			}
+		})
+	}
+}
+
 func TestTheSearchHotkeyUncoversTheDock(t *testing.T) {
 	u := coveredWindow(t)
 	u.git.open = true

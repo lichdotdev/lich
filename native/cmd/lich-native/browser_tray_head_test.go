@@ -11,11 +11,18 @@ import (
 
 func trayRig(t *testing.T, width int, drawing bool, failure string) (*browserPaneUI, *frameRig) {
 	t.Helper()
+	return trayRigOn(t, image.Pt(width, 500), 1, drawing, failure)
+}
+
+func trayRigOn(t *testing.T, page image.Point, notes int, drawing bool, failure string) (*browserPaneUI, *frameRig) {
+	t.Helper()
 	u := &window{browserZoom: defaultZoom, model: newModel(nil, func() {})}
 	p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
-	p.notes.list = []*browserNote{{text: "x"}}
+	for range notes {
+		p.notes.list = append(p.notes.list, &browserNote{text: "x"})
+	}
 	p.notes.drawing, p.notes.failure = drawing, failure
-	rig := newFrameRig(image.Pt(width, 500), func(gtx C, th *ui.Theme) {
+	rig := newFrameRig(page, func(gtx C, th *ui.Theme) {
 		u.theme = th
 		u.root.Layout(gtx, func(gtx C) D {
 			u.notesTray(gtx, p, "s")
@@ -76,6 +83,22 @@ func TestAFailedSendStandsWholeUnderSend(t *testing.T) {
 		}
 		if grown := p.notes.docked - calm.notes.docked; grown != took {
 			t.Errorf("%d wide: the tray grew %d for a failure of %d", width, grown, took)
+		}
+	}
+}
+
+func TestALongFailureKeepsSendOnAShortPage(t *testing.T) {
+	why := strings.Repeat("the agent is gone ", 20)
+	for _, drawing := range []bool{false, true} {
+		for _, page := range []image.Point{{X: 280, Y: 240}, {X: 280, Y: 300}, {X: 336, Y: 300}, {X: 336, Y: 420}, {X: 800, Y: 240}} {
+			p, rig := trayRigOn(t, page, 3, drawing, why)
+			send := buttonBox(t, rig, i18n.T("layouts.browser.sendNotes"))
+			if !send.In(image.Rect(8, 8, page.X-8, page.Y-8)) || send.Dy() != 28 {
+				t.Errorf("%v, drawing %v: Send is %v", page, drawing, send)
+			}
+			if p.notes.docked > page.Y-8 {
+				t.Errorf("%v, drawing %v: the tray takes %d of the page", page, drawing, p.notes.docked)
+			}
 		}
 	}
 }

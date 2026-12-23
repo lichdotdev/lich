@@ -136,8 +136,9 @@ type browserNotes struct {
 	sent             chan sentNotes
 	failed           chan string
 	// failure is why the last send failed, shown in the tray until the next.
-	failure    string
-	nextLocate time.Time
+	failure     string
+	failureList widget.List
+	nextLocate  time.Time
 	// reveal is the selector of a note opened from the tray or its pin,
 	// which the next lookup scrolls into view first.
 	reveal string
@@ -365,7 +366,7 @@ func (u *window) takeFound(gtx C, p *browserPaneUI, session string) {
 				n.closing.SetText("")
 			}
 		case why := <-n.failed:
-			n.failure = why
+			n.failure, n.failureList.Position = why, layout.Position{}
 		default:
 			done = true
 		}
