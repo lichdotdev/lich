@@ -199,6 +199,7 @@ what lich can read back out of it, since each CLI records different things.
 | A resumed session keeps the model and effort it was on | model only | yes | no | model | yes | no | model | model; effort untested |
 | A result still waits for you after you interrupt a wait for it | yes | yes | yes | yes | no | yes | yes | yes |
 | A task you hand another session reports back "unanswered" as soon as that agent ends its turn without replying | yes | yes | yes | yes | yes | no, waits for the deadline | yes | yes |
+| Tasks queued at a busy session each come back with their own answer | yes; in its terminal, two it reads in one turn may come back "unanswered" until it answers each | yes in a chat; its terminal not verified | yes in a chat; its terminal not verified | yes in a chat; its terminal not verified | yes in a chat; its terminal not verified | not verified | yes in a chat; in its terminal, one queued behind another message may come back "unanswered" early | yes in a chat; its terminal not verified |
 | lich's own messages to the agent (handed tasks, results ready, notices) in the prompt language you pick | yes | yes | yes | yes | yes | yes | yes | yes |
 | Told at spawn, in the prompt language, to fan work out as lich sessions rather than hidden subagents | yes | no | no | no | yes | no | no | no |
 | The session card opens a browser its agent drives, beside the session's terminal | yes | yes | yes | yes | yes | yes | yes | yes |

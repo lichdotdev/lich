@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -139,6 +140,11 @@ type chatSession struct {
 	// gets none (unsuggested).
 	turns, offer int
 	noOffer      bool
+	// from is how many items the conversation held as the turn began, and said
+	// the last turn's final message, kept as it ended: the next one may begin
+	// before the relay reads it.
+	from int
+	said string
 	// titled is set once the session's name was asked for (titleAfter).
 	titled bool
 }
@@ -241,6 +247,7 @@ func lastLines(text string, n int) string {
 
 // beginTurn opens a turn for the message the person just sent.
 func (c *chatSession) beginTurn() error {
+	from := len(c.conv.snapshot())
 	c.mu.Lock()
 	if c.running {
 		c.mu.Unlock()
@@ -248,7 +255,7 @@ func (c *chatSession) beginTurn() error {
 	}
 	c.running, c.since, c.before, c.stopping = true, time.Now(), nil, false
 	c.why, c.fault = terminal.TurnFault{}, terminal.TurnFault{}
-	c.turns, c.offer = c.turns+1, 0
+	c.turns, c.offer, c.from = c.turns+1, 0, from
 	c.mu.Unlock()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
 	events.Send(c.svc.hub.Emit, api.ChatSuggestionEvent, api.ChatSuggestion{SessionID: c.id})
@@ -274,8 +281,9 @@ func (c *chatSession) endTurn(reason string) {
 		c.mu.Unlock()
 		return
 	}
-	before := c.before
+	before, from := c.before, c.from
 	c.mu.Unlock()
+	said := c.conv.lastSaid(from)
 	// Read while the turn still counts as running: a message sent once it
 	// does not would open the next turn under this one's end event.
 	changes := turnChanges(before, c.readLines())
@@ -295,6 +303,7 @@ func (c *chatSession) endTurn(reason string) {
 		c.fault.Failed = true
 	}
 	c.fault.Cut = cut
+	c.said = said
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)
@@ -340,11 +349,13 @@ func (c *chatSession) send(m message) error {
 }
 
 // sendNext opens the turn for a message already shown, which waited for the
-// last turn to end.
+// last turn to end. A turn that began first, the person's own message or one the
+// agent woke up for, has it wait again, ahead of the rest.
 func (c *chatSession) sendNext(p pending) {
-	if err := c.beginTurn(); err != nil {
-		slog.Warn("chat: send the next message", "session", c.id, "err", err)
-		return
+	for c.beginTurn() != nil {
+		if c.holdFirst(p) {
+			return
+		}
 	}
 	if p.began != nil {
 		close(p.began)
@@ -358,6 +369,32 @@ func (c *chatSession) sendNext(p pending) {
 // false when none runs.
 func (c *chatSession) holdForNext(m message) bool {
 	return c.hold(pending{msg: m})
+}
+
+// queued is whether a message waits for the turn running to end.
+func (c *chatSession) queued() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.next) > 0
+}
+
+// disown leaves what the agent said so far out of the turn's final message: it
+// answered something else.
+func (c *chatSession) disown() {
+	from := len(c.conv.snapshot())
+	c.mu.Lock()
+	c.from = from
+	c.mu.Unlock()
+}
+
+// holdFirst is hold ahead of the messages already waiting.
+func (c *chatSession) holdFirst(p pending) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.running {
+		c.next = slices.Insert(c.next, 0, p)
+	}
+	return c.running
 }
 
 // hold queues p behind the turn running, and reports false when none runs.

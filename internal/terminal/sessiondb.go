@@ -193,6 +193,32 @@ const (
 		ORDER BY messages.created_at, part.key`
 )
 
+// What a conversation gave its agent to read: the user's messages alone, for a
+// check on whether one of them got there (Took), which the agent quoting it
+// must not pass for.
+const (
+	opencodeAskedQuery = `SELECT json_extract(p.data, '$.text') FROM part p
+		JOIN message m ON m.id = p.message_id
+		WHERE p.session_id = ? AND json_extract(m.data, '$.role') = 'user'
+		AND json_extract(p.data, '$.type') = 'text'`
+
+	opencode2AskedQuery = `SELECT json_extract(data, '$.text') FROM session_message
+		WHERE session_id = ? AND type = 'user'`
+
+	crushAskedQuery = `SELECT json_extract(part.value, '$.data.text')
+		FROM messages, json_each(messages.parts) AS part
+		WHERE messages.session_id = ? AND messages.role = 'user'
+		AND json_extract(part.value, '$.type') = 'text'`
+
+	// A paste of more than a few lines goes in as a text file, in base64, and
+	// leaves the message's own text empty (measured on 0.100.0).
+	crushPastedQuery = `SELECT json_extract(part.value, '$.data.Data')
+		FROM messages, json_each(messages.parts) AS part
+		WHERE messages.session_id = ? AND messages.role = 'user'
+		AND json_extract(part.value, '$.type') = 'binary'
+		AND json_extract(part.value, '$.data.MIMEType') LIKE 'text/%'`
+)
+
 // sessionDBQueries is the SQL one database provider answers with. Every field is
 // "" for a kind that keeps no such database, and every reader below refuses the
 // empty one — so a kind that reaches here by mistake reads as "nothing to show"
@@ -201,6 +227,8 @@ type sessionDBQueries struct {
 	cost   string
 	said   string
 	search string
+	asked  string
+	pasted string
 }
 
 func queriesFor(src usageSource) sessionDBQueries {
@@ -211,18 +239,22 @@ func queriesFor(src usageSource) sessionDBQueries {
 				cost:   opencode2CostQuery,
 				said:   opencode2SaidQuery,
 				search: opencode2SearchQuery,
+				asked:  opencode2AskedQuery,
 			}
 		}
 		return sessionDBQueries{
 			cost:   opencodeCostQuery,
 			said:   opencodeSaidQuery,
 			search: opencodeSearchQuery,
+			asked:  opencodeAskedQuery,
 		}
 	case providers.Crush:
 		return sessionDBQueries{
 			cost:   crushCostQuery,
 			said:   crushSaidQuery,
 			search: crushSearchQuery,
+			asked:  crushAskedQuery,
+			pasted: crushPastedQuery,
 		}
 	}
 	return sessionDBQueries{}

@@ -43,6 +43,7 @@ type Catalog struct {
 	// attributes and their enumerated values stay English in every locale.
 	PingPongWarning     string
 	PickTicketNudge     string
+	LeftOpenNudge       string
 	CompactReminder     Plural
 	CollectWithTool     string
 	CollectWithCLI      string

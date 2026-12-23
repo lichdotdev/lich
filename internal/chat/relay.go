@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -75,6 +74,7 @@ func (s *Service) Take(id, text string, files []api.DropAttachment) (relay.Hande
 		return relay.HandedPrompt{}, err
 	}
 	return relay.HandedPrompt{
+		Began: began,
 		Await: func(ctx context.Context) relay.PromptReceipt {
 			select {
 			case <-began:
@@ -108,24 +108,16 @@ func (s *Service) takeHold(id string) (*chatSession, func(), error) {
 	}
 }
 
-// LastAnswer is the final message of session id's last turn, "" when that
-// turn wrote none or no chat runs there (terminal.ChatSink).
+// LastAnswer is the final message of session id's last turn to end, "" when
+// that turn wrote none or no chat runs there (terminal.ChatSink).
 func (s *Service) LastAnswer(id string) string {
 	c := s.running(id)
 	if c == nil {
 		return ""
 	}
-	items := c.conv.snapshot()
-	last := 0
-	for _, it := range items {
-		last = max(last, it.Turn)
-	}
-	for _, it := range slices.Backward(items) {
-		if it.Turn == last && it.Kind == api.ItemAgent {
-			return it.Text
-		}
-	}
-	return ""
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.said
 }
 
 // TurnFault is how session id's last turn failed (terminal.ChatSink).

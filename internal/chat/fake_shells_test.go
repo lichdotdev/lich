@@ -32,8 +32,9 @@ func (f *fake) claudeShellTurn(msg func(string, map[string]any)) {
 // and the turn Claude Code starts on its own once it ends, as 2.1.330 writes
 // them (measured): background_tasks_changed listing the shell, the turn's
 // result; then, here once the test stops the shell, its notification, the
-// list emptied, and system/init opening a turn no message started.
-func (f *fake) claudeWakeTurn(msg func(string, map[string]any)) {
+// list emptied, and system/init opening a turn no message started. raced has a
+// message come in before that turn, which runs after it.
+func (f *fake) claudeWakeTurn(msg func(string, map[string]any), raced bool) {
 	msg("m2", map[string]any{"type": "tool_use", "id": "toolu_gate", "name": "Bash", "input": map[string]any{"command": "task gate", "run_in_background": true}})
 	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{map[string]any{"task_id": "bgate", "task_type": "local_bash", "description": "Run the gate"}}})
 	f.send(map[string]any{"type": "system", "subtype": "task_started", "task_id": "bgate", "tool_use_id": "toolu_gate", "description": "Run the gate", "is_backgrounded": true, "task_type": "local_bash"})
@@ -46,6 +47,10 @@ func (f *fake) claudeWakeTurn(msg func(string, map[string]any)) {
 	f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id"), "response": map[string]any{}}})
 	f.send(map[string]any{"type": "system", "subtype": "task_notification", "task_id": "bgate", "status": "completed"})
 	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{}})
+	if raced {
+		f.back = append(f.back, f.next())
+	}
+	f.answering = ""
 	f.send(map[string]any{"type": "system", "subtype": "init", "session_id": "claude-new"})
 	msg("m4", map[string]any{"type": "text", "text": "Gate green."})
 	f.claudeResult(false, "completed", "Gate green.")

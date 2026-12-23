@@ -20,6 +20,10 @@ type fakeChat struct {
 	err      error
 	prompts  []string
 	files    [][]api.DropAttachment
+	// began holds one channel per prompt for a chat that says when each turn
+	// starts (queueWorker), nil for one that does not.
+	began []chan struct{}
+	turns bool
 }
 
 func (f *fakeTerminal) ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error) {
@@ -38,7 +42,12 @@ func (f *fakeTerminal) ChatPrompt(id, text string, files []api.DropAttachment) (
 	receipt := chat.receipts[len(chat.prompts)]
 	chat.prompts = append(chat.prompts, text)
 	chat.files = append(chat.files, files)
-	return HandedPrompt{Await: func(ctx context.Context) PromptReceipt {
+	var began chan struct{}
+	if chat.turns {
+		began = make(chan struct{})
+		chat.began = append(chat.began, began)
+	}
+	return HandedPrompt{Began: began, Await: func(ctx context.Context) PromptReceipt {
 		if receipt.State == PromptDelivered {
 			<-ctx.Done()
 		}

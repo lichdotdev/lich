@@ -26,8 +26,10 @@ type PromptReceipt struct {
 
 // HandedPrompt is a prompt queued for a session's chat. Await waits for the
 // turn carrying it to start until ctx ends, and says how far it got.
+// Began closes when that turn starts, before its end can be reported.
 type HandedPrompt struct {
 	Await func(context.Context) PromptReceipt
+	Began <-chan struct{}
 }
 
 // defaultChatTurnWait bounds the wait on a chat's turn starting for a delivery
