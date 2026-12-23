@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 // viewRig is a checkout holding a hidden directory, seen without it.
@@ -31,6 +32,22 @@ func viewRig(t *testing.T) (dir string, view *View) {
 	view = NewView(root, []os.FileInfo{identity(t, filepath.Join(dir, "conf", "lich"))})
 	t.Cleanup(func() { _ = view.Close() })
 	return dir, view
+}
+
+// settleTimes gives everything under dir one time. NTFS copies a directory's
+// time to its parent's listing late, and TestFS compares the two; setting it
+// writes both (golang.org/issue/42637).
+func settleTimes(t *testing.T, dir string) {
+	t.Helper()
+	at := time.Now().Add(-time.Hour)
+	if err := filepath.WalkDir(dir, func(path string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(path, at, at)
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func symlink(t *testing.T, target, at string) {
@@ -94,6 +111,7 @@ func TestViewReadsTheRestOfTheCheckout(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, "conf", "lich")); err != nil {
 		t.Fatal(err)
 	}
+	settleTimes(t, dir)
 	if err := fstest.TestFS(view, "docs/ok.html", "conf/app/open.txt"); err != nil {
 		t.Error(err)
 	}

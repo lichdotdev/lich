@@ -5,6 +5,7 @@ package sandbox
 import (
 	"os"
 	"strings"
+	"time"
 )
 
 // seatbeltBin is Apple's sandbox interface. It is deprecated and has been for
@@ -98,6 +99,10 @@ func subpath(path string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(path)
 	return `(subpath "` + escaped + `")`
 }
+
+// End has nothing to do: sandbox-exec becomes the agent, so no process of its
+// own outlives it.
+func End(int, time.Duration) {}
 
 // backendName is what the window calls this backend.
 const backendName = "sandbox-exec"

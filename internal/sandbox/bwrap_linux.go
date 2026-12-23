@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // bwrapBin is bubblewrap's executable. It is what confines a session on Linux:
@@ -89,6 +91,22 @@ func Wrap(spec Spec, bin string, args []string) (string, []string, error) {
 	}
 	argv := append(bwrapArgs(spec, hostRoots()), "--ro-bind", self, runnerPath, "--", runnerPath, runChecked, string(raw), bin)
 	return path, append(argv, args...), nil
+}
+
+// endPoll is how often End looks again.
+const endPoll = time.Millisecond
+
+// End ends what is left of a sandbox whose bubblewrap was signalled, and
+// returns once it is gone or limit has passed. group is that bubblewrap's
+// process group, which it must lead. --die-with-parent is armed only once the
+// mounts are made: signalled before that, bubblewrap leaves a child that goes
+// on making mount points in the checkout and then runs the agent.
+func End(group int, limit time.Duration) {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(endPoll) {
+		if syscall.Kill(-group, syscall.SIGKILL) != nil {
+			return
+		}
+	}
 }
 
 // root is one entry of the read-only base filesystem: a bind of a host
