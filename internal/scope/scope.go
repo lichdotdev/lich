@@ -20,8 +20,9 @@
 // confined too, or the message is terminal.Write under another name. A reply
 // goes to anyone, since the recipient reads it as a result.
 //
-// Opening a session is held to a third (Project): in the caller's own project
-// only.
+// Opening a session, and changing or closing one, a folder or a project, is held
+// to a third (Project): in the caller's own project only. Reading others and
+// the relay are not.
 package scope
 
 import (
@@ -199,8 +200,9 @@ func Force(ctx context.Context, force bool) error {
 }
 
 // Project refuses a confined caller every project but the one its session is
-// in: the checkout it opens a session in is mounted writable, so a project it
-// chose would be its way out of the sandbox. own is whether name resolved to
+// in, for a call that opens or changes something there: the checkout it opens a
+// session in is mounted writable, so a project it chose would be its way out of
+// the sandbox, and the rest of the workspace is the person's. own is whether name resolved to
 // that project. The message is the same whatever name turned out to be, or it
 // would tell which folders exist.
 func Project(ctx context.Context, name string, own bool) error {
@@ -209,14 +211,14 @@ func Project(ctx context.Context, name string, own bool) error {
 	}
 	if name == "" {
 		return fmt.Errorf(
-			"a confined session may only open sessions in its own project, and this one is in " +
-				"no project lich has open. Ask the person to open the project, or the session, themselves",
+			"a confined session may only open and change things in its own project, and this one is in " +
+				"no project lich has open. Ask the person to open the project, or to do it themselves",
 		)
 	}
 	return fmt.Errorf(
-		"%q is not this session's own project, and a confined session may only open sessions "+
-			"there: a session elsewhere would write outside its sandbox. Leave the project out to "+
-			"open one in your own, or ask the person to open it there",
+		"%q is not this session's own project, and a confined session may only open and change "+
+			"things there: the rest is outside its sandbox. Leave the project out, or ask the "+
+			"person to do it",
 		name,
 	)
 }

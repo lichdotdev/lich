@@ -2621,7 +2621,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   new session's checkout is mounted writable, so a project the agent picked would be its way out. The project is
   read off the row of the token's session, and any other name or path gets one refusal, whether or not the folder
   exists, before anything is written. The cost: a confined agent cannot open another project, not even one already
-  on screen; the person opens it. The calls that only narrow by project (`projectFilter`) compare the path with the
+  on screen; the person opens it. What changes a session, a folder or a project is held to the same rule
+  (`changeable`, same file): `spawn.Close`, `Control`, `File`, `Rename`, `RenameFolder` and `ColorFolder` reach the
+  caller's own project only, a session in another getting the answer of one that does not exist, and `CloseProject`
+  closes nothing, since a caller's own was always refused. Reading other projects (`Worktrees`, `Folders`, `Peers`)
+  and messages to their confined sessions stay. The calls that only narrow by project (`projectFilter`) compare the path with the
   open projects and never ask the disk, for every caller, so they do not tell a missing folder from one nobody has
   open, and their errors name no open project to a confined session. `list_sessions` still names the project of each
   live session. The relay's calls match a project's path for it by the spelling alone too (`sameDirectory`,

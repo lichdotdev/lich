@@ -50,7 +50,7 @@ var closeProjectTools = []mcpTool{
 			"the home project.",
 		Schema: schema(map[string]any{
 			"project": property("string",
-				"The project to close, by name or by directory path."),
+				"The project to close, by name or by directory path. A session in the sandbox can close none."),
 		}, "project"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			closed, err := callMethod(ctx, c, api.SpawnCloseProject, spawn.CloseProjectOptions{

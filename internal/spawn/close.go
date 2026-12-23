@@ -57,7 +57,7 @@ func (s *Service) Close(ctx context.Context, opts CloseOptions) (Closed, error) 
 	if err != nil {
 		return Closed{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	found, err := findSession(projects, s.term.AgentName, target, projectName)
+	found, err := sessionToChange(ctx, projects, s.term.AgentName, target, projectName)
 	if err != nil {
 		return Closed{}, err
 	}

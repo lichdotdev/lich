@@ -111,7 +111,8 @@ var commands = []command{
 			"            [--json] <session>",
 		about: "Close a session. Closing the last one in a worktree needs --worktree to\n" +
 			"say whether the checkout stays; removing a dirty one needs --force; the\n" +
-			"session the command runs in needs --self.",
+			"session the command runs in needs --self. A session in the sandbox closes\n" +
+			"only those of its own project.",
 	},
 	{
 		name: "handoff",
@@ -130,7 +131,7 @@ var commands = []command{
 		args: "[--json] <name-or-path>",
 		about: "Close a project as its tab's close does: its sessions stop and stay with\n" +
 			"it, so opening a session on its path reopens it. The project the command\n" +
-			"runs in and the home project are refused.",
+			"runs in and the home project are refused, and any from the sandbox.",
 	},
 	{
 		name: "service",
@@ -149,7 +150,8 @@ var commands = []command{
 		args: "[--project <name-or-path>] [--json] [<session>] <label>",
 		about: "Rename a session's card. With <session> it renames that one, with only a\n" +
 			"name it renames the session the command runs in. The name becomes the\n" +
-			"user's: the provider's auto-title never overwrites it again.",
+			"user's: the provider's auto-title never overwrites it again. A session in\n" +
+			"the sandbox renames only those of its own project.",
 	},
 	{
 		name: "schedule",
@@ -178,6 +180,7 @@ var commands = []command{
 			"start it on a new one, or run one of its slash commands. Works on every agent with a chat, not on a session in its\n" +
 			"terminal. Waits up to 10 seconds for a prompt's turn to start; one\n" +
 			"queued behind the running turn exits 2, and still goes through.\n" +
+			"A session in the sandbox drives only those of its own project.\n" +
 			"Experimental: may change outside semver.",
 	},
 	{
@@ -207,21 +210,24 @@ var commands = []command{
 			"with only a folder it files the session the command runs in. A folder no\n" +
 			"session carries yet starts existing with this one in it; an empty folder\n" +
 			"('') takes the session out of the one it is in. Names are matched\n" +
-			"exactly, so run folders first to reuse one.",
+			"exactly, so run folders first to reuse one. A session in the sandbox files\n" +
+			"only those of its own project.",
 	},
 	{
 		name: "rename-folder",
 		args: "[--project <name-or-path>] [--json] <folder> <new-name>",
 		about: "Rename a sidebar folder across every session filed under it. An empty\n" +
 			"new name ('') takes the folder apart, and a name the project already has\n" +
-			"merges the two. Prints every session that moved.",
+			"merges the two. Prints every session that moved. A session in the sandbox\n" +
+			"renames only its own project's.",
 	},
 	{
 		name: "color-folder",
 		args: "[--project <name-or-path>] [--json] <folder> <color>",
 		about: "Paint every session filed under a sidebar folder: red, orange, amber,\n" +
 			"green, teal, blue, violet or pink. An empty color ('') hands them back\n" +
-			"to the theme. Prints every session painted.",
+			"to the theme. Prints every session painted. A session in the sandbox\n" +
+			"paints only its own project's.",
 	},
 	{
 		name: "cost",

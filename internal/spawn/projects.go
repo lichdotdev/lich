@@ -30,9 +30,12 @@ import (
 func (s *Service) ensureProject(
 	ctx context.Context, projects []store.Project, fromID, name string,
 ) ([]store.Project, store.Project, error) {
-	if session := scope.Session(ctx); session != "" {
-		own, ok := ownProject(projects, session, name)
-		return projects, own, scope.Project(ctx, name, ok)
+	if scope.Session(ctx) != "" {
+		own, err := changeable(ctx, projects, name)
+		if err != nil {
+			return nil, store.Project{}, err
+		}
+		return projects, own[0], nil
 	}
 	if !looksLikePath(name) {
 		target, err := resolveProject(ctx, projects, fromID, name)
@@ -48,6 +51,38 @@ func (s *Service) ensureProject(
 		}
 	}
 	return s.adoptProject(identity)
+}
+
+// changeable is the projects a call that opens or changes something may reach:
+// a confined caller's own alone, or a refusal when name is not it
+// (scope.Project), and every one for anybody else.
+func changeable(ctx context.Context, projects []store.Project, name string) ([]store.Project, error) {
+	session := scope.Session(ctx)
+	if session == "" {
+		return projects, nil
+	}
+	own, ok := ownProject(projects, session, name)
+	if err := scope.Project(ctx, name, ok); err != nil {
+		return nil, err
+	}
+	return []store.Project{own}, nil
+}
+
+// sessionToChange is findSession for a call that changes or closes the session
+// it finds, held to the caller's own project when it is confined. One in another
+// project gets the answer of one that does not exist.
+func sessionToChange(
+	ctx context.Context, projects []store.Project, nameOf func(id string) string, target, projectName string,
+) (located, error) {
+	projects, err := changeable(ctx, projects, projectName)
+	if err != nil {
+		return located{}, err
+	}
+	found, err := findSession(projects, nameOf, target, projectName)
+	if err != nil && scope.Session(ctx) != "" {
+		return located{}, fmt.Errorf("%w (a confined session reaches only the sessions of its own project here)", err)
+	}
+	return found, err
 }
 
 // ownProject is the project session is in, and whether name is empty or names

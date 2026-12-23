@@ -119,7 +119,7 @@ var controlTools = []mcpTool{
 			"args": property("string", "command only: what follows the command's name, as typed."),
 			"project": property("string",
 				"Project to narrow to, by name or by directory path, when the same label "+
-					"exists in more than one."),
+					"exists in more than one. In the sandbox, your own only."),
 		}, "session", "action"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			out, err := callMethod(ctx, c, api.SpawnControl, spawn.ControlOptions{

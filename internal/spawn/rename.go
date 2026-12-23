@@ -39,7 +39,7 @@ func (s *Service) Rename(ctx context.Context, opts RenameOptions) (Renamed, erro
 	if err != nil {
 		return Renamed{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	found, err := targetOrOwn(projects, s.term.AgentName, fromID, target, projectName, "rename")
+	found, err := targetOrOwn(ctx, projects, s.term.AgentName, fromID, target, projectName, "rename")
 	if err != nil {
 		return Renamed{}, err
 	}
@@ -68,10 +68,10 @@ func (s *Service) Rename(ctx context.Context, opts RenameOptions) (Renamed, erro
 // than handed the resolver's "no session named """. verb is what the call does,
 // for that message.
 func targetOrOwn(
-	projects []store.Project, nameOf func(id string) string, fromID, target, projectName, verb string,
+	ctx context.Context, projects []store.Project, nameOf func(id string) string, fromID, target, projectName, verb string,
 ) (located, error) {
 	if strings.TrimSpace(target) != "" {
-		return findSession(projects, nameOf, target, projectName)
+		return sessionToChange(ctx, projects, nameOf, target, projectName)
 	}
 	if fromID == "" {
 		return located{}, fmt.Errorf(

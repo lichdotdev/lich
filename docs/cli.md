@@ -446,6 +446,8 @@ It answers to "auth-fix" and to "auth-fix-9f8e". Its agent may still be starting
   name, never as a path.
   A session in the sandbox opens in its own project only, worktrees included: any
   other name or path is refused, with nothing opened ([ceilings](ceilings.md)).
+  `close`, `rename`, `file`, `control`, `rename-folder` and `color-folder` are held
+  to the same rule there, and `close-project` closes nothing.
   Every other `--project` — `close`, `rename`, `worktrees`, `folders`, `file`,
   `rename-folder`, `color-folder` — takes a path in the
   same spelling, but only narrows with it: opening a project is something only

@@ -753,7 +753,7 @@ var mcpTools = append([]mcpTool{
 				"The session to close, by the label on its card, the name it answers to or its lich id."),
 			"project": property("string",
 				"Project to narrow to, by name or by directory path, when the same label "+
-					"exists in more than one."),
+					"exists in more than one. In the sandbox, your own only."),
 			"worktree": property("string",
 				"Required when this is the last session in a worktree: \"keep\" leaves the "+
 					"checkout on disk, \"remove\" deletes it."),
@@ -788,7 +788,7 @@ var mcpTools = append([]mcpTool{
 					"Omit to rename the session you are running in."),
 			"project": property("string",
 				"Project to narrow to, by name or by directory path, when the same label "+
-					"exists in more than one."),
+					"exists in more than one. In the sandbox, your own only."),
 		}, "label"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			renamed, err := callMethod(ctx, c, api.SpawnRename, spawn.RenameOptions{
