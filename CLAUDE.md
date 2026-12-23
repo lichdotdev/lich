@@ -62,10 +62,10 @@ lives in the code, `docs/` and `CHANGELOG.md` — never restate any of it here.
 
 - **Run from inside a lich session, the gate runs in a memory jail** (Linux, systemd): an unbounded
   `go test ./...`, the cross-compile loop and the native build starve the lich you are running in
-  (`docs/ceilings.md` › the gate kills the window). Run each step sequentially through:
-  `T=/var/tmp/lich-gate; mkdir -p $T; systemd-run --user --scope --quiet -p MemoryMax=6G -p MemorySwapMax=2G --nice=10 env GOTMPDIR=$T TMPDIR=$T GOFLAGS=-p=2 <step>`.
-  Never start two gate steps at once. The directory stays short: `go test` hands GOTMPDIR to the tests as
-  their TMPDIR, and a deeper one pushes the sandbox suite's Unix sockets past the 108-byte path limit.
+  (`docs/ceilings.md` › the gate kills the window). Run every step through
+  `.claude/skills/lich-build-dev/gate.sh <step>`, and start independent steps together: the script sizes one
+  jail for the whole machine from its RAM and cores, shared by every session, and a step waits there for room.
+  One at a time is what it falls back to on a small or busy machine, not the rule. Never run a step outside it.
 - `gofmt -l .` clean (fix with `gofmt -w .`) and `go vet ./...` clean.
 - `go fix -diff ./...` prints nothing (fix with `go fix ./...`). It only sees the files of the OS it runs
   for; CI runs it for all three, so an OS-only file is fixed with `GOOS=<os> go fix ./...`.

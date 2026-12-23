@@ -23,32 +23,29 @@ which -a go                              # only mise paths (~/.local/share/mise/
 export PKG_CONFIG_PATH=$(dirname "$(find ~/.cache/lich-native-slice/libghostty-vt -name '*.pc' | head -1)")
 ```
 
-## 2. The local gate, in order
+## 2. The local gate
 
-One step at a time, each inside the memory jail from `CLAUDE.md` › Local Gate (`cap` below is that command):
-gate steps run in parallel have killed the user's window. Never start two of these at once. Keep `$T`
-short: `go test` hands it to the tests as their TMPDIR, and the sandbox suite's Unix sockets break past the
-108-byte path limit.
+Every step goes through `gate.sh`, beside this file: a memory jail shared by every session on the machine, sized
+from its RAM and cores. Steps outside it have killed the user's window. Start the steps together; each waits for
+room, so a small or busy machine runs them one by one. `signal: killed` or exit 137 is the jail out of memory,
+not a failing test: run that step again.
 
 ```bash
 W=$(git rev-parse --show-toplevel); T=/var/tmp/lich-gate; mkdir -p "$T"
-cap() { systemd-run --user --scope --quiet -p MemoryMax=6G -p MemorySwapMax=2G --nice=10 \
-  env GOTMPDIR="$T" TMPDIR="$T" GOFLAGS=-p=2 "$@"; }
-cd "$W" && pwd &&
-  test -z "$(gofmt -l .)" &&
-  cap go vet ./... &&
-  cap go fix -diff ./... &&
-  cap go test ./... &&
-cd "$W/native" && pwd &&
-  test -z "$(gofmt -l .)" &&
-  cap go vet ./... &&
-  cap go fix -diff ./... &&
-  cap go test ./... &&
-  echo GATE GREEN
+L=$(mktemp -d "$T/log.XXXX"); pids=(); ok=1
+test -z "$(gofmt -l "$W")" || ok=0
+for dir in "$W" "$W/native"; do
+  for step in vet "fix -diff" test; do
+    (cd "$dir" && "$W/.claude/skills/lich-build-dev/gate.sh" sh -c "go $step ./...") \
+      > "$L/$(basename "$dir")-${step%% *}.log" 2>&1 & pids+=($!)
+  done
+done
+for p in "${pids[@]}"; do wait "$p" || ok=0; done
+[ "$ok" = 1 ] && echo GATE GREEN || echo "GATE RED: $L"
 ```
 
 - `native/` needs `PKG_CONFIG_PATH` from section 1; without it the cgo steps fail on a missing `libghostty-vt`.
-- Touched an OS seam or a `_test.go` build tag: the cross-compile loop in `CLAUDE.md`, under `cap`.
+- Touched an OS seam or a `_test.go` build tag: the cross-compile loop in `CLAUDE.md`, each command under `gate.sh`.
 
 ## 3. A window on its own backend
 
@@ -59,8 +56,7 @@ from their real window. `native/slice.sh` runs an isolated backend instead: its 
 
 ```bash
 W=$(git rev-parse --show-toplevel); T=/var/tmp/lich-gate; mkdir -p "$T"
-cap() { systemd-run --user --scope --quiet -p MemoryMax=6G -p MemorySwapMax=2G --nice=10 \
-  env GOTMPDIR="$T" TMPDIR="$T" GOFLAGS=-p=2 "$@"; }
+cap() { "$W/.claude/skills/lich-build-dev/gate.sh" "$@"; }
 ss -ltnp 'sport = :47901'                       # empty, or a slice backend is already up (see below)
 # PKG_CONFIG_PATH from section 1; this checkout's backend and window, built in the jail
 cd "$W" && cap go build -o "$T/lich" . &&
