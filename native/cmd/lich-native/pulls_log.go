@@ -27,7 +27,7 @@ import (
 // The log's columns: the checks at the sidebar's width, the log in what is
 // left; an island narrower than logSplitWidth shows the log alone.
 var (
-	logSideWidth  = unit.Dp(256)
+	logSideWidth  = unit.Dp(240)
 	logSplitWidth = unit.Dp(720)
 	logFindWidth  = unit.Dp(220)
 	logLineGap    = ui.Space(0.5)
@@ -187,14 +187,20 @@ func (v *pullView) logLayout(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDe
 		l.close()
 		p.store.invalidate()
 	}
+	// Beside the checks, their column's own edge is the gap.
+	left := unit.Dp(0)
+	narrow := gtx.Constraints.Max.X < gtx.Dp(logSplitWidth)
+	if narrow {
+		left = pullsRowEdge
+	}
 	panel := func(gtx C) D {
-		return layout.Inset{Left: pullsRowEdge, Right: pullsRowEdge, Bottom: pullsRowEdge}.Layout(gtx, func(gtx C) D {
-			return pullsIsland(gtx, th, th.Background, func(gtx C, th *ui.Theme) D {
-				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D { return v.logPanel(gtx, th, p, c, act) })
+		return layout.Inset{Left: left, Right: pullsRowEdge, Bottom: pullsRowEdge}.Layout(gtx, func(gtx C) D {
+			return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
+				return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D { return v.logPanel(gtx, th, p, c, act, narrow) })
 			})
 		})
 	}
-	if gtx.Constraints.Max.X < gtx.Dp(logSplitWidth) {
+	if narrow {
 		return panel(gtx)
 	}
 	rows := append([]layout.Widget{func(gtx C) D { return v.allChecks(gtx, th) }}, v.checkRows(gtx, th, d, true)...)
@@ -214,13 +220,13 @@ func (v *pullView) allChecks(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(inNodeColumn(func(gtx C) D { return icPullBack.Layout(gtx, ui.Space(3.5), th.MutedForeground) })),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-			layout.Rigid(th.Text(ui.TextSM, i18n.T("pulls.pullsChecks.all")).Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsChecks.all")).Muted().Layout),
 		)
 	})
 }
 
-// logPanel is the log under what the job is.
-func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, act *pullsAction) D {
+// logPanel is the log under what the job is; narrow is the log alone.
+func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, act *pullsAction, narrow bool) D {
 	l := &v.log
 	read := p.store.jobLog(p.project.Path, c.URL)
 	steps := read.val.Steps
@@ -235,7 +241,7 @@ func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.Check
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(logText(steps)))})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return v.logHeader(gtx, th, p, c, steps) }),
+		layout.Rigid(func(gtx C) D { return v.logHeader(gtx, th, p, c, steps, narrow) }),
 		layout.Flexed(1, func(gtx C) D {
 			switch {
 			case read.err != "":
@@ -251,7 +257,7 @@ func (v *pullView) logPanel(gtx C, th *ui.Theme, p *pullsScreen, c backend.Check
 
 // logHeader is the job's name, workflow and result, then the search, the copy
 // of the whole log and its page.
-func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, steps []api.JobStep) D {
+func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.CheckItem, steps []api.JobStep, narrow bool) D {
 	l := &v.log
 	if l.find.Click.Clicked(gtx) {
 		l.finding = !l.finding
@@ -260,7 +266,7 @@ func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.Chec
 			gtx.Execute(keyFocus(&l.query))
 		}
 	}
-	title := th.Text(ui.TextSM, c.Name).Weight(font.Medium).Layout
+	title := th.Text(ui.TextXS, c.Name).Weight(font.SemiBold).Layout
 	facts := []layout.Widget{th.Text(ui.TextXS, logResult(c, gtx.Now)).Muted().Layout}
 	if c.Description != "" {
 		facts = slices.Insert(facts, 0, th.Text(ui.TextXS, c.Description).Muted().Layout)
@@ -268,7 +274,6 @@ func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.Chec
 	action := func(icon layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D { return layout.Inset{Left: ui.Space(1)}.Layout(gtx, icon) })
 	}
-	narrow := gtx.Constraints.Max.X < gtx.Dp(logSplitWidth-2*pullsRowEdge-logSideWidth)
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			if !narrow {
@@ -286,7 +291,7 @@ func (v *pullView) logHeader(gtx C, th *ui.Theme, p *pullsScreen, c backend.Chec
 		action(th.IconAction(p.root, &l.copy, icMenuCopy, i18n.T("pulls.pullsChecks.copyLog"), false).Layout),
 		action(th.IconAction(p.root, &l.external, icPullOut, i18n.T(forgeKey(v.forge, "pulls.pullsEmptyState.openOnGitHub", "pulls.pullsEmptyState.openOnGitLab")), false).Layout),
 	}
-	return layout.Inset{Left: rowInset, Right: rowInset, Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowInset, Right: rowInset, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }
@@ -356,7 +361,7 @@ func (v *pullView) logRows(gtx C, th *ui.Theme, steps []api.JobStep) D {
 
 // stepRow is a step's line, which folds what it printed.
 func stepRow(gtx C, th *ui.Theme, click *ui.Clickable, st api.JobStep, open bool) D {
-	return th.NavRow(gtx, click, false, pullsLineHeight, rowInset, func(gtx C, th *ui.Theme) D {
+	return th.NavRow(gtx, click, open, pullsLineHeight, rowInset, func(gtx C, th *ui.Theme) D {
 		ic, fg := checkGlyph(th, st.State)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(inNodeColumn(func(gtx C) D {
@@ -368,9 +373,9 @@ func stepRow(gtx C, th *ui.Theme, click *ui.Clickable, st api.JobStep, open bool
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
 			layout.Rigid(func(gtx C) D { return pullState(gtx, th, ic, checkGroupLabel(st.State), fg) }),
 			ui.Gap(2),
-			layout.Flexed(1, ui.Spanning(th.Text(ui.TextSM, st.Name).Layout)),
+			layout.Flexed(1, ui.Spanning(th.Text(ui.TextXS, st.Name).Layout)),
 			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextXS, checkDuration(st.StartedAt, st.CompletedAt, gtx.Now)).Mono().Muted().Layout),
+			layout.Rigid(th.Text(ui.TextXS, checkDuration(st.StartedAt, st.CompletedAt, gtx.Now)).Mono().In(th.Dim()).Layout),
 		)
 	})
 }
@@ -404,8 +409,8 @@ func (l *logView) lineRow(gtx C, th *ui.Theme, st api.JobStep, at logAt) D {
 				return layout.Inset{Top: logLineGap / 2, Bottom: logLineGap / 2}.Layout(gtx, func(gtx C) D {
 					width := naturalWidth(gtx, th.Text(ui.TextXS, digits).Mono().Layout)
 					return layout.Flex{}.Layout(gtx,
-						ui.FixedColumn(gtx.Metric.PxToDp(width), ui.AlignEnd(th.Text(ui.TextXS, number).Mono().Muted().Layout)),
-						ui.Gap(3.5),
+						ui.FixedColumn(gtx.Metric.PxToDp(width), ui.AlignEnd(th.Text(ui.TextXS, number).Mono().In(th.Faint()).Layout)),
+						ui.Gap(4),
 						layout.Flexed(1, th.Text(ui.TextXS, text).Mono().In(fg).Wrapped().Layout),
 					)
 				})
@@ -433,7 +438,7 @@ func logLine(th *ui.Theme, line string) (string, color.NRGBA) {
 			return text, m.fg
 		}
 	}
-	return line, th.Foreground
+	return line, th.Soft()
 }
 
 // logText is the whole log as text, the copy's.

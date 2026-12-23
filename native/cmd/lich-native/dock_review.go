@@ -285,8 +285,25 @@ func (p *reviewPanel) memoVersion(in dockInput) uint64 {
 	})
 }
 
-// bodyWithBatch is the files over the comment batch at their foot.
+// resolverShown takes what was read or saved since the last frame, and
+// reports whether a conflict is open.
+func (p *reviewPanel) resolverShown(in dockInput) bool {
+	p.git = in.git
+	p.takeResolvers()
+	return p.resolvers[p.resolving] != nil
+}
+
+// bodyWithBatch is the files over the comment batch at their foot, or the
+// conflict open in their place.
 func (p *reviewPanel) bodyWithBatch(gtx C, th *ui.Theme) error {
+	if r := p.resolvers[p.resolving]; r != nil {
+		if r.layout(gtx, th, p) {
+			// Opened again, it takes the keys again.
+			p.resolving, r.focused = "", false
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return nil
+	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.layoutMerge(gtx, th) }),
 		layout.Flexed(1, func(gtx C) D {

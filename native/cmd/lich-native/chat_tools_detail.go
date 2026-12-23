@@ -168,15 +168,30 @@ func mcpFacts(th *ui.Theme, s api.ChatMCPServer) []layout.Widget {
 func mcpFact(th *ui.Theme, label string, value layout.Widget) layout.Widget {
 	return func(gtx C) D {
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			// baseline: a value that wraps keeps its label on its first line
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Dp(toolsLabelW)
 					gtx.Constraints.Max.X = gtx.Constraints.Min.X
-					return th.Text(ui.TextSM, label).Muted().Truncated().Layout(gtx)
+					return th.Text(ui.TextSM, label).Muted().Wrapped().Layout(gtx)
 				}),
 				layout.Flexed(1, value),
 			)
 		})
+	}
+}
+
+// markedValue is a fact's value led by its state's glyph.
+func markedValue(th *ui.Theme, glyph layout.Widget, value string) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				d := glyph(gtx)
+				// an icon has no baseline: this one centres it on the word
+				d.Baseline = gtx.Dp(ui.Space(1))
+				return d
+			}),
+			ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, value).Layout))
 	}
 }
 

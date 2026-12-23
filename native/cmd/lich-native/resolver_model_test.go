@@ -266,7 +266,8 @@ func TestSideTintsFollowTheResult(t *testing.T) {
 	m, doc := newResolveModel(conflictFixture())
 	r := &conflictResolver{model: m}
 	th := &ui.Theme{Palette: ui.Dark, Surface: ui.Dark.Sidebar}
-	wait := ui.MixOKLab(th.Surface, th.ToneWait, resolverTint)
+	// An open conflict is tinted past the other chunks, an amber that reads first.
+	wait := ui.MixOKLab(th.Surface, th.ToneWait, conflictTint)
 	pass := ui.MixOKLab(th.Surface, th.TonePass, resolverTint)
 	// A change of its own is neutral until taken, now that none is on open.
 	neutral := ui.MixOKLab(th.Surface, th.MutedForeground, resolverTint)

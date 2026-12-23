@@ -21,6 +21,8 @@
     "install": "Установка lich",
     "start": "Запуск lich",
     "megabytes": "{received} / {total} МБ",
+    "noFolders": "Здесь нет папок.",
+    "noMatch": "Ни одна папка не подходит.",
     "open": "Открыть",
     "retry": "Повторить",
     "connectFailed": "Не удалось подключиться к {name}: {error}",

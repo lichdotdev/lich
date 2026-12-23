@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"math"
 
 	"gioui.org/font"
 	"gioui.org/text"
@@ -334,6 +335,45 @@ func (th *Theme) FloatEdge() color.NRGBA {
 		}
 	}
 	return th.Over(Alpha(th.Foreground, menuRingOpacity))
+}
+
+// The amber of an open conflict on a light theme, #fbe9b8 on the default one.
+// Mixing ToneWait into white only reaches a peach, so its hue is turned as far
+// as amberHue; a hue already past it is kept, short of reading green.
+const (
+	amberLightness = 0.937
+	amberChroma    = 0.066
+	amberTurn      = 32
+	amberHue       = 90.3
+	// amberDepth is how much of a deeper share goes to lightness and chroma.
+	amberDepth = 0.3
+)
+
+// ConflictShare is how much of ToneWait an open conflict's lines take on a
+// dark theme, past a changed line's tint so that what waits reads first.
+const ConflictShare = 0.27
+
+// ConflictFill is the fill under what waits on the person, on th.Surface:
+// ConflictShare for an open conflict's line, more for the words in it, less
+// for the strip that announces it.
+func (th *Theme) ConflictFill(share float64) color.NRGBA {
+	if !isLight(th) {
+		return MixOKLab(th.Surface, th.ToneWait, share)
+	}
+	tone := toOKLab(th.ToneWait)
+	hue := math.Atan2(tone[2], tone[1]) * 180 / math.Pi
+	deeper := (share - ConflictShare) * amberDepth
+	return OKLCH(amberLightness-deeper, amberChroma+deeper, max(hue, min(hue+amberTurn, amberHue)), 1)
+}
+
+// CodeCard is the fill and edge of a card standing between lines of code. A
+// light theme's card tone is its code's, so there it takes the island's fill
+// with the theme's edge; a dark one has no edge.
+func (th *Theme) CodeCard() (fill, edge color.NRGBA) {
+	if !isLight(th) {
+		return th.Card, color.NRGBA{}
+	}
+	return th.Sidebar, Over(th.Sidebar, th.Border)
 }
 
 // Space is Tailwind's spacing scale: p-2.5 is Space(2.5).

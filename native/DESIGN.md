@@ -315,10 +315,9 @@ surfaces: they stay flat, with no edge at all.
 | `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the terminal's drop hint, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
-A layout's drop label stands on its ground with no ring; the dragged tab and the peeks keep the
-`Border` hairline they wear at rest. `Elevation.Reach` is how far under its
-box a shadow falls: the toast stack stands `ElevationMid.Reach()` above the footer, so a toast's shadow never
-darkens it.
+A layout's drop label stands on its ground with no ring; the dragged tab keeps the `Border` hairline it wears at
+rest, and a peek takes the floating edge while it floats. `Elevation.Reach` is how far under its box a shadow
+falls: the toast stack stands `ElevationMid.Reach()` above the footer, so a toast's shadow never darkens it.
 
 Each elevation has a dark and a light set of shadows, picked by the theme's `Background` (OKLab lightness past
 0.6 reads as light): the light set is a third as dark, so a surface reads as high on either ground. An extension
@@ -378,6 +377,7 @@ Buttons do not move when pressed; only their color changes.
 
 Every button that opens a menu or a panel wears a `chevron-down` after its label (`ButtonStyle.TrailingIcon`),
 `Space(3)`, `th.Dim` on a ghost, outline or secondary one, `Space(2)` from the button's end. Never before the label: a label too long for the button is cut before it.
+Two go without it, as drawn: a pull request's Merge and the Git header's branch.
 
 Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.Enum` do it by themselves, a hand-drawn click area calls `ui.HandCursor`); editable text shows the text cursor; a disabled control keeps the arrow.
 
@@ -1070,7 +1070,8 @@ never makes the Latest pill show.
   the command, drawn as rows: a head with the title in `TextSM` semibold and its count beside it, told in the
   states' tones (`toolsHeadTones`: "3 connected" muted, "1 failed" in `Destructive`, "1 needs sign-in" and
   "2 updates" in `ToneWait`, a workflow's "3/5" in `TonePass` once done), and a ghost `SizeXS` control at its end, a
-  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space; then the rows
+  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space, the first pill on
+  the rows' fill edge so its word starts on the column of the title; then the rows
   grouped under group labels (`toolsGroupLine`) with their file muted beside them. A row is the model picker's
   28px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
   cross in `Destructive` for failed, `circle-alert` in `ToneWait` for a sign-in it needs, an empty circle muted
@@ -1080,15 +1081,23 @@ never makes the Latest pill show.
   and the row's height), the model picker's search, never a filled box inside the panel: the panel is already
   the box. A click or Enter opens a row's detail in the panel: Back, a ghost `SizeXS` button with a chevron, the
   name and its state's word beside it, in its tone where it asks for something; label and value lines, the label
-  column `Space(32)` muted, a file or a command in mono and a word in the body font. Its actions stand at the
-  right of the foot's line as `SizeSM` buttons (`footButtons`): what removes in `VariantDestructive` first, View
-  tools and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable,
-  Update, Trust) filled at the end. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
+  column `Space(32)` muted, on the value's first line and wrapping where a language needs it, a file or a command in
+  mono and a word in the body font.
+  A long name gives way to the state's word, which is never cut; a plugin's marketplace gives way to its name,
+  down to a third of the line (`toolsCapped`). Its actions stand at the right of the foot's
+  line as `SizeSM` buttons (`actionFoot`, `footButtons`): what removes in `VariantDestructive` first, View tools
+  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update)
+  filled at the end. A hook's Trust is filled too and stands before Turn off: it leaves once clicked, and nothing may
+  take its place under the pointer. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
   the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
-  typing in the box shuts it. A provider that reports nothing for the command says so in one muted line. lich's
+  typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
+  match and a failed first read are one muted line under the title, on the rows' column and at their height
+  (`toolsNote`); a read on its way is three skeleton rows there (`rowsSkeleton`). lich's
   own server, plugin and the like show no action that would cut lich off.
   The head ends in a ghost `SizeIconXS` × that shuts the panel, from a detail too (`toolsClose`, laid over the
-  view, so every head keeps `toolsCloseRoom` free at its end). The panel's foot is set apart by `Space(3)` and no
+  view, so every head keeps `toolsCloseRoom` free at its end; it sits flush with the rows' fill, its glyph on the
+  column of their facts). Text, facts and the foot's buttons stand `Space(3)` in from the panel's sides and
+  bottom; only fills (a row, a tab, a field) come to `Space(1)`. The panel's foot is set apart by `Space(3)` and no
   rule (`withKeys`): Escape's key hint, "close" on a list and "back" in a detail, at the right, or at the left
   with the view's actions at the right (a detail's buttons, a running shell's Stop). No line names the arrows:
   the row under the cursor carries `↵` in a key cap at its end (`toolsPick`), the key where it acts.
@@ -1313,7 +1322,7 @@ header's left, and it closes when the person goes to another session or screen. 
 `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
 - **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
-  tabs (ghost, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
+  tabs (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
   branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
@@ -1337,14 +1346,24 @@ header's left, and it closes when the person goes to another session or screen. 
   file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
   of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
   A folder that stopped being a repository keeps the screen, with one line saying so.
-- **History** (`git_log.go`) is the log on the whole width, under a search with no box. Author, Date and Path are a
+- **A conflict** (`dock_review_resolver.go`) takes the whole island, the screen's header included: each side
+  needs the width a column beside the files cannot give. × and Esc return to Changes, where the conflicted files,
+  Abort and Commit merge are; what was resolved stays. One header line (the file's icon, name and folder,
+  "N conflicts left" in `ToneWait` while there are any, previous and next, Apply, and × since it closes one
+  thing), then this checkout, Result and incoming side by side, each a code well under its own title row; a title
+  row out of room leaves the side's role out rather than cut it. Each side's Accept stands over the side it
+  accepts and "Apply N changes" over Result; there is no strip at the foot.
+- **The conflict's amber** is `Theme.ConflictFill`: the `ToneWait` mixed into the ground on dark, a pale yellow
+  derived from it on light, where the same mix reads as peach. An open conflict's lines take `ConflictShare`,
+  past the other chunks; the "Merging main into…" strip takes less of the same hue.
+- **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
-  click clears them. A click on a commit opens it beside the log (`git_detail.go`), which gives up the author's
-  column; a click on the same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one
-  muted line, the message, the files. A file's diff takes that list's place, a back arrow before its name.
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the
+  same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
+  commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
-  and the name, muted: the graph has the color), and who and when in fixed columns at the right. The ref is laid out
-  first, so a long subject is cut short of it.
+  and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
+  left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
 - **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
   on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
   hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes
@@ -1357,41 +1376,47 @@ header's left, and it closes when the person goes to another session or screen. 
 
 ### Pulls
 
-Every tab is one list on the screen's own `Background`, a line a row (`pullsLine`, 34dp): the state's glyph in the
-node column, the text at 42px (`pullsTextX`), the facts after it in muted `TextXS`, who and when in columns at the
-right. No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count
-(`pullsHeading`) and the space over it. A line out of room drops its last facts first and cuts the title last
-(`lineText`).
+Every tab is one list on the island, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
+text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.
+No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count (`pullsHeading`) and
+the space over it. A line out of room drops its last facts first and cuts the title last (`lineText`). A line that
+stands for the whole list (loading failed, nothing there, `gh` signed out) starts 16 from the island.
 
 - **The list is sorted by what each one needs** (`needOf`): Ready to merge, Needs work, In review, Drafts; a group
   with nothing in it is left out, and Closed and Merged have no groups. A row says its one reason (a failed count,
-  Changes requested, checks done of all) and nothing when it is ready. The filter is a `Bare` input on the node
-  column, with no box: it is the head of the list, not a field of a form.
+  Changes requested, checks done of all) and nothing when it is ready. The filter is a search field (raised fill,
+  no edge, 28, 320 wide at most) at the head of the list. No screen the rail opens has a ×.
 - **The head** is two strips: back, the title with its pencil, number and diff size, and the actions at the right;
-  under it the tabs, ghost, and the stepper through the list. The actions are what the state calls for (Fix, Send
-  open threads, Submit review, outline), then Go to session (ghost), Merge (filled) and `⋯` last. In a narrow
+  under it the tabs, segmented at their content's width, and the stepper through the list. Tabs never
+  shrink or cut: where the stepper does not fit beside them it moves whole under the title, at the left of the
+  actions when they leave it room. The actions are what the
+  state calls for (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never
+  white) and `⋯` last. In a narrow
   island they wrap under the title. A pull request that is over keeps a disabled ghost naming how it ended in
   Merge's place.
 - **Overview** is the description at a reading width and the facts in a column at its right, a line each
   (`factLine`): branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here.
   A fact it does not have is left out, never "none". A narrow island puts the facts on top. Editing swaps the
   description for its box with the text where the prose was, and the facts stay still.
-- **Conversation** has no box around what is said to everyone: an avatar, the name and age, the text under them. What
-  is said about a file's lines is a card where that text starts (`talkCard`): edged, on `Sidebar`, its head the
-  file, the lines, the folder and the fold (folded, what the thread opens with), then the code from edge to edge and
-  the talk at `Space(3)`. A reply stands in by an avatar, on a line from the first comment's that turns into each one
-  (`replyTree`, in the sidebar tree's stroke) and ends at the last. Reply is a field at rest under the talk, not a
-  node of that line, with Send to session and Resolve at its right. The comments of a review not sent yet are cards
-  of the same shape, and so is the box for a comment on the pull request. An entry's own actions are in a `⋯` under
-  the pointer. A box being written in (`writeBox`) has no field in it, `Textarea.Bare`, and is filled with what it
-  does not stand on: `Sidebar` on the screen, `Background` in a card.
-- **Files** gives each file a header on the `Background` and its code in an edged `Sidebar` island under it. Its
-  threads, pending comments and the box writing one are the conversation's cards between the lines, without the file
-  in their head. The Review on Changes keeps the header inside the card.
+- **Conversation** has no box around what is said to everyone: an avatar (24), `Space(2)`, the name and age, the
+  text under them. What is said about a file's lines is a card where that text starts (`talkCard`): the `Card` fill
+  with no edge, its head the fold, the file, the lines and the folder (folded, what the thread opens with), then the
+  code in a well and the talk at `Space(3)`. A reply stands in by an avatar and its gap, with no line joining it to
+  the comment it answers. Reply is a 28 field at rest under the talk, with Send to session and Resolve at its right.
+  The comments of a review not sent yet are cards of the same shape, and so is the box for a comment on the pull
+  request. An entry's own actions are in a `⋯` under the pointer. A box being written in (`writeBox`) has no field
+  in it, `Textarea.Bare`, and is filled with what it does not stand on: `Card` on the screen, `Sidebar` in a
+  card.
+- **Files** gives each file a header on the island and its code in a well (`codeWell`) under it, ending 8 from
+  the island's edge (the scrollbar lies over that gutter). The tree at its left (240) is rows of a list
+  (`filetree.Rows.LayoutList`): 28, the interface face, the file the diff stands in marked (the one clicked while
+  the diff cannot scroll it to the top). Its threads, pending comments and the box writing one are the
+  conversation's cards between the lines, without the file in their head; on light, a card inside a well is the
+  island's white with a `Border` edge (`Theme.CodeCard`). The Review on Changes keeps the header inside the card.
 - **Checks** are grouped Failed, Running and Passed. A finished job opens its log in the same tab (`pulls_log.go`):
-  the checks stay in a column at the left under All checks, and the log is an edged `Sidebar` island at the right,
+  the checks stay in a column (240) at the left under All checks, and the log is a code well at the right,
   its steps (GitLab's has none) folding lines with the failed one open and scrolled to its first error. The log's text is mono
-  `TextXS`; only what the runner marked an error or a warning takes a tone. A narrow island shows the log alone
+  `TextXS` in `Soft`; only what the runner marked an error or a warning takes a tone. A narrow island shows the log alone
   with a back button. A check with no log to read here opens its page.
 - **Viewed is kept** (`pulls_viewed.go`): a file ticked comes back ticked and folded after a restart while its diff
   is the same. One whose diff moved comes back unticked and open, "changed since your review" in `TextXS`
@@ -1570,8 +1595,9 @@ else changes: a remote project has no color, badge or border of its own.
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.
 - **Add server** (`servers_add.go`) is one dialog of two fields. **Host** takes a `~/.ssh/config` host or
-  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, the name at
-  the left and `user@hostname` in muted mono at the right, a click filling the field. A muted `TextXS` hint under
+  `user@host:port`; as it is typed, up to `hostRows` (5) matching hosts list under it as popover rows, `Space(1)`
+  below the field, the name at the left and `user@hostname` in muted mono at the right, giving way to the name, a
+  click filling the field. A muted `TextXS` hint under
   the field says the two shapes. **Name** is optional and its placeholder is the host. The description says lich
   connects over the person's own ssh and installs itself there if it has to: the dialog writes a binary to
   another machine, so it says so before Add. A refusal is a `Destructive` `TextXS` line under the fields. Cancel
@@ -1594,9 +1620,12 @@ else changes: a remote project has no color, badge or border of its own.
   is a mono path field over the folders of the directory it names, the field focused and starting at `~/`: up to
   `folderRows` (6) popover rows, a folder glyph and the name, narrowed as the name is typed (hidden folders once
   it starts with a dot), the one under the keyboard's cursor drawn lit (`PopoverRowStyle.Lit`) and carrying `↵`.
-  The arrows move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
+  While the directory is read, three skeleton rows stand there (`rowsSkeleton`); one with no folder at all says "No
+  folder here." (hidden ones count), and one where nothing starts with what was typed "No folder matches."
+  (`toolsNote`). The arrows
+  move the cursor, Enter or a click goes into the folder, and Open takes what the field names as a
   project on that server and puts its tab on screen. Open is `Busy` while it adds; a refusal, or a directory that
-  cannot be read, is a `Destructive` `TextXS` line under the list. Cancel is ghost. A project whose folder is gone
+  cannot be read, is a `Destructive` `TextXS` line under the list, and a refusal stays while the next one is read. Cancel is ghost. A project whose folder is gone
   opens this same dialog, its description naming the project and where it was, and Open repoints it there.
 - **Outdated** is a confirm that replaces Open folder on when the server runs another lich: "Update lich on
   <name>?", the version and how many sessions updating ends (or that they could not be counted) as its
@@ -1606,6 +1635,13 @@ else changes: a remote project has no color, badge or border of its own.
   on a server" as the note, while Open in › Terminal stays, since it opens a shell there. On a binary file Open in
   default app and Show in folder are disabled `SizeXS` buttons with "Opens on this computer, and this file is on
   a server" in their tooltips.
+
+### The guides
+
+A step is a floating panel (`tour.go`): the title with × at its end, the body muted, what a waiting step expects
+by a `ToneWait` dot, then the progress in mono and the actions, `Space(4)` from every side. The × is there on
+every step: the card floats over the window, it is not a screen the rail opens, and on a step with Back and Next
+it is the one way out for the mouse. Escape leaves from any step too.
 
 ### Toasts
 
@@ -2253,7 +2289,8 @@ the dock from the window's right gutter once its collapse button took it off the
 when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
 sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
 the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
-keeping the panel open, from its button or the hotkey, gives it the stage's room. Through the dock's slide
+keeping the panel open, from its button or the hotkey, gives it the stage's room. While it floats the island
+wears the 1px floating edge (`peekEdge`), which it drops once docked. Through the dock's slide
 beside the stage, the chat follows the stage's edge on every frame and a terminal keeps its grid until the slide
 lands, so the agent redraws once, after the motion. A page in the stage is a window of the system's that nothing
 the window draws covers, so the panel's box each frame (`floatingBoxes`) is what the page will cut out of itself
