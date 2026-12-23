@@ -7,6 +7,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // claimPoll is how often a start waits on a switch or another start of the
@@ -125,6 +126,17 @@ func (s *Service) LastAnswer(id string) string {
 		}
 	}
 	return ""
+}
+
+// TurnFault is how session id's last turn failed (terminal.ChatSink).
+func (s *Service) TurnFault(id string) terminal.TurnFault {
+	c := s.running(id)
+	if c == nil {
+		return terminal.TurnFault{}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.fault
 }
 
 // take sends m in a turn of its own, after the turn running if one is, and

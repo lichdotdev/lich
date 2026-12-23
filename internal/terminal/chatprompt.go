@@ -25,6 +25,9 @@ type ChatSink interface {
 	// LastAnswer is the final message of session id's last turn, "" when that
 	// turn wrote none.
 	LastAnswer(id string) string
+	// TurnFault is how session id's last turn failed, the zero one for a turn
+	// that did not.
+	TurnFault(id string) TurnFault
 	// BackgroundWork is whether session id's agent has work of its own
 	// running in the background, where its protocol says so.
 	BackgroundWork(id string) bool

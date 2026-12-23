@@ -143,7 +143,8 @@ the turn (2.1.293), and a client that registers only `Stop` leaves the card
 spinning until the next prompt. It reports `done` like `Stop`: the turn is over
 either way. Which error it was is not in the report: lich reads it off the
 transcript on every `done`, and a usage limit it finds there parks the turn's
-continuation for when the limit resets (docs/ceilings.md).
+continuation for when the limit resets (docs/ceilings.md). A bot's routine
+reads the same line to end its run as failed (docs/ceilings.md).
 
 **Codex reports no end at all for a turn a usage limit stopped**: measured on
 0.144.5, `UserPromptSubmit` fires and `Stop` never does. lich ends that turn

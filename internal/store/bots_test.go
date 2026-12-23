@@ -127,6 +127,29 @@ func TestRunsCountPruneAndPause(t *testing.T) {
 	}
 }
 
+func TestStopOpenRunsLeavesTheEndedOnes(t *testing.T) {
+	svc := botTestStore(t)
+	for i, r := range []api.RoutineRun{
+		{Started: 100, Ended: 160, Outcome: api.RunFailed, Summary: "gh: not logged in"},
+		{Started: 200, Outcome: api.RunRunning},
+	} {
+		r.RoutineID, r.SessionID = "r", "s1"
+		if _, err := svc.StartRun(r); err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+	}
+	if err := svc.StopOpenRuns(); err != nil {
+		t.Fatal(err)
+	}
+	runs, _ := svc.Runs("s1", 10)
+	if len(runs) != 2 || runs[0].Outcome != api.RunStopped || runs[0].Ended != 200 {
+		t.Fatalf("runs = %+v, want the open one stopped", runs)
+	}
+	if runs[1].Outcome != api.RunFailed || runs[1].Ended != 160 || runs[1].Summary != "gh: not logged in" {
+		t.Errorf("ended run = %+v, want it untouched", runs[1])
+	}
+}
+
 // A resume re-keys the session; the bot, its routines, its runs and its
 // channel seat go with it.
 func TestBotRowsFollowResume(t *testing.T) {
