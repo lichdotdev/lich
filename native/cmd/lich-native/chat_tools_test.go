@@ -268,9 +268,16 @@ func TestADoubleClickOnTrustLeavesTheHookOn(t *testing.T) {
 
 	h.Trust = api.HookTrusted
 	list(h)
-	r.click(t, trust)
-	toolsSettle(r)
-	r.click(t, trust)
+	// Neither click is judged frame by frame: the read it starts can land in
+	// between. The second one waits for the list that no longer offers Trust,
+	// however late the trust is answered.
+	r.queueClick(trust)
+	r.frame()
+	for deadline := time.Now().Add(settleTimeout); r.shows("Trust") && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		r.frames(1)
+	}
+	r.queueClick(trust)
+	r.frame()
 	toolsSettle(r)
 
 	f.mu.Lock()
