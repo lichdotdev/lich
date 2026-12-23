@@ -47,6 +47,7 @@ type glabMR struct {
 	Title               string        `json:"title"`
 	Description         string        `json:"description"`
 	Author              glabUser      `json:"author"`
+	CreatedAt           string        `json:"created_at"`
 	WebURL              string        `json:"web_url"`
 	SourceBranch        string        `json:"source_branch"`
 	TargetBranch        string        `json:"target_branch"`
@@ -279,6 +280,7 @@ func (g gitlabForge) pullRequestDetail(path string, number int, openOnly bool) (
 		Body:                mr.Description,
 		Author:              firstNonEmpty(mr.Author.Username, mr.Author.Name),
 		AuthorLogin:         mr.Author.Username,
+		CreatedAt:           mr.CreatedAt,
 		State:               glabStates[mr.State],
 		IsDraft:             mr.Draft,
 		Mergeable:           glabMergeable(mr),

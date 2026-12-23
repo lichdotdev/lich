@@ -439,7 +439,7 @@ func (v *pullView) inlineThread(gtx C, id string) D {
 // inlineCard is a card between the diff's lines, at the conversation's width.
 func inlineCard(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
 	return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth))
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth))
 		card := *th
 		fill, edge := th.CodeCard()
 		card.Card = fill

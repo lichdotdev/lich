@@ -16,90 +16,32 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The Overview's columns: the description held to a reading width, the facts
-// at the right edge; an island narrower than overviewSplitWidth puts the
-// facts over the description.
+// The facts' column at the island's right edge; an island narrower than
+// factsSplitWidth puts the facts over the conversation.
 var (
-	overviewProseWidth = unit.Dp(748)
-	overviewFactsWidth = unit.Dp(260)
-	overviewSplitWidth = unit.Dp(760)
-	// overviewTop is the room between the head and the panel's content.
-	overviewTop = ui.Space(2)
-	// editorTop and editorEdge set the description's box out by the room it
-	// keeps around its text, which stays where the prose was.
-	editorTop  = ui.Space(1.5)
-	editorEdge = pullsRowEdge
-	// previewInset is the preview toggle's room in the box's corner.
-	previewInset = ui.Space(1.5)
+	factsWidth      = unit.Dp(260)
+	factsSplitWidth = unit.Dp(760)
 )
 
-// overview is the description beside the pull request's facts.
-func (v *pullView) overview(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
-	facts := func(gtx C) D { return v.facts(gtx, th, p, d) }
-	if gtx.Constraints.Max.X < gtx.Dp(overviewSplitWidth) {
-		// Under the facts, the editor is as tall as the panel.
-		height := gtx.Constraints.Max.Y
-		return v.panelList(gtx, th, []layout.Widget{
-			func(gtx C) D {
-				return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, facts)
-			},
-			func(gtx C) D { return v.description(gtx, th, p, d, act, height) },
+// besideFacts lays the conversation's column beside the facts, which stand
+// still while it scrolls; on a narrow island over holds the facts for the
+// column to put at its top.
+func besideFacts(gtx C, facts layout.Widget, column func(gtx C, over layout.Widget) D) D {
+	if gtx.Constraints.Max.X < gtx.Dp(factsSplitWidth) {
+		return column(gtx, func(gtx C) D {
+			return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, facts)
 		})
 	}
 	return layout.Flex{}.Layout(gtx,
-		layout.Flexed(1, ui.Spanning(func(gtx C) D {
-			if v.edit.editing(d) && !v.edit.previewing {
-				return v.description(gtx, th, p, d, act, gtx.Constraints.Max.Y)
-			}
-			return v.panelList(gtx, th, []layout.Widget{func(gtx C) D { return v.description(gtx, th, p, d, act, 0) }})
-		})),
+		layout.Flexed(1, ui.Spanning(func(gtx C) D { return column(gtx, nil) })),
 		ui.Gap(6),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: overviewTop, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(overviewFactsWidth), gtx.Dp(overviewFactsWidth)
+			return layout.Inset{Top: talkTop, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(factsWidth), gtx.Dp(factsWidth)
 				return facts(gtx)
 			})
 		}),
 	)
-}
-
-// description is the pull request's Markdown, or while it is edited the box
-// holding it, height tall, with the toggle that previews it in the corner.
-func (v *pullView) description(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int) D {
-	s := &v.edit
-	if !s.editing(d) {
-		return proseColumn(gtx, func(gtx C) D { return v.prose(gtx, th, d.URL, d.Body, act) })
-	}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX-editorEdge))
-	return layout.Stack{Alignment: layout.NE}.Layout(gtx,
-		layout.Stacked(func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			if s.previewing {
-				return proseColumn(gtx, func(gtx C) D { return v.prose(gtx, th, d.URL, s.body.Text(), act) })
-			}
-			return layout.Inset{Left: editorEdge, Top: editorTop, Bottom: pullsPadX}.Layout(gtx, func(gtx C) D {
-				return v.descriptionEditor(gtx, th, d, act, max(height-gtx.Dp(editorTop+pullsPadX), 0))
-			})
-		}),
-		layout.Stacked(func(gtx C) D {
-			return layout.Inset{Top: editorTop + previewInset, Right: previewInset}.Layout(gtx, func(gtx C) D { return v.previewToggle(gtx, th, p) })
-		}),
-	)
-}
-
-func (v *pullView) prose(gtx C, th *ui.Theme, url, body string, act *pullsAction) D {
-	body = strings.TrimSpace(body)
-	if body == "" {
-		return th.Text(ui.TextSM, i18n.T("pulls.pullsOverview.noDescription")).Muted().Layout(gtx)
-	}
-	return v.md.Layout(gtx, th, "body:"+url, body, act.open)
-}
-
-// proseColumn is the description's column: the reading width, inset as the
-// lists' rows.
-func proseColumn(gtx C, w layout.Widget) D {
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
-	return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: overviewTop, Bottom: ui.Space(6)}.Layout(gtx, w)
 }
 
 // factHeight is a fact's line, closer than a list's: the facts are one block.
@@ -150,22 +92,34 @@ func (v *pullView) facts(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail
 	if ic, text, fg, ok := checksStat(th, d.Checks); ok {
 		lines = append(lines, func(gtx C) D { return factLine(gtx, th, &v.checksFact, ic, fg, text, "") })
 	}
-	lines = append(lines, v.reviewerLines(gtx, th, p, d)...)
-	if wt, ok := p.checkedOut(d.HeadRefName); ok {
-		lines = append(lines, layout.Spacer{Height: ui.Space(3)}.Layout)
-		for _, id := range p.sessionsIn(p.project.ID, wt.Path) {
-			lines = append(lines, func(gtx C) D {
-				return factLine(gtx, th, nil, icPullSession, th.MutedForeground, p.sessionLabel(id), "")
-			})
-		}
-		lines = append(lines, func(gtx C) D { return factLine(gtx, th, nil, icCheckout, th.MutedForeground, checkoutName(wt), "") })
-	}
+	lines = append(lines, v.reviewerLines(th, p, d)...)
+	lines = append(lines, p.hereLines(th, d.HeadRefName)...)
 	children := make([]layout.FlexChild, len(lines))
 	for i, w := range lines {
 		children[i] = layout.Rigid(w)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
+
+// hereLines are the sessions and the checkout branch has here, set off from
+// what GitHub says; none while no checkout holds it.
+func (p *pullsScreen) hereLines(th *ui.Theme, branch string) []layout.Widget {
+	wt, ok := p.checkedOut(branch)
+	if !ok {
+		return nil
+	}
+	lines := []layout.Widget{layout.Spacer{Height: ui.Space(3)}.Layout}
+	for _, id := range p.sessionsIn(p.project.ID, wt.Path) {
+		lines = append(lines, func(gtx C) D {
+			return factLine(gtx, th, nil, icPullSession, th.MutedForeground, p.sessionLabel(id), "")
+		})
+	}
+	return append(lines, func(gtx C) D { return factLine(gtx, th, nil, icCheckout, th.MutedForeground, checkoutName(wt), "") })
+}
+
+// shownLogin drops the "app/" gh puts before a bot's login on a pull request,
+// which its comments do not carry.
+func shownLogin(login string) string { return strings.TrimPrefix(login, "app/") }
 
 // branchesFact is the head and base under the state's glyph; who opened the
 // pull request is in its tooltip.
@@ -175,16 +129,15 @@ func (v *pullView) branchesFact(gtx C, th *ui.Theme, p *pullsScreen, d backend.P
 	if d.IsDraft && d.State == "OPEN" {
 		note = word
 	}
-	by := i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": d.Author})
+	by := i18n.T("pulls.pullsOverview.openedBy", i18n.Args{"author": shownLogin(d.Author)})
 	return v.withTip(gtx, th, p, "branches", by, func(gtx C) D {
 		return factLine(gtx, th, nil, ic, fg, d.HeadRefName+" → "+d.BaseRefName, note)
 	})
 }
 
-// reviewerLines is a line per reviewer, what each said beside the name, which
-// opens the conversation. A review the base asks for and nobody was named for
-// is a line of its own.
-func (v *pullView) reviewerLines(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) []layout.Widget {
+// reviewerLines is a line per reviewer, what each said beside the name. A
+// review the base asks for and nobody was named for is a line of its own.
+func (v *pullView) reviewerLines(th *ui.Theme, p *pullsScreen, d backend.PRDetail) []layout.Widget {
 	if len(d.Reviewers) == 0 {
 		if d.ReviewDecision != "REVIEW_REQUIRED" || d.State != "OPEN" {
 			return nil
@@ -201,15 +154,8 @@ func (v *pullView) reviewerLines(gtx C, th *ui.Theme, p *pullsScreen, d backend.
 	}
 	var lines []layout.Widget
 	for _, r := range d.Reviewers {
-		click := clickableOf(v.reviewerFacts, r.Login)
-		if click.Clicked(gtx) {
-			v.showTab(d, tabConversation)
-		}
 		ic, fg, note := reviewerState(th, r, open, total)
-		if v.forge == api.ForgeGitLab {
-			click = nil
-		}
-		lines = append(lines, func(gtx C) D { return factLine(gtx, th, click, ic, fg, r.Login, note) })
+		lines = append(lines, func(gtx C) D { return factLine(gtx, th, nil, ic, fg, r.Login, note) })
 	}
 	return lines
 }

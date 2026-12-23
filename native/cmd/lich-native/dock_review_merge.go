@@ -109,25 +109,48 @@ func (p *reviewPanel) layoutMerge(gtx C, th *ui.Theme) D {
 		func(gtx C) D { return ui.Fill(gtx, fill, 0) },
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(th, tone, left)...)
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(gtx, th, tone, left)...)
 			})
 		})
 }
 
-func (p *reviewPanel) mergeRow(th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
+// mergeRow is the strip's content: the buttons go under the text where the two
+// do not fit on one line, or the text is squeezed into pieces of words.
+func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
+	text, buttons := p.mergeSides(th, tone, left)
+	if naturalWidth(gtx, text)+gtx.Dp(ui.Space(2))+naturalWidth(gtx, buttons) <= gtx.Constraints.Max.X {
+		return []layout.FlexChild{layout.Flexed(1, text), ui.Gap(2), layout.Rigid(buttons)}
+	}
+	return []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(text), ui.VGap(1.5),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.E.Layout(gtx, buttons)
+			}),
+		)
+	})}
+}
+
+// mergeSides is what the strip says and its two buttons: the merge in
+// progress, or the question before aborting it.
+func (p *reviewPanel) mergeSides(th *ui.Theme, tone color.NRGBA, left int) (text, buttons layout.Widget) {
 	m := &p.merge
+	row := func(first, second layout.Widget) layout.Widget {
+		return func(gtx C) D {
+			return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx, ui.WrapItem(first), ui.WrapItem(second))
+		}
+	}
 	if m.asking {
 		abort := th.Button(&m.confirm, i18n.T("git.merge.abort"))
 		abort.Size, abort.Variant = ui.SizeSM, ui.VariantDestructive
 		keep := th.Button(&m.keep, i18n.T("git.merge.keep"))
 		keep.Size, keep.Variant = ui.SizeSM, ui.VariantGhost
-		return []layout.FlexChild{
-			layout.Flexed(1, ui.Stack(0.5,
-				para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(tone)).Layout,
-				th.Text(ui.TextXS, "git merge --abort").Muted().Mono().Layout,
-			)),
-			ui.Gap(2), layout.Rigid(keep.Layout), ui.Gap(2), layout.Rigid(abort.Layout),
-		}
+		text = ui.Stack(0.5,
+			para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(tone)).Layout,
+			th.Text(ui.TextXS, "git merge --abort").Muted().Mono().Layout,
+		)
+		return text, row(keep.Layout, abort.Layout)
 	}
 	commit := th.Button(&m.commit, i18n.T("git.merge.commit"))
 	commit.Size, commit.Disabled = ui.SizeSM, left > 0
@@ -140,12 +163,9 @@ func (p *reviewPanel) mergeRow(th *ui.Theme, tone color.NRGBA, left int) []layou
 	if left > 0 {
 		blocked = i18n.T("git.merge.commitBlocked")
 	}
-	return []layout.FlexChild{
-		layout.Flexed(1, para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout),
-		ui.Gap(2),
-		layout.Rigid(abort.Layout), ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout) }),
-	}
+	return para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout, row(abort.Layout, func(gtx C) D {
+		return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout)
+	})
 }
 
 // endMerge commits the merge, or aborts it.

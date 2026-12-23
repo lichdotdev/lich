@@ -282,7 +282,6 @@
     "editMessageBypass": "{method}, 메시지 편집…(규칙 무시)",
     "refresh": "새로 고침",
     "tab": {
-      "overview": "개요",
       "commits": "커밋",
       "conversation": "대화",
       "checks": "체크"

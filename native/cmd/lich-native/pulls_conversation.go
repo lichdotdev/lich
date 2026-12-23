@@ -7,8 +7,10 @@ import (
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -115,20 +117,46 @@ func (e *pendingEdit) clicks(gtx C, pending *pendingReview) {
 	}
 }
 
+// conversationTab is the conversation beside the pull request's facts.
+func (v *pullView) conversationTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
+	facts := func(gtx C) D { return v.facts(gtx, th, p, d) }
+	height := gtx.Constraints.Max.Y
+	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
+		rows := v.conversationRows(gtx, th, p, d, act, height)
+		if over != nil {
+			rows = append([]layout.Widget{over}, rows...)
+		}
+		return v.panelList(gtx, th, rows)
+	})
+}
+
 // conversationRows is everything said on the pull request in one column: the
-// timeline, the resolved threads behind their count, the review being written
-// and the box for a comment on the pull request itself.
-func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) []layout.Widget {
-	read := p.store.conversation(p.project.Path, d.Number)
-	if read.val == nil {
-		return []layout.Widget{func(gtx C) D {
-			return talkColumn(gtx, th.Text(ui.TextSM, i18n.T("pulls.pullsConversation.readFailed", i18n.Args{"error": read.err})).Muted().Wrapped().Layout)
-		}}
-	}
-	items, resolved := conversationTimeline(read.val)
+// description, the timeline, the resolved threads behind their count, the
+// review being written and the box for a comment on the pull request itself.
+// height is the panel's, which the description's editor fills.
+func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int) []layout.Widget {
 	now := gtx.Now
 	v.talkClicks(gtx, v.pendingOf(d.URL))
-	var rows []talkRow
+	rows := []talkRow{{talkSaid, v.opening(th, p, d, act, height, now)}}
+	// Alone while edited: scrolled out of the list, the editor is not laid
+	// out and loses the keys.
+	if v.edit.editing(d) {
+		return talkSpaced(rows)
+	}
+	read := p.store.conversation(p.project.Path, d.Number)
+	switch {
+	case v.forge == api.ForgeGitLab:
+		// lich reads no merge request's threads, so nothing is said after
+		// the description; the empty box row is the room under it.
+		return talkSpaced(append(rows, talkRow{talkBox, layout.Spacer{}.Layout}))
+	case read.val == nil && read.err == "":
+		return talkSpaced(append(rows, skeletonTalk(th, loadingEntries)...))
+	case read.val == nil:
+		return talkSpaced(append(rows, talkRow{talkSaid, func(gtx C) D {
+			return talkColumn(gtx, th.Text(ui.TextSM, i18n.T("pulls.pullsConversation.readFailed", i18n.Args{"error": read.err})).Muted().Wrapped().Layout)
+		}}))
+	}
+	items, resolved := conversationTimeline(read.val)
 	say := func(w layout.Widget) { rows = append(rows, talkRow{talkSaid, w}) }
 	card := func(w layout.Widget) { rows = append(rows, talkRow{talkThread, w}) }
 	for _, it := range items {
@@ -160,6 +188,57 @@ func (v *pullView) conversationRows(gtx C, th *ui.Theme, p *pullsScreen, d backe
 	return talkSpaced(rows)
 }
 
+// opening is the description as the conversation's first message, by whoever
+// opened the pull request.
+func (v *pullView) opening(th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int, now time.Time) layout.Widget {
+	who := author{shownLogin(d.Author), d.Avatar}
+	return func(gtx C) D {
+		return talkColumn(gtx, func(gtx C) D {
+			return p.withAvatar(gtx, th, who, func(gtx C) D {
+				head := func(gtx C) D { return byline(gtx, th, who.login, "", d.CreatedAt, now) }
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return entryHead(gtx, head, layout.Spacer{}.Layout) }),
+					ui.VGap(0.5),
+					layout.Rigid(func(gtx C) D { return v.description(gtx, th, p, d, act, height) }),
+				)
+			})
+		})
+	}
+}
+
+// description is the pull request's Markdown, or while it is edited the box
+// holding it, filling a panel height tall, with the toggle that previews it in
+// the corner.
+func (v *pullView) description(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int) D {
+	s := &v.edit
+	if !s.editing(d) {
+		return v.prose(gtx, th, d.URL, d.Body, act)
+	}
+	return layout.Stack{Alignment: layout.NE}.Layout(gtx,
+		layout.Stacked(func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			if s.previewing {
+				// Wraps short of the toggle, as the editor's text does.
+				return layout.Inset{Right: previewRoom}.Layout(gtx, func(gtx C) D { return v.prose(gtx, th, d.URL, s.body.Text(), act) })
+			}
+			// What stands over the box in its message, and the room under it.
+			around := gtx.Dp(talkTop + authorAvatarSize + ui.Space(0.5) + pullsPadX)
+			return v.descriptionEditor(gtx, th, d, act, max(height-around, 0))
+		}),
+		layout.Stacked(func(gtx C) D {
+			return layout.UniformInset(previewInset).Layout(gtx, func(gtx C) D { return v.previewToggle(gtx, th, p) })
+		}),
+	)
+}
+
+func (v *pullView) prose(gtx C, th *ui.Theme, url, body string, act *pullsAction) D {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return th.Text(ui.TextSM, i18n.T("pulls.pullsOverview.noDescription")).Muted().Layout(gtx)
+	}
+	return v.md.Layout(gtx, th, "body:"+url, body, act.open)
+}
+
 // talkRow is a row of the conversation and what it is, which the room over it
 // goes by.
 type talkRow struct {
@@ -174,6 +253,10 @@ const (
 	talkThread
 	talkBox
 )
+
+// loadingEntries is how many skeleton entries stand for the comments while
+// they are read.
+const loadingEntries = 3
 
 // The room over a row of the conversation: the first one's, and between two
 // things said.
@@ -206,9 +289,19 @@ func talkSpaced(rows []talkRow) []layout.Widget {
 	return out
 }
 
-// talkColumn is an entry of the conversation, in the description's column.
+// previewInset is the space around the preview toggle in the description
+// box's corner, previewRoom what the text keeps clear for it.
+var (
+	previewInset = ui.Space(1.5)
+	previewRoom  = previewInset + ui.Space(6) + previewInset
+)
+
+// pullsProseWidth is the reading width of what is written on a pull request.
+var pullsProseWidth = unit.Dp(748)
+
+// talkColumn is an entry of the conversation, in the reading column.
 func talkColumn(gtx C, w layout.Widget) D {
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth+2*pullsPadX))
 	return layout.Inset{Left: pullsPadX, Right: pullsPadX}.Layout(gtx, w)
 }
 
@@ -258,7 +351,7 @@ func byline(gtx C, th *ui.Theme, author, verdict, date string, now time.Time) D 
 func (v *pullView) resolvedToggle(gtx C, th *ui.Theme, n int) D {
 	s := &v.talk
 	label := i18n.T("pulls.pullsConversation.resolved", i18n.Args{"count": n})
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth+2*pullsPadX))
 	return layout.Inset{Left: pullsPadX + authorAvatarSize + authorAvatarGap, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
 		return th.NavRow(gtx, &s.resolvedTap, false, pullsLineHeight, cardPad, func(gtx C, th *ui.Theme) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

@@ -43,3 +43,14 @@ func isAvatarURL(raw string) bool {
 	}
 	return strings.HasPrefix(u.Host, "avatars.") || strings.HasPrefix(u.Path, "/avatars/")
 }
+
+// loginAvatar is a github.com account's picture by its login alone: gh's
+// `pr view` author carries none, and asking GitHub would cost a call on every
+// read. "" for a bot ("app/name"), whose picture is not at its login, and for
+// an enterprise instance, whose avatars host is its own to say.
+func loginAvatar(prURL, login string) string {
+	if !strings.HasPrefix(prURL, "https://github.com/") || login == "" || strings.Contains(login, "/") {
+		return ""
+	}
+	return "https://avatars.githubusercontent.com/" + url.PathEscape(login) + "?s=96"
+}

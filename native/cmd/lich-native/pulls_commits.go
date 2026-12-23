@@ -36,7 +36,7 @@ func (v *pullView) commitRows(gtx C, th *ui.Theme, d backend.PRDetail) []layout.
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(line),
 				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(overviewProseWidth+2*pullsPadX))
+					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(pullsProseWidth+2*pullsPadX))
 					return layout.Inset{Left: pullsTextX, Right: pullsPadX, Top: ui.Space(0.5), Bottom: ui.Space(2)}.Layout(gtx,
 						th.Text(ui.TextXS, body).Muted().Wrapped().Layout)
 				}),

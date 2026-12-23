@@ -286,7 +286,6 @@
     "editMessageBypass": "{method}（メッセージを編集…、ルールを回避）",
     "refresh": "更新",
     "tab": {
-      "overview": "概要",
       "commits": "コミット",
       "conversation": "会話",
       "checks": "チェック"

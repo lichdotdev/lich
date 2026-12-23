@@ -30,11 +30,15 @@ func skeletonConversation(gtx C, th *ui.Theme) D {
 }
 
 func skeletonTalkRows(th *ui.Theme, n int) []layout.Widget {
+	return talkSpaced(skeletonTalk(th, n))
+}
+
+func skeletonTalk(th *ui.Theme, n int) []talkRow {
 	rows := make([]talkRow, n)
 	for i := range rows {
 		rows[i] = talkRow{talkSaid, func(gtx C) D { return skeletonTalkEntry(gtx, th, i) }}
 	}
-	return talkSpaced(rows)
+	return rows
 }
 
 // skeletonTalkEntry is talkEntry's shape: the avatar beside the byline and a
@@ -42,7 +46,7 @@ func skeletonTalkRows(th *ui.Theme, n int) []layout.Widget {
 func skeletonTalkEntry(gtx C, th *ui.Theme, i int) D {
 	return talkColumn(gtx, func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(th.Skeleton(authorAvatarSize, authorAvatarSize).Layout),
+			layout.Rigid(th.SkeletonCircle(authorAvatarSize).Layout),
 			layout.Rigid(layout.Spacer{Width: authorAvatarGap}.Layout),
 			layout.Flexed(1, func(gtx C) D {
 				full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)

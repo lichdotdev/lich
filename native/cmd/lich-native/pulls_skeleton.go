@@ -6,32 +6,30 @@ import (
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // skeletonHeading is titleRow: the title beside the actions Open in Session,
-// Merge and ⋯ as blocks of their size.
-func skeletonHeading(gtx C, th *ui.Theme) D {
+// Merge, and ⋯, as blocks of their size.
+func skeletonHeading(gtx C, th *ui.Theme, island int, below layout.Widget) D {
 	var session, merge, more ui.Clickable
 	sessionB := th.Button(&session, i18n.T("pulls.pulls.openInSession"))
-	sessionB.Icon, sessionB.Size = icPullSession, ui.SizeSM
+	sessionB.Icon, sessionB.Variant, sessionB.Size = icPullSession, ui.VariantSecondary, ui.SizeSM
 	mergeB := th.Button(&merge, i18n.T("pulls.pullRequestView.merge"))
-	mergeB.Icon, mergeB.Size = icPullMerged, ui.SizeSM
+	mergeB.Icon, mergeB.Variant, mergeB.Size = icPullMerged, ui.VariantOutline, ui.SizeSM
 	moreB := th.Button(&more, "")
-	moreB.Icon, moreB.Size = icPullMore, ui.SizeIconSM
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, ui.Spanning(th.SkeletonText(ui.TextSM, ui.Space(64)).Layout)),
-		ui.Gap(4),
-		layout.Rigid(th.SkeletonShape(sessionB.Layout).Layout),
-		ui.Gap(2),
-		layout.Rigid(th.SkeletonShape(mergeB.Layout).Layout),
-		ui.Gap(2),
-		layout.Rigid(th.SkeletonShape(moreB.Layout).Layout),
-	)
+	moreB.Icon, moreB.Variant, moreB.Size = icPullMore, ui.VariantGhost, ui.SizeIconSM
+	actions := func(gtx C) D {
+		return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx,
+			ui.WrapItem(th.SkeletonShape(sessionB.Layout).Layout),
+			ui.WrapItem(th.SkeletonShape(mergeB.Layout).Layout),
+		)
+	}
+	title := func(gtx C) D { return th.SkeletonText(ui.TextSM, ui.Space(64)).Layout(gtx) }
+	return pullHead(gtx, island, title, actions, th.SkeletonShape(moreB.Layout).Layout, below)
 }
 
 // skeletonTabOrder is every tab a pull request can show, as tabsOf lists them.
-var skeletonTabOrder = []pullsTab{tabOverview, tabConversation, tabCommits, tabFiles, tabChecks}
+var skeletonTabOrder = []pullsTab{tabConversation, tabCommits, tabFiles, tabChecks}
 
 // skeletonTabs is tabStrip with every tab's label, known before the pull
 // request is, and no counts.
@@ -45,78 +43,42 @@ func (v *pullView) skeletonTabs(gtx C, th *ui.Theme) D {
 	return tabs.Layout(gtx)
 }
 
-// skeletonOverview is overview: the description's prose filling its column
-// beside the facts, stacked the same way on an island too narrow for both.
-func skeletonOverview(gtx C, th *ui.Theme) D {
-	prose := func(gtx C) D {
-		size := gtx.Constraints.Max
-		proseColumn(gtx, func(gtx C) D { return skeletonProse(gtx, th) })
-		return D{Size: size}
-	}
-	facts := func(gtx C) D { return skeletonFacts(gtx, th) }
-	if gtx.Constraints.Max.X < gtx.Dp(overviewSplitWidth) {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2)}.Layout(gtx, facts)
-			}),
-			layout.Flexed(1, prose),
-		)
-	}
-	return layout.Flex{}.Layout(gtx,
-		layout.Flexed(1, prose),
-		ui.Gap(6),
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: overviewTop, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(overviewFactsWidth), gtx.Dp(overviewFactsWidth)
-				return facts(gtx)
-			})
-		}),
-	)
+// skeletonConversationTab is conversationTab: the messages' shapes beside the
+// facts, stacked the same way on an island too narrow for both.
+func skeletonConversationTab(gtx C, th *ui.Theme, here []layout.Widget) D {
+	facts := func(gtx C) D { return skeletonFacts(gtx, th, here) }
+	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
+		rows := func(gtx C) D { return skeletonConversation(gtx, th) }
+		if over == nil {
+			return rows(gtx)
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(over), layout.Flexed(1, rows))
+	})
 }
 
 // skeletonProseLines are a paragraph's ragged lines, as fractions of the
 // reading width.
 var skeletonProseLines = []float32{1, 0.96, 0.98, 0.93, 0.6}
 
-// skeletonProse is the description's Markdown as paragraphs of body lines,
-// a block gap apart, down to the bottom of the column.
-func skeletonProse(gtx C, th *ui.Theme) D {
-	full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
-	line := unit.Dp(gtx.Metric.PxToDp(int(float32(gtx.Sp(markdown.BodySize)) * markdown.LineHeightScale)))
-	bar := unit.Dp(gtx.Metric.PxToDp(gtx.Sp(markdown.BodySize)))
-	var children []layout.FlexChild
-	y, gap := 0, gtx.Dp(ui.Space(markdown.BlockGap))
-	for y < gtx.Constraints.Max.Y {
-		if len(children) > 0 {
-			children = append(children, ui.VGap(markdown.BlockGap))
-			y += gap
-		}
-		for _, w := range skeletonProseLines {
-			children = append(children, layout.Rigid(th.SkeletonBar(full*unit.Dp(w), line, bar).Layout))
-			y += gtx.Dp(line)
-		}
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-}
-
-// skeletonFacts is facts' first lines.
-func skeletonFacts(gtx C, th *ui.Theme) D {
+// skeletonFacts is facts' first lines over here, the ones already known.
+func skeletonFacts(gtx C, th *ui.Theme, here []layout.Widget) D {
 	var children []layout.FlexChild
 	for _, w := range []unit.Dp{ui.Space(35), ui.Space(27), ui.Space(40)} {
 		children = append(children, layout.Rigid(th.SkeletonBar(w, factHeight, ui.Space(3)).Layout))
+	}
+	for _, line := range here {
+		children = append(children, layout.Rigid(line))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
 // skeletonTab is the open tab's content while the pull request loads.
-func (v *pullView) skeletonTab(gtx C, th *ui.Theme) D {
-	tab := tabOverview
+func (v *pullView) skeletonTab(gtx C, th *ui.Theme, p *pullsScreen) D {
+	tab := tabConversation
 	if i := v.tabs.Selected; i >= 0 && i < len(skeletonTabOrder) {
 		tab = skeletonTabOrder[i]
 	}
 	switch tab {
-	case tabConversation:
-		return skeletonConversation(gtx, th)
 	case tabCommits:
 		return skeletonList(gtx, th)
 	case tabFiles:
@@ -124,5 +86,5 @@ func (v *pullView) skeletonTab(gtx C, th *ui.Theme) D {
 	case tabChecks:
 		return skeletonList(gtx, th)
 	}
-	return skeletonOverview(gtx, th)
+	return skeletonConversationTab(gtx, th, p.hereLines(th, p.knownHead()))
 }

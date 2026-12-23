@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"image"
+	"net/http"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -70,5 +73,49 @@ func TestAPullsRowsAgeFitsItsColumn(t *testing.T) {
 				t.Errorf("%q is %dpx in a %dpx column", age, got, room)
 			}
 		}
+	})
+}
+
+// The head's skeleton stacks its buttons where the loaded head does, so
+// nothing under it moves when the pull request arrives.
+func TestThePullHeadSkeletonIsAsTallAsTheLoadedOne(t *testing.T) {
+	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) { return nil, http.StatusNotFound }}
+	p := newPullsScreen(newPullsStore(t.Context(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {}), new(ui.Root))
+	p.show(backend.Project{ID: "p", Path: "/repo"}, "main", 0)
+	d := backend.PRDetail{Number: 7, Title: "A title", URL: "https://github.com/o/r/pull/7", State: "OPEN"}
+	var v pullView
+	v.init()
+	th := appTheme(t)
+	inEveryLocale(t, func(t *testing.T) {
+		for width := 400; width <= 900; width++ {
+			// The island is wider than its head by the back button and the insets.
+			island := width + 50
+			loaded := v.titleRow(fitContext(width), th, p, d, &pullsAction{}, island, nil).Size.Y
+			if got := skeletonHeading(fitContext(width), th, island, nil).Size.Y; got != loaded {
+				t.Fatalf("%d wide: the skeleton head is %dpx tall, the loaded one %dpx", width, got, loaded)
+			}
+		}
+	})
+}
+
+// ⋯ keeps the title's line, at its right end, however narrow the head.
+func TestThePullMenuStaysOnTheTitlesLine(t *testing.T) {
+	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) { return nil, http.StatusNotFound }}
+	p := newPullsScreen(newPullsStore(t.Context(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {}), new(ui.Root))
+	p.show(backend.Project{ID: "p", Path: "/repo"}, "main", 0)
+	d := backend.PRDetail{Number: 7, Title: "A title", URL: "https://github.com/o/r/pull/7", State: "OPEN", Mergeable: "CONFLICTING"}
+	var v pullView
+	v.init()
+	th := appTheme(t)
+	v.pendingOf(d.URL).add("a.go", "3-5", "Rename this.")
+	const width = 538
+	inEveryLocale(t, func(t *testing.T) {
+		r := newFrameRig(image.Pt(width, 200), func(gtx C, _ *ui.Theme) {
+			gtx.Constraints.Min = image.Point{}
+			v.titleRow(gtx, th, p, d, &pullsAction{}, narrowPullsIsland, nil)
+		})
+		r.frame()
+		corner := image.Rect(width-int(ui.RowHeight), 0, width, int(ui.RowHeight))
+		r.smallestClickIn(t, corner)
 	})
 }
