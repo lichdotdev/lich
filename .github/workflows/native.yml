@@ -199,7 +199,8 @@ jobs:
       # Like the Linux job, a render test that skips for want of a GPU fails
       # the job: Windows always has one, WARP's software one at least. The
       # lich-browser wire tests drive the lich-browser.exe windows-build made,
-      # on the runner's own WebView2.
+      # on the runner's own WebView2. A binary run directly has no time limit
+      # unless told: with go test's own default, one that hangs prints where.
       - name: go test
         working-directory: native
         run: |
@@ -209,7 +210,7 @@ jobs:
           for exe in $(cd "$out/tests" && find . -name pkg.test.exe); do
             rel="$(dirname "$exe")"
             echo "### $rel" >> test.log
-            (cd "$rel" && "$out/tests/$exe" -test.v) >> test.log 2>&1 || status=1
+            (cd "$rel" && "$out/tests/$exe" -test.v -test.timeout=10m) >> test.log 2>&1 || status=1
           done
           [ "$status" = 0 ] || { cat test.log; exit 1; }
           grep -E '^(### |--- FAIL|--- SKIP|PASS|FAIL)' test.log
