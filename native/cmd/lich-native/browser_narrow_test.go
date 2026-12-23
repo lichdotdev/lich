@@ -192,3 +192,13 @@ func TestANarrowCapsuleDropsWhatStandsBesideItsTitle(t *testing.T) {
 		t.Error("a click on the narrow capsule opens no address")
 	}
 }
+
+// The menu's groups stand apart by space alone, 8 between two 26 rows.
+func TestTheBrowserMenuPartsItsGroupsBySpace(t *testing.T) {
+	_, rig := narrowRig(t, 150, api.BrowserState{Open: true, Tabs: narrowPages(2)})
+	rig.click(t, dots(150))
+	rig.play(30)
+	if got := labelBox(t, rig, "Zoom this pane").Min.Y - labelBox(t, rig, "Open DevTools").Min.Y; got != 26+8 {
+		t.Errorf("Zoom this pane is %d under Open DevTools, want a row and 8", got)
+	}
+}

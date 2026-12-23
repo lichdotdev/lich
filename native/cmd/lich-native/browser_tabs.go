@@ -42,6 +42,9 @@ var (
 	siteIcon       = ui.Space(3.5)
 	siteIconRadius = ui.RadiusSM
 	loadingLine    = ui.Space(0.5)
+	// counterWidth holds any count the same: a second digit moves nothing and
+	// leaves the capsule its least width at both band limits.
+	counterWidth = ui.Space(9)
 )
 
 const (
@@ -108,7 +111,7 @@ func (u *window) browserTabs(gtx C, p *browserPaneUI, tabs []api.BrowserTab, ori
 	t := &p.tabs
 	size := gtx.Constraints.Max
 	side, gap := size.Y, gtx.Dp(browserTabGap)
-	counter := u.counterWidth(gtx, len(tabs)-1)
+	counter := gtx.Dp(counterWidth)
 	capW, tiles := browserTabShare(size.X, side, gap, gtx.Dp(capsuleMin), counter, len(tabs))
 	var hidden []api.BrowserTab
 	x := 0
@@ -152,7 +155,7 @@ func (u *window) browserTabs(gtx C, p *browserPaneUI, tabs []api.BrowserTab, ori
 // placeCounter draws the counter of the hidden pages at at in the island and
 // answers its width.
 func (u *window) placeCounter(gtx C, p *browserPaneUI, hidden []api.BrowserTab, at, origin image.Point) int {
-	size := image.Pt(u.counterWidth(gtx, len(hidden)), gtx.Constraints.Max.Y)
+	size := image.Pt(gtx.Dp(counterWidth), gtx.Constraints.Max.Y)
 	p.tabs.hide(hidden, image.Rectangle{Min: at, Max: at.Add(size)}.Add(origin))
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(size)
@@ -444,25 +447,13 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 	}
 }
 
-// counterWidth is the counter's width for n pages: the capsule takes what it
-// leaves.
-func (u *window) counterWidth(gtx C, n int) int {
-	macro := op.Record(gtx.Ops)
-	gtx.Constraints.Min = image.Point{}
-	d := counterFace(gtx, u.theme, n, u.theme.MutedForeground)
-	macro.Stop()
-	return d.Size.X
-}
-
 // counterFace is how many pages have no tile, and the arrow that lists them.
 func counterFace(gtx C, th *ui.Theme, n int, ink color.NRGBA) D {
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Weight(font.Medium).In(ink).Layout),
-			ui.Gap(0.5),
-			layout.Rigid(func(gtx C) D { return icTabsMore.Layout(gtx, ui.Space(3), ink) }),
-		)
-	})
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Weight(font.Medium).In(ink).Layout),
+		ui.Gap(0.5),
+		layout.Rigid(func(gtx C) D { return icTabsMore.Layout(gtx, ui.Space(3), ink) }),
+	)
 }
 
 // tabCounter is the button for the pages with no tile, and the list it opens.
