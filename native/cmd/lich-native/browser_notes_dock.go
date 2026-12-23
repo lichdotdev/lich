@@ -186,35 +186,28 @@ func (u *window) notesChip(gtx C, n *browserNotes, lift int, radius unit.Dp, bod
 }
 
 // notesPill is the bar with nothing waiting: the tools and the arrow that
-// folds it, the pencil's controls under them on a page too narrow for one line.
+// folds it, and the pencil's controls over them. The bar is centered and
+// grows up, so its line in its middle leaves Draw under the pointer that
+// turned it on.
 func (u *window) notesPill(gtx C, n *browserNotes) D {
-	room := gtx.Constraints.Max.X - 2*gtx.Dp(notesPillPad) - 2*gtx.Dp(notesPillLift)
-	gap := ui.Space(1)
 	tools, sketch := u.noteTools(gtx, n)
-	fold := record(gtx, u.theme.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout)
-	line := tools.size.X + gtx.Dp(gap) + fold.size.X
+	line := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(tools.layout), ui.Gap(1),
+			layout.Rigid(u.theme.IconAction(&u.root, &n.fold, icNotesFold, i18n.T("layouts.browser.foldNotes"), false).Layout))
+	}
 	return layout.UniformInset(notesPillPad).Layout(gtx, func(gtx C) D {
-		switch {
-		case !n.drawing:
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(tools.layout), ui.Gap(1), layout.Rigid(fold.layout))
-		case line+gtx.Dp(gap)+sketch.size.X <= room:
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(tools.layout), ui.Gap(1), layout.Rigid(sketch.layout), ui.Gap(1), layout.Rigid(fold.layout))
+		if !n.drawing {
+			return line(gtx)
 		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(max(line, sketch.size.X), tools.size.Y))
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(tools.layout), ui.FlexSpace(), layout.Rigid(fold.layout))
-			}),
-			layout.Rigid(layout.Spacer{Height: gap}.Layout),
-			layout.Rigid(sketch.layout),
-		)
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(sketch.layout), layout.Rigid(layout.Spacer{Height: ui.Space(1)}.Layout), layout.Rigid(line))
 	})
 }
 
 // noteTools are Select and Draw, the one that is on filled, and, while it
 // draws, the pencil's shape, colors and eraser. Each is as wide as it stands
-// whole, for the bar to place beside or under the other.
+// whole, for the bar to place beside or over the other.
 func (u *window) noteTools(gtx C, n *browserNotes) (tools, sketch recorded) {
 	// The bar is the popover's surface: a fill is a step over it.
 	bar := u.theme.On(u.theme.Popover)
@@ -275,8 +268,11 @@ func (u *window) sketchModePicker(gtx C, n *browserNotes) D {
 			n.drawMode, n.erasing = mode, false
 		}}
 	}
-	trigger := u.theme.Button(&n.shapeMenuTrigger, "")
-	trigger.Icon, trigger.Size, trigger.Variant = sketchModeIcon(n.drawMode), ui.SizeIconSM, ui.VariantOutline
+	trigger := u.theme.On(u.theme.Popover).Button(&n.shapeMenuTrigger, "")
+	trigger.Icon, trigger.Size, trigger.Variant = sketchModeIcon(n.drawMode), ui.SizeIconSM, ui.VariantSecondary
+	if n.erasing {
+		trigger.Variant = ui.VariantGhost
+	}
 	menu := u.theme.DropdownMenu(&u.root, &n.shapeMenuMenu, entries[:])
 	hint := u.theme.Tooltip(&u.root, &n.shapeMenuHint, i18n.T("layouts.browser.sketchTool"))
 	return menu.Layout(gtx, func(gtx C) D { return hint.Layout(gtx, trigger.Layout) })

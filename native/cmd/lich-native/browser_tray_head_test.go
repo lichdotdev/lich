@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/unit"
+
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -77,30 +79,95 @@ func TestAFailedSendStandsWholeUnderSend(t *testing.T) {
 		if said.Min.Y < send.Max.Y {
 			t.Errorf("%d wide: the failure starts at %d, over Send's foot at %d", width, said.Min.Y, send.Max.Y)
 		}
-		took := p.notes.headHeight - calm.notes.headHeight
-		if took < lines*line {
-			t.Errorf("%d wide: the failure takes %d, want at least %d lines of %d", width, took, lines, line)
-		}
-		if grown := p.notes.docked - calm.notes.docked; grown != took {
-			t.Errorf("%d wide: the tray grew %d for a failure of %d", width, grown, took)
+		if grown := p.notes.docked - calm.notes.docked; grown < lines*line {
+			t.Errorf("%d wide: the tray grew %d for the failure, want at least %d lines of %d", width, grown, lines, line)
 		}
 	}
 }
 
-func TestALongFailureKeepsSendOnAShortPage(t *testing.T) {
-	why := strings.Repeat("the agent is gone ", 20)
-	for _, drawing := range []bool{false, true} {
-		for _, page := range []image.Point{{X: 280, Y: 240}, {X: 280, Y: 300}, {X: 336, Y: 300}, {X: 336, Y: 420}, {X: 800, Y: 240}} {
-			p, rig := trayRigOn(t, page, 3, drawing, why)
-			send := buttonBox(t, rig, i18n.T("layouts.browser.sendNotes"))
-			if !send.In(image.Rect(8, 8, page.X-8, page.Y-8)) || send.Dy() != 28 {
-				t.Errorf("%v, drawing %v: Send is %v", page, drawing, send)
-			}
-			if p.notes.docked > page.Y-8 {
-				t.Errorf("%v, drawing %v: the tray takes %d of the page", page, drawing, p.notes.docked)
+func TestAShortPageKeepsTheTraysHeadWhole(t *testing.T) {
+	long := strings.Repeat("the agent is gone ", 20)
+	for _, page := range []image.Point{{X: 280, Y: 180}, {X: 400, Y: 180}, {X: 400, Y: 200}, {X: 336, Y: 250}, {X: 336, Y: 276}, {X: 336, Y: 300}, {X: 800, Y: 180}} {
+		for _, drawing := range []bool{false, true} {
+			for _, why := range []string{"", long} {
+				p, rig := trayRigOn(t, page, 3, drawing, why)
+				free := image.Rect(8, 8, page.X-8, page.Y-8)
+				for _, label := range []string{"toolSelect", "toolDraw", "clearNotes", "sendNotes"} {
+					if b := buttonBox(t, rig, i18n.T("layouts.browser."+label)); !b.In(free) || b.Dy() != 28 {
+						t.Errorf("%v, drawing %v, failed %v: %s is %v", page, drawing, why != "", label, b)
+					}
+				}
+				if swatches, eraser := pencilBoxes(rig); drawing && (swatches != len(cardColorNames) || !eraser.In(free) || eraser.Empty()) {
+					t.Errorf("%v, failed %v: %d colors whole, the eraser %v", page, why != "", swatches, eraser)
+				}
+				if p.notes.docked > page.Y-8 {
+					t.Errorf("%v, drawing %v, failed %v: the tray takes %d of the page", page, drawing, why != "", p.notes.docked)
+				}
 			}
 		}
 	}
+}
+
+// The rows give way first, then the closing note, then the failure.
+func TestTheTraySharesAShortPageInOrder(t *testing.T) {
+	const rows, failure = 84, 64
+	gtx := C{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	for _, tc := range []struct {
+		room int
+		want trayShare
+	}{
+		{400, trayShare{rows: 28, closing: 96, failure: 64}},
+		{150, trayShare{rows: 28, closing: 50, failure: 64}},
+		{136, trayShare{rows: 28, closing: 36, failure: 64}},
+		{100, trayShare{rows: 28, closing: 36, failure: 28}},
+		{88, trayShare{rows: 28, closing: 36, failure: 16}},
+		{87, trayShare{closing: 36, failure: 47}},
+		{56, trayShare{closing: 36, failure: 16}},
+		{55, trayShare{failure: 55}},
+	} {
+		if got := shareTray(gtx, tc.room, rows, failure); got != tc.want {
+			t.Errorf("%d of room: %+v, want %+v", tc.room, got, tc.want)
+		}
+	}
+}
+
+// The pointer that turned Draw on still stands on it: a second click there
+// turns it off instead of picking a color.
+func TestDrawStaysUnderThePointerThatTurnedItOn(t *testing.T) {
+	defer i18n.SetCurrent(i18n.EN)
+	for _, locale := range i18n.Locales {
+		i18n.SetCurrent(locale)
+		for _, waiting := range []bool{true, false} {
+			for _, width := range []int{304, 336, 448, 520, 640, 900} {
+				box := func(drawing bool) image.Rectangle {
+					return buttonBox(t, dockRig(t, width, waiting, drawing), i18n.T("layouts.browser.toolDraw"))
+				}
+				off, on := box(false), box(true)
+				if moved := on.Min.Sub(off.Min); moved.Y != 0 || moved.X < -1 || moved.X > 1 {
+					t.Errorf("%s, %d wide, waiting %v: Draw moves by %v", locale, width, waiting, moved)
+				}
+			}
+		}
+	}
+}
+
+func dockRig(t *testing.T, width int, waiting, drawing bool) *frameRig {
+	t.Helper()
+	u := &window{browserZoom: defaultZoom, model: newModel(nil, func() {})}
+	p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
+	p.notes.drawing = drawing
+	if waiting {
+		p.notes.list = []*browserNote{{text: "x"}}
+	}
+	rig := newFrameRig(image.Pt(width, 500), func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.root.Layout(gtx, func(gtx C) D {
+			u.notesDock(gtx, p, "s")
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	rig.settle(t)
+	return rig
 }
 
 // pencilBoxes counts the colors drawn whole and finds the eraser after them,
@@ -135,20 +202,7 @@ func TestThePencilsControlsStayOnANarrowPage(t *testing.T) {
 		i18n.SetCurrent(locale)
 		for _, waiting := range []bool{true, false} {
 			for _, width := range []int{304, 336, 448, 520, 800} {
-				u := &window{browserZoom: defaultZoom, model: newModel(nil, func() {})}
-				p := &browserPaneUI{queue: newBrowserQueue(), copied: make(chan string, 1), notes: newBrowserNotes()}
-				p.notes.drawing = true
-				if waiting {
-					p.notes.list = []*browserNote{{text: "x"}}
-				}
-				rig := newFrameRig(image.Pt(width, 500), func(gtx C, th *ui.Theme) {
-					u.theme = th
-					u.root.Layout(gtx, func(gtx C) D {
-						u.notesDock(gtx, p, "s")
-						return D{Size: gtx.Constraints.Max}
-					})
-				})
-				rig.settle(t)
+				rig := dockRig(t, width, waiting, true)
 				swatches, eraser := pencilBoxes(rig)
 				draw := buttonBox(t, rig, i18n.T("layouts.browser.toolDraw"))
 				if swatches != len(cardColorNames) || eraser.Empty() || !eraser.In(image.Rect(8, 0, width-8, 492)) {

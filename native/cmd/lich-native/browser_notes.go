@@ -122,11 +122,7 @@ type browserNotes struct {
 	trayShown time.Time
 	editor    widget.Editor
 	// closing is the tray's note about all of them, the message's last words.
-	closing widget.Editor
-	// closingHeight is how tall closing stood last frame, for the tray's height.
-	closingHeight int
-	// headHeight is how tall the tray's head stood last frame, the same way.
-	headHeight       int
+	closing          widget.Editor
 	add, cancel, del ui.Clickable
 	clear, send      ui.Clickable
 	list             []*browserNote

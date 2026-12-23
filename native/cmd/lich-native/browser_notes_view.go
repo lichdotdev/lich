@@ -62,6 +62,9 @@ var (
 	noteRowsShown = 3
 	// noteClosingMax is the closing note's ceiling; a longer one scrolls.
 	noteClosingMax = unit.Dp(96)
+	// noteClosingRest is its height at rest, and noteClosingMin one line of it.
+	noteClosingRest = ui.Space(16)
+	noteClosingMin  = ui.Space(9)
 	// noteFailureMin is one line of a failed send's words.
 	noteFailureMin = unit.Dp(16)
 )
@@ -70,14 +73,38 @@ var (
 // does not scroll the page under them.
 var noteScrollRange = pointer.ScrollRange{Min: -1 << 20, Max: 1 << 20}
 
-// notesTrayHeight is the tray's height for its notes, its sketch and closing
-// note; with nothing waiting there is no tray. The tray floats over the page instead of taking room from
-// it: a page that shrank under each new note relaid itself out and blinked.
-func notesTrayHeight(gtx C, n *browserNotes) int {
-	if !n.pending() {
-		return 0
+// trayShare is what the page's height leaves each part of the tray under its
+// tools, 0 for a part left out: the rows and the failure in px, the closing
+// note's ceiling.
+type trayShare struct{ rows, closing, failure int }
+
+// shareTray divides room between rows and failure as tall as they stand whole
+// and the closing note. Short of it, the rows shrink first, then the closing
+// note, then the failure, each down to a line; short of those lines, the rows
+// go, then the closing note.
+func shareTray(gtx C, room, rows, failure int) trayShare {
+	pad, line := gtx.Dp(noteTrayPad), gtx.Dp(noteClosingMin)
+	s := trayShare{rows: min(rows, gtx.Dp(noteRowHeight)), closing: line, failure: min(failure, gtx.Dp(noteFailureMin))}
+	if s.failure+pad+s.rows+pad+s.closing > room {
+		rows, s.rows = 0, 0
 	}
-	return max(n.headHeight, gtx.Dp(noteTrayHead)) + 2*gtx.Dp(noteTrayPad) + min(n.trayRows(), noteRowsShown)*gtx.Dp(noteRowHeight) + n.closingHeight + 2*gtx.Dp(noteTrayPad)
+	spare := room - s.failure - pad - s.closing
+	if s.rows > 0 {
+		spare -= pad + s.rows
+	}
+	if spare < 0 {
+		s.closing = 0
+		spare += pad + line
+	}
+	grow := func(part *int, whole int) {
+		more := max(min(whole-*part, spare), 0)
+		*part, spare = *part+more, spare-more
+	}
+	grow(&s.failure, failure)
+	if s.closing > 0 {
+		grow(&s.closing, gtx.Dp(noteClosingMax))
+	}
+	return s
 }
 
 // trayRows is the tray's rows: a note each, and the sketch last.
@@ -436,6 +463,46 @@ func (u *window) notePopoverButtons(gtx C, th *ui.Theme, n *browserNotes) D {
 func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 	n := &p.notes
 	th := u.theme
+	u.trayClicks(gtx, p, session)
+	if !n.pending() {
+		n.trayShown, n.docked = time.Time{}, 0
+		return
+	}
+	if n.trayShown.IsZero() {
+		n.trayShown = gtx.Now
+	}
+	edge, pad := gtx.Dp(noteTrayInset), gtx.Dp(noteTrayPad)
+	page := gtx.Constraints.Max
+	parts, height := u.trayParts(gtx, n, image.Pt(max(page.X-2*edge-2*pad, 0), page.Y-2*edge-2*pad))
+	size := image.Pt(max(page.X-2*edge, 0), height+2*pad)
+	n.docked = size.Y + edge
+	at := image.Pt(edge, page.Y-size.Y-edge)
+	n.cut(image.Rectangle{Min: at, Max: at.Add(size)}, gtx.Dp(paneRadius), gtx.Dp(paneRadius))
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	u.spot(gtx, tourBrowserNotes, func(C) D { return D{Size: size} })
+	defer noteEnter(gtx, n.trayShown, image.Rect(size.X/2, size.Y, size.X/2, size.Y+1), size)()
+	gtx.Constraints = layout.Exact(size)
+	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(paneRadius))
+	ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(paneRadius))
+	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
+	area := shape.Push(gtx.Ops)
+	// The tray takes the pointer from the page under it.
+	event.Op(gtx.Ops, &n.rows)
+	for {
+		if _, ok := gtx.Event(pointer.Filter{Target: &n.rows, Kinds: pointer.Press | pointer.Release | pointer.Move | pointer.Drag | pointer.Scroll, ScrollY: noteScrollRange}); !ok {
+			break
+		}
+	}
+	layout.UniformInset(noteTrayPad).Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, parts...)
+	})
+	area.Pop()
+	ui.InsetBorder(gtx, size, gtx.Dp(paneRadius), th.On(th.Popover).FloatEdge())
+}
+
+// trayClicks takes the tray's clicks and Enter before it is drawn.
+func (u *window) trayClicks(gtx C, p *browserPaneUI, session string) {
+	n := &p.notes
 	if n.clear.Clicked(gtx) {
 		n.list, n.open, n.failure = nil, false, ""
 		n.dropSketch()
@@ -468,84 +535,77 @@ func (u *window) notesTray(gtx C, p *browserPaneUI, session string) {
 			n.openListed(gtx, i)
 		}
 	}
-	height := notesTrayHeight(gtx, n)
-	if height == 0 {
-		n.trayShown, n.docked = time.Time{}, 0
-		return
+}
+
+// trayParts are the tray's parts from its head down, in room, and how tall
+// they stand together. The head stands whole whatever the room; the others
+// share what it leaves (shareTray).
+func (u *window) trayParts(gtx C, n *browserNotes, room image.Point) ([]layout.FlexChild, int) {
+	th := u.theme.On(u.theme.Popover)
+	gtx.Constraints = layout.Constraints{Max: room}
+	head := record(gtx, func(gtx C) D { return u.notesTrayHead(gtx, n) })
+	why := 0
+	if n.failure != "" {
+		free := gtx
+		free.Constraints.Max.Y = math.MaxInt32
+		why = record(free, func(gtx C) D { return noteRowInset.Layout(gtx, failureLabel(th, n).Layout) }).size.Y
 	}
-	if n.trayShown.IsZero() {
-		n.trayShown = gtx.Now
+	whole := min(n.trayRows(), noteRowsShown) * gtx.Dp(noteRowHeight)
+	share := shareTray(gtx, room.Y-head.size.Y, whole, why)
+	parts, height := []layout.FlexChild{layout.Rigid(head.layout)}, head.size.Y
+	add := func(gap unit.Dp, size int, w layout.Widget) {
+		parts = append(parts, layout.Rigid(layout.Spacer{Height: gap}.Layout), layout.Rigid(func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(room.X, size))
+			return w(gtx)
+		}))
+		height += gtx.Dp(gap) + size
 	}
-	edge := gtx.Dp(noteTrayInset)
-	page := gtx.Constraints.Max
-	// The head may take what the rest leaves of the page; on one too short for
-	// both, the rows give way to it.
-	headRoom := page.Y - 2*edge - (height - n.headHeight)
-	height = min(height, page.Y-2*edge)
-	n.docked = height + edge
-	size := image.Pt(max(page.X-2*edge, 0), height)
-	at := image.Pt(edge, page.Y-height-edge)
-	n.cut(image.Rectangle{Min: at, Max: at.Add(size)}, gtx.Dp(paneRadius), gtx.Dp(paneRadius))
-	defer op.Offset(at).Push(gtx.Ops).Pop()
-	u.spot(gtx, tourBrowserNotes, func(C) D { return D{Size: size} })
-	defer noteEnter(gtx, n.trayShown, image.Rect(size.X/2, size.Y, size.X/2, size.Y+1), size)()
-	gtx.Constraints = layout.Exact(size)
-	shape := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(paneRadius))
-	ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(paneRadius))
-	paint.FillShape(gtx.Ops, th.Popover, shape.Op(gtx.Ops))
-	area := shape.Push(gtx.Ops)
-	// The tray takes the pointer from the page under it.
-	event.Op(gtx.Ops, &n.rows)
-	for {
-		if _, ok := gtx.Event(pointer.Filter{Target: &n.rows, Kinds: pointer.Press | pointer.Release | pointer.Move | pointer.Drag | pointer.Scroll, ScrollY: noteScrollRange}); !ok {
-			break
+	if share.failure > 0 {
+		add(0, share.failure, func(gtx C) D { return trayFailure(gtx, th, n) })
+	}
+	var closing recorded
+	left := room.Y - height
+	if share.closing > 0 {
+		closing = record(gtx, func(gtx C) D { return closingField(gtx, th, n, share.closing) })
+		left -= closing.size.Y + gtx.Dp(noteTrayPad)
+	}
+	if share.rows > 0 {
+		add(noteTrayPad, min(whole, left-gtx.Dp(noteTrayPad)), func(gtx C) D { return u.trayList(gtx, n) })
+	}
+	if share.closing > 0 {
+		add(noteTrayPad, closing.size.Y, closing.layout)
+	}
+	return parts, height
+}
+
+func (u *window) trayList(gtx C, n *browserNotes) D {
+	return n.rows.Layout(gtx, n.trayRows(), func(gtx C, i int) D {
+		if i == len(n.list) {
+			return u.sketchRow(gtx, n)
 		}
-	}
-	layout.UniformInset(noteTrayPad).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				d := u.notesTrayHead(gtx, n, headRoom)
-				if d.Size.Y != n.headHeight {
-					n.headHeight = d.Size.Y
-					gtx.Execute(op.InvalidateCmd{})
-				}
-				return d
-			}),
-			layout.Rigid(layout.Spacer{Height: noteTrayPad}.Layout),
-			layout.Flexed(1, func(gtx C) D {
-				return n.rows.Layout(gtx, n.trayRows(), func(gtx C, i int) D {
-					if i == len(n.list) {
-						return u.sketchRow(gtx, n)
-					}
-					return u.noteRow(gtx, n, i)
-				})
-			}),
-			layout.Rigid(layout.Spacer{Height: noteTrayPad}.Layout),
-			layout.Rigid(func(gtx C) D {
-				ta := th.On(th.Popover).Textarea(&n.closing, i18n.T("layouts.browser.closingPlaceholder"))
-				ta.MaxHeight, ta.PadX = noteClosingMax, noteFieldPad
-				d := ta.Layout(gtx)
-				if d.Size.Y != n.closingHeight {
-					n.closingHeight = d.Size.Y
-					gtx.Execute(op.InvalidateCmd{})
-				}
-				return d
-			}),
-		)
+		return u.noteRow(gtx, n, i)
 	})
-	area.Pop()
-	ui.InsetBorder(gtx, size, gtx.Dp(paneRadius), th.On(th.Popover).FloatEdge())
+}
+
+// closingField is the note about all of them, up to ceiling tall.
+func closingField(gtx C, th *ui.Theme, n *browserNotes, ceiling int) D {
+	ta := th.Textarea(&n.closing, i18n.T("layouts.browser.closingPlaceholder"))
+	ta.Compact, ta.PadX = true, noteFieldPad
+	ta.MaxHeight = gtx.Metric.PxToDp(ceiling)
+	ta.MinHeight = min(noteClosingRest, ta.MaxHeight)
+	return ta.Layout(gtx)
 }
 
 // notesTrayHead is the tools, how many wait, Clear and Send on one line.
 // Where they do not all fit whole, Clear and Send go under, and each takes a
 // line of its own where even the two do not: Send is never cut. The pencil's
-// controls go under the tools where they do not fit beside them. A failed
-// send's words stand under it all, whole, and scroll past the page's room.
-func (u *window) notesTrayHead(gtx C, n *browserNotes, room int) D {
+// controls stand beside the tools only where that moves nothing, and over them
+// elsewhere: the tray grows up, so Draw stays under the pointer that turned it
+// on.
+func (u *window) notesTrayHead(gtx C, n *browserNotes) D {
 	th := u.theme.On(u.theme.Popover)
 	width := gtx.Constraints.Max.X
-	// The head is as tall as it needs: the tray takes its height from it.
+	// As tall as it needs, whatever the page has.
 	gtx.Constraints = layout.Constraints{Max: image.Pt(width, math.MaxInt32)}
 	tools, sketch := u.noteTools(gtx, n)
 	label := th.Text(ui.TextXS, waitingLabel(n)).Muted()
@@ -558,35 +618,34 @@ func (u *window) notesTrayHead(gtx C, n *browserNotes, room int) D {
 		})
 	}
 	gap := gtx.Dp(ui.Space(2))
-	left, used := []layout.FlexChild{layout.Rigid(tools.layout)}, tools.size.X
-	beside := used + gtx.Dp(ui.Space(1)) + sketch.size.X
-	under := n.drawing && beside+gap+count.size.X > width
-	if n.drawing && !under {
-		left, used = append(left, ui.Gap(1), layout.Rigid(sketch.layout)), beside
+	end := []layout.FlexChild{layout.Rigid(clear.layout), ui.Gap(0.5), layout.Rigid(send.layout)}
+	actions := clear.size.X + gtx.Dp(ui.Space(0.5)) + send.size.X
+	used := tools.size.X + gap + count.size.X
+	oneLine := used+gap+actions <= width
+	if oneLine {
+		used += gap + actions
 	}
-	left = append(left, ui.Gap(2), layout.Flexed(1, label.Layout))
-	end := []layout.FlexChild{ui.FlexSpace(), layout.Rigid(clear.layout), ui.Gap(0.5), layout.Rigid(send.layout)}
+	first := []layout.FlexChild{layout.Rigid(tools.layout)}
 	var lines []layout.FlexChild
-	switch actions := clear.size.X + gtx.Dp(ui.Space(0.5)) + send.size.X; {
-	case used+gap+count.size.X+gap+actions <= width:
-		lines = append(lines, line(append(left, end[1:]...)...))
+	if n.drawing && used+gtx.Dp(ui.Space(1))+sketch.size.X <= width {
+		first = append(first, ui.Gap(1), layout.Rigid(sketch.layout))
+	} else if n.drawing {
+		lines = append(lines, line(layout.Rigid(sketch.layout)))
+	}
+	first = append(first, ui.Gap(2), layout.Flexed(1, label.Layout))
+	switch {
+	case oneLine:
+		lines = append(lines, line(append(first, end...)...))
 	case actions <= width:
-		lines = append(lines, line(left...), line(end...))
+		lines = append(lines, line(first...), line(append([]layout.FlexChild{ui.FlexSpace()}, end...)...))
 	default:
-		lines = append(lines, line(left...),
-			line(ui.FlexSpace(), layout.Rigid(clear.layout)), line(ui.FlexSpace(), layout.Rigid(send.layout)))
-	}
-	if under {
-		lines = slices.Insert(lines, 1, line(layout.Rigid(sketch.layout)))
-	}
-	if n.failure != "" {
-		left := max(room-len(lines)*gtx.Dp(noteTrayHead), gtx.Dp(noteFailureMin))
-		lines = append(lines, layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.Y = left
-			return trayFailure(gtx, th, n)
-		}))
+		lines = append(lines, line(first...), line(ui.FlexSpace(), end[0]), line(ui.FlexSpace(), end[2]))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
+}
+
+func failureLabel(th *ui.Theme, n *browserNotes) ui.LabelStyle {
+	return th.Text(ui.TextXS, n.failure).In(th.Destructive).Wrapped()
 }
 
 // trayFailure is why the last send failed, its text starting where the rows'
@@ -595,7 +654,7 @@ func trayFailure(gtx C, th *ui.Theme, n *browserNotes) D {
 	n.failureList.Axis = layout.Vertical
 	return noteRowInset.Layout(gtx, func(gtx C) D {
 		return th.ThinScrollArea(&n.failureList).Layout(gtx, 1, func(gtx C, _ int) D {
-			return th.Text(ui.TextXS, n.failure).In(th.Destructive).Wrapped().Layout(gtx)
+			return failureLabel(th, n).Layout(gtx)
 		})
 	})
 }
