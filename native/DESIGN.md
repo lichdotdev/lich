@@ -638,15 +638,15 @@ The footer is a line on the foot of the session's island, with no ground of its 
 editor arranges at the left, the right side at the right (`footer_balloons.go`). An item is a header's 28
 (`footItemHeight`), 8 from the island's sides and foot, so its mark stands on the header's 16. Each side is one
 line: the right one is measured first, the left takes what is left, and an item that does not fit is left out
-with the ones after it, never wrapped onto a second line.
+with the ones after it, never wrapped onto a second line nor squeezed: `fit` measures each with no limit.
 
 The footer never covers the agent's prompt. A terminal over it gives up a band at its foot (`balloonBand`, 44,
 the line and the 8px edge above and below it), the mirror of the header's, so the PTY has fewer rows; the grid
 only loses whole rows. The band follows the session's kind, not the agent live in its PTY, so the grid is
 resized once, not each time an agent starts or ends. In a layout each terminal's pane keeps a footer and a band
 of its own, whichever pane has the focus, so moving the focus resizes no pane. The focused pane's is the
-footer of the session it follows; another pane's tells what its own checkout does, its items take no click and
-have no context menu, and a press on the pane focuses it.
+footer of the session it follows; another pane's tells what its own checkout does, its items take no click,
+light up on no hover, carry no tooltip and have no context menu, and a press on the pane focuses it.
 
 A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal
 takes the island's full height. A session drawn as a chat carries none either: its footer stands in the

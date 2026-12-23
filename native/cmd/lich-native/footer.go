@@ -269,6 +269,10 @@ func (f *footer) w(id string) *footerWidgets {
 // slot draws one item, a control or a reading.
 func (f *footer) slot(gtx C, th *ui.Theme, s footerSlot, in footerInput) D {
 	w := f.w(s.ID + s.Pane)
+	if s.Pane != "" {
+		// another pane's items take no click, so none may look as if it did
+		gtx = gtx.Disabled()
+	}
 	if it, ok := in.extItem(s.ID); ok {
 		if it.text == "" {
 			return footerButton(gtx, th, f.root, w, s.Hint, false, false, iconOnly(it.glyph))

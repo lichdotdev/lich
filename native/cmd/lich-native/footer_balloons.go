@@ -169,7 +169,8 @@ func (f *footer) fit(gtx C, slots []footerSlot, room, gap, itemH int, draw func(
 	for _, s := range slots {
 		m := op.Record(gtx.Ops)
 		cg := gtx
-		cg.Constraints = layout.Constraints{Max: image.Pt(max(room-x, 0), itemH)}
+		// unbounded: an item measured in the room left squeezes into it
+		cg.Constraints = layout.Constraints{Max: image.Pt(1<<20, itemH)}
 		d := draw(cg, s)
 		call := m.Stop()
 		if x+d.Size.X > room {
